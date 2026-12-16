@@ -3,6 +3,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.graph
 
+import app.mauri.sukrara.core.model.pump.PartKind
+import app.mauri.sukrara.core.model.pump.PumpScale
 import app.mauri.sukrara.core.model.GlucoseUnit
 import app.mauri.sukrara.graph.stats.Band
 import app.mauri.sukrara.graph.stats.Bands
@@ -99,17 +101,17 @@ data class GraphStyle(
     val marks: MarkShow = MarkShow.DEFAULT,
     /** The unit the range labels on the right are written in ([GraphConfig.unit]; the lines stay at mg/dL). */
     val unit: GlucoseUnit = GlucoseUnit.MGDL,
-    /** A pump card's floor line draws insulin flowing normally too (`pump.flow`, off by default). */
-    val pumpFlow: Boolean = false,
-    /**
-     * The pump states whose band a pump card's chart draws (`pump.bands`; docs/50's defaults: sleep and holding off).
-     * The Mac's `GraphStyle.pumpBands`.
-     */
+    /** A pump card's active insulin graph under the plot (`graph.iob`). */
+    val pumpArea: Boolean = true,
+    /** The statuses on its pump status line (`pump.line`, `pump.lineKinds`); empty = no line. */
+    val pumpLine: Set<FloorKind> = PumpLook.LINE,
+    /** Those that also shade the plot, while they are on the line (`pump.bands`). The Mac's `GraphStyle.pumpBands`. */
     val pumpBands: Set<FloorKind> = PumpBands.DEFAULTS,
-    /** The floor line's states that show their icon (`pump.lineIcons` + `pump.lineIconKinds`; empty = none). */
-    val pumpIcons: Set<FloorKind> = PumpLook.ICONS,
-    /** What the insulin and battery badges say (`pump.badgeFormat`). */
-    val pumpBadges: BadgeFormat = BadgeFormat.BOTH,
+    /** The parts whose time left stands beside the graph (`graph.setTime`, `graph.reservoir`, `graph.battery`). */
+    val pumpParts: Set<PartKind> = PartKind.entries.toSet(),
+    /** What the reservoir's and the battery's say (`pump.reservoirFormat`, `pump.batteryFormat`). */
+    val pumpReservoir: BadgeFormat = BadgeFormat.BOTH,
+    val pumpBattery: BadgeFormat = BadgeFormat.BOTH,
 )
 
 /**
@@ -225,8 +227,8 @@ data class CardStyle(
     val arrows: ArrowStyle = ArrowStyle.TURNING,
     /** A pump card's shape body (`pump.shape`, Settings › Pump › Shape). */
     val pumpShape: PumpShapeKind = PumpShapeKind.DROP,
-    /** *Full at*: a fixed rate (u/h), null = twice her usual ([app.mauri.sukrara.core.model.pump.PumpUsual.full]). */
-    val pumpFullFixed: Double? = null,
+    /** *Scale*: what the shape's darkest colour and longest tip mean (`pump.scaleAuto`). */
+    val pumpScale: PumpScale = PumpScale(),
     /** Her names for the modes (`pump.modeNames`): a slot shows hers instead of her system's word. */
     val pumpModeNames: Map<app.mauri.sukrara.core.model.pump.OverrideKind, String> = emptyMap(),
 ) {

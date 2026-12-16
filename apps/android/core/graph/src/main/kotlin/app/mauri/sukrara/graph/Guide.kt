@@ -290,13 +290,25 @@ object Guide {
     private fun slotsOnly(rings: List<RingSpec> = emptyList()): (CardStyle, GraphConfig) -> CardStyle =
         { s, _ -> s.copy(rings = rings, last = null) }
 
-    /** A chart of [hours] with the % column only when [side]; a [pump] user's treatments without their mute lines. */
+    /**
+     * A chart of [hours] with the % column only when [side]; a [pump] user's treatments without their mute lines. The
+     * guide shows what the graph can say, also what her settings leave out.
+     */
     private fun chart(
         hours: Int,
         side: Boolean = false,
         pump: Boolean = false,
     ): (CardStyle, GraphConfig) -> CardStyle =
-        { s, c -> s.copy(graph = c.copy(side = side, marks = GraphSettings.pumpMarks(c.marks, pump)).graphStyle(hours)) }
+        { s, c ->
+            val all =
+                c.copy(
+                    side = side,
+                    marks = GraphSettings.pumpMarks(c.marks, pump),
+                    parts = emptyMap(),
+                    pump = c.pump.copy(line = PumpLook.LINE + FloorKind.HOLDING, bands = PumpBands.DEFAULTS),
+                )
+            s.copy(graph = all.graphStyle(hours, GraphPlace.APP))
+        }
 
     /** Active insulin every 5 min over the last [hours]: a bolus's rise and fall over a low automatic floor. */
     private fun iob(hours: Int): List<IobPoint> =

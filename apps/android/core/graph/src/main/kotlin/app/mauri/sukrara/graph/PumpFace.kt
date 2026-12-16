@@ -6,7 +6,7 @@ package app.mauri.sukrara.graph
 import app.mauri.sukrara.core.model.pump.OverrideKind
 import app.mauri.sukrara.core.model.pump.PumpAmount
 import app.mauri.sukrara.core.model.pump.PumpFlow
-import app.mauri.sukrara.core.model.pump.PumpPeak
+import app.mauri.sukrara.core.model.pump.PumpScale
 import java.text.DecimalFormatSymbols
 import java.util.Locale
 import kotlin.math.abs
@@ -105,16 +105,19 @@ internal object PumpTone {
         return if (s > -0.1) 0.0 else (s + 0.027) * 100
     }
 
-    /** 0…1 on the log curve: ln(1 + v/a) ÷ ln(1 + top/a), a = her typical peak ÷ 10, top = 2.5 × it (peak ≥ 2u). */
+    /** 0…1 on the log curve: ln(1 + v/a) ÷ ln(1 + top/a), a = the peak ÷ 10, top = 2.5 × it ([PumpScale.peak]: her typical one, ≥ 2u, or her own scale's). */
     fun strength(
         v: Double,
         peak: Double,
     ): Double {
-        val p = max(PumpPeak.AT_LEAST, peak)
+        val p = max(LEAST_PEAK, peak)
         val a = p / 10
         val top = p * 2.5
         return (ln(1 + max(0.0, v) / a) / ln(1 + top / a)).coerceIn(0.0, 1.0)
     }
+
+    /** The lowest scale's ([PumpScale.COLOUR_LEAST] ÷ 2.5). */
+    private const val LEAST_PEAK = 0.2
 
     /** The low fill's border: 1 at 0u, gone from 0.45u, 1 − smoothstep between. */
     fun borderWeight(v: Double): Double {

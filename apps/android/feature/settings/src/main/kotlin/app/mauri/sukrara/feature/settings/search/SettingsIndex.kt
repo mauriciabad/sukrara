@@ -16,7 +16,10 @@ import app.mauri.sukrara.feature.settings.QuietKind
 import app.mauri.sukrara.feature.settings.R
 import app.mauri.sukrara.feature.settings.SettingsRoute
 import app.mauri.sukrara.feature.settings.graph.MetricSlot
-import app.mauri.sukrara.feature.settings.graph.PlaceSetting
+import app.mauri.sukrara.feature.settings.graph.PartWords
+import app.mauri.sukrara.feature.settings.graph.formatName
+import app.mauri.sukrara.graph.BadgeFormat
+import app.mauri.sukrara.graph.GraphPart
 import app.mauri.sukrara.feature.settings.quietFooter
 import app.mauri.sukrara.feature.settings.quietLengthTitle
 import app.mauri.sukrara.feature.settings.quietName
@@ -117,7 +120,7 @@ enum class Section(
     Apps(DsR.drawable.ds_ic_apps, Category.Orange),
     Pens(DsR.drawable.ds_ic_dia_pen, Category.Blue),
     Pump(DsR.drawable.ds_ic_dia_pump, Category.Blue),
-    InfusionSet(DsR.drawable.ds_ic_dia_set, Category.Blue),
+    InfusionSet(DsR.drawable.ds_ic_dia_set, Category.Orange),
     Profile(DsR.drawable.ds_ic_account_circle, Category.Blue),
     Backup(DsR.drawable.ds_ic_backup, Category.Green),
     ImportExport(DsR.drawable.ds_ic_file_export, Category.Yellow),
@@ -197,13 +200,14 @@ object SettingsIndex {
             SettingsRoute.PumpStatus -> R.string.st_pstatus
             SettingsRoute.ImportExport -> R.string.st_files_title
             SettingsRoute.GraphMarks -> R.string.st_marks_title
-            is SettingsRoute.PlacePage -> placeTitle(route.setting)
+            SettingsRoute.TimeShown -> R.string.st_graph_hours
+            is SettingsRoute.PartPage -> PartWords.of(route.part).title
+            SettingsRoute.InsulinShape -> R.string.st_iob_shape
+            SettingsRoute.ShapeScale -> R.string.st_scale
             SettingsRoute.LockScreen -> R.string.st_lock_title
             SettingsRoute.Pens -> R.string.st_pens_title
             SettingsRoute.PenDetection -> R.string.st_pens_detection
             SettingsRoute.Pump -> R.string.st_pump_title
-            SettingsRoute.PumpLine -> R.string.st_pump_line
-            SettingsRoute.PumpBands -> R.string.st_pump_bands
             SettingsRoute.InfusionSet -> R.string.st_set_title
             SettingsRoute.MySets -> R.string.st_set_mine
             SettingsRoute.AddSet -> R.string.st_set_add
@@ -237,8 +241,17 @@ object SettingsIndex {
                 SettingsRoute.NightAlerts
             }
 
-            SettingsRoute.GraphMarks -> {
+            SettingsRoute.GraphMarks, SettingsRoute.TimeShown, is SettingsRoute.PartPage -> {
                 SettingsRoute.Graph
+            }
+
+            // the shape is how active insulin looks: from Insulin pump, whatever her metrics show
+            SettingsRoute.InsulinShape -> {
+                SettingsRoute.Pump
+            }
+
+            SettingsRoute.ShapeScale -> {
+                SettingsRoute.InsulinShape
             }
 
             is SettingsRoute.MetricPage,
@@ -255,14 +268,6 @@ object SettingsIndex {
                 SettingsRoute.MetricPage(MetricSlot.Second)
             }
 
-            // a setting's page with its places is under its home: Time shown in Graph, the sensor time in Sensor end
-            is SettingsRoute.PlacePage -> {
-                when (route.setting) {
-                    PlaceSetting.Hours -> SettingsRoute.Graph
-                    PlaceSetting.SensorTime -> SettingsRoute.SensorEnd
-                }
-            }
-
             SettingsRoute.TrendArrow -> {
                 SettingsRoute.Readings
             }
@@ -273,10 +278,6 @@ object SettingsIndex {
 
             SettingsRoute.PenDetection, is SettingsRoute.Pen -> {
                 SettingsRoute.Pens
-            }
-
-            SettingsRoute.PumpLine, SettingsRoute.PumpBands -> {
-                SettingsRoute.Pump
             }
 
             SettingsRoute.MySets -> {
@@ -352,7 +353,7 @@ object SettingsIndex {
         add(SearchEntry(title, on, trail(route), target, summary, group, highlight = null, seen = seen))
     }
 
-    /** The row of [route]'s parent page that opens [route] (titled with [route]'s title): the result opens [route]. */
+    /** The row of [route]'s parent page that opens [route] (titled with [route]'s title, or the [row]'s own): the result opens [route]. */
     private fun MutableList<SearchEntry>.pageRow(
         route: SettingsRoute,
         @StringRes group: Int?,
@@ -361,9 +362,10 @@ object SettingsIndex {
         pensOnly: Boolean = false,
         pumpOnly: Boolean = false,
         seen: Seen = Seen.Everyone,
+        @StringRes row: Int? = null,
     ) {
         val parent = checkNotNull(parent(route))
-        val title = checkNotNull(pageTitle(route))
+        val title = row ?: checkNotNull(pageTitle(route))
         add(
             SearchEntry(
                 title,
@@ -381,17 +383,10 @@ object SettingsIndex {
         )
     }
 
-    /** The title of a setting's page with its places (docs/38): the setting's name. */
-    private fun placeTitle(setting: PlaceSetting): Int =
-        when (setting) {
-            PlaceSetting.Hours -> R.string.st_graph_hours
-            PlaceSetting.SensorTime -> R.string.st_graph_sensor
-        }
-
     /** The place rows of a setting's page (docs/38), in its *Notification and widgets* group. */
-    private fun MutableList<SearchEntry>.places(setting: PlaceSetting) =
+    private fun MutableList<SearchEntry>.places(route: SettingsRoute) =
         rows(
-            SettingsRoute.PlacePage(setting),
+            route,
             R.string.st_places_group,
             R.string.st_place_notification to null,
             R.string.st_place_widgets to null,
@@ -856,39 +851,79 @@ object SettingsIndex {
                     highlight = null,
                 ),
             )
+            // Time shown: the app's value and the places that differ; its page has them all (docs/38)
+            pageRow(SettingsRoute.TimeShown, null, keywords = R.string.st_places_keywords)
+            places(SettingsRoute.TimeShown)
+            pageRow(SettingsRoute.GraphMarks, null, R.string.st_marks_row)
+            // what shows under and beside it: each row is its switch and opens its page
+            for (w in PartWords.entries) {
+                val page = SettingsRoute.PartPage(w.part)
+                val under = w == PartWords.Iob || w == PartWords.Line
+                pageRow(
+                    page,
+                    if (under) R.string.st_graph_under else R.string.st_graph_left,
+                    w.summary,
+                    keywords = if (under) R.string.st_graph_keywords else R.string.st_places_keywords,
+                    row = w.row,
+                )
+                rows(page, null, (if (under) R.string.st_part_under else R.string.st_part_beside) to w.note)
+                places(page)
+            }
+            val line = SettingsRoute.PartPage(GraphPart.LINE)
+            rows(
+                line,
+                R.string.st_part_shows,
+                R.string.st_pstatus_stopped to R.string.st_pstatus_stopped_sub,
+                R.string.st_pstatus_paused to R.string.st_pstatus_paused_sub,
+                R.string.st_line_zero to null,
+                R.string.st_pstatus_limited to null,
+                R.string.st_pstatus_manual to null,
+                R.string.st_pstatus_less to R.string.st_pstatus_less_sub,
+            )
+            rows(
+                line,
+                null,
+                R.string.st_pstatus_more to R.string.st_pstatus_more_sub,
+                R.string.st_pstatus_sleep to R.string.st_pstatus_sleep_sub,
+            )
+            for (part in listOf(GraphPart.RESERVOIR, GraphPart.BATTERY)) {
+                val names = BadgeFormat.entries.map { formatName(it, part == GraphPart.RESERVOIR) to null }
+                rows(SettingsRoute.PartPage(part), R.string.st_part_shows, *names.toTypedArray())
+                link(SettingsRoute.PartPage(part), R.string.st_pump_title, SearchTarget.Page(SettingsRoute.Pump), R.string.st_left_pump_see_none)
+            }
+            val metricsPage = SearchTarget.Page(SettingsRoute.Metrics)
+            link(SettingsRoute.PartPage(GraphPart.IOB), R.string.st_metrics_title, metricsPage, R.string.st_iobgraph_see)
+            link(line, R.string.st_metrics_title, metricsPage, R.string.st_line_see)
+            link(
+                SettingsRoute.PartPage(GraphPart.SENSOR),
+                R.string.st_sensorend_title,
+                SearchTarget.Page(SettingsRoute.SensorEnd),
+                R.string.st_left_sensor_see,
+            )
+            link(
+                SettingsRoute.PartPage(GraphPart.SET),
+                R.string.st_set_title,
+                SearchTarget.Page(SettingsRoute.InfusionSet),
+                R.string.st_left_set_see,
+            )
+            rows(
+                graph,
+                R.string.st_graph_beside_graph,
+                R.string.st_graph_side to R.string.st_graph_side_summary,
+                R.string.st_graph_crown to R.string.st_graph_crown_summary,
+            )
             rows(
                 graph,
                 R.string.st_graph_lines,
                 R.string.st_graph_lines to null,
                 R.string.st_graph_line_add to null,
-                R.string.st_graph_grid to null,
-            )
-            // Time shown: the app's value and the places that differ; its page has them all (docs/38)
-            pageRow(SettingsRoute.PlacePage(PlaceSetting.Hours), null, keywords = R.string.st_places_keywords)
-            places(PlaceSetting.Hours)
-            rows(
-                graph,
-                R.string.st_graph_beside_graph,
-                R.string.st_graph_side to R.string.st_graph_side_summary,
-                R.string.st_graph_crown to null,
-            )
-            pageRow(SettingsRoute.GraphMarks, null)
-            // the sensor time's row, the same as Sensor end's: it opens the same page
-            add(
-                SearchEntry(
-                    R.string.st_graph_sensor,
-                    SearchTarget.Page(graph),
-                    trail(graph),
-                    SearchTarget.Page(SettingsRoute.PlacePage(PlaceSetting.SensorTime)),
-                    highlight = null,
-                    keywords = R.string.st_places_keywords,
-                ),
+                R.string.st_graph_grid to R.string.st_graph_grid_summary,
             )
             rows(graph, null, R.string.st_graph_reset_all to null)
             rows(
                 SettingsRoute.GraphMarks,
                 R.string.st_marks_rapid,
-                R.string.st_marks_point to null,
+                R.string.st_marks_point to R.string.st_marks_point_summary,
                 R.string.st_marks_line to R.string.st_marks_line_summary,
                 R.string.st_marks_amount to null,
                 R.string.st_marks_time to null,
@@ -991,7 +1026,7 @@ object SettingsIndex {
                 R.string.st_pstatus_sleep to R.string.st_pstatus_sleep_sub,
             )
             link(status, R.string.st_order, SearchTarget.Page(order))
-            link(status, R.string.st_pump_line, SearchTarget.Page(SettingsRoute.PumpLine), R.string.st_pstatus_line)
+            link(status, R.string.st_graph_title, SearchTarget.Page(graph), R.string.st_pstatus_line)
             val rings = SettingsRoute.TirRings
             rows(rings, R.string.st_tir_number, R.string.st_tir_in_range to null, R.string.st_tir_tight to null)
             rows(rings, null, R.string.st_tir_rewards to R.string.st_tir_rewards_summary)
@@ -1082,34 +1117,42 @@ object SettingsIndex {
             // way back to *I use an insulin pump*)
             val pump = SettingsRoute.Pump
             rows(pump, null, R.string.st_pump_user to null, R.string.st_pump_medtrum to null, pumpOnly = true)
+            pageRow(SettingsRoute.InsulinShape, null, pumpOnly = true)
+            val shape = SettingsRoute.InsulinShape
             // the shape's tiles: found as their group (the tiles are one choice, no row of their own)
             add(
                 SearchEntry(
-                    R.string.st_pump_shape,
-                    SearchTarget.Page(pump),
-                    trail(pump),
-                    group = R.string.st_pump_active,
-                    highlight = R.string.st_pump_active,
+                    R.string.st_shape,
+                    SearchTarget.Page(shape),
+                    trail(shape),
+                    group = R.string.st_shape,
+                    highlight = R.string.st_shape,
                     pumpOnly = true,
                 ),
             )
+            pageRow(SettingsRoute.ShapeScale, null, pumpOnly = true)
             rows(
-                pump,
-                R.string.st_pump_active,
-                R.string.st_pump_corrections to null,
-                R.string.st_pump_window to null,
+                shape,
+                R.string.st_shape_rate_group,
+                R.string.st_pump_window to R.string.st_shape_window_sub,
+                R.string.st_pump_corrections to R.string.st_shape_corrections_sub,
                 pumpOnly = true,
             )
-            rows(pump, R.string.st_pump_full, R.string.st_pump_full_usual to null, R.string.st_pump_full_fixed to null, pumpOnly = true)
-            rows(
-                pump,
-                R.string.st_pump_badges,
-                R.string.st_pump_badges_both to null,
-                R.string.st_pump_badges_units to null,
-                R.string.st_pump_badges_time to null,
-                R.string.st_pump_badges_time_first to null,
-                pumpOnly = true,
-            )
+            val scale = SettingsRoute.ShapeScale
+            rows(scale, null, R.string.st_scale_auto to R.string.st_scale_auto_note, pumpOnly = true)
+            for ((top, times) in listOf(
+                R.string.st_scale_colour to R.string.st_scale_colour_times_sub,
+                R.string.st_scale_tip to R.string.st_scale_tip_times_sub,
+            )) {
+                rows(
+                    scale,
+                    top,
+                    R.string.st_scale_times to times,
+                    R.string.st_scale_days to R.string.st_scale_days_sub,
+                    R.string.st_scale_extra to R.string.st_scale_extra_sub,
+                    pumpOnly = true,
+                )
+            }
             rows(
                 pump,
                 R.string.st_pump_modes,
@@ -1118,37 +1161,9 @@ object SettingsIndex {
                 R.string.st_pump_mode_sleep to null,
                 pumpOnly = true,
             )
-            pageRow(SettingsRoute.PumpLine, R.string.st_pump_chart, pumpOnly = true)
-            pageRow(SettingsRoute.PumpBands, R.string.st_pump_chart, pumpOnly = true)
-            rows(pump, R.string.st_pump_chart, R.string.st_pump_flow to null, R.string.st_pump_mute to null, pumpOnly = true)
             rows(pump, null, R.string.st_pump_iob to R.string.st_pump_iob_summary, pumpOnly = true)
             rows(pump, null, R.string.st_pump_clock to R.string.st_pump_clock_summary, pumpOnly = true)
-            rows(SettingsRoute.PumpLine, null, R.string.st_pump_line_icons to null, pumpOnly = true)
-            rows(
-                SettingsRoute.PumpLine,
-                R.string.st_pump_line_group,
-                R.string.st_pump_state_holding to null,
-                R.string.st_pump_state_paused to null,
-                R.string.st_pump_state_stopped to null,
-                R.string.st_pump_state_limited to null,
-                R.string.st_pump_state_manual to null,
-                R.string.st_pump_mode_less to null,
-                R.string.st_pump_mode_more to null,
-                R.string.st_pump_mode_sleep to null,
-                pumpOnly = true,
-            )
-            rows(
-                SettingsRoute.PumpBands,
-                R.string.st_pump_bands_group,
-                R.string.st_pump_mode_less to null,
-                R.string.st_pump_mode_more to null,
-                R.string.st_pump_band_paused to null,
-                R.string.st_pump_state_limited to null,
-                R.string.st_pump_state_manual to null,
-                R.string.st_pump_mode_sleep to null,
-                R.string.st_pump_state_holding to null,
-                pumpOnly = true,
-            )
+            link(pump, R.string.st_graph_title, SearchTarget.Page(graph), R.string.st_pump_see_graph)
             link(pump, R.string.st_set_title, SearchTarget.Page(SettingsRoute.InfusionSet), R.string.st_set_overview)
 
             val statusBar = SettingsRoute.StatusBar
@@ -1207,13 +1222,13 @@ object SettingsIndex {
             )
             // the sensor's time left on the graph: its home is here, Graph has the same row (docs/35 §7, docs/38); here
             // its group says where it shows
-            pageRow(
-                SettingsRoute.PlacePage(PlaceSetting.SensorTime),
-                R.string.st_sensorend_on_graph,
-                keywords = R.string.st_places_keywords,
+            link(
+                sensorEnd,
+                R.string.st_left_sensor_title,
+                SearchTarget.Page(SettingsRoute.PartPage(GraphPart.SENSOR)),
+                R.string.st_left_sensor_row,
+                group = R.string.st_sensorend_on_graph,
             )
-            rows(SettingsRoute.PlacePage(PlaceSetting.SensorTime), null, R.string.st_sensor_time_show to null)
-            places(PlaceSetting.SensorTime)
             rows(sensorEnd, R.string.st_sensorend_after, R.string.st_sensorend_again to null)
             // the sensor's end in the calendar (the wearer's phone)
             rows(

@@ -11,7 +11,6 @@ import androidx.core.graphics.ColorUtils
 import app.mauri.sukrara.core.graph.R
 import app.mauri.sukrara.core.model.GlucoseUnit
 import app.mauri.sukrara.core.model.pump.OverrideKind
-import app.mauri.sukrara.core.model.pump.PumpUsual
 import app.mauri.sukrara.graph.stats.Bands
 import app.mauri.sukrara.graph.stats.GlucoseMetrics
 import app.mauri.sukrara.graph.stats.GlucosePoint
@@ -614,9 +613,7 @@ object GlucoseCard {
     ): SlotItem.Pump? {
         // the panel's count: the number, the fill and the point at the values on their way (PumpMotion)
         val p = if (motion == null || card.iob == null) card else card.copy(iob = motion.iob ?: card.iob, rate = motion.rate ?: card.rate)
-        val full =
-            PumpUsual.full(p.usual, st.pumpFullFixed)
-        val face = PumpFace.of(p, st.pumpShape, model.nowS, full, shown, model.words) ?: return null
-        return SlotItem.Pump(face, PumpInks.of(face, p.peak, ground, pal), p)
+        val face = PumpFace.of(p, st.pumpShape, model.nowS, st.pumpScale.tip(p.usual), shown, model.words) ?: return null
+        return SlotItem.Pump(face, PumpInks.of(face, st.pumpScale.peak(p.peak), ground, pal), p)
     }
 }

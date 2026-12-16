@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sukrara — https://github.com/mauriciabad/sukrara
+     Copyright (C) 2026 Maurici Abad
+     SPDX-License-Identifier: GPL-3.0-or-later -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp"
+    android:viewportWidth="960" android:viewportHeight="960">
+    <path android:strokeColor="@android:color/white" android:strokeAlpha="0.31" android:strokeWidth="103.6" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M161.8,480.0 a318.2,318.2 0 1,0 636.4,0 a318.2,318.2 0 1,0 -636.4,0 Z"/>
+    <path android:strokeColor="@android:color/white" android:strokeAlpha="1" android:strokeWidth="103.6" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M480,161.8 A318.2,318.2 0 1,1 262.2,712.0"/>
+    <path android:fillColor="@android:color/white" android:fillAlpha="1" android:pathData="M369.0,480.0 a111.0,111.0 0 1,0 222.0,0 a111.0,111.0 0 1,0 -222.0,0 Z"/>
+</vector>

@@ -228,6 +228,8 @@ internal fun tirName(r: TirRange): String = stringResource(if (r == TirRange.TIG
 data class PumpHere(
     val user: Boolean = false,
     val source: PumpSourceInfo? = null,
+    /** What its shape says now; null = nothing yet. */
+    val shape: ShapeData? = null,
 ) {
     /** They have a pump, whether or not its data comes. */
     val any: Boolean get() = user || source != null
@@ -250,7 +252,7 @@ internal fun pumpNeeds(
 
 /** Why active insulin can't be a metric now: [pumpNeeds], or a pump that doesn't send it. */
 @Composable
-private fun insulinNeeds(
+internal fun insulinNeeds(
     pump: PumpHere,
     openPump: () -> Unit,
 ): Greyed? = pumpNeeds(pump, openPump) ?: greyedUnless(pump.sendsIob, stringResource(R.string.st_pump_not_sent))
@@ -533,7 +535,7 @@ private fun LooksGroup(
                     stringResource(
                         R.string.st_iob_shape_summary,
                         stringResource(
-                            if (c.pump.shape == PumpShapeKind.DROP) R.string.st_pump_shape_drop else R.string.st_pump_shape_cookie,
+                            shapeName(c.pump.shape),
                         ),
                         numberLabeler()(SettingsSpec.RATE_WINDOW, c.pump.windowMin.toDouble()),
                     ),

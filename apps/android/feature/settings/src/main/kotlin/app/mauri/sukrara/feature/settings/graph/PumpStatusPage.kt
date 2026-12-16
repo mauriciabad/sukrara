@@ -21,6 +21,8 @@ import app.mauri.sukrara.feature.settings.PreviewNote
 import app.mauri.sukrara.feature.settings.R
 import app.mauri.sukrara.feature.settings.SettingsPage
 import app.mauri.sukrara.feature.settings.SettingsPreview
+import app.mauri.sukrara.feature.settings.search.Section
+import app.mauri.sukrara.feature.settings.search.SectionIcon
 import app.mauri.sukrara.graph.ExampleCard
 import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.graph.PumpLook
@@ -129,10 +131,10 @@ fun PumpStatusContent(
         SettingsGroup(title = stringResource(R.string.st_see_also)) {
             OrderRow(c, actions.openOrder)
             NavigationRow(
-                stringResource(R.string.st_pump_line),
-                actions.openPumpLine,
+                stringResource(R.string.st_graph_title),
+                actions.openGraph,
                 summary = stringResource(R.string.st_pstatus_line),
-                icon = DsR.drawable.ds_ic_monitoring,
+                leading = { SectionIcon(Section.Graph) },
             )
         }
     }
@@ -144,18 +146,16 @@ private val STATUS_REST = PumpLook.STATUSES - STATUS_FIRST.toSet()
 
 /** "Your MiniMed 780G doesn't send these". */
 @Composable
-private fun notSent(source: PumpSourceInfo?): String =
+internal fun notSent(source: PumpSourceInfo?): String =
     SetCatalog.PUMPS[source?.model]?.let { stringResource(R.string.st_pstatus_others_named, it) }
         ?: stringResource(R.string.st_pstatus_others_pump)
 
+/** [kind]'s name and what it means, in the connected pump's [words]. */
 @Composable
-private fun StatusRow(
+internal fun statusWords(
     kind: OverrideKind,
     words: PumpWords,
-    c: GraphConfig,
-    actions: GraphActions,
-    readOnly: Boolean,
-) {
+): Pair<String, String> {
     val auto = stringResource(words.auto)
     val (title, sub) =
         when (kind) {
@@ -192,8 +192,20 @@ private fun StatusRow(
                 R.string.st_pstatus_sleep to stringResource(R.string.st_pstatus_sleep_sub)
             }
         }
+    return stringResource(title) to sub
+}
+
+@Composable
+private fun StatusRow(
+    kind: OverrideKind,
+    words: PumpWords,
+    c: GraphConfig,
+    actions: GraphActions,
+    readOnly: Boolean,
+) {
+    val (title, sub) = statusWords(kind, words)
     SwitchRow(
-        stringResource(title),
+        title,
         kind in c.pump.statuses,
         { on -> actions.pumpStatus(kind, on) },
         summary = sub,

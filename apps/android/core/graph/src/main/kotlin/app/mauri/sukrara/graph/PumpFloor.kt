@@ -24,7 +24,7 @@ import kotlin.math.roundToInt
 
 /**
  * A stretch of the floor line (docs/50 "The chart"): only what isn't normal, each with its icon. [STOPPED] is also a
- * pause that ran past its set end; [FLOWING] is drawn only when *Insulin flowing* is on (off by default).
+ * pause that ran past its set end; [FLOWING] is never drawn: insulin going in as it should.
  */
 enum class FloorKind(
     val id: String,
@@ -387,7 +387,7 @@ object PumpFloor {
     /**
      * The segments of the window [from]…[end] on a plot [left]…[right] px ([d] px per dp): clipped to the plot, a pause
      * or stop at least 2.5 dp wide, each icon at its start or pushed right past the one before (never past its own
-     * end); a segment cut by the window's start shows its icon there. [flow] = insulin flowing drawn.
+     * end); a segment cut by the window's start shows its icon there.
      */
     fun layout(
         segs: List<FloorSegment>,
@@ -396,7 +396,6 @@ object PumpFloor {
         left: Float,
         right: Float,
         d: Float,
-        flow: Boolean,
     ): List<Drawn> {
         val span = max(1L, end - from).toFloat()
 
@@ -406,7 +405,7 @@ object PumpFloor {
         val out = ArrayList<Drawn>()
         for (s in segs) {
             if (s.end <= from || s.start >= end) continue
-            if (s.kind == FloorKind.FLOWING && !flow) continue
+            if (s.kind == FloorKind.FLOWING) continue
             if (x(s.end) <= left + 0.5f * d) continue
             var a = max(left, x(s.start))
             var b = min(right, x(s.end))
@@ -416,7 +415,7 @@ object PumpFloor {
                 b = min(right, m + 1.25f * d)
             }
             var iconX: Float? = null
-            if (s.kind != FloorKind.FLOWING && (s.icon || s.start < from)) {
+            if (s.icon || s.start < from) {
                 var gx = a - gh * 0.1f
                 if (gx < lastEnd + 1 * d) gx = lastEnd + 1 * d
                 if (gx < b) {

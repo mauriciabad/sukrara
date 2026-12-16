@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sukrara — https://github.com/mauriciabad/sukrara
+     Copyright (C) 2026 Maurici Abad
+     SPDX-License-Identifier: GPL-3.0-or-later -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp"
+    android:viewportWidth="960" android:viewportHeight="960">
+    <path android:strokeColor="@android:color/white" android:strokeAlpha="0.42" android:strokeWidth="50" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M140,760 H820"/>
+    <path android:strokeColor="@android:color/white" android:strokeAlpha="1" android:strokeWidth="110" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M160,760 H400"/>
+    <path android:strokeColor="@android:color/white" android:strokeAlpha="1" android:strokeWidth="110" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M620,760 H800"/>
+    <path android:strokeColor="@android:color/white" android:strokeAlpha="1" android:strokeWidth="80" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M220,300 V520 M340,300 V520"/>
+    <path android:strokeColor="@android:color/white" android:strokeAlpha="1" android:strokeWidth="80" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M710,300 V440 M710,545 V546"/>
+</vector>

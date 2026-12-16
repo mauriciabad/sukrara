@@ -21,6 +21,7 @@ import androidx.compose.ui.test.performScrollTo
 import app.mauri.sukrara.core.data.settings.Setting
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
 import app.mauri.sukrara.graph.GraphConfig
+import app.mauri.sukrara.graph.GraphPart
 import app.mauri.sukrara.graph.GraphPlace
 import app.mauri.sukrara.graph.GraphSettings
 import org.junit.Assert.assertEquals
@@ -58,31 +59,30 @@ class PlacePagesTest {
 
     @Test
     fun `Graph says the app's value and only the places that differ, and opens the page`() {
-        val opened = mutableListOf<PlaceSetting>()
-        val actions = GraphActions(openPlaces = { opened += it })
+        var opened = 0
+        val actions = GraphActions(openTime = { opened++ })
         show { GraphContent(GraphConfig(), actions, {}) }
-        compose.onNodeWithText("12 h").assertExists()
+        compose.onNodeWithText("The last 12 h").assertExists()
         compose.onNodeWithText("Notification").assertDoesNotExist()
         show { GraphContent(GraphConfig(placeHours = mapOf(GraphPlace.NOTIFICATION to 3)), actions, {}) }
         compose.onNodeWithText("12 h · 3 h in the notification").performScrollTo().performClick()
         show { GraphContent(GraphConfig(placeHours = mapOf(GraphPlace.NOTIFICATION to 3, GraphPlace.WIDGETS to 6)), actions, {}) }
         compose.onNode(hasText("12 h in the\u00A0app", substring = true)).performScrollTo().performClick()
-        assertEquals(listOf(PlaceSetting.Hours, PlaceSetting.Hours), opened)
+        assertEquals(2, opened)
     }
 
     @Test
     fun `the sensor time row's switch is the app's, its summary only the places that differ`() {
-        val set = mutableListOf<Boolean>()
-        val opened = mutableListOf<PlaceSetting>()
+        val opened = mutableListOf<GraphPart>()
         show {
             GraphContent(
                 GraphConfig(sensorPlace = mapOf(GraphPlace.NOTIFICATION to false, GraphPlace.WIDGETS to false)),
-                GraphActions(sensorTime = { set += it }, openPlaces = { opened += it }),
+                GraphActions(openPart = { opened += it }),
                 {},
             )
         }
-        compose.onNodeWithText("Off in the notification and on\u00A0widgets").performScrollTo().performClick()
-        assertEquals(listOf(PlaceSetting.SensorTime), opened)
+        compose.onNode(hasText("Until it ends\nOff in the notification and on widgets", substring = true)).performScrollTo().performClick()
+        assertEquals(listOf(GraphPart.SENSOR), opened)
     }
 
     @Test
@@ -131,17 +131,20 @@ class PlacePagesTest {
 
     @Test
     fun `a place's sensor time is Same as the app, On or Off`() {
-        val chosen = mutableListOf<Pair<GraphPlace, Boolean?>>()
+        val chosen = mutableListOf<Triple<GraphPart, GraphPlace, Boolean?>>()
         val app = mutableListOf<Boolean>()
         val c = GraphConfig(appSensorTime = false, sensorPlace = mapOf(GraphPlace.WIDGETS to true))
-        show { SensorTimeContent(c, GraphActions(sensorTime = { app += it }, sensorPlace = { p, on -> chosen += p to on }), {}) }
-        compose.onNodeWithText("Show the sensor time left").performClick()
-        compose.onNodeWithText("Widgets").performClick()
-        compose.onNodeWithText("Sensor time left on widgets").assertExists()
-        choice("Same as the app (Off)").performClick()
-        compose.onNodeWithText("Notification").performClick()
+        val actions = GraphActions(part = { _, on -> app += on }, partPlace = { k, p, on -> chosen += Triple(k, p, on) })
+        show { PartContent(GraphPart.SENSOR, c, actions, {}) }
+        compose.onNodeWithText("Show it beside the graph").performScrollTo().performClick()
+        compose.onNodeWithText("Widgets").performScrollTo().performClick()
+        choice("Same as the app (off)").performClick()
+        compose.onNodeWithText("Notification").performScrollTo().performClick()
         choice("On").performClick()
         assertEquals(listOf(true), app)
-        assertEquals(listOf(GraphPlace.WIDGETS to null, GraphPlace.NOTIFICATION to true), chosen)
+        assertEquals(
+            listOf(Triple(GraphPart.SENSOR, GraphPlace.WIDGETS, null), Triple(GraphPart.SENSOR, GraphPlace.NOTIFICATION, true)),
+            chosen,
+        )
     }
 }

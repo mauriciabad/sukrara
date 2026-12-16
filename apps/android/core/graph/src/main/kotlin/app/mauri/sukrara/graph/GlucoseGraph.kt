@@ -185,10 +185,12 @@ object GlucoseGraph {
         // labels only up to LABELS_MAX_S (zoomed far out they'd be crowds); points and mute lines follow the settings
         // (a pump user's mute lines are off by her settings: the pump defaults take them off, PumpLook.defaults)
         val show = if (st.windowS > LABELS_MAX_S) st.marks.withoutLabels() else st.marks
-        // the pump's band under the plot, where the plot keeps PumpArea.MIN_PLOT_DP beside it (decided from the size)
+        // the pump's strip under the plot (the active insulin graph, the status line, what her settings show of them), where
+        // the plot keeps PumpArea.MIN_PLOT_DP beside it (decided from the size)
         val pumpChart = input.pump?.chart
-        val band = pumpChart != null && PumpArea.fits(area.height(), d, t)
-        val strip = if (band) PumpArea.STRIP_DP * d else 0f
+        val under = PumpArea.Strip(area = st.pumpArea, line = st.pumpLine.isNotEmpty())
+        val band = pumpChart != null && under.any && PumpArea.fits(area.height(), d, t, under)
+        val strip = if (band) under.dp * d else 0f
         // the pump's own entries among the treatments (an unconfirmed bolus, an announced meal: PumpMarks), each with
         // its look; never a mute line (they quiet no alert)
         val (rowMarks, looks) = pumpChart?.let { PumpMarks.marks(input.treatments, it.entries) } ?: (input.treatments to emptyMap())
@@ -210,14 +212,14 @@ object GlucoseGraph {
         // card with badges keeps its marker lane, so the stack's room comes from the chart's size alone
         // the pump's alarms with an icon in the window: the treatment row is there for them too
         val alarms = pumpChart?.alarms.orEmpty().filter { it.t in from..end }
-        val partItems = if (labels) input.pump?.let { PumpBadges.items(it.parts, input.words, st.pumpBadges) }.orEmpty() else emptyList()
+        val partItems = if (labels) input.pump?.let { PumpBadges.items(it.parts, input.words, st) }.orEmpty() else emptyList()
         val lane =
             shown.any { show.has(it.k, MarkShow.POINT) || (show.has(it.k, MarkShow.LINE) && muteUntil?.invoke(it) != null) } ||
                 partItems.isNotEmpty() ||
                 alarms.isNotEmpty()
         val dent =
             if (input.pump != null && labels) {
-                PumpDent.of(partItems, area.left, area.bottom, 0f, band, sensor?.label, d, textScale(fontScale))
+                PumpDent.of(partItems, area.left, area.bottom, 0f, under.takeIf { band }, sensor?.label, d, textScale(fontScale))
             } else {
                 null
             }
@@ -343,7 +345,9 @@ object GlucoseGraph {
         val sideW = if (st.side && !tir.empty) min((right - left) * 0.26f, 130 * d) else 0f
         // a pump card's mode bands (docs/54 G4): on the range areas, the grid, and the marks over them
         val modeBands =
-            pumpChart?.let { PumpBands.layout(PumpBands.resolve(it.states, st.pumpBands), from, end, left, right, d) }.orEmpty()
+            pumpChart
+                ?.let { PumpBands.layout(PumpBands.resolve(it.states, st.pumpBands intersect st.pumpLine), from, end, left, right, d) }
+                .orEmpty()
         val rangeRows = rangeRows(b, pal, ::y)
         PumpBands.fillRows(cv, rangeRows, modeBands, left, right, pal.dark)
         if (modeBands.isNotEmpty()) rec.add("chart.pump.bands", info = modeBands.joinToString(" ") { it.kind.id }, exact = true)
@@ -372,7 +376,7 @@ object GlucoseGraph {
             left,
             right,
             top,
-            plotBottom + if (band) (PumpArea.GAP_DP + PumpArea.AREA_DP) * d else 0f,
+            plotBottom + if (band) under.shadeDp * d else 0f,
             sideW,
             area.bottom - 2 * d - lane1,
             d,
@@ -407,7 +411,7 @@ object GlucoseGraph {
             rangeRows,
             left,
             top,
-            plotBottom + if (band) (PumpArea.GAP_DP + PumpArea.AREA_DP) * d else 0f,
+            plotBottom + if (band) under.shadeDp * d else 0f,
             pal,
             d,
         )
@@ -472,8 +476,8 @@ object GlucoseGraph {
                 PumpRgb.of(input.ground),
                 d,
                 t,
-                st.pumpFlow,
-                st.pumpIcons,
+                under,
+                st.pumpLine,
                 input.words,
                 rec,
                 dent?.bandX,

@@ -76,7 +76,7 @@ object SettingsSpec {
     val PLACE_HOURS = NumberSpec("placeHours", "h", 1.0, 48.0, 1.0, 1.0, 1.0, 0, listOf(3.0, 6.0, 12.0, 24.0), 0.0, mapOf(0.0 to "same_as_app"), true, 0)
     val METRIC_WINDOW = NumberSpec("metricWindow", "d", 86400.0, 7776000.0, 86400.0, 86400.0, 86400.0, 0, listOf(43200.0, 86400.0, 259200.0, 604800.0, 1209600.0, 2592000.0), 86400.0, mapOf(), true, 0)
     val GMI_WINDOW = NumberSpec("gmiWindow", "d", 604800.0, 7776000.0, 86400.0, 86400.0, 86400.0, 0, listOf(604800.0, 1209600.0, 2592000.0), 1209600.0, mapOf(), true, 0)
-    val LINE = NumberSpec("line", "mg/dL", 40.0, 400.0, 1.0, 5.0, 1.0, 0, listOf(), 100.0, mapOf(), true, 6, NumberSpec("line", "mmol/L", 2.2, 22.2, 0.1, 0.5, 1.0, 1, listOf(), 5.5, mapOf(), true, 0))
+    val LINE = NumberSpec("line", "mg/dL", 40.0, 400.0, 1.0, 5.0, 1.0, 0, listOf(100.0, 120.0, 140.0), 100.0, mapOf(), true, 6, NumberSpec("line", "mmol/L", 2.2, 22.2, 0.1, 0.5, 1.0, 1, listOf(5.5, 6.5, 7.8), 5.5, mapOf(), true, 0))
     val GRID_HOURS = NumberSpec("gridHours", "h", 0.0, 12.0, 1.0, 1.0, 1.0, 0, listOf(0.0, 1.0, 2.0, 3.0, 4.0, 6.0, 12.0), 1.0, mapOf(0.0 to "off"), false, 0)
     val COUNTDOWN_HOURS = NumberSpec("countdownHours", "h", 1.0, 24.0, 1.0, 1.0, 1.0, 0, listOf(2.0, 4.0, 8.0, 12.0, 24.0), 8.0, mapOf(), true, 0)
     val REMINDER_DAYS = NumberSpec("reminderDays", "d", 1.0, 14.0, 1.0, 1.0, 1.0, 0, listOf(1.0, 2.0, 3.0, 7.0), 1.0, mapOf(0.0 to "end_day"), true, 0)
@@ -118,7 +118,6 @@ object SettingsSpec {
     val NOSTR_INTERVAL = NumberSpec("nostrInterval", "min", 1.0, 240.0, 1.0, 5.0, 1.0, 0, listOf(0.0, 5.0, 15.0, 30.0, 60.0), 0.0, mapOf(0.0 to "every_reading"), true, 0)
     val RATE_WINDOW = NumberSpec("rateWindow", "min", 15.0, 60.0, 15.0, 15.0, 1.0, 0, listOf(15.0, 30.0, 60.0), 30.0, mapOf(), false, 0)
     val SET_DAYS = NumberSpec("setDays", "d", 1.0, 30.0, 1.0, 1.0, 1.0, 0, listOf(2.0, 3.0, 4.0, 7.0), 3.0, mapOf(), true, 0)
-    val RATE_FIXED = NumberSpec("rateFixed", "u/h", 0.05, 30.0, 0.05, 0.05, 1.0, 2, listOf(), 2.0, mapOf(), true, 0)
     val RAPID_HOURS = NumberSpec("rapidHours", "h", 1.0, 8.0, 0.5, 0.5, 1.0, 1, listOf(2.0, 3.0, 4.0, 5.0), 4.0, mapOf(), true, 0)
     val CARBS_HOURS = NumberSpec("carbsHours", "h", 0.5, 8.0, 0.5, 0.5, 1.0, 1, listOf(1.0, 2.0, 3.0, 4.0), 3.0, mapOf(), true, 0)
     val COLOUR_TIMES = NumberSpec("colourTimes", "×", 0.0, 10.0, 0.1, 0.1, 1.0, 1, listOf(1.5, 2.0, 2.5, 3.0), 2.5, mapOf(), true, 0)
@@ -127,10 +126,10 @@ object SettingsSpec {
     val COLOUR_EXTRA = NumberSpec("colourExtra", "u", 0.0, 50.0, 0.5, 0.5, 1.0, 1, listOf(0.0, 2.0, 5.0), 0.0, mapOf(), true, 0)
     val TIP_EXTRA = NumberSpec("tipExtra", "u/h", 0.0, 30.0, 0.05, 0.05, 1.0, 2, listOf(0.0, 0.5, 1.0), 0.0, mapOf(), true, 0)
 
-    val NUMBERS: Map<String, NumberSpec> = mapOf("bandVeryLow" to BAND_VERY_LOW, "bandLow" to BAND_LOW, "bandTight" to BAND_TIGHT, "bandHigh" to BAND_HIGH, "bandVeryHigh" to BAND_VERY_HIGH, "bandExtremelyHigh" to BAND_EXTREMELY_HIGH, "graphHours" to GRAPH_HOURS, "placeHours" to PLACE_HOURS, "metricWindow" to METRIC_WINDOW, "gmiWindow" to GMI_WINDOW, "line" to LINE, "gridHours" to GRID_HOURS, "countdownHours" to COUNTDOWN_HOURS, "reminderDays" to REMINDER_DAYS, "reminderHours" to REMINDER_HOURS, "endedRepeatHours" to ENDED_REPEAT_HOURS, "wear" to WEAR, "wearLibre" to WEAR_LIBRE, "thresholdVeryLow" to THRESHOLD_VERY_LOW, "thresholdLow" to THRESHOLD_LOW, "thresholdHigh" to THRESHOLD_HIGH, "thresholdVeryHigh" to THRESHOLD_VERY_HIGH, "thresholdExtremelyHigh" to THRESHOLD_EXTREMELY_HIGH, "thresholdRate" to THRESHOLD_RATE, "penPrimeBelow" to PEN_PRIME_BELOW, "penCluster" to PEN_CLUSTER, "penPrimeBefore" to PEN_PRIME_BEFORE, "penPending" to PEN_PENDING, "penMatch" to PEN_MATCH, "penMatchUnits" to PEN_MATCH_UNITS, "penMatchShare" to PEN_MATCH_SHARE, "penOffer" to PEN_OFFER, "lockTreatmentTime" to LOCK_TREATMENT_TIME, "thresholdNoData" to THRESHOLD_NO_DATA, "alertRepeat" to ALERT_REPEAT, "muteInsulin" to MUTE_INSULIN, "muteFalling" to MUTE_FALLING, "muteRising" to MUTE_RISING, "muteCarbs" to MUTE_CARBS, "actionMute" to ACTION_MUTE, "actionRelax" to ACTION_RELAX, "backMgdl" to BACK_MGDL, "backMin" to BACK_MIN, "persistLow" to PERSIST_LOW, "persistHigh" to PERSIST_HIGH, "persistMargin" to PERSIST_MARGIN, "escalateMin" to ESCALATE_MIN, "muteAll" to MUTE_ALL, "libreViewInterval" to LIBRE_VIEW_INTERVAL, "nostrInterval" to NOSTR_INTERVAL, "rateWindow" to RATE_WINDOW, "setDays" to SET_DAYS, "rateFixed" to RATE_FIXED, "rapidHours" to RAPID_HOURS, "carbsHours" to CARBS_HOURS, "colourTimes" to COLOUR_TIMES, "tipTimes" to TIP_TIMES, "scaleDays" to SCALE_DAYS, "colourExtra" to COLOUR_EXTRA, "tipExtra" to TIP_EXTRA)
+    val NUMBERS: Map<String, NumberSpec> = mapOf("bandVeryLow" to BAND_VERY_LOW, "bandLow" to BAND_LOW, "bandTight" to BAND_TIGHT, "bandHigh" to BAND_HIGH, "bandVeryHigh" to BAND_VERY_HIGH, "bandExtremelyHigh" to BAND_EXTREMELY_HIGH, "graphHours" to GRAPH_HOURS, "placeHours" to PLACE_HOURS, "metricWindow" to METRIC_WINDOW, "gmiWindow" to GMI_WINDOW, "line" to LINE, "gridHours" to GRID_HOURS, "countdownHours" to COUNTDOWN_HOURS, "reminderDays" to REMINDER_DAYS, "reminderHours" to REMINDER_HOURS, "endedRepeatHours" to ENDED_REPEAT_HOURS, "wear" to WEAR, "wearLibre" to WEAR_LIBRE, "thresholdVeryLow" to THRESHOLD_VERY_LOW, "thresholdLow" to THRESHOLD_LOW, "thresholdHigh" to THRESHOLD_HIGH, "thresholdVeryHigh" to THRESHOLD_VERY_HIGH, "thresholdExtremelyHigh" to THRESHOLD_EXTREMELY_HIGH, "thresholdRate" to THRESHOLD_RATE, "penPrimeBelow" to PEN_PRIME_BELOW, "penCluster" to PEN_CLUSTER, "penPrimeBefore" to PEN_PRIME_BEFORE, "penPending" to PEN_PENDING, "penMatch" to PEN_MATCH, "penMatchUnits" to PEN_MATCH_UNITS, "penMatchShare" to PEN_MATCH_SHARE, "penOffer" to PEN_OFFER, "lockTreatmentTime" to LOCK_TREATMENT_TIME, "thresholdNoData" to THRESHOLD_NO_DATA, "alertRepeat" to ALERT_REPEAT, "muteInsulin" to MUTE_INSULIN, "muteFalling" to MUTE_FALLING, "muteRising" to MUTE_RISING, "muteCarbs" to MUTE_CARBS, "actionMute" to ACTION_MUTE, "actionRelax" to ACTION_RELAX, "backMgdl" to BACK_MGDL, "backMin" to BACK_MIN, "persistLow" to PERSIST_LOW, "persistHigh" to PERSIST_HIGH, "persistMargin" to PERSIST_MARGIN, "escalateMin" to ESCALATE_MIN, "muteAll" to MUTE_ALL, "libreViewInterval" to LIBRE_VIEW_INTERVAL, "nostrInterval" to NOSTR_INTERVAL, "rateWindow" to RATE_WINDOW, "setDays" to SET_DAYS, "rapidHours" to RAPID_HOURS, "carbsHours" to CARBS_HOURS, "colourTimes" to COLOUR_TIMES, "tipTimes" to TIP_TIMES, "scaleDays" to SCALE_DAYS, "colourExtra" to COLOUR_EXTRA, "tipExtra" to TIP_EXTRA)
 
     /** Option lists both platforms offer, in order (schema "options"). */
-    val OPTIONS: Map<String, List<String>> = mapOf("alertKind" to listOf("very_low", "low", "high", "very_high", "extremely_high", "falling_fast", "rising_fast", "no_data"), "exportPeriod" to listOf("sensor", "7", "14", "30", "all"), "reportPeriod" to listOf("1", "7", "14", "30", "90"), "slotKind" to listOf("IOB", "TIR", "GMI", "AVERAGE", "CV"), "tirRange" to listOf("IN_RANGE", "TIGHT"), "metricsCount" to listOf("0", "1", "2", "3"), "metricsFit" to listOf("fewer", "smaller"), "metricsSide" to listOf("right", "left"), "temporaryPlace" to listOf("after", "before"), "pumpMetric" to listOf("paused", "limited", "manual", "less", "bolus", "extended", "more", "sleep"), "trendSame" to listOf("auto", "on", "off"), "soundPack" to listOf("arcade", "kart", "quest", "soft", "system", "none"), "settingsFrom" to listOf("wearer", "custom"), "unit" to listOf("mgdl", "mmol"), "placeOverride" to listOf("same", "on", "off"), "arrowStyle" to listOf("pump", "turning", "stacked", "stepped"), "trend" to listOf("pump", "quick", "balanced", "smooth", "sensor"), "markKind" to listOf("rapid", "long", "carbs", "note"), "markPart" to listOf("point", "line", "amount", "time"), "markParts.rapid" to listOf("point", "line", "amount", "time"), "markParts.long" to listOf("point", "amount", "time"), "markParts.carbs" to listOf("point", "line", "amount", "time"), "markParts.note" to listOf("point"), "markDefault.rapid" to listOf("point", "line", "amount", "time"), "markDefault.long" to listOf("point", "amount", "time"), "markDefault.carbs" to listOf("point"), "markDefault.note" to listOf("point"), "pumpShape" to listOf("drop", "cookie"), "pumpFull" to listOf("usual", "fixed"), "pumpBadges" to listOf("both", "units", "time", "timeFirst"), "alertRinger" to listOf("pump", "app", "sukrara"), "pumpIcon" to listOf("holding", "paused", "stopped", "limited", "manual", "less", "more", "sleep"), "pumpBand" to listOf("less", "more", "paused", "limited", "manual", "sleep", "holding"), "pumpMode" to listOf("less", "more", "sleep"))
+    val OPTIONS: Map<String, List<String>> = mapOf("alertKind" to listOf("very_low", "low", "high", "very_high", "extremely_high", "falling_fast", "rising_fast", "no_data"), "exportPeriod" to listOf("sensor", "7", "14", "30", "all"), "reportPeriod" to listOf("1", "7", "14", "30", "90"), "slotKind" to listOf("IOB", "TIR", "GMI", "AVERAGE", "CV"), "tirRange" to listOf("IN_RANGE", "TIGHT"), "metricsCount" to listOf("0", "1", "2", "3"), "metricsFit" to listOf("fewer", "smaller"), "metricsSide" to listOf("right", "left"), "temporaryPlace" to listOf("after", "before"), "pumpMetric" to listOf("paused", "limited", "manual", "less", "bolus", "extended", "more", "sleep"), "trendSame" to listOf("auto", "on", "off"), "soundPack" to listOf("arcade", "kart", "quest", "soft", "system", "none"), "settingsFrom" to listOf("wearer", "custom"), "unit" to listOf("mgdl", "mmol"), "placeOverride" to listOf("same", "on", "off"), "arrowStyle" to listOf("pump", "turning", "stacked", "stepped"), "trend" to listOf("pump", "quick", "balanced", "smooth", "sensor"), "markKind" to listOf("rapid", "long", "carbs", "note"), "markPart" to listOf("point", "line", "amount", "time"), "markParts.rapid" to listOf("point", "line", "amount", "time"), "markParts.long" to listOf("point", "amount", "time"), "markParts.carbs" to listOf("point", "line", "amount", "time"), "markParts.note" to listOf("point"), "markDefault.rapid" to listOf("point", "line", "amount", "time"), "markDefault.long" to listOf("point", "amount", "time"), "markDefault.carbs" to listOf("point"), "markDefault.note" to listOf("point"), "pumpShape" to listOf("drop", "cookie"), "pumpBadges" to listOf("both", "timeFirst", "units", "time"), "alertRinger" to listOf("pump", "app", "sukrara"), "pumpLine" to listOf("paused", "limited", "manual", "less", "more", "sleep", "holding"), "pumpBand" to listOf("less", "more", "paused", "limited", "manual", "sleep", "holding"), "pumpMode" to listOf("less", "more", "sleep"))
 
     val SETTINGS: List<SettingInfo> = listOf(
         SettingInfo("glucose.trend", "enum", null, true, "graph.trend", "graph:trend", "defaults:trend", null, null, null, listOf()),
@@ -164,6 +163,12 @@ object SettingsSpec {
         SettingInfo("graph.lastCarbsHours", "number", "carbsHours", true, "graph.lastCarbsHours", "graph:lastCarbsHours", "defaults:lastCarbsHours", null, null, null, listOf()),
         SettingInfo("graph.sensorTime", "bool", null, false, null, "graph:sensorTime", "defaults:sensorTime", null, null, null, listOf()),
         SettingInfo("graph.sensorTime.place", "enum", null, false, null, "graph:placeSensorTimeNotification,placeSensorTimeWidgets", "defaults:placeSensorTimeWidget", null, null, null, listOf()),
+        SettingInfo("graph.setTime", "bool", null, false, null, "graph:setTime", "defaults:setTime", null, null, null, listOf()),
+        SettingInfo("graph.setTime.place", "enum", null, false, null, "graph:placeSetTimeNotification,placeSetTimeWidgets", "defaults:placeSetTimeWidget", null, null, null, listOf()),
+        SettingInfo("graph.reservoir", "bool", null, false, null, "graph:reservoir", "defaults:reservoir", null, null, null, listOf()),
+        SettingInfo("graph.reservoir.place", "enum", null, false, null, "graph:placeReservoirNotification,placeReservoirWidgets", "defaults:placeReservoirWidget", null, null, null, listOf()),
+        SettingInfo("graph.battery", "bool", null, false, null, "graph:battery", "defaults:battery", null, null, null, listOf()),
+        SettingInfo("graph.battery.place", "enum", null, false, null, "graph:placeBatteryNotification,placeBatteryWidgets", "defaults:placeBatteryWidget", null, null, null, listOf()),
         SettingInfo("sensor.countdownHours", "number", "countdownHours", true, "graph.countdownHours", "sensor:countdownHours", "defaults:countdownHours", null, null, null, listOf()),
         SettingInfo("follower.settingsFrom", "enum", null, false, null, "sharing:settingsFrom", "defaults:settingsFrom", null, null, null, listOf()),
         SettingInfo("alerts.on", "bool", null, false, null, "alerts:alerts", "defaults:alerts", "on", null, null, listOf()),
@@ -301,18 +306,14 @@ object SettingsSpec {
         SettingInfo("pump.shape", "enum", null, false, null, "graph:pumpShape", "defaults:pumpShape", null, null, null, listOf()),
         SettingInfo("pump.rateCorrections", "bool", null, true, "graph.pumpCorrections", "graph:pumpCorrections", "defaults:pumpCorrections", null, null, null, listOf()),
         SettingInfo("pump.rateWindow", "number", "rateWindow", true, "graph.pumpWindow", "graph:pumpWindow", "defaults:pumpWindow", null, null, null, listOf()),
-        SettingInfo("pump.rateFull", "enum", null, true, "graph.pumpFull", "graph:pumpFull", "defaults:pumpFull", null, null, null, listOf()),
-        SettingInfo("pump.rateFixed", "number", "rateFixed", true, "graph.pumpFixed", "graph:pumpFixed", "defaults:pumpFixed", null, null, null, listOf()),
-        SettingInfo("pump.badgeFormat", "enum", null, true, "graph.pumpBadges", "graph:pumpBadges", "defaults:pumpBadges", null, null, null, listOf()),
         SettingInfo("pump.modeNames", "string", null, true, "graph.pumpModeNames", "graph:pumpModeNames", "defaults:pumpModeNames", null, null, null, listOf()),
-        SettingInfo("pump.lineIcons", "bool", null, true, "graph.pumpIcons", "graph:pumpIcons", "defaults:pumpIcons", null, null, null, listOf()),
-        SettingInfo("pump.lineIconKinds", "set", null, true, "graph.pumpIconKinds", "graph:pumpIconKinds", "defaults:pumpIconKinds", null, null, null, listOf()),
         SettingInfo("pump.bands", "set", null, true, "graph.pumpBands", "graph:pumpBands", "defaults:pumpBands", null, null, null, listOf()),
-        SettingInfo("pump.flow", "bool", null, true, "graph.pumpFlow", "graph:pumpFlow", "defaults:pumpFlow", null, null, null, listOf()),
         SettingInfo("pump.sets", "group", null, false, null, "graph:pumpSets", "defaults:pumpSets", null, null, null, listOf()),
         SettingInfo("pump.setReminders", "group", null, false, null, "graph:pumpSetReminders", "", null, "android", "The wearer's phone reminds its wearer, as the sensor's reminders (sensor.reminders); the Mac logs a change and shows the set's days", listOf()),
         SettingInfo("graph.iob", "bool", null, true, "graph.iob", "graph:iob", "defaults:iob", null, null, null, listOf()),
+        SettingInfo("graph.iob.place", "enum", null, false, null, "graph:placeIobWidgets", "defaults:placeIobWidget", null, null, null, listOf()),
         SettingInfo("pump.line", "bool", null, true, "graph.pumpLine", "graph:pumpLine", "defaults:pumpLine", null, null, null, listOf()),
+        SettingInfo("pump.line.place", "enum", null, false, null, "graph:placePumpLineWidgets", "defaults:placePumpLineWidget", null, null, null, listOf()),
         SettingInfo("pump.lineKinds", "set", null, true, "graph.pumpLineKinds", "graph:pumpLineKinds", "defaults:pumpLineKinds", null, null, null, listOf()),
         SettingInfo("pump.reservoirFormat", "enum", null, true, "graph.reservoirFormat", "graph:reservoirFormat", "defaults:reservoirFormat", null, null, null, listOf()),
         SettingInfo("pump.batteryFormat", "enum", null, true, "graph.batteryFormat", "graph:batteryFormat", "defaults:batteryFormat", null, null, null, listOf()),
@@ -382,6 +383,15 @@ object SettingsSpec {
         const val SENSOR_TIME = "sensorTime"
         const val PLACE_SENSOR_TIME_NOTIFICATION = "placeSensorTimeNotification"
         const val PLACE_SENSOR_TIME_WIDGETS = "placeSensorTimeWidgets"
+        const val SET_TIME = "setTime"
+        const val PLACE_SET_TIME_NOTIFICATION = "placeSetTimeNotification"
+        const val PLACE_SET_TIME_WIDGETS = "placeSetTimeWidgets"
+        const val RESERVOIR = "reservoir"
+        const val PLACE_RESERVOIR_NOTIFICATION = "placeReservoirNotification"
+        const val PLACE_RESERVOIR_WIDGETS = "placeReservoirWidgets"
+        const val BATTERY = "battery"
+        const val PLACE_BATTERY_NOTIFICATION = "placeBatteryNotification"
+        const val PLACE_BATTERY_WIDGETS = "placeBatteryWidgets"
         const val COUNTDOWN_HOURS = "countdownHours"
         const val SETTINGS_FROM = "settingsFrom"
         const val ALERTS = "alerts"
@@ -467,18 +477,14 @@ object SettingsSpec {
         const val PUMP_SHAPE = "pumpShape"
         const val PUMP_CORRECTIONS = "pumpCorrections"
         const val PUMP_WINDOW = "pumpWindow"
-        const val PUMP_FULL = "pumpFull"
-        const val PUMP_FIXED = "pumpFixed"
-        const val PUMP_BADGES = "pumpBadges"
         const val PUMP_MODE_NAMES = "pumpModeNames"
-        const val PUMP_ICONS = "pumpIcons"
-        const val PUMP_ICON_KINDS = "pumpIconKinds"
         const val PUMP_BANDS = "pumpBands"
-        const val PUMP_FLOW = "pumpFlow"
         const val PUMP_SETS = "pumpSets"
         const val PUMP_SET_REMINDERS = "pumpSetReminders"
         const val IOB = "iob"
+        const val PLACE_IOB_WIDGETS = "placeIobWidgets"
         const val PUMP_LINE = "pumpLine"
+        const val PLACE_PUMP_LINE_WIDGETS = "placePumpLineWidgets"
         const val PUMP_LINE_KINDS = "pumpLineKinds"
         const val RESERVOIR_FORMAT = "reservoirFormat"
         const val BATTERY_FORMAT = "batteryFormat"

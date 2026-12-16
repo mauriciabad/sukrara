@@ -43,10 +43,11 @@ import app.mauri.sukrara.feature.settings.SchemaPrefs
 import app.mauri.sukrara.feature.settings.SeeAlso
 import app.mauri.sukrara.feature.settings.SeeAlsoLink
 import app.mauri.sukrara.feature.settings.SettingsPage
-import app.mauri.sukrara.feature.settings.graph.SensorTimeRow
+import app.mauri.sukrara.feature.settings.graph.PartRow
 import app.mauri.sukrara.feature.settings.search.Section
 import app.mauri.sukrara.graph.ClockText
-import app.mauri.sukrara.graph.GraphPlace
+import app.mauri.sukrara.graph.GraphPart
+import app.mauri.sukrara.graph.PartShow
 import app.mauri.sukrara.graph.GraphSettings
 import app.mauri.sukrara.settings.SettingsSpec
 import kotlinx.coroutines.flow.Flow
@@ -66,15 +67,14 @@ import app.mauri.sukrara.core.designsystem.R as DsR
 
 /**
  * Everything Settings › Sensor end shows. [sensor] = the wearer's sensor as the hub knows it; [config]'s night is THE
- * night (the night alerts' window, docs/35 §7); [sensorTime] = whether a card shows the sensor's time left
- * (`graph.sensorTime`, the app's) and [sensorPlace] the places with their own (the same row as Graph's, docs/38).
+ * night (the night alerts' window, docs/35 §7); [sensorTime] = whether the sensor's time left shows
+ * beside the graph, in the app and in each place (the same row as Graph's, docs/38).
  */
 data class SensorEndPrefs(
     val config: SensorEndConfig,
     val countdownHours: Int,
     val sensor: SensorState,
-    val sensorTime: Boolean = true,
-    val sensorPlace: Map<GraphPlace, Boolean> = emptyMap(),
+    val sensorTime: PartShow = PartShow(),
 )
 
 class SensorEndViewModel(
@@ -82,8 +82,8 @@ class SensorEndViewModel(
     sensor: Flow<SensorState>,
     private val alerts: AlertSettingsStore,
 ) : ViewModel() {
-    private val sensorTime: Flow<Pair<Boolean, Map<GraphPlace, Boolean>>> =
-        GraphSettings.config(settings).map { it.appSensorTime to it.sensorPlace }.distinctUntilChanged()
+    private val sensorTime: Flow<PartShow> =
+        GraphSettings.config(settings).map { it.part(GraphPart.SENSOR) }.distinctUntilChanged()
 
     val prefs: StateFlow<SensorEndPrefs?> =
         combine(
@@ -93,7 +93,7 @@ class SensorEndViewModel(
             sensor,
             sensorTime,
         ) { c, night, h, s, time ->
-            SensorEndPrefs(c.withNight(night.first, night.second), h.toInt(), s, time.first, time.second)
+            SensorEndPrefs(c.withNight(night.first, night.second), h.toInt(), s, time)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /** THE night's start or end (the night alerts' `night.from` / `to`): one time range, edited here and in Night alerts. */
@@ -299,7 +299,7 @@ fun SensorEndContent(
         // the sensor's time left on the graph: its home is here, Graph shows the same row; here its group says where it
         // shows (on Graph the page does)
         SettingsGroup(title = stringResource(R.string.st_sensorend_on_graph)) {
-            SensorTimeRow(prefs.sensorTime, prefs.sensorPlace, actions.setSensorTime, actions.openSensorPlaces)
+            PartRow(GraphPart.SENSOR, prefs.sensorTime, actions.setSensorTime, actions.openSensorPlaces, onItsPage = true)
         }
         SettingsGroup(title = stringResource(R.string.st_sensorend_after)) {
             ValueRow(

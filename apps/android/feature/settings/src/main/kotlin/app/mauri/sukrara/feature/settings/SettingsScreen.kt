@@ -46,10 +46,15 @@ import app.mauri.sukrara.feature.settings.graph.MetricSlot
 import app.mauri.sukrara.feature.settings.graph.MetricsContent
 import app.mauri.sukrara.feature.settings.graph.MetricsOrderContent
 import app.mauri.sukrara.feature.settings.graph.MetricsShownContent
-import app.mauri.sukrara.feature.settings.graph.PlaceSetting
+import app.mauri.sukrara.feature.settings.graph.InsulinShapeContent
+import app.mauri.sukrara.feature.settings.graph.PartContent
+import app.mauri.sukrara.feature.settings.graph.ScaleContent
+import app.mauri.sukrara.feature.settings.graph.ShapeData
 import app.mauri.sukrara.feature.settings.graph.PumpHere
 import app.mauri.sukrara.feature.settings.graph.PumpStatusContent
-import app.mauri.sukrara.feature.settings.graph.SensorTimeContent
+import app.mauri.sukrara.graph.GraphPart
+import app.mauri.sukrara.graph.PumpCard
+import kotlinx.coroutines.flow.filterNotNull
 import app.mauri.sukrara.feature.settings.graph.TimeShownContent
 import app.mauri.sukrara.feature.settings.graph.TirRingsContent
 import app.mauri.sukrara.feature.settings.lock.LockScreenContent
@@ -141,11 +146,19 @@ sealed interface SettingsRoute {
     /** Settings › Import and export: Export data, Import history, the settings file (docs/35 §7). */
     data object ImportExport : SettingsRoute
 
-    /** Settings › Graph › Treatments on the graph. */
+    /** Settings › Graph › Treatments: what each kind shows under the graph. */
     data object GraphMarks : SettingsRoute
 
-    /** A setting's page with its places (docs/38): Graph › Time shown, Sensor end › Sensor time left (also from Graph). */
-    data class PlacePage(val setting: PlaceSetting) : SettingsRoute
+    /** Settings › Graph › Time shown: the app's and its places' (docs/38). */
+    data object TimeShown : SettingsRoute
+
+    /** Settings › Graph › a part with its own switch: under the graph, or its time left beside it (Sensor end links the sensor's). */
+    data class PartPage(val part: GraphPart) : SettingsRoute
+
+    /** Active insulin shape (from a metric that shows it, and from Insulin pump), and its Scale. */
+    data object InsulinShape : SettingsRoute
+
+    data object ShapeScale : SettingsRoute
 
     data object LockScreen : SettingsRoute
 
@@ -158,14 +171,8 @@ sealed interface SettingsRoute {
     /** Settings › Insulin pens › one pen. */
     data class Pen(val serial: String) : SettingsRoute
 
-    /** Settings › Insulin pump (docs/50 "Settings"): the shape, the rate, the badges, mode names, the chart. */
+    /** Settings › Insulin pump (docs/50 "Settings"): where its data comes from, the shape, mode names. */
     data object Pump : SettingsRoute
-
-    /** Settings › Insulin pump › States on the line: the floor line's icons. */
-    data object PumpLine : SettingsRoute
-
-    /** Settings › Insulin pump › Bands: the chart's band per state. */
-    data object PumpBands : SettingsRoute
 
     /** Settings › Infusion set (#315): the one she wears, its changes and its reminders. */
     data object InfusionSet : SettingsRoute
@@ -534,7 +541,10 @@ private fun SettingsPages(
         SettingsRoute.MetricsShown,
         SettingsRoute.MetricsOrder,
         SettingsRoute.PumpStatus,
-        is SettingsRoute.PlacePage,
+        SettingsRoute.TimeShown,
+        is SettingsRoute.PartPage,
+        SettingsRoute.InsulinShape,
+        SettingsRoute.ShapeScale,
         -> {
             val vm = viewModel { GraphViewModel(deps.settings) }
             val config by vm.config.collectAsStateWithLifecycle()
@@ -544,7 +554,8 @@ private fun SettingsPages(
                 combine(
                     deps.pump,
                     deps.settings.flow(app.mauri.sukrara.graph.GraphSettings.Pump.User),
-                ) { p, user -> PumpHere(user, p.source) }
+                    vm.config.filterNotNull(),
+                ) { p, user, c -> PumpHere(user, p.source, ShapeData.of(PumpCard.of(p, deps.clock.now().epochSecond, c.pumpParams()))) }
                     .distinctUntilChanged()
             }.collectAsStateWithLifecycle(PumpHere())
             val own =
@@ -553,9 +564,6 @@ private fun SettingsPages(
                     yours = cardOwn,
                     choice = previewChoice,
                 )
-            val withNote: @Composable () -> Unit = {
-                SettingsFromNote(from, { navigate(SettingsRoute.SettingsFrom) }, preview = cardPreview)
-            }
             val actions =
                 GraphActions(
                     number = vm::set,
@@ -567,10 +575,17 @@ private fun SettingsPages(
                     ringOrder = vm::ringOrder,
                     marks = vm::marks,
                     placeHours = vm::placeHours,
-                    sensorTime = vm::sensorTime,
-                    sensorPlace = vm::sensorPlace,
-                    openPlaces = { navigate(SettingsRoute.PlacePage(it)) },
-                    reset = vm::reset,
+                    part = vm::part,
+                    partPlace = vm::partPlace,
+                    openPart = { navigate(SettingsRoute.PartPage(it)) },
+                    openTime = { navigate(SettingsRoute.TimeShown) },
+                    lineKind = vm::lineKind,
+                    shade = vm::shade,
+                    format = vm::format,
+                    shape = vm::shape,
+                    scaleAuto = vm::scaleAuto,
+                    openScale = { navigate(SettingsRoute.ShapeScale) },
+                    reset = { vm.reset(it, pump.any) },
                     openMarks = { navigate(SettingsRoute.GraphMarks) },
                     openReadings = { navigate(SettingsRoute.Readings) },
                     openMetric = { navigate(SettingsRoute.MetricPage(it)) },
@@ -586,14 +601,16 @@ private fun SettingsPages(
                     openOrder = { navigate(SettingsRoute.MetricsOrder) },
                     openPumpStatus = { navigate(SettingsRoute.PumpStatus) },
                     openPump = { navigate(SettingsRoute.Pump) },
-                    // the shape is the Insulin pump page's first group (its own page comes with #315 step 5)
-                    openShape = { navigate(SettingsRoute.Pump) },
-                    openPumpLine = { navigate(SettingsRoute.PumpLine) },
+                    openSet = { navigate(SettingsRoute.InfusionSet) },
+                    openSensorEnd = { navigate(SettingsRoute.SensorEnd) },
+                    openMetrics = { navigate(SettingsRoute.Metrics) },
+                    openGraph = { navigate(SettingsRoute.Graph) },
+                    openShape = { navigate(SettingsRoute.InsulinShape) },
                 )
             config?.let {
                 when (route) {
                     SettingsRoute.Graph -> {
-                        GraphContent(it, actions, onBack, from.readOnly, withNote)
+                        GraphContent(it, actions, onBack, readOnly = from.readOnly, pump = pump, preview = own)
                     }
 
                     SettingsRoute.Metrics -> {
@@ -632,30 +649,35 @@ private fun SettingsPages(
                         PumpStatusContent(it, actions, onBack, readOnly = from.readOnly, pump = pump, preview = own)
                     }
 
-                    is SettingsRoute.PlacePage -> {
-                        when (route.setting) {
-                            PlaceSetting.Hours -> TimeShownContent(it, actions, onBack, readOnly = from.readOnly, preview = withNote)
-                            PlaceSetting.SensorTime -> SensorTimeContent(it, actions, onBack)
-                        }
+                    SettingsRoute.TimeShown -> {
+                        TimeShownContent(it, actions, onBack, readOnly = from.readOnly, pump = pump, preview = own)
+                    }
+
+                    is SettingsRoute.PartPage -> {
+                        PartContent(route.part, it, actions, onBack, readOnly = from.readOnly, pump = pump, preview = own)
+                    }
+
+                    SettingsRoute.InsulinShape -> {
+                        InsulinShapeContent(it, actions, onBack, readOnly = from.readOnly, pump = pump, preview = own)
+                    }
+
+                    SettingsRoute.ShapeScale -> {
+                        ScaleContent(it, actions, onBack, readOnly = from.readOnly, pump = pump, preview = own)
                     }
 
                     else -> {
-                        GraphMarksContent(it, actions, onBack, from.readOnly, withNote)
+                        GraphMarksContent(it, actions, onBack, readOnly = from.readOnly, pump = pump, preview = own)
                     }
                 }
             }
         }
 
-        SettingsRoute.Pump,
-        SettingsRoute.PumpLine,
-        SettingsRoute.PumpBands,
-        -> {
+        SettingsRoute.Pump -> {
             val vm =
                 viewModel {
                     app.mauri.sukrara.feature.settings.pump.PumpViewModel(
                         deps.settings,
                         deps.pump,
-                        deps.clock,
                         deps.settingsFrom.state.map { it.readOnly },
                         forgetRings = { deps.alertSettings.update { it.copy(rings = emptySet()) } },
                         medtrum = deps.medtrum,
@@ -666,42 +688,18 @@ private fun SettingsPages(
             val actions =
                 app.mauri.sukrara.feature.settings.pump.PumpActions(
                     user = vm.actions.user,
-                    shape = vm.actions.shape,
-                    corrections = vm.actions.corrections,
-                    window = vm.actions.window,
-                    full = vm.actions.full,
-                    badges = vm.actions.badges,
                     modeName = vm.actions.modeName,
-                    icons = vm.actions.icons,
-                    iconKind = vm.actions.iconKind,
-                    band = vm.actions.band,
-                    flow = vm.actions.flow,
-                    muteLines = vm.actions.muteLines,
                     iobBeside = vm.actions.iobBeside,
-                    openLine = { navigate(SettingsRoute.PumpLine) },
-                    openBands = { navigate(SettingsRoute.PumpBands) },
+                    openShape = { navigate(SettingsRoute.InsulinShape) },
+                    openGraph = { navigate(SettingsRoute.Graph) },
                     openInfusionSet = { navigate(SettingsRoute.InfusionSet) },
                     openMedtrum = openMedtrum,
                     openOmnipod5 = openOmnipod5,
                 )
             val from by deps.settingsFrom.state.collectAsStateWithLifecycle(null)
             ui?.let {
-                when (route) {
-                    SettingsRoute.PumpLine -> {
-                        app.mauri.sukrara.feature.settings.pump
-                            .PumpLineContent(it, actions, onBack)
-                    }
-
-                    SettingsRoute.PumpBands -> {
-                        app.mauri.sukrara.feature.settings.pump
-                            .PumpBandsContent(it, actions, onBack)
-                    }
-
-                    else -> {
-                        app.mauri.sukrara.feature.settings.pump.PumpContent(it, actions, onBack) {
-                            SettingsFromNote(from, { navigate(SettingsRoute.SettingsFrom) }, preview = cardPreview)
-                        }
-                    }
+                app.mauri.sukrara.feature.settings.pump.PumpContent(it, actions, onBack) {
+                    SettingsFromNote(from, { navigate(SettingsRoute.SettingsFrom) }, preview = cardPreview)
                 }
             }
         }
@@ -854,7 +852,7 @@ private fun SettingsPages(
                         vm::setCountdownHours,
                         vm::setNight,
                         vm::setSensorTime,
-                        openSensorPlaces = { navigate(SettingsRoute.PlacePage(PlaceSetting.SensorTime)) },
+                        openSensorPlaces = { navigate(SettingsRoute.PartPage(GraphPart.SENSOR)) },
                         openSensor = openSensor,
                         openNight = { navigate(SettingsRoute.NightAlerts) },
                     ),

@@ -113,8 +113,8 @@ class SecondPlacesTest {
         vm.setSensorTime(false)
         assertFalse(runBlocking { settings.flow(GraphSettings.SensorTime).first() })
         runBlocking { settings.set(GraphSettings.SensorTimePlace.getValue(GraphPlace.WIDGETS), "on") }
-        val prefs = runBlocking { vm.prefs.filterNotNull().first { !it.sensorTime && it.sensorPlace.isNotEmpty() } }
-        assertEquals(mapOf(GraphPlace.WIDGETS to true), prefs.sensorPlace)
+        val prefs = runBlocking { vm.prefs.filterNotNull().first { !it.sensorTime.app && it.sensorTime.own.isNotEmpty() } }
+        assertEquals(mapOf(GraphPlace.WIDGETS to true), prefs.sensorTime.own)
         // Sensor end's row says the place that differs and opens the same page as Graph's
         var opened = 0
         show { SensorEndContent(prefs, now, SensorEndActions(openSensorPlaces = { opened++ }), onBack = {}) }

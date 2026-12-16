@@ -234,7 +234,7 @@ internal object PumpSlots {
     )
 
     /** More insulin's amber (round 17: the golden end, kept apart from high glucose's orange amber). */
-    fun boost(dark: Boolean) = if (dark) 0xFFFFD045.toInt() else 0xFFB38600.toInt()
+    fun boost(dark: Boolean) = PumpBands.more(dark)
 
     /** Sleep's indigo. */
     fun sleep(dark: Boolean) = if (dark) 0xFF9FA8DA.toInt() else 0xFF3949AB.toInt()

@@ -320,7 +320,7 @@ fun WatchValueContent(
             }
 
             page == WatchPage.Marks -> {
-                GraphMarksContent(c, actions, onBack, readOnly = following, preview = followRow)
+                GraphMarksContent(c, actions, onBack, readOnly = following, watch = followRow)
             }
 
             else -> {

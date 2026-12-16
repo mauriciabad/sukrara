@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -52,6 +53,22 @@ fun pumpLevelColor(level: CareLevel): Color? {
     if (level == CareLevel.Ok) return null
     val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     return Color(PumpBadges.color(level, GraphPalette.of(dark)))
+}
+
+/** The example's reservoir or battery ([kind]) as the card writes it with [format]: the picture of that choice. */
+@Composable
+fun ExamplePartBadge(
+    kind: PartKind,
+    format: BadgeFormat,
+    modifier: Modifier = Modifier,
+) {
+    val resources = LocalResources.current
+    val line =
+        remember(resources, kind, format) {
+            val item = PumpBadges.items(ExampleCard.PARTS.filter { it.kind == kind }, CardWords.of(resources), format, format).single()
+            PumpPartLine(kind, item.text, item.spoken, item.level, item)
+        }
+    PumpPartBadge(line, modifier, height = 16.dp)
 }
 
 /**

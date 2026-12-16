@@ -49,7 +49,7 @@ internal data class PumpDent(
 
         /**
          * The dent of a chart whose area ends at [maxY] (its left edge [minX]), with [lane1] of second label lane, the
-         * active-insulin [band] or not, and the sensor badge's [sensor] label (null = no badge in the hour row). [d] =
+         * pump's strip [under] the plot (null = none), and the sensor badge's [sensor] label (null = no badge in the hour row). [d] =
          * px per dp, [ts] = the chart's text scale.
          */
         fun of(
@@ -57,7 +57,7 @@ internal data class PumpDent(
             minX: Float,
             maxY: Float,
             lane1: Float,
-            band: Boolean,
+            under: PumpArea.Strip?,
             sensor: String?,
             d: Float,
             ts: Float = 1f,
@@ -68,7 +68,7 @@ internal data class PumpDent(
             val sensorY = GlucoseGraph.sensorTop(maxY, lane1, d, ts)
             val bottom = maxY - GlucoseGraph.TEXT_ROW_DP * t - lane1
             val laneTop = bottom - 12 * d
-            val strip = if (band) PumpArea.STRIP_DP * d else 0f
+            val strip = (under?.dp ?: 0f) * d
             val plotBottom = laneTop - strip
             val above = max(0, floor((sensorY - (plotBottom + 2 * d) + 0.5f * d) / pitch).toInt())
             val hasSensor = sensor != null

@@ -4,6 +4,7 @@
 package app.mauri.sukrara.graph
 
 import app.mauri.sukrara.core.model.GlucoseUnit
+import app.mauri.sukrara.core.model.pump.PartKind
 import app.mauri.sukrara.graph.stats.Band
 import app.mauri.sukrara.graph.stats.Bands
 import app.mauri.sukrara.graph.stats.TirRange
@@ -55,6 +56,34 @@ enum class PlaceOverride(
 }
 
 /**
+ * A part of the graph with a switch of its own in the app, which the [places] that can show it follow unless they have
+ * theirs (docs/38). The notification's graph is too low for what goes under the plot ([PumpArea.fits]).
+ */
+enum class GraphPart(
+    /** Its setting; its places' own is this with `.place`. */
+    val id: String,
+    val places: List<GraphPlace>,
+) {
+    /** *Active insulin graph*: the blue area under the plot. */
+    IOB("graph.iob", listOf(GraphPlace.WIDGETS)),
+
+    /** *Pump status line*, with its shading. */
+    LINE("pump.line", listOf(GraphPlace.WIDGETS)),
+    SENSOR("graph.sensorTime", GraphPlace.OWN),
+    SET("graph.setTime", GraphPlace.OWN),
+    RESERVOIR("graph.reservoir", GraphPlace.OWN),
+    BATTERY("graph.battery", GraphPlace.OWN),
+}
+
+/** A [GraphPart]'s switch in the [app] and the places that have their own (absent = the app's). */
+data class PartShow(
+    val app: Boolean = true,
+    val own: Map<GraphPlace, Boolean> = emptyMap(),
+) {
+    fun at(p: GraphPlace) = own[p] ?: app
+}
+
+/**
  * Everything the graph and slot settings decide (contracts/settings/settings.json `graph.*`), with the schema's
  * defaults. The settings repository stores each field under its own schema key and builds this; the renderer only
  * reads it ([metrics], [graphStyle]).
@@ -93,6 +122,8 @@ data class GraphConfig(
     val appSensorTime: Boolean = true,
     /** The places in [GraphPlace.OWN] with their own (`graph.sensorTime.place` On / Off); absent = [appSensorTime]. */
     val sensorPlace: Map<GraphPlace, Boolean> = emptyMap(),
+    /** The graph's other parts that aren't as they start (the sensor's: [appSensorTime]); read with [part]. */
+    val parts: Map<GraphPart, PartShow> = emptyMap(),
     val marks: MarkShow = MarkShow.DEFAULT,
     /**
      * The glucose unit every number is written in (`general.unit`, not mirrored: each device keeps its own;
@@ -104,7 +135,7 @@ data class GraphConfig(
      * drawn: *As on the pump* is already the pump's or Sukrara's here ([ArrowStyle.drawn], #289).
      */
     val arrows: ArrowStyle = ArrowStyle.TURNING,
-    /** Settings › Pump (schema section `pump`): the shape, the rate, the badges, the mode names, the chart's marks. */
+    /** The pump's settings (`pump.*`): the shape, the rate and its scale, the time left's formats, the mode names, the line. */
     val pump: PumpLook = PumpLook(),
     /**
      * When a day starts, minutes after midnight (`alerts.night.to`, THE night window's end): the pump's set days and her
@@ -116,6 +147,20 @@ data class GraphConfig(
     fun pumpParams() = pump.params(dayStartMin)
 
     fun sensorTime(p: GraphPlace) = sensorPlace[p] ?: appSensorTime
+
+    /** [k]'s switch and its places' own. */
+    fun part(k: GraphPart): PartShow = if (k == GraphPart.SENSOR) PartShow(appSensorTime, sensorPlace) else parts[k] ?: PartShow()
+
+    /** This config with [k] as [show]. */
+    fun with(
+        k: GraphPart,
+        show: PartShow,
+    ): GraphConfig =
+        if (k == GraphPart.SENSOR) {
+            copy(appSensorTime = show.app, sensorPlace = show.own)
+        } else {
+            copy(parts = if (show == PartShow()) parts - k else parts + (k to show))
+        }
 
     /** The place's window; 0 in the schema means "same as the app". */
     fun hours(p: GraphPlace) = placeHours[p]?.takeIf { it > 0 } ?: appHours
@@ -149,33 +194,43 @@ data class GraphConfig(
         pumpStatuses = pump.statuses,
     )
 
-    fun graphStyle(hours: Int) =
-        GraphStyle(
-            windowS = hours * 3600L,
-            bands = bands,
-            side = side,
-            lines = lines,
-            gridHours = gridHours,
-            crown = columnCrown,
-            marks = marks,
-            unit = unit,
-            pumpFlow = pump.flow,
-            pumpBands = pump.bands,
-            pumpIcons = pump.icons,
-            pumpBadges = pump.badges,
-        )
+    fun graphStyle(
+        hours: Int,
+        place: GraphPlace,
+    ) = GraphStyle(
+        windowS = hours * 3600L,
+        bands = bands,
+        side = side,
+        lines = lines,
+        gridHours = gridHours,
+        crown = columnCrown,
+        marks = marks,
+        unit = unit,
+        pumpArea = part(GraphPart.IOB).at(place),
+        pumpLine = if (part(GraphPart.LINE).at(place)) pump.line else emptySet(),
+        pumpBands = pump.bands,
+        pumpParts =
+            buildSet {
+                if (part(GraphPart.SET).at(place)) add(PartKind.Site)
+                if (part(GraphPart.RESERVOIR).at(place)) add(PartKind.Insulin)
+                // the controller phone shows only when low: with the battery it belongs to
+                if (part(GraphPart.BATTERY).at(place)) addAll(listOf(PartKind.Battery, PartKind.Controller))
+            },
+        pumpReservoir = pump.reservoir,
+        pumpBattery = pump.battery,
+    )
 
     /** The app's home panel: the app's window, sensor time and metrics. */
     fun appPanelStyle() =
         beside(
             CardStyle(
-                graph = graphStyle(appHours),
+                graph = graphStyle(appHours, GraphPlace.APP),
                 sensorTime = appSensorTime,
                 bands = bands,
                 unit = unit,
                 arrows = arrows,
                 pumpShape = pump.shape,
-                pumpFullFixed = pump.fullFixed,
+                pumpScale = pump.scale,
                 pumpModeNames = pump.modeNames,
             ),
             GraphPlace.APP,

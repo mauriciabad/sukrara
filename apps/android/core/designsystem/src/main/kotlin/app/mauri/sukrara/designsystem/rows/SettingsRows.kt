@@ -616,6 +616,7 @@ fun RadioRow(
     tag: String? = null,
     mark: String? = null,
     below: (@Composable () -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     val haptics = rememberHaptics()
     val grey = rowGrey(greyed)
@@ -632,7 +633,12 @@ fun RadioRow(
                 ListPreferenceOption(id = 1, text = title, summary = summary.orEmpty(), icon = i),
                 if (selected) 1 else 0,
                 grey.usable,
-                trailing = tag?.let { { RowTag(it) } },
+                trailing =
+                    when {
+                        tag != null -> ({ RowTag(tag) })
+                        trailing != null -> ({ Box(Modifier.alphaForEnabled(grey.usable)) { trailing() } })
+                        else -> null
+                    },
             ) {
                 if (!selected) haptics.tick()
                 onSelect()

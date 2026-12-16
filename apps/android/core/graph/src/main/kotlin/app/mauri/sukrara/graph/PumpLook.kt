@@ -5,6 +5,7 @@ package app.mauri.sukrara.graph
 
 import app.mauri.sukrara.core.model.pump.OverrideKind
 import app.mauri.sukrara.core.model.pump.PumpParams
+import app.mauri.sukrara.core.model.pump.PumpScale
 import app.mauri.sukrara.core.model.pump.SetConfig
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -14,40 +15,55 @@ import kotlinx.serialization.json.jsonPrimitive
 import java.time.ZoneId
 
 /**
- * Everything Settings › Pump decides (contracts/settings/settings.json section `pump`; the Mac's `PumpLook`): the
- * shape's body, how the rate counts (automatic corrections, the time counted, *Full at*), what the badges say, her
- * names for the modes, the floor line's icons, the bands and insulin flowing. [GraphConfig.pump] carries it to every
- * card surface's style ([GraphConfig.graphStyle], [GraphConfig.appPanelStyle]) and to the pump logic ([params]).
+ * Everything the pump's settings decide (contracts/settings/settings.json `pump.*`; the Mac's `PumpLook`): the shape's
+ * body, how the rate counts (automatic corrections, the time averaged), its scale, what the reservoir's and the battery's
+ * time left say, her names for the modes, the statuses on the line and which of them shade the graph. [GraphConfig.pump]
+ * carries it to every card surface's style ([GraphConfig.graphStyle], [GraphConfig.appPanelStyle]) and to the pump logic
+ * ([params]).
  */
 data class PumpLook(
     val shape: PumpShapeKind = PumpShapeKind.DROP,
     /** *Automatic corrections* counted in the rate and her usual (`pump.rateCorrections`). */
     val corrections: Boolean = true,
-    /** *Time counted*, minutes (`pump.rateWindow`). */
+    /** *Time averaged*, minutes (`pump.rateWindow`). */
     val windowMin: Int = 30,
-    /** *Full at*: a fixed rate (u/h) while `pump.rateFull` is fixed; null = twice her usual. */
-    val fullFixed: Double? = null,
-    val badges: BadgeFormat = BadgeFormat.BOTH,
+    /** *Scale*: what the darkest colour and the longest tip mean (`pump.scaleAuto` and its six values). */
+    val scale: PumpScale = PumpScale(),
+    /** What the reservoir's and the battery's time left say (`pump.reservoirFormat`, `pump.batteryFormat`). */
+    val reservoir: BadgeFormat = BadgeFormat.BOTH,
+    val battery: BadgeFormat = BadgeFormat.BOTH,
     /** Her names for the modes (`pump.modeNames`), by the slot's kind. */
     val modeNames: Map<OverrideKind, String> = emptyMap(),
-    /** The floor line's states that show their icon (`pump.lineIcons` off = none). */
-    val icons: Set<FloorKind> = ICONS,
+    /** The statuses on the pump status line (`pump.lineKinds`); insulin stopped always is. */
+    val line: Set<FloorKind> = LINE,
+    /** Those that also shade the graph while they're on the line (`pump.bands`); insulin stopped always does. */
     val bands: Set<FloorKind> = PumpBands.DEFAULTS,
-    val flow: Boolean = false,
     /** The statuses that show beside the glucose while they last (`pump.statusMetrics`); insulin stopped always does. */
     val statuses: Set<OverrideKind> = STATUSES.toSet(),
     /** *My infusion sets*: the site badge's set and its days. */
     val sets: SetConfig = SetConfig(),
 ) {
-    /** The pump logic's settings: the rate's window, corrections, *Full at*; the day starts at [dayStartMin]. */
+    /** The pump logic's settings: the rate's window, corrections, the scale; the day starts at [dayStartMin]. */
     fun params(
         dayStartMin: Int,
         zone: ZoneId = ZoneId.systemDefault(),
-    ) = PumpParams(windowMin, corrections, fullFixed, dayStartMin, zone, sets)
+    ) = PumpParams(windowMin, corrections, scale, dayStartMin, zone, sets)
 
     companion object {
-        /** Every state the floor line marks with an icon (flowing has none). */
-        val ICONS: Set<FloorKind> = FloorKind.entries.toSet() - FloorKind.FLOWING
+        /** The line's statuses in the page's order (schema options `pumpLine`). */
+        val LINE_OPTIONS: List<FloorKind> =
+            listOf(
+                FloorKind.PAUSED,
+                FloorKind.LIMITED,
+                FloorKind.MANUAL,
+                FloorKind.LESS,
+                FloorKind.MORE,
+                FloorKind.SLEEP,
+                FloorKind.HOLDING,
+            )
+
+        /** The line as it starts: all but *Basal at 0*, which an automatic pump does all day. */
+        val LINE: Set<FloorKind> = LINE_OPTIONS.toSet() - FloorKind.HOLDING + FloorKind.STOPPED
 
         /** The statuses she can show or hide beside the glucose, in the page's order (schema options `pumpMetric`). */
         val STATUSES: List<OverrideKind> =
@@ -74,27 +90,11 @@ data class PumpLook(
         val MODES: Map<String, OverrideKind> =
             mapOf("less" to OverrideKind.Less, "more" to OverrideKind.More, "sleep" to OverrideKind.Sleep)
 
-        /** A stored icon / band list (`holding,paused`) as floor kinds; an unknown id is left out. */
+        /** A stored list (`holding,paused`) as the line's kinds, insulin stopped always among them; an unknown id is left out. */
         fun kinds(text: String): Set<FloorKind> =
-            text
-                .split(',')
-                .mapNotNull { id -> FloorKind.entries.firstOrNull { it.id == id.trim() } }
-                .toSet()
+            list(text).mapNotNull { id -> LINE_OPTIONS.firstOrNull { it.id == id } }.toSet() + FloorKind.STOPPED
 
-        /** The floor line's icons in the page's order (schema options `pumpIcon`). */
-        val ICON_OPTIONS: List<FloorKind> =
-            listOf(
-                FloorKind.HOLDING,
-                FloorKind.PAUSED,
-                FloorKind.STOPPED,
-                FloorKind.LIMITED,
-                FloorKind.MANUAL,
-                FloorKind.LESS,
-                FloorKind.MORE,
-                FloorKind.SLEEP,
-            )
-
-        /** The bands in the page's order (schema options `pumpBand`; paused stands for stopped too). */
+        /** The bands as stored (schema options `pumpBand`). */
         val BAND_OPTIONS: List<FloorKind> =
             listOf(
                 FloorKind.LESS,
@@ -106,25 +106,10 @@ data class PumpLook(
                 FloorKind.HOLDING,
             )
 
-        /** The icons as stored, in the options' order. */
-        fun kindsText(kinds: Set<FloorKind>): String = ICON_OPTIONS.filter { it in kinds }.joinToString(",") { it.id }
+        /** The line's kinds as stored, in the options' order (insulin stopped isn't stored). */
+        fun kindsText(kinds: Set<FloorKind>): String = LINE_OPTIONS.filter { it in kinds }.joinToString(",") { it.id }
 
-        /**
-         * The stored bands (`pump.bands`, options `pumpBand`) as the renderer's: *paused* is the pause's and the pump
-         * stopping's (one switch: both fade and hatch the ranges).
-         */
-        fun bands(text: String): Set<FloorKind> =
-            kinds(text).let {
-                if (FloorKind.PAUSED in
-                    it
-                ) {
-                    it + FloorKind.STOPPED
-                } else {
-                    it - FloorKind.STOPPED
-                }
-            }
-
-        /** The renderer's bands as stored (stopped rides on paused). */
+        /** The renderer's bands as stored. */
         fun bandsText(bands: Set<FloorKind>): String = BAND_OPTIONS.filter { it in bands }.joinToString(",") { it.id }
 
         /** `pump.modeNames` (`{"less":"Gym"}`) as names by kind; blank names and unknown modes are left out. */

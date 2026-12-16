@@ -14,15 +14,12 @@
     "api": {
       "PumpPreview": [
         "draw",
-        "floorIcon",
         "card",
-        "cell",
-        "other",
-        "Other",
-        "COLUMNS",
-        "ROWS",
-        "TILE_IOB",
-        "TYPICAL_USUAL"
+        "columns",
+        "tile",
+        "stretch",
+        "STRETCH_W",
+        "STRETCH_H"
       ],
       "GlucoseCard": [
         "draw",
@@ -91,7 +88,11 @@
         "Metric",
         "Status",
         "LastLogged",
-        "Moment"
+        "Moment",
+        "MARKS",
+        "IOB",
+        "RATE",
+        "PEAK"
       ],
       "Guide": [
         "draw",
@@ -459,12 +460,17 @@
     "api": {
       "PumpPreview": [
         "image",
-        "floorIcon",
         "card",
+        "columns",
+        "tile",
+        "stretch",
+        "exampleIob",
+        "exampleRate",
+        "examplePeak",
+        "floorIcon",
         "cell",
         "other",
         "Other",
-        "columns",
         "rows",
         "tileIob",
         "typicalUsual"

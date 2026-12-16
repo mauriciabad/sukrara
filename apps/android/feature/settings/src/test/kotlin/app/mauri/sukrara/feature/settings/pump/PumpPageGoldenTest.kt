@@ -81,19 +81,13 @@ class PumpPageGoldenTest {
     @Test
     fun linkedDark() = shot("pump-page-dark", dark = true, heightDp = TALL) { PumpContent(PumpScenes.LINKED, PumpActions(), {}) }
 
-    /** The cookie chosen, a fixed *Full at*, a follower's mirrored rows read-only. */
+    /** The cookie chosen, a follower's mirrored rows read-only. */
     @Test
-    fun cookieFixedReadOnly() =
+    fun cookieReadOnly() =
         shot("pump-page-cookie-light", dark = false, heightDp = TALL) {
             val ui = PumpScenes.LINKED
-            PumpContent(ui.copy(look = ui.look.copy(shape = PumpShapeKind.COOKIE, fullFixed = 1.5), readOnly = true), PumpActions(), {})
+            PumpContent(ui.copy(look = ui.look.copy(shape = PumpShapeKind.COOKIE), readOnly = true), PumpActions(), {})
         }
-
-    @Test
-    fun lineLight() = shot("pump-line-light", dark = false) { PumpLineContent(PumpScenes.LINKED, PumpActions(), {}) }
-
-    @Test
-    fun bandsDark() = shot("pump-bands-dark", dark = true) { PumpBandsContent(PumpScenes.LINKED, PumpActions(), {}) }
 
     private companion object {
         const val TALL = 2700

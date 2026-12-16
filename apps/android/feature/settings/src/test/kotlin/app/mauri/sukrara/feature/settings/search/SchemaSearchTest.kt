@@ -10,7 +10,8 @@ import app.mauri.sukrara.designsystem.rows.nameRes
 import app.mauri.sukrara.feature.settings.QuietKind
 import app.mauri.sukrara.feature.settings.R
 import app.mauri.sukrara.feature.settings.SettingsRoute
-import app.mauri.sukrara.feature.settings.graph.PlaceSetting
+import app.mauri.sukrara.feature.settings.graph.PartWords
+import app.mauri.sukrara.graph.GraphPart
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.jsonArray
@@ -46,7 +47,7 @@ class SchemaSearchTest {
             put("graph.band.extremelyHigh", R.string.st_band_extremely_high to page(SettingsRoute.Readings))
             put("general.unit", R.string.st_unit to page(SettingsRoute.Readings))
             put("graph.hours", R.string.st_graph_hours to page(SettingsRoute.Graph))
-            put("graph.hours.place", R.string.st_place_notification to page(SettingsRoute.PlacePage(PlaceSetting.Hours)))
+            put("graph.hours.place", R.string.st_place_notification to page(SettingsRoute.TimeShown))
             put("graph.side", R.string.st_graph_side to page(SettingsRoute.Graph))
             put("graph.columnCrown", R.string.st_graph_crown to page(SettingsRoute.Graph))
             put("graph.lines", R.string.st_graph_line_add to page(SettingsRoute.Graph))
@@ -65,8 +66,10 @@ class SchemaSearchTest {
             put("graph.metricsSide", R.string.st_order_left to page(SettingsRoute.MetricsOrder))
             put("graph.temporaryPlace", R.string.st_order_before to page(SettingsRoute.MetricsOrder))
             put("pump.statusMetrics", R.string.st_pstatus_paused to page(SettingsRoute.PumpStatus))
-            put("graph.sensorTime", R.string.st_graph_sensor to page(SettingsRoute.SensorEnd))
-            put("graph.sensorTime.place", R.string.st_place_notification to page(SettingsRoute.PlacePage(PlaceSetting.SensorTime)))
+            for (w in PartWords.entries) {
+                put(w.part.id, w.row to page(SettingsRoute.Graph))
+                put("${w.part.id}.place", R.string.st_place_widgets to page(SettingsRoute.PartPage(w.part)))
+            }
             put("sensor.countdownHours", R.string.st_sensorend_countdown_hours to page(SettingsRoute.SensorEnd))
             put("sensor.reminders", R.string.st_sensorend_reminders to page(SettingsRoute.SensorEnd))
             put("sensorCalendar.on", R.string.st_calendar_title to page(SettingsRoute.SensorEnd))
@@ -147,17 +150,20 @@ class SchemaSearchTest {
             put("lock.appearance", R.string.st_lock_appearance to page(SettingsRoute.LockScreen))
             put("lock.treatmentTime", R.string.st_lock_time to page(SettingsRoute.LockScreen))
             put("pump.user", R.string.st_pump_user to page(SettingsRoute.Pump))
-            put("pump.shape", R.string.st_pump_shape to page(SettingsRoute.Pump))
-            put("pump.rateCorrections", R.string.st_pump_corrections to page(SettingsRoute.Pump))
-            put("pump.rateWindow", R.string.st_pump_window to page(SettingsRoute.Pump))
-            put("pump.rateFull", R.string.st_pump_full_usual to page(SettingsRoute.Pump))
-            put("pump.rateFixed", R.string.st_pump_full_fixed to page(SettingsRoute.Pump))
-            put("pump.badgeFormat", R.string.st_pump_badges_both to page(SettingsRoute.Pump))
+            put("pump.shape", R.string.st_shape to page(SettingsRoute.InsulinShape))
+            put("pump.rateCorrections", R.string.st_pump_corrections to page(SettingsRoute.InsulinShape))
+            put("pump.rateWindow", R.string.st_pump_window to page(SettingsRoute.InsulinShape))
+            put("pump.reservoirFormat", R.string.st_left_insulin_both to page(SettingsRoute.PartPage(GraphPart.RESERVOIR)))
+            put("pump.batteryFormat", R.string.st_left_charge_both to page(SettingsRoute.PartPage(GraphPart.BATTERY)))
+            put("pump.lineKinds", R.string.st_pstatus_paused to page(SettingsRoute.PartPage(GraphPart.LINE)))
+            put("pump.bands", R.string.st_pstatus_paused to page(SettingsRoute.PartPage(GraphPart.LINE)))
+            put("pump.scaleAuto", R.string.st_scale_auto to page(SettingsRoute.ShapeScale))
+            for (id in listOf("colour", "tip")) {
+                put("pump.${id}Times", R.string.st_scale_times to page(SettingsRoute.ShapeScale))
+                put("pump.${id}Days", R.string.st_scale_days to page(SettingsRoute.ShapeScale))
+                put("pump.${id}Extra", R.string.st_scale_extra to page(SettingsRoute.ShapeScale))
+            }
             put("pump.modeNames", R.string.st_pump_mode_less to page(SettingsRoute.Pump))
-            put("pump.lineIcons", R.string.st_pump_line_icons to page(SettingsRoute.PumpLine))
-            put("pump.lineIconKinds", R.string.st_pump_state_paused to page(SettingsRoute.PumpLine))
-            put("pump.bands", R.string.st_pump_band_paused to page(SettingsRoute.PumpBands))
-            put("pump.flow", R.string.st_pump_flow to page(SettingsRoute.Pump))
             put("pump.iobBeside", R.string.st_pump_iob to page(SettingsRoute.Pump))
             put("pump.sets", R.string.st_set_mine to page(SettingsRoute.InfusionSet))
             put("pump.setReminders", R.string.st_set_reminders_on to page(SettingsRoute.InfusionSet))
@@ -180,9 +186,7 @@ class SchemaSearchTest {
             "glucose.trend" to (R.string.st_trend_from to page(SettingsRoute.AlertKindPage(AlertKind.FALLING_FAST))),
             "alerts.night.from" to (R.string.st_sensorend_bedtime to page(SettingsRoute.SensorEnd)),
             "alerts.night.to" to (R.string.st_sensorend_wakeup to page(SettingsRoute.SensorEnd)),
-            "graph.sensorTime" to (R.string.st_graph_sensor to page(SettingsRoute.Graph)),
-            // Graph's Sensor time left row opens the same page as Sensor end's, with the places (docs/38)
-            "graph.sensorTime.place" to (R.string.st_graph_sensor to page(SettingsRoute.Graph)),
+            "graph.sensorTime" to (R.string.st_left_sensor_title to page(SettingsRoute.SensorEnd)),
         )
 
     /** Android settings without a row the settings search lists here, with why. */
@@ -200,25 +204,10 @@ class SchemaSearchTest {
             "source.miniMedWear" to "Settings › Sensor's row for MiniMed isn't built yet",
             "pump.omnipod5" to
                 "Settings › Insulin pump › Omnipod 5 (:integrations' page): its row shows only while Omnipod 5 is installed or the reader is on",
-        ) + NEXT_STEPS.associateWith { "mirrored since sharing format 5, its page comes with #315 steps 4 and 5" }
+        ) + NEXT_STEPS.associateWith { "mirrored since sharing format 5, its page comes with #315 step 5" }
 
     private companion object {
-        val NEXT_STEPS =
-            listOf(
-                "glucose.trendSame",
-                "graph.iob",
-                "pump.line",
-                "pump.lineKinds",
-                "pump.reservoirFormat",
-                "pump.batteryFormat",
-                "pump.scaleAuto",
-                "pump.colourTimes",
-                "pump.colourDays",
-                "pump.colourExtra",
-                "pump.tipTimes",
-                "pump.tipDays",
-                "pump.tipExtra",
-            )
+        val NEXT_STEPS = listOf("glucose.trendSame")
     }
 
     /** The pages a schema `section` may be on (the section of the overview row the page is under). */

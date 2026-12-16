@@ -41,9 +41,8 @@ object PumpBands {
             FloorKind.HOLDING,
         )
 
-    /** The bands drawn until S1 makes them settings (docs/50: sleep and holding off). */
-    val DEFAULTS =
-        setOf(FloorKind.LESS, FloorKind.MORE, FloorKind.PAUSED, FloorKind.STOPPED, FloorKind.LIMITED, FloorKind.MANUAL)
+    /** The statuses that shade the graph as Sukrara starts (docs/50: all but sleep), each while it is on the line. */
+    val DEFAULTS: Set<FloorKind> = FloorKind.entries.toSet() - FloorKind.FLOWING - FloorKind.SLEEP
 
     // which band shows
 
@@ -167,16 +166,17 @@ object PumpBands {
 
     internal fun less(dark: Boolean) = TreatmentMarks.color(TreatmentMarks.palette(dark), "long")
 
-    internal fun more(dark: Boolean) = if (dark) 0xFFFFD045.toInt() else 0xFFB38600.toInt()
+    internal fun more(dark: Boolean) = if (dark) 0xFFFFD045.toInt() else 0xFF9A7300.toInt()
 
     internal fun sleep(dark: Boolean) = if (dark) 0xFF9FA8DA.toInt() else 0xFF3949AB.toInt()
 
     private val GREY = PumpRgb.of(0xFF808080.toInt())
+    private const val WHITE = 0xFFFFFFFF.toInt()
 
     /**
      * A range area's colour inside a band and its opacity's factor (null = unchanged): the hue of less / more insulin
-     * (amber hue only: no saturation pass, round 17), the colour gone for a pause (most of its strength too), 60 % of it
-     * gone for the pump holding (half the pause's fade).
+     * (amber hue only: no saturation pass, round 17), the colour gone for a pause (most of its strength too), 80 % of it
+     * and half its strength gone for the pump holding.
      */
     internal fun look(
         k: FloorKind,
@@ -187,7 +187,7 @@ object PumpBands {
             FloorKind.LESS -> hue(row, PumpRgb.of(less(dark)), 0.9) to 1.0
             FloorKind.MORE -> hue(row, PumpRgb.of(more(dark)), 0.9) to 1.0
             FloorKind.PAUSED, FloorKind.STOPPED -> saturation(row, GREY, 1.0) to 0.3
-            FloorKind.HOLDING -> saturation(row, GREY, 0.6) to 0.65
+            FloorKind.HOLDING -> saturation(row, GREY, 0.8) to 0.45
             else -> null
         }
 
@@ -195,7 +195,7 @@ object PumpBands {
     internal fun gridFactor(k: FloorKind) =
         when (k) {
             FloorKind.PAUSED, FloorKind.STOPPED -> 0.3f
-            FloorKind.HOLDING -> 0.65f
+            FloorKind.HOLDING -> 0.45f
             else -> 1f
         }
 
@@ -256,7 +256,8 @@ object PumpBands {
     /**
      * Over the range areas and the grid (before the readings): each band's own marks from the plot's [top] to [floor]
      * (the area's band's floor where it's drawn): the faint tint outside the range areas (less / more), the hatching (a
-     * pause, a stop), the dot screen (limited, manual), sleep's tint.
+     * pause, a stop; every other line while the pump holds), the dot screen (limited), an even veil (manual: a person
+     * sets the basal, nothing missing), sleep's tint. contracts/graph/pump/bands.json `marks`.
      */
     internal fun drawOver(
         cv: Canvas,
@@ -283,19 +284,28 @@ object PumpBands {
                 }
 
                 FloorKind.SLEEP -> {
-                    fill.color = sleep(dark).a(if (dark) 0.10 else 0.05)
+                    fill.color = sleep(dark).a(if (dark) 0.20 else 0.12)
                     cv.drawRect(r, fill)
                 }
 
-                FloorKind.LIMITED, FloorKind.MANUAL -> {
+                FloorKind.LIMITED -> {
                     dotScreen(cv, r, rows, left, pal, d)
+                }
+
+                FloorKind.MANUAL -> {
+                    fill.color = if (dark) WHITE.a(0.09) else pal.ink.a(0.07)
+                    cv.drawRect(r, fill)
                 }
 
                 FloorKind.PAUSED, FloorKind.STOPPED -> {
                     hatch(cv, r, rows, band.kind == FloorKind.STOPPED, left, pal, d)
                 }
 
-                else -> {
+                FloorKind.HOLDING -> {
+                    hatch(cv, r, rows, false, left, pal, d, every = 2)
+                }
+
+                FloorKind.FLOWING -> {
                     Unit
                 }
             }
@@ -317,7 +327,8 @@ object PumpBands {
 
     /**
      * Faint 45° lines, 5 dp apart from the plot's left (neighbouring bands line up), each stretch in the colour of the
-     * range area it crosses (soft ink outside them); all red when the pump stopped ([alarm]).
+     * range area it crosses (soft ink outside them); all red when the pump stopped ([alarm]); [every] = 2 draws every
+     * other line.
      */
     private fun hatch(
         cv: Canvas,
@@ -327,9 +338,10 @@ object PumpBands {
         left: Float,
         pal: GraphPalette,
         d: Float,
+        every: Int = 1,
     ) {
         val dark = pal.dark
-        val step = 5 * d
+        val step = 5 * d * every
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeWidth = 0.8f * d }
 
         fun lines(c: Int) {

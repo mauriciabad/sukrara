@@ -35,11 +35,31 @@ object PumpArea {
     const val GAP_DP = 3f
     const val AREA_DP = 24f
 
-    /** The floor line's centre under the plot's bottom (dp). */
+    /** The floor line's centre under the plot's bottom, with the area over it (dp). */
     const val FLOOR_DP = 29f
 
-    /** Everything the band takes under the plot (dp): the gap, the area, the floor line's lower half. */
-    const val STRIP_DP = FLOOR_DP + PumpFloor.THICK_DP / 2
+    /** What stands under the plot: the active insulin graph ([area]), the pump status line ([line]), or both. */
+    data class Strip(
+        val area: Boolean = true,
+        val line: Boolean = true,
+    ) {
+        val any: Boolean get() = area || line
+
+        /** The line's centre under the plot's bottom (dp): under the area, else with room for its icons alone. */
+        val floorDp: Float get() = if (area) FLOOR_DP else GAP_DP + PumpFloor.ICON_DP + 1f + PumpFloor.THICK_DP / 2
+
+        /** Everything it takes under the plot (dp). */
+        val dp: Float
+            get() =
+                when {
+                    line -> floorDp + PumpFloor.THICK_DP / 2
+                    area -> GAP_DP + AREA_DP + 1f
+                    else -> 0f
+                }
+
+        /** How far the plot's shading goes down into it (dp): to the line. */
+        val shadeDp: Float get() = if (area) GAP_DP + AREA_DP else floorDp - PumpFloor.THICK_DP / 2 - 1f
+    }
 
     /** The area's scale reaches at least this (units), so a quiet day stays low. */
     const val MIN_SCALE_U = 3.0
@@ -58,7 +78,8 @@ object PumpArea {
         areaH: Float,
         d: Float,
         t: Float,
-    ): Boolean = areaH - 3 * d - GlucoseGraph.TEXT_ROW_DP * t - 12 * d - STRIP_DP * d >= MIN_PLOT_DP * d
+        under: Strip = Strip(),
+    ): Boolean = areaH - 3 * d - GlucoseGraph.TEXT_ROW_DP * t - 12 * d - under.dp * d >= MIN_PLOT_DP * d
 
     // the states' colours (docs/50: violet less insulin, amber more, indigo sleep): the bands'
     private fun less(dark: Boolean) = PumpBands.less(dark)
@@ -88,7 +109,8 @@ object PumpArea {
     /**
      * Draws the band under the plot ending at [plotBottom], over [left]…[right] for the window [from]…[end]: the area
      * from [card]'s stored series, the band's floor, the floor line, its icons, the extended stretches, and the value
-     * at [valuesX] (pushed under the values column's lowest label, [axisBottom], never under the band).
+     * at [valuesX] (pushed under the values column's lowest label, [axisBottom], never under the band). [under] = which
+     * of the two her settings show here; [line] = the statuses on the line.
      */
     internal fun draw(
         cv: Canvas,
@@ -106,14 +128,60 @@ object PumpArea {
         ground: PumpRgb,
         d: Float,
         t: Float,
-        flow: Boolean,
-        icons: Set<FloorKind>,
+        under: Strip,
+        line: Set<FloorKind>,
         words: CardWords,
         rec: CardLayout,
         dentX: Float? = null,
     ): Drawn {
+        val ly = plotBottom + under.floorDp * d
+        val insulin = PumpRgb.of(TreatmentMarks.color(TreatmentMarks.palette(pal.dark), "rapid"))
+        val drawn =
+            if (under.line) PumpFloor.layout(chart.floor.filter { it.kind in line }, from, end, left, right, d) else emptyList()
+        val value =
+            if (under.area) {
+                drawArea(cv, card, chart, from, end, left, right, plotBottom, valuesX, areaRight, axisBottom, pal, ground, insulin, d, t, words, rec, dentX)
+            } else {
+                null
+            }
+        if (under.line) {
+            drawSegments(cv, drawn, ly, pal, ground, d)
+            drawStretches(cv, PumpFloor.stretches(chart.extended, from, end, left, right, d), ly, insulin, ground, d)
+            drawIcons(cv, drawn, ly, pal, d, words)
+        }
+        if (drawn.isNotEmpty()) {
+            rec.add(
+                "chart.pump.floor",
+                info = drawn.joinToString(" ") { it.kind.id + (if (it.iconX != null) "*" else "") },
+                exact = true,
+            )
+        }
+        return Drawn(value, drawn)
+    }
+
+    /** The active insulin graph: the area from the pump's own numbers, its floor and today's number; what that says. */
+    private fun drawArea(
+        cv: Canvas,
+        card: PumpCard,
+        chart: PumpChart,
+        from: Long,
+        end: Long,
+        left: Float,
+        right: Float,
+        plotBottom: Float,
+        valuesX: Float,
+        areaRight: Float,
+        axisBottom: Float?,
+        pal: GraphPalette,
+        ground: PumpRgb,
+        insulin: PumpRgb,
+        d: Float,
+        t: Float,
+        words: CardWords,
+        rec: CardLayout,
+        dentX: Float?,
+    ): String? {
         val dark = pal.dark
-        val insulin = PumpRgb.of(TreatmentMarks.color(TreatmentMarks.palette(dark), "rapid"))
         val bandTop = plotBottom + GAP_DP * d
         val bandBot = bandTop + AREA_DP * d
         val span = max(1L, end - from).toFloat()
@@ -191,19 +259,6 @@ object PumpArea {
         }
         cv.restore()
         rec.add("chart.pump.band", RectF(left, bandTop, right, bandBot), "${runs.size} runs", exact = true)
-        // the floor line
-        val ly = plotBottom + FLOOR_DP * d
-        val drawn = PumpFloor.layout(chart.floor, from, end, left, right, d, flow)
-        drawSegments(cv, drawn, ly, pal, ground, insulin, d)
-        drawStretches(cv, PumpFloor.stretches(chart.extended, from, end, left, right, d), ly, insulin, ground, d)
-        drawIcons(cv, drawn, ly, pal, d, words, icons)
-        if (drawn.isNotEmpty()) {
-            rec.add(
-                "chart.pump.floor",
-                info = drawn.joinToString(" ") { it.kind.id + (if (it.iconX != null) "*" else "") },
-                exact = true,
-            )
-        }
         // the value: the shape's number at the window's end (none past a gap), in the values column at the band's level
         val text = valueAt(card, end)?.let { PumpAmount.units(it, words.locale) }
         if (text != null) {
@@ -222,42 +277,34 @@ object PumpArea {
             cv.drawText(text, valuesX, base, font)
             rec.add("chart.pump.value", RectF(valuesX, base - capH, valuesX + font.measureText(text), base), text, exact = true)
         }
-        return Drawn(text, drawn)
+        return text
     }
 
-    private fun drawSegments(
+    /** Each segment on the line at [ly]: limited dotted, holding an outline, the others a solid capsule ([colour]). */
+    internal fun drawSegments(
         cv: Canvas,
         drawn: List<PumpFloor.Drawn>,
         ly: Float,
         pal: GraphPalette,
         g: PumpRgb,
-        insulin: PumpRgb,
         d: Float,
     ) {
         val tt = PumpFloor.THICK_DP * d
-        val soft = PumpRgb.of(pal.inkSoft)
-        val dark = pal.dark
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         for (s in drawn) {
             val a = s.a + 0.6f * d
             val b = s.b - 0.6f * d
             if (b <= a) continue
             when (s.kind) {
-                FloorKind.FLOWING -> {
-                    paint.style = Paint.Style.FILL
-                    paint.color = PumpTone.over(insulin, if (dark) 0.55 else 0.45, g).argb
-                    cv.drawRect(s.a, ly - 0.75f * d, s.b, ly + 0.75f * d, paint)
-                }
-
                 FloorKind.LIMITED -> {
                     // round dots in the soft ink: the pump runs on its fallback
                     val dots =
                         Paint(Paint.ANTI_ALIAS_FLAG).apply {
                             style = Paint.Style.STROKE
-                            color = PumpRgb.of(pal.inkSoft).argb
+                            color = colour(s.kind, pal, g).argb
                             strokeWidth = tt
                             strokeCap = Paint.Cap.ROUND
-                            pathEffect = DashPathEffect(floatArrayOf(0.01f, 3.2f * d), 0f)
+                            pathEffect = DashPathEffect(floatArrayOf(0.01f, DOTS_DP * d), 0f)
                         }
                     cv.drawLine(a + tt / 2, ly, max(a + tt / 2, b - tt / 2), ly, dots)
                 }
@@ -268,13 +315,13 @@ object PumpArea {
                     val r = RectF(a + w / 2, ly - tt / 2 + w / 2, max(a + w / 2, b - w / 2), ly + tt / 2 - w / 2)
                     paint.style = Paint.Style.STROKE
                     paint.strokeWidth = w
-                    paint.color = PumpTone.over(soft, if (dark) 0.6 else 0.5, g).argb
+                    paint.color = colour(s.kind, pal, g).argb
                     cv.drawRoundRect(r, r.height() / 2, r.height() / 2, paint)
                 }
 
                 else -> {
                     paint.style = Paint.Style.FILL
-                    paint.color = segmentColor(s.kind, pal, g).argb
+                    paint.color = colour(s.kind, pal, g).argb
                     val rr = min(tt / 2, (b - a) / 2)
                     cv.drawRoundRect(a, ly - tt / 2, b, ly + tt / 2, rr, tt / 2, paint)
                 }
@@ -282,8 +329,11 @@ object PumpArea {
         }
     }
 
-    /** A filled segment's colour, opaque over the ground. */
-    private fun segmentColor(
+    /** The distance between a limited segment's round dots (dp). */
+    const val DOTS_DP = 4.8f
+
+    /** A segment's colour, opaque over the ground [g] (contracts/graph/pump/bands.json `line`): 3:1 on the card's at least. */
+    internal fun colour(
         k: FloorKind,
         pal: GraphPalette,
         g: PumpRgb,
@@ -292,10 +342,11 @@ object PumpArea {
         val soft = PumpRgb.of(pal.inkSoft)
         return when (k) {
             FloorKind.STOPPED -> PumpRgb.of(pal.low)
-            FloorKind.PAUSED -> PumpTone.over(soft, if (dark) 0.6 else 0.5, g)
-            FloorKind.MANUAL -> PumpTone.over(soft, if (dark) 0.9 else 0.8, g)
+            FloorKind.PAUSED, FloorKind.HOLDING -> PumpTone.over(soft, if (dark) 0.7 else 0.8, g)
+            // a person sets the basal: the ink, far from the suspended grey
+            FloorKind.MANUAL -> PumpTone.over(PumpRgb.of(pal.ink), 0.75, g)
             FloorKind.LESS -> PumpTone.over(PumpRgb.of(less(dark)), if (dark) 0.9 else 0.8, g)
-            FloorKind.MORE -> PumpTone.over(PumpRgb.of(more(dark)), if (dark) 0.9 else 0.8, g)
+            FloorKind.MORE -> PumpTone.over(PumpRgb.of(more(dark)), 0.9, g)
             FloorKind.SLEEP -> PumpTone.over(PumpRgb.of(sleep(dark)), if (dark) 0.8 else 0.7, g)
             else -> soft
         }
@@ -345,7 +396,6 @@ object PumpArea {
         pal: GraphPalette,
         d: Float,
         words: CardWords,
-        icons: Set<FloorKind>,
     ) {
         val tt = PumpFloor.THICK_DP * d
         val gh = PumpFloor.ICON_DP * d
@@ -353,8 +403,7 @@ object PumpArea {
         val soft = PumpRgb.of(pal.inkSoft).argb
         var lastEnd = Float.NEGATIVE_INFINITY
         for (s in drawn) {
-            // her settings choose which states show their icon (the segment and a manual temp's % stay)
-            val gx = s.iconX?.takeIf { s.kind in icons }
+            val gx = s.iconX
             if (gx != null) {
                 floorIcon(cv, s.kind, RectF(gx, top, gx + gh, top + gh), pal, d)
                 lastEnd = gx + gh
@@ -385,7 +434,7 @@ object PumpArea {
         }
     }
 
-    /** [kind]'s floor-line icon in [box] (its own height = the icon's), as the line draws it; Settings › Pump's rows too. */
+    /** [kind]'s floor-line icon in [box] (its own height = the icon's), as the line draws it; its tile in Settings too ([PumpPreview.tile]). */
     internal fun floorIcon(
         cv: Canvas,
         kind: FloorKind,
@@ -544,6 +593,7 @@ object PumpArea {
         w: CardWords,
         windowS: Long = 3 * 3600L,
         active: Boolean = true,
+        line: Set<FloorKind> = PumpLook.LINE,
     ): String? {
         val chart = card.chart ?: return null
         val v = valueAt(card, now)?.takeIf { active }
@@ -556,7 +606,7 @@ object PumpArea {
             // with the shape said (active false), the header already said the state now (its slot, the shape alone,
             // or its age): only holding adds to it (the shape says 0 units per hour, not why)
             chart.floor
-                .lastOrNull { it.start <= now && it.end >= now && it.kind != FloorKind.FLOWING }
+                .lastOrNull { it.start <= now && it.end >= now && it.kind in line }
                 ?.takeIf {
                     active || it.kind == FloorKind.HOLDING
                 }?.let {
@@ -575,6 +625,7 @@ object PumpArea {
                 }
         val ext =
             if (active &&
+                line.isNotEmpty() &&
                 chart.extended.any { it.running && it.start <= now && it.end > now }
             ) {
                 w.string(R.string.a11y_floor_extended)

@@ -82,7 +82,8 @@ import app.mauri.sukrara.feature.settings.graph.MetricsScenes
 import app.mauri.sukrara.feature.settings.graph.MetricsShownContent
 import app.mauri.sukrara.feature.settings.graph.PumpStatusContent
 import app.mauri.sukrara.feature.settings.graph.Reorder
-import app.mauri.sukrara.feature.settings.graph.SensorTimeContent
+import app.mauri.sukrara.feature.settings.graph.PartContent
+import app.mauri.sukrara.graph.GraphPart
 import app.mauri.sukrara.feature.settings.graph.TimeShownContent
 import app.mauri.sukrara.feature.settings.graph.TirRingsContent
 import app.mauri.sukrara.feature.settings.lock.LockScreenContent
@@ -389,7 +390,13 @@ class SettingsGallery {
                 ImportExportContent(SettingsFileActions(), onBack = {}) { DataLinks(DataPage.Files, wearer = false) {} }
             },
             "graph-follower" to {
-                GraphContent(GraphConfig(lines = listOf(80, 160)), GraphActions(), {}, readOnly = true) { SettingsFromNote(fromWearer, {}) }
+                GraphContent(
+                    GraphConfig(lines = listOf(80, 160)),
+                    GraphActions(),
+                    {},
+                    readOnly = true,
+                    preview = OwnPreview({ SettingsFromNote(fromWearer, {}) }),
+                )
             },
             "graph-custom" to {
                 GraphContent(
@@ -409,11 +416,15 @@ class SettingsGallery {
                 TimeShownContent(GraphConfig(placeHours = mapOf(GraphPlace.NOTIFICATION to 3)), GraphActions(), {})
             },
             "time-shown-follower" to {
-                TimeShownContent(GraphConfig(placeHours = mapOf(GraphPlace.NOTIFICATION to 3)), GraphActions(), {}, readOnly = true) {
-                    SettingsFromNote(fromWearer, {})
-                }
+                TimeShownContent(
+                    GraphConfig(placeHours = mapOf(GraphPlace.NOTIFICATION to 3)),
+                    GraphActions(),
+                    {},
+                    readOnly = true,
+                    preview = OwnPreview({ SettingsFromNote(fromWearer, {}) }),
+                )
             },
-            "sensor-time" to { SensorTimeContent(GraphConfig(sensorPlace = mapOf(GraphPlace.WIDGETS to false)), GraphActions(), {}) },
+            "sensor-time" to { PartContent(GraphPart.SENSOR, GraphConfig(sensorPlace = mapOf(GraphPlace.WIDGETS to false)), GraphActions(), {}) },
             "graph-marks" to { GraphMarksContent(GraphConfig(), GraphActions(), {}) },
             // the lock-screen widget: shown (the module runs), waiting for a System UI restart, off
             "lock-widget" to {
@@ -981,7 +992,7 @@ class SettingsGallery {
 
     @Test fun sensorPlaceDialog() {
         placeDialog("sensor-time-dialog", dark = true, row = "Widgets") {
-            SensorTimeContent(GraphConfig(sensorPlace = mapOf(GraphPlace.WIDGETS to false)), GraphActions(), {})
+            PartContent(GraphPart.SENSOR, GraphConfig(sensorPlace = mapOf(GraphPlace.WIDGETS to false)), GraphActions(), {})
         }
     }
 }

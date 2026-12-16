@@ -28,7 +28,7 @@ fun widgetCardStyle(
     config: GraphConfig,
     own: PlaceOverrides = PlaceOverrides(),
 ): CardStyle {
-    val graph = config.graphStyle(own.hours ?: config.hours(GraphPlace.WIDGETS)).copy(side = own.side ?: config.side)
+    val graph = config.graphStyle(own.hours ?: config.hours(GraphPlace.WIDGETS), GraphPlace.WIDGETS).copy(side = own.side ?: config.side)
     val sensorTime = own.sensorTime ?: config.sensorTime(GraphPlace.WIDGETS)
 
     fun beside(card: CardStyle) = config.beside(card, GraphPlace.WIDGETS, own.ringRange ?: config.ringRange, own.slots)
@@ -42,7 +42,7 @@ fun widgetCardStyle(
                     unit = config.unit,
                     arrows = config.arrows,
                     pumpShape = config.pump.shape,
-                    pumpFullFixed = config.pump.fullFixed,
+                    pumpScale = config.pump.scale,
                     pumpModeNames = config.pump.modeNames,
                 ),
             )
@@ -58,7 +58,7 @@ fun widgetCardStyle(
                 unit = config.unit,
                 arrows = config.arrows,
                 pumpShape = config.pump.shape,
-                pumpFullFixed = config.pump.fullFixed,
+                pumpScale = config.pump.scale,
                 pumpModeNames = config.pump.modeNames,
             )
         }
@@ -72,7 +72,7 @@ fun widgetCardStyle(
                     unit = config.unit,
                     arrows = config.arrows,
                     pumpShape = config.pump.shape,
-                    pumpFullFixed = config.pump.fullFixed,
+                    pumpScale = config.pump.scale,
                     pumpModeNames = config.pump.modeNames,
                 ),
             )
@@ -100,7 +100,7 @@ fun notificationCardStyle(
 ): CardStyle =
     config.beside(
         CardStyle(
-            graph = config.graphStyle(config.hours(GraphPlace.NOTIFICATION)),
+            graph = config.graphStyle(config.hours(GraphPlace.NOTIFICATION), GraphPlace.NOTIFICATION),
             sensorTime = config.sensorTime(GraphPlace.NOTIFICATION),
             slotDisc = slotDisc,
             valueInk = valueInk,
@@ -110,7 +110,7 @@ fun notificationCardStyle(
             unit = config.unit,
             arrows = config.arrows,
             pumpShape = config.pump.shape,
-            pumpFullFixed = config.pump.fullFixed,
+            pumpScale = config.pump.scale,
             pumpModeNames = config.pump.modeNames,
         ),
         GraphPlace.NOTIFICATION,
@@ -129,7 +129,7 @@ fun sensorReadyCardStyle(config: GraphConfig): CardStyle =
             unit = config.unit,
             arrows = config.arrows,
             pumpShape = config.pump.shape,
-            pumpFullFixed = config.pump.fullFixed,
+            pumpScale = config.pump.scale,
             pumpModeNames = config.pump.modeNames,
         ),
         GraphPlace.APP,

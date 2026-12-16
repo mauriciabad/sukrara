@@ -21,17 +21,17 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * What the insulin and battery badges say (`pump.badgeFormat`, options `pumpBadges`; docs/50 "Badges and parts"): the
- * amount and the time left (units first, the default), the amount, the time left, or both with the time first. A badge
- * with only one of them says that one whatever the format.
+ * What the reservoir's or the battery's time left says (`pump.reservoirFormat`, `pump.batteryFormat`, options
+ * `pumpBadges`; docs/50 "Badges and parts"): the amount and the time left (the amount first, the default), both with the
+ * time first, the amount, or the time left. One with only one of them says that one whatever the format.
  */
 enum class BadgeFormat(
     val id: String,
 ) {
     BOTH("both"),
+    TIME_FIRST("timeFirst"),
     UNITS("units"),
     TIME("time"),
-    TIME_FIRST("timeFirst"),
     ;
 
     /** The badge's text from its [amount] and [time] (either may be missing). */
@@ -139,11 +139,19 @@ internal object PumpBadges {
         return worst(mine, p.alarm)
     }
 
+    /** Every part [st] shows with something to say, as [items] below. */
+    fun items(
+        parts: List<PumpCard.Part>,
+        w: CardWords,
+        st: GraphStyle,
+    ): List<Item> = items(parts.filter { it.kind in st.pumpParts }, w, st.pumpReservoir, st.pumpBattery)
+
     /** Every part with something to show, bottom up (site, insulin, battery, the controller phone only when low). */
     fun items(
         parts: List<PumpCard.Part>,
         w: CardWords,
-        format: BadgeFormat = BadgeFormat.BOTH,
+        reservoir: BadgeFormat = BadgeFormat.BOTH,
+        battery: BadgeFormat = BadgeFormat.BOTH,
     ): List<Item> {
         val dw = w.durations
         val out = ArrayList<Item>()
@@ -170,7 +178,7 @@ internal object PumpBadges {
                     val amount = p.units?.let { "${floor(max(0.0, it)).toInt()}u" } ?: p.atLeast?.let { ">${it.toInt()}u" }
                     // a time only beside an amount the source sent (">50u" has none), and none once empty
                     val time = if (timed(p)) p.leftS?.let { Durations.whole(it / 60, dw) } else null
-                    val text = format.text(amount, time)
+                    val text = reservoir.text(amount, time)
                     if (text.isEmpty()) continue
                     val fill = p.leftS?.let { min(1.0, it.toDouble() / FULL_S) } ?: p.units?.let { min(1.0, it / 200) } ?: 0.5
                     out += Item(kind, Icon.DROP, text, lv, fill, false, insulin(p, w))
@@ -185,7 +193,7 @@ internal object PumpBadges {
                         Item(
                             kind,
                             if (kind == PartKind.Battery) Icon.BATTERY else Icon.PHONE,
-                            format.text(level, time),
+                            battery.text(level, time),
                             lv,
                             (pct / 100).coerceIn(0.0, 1.0),
                             p.charging,

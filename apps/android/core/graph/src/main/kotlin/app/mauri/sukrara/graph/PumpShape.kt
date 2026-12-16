@@ -632,6 +632,12 @@ internal object PumpWords {
     /** What a glyph's round corners leave free of its box's corners, × its height. */
     private const val CORNER = 0.16f
 
+    /** The line under the number keeps this far (of the radius) from the number's decimal comma. */
+    private const val CLEAR = 0.05f
+
+    /** How far a round digit hangs under its baseline at 100 px: not a comma. */
+    private const val OVERSHOOT = 2
+
     /**
      * The line at most this share of the number, so the number stays the main one; at its least size, the number at least
      * [NUMBER_OF_LINE] times it, else the line goes (a state's word stays: it says why the number is grey).
@@ -658,10 +664,11 @@ internal object PumpWords {
         textSize = size
     }
 
-    /** A text's width and cap height in em. */
+    /** A text's width, its cap height and what hangs under its baseline (a decimal comma), in em. */
     data class Text(
         val width: Float,
         val cap: Float,
+        val descent: Float = 0f,
     )
 
     /** [s] measured with every digit as wide as a 0, so a size never moves with the digits. */
@@ -672,7 +679,11 @@ internal object PumpWords {
         val p = font(100f, heavy)
         val r = Rect()
         p.getTextBounds("H", 0, 1, r)
-        return Text(p.measureText(s.map { if (it.isDigit()) '0' else it }.joinToString("")) / 100 - 0.06f, r.height() / 100f)
+        val cap = r.height() / 100f
+        p.getTextBounds(s, 0, s.length, r)
+        // a digit's own overshoot doesn't count
+        val descent = max(0, r.bottom - OVERSHOOT) / 100f
+        return Text(p.measureText(s.map { if (it.isDigit()) '0' else it }.joinToString("")) / 100 - 0.06f, cap, descent)
     }
 
     data class Line(
@@ -733,7 +744,7 @@ internal object PumpWords {
             if (!row(n * number.width / 2, n * number.cap)) return null
             val base = y
             if (u > 0 && under != null) {
-                y += gap
+                y += max(gap, n * number.descent + CLEAR * r)
                 if (!row(u * under.text.width / 2, u * under.text.cap)) return null
             }
             if (lo > hi) return null

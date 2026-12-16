@@ -8,15 +8,11 @@ import app.mauri.sukrara.core.model.pump.PumpCaps
 import app.mauri.sukrara.core.model.pump.PumpRank
 import app.mauri.sukrara.core.model.pump.PumpSourceInfo
 import app.mauri.sukrara.graph.PumpLook
-import app.mauri.sukrara.graph.PumpPreview
 
 /** Settings › Insulin pump's states for the tests and goldens (synthetic: the made-up 780G's numbers). */
 object PumpScenes {
-    const val NOW = 1_761_591_600L
-
     /**
-     * A 780G through CareLink that tells its automatic boluses apart (so *Automatic corrections* shows, and *Pump's
-     * clock*: CareLink tells the pump's clock).
+     * A 780G through CareLink that tells its automatic boluses apart (and *Pump's clock*: CareLink tells it).
      */
     val SOURCE =
         PumpSourceInfo(
@@ -37,16 +33,12 @@ object PumpScenes {
         )
 
     /** No pump linked, she hasn't said she uses one: only the switch. */
-    val OFF = PumpUi(now = NOW)
+    val OFF = PumpUi()
 
-    /** A pump linked: every row, her usual 0.57 u/h, the pump's maximum 3 u/h, her shape now at 2.4u. */
+    /** A pump linked: every row. */
     val LINKED =
         PumpUi(
             look = PumpLook(modeNames = mapOf(app.mauri.sukrara.core.model.pump.OverrideKind.Less to "Gym")),
             source = SOURCE,
-            usual = 0.57,
-            max = 3.0,
-            card = PumpPreview.card(NOW, 2.4, 0.62, 0.57),
-            now = NOW,
         )
 }

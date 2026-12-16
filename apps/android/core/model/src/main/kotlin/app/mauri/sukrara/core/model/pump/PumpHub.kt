@@ -364,14 +364,14 @@ object PumpKin {
     }
 }
 
-/** The pump logic's settings: S1 makes them settings; until then the defaults (docs/54 A2). */
+/** The pump logic's settings (docs/54 A2). */
 data class PumpParams(
     /** The rate's window, minutes. */
     val windowMin: Int = 30,
     /** Automatic boluses count in the rate and her usual. */
     val corrections: Boolean = true,
-    /** *Full at* fixed (u/h), null = twice her usual. */
-    val fixedFull: Double? = null,
+    /** The shape's scale, with the days her usual and her typical peak count. */
+    val scale: PumpScale = PumpScale(),
     /** When a day starts, minutes after midnight (`alerts.night.to`). */
     val dayStartMin: Int = 420,
     val zone: ZoneId = ZoneId.systemDefault(),
@@ -418,14 +418,14 @@ data class PumpState(
         val src = source ?: return null
         val st = status ?: return null
         // a follower's source carries the wearer's (her week may be missing here: PROTOCOL-v2 "Pump")
-        val usual = st.usual ?: PumpUsual.uh(now, slots, intervals, params.corrections)
+        val usual = st.usual ?: PumpUsual.uh(now, slots, intervals, params.corrections, params.scale.used.tipDays)
         return PumpNow(
             link = PumpFresh.link(now, st.t, src),
             ageS = now - st.t,
             rate = rate(now, st, src, params),
             usual = usual,
-            full = PumpUsual.full(usual, params.fixedFull),
-            peak = st.peak ?: PumpPeak.typical(iob, now, params.dayStartMin, params.zone),
+            full = params.scale.tip(usual),
+            peak = st.peak ?: PumpPeak.typical(iob, now, params.dayStartMin, params.zone, params.scale.used.colourDays),
             overrides = PumpOverrides.active(now, st, modes, treatment),
             modes = modes.filter { it.start <= now && (it.end == null || it.end > now) },
             bolus = st.bolus,

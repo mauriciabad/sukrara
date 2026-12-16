@@ -6,6 +6,7 @@ package app.mauri.sukrara.graph
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.RectF
+import app.mauri.sukrara.core.graph.R
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.TreatmentOrigin
@@ -34,6 +35,9 @@ object ExampleCard {
 
         /** A treatment logged 38 min ago: insulin and carbs, or carbs alone for a pump user. */
         TREATED,
+
+        /** Every kind of treatment along the day ([MARKS]). */
+        MARKS,
     }
 
     /** One picture of the example. [pump]: with a pump that sends its active insulin. */
@@ -227,11 +231,15 @@ object ExampleCard {
         val treated = (p as? Card)?.moment == Moment.TREATED || (p as? Header)?.moment == Moment.TREATED || p is LastLogged
         val withPump = pump != null || (p as? LastLogged)?.pump == true
         val treatments =
-            lunch +
+            if ((p as? Card)?.moment == Moment.MARKS) {
+                marks(words)
+            } else {
+                lunch +
                 listOfNotNull(
                     dose("c", TreatmentKind.RapidInsulin, 4.0, 38 * MIN).takeIf { treated && !withPump },
                     dose("d", TreatmentKind.Carbs, 35.0, 38 * MIN).takeIf { treated },
                 )
+            }
         return CardModel(
             readings = readings,
             treatments = treatments,
@@ -296,26 +304,57 @@ object ExampleCard {
             dose("b", TreatmentKind.Carbs, 60.0, 5 * H + 5 * MIN),
         )
 
-    /** The day's statuses, hours of the day: each once, well apart. */
+    /** A treatment of the example: its amount (0 for a note) and how long ago, s. */
+    data class Mark(
+        val kind: TreatmentKind,
+        val amount: Double,
+        val agoS: Long,
+    )
+
+    /** [Moment.MARKS]: one of each kind by its mark's id ([MarkShow.KINDS]). */
+    val MARKS: Map<String, Mark> =
+        mapOf(
+            "rapid" to Mark(TreatmentKind.RapidInsulin, 6.5, 5 * H + 5 * MIN),
+            "long" to Mark(TreatmentKind.LongInsulin, 14.0, 10 * H + 10 * MIN),
+            "carbs" to Mark(TreatmentKind.Carbs, 35.0, H + 20 * MIN),
+            "note" to Mark(TreatmentKind.Note, 0.0, 2 * H + 15 * MIN),
+        )
+
+    private fun marks(words: CardWords) =
+        MARKS.map { (id, m) ->
+            val t = dose(id, m.kind, m.amount, m.agoS)
+            if (m.kind == TreatmentKind.Note) t.copy(note = words.string(R.string.example_note)) else t
+        }
+
+    /** The day's statuses, hours of the day: each once, well apart (*Basal at 0* shows once it is on the line). */
     private val statuses =
         listOf(
             Triple(FloorKind.LESS, 9.3, 10.8),
             Triple(FloorKind.PAUSED, 11.7, 12.4),
             Triple(FloorKind.STOPPED, 13.1, 13.6),
+            Triple(FloorKind.HOLDING, 13.85, 14.9),
             Triple(FloorKind.LIMITED, 15.1, 16.3),
             Triple(FloorKind.MANUAL, 17.0, 18.2),
         )
+
+    /** The example's set, reservoir and battery. */
+    internal val PARTS =
+        listOf(
+            PumpCard.Part(PartKind.Site, look = SiteLook.Set, days = 5),
+            PumpCard.Part(PartKind.Insulin, units = 112.0, leftS = 2 * DAY + H),
+            PumpCard.Part(PartKind.Battery, pct = 80.0, leftS = 4 * DAY),
+        )
+
+    /** What the example's shape says: active insulin, what goes in and her average (u/h), her typical daily peak. */
+    const val IOB = 6.2
+    const val RATE = 0.57
+    const val PEAK = 4.4
 
     private val day: PumpCard by lazy {
         val c = PumpDayScene.card()
         val at = { hour: Double -> NOW - ((19 - hour) * H).toLong() }
         c.copy(
-            parts =
-                listOf(
-                    PumpCard.Part(PartKind.Site, look = SiteLook.Set, days = 5),
-                    PumpCard.Part(PartKind.Insulin, units = 112.0, leftS = 2 * DAY + H),
-                    PumpCard.Part(PartKind.Battery, pct = 80.0, leftS = 4 * DAY),
-                ),
+            parts = PARTS,
             chart =
                 PumpChart(
                     iob = c.chart?.iob.orEmpty(),

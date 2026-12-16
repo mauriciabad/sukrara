@@ -306,4 +306,6 @@
         <item quantity="one">%d day late</item>
         <item quantity="other">%d days late</item>
     </plurals>
+    <!-- The settings example's note ([ExampleCard]) -->
+    <string name="example_note">Walk</string>
 </resources>

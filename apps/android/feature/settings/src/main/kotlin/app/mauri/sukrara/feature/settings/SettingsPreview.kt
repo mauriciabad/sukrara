@@ -9,6 +9,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -65,7 +66,10 @@ class OwnPreview(
     val note: @Composable () -> Unit = {},
     val yours: @Composable (all: Boolean) -> Unit = {},
     val choice: PreviewChoice? = null,
-)
+) {
+    /** The page's own, without the app's. */
+    internal val ownChoice = PreviewChoice()
+}
 
 /**
  * THE preview of a settings page (#315, docs/SETTINGS.md "Previews are real"): what the page changes, by the renderer,
@@ -80,10 +84,42 @@ fun SettingsPreview(
     modifier: Modifier = Modifier,
     yoursGreyed: Greyed? = null,
 ) {
-    val choice = own.choice ?: remember { PreviewChoice() }
-    val yours = choice.yours && yoursGreyed == null
     val resources = LocalResources.current
     val words = remember(resources) { CardWords.of(resources) }
+    val header = example is ExampleCard.Header
+    PreviewFrame(own, modifier, yoursGreyed, PaddingValues(horizontal = 12.dp, vertical = if (header) 20.dp else 12.dp)) { yours ->
+        if (yours) {
+            own.yours(header)
+        } else {
+            val spoken =
+                stringResource(
+                    R.string.st_preview_spoken,
+                    ExampleCard.describe(example, config, words, CardSurface.SETTINGS_EXAMPLE),
+                )
+            ExamplePicture(
+                example,
+                config,
+                Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = spoken },
+            )
+        }
+    }
+}
+
+/** Whether a page's previews show the person's own data now ([SettingsPreview], [PreviewFrame]). */
+@Composable
+internal fun OwnPreview.showsYours(yoursGreyed: Greyed?): Boolean = (choice ?: ownChoice).yours && yoursGreyed == null
+
+/** What [SettingsPreview] is made of, for a picture of another kind: the note, the ground and the two buttons. */
+@Composable
+internal fun PreviewFrame(
+    own: OwnPreview,
+    modifier: Modifier = Modifier,
+    yoursGreyed: Greyed? = null,
+    padding: PaddingValues = PaddingValues(16.dp),
+    content: @Composable (yours: Boolean) -> Unit,
+) {
+    val choice = own.choice ?: own.ownChoice
+    val yours = own.showsYours(yoursGreyed)
     Column(modifier) {
         own.note()
         Column(
@@ -91,22 +127,7 @@ fun SettingsPreview(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             PreviewGround(Modifier.fillMaxWidth()) {
-                Box(Modifier.padding(horizontal = 12.dp, vertical = if (example is ExampleCard.Header) 20.dp else 12.dp)) {
-                    if (yours) {
-                        own.yours(example is ExampleCard.Header)
-                    } else {
-                        val spoken =
-                            stringResource(
-                                R.string.st_preview_spoken,
-                                ExampleCard.describe(example, config, words, CardSurface.SETTINGS_EXAMPLE),
-                            )
-                        ExamplePicture(
-                            example,
-                            config,
-                            Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = spoken },
-                        )
-                    }
-                }
+                Box(Modifier.padding(padding)) { content(yours) }
             }
             ExampleOrYours(yours, yoursGreyed) { choice.yours = it }
         }
@@ -160,20 +181,25 @@ internal fun PreviewGround(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    val scheme = MaterialTheme.colorScheme
-    val light = Color(GraphPalette.of(false).bg)
     Surface(
         modifier,
         shape = RoundedCornerShape(28.dp),
-        color = if (scheme.surface.luminance() < 0.5f) scheme.surfaceContainerHigh else light,
-        border = if (highContrast()) BorderStroke(1.dp, scheme.outline) else null,
+        color = previewGround(),
+        border = if (highContrast()) BorderStroke(1.dp, MaterialTheme.colorScheme.outline) else null,
         content = content,
     )
 }
 
+/** [PreviewGround]'s colour, for a picture drawn on it. */
+@Composable
+internal fun previewGround(): Color {
+    val scheme = MaterialTheme.colorScheme
+    return if (scheme.surface.luminance() < 0.5f) scheme.surfaceContainerHigh else Color(GraphPalette.of(false).bg)
+}
+
 /** Android's contrast set to medium or high (Settings › Accessibility › Colour contrast). */
 @Composable
-private fun highContrast(): Boolean {
+internal fun highContrast(): Boolean {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return false
     val context = LocalContext.current
     return remember(context) { (context.getSystemService(UiModeManager::class.java)?.contrast ?: 0f) >= 0.5f }

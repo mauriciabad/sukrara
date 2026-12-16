@@ -16,6 +16,11 @@ import app.mauri.sukrara.graph.MarkShow
 import app.mauri.sukrara.graph.PlaceOverride
 import app.mauri.sukrara.graph.PumpLook
 import app.mauri.sukrara.graph.RingSpec
+import app.mauri.sukrara.graph.PumpShapeKind
+import app.mauri.sukrara.graph.BadgeFormat
+import app.mauri.sukrara.graph.FloorKind
+import app.mauri.sukrara.graph.GraphPart
+import app.mauri.sukrara.graph.PartShow
 import app.mauri.sukrara.graph.stats.Band
 import app.mauri.sukrara.graph.stats.TirRange
 import kotlinx.coroutines.flow.SharingStarted
@@ -84,18 +89,62 @@ class GraphViewModel(
         hours: Double,
     ) = set(GraphSettings.PlaceHours.getValue(place), hours)
 
-    /** The sensor's time left: the app's, every place follows it unless it has its own. */
-    fun sensorTime(on: Boolean) = set(GraphSettings.SensorTime, on)
+    /** A part of the graph in the app: every place follows it unless it has its own. */
+    fun part(
+        part: GraphPart,
+        on: Boolean,
+    ) = set(GraphSettings.Parts.getValue(part), on)
 
-    /** A place's own sensor time left; null = Same as the app. */
-    fun sensorPlace(
+    /** A place's own; null = Same as the app. */
+    fun partPlace(
+        part: GraphPart,
         place: GraphPlace,
         own: Boolean?,
-    ) = set(GraphSettings.SensorTimePlace.getValue(place), PlaceOverride.of(own).key)
+    ) = set(GraphSettings.PartPlaces.getValue(part).getValue(place), PlaceOverride.of(own).key)
 
-    /** Puts [section]'s settings back to their defaults. */
-    fun reset(section: GraphSection) {
-        viewModelScope.launch { section.settings.forEach { settings.reset(it) } }
+    /** [kind] on the pump status line or not, and [shade]: whether it also shades the graph. On the stored lists. */
+    fun lineKind(
+        kind: FloorKind,
+        on: Boolean,
+    ) = update(GraphSettings.Pump.Line) { t -> PumpLook.kindsText(PumpLook.kinds(t).let { if (on) it + kind else it - kind }) }
+
+    fun shade(
+        kind: FloorKind,
+        on: Boolean,
+    ) = update(GraphSettings.Pump.Bands) { t -> PumpLook.bandsText(PumpLook.kinds(t).let { if (on) it + kind else it - kind }) }
+
+    /** What the reservoir's or the battery's time left says. */
+    fun format(
+        part: GraphPart,
+        format: BadgeFormat,
+    ) = set(if (part == GraphPart.RESERVOIR) GraphSettings.Pump.Reservoir else GraphSettings.Pump.Battery, format.id)
+
+    fun shape(kind: PumpShapeKind) = set(GraphSettings.Pump.Shape, kind.id)
+
+    /** *Scale*'s Automatic: turned on, the six values below go back to the automatic ones, which is where off starts. */
+    fun scaleAuto(on: Boolean) {
+        viewModelScope.launch {
+            if (on) GraphSettings.Pump.SCALE.forEach { settings.reset(it) }
+            settings.set(GraphSettings.Pump.ScaleAuto, on)
+        }
+    }
+
+    private fun update(
+        setting: Setting<String>,
+        change: (String) -> String,
+    ) {
+        viewModelScope.launch { settings.update(setting, change) }
+    }
+
+    /** Puts [section]'s settings back to their defaults; a pump user's ([pump]) mute lines stay off, as theirs start. */
+    fun reset(
+        section: GraphSection,
+        pump: Boolean,
+    ) {
+        viewModelScope.launch {
+            section.settings.forEach { settings.reset(it) }
+            if (pump && GraphSettings.Marks in section.settings) settings.set(GraphSettings.Marks, GraphSection.marks(true).text)
+        }
     }
 }
 
@@ -130,17 +179,25 @@ enum class GraphSection(
     RingOrder(listOf(GraphSettings.RingOrder)),
     BesideGraph(listOf(GraphSettings.Side, GraphSettings.ColumnCrown)),
     Marks(listOf(GraphSettings.Marks)),
-    SensorTime(listOf(GraphSettings.SensorTime) + GraphSettings.SensorTimePlace.values),
+
+    /** What shows under and beside the graph in each place, and how: the line's statuses, the time left's formats. */
+    Parts(
+        GraphSettings.Parts.values.toList() + GraphSettings.PartPlaces.values.flatMap { it.values } +
+            listOf(GraphSettings.Pump.Line, GraphSettings.Pump.Bands, GraphSettings.Pump.Reservoir, GraphSettings.Pump.Battery),
+    ),
     All(
-        listOf(Lines, Time, BesideGraph, Marks, SensorTime).flatMap { it.settings },
+        listOf(Lines, Time, BesideGraph, Marks, Parts).flatMap { it.settings },
     ),
     Metrics(
         listOf(Beside, TirRings, RingOrder).flatMap { it.settings },
     ),
     ;
 
-    /** Whether [c] differs from the defaults in this section. */
-    fun changed(c: GraphConfig): Boolean {
+    /** Whether [c] differs from the defaults in this section ([pump]: a pump user's). */
+    fun changed(
+        c: GraphConfig,
+        pump: Boolean = false,
+    ): Boolean {
         val d = GraphConfig()
         return when (this) {
             Ranges -> {
@@ -182,21 +239,30 @@ enum class GraphSection(
             }
 
             Marks -> {
-                c.marks != d.marks
+                c.marks != marks(pump)
             }
 
-            SensorTime -> {
-                c.appSensorTime != d.appSensorTime || c.sensorPlace.isNotEmpty()
+            Parts -> {
+                GraphPart.entries.any { c.part(it) != PartShow() } ||
+                    c.pump.line != d.pump.line ||
+                    c.pump.bands != d.pump.bands ||
+                    c.pump.reservoir != d.pump.reservoir ||
+                    c.pump.battery != d.pump.battery
             }
 
             All -> {
-                listOf(Lines, Time, BesideGraph, Marks, SensorTime).any { it.changed(c) }
+                listOf(Lines, Time, BesideGraph, Marks, Parts).any { it.changed(c, pump) }
             }
 
             Metrics -> {
                 Beside.changed(c) || TirRings.changed(c) || RingOrder.changed(c)
             }
         }
+    }
+
+    companion object {
+        /** The treatments' marks as Sukrara starts them, with or without a [pump]. */
+        fun marks(pump: Boolean) = GraphSettings.pumpMarks(MarkShow.DEFAULT, pump)
     }
 }
 

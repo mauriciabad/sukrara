@@ -75,6 +75,8 @@ data class Choice<T>(
     /** Why it can't be picked now, under [sub]. */
     val greyed: Greyed? = null,
     val trailing: (@Composable () -> Unit)? = null,
+    /** What it looks like, under its texts. */
+    val below: (@Composable () -> Unit)? = null,
 )
 
 /** A single choice: SPA ListPreference's dialog; choosing saves and closes. Cancel (or back) leaves the value as it was. */
@@ -105,7 +107,7 @@ fun <T> ChoiceDialog(
                 Box(Modifier.padding(SettingsDimension.dialogItemPadding)) { SettingsBody(message) }
             }
             for (o in options) {
-                DialogRadio(o.label, o.sub, o.value == selected, greyed = o.greyed, trailing = o.trailing) {
+                DialogRadio(o.label, o.sub, o.value == selected, greyed = o.greyed, trailing = o.trailing, below = o.below) {
                     haptics.confirm()
                     onChoose(o.value)
                     onClose()
@@ -118,7 +120,8 @@ fun <T> ChoiceDialog(
 
 /**
  * SPA ListPreference's radio row (its padding, 16 dp gap, SettingsDialogItem and SettingsBody): the whole row selects
- * (TalkBack: "radio button, selected"); [trailing] sits at the row's end, outside the selection (a ▶ preview). For a
+ * (TalkBack: "radio button, selected"); [trailing] sits at the row's end, outside the selection (a ▶ preview), [below] is
+ * the option's picture under its texts. For a
  * choice inside a dialog of its own (SPA's SettingsDialog): put a choice's rows in a `Modifier.selectableGroup()`.
  */
 @Suppress("ktlint:compose:lambda-param-event-trailing")
@@ -130,6 +133,7 @@ fun DialogRadio(
     modifier: Modifier = Modifier,
     greyed: Greyed? = null,
     trailing: (@Composable () -> Unit)? = null,
+    below: (@Composable () -> Unit)? = null,
     onClick: () -> Unit,
 ) {
     val enabled = greyed == null
@@ -156,6 +160,7 @@ fun DialogRadio(
                 SettingsDialogItem(text = text, enabled = enabled)
                 if (!sub.isNullOrEmpty()) Box(Modifier.alphaForEnabled(enabled)) { SettingsBody(body = sub) }
                 greyed?.let { SettingsBody(it.reason) }
+                below?.let { Box(Modifier.alphaForEnabled(enabled)) { it() } }
             }
         }
         trailing?.let { Box(Modifier.padding(end = SettingsDimension.paddingSmall)) { it() } }

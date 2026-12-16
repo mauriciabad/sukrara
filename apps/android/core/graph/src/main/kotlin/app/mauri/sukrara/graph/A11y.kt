@@ -147,15 +147,14 @@ object A11y {
             }
         // the pump's parts where the chart's hour row shows their stack: one sentence per badge, after the sensor's
         val badges =
-            model.pump
-                ?.takeIf { style.graph?.axisLabels == true }
-                ?.let { p ->
-                    PumpBadges.items(p.parts, w).map { it.spoken }
-                }.orEmpty()
+            style.graph
+                ?.takeIf { it.axisLabels }
+                ?.let { g -> model.pump?.let { p -> PumpBadges.items(p.parts, w, g).map { it.spoken } } }
+                .orEmpty()
         val parts = listOfNotNull(first) + spoken + listOfNotNull(life?.let { sensorLeft(it.end - now, w) }) + badges
         // the chart's pump words after its summary; its active insulin only when no shape said it already
         val shape = slots.any { it is SlotItem.Pump }
-        val pump = style.graph?.let { g -> model.pump?.let { PumpArea.spoken(it, now, w, g.windowS, active = !shape) } }
+        val pump = style.graph?.let { g -> model.pump?.let { PumpArea.spoken(it, now, w, g.windowS, active = !shape && g.pumpArea, line = g.pumpLine) } }
         return sentences(w, parts + listOfNotNull(style.graph?.let { chart(model, it) }, pump))
     }
 

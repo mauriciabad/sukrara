@@ -85,7 +85,7 @@ import app.mauri.sukrara.feature.settings.SettingsRoute
 import app.mauri.sukrara.feature.settings.SettingsScreen
 import app.mauri.sukrara.feature.settings.TestAlert
 import app.mauri.sukrara.feature.settings.graph.MetricSlot
-import app.mauri.sukrara.feature.settings.graph.PlaceSetting
+import app.mauri.sukrara.graph.GraphPart
 import app.mauri.sukrara.feature.settings.graph.WatchPage
 import app.mauri.sukrara.feature.settings.graph.WatchSettingsContent
 import app.mauri.sukrara.feature.settings.graph.WatchValueContent
@@ -367,9 +367,8 @@ data class SettingsKey(
                 SettingsRoute.GraphMarks
             }
 
-            "places" -> {
-                kind?.let { k -> PlaceSetting.entries.firstOrNull { it.name == k } }?.let(SettingsRoute::PlacePage)
-                    ?: SettingsRoute.Graph
+            "graphpart" -> {
+                kind?.let { k -> GraphPart.entries.firstOrNull { it.name == k } }?.let(SettingsRoute::PartPage) ?: SettingsRoute.Graph
             }
 
             "lock" -> {
@@ -420,12 +419,16 @@ data class SettingsKey(
                 SettingsRoute.Pump
             }
 
-            "pumpline" -> {
-                SettingsRoute.PumpLine
+            "timeshown" -> {
+                SettingsRoute.TimeShown
             }
 
-            "pumpbands" -> {
-                SettingsRoute.PumpBands
+            "shape" -> {
+                SettingsRoute.InsulinShape
+            }
+
+            "scale" -> {
+                SettingsRoute.ShapeScale
             }
 
             "set" -> {
@@ -488,7 +491,7 @@ data class SettingsKey(
                 SettingsRoute.PumpStatus -> SettingsKey("pumpstatus")
                 SettingsRoute.ImportExport -> SettingsKey("files")
                 SettingsRoute.GraphMarks -> SettingsKey("marks")
-                is SettingsRoute.PlacePage -> SettingsKey("places", route.setting.name)
+                is SettingsRoute.PartPage -> SettingsKey("graphpart", route.part.name)
                 SettingsRoute.LockScreen -> SettingsKey("lock")
                 SettingsRoute.Pens -> SettingsKey("pens")
                 SettingsRoute.PenDetection -> SettingsKey("pendetection")
@@ -503,8 +506,9 @@ data class SettingsKey(
                 SettingsRoute.Log -> SettingsKey("log")
                 SettingsRoute.SettingsFrom -> SettingsKey("from")
                 SettingsRoute.Pump -> SettingsKey("pump")
-                SettingsRoute.PumpLine -> SettingsKey("pumpline")
-                SettingsRoute.PumpBands -> SettingsKey("pumpbands")
+                SettingsRoute.TimeShown -> SettingsKey("timeshown")
+                SettingsRoute.InsulinShape -> SettingsKey("shape")
+                SettingsRoute.ShapeScale -> SettingsKey("scale")
                 SettingsRoute.InfusionSet -> SettingsKey("set")
                 SettingsRoute.MySets -> SettingsKey("mysets")
                 SettingsRoute.AddSet -> SettingsKey("addset")

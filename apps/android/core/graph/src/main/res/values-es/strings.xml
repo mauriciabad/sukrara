@@ -278,4 +278,5 @@
         <item quantity="one">%d día de retraso</item>
         <item quantity="other">%d días de retraso</item>
     </plurals>
+    <string name="example_note">Paseo</string>
 </resources>

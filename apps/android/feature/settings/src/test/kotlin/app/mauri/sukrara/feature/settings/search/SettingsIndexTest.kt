@@ -111,10 +111,14 @@ import app.mauri.sukrara.feature.settings.graph.MetricsContent
 import app.mauri.sukrara.feature.settings.graph.MetricsOrderContent
 import app.mauri.sukrara.feature.settings.graph.MetricsScenes
 import app.mauri.sukrara.feature.settings.graph.MetricsShownContent
-import app.mauri.sukrara.feature.settings.graph.PlaceSetting
+import app.mauri.sukrara.feature.settings.graph.GraphScenes
+import app.mauri.sukrara.feature.settings.graph.InsulinShapeContent
+import app.mauri.sukrara.feature.settings.graph.PartContent
+import app.mauri.sukrara.feature.settings.graph.ScaleContent
+import app.mauri.sukrara.graph.GraphPart
+import app.mauri.sukrara.graph.PartShow
 import app.mauri.sukrara.feature.settings.graph.PumpHere
 import app.mauri.sukrara.feature.settings.graph.PumpStatusContent
-import app.mauri.sukrara.feature.settings.graph.SensorTimeContent
 import app.mauri.sukrara.feature.settings.graph.TimeShownContent
 import app.mauri.sukrara.feature.settings.graph.TirRingsContent
 import app.mauri.sukrara.feature.settings.lock.LockScreenContent
@@ -424,11 +428,21 @@ class SettingsIndexTest {
                 GraphContent(GraphConfig(lines = listOf(80, 160)), GraphActions(), {})
             },
             // a setting's page with its places (docs/38): the app's value and each place, one with its own value
-            Scene("time shown", SearchTarget.Page(SettingsRoute.PlacePage(PlaceSetting.Hours))) {
+            Scene("time shown", SearchTarget.Page(SettingsRoute.TimeShown)) {
                 TimeShownContent(GraphConfig(appHours = 18, placeHours = mapOf(GraphPlace.WIDGETS to 6)), GraphActions(), {})
             },
-            Scene("sensor time left", SearchTarget.Page(SettingsRoute.PlacePage(PlaceSetting.SensorTime))) {
-                SensorTimeContent(GraphConfig(sensorPlace = mapOf(GraphPlace.WIDGETS to false)), GraphActions(), {})
+            *GraphPart.entries
+                .map { part ->
+                    Scene("graph's part ${part.name}", SearchTarget.Page(SettingsRoute.PartPage(part))) {
+                        val own = PartShow(own = mapOf(GraphPlace.WIDGETS to false))
+                        PartContent(part, GraphConfig().with(part, own), GraphActions(), {}, pump = GraphScenes.PUMP)
+                    }
+                }.toTypedArray(),
+            Scene("insulin shape", SearchTarget.Page(SettingsRoute.InsulinShape)) {
+                InsulinShapeContent(GraphConfig(), GraphActions(), {}, pump = GraphScenes.PUMP)
+            },
+            Scene("shape's scale", SearchTarget.Page(SettingsRoute.ShapeScale)) {
+                ScaleContent(GraphConfig(), GraphActions(), {}, pump = GraphScenes.PUMP)
             },
             Scene("graph marks", SearchTarget.Page(SettingsRoute.GraphMarks)) { GraphMarksContent(GraphConfig(), GraphActions(), {}) },
             Scene("graph marks, changed", SearchTarget.Page(SettingsRoute.GraphMarks)) {
@@ -459,22 +473,6 @@ class SettingsIndexTest {
             Scene("set, add", SearchTarget.Page(SettingsRoute.AddSet)) { AddSetContent(setUi, null, MySetsActions(), {}) },
             Scene("set, brands", SearchTarget.Page(SettingsRoute.SetBrand())) { SetBrandContent(null, setUi, null, MySetsActions(), {}) },
             Scene("set, custom", SearchTarget.Page(SettingsRoute.CustomSet)) { CustomSetContent(null, setUi, MySetsActions(), {}) },
-            Scene("pump line", SearchTarget.Page(SettingsRoute.PumpLine)) {
-                app.mauri.sukrara.feature.settings.pump.PumpLineContent(
-                    app.mauri.sukrara.feature.settings.pump.PumpScenes.LINKED,
-                    app.mauri.sukrara.feature.settings.pump
-                        .PumpActions(),
-                    {},
-                )
-            },
-            Scene("pump bands", SearchTarget.Page(SettingsRoute.PumpBands)) {
-                app.mauri.sukrara.feature.settings.pump.PumpBandsContent(
-                    app.mauri.sukrara.feature.settings.pump.PumpScenes.LINKED,
-                    app.mauri.sukrara.feature.settings.pump
-                        .PumpActions(),
-                    {},
-                )
-            },
             Scene("pens", SearchTarget.Page(SettingsRoute.Pens)) {
                 val ui by pensViewModel.ui.collectAsState()
                 ui?.let { PensContent(it, pensViewModel, {}) }

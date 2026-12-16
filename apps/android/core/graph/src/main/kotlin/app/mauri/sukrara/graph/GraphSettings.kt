@@ -7,6 +7,7 @@ import app.mauri.sukrara.core.data.settings.MySetsSetting
 import app.mauri.sukrara.core.data.settings.SchemaSettings
 import app.mauri.sukrara.core.data.settings.Setting
 import app.mauri.sukrara.core.model.GlucoseUnit
+import app.mauri.sukrara.core.model.pump.PumpScale
 import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.graph.stats.Bands
 import app.mauri.sukrara.graph.stats.TirRange
@@ -110,7 +111,17 @@ object GraphSettings {
             SchemaSettings.textAt("graph.sensorTime.place", placeIndex(it), PlaceOverride.SAME.key, PlaceOverride.keys)
         }
 
-    /** Settings › Pump (schema section `pump`): read into [PumpLook] by [pumpLook]. */
+    /** The other parts of the graph ([GraphPart]; [SensorTime] is the sensor's): the app's switch and each place's own. */
+    val Parts: Map<GraphPart, Setting<Boolean>> =
+        GraphPart.entries.associateWith { if (it == GraphPart.SENSOR) SensorTime else SchemaSettings.bool(it.id, default = true) }
+    val PartPlaces: Map<GraphPart, Map<GraphPlace, Setting<String>>> =
+        GraphPart.entries.associateWith { k ->
+            k.places.associateWith { p ->
+                SchemaSettings.textAt("${k.id}.place", k.places.indexOf(p), PlaceOverride.SAME.key, PlaceOverride.keys)
+            }
+        }
+
+    /** The pump's settings (schema `pump.*`): read into [PumpLook] by [pumpLook]. */
     object Pump {
         /** She uses an insulin pump (the first-run question, Settings › Pump's switch): not mirrored. */
         val User = SchemaSettings.bool("pump.user", default = false)
@@ -120,23 +131,33 @@ object GraphSettings {
         val Shape = SchemaSettings.text("pump.shape", PumpShapeKind.DROP.id, SettingsSpec.OPTIONS.getValue("pumpShape").toSet())
         val Corrections = SchemaSettings.bool("pump.rateCorrections", default = PumpLook().corrections)
         val Window = SchemaSettings.number("pump.rateWindow")
-        val Full = SchemaSettings.text("pump.rateFull", FULL_USUAL, SettingsSpec.OPTIONS.getValue("pumpFull").toSet())
-        val Fixed = SchemaSettings.number("pump.rateFixed")
-        val Badges = SchemaSettings.text("pump.badgeFormat", BadgeFormat.BOTH.id, SettingsSpec.OPTIONS.getValue("pumpBadges").toSet())
+
+        /** *Scale*: Automatic, then its six values ([PumpScale]). */
+        val ScaleAuto = SchemaSettings.bool("pump.scaleAuto", default = PumpScale().auto)
+        val ColourTimes = SchemaSettings.number("pump.colourTimes")
+        val ColourDays = SchemaSettings.number("pump.colourDays")
+        val ColourExtra = SchemaSettings.number("pump.colourExtra")
+        val TipTimes = SchemaSettings.number("pump.tipTimes")
+        val TipDays = SchemaSettings.number("pump.tipDays")
+        val TipExtra = SchemaSettings.number("pump.tipExtra")
+        val SCALE: List<Setting<Double>> = listOf(ColourTimes, ColourDays, ColourExtra, TipTimes, TipDays, TipExtra)
+
+        val Reservoir = format("pump.reservoirFormat")
+        val Battery = format("pump.batteryFormat")
         val ModeNames = SchemaSettings.text("pump.modeNames", "")
-        val Icons = SchemaSettings.bool("pump.lineIcons", default = true)
-        val IconKinds = SchemaSettings.text("pump.lineIconKinds", PumpLook.kindsText(PumpLook.ICONS))
+
+        /** The statuses on the line, and those that shade the graph too. */
+        val Line = SchemaSettings.text("pump.lineKinds", PumpLook.kindsText(PumpLook.LINE))
         val Bands = SchemaSettings.text("pump.bands", PumpLook.bandsText(PumpBands.DEFAULTS))
-        val Flow = SchemaSettings.bool("pump.flow", default = PumpLook().flow)
 
         /** Active insulin beside the glucose in the chip and the status bar (S5 shows it; each device's own). */
         val IobBeside = SchemaSettings.bool("pump.iobBeside", default = false)
 
-        const val FULL_USUAL = "usual"
-        const val FULL_FIXED = "fixed"
+        private fun format(id: String) =
+            SchemaSettings.text(id, BadgeFormat.BOTH.id, SettingsSpec.OPTIONS.getValue("pumpBadges").toSet())
 
         /** The mirrored rows (what a follower takes from the wearer; [User], [Shape] and [IobBeside] are each device's). */
-        val MIRRORED: List<Setting<*>> = listOf(Corrections, Window, Full, Fixed, Badges, ModeNames, Icons, IconKinds, Bands, Flow)
+        val MIRRORED: List<Setting<*>> = listOf(Corrections, Window, ScaleAuto) + SCALE + listOf(Reservoir, Battery, ModeNames, Line, Bands)
     }
 
     /**
@@ -162,60 +183,52 @@ object GraphSettings {
         }
 
     /**
-     * The mirrored rows sharing format 5 carries for #315's next steps (the graph's and the trend arrow's pages): stored
-     * and passed on already, so the phones exchange one version; each step makes its own rows do something.
+     * The mirrored row sharing format 5 carries for #315's next step (the trend arrow's page): stored and passed on
+     * already, so the phones exchange one version.
      */
     val NEXT: List<Setting<*>> =
         listOf(
             SchemaSettings.text("glucose.trendSame", "auto", SettingsSpec.OPTIONS.getValue("trendSame").toSet()),
-            SchemaSettings.bool("graph.iob", default = true),
-            SchemaSettings.bool("pump.line", default = true),
-            SchemaSettings.text("pump.lineKinds", "paused,limited,manual,less,more,sleep"),
-            SchemaSettings.text("pump.reservoirFormat", BadgeFormat.BOTH.id, SettingsSpec.OPTIONS.getValue("pumpBadges").toSet()),
-            SchemaSettings.text("pump.batteryFormat", BadgeFormat.BOTH.id, SettingsSpec.OPTIONS.getValue("pumpBadges").toSet()),
-            SchemaSettings.bool("pump.scaleAuto", default = true),
-            SchemaSettings.number("pump.colourTimes"),
-            SchemaSettings.number("pump.colourDays"),
-            SchemaSettings.number("pump.colourExtra"),
-            SchemaSettings.number("pump.tipTimes"),
-            SchemaSettings.number("pump.tipDays"),
-            SchemaSettings.number("pump.tipExtra"),
         )
 
-    /** Settings › Pump as the renderer and the pump logic read it, a new [PumpLook] on every change. */
+    /** The pump's settings as the renderer and the pump logic read them, a new [PumpLook] on every change. */
     fun pumpLook(settings: SettingsRepository): Flow<PumpLook> {
-        val rate =
-            combine(settings.flow(Pump.Corrections), settings.flow(Pump.Window), settings.flow(Pump.Full), settings.flow(Pump.Fixed)) {
-                corrections,
-                window,
-                full,
-                fixed,
-                ->
-                Triple(corrections, window.toInt(), if (full == Pump.FULL_FIXED) fixed else null)
+        val scale =
+            combine(settings.flow(Pump.ScaleAuto), combine(Pump.SCALE.map(settings::flow)) { it.toList() }) { auto, v ->
+                PumpScale(auto, v[0], v[1].toInt(), v[2], v[3], v[4].toInt(), v[5])
             }
-        val look =
-            combine(settings.flow(Pump.Shape), settings.flow(Pump.Badges), settings.flow(Pump.ModeNames)) { shape, badges, names ->
-                Triple(PumpShapeKind.of(shape), BadgeFormat.of(badges), PumpLook.modeNames(names))
-            }
-        val chart =
-            combine(settings.flow(Pump.Icons), settings.flow(Pump.IconKinds), settings.flow(Pump.Bands), settings.flow(Pump.Flow)) {
-                icons,
-                kinds,
-                bands,
-                flow,
-                ->
-                Triple(if (icons) PumpLook.kinds(kinds) else emptySet(), PumpLook.bands(bands), flow)
-            }
-        return combine(
-            rate,
-            look,
-            chart,
-            MySetsSetting.flow(settings),
-            settings.flow(PumpStatus),
-        ) { (corrections, window, fixed), (shape, badges, names), (icons, bands, flow), set, status ->
-            PumpLook(shape, corrections, window, fixed, badges, names, icons, bands, flow, PumpLook.statuses(status), set)
+        val rate = combine(settings.flow(Pump.Corrections), settings.flow(Pump.Window), scale) { c, w, s -> Triple(c, w.toInt(), s) }
+        val texts =
+            combine(
+                listOf(Pump.Shape, Pump.Reservoir, Pump.Battery, Pump.ModeNames, Pump.Line, Pump.Bands, PumpStatus).map(settings::flow),
+            ) { it.toList() }
+        return combine(rate, texts, MySetsSetting.flow(settings)) { (corrections, window, s), t, sets ->
+            PumpLook(
+                shape = PumpShapeKind.of(t[0]),
+                corrections = corrections,
+                windowMin = window,
+                scale = s,
+                reservoir = BadgeFormat.of(t[1]),
+                battery = BadgeFormat.of(t[2]),
+                modeNames = PumpLook.modeNames(t[3]),
+                line = PumpLook.kinds(t[4]),
+                bands = PumpLook.kinds(t[5]),
+                statuses = PumpLook.statuses(t[6]),
+                sets = sets,
+            )
         }.distinctUntilChanged()
     }
+
+    /** The graph's parts that aren't as they start, the sensor's aside. */
+    private fun parts(settings: SettingsRepository): Flow<Map<GraphPart, PartShow>> =
+        combine(
+            GraphPart.entries.filter { it != GraphPart.SENSOR }.map { k ->
+                val own = PartPlaces.getValue(k)
+                combine(settings.flow(Parts.getValue(k)), combine(own.values.map(settings::flow)) { it.toList() }) { app, places ->
+                    k to PartShow(app, own.keys.zip(places).mapNotNull { (p, o) -> PlaceOverride.of(o).on?.let { p to it } }.toMap())
+                }
+            },
+        ) { all -> all.filter { it.second != PartShow() }.toMap() }
 
     /** A place's key in a per-place setting's comma list: its position in the schema's `places.android`, by name. */
     private fun placeIndex(p: GraphPlace): Int = GraphPlace.OWN_NAMES.indexOf(p.name).also { require(it >= 0) { "$p has no own value" } }
@@ -273,16 +286,13 @@ object GraphSettings {
             numbers,
             switches,
             combine(enums, texts, metrics) { e, t, m -> Triple(e, t, m) },
-            combine(places, pumpLook(settings)) { p, l ->
-                p to
-                    l
-            },
+            combine(places, pumpLook(settings), parts(settings), ::Triple),
         ) {
             b,
             (appHours, grid, last),
             (side, crown, marks),
             (e, t, m),
-            (places, pump),
+            (places, pump, parts),
             ->
             val (placeHours, sensor, unit) = places
             GraphConfig(
@@ -306,6 +316,7 @@ object GraphSettings {
                 lastShown = e.second,
                 appSensorTime = sensor.first,
                 sensorPlace = sensor.second,
+                parts = parts,
                 marks = MarkShow.parse(t[3]),
                 unit = unit,
                 arrows = e.third,
