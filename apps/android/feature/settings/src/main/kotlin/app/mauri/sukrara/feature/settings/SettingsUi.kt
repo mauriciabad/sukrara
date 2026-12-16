@@ -184,7 +184,10 @@ fun numberLabeler(): (NumberSpec, Double) -> String {
         spec.specialOf(value)?.let { words[it] ?: it }
             ?: minutesText(spec, value, durations)
             // insulin units stick to the number like everywhere else ("2.0u", FEATURES "Treatments")
-            ?: listOf(spec.text(value, glucose), units[shown.unit] ?: shown.unit).filter { it.isNotEmpty() }.joinToString(
+            ?: listOf(
+                wholeHours(spec, value) ?: spec.text(value, glucose),
+                units[shown.unit] ?: shown.unit,
+            ).filter { it.isNotEmpty() }.joinToString(
                 if (spec.unit ==
                     "u"
                 ) {
@@ -195,6 +198,12 @@ fun numberLabeler(): (NumberSpec, Double) -> String {
             )
     }
 }
+
+/** Whole hours of a format by halves without their decimal ("4 h" beside "2.5 h"); null for anything else. */
+internal fun wholeHours(
+    spec: NumberSpec,
+    value: Double,
+): String? = value.takeIf { spec.unit == "h" && spec.scale == 1.0 && it == Math.rint(it) }?.toInt()?.toString()
 
 /**
  * A whole number of minutes in words through THE duration formatter ("30 min", "1 h", "1 h 30 min"; FEATURES

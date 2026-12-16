@@ -199,6 +199,7 @@ struct MetricsPane: View {
     private func metricRow(_ slot: MetricSlot) -> some View {
         LabeledContent {
             Button(L10n.t("Details…")) { editing = slot }
+                .controlSize(.small)
                 .accessibilityLabel(L10n.t("\(slot.title) details"))
         } label: {
             Text(slot.title)

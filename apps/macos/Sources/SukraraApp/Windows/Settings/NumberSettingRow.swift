@@ -149,6 +149,8 @@ struct NumberSettingRow: View {
         case "once": L10n.t("Only once")
         case "none": L10n.t("None")
         case "until_turned_off": L10n.t("Until you turn it off")
+        // whole hours of a format by halves without their decimal ("4 h" beside "2.5 h")
+        case nil where f.unit == "h" && f.scale == 1 && v == v.rounded(): "\(Int(v)) \(f.unit)"
         default: f.unit.isEmpty ? f.text(v) : "\(f.text(v)) \(f.unit)"
         }
     }
