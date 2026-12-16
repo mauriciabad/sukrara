@@ -809,10 +809,11 @@ the programmed one (0.7u: 6 min; 5.1u: 18 min 45 s), and the wizard's row up to 
 2. **Entries one to one.** Same kind and amount, near in time (2 min; a pump's 5 min around programmed … delivered),
    the pairing that matches the most, then the nearest. One device's two entries are two events, so a second dose
    can't be taken for the first one's copy. An id says which is which first.
-3. **Readings by slot.** [dedup.json](../contracts/sources/dedup.json): a MiniMed pump's two within half a slot are
-   one; between two better ones 5.5 min apart nothing is missing.
+3. **Readings by slot.** [dedup.json](../contracts/sources/dedup.json): a MiniMed pump's two within half a slot
+   with one value are one; between two better ones 5.5 min apart nothing is missing.
 4. **The report corrects** (only on a clock known by 1): its own entry at another time moves, a pump entry it lists
-   nowhere near but elsewhere goes, readings it doesn't confirm go. The live answer does it for what it covers.
+   nowhere near but elsewhere goes, readings it doesn't confirm go, never where it misses one itself (the stored one
+   may be it). The live answer does it for what it covers.
 
 | Compared | Why not |
 |---|---|
@@ -833,8 +834,9 @@ on one minute of one LibreView device were one: now two. A Nightscout site pulle
 got imported entries pushed to it: fixed. Tidepool and Nightscout send UTC. The Mac imports nothing; its CareLink store
 got rule 3 (C6).
 
-**Left**: a pump up to 3 min ahead, or behind by minutes, has its live stamps as far off as its clock is (docs/51); a
-wrong import older than CareLink's 90 days.
+**Left**: a pump within 90 s of the phone's clock has its live stamps as far off as that (docs/51); a wrong import older
+than CareLink's 90 days; a dose the live channel stored that the report doesn't list, with the same amount listed within
+26 hours, is taken for a copy on another clock and goes.
 
 ## The pump's history in a report (#315, 2026-12-16)
 

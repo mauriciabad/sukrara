@@ -343,6 +343,15 @@ class HistoryImportTest {
         assertTrue(HistoryImport.readings(late, hole, report = true).remove.none { it.t > hole[9].t && it.t < hole[10].t })
     }
 
+    @Test fun `a pump's report that misses a reading never takes the stored one`() {
+        val curve = (0 until 40).map { 100 + it * 7 % 60 }
+        val live = curve.mapIndexed { i, v -> reading(i * 300L, v, SourceId.CareLink) }
+        for (holes in listOf(setOf(7), setOf(7, 8), setOf(3, 5, 7, 20, 21, 22, 38))) {
+            val report = curve.mapIndexedNotNull { i, v -> reading(i * 300L, v, ImportSource.CareLink.readings).takeIf { i !in holes } }
+            assertEquals("$holes", ReadingImport(emptyList()), HistoryImport.readings(live, report, report = true))
+        }
+    }
+
     @Test fun `entries - the Nightscout linking rule with a file's rounding`() {
         val stored = entry("a", TreatmentKind.RapidInsulin, 2.25, 0)
 

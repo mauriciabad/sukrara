@@ -146,9 +146,6 @@ object HistoryImport {
     /** A report's first and last minutes may cut a bolus in two: nothing is corrected there. */
     val REPORT_EDGE: Duration = Duration.ofMinutes(30)
 
-    /** A pump's readings further apart than this are a gap its report says nothing about. */
-    private val REPORT_STEP: Duration = Duration.ofMinutes(11)
-
     /** How far around a batch's entries the stored ones are compared (s). */
     fun reach(batch: List<ImportEntry>): Long = if (batch.any { it.fromPump }) COPY_REACH.seconds else SAME_TREATMENT_S
 
@@ -175,8 +172,8 @@ object HistoryImport {
      * What to do with the readings of [incoming] next to [stored] (every stored reading around their times, any source):
      * LO / HI normalised, implausible values dropped, each one no stored reading's and no earlier kept one's copy, and in
      * a gap. [report]: they are a pump's own report on a clock known for sure, so CareLink's stored readings between them
-     * are put right first: one that none of them confirms goes, and so does one the rank rule wouldn't store today (a
-     * second copy of a slot). Oldest first.
+     * are put right first: one that none of them confirms goes (never where the report misses one), and so does one the
+     * rank rule wouldn't store today (a second copy of a slot). Oldest first.
      */
     fun readings(
         stored: List<Reading>,
@@ -206,8 +203,9 @@ object HistoryImport {
     }
 
     /**
-     * CareLink's stored readings inside [report]'s own stretches that shouldn't be there: those none of its readings says
-     * (another clock's), and second copies ([ReadingRank.plan] over all that is stored).
+     * CareLink's stored readings that shouldn't be there: between two of [report]'s own with nothing missing between them
+     * ([ReadingRank.GAP]), those none of its readings says (another clock's), and second copies ([ReadingRank.plan] over
+     * all that is stored). Where the report misses a reading, the stored one may be it: it stays.
      */
     private fun wrong(
         stored: List<Reading>,
@@ -220,7 +218,7 @@ object HistoryImport {
             pump.partition { r ->
                 val before = said.floorKey(r.t.toEpochMilli())
                 val after = said.ceilingKey(r.t.toEpochMilli())
-                before != null && after != null && after - before <= REPORT_STEP.toMillis()
+                before != null && after != null && after - before <= ReadingRank.GAP.toMillis()
             }
         val confirmed =
             inside.filter { r ->
