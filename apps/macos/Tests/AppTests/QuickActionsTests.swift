@@ -40,7 +40,7 @@ import Testing
 
     /// No set added: the change saves without one, and there's no badge to count from.
     @Test func noSetAdded() throws {
-        let q = quick([], next: nil)
+        let q = quick([], next: nil, days: nil)
         q.start()
         #expect(q.canSave && q.now().part == nil)
         let e = try #require(q.entry(at: now))
@@ -114,5 +114,37 @@ import Testing
         #expect(SetChangeText.spoken(.set, left: 2) == "Set Change, 2 days left")
         #expect(SetChangeText.spoken(.pod, left: -1) == "Pod Change, 1 day late")
         #expect(SetChangeText.spoken(.patch, left: nil) == "Patch Change")
+    }
+
+    /// *Add a Set…* from the window: back from the list, the set that is new is the one that went in.
+    @Test func aSetAddedFromHereIsChosen() {
+        var sets = [MySet(id: "minimed-quick-set", days: 3)]
+        var asked = 0
+        let q = QuickActions(
+            now: { SetNow(offer: SetChoice(sets: sets, next: sets[0].id), part: nil) }, addSet: { asked += 1 })
+        q.start()
+        sets.append(MySet(id: "minimed-mio", days: 3))
+        q.setsChanged(sets.map(\.id))
+        #expect(q.type == nil, "added somewhere else: hers stays")
+        q.add()
+        sets.append(MySet(id: "own-1a2b3c4d", days: 4, name: "The blue one", look: "pod"))
+        q.setsChanged(sets.map(\.id))
+        #expect(asked == 1 && q.set.type == "own-1a2b3c4d" && q.set.days == 4)
+        sets.removeLast()
+        q.setsChanged(sets.map(\.id))
+        #expect(q.set.type == "minimed-quick-set")
+    }
+
+    /// The change's own set keeps a card with the days it was logged with, on her list or not.
+    @Test func theLoggedSetKeepsItsCard() {
+        let q = quick(["minimed-quick-set", "minimed-extended"], next: "minimed-extended")
+        let logged = { (st: String) in
+            Treatment(id: "s", k: .site, a: 0, t: self.nowS - 60, u: 1, o: .mac, st: st, sd: 5)
+        }
+        q.start(stored: logged("minimed-sure-t"))
+        #expect(q.options.map(\.id) == ["minimed-sure-t", "minimed-quick-set", "minimed-extended"])
+        #expect(q.options[0].days == 5)
+        q.start(stored: logged("minimed-quick-set"))
+        #expect(q.options.map(\.days) == [5, 7])
     }
 }

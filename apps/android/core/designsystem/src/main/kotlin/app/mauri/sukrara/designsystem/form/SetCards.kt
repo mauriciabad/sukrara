@@ -67,7 +67,7 @@ data class SetCard(
  * The infusion set of a form (#315): the person's [sets] as picture cards, one [chosen], and last a + for another
  * ([onAdd]; null = no +). A single set lies flat; two or more share the width while their names fit in it, else they keep
  * their own width and scroll, up to [edge] beyond the form on both sides (a sheet's margin, so nothing is cut at it). No
- * set yet: one wide card with the +, and what it is good for.
+ * set yet: one wide card with the +, and what it is good for. A tap on the chosen one is told too ([onChoose]).
  *
  * A part of a form: no surface, title or buttons of its own; [label] names the choice (null = the form already does).
  */
@@ -194,10 +194,8 @@ private fun Card(
     Surface(
         selected = chosen,
         onClick = {
-            if (!chosen) {
-                haptics.tick()
-                onClick()
-            }
+            if (!chosen) haptics.tick()
+            onClick()
         },
         modifier = modifier.semantics { role = Role.RadioButton },
         shape = if (chosen) style.selectedShape else style.shape,

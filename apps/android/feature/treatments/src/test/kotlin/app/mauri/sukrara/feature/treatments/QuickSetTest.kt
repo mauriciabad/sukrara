@@ -6,6 +6,7 @@ package app.mauri.sukrara.feature.treatments
 import android.content.Intent
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
@@ -26,6 +27,7 @@ import app.mauri.sukrara.core.model.SiteSet
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
+import app.mauri.sukrara.core.model.pump.MySet
 import app.mauri.sukrara.core.model.pump.PumpAlgorithm
 import app.mauri.sukrara.core.model.pump.PumpBolusDetail
 import app.mauri.sukrara.core.model.pump.PumpCaps
@@ -345,6 +347,51 @@ class QuickSetTest {
             tap("quick-set")
             tap("treatment-save")
             assertEquals(TreatmentKind.SiteChange, log().single().kind)
+        }
+    }
+
+    private fun sets(vararg sets: MySet) = runBlocking { MySetsSetting.update(app.settings) { sets.toList() } }
+
+    /** The + opens Settings' list over the dialog, which stays; back from it, the set that is new is the chosen one. */
+    @Test fun aSetAddedFromHereIsChosen() {
+        sets(QUICK, EXTENDED)
+        open { scenario ->
+            tap("quick-set")
+            tap("treatment-set")
+            tap("set-add")
+            assertEquals(
+                NavTargets.ADD_SET_ACTIVITY,
+                Shadows
+                    .shadowOf(app)
+                    .nextStartedActivity.component
+                    ?.className,
+            )
+            scenario.onActivity { assertFalse("the dialog waits under it", it.isFinishing) }
+            sets(QUICK, EXTENDED, BLUE)
+            compose.waitForIdle()
+            compose.onNode(hasText("The blue one") and hasAnyAncestor(hasTestTag("set-cards"))).assertIsSelected()
+            // taken out again there: the one used last is back
+            sets(QUICK, EXTENDED)
+            compose.waitForIdle()
+            compose.onNode(hasText("Quick-set") and hasAnyAncestor(hasTestTag("set-cards"))).assertIsSelected()
+            sets(QUICK, EXTENDED, BLUE)
+            compose.waitForIdle()
+            tap("treatment-save")
+            assertEquals(SiteSet(BLUE.id, 4), log().single().site)
+        }
+    }
+
+    /** The first set, from the card that says what it is good for. */
+    @Test fun theFirstSetAddedFromHere() {
+        sets()
+        open {
+            tap("quick-set")
+            tap("set-add")
+            sets(EXTENDED)
+            compose.waitForIdle()
+            compose.onNodeWithTag("treatment-set").assertTextContains("Extended")
+            tap("treatment-save")
+            assertEquals(SiteSet(EXTENDED.id, 7), log().single().site)
         }
     }
 

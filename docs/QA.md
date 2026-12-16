@@ -2066,7 +2066,8 @@ CareLink (`tools/carelink-probe/fake.py`) or a fake Nightscout site serving the 
       on true --ei level 120` and `PUMP --es state set-due`, from the Quick Settings tile: *Treatment* | *Set 0d* in
       orange, the cursor in Carbs; *Set*: the number pad leaves, the dialog doesn't move and is as tall; *Save* → *Set
       changed …* with *Undo*, and again → *Logged · next …* with the bin, *Save* off until something changes; a second
-      type ticked: its name lists both and *+ Infusion set* (the Pump page). Type carbs, go to *Set*, *Save*: the carbs show,
+      set added: the box opens as cards with their drawings, the one used last outlined; a pick, the time, the note and back fold them; the +
+      opens *Add infusion set* over the dialog (from the lock screen after the unlock), a set added there is the chosen one on the way back, with what was typed still there. Type carbs, go to *Set*, *Save*: the carbs show,
       *Save* again: one snackbar says both and its *Undo* takes both back. `PUMP --es state refill` with no set change:
       it opens on *Set*, *With the new reservoir*, not with `level 60` or `level 260` ringing nor from home's *Eat
       carbs*. The notification on the lock screen: the countdown runs over both sides, *Unlock* never turns into

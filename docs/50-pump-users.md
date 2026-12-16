@@ -1426,16 +1426,16 @@ happened) and a first screen to choose (one tap more for every treatment).
 | What went | Why |
 |---|---|
 | *Pen (pump off)* and its note (owner decision E4) | the rarest entry was the biggest and focused first; *Already given by your pump?* still keeps a dose from counting twice |
-| The *Set changed* chip and the type chips in *Add treatment*, and the edit's type chips | the set has its own side; its sets are a list on its name |
+| The *Set changed* chip and the type chips in *Add treatment*, and the edit's type chips | the set has its own side; its sets are cards with their drawings |
 | *Set Changed Now* on the Mac opening the Pump page | it opens on the change itself |
 | The *When?* dialog with its dial and its *Minutes ago* wheel (Android), the *When?* popover and its minutes field (Mac) | a second wheel beside the clock's; the *min ago* row and the time button, which counts, do its work |
 | *Now · Today · Yesterday* always in sight (tried on paper) | 64 dp more on every opening |
 | *Delete* over the lock screen | a touch in a pocket must not take a change away: *Unlock* stays there |
 
-**Waiting for the sets page (its own round):** *Add a set* opens the Pump page; *No set added yet* is built but can't happen while the maker's first set is used when none is ticked
-(`PumpSets.mine`). Her sets are this device's setting, so a follower who also wears a pump has one list for both. Someone who
-says they use a pump, with no pump data shown (EasyView's, for now), keeps *Set*; without the pump's model it says *Set*
-and starts from a 3-day set, not *Patch*, until they tick theirs.
+**The sets in it** (with the sets' own pages, #315): cards with their drawings, as in the set change's sheet, behind the box that shows
+the one used last (always open they were 88 dp more on every opening, for a choice she rarely changes). The + goes to Settings'
+own list over the dialog, not to a second one. Someone who says they use a pump, with no pump data shown (EasyView's, for now),
+keeps *Set*; without the pump's model it says *Set*, not *Patch*, until a set of theirs says it.
 
 ## Decisions for the owner
 

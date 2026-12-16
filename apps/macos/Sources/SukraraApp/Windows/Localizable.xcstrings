@@ -19045,6 +19045,22 @@
         }
       }
     },
+    "Choose another set" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose another set"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elegir otro equipo"
+          }
+        }
+      }
+    },
     "Add a Set…" : {
       "localizations" : {
         "en" : {

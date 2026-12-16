@@ -15,15 +15,19 @@ public struct SetNow: Equatable {
     public var word: SetWord
     public var dayStartMin: Int
     public var zone: TimeZone
+    /// Her list is this Mac's to add to; false while it follows someone.
+    public var adds: Bool
 
     public init(
-        offer: SetChoice, part: PumpCard.Part?, word: SetWord = .set, dayStartMin: Int = 420, zone: TimeZone = .current
+        offer: SetChoice, part: PumpCard.Part?, word: SetWord = .set, dayStartMin: Int = 420, zone: TimeZone = .current,
+        adds: Bool = true
     ) {
         self.offer = offer
         self.part = part
         self.word = word
         self.dayStartMin = dayStartMin
         self.zone = zone
+        self.adds = adds
     }
 }
 
@@ -32,10 +36,20 @@ public struct SetNow: Equatable {
 /// (`PumpSets.correct`), never a second one by mistake.
 @Observable
 public final class QuickActions {
-    public var side: QuickSide = .treatment { didSet { if side != oldValue { onSide() } } }
+    public var side: QuickSide = .treatment {
+        didSet {
+            guard side != oldValue else { return }
+            choosing = false
+            onSide()
+        }
+    }
     /// The change being corrected (nil = a new one), and the new reservoir a new one starts at.
     public private(set) var stored: Treatment?
     public private(set) var reservoir: Int64?
+    /// The sets are open as cards; one thing is open at a time, so the time or a field closes them.
+    public var choosing = false
+    /// Her sets when *Add a Set…* was opened from here (`setsChanged`); nil = it wasn't.
+    @ObservationIgnored private var before: [String]?
     /// The set picked (nil = the one `SetChoice.next` gives a new change).
     public var type: String?
     public var note = ""
@@ -82,6 +96,38 @@ public final class QuickActions {
         when = TreatmentForm.When(own: stored?.t ?? self.reservoir)
         opened = typed
         problem = nil
+        choosing = false
+        before = nil
+    }
+
+    /// What the cards offer: her sets, and the stored change's own with the days it was logged with, also once it left
+    /// her list.
+    var options: [MySet] {
+        let offer = now().offer
+        guard let stored, let st = stored.st, let days = stored.sd ?? offer.days(st) else { return offer.sets }
+        guard let i = offer.sets.firstIndex(where: { $0.id == st }) else {
+            return [MySet(id: st, days: days)] + offer.sets
+        }
+        var out = offer.sets
+        out[i].days = days
+        return out
+    }
+
+    /// The + after the cards.
+    func add() {
+        before = now().offer.sets.map(\.id)
+        addSet()
+    }
+
+    /// Her list changed under the window: the set that is new since `add` is the one that went in (taken out again, it no
+    /// longer is).
+    func setsChanged(_ ids: [String]) {
+        guard let before else { return }
+        if let new = ids.last(where: { !before.contains($0) }) {
+            type = new
+        } else if let t = type, !ids.contains(t) {
+            type = stored?.st
+        }
     }
 
     private var typed: Typed { Typed(type: type, note: note, when: when.pick) }
@@ -229,55 +275,52 @@ struct QuickSwitch: View {
     }
 }
 
-/// The set that went in: its name (two or more sets: a pop-up lists them, then *Add a Set…*) and when the next change is.
-/// With no set added the change still saves, and the way to add one is here.
+/// The set that went in: its drawing, its name and when the next change is, in the amounts' place and height. With two or
+/// more sets a click turns it into the cards (`SetCards`, `QuickActions.choosing`). With no set added the change still
+/// saves, and the way to add one is here.
 struct SetChangeRow: View {
     @Bindable var quick: QuickActions
     let now: Date
 
     var body: some View {
         let set = quick.now()
+        if quick.options.count > 1 {
+            Button {
+                quick.choosing = true
+            } label: {
+                row(set, opens: true)
+            }
+            .buttonStyle(.plain)
+            .help(L10n.t("Choose another set"))
+            .accessibilityHint(L10n.t("Choose another set"))
+        } else {
+            row(set, opens: false)
+        }
+    }
+
+    private func row(_ set: SetNow, opens: Bool) -> some View {
         let shown = quick.set.type
-        // a stored change's set stays in the list while she no longer uses it
-        let mine = set.offer.sets
-        let options = (shown.map { s in mine.contains { $0.id == s } ? [] : [s] } ?? []) + mine.map(\.id)
-        HStack(spacing: 12) {
-            KindBadge(kind: .site, size: 32, pod: set.word != .set)
-            VStack(alignment: .leading, spacing: 3) {
-                if options.count > 1 {
-                    Menu(SetTypeLook.name(shown, mine: mine)) {
-                        Picker(
-                            L10n.t("Infusion set"), selection: Binding(get: { shown }, set: { quick.type = $0 })
-                        ) {
-                            ForEach(options, id: \.self) { Text(Self.option($0, set.offer)).tag(String?.some($0)) }
-                        }
-                        .pickerStyle(.inline)
-                        .labelsHidden()
-                        Divider()
-                        Button(L10n.t("Add a Set…"), action: quick.addSet)
-                    }
-                    .fixedSize()
-                    .accessibilityLabel(L10n.t("Infusion set"))
-                    .accessibilityValue(SetTypeLook.name(shown, mine: mine))
-                } else if shown == nil, quick.stored == nil {
-                    Text(L10n.t("No set added yet")).font(.headline)
-                } else {
-                    Text(SetTypeLook.name(shown, mine: mine)).font(.headline)
-                }
-                if options.isEmpty, quick.stored == nil {
-                    Button(L10n.t("Add a Set…"), action: quick.addSet).buttonStyle(.link)
+        let none = shown == nil && quick.stored == nil
+        return HStack(spacing: 10) {
+            SetPicture(id: shown, mine: set.offer.sets, size: 44, pod: set.word != .set)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(none && set.adds ? L10n.t("No set added yet") : SetTypeLook.name(shown, mine: set.offer.sets))
+                    .font(.headline)
+                if none, set.adds {
+                    Button(L10n.t("Add a Set…")) { quick.add() }.buttonStyle(.link)
                 } else if let line = SetChangeText.line(quick, set, now: now) {
                     Text(line).font(.callout).foregroundStyle(.secondary)
                 }
             }
             Spacer(minLength: 0)
+            if opens {
+                Image(systemName: "chevron.down").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+            }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    /// "Extended, 7 days".
-    private static func option(_ type: String, _ offer: SetChoice) -> String {
-        SetTypeLook.typeAndLength(type: type, days: offer.days(type), mine: offer.sets)
-            ?? SetTypeLook.name(type, mine: offer.sets)
+        .padding(.horizontal, 8)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .background(.background.secondary, in: .rect(cornerRadius: 8))
+        .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(.separator) }
+        .contentShape(.rect)
     }
 }

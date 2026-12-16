@@ -47,15 +47,8 @@ object QuickTreatmentIntents {
                     intent.getStringExtra(EXTRA_SOURCE) == QuickSource.Draft.name
             )
 
-    /**
-     * *Add a set*: the app where her sets are. THE one place to swap for that page once it has its own target in
-     * [NavTargets]; until then the Pump page, which lists them.
-     */
-    internal fun addSet(context: Context): Intent? =
-        context.packageManager
-            .getLaunchIntentForPackage(context.packageName)
-            ?.setAction(NavTargets.ACTION_PUMP_PAGE)
-            ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    /** *Add infusion set* over the dialog, which waits under it (`:app`; the sets' pages are Settings'). */
+    internal fun addSet(context: Context): Intent = Intent().setClassName(context.packageName, NavTargets.ADD_SET_ACTIVITY)
 
     /** *When* to start with: a pen read's injection (*Add treatment* on its card), else null (now). */
     internal fun at(intent: Intent?): java.time.Instant? =

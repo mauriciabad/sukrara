@@ -60,6 +60,12 @@ object NavTargets {
     /** Settings › About (the update notification's tap, #188): MainActivity opens it on top of what is open. */
     const val ACTION_ABOUT_PAGE = "app.mauri.sukrara.action.ABOUT_PAGE"
 
+    /**
+     * The non-exported activity (`:app`) with *Add infusion set* over the quick actions dialog, which stays open under it:
+     * `Intent.setClassName(packageName, this)`. It returns nothing: the set that is new in her list is the one added.
+     */
+    const val ADD_SET_ACTIVITY = "app.mauri.sukrara.AddSetActivity"
+
     /** Settings › Infusion set (the set's reminder and the reservoir prompt's tap): MainActivity opens it on top of what is open. */
     const val ACTION_INFUSION_SET = "app.mauri.sukrara.action.INFUSION_SET"
 

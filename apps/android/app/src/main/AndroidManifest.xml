@@ -109,6 +109,16 @@
             android:noHistory="true"
             android:taskAffinity=""
             android:theme="@android:style/Theme.NoDisplay" />
+        <!-- Add infusion set over the quick actions dialog (NavTargets.ADD_SET_ACTIVITY). Translucent, so the dialog under it
+             is only paused and is there again on the way back; gone with it when another app comes. -->
+        <activity
+            android:name=".AddSetActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Sukrara.Window.Overlay"
+            android:windowSoftInputMode="adjustResize" />
         <!-- An alert's lengths over the lock screen (NavTargets.ACTION_MUTE_ALERT): Mute of the glucose notification
              while it is a Live Update, which drops the direct reply (docs/36). Opened only by Sukrara's own
              notification (not exported). -->

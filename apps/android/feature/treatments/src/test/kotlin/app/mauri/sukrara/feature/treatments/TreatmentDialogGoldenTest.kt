@@ -20,8 +20,8 @@ import app.mauri.sukrara.core.model.SiteSet
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.TreatmentOrigin
-import app.mauri.sukrara.core.model.pump.QuickSide
 import app.mauri.sukrara.core.model.pump.MySet
+import app.mauri.sukrara.core.model.pump.QuickSide
 import app.mauri.sukrara.core.model.pump.SetChoice
 import app.mauri.sukrara.core.model.pump.SetWord
 import app.mauri.sukrara.core.model.pump.SiteLook
@@ -84,8 +84,9 @@ class TreatmentDialogGoldenTest {
         form: TreatmentFormState,
         lock: LockInfo? = null,
         quick: QuickActions? = null,
-        row: SetRowContext = SetRowContext(),
+        row: SetRowContext = SetRowContext(onAddSet = {}),
         open: Boolean = false,
+        cards: Boolean = false,
     ) {
         compose.setContent {
             SukraraTheme(dark = dark, dynamic = false) {
@@ -109,6 +110,7 @@ class TreatmentDialogGoldenTest {
         }
         compose.waitForIdle()
         if (open) compose.onNodeWithTag("treatment-when").performClick()
+        if (cards) compose.onNodeWithTag("treatment-set").performClick()
         compose.waitForIdle()
         compose.onNodeWithTag("treatment-dialog").captureRoboImage("build/goldens/$name.png", roborazziOptions = GOLDEN)
     }
@@ -168,6 +170,17 @@ class TreatmentDialogGoldenTest {
     @Test fun quickSetLateDark() =
         shot("quick-set-late-dark", dark = true, TreatmentFormState(), quick = quick(QuickSide.Set, -1, sets = TWO_SETS))
 
+    private val three = SetChoice(listOf(EXTENDED, QUICK, BLUE), EXTENDED.id)
+
+    /** Her sets as cards: two share the width, three scroll under the dialog's edge (the last one cut, so it shows). */
+    @Test fun quickSetCardsLight() =
+        shot("quick-set-cards-light", dark = false, TreatmentFormState(), quick = quick(QuickSide.Set, 0, sets = TWO_SETS), cards = true)
+
+    @Test
+    @Config(qualifiers = "+es-w411dp")
+    fun quickSetCardsSpanishDark() =
+        shot("quick-set-cards-es-dark", dark = true, TreatmentFormState(), quick = quick(QuickSide.Set, -1, sets = three), cards = true)
+
     @Test fun quickNoSetLight() =
         shot("quick-set-none-light", dark = false, TreatmentFormState(), quick = quick(QuickSide.Set, null, sets = NO_SET))
 
@@ -177,7 +190,7 @@ class TreatmentDialogGoldenTest {
             dark = false,
             TreatmentFormState(),
             quick = quick(QuickSide.Set, 1, sets = SetChoice(listOf(MySet("omnipod-5", 3)), "omnipod-5"), word = SetWord.Pod),
-            row = SetRowContext(pod = true),
+            row = SetRowContext(pod = true, onAddSet = {}),
         )
 
     /** A change logged under 6 h ago: corrected or deleted here. */

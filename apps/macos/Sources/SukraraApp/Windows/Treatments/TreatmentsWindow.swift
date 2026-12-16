@@ -162,6 +162,12 @@ public struct AddTreatmentView: View {
     public var body: some View {
         // "20 min ago" and a time later than now follow the clock while the window is open
         TimelineView(.everyMinute) { _ in form(now()) }
+            .modifier(
+                OpenSets(quick: quick, timeOpen: timeOpen) {
+                    timeOpen = false
+                    focus = nil
+                }
+            )
             .padding(20)
             .frame(width: 440)
             .modifier(FollowsHeight())
@@ -175,7 +181,11 @@ public struct AddTreatmentView: View {
                 timeOpen = false
                 focus = side == .set ? nil : initialFocus
             }
-            .onChange(of: focus) { _, field in if field != nil { timeOpen = false } }
+            .onChange(of: focus) { _, field in
+                guard field != nil else { return }
+                timeOpen = false
+                quick?.choosing = false
+            }
             .onChange(of: focusRequests?.count) {
                 if let field = focusRequests?.field, penAsk == nil { focus = field }
             }
@@ -222,17 +232,21 @@ public struct AddTreatmentView: View {
                 WhenPicker(when: shownWhen, now: now, done: fold, submit: commit)
                     .transition(WhenPicker.transition(reduceMotion: reduceMotion))
             }
-            // the amounts keep their room under the set, so the window keeps its size between the sides
-            HStack(alignment: .top, spacing: 8) {
-                amount(.rapid, $fields.rapid)
-                amount(.long, $fields.long)
-                amount(.carbs, $fields.carbs)
-            }
-            .opacity(setShown == nil ? 1 : 0)
-            .disabled(setShown != nil)
-            .accessibilityHidden(setShown != nil)
-            .overlay(alignment: .leading) {
-                if let q = setShown { SetChangeRow(quick: q, now: now).transition(.opacity) }
+            if let q = setShown, q.choosing {
+                cards(q)
+            } else {
+                // the amounts keep their room under the set, so the window keeps its size between the sides
+                HStack(alignment: .top, spacing: 8) {
+                    amount(.rapid, $fields.rapid)
+                    amount(.long, $fields.long)
+                    amount(.carbs, $fields.carbs)
+                }
+                .opacity(setShown == nil ? 1 : 0)
+                .disabled(setShown != nil)
+                .accessibilityHidden(setShown != nil)
+                .overlay(alignment: .leading) {
+                    if let q = setShown { SetChangeRow(quick: q, now: now).transition(.opacity) }
+                }
             }
             VStack(alignment: .leading, spacing: 4) {
                 kindLabel(.note)
@@ -259,7 +273,7 @@ public struct AddTreatmentView: View {
                     .font(.callout).foregroundStyle(.red)
             }
             DialogButtons(
-                L10n.t("Save"), greyed: greyed(now), escape: timeOpen ? { fold() } : nil, cancel: cancel,
+                L10n.t("Save"), greyed: greyed(now), escape: escape, cancel: cancel,
                 confirm: commit
             ) {
                 if let q = setShown, let stored = q.stored {
@@ -273,10 +287,27 @@ public struct AddTreatmentView: View {
         }
     }
 
+    private func cards(_ q: QuickActions) -> some View {
+        let pick = { (id: String) in
+            q.type = id
+            q.choosing = false
+        }
+        let add: (() -> Void)? = q.now().adds ? { q.add() } : nil
+        return SetCards(sets: q.options, chosen: q.set.type, choose: pick, add: add)
+            .transition(WhenPicker.transition(reduceMotion: reduceMotion))
+    }
+
     private func unfold() {
         left = focus
         focus = nil
         timeOpen = true
+    }
+
+    /// What Escape closes first: the time, or the sets' cards.
+    private var escape: (() -> Void)? {
+        if timeOpen { return fold }
+        guard let q = setShown, q.choosing else { return nil }
+        return { q.choosing = false }
     }
 
     /// The cursor goes back to where it was.
@@ -388,6 +419,26 @@ public struct AddTreatmentView: View {
             return
         }
         finish(entries)
+    }
+}
+
+/// The set's cards in the window: the time and the cards close each other (`opened` = the cards did), and a set added
+/// from here is chosen once it is on her list.
+private struct OpenSets: ViewModifier {
+    let quick: QuickActions?
+    let timeOpen: Bool
+    let opened: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var choosing: Bool { quick?.choosing ?? false }
+    private var ids: [String] { quick?.now().offer.sets.map { $0.id } ?? [] }
+
+    func body(content: Content) -> some View {
+        content
+            .animation(reduceMotion ? nil : .snappy, value: choosing)
+            .onChange(of: timeOpen) { _, open in if open { quick?.choosing = false } }
+            .onChange(of: choosing) { _, open in if open { opened() } }
+            .onChange(of: ids) { _, ids in quick?.setsChanged(ids) }
     }
 }
 

@@ -317,7 +317,7 @@ final class WindowCoordinator {
             offer: model.setChoice,
             part: PumpCard.sitePart(model.pump, now: nowS, params: params, sites: model.siteEntries),
             word: PumpSets.word(model: model.pump.status?.model ?? model.pump.source?.model, look: look),
-            dayStartMin: params.dayStartMin, zone: params.zone)
+            dayStartMin: params.dayStartMin, zone: params.zone, adds: !model.followsSomeoneElse)
     }
 
     /// The new reservoir the window already opened on *Set* for: the phone asks the question and keeps the answer, so

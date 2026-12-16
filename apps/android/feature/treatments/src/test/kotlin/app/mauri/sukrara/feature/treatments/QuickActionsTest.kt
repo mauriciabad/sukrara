@@ -19,7 +19,10 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -35,9 +38,9 @@ import app.mauri.sukrara.core.model.SiteSet
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.TreatmentOrigin
+import app.mauri.sukrara.core.model.pump.MySet
 import app.mauri.sukrara.core.model.pump.PartKind
 import app.mauri.sukrara.core.model.pump.QuickSide
-import app.mauri.sukrara.core.model.pump.MySet
 import app.mauri.sukrara.core.model.pump.SetChoice
 import app.mauri.sukrara.core.model.pump.SetWord
 import app.mauri.sukrara.core.model.pump.SiteLook
@@ -90,6 +93,9 @@ class QuickActionsTest {
     private val saved = mutableListOf<Pair<NewEntry, Instant?>>()
     private val calls = mutableListOf<String>()
 
+    /** This phone has her list: the + after the cards. */
+    private var adds = true
+
     @Before fun setUp() = Locale.setDefault(Locale.US)
 
     private fun show(
@@ -119,7 +125,17 @@ class QuickActionsTest {
                             lock = lock,
                             onDelete = if (side == QuickSide.Set && set.storedSet != null) ({ calls += "delete" }) else null,
                             quick = if (pump) QuickActions(side, { side = it }, set, word, part) else null,
-                            setRow = SetRowContext(reservoir = reservoir, onAddSet = { calls += "add" }),
+                            setRow =
+                                SetRowContext(
+                                    reservoir = reservoir,
+                                    onAddSet =
+                                        (
+                                            {
+                                                calls += "add"
+                                                Unit
+                                            }
+                                        ).takeIf { adds },
+                                ),
                         )
                     }
                 }
@@ -183,28 +199,79 @@ class QuickActionsTest {
         compose.onNodeWithTag("treatment-set").assertTextContains("Extended")
         compose.onNodeWithText("Next change Wed 23 Dec").assertExists()
         compose.onNodeWithTag("treatment-set").performClick()
-        compose.onNodeWithContentDescription("Add a set").assertDoesNotExist()
+        compose.onNodeWithTag("set-cards").assertDoesNotExist()
         compose.onNodeWithTag("treatment-note").performTextInput("left arm")
         compose.onNodeWithTag("treatment-save").assertIsEnabled().performClick()
         assertEquals(NewEntry(TreatmentKind.SiteChange, 0.0, "left arm", SiteSet(EXTENDED.id, 7)) to null, saved.single())
     }
 
-    /** Several: the one used last, the others and *Add a set* in its list; the next change follows the one picked. */
+    private fun card(name: String) = compose.onNode(hasText(name) and hasAnyAncestor(hasTestTag("set-cards")))
+
+    /** Several: a tap turns the box into the cards, the one used last chosen; picking one folds them, and the day follows. */
     @Test fun anotherSetIsPicked() {
         show(sets = TWO_SETS)
         toSet()
         compose.onNodeWithTag("treatment-set").assertTextContains("Extended").performClick()
-        compose.onNodeWithText("7 days", useUnmergedTree = true).assertExists()
-        compose.onNodeWithText("3 days", useUnmergedTree = true).assertExists()
-        // the + says "add": the row names the thing, TalkBack hears the action
-        compose.onNodeWithContentDescription("Add a set").assertTextContains("Infusion set")
-        compose.onNodeWithText("Quick-set").performClick()
+        compose.onNodeWithTag("treatment-set").assertDoesNotExist()
+        card("Extended").assertIsSelected().assertTextContains("7 days")
+        card("Quick-set").assertTextContains("3 days").performClick()
+        compose.onNodeWithTag("set-cards").assertDoesNotExist()
         compose.onNodeWithText("Next change Sat 19 Dec").assertExists()
         compose.onNodeWithTag("treatment-save").performClick()
         assertEquals(SiteSet(QUICK.id, 3), saved.single().first.site)
+        // the chosen one folds them too
         compose.onNodeWithTag("treatment-set").performClick()
-        compose.onNodeWithContentDescription("Add a set").performClick()
+        card("Quick-set").assertIsSelected().performClick()
+        compose.onNodeWithTag("treatment-set").assertTextContains("Quick-set").performClick()
+        compose.onNodeWithContentDescription("Add infusion set").performClick()
         assertEquals(listOf("add"), calls)
+    }
+
+    /** The cards, the time and the note: one is open at a time. */
+    @Test fun oneThingIsOpenAtATime() {
+        show(sets = TWO_SETS)
+        toSet()
+        compose.onNodeWithTag("treatment-set").performClick()
+        compose.onNodeWithTag("treatment-when").performClick()
+        compose.onNodeWithTag("set-cards").assertDoesNotExist()
+        compose.onNodeWithTag("treatment-time").assertExists()
+        compose.onNodeWithTag("treatment-set").performClick()
+        compose.onNodeWithTag("treatment-time").assertDoesNotExist()
+        compose.onNodeWithTag("set-cards").assertExists()
+        compose.onNodeWithTag("treatment-note").performClick()
+        compose.onNodeWithTag("set-cards").assertDoesNotExist()
+        assertTrue("nothing was chosen", !set.touched)
+    }
+
+    /** A custom set keeps its name, its days and its drawing, whatever is chosen. */
+    @Test fun aCustomSetByItsName() {
+        show(sets = SetChoice(listOf(BLUE, EXTENDED), BLUE.id))
+        toSet()
+        compose.onNodeWithTag("treatment-set").assertTextContains("The blue one")
+        compose.onNodeWithText("Next change Sun 20 Dec").assertExists()
+        compose.onNodeWithTag("treatment-set").performClick()
+        card("The blue one").assertIsSelected().assertTextContains("4 days")
+        card("The blue one").performClick()
+        compose.onNodeWithTag("treatment-save").performClick()
+        assertEquals(SiteSet(BLUE.id, 4), saved.single().first.site)
+    }
+
+    /** Where her list isn't (a follower's phone) there is no +, and with no set known only the plain box. */
+    @Test fun withoutHerListNothingIsAdded() {
+        adds = false
+        show(sets = TWO_SETS)
+        toSet()
+        compose.onNodeWithTag("treatment-set").performClick()
+        compose.onNodeWithTag("set-add").assertDoesNotExist()
+    }
+
+    @Test fun withoutHerListNorASet() {
+        adds = false
+        show(sets = NO_SET, part = null)
+        toSet()
+        compose.onNodeWithTag("set-add").assertDoesNotExist()
+        compose.onNodeWithTag("treatment-set").assertTextContains("Infusion set")
+        compose.onNodeWithTag("treatment-save").assertIsEnabled()
     }
 
     /** No set added: no number, the way to add one, and the change still saves (without a set or days). */
@@ -212,11 +279,25 @@ class QuickActionsTest {
         show(sets = NO_SET, part = null)
         compose.onNodeWithContentDescription("Set change").assertExists()
         toSet()
-        compose.onNodeWithTag("treatment-set").assertTextContains("No set added yet").performClick()
+        compose.onNodeWithTag("set-add").performClick()
         assertEquals(listOf("add"), calls)
         compose.onNodeWithTag("treatment-set-line").assertDoesNotExist()
         compose.onNodeWithTag("treatment-save").performClick()
         assertEquals(SiteSet(null, null), saved.single().first.site)
+    }
+
+    /** Correcting a change whose set left her list: its card stays, with the days it was logged with. */
+    @Test fun aSetNoLongerOnHerListKeepsItsCard() {
+        val at = now.minusSeconds(3600)
+        val t =
+            Treatment("a", TreatmentKind.SiteChange, 0.0, at, "", at, origin = TreatmentOrigin.Phone, site = SiteSet("minimed-sure-t", 5))
+        set = TreatmentFormState.editing(t, Locale.US, ZoneOffset.UTC)
+        show(sets = ONE_SET)
+        toSet()
+        compose.onNodeWithTag("treatment-set").assertTextContains("Sure-T").performClick()
+        card("Sure-T").assertIsSelected().assertTextContains("5 days")
+        card("Extended").performClick()
+        assertEquals(SiteSet(EXTENDED.id, 7), set.set)
     }
 
     /** A change logged under 6 h ago: corrected here, never a second one; *Delete* where *Open Sukrara* was. */
@@ -232,7 +313,7 @@ class QuickActionsTest {
         compose.onNodeWithText("Open Sukrara").assertExists()
         compose.onNodeWithTag("treatment-save").assertIsNotEnabled()
         compose.onNodeWithTag("treatment-set").performClick()
-        compose.onNodeWithText("Quick-set").performClick()
+        card("Quick-set").performClick()
         compose.onNodeWithTag("treatment-save").assertIsEnabled().performClick()
         assertEquals(SiteSet(QUICK.id, 3) to at, saved.single().let { it.first.site to it.second })
         compose.onNodeWithTag("treatment-delete").performClick()

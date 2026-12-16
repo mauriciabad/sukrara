@@ -689,13 +689,14 @@
             let two = SetChoice(sets: [MySet(id: "minimed-quick-set", days: 3), extended], next: extended.id)
             func scene(
                 _ name: String, _ offer: SetChoice, days: Int?, side: QuickSide = .set, stored: Treatment? = nil,
-                reservoir: Int64? = nil,
+                reservoir: Int64? = nil, cards: Bool = false,
                 when: TreatmentForm.When.Pick? = nil
             ) -> (String, AnyView) {
                 let part = days.map { PumpCard.Part(kind: .site, look: .set, days: $0) }
                 let quick = QuickActions(now: { SetNow(offer: offer, part: part) })
                 quick.start(stored: stored, reservoir: reservoir)
                 quick.side = side
+                quick.choosing = cards
                 if let when, side == .set { quick.when.pick = when }
                 return (
                     name,
@@ -710,6 +711,14 @@
                 scene("quick-treatment", one, days: 2, side: .treatment),
                 scene("quick-set", one, days: -1),
                 scene("quick-set-several", two, days: 0),
+                scene("quick-set-cards", two, days: 0, cards: true),
+                scene(
+                    "quick-set-cards-many",
+                    SetChoice(
+                        sets: two.sets + [
+                            MySet(id: "own-1a2b3c4d", days: 4, name: "The blue one", look: "pod"),
+                            MySet(id: "minimed-sure-t", days: 2), MySet(id: "minimed-silhouette", days: 3),
+                        ], next: extended.id), days: -1, cards: true),
                 scene("quick-set-none", SetChoice(), days: nil),
                 scene("quick-set-logged", two, days: 7, stored: logged),
                 scene("quick-set-reservoir", one, days: 0, reservoir: t0 - 1320),

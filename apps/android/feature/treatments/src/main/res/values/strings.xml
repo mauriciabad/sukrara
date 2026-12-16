@@ -103,15 +103,6 @@
         <item quantity="one">%d day late</item>
         <item quantity="other">%d days late</item>
     </plurals>
-    <!-- How long a set lasts, beside its name in the list -->
-    <plurals name="quick_days">
-        <item quantity="one">%d day</item>
-        <item quantity="other">%d days</item>
-    </plurals>
-    <string name="quick_set_none">No set added yet</string>
-    <string name="quick_set_add">Add a set</string>
-    <!-- The same action in the list of her sets, beside a + (the icon says "add"; TalkBack says quick_set_add) -->
-    <string name="quick_set_add_row">Infusion set</string>
     <!-- TalkBack: what a double tap on the set's name does -->
     <string name="quick_set_choose">choose another set</string>
     <!-- Under the set's name; %1$s = a day, "Wed 23 Dec" -->

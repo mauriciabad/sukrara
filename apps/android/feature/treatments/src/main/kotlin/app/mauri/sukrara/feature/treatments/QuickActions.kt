@@ -5,11 +5,11 @@ package app.mauri.sukrara.feature.treatments
 
 import android.content.res.Resources
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -19,15 +19,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonGroupDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -37,14 +33,9 @@ import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -56,7 +47,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
@@ -69,16 +59,20 @@ import app.mauri.sukrara.core.model.pump.QuickSide
 import app.mauri.sukrara.core.model.pump.SetChoice
 import app.mauri.sukrara.core.model.pump.SetWord
 import app.mauri.sukrara.designsystem.field.highContrast
+import app.mauri.sukrara.designsystem.form.SetCard
+import app.mauri.sukrara.designsystem.form.SetCards
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
+import app.mauri.sukrara.designsystem.motion.Swap
 import app.mauri.sukrara.graph.CardWords
 import app.mauri.sukrara.graph.ClockText
 import app.mauri.sukrara.graph.PumpCard
 import app.mauri.sukrara.graph.PumpPartBadge
 import app.mauri.sukrara.graph.PumpPartLine
+import app.mauri.sukrara.graph.SetLook
 import app.mauri.sukrara.graph.SetText
 import app.mauri.sukrara.graph.TreatmentKindBadge
-import app.mauri.sukrara.graph.TreatmentKindMark
 import app.mauri.sukrara.graph.pumpPartBadgeWidth
+import app.mauri.sukrara.graph.setPainter
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
@@ -109,14 +103,11 @@ data class SetRowContext(
     val pod: Boolean = false,
     /** What the last *Save* or *Delete* couldn't store ("Set change not saved. Try again."); what she chose is still here. */
     val problem: String? = null,
-    /** *Add a set*. */
-    val onAddSet: () -> Unit = {},
+    /** The + after the cards (*Add infusion set*); null where her list isn't (a follower's phone). */
+    val onAddSet: (() -> Unit)? = null,
 )
 
-/**
- * One of her sets as the row and its list show it; [key] is only handed back to the form. THE seam to *Sets I use*: the
- * dialog reads the sets she added, the one used last and their days from here and nowhere else.
- */
+/** One of her sets as the box and the cards show it; [key] is its id. */
 internal data class SetOption(
     val key: String,
     val name: String,
@@ -383,9 +374,10 @@ private fun setSpoken(
 }
 
 /**
- * The set that went in: its name (two or more sets: a tap lists them, then *Add a set*), and under it when the next
- * change is, from the time on the chip. With no set added the change still saves, and the way to add one is here. As
- * tall as the amount fields, so the dialog keeps its height between the sides.
+ * The set that went in: a box with its drawing and its name, and under it when the next change is, from the time on the
+ * chip. As tall as the amount fields, so the dialog keeps its height between the sides. With two or more sets a tap turns
+ * it into the same cards as in the set change's sheet ([SetCards]), and picking one folds them ([choosing]). With no set
+ * added the change still saves, and the way to add one is here.
  */
 @Composable
 internal fun SetRow(
@@ -393,41 +385,68 @@ internal fun SetRow(
     context: SetRowContext,
     zone: ZoneId,
     now: Instant,
-    modifier: Modifier = Modifier,
+    choosing: Boolean,
+    onChoosing: (Boolean) -> Unit,
 ) {
     val res = LocalContext.current.resources
-    val haptics = rememberHaptics()
-    val density = LocalDensity.current
-    val hers = form.sets?.options(res).orEmpty()
-    val shown = form.set.option(res, form.sets?.sets.orEmpty())
-    // a stored change's set stays in the list while she no longer uses it
-    val options = if (shown != null && hers.none { it.key == shown.key }) listOf(shown) + hers else hers
+    val mine = form.sets?.sets.orEmpty()
+    val options = form.options(res)
+    val shown = form.set.option(res, mine)
+    if (options.isEmpty() && shown == null && context.onAddSet != null) {
+        SetCards(emptyList(), null, {}, onAdd = context.onAddSet)
+        return
+    }
     val several = options.size > 1
-    val none = hers.isEmpty() && shown == null
-    var open by remember { mutableStateOf(false) }
-    val minHeight = with(density) { AMOUNT_TEXT.toDp() + LABEL_TEXT.toDp() + 16.dp }
+    Swap(choosing && several) { cards ->
+        if (cards) {
+            SetCards(
+                options.map { SetCard(it.key, setPainter(it.key, mine), it.name, it.days) },
+                chosen = shown?.key,
+                onChoose = {
+                    form.siteType = it
+                    onChoosing(false)
+                },
+                onAdd = context.onAddSet,
+                label = null,
+                edge = EDGE,
+            )
+        } else {
+            SetBox(shown, setLine(form, shown?.days, context, zone, now), context, mine, { onChoosing(true) }.takeIf { several })
+        }
+    }
+}
+
+/** What the cards offer: her sets, and a stored change's own one with the days it was logged with, also once it left her list. */
+private fun TreatmentFormState.options(res: Resources): List<SetOption> {
+    val hers = sets?.options(res).orEmpty()
+    val stored = storedSet?.option(res, sets?.sets.orEmpty()) ?: return hers
+    return if (hers.none { it.key == stored.key }) listOf(stored) + hers else hers.map { if (it.key == stored.key) stored else it }
+}
+
+/** [set] in the same box as the fields; [onOpen] = there are others to choose. */
+@Composable
+private fun SetBox(
+    set: SetOption?,
+    line: String?,
+    context: SetRowContext,
+    mine: List<MySet>,
+    onOpen: (() -> Unit)?,
+) {
+    val haptics = rememberHaptics()
+    val minHeight = with(LocalDensity.current) { AMOUNT_TEXT.toDp() + LABEL_TEXT.toDp() + 16.dp }
     val tap =
-        when {
-            several -> {
-                Modifier.clickable(onClickLabel = stringResource(R.string.quick_set_choose), role = Role.DropdownList) {
-                    haptics.tick()
-                    open = true
-                }
-            }
-
-            none -> {
-                Modifier.clickable(role = Role.Button, onClick = context.onAddSet)
-            }
-
-            else -> {
-                Modifier.semantics(mergeDescendants = true) {}
+        if (onOpen == null) {
+            Modifier.semantics(mergeDescendants = true) {}
+        } else {
+            Modifier.clickable(onClickLabel = stringResource(R.string.quick_set_choose), role = Role.DropdownList) {
+                haptics.tick()
+                onOpen()
             }
         }
     val colors = MaterialTheme.colorScheme
     val shape = OutlinedTextFieldDefaults.roundedShape
-    // the same box as the fields'
     Row(
-        modifier
+        Modifier
             .fillMaxWidth()
             .heightIn(min = minHeight)
             .clip(shape)
@@ -435,95 +454,29 @@ internal fun SetRow(
             .then(if (highContrast()) Modifier.border(1.dp, colors.outline, shape) else Modifier)
             .then(tap)
             .testTag("treatment-set")
-            .padding(start = 10.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
+            .padding(start = 8.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        TreatmentKindBadge(if (context.pod) "pod" else "site", size = 40.dp)
-        Column(Modifier.padding(start = 12.dp).weight(1f)) {
-            Box {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        shown?.name ?: stringResource(if (none) R.string.quick_set_none else R.string.quick_set),
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                }
-                SetMenu(open, { open = false }, options, shown?.key, context) {
-                    haptics.tick()
-                    form.siteType = it
-                }
-            }
-            if (none) {
+        // a set nobody can name here: the card's own mark
+        if (SetLook.of(set?.key, mine) == null) {
+            TreatmentKindBadge(if (context.pod) "pod" else "site", Modifier.padding(4.dp), size = 40.dp)
+        } else {
+            Image(setPainter(set?.key, mine), contentDescription = null, modifier = Modifier.size(48.dp))
+        }
+        Column(Modifier.padding(start = 8.dp).weight(1f)) {
+            Text(set?.name ?: SetText.name(LocalContext.current.resources, null, mine), style = MaterialTheme.typography.titleMedium)
+            if (line != null) {
                 Text(
-                    stringResource(R.string.quick_set_add),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
+                    line,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.onSurfaceVariant,
+                    modifier = Modifier.testTag("treatment-set-line"),
                 )
-            } else {
-                val line = setLine(form, shown?.days, context, zone, now)
-                if (line != null) {
-                    Text(
-                        line,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.testTag("treatment-set-line"),
-                    )
-                }
             }
         }
-        if (several) {
-            Icon(
-                painterResource(DsR.drawable.ds_ic_arrow_drop_down),
-                contentDescription = null,
-                tint = colors.onSurfaceVariant,
-            )
+        if (onOpen != null) {
+            Icon(painterResource(DsR.drawable.ds_ic_arrow_drop_down), contentDescription = null, tint = colors.onSurfaceVariant)
         }
-    }
-}
-
-/** Her sets with their days, the one shown marked, and *Add a set*. */
-@Composable
-private fun SetMenu(
-    open: Boolean,
-    onClose: () -> Unit,
-    options: List<SetOption>,
-    picked: String?,
-    context: SetRowContext,
-    onPick: (String) -> Unit,
-) {
-    DropdownMenu(open, onDismissRequest = onClose) {
-        for (o in options) {
-            val on = o.key == picked
-            DropdownMenuItem(
-                text = { Text(o.name) },
-                leadingIcon = { TreatmentKindMark(if (context.pod) "pod" else "site", size = 18.dp) },
-                trailingIcon = {
-                    o.days?.let {
-                        Text(pluralStringResource(R.plurals.quick_days, it, it), style = MaterialTheme.typography.bodySmall)
-                    }
-                },
-                onClick = {
-                    onPick(o.key)
-                    onClose()
-                },
-                modifier =
-                    Modifier
-                        .background(if (on) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
-                        .semantics { selected = on },
-            )
-        }
-        HorizontalDivider(Modifier.padding(vertical = 4.dp))
-        val add = stringResource(R.string.quick_set_add)
-        DropdownMenuItem(
-            // the + says "add"; TalkBack hears the whole action
-            text = { Text(stringResource(R.string.quick_set_add_row)) },
-            modifier = Modifier.semantics { contentDescription = add },
-            leadingIcon = { Icon(painterResource(DsR.drawable.ds_ic_add), contentDescription = null) },
-            onClick = {
-                onClose()
-                context.onAddSet()
-            },
-        )
     }
 }
 
@@ -635,3 +588,6 @@ private val AMOUNT_TEXT = 28.sp
 
 /** Their label's (`bodySmall`). */
 private val LABEL_TEXT = 16.sp
+
+/** The dialog's margin (the sheet's is the same): the cards scroll up to its edge. */
+private val EDGE = 24.dp

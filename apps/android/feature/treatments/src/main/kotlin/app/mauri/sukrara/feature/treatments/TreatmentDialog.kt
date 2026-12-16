@@ -438,7 +438,12 @@ fun TreatmentDialogContent(
     // the side shown: what the chip, the fields and the buttons are about
     val active = if (quick != null && side == QuickSide.Set) quick.set else form
     val open = unfolded == side
-    LaunchedEffect(side) { if (unfolded != side) unfolded = null }
+    // the set's cards: open like the time, so one closes the other
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(side) {
+        if (unfolded != side) unfolded = null
+        if (side != QuickSide.Set && form.editing != TreatmentKind.SiteChange) choosing = false
+    }
     val fold = { back: Boolean ->
         unfolded = null
         if (back) returning = left
@@ -447,12 +452,26 @@ fun TreatmentDialogContent(
     val unfold = {
         left = fields.at
         onUnfold()
+        choosing = false
         active.time.calendar = false
         active.time.typing = false
         unfolded = side
     }
-    val cursor = { field: DialogField -> fields.modifier(field) { if (open) fold(false) } }
+    val cursor = { field: DialogField ->
+        fields.modifier(field) {
+            choosing = false
+            if (open) fold(false)
+        }
+    }
     BackHandler(enabled = open) { fold(false) }
+    BackHandler(enabled = choosing) { choosing = false }
+    val choose = { on: Boolean ->
+        if (on) {
+            if (open) fold(false)
+            onUnfold()
+        }
+        choosing = on
+    }
     // what needs the fields' room while the time is open
     val covered = open && (active.time.calendar || active.time.typing)
     val greyed = active.greyed(clock, zone)
@@ -471,6 +490,8 @@ fun TreatmentDialogContent(
     LaunchedEffect(side) { if (side == QuickSide.Set) leaveFields() }
     // nor has the time, until it is typed
     LaunchedEffect(open) { if (open) leaveFields() }
+    // nor have the sets' cards
+    LaunchedEffect(choosing) { if (choosing) leaveFields() }
     val title = stringResource(if (side == QuickSide.Set && quick != null) setChangeTitle(quick.word) else editTitle(form.editing))
 
     // the switch has no title to read: the window says which side it is on
@@ -560,9 +581,9 @@ fun TreatmentDialogContent(
                     // optional lines (draft, quiet, limits) carry their own top gap inside their reveal, so they slide in
                     // and out without a gap that jumps
                     if (shown == QuickSide.Set && quick != null) {
-                        SetFields(quick.set, setRow, zone, clock, cursor, save)
+                        SetFields(quick.set, setRow, zone, clock, choosing, choose, cursor, save)
                     } else if (form.editing == TreatmentKind.SiteChange) {
-                        SetFields(form, setRow, zone, clock, cursor, save)
+                        SetFields(form, setRow, zone, clock, choosing, choose, cursor, save)
                     } else {
                         DraftRow(draft, zone)
                         AmountFields(form, cursor)
@@ -596,11 +617,13 @@ private fun SetFields(
     context: SetRowContext,
     zone: ZoneId,
     now: Instant,
+    choosing: Boolean,
+    onChoosing: (Boolean) -> Unit,
     cursor: (DialogField) -> Modifier,
     save: () -> Unit,
 ) {
     Column(Modifier.padding(top = GAP), verticalArrangement = Arrangement.spacedBy(GAP)) {
-        SetRow(form, context, zone, now)
+        SetRow(form, context, zone, now, choosing, onChoosing)
         Column {
             NoteField(form, save, Modifier.fillMaxWidth().then(cursor(DialogField.Note)).testTag("treatment-note"))
             // keeps the last text while the line slides out

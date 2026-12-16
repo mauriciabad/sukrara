@@ -145,6 +145,9 @@ class QuickTreatmentActivity : ComponentActivity() {
         private set
     private var ready by mutableStateOf(false)
 
+    /** Her sets when *Add infusion set* was opened from here ([setAdded]); null = it wasn't. */
+    private var setsBefore by mutableStateOf<List<String>?>(null)
+
     /** The last set change the phone couldn't store, in words ([SetRowContext.problem]). */
     private var setProblem by mutableStateOf<String?>(null)
 
@@ -303,6 +306,7 @@ class QuickTreatmentActivity : ComponentActivity() {
             pending?.let(::confirm)
         }
         val set by module.sets.now.collectAsState()
+        LaunchedEffect(set?.choice?.types, setsBefore) { set?.choice?.types?.let(::setAdded) }
         val quick = quickActions(set)
         val row = setRow(set, quick)
         // a side saved already: back closes like *Cancel* and says it, with *Undo*
@@ -371,9 +375,15 @@ class QuickTreatmentActivity : ComponentActivity() {
         set: SetNow?,
         quick: QuickActions?,
     ): SetRowContext {
-        val start = set?.params?.dayStartMin ?: return SetRowContext(problem = setProblem, onAddSet = ::addSet)
+        val start = set?.params?.dayStartMin ?: return SetRowContext(problem = setProblem)
         val word = quick?.word ?: set.word(module.clock.now())
-        return SetRowContext(start, reservoir, pod = word != SetWord.Set, problem = setProblem, onAddSet = ::addSet)
+        // the list is this phone's own person's: there is none to add to while it follows someone
+        val add =
+            ::addSet.takeIf {
+                module.glucose.value.spec
+                    ?.owner != false
+            }
+        return SetRowContext(start, reservoir, pod = word != SetWord.Set, problem = setProblem, onAddSet = add)
     }
 
     /** Where the floating dialog stands in the room the keyboard leaves ([DialogPlace]). */
@@ -429,6 +439,7 @@ class QuickTreatmentActivity : ComponentActivity() {
         side = QuickSide.entries.firstOrNull { it.id == state.getString(KEY_SIDE) } ?: QuickSide.Treatment
         reservoir = state.getLong(KEY_RESERVOIR, -1L).takeIf { it >= 0 }?.let(Instant::ofEpochMilli)
         state.getSerializable(KEY_SET, ArrayList::class.java)?.let { setForm = TreatmentFormState.restored(it) }
+        setsBefore = state.getStringArrayList(KEY_SETS_BEFORE)
         state.getString(KEY_CHANGE)?.let { id -> lifecycleScope.launch { change = module.editable(id) } }
     }
 
@@ -530,6 +541,7 @@ class QuickTreatmentActivity : ComponentActivity() {
         outState.putSerializable(KEY_SET, setForm.saved())
         reservoir?.let { outState.putLong(KEY_RESERVOIR, it.toEpochMilli()) }
         change?.let { outState.putString(KEY_CHANGE, it.id) }
+        setsBefore?.let { outState.putStringArrayList(KEY_SETS_BEFORE, ArrayList(it)) }
     }
 
     override fun onStop() {
@@ -720,8 +732,26 @@ class QuickTreatmentActivity : ComponentActivity() {
         leave(Confirmation(all.joinToString("\n") { it.text }, undo, long = all.any { it.long }))
     }
 
-    /** *Add a set*: the app opens where her sets are (after the unlock prompt when locked). */
-    private fun addSet() = open(QuickTreatmentIntents.addSet(this))
+    /** The + after the sets: *Add infusion set* opens over the dialog (after the unlock prompt when locked). */
+    private fun addSet() {
+        val open = {
+            setsBefore = mine().map { it.id }
+            startActivity(QuickTreatmentIntents.addSet(this))
+        }
+        if (countdown == null) open() else unlock(open)
+    }
+
+    /** Back from *Add infusion set*: the set that is new in [types] is the one that went in (one taken out no longer is). */
+    private fun setAdded(types: List<String>) {
+        val before = setsBefore ?: return
+        val f = if (editing != null) form else setForm
+        val new = types.lastOrNull { it !in before }
+        if (new != null) {
+            f.siteType = new
+        } else if (f.siteType !in types) {
+            f.siteType = f.storedSet?.type
+        }
+    }
 
     /** Save on an edit: [t] becomes [entry] at [at]; the snackbar's *Undo* brings [t] back. */
     private fun storeEdit(
@@ -966,7 +996,10 @@ class QuickTreatmentActivity : ComponentActivity() {
         if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) && penReader == null && !leaving) startPenReader()
     }
 
-    private fun unlock() {
+    private fun unlock() = unlock {}
+
+    /** The unlock prompt, the countdown standing still under it; [then] once it is unlocked. */
+    private fun unlock(then: () -> Unit) {
         val cd = countdown ?: return
         cd.pause(SystemClock.elapsedRealtime())
         unlocking = true
@@ -976,6 +1009,7 @@ class QuickTreatmentActivity : ComponentActivity() {
                 override fun onDismissSucceeded() {
                     unlocking = false
                     endLock()
+                    then()
                 }
 
                 override fun onDismissCancelled() = resumeAfterPrompt()
@@ -1024,6 +1058,7 @@ class QuickTreatmentActivity : ComponentActivity() {
         const val KEY_SET = "quick_set"
         const val KEY_RESERVOIR = "quick_reservoir_ms"
         const val KEY_CHANGE = "quick_change"
+        const val KEY_SETS_BEFORE = "quick_sets_before"
 
         /** The longest a pump user's dialog waits to know its side. */
         const val SIDE_MS = 500L
