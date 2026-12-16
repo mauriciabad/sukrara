@@ -44,7 +44,7 @@ Checks
               captures flagged; a new or changed docs picture is WebP (allow.json img_webp, except img_webp_ok) and
               within IMG_BUDGET (img_budget, except img_budget_ok); tools/img/webp.py converts
   looks       the drawings of what a person wears: the Android drawables and the catalogue code are what tools/looks/gen.py
-              makes of contracts/sensor/sensors.json and the Mac's SVGs
+              makes of contracts/sensor/sensors.json, contracts/pump/sets.json and the Mac's SVGs
   strings     new hardcoded UI text in Android Kotlin; each module's values/ and values-es/ keys in sync
   cleartext   the app permits cleartext only to loopback (network_security_config, for Juggluco): every
               http:// / ws:// literal or "http"/"ws" scheme in Android Kotlin and Mac Swift, and every place that opens a
@@ -1367,7 +1367,8 @@ def check_settings(ch, rep):
 
 def check_looks(ch, rep):
     """looks: see the module doc. Only for a change that touches a drawing, its list or the generator."""
-    if not any("ds_look_" in p or "Looks/" in p or "SensorCatalog." in p or p.startswith(("tools/looks/", "contracts/sensor/sensors"))
+    if not any("ds_look_" in p or "Looks/" in p or "pump_look_" in p or "SensorCatalog." in p or "SetCatalog." in p
+               or p.startswith(("tools/looks/", "contracts/sensor/sensors", "contracts/pump/sets"))
                for p in ch.files):
         return
     import importlib.util

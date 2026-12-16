@@ -6,11 +6,12 @@
   "says, whole days (EOPatch's 84 h: 3). 'kind': straight, angled, steel (a needle that stays in), short (a 12 cm tube for",
   "Mobi), all with a tube; tubeless (no tube, the pump stays); pod (no tube, thrown away whole) and patch (no tube, part of it",
   "is used again), whose badge is the pod's; shortPatch (a patch pump beside its set, Kaleido): the set's. 'look' = its drawing,",
-  "looks/<look>.svg (ours, never a maker's picture). 'pumps' = the model ids it fits. 'status': current; ended (no longer sold:",
+  "one of 'looks' (tools/looks/set.py: ours, never a maker's picture). 'pumps' = the model ids it fits. 'status': current; ended (no longer sold:",
   "only the search finds it); upcoming (announced: in no list). The second 'pumps' list names every model id: as a source says",
   "it (contracts/pump/model.json), and the families a source that can't tell the model sends ('omnipod' fits every omnipod_…).",
-  "A change runs python3 tools/pump/sets.py: the code and the pictures both apps have."
+  "A change runs python3 tools/looks/gen.py: the code and the pictures both apps have."
  ],
+ "looks": ["round", "wings", "grip", "spin", "bell-clear", "bell-blue", "tower", "angled", "angled-window", "steel", "steel-tail", "clip", "short-tube", "pod", "patch-small", "patch-button", "patch-window", "patch-tube", "patch-cartridge"],
  "sets": [
   {"id": "minimed-extended", "brand": "MiniMed", "name": "Extended", "days": 7, "kind": "straight", "look": "bell-blue", "pumps": ["minimed_780g", "minimed_flex", "minimed_770g", "minimed_670g", "minimed_640g", "minimed_630g"], "status": "current"},
   {"id": "minimed-mio-advance", "brand": "MiniMed", "name": "Mio Advance", "days": 3, "kind": "straight", "look": "bell-clear", "pumps": ["minimed_780g", "minimed_flex", "minimed_770g", "minimed_670g", "minimed_640g", "minimed_630g"], "status": "current"},

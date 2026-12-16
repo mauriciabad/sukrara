@@ -25,8 +25,7 @@ own notes stay in [`poc/spikes/showcase-android/NEXT.md`](../poc/spikes/showcase
 | The checks' own tests | `tools/check/run.sh --selftest` |
 | Cross-surface card tests | `tools/check/run.sh --layout` |
 | Settings code after a schema change | `python3 tools/settings/gen.py` (commit both SettingsSpec files) |
-| The infusion sets' code and drawings after a change in `contracts/pump/sets.json` or `looks/` | `python3 tools/pump/sets.py` (commit what it writes) |
-| Sensor drawings and their list | `python3 tools/looks/gen.py` after a change in `contracts/sensor/sensors.json`; `gen.py draw` after one in `tools/looks/sensor.py` |
+| Sensor and infusion set drawings and their lists | `python3 tools/looks/gen.py` after a change in `contracts/sensor/sensors.json` or `contracts/pump/sets.json`; `gen.py draw` after one in `tools/looks/sensor.py` or `set.py` |
 | Play Store icon + apple-touch-icon | `python3 -I tools/brand/store_icons.py` (from the frozen `poc/spikes/brand/brand.py` shapes) |
 | Android: everything CI runs | `cd apps/android && ./gradlew check` |
 | Mac: build + tests | `cd apps/macos && swift build && swift test` |

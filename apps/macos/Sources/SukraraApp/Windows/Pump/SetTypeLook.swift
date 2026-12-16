@@ -15,14 +15,14 @@ enum SetTypeLook {
         PumpSets.set(id)?.name ?? mine.first { $0.id == id }?.name
     }
 
-    /// The set's drawing (`Resources/InfusionSets`, generated from contracts/pump/looks); nil for an unknown id.
-    static func picture(_ id: String?, mine: [MySet] = []) -> NSImage? {
+    /// The set's drawing (`Resources/SetLooks`, drawn by tools/looks); nil for an unknown id.
+    static func picture(_ id: String?, mine: [MySet]) -> NSImage? {
         picture(look: PumpSets.set(id)?.look ?? mine.first { $0.id == id }?.look)
     }
 
     static func picture(look: String?) -> NSImage? {
         guard let look,
-            let url = Bundle.module.url(forResource: look, withExtension: "svg", subdirectory: "InfusionSets")
+            let url = Bundle.module.url(forResource: look, withExtension: "svg", subdirectory: "SetLooks")
         else { return nil }
         return NSImage(contentsOf: url)
     }

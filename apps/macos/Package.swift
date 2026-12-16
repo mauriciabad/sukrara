@@ -50,10 +50,10 @@ let package = Package(
             name: "SukraraApp",
             dependencies: ["SukraraCore", "SukraraGraph", "SukraraAlerts", "SukraraShare"],
             // the String Catalog; other apps' and services' icons (ServiceIcon; docs/10 "Service and app icons"); the
-            // infusion sets' and the sensors' drawings (SetLook.image, SensorLook.image)
+            // infusion sets' and the sensors' drawings (SetTypeLook.picture, SensorLook.image)
             resources: [
                 .process("Windows/Localizable.xcstrings"), .copy("Resources/ServiceIcons"),
-                .copy("Resources/InfusionSets"), .copy("Resources/SensorLooks"),
+                .copy("Resources/SetLooks"), .copy("Resources/SensorLooks"),
             ],
             swiftSettings: mainActorByDefault
         ),

@@ -38,7 +38,7 @@ class QualityConventionPlugin : Plugin<Project> {
                 // output by `gen.py --check`): formatting it here would make it stale
                 targetExclude(
                     "src/main/kotlin/app/mauri/sukrara/settings/SettingsSpec.kt",
-                    // the same, by tools/pump/sets.py
+                    // the same, by tools/looks/gen.py
                     "src/main/kotlin/app/mauri/sukrara/core/model/pump/SetCatalog.kt",
                     "src/main/kotlin/app/mauri/sukrara/core/model/SensorCatalog.kt",
                 )

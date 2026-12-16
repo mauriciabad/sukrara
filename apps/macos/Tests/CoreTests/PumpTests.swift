@@ -331,7 +331,7 @@ import Testing
         }
     }
 
-    /// The generated catalogue is the contract's (tools/pump/sets.py).
+    /// The generated catalogue is the contract's (tools/looks/gen.py).
     @Test func setCatalogue() {
         let catalog = Self.doc("sets.json")
         let sets = (catalog["sets"] as! [J]).map { s in

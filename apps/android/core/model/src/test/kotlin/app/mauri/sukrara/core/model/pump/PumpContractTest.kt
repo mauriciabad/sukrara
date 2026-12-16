@@ -315,7 +315,7 @@ class PumpContractTest {
         }
     }
 
-    /** The generated catalogue is the contract's (tools/pump/sets.py), and every set has a drawing. */
+    /** The generated catalogue is the contract's (tools/looks/gen.py), and every set has a drawing. */
     @Test
     fun `the set catalogue`() {
         val catalog = doc("sets.json")

@@ -2230,8 +2230,8 @@ also draw it from the synthetic pump (docs/DEVELOPMENT.md "The synthetic pump").
   Now* for good). An alert her preset quiets says *Without sound (Alert sources)* in its row's summary.
 
 - **The infusion set: *Set changed*, *Log change*, *My infusion sets* and their pages** (#315; THE catalogue
-  contracts/pump/sets.json, its drawings contracts/pump/looks and the rules cases/sets.json; `tools/pump/sets.py` makes both apps'
-  code and pictures; Android `PumpSets` / Mac `PumpSets`; contracts/treatments SPEC §1 "Set changed entries", treatment format 3): a set, pod or
+  contracts/pump/sets.json and the rules cases/sets.json; `tools/looks` draws the sets and makes both apps' code and
+  pictures; Android `PumpSets` / Mac `PumpSets`; contracts/treatments SPEC §1 "Set changed entries", treatment format 3): a set, pod or
   patch going in is a treatment kind of its own (`site`, with the set's id and the days it lasts her), synced to followers
   and the Mac, uploaded to Nightscout as `Site Change` (never to LibreView or Tidepool, never in the CSV export, never
   a chart mark or the last treatment; the treatment lists show it with the set's icon: "Set changed · Extended, 7

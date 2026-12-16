@@ -18,7 +18,7 @@ import app.mauri.sukrara.core.graph.R
 import app.mauri.sukrara.core.model.pump.MySet
 import app.mauri.sukrara.core.model.pump.PumpSets
 
-/** Our own drawings of the sets (contracts/pump/looks, as vector drawables by tools/pump/sets.py). */
+/** Our own drawings of the sets (contracts/pump/sets.json `looks`, drawn by tools/looks). */
 object SetLook {
     private val DRAWABLES: Map<String, Int> =
         mapOf(
