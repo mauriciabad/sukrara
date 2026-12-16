@@ -22,6 +22,7 @@ import json
 import os
 import re
 import shutil
+import sqlite3
 import stat
 import subprocess
 import sys
@@ -119,9 +120,11 @@ class StandIn:
         self.listings = listings  # {id: {title, titles, latest, notes, manifest, pending}}
         self.developer = gu.Site.developer
         self.signed_in, self.signs_in = True, True
-        self.signed_out = "slow"  # what the dashboard does for someone signed out: redirects after seconds, or "answers"
+        self.session = "s1"  # the cookie that counts as signed in (signed_in: everyone is)
+        self.keeps = True  # whether the sign-in also counts in the script's Chrome
+        self.check = False  # a security check instead of an answer
+        self.persons_turn, self.dashboard, self.sign_in_with_port = False, threading.Event(), 0
         self.user = self.developer
-        self.looked = 0  # times the signed-out dashboard answered
         self.cookies = False  # the cookie window, until "the person" answers it
         self.change = {}  # what the page differs in from Garmin's today
         self.reject = None
@@ -170,34 +173,35 @@ class StandIn:
 
     def get(self, h):
         path = urllib.parse.urlsplit(h.path).path
-        if h.headers.get("Host", "").startswith("localhost"):  # the sign-in
-            if self.signs_in:
-                self.signed_in = True  # "the person" signs in; the browser goes back by itself
-                h.reply(200, "<h1>Sign in</h1><script>setTimeout(() => location.href='%s/en-US/developer/dashboard?ticket="
-                             "SECRET', 1500)</script>" % self.base)
-            else:
-                h.reply(200, "<h1>Sign in</h1>")
-            return
+        if h.headers.get("Host", "").startswith("localhost"):  # the sign-in, only ever for the person's own Chrome
+            if not self.persons_turn:
+                self.sign_in_with_port += 1
+            back = "<script>setTimeout(() => location.href='%s/api/auth/login?ticket=SECRET', 500)</script>" % self.base
+            return h.reply(200, "<h1>Sign in</h1>" + (back if self.signs_in else ""))
+        if path == "/api/auth/login":  # a cookie without a date: it ends with the browser, unless Chrome keeps it
+            return h.reply(307, Location="/en-US/developer/dashboard", **{"Set-Cookie": "session=%s; Path=/; HttpOnly"
+                                                                          % self.session})
+        signed_in = self.signed_in or (self.keeps or self.persons_turn) and \
+            "session=" + self.session in h.headers.get("Cookie", "")
         if path == "/api/ciq-developerservices/developers":
-            if not self.signed_in:
+            if self.check:
+                return h.reply(403, "<title>Just a moment...</title>")
+            if not signed_in:
                 return h.reply(403, '{"error": "Forbidden"}', "application/json")
             return h.reply(200, json.dumps({"userId": self.user, "developer": {}}), "application/json")
         if not path.startswith("/en-US/"):
             return h.reply(404)
-        sso = "http://localhost:%d/portal/sso" % self.port
-        if not self.signed_in and "/developer/" in path:
-            if self.signed_out == "answers":  # a page at the dashboard's address, which leaves for the sign-in later
-                self.looked += 1
-                return h.reply(200, "<title>Connect IQ</title>Loading<script>setTimeout(() => location.href='%s', 2500)"
-                                    "</script>" % sso)
+        if not signed_in and "/developer/" in path:
             time.sleep(1.5)  # as measured on the real one: the tab shows the dashboard's address meanwhile
-            return h.reply(307, Location=sso)
+            return h.reply(307, Location="http://localhost:%d/portal/sso" % self.port)
+        if path.endswith("/dashboard"):
+            self.dashboard.set()
         m = re.fullmatch(r"/en-US/developer/([^/]+)/apps/([^/]+)/(update|edit)", path)
         a = re.fullmatch(r"/en-US/apps/([^/]+)", path)
         listing = self.listings.get(m.group(2) if m else a.group(1) if a else None)
         page = m.group(3) if m else "app" if a else "dashboard"
         state = dict(page=page, id=m.group(2) if m else a.group(1) if a else "", dev=self.developer, langs=["en", "es"],
-                     manage=self.signed_in, cookies=self.cookies, button1="Upload and publish", button2="Submit", submitMethod="PUT", signature="Signature: Verified",
+                     manage=signed_in, cookies=self.cookies, button1="Upload and publish", button2="Submit", submitMethod="PUT", signature="Signature: Verified",
                      **(listing or {"notes": {"en": "", "es": ""}}))
         state.update(self.change)
         h.reply(200, PAGE.replace("__STATE__", json.dumps(state)))
@@ -390,15 +394,52 @@ class BrowserTest(Base):
         super().setUp()
         self.garmin = StandIn(self.listings)
         self.addCleanup(self.garmin.close)
+        self.launches, self.quits, self.patience = [], True, 90
+        real = gu.Chrome.launch
+
+        def launch(chrome, url, *more):
+            """Every Chrome started; the person in front of theirs signs in (the stand-in's page does) and quits it."""
+            persons = not any("remote-debugging" in a for a in more)
+            self.launches.append("person" if persons else "script")
+            self.garmin.persons_turn = persons
+            self.garmin.dashboard.clear()
+            real(chrome, url, *more)
+            if persons:
+                self.assertNotIn("remote-debugging", " ".join(chrome.proc.args))
+                proc = chrome.proc
+
+                def person():
+                    if self.garmin.signs_in:
+                        self.garmin.dashboard.wait(20)
+                    if self.garmin.signs_in and self.garmin.keeps:
+                        self.saved()
+                    time.sleep(1)
+                    proc.terminate()
+                if self.quits:
+                    threading.Thread(target=person, daemon=True).start()
+        gu.Chrome.launch = launch
+        self.addCleanup(setattr, gu.Chrome, "launch", real)
+
+    def saved(self):
+        """Waits for Chrome's own save of its cookies (every 30 s): Cmd+Q saves them, the signal that ends it here
+        doesn't."""
+        cookies, end = os.path.join(self.home, "chrome", "Default", "Cookies"), time.time() + 60
+        while time.time() < end:
+            with contextlib.suppress(sqlite3.Error), contextlib.closing(
+                    sqlite3.connect("file:%s?mode=ro" % cookies, uri=True)) as db:
+                if db.execute("select 1 from cookies where name = 'session'").fetchall():
+                    return
+            time.sleep(0.5)
 
     def run_it(self, *argv):
-        site = gu.Site(base=self.garmin.base, sign_in_s=8, page_s=4, upload_s=20, submit_s=6, settle_s=0.15,
+        site = gu.Site(base=self.garmin.base, sign_in_s=self.patience, page_s=4, upload_s=20, submit_s=6, settle_s=0.15,
                        cookies_s=0.8)
         out = io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
             code = gu.main(list(argv), site=site, home=self.home, root=self.root, chrome_args=["--headless=new"])
         self.out = out.getvalue()
         self.assertNotIn("SECRET", self.out)
+        self.assertEqual(self.garmin.sign_in_with_port, 0, "the script's Chrome went to the sign-in")
         return code
 
     def listing(self, app="aura"):
@@ -525,19 +566,33 @@ class BrowserTest(Base):
         self.assertIn("ANSWER GARMIN'S COOKIE WINDOW, in the Chrome window", self.out)
         self.assertNotIn("POST /script-chose", self.garmin.requests)
 
-    def test_the_dashboards_address_isnt_a_sign_in(self):
-        for how in ("slow", "answers"):
-            with self.subTest(how):
-                self.garmin.signed_in, self.garmin.signed_out = False, how
-                self.assertEqual(self.run_it("aura", "--dry-run"), 0, self.out)
-                self.assertIn("SIGN IN TO GARMIN", self.out)
-        self.assertGreater(self.garmin.looked, 0)
+    def test_signs_in_without_the_port_then_stays_signed_in(self):
+        self.garmin.signed_in = False
+        self.assertEqual(self.run_it("aura", "--dry-run"), 0, self.out)
+        self.assertIn("SIGN IN TO GARMIN", self.out)
+        self.assertEqual(self.launches, ["script", "person", "script"])
+        self.launches.clear()  # the next run finds the sign-in
+        self.assertEqual(self.run_it("aura", "--dry-run"), 0, self.out)
+        self.assertNotIn("SIGN IN TO GARMIN", self.out)
+        self.assertEqual(self.launches, ["script"])
+
+    def test_garmin_doesnt_keep_the_sign_in_for_the_script(self):
+        self.garmin.signed_in = self.garmin.keeps = False
+        self.assertEqual(self.run_it("aura"), 1)
+        self.assertIn("Garmin doesn't keep it for a browser a script is connected to", self.out)
+        self.assertEqual((self.launches, self.garmin.requests), (["script", "person", "script"], []))
+
+    def test_a_security_check_stops_it(self):
+        self.garmin.check = True
+        self.assertEqual(self.run_it("aura"), 1)
+        self.assertIn("with a security check", self.out)
+        self.assertEqual((self.launches, self.garmin.requests), (["script"], []))
 
     def test_another_account(self):
         self.garmin.user = "11111111-2222-3333-4444-555555555555"
         self.assertEqual(self.run_it("aura"), 1)
         self.assertIn("WRONG GARMIN ACCOUNT", self.out)
-        self.assertIn("not signed in", self.out)
+        self.assertIn("not signed in: the account in the window doesn't own", self.out)
         self.assertNotIn("SIGN IN TO GARMIN", self.out)
         self.assertEqual(self.garmin.requests, [])
 
@@ -553,10 +608,13 @@ class BrowserTest(Base):
 
     def test_nobody_signs_in(self):
         self.garmin.signed_in = self.garmin.signs_in = False
-        self.assertEqual(self.run_it("aura"), 1)
-        self.assertIn("SIGN IN TO GARMIN", self.out)
-        self.assertIn("nobody signed in", self.out)
-        self.assertEqual((self.garmin.requests, self.shots()), ([], []))  # a sign-in page is never pictured
+        self.patience = 6
+        for self.quits, why in ((True, "nobody is signed in"), (False, "that Chrome was still open after")):
+            with self.subTest(why):
+                self.assertEqual(self.run_it("aura"), 1)
+                self.assertIn("SIGN IN TO GARMIN", self.out)
+                self.assertIn(why, self.out)
+                self.assertEqual((self.garmin.requests, self.shots()), ([], []))  # a sign-in page is never pictured
 
 
 if __name__ == "__main__":

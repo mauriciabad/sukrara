@@ -23,9 +23,10 @@ listing, *Submit* (step 2) only sends the listing's texts. So a dry run stops be
 at step 2 on the listing's *Edit details* page (the same form, nothing uploaded) and stops before *Submit*. A version
 whose step 2 fails is already on the listing with the previous What's New: --finish completes it.
 
-The person signs in: Chrome opens with its own profile (~/.garmin-dev/chrome, this user only: it holds the session) and
-nothing attached to it; back on the developer site the script connects and asks Garmin which account it is. It never
-sees or types a password, and what's the person's (a code, a captcha, the cookie window, a notice) is left to them.
+The person signs in in an ordinary Chrome with its own profile (~/.garmin-dev/chrome, this user only: it holds the
+session) and quits it; only then the script starts Chrome again, connected, with the sign-in that was saved. It never
+sees or types a password, and what's the person's (a code, a captcha, the cookie window, a notice) is left to them. It
+doesn't disguise itself: if Garmin refuses a connected browser, it stops.
 Screenshots: ~/.garmin-dev/runs (the last 10 runs).
 
 It stops, with a screenshot, at anything it doesn't expect, and never clicks something similar. Requests that would
@@ -199,109 +200,123 @@ def attention(title, lines):
 
 def account(page, site):
     """The id of the developer signed in, as Garmin answers it to its own pages; None: signed out; "": it can't be told
-    yet (the page is moving). Garmin refuses the question (401 / 403) to anyone signed out."""
+    yet (the page is moving). Garmin refuses the question (401 / 403, in JSON) to anyone signed out; a refusal that is
+    a page is a security check, which isn't the script's to answer."""
     try:
-        status, who = page.evaluate("""async url => {
+        status, who, json_ = page.evaluate("""async url => {
             const r = await fetch(url, {redirect: 'manual'});
-            let who = null;
-            try { who = (await r.json()).userId || null; } catch (e) {}
-            return [r.status, who];
+            let who = null, json = true;
+            try { who = (await r.json()).userId || null; } catch (e) { json = false; }
+            return [r.status, who, json];
         }""", site.base + API + "developers")
     except Exception:
         return ""
+    if status in (403, 429, 503) and not json_:
+        raise Stop("Garmin answers the browser the script is connected to with a security check. The script doesn't get "
+                   "around it: upload by hand (docs/20-publishing.md › Connect IQ store: the owner's steps)")
     if status == 200 and not who:
         raise Stop("Garmin's answer about the signed-in account has no userId any more: nothing was done")
     return str(who).lower() if status == 200 else None if status in (0, 401, 403) else ""
 
 
 class Chrome:
-    """Google Chrome on our own profile. Nothing is attached while a sign-in page is open: the script only reads which
-    site the tab is on. Back on the developer site it connects (Playwright, over Chrome's local debug port) and asks
-    Garmin who is signed in."""
+    """Google Chrome on our own profile, in two kinds of run that never overlap. The person signs in in an ordinary
+    Chrome: no debug port, nothing connected, and it's theirs until they quit it. The script's Chrome has the port
+    (Playwright connects to it) and starts on a public page, never on the sign-in. If Garmin doesn't take the saved
+    sign-in there, that's its answer: the script stops."""
 
-    def __init__(self, site, home, args=()):
-        self.site, self.args = site, list(args)
+    def __init__(self, site, home, landing, args=()):
+        self.site, self.landing, self.args = site, landing, list(args)
         self.profile = private_dir(os.path.join(home, "chrome"))
         self.proc = self.playwright = self.browser = self.port = None
         self.cookies_seen = False
 
     def __enter__(self):
         try:
-            self.start()
-            self.wait_signed_in()
+            who = self.connect()
+            if who != self.site.developer:
+                self.close()
+                self.sign_in(who)
+                print("\n  Chrome opens once more, now for the script…", flush=True)
+                who = self.connect()
+            if who != self.site.developer:
+                raise Stop("not signed in: " + (
+                    "the account in the window doesn't own Sukrara's listings" if who else
+                    "after the sign-in window was closed, Garmin says nobody is signed in. Either the sign-in wasn't "
+                    "finished, or Garmin doesn't keep it for a browser a script is connected to (then upload by hand: "
+                    "docs/20-publishing.md › Connect IQ store: the owner's steps)") + ". Nothing was done")
         except BaseException:
             self.__exit__()
             raise
         return self
 
-    def start(self):
+    def launch(self, url, *more):
+        # --restore-last-session is Chrome's own "Continue where you left off": it keeps a sign-in that would end with
+        # the window. It would reopen the tabs too (the sign-in page, in the script's Chrome): their list goes first
+        shutil.rmtree(os.path.join(self.profile, "Default", "Sessions"), ignore_errors=True)
+        self.proc = subprocess.Popen(
+            [chrome_path(), "--user-data-dir=" + self.profile, "--no-first-run", "--no-default-browser-check",
+             "--restore-last-session", "--window-size=1280,1000", *more, *self.args, url],
+            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    def sign_in(self, who):
+        """The person's Chrome, until they quit it."""
+        self.launch(self.site.base + "/en-US/developer/dashboard")
+        started = time.time()
+        attention(
+            "WRONG GARMIN ACCOUNT: our Chrome window is signed in to one that doesn't own Sukrara's listings." if who else
+            "SIGN IN TO GARMIN, in the Chrome window that just opened (not your usual one: it's a separate one).",
+            [("1. Sign out there (the menu at the top right), then sign in" if who else "1. Sign in")
+             + " with the developer account (mauri.app) and tick Remember me.",
+             "2. Wait until you see the developer dashboard.",
+             "3. QUIT that Chrome: hold Cmd+Q in that window. Closing the window isn't enough.",
+             "The script goes on once you have quit it; it waits up to %d minutes." % (self.site.sign_in_s // 60),
+             "Nothing is connected to this window. If Garmin's security check keeps coming back even here, just quit it."])
+        self.to_front()
+        while self.proc.poll() is None:
+            if time.time() - started > self.site.sign_in_s:
+                raise Stop("not signed in: that Chrome was still open after %d minutes. Nothing was done"
+                           % (self.site.sign_in_s // 60))
+            time.sleep(0.2)
+        if time.time() - started < 1:
+            raise Stop("Chrome closed at once: quit the one an earlier run left open, then run this again")
+        self.proc = None
+
+    def connect(self):
+        """The script's Chrome, on a public page of the developer site; the account Garmin says is signed in."""
         port_file = os.path.join(self.profile, "DevToolsActivePort")
         if os.path.exists(port_file):
             os.unlink(port_file)
-        self.proc = subprocess.Popen(
-            [chrome_path(), "--user-data-dir=" + self.profile, "--remote-debugging-port=0", "--no-first-run",
-             "--no-default-browser-check", "--window-size=1280,1000"] + self.args
-            + [self.site.base + "/en-US/developer/dashboard"],
-            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        deadline = time.time() + 30
-        while time.time() < deadline:
+        self.launch(self.landing, "--remote-debugging-port=0")
+        deadline, self.port = time.time() + self.site.page_s, None
+        while self.port is None:
             if os.path.exists(port_file):
                 with open(port_file) as f:
                     lines = f.read().splitlines()
                 if len(lines) >= 2:
                     self.port = int(lines[0])
-                    return
+                    break
             if self.proc.poll() is not None:
-                raise Stop("Chrome closed at once: close the window an earlier run left open, then run this again")
+                raise Stop("Chrome closed at once: quit the one an earlier run left open, then run this again")
+            if time.time() > deadline:
+                raise Stop("Chrome didn't start")
             time.sleep(0.1)
-        raise Stop("Chrome didn't start")
-
-    def tabs(self):
-        try:
-            with urllib.request.urlopen("http://127.0.0.1:%d/json/list" % self.port, timeout=5) as r:
-                return [urllib.parse.urlsplit(t.get("url", "")) for t in json.load(r) if t.get("type") == "page"]
-        except (OSError, ValueError):
-            return []
-
-    def wait_signed_in(self):
-        """Until Garmin itself names the account that owns the listings (account). An address proves nothing: the
-        dashboard's shows for seconds before Garmin sends a signed-out person to its sign-in."""
-        start, here, gone, asked = time.time(), 0, 0, None
-        while time.time() - start < self.site.sign_in_s:
-            tabs = self.tabs()
-            gone = 0 if tabs else gone + 1  # on a Mac Chrome outlives its last window
-            if self.proc.poll() is not None or gone > 10:
-                raise Stop("the Chrome window was closed before the sign-in was done: nothing was done")
-            on_site = any(t.netloc == self.site.host and not t.path.startswith("/api/") for t in tabs)
-            here = here + 1 if on_site else 0
-            need = None
-            if here >= 3:  # never attached while a sign-in page is open
-                self.attach()
-                who = next((account(p, self.site) for p in self.context.pages
-                            if urllib.parse.urlsplit(p.url).netloc == self.site.host), "")
-                if who == self.site.developer:
-                    return
-                self.detach()
-                here, need = 0, "other" if who else "out" if who is None else None
-            elif any(t.netloc and t.netloc != self.site.host for t in tabs):
-                need = "out"
-            if need and need != asked:
-                asked = need
-                self.ask(need)
-            time.sleep(min(1.0, self.site.settle_s))
-        raise Stop("not signed in: nobody signed in within %d minutes. Nothing was done" % (self.site.sign_in_s // 60))
-
-    def ask(self, need):
-        attention(
-            "SIGN IN TO GARMIN, in the Chrome window that just opened (not your usual one: it's a new, empty one)."
-            if need == "out" else
-            "WRONG GARMIN ACCOUNT: the Chrome window is signed in to one that doesn't own Sukrara's listings.",
-            ["1. Sign in with the developer account (mauri.app) and tick Remember me." if need == "out" else
-             "1. Sign out there (the menu at the top right), then sign in with the developer account (mauri.app).",
-             "2. If it doesn't show the developer dashboard afterwards, open %s/en-US/developer/dashboard there."
-             % self.site.base,
-             "Leave the window open. This goes on by itself; it waits up to %d minutes." % (self.site.sign_in_s // 60)])
-        self.to_front()
+        for name in ("DEBUG", "PWDEBUG", "DEBUGP"):  # Playwright's logs would print the session's cookies
+            os.environ.pop(name, None)
+        from playwright.sync_api import sync_playwright
+        if not self.playwright:
+            self.playwright = sync_playwright().start()
+        self.browser = self.playwright.chromium.connect_over_cdp("http://127.0.0.1:%d" % self.port)
+        self.context = self.browser.contexts[0]
+        while True:
+            for page in self.context.pages:
+                if urllib.parse.urlsplit(page.url).netloc == self.site.host:
+                    who = account(page, self.site)
+                    if who != "":
+                        return who
+            if time.time() > deadline:
+                raise Stop("Garmin's developer site didn't open")
+            time.sleep(0.2)
 
     def to_front(self):
         """Our Chrome, by its process: the person's own Chrome has the same name. macOS may still refuse."""
@@ -310,40 +325,31 @@ class Chrome:
                             "ObjC.import('AppKit'); $.NSRunningApplication.runningApplicationWithProcessIdentifier(%d)"
                             ".activateWithOptions(3)" % self.proc.pid], capture_output=True)
 
-    def attach(self):
-        for name in ("DEBUG", "PWDEBUG", "DEBUGP"):  # Playwright's logs would print the session's cookies
-            os.environ.pop(name, None)
-        from playwright.sync_api import sync_playwright
-        if not self.playwright:
-            self.playwright = sync_playwright().start()
-        self.browser = self.playwright.chromium.connect_over_cdp("http://127.0.0.1:%d" % self.port)
-        self.context = self.browser.contexts[0]
-
-    def detach(self):
-        self.browser.close()  # only the connection: Chrome stays open
-        self.browser = None
-
-    def __exit__(self, *_):
+    def close(self):
+        """Quits Chrome cleanly, so that the sign-in is saved."""
         try:
             if self.browser:
-                self.browser.new_browser_cdp_session().send("Browser.close")  # quits cleanly: the session is kept
+                self.browser.new_browser_cdp_session().send("Browser.close")
         except Exception:
             pass
+        if self.proc and self.proc.poll() is None:
+            if not self.browser:
+                self.proc.terminate()
+            for stop in (self.proc.terminate, self.proc.kill, lambda: None):
+                try:
+                    self.proc.wait(45)  # a busy Mac takes a while; killed, the sign-in may be lost
+                    break
+                except subprocess.TimeoutExpired:
+                    stop()
+        self.proc = self.browser = None
+
+    def __exit__(self, *_):
+        self.close()
         try:
             if self.playwright:
                 self.playwright.stop()
         except Exception:
             pass
-        if self.proc:
-            try:
-                self.proc.wait(45 if self.browser else 0.1)  # a busy Mac takes a while; killed, the sign-in may be lost
-            except subprocess.TimeoutExpired:
-                self.proc.terminate()
-                try:
-                    self.proc.wait(10)
-                except subprocess.TimeoutExpired:
-                    self.proc.kill()
-                    self.proc.wait()
 
 
 class Guard:
@@ -757,7 +763,7 @@ def main(argv, site=None, home=HOME, root=release.ROOT, chrome_args=()):
         for u in uploads:
             print("%s %s: %s, What's New in %s" % (u.name, u.version, u.iq, " and ".join(LANGS[x] for x in u.notes)))
         run = new_run(private_dir(home, root))
-        with Chrome(site, home, chrome_args) as chrome:
+        with Chrome(site, home, site.app(uploads[0].listing), chrome_args) as chrome:
             for u in uploads:
                 print("\n%s %s%s" % (u.name, u.version, " (dry run)" if a.dry_run else ""), flush=True)
                 up = Uploader(site, chrome, u, run, a.dry_run)
