@@ -237,6 +237,11 @@ the `api` names in `contracts/graph/surfaces/surfaces.json`).
   goldens `CardScreenshotTest` (synthetic data, UTC, en-US; drawn into `build/goldens`, fingerprints in
   `core/graph/goldens`, recorded on CI by `.github/workflows/goldens.yml`: docs/DEVELOPMENT.md "Screenshot goldens").
 
+**Text fields: `:core:designsystem` `field/SukraraTextField`** (#315), never Material's `OutlinedTextField` / `TextField`
+directly: the filled, rounded box with its label inside that the moment picker and the set cards share. One for text held
+as a `String`, one for a `TextFieldState`; both drawn by the same code. The fields still on Material's move to it page by
+page; SettingsLib's own five stay until the first ones have been seen on a phone.
+
 **Screens: `:app` `SukraraNavigation` + `:core:designsystem` `motion/ScreenHost`.** The back stack is Navigation 3's
 (`rememberNavBackStack`, one `NavKey` per screen; `rememberDecoratedNavEntries` gives each entry its saved state and
 view models). `ScreenHost` draws it, not Navigation 3's `NavDisplay`: one page at rest, two while moving, each in a

@@ -456,4 +456,6 @@
     <string name="ds_rings_not_chosen">Not chosen</string>
     <string name="ds_rings_kind_silent">Without sound (Alert sources)</string>
     <string name="ds_no_page">This phone can’t open that screen</string>
+    <!-- TalkBack only: a text field whose content is wrong; the text under it says why -->
+    <string name="ds_field_error">Not valid</string>
 </resources>
