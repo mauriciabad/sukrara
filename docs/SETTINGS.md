@@ -67,7 +67,7 @@ words, no *now*, no past tense. A title is a name, not a question. No label that
 Connect*, not *Open Garmin Connect*. The noun always stays. The verb stays too when:
 
 - there is no icon beside it (a dialog's button, most Mac buttons);
-- the verb is all there is to say (*Share*, *Save*): then the icon can go;
+- the verb is all there is to say (*Share*): then the icon can go. *Save* and *Cancel* never have one;
 - it removes or ends something (*Forget*, *Delete*, *Sign out*);
 - the screen is still empty and this is its first step;
 - TalkBack or VoiceOver reads it: the spoken label is always the whole action, *Add reminder*.

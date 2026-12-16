@@ -265,6 +265,57 @@ coupling "a Parity-skip on the merge commit itself passes" pass parity:graph --m
 
 Parity-skip: graph: said once for the whole branch")"
 
+# words: GLOSSARY.md over the texts a commit adds or edits, in their language, with its switch (words-strict) on
+on="$(commit "$base" "the words check on" tools/check/words-strict "$base")"
+es=apps/android/x/src/main/res/values-es/strings.xml
+en=apps/android/x/src/main/res/values/strings.xml
+# words <name> <expect> <path> <text> [message] [parent]: a commit that adds this text
+words() { coupling "$1" "$2" words --range "${6:-$on}..$(commit "${6:-$on}" "${5:-text}" "$3" "$4")"; }
+str() { printf '<resources>\n    <string name="%s">%s</string>\n</resources>' "$1" "$2"; }
+words "a word the glossary rules out fails (Spanish)" fail "$es" "$(str a 'Toca el gráfico')"
+words "the same in the plural and without its accent fails" fail "$es" "$(str a 'Los graficos del día')"
+words "a Spanish verb in another form fails" fail "$es" "$(str a 'Anótalo en tu pluma')"
+words "a word the glossary rules out fails (English)" fail "$en" "$(str a 'Show the chart')"
+words "the glossary's own word passes (Spanish)" pass "$es" "$(str a 'Toca la gráfica')"
+words "the glossary's own word passes (English)" pass "$en" "$(str a 'Show the graph')"
+words "a Spanish word to avoid passes in an English text" pass "$en" "$(str a 'Origen, in Spanish')"
+words "another word that starts the same passes" pass "$es" "$(str a 'Tus anotaciones')"
+words "a word to avoid for one thing only passes" pass "$es" "$(str a 'Sin datos de la bomba')"
+words "a phrase on words_ok passes" pass "$es" "$(str a 'Tu glucosa, de un vistazo')"
+words "the same word outside the phrase fails" fail "$es" "$(str a 'Vistazo y complicaciones')"
+words "search words keep the old names" pass "$es" "$(str st_x_keywords 'gráfico, umbral')"
+words "Words-skip naming the word passes" pass "$es" "$(str a 'Toca el gráfico')" "text
+
+Words-skip: gráfico: another app's own menu"
+words "Words-skip naming another word still fails" fail "$es" "$(str a 'Toca el gráfico')" "text
+
+Words-skip: umbral: another app's own menu"
+was="$(commit "$on" "old text" "$es" "$(str a 'Toca el gráfico')")"
+words "a text that was already there isn't judged" pass "$es" "$(str a 'Toca el gráfico')
+$(str b 'Hecho')" "more" "$was"
+words "that text edited is judged" fail "$es" "$(str a 'Toca dos veces el gráfico')" "edit" "$was"
+words "a Garmin text fails" fail apps/garmin/aura/resources-spa/strings/strings.xml '<strings><string id="a">El minigráfico nuevo</string></strings>'
+words "a Mac catalog's Spanish fails" fail apps/macos/Sources/SukraraApp/Windows/Localizable.xcstrings \
+  '{"strings": {"Source": {"localizations": {"es": {"stringUnit": {"value": "Tu origen nuevo"}}}}}}'
+words "a website page fails, in its language" fail website/src/content/docs/es/x.mdx '<Tile title="El gráfico" icon="bar">Hecho</Tile>'
+words "a page's links, icons and code aren't text" pass website/src/content/docs/x.mdx '<Tile icon="chart">[Graph](/chart/) `chart`</Tile>'
+words "a store text fails" fail apps/macos/AppStore/whats-new/en-US/x.txt 'A new chart.'
+words "a doc isn't judged" pass docs/x.md 'The chart.'
+words "a word in bold that is also a name fails" fail GLOSSARY.md '**Graph** · Gráfica:
+Glucose over the last hours.
+_Avoid_: **graph** · gráfico'
+words "a glossary without a word in bold fails" fail GLOSSARY.md '**Graph** · Gráfica:
+Glucose over the last hours.
+_Avoid_: chart · gráfico'
+off="$(commit "$base" "text" "$es" "$(str a 'Toca el gráfico')")"
+git -C "$root" read-tree "$off"
+git -C "$root" update-index --force-remove tools/check/words-strict
+off="$(git -C "$root" commit-tree "$(git -C "$root" write-tree)" -p "$base" -m "text, without the switch")"
+coupling "without tools/check/words-strict a word the glossary rules out passes" pass words --range "$base..$off"
+if python3 -I "$root/tools/check/check.py" --only coupling --range "$base..$off" 2>&1 | grep -q '^NOTE \[words\] "gráfico"'; then
+  echo "ok   ... and is a NOTE"
+else echo "FAIL a word the glossary rules out isn't noted without tools/check/words-strict"; fails=$((fails + 1)); fi
+
 # rewritten: a commit of the old history (listed through SUKRARA_REWRITTEN_OLD) must never be an ancestor again
 static_range() { python3 -I "$root/tools/check/check.py" --only static --range "$1" 2>&1 | grep '^FAIL'; }
 old="$(commit "$base" "an old-history commit" docs/x.txt 'old')"

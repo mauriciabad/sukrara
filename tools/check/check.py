@@ -9,7 +9,8 @@ file' NOTE (counted in one line; --pending lists them) while tools/check/strict 
 
 Modes
   --staged              the index (pre-commit): static rules fail, coupling rules only remind
-  --commit-msg FILE     coupling rules with the message's trailers (commit-msg hook); strict for merge commits
+  --commit-msg FILE     coupling rules with the message's trailers (commit-msg hook); strict for merge commits, and for
+                        words once tools/check/words-strict is there
   --range A..B          a branch / push / PR: everything strict (CI, tools/install.sh)
   --merge-of SHA        re-judge a past merge commit the way the commit-msg hook judges a merge
   --pending             list every pending file (otherwise only counted)
@@ -19,6 +20,15 @@ Checks
   changes     a change to an app's paths (contracts/apps/apps.json) without a change file (changes/*.md) naming the
               app: a NOTE, skip: 'Changes-skip: <reason>'; a change file that doesn't parse (its apps, kind, bullet;
               changes/README.md) fails
+  words       one word per thing (GLOSSARY.md, read by this check): a text the change adds or edits (Android strings en and
+              es, the Mac's string catalog, the Garmin apps' strings, the website's pages and interface words, store
+              texts) never has a word that is in bold on one of its '_Avoid_' lines: wrong in any sense, in that
+              language, plurals and Spanish verb forms included. The other words to avoid are wrong for one thing only:
+              a NOTE lists them, with the thing (except allow.json 'words_common', right nearly everywhere). Right
+              after all: allow.json 'words_ok' (the phrase it is right in, the reason), or 'Words-skip: <word>:
+              <reason>' for the change. Not judged: a text that was already there (also moved), search words
+              (*_keywords), code, links, docs. The glossary itself: no word in bold is part of a name.
+              A NOTE for all of it while tools/check/words-strict is absent; once it exists, it fails.
   parity-globs  every glob in parity.json (group sides, features) matches a tracked file: a dead glob turns its group
               off without a word. Whole tree.
   java        no .java source (Android is Kotlin only)
@@ -129,6 +139,7 @@ Checks
 """
 import collections
 import fnmatch
+import html
 import json
 import os
 import re
@@ -152,6 +163,7 @@ STRICT = "tools/check/strict"
 ANDROID_MAIN = ANDROID + "*/src/main/*"  # fnmatch: '*' crosses '/'
 ANDROID_KT = ANDROID + "*/src/main/kotlin/*.kt"
 MAC_SOURCES = MAC + "Sources/"
+GLOSSARY = "GLOSSARY.md"
 KT_MODEL = ANDROID + "core/model/src/main/kotlin/app/mauri/sukrara/core/model/"
 
 
@@ -212,6 +224,7 @@ class Change:
 
     def __init__(self, diff_args, rev):
         self.rev = rev  # "" = the index, else a commit
+        self.base = diff_args[0] if len(diff_args) == 2 else "HEAD"  # what it is compared with
         self.files = {}
         self.origin = {}  # renamed / copied path -> where it came from
         self.sha = {}  # path -> new blob id
@@ -1236,7 +1249,7 @@ def check_paths(ch, rep):
     files = tree_files(ch)
     present = set(files)
     named = [CLOCK_KT, CLOCK_SWIFT, DURATIONS_KT, DURATIONS_SWIFT, SETTINGS_SCHEMA, SETTINGS_KT, SETTINGS_SWIFT, ALERT_SPEC,
-             SURFACES, CATALOG, NSC, "docs/FEATURES.md", "contracts/settings/durations.json", TREND_KT, TREND_SWIFT,
+             SURFACES, CATALOG, NSC, GLOSSARY, "docs/FEATURES.md", "contracts/settings/durations.json", TREND_KT, TREND_SWIFT,
              *TREND_ANGLE]
     allow = load("allow.json")
     named += sorted(allow.get("durations_ok", {}))
@@ -1253,7 +1266,7 @@ def check_paths(ch, rep):
             rep.add("FAIL", "paths", "allow.json vendored '%s' matches no tracked file: take the entry off the list."
                     % v["path"])
     for glob in (ANDROID_KT, KT_MODEL + "*.kt", MAC_SOURCES + "*.swift", *KT_SETTINGS_SCREENS, SWIFT_SETTINGS_SCREENS, *MAC_REUSED,
-                 *SWIFT_FORMATTED, *(d + "*" for d in MAC_DEBUG_TARGETS)):
+                 *SWIFT_FORMATTED, *(d + "*" for d in MAC_DEBUG_TARGETS), *(g for g, _, _ in WORD_TEXTS)):
         if not any(fnmatch.fnmatchcase(p, glob) for p in files):
             rep.add("FAIL", "paths", "tools/check/check.py scans '%s', which matches no tracked file: point it at the\n"
                     "real files (a check that reads nothing passes silently)." % glob)
@@ -1447,6 +1460,274 @@ def check_reused(ch, rep):
         if len(files.get(label, ())) < 2:
             rep.add("FAIL", "reused", "tools/check/allow.json reused_ok lists \"%s\", which isn't in two Mac settings / setup\n"
                     "files any more: take it off the list." % label)
+
+
+# words: the texts a person reads, whose language is the file's (None: the file says which)
+WORD_TEXTS = (
+    (ANDROID + "*/src/main/res/values/strings.xml", "en", "xml"),
+    (ANDROID + "*/src/main/res/values-es/strings.xml", "es", "xml"),
+    ("apps/garmin/[!s]*/resources/strings/strings.xml", "en", "xml"),
+    ("apps/garmin/[!s]*/resources-spa/strings/strings.xml", "es", "xml"),
+    (MAC_SOURCES + "*.xcstrings", None, "xcstrings"),
+    (MAC + "Bundle/es.lproj/InfoPlist.strings", "es", "plist"),
+    ("website/src/content/i18n/en.json", "en", "json"),
+    ("website/src/content/i18n/es.json", "es", "json"),
+    ("website/src/content/docs/es/*.md*", "es", "markdown"),
+    ("website/src/content/docs/*.md*", "en", "markdown"),
+    (ANDROID + "fastlane/metadata/android/en-US/*.txt", "en", "lines"),
+    (ANDROID + "fastlane/metadata/android/es-ES/*.txt", "es", "lines"),
+    (MAC + "AppStore/whats-new/en-US/*.txt", "en", "lines"),
+    (MAC + "AppStore/whats-new/es-ES/*.txt", "es", "lines"),
+    ("apps/garmin/*/store/description-en.txt", "en", "lines"),
+    ("apps/garmin/*/store/description-es.txt", "es", "lines"),
+    ("apps/garmin/*/store/whats-new/es/*.txt", "es", "lines"),
+    ("apps/garmin/*/store/listing.json", None, "json"),
+)
+# The switch: without this file the words check only prints NOTEs. Turn it on once the texts of #319 and #315 are fixed:
+#   git rev-parse HEAD > tools/check/words-strict
+# The commit in it is where it starts to count: a text the tree had there isn't new, however far back a range starts.
+WORDS_STRICT = "tools/check/words-strict"
+WORDS_SINCE = "cf7e64fd28bca36f8936bcb3c6d6f6c2522ae16c"  # the same, until the switch is there
+# search words find a setting by its old names too, so they hold them on purpose
+WORDS_KEYWORDS = re.compile(r"_keywords$")
+# the attributes of a website tag that a person reads (icon, href, shot… aren't)
+WORDS_ATTR = re.compile(r'\b(?:title|description|alt|lead|label|before|after|text|caption|tagline)=(?:"([^"]*)"|\'([^\']*)\')')
+WORDS_FRONT = re.compile(r"^\s*-?\s*(?:title|description|tagline|text|label|alt):\s*(.*)$")
+WORDS_PLAIN = str.maketrans("áéíóúüñÁÉÍÓÚÜÑ", "aeiouunAEIOUUN")  # letter for letter: positions stay
+# a Spanish verb's endings after its stem (without accents: WORDS_PLAIN), and the pronouns that join them
+WORDS_VERB = {
+    "a": "a|as|an|amos|ais|o|e|es|en|emos|eis|ad|ar|ara|aras|aran|are|aremos|aria|arias|arian|ando|ad[oa]s?|aba|abas|aban"
+         "|abamos|aste|aron",
+    "e": "o|e|es|en|emos|eis|a|as|an|amos|ed|er|era|eras|eran|ere|eremos|eria|erian|iendo|id[oa]s?|ia|ias|ian|iste|io|ieron",
+    "i": "o|e|es|en|imos|is|a|as|an|amos|id|ir|ira|iras|iran|ire|iremos|iria|irian|iendo|id[oa]s?|ia|ias|ian|iste|io|ieron",
+}
+
+
+def words_clean(text):
+    """A text as a person reads it: no markup, escapes, code, links' addresses or hosts; one line."""
+    text = re.sub(r"<!\[CDATA\[|\]\]>", "", text)
+    text = html.unescape(re.sub(r"<[^>]+>", "", text))
+    text = re.sub(r"\\u0020|\\n|\\t", " ", text).replace("\\", "")
+    text = re.sub(r"`[^`]*`|https?://\S+|\S+@\S+\.\w+", " ", text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def words_xml(text, lang):
+    text = re.sub(r"<!--.*?-->", lambda m: re.sub(r"[^\n]", " ", m.group(0)), text, flags=re.S)
+    for m in re.finditer(r"<(string|plurals|string-array)\s([^>]*)>(.*?)</\1>", text, re.S):
+        key = re.search(r'\b(?:name|id)="([^"]+)"', m.group(2))
+        if not key or 'translatable="false"' in m.group(2) or WORDS_KEYWORDS.search(key.group(1)):
+            continue
+        items = [m.group(3)] if m.group(1) == "string" else re.findall(r"<item[^>]*>(.*?)</item>", m.group(3), re.S)
+        for item in items:
+            yield "%d %s" % (text.count("\n", 0, m.start()) + 1, key.group(1)), lang, item
+
+
+def words_units(node):
+    """The texts of one language of a string catalog entry: itself, its plurals and its substitutions."""
+    if isinstance(node, dict):
+        if "stringUnit" in node:
+            yield node["stringUnit"].get("value", "")
+        for k, v in node.items():
+            if k != "stringUnit":
+                yield from words_units(v)
+
+
+def words_xcstrings(text, _):
+    lines = {m.group(1): n for n, l in enumerate(text.splitlines(), 1)
+             for m in [re.match(r'    ("(?:[^"\\]|\\.)*") ?: ?\{', l)] if m}
+    for key, entry in json.loads(text).get("strings", {}).items():
+        where = "%d" % lines.get(json.dumps(key, ensure_ascii=False), 0)
+        both = entry.get("localizations", {})
+        for lang in ("en", "es"):
+            for value in words_units(both[lang]) if lang in both else [key] if lang == "en" else []:
+                yield where, lang, value
+
+
+def words_json(text, lang):
+    def walk(node, key, lang):
+        if isinstance(node, str):
+            if lang and not node.startswith("http"):
+                yield key, lang, node
+        elif isinstance(node, list):
+            for v in node:
+                yield from walk(v, key, lang)
+        elif isinstance(node, dict):
+            for k, v in node.items():
+                yield from walk(v, key if k in ("en", "es") else k, k if k in ("en", "es") else lang)
+    yield from walk(json.loads(text), "", lang)
+
+
+def words_markdown(text, lang):
+    """A page line by line: front matter, prose, and the attributes of its tags that a person reads."""
+    text = re.sub(r"\{/\*.*?\*/\}|<!--.*?-->|^```.*?^```", lambda m: re.sub(r"[^\n]", " ", m.group(0)), text,
+                  flags=re.S | re.M)
+    front = text.startswith("---\n")
+    for n, line in enumerate(text.splitlines(), 1):
+        if n > 1 and front:
+            if line.strip() == "---":
+                front = False
+                continue
+            m = WORDS_FRONT.match(line)
+            line = m.group(1) if m else ""
+        elif line.startswith(("import ", "export ", "---")):
+            continue
+        read = [next(g for g in m.groups() if g is not None) for m in WORDS_ATTR.finditer(line)]
+        line = re.sub(r"\]\([^)]*\)", "]", re.sub(r"<[^>]*>?", " ", line))  # tags and links' addresses
+        yield from ((str(n), lang, t) for t in [line] + read)
+
+
+def words_lines(text, lang):
+    yield from ((str(n), lang, l) for n, l in enumerate(text.splitlines(), 1))
+
+
+def words_plist(text, lang):
+    for n, line in enumerate(text.splitlines(), 1):
+        m = re.match(r'\s*"(\w+)"\s*=\s*"(.*)";', line)
+        if m:
+            yield "%d %s" % (n, m.group(1)), lang, m.group(2)
+
+
+WORDS_READERS = {"xml": words_xml, "xcstrings": words_xcstrings, "json": words_json, "markdown": words_markdown,
+                 "lines": words_lines, "plist": words_plist}
+
+
+def words_read(path, text):
+    """[(where, language, text)] of a file a person reads; [] for any other."""
+    for glob, lang, reader in WORD_TEXTS:
+        if fnmatch.fnmatchcase(path, glob):
+            try:
+                found = [(where, la, words_clean(t)) for where, la, t in WORDS_READERS[reader](text, lang)]
+            except ValueError:
+                return []  # broken JSON: the app's build says so
+            return [f for f in found if f[2]]
+    return []
+
+
+def words_rx(word, lang):
+    """A glossary word in a text: whole words, with or without accents, any case (all capitals: that case), its plural
+    (an English verb's -s), a Spanish verb in every form. Never inside a host name, a path or another word."""
+    parts = []
+    for token in word.split():
+        plain = token.translate(WORDS_PLAIN)
+        if token.isupper():
+            parts.append(re.escape(plain))
+        elif lang == "es" and len(token) > 4 and token[-2:] in ("ar", "er", "ir"):
+            parts.append("(?i:%s(?:%s)(?:(?:me|te|se|nos|os|les?|l[oa]s?){1,2})?)" % (re.escape(plain[:-2]), WORDS_VERB[token[-2]]))
+        else:
+            plural = "e?s" if lang == "es" or re.search(r"(?:[sxz]|[cs]h)$", plain) else "s"
+            parts.append("(?i:%s(?:%s)?)" % (re.escape(plain), plural))
+    return re.compile(r"(?<![\w./@-])%s(?![\w/@]|[.-]\w)" % r"[\s-]+".join(parts))
+
+
+def glossary(text):
+    """GLOSSARY.md -> {(language, word): {"hard", "terms", "rx"}}, [mistakes]. An entry is its name line (`**Name** ·
+    Nombre:`), what it is, and `_Avoid_: english, words · palabras, españolas` (`_Avoid_: · palabras` with Spanish
+    only); brackets are remarks, **bold** is wrong in any sense."""
+    words, names, bad = {}, [], []
+    for block in re.split(r"\n\s*\n", text):
+        head = re.match(r"\*\*[^\n]*?(?:\n[^\n]*?)??:(?=\n|$)", block)
+        if not head:
+            continue
+        name = re.sub(r"\s+", " ", head.group(0)).replace("**", "").rstrip(":")
+        for pair in name.split(", ") if name.count(" · ") > 1 else [name]:
+            en, _, es = pair.partition(" · ")
+            names += [(lang, n) for lang, part in (("en", en), ("es", es)) for n in part.split(", ") if n]
+        avoid = re.search(r"(?ms)^_Avoid_:(.*)", block)
+        if not avoid:
+            continue
+        line = re.sub(r"\([^)]*\)", "", re.sub(r"\s+", " ", avoid.group(1)))
+        sides = re.split(r"\s·(?:\s|$)", line)
+        if len(sides) > 2:
+            bad.append("%s: more than one · in its _Avoid_ line" % name)
+            continue
+        for lang, side in zip(("en", "es"), sides):
+            for raw in (w.strip() for w in side.split(",")):
+                word = raw.strip("*").strip()
+                if not word:
+                    continue
+                entry = words.setdefault((lang, word), {"hard": False, "terms": [], "rx": words_rx(word, lang)})
+                entry["hard"] |= raw.startswith("**")
+                entry["terms"].append(name)
+    for (lang, word), entry in sorted(words.items()):
+        if entry["hard"]:
+            bad += ["**%s** is wrong in any sense, and it is in the name %s" % (word, n)
+                    for la, n in names if la == lang and entry["rx"].search(n.translate(WORDS_PLAIN))]
+    return words, bad
+
+
+def check_words(ch, messages, strict, rep):
+    """words: see the module doc. Until WORDS_STRICT is there nothing it finds, and no mistake of its own, fails a run."""
+    on = WORDS_STRICT in tree_files(ch)
+    try:
+        find_words(ch, messages, "NOTE" if not on else "FAIL" if strict else "WARN",
+                   on and ch.blob(WORDS_STRICT).strip() or WORDS_SINCE, rep)
+    except Exception as e:
+        if on:
+            raise
+        rep.add("NOTE", "words", "didn't run: %r" % e)
+
+
+def find_words(ch, messages, level, since, rep):
+    text = ch.blob(GLOSSARY)
+    if not text:
+        return
+    words, bad = glossary(text)
+    allow = load("allow.json")
+    allowed, common = allow.get("words_ok", []), allow.get("words_common", {})
+    if GLOSSARY in ch.files or "tools/check/allow.json" in ch.files:
+        hard = {w for (_, w), e in words.items() if e["hard"]}
+        bad += [] if hard else ["no word in bold: the check has nothing to fail on"]
+        bad += ["tools/check/allow.json words_ok needs a word in bold in %s, the phrase it is right in (with the word) and\n"
+                "the reason: %s" % (GLOSSARY, json.dumps(a, ensure_ascii=False)) for a in allowed
+                if a.get("word") not in hard or not a.get("reason") or not any(
+                    e["rx"].search(a.get("in", "").translate(WORDS_PLAIN)) for (_, w), e in words.items() if w == a.get("word"))]
+        bad += ["tools/check/allow.json words_common lists \"%s\" (%s), which %s doesn't avoid, or has in bold" % (w, la, GLOSSARY)
+                for la, listed in common.items() for w in listed if words.get((la, w), {"hard": True})["hard"]]
+        for b in bad:
+            rep.add(level, "words", "%s: %s" % (GLOSSARY, b) if "allow.json" not in b else b)
+    paths = [p for p in ch.files if any(fnmatch.fnmatchcase(p, g) for g, _, _ in WORD_TEXTS)]
+    live = set(ch.live())
+    if not live.intersection(paths):
+        return
+    revs = [ch.base]
+    if subprocess.run(["git", "merge-base", "--is-ancestor", ch.base, since], cwd=ROOT, capture_output=True).returncode == 0:
+        revs.append(since)
+    known = set()
+    for p in paths:
+        was = ch.origin.get(p, p)
+        for rev in revs:
+            old = BLOBS.get("%s:%s" % (rev, was)) or b""
+            known.update((la, t) for _, la, t in words_read(was, old.decode("utf-8", "replace")))
+    new = [(p, where, la, t) for p in sorted(live.intersection(paths)) for where, la, t in words_read(p, ch.blob(p))
+           if (la, t) not in known]
+    skips = {v.partition(":")[0].strip().lower() for v in trailers(messages, "Words-skip") if v.partition(":")[2].strip()}
+    notes = []
+    for (lang, word), entry in sorted(words.items()):
+        if word in common.get(lang, []):
+            continue
+        fine = [re.compile(re.escape(a["in"].translate(WORDS_PLAIN)), re.I) for a in allowed if a.get("word") == word]
+        hits = []
+        for p, where, la, t in new:
+            if la != lang:
+                continue
+            plain = t.translate(WORDS_PLAIN)
+            inside = [m.span() for rx in fine for m in rx.finditer(plain)]
+            m = next((m for m in entry["rx"].finditer(plain) if not any(a <= m.start() and m.end() <= b for a, b in inside)), None)
+            if m:
+                hits.append("%s:%s  %s%s%s" % (p, where, "…" if m.start() > 40 else "", t[max(0, m.start() - 40):m.end() + 40],
+                                               "…" if m.end() + 40 < len(t) else ""))
+        if not hits:
+            continue
+        if not entry["hard"]:
+            notes.append("%s %s (%d), not for %s: %s" % (lang, word, len(hits), " / ".join(entry["terms"]), hits[0]))
+        elif word.lower() not in skips:
+            rep.add(level, "words", "\"%s\" is a word %s rules out. Write: %s\n%s\n"
+                    "Right here after all: tools/check/allow.json words_ok (the phrase and why), or for this change the trailer\n"
+                    "Words-skip: %s: <reason>" % (word, GLOSSARY, " / ".join(entry["terms"]),
+                                                  "\n".join(hits[:8] + ["… and %d more" % (len(hits) - 8)] * (len(hits) > 8)), word))
+    if notes:
+        rep.add("NOTE", "words", "words %s avoids for one thing only; check what they mean here:\n%s" % (GLOSSARY, "\n".join(notes)))
 
 
 CATALOG = ANDROID + "gradle/libs.versions.toml"
@@ -1646,6 +1927,7 @@ def main(argv):
         check_parity(ch, messages, strict, rep)
         check_features(ch, messages, strict, rep)
         check_changes(ch, messages, rep)
+        check_words(ch, messages, mode != "staged", rep)
     if only in (None, "static"):
         check_static(ch, rep)
         check_change_files(ch, rep)

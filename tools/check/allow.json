@@ -1,5 +1,5 @@
 {
-  "_about": "Allowlists for tools/check/check.py. Keep them short; every entry is an exception someone has to justify. App paths only (the frozen poc/ is checked by java / secrets / large / images only). Every cleartext_ok / network_ok entry has its reason. vendored: third-party code kept as upstream wrote it: its files carry upstream's license header (the entry's 'header' text) instead of the GPL one, and its NOTICE must exist; every other check still applies. permissions / queries: the release APK's exact uses-permission list and <queries> entries (package:<name>, intent:<action>), each with the reason; ManifestTest (merged manifest) and tools/release/verify-apk.sh (the APK) fail on any difference. play_permissions: what the Google Play build (play flavor) removes from and adds to that list, each with the reason (ManifestTest on the play manifest, verify-apk.sh --play). prerelease_ok: every alpha / beta / rc library in apps/android/gradle/libs.versions.toml, its exact version and why no stable one will do; android-release.sh prints them for the release notes. img_webp / img_budget: where a new or changed picture must be WebP and within check.py's IMG_BUDGET (tools/img/webp.py converts); img_webp_ok / img_budget_ok: the exceptions, each with the reason.",
+  "_about": "Allowlists for tools/check/check.py. Keep them short; every entry is an exception someone has to justify. App paths only (the frozen poc/ is checked by java / secrets / large / images only). Every cleartext_ok / network_ok entry has its reason. vendored: third-party code kept as upstream wrote it: its files carry upstream's license header (the entry's 'header' text) instead of the GPL one, and its NOTICE must exist; every other check still applies. permissions / queries: the release APK's exact uses-permission list and <queries> entries (package:<name>, intent:<action>), each with the reason; ManifestTest (merged manifest) and tools/release/verify-apk.sh (the APK) fail on any difference. play_permissions: what the Google Play build (play flavor) removes from and adds to that list, each with the reason (ManifestTest on the play manifest, verify-apk.sh --play). prerelease_ok: every alpha / beta / rc library in apps/android/gradle/libs.versions.toml, its exact version and why no stable one will do; android-release.sh prints them for the release notes. img_webp / img_budget: where a new or changed picture must be WebP and within check.py's IMG_BUDGET (tools/img/webp.py converts); img_webp_ok / img_budget_ok: the exceptions, each with the reason. words_ok: a word GLOSSARY.md has in bold that is right inside the phrase 'in', with the reason. words_common: words it avoids for one thing that are right nearly everywhere else (alert: not for a reminder), so the check doesn't note them.",
   "header_exts": [
     ".kt",
     ".swift",
@@ -442,6 +442,19 @@
       "version": "1.5.0-rc01",
       "reason": "Settings and setup rows are Material 3 Expressive SegmentedListItems, which exist only in 1.5 (1.4.0, the newest stable and the Compose BOM 2026.09.00 one, has none). 1.5.0-rc01 (2026-11-04) has no API changes since beta01, only fixes. The owner prefers the newest libraries (#81): move to 1.5.0 as soon as it is stable, then drop this entry."
     }
+  },
+  "words_ok": [
+    {"word": "vistazo", "in": "un vistazo", "reason": "de un vistazo, echar un vistazo: at a glance, to have a look. Garmin's glance is never 'un vistazo' in a name"},
+    {"word": "origen", "in": "origen desconocido", "reason": "Android's words for an app from outside a store: not where glucose comes from"},
+    {"word": "en vivo", "in": "actualización en vivo", "reason": "Android's own name for a Live Update, as its settings show it"},
+    {"word": "en vivo", "in": "actualizaciones en vivo", "reason": "Android's own name for Live Updates, as its settings show it"},
+    {"word": "teléfono", "in": "número de teléfono", "reason": "a number to call, not the device"},
+    {"word": "chart", "in": "Connect charts", "reason": "the verb: Garmin Connect charts the glucose saved with an activity"},
+    {"word": "long insulin", "in": "how long insulin", "reason": "how long / insulin: two things, not the long-acting one"}
+  ],
+  "words_common": {
+    "en": ["accept", "account", "alert", "change", "confirm", "connect", "delete", "device", "history", "join", "key", "limit", "link", "log", "notification", "online", "options", "rate", "record", "restart", "restore", "ring", "running", "scan", "secret", "server", "session", "site", "switch"],
+    "es": ["alerta", "anillo", "apagar", "archivo", "barra de menú", "cambiar", "clave", "conectar", "configuración", "confirmar", "copia", "cuenta", "cuidador", "dato", "entrar", "esfera", "listo", "notificación", "panel", "registro", "reiniciar", "restaurar", "salir", "servidor", "sesión", "web", "zona"]
   },
   "reused_ok": {
     "Email": "Settings › Source › LibreLinkUp's sign-in (the LibreLinkUp account whose glucose it reads); Settings › Insulin pump › Medtrum EasyView's sheet titled Sign in to EasyView (the EasyView follower account whose pump it reads): two accounts of two services, each sheet named by its service",

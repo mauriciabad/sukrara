@@ -11,9 +11,9 @@ automatically once `tools/hooks/install.sh` has been run in the clone (worktrees
 static rules, `commit-msg` reminds about parity / FEATURES.md on a normal commit and **fails a merge** that brings
 one-sided changes. CI (`.github/workflows/checks.yml`) runs the same checks plus every app's builds and tests; its
 `gate` job is the only required check. A check that is wrong for your change is skipped with a commit-message trailer
-that says why (`Parity-skip: <group>: <reason>`, `Features-skip: <reason>`), never with `--no-verify`. A file a
-registry names that doesn't exist is a "pending file" NOTE while `tools/check/strict` is absent, and fails once it
-exists. The manual checks per surface are in [`docs/QA.md`](docs/QA.md); `run.sh` prints the
+that says why (`Parity-skip: <group>: <reason>`, `Features-skip: <reason>`, `Words-skip: <word>: <reason>`), never
+with `--no-verify`. A file a registry names that doesn't exist is a "pending file" NOTE while `tools/check/strict` is
+absent, and fails once it exists. The manual checks per surface are in [`docs/QA.md`](docs/QA.md); `run.sh` prints the
 sections your change touches.
 
 - **Investigations are standalone PoCs** with a report in `docs/NN-*.md`. Bringing their results into Sukrara is a
@@ -48,7 +48,9 @@ sections your change touches.
   *(Spotless in `./gradlew check`; check `format`: changed Swift files; CI mac job; `run.sh --format` for both)*
 - **One word per thing:** every user-visible text, the website, the store texts and the docs use the words of
   [`GLOSSARY.md`](GLOSSARY.md) (English · Spanish), never one it says to avoid. A new or changed term goes there first.
-  *(not checked)*
+  *(check `words`, over the texts a change adds or edits: **a NOTE for now**, for the words in bold on an `_Avoid_` line,
+  wrong in any sense, and for the rest, wrong for one thing. Once `tools/check/words-strict` exists (#319) the ones in
+  bold fail. Right after all: `allow.json` `words_ok`, or `Words-skip: <word>: <reason>`)*
 - **Settings pages** follow [`docs/SETTINGS.md`](docs/SETTINGS.md): items described, previewed and greyed, never hidden;
   someone who didn't draw a page runs its checklist before the owner sees it. *(not checked: needs judgement)*
 - **Strings:** every user-visible Android text in the owning module's `res/values/strings.xml` and
