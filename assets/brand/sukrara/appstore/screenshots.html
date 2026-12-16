@@ -5,7 +5,7 @@
   Mac App Store screenshots (2880 × 1800: 1440 × 900 at 2×). Render: see README.md in this folder.
   Every picture inside is a real `sukrara-snap` render with synthetic data (?raw= points at them); this page only
   adds the background, the caption, a window frame and a plain menu bar. Never a person's data.
-  ?shot=hero|alerts|follow|widgets|report|dark  &lang=en|es  &raw=file:///…/sukrara-appstore/raw
+  ?shot=hero|alerts|pump|follow|widgets|report|dark  &lang=en|es  &raw=file:///…/sukrara-appstore/raw
 -->
 <!doctype html>
 <html lang="en">
@@ -60,22 +60,24 @@ const T = {
   en: {
     hero: ["Their glucose, in your menu bar", "Live from the phone of someone you look after, end-to-end encrypted."],
     alerts: ["Alerts when it goes low or high", "Your thresholds and sounds, or the wearer’s. Mute, unmute or test them any time."],
+    pump: ["Their insulin pump too", "Active insulin, what the pump is doing and what’s left in it. Sukrara only reads it."],
     follow: ["Follow with a link, a QR code or Bluetooth", "The wearer approves every follower. No account to create."],
     widgets: ["The same card on your desktop", "Widgets that age by themselves, so an old value never looks new."],
-    report: ["Treatments and a glucose report", "Time in ranges, average, GMI and variability for 1 to 30 days, with CSV export."],
-    dark: ["31 days to scroll back, light or dark", "Scroll or pinch the chart. VoiceOver reads the card in one sentence."],
-    win: { settings: "Sukrara Settings", setup: "Set Up Sukrara", report: "Glucose Report" },
-    clock: "Wed 10:22 PM",
+    report: ["Treatments and a glucose report", "Time in ranges, average, GMI and variability for 1 to 90 days, with CSV export."],
+    dark: ["31 days to scroll back, light or dark", "Scroll or pinch the graph. VoiceOver reads the card in one sentence."],
+    win: { setup: "Set Up Sukrara", report: "Glucose Report" },
+    clock: "Wed 7:00 PM",
   },
   es: {
     hero: ["Su glucosa, en tu barra de menús", "En directo desde el móvil de alguien a quien cuidas, cifrada de extremo a extremo."],
     alerts: ["Alertas cuando baja o sube", "Tus umbrales y sonidos, o los de quien lleva el sensor. Siléncialas, reactívalas o pruébalas cuando quieras."],
+    pump: ["También su bomba de insulina", "La insulina activa, lo que hace la bomba y lo que le queda. Sukrara solo la lee."],
     follow: ["Sigue con un enlace, un código QR o Bluetooth", "Quien lleva el sensor aprueba a cada seguidor. Sin cuenta que crear."],
     widgets: ["La misma tarjeta en tu escritorio", "Widgets que envejecen solos: un valor antiguo nunca parece nuevo."],
-    report: ["Tratamientos e informe de glucosa", "Tiempo en rango, media, GMI y variabilidad de 1 a 30 días, con exportación a CSV."],
+    report: ["Tratamientos e informe de glucosa", "Tiempo en rango, media, GMI y variabilidad de 1 a 90 días, con exportación a CSV."],
     dark: ["31 días para mirar atrás, en claro u oscuro", "Desplaza o pellizca la gráfica. VoiceOver lee la tarjeta en una frase."],
-    win: { settings: "Ajustes de Sukrara", setup: "Configurar Sukrara", report: "Informe de glucosa" },
-    clock: "mié 22:22",
+    win: { setup: "Configurar Sukrara", report: "Informe de glucosa" },
+    clock: "mié 19:00",
   },
 }[lang];
 
@@ -118,7 +120,7 @@ function menubar(strip) {
   const title = el("div", "title", bar);
   const img = el("img", "", title); img.src = raw + strip;
   img.onload = () => { img.style.width = img.naturalWidth / 2 + "px"; };
-  title.style.width = "62px"; // the title of a 3-digit value with its arrow
+  title.style.width = "100px"; // a 3-digit value with its arrow and the last hours
   el("span", "", bar).textContent = T.clock;
   return bar;
 }
@@ -126,14 +128,19 @@ const STRIP = 64; // the shell renders draw the menu bar title above the panel: 
 
 const scenes = {
   hero() {
-    menubar("shell/panel-following-light.png");
+    menubar("showcase/pen-panel-light.png");
     caption("hero", 100, 300, 800);
-    place(image("shell/panel-following-light.png", 1.25, [STRIP, 0]), 940, 40, "shot win");
+    place(image("showcase/pen-panel-light.png", 1.25, [STRIP, 0]), 940, 40, "shot win");
   },
   alerts() {
     caption("alerts", 0, 64, 0, true);
-    place(image("shell/panel-low-muted-light.png", 1.1, [STRIP, 0]), 150, 300, "shot win");
-    place(windowed(T.win.settings, image("windows/settings-alerts-light.png", 1.05, [0, 735])), 660, 290, "shot win");
+    place(image("showcase/pen-low-panel-light.png", 1.1, [STRIP, 0]), 150, 300, "shot win");
+    place(image("windows/settings-alerts-mirrored-light.png", 1.05, [0, 120]), 660, 290, "shot win");
+  },
+  pump() {
+    menubar("showcase/pump-panel-light.png");
+    caption("pump", 100, 300, 800);
+    place(image("showcase/pump-panel-light.png", 1.25, [STRIP, 0]), 940, 40, "shot win");
   },
   follow() {
     caption("follow", 0, 64, 0, true);
@@ -141,21 +148,21 @@ const scenes = {
   },
   widgets() {
     caption("widgets", 0, 64, 0, true);
-    place(image("card/widget-combined-714x350-live-mgdl-dark.png", 1.0), 150, 330, "shot widget");
-    place(image("card/widget-value-138x138-live-mgdl-light.png", 1.0), 950, 330, "shot widget");
-    place(image("card/widget-value-138x138-stale-mgdl-light.png", 1.0), 1150, 330, "shot widget");
-    place(image("card/widget-graph-332x138-live-mgdl-dark.png", 1.0), 950, 542, "shot widget");
+    place(image("showcase/pen-widget-large-dark.png", 1.0), 150, 330, "shot widget");
+    place(image("showcase/pen-widget-value-light.png", 1.0), 950, 330, "shot widget");
+    place(image("showcase/pen-widget-value-old-light.png", 1.0), 1150, 330, "shot widget");
+    place(image("showcase/pen-widget-graph-dark.png", 1.0), 950, 542, "shot widget");
   },
   report() {
     caption("report", 0, 64, 0, true);
-    place(image("windows/treatment-add-light.png", 1.2), 130, 380, "shot win");
-    place(windowed(T.win.report, image("windows/report-light.png", 1.05)), 800, 280, "shot win");
+    place(image("showcase/pen-treatment-add-light.png", 1.2), 130, 380, "shot win");
+    place(windowed(T.win.report, image("showcase/report-light.png", 1.05)), 800, 280, "shot win");
   },
   dark() {
     document.body.classList.add("dark");
-    menubar("shell/panel-chart-scrolled-dark.png");
+    menubar("showcase/pen-panel-scrolled-dark.png");
     caption("dark", 100, 300, 800);
-    place(image("shell/panel-chart-scrolled-dark.png", 1.25, [STRIP, 0]), 940, 40, "shot win darkwin");
+    place(image("showcase/pen-panel-scrolled-dark.png", 1.25, [STRIP, 0]), 940, 40, "shot win darkwin");
   },
 };
 scenes[shot]();

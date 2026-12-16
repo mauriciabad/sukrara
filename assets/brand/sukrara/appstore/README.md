@@ -6,22 +6,23 @@
 `screenshots.html` lays out the Mac App Store screenshots: 2880 × 1800, Apple's largest Mac size, no alpha. Each one
 puts real `sukrara-snap` renders on the brand gradient: the menu bar title and panel, windows and widgets. It adds a
 caption (en or es), a plain window frame and a plain menu bar. The data in every picture is `sukrara-snap`'s synthetic
-data: Marta and the made-up day. Never a person's. The six shots are `hero`, `alerts`, `follow`, `widgets`, `report`
-and `dark`.
+data: Marta and the made-up example day (website/README.md › Pictures). Never a person's. The seven shots are `hero`, `alerts`,
+`pump`, `follow`, `widgets`, `report` and `dark`. `pump` goes in with the first App Store version that shows a pump.
 
 Make them on the Mac, from the repo root. First, the raw renders (a debug build, offline, nothing posted):
 
 ```sh
 cd apps/macos && swift build --product sukrara-snap && SNAP="$(swift build --product sukrara-snap --show-bin-path)/sukrara-snap"
 R=~/Pictures/sukrara-appstore/raw
-for s in shell windows card; do "$SNAP" $s $R/en/$s; "$SNAP" $s-es $R/es/$s; done
+for s in windows showcase; do "$SNAP" $s $R/en/$s; "$SNAP" $s-es $R/es/$s; done
+"$SNAP" showcase-low $R/en/showcase; "$SNAP" showcase-low-es $R/es/showcase
 cd ../..
 ```
 
 Then the screenshots, with headless Chrome. Check that they have no alpha channel:
 
 ```sh
-n=1; for s in hero alerts follow widgets report dark; do for l in en es; do
+n=1; for s in hero alerts pump follow widgets report dark; do for l in en es; do
   mkdir -p ~/Pictures/sukrara-appstore/$l
   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --hide-scrollbars \
     --force-device-scale-factor=2 --allow-file-access-from-files --virtual-time-budget=3000 --window-size=1440,900 \

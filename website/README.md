@@ -54,23 +54,29 @@ doesn't exist on the site.
 ## Pictures
 
 The Android screenshot goldens the site shows, in `src/assets/android` (light + dark, drawn by the app's code from
-synthetic data; the card is `panel-in-range`, which leaves room for what the card draws past its edges): the goldens
+synthetic data; the card isn't one of them: see the example day below): the goldens
 themselves keep only a fingerprint, and recording them (the Goldens workflow, `recordGoldens`) refreshes these copies.
 To show another golden, encode its picture from the module's `build/goldens` here once (docs/DEVELOPMENT.md ›
 Screenshot goldens).
 From where they're already kept: report pictures in `docs/img`, the
 Mac renders in `src/assets/mac/{en,es}` (`sukrara-snap`, synthetic data) and the Garmin face's in `src/assets/garmin`. A picture drawn edge to edge on a plain
 ground gets a margin of that ground (`ground` in `screens.ts`), so nothing looks cut. The files are lossless WebP
-(docs/DEVELOPMENT.md › Pictures; `cwebp`: `brew install webp`). Render those again when
-the menu bar panel, the report or Add Treatment change visibly:
+(docs/DEVELOPMENT.md › Pictures; `cwebp`: `brew install webp`). 
+
+**The example day** (`src/assets/showcase` and `src/assets/mac`): one made-up day, told by someone with a pen and by someone
+with a pump, for the website, the repository's README and the App Store's screenshots, so every picture tells the same story.
+The cards have a clear background (`ground` in `screens.ts` fills it). `sukrara-snap showcase` draws it
+(`ShowcaseSnapshots.swift` says what happens in it). Render it again when the card, the panel, the report, Add Treatment or
+the widget change visibly, from the repository root:
 
 ```sh
 cd apps/macos && swift build --product sukrara-snap && SNAP="$(swift build --product sukrara-snap --show-bin-path)/sukrara-snap"
-R=$(mktemp -d); "$SNAP" shell $R/en/shell; "$SNAP" windows $R/en/windows; "$SNAP" shell-es $R/es/shell; "$SNAP" windows-es $R/es/windows
-for l in en es; do for t in light dark; do A=../../website/src/assets/mac/$l
-  cwebp -quiet -lossless -z 9 $R/$l/shell/panel-nearby-$t.png -o $A/panel-$t.webp
-  cwebp -quiet -lossless -z 9 $R/$l/windows/report-90-$t.png -o $A/report-$t.webp
-  cwebp -quiet -lossless -z 9 $R/$l/windows/treatment-add-$t.png -o $A/treatment-add-$t.webp; done; done; rm -rf $R
+R=$(mktemp -d); "$SNAP" showcase $R/en; "$SNAP" showcase-es $R/es; cd ../..
+for l in en es; do for t in light dark; do
+  for p in pen-card:showcase/$l/pen-card pump-card:showcase/$l/pump-card pen-panel:mac/$l/panel report:mac/$l/report \
+    pen-treatment-add:mac/$l/treatment-add pen-widget:mac/$l/widget; do
+    cwebp -quiet -lossless -z 9 $R/$l/${p%%:*}-$t.png -o website/src/assets/${p##*:}-$t.webp
+done; done; done; rm -rf $R
 ```
 
 Sukrara Aura's pictures (`src/assets/garmin/{en,es}`, synthetic data) are renders of its reference implementation at

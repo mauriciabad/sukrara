@@ -9,6 +9,10 @@ import Foundation
     import SukraraApp
 
     let args = Array(CommandLine.arguments.dropFirst())
+    // the showcase is always drawn at its story's time: the process's clock goes there before anything reads its zone
+    if let name = args.first, name.hasPrefix("showcase") {
+        ShowcaseSnapshots.setClock(low: name.contains("low"), spanish: name.hasSuffix("-es"))
+    }
     guard args.count == 2 else {
         FileHandle.standardError.write(Data("usage: sukrara-snap <surface> <output-dir>\n".utf8))
         exit(2)
@@ -52,6 +56,15 @@ import Foundation
         do {
             let n = try ShellSnapshots.render(to: URL(fileURLWithPath: args[1]))
             print("sukrara-snap: \(n) menu bar and panel pictures in \(args[1])")
+        } catch {
+            FileHandle.standardError.write(Data("sukrara-snap: \(error)\n".utf8))
+            exit(1)
+        }
+    case "showcase-low": fallthrough  // the same day at the low (setClock above)
+    case "showcase":
+        do {
+            let n = try ShowcaseSnapshots.render(to: URL(fileURLWithPath: args[1]), cards: ShowcaseCards.draw)
+            print("sukrara-snap: \(n) showcase pictures in \(args[1])")
         } catch {
             FileHandle.standardError.write(Data("sukrara-snap: \(error)\n".utf8))
             exit(1)

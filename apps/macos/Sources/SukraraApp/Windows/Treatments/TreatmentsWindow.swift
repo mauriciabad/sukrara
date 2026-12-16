@@ -129,6 +129,15 @@ public struct AddTreatmentView: View {
         self.cancel = cancel
     }
 
+    #if DEBUG
+        /// Snapshots: the form with amounts already typed.
+        func filled(_ typed: TreatmentForm.Fields) -> Self {
+            var view = self
+            view._fields = State(initialValue: typed)
+            return view
+        }
+    #endif
+
     private var quietLine: String? {
         func has(_ k: Treatment.Kind) -> Bool {
             fields.amounts.contains { a in

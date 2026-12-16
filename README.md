@@ -25,6 +25,18 @@ account to create and no server to host. It's compatible with the DIY diabetes e
 its glucose charts are advanced, beautiful and easy to understand.
 The name is Catalan-ish: *sucre* (sugar) + *ara* (now).
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="website/src/assets/showcase/en/pen-card-dark.webp">
+    <img src="website/src/assets/showcase/en/pen-card-light.webp" width="380" alt="The glucose card of someone with an insulin pen: the value, its trend arrow, the last treatment, the time in range and the graph of a made-up day">
+  </picture>
+  &nbsp;
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="website/src/assets/showcase/en/pump-card-dark.webp">
+    <img src="website/src/assets/showcase/en/pump-card-light.webp" width="380" alt="The same day with an insulin pump: the active insulin beside the value and below the graph, and what is left in the pump">
+  </picture>
+</p>
+
 > **Important disclaimer: a DIY project**
 >
 > I made Sukrara for myself and share it with everybody. I use it every day, at my own risk, and it works fine, but I

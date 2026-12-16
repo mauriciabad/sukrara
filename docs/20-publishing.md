@@ -1777,6 +1777,30 @@ page's *Version update pending*, and the first real upload.
   analytics / ads / crash data, the contact address. Linked from the site's home page and Settings › About. The same
   page serves Play, Garmin and the Mac app; a feature that sends something new changes it in the same commit.
 
+### Search engines: what the owner does (2026-12-16, #329)
+
+Both consoles need the owner's accounts. Do it once 0.25.0's website is live (the Pumps page says *0.25.0 or newer*).
+
+**Google Search Console** (https://search.google.com/search-console)
+
+1. *Add property* › *Domain* › `mauri.app`. Copy the TXT record it shows into Cloudflare: zone `mauri.app`, type `TXT`, name `@`.
+   Then *Verify*, and leave the record there. (Not a *Domain* property for `sukrara.mauri.app`: that name is a CNAME to GitHub
+   Pages, and a CNAME can't have a TXT beside it.)
+2. *Add property* › *URL prefix* › `https://sukrara.mauri.app/`. It verifies by itself, since the domain is yours.
+3. *Sitemaps* › enter `https://sukrara.mauri.app/sitemap-index.xml` › *Submit*.
+4. Paste each address into the search field at the top (*URL inspection*) › *Request indexing*. There is a daily limit, so in this
+   order: `https://sukrara.mauri.app/pumps/`, `https://sukrara.mauri.app/es/pumps/`, `https://sukrara.mauri.app/`,
+   `https://sukrara.mauri.app/es/`, `https://sukrara.mauri.app/features/`, `https://sukrara.mauri.app/es/features/`.
+
+**Bing Webmaster Tools** (https://www.bing.com/webmasters)
+
+1. Sign in › *Import* from Google Search Console › pick `sukrara.mauri.app`. It brings the verification and the sitemap.
+2. *Sitemaps*: if `https://sukrara.mauri.app/sitemap-index.xml` isn't listed, *Submit sitemap*.
+3. *URL Submission*: the same six addresses.
+
+A week later, ask Google *does Sukrara work with the MiniMed 780G* again: its answer should cite `/pumps/`, not the old report
+about choosing a pump.
+
 ## Cross-cutting
 
 ### Privacy answers for both stores (drafts, 2026-11-11)

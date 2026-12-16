@@ -502,7 +502,7 @@
 
     /// The status item's title as the menu bar draws it (the same attributed string and bell), on a bar-like strip:
     /// the bar's material, the material over a colourful wallpaper, or a solid bar (Reduce Transparency).
-    private struct MenubarStrip: View {
+    struct MenubarStrip: View {
         enum Ground: CaseIterable { case bar, wallpaper, solid }
         let title: MenubarTitle
         var ground = Ground.bar
@@ -527,13 +527,13 @@
         }
     }
 
-    private final class MemoryAlertState: AlertStateStoring {
+    final class MemoryAlertState: AlertStateStoring {
         private var state: AlertState?
         func load() -> AlertState? { state }
         func save(_ state: AlertState) { self.state = state }
     }
 
-    private struct SilentNotifier: AlertNotifying {
+    struct SilentNotifier: AlertNotifying {
         func post(_ firing: AlertFiring, sound: Bool, category: String, escalated: Bool) {}
         func clear(_ group: AlertGroup) {}
         func postMuted(_ side: AlertSide, until: Date, category: String) {}
@@ -545,7 +545,7 @@
         func clearPump(_ kind: PumpAlertKind) {}
     }
 
-    private struct NoWake: WakeScheduling {
+    struct NoWake: WakeScheduling {
         func schedule(at date: Date?, _ fire: @escaping @MainActor () -> Void) {}
     }
 #endif

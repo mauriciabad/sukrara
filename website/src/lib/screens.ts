@@ -6,6 +6,7 @@
  * already kept, so they follow the apps:
  *   - Android screenshot goldens (website/src/assets/android): drawn by the app's own code from synthetic data, light
  *     and dark; recording the goldens (`recordGoldens`, the Goldens workflow) refreshes these copies;
+ *   - the example day's card, drawn by `sukrara-snap showcase` (website/src/assets/showcase);
  *   - Mac renders by `sukrara-snap` (website/src/assets/mac: how to render them again is in website/README.md);
  *   - Sukrara Aura renders by its reference implementation (website/src/assets/garmin, the same README);
  *   - report pictures in docs/img.
@@ -13,11 +14,15 @@
  */
 import type { ImageMetadata } from 'astro';
 
-// The card with room for what it draws past its edges (the value, the crown, the laurels).
-import cardDark from '../assets/android/panel-in-range-dark.webp';
-import cardLight from '../assets/android/panel-in-range-light.webp';
-import pumpDark from '../assets/android/pump-day-panel-dark.webp';
-import pumpLight from '../assets/android/pump-day-panel-light.webp';
+// The example day (website/README.md "Pictures"): the card of someone with a pen and of someone with a pump.
+import cardDark from '../assets/showcase/en/pen-card-dark.webp';
+import cardLight from '../assets/showcase/en/pen-card-light.webp';
+import cardDarkEs from '../assets/showcase/es/pen-card-dark.webp';
+import cardLightEs from '../assets/showcase/es/pen-card-light.webp';
+import pumpDark from '../assets/showcase/en/pump-card-dark.webp';
+import pumpLight from '../assets/showcase/en/pump-card-light.webp';
+import pumpDarkEs from '../assets/showcase/es/pump-card-dark.webp';
+import pumpLightEs from '../assets/showcase/es/pump-card-light.webp';
 import lockscreenDark from '../assets/android/widget-lock-fresh-dark.webp';
 import lockscreenLight from '../assets/android/widget-lock-fresh-light.webp';
 import widgetDark from '../assets/android/widget-combined-4x2-fresh-dark.webp';
@@ -31,8 +36,10 @@ import lockTreatmentLight from '../assets/android/treatment-dialog-lock-light.we
 import home from '@repo/docs/img/home/home.webp';
 import alert from '@repo/docs/img/notification/alert-actions.webp';
 import statusBar from '@repo/docs/img/statusbar-chip.webp';
-import macWidgetDark from '@repo/docs/img/16/mac-widget-medium-dark.webp';
-import macWidgetLight from '@repo/docs/img/16/mac-widget-medium-light.webp';
+import macWidgetDark from '../assets/mac/en/widget-dark.webp';
+import macWidgetLight from '../assets/mac/en/widget-light.webp';
+import macWidgetDarkEs from '../assets/mac/es/widget-dark.webp';
+import macWidgetLightEs from '../assets/mac/es/widget-light.webp';
 import macPanelDark from '../assets/mac/en/panel-dark.webp';
 import macPanelLight from '../assets/mac/en/panel-light.webp';
 import macPanelDarkEs from '../assets/mac/es/panel-dark.webp';
@@ -82,19 +89,19 @@ export interface Screen {
 
 export const SCREENS = {
 	card: {
-		pictures: { en: { light: cardLight, dark: cardDark } },
+		pictures: { en: { light: cardLight, dark: cardDark }, es: { light: cardLightEs, dark: cardDarkEs } },
 		ground: { light: '#ffffff', dark: '#1c1c1e' },
 		alt: {
-			en: 'The glucose card: 125 mg/dL with its trend arrow, 40 minutes since 4.5 units of insulin and 45 g of carbs, a full day in range with its crown, and the 12-hour chart with the time spent at each level.',
-			es: 'La tarjeta de glucosa: 125 mg/dL con su flecha de tendencia, 40 minutos desde 4,5 unidades de insulina y 45 g de carbohidratos, un día entero en rango con su corona y la gráfica de 12 horas con el tiempo pasado en cada nivel.',
+			en: 'The glucose card: 108 mg/dL with its trend arrow, 6 units of insulin and 55 g of carbs 8 minutes ago, 93% of the last 7 days in range with its laurel, and the graph of the day: breakfast, a low treated with carbs, lunch and a small correction.',
+			es: 'La tarjeta de glucosa: 108 mg/dL con su flecha de tendencia, 6 unidades de insulina y 55 g de hidratos hace 8 minutos, un 93 % de los últimos 7 días en rango con su laurel y la gráfica del día: el desayuno, una baja tratada con hidratos, la comida y una pequeña corrección.',
 		},
 	},
 	pumpCard: {
-		pictures: { en: { light: pumpLight, dark: pumpDark } },
+		pictures: { en: { light: pumpLight, dark: pumpDark }, es: { light: pumpLightEs, dark: pumpDarkEs } },
 		ground: { light: '#ffffff', dark: '#1c1c1e' },
 		alt: {
-			en: 'The card with an insulin pump: 108 mg/dL and its trend arrow, 6.2 units of active insulin with 0.57 units per hour going in, and the graph with the active insulin below it, an exercise mode, two times with insulin suspended and three boluses.',
-			es: 'La tarjeta con una bomba de insulina: 108 mg/dL y su flecha de tendencia, 6,2 unidades de insulina activa con 0,57 unidades por hora entrando, y la gráfica con la insulina activa debajo, un modo de ejercicio, dos ratos con la insulina suspendida y tres bolos.',
+			en: 'The card with an insulin pump: 108 mg/dL and its trend arrow, 55 g of carbs 8 minutes ago, 6.2 units of active insulin with 0.3 units per hour going in, and the graph with the active insulin below it, a set change, a Temp Target and a pause during sport, three boluses, and the time left of the pump battery, the insulin, the infusion set and the sensor.',
+			es: 'La tarjeta con una bomba de insulina: 108 mg/dL y su flecha de tendencia, 55 g de hidratos hace 8 minutos, 6,2 unidades de insulina activa con 0,3 unidades por hora entrando, y la gráfica con la insulina activa debajo, un cambio de equipo, un objetivo temporal y una pausa durante el deporte, tres bolos y lo que les queda a la batería de la bomba, la insulina, el equipo de infusión y el sensor.',
 		},
 	},
 	widget: {
@@ -159,8 +166,8 @@ export const SCREENS = {
 			es: { light: macPanelLightEs, dark: macPanelDarkEs },
 		},
 		alt: {
-			en: 'Sukrara for Mac: 112 and a falling arrow in the menu bar; its panel with the same card as the phone, Mute All Alerts, Nearby over Bluetooth, and Add Treatment, Treatments, Glucose Report and Settings.',
-			es: 'Sukrara para Mac: 112 y una flecha hacia abajo en la barra de menús; su panel con la misma tarjeta que el móvil, Silenciar todas las alertas, Cerca por Bluetooth, y Añadir tratamiento, Tratamientos, Informe de glucosa y Ajustes.',
+			en: 'Sukrara for Mac: 108, its trend arrow and the last hours in the menu bar; its panel with the same card as the phone, Mute All Alerts, Nearby over Bluetooth, and Add Treatment, Treatments, Glucose Report and Settings.',
+			es: 'Sukrara para Mac: 108, su flecha de tendencia y las últimas horas en la barra de menús; su panel con la misma tarjeta que el móvil, Silenciar todas las alertas, Cerca por Bluetooth, y Añadir tratamiento, Tratamientos, Informe de glucosa y Ajustes.',
 		},
 	},
 	macReport: {
@@ -184,10 +191,13 @@ export const SCREENS = {
 		},
 	},
 	macWidget: {
-		pictures: { en: { light: macWidgetLight, dark: macWidgetDark } },
+		pictures: {
+			en: { light: macWidgetLight, dark: macWidgetDark },
+			es: { light: macWidgetLightEs, dark: macWidgetDarkEs },
+		},
 		alt: {
-			en: 'A Sukrara widget on the Mac desktop with the value, trend and chart.',
-			es: 'Un widget de Sukrara en el escritorio del Mac con el valor, la tendencia y la gráfica.',
+			en: 'A Sukrara widget on the Mac desktop: 108 with its trend arrow, the last treatment, the time in range and the graph of the day.',
+			es: 'Un widget de Sukrara en el escritorio del Mac: 108 con su flecha de tendencia, el último tratamiento, el tiempo en rango y la gráfica del día.',
 		},
 	},
 	garmin: {
