@@ -2620,8 +2620,8 @@ a row of its own, with the picture, the name and the words of its row in Graph a
 `GuideContractTests`) and the website's `/guide/` (es `/es/guide/`) is built from it. Every picture is drawn by the
 renderer itself (registered surface `guide`: Android `Guide.draw`, Mac `Guide`), a made-up example in the person's
 unit, ranges, arrow style and pump shape with every other setting at its default (so a mark she turned off is still
-explained), on the card's own ground in the theme's light or dark (Android's symbols on their row); the page says *Made-up examples, drawn as your card
-draws them.* first. Sections: *How to read it* (the rules, once: a filled label under the value asks for an action;
+explained), on the card's own ground in the theme's light or dark (Android's symbols on their row); the page says *Made-up examples, with your units and
+ranges.* first. Sections: *How to read it* (the rules, once: a filled label under the value asks for an action;
 colour never alone; a ring ends and a filled square doesn't, blue fill is always active insulin, an octagon means the
 pump isn't working as usual), *The value* (fresh, the arrow, its time after 90 s, old, no readings), *Beside the value*
 (a row per metric: time in range, its rewards, GMI, average glucose, variability, active insulin, the last treatment),
@@ -2633,7 +2633,7 @@ infusion set, reservoir, pump battery). The pump's show only to a pump user (a p
 pump), on the website to everyone; a text says *Auto
 mode*, never one pump's name for it. TalkBack and VoiceOver read each item as its words and each section title as a
 heading. Android: Settings › *Help and feedback* › *What the symbols mean*
-(*Everything on your glucose card and graph*; search: guide, legend, icons, marks…; `:feature:settings` `guide/GuidePage.kt`,
+(*Everything beside your glucose and on the graph*; search: guide, legend, icons, marks…; `:feature:settings` `guide/GuidePage.kt`,
 `SettingsRoute.Guide`), a picture beside its sentence (the graph's above it) or a symbol's row (`InfoRow`), the pictures settling in with a short scale and
 fade (none with reduced motion); goldens `guide-<item>-<theme>[-es]` (`:core:graph` `GuideShotsTest`, the website's
 copies) and `guide-page[-pump]-<theme>` (`GuidePageGoldenTest`).
@@ -2643,7 +2643,7 @@ catalog), from Help › *What the Symbols Mean* (the system Help menu, so its se
 sentences, the graph's above theirs; they settle in with a short fade and scale (a fade only with Reduce Motion);
 `sukrara-snap windows` scenes `guide`, `guide-pump`, and `sukrara-snap card` writes every picture.
 
-**The tip** (Android: `BannerKind.LearnTheCard`; gallery `guide-banner`): *What the symbols mean* · *Everything on your glucose card and
+**The tip** (Android: `BannerKind.LearnTheCard`; gallery `guide-banner`): *What the symbols mean* · *Everything beside your glucose and on the
 graph, with an example of each.* with *Show symbols* and a close button, a day after Sukrara was first installed on
 the phone (`PackageInfo.firstInstallTime`, `GUIDE_AFTER`; people who update see it too), below setup's next step, *Where
 should your alarms ring?*, the update check, the Garmin tip and the history tip, above the backup, widget, clinic, MiniMed and move tips; it waits

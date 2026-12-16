@@ -100,7 +100,8 @@ A low that isn't real, from lying on the sensor. Only in the docs.
 ## The card
 
 **Card** · Tarjeta:
-Glucose, its trend arrow, the metrics and the graph, drawn the same everywhere.
+Glucose, its trend arrow, the metrics and the graph, drawn the same everywhere. Only in the docs and the code. To a
+person, say what it shows: *your glucose*, *the graph*. Something that isn't on it is *Not shown* · *No se muestra*.
 _Avoid_: tile, dashboard · panel
 
 **Graph** · Gráfica:
@@ -162,7 +163,7 @@ The small signs under the graph for what the pump was doing.
 _Avoid_: states on the line · estados en la línea
 
 **What the symbols mean** · Qué significa cada símbolo:
-The page with everything on the card and the graph, one example of each. On a button, *Show symbols* · *Ver símbolos*.
+The page with everything beside the glucose and on the graph, one example of each. On a button, *Show symbols* · *Ver símbolos*.
 _Avoid_: **card guide**, legend (fine in search) · **guía de la tarjeta**, leyenda
 
 ## Treatments

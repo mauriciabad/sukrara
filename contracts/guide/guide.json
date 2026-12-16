@@ -1,7 +1,8 @@
 {
  "about": [
-  "THE card guide (#303): every mark of the card and the graph, in reading order: one picture drawn by the renderer and",
-  "what it means. Both apps show it (Android Settings › What the symbols mean, GuideContractTest; Mac Help › What the Symbols Mean,",
+  "THE guide of *What the symbols mean* (#303): every mark beside the glucose and on the graph, in reading order: one picture",
+  "drawn by the renderer and what it means. title; summary = what the page is, on the rows that open it; intro = its first line in",
+  "the apps; tip = what home's and the Mac panel's tip say, and the website page's first line and description. Both apps show it (Android Settings › What the symbols mean, GuideContractTest; Mac Help › What the Symbols Mean,",
   "GuideContractTests) and the website's guide page is built from this file (website/src/pages/…/guide), its pictures",
   "copies of Android's GuideShotsTest goldens (website/src/assets/android/guide-<item>-<theme>.webp, refreshed by",
   "recordGoldens). Each app draws an item's example itself (Android Guide.kt, Mac Guide.swift: the same made-up data).",
@@ -16,6 +17,18 @@
  "title": {
   "en": "What the symbols mean",
   "es": "Qué significa cada símbolo"
+ },
+ "summary": {
+  "en": "Everything beside your glucose and on the graph",
+  "es": "Todo lo que hay junto a tu glucosa y en la gráfica"
+ },
+ "intro": {
+  "en": "Made-up examples, with your units and ranges.",
+  "es": "Ejemplos inventados, con tus unidades y rangos."
+ },
+ "tip": {
+  "en": "Everything beside your glucose and on the graph, with an example of each.",
+  "es": "Todo lo que hay junto a tu glucosa y en la gráfica, con un ejemplo de cada cosa."
  },
  "sections": [
   {

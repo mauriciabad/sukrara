@@ -21,8 +21,9 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.util.Locale
+import app.mauri.sukrara.core.designsystem.R as DsR
 
-/** Settings › What the symbols mean says THE guide's words (contracts/guide/guide.json `en` / `es`): its title, every sentence and name. */
+/** Settings › What the symbols mean says THE guide's words (contracts/guide/guide.json `en` / `es`): its title, summary, first line and tip (home's too), every sentence and name. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class GuideStringsTest {
@@ -36,7 +37,14 @@ class GuideStringsTest {
     fun everySentenceIsTheContracts() {
         for (lang in listOf("en", "es")) {
             val res = context(lang).resources
-            assertEquals("title $lang", guide["title"]!!.jsonObject[lang]!!.jsonPrimitive.content, res.getString(R.string.st_guide_title))
+            for ((key, text) in mapOf(
+                "title" to DsR.string.ds_guide_title,
+                "summary" to R.string.st_guide_summary,
+                "intro" to R.string.st_guide_intro,
+                "tip" to DsR.string.ds_guide_tip,
+            )) {
+                assertEquals("$key $lang", guide[key]!!.jsonObject[lang]!!.jsonPrimitive.content, res.getString(text))
+            }
             for (s in guide["sections"]!!.jsonArray.map { it.jsonObject }) {
                 val id = s["id"]!!.jsonPrimitive.content
                 assertEquals("section $id $lang", s[lang]!!.jsonPrimitive.content, res.getString(sectionTitle(id)))

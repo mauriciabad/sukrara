@@ -77,7 +77,7 @@ struct GeneralPane: View {
                     }
                     if let openGuide {
                         Button(L10n.t("What the Symbols Mean…"), action: openGuide)
-                            .help(L10n.t("Everything on your glucose card and graph"))
+                            .help(GuideText.summary)
                     }
                     Spacer()
                     Button(L10n.t("Quit Sukrara")) { NSApp.terminate(nil) }

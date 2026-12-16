@@ -8,6 +8,7 @@ lastUpdated: false
 import FeatureGrid from '../../../components/features/FeatureGrid.astro';
 import FeatureLead from '../../../components/features/FeatureLead.astro';
 import FeatureTile from '../../../components/features/FeatureTile.astro';
+import guide from '@repo/contracts/guide/guide.json';
 
 {/* The English page in Spanish: the same groups (same ids, the home page links them) and tiles, in the same order. */}
 
@@ -25,7 +26,7 @@ import FeatureTile from '../../../components/features/FeatureTile.astro';
   <FeatureTile icon="donut_large" title="Junto a la glucosa" shot="card">Tres métricas a tu elección: la insulina activa de tu bomba, tiempo en rango, GMI, media o variabilidad. El estado de tu bomba y tu último tratamiento se les unen mientras duran, y tú dices cuántas se ven y en qué orden.</FeatureTile>
   <FeatureTile icon="dia_range" title="mg/dL o mmol/L">Tu unidad y tus propios rangos.</FeatureTile>
   <FeatureTile icon="volume_up" title="En voz alta">Tu glucosa leída en voz alta, desde un acceso directo.</FeatureTile>
-  <FeatureTile icon="help" title="Qué significa cada símbolo">Todo lo que hay en la tarjeta y la gráfica, con un ejemplo de cada cosa. <a href="/es/guide/">Verlos</a></FeatureTile>
+  <FeatureTile icon="help" title={guide.title.es}>{guide.tip.es} <a href="/es/guide/">Verlos</a></FeatureTile>
 </FeatureGrid>
 
 ## Bomba de insulina

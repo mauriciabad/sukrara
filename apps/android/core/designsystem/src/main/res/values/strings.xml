@@ -638,4 +638,7 @@
     <string name="ds_not_on_card_person">This pump was another person\'s, and the card shows someone new. It doesn\'t show until you say whose it is.</string>
     <string name="ds_not_on_card_else">You said it\'s someone else\'s: another person\'s active insulin beside this glucose would be dangerous.</string>
     <string name="ds_not_on_card_glucose">The pump on this phone is yours, and the card shows someone else\'s glucose.</string>
+    <!-- Settings › Help and feedback › What the symbols mean: its title and home's tip about it, as contracts/guide/guide.json has them (GuideStringsTest) -->
+    <string name="ds_guide_title">What the symbols mean</string>
+    <string name="ds_guide_tip">Everything beside your glucose and on the graph, with an example of each.</string>
 </resources>

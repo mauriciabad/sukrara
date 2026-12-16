@@ -1330,14 +1330,12 @@
     <string name="st_pump_window">Time averaged</string>
     <string name="st_pump_mode_less">Less insulin</string>
     <string name="st_pump_mode_more">More insulin</string>
-    <string name="st_pump_mode_sleep">Sleep</string>
     <string name="st_pump_iob">Active insulin beside the glucose</string>
     <string name="st_pump_iob_summary">In the chip and the status bar: 124 2.4u</string>
     <!-- Settings › What the symbols mean (#303): THE guide is contracts/guide/guide.json (GuideStringsTest) -->
-    <string name="st_guide_title">What the symbols mean</string>
     <string name="st_guide_keywords">help, card guide, legend, what does it mean, marks, icons, symbols, colours</string>
-    <string name="st_guide_summary">Everything on your glucose card and graph</string>
-    <string name="st_guide_intro">Made-up examples, drawn as your card draws them.</string>
+    <string name="st_guide_summary">Everything beside your glucose and on the graph</string>
+    <string name="st_guide_intro">Made-up examples, with your units and ranges.</string>
     <string name="st_guide_rules">How to read it</string>
     <string name="st_guide_rule_pill">A filled label under the value asks you to do something now.</string>
     <string name="st_guide_rule_colour">Colour never speaks alone: a word, an icon or a shape says the same.</string>
@@ -1582,7 +1580,6 @@
         <item quantity="one">Every hour</item>
         <item quantity="other">Every %1$d h</item>
     </plurals>
-    <string name="st_pump_see_graph">What it shows under and beside the graph</string>
     <string name="st_marks_summary_all">Everything for every kind</string>
     <string name="st_marks_summary_point">%1$s: mark only</string>
     <string name="st_marks_summary_custom">Custom for each kind</string>

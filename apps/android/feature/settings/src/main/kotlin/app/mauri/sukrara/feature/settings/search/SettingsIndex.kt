@@ -219,7 +219,7 @@ object SettingsIndex {
             SettingsRoute.StatusBar -> R.string.st_statusbar_title
             SettingsRoute.SensorEnd -> R.string.st_sensorend_title
             SettingsRoute.About -> R.string.st_about_title
-            SettingsRoute.Guide -> R.string.st_guide_title
+            SettingsRoute.Guide -> DsR.string.ds_guide_title
             SettingsRoute.Help -> R.string.st_help_title
             SettingsRoute.ThresholdReview -> R.string.st_review_title
             SettingsRoute.Advanced -> R.string.st_adv_title

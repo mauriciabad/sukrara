@@ -1,34 +1,34 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "Everything on your glucose card and graph" : {
+    "Everything beside your glucose and on the graph" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Everything on your glucose card and graph"
+            "value" : "Everything beside your glucose and on the graph"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Todo lo que hay en tu tarjeta de glucosa y en la gráfica"
+            "value" : "Todo lo que hay junto a tu glucosa y en la gráfica"
           }
         }
       }
     },
-    "Everything on your glucose card and graph, with an example of each." : {
+    "Everything beside your glucose and on the graph, with an example of each." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Everything on your glucose card and graph, with an example of each."
+            "value" : "Everything beside your glucose and on the graph, with an example of each."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Todo lo que hay en tu tarjeta de glucosa y en la gráfica, con un ejemplo de cada cosa."
+            "value" : "Todo lo que hay junto a tu glucosa y en la gráfica, con un ejemplo de cada cosa."
           }
         }
       }
@@ -17477,18 +17477,18 @@
         }
       }
     },
-    "Made-up examples, drawn as your card draws them." : {
+    "Made-up examples, with your units and ranges." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Made-up examples, drawn as your card draws them."
+            "value" : "Made-up examples, with your units and ranges."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ejemplos inventados, dibujados como los dibuja tu tarjeta."
+            "value" : "Ejemplos inventados, con tus unidades y rangos."
           }
         }
       }

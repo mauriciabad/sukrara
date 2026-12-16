@@ -1,11 +1,12 @@
 ---
-title: What the symbols mean
-description: Everything on Sukrara's glucose card and graph, each thing drawn by the app itself from a made-up example.
+# title and description: contracts/guide/guide.json (src/lib/repo-docs.ts)
+pagefind: true
 ---
 
 import CardGuide from '../../components/CardGuide.astro';
+import guide from '@repo/contracts/guide/guide.json';
 
-Everything on your glucose card and graph, with one example each, drawn by the app itself from made-up readings. The same
+{guide.tip.en} The app itself draws them, from made-up readings. The same
 page is in the apps: Android's **Settings › Help and feedback › What the symbols mean**, the Mac's **Help › What the Symbols Mean**.
 
 <CardGuide />

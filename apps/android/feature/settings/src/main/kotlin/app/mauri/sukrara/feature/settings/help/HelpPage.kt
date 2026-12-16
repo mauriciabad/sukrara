@@ -72,7 +72,7 @@ fun HelpContent(
                 leading = { SectionIcon(Section.Reliability) },
             )
             NavigationRow(
-                stringResource(R.string.st_guide_title),
+                stringResource(DsR.string.ds_guide_title),
                 actions.guide,
                 summary = stringResource(R.string.st_guide_summary),
                 leading = { SectionIcon(Section.Guide) },

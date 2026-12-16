@@ -406,8 +406,6 @@
     <string name="banner_crash_title">Sukrara stopped at %1$s</string>
     <string name="banner_crash_text">It has worked again since %1$s. A report helps to fix it.</string>
     <!-- the tip of What the symbols mean (#303) -->
-    <string name="banner_guide_title">What the symbols mean</string>
-    <string name="banner_guide_text">Everything on your glucose card and graph, with an example of each.</string>
     <string name="banner_guide_action">Show symbols</string>
     <!-- The Pump page while the pump's clock is off this phone's (the new-time-zone prompt): %1$s = "6h", "5h 30m" -->
     <string name="pump_page_clock_behind">Your pump\'s clock is %1$s behind this phone\'s: set its time to the phone\'s</string>

@@ -180,8 +180,8 @@ struct PanelView: View {
     /// The card guide's tip (#303, `GuideTip`): *Show Symbols* opens it, *Not Now* closes the tip; either is for good.
     private func guideTip(_ links: PanelLinks) -> some View {
         Notice(
-            L10n.t("What the symbols mean"),
-            text: L10n.t("Everything on your glucose card and graph, with an example of each."),
+            GuideText.tipTitle,
+            text: GuideText.tip,
             tone: .tip
         ) {
             HStack {

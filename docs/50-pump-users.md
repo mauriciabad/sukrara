@@ -1262,7 +1262,7 @@ Decided for her:
   sensor's days) and the pump's graph marks (area, floor line, bands, the treatment row's pump marks, the parts).
   The pump's sections show only to a pump user (a pump chosen or linked), the same condition as
   Settings › Insulin pump's row.
-- **Made-up examples, said once:** the page starts with *Made-up examples, drawn as your card draws them.*, so no
+- **Made-up examples, said once:** the page starts with *Made-up examples, with your units and ranges.*, so no
   picture can be taken for her own data; the examples use the defaults for what a mark depends on (the % column on,
   rewards on), so a mark she turned off is still explained.
 - **The tip:** *What the symbols mean* (*Show symbols*, close) a day after Sukrara was installed, once setup's own

@@ -7,8 +7,19 @@ import Foundation
 /// GuideTextTests holds both to it). Looked up as they are (`L10n.raw`): a sentence may hold a "%".
 enum GuideText {
     /// The window's title, the Help menu's item and Settings › General's button (Mac title case).
-    static var title: String { L10n.t("What the Symbols Mean") }
-    static var intro: String { L10n.raw("Made-up examples, drawn as your card draws them.") }
+    static let titleEnglish = "What the Symbols Mean"
+    static var title: String { L10n.raw(titleEnglish) }
+    static let introEnglish = "Made-up examples, with your units and ranges."
+    /// The window's first line.
+    static var intro: String { L10n.raw(introEnglish) }
+    static let summaryEnglish = "Everything beside your glucose and on the graph"
+    /// What the window is (Settings › General's button).
+    static var summary: String { L10n.raw(summaryEnglish) }
+    static let tipTitleEnglish = "What the symbols mean"
+    static let tipEnglish = "Everything beside your glucose and on the graph, with an example of each."
+    /// The panel's tip about it.
+    static var tipTitle: String { L10n.raw(tipTitleEnglish) }
+    static var tip: String { L10n.raw(tipEnglish) }
 
     /// A section's heading, in the window's language.
     static func section(_ id: String) -> String { L10n.raw(sectionEnglish(id)) }

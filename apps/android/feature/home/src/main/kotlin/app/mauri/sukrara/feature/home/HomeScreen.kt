@@ -1740,8 +1740,8 @@ private fun banner(
             Banner(
                 kind.name,
                 DsR.drawable.ds_ic_help,
-                stringResource(R.string.banner_guide_title),
-                stringResource(R.string.banner_guide_text),
+                stringResource(DsR.string.ds_guide_title),
+                stringResource(DsR.string.ds_guide_tip),
                 stringResource(R.string.banner_guide_action),
                 {
                     callbacks.onDismiss(kind)

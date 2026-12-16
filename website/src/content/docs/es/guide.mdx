@@ -1,11 +1,12 @@
 ---
-title: Qué significa cada símbolo
-description: Todo lo que hay en la tarjeta y la gráfica de glucosa de Sukrara, cada cosa dibujada por la propia app con un ejemplo inventado.
+# title and description: contracts/guide/guide.json (src/lib/repo-docs.ts)
+pagefind: true
 ---
 
 import CardGuide from '../../../components/CardGuide.astro';
+import guide from '@repo/contracts/guide/guide.json';
 
-Todo lo que hay en tu tarjeta de glucosa y en la gráfica, con un ejemplo de cada cosa, dibujado por la propia app con lecturas inventadas.
+{guide.tip.es} Los ejemplos los dibuja la propia app, con lecturas inventadas.
 La misma página está en las apps: en Android, **Ajustes › Ayuda y comentarios › Qué significa cada símbolo**; en el Mac, **Ayuda › Qué significa cada símbolo**.
 
 <CardGuide />

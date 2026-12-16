@@ -370,8 +370,6 @@
     <string name="banner_crash_title">Sukrara se cerró a las %1$s</string>
     <string name="banner_crash_text">Funciona de nuevo desde las %1$s. Un informe ayuda a arreglarlo.</string>
     <!-- the tip of What the symbols mean (#303) -->
-    <string name="banner_guide_title">Qué significa cada símbolo</string>
-    <string name="banner_guide_text">Todo lo que hay en tu tarjeta de glucosa y en la gráfica, con un ejemplo de cada cosa.</string>
     <string name="banner_guide_action">Ver símbolos</string>
     <!-- The Pump page while the pump's clock is off this phone's (the new-time-zone prompt): %1$s = "6h", "5h 30m" -->
     <string name="pump_page_clock_behind">El reloj de tu bomba va %1$s atrasado respecto al móvil: pon en la bomba la hora del móvil</string>

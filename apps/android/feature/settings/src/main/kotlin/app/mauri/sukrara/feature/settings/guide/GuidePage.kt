@@ -49,6 +49,7 @@ import app.mauri.sukrara.graph.CardWords
 import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.graph.GraphPalette
 import app.mauri.sukrara.graph.Guide
+import app.mauri.sukrara.core.designsystem.R as DsR
 
 /**
  * Settings › What the symbols mean (#303, contracts/guide/guide.json): what every mark on the card and the graph means, the rules
@@ -66,7 +67,7 @@ fun GuideContent(
     modifier: Modifier = Modifier,
 ) {
     val words = CardWords.of(LocalContext.current.resources)
-    SettingsPage(stringResource(R.string.st_guide_title), onBack, modifier) {
+    SettingsPage(stringResource(DsR.string.ds_guide_title), onBack, modifier) {
         FooterText(stringResource(R.string.st_guide_intro))
         for (section in Guide.sections(pump)) {
             SettingsGroup(title = stringResource(sectionTitle(section.id))) {

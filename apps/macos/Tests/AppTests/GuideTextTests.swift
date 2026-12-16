@@ -18,12 +18,30 @@ struct GuideTextTests {
         return data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
     }
 
+    /// The Mac's Title Case: every word but the short ones inside.
+    static func titleCase(_ s: String) -> String {
+        s.split(separator: " ").enumerated().map { i, w in
+            let short = ["a", "an", "and", "the", "of", "on", "to", "in"].contains(w)
+            return i > 0 && short ? String(w) : w.prefix(1).uppercased() + w.dropFirst()
+        }.joined(separator: " ")
+    }
+
     @Test func everySentenceIsTheContracts() throws {
         let catalog = try LocalizationTests().catalogValues()
         let guide = Self.guide
         let sections = try #require(guide["sections"] as? [[String: Any]])
-        let title = try #require(guide["title"] as? [String: String])
-        #expect(catalog["What the Symbols Mean"]?["es"] == title["es"])
+        // the page's own words: its title (the window's in Title Case, the tip's plain), what it is, its first line, the tip
+        let title = try #require((guide["title"] as? [String: String])?["en"])
+        #expect(GuideText.titleEnglish == Self.titleCase(title))
+        for (key, text) in [
+            ("title", GuideText.titleEnglish), ("title", GuideText.tipTitleEnglish),
+            ("summary", GuideText.summaryEnglish),
+            ("intro", GuideText.introEnglish), ("tip", GuideText.tipEnglish),
+        ] {
+            let words = try #require(guide[key] as? [String: String], "\(key)")
+            if text != GuideText.titleEnglish { #expect(text == words["en"], "\(key)") }
+            #expect(catalog[text]?["es"] == words["es"], "\(key) es")
+        }
         for s in sections {
             let id = try #require(s["id"] as? String)
             #expect(GuideText.sectionEnglish(id) == s["en"] as? String, "section \(id)")

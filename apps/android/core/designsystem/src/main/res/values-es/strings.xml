@@ -612,4 +612,7 @@
     <string name="ds_not_on_card_person">Esta bomba era de otra persona, y la tarjeta muestra a alguien nuevo. No se muestra hasta que digas de quién es.</string>
     <string name="ds_not_on_card_else">Dijiste que es de otra persona: la insulina activa de otra persona junto a esta glucosa sería peligrosa.</string>
     <string name="ds_not_on_card_glucose">La bomba de este móvil es tuya, y la tarjeta muestra la glucosa de otra persona.</string>
+    <!-- Settings › Help and feedback › What the symbols mean: its title and home's tip about it, as contracts/guide/guide.json has them (GuideStringsTest) -->
+    <string name="ds_guide_title">Qué significa cada símbolo</string>
+    <string name="ds_guide_tip">Todo lo que hay junto a tu glucosa y en la gráfica, con un ejemplo de cada cosa.</string>
 </resources>

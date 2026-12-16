@@ -194,6 +194,23 @@ async function loadRepoDocs({ store, parseData, renderMarkdown, logger }: Loader
 	}
 }
 
+/** *What the symbols mean* (/guide/) takes its title and description from THE guide, as the apps' tests hold theirs to it. */
+const GUIDE = readFileSync(join(ROOT, 'contracts/guide/guide.json'), 'utf8');
+const PAGES_OF_GUIDE: Record<string, 'en' | 'es'> = { guide: 'en', 'es/guide': 'es' };
+
+/** [context] with the guide's words in its pages' frontmatter, and those pages read again when the guide changes. */
+function withGuide(context: LoaderContext): LoaderContext {
+	const { title, tip } = JSON.parse(GUIDE);
+	return {
+		...context,
+		parseData: (entry) => {
+			const lang = PAGES_OF_GUIDE[entry.id];
+			return context.parseData(lang ? { ...entry, data: { ...entry.data, title: title[lang], description: tip[lang] } } : entry);
+		},
+		generateDigest: (data) => context.generateDigest(typeof data === 'string' ? data + GUIDE : data),
+	};
+}
+
 /**
  * Starlight's docs loader (the site's own pages in src/content/docs) plus docs/*.md, in the one `docs` collection, so
  * the reports get Starlight's routing, search, sidebar and translation fallbacks like any page. The glob loader
@@ -212,7 +229,7 @@ export function withRepoDocs(siteLoader: Loader): Loader {
 					return typeof value === 'function' ? value.bind(target) : value;
 				},
 			}) as DataStore;
-			await siteLoader.load({ ...context, store });
+			await siteLoader.load({ ...withGuide(context), store });
 			await loadRepoDocs(context);
 			context.watcher?.add(DOCS);
 			context.watcher?.on('change', (changed) => {

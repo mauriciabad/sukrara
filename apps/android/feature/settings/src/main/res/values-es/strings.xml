@@ -1323,14 +1323,12 @@
     <string name="st_pump_window">Tiempo de la media</string>
     <string name="st_pump_mode_less">Menos insulina</string>
     <string name="st_pump_mode_more">Más insulina</string>
-    <string name="st_pump_mode_sleep">Sueño</string>
     <string name="st_pump_iob">Insulina activa junto a la glucosa</string>
     <string name="st_pump_iob_summary">En el chip y la barra de estado: 124 2,4u</string>
     <!-- Settings › What the symbols mean (#303): THE guide is contracts/guide/guide.json (GuideStringsTest) -->
-    <string name="st_guide_title">Qué significa cada símbolo</string>
     <string name="st_guide_keywords">ayuda, guía de la tarjeta, card guide, leyenda, qué significa, marcas, iconos, símbolos, colores</string>
-    <string name="st_guide_summary">Todo lo que hay en tu tarjeta de glucosa y en la gráfica</string>
-    <string name="st_guide_intro">Ejemplos inventados, dibujados como los dibuja tu tarjeta.</string>
+    <string name="st_guide_summary">Todo lo que hay junto a tu glucosa y en la gráfica</string>
+    <string name="st_guide_intro">Ejemplos inventados, con tus unidades y rangos.</string>
     <string name="st_guide_rules">Cómo leerla</string>
     <string name="st_guide_rule_pill">Una etiqueta rellena bajo el valor te pide hacer algo ahora.</string>
     <string name="st_guide_rule_colour">El color nunca habla solo: una palabra, un icono o una forma dicen lo mismo.</string>
@@ -1563,7 +1561,6 @@
         <item quantity="many">Cada %1$d h</item>
         <item quantity="other">Cada %1$d h</item>
     </plurals>
-    <string name="st_pump_see_graph">Lo que muestra bajo la gráfica y junto a ella</string>
     <string name="st_marks_summary_all">Todo para cada tipo</string>
     <string name="st_marks_summary_point">%1$s: solo la marca</string>
     <string name="st_marks_summary_custom">Personalizado por tipo</string>
