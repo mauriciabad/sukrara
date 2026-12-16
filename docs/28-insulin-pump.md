@@ -10,8 +10,7 @@ pages, press releases and Catalan procurement records linked inline. Nothing was
 
 ## Goal
 
-The user's endocrinology team at Hospital Universitari Doctor Josep Trueta (ICS, Girona) offered a pump: **Tandem
-Mobi**, **Tandem t:slim X2** or **MiniMed 780G**. The questions:
+The user's endocrinology team offered a pump: **Tandem Mobi**, **Tandem t:slim X2** or **MiniMed 780G**. The questions:
 
 1. Which sensor comes with each, here, now?
 2. How far can each be integrated with Sukrara and the open diabetes tools, and where would reverse engineering
@@ -26,7 +25,7 @@ an update could silently undo the change.
 
 - **Only the 780G keeps the Libre 3 Plus hardware, and only in its pump-locked form.** Both Tandem pumps come with a
   **Dexcom G7**. The 780G comes with **Guardian 4, Simplera Sync or Instinct**. Instinct is Abbott's Libre 3 Plus
-  sensor sold under the MiniMed brand, and **Trueta already supplies it**: another 780G patient at Trueta wears one
+  sensor sold under the MiniMed brand, and **the hospital already supplies it**
   (the user's report, 2026-10-19). It pairs only with the pump, not with Abbott's apps or Sukrara.
 - **Most DIY freedom: Tandem Mobi, by far.** Its Bluetooth protocol is open-sourced (pumpX2, MIT licence, Java on
   Android), and the pairing key comes from the 6-digit code on the pump, so it passes the "no vendor identity" rule.
@@ -46,7 +45,7 @@ an update could silently undo the change.
   The 780G is the right answer only if the goal is *least effort and no DIY*. Its algorithm is the most aggressive
   out of the box, but it would reduce Sukrara to a cloud follower.
 
-## 1. What Trueta can actually give you
+## 1. What the hospital can actually give you
 
 - **How it is paid for.** CatSalut pays hospitals a daily rate per patient. The rate for an integrated pump + CGM or
   hybrid closed loop **includes the sensor**. ICS hospitals buy through one multi-vendor framework agreement,
@@ -61,7 +60,7 @@ an update could silently undo the change.
 | | Tandem Mobi | Tandem t:slim X2 | MiniMed 780G |
 |---|---|---|---|
 | In Spain since | 2026-09 (Novalab launch 18/09, [Tandem 28/09](https://www.morningstar.com/news/business-wire/20260928831177/tandem-mobi-automated-insulin-delivery-system-now-available-in-twelve-international-markets)) | years ([Novalab](https://www.novalab.es/bombas-insulina/tandem-tslim-x2)) | years |
-| Sensor in Spain | **Dexcom G7 only**; Abbott "expected in select countries in 2027" | **Dexcom G7** ([since 2024](https://www.anisalud.com/actualidad/notas-de-prensa-anis/10747-una-gran-alianza-dexcom-g7-se-conecta-a-tandem-t-slim-x2)); Libre 3 Plus live in UK/CH/SE/FI/IT since 2026-07, **Spain not listed** ([Medical Economics](https://www.medicaleconomics.com/view/tandem-s-t-slim-x2-insulin-pump-now-compatible-with-abbott-s-freestyle-libre-3-plus-cgm-in-five-countries)) | Guardian 4, Simplera Sync, **Instinct** (Abbott, 15 days, [EU launch 2026-06-23](https://news.minimed.com/2026-06-23-MiniMed-launches-Instinct-sensors-in-Europe-giving-people-with-diabetes-more-sensor-choice-with-the-same-proven-outcomes), Spain among the first, [Canal Diabetes](https://canaldiabetes.com/minimed-sensores-instinct-instinct-go-diabetes/)); **supplied at Trueta** (a patient there wears one) |
+| Sensor in Spain | **Dexcom G7 only**; Abbott "expected in select countries in 2027" | **Dexcom G7** ([since 2024](https://www.anisalud.com/actualidad/notas-de-prensa-anis/10747-una-gran-alianza-dexcom-g7-se-conecta-a-tandem-t-slim-x2)); Libre 3 Plus live in UK/CH/SE/FI/IT since 2026-07, **Spain not listed** ([Medical Economics](https://www.medicaleconomics.com/view/tandem-s-t-slim-x2-insulin-pump-now-compatible-with-abbott-s-freestyle-libre-3-plus-cgm-in-five-countries)) | Guardian 4, Simplera Sync, **Instinct** (Abbott, 15 days, [EU launch 2026-06-23](https://news.minimed.com/2026-06-23-MiniMed-launches-Instinct-sensors-in-Europe-giving-people-with-diabetes-more-sensor-choice-with-the-same-proven-outcomes), Spain among the first, [Canal Diabetes](https://canaldiabetes.com/minimed-sensores-instinct-instinct-go-diabetes/)); **supplied at the hospital** (a patient there wears one) |
 | Official phone app | **iPhone only** outside the US; Android "2027" | t:slim mobile app (Spanish availability not verified) | MiniMed Mobile: **no root, no Developer Options**, tested phone list ([Medtronic](https://origin.medtronicdiabetes.com/customer-support/minimed-780g-system-support/troubleshooting-minimed-mobile-app)) |
 
 ## 2. How far each one integrates
@@ -398,13 +397,13 @@ Do **A** first if the user starts on the official app. It is small, works for an
 data model, graph and uploads that B and C reuse. Then **B** as a standalone spike, as the rules require. **C**
 stays a separate decision.
 
-## Questions for Trueta / Novalab
+## Questions for the hospital / Novalab
 
-1. Is the Mobi definitely available to you through ICS now, and is it supplied with the G7? Does Trueta support
+1. Is the Mobi definitely available to you through ICS now, and is it supplied with the G7? Does the hospital support
    patients who run the Mobi from an iPhone they own?
 2. When does Libre 3 Plus come to the t:slim X2 in Spain, and when do Abbott sensors come to the Mobi?
 3. Is a parallel Libre 3 Plus funded or self-paid?
-4. For the 780G: is Instinct the default sensor for new patients (Trueta already supplies it), and does the Flex
+4. For the 780G: is Instinct the default sensor for new patients (the hospital already supplies it), and does the Flex
    upgrade programme include Spain?
 5. Pump warranty and replacement term under the ICS contract (typically 4 years): is it a lock-in until then?
 
