@@ -833,7 +833,7 @@ on one minute of one LibreView device were one: now two. A Nightscout site pulle
 got imported entries pushed to it: fixed. Tidepool and Nightscout send UTC. The Mac imports nothing; its CareLink store
 got rule 3 (C6).
 
-**Left**: the live channel's stamps stay as far off as the pump's clock is, up to 7.5 min (its own matter, docs/51); a
+**Left**: a pump up to 3 min ahead, or behind by minutes, has its live stamps as far off as its clock is (docs/51); a
 wrong import older than CareLink's 90 days.
 
 ## The pump's history in a report (#315, 2026-12-16)

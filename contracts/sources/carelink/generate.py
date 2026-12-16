@@ -461,7 +461,8 @@ def num(v):
 
 AHEAD_S = 300  # an answer's reading or entry may be this far past the upload that brought it, never more
 ZONE_STEP_S = 900  # the pump's clock and the phone's differ by whole quarter hours (time zones), plus drift
-ZONE_SLACK_S = 180  # drift and upload delay left once that difference is rounded; more = unclear, no difference
+ZONE_SLACK_S = 180  # drift and upload delay left once that difference is rounded; more = set by hand, or unclear
+SAME_CLOCK_S = 90  # an answer's clock this close to the last one's is the same clock (its rounding, its upload delay)
 ZONE_MAX_S = 26 * 3600
 PIN_KEEP_S = 26 * 3600  # CareLink's 24 hours, and some
 SAME_ENTRY_S = 2  # a re-expressed stamp (a clock set to the second, 3601 s) lands within this of its first place
@@ -495,10 +496,12 @@ def r1000(x):
 
 
 def zone_diff(p, conduit_offset, server):
-    """How far the pump's clock is from the phone's (s, whole quarter hours): the pump's own clock at its last status
+    """How far the pump's clock is from the phone's (s): the pump's own clock at its last status
     (medicalDeviceTime, ms of its local time read as UTC; else activeInsulin.datetime) against the server time that
-    status came in (lastMedicalDeviceDataUpdateServerTime, else the conduit's), minus the phone's offset. 0 when the
-    clocks agree, nothing tells, or the rest isn't small (drift and delay, not a zone)."""
+    status came in (lastMedicalDeviceDataUpdateServerTime, else the conduit's), minus the phone's offset. Whole quarter
+    hours (a time zone) when the rest is small (drift and delay). Else a pump ahead is ahead for sure, since a delay only
+    makes it look behind: whole minutes of it (#315: 5 minutes ahead, its newest readings were in the future and the
+    whole answer was left out). 0 when nothing tells, or a pump that looks behind by what may be the delay."""
     pump = None
     mdt = p.get("medicalDeviceTime")
     if isinstance(mdt, (int, float)) and not isinstance(mdt, bool) and mdt > 0:
@@ -512,9 +515,11 @@ def zone_diff(p, conduit_offset, server):
         srv = server
     raw = srv / 1000 - pump - conduit_offset
     step = int(math.floor(raw / ZONE_STEP_S + 0.5)) * ZONE_STEP_S
-    if step == 0 or abs(raw - step) > ZONE_SLACK_S or abs(step) > ZONE_MAX_S:
+    if abs(raw) > ZONE_MAX_S + ZONE_SLACK_S:
         return 0
-    return step
+    if abs(raw - step) <= ZONE_SLACK_S:
+        return step
+    return int(math.floor(raw / 60 + 0.5)) * 60 if raw < 0 else 0
 
 
 def parse(payload, prev_sensor=None, clocks=None):
@@ -531,6 +536,9 @@ def parse(payload, prev_sensor=None, clocks=None):
     conduit_offset = int(math.floor((server / 1000 - conduit) / 60 + 0.5)) * 60
     zone = zone_diff(p, conduit_offset, server)
     offset = conduit_offset + zone
+    if anchors and abs(anchors[-1][0] - offset) <= SAME_CLOCK_S:
+        offset = anchors[-1][0]
+        zone = offset - conduit_offset
     last_upload = server // 1000
     limit = last_upload + AHEAD_S
     # a stamp not seen before: on the clock now, else on an earlier one (written before a clock change, first seen
@@ -1004,8 +1012,12 @@ Y("medicalDeviceTime and its own server time win over activeInsulin's time", tra
   check=lambda g: g["zone_s"] == -3600)
 Y("the pump's clock 2 min off the phone's: drift, the same zone", travel(3600 + 120, 3600, BOLUS),
   check=lambda g: g["zone_s"] == 0 and g["offset_s"] == -3600)
-Y("the pump's clock 7 min off a quarter hour: unclear, the phone's offset alone", travel(3600 + 900 + 420, 3600, BOLUS),
-  check=lambda g: g["zone_s"] == 0)
+Y("the pump's clock 22 min ahead, set by hand: ahead for sure (a delay only makes it look behind), its own minutes",
+  travel(3600 + 900 + 420, 3600, BOLUS), check=lambda g: g["zone_s"] == -1320 and at_real(g) is None)
+Y("the pump's clock 7 min ahead: the newest reading isn't in the future, nothing is left out", travel(3600 + 420, 3600, BOLUS),
+  check=lambda g: g["zone_s"] == -420 and at_real(g) is None)
+Y("the pump's clock 7 min behind, or its status that late: unclear, the phone's offset alone", travel(3600 - 420, 3600, BOLUS),
+  check=lambda g: g["zone_s"] == 0 and g["readings"][-1][0] == GRID - 420)
 Y("a bolus stamped after the upload that brought it (a clock nothing explains): dropped, and the answer speaks for no "
   "span (nothing it lacks is removed)", payload(markers=[
     mk("INSULIN", GRID + 1200, activationType="MANUAL", programmedFastAmount="1.0", deliveredFastAmount="1.0"),
@@ -1025,8 +1037,9 @@ dump("display.json", {
         "rounded to whole minutes, half up: a poll's upload delay never moves a reading) + 'zone_s', how far the pump's",
         "clock is from the phone's: the pump's own clock at its last status (medicalDeviceTime, ms of its local time read",
         "as UTC; else activeInsulin.datetime) against that status's server time (lastMedicalDeviceDataUpdateServerTime,",
-        "else the conduit's) minus the phone's offset, rounded to whole quarter hours when within 180 s of one (else 0:",
-        "drift, or unclear). Never the zone name. 'clocks' in (docs/51 'Clocks'): 'pins' (a stamp's key 'SG|<naive>|",
+        "else the conduit's) minus the phone's offset, rounded to whole quarter hours when within 180 s of one; else whole",
+        "minutes when the pump is ahead (a delay only makes it look behind), else 0 (unclear). An answer's offset within",
+        "90 s of the last anchor's is that anchor's. Never the zone name. 'clocks' in (docs/51 'Clocks'): 'pins' (a stamp's key 'SG|<naive>|",
         "<mg/dL>' / '<type>|<naive>|<amount x 1000>' -> the time it was first given: kept), 'anchors' ([offset, the last",
         "upload it held for]: a new stamp goes on the clock now, else an earlier one if that puts it after the last",
         "answer, 600 s slack), 'ambiguousUntil' (nothing not pinned is placed up to it). No reading after lastSG, no",
@@ -1138,10 +1151,11 @@ def entries(kept):
 clock_cases = []
 
 
-def T(name, pump, phone, rewritten, polls, kept=None, events=((REAL_BOLUS, 2.0, 13),), may_drop=False):
+def T(name, pump, phone, rewritten, polls, kept=None, events=((REAL_BOLUS, 2.0, 13),), may_drop=False,
+      off=SAME_ENTRY_S):
     """A timeline: each poll's answer through parse (the pins carried) and reconcile (the kept entries carried). The
     reference checks the promise: every reading within 2 s of its real time, every real entry exactly once, at its
-    real time (within 2 s), after its first poll."""
+    real time (within 2 s; `off`: a change of minutes can't always be told from the entry's own), after its first poll."""
     kept = dict(kept or {})
     clocks, sensor, steps = None, None, []
     for now in polls:
@@ -1154,8 +1168,8 @@ def T(name, pump, phone, rewritten, polls, kept=None, events=((REAL_BOLUS, 2.0, 
             assert abs(t - real) <= 2 and grid_value(real) == mgdl, (name, now, t, mgdl)
         for (rt, units, grams) in events:
             if rt <= now - 80:
-                mine = [k for k in kept.values() if abs(k["t"] - rt) <= SAME_ENTRY_S]
-                assert all(abs(k["t"] - rt) <= SAME_ENTRY_S for k in kept.values()), (name, now, entries(kept))
+                mine = [k for k in kept.values() if abs(k["t"] - rt) <= off]
+                assert all(abs(k["t"] - rt) <= off for k in kept.values()), (name, now, entries(kept))
                 assert sorted(k["kind"] for k in mine) == ["carbs", "rapid"] or (may_drop and not mine), \
                     (name, now, entries(kept))
         steps.append({"payload": body, "expect": {
@@ -1187,6 +1201,10 @@ for rw, how in ((False, "CareLink keeps each stamp on the clock it was written")
       f"07:40 (3601 s, as the CSV's 'New Device Time' showed); {how}",
       pump=[(0, H), (DAY0 + 7 * H + 40 * 60, 2 * H + 1)], phone=[(0, H), (DAY0 + 6 * H + 20 * 60, 2 * H)],
       rewritten=rw, polls=POLLS)
+    T(f"the pump set 7 minutes ahead by hand (07:05), the bolus, then set right (07:40): the "
+      f"minutes around each change may be left out, the bolus is there once; {how}",
+      pump=[(0, H), (DAY0 + 7 * H + 5 * 60, H + 420), (DAY0 + 7 * H + 40 * 60, H)], phone=[(0, H)], rewritten=rw,
+      polls=POLLS, may_drop=True, off=420 + SAME_ENTRY_S)
 
 
 def old_tid(kind, pump_stamp):

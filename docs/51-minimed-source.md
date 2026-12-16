@@ -514,7 +514,12 @@ exactly 08:07 and 09:07, and 63 readings an hour off when the stamps aren't rewr
 
 - **The pump's own clock anchors its stamps**: the phone's offset (whole minutes, stable) plus `zone_s`, the pump's
   clock at its last status (`medicalDeviceTime`, else `activeInsulin.datetime`) against that status's server time,
-  rounded to whole quarter hours when within 180 s of one (else 0: drift or unclear, the phone's offset as before).
+  rounded to whole quarter hours when within 180 s of one. Else (2026-12-16, #315) a pump that is **ahead** keeps its
+  own minutes: an upload's delay only makes it look behind, so ahead is ahead for sure. Before, a pump 5 minutes or
+  more ahead of the phone had its newest reading in the future, which read as a clock nothing explains, and every
+  answer was left out whole: no reading, no bolus, no pump data from CareLink for as long as its clock stayed so (found
+  on the emulator; `display.json` had the case, expecting nothing). A pump that looks behind by minutes stays at the
+  phone's offset: it may be the delay. An answer's offset within 90 s of the last one's is the last one's.
 - **Pins**: each stamp (reading `SG|<naive>|<mg/dL>`, entry `<type>|<naive>|<amount>`) keeps the time it was first
   given (26 h, in the channel's state `clocks`). A stamp not seen before goes on the clock now, else on an earlier
   answer's offset (`anchors`) that puts it after the last answer (written before a change, first seen after); a

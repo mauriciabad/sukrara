@@ -243,7 +243,7 @@ data class CareLinkDisplay(
     val sensor: CareLinkSensor?,
     val sensorState: CareLinkSensorState?,
     val pump: CareLinkPump?,
-    /** How far the pump's clock is from the phone's (whole quarter hours; travel before the pump is set by hand). */
+    /** How far the pump's clock is from the phone's (a time zone's quarter hours, or the minutes it was set ahead by). */
     val zoneS: Long = 0,
     /** The span this answer speaks for (its pump entries there mirror it), null = none ([CareLinkParse.reconcile]). */
     val covers: LongRange? = null,
@@ -294,8 +294,11 @@ object CareLinkParse {
     /** The pump's clock and the phone's differ by whole quarter hours (time zones), plus drift. */
     const val ZONE_STEP_S = 900L
 
-    /** Drift and upload delay left once that difference is rounded; more = unclear, no difference. */
+    /** Drift and upload delay left once that difference is rounded; more = set by hand, or unclear. */
     const val ZONE_SLACK_S = 180L
+
+    /** An answer's clock this close to the last one's is the same clock: its rounding, its upload delay. */
+    const val SAME_CLOCK_S = 90L
     const val ZONE_MAX_S = 26 * 3600L
 
     /** CareLink's 24 hours, and some. */
@@ -570,10 +573,12 @@ object CareLinkParse {
     private fun r1000(x: Double): Long = floor(x * 1000 + 0.5).toLong()
 
     /**
-     * How far the pump's clock is from the phone's (s, whole quarter hours): the pump's own clock at its last status
+     * How far the pump's clock is from the phone's (s): the pump's own clock at its last status
      * (`medicalDeviceTime`, ms of its local time read as UTC; else `activeInsulin.datetime`) against the server time that
-     * status came in (`lastMedicalDeviceDataUpdateServerTime`, else the conduit's), minus the phone's offset. 0 when the
-     * clocks agree, nothing tells, or the rest isn't small (drift and delay, not a zone).
+     * status came in (`lastMedicalDeviceDataUpdateServerTime`, else the conduit's), minus the phone's offset. Whole
+     * quarter hours (a time zone) when the rest is small (drift and delay). Else a pump ahead is ahead for sure, since a
+     * delay only makes it look behind: whole minutes of it (#315: 5 minutes ahead, its newest readings were in the future
+     * and the whole answer was left out). 0 when nothing tells, or a pump that looks behind by what may be the delay.
      */
     private fun zoneDiff(
         p: JsonObject,
@@ -587,8 +592,9 @@ object CareLinkParse {
         val srv = p.double("lastMedicalDeviceDataUpdateServerTime")?.takeIf { it > 0 } ?: server
         val raw = srv / 1000 - pump - conduitOffset
         val step = floor(raw / ZONE_STEP_S + 0.5).toLong() * ZONE_STEP_S
-        if (step == 0L || abs(raw - step) > ZONE_SLACK_S || abs(step) > ZONE_MAX_S) return 0
-        return step
+        if (abs(raw) > ZONE_MAX_S + ZONE_SLACK_S) return 0
+        if (abs(raw - step) <= ZONE_SLACK_S) return step
+        return if (raw < 0) floor(raw / 60 + 0.5).toLong() * 60 else 0
     }
 
     private class Pinned(
@@ -612,8 +618,13 @@ object CareLinkParse {
         val server = p.double("lastConduitUpdateServerDateTime")?.takeIf { it > 0 } ?: return null
         val conduit = naive(p.text("lastConduitDateTime")) ?: return null
         val conduitOffset = floor((server / 1000 - conduit) / 60 + 0.5).toLong() * 60
-        val zone = zoneDiff(p, conduitOffset, server)
-        val offset = conduitOffset + zone
+        val now = conduitOffset + zoneDiff(p, conduitOffset, server)
+        val offset =
+            clocks.anchors
+                .lastOrNull()
+                ?.offsetS
+                ?.takeIf { abs(it - now) <= SAME_CLOCK_S } ?: now
+        val zone = offset - conduitOffset
         val lastUpload = floor(server / 1000).toLong()
         val limit = lastUpload + AHEAD_S
         val pins = clocks.pins

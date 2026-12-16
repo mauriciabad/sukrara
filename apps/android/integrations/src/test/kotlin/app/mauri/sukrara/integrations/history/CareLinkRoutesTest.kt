@@ -93,6 +93,25 @@ class CareLinkRoutesTest {
     }
 
     @Test
+    fun `a pump set ahead of the phone loses nothing - CareLink's answer is placed at its right times`() =
+        runBlocking {
+            for (off in listOf(240L, 330, 420, 600, 1320)) {
+                val w = world(3600 + off)
+                w.answer()
+                assertEquals("$off s", 0, w.clocks.ambiguousUntilS)
+                assertTrue("$off s: ${w.stored.all.size} readings", w.stored.all.size >= 286)
+                val late =
+                    w.stored.all.count { r ->
+                        w.readings.none {
+                            abs(it.first.epochSecond - r.t.epochSecond) <= 60 &&
+                                it.second == r.mgdl
+                        }
+                    }
+                assertEquals("$off s", 0, late)
+            }
+        }
+
+    @Test
     fun `windows sharing a day, a bolus over its midnight and a report cut there`() {
         once("windows", world()) {
             answer()

@@ -263,7 +263,7 @@ public struct CareLinkDisplay: Equatable, Sendable {
     public var sensor: CareLinkSensor?
     public var sensorState: CareLinkSensorState?
     public var pump: CareLinkPump?
-    /// How far the pump's clock is from the phone's (whole quarter hours; travel before the pump is set by hand).
+    /// How far the pump's clock is from the phone's (a time zone's quarter hours, or the minutes it was set ahead by).
     public var zone: Int = 0
     /// The span this answer speaks for (its pump entries there mirror it), nil = none (`CareLink.reconcile`).
     public var covers: ClosedRange<Int>?
@@ -298,6 +298,8 @@ public enum CareLink {
     public static let zoneStep = 900
     /// Drift and upload delay left once that difference is rounded; more = unclear, no difference.
     public static let zoneSlack = 180.0
+    /// An answer's clock this close to the last one's is the same clock: its rounding, its upload delay.
+    public static let sameClock = 90
     public static let zoneMax = 26 * 3600
     /// CareLink's 24 hours, and some.
     public static let pinKeep = 26 * 3600
@@ -563,10 +565,11 @@ public enum CareLink {
 
     static func r1000(_ x: Double) -> Int { Int((x * 1000 + 0.5).rounded(.down)) }
 
-    /// How far the pump's clock is from the phone's (s, whole quarter hours): the pump's own clock at its last status
+    /// How far the pump's clock is from the phone's (s): the pump's own clock at its last status
     /// (`medicalDeviceTime`, ms of its local time read as UTC; else `activeInsulin.datetime`) against the server time
-    /// that status came in (`lastMedicalDeviceDataUpdateServerTime`, else the conduit's), minus the phone's offset. 0
-    /// when the clocks agree, nothing tells, or the rest isn't small (drift and delay, not a zone).
+    /// that status came in (`lastMedicalDeviceDataUpdateServerTime`, else the conduit's), minus the phone's offset.
+    /// Whole quarter hours (a time zone) when the rest is small (drift and delay), else the whole minutes a pump is
+    /// ahead by; 0 when nothing tells, or a pump that looks behind by what may be the delay.
     static func zoneDiff(_ p: [String: Any], conduitOffset: Int, server: Double) -> Int {
         let pump: Double
         if let m = number(p["medicalDeviceTime"]), m > 0 {
@@ -579,8 +582,10 @@ public enum CareLink {
         let srv = number(p["lastMedicalDeviceDataUpdateServerTime"]).flatMap { $0 > 0 ? $0 : nil } ?? server
         let raw = srv / 1000 - pump - Double(conduitOffset)
         let step = Int((raw / Double(zoneStep) + 0.5).rounded(.down)) * zoneStep
-        if step == 0 || abs(raw - Double(step)) > zoneSlack || abs(step) > zoneMax { return 0 }
-        return step
+        if abs(raw) > Double(zoneMax) + zoneSlack { return 0 }
+        if abs(raw - Double(step)) <= zoneSlack { return step }
+        // ahead for sure (a delay only makes it look behind): its own minutes (#315)
+        return raw < 0 ? Int((raw / 60 + 0.5).rounded(.down)) * 60 : 0
     }
 
     struct Pinned {
@@ -602,8 +607,9 @@ public enum CareLink {
             let conduit = naive(text(p["lastConduitDateTime"]))
         else { return nil }
         let conduitOffset = Int(((server / 1000 - Double(conduit)) / 60 + 0.5).rounded(.down)) * 60
-        let zone = zoneDiff(p, conduitOffset: conduitOffset, server: server)
-        let offset = conduitOffset + zone
+        let now = conduitOffset + zoneDiff(p, conduitOffset: conduitOffset, server: server)
+        let offset = clocks.anchors.last.map(\.offset).flatMap { abs($0 - now) <= sameClock ? $0 : nil } ?? now
+        let zone = offset - conduitOffset
         let lastUpload = Int((server / 1000).rounded(.down))
         let limit = lastUpload + ahead
         let pins = clocks.pins

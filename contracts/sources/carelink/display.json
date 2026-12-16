@@ -6,8 +6,9 @@
   "rounded to whole minutes, half up: a poll's upload delay never moves a reading) + 'zone_s', how far the pump's",
   "clock is from the phone's: the pump's own clock at its last status (medicalDeviceTime, ms of its local time read",
   "as UTC; else activeInsulin.datetime) against that status's server time (lastMedicalDeviceDataUpdateServerTime,",
-  "else the conduit's) minus the phone's offset, rounded to whole quarter hours when within 180 s of one (else 0:",
-  "drift, or unclear). Never the zone name. 'clocks' in (docs/51 'Clocks'): 'pins' (a stamp's key 'SG|<naive>|",
+  "else the conduit's) minus the phone's offset, rounded to whole quarter hours when within 180 s of one; else whole",
+  "minutes when the pump is ahead (a delay only makes it look behind), else 0 (unclear). An answer's offset within",
+  "90 s of the last anchor's is that anchor's. Never the zone name. 'clocks' in (docs/51 'Clocks'): 'pins' (a stamp's key 'SG|<naive>|",
   "<mg/dL>' / '<type>|<naive>|<amount x 1000>' -> the time it was first given: kept), 'anchors' ([offset, the last",
   "upload it held for]: a new stamp goes on the clock now, else an earlier one if that puts it after the last",
   "answer, 600 s slack), 'ambiguousUntil' (nothing not pinned is placed up to it). No reading after lastSG, no",
@@ -4527,7 +4528,7 @@
    }
   },
   {
-   "name": "the pump's clock 7 min off a quarter hour: unclear, the phone's offset alone",
+   "name": "the pump's clock 22 min ahead, set by hand: ahead for sure (a delay only makes it look behind), its own minutes",
    "previousSensor": null,
    "payload": {
     "metadata": {
@@ -4691,13 +4692,91 @@
    },
    "expect": {
     "outcome": "ok",
-    "offset_s": -3600,
-    "zone_s": 0,
+    "offset_s": -4920,
+    "zone_s": -1320,
     "blank": false,
     "lastUpload": 1797106524,
-    "readings": [],
-    "treatments": [],
-    "covers": null,
+    "readings": [
+     [
+      1797103140,
+      100,
+      null
+     ],
+     [
+      1797103440,
+      103,
+      null
+     ],
+     [
+      1797103740,
+      106,
+      null
+     ],
+     [
+      1797104040,
+      109,
+      null
+     ],
+     [
+      1797104340,
+      112,
+      null
+     ],
+     [
+      1797104640,
+      115,
+      null
+     ],
+     [
+      1797104940,
+      118,
+      null
+     ],
+     [
+      1797105240,
+      121,
+      null
+     ],
+     [
+      1797105540,
+      124,
+      null
+     ],
+     [
+      1797105840,
+      127,
+      null
+     ],
+     [
+      1797106140,
+      130,
+      null
+     ],
+     [
+      1797106440,
+      133,
+      1.5
+     ]
+    ],
+    "treatments": [
+     {
+      "id": "83c709b9-eb80-56c4-8cc5-0c99f4082c53",
+      "t": 1797104640,
+      "kind": "carbs",
+      "grams": 13.0
+     },
+     {
+      "id": "8b38dc2d-6e8b-5844-9ba6-b02ae0c3b122",
+      "t": 1797104640,
+      "kind": "rapid",
+      "units": 2.0,
+      "programmed": null
+     }
+    ],
+    "covers": [
+     1797103140,
+     1797106824
+    ],
     "sensor": {
      "id": "carelink-1797972324",
      "end": 1797972324,
@@ -4707,7 +4786,7 @@
     "pump": {
      "t": 1797106524,
      "iob": 1.25,
-     "iobT": 1797106824,
+     "iobT": 1797106519,
      "shield": "AUTO_BASAL",
      "banners": [],
      "suspended": null,
@@ -4715,11 +4794,619 @@
      "pumpBattery": 75,
      "phoneBattery": 64
     },
-    "doses": [],
-    "boluses": [],
+    "doses": [
+     [
+      1797106440,
+      0.075,
+      false
+     ]
+    ],
+    "boluses": [
+     [
+      "5541d2031790f5beeab51a8ff85954a9",
+      1797104640,
+      "8b38dc2d-6e8b-5844-9ba6-b02ae0c3b122",
+      2.0,
+      2.0,
+      null,
+      "completed",
+      false
+     ]
+    ],
     "suspends": [],
-    "maxBasal": null,
-    "pumpCovers": null
+    "maxBasal": 0.7204,
+    "pumpCovers": [
+     1797103140,
+     1797106824
+    ]
+   }
+  },
+  {
+   "name": "the pump's clock 7 min ahead: the newest reading isn't in the future, nothing is left out",
+   "previousSensor": null,
+   "payload": {
+    "metadata": {
+     "kind": "SYNTHETIC"
+    },
+    "patientData": {
+     "lastConduitDateTime": "2026-12-12T21:15:22.000",
+     "lastConduitUpdateServerDateTime": 1797106524412,
+     "sgs": [
+      {
+       "sg": 100,
+       "timestamp": "2026-12-12T20:26:00",
+       "sensorState": "NO_ERROR_MESSAGE",
+       "isBackfill": false
+      },
+      {
+       "sg": 103,
+       "timestamp": "2026-12-12T20:31:00",
+       "sensorState": "NO_ERROR_MESSAGE",
+       "isBackfill": false
+      },
+      {
+       "sg": 106,
+       "timestamp": "2026-12-12T20:36:00",
+       "sensorState": "NO_ERROR_MESSAGE",
+       "isBackfill": false
+      },
+      {
+       "sg": 109,
+       "timestamp": "2026-12-12T20:41:00",
+       "sensorState": "NO_ERROR_MESSAGE",
+       "isBackfill": false
+      },
+      {
+       "sg": 112,
+       "timestamp": "2026-12-12T20:46:00",
+       "sensorState": "NO_ERROR_MESSAGE",
+       "isBackfill": false
+      },
+      {
+       "sg": 115,
+       "timestamp": "2026-12-12T20:51:00",
+       "sensorState": "NO_ERROR_MESSAGE",
+       "isBackfill": false
+      },
+      {
+       "sg": 118,
+       "timestamp": "2026-12-12T20:56:00",
+       "sensorState": "NO_ERROR_MESSAGE",
+       "isBackfill": false
+      },
+      {
+       "sg": 121,
+       "timestamp": "2026-12-12T21:01:00",
+       "sensorState": "NO_ERROR_MESSAGE",
+       "isBackfill": false
+      },
+      {
+       "sg": 124,
+       "timestamp": "2026-12-12T21:06:00",
+       "sensorState": "NO_ERROR_MESSAGE",
+       "isBackfill": false
+      },
+      {
+       "sg": 127,
+       "timestamp": "2026-12-12T21:11:00",
+       "sensorState": "NO_ERROR_MESSAGE",
+       "isBackfill": false
+      },
+      {
+       "sg": 130,
+       "timestamp": "2026-12-12T21:16:00",
+       "sensorState": "NO_ERROR_MESSAGE",
+       "isBackfill": false
+      },
+      {
+       "sg": 133,
+       "timestamp": "2026-12-12T21:21:00",
+       "sensorState": "NO_ERROR_MESSAGE",
+       "isBackfill": false
+      }
+     ],
+     "lastSG": {
+      "sg": 133,
+      "timestamp": "2026-12-12T21:21:00"
+     },
+     "lastSGTrend": "UP",
+     "activeInsulin": {
+      "amount": 1.25,
+      "datetime": "2026-12-12T21:22:19"
+     },
+     "sensorState": "NO_ERROR_MESSAGE",
+     "sensorDurationHours": 240,
+     "sensorDurationMinutes": 14430,
+     "conduitInRange": true,
+     "conduitMedicalDeviceInRange": true,
+     "conduitSensorInRange": true,
+     "pumpCommunicationState": true,
+     "reservoirRemainingUnits": 142,
+     "pumpBatteryLevelPercent": 75,
+     "conduitBatteryLevel": 64,
+     "therapyAlgorithmState": {
+      "autoModeShieldState": "AUTO_BASAL"
+     },
+     "lastAlarm": null,
+     "markers": [
+      {
+       "type": "INSULIN",
+       "timestamp": "2026-12-12T20:51:00",
+       "displayTime": "2026-12-12T20:51:00",
+       "data": {
+        "dataValues": {
+         "insulinType": "UNKNOWN",
+         "activationType": "RECOMMENDED",
+         "programmedFastAmount": "2.0",
+         "deliveredFastAmount": "2.0",
+         "completed": true
+        },
+        "resourceValues": {}
+       },
+       "views": []
+      },
+      {
+       "type": "MEAL",
+       "timestamp": "2026-12-12T20:51:00",
+       "displayTime": "2026-12-12T20:51:00",
+       "data": {
+        "dataValues": {
+         "amount": 13.0
+        },
+        "resourceValues": {
+         "LS_Grams": [
+          "13"
+         ],
+         "LS_CarbsWithValue": [
+          "13"
+         ],
+         "LS_CarbsEnteredWithValue": [
+          "13.0"
+         ],
+         "LS_Meal": []
+        }
+       },
+       "views": []
+      },
+      {
+       "type": "AUTO_BASAL_DELIVERY",
+       "timestamp": "2026-12-12T21:21:00",
+       "displayTime": "2026-12-12T21:21:00",
+       "data": {
+        "dataValues": {
+         "bolusAmount": "0.075",
+         "maxAutoBasalRate": "0.7204"
+        },
+        "resourceValues": {}
+       },
+       "views": []
+      }
+     ]
+    }
+   },
+   "expect": {
+    "outcome": "ok",
+    "offset_s": -4020,
+    "zone_s": -420,
+    "blank": false,
+    "lastUpload": 1797106524,
+    "readings": [
+     [
+      1797103140,
+      100,
+      null
+     ],
+     [
+      1797103440,
+      103,
+      null
+     ],
+     [
+      1797103740,
+      106,
+      null
+     ],
+     [
+      1797104040,
+      109,
+      null
+     ],
+     [
+      1797104340,
+      112,
+      null
+     ],
+     [
+      1797104640,
+      115,
+      null
+     ],
+     [
+      1797104940,
+      118,
+      null
+     ],
+     [
+      1797105240,
+      121,
+      null
+     ],
+     [
+      1797105540,
+      124,
+      null
+     ],
+     [
+      1797105840,
+      127,
+      null
+     ],
+     [
+      1797106140,
+      130,
+      null
+     ],
+     [
+      1797106440,
+      133,
+      1.5
+     ]
+    ],
+    "treatments": [
+     {
+      "id": "83c709b9-eb80-56c4-8cc5-0c99f4082c53",
+      "t": 1797104640,
+      "kind": "carbs",
+      "grams": 13.0
+     },
+     {
+      "id": "8b38dc2d-6e8b-5844-9ba6-b02ae0c3b122",
+      "t": 1797104640,
+      "kind": "rapid",
+      "units": 2.0,
+      "programmed": null
+     }
+    ],
+    "covers": [
+     1797103140,
+     1797106824
+    ],
+    "sensor": {
+     "id": "carelink-1797972324",
+     "end": 1797972324,
+     "state": "active"
+    },
+    "sensorState": "active",
+    "pump": {
+     "t": 1797106524,
+     "iob": 1.25,
+     "iobT": 1797106519,
+     "shield": "AUTO_BASAL",
+     "banners": [],
+     "suspended": null,
+     "reservoir": 142,
+     "pumpBattery": 75,
+     "phoneBattery": 64
+    },
+    "doses": [
+     [
+      1797106440,
+      0.075,
+      false
+     ]
+    ],
+    "boluses": [
+     [
+      "5541d2031790f5beeab51a8ff85954a9",
+      1797104640,
+      "8b38dc2d-6e8b-5844-9ba6-b02ae0c3b122",
+      2.0,
+      2.0,
+      null,
+      "completed",
+      false
+     ]
+    ],
+    "suspends": [],
+    "maxBasal": 0.7204,
+    "pumpCovers": [
+     1797103140,
+     1797106824
+    ]
+   }
+  },
+  {
+   "name": "the pump's clock 7 min behind, or its status that late: unclear, the phone's offset alone",
+   "previousSensor": null,
+   "payload": {
+    "metadata": {
+     "kind": "SYNTHETIC"
+    },
+    "patientData": {
+     "lastConduitDateTime": "2026-12-12T21:15:22.000",
+     "lastConduitUpdateServerDateTime": 1797106524412,
+     "sgs": [
+      {
+       "sg": 100,
+       "timestamp": "2026-12-12T20:12:00",
+       "sensorState": "NO_ERROR_MESSAGE",
+       "isBackfill": false
+      },
+      {
+       "sg": 103,
+       "timestamp": "2026-12-12T20:17:00",
+       "sensorState": "NO_ERROR_MESSAGE",
+       "isBackfill": false
+      },
+      {
+       "sg": 106,
+       "timestamp": "2026-12-12T20:22:00",
+       "sensorState": "NO_ERROR_MESSAGE",
+       "isBackfill": false
+      },
+      {
+       "sg": 109,
+       "timestamp": "2026-12-12T20:27:00",
+       "sensorState": "NO_ERROR_MESSAGE",
+       "isBackfill": false
+      },
+      {
+       "sg": 112,
+       "timestamp": "2026-12-12T20:32:00",
+       "sensorState": "NO_ERROR_MESSAGE",
+       "isBackfill": false
+      },
+      {
+       "sg": 115,
+       "timestamp": "2026-12-12T20:37:00",
+       "sensorState": "NO_ERROR_MESSAGE",
+       "isBackfill": false
+      },
+      {
+       "sg": 118,
+       "timestamp": "2026-12-12T20:42:00",
+       "sensorState": "NO_ERROR_MESSAGE",
+       "isBackfill": false
+      },
+      {
+       "sg": 121,
+       "timestamp": "2026-12-12T20:47:00",
+       "sensorState": "NO_ERROR_MESSAGE",
+       "isBackfill": false
+      },
+      {
+       "sg": 124,
+       "timestamp": "2026-12-12T20:52:00",
+       "sensorState": "NO_ERROR_MESSAGE",
+       "isBackfill": false
+      },
+      {
+       "sg": 127,
+       "timestamp": "2026-12-12T20:57:00",
+       "sensorState": "NO_ERROR_MESSAGE",
+       "isBackfill": false
+      },
+      {
+       "sg": 130,
+       "timestamp": "2026-12-12T21:02:00",
+       "sensorState": "NO_ERROR_MESSAGE",
+       "isBackfill": false
+      },
+      {
+       "sg": 133,
+       "timestamp": "2026-12-12T21:07:00",
+       "sensorState": "NO_ERROR_MESSAGE",
+       "isBackfill": false
+      }
+     ],
+     "lastSG": {
+      "sg": 133,
+      "timestamp": "2026-12-12T21:07:00"
+     },
+     "lastSGTrend": "UP",
+     "activeInsulin": {
+      "amount": 1.25,
+      "datetime": "2026-12-12T21:08:19"
+     },
+     "sensorState": "NO_ERROR_MESSAGE",
+     "sensorDurationHours": 240,
+     "sensorDurationMinutes": 14430,
+     "conduitInRange": true,
+     "conduitMedicalDeviceInRange": true,
+     "conduitSensorInRange": true,
+     "pumpCommunicationState": true,
+     "reservoirRemainingUnits": 142,
+     "pumpBatteryLevelPercent": 75,
+     "conduitBatteryLevel": 64,
+     "therapyAlgorithmState": {
+      "autoModeShieldState": "AUTO_BASAL"
+     },
+     "lastAlarm": null,
+     "markers": [
+      {
+       "type": "INSULIN",
+       "timestamp": "2026-12-12T20:37:00",
+       "displayTime": "2026-12-12T20:37:00",
+       "data": {
+        "dataValues": {
+         "insulinType": "UNKNOWN",
+         "activationType": "RECOMMENDED",
+         "programmedFastAmount": "2.0",
+         "deliveredFastAmount": "2.0",
+         "completed": true
+        },
+        "resourceValues": {}
+       },
+       "views": []
+      },
+      {
+       "type": "MEAL",
+       "timestamp": "2026-12-12T20:37:00",
+       "displayTime": "2026-12-12T20:37:00",
+       "data": {
+        "dataValues": {
+         "amount": 13.0
+        },
+        "resourceValues": {
+         "LS_Grams": [
+          "13"
+         ],
+         "LS_CarbsWithValue": [
+          "13"
+         ],
+         "LS_CarbsEnteredWithValue": [
+          "13.0"
+         ],
+         "LS_Meal": []
+        }
+       },
+       "views": []
+      },
+      {
+       "type": "AUTO_BASAL_DELIVERY",
+       "timestamp": "2026-12-12T21:07:00",
+       "displayTime": "2026-12-12T21:07:00",
+       "data": {
+        "dataValues": {
+         "bolusAmount": "0.075",
+         "maxAutoBasalRate": "0.7204"
+        },
+        "resourceValues": {}
+       },
+       "views": []
+      }
+     ]
+    }
+   },
+   "expect": {
+    "outcome": "ok",
+    "offset_s": -3600,
+    "zone_s": 0,
+    "blank": false,
+    "lastUpload": 1797106524,
+    "readings": [
+     [
+      1797102720,
+      100,
+      null
+     ],
+     [
+      1797103020,
+      103,
+      null
+     ],
+     [
+      1797103320,
+      106,
+      null
+     ],
+     [
+      1797103620,
+      109,
+      null
+     ],
+     [
+      1797103920,
+      112,
+      null
+     ],
+     [
+      1797104220,
+      115,
+      null
+     ],
+     [
+      1797104520,
+      118,
+      null
+     ],
+     [
+      1797104820,
+      121,
+      null
+     ],
+     [
+      1797105120,
+      124,
+      null
+     ],
+     [
+      1797105420,
+      127,
+      null
+     ],
+     [
+      1797105720,
+      130,
+      null
+     ],
+     [
+      1797106020,
+      133,
+      1.5
+     ]
+    ],
+    "treatments": [
+     {
+      "id": "8aa3296b-6ac0-5439-85ee-9125d9e91df7",
+      "t": 1797104220,
+      "kind": "carbs",
+      "grams": 13.0
+     },
+     {
+      "id": "c7507fe1-18e3-593c-8736-77c0ed295140",
+      "t": 1797104220,
+      "kind": "rapid",
+      "units": 2.0,
+      "programmed": null
+     }
+    ],
+    "covers": [
+     1797102720,
+     1797106824
+    ],
+    "sensor": {
+     "id": "carelink-1797972324",
+     "end": 1797972324,
+     "state": "active"
+    },
+    "sensorState": "active",
+    "pump": {
+     "t": 1797106524,
+     "iob": 1.25,
+     "iobT": 1797106099,
+     "shield": "AUTO_BASAL",
+     "banners": [],
+     "suspended": null,
+     "reservoir": 142,
+     "pumpBattery": 75,
+     "phoneBattery": 64
+    },
+    "doses": [
+     [
+      1797106020,
+      0.075,
+      false
+     ]
+    ],
+    "boluses": [
+     [
+      "0128b59843eefd2a869ac17ffcd1c77f",
+      1797104220,
+      "c7507fe1-18e3-593c-8736-77c0ed295140",
+      2.0,
+      2.0,
+      null,
+      "completed",
+      false
+     ]
+    ],
+    "suspends": [],
+    "maxBasal": 0.7204,
+    "pumpCovers": [
+     1797102720,
+     1797106824
+    ]
    }
   },
   {
