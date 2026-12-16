@@ -43,11 +43,14 @@ App Store notes), `contracts/` or `assets/` did (no Mac step reads `tools/`; `ap
 bundle, which the release gate builds and smokes), the `website` job (build + `website/scripts/check.mjs`) when
 `website/`, `docs/`, `assets/`, `contracts/` or `apps/` (but the VERSION files and CHANGELOGs) did (it publishes docs/,
 shows the Android pictures and checks every site URL the apps open); a CHANGELOG or a change file alone runs only the rules. The PoC has no build jobs: it is frozen. A commit
-that already has a green run (main fast-forwarded to next's commit, a tag) runs nothing again. `gate` is the only
+that already has a green run (main fast-forwarded to next's commit, a tag) runs nothing again, except the Android jobs
+on main when it moved over Android changes (they fill the caches every branch reads). `gate` is the only
 required check. Android is four jobs side by side: `android` (`./gradlew check -x lint`, with the [screenshot goldens](#screenshot-goldens-android)),
 `android-lint` (`lint`; the two together are exactly `check`), `android-release` (the shrunk release APK keeps the
-alert sounds) and `android-play`; each keeps Gradle's build cache between runs (`.github/actions/gradle`), so only the
-tasks a change touches run again. That's only right while every file a task reads is one of its declared inputs: a
+alert sounds) and `android-play`; each keeps what it downloaded and Gradle's build cache between runs
+(`.github/actions/gradle`: one set of downloads for the four, a build cache each), so a run downloads only new libraries and runs only the tasks a change
+touches. A branch reads its own caches and main's, never next's (GitHub's rule); the `caches` job
+(`tools/ci/caches.py`) removes superseded ones, so they stay inside the repository's 10 GB. Reusing a task is only right while every file a task reads is one of its declared inputs: a
 test that reads a file directly (not through the classpath or `Contracts`) gets it from its module's `src/`
 (QualityConventionPlugin) or declares it in its build file (app, monitor, designsystem). `gh workflow run checks.yml
 --ref next -f full=true` runs every job whatever changed. Every `uses:` is pinned to a

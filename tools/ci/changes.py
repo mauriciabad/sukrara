@@ -8,10 +8,11 @@ A push or a run started by hand is compared with the newest ancestor that alread
 (push or workflow_dispatch, any branch), not with the push's `before`: a docs-only commit on top of a failed or
 still-running one still runs what that one changed, and a run of every commit in a row isn't needed for the next to be
 trusted. A commit that already has a green run (main fast-forwarded to it, its tag) needs nothing again: same commit,
-same tree, same workflow. A pull request is compared with its base. No green ancestor among the last 300, or
+same tree, same workflow. One exception: main moved over Android changes still runs the Android jobs, because every
+branch reads main's caches (.github/actions/gradle) and only a run on main can save them. A pull request is compared with its base. No green ancestor among the last 300, or
 `full`: everything runs.
 
-    tools/ci/changes.py            reads GITHUB_EVENT_NAME, HEAD_SHA, PR_BASE, FULL, GITHUB_REPOSITORY, GITHUB_RUN_ID
+    tools/ci/changes.py            reads GITHUB_EVENT_NAME, GITHUB_REF, BEFORE, HEAD_SHA, PR_BASE, FULL, GITHUB_REPOSITORY, GITHUB_RUN_ID
 Tests: python3 tools/ci/test_changes.py (CI's rules job).
 """
 import json
@@ -38,7 +39,8 @@ import sys
 #   (tools/watchface: the tests draw their references, #254) and the CI setup it runs (tools/ci/garmin*,
 #   .github/actions/garmin).
 GROUPS = {
-    "android": (["apps/android/", "contracts/", "tools/", "assets/", "website/src/assets/android/"],
+    "android": (["apps/android/", "contracts/", "tools/", "assets/", "website/src/assets/android/",
+                 ".github/actions/gradle/"],
                 ["apps/android/fastlane/", "apps/android/CHANGELOG.md", "contracts/apps/apps.json"]),
     "mac": (["apps/macos/", "contracts/", "assets/"], ["apps/macos/AppStore/whats-new/", "apps/macos/VERSION",
                                                         "apps/macos/CHANGELOG.md", "contracts/apps/apps.json"]),
@@ -70,15 +72,17 @@ def green_base(ancestors, green):
     return next((sha for sha in ancestors if sha in green), None)
 
 
-def plan(event, head, green, ancestors, diff, pr_base="", full=False):
-    """{rules, android, mac, garmin: bool, base, range}. `diff(base)` lists the files changed from base to head."""
+def plan(event, head, green, ancestors, diff, pr_base="", full=False, main_before=""):
+    """{rules, android, mac, garmin: bool, base, range}. `diff(base)` lists the files changed from base to head.
+    `main_before`: where main was before this push to it."""
     everything = dict({name: True for name in GROUPS}, rules=True, base="", range="origin/main..%s" % head)
     if full:
         return everything
     if event == "pull_request":
         return dict(groups(diff(pr_base)), rules=True, base=pr_base, range="%s..%s" % (pr_base, head))
     if head in green:
-        return dict({name: False for name in GROUPS}, rules=False, base=head, range="")
+        android = bool(main_before) and groups(diff(main_before))["android"]
+        return dict({name: False for name in GROUPS}, android=android, rules=False, base=head, range="")
     base = green_base(ancestors, green)
     if base is None:
         return everything
@@ -109,7 +113,8 @@ def main():
         three = "..." if event == "pull_request" else ".."  # a PR: what it changes since it left its base
         return git("diff", "--name-only", "%s%s%s" % (base, three, head)).split("\n")
 
-    p = plan(event, head, green, ancestors, diff, pr_base, full)
+    before = env.get("BEFORE", "") if event == "push" and env.get("GITHUB_REF") == "refs/heads/main" else ""
+    p = plan(event, head, green, ancestors, diff, pr_base, full, before)
     print("base: %s (%s)" % (p["base"] or "none: everything runs", "already green" if p["base"] == head else event),
           file=sys.stderr)
     for k in ["rules"] + list(GROUPS) + ["base", "range"]:

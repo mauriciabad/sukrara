@@ -1,0 +1,64 @@
+# Sukrara — https://github.com/mauriciabad/sukrara
+# Copyright (C) 2026 Maurici Abad
+# SPDX-License-Identifier: GPL-3.0-or-later
+# What every Android job ends with (`if: success() || failure()`): keeps what .github/actions/gradle describes.
+# - Downloads: saved when this job downloaded something, also when its build failed, so nothing is asked for twice. A
+#   branch that needs no new library finds everything in main's set and saves none of its own.
+# - The build cache: only after a job that passed (a failed one didn't use every entry).
+# A pull request's run saves nothing (GitHub would let only that pull request read it).
+name: Keep Gradle's downloads and build cache
+description: Saves what this job downloaded (when something is new) and built
+runs:
+  using: composite
+  steps:
+    - name: What this job downloaded
+      id: deps
+      if: github.event_name != 'pull_request' && env.CI_GRADLE_CACHE != ''
+      shell: bash
+      run: |
+        cd ~
+        # The journal and the metadata change in every build; the files (their path has their checksum) don't
+        list="$(find .gradle/caches/modules-2/files-2.1 .gradle/wrapper/dists .m2/repository/org/robolectric \
+          -type f ! -name '*.lck' ! -name '*.ok' 2>/dev/null | LC_ALL=C sort || true)"
+        key="android-downloads-$(sha256sum <<<"$list" | cut -c1-16)"
+        echo "restored ${CI_GRADLE_DEPS:-nothing}, now $key ($(wc -l <<<"$list") files)"
+        [ -z "$list" ] || [ "$key" = "$CI_GRADLE_DEPS" ] || echo "key=$key" >> "$GITHUB_OUTPUT"
+    - name: Keep the downloads
+      if: steps.deps.outputs.key != ''
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/.gradle/caches/modules-2
+          ~/.gradle/wrapper/dists
+          ~/.m2/repository/org/robolectric
+          !~/.gradle/caches/modules-2/*.lock
+          !~/.gradle/caches/modules-2/gc.properties
+        key: ${{ steps.deps.outputs.key }}
+    # Gradle removes the entries nothing used since the job started. In a build of its own: during the job's, Gradle
+    # cleans up as soon as build-logic is built, before any module read its entries.
+    - name: Only the build cache entries this job used
+      if: github.event_name != 'pull_request' && env.CI_GRADLE_CACHE != '' && job.status == 'success'
+      shell: bash
+      run: |
+        dir="$(mktemp -d)"
+        cat > "$dir/init.gradle" <<EOF
+        beforeSettings { settings ->
+            settings.caches {
+                cleanup = Cleanup.ALWAYS
+                buildCache.removeUnusedEntriesOlderThan = ${CI_GRADLE_START}L
+            }
+        }
+        EOF
+        echo "rootProject.name = 'cleanup'" > "$dir/settings.gradle"
+        echo "tasks.register('noop')" > "$dir/build.gradle"
+        before="$(ls ~/.gradle/caches/build-cache-1 | wc -l)"
+        apps/android/gradlew -p "$dir" -I "$dir/init.gradle" --no-daemon --build-cache -q noop
+        echo "build cache: $before entries, $(ls ~/.gradle/caches/build-cache-1 | wc -l) used"
+    - name: Keep the build cache
+      if: github.event_name != 'pull_request' && env.CI_GRADLE_CACHE != '' && job.status == 'success'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/.gradle/caches/build-cache-1
+          ~/.gradle/caches/journal-1
+        key: android-build-${{ env.CI_GRADLE_CACHE }}-${{ github.sha }}

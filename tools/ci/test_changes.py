@@ -50,6 +50,7 @@ class Groups(unittest.TestCase):
         # the reference renderer: the face's tests and the site's playground draw with it
         self.assertEqual(changes.groups(["tools/watchface/aura.js"]), dict(none, android=True, website=True, garmin=True))
         self.assertEqual(changes.groups([".github/actions/garmin/action.yml"]), dict(none, garmin=True))
+        self.assertEqual(changes.groups([".github/actions/gradle/save/action.yml"]), dict(none, android=True))
         self.assertEqual(changes.groups(["VERSIONS.md", ""]), none)  # a file prefix matches only itself
 
 
@@ -77,6 +78,13 @@ class Plan(unittest.TestCase):
         p = changes.plan("push", "c3", {"c3"}, ["c2"], d)  # main fast-forwarded to next's green commit, or its tag
         self.assertEqual(seen, [])
         self.assertEqual([p[k] for k in ["rules", "android", "mac", "website"]], [False] * 4)
+
+    def test_main_moved_to_a_green_commit_runs_android_for_its_caches(self):
+        for files, android in [(DIFFS["android"], True), (DIFFS["docs"], False)]:
+            d, seen = self.diff(files)
+            p = changes.plan("push", "c3", {"c3"}, ["c2"], d, main_before="c0")
+            self.assertEqual(seen, ["c0"])
+            self.assertEqual([p[k] for k in ["rules", "android", "mac", "website"]], [False, android, False, False])
 
     def test_no_green_ancestor_or_full_runs_everything(self):
         d, _ = self.diff(DIFFS["docs"])
