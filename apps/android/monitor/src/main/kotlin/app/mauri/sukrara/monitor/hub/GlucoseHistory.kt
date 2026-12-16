@@ -12,6 +12,8 @@ import app.mauri.sukrara.graph.stats.toPoint
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
@@ -38,6 +40,11 @@ class GlucoseHistory(
     private val changes: Flow<Unit> = emptyFlow(),
     /** The same readings without their trends (the [older] days: only counted, never drawn). */
     private val raw: ReadingsRepository = readings,
+    /**
+     * The stored history can be read: false from a start before the first unlock after a restart until the unlock (#160).
+     * What was read before it opened is nothing, so it is read again the moment it opens.
+     */
+    private val open: StateFlow<Boolean> = MutableStateFlow(true),
 ) {
     /** One read of the stored days: the last [DAYS] before the live window, and the [older] days before them as points. */
     data class Stored(
@@ -54,12 +61,22 @@ class GlucoseHistory(
     val reads: Flow<Stored> =
         flow {
             var readAt: Instant? = null
-            merge(recent.map { false }, ticks().map { false }, changes.map { true }).collect { changed ->
+            var readOpen = false
+            var shown: Stored? = null
+            merge(recent.map { false }, ticks().map { false }, open.map { false }, changes.map { true }).collect { changed ->
                 val now = clock.now()
                 val last = readAt
-                if (changed || last == null || Duration.between(last, now) >= RELOAD || now.isBefore(last)) {
-                    readAt = now
-                    emit(read(now))
+                val opened = open.value
+                val due = last == null || Duration.between(last, now) >= RELOAD || now.isBefore(last)
+                if (changed || due || opened != readOpen) {
+                    readOpen = opened
+                    val month = range(readings, now - DAYS, now - SPLIT)
+                    val older = range(raw, now - KEEP - Duration.ofHours(1), now - DAYS)?.map { it.toPoint() }
+                    // a part that couldn't be read keeps what it showed, and the next live update tries again
+                    readAt = if (month != null && older != null) now else null
+                    val next = Stored(month ?: shown?.readings.orEmpty(), older ?: shown?.older.orEmpty())
+                    shown = next
+                    emit(next)
                 }
             }
         }.distinctUntilChanged()
@@ -81,17 +98,18 @@ class GlucoseHistory(
             }
         }
 
-    /** A failed read draws the live window only (the slots then lack the older days) until the next reload. */
-    private suspend fun read(now: Instant): Stored =
+    /** [from]..[to] of [repo]; null when it couldn't be read (a locked, busy or damaged database). */
+    private suspend fun range(
+        repo: ReadingsRepository,
+        from: Instant,
+        to: Instant,
+    ): List<Reading>? =
         try {
-            Stored(
-                readings.range(now - DAYS, now - SPLIT),
-                raw.range(now - KEEP - Duration.ofHours(1), now - DAYS).map { it.toPoint() },
-            )
+            repo.range(from, to)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            Stored(emptyList(), emptyList())
+            null
         }
 
     companion object {

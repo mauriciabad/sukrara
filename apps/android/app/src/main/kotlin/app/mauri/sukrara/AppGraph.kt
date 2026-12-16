@@ -574,6 +574,8 @@ class AppGraph(
                 },
             sourceChanges = sourceChanges,
             historyChanges = onceUnlocked { flow { emitAll(integrations.historyAdded) } },
+            // monitoring that began before the first unlock reads the stored days as soon as they open (#315)
+            historyOpen = unlocked,
             rawReadings = hubReadings,
             phonePumps = AapsFeed.pumps,
         )

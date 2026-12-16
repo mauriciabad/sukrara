@@ -6,6 +6,7 @@ package app.mauri.sukrara.monitor.hub
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.ReadingHistory
 import app.mauri.sukrara.core.model.SourceId
+import app.mauri.sukrara.core.model.storage.ReadingsRepository
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemoryReadingsRepository
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -16,6 +17,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.IOException
 import java.time.Duration
 import java.time.Instant
 
@@ -99,6 +101,67 @@ class GlucoseHistoryTest {
             testScheduler.runCurrent()
             assertEquals(2, seen.size)
             assertTrue(seen.last().isNotEmpty())
+            job.cancel()
+        }
+
+    /**
+     * Monitoring before the first unlock after a restart (#315): the history is locked then, so the first read finds
+     * nothing. It is read again as soon as it opens, not at the next hourly reload (home said the history was gone).
+     */
+    @Test fun readsTheStoredDaysAsSoonAsTheHistoryOpens() =
+        runTest {
+            val room = InMemoryReadingsRepository()
+            room.upsert(month(40))
+            val open = MutableStateFlow(false)
+            val locked =
+                object : ReadingsRepository by room {
+                    override suspend fun range(
+                        from: Instant,
+                        to: Instant,
+                    ) = if (open.value) room.range(from, to) else emptyList()
+                }
+            val history = GlucoseHistory(clock, locked, MutableStateFlow(listOf(reading(clock.now()))), open = open)
+            val seen = mutableListOf<GlucoseHistory.Stored>()
+            val job = backgroundScope.launch { history.reads.collect { seen += it } }
+            testScheduler.runCurrent()
+            assertTrue(seen.last().readings.isEmpty())
+            open.value = true
+            testScheduler.runCurrent()
+            assertEquals(2, seen.size)
+            assertTrue(seen.last().readings.isNotEmpty())
+            assertTrue(seen.last().older.isNotEmpty())
+            job.cancel()
+        }
+
+    /** A read that fails (a busy or damaged database) keeps the days already shown and is tried again at the next update. */
+    @Test fun aFailedReadKeepsTheDaysAndTriesAgain() =
+        runTest {
+            val room = InMemoryReadingsRepository()
+            room.upsert(month(40))
+            var fails = false
+            val store =
+                object : ReadingsRepository by room {
+                    override suspend fun range(
+                        from: Instant,
+                        to: Instant,
+                    ) = if (fails) throw IOException("disk") else room.range(from, to)
+                }
+            val live = MutableStateFlow(listOf(reading(clock.now())))
+            val changes = MutableSharedFlow<Unit>()
+            val history = GlucoseHistory(clock, store, live, changes)
+            val seen = mutableListOf<GlucoseHistory.Stored>()
+            val job = backgroundScope.launch { history.reads.collect { seen += it } }
+            testScheduler.runCurrent()
+            fails = true
+            changes.emit(Unit)
+            testScheduler.runCurrent()
+            assertTrue(seen.last().readings.isNotEmpty())
+            assertTrue(seen.last().older.isNotEmpty())
+            fails = false
+            room.upsert(listOf(reading(clock.now() - Duration.ofDays(2) + Duration.ofMinutes(1))))
+            live.value = listOf(reading(clock.now()), reading(clock.now() + Duration.ofMinutes(1)))
+            testScheduler.runCurrent()
+            assertEquals(2, seen.size)
             job.cancel()
         }
 }

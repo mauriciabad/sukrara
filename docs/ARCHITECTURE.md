@@ -117,7 +117,8 @@ the owner engine's sharing line and alert events, the follower engine) wait behi
 `FollowerSettingsBridge` reads the follower-only `follower.settingsFrom` (store `sharing`) only on a follower. At
 `ACTION_USER_UNLOCKED` (`App`) `DataModule.unlock()` merges the readings taken before it into the history and opens
 the rest (`AppGraph.unlocked`), `ready` loads it (root status bar, widgets, integrations, sharing…); the service, the
-hub, the source and the alert runtime are the same objects before and after. Notifications resolve the app's
+hub, the source and the alert runtime are the same objects before and after. The stored days before the live window
+(`GlucoseHistory`: home's scroll, the 7- to 90-day slots), read as none while locked, are read again at that moment (#315). Notifications resolve the app's
 activities with `AppActivities` (direct-boot-unaware matches included: a plain lookup before the unlock finds none).
 
 **Root status bar (`:monitor` `monitor/systemui/`).** In every build: `MonitorModule` builds `SystemUiRoot`

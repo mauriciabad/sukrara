@@ -156,6 +156,8 @@ restarted after the install): the emulators have no LSPosed. Synthetic data or c
   glucose notification is never promoted, before the first unlock and after it (`dumpsys notification --noredact`:
   no `PROMOTED_ONGOING` on id 1; logcat may say `notification inputs failed: LockedStorageException` until the unlock);
   with *Chip* it is.
+- [ ] After a restart, the history (#315; emulator with a PIN, `SYNTHETIC --ei history 60` then `SYNTHETIC`, `adb reboot`):
+  right after the unlock home has its 7-day slots and scrolls back past yesterday, as before the restart.
 - [ ] One notification (docs/36; Android 16 and 17 emulators, `SYNTHETIC --ei cycle 170` then `--ei cycle 116`, chip and
       graph, light and dark): exactly one Sukrara notification while a low rings (`dumpsys notification --noredact`: id 1
       on `alert.low` without `ONLY_ALERT_ONCE`, `category=alarm`, `PROMOTED_ONGOING` with the chip; 10 s later on

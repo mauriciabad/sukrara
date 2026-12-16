@@ -37,8 +37,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
@@ -77,6 +79,8 @@ class MonitorModule(
     val sourceChanges: Flow<Unit> = emptyFlow(),
     /** Import history added readings: the stored days are read again at once (not at the next hourly reload). */
     historyChanges: Flow<Unit> = emptyFlow(),
+    /** The stored history can be read: false from a start before the first unlock until the unlock ([GlucoseHistory]). */
+    historyOpen: StateFlow<Boolean> = MutableStateFlow(true),
     /** [readings] without their trends: the stored days older than home's 31, only counted (metrics, the report). */
     rawReadings: ReadingsRepository = readings,
     /**
@@ -94,7 +98,7 @@ class MonitorModule(
     val pumpHubImpl = PumpHubImpl(scope, dispatchers, clock, log = { android.util.Log.w("Sukrara.pump", it) })
     val pumpHub: PumpHub get() = pumpHubImpl
 
-    private val glucoseHistory = GlucoseHistory(clock, readings, hubImpl.state.map { it.recent }, historyChanges, rawReadings)
+    private val glucoseHistory = GlucoseHistory(clock, readings, hubImpl.state.map { it.recent }, historyChanges, rawReadings, historyOpen)
 
     /** One read of the stored days, shared by [storedHistory] and [olderHistory]. */
     private val storedReads = glucoseHistory.reads.shareIn(scope, SharingStarted.WhileSubscribed(HISTORY_STOP_MS), replay = 1)

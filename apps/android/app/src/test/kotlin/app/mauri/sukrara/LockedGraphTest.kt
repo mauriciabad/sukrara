@@ -26,6 +26,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -42,6 +44,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.io.File
+import java.time.Duration
 import java.time.Instant
 import java.util.Collections
 
@@ -176,6 +179,30 @@ class LockedGraphTest {
                     .range(Instant.EPOCH, Instant.now().plusSeconds(60))
                     .byUnlock(),
             )
+            assertEquals(emptyList<Throwable>(), crashes.toList())
+        }
+
+    /**
+     * The service follows the stored days from before the unlock (the notification's and home's 7-day slots, the
+     * scroll): after it they are there at once (#315: home said the history was gone until the next hourly read).
+     */
+    @Test
+    fun `the stored days come back at the unlock`() =
+        runBlocking {
+            wearerWithLowNow()
+            val graph = host.graph
+            graph.monitorReady.start()
+            assertTrue(graph.monitorsLocked.await())
+            val shown = MutableStateFlow<List<Reading>?>(null)
+            running.launch { graph.monitor.storedHistory.collect { shown.value = it } }
+            assertEquals("locked: none", emptyList<Reading>(), withTimeout(15_000) { shown.filterNotNull().first() })
+
+            users.setUserUnlocked(true)
+            val now = Instant.now()
+            val days = (2L..20L).map { Reading(now.minus(Duration.ofDays(it)), 120, null, SyntheticSource.ID) }
+            graph.data.readings.upsert(days)
+            graph.onUnlocked()
+            withTimeout(5_000) { shown.first { it?.size == days.size } }
             assertEquals(emptyList<Throwable>(), crashes.toList())
         }
 
