@@ -1091,7 +1091,6 @@
     <string name="st_sensor_untested">Sin probar</string>
     <string name="st_sensor_choose">Elegir sensor</string>
     <string name="st_sensor_choose_summary">Para ver su dibujo y cuánto dura</string>
-    <string name="st_sensor_choose_search">Buscar</string>
     <string name="st_sensor_choose_nothing">Ningún sensor con ese nombre</string>
     <string name="st_sensor_choose_ended">Ya no se fabrica</string>
     <string name="st_sensor_choose_other">Otro sensor</string>
@@ -1281,7 +1280,7 @@
     <string name="st_set_empty">Aún no hay equipos</string>
     <string name="st_set_empty_why">Sukrara cuenta los días de los que usas y te recuerda cambiarlos.</string>
     <string name="st_set_add">Añadir equipo</string>
-    <string name="st_set_search">Buscar por nombre o marca</string>
+    <string name="st_search_name_brand">Buscar por nombre o marca</string>
     <string name="st_set_search_none">Ningún equipo coincide con “%1$s”</string>
     <string name="st_set_ended">ya no se vende</string>
     <string name="st_set_added">Añadido</string>

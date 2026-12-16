@@ -3,27 +3,24 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.feature.settings.sensor
 
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.mauri.sukrara.core.model.CatalogSensor
 import app.mauri.sukrara.core.model.SensorCatalog
 import app.mauri.sukrara.core.model.SensorLook
 import app.mauri.sukrara.core.model.SensorSale
+import app.mauri.sukrara.designsystem.field.ListSearchBar
 import app.mauri.sukrara.designsystem.looks.drawable
 import app.mauri.sukrara.designsystem.rows.FooterText
 import app.mauri.sukrara.designsystem.rows.LookRow
@@ -31,7 +28,6 @@ import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import app.mauri.sukrara.feature.settings.R
 import app.mauri.sukrara.feature.settings.SettingsPage
 import java.text.Normalizer
-import app.mauri.sukrara.core.designsystem.R as DsR
 
 /** Settings › Sensor › Choose sensor, with the Sensor page's ViewModel. A tap keeps the choice and goes back. */
 @Composable
@@ -53,8 +49,8 @@ fun ChooseSensorScreen(
 
 /**
  * The sensors a person reading through [source] can wear, by brand, each with its drawing and how long it lasts; *Another
- * sensor* leaves it unsaid. A search on top, which also finds the ones no longer made (people still wear their last
- * boxes); none where the source has only a few.
+ * sensor* leaves it unsaid. The app's list search on top ([ListSearchBar], as *Add infusion set*), which also finds the
+ * ones no longer made (people still wear their last boxes); none where the source has only a few.
  */
 @Composable
 fun ChooseSensorContent(
@@ -62,26 +58,52 @@ fun ChooseSensorContent(
     picked: String?,
     onChoose: (String?) -> Unit,
     onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    /** Already searching it (the gallery's pictures). */
+    initialQuery: String? = null,
 ) {
-    var query by rememberSaveable { mutableStateOf("") }
     val all = SensorCatalog.choices(source)
-    val shown = SensorSearch.find(all, query)
-    SettingsPage(stringResource(R.string.st_sensor_choose), onBack) {
-        if (all.size > FEW || all.any { it.sale == SensorSale.Ended }) SearchField(query) { query = it }
-        for ((brand, name) in SensorCatalog.BRANDS) {
-            SettingsGroup(title = name) {
-                for (s in shown.filter { it.brand == brand }) SensorOption(s, s.id == picked) { onChoose(s.id) }
+    SettingsPage(stringResource(R.string.st_sensor_choose), onBack, modifier) {
+        if (all.size > FEW || all.any { it.sale == SensorSale.Ended }) {
+            ListSearchBar(
+                stringResource(R.string.st_search_name_brand),
+                Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                initialQuery = initialQuery,
+            ) { query, close ->
+                Sensors(all, query, picked) {
+                    close()
+                    onChoose(it)
+                }
             }
         }
-        if (shown.isEmpty()) FooterText(stringResource(R.string.st_sensor_choose_nothing))
-        SettingsGroup {
-            LookRow(
-                SensorLook.Other.drawable,
-                stringResource(R.string.st_sensor_choose_other),
-                { onChoose(null) },
-                summary = stringResource(R.string.st_sensor_choose_other_summary),
-            )
+        Sensors(all, "", picked, onChoose)
+    }
+}
+
+/** What [query] finds in [all] ("" = what is sold), by brand, then *Another sensor*. */
+@Composable
+private fun Sensors(
+    all: List<CatalogSensor>,
+    query: String,
+    picked: String?,
+    onChoose: (String?) -> Unit,
+) = Column {
+    val shown = remember(all, query) { SensorSearch.find(all, query) }
+    if (shown.isEmpty()) {
+        FooterText(stringResource(R.string.st_sensor_choose_nothing), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+    }
+    for ((brand, name) in SensorCatalog.BRANDS) {
+        SettingsGroup(title = name) {
+            for (s in shown.filter { it.brand == brand }) SensorOption(s, s.id == picked) { onChoose(s.id) }
         }
+    }
+    SettingsGroup {
+        LookRow(
+            SensorLook.Other.drawable,
+            stringResource(R.string.st_sensor_choose_other),
+            { onChoose(null) },
+            summary = stringResource(R.string.st_sensor_choose_other_summary),
+        )
     }
 }
 
@@ -101,29 +123,6 @@ private fun SensorOption(
         inUse = inUse,
     )
 }
-
-@Composable
-private fun SearchField(
-    query: String,
-    onChange: (String) -> Unit,
-) = OutlinedTextField(
-    query,
-    onChange,
-    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-    label = { Text(stringResource(R.string.st_sensor_choose_search)) },
-    leadingIcon = { Icon(painterResource(DsR.drawable.ds_ic_search), contentDescription = null) },
-    trailingIcon =
-        if (query.isEmpty()) {
-            null
-        } else {
-            {
-                IconButton({ onChange("") }) {
-                    Icon(painterResource(DsR.drawable.ds_ic_close), stringResource(R.string.st_search_clear))
-                }
-            }
-        },
-    singleLine = true,
-)
 
 /** The list without a search holds what is sold; every word typed must be in the name or the brand, accents aside. */
 internal object SensorSearch {

@@ -48,7 +48,8 @@ import kotlinx.coroutines.launch
  * Settings' first page. On the page it is the round bar that says what it looks in ([placeholder]); a tap takes it to the
  * top with the keyboard, and the list goes on under it, [list] for what is typed ("" = the whole list, so nothing
  * disappears at the tap). The arrow or Back puts it back, emptied; × empties it. The library's bar only types while it
- * is open (closed, it holds the keyboard off), so the list is drawn in there, scrolled by this.
+ * is open (closed, it holds the keyboard off), so the list is drawn in there, scrolled by this. [list]'s `close` puts the
+ * search back where a tap ends the page (a choice), so it doesn't stay over the next one.
  *
  * [snackbar]: the page's, shown here too while the search covers it (*Undo*).
  */
@@ -59,10 +60,11 @@ fun ListSearchBar(
     snackbar: SnackbarHostState? = null,
     /** Open already, searching it (the gallery's pictures). */
     initialQuery: String? = null,
-    list: @Composable ColumnScope.(query: String) -> Unit,
+    list: @Composable ColumnScope.(query: String, close: () -> Unit) -> Unit,
 ) {
     val state = rememberContainedSearchBarState(if (initialQuery != null) SearchBarValue.Expanded else SearchBarValue.Collapsed)
     val text = rememberTextFieldState(initialQuery.orEmpty())
+    val scope = rememberCoroutineScope()
     val open = state.currentValue == SearchBarValue.Expanded || state.targetValue == SearchBarValue.Expanded
     // the contained look: open, the bar keeps its round box on the page's own ground
     val colors = SearchBarDefaults.containedColors(state)
@@ -78,7 +80,7 @@ fun ListSearchBar(
                     .verticalScroll(rememberScrollState())
                     .padding(vertical = 8.dp)
                     .navigationBarsPadding(),
-                content = { list(text.text.toString().trim()) },
+                content = { list(text.text.toString().trim()) { scope.launch { state.animateToCollapsed() } } },
             )
             snackbar?.let { SnackbarHost(it, Modifier.align(Alignment.BottomCenter).navigationBarsPadding()) }
         }

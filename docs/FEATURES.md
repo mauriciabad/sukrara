@@ -2820,8 +2820,8 @@ in words) and TalkBack skips it: the name is beside it.
   says a Libre 3; else what you said. Juggluco, a Nightscout site, MiniMed and LibreLinkUp's other sensors don't say:
   the plain drawing and *Your sensor*, never a guess (`SensorSettingsBridge`).
 - **Choose sensor** (a row on Settings › Sensor, only for those): the sensors by brand with their drawings and how long
-  they last, the one chosen marked *In use*; only their maker's with MiniMed and LibreLinkUp. A search reads names and
-  brands and also finds the ones *No longer made*; ones not on sale yet are never offered. A tap keeps it, goes back and
+  they last, the one chosen marked *In use*; only their maker's with MiniMed and LibreLinkUp. The app's list
+  search (`ListSearchBar`, as *Add infusion set*) reads names and brands and also finds the ones *No longer made*; ones not on sale yet are never offered. A tap keeps it, goes back and
   sets *Lasts* to its days (*Lasts* can still be changed). Kept per source in the source file (schema
   `source.sensorLook`, store `state`), across sensors; forgotten with a change of whose glucose.
 - **Mac**: the drawings (`SensorLook.image`) and the list (`SensorCatalog`) are there; its pages don't show them yet.

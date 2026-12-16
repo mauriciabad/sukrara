@@ -8,13 +8,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -227,12 +231,18 @@ class SensorSettingsTest {
             SukraraTheme(
                 dark = false,
                 dynamic = false,
-            ) { ChooseSensorContent("nightscout", "stelo", { chosen += it }) {} }
+            ) { ChooseSensorContent("nightscout", "stelo", { chosen += it }, {}) }
         }
         compose.onNodeWithText("Dexcom G6").assertDoesNotExist()
-        compose.onNode(hasSetTextAction()).performTextInput("dexcom g6")
+        // the same search as *Add infusion set*: it opens over the page with the whole list, and a choice puts it back
+        compose.onNodeWithTag("list-search").performClick()
+        compose.waitForIdle()
+        compose.onNode(hasText("Dexcom G7") and hasAnyAncestor(isDialog())).assertExists()
+        compose.onNode(hasSetTextAction() and hasAnyAncestor(isDialog())).performTextInput("dexcom g6")
         compose.onNode(hasStateDescription("No longer made")).assertExists()
-        compose.onNodeWithText("Dexcom G6").performClick()
+        compose.onNode(hasText("Dexcom G6") and hasClickAction()).performClick()
+        compose.waitForIdle()
+        compose.onNode(isDialog()).assertDoesNotExist()
         compose.onNodeWithText("Another sensor").performScrollTo().performClick()
         assertEquals(listOf("dexcom-g6", null), chosen)
     }

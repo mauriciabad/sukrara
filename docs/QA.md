@@ -569,7 +569,8 @@ over nothing:
 - [ ] Drawings (#315): *Which sensor?* shows each family's own; Settings › Sensor's top the one Sukrara reads, with the
       time left, the name, the end and *Pair new sensor*. With a Nightscout site (or Juggluco, MiniMed) it is the plain
       one, *Your sensor*; *Choose sensor* › Dexcom G7 shows its drawing and name and *Lasts* says 10 days; *Another
-      sensor* goes back to the plain one. Light and dark: the white discs stand out from the row. *Hold your phone to
+      sensor* goes back to the plain one. Its search opens over the page in its round box (as Settings' own and *Add infusion
+      set*'s), and a choice there puts it back. The same drawing on the start's sheet, Sensor end and *Sensor ready*. Light and dark: the white discs stand out from the row. *Hold your phone to
       the sensor*: the disc's round window is near its edge, as a Libre 3's.
 - [ ] Settings → Glucose source (one page): header with the sensor (family, red *Untested* tag when unverified, serial,
       dates, status) and *Pair new sensor*; *Read glucose from*: *This phone* (named family) / *Juggluco* (from

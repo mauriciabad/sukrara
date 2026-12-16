@@ -1097,7 +1097,6 @@
     <string name="st_sensor_untested">Untested</string>
     <string name="st_sensor_choose">Choose sensor</string>
     <string name="st_sensor_choose_summary">To see its picture and how long it lasts</string>
-    <string name="st_sensor_choose_search">Search</string>
     <string name="st_sensor_choose_nothing">No sensor with that name</string>
     <string name="st_sensor_choose_ended">No longer made</string>
     <string name="st_sensor_choose_other">Another sensor</string>
@@ -1294,7 +1293,7 @@
     <string name="st_set_empty">No infusion sets yet</string>
     <string name="st_set_empty_why">Sukrara counts the days of the ones you use and reminds you to change them.</string>
     <string name="st_set_add">Add infusion set</string>
-    <string name="st_set_search">Search by name or brand</string>
+    <string name="st_search_name_brand">Search by name or brand</string>
     <string name="st_set_search_none">No set matches “%1$s”</string>
     <string name="st_set_ended">no longer sold</string>
     <string name="st_set_added">Added</string>

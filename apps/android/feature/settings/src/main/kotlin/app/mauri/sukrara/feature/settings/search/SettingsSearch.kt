@@ -25,6 +25,7 @@ import androidx.compose.material3.SearchBarState
 import androidx.compose.material3.SearchBarValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextFieldColors
 import androidx.compose.material3.rememberContainedSearchBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -230,11 +231,17 @@ fun SettingsSearchBar(
         }
     }
 
-    val input: @Composable () -> Unit = { SearchInput(text, state, expanded, onSearch = { q -> if (q.isNotBlank()) recent.remember(q) }) }
-    SearchBar(state, input, modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp))
+    // the contained look (as [app.mauri.sukrara.designsystem.field.ListSearchBar]): open, the bar keeps its round box
+    val colors = SearchBarDefaults.containedColors(state)
+    val input: @Composable () -> Unit = {
+        SearchInput(text, state, expanded, colors.inputFieldColors, onSearch = { q ->
+            if (q.isNotBlank()) recent.remember(q)
+        })
+    }
+    SearchBar(state, input, modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), colors = colors)
     // like stock Settings' search, every search starts empty
     LaunchedEffect(expanded) { if (!expanded) text.clearText() }
-    ExpandedFullScreenContainedSearchBar(state, input) {
+    ExpandedFullScreenContainedSearchBar(state, input, colors = colors) {
         val query = text.text.toString()
         val results = remember(query, items) { SettingsSearch.match(query, items) }
         Column(
@@ -275,6 +282,7 @@ private fun SearchInput(
     text: TextFieldState,
     state: SearchBarState,
     expanded: Boolean,
+    colors: TextFieldColors,
     onSearch: (String) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -304,6 +312,7 @@ private fun SearchInput(
             } else {
                 null
             },
+        colors = colors,
     )
 }
 

@@ -48,11 +48,11 @@ fun AddSetContent(
     RemovedSnackbar(removed, snackbar, actions.undoRemove, actions.removedGone)
     SettingsPage(stringResource(R.string.st_set_add), onBack, modifier, snackbar = snackbar) {
         ListSearchBar(
-            stringResource(R.string.st_set_search),
+            stringResource(R.string.st_search_name_brand),
             Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             snackbar = snackbar,
             initialQuery = initialQuery,
-        ) { query -> Found(query, ui, actions) }
+        ) { query, _ -> Found(query, ui, actions) }
         SetChoices(ui.model, ui.mine, actions)
     }
 }

@@ -669,7 +669,7 @@ class SettingsGallery {
                     SensorSettingsActions(),
                 ) {}
             },
-            "sensor-choose" to { ChooseSensorContent("nightscout", "dexcom-one-plus", {}) {} },
+            "sensor-choose" to { ChooseSensorContent("nightscout", "dexcom-one-plus", {}, {}) },
             "sensor-none" to {
                 SensorSettingsContent(
                     SensorSettingsState(SourceChoice.Libre3Direct, SensorState.None, null, null),
