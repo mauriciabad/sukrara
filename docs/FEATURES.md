@@ -2158,7 +2158,8 @@ also draw it from the synthetic pump (docs/DEVELOPMENT.md "The synthetic pump").
   and a second line shows only during something special: a bolus ("Bolus 4.0 of 6.5u") and the state with its clock
   time ("Paused until 22:10", "Pump stopped since 21:51", "Temp Target 150 until 23:00"). **The chip, the root status
   bar text and the Mac menu bar** show glucose alone; *Active insulin beside the glucose* (`pump.iobBeside`, each
-  device's own) adds it: the chip "124 2.4u" (only while the pump data is fresh: the chip can't strike), the System UI
+  device's own) adds it: the chip "124 2.4u" (only while the pump data is fresh: the chip can't strike; and only where both fit, else
+  the glucose alone), the System UI
   module's text after the value and its arrow in the clock's colour (struck while old, gone once lost; TalkBack adds
   "Active insulin 2.4 units"; the system-icon placement doesn't show it), the Mac's status item after the value, its
   arrow and its sparkline in the bar's ink (struck while old, gone once lost; VoiceOver adds the same sentence); the
@@ -3964,7 +3965,13 @@ Android (`:monitor`, `LiveNotification` = registered surface `notification-text`
   colorized, no custom view; chip = the arrow icon (the renderer's) + `setShortCriticalText("138")`: no text arrow beside the icon, so the chip
   never shows two arrows that disagree (text-only places use THE text arrow `TrendAngle.symbol`, the same band as the icon). From 5 min the chip shows the
   reading's time instead of a number (the chip can't strike text through, and a bare old number reads as current);
-  from 20 min the chip is the icon only. **Fallback** when Live Updates are off for Sukrara (system setting) or the
+  from 20 min the chip is the icon only.
+  **The glucose always fits** (#315, `ChipRoom`, `ChipRoomTest`): Android doesn't cut a chip's text, it leaves out one wider
+  than 74 dp, or than the room beside the clock, and only the arrow stayed. So the text is measured first as Android
+  measures it, with room to spare, at the phone's text size, display size and font, and again when one of them changes.
+  What gives way: active insulin (*124 2.4u* → *124*); an old reading's day, then its AM / PM (*Wed 11:58 PM* →
+  *11:58 PM* → *11:58*). With no room for the number either (a large display size with large text), the icon is the
+  number with its arrow, struck through while old, and the chip has no text. **Fallback** when Live Updates are off for Sukrara (system setting) or the
   person demoted it: the same notification unpromoted (title, text, arrow icon in the shade; no chip).
   **Beside other Live Updates** (#281): Sukrara never takes its chip away for another app's. Android shows at most
   two chips, a screen recording, share or cast, then a call ahead of notifications (System UI

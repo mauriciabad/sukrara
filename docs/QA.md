@@ -152,6 +152,10 @@ restarted after the install): the emulators have no LSPosed. Synthetic data or c
 - [ ] A sensor past its end that keeps sending (#3; emulator, synthetic sensor ended a few minutes ago): the value with
   *Sensor ended · Replace sensor* under it; once the readings stop, *Sensor ended* with *Replace sensor*.
 - [ ] Live Update chip / status bar value if the change touched them (phone).
+- [ ] The glucose stays in the chip (#315; Android 17 emulator, *Chip* and *Active insulin beside the glucose* on, `SYNTHETIC
+  --ei level 124` and an `AAPS` with 12.5 units of active insulin, home screen): with `settings put system font_scale` 1.0, 1.15, 1.3, 1.5
+  and 2.0 the chip says *124 12.5u* at 1.0 and *124* from then on, within seconds of the change, without a new reading;
+  with `wm density 540` too at 2.0 the icon is the number with its arrow. Never the arrow alone.
 - [ ] After a restart (#280; emulator with a PIN, `adb reboot`): with *Status bar text* (or *Notification icon*) the
   glucose notification is never promoted, before the first unlock and after it (`dumpsys notification --noredact`:
   no `PROMOTED_ONGOING` on id 1; logcat may say `notification inputs failed: LockedStorageException` until the unlock);

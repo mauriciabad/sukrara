@@ -177,7 +177,7 @@ class MonitorModule(
     /**
      * Post the glucose notification again even if unchanged: the screen came on (its card isn't drawn while it's off),
      * the phone was unlocked or blur turned on or off (its ground follows System UI's, [ShadeColor][app.mauri.sukrara.monitor.notify.ShadeColor]),
-     * or the person swiped it away.
+     * the text or display size changed (what fits in its chip), or the person swiped it away.
      */
     val repostTicks: SharedFlow<Unit> = screenOn
 
@@ -268,6 +268,12 @@ class MonitorModule(
     fun onThemeChanged() {
         ticks.tryEmit(Unit)
     }
+
+    /**
+     * The text size, the display size, the font or the screen may have changed: the glucose notification is posted again,
+     * because what fits in its chip changed too ([ChipRoom][app.mauri.sukrara.monitor.notify.ChipRoom]).
+     */
+    fun onDisplayChanged() = repost()
 
     /** Settings' 12/24-hour or the time zone changed: the widgets redraw their times at once (the notification too). */
     internal fun onClockChanged() {

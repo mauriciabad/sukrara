@@ -332,7 +332,7 @@ No pill for holding, a mode, a pause with time left, old data or a bolus: the sh
   `--` / "No pump data". Colours from Android's semantic styles (danger red for a stop, info blue for sport).
 - **A state of an hour or more:** the `1:12:03` chronometer, driven by Android's own timer (no app-side ticking).
 - **The chip, the status bar and the Mac's menu bar:** glucose alone by default; a setting adds active insulin
-  ("124 2.4u").
+  ("124 2.4u"; in the chip only where both fit, `ChipRoom`).
 - **Android 16 (no metrics card):** active insulin beside the glucose with a clean separator ("124 → · 2.4u"); a
   second line only during something special (a pause, a stop, a mode, a bolus); no time in range, no rate.
 - **TalkBack** reads the metrics' words as written (MetricStyle strips spans): labels are phrases, every label in

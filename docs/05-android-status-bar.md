@@ -42,12 +42,28 @@ What the device's own SystemUI code (decompiled) and the screen say:
 - **Eligibility**: ongoing, has a title, style ∈ {none, BigText, Call, Progress, *MetricStyle*}, no custom views,
   **not colorized**, channel importance > MIN, and the user hasn't revoked "Live Updates" for the app.
 - **Chip content**: the notification's **small icon** (so approach 2's bitmap shows up in the chip) + the short text.
-  Max text width ~74 dp; 4–5 characters fit. **No colour**: the API to style the chip exists but is flag-disabled on
+  **A text too wide isn't cut, it isn't drawn at all**: only the icon stays (see below). **No colour**: the API to style the chip exists but is flag-disabled on
   this build.
 - **Hidden while our app is on screen** (SystemUI hides an app's chip when the app is visible).
 - **Not on the lock screen** status bar (the lock screen shows promoted notifications as a card instead).
 - **No battery/process benefit** from being promoted — the foreground service is what keeps the app alive.
 - Updating every minute is far below the rate limit (5 updates/s).
+
+**How wide the text may be** (#315; corrected 2026-12-16: this report said "~74 dp; 4–5 characters fit"). Read in
+Android 16's and 17's [`ChipContent.kt`](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/android17-release/packages/SystemUI/src/com/android/systemui/statusbar/chips/ui/compose/ChipContent.kt)
+(`hideTextIfDoesNotFit`) and seen on the Android 17.0 emulator (Roboto) with every text at 100, 115, 130, 150 and 200 %
+text size:
+- The text is 14 sp (`labelLargeEmphasized`; semi-bold on 17) and is drawn only up to **74 dp**
+  (`ongoing_activity_chip_max_text_width`; 98 dp on a tablet) **and** up to what the clock leaves of the bar's start side
+  (`chipsMaxWidth` in `StatusBarRoot.kt`), which a large display size, large text or a camera makes the smaller of the two.
+- On a 411 dp wide screen *124 12.5u* (63 dp at 100 %) goes from 115 %, *124 2.4u* (55 dp) from 150 %; *Wed 11:58 PM* never
+  shows. On a 320 dp one (the largest display size) *22.2* goes at 150 % and even *124* at 200 %.
+- The largest display size, 200 % text and a camera in the corner leave no room for the chip itself, not even its icon.
+
+So Sukrara measures before it posts (`ChipRoom`) and sends a shorter text when the whole one wouldn't fit.
+When not even the number fits, it goes in the icon, inside its middle 65 %: System UI enlarges the icon with the text
+size in a box that stays 22 dp, and the edges are cut. Estimated, not seen: a phone with a camera in the middle of the bar
+(a Pixel), Android 16's chip, Google Sans Flex.
 
 **Priority vs. other chips** (e.g. Google Maps navigation). There is no API for it: chips are sorted newest first,
 one per app, max 3 — and **as soon as 2 or more chips show, all of them become icon-only**, so the number would be

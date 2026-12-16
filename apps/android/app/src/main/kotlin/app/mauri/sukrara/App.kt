@@ -159,7 +159,8 @@ class App :
     /**
      * A language change renames the notification channels, redraws the glucose notification and home's setup step at
      * once; a switch between the light and dark theme redraws the widgets and the notification's card (pictures in one
-     * palette) without waiting for the next reading.
+     * palette) without waiting for the next reading; any other change (text size, display size, font, bold text) posts
+     * the glucose notification again: its chip says only what fits.
      */
     override fun onConfigurationChanged(newConfig: ResConfiguration) {
         super.onConfigurationChanged(newConfig)
@@ -167,11 +168,15 @@ class App :
         val theme = newConfig.isNight != night
         locales = newConfig.locales
         night = newConfig.isNight
-        if (!(language || theme) || !graphOnce.isInitialized()) return
+        if (!graphOnce.isInitialized()) return
         if (language) graph.locales.value = newConfig.locales
         graph.scope.launch {
             graph.ready.await()
-            if (language) graph.monitor.onLocaleChanged() else graph.monitor.onThemeChanged()
+            when {
+                language -> graph.monitor.onLocaleChanged()
+                theme -> graph.monitor.onThemeChanged()
+            }
+            graph.monitor.onDisplayChanged()
         }
     }
 

@@ -31,6 +31,7 @@ import app.mauri.sukrara.core.model.Survived
 import app.mauri.sukrara.designsystem.alerts.AlertWords
 import app.mauri.sukrara.graph.CardSurface
 import app.mauri.sukrara.graph.CardWords
+import app.mauri.sukrara.graph.ClockText
 import app.mauri.sukrara.graph.Freshness
 import app.mauri.sukrara.graph.GlucoseCard
 import app.mauri.sukrara.graph.GlucoseLook
@@ -53,6 +54,7 @@ import app.mauri.sukrara.monitor.alerts.GlucoseAlertSink
 import app.mauri.sukrara.monitor.notify.AppActivities
 import app.mauri.sukrara.monitor.notify.CardFrame
 import app.mauri.sukrara.monitor.notify.Channels
+import app.mauri.sukrara.monitor.notify.ChipRoom
 import app.mauri.sukrara.monitor.notify.GlucoseAlert
 import app.mauri.sukrara.monitor.notify.LiveNotificationContent
 import app.mauri.sukrara.monitor.notify.LiveNotificationContent.Icon
@@ -534,16 +536,38 @@ class LiveNotification(
         row: LiveRow?,
         alert: GlucoseAlert?,
     ): Boolean {
-        val chip = content.chip ?: return false
+        if (content.chip == null) return false
         if (Build.VERSION.SDK_INT_FULL < Build.VERSION_CODES_FULL.BAKLAVA_1) return false
+        val chip = chipText(content, now)
         // promoted ongoing is missing on some 36 images (NoSuchMethodError): then it stays a plain notification
-        runCatching { b.setRequestPromotedOngoing(true).setShortCriticalText(resolve(chip, now)) }.onFailure { return false }
+        runCatching { b.setRequestPromotedOngoing(true).setShortCriticalText(chip.orEmpty()) }.onFailure { return false }
         val look = content.look ?: return true
+        // no room for the number beside the arrow: the icon is the number with the arrow, so the glucose still shows
+        if (chip == null) {
+            b.setSmallIcon(
+                android.graphics.drawable.Icon
+                    .createWithBitmap(ChipRoom.icon(look, content.arrows)),
+            )
+        }
         if (Build.VERSION.SDK_INT >= METRIC_STYLE_SDK && row != null) {
             runCatching { b.setStyle(metricStyle(content, look, now, row, alert)) }
                 .onFailure { Log.w(TAG, "metric style: ${it.javaClass.simpleName}") }
         }
         return true
+    }
+
+    /**
+     * The chip's text as it fits ([ChipRoom]: one too wide isn't drawn at all): the glucose alone when active insulin
+     * doesn't fit beside it, a late reading's time without its day, then without AM / PM. Null: not even that fits.
+     */
+    internal fun chipText(
+        content: LiveNotificationContent,
+        now: Instant,
+    ): String? {
+        val full = resolve(content.chip ?: return null, now)
+        val at = content.readingAt?.takeIf { content.strike }?.let { ClockText.time(it.epochSecond) }
+        val shorter = if (at != null) listOf(at, CLOCK_DIGITS.find(at)?.value) else listOf(content.look?.text)
+        return ChipRoom.fit(context, (listOf(full) + shorter.filterNotNull()).distinct())
     }
 
     /** Android 17's Live Update shows [content] as MetricStyle: a value in a promoted Live Update. */
@@ -1063,6 +1087,9 @@ class LiveNotification(
          * same 10 s as the alert's value guard ([app.mauri.sukrara.monitor.alerts.AlertLiveValue.AFTER_RING_S]).
          */
         const val RING_WINDOW_MS = 10_000L
+
+        /** A clock time without its AM / PM ("9:08 p. m." → "9:08"): the reading is minutes old, so it still says when. */
+        private val CLOCK_DIGITS = Regex("\\d+\\D{1,3}\\d+")
 
         /** Android shows at most three actions. */
         private const val MAX_ACTIONS = 3
