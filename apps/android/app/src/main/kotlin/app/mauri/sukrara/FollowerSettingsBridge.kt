@@ -17,6 +17,7 @@ import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.feature.settings.follower.SettingsFromPort
 import app.mauri.sukrara.feature.settings.follower.SettingsFromState
+import app.mauri.sukrara.graph.GraphPart
 import app.mauri.sukrara.graph.GraphSettings
 import app.mauri.sukrara.monitor.alerts.AlertMirror
 import app.mauri.sukrara.protocol.event.SettingsPayload
@@ -164,7 +165,8 @@ class FollowerSettingsBridge(
                     GraphSettings.Marks,
                     SurfaceSettings.CountdownHours,
                     TrendReadings.TrendArrow,
-                ) + GraphSettings.Pump.MIRRORED + GraphSettings.NEXT
+                ) + listOf(GraphPart.IOB, GraphPart.LINE).map(GraphSettings.Parts::getValue) +
+                GraphSettings.Pump.MIRRORED + GraphSettings.NEXT
 
         fun sourceOf(from: SettingsFrom): AlertSource = if (from == SettingsFrom.Wearer) AlertSource.WEARER else AlertSource.OWN
 
