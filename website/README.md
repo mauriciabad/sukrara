@@ -6,6 +6,10 @@ GitHub Pages by `.github/workflows/website.yml` from `main` (and again when a re
 the docs machinery (sidebar, search, English + Spanish routing with fallbacks, dark mode, SEO tags, sitemap, 404); the
 site adds only its pages and a few components.
 
+`sukrara.com` and `www.sukrara.com` only redirect here, path and query kept (302, since it may become the main address):
+the redirect rule *sukrara.com to sukrara.mauri.app* and two proxied placeholder `A` records (`@`, `www` → `192.0.2.1`)
+in that domain's Cloudflare zone. To undo it, delete the rule and both records; links and apps keep `sukrara.mauri.app`.
+
 ```sh
 cd website
 npm ci            # once (Node 24: .node-version)
