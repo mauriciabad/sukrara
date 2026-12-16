@@ -218,6 +218,8 @@
         <item quantity="many">Cambio de pod con %d días de retraso</item>
         <item quantity="other">Cambio de pod con %d días de retraso</item>
     </plurals>
+    <string name="set_no_days_title">Elige tu equipo de infusión</string>
+    <string name="set_no_days_text">Sukrara no sabe cuántos días dura este y no puede recordarte cambiarlo</string>
     <string name="set_reminder_text">%1$s, puesto %2$s</string>
     <string name="set_reminder_changed">Registrar cambio</string>
     <string name="set_reminder_snooze">Posponer 1 h</string>

@@ -54,7 +54,10 @@ object NavTargets {
     /** Settings › About (the update notification's tap, #188): MainActivity opens it on top of what is open. */
     const val ACTION_ABOUT_PAGE = "app.mauri.sukrara.action.ABOUT_PAGE"
 
-    /** The Pump page (the set's reminder and the reservoir prompt's tap): MainActivity opens it on top of what is open. */
+    /** Settings › Infusion set (the set's reminder and the reservoir prompt's tap): MainActivity opens it on top of what is open. */
+    const val ACTION_INFUSION_SET = "app.mauri.sukrara.action.INFUSION_SET"
+
+    /** The Pump page (the new-time-zone prompt's tap): MainActivity opens it on top of what is open. */
     const val ACTION_PUMP_PAGE = "app.mauri.sukrara.action.PUMP_PAGE"
 
     /**

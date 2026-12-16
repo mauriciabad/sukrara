@@ -12,18 +12,18 @@ struct TreatmentSiteTests {
     static let id = "6f1c2b9a-0d3e-4c5f-8a7b-0123456789ab"
 
     static func json(_ extra: String) -> String {
-        "{\"v\":2,\"id\":\"\(id)\",\"k\":\"site\",\"a\":0,\"t\":1792075020,\"n\":\"\",\"u\":1792075200000,"
+        "{\"v\":3,\"id\":\"\(id)\",\"k\":\"site\",\"a\":0,\"t\":1792075020,\"n\":\"\",\"u\":1792075200000,"
             + "\"del\":false,\"o\":\"phone\"\(extra)}"
     }
 
     @Test func aSiteEntryKeepsItsTypeAndLength() throws {
-        let p = try TreatmentPayload.decode(Self.json(",\"st\":\"extended\",\"sd\":7"))
-        #expect(p.kind == "site" && p.setType == "extended" && p.setDays == 7)
+        let p = try TreatmentPayload.decode(Self.json(",\"st\":\"minimed-extended\",\"sd\":7"))
+        #expect(p.kind == "site" && p.setType == "minimed-extended" && p.setDays == 7)
         let back = try TreatmentPayload.decode(JSONText.encode(p.wireObject()))
         #expect(back == p)
         // through the store's model and back to the wire
         let t = try #require(FollowerRuntime.treatment(p))
-        #expect(t.k == .site && t.st == "extended" && t.sd == 7)
+        #expect(t.k == .site && t.st == "minimed-extended" && t.sd == 7)
         #expect(FollowerRuntime.payload(t) == p)
         let stored = try JSONDecoder().decode(Treatment.self, from: JSONEncoder().encode(t))
         #expect(stored == t)
@@ -41,7 +41,7 @@ struct TreatmentSiteTests {
         }
         // version 1 is no longer read
         #expect(throws: PayloadError.self) {
-            try TreatmentPayload.decode(Self.json("").replacingOccurrences(of: "\"v\":2", with: "\"v\":1"))
+            try TreatmentPayload.decode(Self.json("").replacingOccurrences(of: "\"v\":3", with: "\"v\":2"))
         }
     }
 }

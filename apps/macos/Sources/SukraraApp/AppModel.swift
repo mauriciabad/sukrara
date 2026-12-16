@@ -299,7 +299,7 @@ public final class AppModel {
             refreshSlots()
         }
     }
-    /// Her set settings (Sets I use, *A new set is*, her own length): this Mac's own, never mirrored (`PumpSets`).
+    /// *My infusion sets*: this Mac's own, never mirrored (`PumpSets`).
     var setConfig = SetConfig()
     /// *I use an insulin pump* on this Mac (`pump.user`): *Set changed* is offered while it is on or a pump is attached.
     var pumpUser = false {
@@ -1586,6 +1586,12 @@ public final class AppModel {
     /// Her *Set changed* entries (live, synced or this Mac's), the site badge's clock.
     var siteEntries: [SiteEntry] { treatments.compactMap(SiteEntry.init) }
 
+    /// What a set change records now: her sets (or, with none here, the ones the log says) and the one used last.
+    var setChoice: SetChoice { PumpSets.choice(config: pumpParams.sets, entries: siteEntries) }
+
+    /// The set she wears now, as the card counts it; nil = no change known.
+    func wornSet(now: Int64) -> PumpPart? { PumpCard.site(pump, now: now, params: pumpParams, sites: siteEntries) }
+
     /// *Set changed* belongs here: a pump is attached, or she said she uses one.
     var pumpLinked: Bool { pumpUser || pump.source != nil }
 
@@ -1593,7 +1599,8 @@ public final class AppModel {
     /// (`alerts.night.to`, docs/50 "The infusion set").
     var pumpParams: PumpParams {
         var p = graph.pump.params(dayStartMin: alerts?.settings.night.to ?? NightSettings.defaultTo)
-        p.sets = setConfig
+        // her list is this Mac's person's: the set someone else wears says its own days
+        p.sets = followsSomeoneElse ? SetConfig() : setConfig
         return p
     }
 

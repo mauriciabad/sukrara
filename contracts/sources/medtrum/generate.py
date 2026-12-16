@@ -24,7 +24,7 @@ def dump(name, obj):
 
 SOURCE_ID = "medtrum"
 MODEL = "medtrum_nano"
-PATCH_TYPE = "patch"
+PATCH_TYPE = "medtrum-nano"
 PATCH_DAYS = 3
 # a patch start said again within this of the one kept is the same patch (the answer's time and its whole minutes jitter)
 SAME_PATCH_S = 3600

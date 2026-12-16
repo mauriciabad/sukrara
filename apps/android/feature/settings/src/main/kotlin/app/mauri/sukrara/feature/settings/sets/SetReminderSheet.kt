@@ -1,7 +1,7 @@
 // Sukrara — https://github.com/mauriciabad/sukrara
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
-package app.mauri.sukrara.feature.home.pump
+package app.mauri.sukrara.feature.settings.sets
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -20,7 +20,7 @@ import app.mauri.sukrara.designsystem.form.ResultLine
 import app.mauri.sukrara.designsystem.form.ResultText
 import app.mauri.sukrara.designsystem.form.TimeOfDayPicker
 import app.mauri.sukrara.designsystem.sheet.FormSheet
-import app.mauri.sukrara.feature.home.R
+import app.mauri.sukrara.feature.settings.R
 import app.mauri.sukrara.graph.ClockText
 import app.mauri.sukrara.settings.SettingsSpec
 import java.time.Instant
@@ -67,7 +67,7 @@ internal fun SetReminderSheet(
                 if (t.isAfter(now)) {
                     ResultText.next(res, t, ClockText.time(it, zone = zone), now, zone)
                 } else {
-                    ResultText(res.getString(R.string.pump_reminder_passed), "")
+                    ResultText(res.getString(R.string.st_set_reminder_passed), "")
                 }
             },
         )

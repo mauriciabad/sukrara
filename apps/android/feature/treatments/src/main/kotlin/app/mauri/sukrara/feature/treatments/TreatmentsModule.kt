@@ -18,6 +18,7 @@ import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.keptReading
 import app.mauri.sukrara.core.model.pump.PumpList
+import app.mauri.sukrara.core.model.pump.PumpParams
 import app.mauri.sukrara.core.model.pump.PumpState
 import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.core.model.storage.StateStore
@@ -67,6 +68,8 @@ class TreatmentsModule(
     private val newestPenRead: suspend () -> PenReadAt? = { null },
     /** THE pump hub's state: whether she has a pump and its maker (the set's types). */
     private val pump: StateFlow<PumpState> = MutableStateFlow(PumpState()),
+    /** The set's days as the card counts them: her own sets, when a day starts. */
+    pumpParams: Flow<PumpParams> = GraphSettings.config(settings).map { it.pumpParams() }.distinctUntilChanged(),
 ) {
     val log = TreatmentLog(repository, sync, clock, pumpBolus = { id -> pump.value.boluses.any { it.treatment == id } })
 
@@ -86,10 +89,11 @@ class TreatmentsModule(
         SetCare(
             log,
             pump,
-            GraphSettings.pumpLook(settings).map { it.sets },
+            pumpParams,
             settings.flow(GraphSettings.Pump.User),
             repository.since(clock.now().minusSeconds(SetCare.RECENT_S)),
             scope,
+            clock,
             ::canAdd,
         )
 

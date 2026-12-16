@@ -160,7 +160,10 @@ class TreatmentLog(
     }
 
     /** Whether the pen reader may write now (the wearer's phone, sharing or not). */
-    fun penMayWrite(): Boolean = sync.writer.value?.throughOutbox == false
+    fun penMayWrite(): Boolean = wearers()
+
+    /** This phone has the wearer's own log, not a follower's way into it. */
+    fun wearers(): Boolean = sync.writer.value?.throughOutbox == false
 
     @Suppress("TooGenericExceptionCaught") // it is stored: sharing it is tried again, by its delivery state
     private suspend fun write(record: TreatmentRecord) {

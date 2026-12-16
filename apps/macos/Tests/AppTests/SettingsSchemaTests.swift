@@ -75,8 +75,7 @@ import Testing
             t("pump.lineIcons", MacSettings.pumpIcons), t("pump.lineIconKinds", MacSettings.pumpIconKinds),
             t("pump.bands", MacSettings.pumpBands), t("pump.flow", MacSettings.pumpFlow),
             t("pump.iobBeside", MacSettings.menubarPumpIob),
-            t("pump.sets", MacSettings.pumpSets), n(MacSettings.pumpSetOwnDays),
-            t("pump.setNew", MacSettings.pumpSetNew), t("pump.setDefault", MacSettings.pumpSetDefault),
+            t("pump.sets", MacSettings.pumpSets),
         ]
 
     /// The schema's rows as JSON (the defaults and values the generated spec doesn't carry), by id.
@@ -226,7 +225,6 @@ import Testing
             "pumpBand": PumpLook.bandOptions.map(\.rawValue),
             "pumpMode": PumpLook.modes.map(\.id),
             "alertRinger": AlertRinger.allCases.map(\.rawValue),
-            "setType": PumpSets.types.map(\.id),
         ]
         var checked = Set(lists.keys)
         for (name, values) in lists { #expect(values == Self.option(name), "\(name)") }
@@ -243,8 +241,6 @@ import Testing
             Self.rows["graph.lastPlace"]?["values"] as? [String]
                 == LastPlace.allCases.filter { $0 != .off }.map(\.rawValue))
         #expect(Self.rows["general.unit"]?["values"] as? [String] == GlucoseUnit.allCases.map(\.rawValue))
-        #expect(Self.rows["pump.setNew"]?["values"] as? [String] == SetNew.allCases.map(\.rawValue))
-        #expect(Self.rows["pump.sets"]?["values"] as? [String] == PumpSets.types.map(\.id))
         #expect(MacSettings.pumpIconKinds.defaultValue == PumpLook.kindsText(PumpLook.icons))
         #expect(MacSettings.pumpBands.defaultValue == PumpLook.bandsText(PumpBands.defaults))
         #expect(Self.rows["graph.sensorTime.place"]?["values"] as? [String] == PlaceOverride.allCases.map(\.rawValue))

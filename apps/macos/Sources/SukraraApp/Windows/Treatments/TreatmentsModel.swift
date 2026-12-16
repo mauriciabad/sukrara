@@ -50,8 +50,8 @@ public final class TreatmentsModel {
     public private(set) var undo: Undo?
     /// The wearer allowed this Mac to add treatments.
     public var canWrite: Bool
-    /// Her set types and her own type's length (Sets I use): a *Set changed* entry's type picker.
-    @ObservationIgnored public var setTypes: () -> (mine: [String], ownDays: Int) = { ([], 3) }
+    /// Her sets and the one a change records now: a *Set changed* entry's picker, and a custom set's name.
+    @ObservationIgnored public var setChoice: () -> SetChoice = { SetChoice() }
     /// This Mac follows someone (else there is nobody to add treatments for).
     public var isFollowing = false
     /// The wearer's name as the follow shows it (nil = not following): the rows' "Logged on Ana's phone".
@@ -120,7 +120,7 @@ public final class TreatmentsModel {
     /// when nothing changed. A send no relay took shows *Not sent* with Retry, like a new entry.
     /// A *Set changed* entry's `set` (type, days) changes too (nil = kept).
     public func edit(
-        _ row: Row, amount: Double, note: String, at t: Int64, set: (type: String, days: Int)? = nil
+        _ row: Row, amount: Double, note: String, at t: Int64, set: (type: String, days: Int?)? = nil
     ) async {
         guard canChange(row), let current = rows.first(where: { $0.id == row.id }) else { return }
         var e = current.treatment

@@ -67,6 +67,9 @@ class OverviewActions(
     val pens: Boolean = false,
     /** Settings › Insulin pump's row: she uses a pump or one is linked (in a build that offers it). */
     val pump: Boolean = false,
+    /** This build has Settings › Infusion set, and there is a pump for it ([infusionSetPump]; without one it is greyed). */
+    val infusionSet: Boolean = false,
+    val infusionSetPump: Boolean = false,
     /** This build has Settings › Insulin pump (its search rows: the way in after a no). */
     val pumpOffered: Boolean = false,
     /** This build has the updater: the GitHub version, not the Google Play one (search shows its rows only then). */
@@ -338,6 +341,17 @@ fun SettingsOverviewContent(
                     { actions.open(SettingsRoute.Pens) },
                     summary = stringResource(R.string.st_overview_pens),
                     leading = { SectionIcon(Section.Pens) },
+                )
+            }
+            // the one row that doesn't open while it is greyed (the owner's, #315)
+            if (actions.infusionSet) {
+                val needsPump = stringResource(R.string.st_set_needs_pump).takeIf { !actions.infusionSetPump }
+                NavigationRow(
+                    stringResource(R.string.st_set_title),
+                    { actions.open(SettingsRoute.InfusionSet) },
+                    summary = listOfNotNull(stringResource(R.string.st_set_overview), needsPump).joinToString("\n"),
+                    enabled = needsPump == null,
+                    leading = { SectionIcon(Section.InfusionSet) },
                 )
             }
             // while she uses a pump or one is linked; else the search finds it (*I use an insulin pump*)

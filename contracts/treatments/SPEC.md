@@ -26,19 +26,27 @@ One JSON object per treatment. The same shape is stored on disk, sent over BLE a
 | `pr` | *pen entries only* (insulin): primed units (air shots before or between doses), 1 decimal; never injected, never uploaded |
 | `pen` | *pen entries only*: serial (string) of the insulin pen the entry was read from |
 | `pd` | *pen entries only*: the pen's doses for this injection, time order: `[{"t":<epoch s>,"a":<units>,"p":<bool>}…]`, `p` = priming (absent = `false`) |
-| `st` | *site entries only*: the set type's id ([`contracts/pump/sets.json`](../pump/sets.json) `types`: `set3`, `extended`, `pod`, …), ≤ 32 UTF-8 bytes; absent = not said (the card takes her usual type) |
-| `sd` | *site entries only*: the set's length in whole days when it went in (1–30); absent = the type's |
+| `st` | *site entries only*: the set's id: the catalogue's ([`contracts/pump/sets.json`](../pump/sets.json): `minimed-extended`, `omnipod-5`, …), or a custom set's, `own-` and 8 hex digits; ≤ 32 UTF-8 bytes; absent = not said |
+| `sd` | *site entries only*: how many days it lasts her, whole (1–30); absent = not said: no days left and no reminder |
 
-**Set changed entries** (`k` = `site`, docs/50 "The infusion set", treatment format 2): the moment a set, pod or
-patch went in, with its type (`st`) and its length in days (`sd`) as she had them then, so a later change of *Sets
-I use* never moves an old set's due day. The pump card counts the set's days from the newest of these and the pump's
-own site part (contracts/pump/cases/sets.json `site`); a reservoir alone is never an entry, so it never restarts the
-set's clock. Every implementation keeps `st` and `sd` through merge, storage, edits and re-publish, like the pen keys;
-an edit changes `t`, `n`, `st` and `sd`. Uploads: Nightscout `{"eventType":"Site Change"}` (with `notes` = `n`);
-never to LibreView (no record for it); Tidepool not yet. Glucose alerts never read them.
+**Set changed entries** (`k` = `site`, docs/50 "The infusion set", treatment format 3): the moment a set, pod or
+patch went in, with the set (`st`) and how many days it lasts her (`sd`). **`sd` is the due day's one source**: the card,
+the page, the reminders and every follower count from the newest entry and the pump's own site part
+(contracts/pump/cases/sets.json `site`), so they always agree. Her set settings aren't shared; what they change about the
+set she is wearing, the wearer's phone writes into its entry: *Days it lasts* changed while it is worn (`sd`), and an
+entry that says no set, once she has one (`st`, `sd`). Older entries never change by themselves. A reservoir alone is
+never an entry, so it never restarts the set's clock. Every implementation keeps `st` and `sd` through merge, storage,
+edits and re-publish, like the pen keys; an edit changes `t`, `n`, `st` and `sd`. Uploads: Nightscout
+`{"eventType":"Site Change"}` (with `notes` = `n`); never to LibreView (no record for it); Tidepool not yet. Glucose
+alerts never read them.
+
+**An id a device doesn't know** (a custom set of another phone, whose name never leaves it; a newer catalogue; what
+format 2 logged: `set3`, `extended`, `pod`, …) shows as *Infusion set* · *Equipo de infusión* and counts its `sd` all the
+same: nothing is converted, and no set loses its days. The wearer's phone publishes its last 30 days again when it starts
+(PROTOCOL-v2 "Treatments"), so after an update the followers get them in the new format.
 
 ```json
-{"id":"…","k":"site","a":0,"t":1792075020,"n":"","u":1792075200000,"del":false,"o":"phone","lv":0,"st":"extended","sd":7}
+{"id":"…","k":"site","a":0,"t":1792075020,"n":"","u":1792075200000,"del":false,"o":"phone","lv":0,"st":"minimed-extended","sd":7}
 ```
 
 **Pen entries** (investigation 29, [novopen-android/DESIGN.md](../novopen-android/DESIGN.md) §4–§5): an insulin entry
@@ -271,7 +279,7 @@ tags:    [["d", H("cgm2:tr:" + sid + ":" + id)],
           ["c", H("cgm2:treatments:" + sid)],                // opaque, same for every treatment → `#c` filter
           ["gk", hex(sha256(G_n.pub))[:8]],                  // which read-key epoch encrypted it (v2 convention)
           ["expiration", now + 30 days]]
-content: nip44_encrypt(author.sec, G_n.pub, {"v":2, …§1 treatment JSON without "lv"})
+content: nip44_encrypt(author.sec, G_n.pub, {"v":3, …§1 treatment JSON without "lv"})
 created_at = now (publish time)
 ```
 - **Tags derive from `sid`, not `G`**, so they survive read-key rotation; the `gk` tag tells the reader which `G_n`

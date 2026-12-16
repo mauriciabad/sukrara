@@ -25,7 +25,7 @@ import app.mauri.sukrara.monitor.notify.NotificationIds
 /**
  * The set's reminder and the reservoir prompt: plain notifications on channel `pump.care` (default importance: one
  * sound, no heads-up) in the `info` group, never an alarm. The reminder's buttons: *Changed now*, *Snooze 1 h*,
- * *Turn off*; the prompt's: *Yes, now* and *No, only insulin* in [PumpSets.first]'s order. A tap opens the Pump page,
+ * *Turn off*; the prompt's: *Yes, now* and *No, only insulin* in [PumpSets.first]'s order. A tap opens Settings › Infusion set,
  * which has the same answers (the way without the notification). The unexplained-high checklist (contracts/alerts/SPEC.md
  * §9) on the same channel: *Set changed*, *Turn off*; its swipe tells the alert runtime (away for the rest of the high).
  * The new-time-zone prompt ([PumpClockPrompt]) too, silently: *Turn off*; its swipe keeps that mismatch quiet.
@@ -41,6 +41,7 @@ class AndroidSetCarePresenter(
         type: String?,
         pod: Boolean,
         left: Int,
+        name: String?,
     ) {
         val r = ctx.resources
         val title =
@@ -50,18 +51,31 @@ class AndroidSetCarePresenter(
                 left == 0 -> ctx.getString(if (pod) R.string.pod_reminder_today else R.string.set_reminder_today)
                 else -> r.getQuantityString(if (pod) R.plurals.pod_reminder_late else R.plurals.set_reminder_late, -left, -left)
             }
-        val text = ctx.getString(R.string.set_reminder_text, SetText.name(r, type), ClockText.dayTime(start))
+        val text = ctx.getString(R.string.set_reminder_text, name ?: SetText.name(r, type), ClockText.dayTime(start))
         val b =
             builder()
                 .setContentTitle(title)
                 .setContentText(text)
                 .setCategory(Notification.CATEGORY_REMINDER)
-                .setContentIntent(pumpPage(REQUEST_OPEN))
+                .setContentIntent(page(NavTargets.ACTION_INFUSION_SET, REQUEST_OPEN))
                 .addAction(action(R.string.set_reminder_changed, SetCareReceiver.CHANGED, REQUEST_CHANGED))
                 .addAction(action(R.string.set_reminder_snooze, SetCareReceiver.SNOOZE, REQUEST_SNOOZE))
                 .addAction(action(R.string.set_reminder_off, SetCareReceiver.OFF, REQUEST_OFF))
                 .setAutoCancel(true)
         post(NotificationIds.SET_REMINDER, b)
+    }
+
+    override fun askSet() {
+        val text = ctx.getString(R.string.set_no_days_text)
+        val b =
+            builder()
+                .setContentTitle(ctx.getString(R.string.set_no_days_title))
+                .setContentText(text)
+                .setStyle(Notification.BigTextStyle().bigText(text))
+                .setCategory(Notification.CATEGORY_REMINDER)
+                .setContentIntent(page(NavTargets.ACTION_INFUSION_SET, REQUEST_OPEN_NO_DAYS))
+                .setAutoCancel(true)
+        post(NotificationIds.SET_NO_DAYS, b)
     }
 
     override fun askRefill(
@@ -75,10 +89,10 @@ class AndroidSetCarePresenter(
                 .setContentTitle(ctx.getString(R.string.refill_title, ClockText.time(refill)))
                 .setContentText(ctx.getString(R.string.refill_text))
                 .setCategory(Notification.CATEGORY_REMINDER)
-                .setContentIntent(pumpPage(REQUEST_OPEN_REFILL))
+                .setContentIntent(page(NavTargets.ACTION_INFUSION_SET, REQUEST_OPEN_REFILL))
                 .addAction(if (first == RefillFirst.Site) yes else no)
                 .addAction(if (first == RefillFirst.Site) no else yes)
-                // no longer worth asking: it goes by itself (the Pump page stops asking then too)
+                // no longer worth asking: it goes by itself (the page stops asking then too)
                 .setTimeoutAfter(((refill + PumpSets.ASK_WITHIN_S) * 1000 - System.currentTimeMillis()).coerceAtLeast(1))
                 .setAutoCancel(true)
         post(NotificationIds.SET_REFILL, b)
@@ -91,7 +105,7 @@ class AndroidSetCarePresenter(
                 .setContentText(ctx.getString(R.string.high_check_text))
                 .setStyle(Notification.BigTextStyle().bigText(ctx.getString(R.string.high_check_list)))
                 .setCategory(Notification.CATEGORY_REMINDER)
-                .setContentIntent(pumpPage(REQUEST_OPEN_CHECK))
+                .setContentIntent(page(NavTargets.ACTION_INFUSION_SET, REQUEST_OPEN_CHECK))
                 .setDeleteIntent(broadcast(SetCareReceiver.HIGH_CHECK_SEEN, REQUEST_CHECK_SEEN))
                 .addAction(action(R.string.high_check_changed, SetCareReceiver.CHANGED, REQUEST_CHECK_CHANGED))
                 .addAction(action(R.string.high_check_off, SetCareReceiver.HIGH_CHECK_OFF, REQUEST_CHECK_OFF))
@@ -111,7 +125,7 @@ class AndroidSetCarePresenter(
                 .setContentText(ctx.getString(R.string.pump_clock_text))
                 .setStyle(Notification.BigTextStyle().bigText(ctx.getString(R.string.pump_clock_text)))
                 .setCategory(Notification.CATEGORY_REMINDER)
-                .setContentIntent(pumpPage(REQUEST_OPEN_CLOCK))
+                .setContentIntent(page(NavTargets.ACTION_PUMP_PAGE, REQUEST_OPEN_CLOCK))
                 .setDeleteIntent(broadcast(SetCareReceiver.CLOCK_SEEN, REQUEST_CLOCK_SEEN))
                 .addAction(action(R.string.pump_clock_off, SetCareReceiver.CLOCK_OFF, REQUEST_CLOCK_OFF))
                 // a silent hint (docs/50 "Silent hints"): in the shade, never a sound or a heads-up
@@ -130,6 +144,7 @@ class AndroidSetCarePresenter(
                 SetNotice.REMINDER -> NotificationIds.SET_REMINDER
                 SetNotice.REFILL -> NotificationIds.SET_REFILL
                 SetNotice.CLOCK -> NotificationIds.PUMP_CLOCK
+                SetNotice.NO_DAYS -> NotificationIds.SET_NO_DAYS
             }
         if (runCatching { nm.activeNotifications.none { it.id == id } }.getOrDefault(false)) return
         NotificationGroups.cancel(ctx, id, NotificationGroups.Group.INFO)
@@ -179,11 +194,14 @@ class AndroidSetCarePresenter(
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
 
-    private fun pumpPage(request: Int): PendingIntent =
+    private fun page(
+        action: String,
+        request: Int,
+    ): PendingIntent =
         PendingIntent.getActivity(
             ctx,
             request,
-            AppActivities.launch(ctx).setAction(NavTargets.ACTION_PUMP_PAGE),
+            AppActivities.launch(ctx).setAction(action),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
 
@@ -203,5 +221,6 @@ class AndroidSetCarePresenter(
         private const val REQUEST_OPEN_CLOCK = 61
         private const val REQUEST_CLOCK_OFF = 62
         private const val REQUEST_CLOCK_SEEN = 63
+        private const val REQUEST_OPEN_NO_DAYS = 64
     }
 }

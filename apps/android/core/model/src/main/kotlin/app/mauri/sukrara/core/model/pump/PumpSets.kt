@@ -3,20 +3,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.core.model.pump
 
+import java.util.Locale
 import kotlin.math.abs
-
-/** *A new set is* (`pump.setNew`): the same type as last time, or always the default. */
-enum class SetNew(
-    val id: String,
-) {
-    Last("last"),
-    Default("default"),
-    ;
-
-    companion object {
-        fun of(id: String?): SetNew = entries.firstOrNull { it.id == id } ?: Last
-    }
-}
 
 /** The reservoir-jump prompt's first button (`first` in contracts/pump/cases/sets.json). */
 enum class RefillFirst(
@@ -26,15 +14,61 @@ enum class RefillFirst(
     Reservoir("reservoir"),
 }
 
+/** How a set sits on the body, in the lists' words (contracts/pump/sets.json `kind`); [look] = its badge on the card. */
+enum class SetKind(
+    val look: SiteLook,
+) {
+    Straight(SiteLook.Set),
+    Angled(SiteLook.Set),
+
+    /** A steel needle that stays in. */
+    Steel(SiteLook.Set),
+
+    /** A 12 cm tube, for a Mobi worn on the body. */
+    Short(SiteLook.Set),
+
+    /** A patch pump beside its set (Kaleido). */
+    ShortPatch(SiteLook.Set),
+
+    /** No tube: the pump clips onto it and stays. */
+    Tubeless(SiteLook.Set),
+
+    /** No tube, thrown away whole. */
+    Pod(SiteLook.Pod),
+
+    /** No tube, a part of it is used again. */
+    Patch(SiteLook.Pod),
+}
+
+/** [Ended]: no longer sold, only the search finds it; [Upcoming]: announced, in no list. */
+enum class SetStatus { Current, Ended, Upcoming }
+
+/** A set of the catalogue ([SetCatalog]): [days] as its maker says, [look] = its drawing, [pumps] = the model ids it fits. */
+data class CatalogSet(
+    val id: String,
+    val brand: String,
+    val name: String,
+    val days: Int,
+    val kind: SetKind,
+    val look: String,
+    val pumps: List<String>,
+    val status: SetStatus,
+)
+
 /**
- * Her set settings (`pump.sets`, `pump.setNew`, `pump.setDefault`, `pump.setOwnDays`): [chosen] = the types she ticked
- * (empty = the maker's first), [default] = "" for her first.
+ * A set she uses (*My infusion sets*, `pump.sets`): [id] = the catalogue's, or a custom one's (`own-…`), what a *Set
+ * changed* entry keeps as its type; [days] it lasts her. [name] and [look] only for a custom one.
  */
+data class MySet(
+    val id: String,
+    val days: Int,
+    val name: String? = null,
+    val look: String? = null,
+)
+
+/** Her set settings: [sets] in her order; empty = none added yet. */
 data class SetConfig(
-    val chosen: List<String> = emptyList(),
-    val rule: SetNew = SetNew.Last,
-    val default: String = "",
-    val ownDays: Int = 3,
+    val sets: List<MySet> = emptyList(),
 )
 
 /** A *Set changed* entry as the set's rules read it: [t] epoch s, its type and length (null = not said). */
@@ -47,59 +81,30 @@ data class SiteEntry(
 )
 
 /**
- * What a new set change records for her now: her [types] (Sets I use: the type picker shows only with two or more),
- * the type [next] gives, and her own length ([ownDays]).
+ * What a new set change records for her now: the [sets] to pick from (hers; with none, the ones the log says, newest
+ * first: a follower's phone) and the one it starts with, [next] (null = no set known: the change has no length).
  */
 data class SetChoice(
-    val types: List<String>,
-    val next: String,
-    val ownDays: Int,
+    val sets: List<MySet>,
+    val next: String?,
 ) {
-    /** The length a change of [type] records. */
-    fun days(type: String): Int = PumpSets.days(type, ownDays) ?: ownDays
+    /** The [sets]' ids. */
+    val types: List<String> get() = sets.map { it.id }
 
-    /** She is asked which type only with two or more. */
-    val asks: Boolean get() = types.size > 1
+    /** The length a change of [type] records; null = not known. */
+    fun days(type: String?): Int? = sets.firstOrNull { it.id == type }?.days ?: PumpSets.set(type)?.days
+
+    /** She is asked which set only with two or more. */
+    val asks: Boolean get() = sets.size > 1
 }
 
 /**
- * The set's rules (contracts/pump/sets.json, cases/sets.json; docs/50 "The infusion set"): the types Sets I use offers
- * per maker, the type a change records, the set the card counts from, and when to ask *New reservoir: new set too?*.
+ * The set's rules (contracts/pump/sets.json, cases/sets.json; docs/50 "The infusion set"): the catalogue, the set a change
+ * records, the set the card counts from, and when to ask *New reservoir: new set too?*.
  */
 object PumpSets {
-    data class Type(
-        val id: String,
-        val look: SiteLook,
-        /** null = her own length (`pump.setOwnDays`). */
-        val days: Int?,
-    )
-
+    /** A custom set's id starts with it; the rest tells her custom sets apart. */
     const val OWN = "own"
-
-    val TYPES: List<Type> =
-        listOf(
-            Type("set3", SiteLook.Set, 3),
-            Type("set2", SiteLook.Set, 2),
-            Type("extended", SiteLook.Set, 7),
-            Type("tubeless", SiteLook.Set, 7),
-            Type("pod", SiteLook.Pod, 3),
-            Type("patch", SiteLook.Pod, 3),
-            Type("patch7", SiteLook.Pod, 7),
-            Type(OWN, SiteLook.Set, null),
-        )
-
-    /** The maker's types by the model id's prefix, the first match (MiniMed Fit before MiniMed). */
-    val MAKERS: List<Pair<String, List<String>>> =
-        listOf(
-            "minimed_fit" to listOf("patch7"),
-            "minimed" to listOf("set3", "extended", "set2"),
-            "omnipod" to listOf("pod"),
-            "tandem_mobi" to listOf("set3", "tubeless", "set2"),
-            "tandem" to listOf("set3", "set2"),
-            "medtrum" to listOf("patch"),
-            "accu_chek_solo" to listOf("set3"),
-            "accu_chek" to listOf("set3", "set2"),
-        )
 
     /** A day: 6 h either side of a part the pump reported makes a tap the same change. */
     const val SAME_CHANGE_S = 6 * 3600L
@@ -113,115 +118,134 @@ object PumpSets {
     /** Units rising this much between two statuses are a refill (a source with no refill event). */
     const val JUMP_U = 10.0
 
-    fun type(id: String?): Type? = TYPES.firstOrNull { it.id == id }
+    private val byId = SetCatalog.SETS.associateBy { it.id }
 
-    /** Sets I use's row: the maker's types, then her own; no maker known: every type. */
-    fun offered(model: String?): List<String> {
-        val maker = model?.let { m -> MAKERS.firstOrNull { m.startsWith(it.first) }?.second }
-        return maker?.plus(OWN) ?: TYPES.map { it.id }
+    /** The catalogue's set; null for a custom one or an id this version doesn't know. */
+    fun set(id: String?): CatalogSet? = byId[id]
+
+    fun custom(id: String): Boolean = id == OWN || id.startsWith("$OWN-")
+
+    /** Whether a set for [pump] fits [model], a model id or a family's (`omnipod`: a source that can't tell which). */
+    private fun fits(
+        pump: String,
+        model: String,
+    ): Boolean = pump == model || pump.startsWith("${model}_")
+
+    /** The sets on sale for a pump of [model] (*For your MiniMed 780G*); none = the pump isn't known. */
+    fun forPump(model: String?): List<CatalogSet> =
+        if (model == null) emptyList() else SetCatalog.SETS.filter { s -> s.status == SetStatus.Current && s.pumps.any { fits(it, model) } }
+
+    /** The one set a pump of [model] can have (an Omnipod 5: its pod); null = several, or not known. */
+    fun only(model: String?): CatalogSet? = forPump(model).singleOrNull()
+
+    /** The sets on sale that aren't [forPump]'s, by brand in the catalogue's order (*Other brands*). */
+    fun brands(model: String?): Map<String, List<CatalogSet>> {
+        val hers = forPump(model).toSet()
+        return SetCatalog.SETS.filter { it.status == SetStatus.Current && it !in hers }.groupBy { it.brand }
     }
 
-    /** The types she uses: [chosen] (unknown ids dropped, the catalog's order), or with none the maker's first. */
-    fun mine(
-        chosen: List<String>,
-        model: String?,
-    ): List<String> = TYPES.map { it.id }.filter { it in chosen }.ifEmpty { listOf(offered(model).first()) }
-
-    /** A type's length in days ([OWN] = [ownDays]); null for an unknown type. */
-    fun days(
-        type: String?,
-        ownDays: Int,
-    ): Int? = type(type)?.let { it.days ?: ownDays }
-
-    /** The type a new change records: her only type; else the rule ([SetNew]); her first when nothing fits. */
-    fun next(
-        mine: List<String>,
-        rule: SetNew,
-        default: String,
-        last: String?,
-    ): String {
-        if (mine.size == 1) return mine.first()
-        val fallback = default.takeIf { it in mine } ?: mine.first()
-        return when (rule) {
-            SetNew.Default -> fallback
-            SetNew.Last -> last?.takeIf { it in mine } ?: fallback
-        }
+    /** The search: every word of [text] in a set's brand or name (`quickset` finds *Quick-set*); ended ones last. */
+    fun search(text: String): List<CatalogSet> {
+        fun squash(s: String) = s.lowercase(Locale.ROOT).filter { it.isLetterOrDigit() }
+        val words = text.split(' ').map(::squash).filter { it.isNotEmpty() }
+        if (words.isEmpty()) return emptyList()
+        return SetCatalog.SETS
+            .filter { s -> s.status != SetStatus.Upcoming && words.all { it in squash(s.brand) + " " + squash(s.name) } }
+            .sortedBy { it.status == SetStatus.Ended }
     }
 
-    /** What a change records now for [config] on a pump of [model], after [entries] ([SetChoice]). */
+    /** The badge's icon for a set [id], a custom one by its drawing ([MySet.look]); null = an id nobody knows here. */
+    fun look(
+        id: String?,
+        config: SetConfig = SetConfig(),
+    ): SiteLook? {
+        set(id)?.let { return it.kind.look }
+        val drawing = config.sets.firstOrNull { it.id == id }?.look ?: return null
+        return SetCatalog.SETS
+            .firstOrNull { it.look == drawing }
+            ?.kind
+            ?.look
+    }
+
+    /** The sets her log says, newest first, each with the days it had last. */
+    private fun logged(entries: List<SiteEntry>): List<MySet> =
+        entries
+            .filter { !it.deleted }
+            .sortedByDescending { it.t }
+            .mapNotNull { e -> e.type?.let { type -> e.days?.let { MySet(type, it) } } }
+            .distinctBy { it.id }
+
+    /** What a change records now for [config], after [entries]: the set used last if it's one of them, else the first. */
     fun choice(
         config: SetConfig,
-        model: String?,
         entries: List<SiteEntry>,
-    ): SetChoice = SetChoice(mine(config.chosen, model), next(config, model, entries), config.ownDays)
-
-    /** [next] for [config] on a pump of [model], after the newest of [entries]. */
-    fun next(
-        config: SetConfig,
-        model: String?,
-        entries: List<SiteEntry>,
-    ): String =
-        next(
-            mine(config.chosen, model),
-            config.rule,
-            config.default,
-            entries.filter { !it.deleted }.maxByOrNull { it.t }?.type,
-        )
+    ): SetChoice {
+        val sets = config.sets.ifEmpty { logged(entries) }
+        val last = entries.filter { !it.deleted }.maxByOrNull { it.t }?.type
+        return SetChoice(sets, (sets.firstOrNull { it.id == last } ?: sets.firstOrNull())?.id)
+    }
 
     /**
      * The set the card counts from at [now]: the newest of the source's site [parts] and her [entries]; an entry within
      * [SAME_CHANGE_S] of a part the pump reported is that change (the pump's time; her type and length when the entry
-     * says a type). No type: [fallback]; no length: the type's ([ownDays] for her own).
+     * says a type). Who says no type has the one a change would record now ([choice]), if it is of the part's look. Its
+     * days: the entry's own; a part's are hers for that set, else the part's, else the last ones logged or the maker's. No
+     * type and no days: nothing to count to ([PumpPart.lifeDays] null).
      */
     fun site(
         parts: List<PumpPart>,
         entries: List<SiteEntry>,
         now: Long,
-        fallback: String,
-        ownDays: Int,
+        config: SetConfig = SetConfig(),
     ): PumpPart? {
         val sites = parts.filter { it.kind == PartKind.Site && it.start <= now }
         val mine = entries.filter { !it.deleted && it.t <= now }
         val part = sites.maxByOrNull { it.start }
         val entry = mine.maxByOrNull { it.t }
-        val pumpNear: (Long) -> PumpPart? = { t ->
+        val same: (Long) -> PumpPart? = { t ->
             sites.filter { it.by == PartBy.Pump && abs(it.start - t) <= SAME_CHANGE_S }.maxByOrNull { it.start }
+                ?: sites.firstOrNull { it.start == t }
         }
         val entryNear: (Long) -> SiteEntry? = { t -> mine.filter { abs(it.t - t) <= SAME_CHANGE_S }.maxByOrNull { it.t } }
-        val (start, by, said) =
+        val (p, e) =
             when {
-                part == null && entry == null -> {
-                    return null
-                }
-
-                entry != null && (part == null || entry.t > part.start) -> {
-                    val p = pumpNear(entry.t)
-                    if (p != null) Triple(p.start, p.by, merge(p, entry)) else Triple(entry.t, entry.by, Said(entry.type, entry.days, null))
-                }
-
-                else -> {
-                    val p = part!!
-                    val e = if (p.by == PartBy.Pump) entryNear(p.start) else null
-                    Triple(p.start, p.by, if (e != null) merge(p, e) else Said(p.type, p.lifeDays, p.look))
-                }
+                part == null && entry == null -> return null
+                entry != null && (part == null || entry.t >= part.start) -> same(entry.t) to entry
+                else -> part to if (part!!.by == PartBy.Pump) entryNear(part.start) else null
             }
-        val type = said.type ?: fallback
-        val days = said.days ?: days(type, ownDays) ?: days(fallback, ownDays) ?: ownDays
-        // the look of the type that was said, else the part's own (a pod that names no type), else the fallback's
-        val look = type(said.type)?.look ?: said.look ?: type(type)?.look ?: SiteLook.Set
-        return PumpPart(PartKind.Site, look, type, days, start, by)
+        val choice = choice(config, mine)
+        val said = e?.type ?: p?.type
+        val type = said ?: guess(p?.look, choice, config)
+        val days =
+            e?.days ?: run {
+                val hers = config.sets.firstOrNull { it.id == type }?.days
+                hers ?: p?.lifeDays?.takeIf { e?.type == null } ?: type?.let(choice::days)
+            }
+        // a pod that names no type keeps its look
+        val look = look(said, config) ?: p?.look ?: look(type, config) ?: SiteLook.Set
+        return PumpPart(PartKind.Site, look, type, days, p?.start ?: e!!.t, p?.by ?: e!!.by)
     }
 
-    private data class Said(
-        val type: String?,
-        val days: Int?,
-        val look: SiteLook?,
-    )
+    /** The set that went in when nobody said which: the next one of [choice], of the [look] the pump said. */
+    private fun guess(
+        look: SiteLook?,
+        choice: SetChoice,
+        config: SetConfig,
+    ): String? = (listOfNotNull(choice.next) + choice.types).firstOrNull { look == null || look(it, config) == look }
 
-    private fun merge(
-        p: PumpPart,
-        e: SiteEntry,
-    ): Said = if (e.type != null) Said(e.type, e.days, p.look) else Said(p.type, p.lifeDays, p.look)
+    /**
+     * [parts] as a follower gets them: the set she wears now with the type and days her own settings gave it ([site]),
+     * because a follower's phone doesn't have them. Every device then counts to the same day.
+     */
+    fun told(
+        parts: List<PumpPart>,
+        entries: List<SiteEntry>,
+        now: Long,
+        config: SetConfig,
+    ): List<PumpPart> {
+        val worn = site(parts, entries, now, config) ?: return parts
+        return parts.map { if (it.kind == PartKind.Site && it.start == worn.start && it.by == worn.by) worn else it }
+    }
 
     /**
      * Ask *New reservoir: new set too?* about the [refill] (epoch s) at [now]: newer than the one [asked] about, no

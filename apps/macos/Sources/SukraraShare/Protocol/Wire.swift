@@ -21,7 +21,7 @@ public enum Wire {
     /// Version inside every content body: the sharing format's (contracts/apps/formats.json; 4 since the pump,
     /// docs/54 P1; 3 added the source status, #265). Treatments carry their own `v`: 2 (the site kind, S3).
     public static let version = 4
-    public static let treatmentVersion = 2
+    public static let treatmentVersion = 3
     /// The invite rumor's `v` (PROTOCOL-identity "Short invites").
     public static let inviteVersion = 3
 

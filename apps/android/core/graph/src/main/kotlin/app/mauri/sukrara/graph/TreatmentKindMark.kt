@@ -14,22 +14,16 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import app.mauri.sukrara.core.model.pump.PumpSets
-import app.mauri.sukrara.core.model.pump.SiteLook
 
 /**
  * The marker the charts draw for treatment kind [kind] ([TreatmentMarks.marker] in its colour, the theme's palette):
@@ -57,32 +51,6 @@ fun TreatmentKindMark(
         }
     }
 }
-
-/**
- * An infusion set's picture on a form's card (`SetCards`): the card's own mark, the set's or the pod's ([type]: a
- * contracts/pump/sets.json id), with room around it.
- */
-@Composable
-fun setPainter(type: String?): Painter {
-    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    return remember(type, dark) {
-        SetPainter(TreatmentMarks.color(TreatmentMarks.palette(dark), "site"), PumpSets.type(type)?.look == SiteLook.Pod)
-    }
-}
-
-private class SetPainter(
-    private val color: Int,
-    private val pod: Boolean,
-) : Painter() {
-    override val intrinsicSize: Size = Size.Unspecified
-
-    override fun DrawScope.onDraw() =
-        drawIntoCanvas {
-            PumpBadges.siteMark(it.nativeCanvas, size.width / 2, size.height / 2, size.minDimension * SET_IN_PICTURE / 2, color, pod)
-        }
-}
-
-private const val SET_IN_PICTURE = 0.6f
 
 /**
  * A list row's leading badge for [kind] (#207): the kind's marker in its tonal ink on a circle of its tonal tint, the

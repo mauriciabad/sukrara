@@ -239,12 +239,10 @@ names the pump; otherwise it's asked once.
 - **The badge** counts whole days: "3d" … "0d" on the due day (warning colour), then "−1d", "−2d" (error colour).
   Day 0 is the day it went in; a day starts when **THE night window** ends (`alerts.night.to`, 07:00 by default), so a
   change at 00:47 counts as the evening before. Due = day 0 + the type's days.
-- **Sets I use:** each type with its length (*3-day set*, *Extended* 7 d, a pod 3 d + 8 h, or her own). One type
-  (common): never asked. Two or more: a change records the same type as last time (or a pinned default: *A new set
-  is* › *The same as last time* | *Always the default*); the confirmation names it ("Set changed 20:14 · Extended,
-  7 days") with *Change*.
-- **Reminders:** the sensor's reminder list, reused; default the evening it's due at 20:00, then every evening
-  until it's changed (#315; once more only, until December 2026). The page says when the pump's own reminder is on too.
+- **My infusion sets** (#315; it was *Sets I use* with generic types): the real ones, from a catalogue with our own drawings
+  (contracts/pump/sets.json), each with the days it lasts her; a custom one has a name, days and a drawing. One: never asked.
+  Two or more: a change starts with the one used last; the confirmation names it ("Set changed 20:14 · Extended, 7 days").
+  What she changes about the one she wears moves its due day at once, on every device (contracts/treatments SPEC §1).
 - **Saying it's changed:** *Log change* on the reminder (one tap); the set's page (*Log change*: a sheet with when and
   which set, and the day the next one is due; undo; the last one can be corrected, #315); *Add treatment* › *Set changed*; the Mac menu; a writer follower.
 - **Detection:** the pump's own change event when the source carries it; otherwise the reservoir jumping full asks
@@ -347,7 +345,7 @@ No pill for holding, a mode, a pause with time left, old data or a bolus: the sh
 | Pump › Active insulin | *Automatic corrections* | on ("Counted in the rate"; "SMBs counted in the rate" for an AAPS-style source, its own word) · off ("Basal only"); hidden where the pump can't separate them · on | yes |
 | Pump › Active insulin | *Time counted* | 15 min · 30 min · 1 h · 30 min | yes |
 | Pump › Active insulin | *Full at* | twice your usual (the value shown) · a fixed rate (NumberDialog, u/h, step 0.05; shows her usual and the pump's maximum, or that the source doesn't send it; pre-filled with twice usual) · twice usual | yes |
-| Pump | *Sets I use*, *A new set is*, set reminders | above | no |
+| Pump | *My infusion sets*, set reminders | above | no |
 | Pump | *Pump's clock* (the new-time-zone prompt; CareLink only, Android) | on | no |
 | Pump | Insulin left and battery show | both (units first) · units · time · time first | yes |
 | Pump | *Mode names* | the system's word, short; renamable per mode | yes |
@@ -1103,7 +1101,7 @@ nightscout-connect's own samples and models). Decided for her:
   when it doesn't know the basal state: only its PumpSuspend / PumpResume notes say a suspend.
 - **Omnipod's reservoir:** a pod measures up to 50 U, so above it reads "at least 50" (AAPS 4.0.1's "50+ U", the 75
   stand-in older AAPS sent, an Insulet pump in Loop sending no reservoir: Nightscout's own rule). Trio sends neither a
-  maker nor a reservoir above 50: insulin unknown there. A pod's site is 3 days; a set's life waits for *Sets I use*
+  maker nor a reservoir above 50: insulin unknown there. A pod's site is 3 days; a set's life waits for *My infusion sets*
   (S3): until then no set badge, never a guessed one.
 - **The live rate** is the running temp basal's (AAPS's own `pump.extended`, its zero temp too), else the profile's
   basal; a rate source that doesn't know its rate now has no live rate rather than its SMBs alone (a contracts/pump
@@ -1333,15 +1331,15 @@ the Pump page opens from the card's shape and badges. Decided for her:
   and its edit and undo are the list's. It is never a chart mark nor the last treatment (the badge says it), never in
   the LibreView upload or the CSV export (no record for it there) and not yet on Tidepool (its `deviceEvent` `prime`
   with `primeTarget: cannula` fits: later).
-- **The entry records the length she had then** (`sd`), so a later change of *Sets I use* never moves an old set's due
-  day; a missing type takes the one a change would record now.
+- **The entry's length is the set's due day** (`sd`): an older change never moves. The one she wears does, because the
+  wearer's phone writes into it what she changes (*Days it lasts*, a first set added), so every device says the same day (#315).
 - **The pump's own change and her tap are one change within 6 h** (the pump's time, her type): a 780G reports a fill
   of the cannula minutes after she inserts the set; a tap a day later is a new set.
-- **Sets I use per maker** (MiniMed 3-day / Extended / 2-day, MiniMed Fit 7-day patch, Omnipod pod, Tandem Mobi 3-day /
-  tubeless, t:slim, Medtrum patch, Accu-Chek; any other: every type) plus her own length (1–30 days); with nothing
-  ticked the maker's first, so one type is never asked.
-- **The Pump page holds Sets I use and *A new set is*** until Settings › Pump (S2) exists; its *Pump settings* link
-  appears when that page does. It is reachable without a notification: the shape and the badge stack are buttons,
+- **My infusion sets (#315) replaced *Sets I use* and *A new set is***. Added: a catalogue of real sets with our own drawings
+  (contracts/pump/sets.json), custom ones, each set's own days, a page in Settings, the search, a setup step. Discarded: the generic types
+  (*3-day set*, *Tubeless*: nobody finds theirs in them), the maker's first type when nothing is chosen (it counted days for a set
+  nobody named; with none known the phone now says it can't remind), one length for all her own sets, and the pinned default (the last one used is it).
+- **The Pump page** shows the set and opens Settings › Infusion set. It is reachable without a notification: the shape and the badge stack are buttons,
   and the card's TalkBack actions add *Pump*.
 - **A follower allowed to add treatments** gets the *Set changed* chip while the wearer's pump is shared (P1) or once
   the wearer's log has a set change; the entry syncs back like any writer's, and every follower's badge (P1's pump

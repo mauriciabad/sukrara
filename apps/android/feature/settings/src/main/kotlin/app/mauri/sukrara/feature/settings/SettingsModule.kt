@@ -80,6 +80,8 @@ class SettingsModule(
     stored: (java.time.Instant) -> Flow<List<Reading>> = { flowOf(emptyList()) },
     /** Settings › Insulin pump exists in this build ([SettingsDeps.pumpOffered]). */
     pumpOffered: Boolean = false,
+    /** Settings › Infusion set ([SettingsDeps.infusionSet]). */
+    infusionSet: app.mauri.sukrara.feature.settings.sets.InfusionSetPort? = null,
     /** THE pump hub's state ([SettingsDeps.pump]). */
     pump: Flow<app.mauri.sukrara.core.model.pump.PumpState> =
         flowOf(
@@ -150,6 +152,7 @@ class SettingsModule(
             override val source = source
             override val sourceName = sourceName
             override val pumpOffered = pumpOffered
+            override val infusionSet = infusionSet
             override val pump = pump
             override val medtrum = medtrum
             override val omnipod5 = omnipod5

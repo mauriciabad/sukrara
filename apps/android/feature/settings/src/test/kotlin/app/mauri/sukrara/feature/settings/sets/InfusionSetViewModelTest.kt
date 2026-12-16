@@ -1,16 +1,16 @@
 // Sukrara — https://github.com/mauriciabad/sukrara
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
-package app.mauri.sukrara.feature.home.pump
+package app.mauri.sukrara.feature.settings.sets
 
 import app.mauri.sukrara.core.model.SiteSet
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.TreatmentOrigin
+import app.mauri.sukrara.core.model.pump.MySet
 import app.mauri.sukrara.core.model.pump.PumpParams
 import app.mauri.sukrara.core.model.pump.PumpState
 import app.mauri.sukrara.core.model.pump.SetChoice
-import app.mauri.sukrara.core.model.pump.SetConfig
 import app.mauri.sukrara.core.model.pump.SetReminderConfig
 import app.mauri.sukrara.core.testing.FakeClock
 import kotlinx.coroutines.Dispatchers
@@ -30,9 +30,9 @@ import org.junit.Before
 import org.junit.Test
 import java.time.Instant
 
-/** What the Pump page does to a set change, and what *Undo* does after each (#315). */
+/** What the Infusion set page does to a set change, and what *Undo* does after each (#315). */
 @OptIn(ExperimentalCoroutinesApi::class)
-class PumpViewModelTest {
+class InfusionSetViewModelTest {
     private val clock = FakeClock(Instant.parse("2026-12-16T18:00:00Z"))
     private val before =
         Treatment(
@@ -42,24 +42,27 @@ class PumpViewModelTest {
             Instant.parse("2026-12-14T19:14:00Z"),
             modifiedAt = Instant.parse("2026-12-14T19:14:00Z"),
             origin = TreatmentOrigin.Phone,
-            site = SiteSet("extended", 7),
+            site = SiteSet("minimed-extended", 7),
         )
     private val log = MutableStateFlow(listOf(before))
     private var allowed = true
 
     private val deps =
-        object : PumpDeps {
-            override val clock = this@PumpViewModelTest.clock
+        object : InfusionSetPort {
+            override val clock = this@InfusionSetViewModelTest.clock
             override val pump = flowOf(PumpState())
             override val treatments: Flow<List<Treatment>> = log
             override val params = flowOf(PumpParams())
-            override val choice = flowOf<SetChoice?>(SetChoice(listOf("set3", "extended"), "extended", 3))
-            override val reminders = flowOf<SetReminderConfig?>(null)
+            override val choice = flowOf<SetChoice?>(SetChoice(listOf(MySet("minimed-extended", 7)), "minimed-extended"))
+            override val hasPump = flowOf(true)
+            override val wearer = flowOf(true)
+            override val canLog = flowOf(true)
+            override val reminders = flowOf(SetReminderConfig())
+            override val removed = MutableStateFlow<List<MySet>?>(null)
             override val reminded = flowOf(0L)
             override val pendingRefill = flowOf<Long?>(null)
             override val sensorEnd = flowOf<Instant?>(null)
             override val sameDayClosed = flowOf(0L)
-            override val clockOff = flowOf<Long?>(null)
 
             override suspend fun changed(at: Instant?, type: String?): Treatment? {
                 if (!allowed) return null
@@ -87,7 +90,13 @@ class PumpViewModelTest {
                 return true
             }
 
-            override suspend fun setConfig(config: SetConfig) = Unit
+            override suspend fun put(set: MySet) = Unit
+
+            override suspend fun remove(id: String) = Unit
+
+            override suspend fun undoRemove() = Unit
+
+            override fun removedGone() = Unit
 
             override suspend fun setReminders(config: SetReminderConfig) = Unit
 
@@ -102,8 +111,8 @@ class PumpViewModelTest {
 
     @Test fun aNewChangeIsNowAndUndoTakesItAway() =
         runTest {
-            val vm = PumpViewModel(deps)
-            vm.save(null, null, "set3")
+            val vm = InfusionSetViewModel(deps)
+            vm.save(null, null, "minimed-mio-advance")
             assertEquals(clock.now(), (vm.done.value as SetDone.Logged).entry.at)
             assertEquals(2, log.value.size)
             vm.undo()
@@ -113,8 +122,8 @@ class PumpViewModelTest {
 
     @Test fun anEditToNowIsTheMomentOfTheTapAndUndoBringsBackWhatItWas() =
         runTest {
-            val vm = PumpViewModel(deps)
-            vm.save(before, null, "set3")
+            val vm = InfusionSetViewModel(deps)
+            vm.save(before, null, "minimed-mio-advance")
             assertEquals(clock.now(), log.value.single().at)
             vm.undo()
             assertEquals(listOf(before), log.value)
@@ -122,7 +131,7 @@ class PumpViewModelTest {
 
     @Test fun undoAfterDeletingBringsItBack() =
         runTest {
-            val vm = PumpViewModel(deps)
+            val vm = InfusionSetViewModel(deps)
             vm.delete(before)
             assertEquals(SetDone.Deleted(before), vm.done.value)
             assertEquals(emptyList<Treatment>(), log.value)
@@ -133,8 +142,8 @@ class PumpViewModelTest {
     @Test fun whatWasntStoredIsSaid() =
         runTest {
             allowed = false
-            val vm = PumpViewModel(deps)
-            vm.save(null, null, "set3")
+            val vm = InfusionSetViewModel(deps)
+            vm.save(null, null, "minimed-mio-advance")
             assertEquals(SetDone.Failed, vm.done.value)
             assertEquals(listOf(before), log.value)
         }
@@ -144,8 +153,8 @@ class PumpViewModelTest {
             val older = before.copy(id = "s0", at = before.at.minusSeconds(86_400))
             val later = before.copy(id = "s9", at = clock.now().plusSeconds(60))
             log.value = listOf(older, before, later)
-            assertEquals(before, PumpViewModel(deps).state.first { it.treatments.isNotEmpty() }.editable)
+            assertEquals(before, InfusionSetViewModel(deps).ui.first { it != null }?.editable)
             allowed = false
-            assertNull(PumpViewModel(deps).state.first { it.treatments.isNotEmpty() }.editable)
+            assertNull(InfusionSetViewModel(deps).ui.first { it != null }?.editable)
         }
 }

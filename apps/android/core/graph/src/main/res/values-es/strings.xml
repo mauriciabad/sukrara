@@ -244,18 +244,38 @@
     <string name="live_on_for">Desde hace</string>
     <string name="live_pump">Bomba</string>
     <string name="live_line_stopped">Bomba parada</string>
-    <!-- the set (docs/50 "The infusion set"): Sets I use's types, the Set changed entry -->
+    <!-- the set (docs/50 "The infusion set"): its kinds, the Set changed entry -->
     <string name="pump_set_changed">Equipo cambiado</string>
-    <string name="pump_set_set3">Equipo de 3 días</string>
-    <string name="pump_set_set2">Equipo de 2 días</string>
-    <string name="pump_set_extended">Extended</string>
-    <string name="pump_set_tubeless">Equipo sin tubo</string>
-    <string name="pump_set_pod">Pod</string>
-    <string name="pump_set_patch">Parche</string>
-    <string name="pump_set_patch7">Parche de 7 días</string>
-    <string name="pump_set_own">El tuyo</string>
+    <string name="pump_infusion_set">Equipo de infusión</string>
+    <string name="pump_set_kind_straight">Recto</string>
+    <string name="pump_set_kind_angled">Inclinado</string>
+    <string name="pump_set_kind_steel">Aguja de acero</string>
+    <string name="pump_set_kind_short">Tubo corto, para Mobi</string>
+    <string name="pump_set_kind_short_patch">Tubo corto</string>
+    <string name="pump_set_kind_tubeless">Sin tubo</string>
+    <string name="pump_set_type_straight">Recto, blando, con tubo</string>
+    <string name="pump_set_type_angled">Inclinado, blando, con tubo</string>
+    <string name="pump_set_type_steel">Aguja de acero, con tubo</string>
+    <string name="pump_set_type_short">Recto, blando, con un tubo de 12 cm</string>
+    <string name="pump_set_type_short_patch">Recto, blando, con un tubo corto hasta su bomba</string>
+    <string name="pump_set_type_tubeless">Inclinado, blando, sin tubo</string>
+    <string name="pump_set_type_pod">Sin tubo, se tira entero</string>
+    <string name="pump_set_type_patch">Sin tubo, una parte se reutiliza</string>
+    <plurals name="pump_set_days">
+        <item quantity="one">%1$d día</item>
+        <item quantity="other">%1$d días</item>
+    </plurals>
     <plurals name="pump_set_named">
         <item quantity="one">%1$s, %2$d día</item>
         <item quantity="other">%1$s, %2$d días</item>
+    </plurals>
+    <plurals name="pump_days_left">
+        <item quantity="one">queda %d día</item>
+        <item quantity="other">quedan %d días</item>
+    </plurals>
+    <string name="pump_due_today">cambiar hoy</string>
+    <plurals name="pump_days_late">
+        <item quantity="one">%d día de retraso</item>
+        <item quantity="other">%d días de retraso</item>
     </plurals>
 </resources>

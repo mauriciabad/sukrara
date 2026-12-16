@@ -17,6 +17,7 @@ import app.mauri.sukrara.core.data.history.FillMemory
 import app.mauri.sukrara.core.data.libreview.email
 import app.mauri.sukrara.core.data.readings.HistoryFence
 import app.mauri.sukrara.core.data.readings.TrendReadings
+import app.mauri.sukrara.core.data.settings.MySetsSetting
 import app.mauri.sukrara.core.data.settings.SchemaSettings
 import app.mauri.sukrara.core.data.settings.SetReminderSettings
 import app.mauri.sukrara.core.data.settings.SettingsFrom
@@ -49,10 +50,13 @@ import app.mauri.sukrara.core.model.keptReading
 import app.mauri.sukrara.core.model.minimed.AccessRestriction
 import app.mauri.sukrara.core.model.orAgain
 import app.mauri.sukrara.core.model.pump.AapsSystem
+import app.mauri.sukrara.core.model.pump.MySet
 import app.mauri.sukrara.core.model.pump.PartBy
 import app.mauri.sukrara.core.model.pump.PartKind
 import app.mauri.sukrara.core.model.pump.PumpGlucose
 import app.mauri.sukrara.core.model.pump.PumpPerson
+import app.mauri.sukrara.core.model.pump.PumpState
+import app.mauri.sukrara.core.model.pump.SetConfig
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.core.model.storage.TreatmentRecord
 import app.mauri.sukrara.core.model.storage.UploadHold
@@ -746,11 +750,11 @@ class AppGraph(
             data.treatments.since(clock.now().minusSeconds(SetCare.RECENT_S)),
             graphConfig.map { it.pumpParams() }.distinctUntilChanged(),
             // the new-time-zone prompt: the pump's clock as CareLink last placed it (UTC − pump-local, negated)
-            careLinkClock(),
-        ) { owner, pump, tr, params, pumpClock ->
+            combine(careLinkClock(), data.settings.flow(GraphSettings.Pump.User), ::Pair),
+        ) { owner, pump, tr, params, (pumpClock, user) ->
             val now = clock.now().epochSecond
-            val entries = PumpCard.siteEntries(tr)
-            val site = if (pump.source == null && entries.none { !it.deleted }) null else PumpCard.site(pump, now, params, entries)
+            // no pump (she says so, and none is linked): nothing to remind about; her changes stay in the log
+            val site = if (pump.source == null && !user) null else PumpCard.site(pump, now, params, PumpCard.siteEntries(tr))
             SetCareInputs(
                 wearer = owner,
                 site = site,
@@ -843,6 +847,7 @@ class AppGraph(
             pens = { pens.port.takeIf { pens.available() } },
             // until a pump source ships (docs/54 I1) only debug builds, with their synthetic pump, have the pump's page
             pumpOffered = PUMP_OFFERED,
+            infusionSet = infusionSet,
             pump = monitor.pumpHub.state,
             medtrum = integrations.medtrumSummary,
             omnipod5 = integrations.omnipod5Row,
@@ -1582,8 +1587,11 @@ class AppGraph(
                 .map { it.night.toMin }
                 .onStart { emit(GraphConfig.DAY_START_MIN) }
                 .distinctUntilChanged()
-        combine(GraphSettings.config(followerSettings.settings, pumpArrows), dayStart) { c, d -> c.copy(dayStartMin = d) }
-            .distinctUntilChanged()
+        // *My infusion sets* are this phone's person's: the set someone else wears says its own days
+        val own = spec.map { it?.owner != false }.distinctUntilChanged()
+        combine(GraphSettings.config(followerSettings.settings, pumpArrows), dayStart, own) { c, d, mine ->
+            c.copy(dayStartMin = d, pump = if (mine) c.pump else c.pump.copy(sets = SetConfig()))
+        }.distinctUntilChanged()
             .keptReading("graph settings") { GraphConfig() }
             .shareIn(scope, SharingStarted.WhileSubscribed(SHARE_STOP_MS), replay = 1)
     }
@@ -1623,19 +1631,32 @@ class AppGraph(
         )
     }
 
-    /** The Pump page (S3): the pump hub, the set's changes, the card's pump settings. */
+    /** The Pump page (S3): what the pump hub says and the set she wears. */
     val pumpPage by lazy {
         PumpPageDeps(
             clock,
             monitor.pumpHub.state,
             data.treatments,
             graphConfig,
+            // the new-time-zone prompt's state (the page says it without the notification)
+            clockOff = flow { emitAll(alerts.setCare?.clockOff ?: flowOf(null)) },
+        )
+    }
+
+    /** *My infusion sets*, this phone's own person's (the names of her custom sets). */
+    val mySets: Flow<List<MySet>> by lazy { MySetsSetting.flow(data.settings).map { it.sets } }
+
+    /** Settings › Infusion set (#315): the set's changes, her sets, the reminders. */
+    private val infusionSet by lazy {
+        InfusionSetBridge(
+            clock,
+            monitor.pumpHub.state,
+            data.treatments,
+            graphConfig,
             treatments.sets,
             data.settings,
-            wearer =
-                monitor.hub.state
-                    .map { it.spec?.owner == true }
-                    .distinctUntilChanged(),
+            wearer = spec.map { it?.owner != false }.distinctUntilChanged(),
+            canLog = treatments.canAddFlow,
             pendingRefill = flow { emitAll(alerts.setCare?.pendingRefill ?: flowOf(null)) },
             answer = { alerts.setCare?.answerRefill(it) },
             reminded = flow { emitAll(alerts.setCare?.reminded ?: flowOf(0L)) },
@@ -1646,9 +1667,6 @@ class AppGraph(
                     .distinctUntilChanged(),
             sameDayClosed = flow { emitAll(alerts.setCare?.sameDayClosed ?: flowOf(0L)) },
             closeDay = { alerts.setCare?.closeSameDay(it) },
-            // the new-time-zone prompt's state (the page says it without the notification)
-            clockOff = flow { emitAll(alerts.setCare?.clockOff ?: flowOf(null)) },
-            canAdd = treatments.canAddFlow,
         )
     }
 
@@ -1954,10 +1972,21 @@ class AppGraph(
                         }
                     }.distinctUntilChanged(),
             // the pump for followers (docs/54 P1): what this phone's hub reads, her usual and peak by her own settings
-            pump = monitor.pumpHub.state,
+            pump = toldPump(),
             pumpParams = graphConfig.map { it.pumpParams() }.distinctUntilChanged(),
         )
     }
+
+    /** What this phone's hub reads, the set she wears with her own type and days: a follower's phone has no list of hers. */
+    private fun toldPump(): Flow<PumpState> =
+        combine(
+            monitor.pumpHub.state,
+            graphConfig.map { it.pumpParams() }.distinctUntilChanged(),
+            data.treatments
+                .since(clock.now().minusSeconds(SetCare.RECENT_S))
+                .map(PumpCard::siteEntries)
+                .distinctUntilChanged(),
+        ) { pump, params, sites -> PumpCard.told(pump, clock.now().epochSecond, params, sites) }
 
     val treatments: TreatmentsModule by lazy {
         TreatmentsModule(
@@ -2004,8 +2033,9 @@ class AppGraph(
             pen = { pens.takeIf { it.available() }?.let(::DialogPenOf) },
             // THE kinds' order: the other insulin after a pen read
             newestPenRead = { pens.newestRead() },
-            // the set: whether she has a pump and its maker
+            // the set: whether she has a pump and its maker, its days as the card counts them
             pump = monitor.pumpHub.state,
+            pumpParams = graphConfig.map { it.pumpParams() }.distinctUntilChanged(),
         )
     }
 

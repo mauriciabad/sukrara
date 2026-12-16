@@ -231,6 +231,14 @@ public struct PumpCard: Sendable, Equatable, Codable {
         return times.filter { $0 > now }.min()
     }
 
+    /// The set she wears at `now`: `PumpSets.site` over the source's parts and `sites`, with her own sets. Through another
+    /// Sukrara the pump's part comes with the wearer's own set and days (`PumpSets.told`), so this Mac's list says nothing.
+    public static func site(_ state: PumpState, now: Int64, params: PumpParams, sites: [SiteEntry]) -> PumpPart? {
+        PumpSets.site(
+            parts: state.parts, entries: sites, now: now,
+            config: state.source?.rank == .sukrara ? SetConfig() : params.sets)
+    }
+
     /// The parts as the badge stack shows them (docs/50 "Badges and parts"; Android `PumpCard.parts` the same): the
     /// site's days (its type's life from the day it went in, `PumpDays`), insulin left with the sooner of her supply at
     /// her average daily dose and its own life (a cartridge's, else a pod's), the pump's battery with its drop since the
@@ -249,10 +257,7 @@ public struct PumpCard: Sendable, Equatable, Codable {
             error.contains(where: alarms.contains) ? .error : warning.contains(where: alarms.contains) ? .warning : nil
         }
         var out: [Part] = []
-        let site = PumpSets.site(
-            parts: state.parts, entries: sites, now: now,
-            fallback: PumpSets.next(config: params.sets, model: st.model, entries: sites),
-            ownDays: params.sets.ownDays)
+        let site = Self.site(state, now: now, params: params, sites: sites)
         if let site, let life = site.lifeDays {
             out.append(
                 Part(

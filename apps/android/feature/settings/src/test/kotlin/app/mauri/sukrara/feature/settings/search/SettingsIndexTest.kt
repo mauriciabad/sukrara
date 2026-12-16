@@ -11,6 +11,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -35,12 +36,23 @@ import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.RootAccess
 import app.mauri.sukrara.core.model.SensorEndConfig
 import app.mauri.sukrara.core.model.SensorState
+import app.mauri.sukrara.core.model.SiteSet
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.SystemAccessState
+import app.mauri.sukrara.core.model.Treatment
+import app.mauri.sukrara.core.model.TreatmentKind
+import app.mauri.sukrara.core.model.TreatmentOrigin
 import app.mauri.sukrara.core.model.TrendSetting
 import app.mauri.sukrara.core.model.UnlockedSound
 import app.mauri.sukrara.core.model.UpdateState
+import app.mauri.sukrara.core.model.pump.MySet
+import app.mauri.sukrara.core.model.pump.PumpParams
+import app.mauri.sukrara.core.model.pump.PumpState
+import app.mauri.sukrara.core.model.pump.PumpStatus
+import app.mauri.sukrara.core.model.pump.SetCatalog
+import app.mauri.sukrara.core.model.pump.SetChoice
+import app.mauri.sukrara.core.model.pump.SetConfig
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemorySettingsRepository
 import app.mauri.sukrara.designsystem.rows.ROW_TAG
@@ -119,6 +131,14 @@ import app.mauri.sukrara.feature.settings.sensorend.SensorCalendarState
 import app.mauri.sukrara.feature.settings.sensorend.SensorEndActions
 import app.mauri.sukrara.feature.settings.sensorend.SensorEndContent
 import app.mauri.sukrara.feature.settings.sensorend.SensorEndPrefs
+import app.mauri.sukrara.feature.settings.sets.AddSetContent
+import app.mauri.sukrara.feature.settings.sets.CustomSetContent
+import app.mauri.sukrara.feature.settings.sets.InfusionSetActions
+import app.mauri.sukrara.feature.settings.sets.InfusionSetContent
+import app.mauri.sukrara.feature.settings.sets.InfusionSetUi
+import app.mauri.sukrara.feature.settings.sets.MySetsActions
+import app.mauri.sukrara.feature.settings.sets.MySetsContent
+import app.mauri.sukrara.feature.settings.sets.SetBrandContent
 import app.mauri.sukrara.feature.settings.statusbar.AndroidNotification
 import app.mauri.sukrara.feature.settings.statusbar.NotificationPageActions
 import app.mauri.sukrara.feature.settings.statusbar.NotificationPagePrefs
@@ -212,6 +232,30 @@ class SettingsIndexTest {
     // Built outside the composable (lint ViewModelConstructorInComposable).
     private val pensViewModel by lazy { PensViewModel(InMemorySettingsRepository(), null) }
 
+    /** An Extended set put in two days ago, on a 780G. */
+    private val setUi =
+        MySet("minimed-extended", 7).let { set ->
+            val at = now.minusSeconds(2 * 86_400)
+            InfusionSetUi(
+                now = now,
+                pump = PumpState(status = PumpStatus(now.epochSecond, model = "minimed_780g")),
+                treatments =
+                    listOf(
+                        Treatment(
+                            "s1",
+                            TreatmentKind.SiteChange,
+                            0.0,
+                            at,
+                            modifiedAt = at,
+                            origin = TreatmentOrigin.Phone,
+                            site = SiteSet(set.id, set.days),
+                        ),
+                    ),
+                params = PumpParams(zone = zone, sets = SetConfig(listOf(set))),
+                choice = SetChoice(listOf(set), set.id),
+            )
+        }
+
     private val scenes: List<Scene> =
         listOf(
             Scene("overview, wearer", overview) {
@@ -220,7 +264,7 @@ class SettingsIndexTest {
                     AlertUiState(),
                     AlertReadiness.Ready,
                     clock,
-                    OverviewActions(pens = true, pump = true, pumpOffered = true),
+                    OverviewActions(pens = true, pump = true, pumpOffered = true, infusionSet = true, infusionSetPump = true),
                     closedTips = 2,
                     sharing = OverviewSharing(name = "Alex", backup = BackupState.NotSaved),
                 ) {}
@@ -392,6 +436,11 @@ class SettingsIndexTest {
                     {},
                 )
             },
+            Scene("set", SearchTarget.Page(SettingsRoute.InfusionSet)) { InfusionSetContent(setUi, null, InfusionSetActions(), {}) },
+            Scene("set, hers", SearchTarget.Page(SettingsRoute.MySets)) { MySetsContent(setUi, null, MySetsActions(), {}) },
+            Scene("set, add", SearchTarget.Page(SettingsRoute.AddSet)) { AddSetContent(setUi, null, MySetsActions(), {}) },
+            Scene("set, brands", SearchTarget.Page(SettingsRoute.SetBrand())) { SetBrandContent(null, setUi, null, MySetsActions(), {}) },
+            Scene("set, custom", SearchTarget.Page(SettingsRoute.CustomSet)) { CustomSetContent(null, setUi, MySetsActions(), {}) },
             Scene("pump line", SearchTarget.Page(SettingsRoute.PumpLine)) {
                 app.mauri.sukrara.feature.settings.pump.PumpLineContent(
                     app.mauri.sukrara.feature.settings.pump.PumpScenes.LINKED,
@@ -571,6 +620,14 @@ class SettingsIndexTest {
                 row == string(R.string.st_update_none)
             }
 
+            // the sets and the brands themselves (the page's own search finds them), and her reminders
+            scene.startsWith("set") -> {
+                row == "On the due day" ||
+                    // the same row on each page of the list: the search has the first one's
+                    (scene == "set, brands" && row == string(R.string.st_set_custom)) ||
+                    SetCatalog.SETS.any { row == it.name || row == it.brand || row == "${it.brand} ${it.name}" }
+            }
+
             // each threshold is its alert's (found by the alert's name, which opens its page)
             scene == "threshold review" -> {
                 SettingsIndex.entries.any {
@@ -617,7 +674,14 @@ class SettingsIndexTest {
         compose
             .onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text), useUnmergedTree = true)
             .fetchSemanticsNodes()
-            .flatMap { node -> node.config[SemanticsProperties.Text].map { it.text } }
+            .flatMap { node -> node.config[SemanticsProperties.Text].map { it.text } } +
+            // a button whose icon says the verb: its whole action is what TalkBack and the search call it (*Add reminder*)
+            compose
+                .onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+                .fetchSemanticsNodes()
+                .flatMap {
+                    it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty()
+                }
 
     @Test
     fun everyRowIsInTheIndexAndEveryEntryIsARow() {

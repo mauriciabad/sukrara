@@ -154,6 +154,12 @@ class QuickTreatmentActivity : ComponentActivity() {
             }
         }
 
+    /** The sets to pick from: a custom one's name, for the words about it. */
+    private fun mine() =
+        module.sets.choice.value
+            ?.sets
+            .orEmpty()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // an alert's *Log carbs*: an answer to that alert on this phone (once: not again after a rotation)
@@ -446,7 +452,10 @@ class QuickTreatmentActivity : ComponentActivity() {
         }
         if (draftAt != null) module.dropDraft()
         val text =
-            getString(if (outbox) R.string.treatment_sent_snack else R.string.treatment_saved_snack, EntryWords.of(resources, entries))
+            getString(
+                if (outbox) R.string.treatment_sent_snack else R.string.treatment_saved_snack,
+                EntryWords.of(resources, entries, mine()),
+            )
         // rapid insulin typed by hand while a pen is read: once a day, three times, the quicker way
         val hint = tapHint && entries.any { it.kind == TreatmentKind.RapidInsulin }
         if (hint) module.pen()?.tapHintShown()
@@ -464,7 +473,7 @@ class QuickTreatmentActivity : ComponentActivity() {
             finish()
             return
         }
-        leave(Confirmation(getString(R.string.treatment_changed_snack, EntryWords.one(resources, entry)), saved))
+        leave(Confirmation(getString(R.string.treatment_changed_snack, EntryWords.one(resources, entry, mine())), saved))
     }
 
     /** *Delete* in the edit sheet: the entry goes, the snackbar names it with *Undo*. */
@@ -645,7 +654,7 @@ class QuickTreatmentActivity : ComponentActivity() {
                 // draft, offered after the unlock; anything else typed only gets the toast
                 val draft = TreatmentDraft.of(form, module.clock.now())?.takeIf { form.canSave && editId == null }
                 if (draft != null) {
-                    module.keepDraft(draft, EntryWords.of(resources, form.entries.orEmpty()))
+                    module.keepDraft(draft, EntryWords.of(resources, form.entries.orEmpty(), mine()))
                     Toast.makeText(this, R.string.treatment_lock_draft_kept, Toast.LENGTH_LONG).show()
                 } else if (form.hasInput) {
                     Toast.makeText(this, R.string.treatment_lock_not_saved, Toast.LENGTH_SHORT).show()

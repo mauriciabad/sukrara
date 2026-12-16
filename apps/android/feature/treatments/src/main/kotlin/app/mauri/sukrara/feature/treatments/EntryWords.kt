@@ -7,6 +7,7 @@ import android.content.res.Resources
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.TreatmentOrigin
+import app.mauri.sukrara.core.model.pump.MySet
 import app.mauri.sukrara.graph.SetText
 import app.mauri.sukrara.graph.TreatmentMarks
 import java.time.Instant
@@ -19,11 +20,14 @@ object EntryWords {
     fun of(
         res: Resources,
         entries: List<NewEntry>,
-    ): String = entries.joinToString(" · ") { one(res, it) }
+        mine: List<MySet> = emptyList(),
+    ): String = entries.joinToString(" · ") { one(res, it, mine) }
 
     fun one(
         res: Resources,
         e: NewEntry,
+        /** *My infusion sets*: a custom set's name. */
+        mine: List<MySet> = emptyList(),
     ): String {
         val amount =
             TreatmentMarks.amount(
@@ -36,7 +40,7 @@ object EntryWords {
                 TreatmentKind.LongInsulin -> res.getString(R.string.treatment_entry_long, amount)
                 TreatmentKind.Carbs -> res.getString(R.string.treatment_entry_carbs, amount)
                 TreatmentKind.Note -> return e.note
-                TreatmentKind.SiteChange -> SetText.entry(res, e.site)
+                TreatmentKind.SiteChange -> SetText.entry(res, e.site, mine)
             }
         return if (e.note.isBlank()) kind else "$kind · ${e.note}"
     }

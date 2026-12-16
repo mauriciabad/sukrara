@@ -50,7 +50,10 @@ let package = Package(
             name: "SukraraApp",
             dependencies: ["SukraraCore", "SukraraGraph", "SukraraAlerts", "SukraraShare"],
             // the String Catalog; other apps' and services' icons (ServiceIcon; docs/10 "Service and app icons")
-            resources: [.process("Windows/Localizable.xcstrings"), .copy("Resources/ServiceIcons")],
+            resources: [
+                .process("Windows/Localizable.xcstrings"), .copy("Resources/ServiceIcons"),
+                .copy("Resources/InfusionSets"),
+            ],
             swiftSettings: mainActorByDefault
         ),
         // Sparkle behind SukraraApp's `UpdaterEngine` (only the GitHub executable links it).

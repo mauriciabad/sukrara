@@ -11,6 +11,8 @@ import SwiftUI
 /// glucose then with its trend. Edit and Delete show on hover; the context menu, VoiceOver's actions and a trackpad
 /// swipe reach them without it.
 struct TreatmentRow: View {
+    /// *My infusion sets*: a custom set's name.
+    var mine: [MySet] = []
     let row: TreatmentsModel.Row
     let now: Date
     let loggedBy: String
@@ -36,7 +38,7 @@ struct TreatmentRow: View {
     var body: some View {
         let t = row.treatment
         let at = Date(timeIntervalSince1970: TimeInterval(t.t))
-        let title = TreatmentsView.title(t, bolus: bolus)
+        let title = TreatmentsView.title(t, bolus: bolus, mine: mine)
         HStack(spacing: 10) {
             KindBadge(kind: t.k)
             VStack(alignment: .leading, spacing: 2) {
@@ -118,7 +120,7 @@ struct TreatmentRow: View {
     }
 
     private var actions: some View {
-        let title = TreatmentsView.title(row.treatment)
+        let title = TreatmentsView.title(row.treatment, mine: mine)
         return HStack(spacing: 6) {
             Button(action: edit) { Image(systemName: "pencil") }
                 .help(L10n.t("Edit…"))

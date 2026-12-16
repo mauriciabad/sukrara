@@ -96,6 +96,7 @@ import app.mauri.sukrara.graph.ArrowStyle
 import app.mauri.sukrara.graph.CardWords
 import app.mauri.sukrara.graph.ClockText
 import app.mauri.sukrara.graph.Freshness
+import app.mauri.sukrara.graph.LocalMySets
 import app.mauri.sukrara.graph.MarkLook
 import app.mauri.sukrara.graph.SetText
 import app.mauri.sukrara.graph.TreatmentKindBadge
@@ -497,7 +498,7 @@ internal fun treatmentLabel(
         }
 
         TreatmentKind.SiteChange -> {
-            SetText.entry(LocalContext.current.resources, t.site)
+            SetText.entry(LocalContext.current.resources, t.site, LocalMySets.current)
         }
     }
 }

@@ -1993,14 +1993,16 @@ CareLink (`tools/carelink-probe/fake.py`) or a fake Nightscout site serving the 
 
 - [ ] The set (S3) on the emulator with the debug pump (`PUMP --es state set-late`, then `auto`): tap the card's shape
       and the badge stack: the Pump page opens (TalkBack: the card's *Pump* action and the two buttons); the source line,
-      the set "−1 d"-late in red, the parts as the badges say them. *Log change* (Android): the sheet on *Now* with the
-      set used last and *Next change*; *Save*: the confirmation "Set changed 20:14 · …" with *Change* and *Undo*, back home the
+      *Infusion set* with its days late in red, the parts as the badges say them. Its row (Android) opens Settings › Infusion set, also from the first
+      page (greyed there and shut without a pump; from a link the page is greyed under *Insulin pump*). *My infusion sets* › +: the pump's sets, *Other brands*, the search ("mio", "zzz", its arrow,
+      Back, ×), *Custom set* with a name, 4 days and a drawing; a second tap takes a set out, *Undo*. *Log change*: the sheet on *Now* with the
+      set used last, the + in it and back and *Next change*; *Save*: the confirmation "Set changed 20:14 · …" with *Change* and *Undo*, back home the
       site badge says the type's days; *Undo* brings the late badge back. *Yesterday* and the calendar unfold in place, the wheel
       turns under a finger without dragging the sheet down (and the sheet still drags from its title), a later time says why
       and *Save* is off, the keyboard button's fields stay over the keyboard; *Last change* opens *Edit set change* with
       the bin, then *Undo*. TalkBack: each wheel up and down, the cards as radio buttons, the new *Next change* said. The
-      Mac: *Changed now*, its earlier times, *Undo*. Tick a second type in *Sets I use*: *Add treatment* shows the type chips; *A new set is* › *Always the default* makes the next
-      change the default. *Add treatment* › *Set changed* (with a note) logs it; the treatment list shows "Set changed ·
+      Mac: *Changed now*, its earlier times, *Undo*, *My Infusion Sets*' switches. With two sets *Add treatment* shows their chips, the one used last on. One due day everywhere: *Days it lasts* of the worn set
+      to 2 (its page says the new day), then the set removed: the page, the badge, the reminder's time and a follower's card keep the same day. *Add treatment* › *Set changed* (with a note) logs it; the treatment list shows "Set changed ·
       …" with the set icon, its edit sheet *Edit set change* changes the type and time, a swipe deletes it. The Mac
       (synced, with its synthetic pump) shows the same site badge; Nightscout upload (if on) has a `Site Change`.
       A reservoir refill alone (`PUMP --es state insulin-low` then a full one) keeps the set's days.
@@ -2016,8 +2018,7 @@ CareLink (`tools/carelink-probe/fake.py`) or a fake Nightscout site serving the 
       picked (or another site): the pump leaves the card; the first site back: its own day returns. A Loop site
       without its profile and a tconnectsync site: automation unknown (no *Take insulin* hiding, no automatic slot).
 - [ ] The set's reminders and the reservoir prompt (S3, Android) on the emulator: the goldens `apps/android/feature/home`
-      `pump-page-<light|dark|reminders-off|two-reminders-dark>` and `feature/settings` `pump-page-*` (the *Sets and
-      reminders* row opens the Pump page). Log a set due today (the Pump page, *Sets I use* › *Your own* at 1 day,
+      `pump-page-<light|dark>` and `feature/settings` `pump-page-*` and `infusion-set-*`. Log a set due today (*Days it lasts* at 1 day,
       *Log change* › *Yesterday*), set a reminder a minute ahead: the *Pump care* notification "Set change due today" with
       *Log change* (logs it, the badge restarts, the reminder goes), *Snooze 1 h* (back an hour later; after 21:00
       the next morning), *Turn off* (the page's *Remind me to change it* is off; on again plans the next one). With
@@ -2025,8 +2026,9 @@ CareLink (`tools/carelink-probe/fake.py`) or a fake Nightscout site serving the 
       changed*), none after a change is logged, also with its process ended in between (`am kill`) and started by its alarm. A row's
       sheet: − and + for the day, the bin with *Undo*, a duplicate disables *Save*. `PUMP --es state refill`: *New reservoir at …* · *Did you change the
       set too?* once (not again on the next minutes' data); *No, only insulin* keeps the badge; again with a fresh
-      refill an hour later: *Yes, now* logs the set at the refill's time; the Pump page shows the same question until
-      answered. TalkBack reads the prompt and each button, in Spanish too. A follower shows no *Reminders*.
+      refill an hour later: *Yes, now* logs the set at the refill's time; the Infusion set page shows the same question until
+      answered. TalkBack reads the prompt and each button, in Spanish too. A follower sees *Reminders* greyed, *Comes from their phone*. Setup with a pump: the
+      infusion sets are the first optional step; *Later* leaves it on Settings' *Finish setup*.
 - [ ] Treatments for pump users (S4): the goldens `treatment-list-pump-<theme>` (`:feature:home`, `*TreatmentListGoldenTest`)
       and `treatment-dialog-pump-<theme>`, `treatment-pump-question-light` (`:feature:treatments`): the lock on every pump
       row, *2.1 of 4u rapid insulin*, *3u now + 3u over 2h*, *1.5u?* with the ball pile, *Automatic: 9 doses, …* on the

@@ -315,32 +315,63 @@ class PumpContractTest {
         }
     }
 
+    /** The generated catalogue is the contract's (tools/pump/sets.py), and every set has a drawing. */
+    @Test
+    fun `the set catalogue`() {
+        val catalog = doc("sets.json")
+        val sets =
+            catalog.getValue("sets").jsonArray.map { it.jsonObject }.map { s ->
+                CatalogSet(
+                    s.s("id")!!,
+                    s.s("brand")!!,
+                    s.s("name")!!,
+                    s.getValue("days").jsonPrimitive.int,
+                    SetKind.entries.first { it.name.equals(s.s("kind"), ignoreCase = true) },
+                    s.s("look")!!,
+                    s.getValue("pumps").jsonArray.map { it.jsonPrimitive.content },
+                    SetStatus.entries.first { it.name.equals(s.s("status"), ignoreCase = true) },
+                )
+            }
+        assertEquals(sets, SetCatalog.SETS)
+        assertEquals(catalog.getValue("pumps").jsonArray.associate { it.jsonObject.s("id") to it.jsonObject.s("name") }, SetCatalog.PUMPS)
+        assertEquals(catalog.getValue("customLooks").jsonArray.map { it.jsonPrimitive.content }, SetCatalog.CUSTOM_LOOKS)
+    }
+
     @Test
     fun `the set`() {
         val d = doc("cases/sets.json")
-        val catalog = doc("sets.json")
-        assertEquals(catalog.getValue("types").jsonArray.map { it.jsonObject.s("id") }, PumpSets.TYPES.map { it.id })
-        for (t in catalog.getValue("types").jsonArray.map { it.jsonObject }) {
-            val mine = PumpSets.type(t.s("id"))!!
-            assertEquals(t.s("id"), t.s("look"), mine.look.id)
-            assertEquals(t.s("id"), t.opt("days")?.jsonPrimitive?.int, mine.days)
-        }
-        assertEquals(
-            catalog.getValue("makers").jsonArray.map { m ->
-                m.jsonObject.s("model") to
-                    m.jsonObject
-                        .getValue("types")
-                        .jsonArray
-                        .map { it.jsonPrimitive.content }
-            },
-            PumpSets.MAKERS,
-        )
 
         fun JsonObject.ids(key: String) = getValue(key).jsonArray.map { it.jsonPrimitive.content }
-        for (c in d.cases("offered")) assertEquals(c.name(), c.ids("expect"), PumpSets.offered(c.s("model")))
-        for (c in d.cases("mine")) assertEquals(c.name(), c.ids("expect"), PumpSets.mine(c.ids("chosen"), c.s("model")))
-        for (c in d.cases("next")) {
-            assertEquals(c.name(), c.s("expect"), PumpSets.next(c.ids("mine"), SetNew.of(c.s("rule")), c.s("default")!!, c.s("last")))
+
+        fun JsonObject.mine() =
+            SetConfig(
+                getValue("mine").jsonArray.map { it.jsonObject }.map {
+                    MySet(it.s("id")!!, it.getValue("days").jsonPrimitive.int, it.text("name"), it.text("look"))
+                },
+            )
+
+        fun JsonObject.entries() =
+            getValue("entries").jsonArray.map { it.jsonObject }.map { e ->
+                SiteEntry(
+                    e.getValue("t").jsonPrimitive.long,
+                    e.s("type"),
+                    e.opt("days")?.jsonPrimitive?.int,
+                    e.text("by")?.let(PartBy::of) ?: PartBy.Person,
+                    e.opt("deleted")?.jsonPrimitive?.boolean ?: false,
+                )
+            }
+        for (c in d.cases("forPump")) assertEquals(c.name(), c.ids("expect"), PumpSets.forPump(c.s("model")).map { it.id })
+        for (c in d.cases("brands")) {
+            val want = c.getValue("expect").jsonObject.map { (k, v) -> k to v.jsonPrimitive.int }
+            assertEquals(c.name(), want, PumpSets.brands(c.s("model")).map { (k, v) -> k to v.size })
+        }
+        for (c in d.cases("search")) assertEquals(c.name(), c.ids("expect"), PumpSets.search(c.s("text")!!).map { it.id })
+        for (c in d.cases("choice")) {
+            val want = c.getValue("expect").jsonObject
+            val got = PumpSets.choice(c.mine(), c.entries())
+            assertEquals(c.name(), want.ids("types"), got.types)
+            assertEquals(c.name(), want.opt("next")?.jsonPrimitive?.content, got.next)
+            assertEquals(c.name(), want.opt("days")?.jsonPrimitive?.int, got.days(got.next))
         }
         for (c in d.cases("site")) {
             val parts =
@@ -354,38 +385,24 @@ class PumpContractTest {
                         PartBy.of(p.s("by"))!!,
                     )
                 }
-            val entries =
-                c.getValue("entries").jsonArray.map { it.jsonObject }.map { e ->
-                    SiteEntry(
-                        e.getValue("t").jsonPrimitive.long,
-                        e.s("type"),
-                        e.opt("days")?.jsonPrimitive?.int,
-                        PartBy.of(e.s("by"))!!,
-                        e.opt("deleted")?.jsonPrimitive?.boolean ?: false,
-                    )
-                }
-            val got =
-                PumpSets.site(
-                    parts,
-                    entries,
-                    c.getValue("now").jsonPrimitive.long,
-                    c.s("fallback")!!,
-                    c.getValue("ownDays").jsonPrimitive.int,
-                )
-            val e = c.opt("expect")?.jsonObject
-            if (e == null) {
-                assertNull(c.name(), got)
-            } else {
-                val want =
+            val now = c.getValue("now").jsonPrimitive.long
+            val got = PumpSets.site(parts, c.entries(), now, c.mine())
+            val want =
+                c.opt("expect")?.jsonObject?.let { e ->
                     PumpPart(
                         PartKind.Site,
                         SiteLook.of(e.s("look")),
                         e.s("type"),
-                        e.getValue("lifeDays").jsonPrimitive.int,
+                        e.opt("lifeDays")?.jsonPrimitive?.int,
                         e.getValue("start").jsonPrimitive.long,
                         PartBy.of(e.s("by"))!!,
                     )
-                assertEquals(c.name(), want, got)
+                }
+            assertEquals(c.name(), want, got)
+            // a follower has no list of hers: from the part as it is told, the same set and the same days
+            if (want != null && parts.any { it.start == want.start }) {
+                val told = PumpSets.told(parts, c.entries(), now, c.mine())
+                assertEquals("told: " + c.name(), want, PumpSets.site(told, c.entries(), now))
             }
         }
         for (c in d.cases("refill")) {

@@ -400,63 +400,13 @@
     <string name="pump_source_sukrara" translatable="false">Sukrara</string>
     <string name="pump_source_tidepool" translatable="false">Tidepool</string>
     <string name="pump_source_tandem" translatable="false">Tandem Source</string>
-    <string name="pump_set">Set</string>
-    <string name="pump_pod">Pod</string>
-    <string name="pump_set_none">No set change logged yet</string>
-    <string name="pump_set_by_pump">from the pump</string>
-    <plurals name="pump_days_left">
-        <item quantity="one">%d day left</item>
-        <item quantity="other">%d days left</item>
-    </plurals>
-    <string name="pump_due_today">change today</string>
-    <plurals name="pump_days_late">
-        <item quantity="one">%d day late</item>
-        <item quantity="other">%d days late</item>
-    </plurals>
-    <string name="pump_log_change">Log change</string>
-    <string name="pump_last_change">Last change</string>
-    <string name="pump_log_set">Log set change</string>
-    <string name="pump_edit_set">Edit set change</string>
-    <string name="pump_delete_set">Delete set change</string>
-    <string name="pump_set_deleted">Set change deleted</string>
-    <string name="pump_set_not_saved">Set change not saved. Try again</string>
-    <string name="pump_close">Close</string>
-    <string name="pump_logged">Set changed %1$s · %2$s</string>
-    <string name="pump_change">Change</string>
-    <string name="pump_undo">Undo</string>
     <string name="pump_parts">Parts</string>
-    <string name="pump_sets_title">Sets I use</string>
-    <plurals name="pump_days">
-        <item quantity="one">%d day</item>
-        <item quantity="other">%d days</item>
-    </plurals>
-    <string name="pump_own_days">Your own set lasts</string>
-    <string name="pump_new_is">A new set is</string>
-    <string name="pump_new_last">The same as last time</string>
-    <string name="pump_new_default">Always the default</string>
-    <string name="pump_default">Default set</string>
     <string name="pump_settings">Insulin pump settings</string>
     <!-- the card guide's tip (#303) -->
     <string name="banner_guide_title">Learn what the card shows</string>
     <string name="banner_guide_text">One example of every mark on the card and the graph.</string>
     <string name="banner_guide_action">Open guide</string>
-    <string name="pump_refill">New reservoir at %1$s: did you change the set too?</string>
-    <string name="pump_refill_yes">Yes, now</string>
-    <string name="pump_refill_no">No, only insulin</string>
-    <string name="pump_reminders">Reminders</string>
-    <string name="pump_reminders_on">Remind me to change it</string>
-    <string name="pump_reminder_due_day">On the due day</string>
-    <plurals name="pump_reminder_days_before">
-        <item quantity="one">%d day before</item>
-        <item quantity="other">%d days before</item>
-    </plurals>
-    <string name="pump_reminder_daily">Every day until it\'s changed</string>
-    <string name="pump_reminder_daily_summary">From the day after it\'s due, at %1$s</string>
-    <string name="pump_reminder_passed">Already past for this set: from the next one</string>
     <!-- The Pump page while the pump's clock is off this phone's (the new-time-zone prompt): %1$s = "6h", "5h 30m" -->
     <string name="pump_page_clock_behind">Your pump\'s clock is %1$s behind this phone\'s: set its time to the phone\'s</string>
     <string name="pump_page_clock_ahead">Your pump\'s clock is %1$s ahead of this phone\'s: set its time to the phone\'s</string>
-    <string name="pump_same_day_today">Set and sensor both due today: change them together?</string>
-    <string name="pump_same_day_tomorrow">Set and sensor both due tomorrow: change them together?</string>
-    <string name="pump_same_day">Set and sensor both due %1$s: change them together?</string>
 </resources>

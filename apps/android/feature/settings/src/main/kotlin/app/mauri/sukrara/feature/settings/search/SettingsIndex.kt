@@ -117,6 +117,7 @@ enum class Section(
     Apps(DsR.drawable.ds_ic_apps, Category.Orange),
     Pens(DsR.drawable.ds_ic_dia_pen, Category.Blue),
     Pump(DsR.drawable.ds_ic_dia_pump, Category.Blue),
+    InfusionSet(DsR.drawable.ds_ic_dia_set, Category.Blue),
     Profile(DsR.drawable.ds_ic_account_circle, Category.Blue),
     Backup(DsR.drawable.ds_ic_backup, Category.Green),
     ImportExport(DsR.drawable.ds_ic_file_export, Category.Yellow),
@@ -153,6 +154,7 @@ enum class Section(
                         SettingsRoute.SensorEnd -> SensorEnd
                         SettingsRoute.Pens -> Pens
                         SettingsRoute.Pump -> Pump
+                        SettingsRoute.InfusionSet -> InfusionSet
                         SettingsRoute.ImportExport -> ImportExport
                         SettingsRoute.Advanced -> Advanced
                         SettingsRoute.About -> About
@@ -175,7 +177,7 @@ object SettingsIndex {
     @StringRes
     fun pageTitle(route: SettingsRoute): Int? =
         when (route) {
-            SettingsRoute.Overview, is SettingsRoute.Pen, is SettingsRoute.PenDoses -> null
+            SettingsRoute.Overview, is SettingsRoute.Pen, is SettingsRoute.PenDoses, is SettingsRoute.OneSet -> null
             SettingsRoute.Alerts -> R.string.st_alerts_title
             is SettingsRoute.AlertKindPage -> kindNames.getValue(route.kind)
             is SettingsRoute.NightKindPage -> kindNames.getValue(route.kind)
@@ -199,6 +201,11 @@ object SettingsIndex {
             SettingsRoute.Pump -> R.string.st_pump_title
             SettingsRoute.PumpLine -> R.string.st_pump_line
             SettingsRoute.PumpBands -> R.string.st_pump_bands
+            SettingsRoute.InfusionSet -> R.string.st_set_title
+            SettingsRoute.MySets -> R.string.st_set_mine
+            SettingsRoute.AddSet -> R.string.st_set_add
+            is SettingsRoute.SetBrand -> R.string.st_set_brands
+            SettingsRoute.CustomSet -> R.string.st_set_custom
             SettingsRoute.Reliability -> R.string.st_reliability_title
             SettingsRoute.StatusBar -> R.string.st_statusbar_title
             SettingsRoute.SensorEnd -> R.string.st_sensorend_title
@@ -257,6 +264,18 @@ object SettingsIndex {
 
             SettingsRoute.PumpLine, SettingsRoute.PumpBands -> {
                 SettingsRoute.Pump
+            }
+
+            SettingsRoute.MySets -> {
+                SettingsRoute.InfusionSet
+            }
+
+            SettingsRoute.AddSet, is SettingsRoute.OneSet -> {
+                SettingsRoute.MySets
+            }
+
+            is SettingsRoute.SetBrand, SettingsRoute.CustomSet -> {
+                SettingsRoute.AddSet
             }
 
             is SettingsRoute.PenDoses -> {
@@ -463,6 +482,15 @@ object SettingsIndex {
                     SearchTarget.Page(SettingsRoute.Pens),
                     pensOnly = true,
                     keywords = R.string.st_pens_keywords,
+                ),
+            )
+            add(
+                overview(
+                    R.string.st_set_title,
+                    R.string.st_set_overview,
+                    SearchTarget.Page(SettingsRoute.InfusionSet),
+                    keywords = R.string.st_set_keywords,
+                    pumpOnly = true,
                 ),
             )
             add(
@@ -939,6 +967,25 @@ object SettingsIndex {
             )
             rows(detection, null, R.string.st_pens_reset to null, pensOnly = true)
 
+            // Settings › Infusion set (#315) and the pages of her sets; a set's own page has only her set's words
+            val set = SettingsRoute.InfusionSet
+            rows(set, null, R.string.st_set_last_change to null, pumpOnly = true)
+            pageRow(SettingsRoute.MySets, null, R.string.st_set_mine_summary, pumpOnly = true)
+            rows(
+                set,
+                null,
+                R.string.st_set_reminders_on to null,
+                R.string.st_set_reminder_daily to null,
+                DsR.string.ds_reminder_add to null,
+                pumpOnly = true,
+            )
+            link(set, R.string.st_pump_title, SearchTarget.Page(SettingsRoute.Pump), R.string.st_set_see_pump)
+            link(set, R.string.st_sensorend_title, SearchTarget.Page(SettingsRoute.SensorEnd), R.string.st_set_see_sensor_end)
+            pageRow(SettingsRoute.AddSet, null, pumpOnly = true)
+            pageRow(SettingsRoute.SetBrand(), null, pumpOnly = true)
+            pageRow(SettingsRoute.CustomSet, null, R.string.st_set_custom_summary, pumpOnly = true)
+            rows(SettingsRoute.CustomSet, null, R.string.st_set_lasts to null, pumpOnly = true)
+
             // Settings › Insulin pump (docs/50 "Settings"): only in a build that has it; found also while she says no (the
             // way back to *I use an insulin pump*)
             val pump = SettingsRoute.Pump
@@ -1010,6 +1057,7 @@ object SettingsIndex {
                 R.string.st_pump_state_holding to null,
                 pumpOnly = true,
             )
+            link(pump, R.string.st_set_title, SearchTarget.Page(SettingsRoute.InfusionSet), R.string.st_set_overview)
 
             val statusBar = SettingsRoute.StatusBar
             // THE choice (docs/36 §11, §14): each option by its name

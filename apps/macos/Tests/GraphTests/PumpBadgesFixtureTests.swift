@@ -133,18 +133,40 @@ import Testing
         var s = PumpState()
         s.status = PumpStatus(t: t, model: "minimed_780g", insulin: PumpInsulin(units: 112, t: t))
         s.parts = [
-            PumpPart(kind: .site, look: .set, type: "set3", lifeDays: 3, start: t - 4 * 86_400, by: .pump),
+            PumpPart(kind: .site, look: .set, type: nil, lifeDays: nil, start: t - 4 * 86_400, by: .pump),
             PumpPart(kind: .insulin, start: t - 600, by: .pump),
         ]
-        let params = PumpParams(zone: utc, sets: SetConfig(chosen: ["set3", "extended"]))
+        let params = PumpParams(zone: utc, sets: SetConfig([MySet(id: "minimed-mio-advance", days: 3)]))
         let before = PumpCard.parts(s, now: now, params: params)
         #expect(before.first?.kind == .site && (before.first?.days ?? 0) < 0)
-        let synced = Treatment(k: .site, a: 0, t: now - 60, u: 1, o: .phone, st: "extended", sd: 7)
+        let synced = Treatment(k: .site, a: 0, t: now - 60, u: 1, o: .phone, st: "minimed-extended", sd: 7)
         let after = PumpCard.parts(s, now: now, params: params, sites: [SiteEntry(synced)!])
         #expect(after.first?.days == 7)
         var deleted = synced
         deleted.del = true
         #expect(
             PumpCard.parts(s, now: now, params: params, sites: [SiteEntry(deleted)!]).first?.days == before.first?.days)
+    }
+
+    /// A set only the pump reported has the wearer's own days here too: the part comes with them, and this Mac's own list
+    /// says nothing about someone else's set.
+    @Test func aSetThroughSukraraHasTheWearersDays() {
+        let t: Int64 = 1_800_000_000
+        var s = PumpState()
+        s.status = PumpStatus(t: t, model: "minimed_780g")
+        s.parts = [PumpPart(kind: .site, start: t - 2 * 86_400, by: .pump)]
+        var hers = PumpParams(dayStartMin: 0, zone: TimeZone(identifier: "UTC")!)
+        hers.sets = SetConfig([MySet(id: "own-1a2b3c4d", days: 4, name: "The blue one", look: "grip")])
+        #expect(PumpCard.parts(s, now: t, params: hers).first?.days == 2)
+        s.parts = PumpSets.told(parts: s.parts, entries: [], now: t, config: hers.sets)
+        s.source = PumpSourceInfo(
+            id: "sukrara", model: "minimed_780g", algorithm: .pump,
+            caps: PumpCaps(
+                liveRate: false, separatesAutoBoluses: true, sendsIob: true, sendsMinus: false, sendsMax: false,
+                liveBolus: false), rank: .sukrara, everyS: 300,
+            delayS: 0)
+        var mine = hers
+        mine.sets = SetConfig([MySet(id: "own-1a2b3c4d", days: 9, name: "Mine", look: "pod")])
+        #expect(PumpCard.parts(s, now: t, params: mine).first?.days == 2)
     }
 }

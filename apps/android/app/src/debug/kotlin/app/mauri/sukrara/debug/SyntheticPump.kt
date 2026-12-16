@@ -415,7 +415,7 @@ class SyntheticPump(
                     PumpPart(
                         PartKind.Site,
                         if (loop) SiteLook.Pod else SiteLook.Set,
-                        if (loop) "pod" else "extended",
+                        if (loop) "omnipod-dash" else "minimed-extended",
                         if (loop) 3 else 7,
                         siteStart,
                         PartBy.Pump,

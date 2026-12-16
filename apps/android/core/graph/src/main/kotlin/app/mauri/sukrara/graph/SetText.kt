@@ -4,50 +4,100 @@
 package app.mauri.sukrara.graph
 
 import android.content.res.Resources
+import androidx.compose.runtime.staticCompositionLocalOf
 import app.mauri.sukrara.core.graph.R
 import app.mauri.sukrara.core.model.SiteSet
+import app.mauri.sukrara.core.model.pump.MySet
 import app.mauri.sukrara.core.model.pump.PumpSets
+import app.mauri.sukrara.core.model.pump.SetKind
 
-/** The set's words (docs/50 "The infusion set"): a type's name, and a *Set changed* entry's "Extended, 7 days". */
+/** *My infusion sets* for the words below a screen: only her own list knows a custom set's name and look. */
+val LocalMySets = staticCompositionLocalOf<List<MySet>> { emptyList() }
+
+/** The set's words (docs/50 "The infusion set"): its name, what kind it is, and a *Set changed* entry's "Extended, 7 days". */
 object SetText {
-    /** [type]'s name (contracts/pump/sets.json ids); an unknown id: *Set changed*'s noun. */
+    /** A set's name: the one on the box, a custom one's from [mine]; an id this phone doesn't know: *Infusion set*. */
     fun name(
         res: Resources,
-        type: String?,
-    ): String =
-        res.getString(
-            when (type) {
-                "set3" -> R.string.pump_set_set3
-                "set2" -> R.string.pump_set_set2
-                "extended" -> R.string.pump_set_extended
-                "tubeless" -> R.string.pump_set_tubeless
-                "pod" -> R.string.pump_set_pod
-                "patch" -> R.string.pump_set_patch
-                "patch7" -> R.string.pump_set_patch7
-                PumpSets.OWN -> R.string.pump_set_own
-                else -> R.string.pump_set_changed
-            },
-        )
+        id: String?,
+        mine: List<MySet> = emptyList(),
+    ): String = known(id, mine) ?: res.getString(R.string.pump_infusion_set)
 
-    /** "Extended, 7 days" ([days] = its length when it went in, else the type's at [ownDays]). */
+    private fun known(
+        id: String?,
+        mine: List<MySet>,
+    ): String? = PumpSets.set(id)?.name ?: mine.firstOrNull { it.id == id }?.name
+
+    /** "Extended, 7 days" ([days] = its length when it went in; null: the name alone). */
     fun named(
         res: Resources,
-        type: String?,
+        id: String?,
         days: Int?,
-        ownDays: Int,
+        mine: List<MySet> = emptyList(),
     ): String {
-        val d = days ?: PumpSets.days(type, ownDays) ?: return name(res, type)
-        return res.getQuantityString(R.plurals.pump_set_named, d, name(res, type), d)
+        val name = name(res, id, mine)
+        return if (days == null) name else res.getQuantityString(R.plurals.pump_set_named, days, name, days)
     }
 
-    /** A *Set changed* entry's line: "Set changed · Extended, 7 days" (the type when it says one). */
+    /** "7 days". */
+    fun days(
+        res: Resources,
+        days: Int,
+    ): String = res.getQuantityString(R.plurals.pump_set_days, days, days)
+
+    /** The days it has [left]: "5 days left", "change today", "2 days late". */
+    fun left(
+        res: Resources,
+        left: Int,
+    ): String =
+        when {
+            left > 0 -> res.getQuantityString(R.plurals.pump_days_left, left, left)
+            left == 0 -> res.getString(R.string.pump_due_today)
+            else -> res.getQuantityString(R.plurals.pump_days_late, -left, -left)
+        }
+
+    /** A *Set changed* entry's line: "Set changed · Extended, 7 days"; a set this phone can't name: "Set changed · 4 days". */
     fun entry(
         res: Resources,
         site: SiteSet?,
-        ownDays: Int = 3,
+        mine: List<MySet> = emptyList(),
     ): String {
-        val head = res.getString(R.string.pump_set_changed)
-        val type = site?.type ?: return head
-        return "$head · ${named(res, type, site.days, ownDays)}"
+        val days = site?.days
+        val what = if (known(site?.type, mine) != null) named(res, site?.type, days, mine) else days?.let { days(res, it) }
+        return listOfNotNull(res.getString(R.string.pump_set_changed), what).joinToString(" · ")
     }
+
+    /** What tells a set apart in a list: "Straight", "Steel needle", "No tube". */
+    fun kind(
+        res: Resources,
+        kind: SetKind,
+    ): String =
+        res.getString(
+            when (kind) {
+                SetKind.Straight -> R.string.pump_set_kind_straight
+                SetKind.Angled -> R.string.pump_set_kind_angled
+                SetKind.Steel -> R.string.pump_set_kind_steel
+                SetKind.Short -> R.string.pump_set_kind_short
+                SetKind.ShortPatch -> R.string.pump_set_kind_short_patch
+                SetKind.Tubeless, SetKind.Pod, SetKind.Patch -> R.string.pump_set_kind_tubeless
+            },
+        )
+
+    /** The whole of it, on the set's page: "Straight, soft, with a tube". */
+    fun type(
+        res: Resources,
+        kind: SetKind,
+    ): String =
+        res.getString(
+            when (kind) {
+                SetKind.Straight -> R.string.pump_set_type_straight
+                SetKind.Angled -> R.string.pump_set_type_angled
+                SetKind.Steel -> R.string.pump_set_type_steel
+                SetKind.Short -> R.string.pump_set_type_short
+                SetKind.ShortPatch -> R.string.pump_set_type_short_patch
+                SetKind.Tubeless -> R.string.pump_set_type_tubeless
+                SetKind.Pod -> R.string.pump_set_type_pod
+                SetKind.Patch -> R.string.pump_set_type_patch
+            },
+        )
 }

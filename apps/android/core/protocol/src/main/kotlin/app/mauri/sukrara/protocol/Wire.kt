@@ -19,7 +19,7 @@ object Wire {
     /** Payload `v` of live, chunk, settings, status, pump, roster, backup and 30500/30501 rumors (sharing format 4, docs/54 P1). */
     const val V = 4
     const val INVITE_V = 3
-    const val TREATMENT_V = 2
+    const val TREATMENT_V = 3
 
     const val HOUR = 3600L
     const val DAY = 86_400L

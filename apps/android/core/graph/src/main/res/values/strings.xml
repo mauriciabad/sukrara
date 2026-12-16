@@ -269,18 +269,41 @@
     <string name="live_pump">Pump</string>
     <!-- Android 16's line: the pump stopped by an alarm -->
     <string name="live_line_stopped">Pump stopped</string>
-    <!-- the set (docs/50 "The infusion set"): Sets I use's types, the Set changed entry -->
+    <!-- the set (docs/50 "The infusion set"): its kinds, the Set changed entry -->
     <string name="pump_set_changed">Set changed</string>
-    <string name="pump_set_set3">3-day set</string>
-    <string name="pump_set_set2">2-day set</string>
-    <string name="pump_set_extended">Extended</string>
-    <string name="pump_set_tubeless">Tubeless set</string>
-    <string name="pump_set_pod">Pod</string>
-    <string name="pump_set_patch">Patch</string>
-    <string name="pump_set_patch7">7-day patch</string>
-    <string name="pump_set_own">Your own</string>
+    <!-- a set this phone can't name; and the thing itself -->
+    <string name="pump_infusion_set">Infusion set</string>
+    <!-- what tells sets apart in a list -->
+    <string name="pump_set_kind_straight">Straight</string>
+    <string name="pump_set_kind_angled">Angled</string>
+    <string name="pump_set_kind_steel">Steel needle</string>
+    <string name="pump_set_kind_short">Short tube, for Mobi</string>
+    <string name="pump_set_kind_short_patch">Short tube</string>
+    <string name="pump_set_kind_tubeless">No tube</string>
+    <!-- the same, whole, on the set's page -->
+    <string name="pump_set_type_straight">Straight, soft, with a tube</string>
+    <string name="pump_set_type_angled">Angled, soft, with a tube</string>
+    <string name="pump_set_type_steel">Steel needle, with a tube</string>
+    <string name="pump_set_type_short">Straight, soft, with a 12 cm tube</string>
+    <string name="pump_set_type_short_patch">Straight, soft, with a short tube to its pump</string>
+    <string name="pump_set_type_tubeless">Angled, soft, without a tube</string>
+    <string name="pump_set_type_pod">Without a tube, thrown away whole</string>
+    <string name="pump_set_type_patch">Without a tube, part of it is used again</string>
+    <plurals name="pump_set_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
     <plurals name="pump_set_named">
         <item quantity="one">%1$s, %2$d day</item>
         <item quantity="other">%1$s, %2$d days</item>
+    </plurals>
+    <plurals name="pump_days_left">
+        <item quantity="one">%d day left</item>
+        <item quantity="other">%d days left</item>
+    </plurals>
+    <string name="pump_due_today">change today</string>
+    <plurals name="pump_days_late">
+        <item quantity="one">%d day late</item>
+        <item quantity="other">%d days late</item>
     </plurals>
 </resources>

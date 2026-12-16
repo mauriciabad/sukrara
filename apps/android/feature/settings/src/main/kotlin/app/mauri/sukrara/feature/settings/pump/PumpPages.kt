@@ -67,8 +67,11 @@ import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import app.mauri.sukrara.designsystem.rows.SwitchRow
 import app.mauri.sukrara.designsystem.rows.ValueRow
 import app.mauri.sukrara.feature.settings.R
+import app.mauri.sukrara.feature.settings.SeeAlso
+import app.mauri.sukrara.feature.settings.SeeAlsoLink
 import app.mauri.sukrara.feature.settings.SettingsPage
 import app.mauri.sukrara.feature.settings.numberLabeler
+import app.mauri.sukrara.feature.settings.search.Section
 import app.mauri.sukrara.graph.BadgeFormat
 import app.mauri.sukrara.graph.CardWords
 import app.mauri.sukrara.graph.FloorKind
@@ -159,7 +162,7 @@ class PumpActions(
     val openLine: () -> Unit = {},
     val openBands: () -> Unit = {},
     /** The Pump page: the set's types and reminders live there. */
-    val openPumpPage: () -> Unit = {},
+    val openInfusionSet: () -> Unit = {},
     /** Settings › Insulin pump › Medtrum EasyView. */
     val openMedtrum: () -> Unit = {},
     /** Settings › Insulin pump › Omnipod 5. */
@@ -420,13 +423,6 @@ fun PumpContent(
         if (!ui.on) return@SettingsPage
 
         SettingsGroup {
-            NavigationRow(
-                stringResource(R.string.st_pump_sets),
-                actions.openPumpPage,
-                summary = stringResource(R.string.st_pump_sets_summary),
-                icon = DsR.drawable.ds_ic_notifications,
-                modifier = Modifier.testTag("pump-open-page"),
-            )
             // the new-time-zone prompt: CareLink tells the pump's clock (docs/54 L3)
             if (ui.clock) {
                 SwitchRow(
@@ -589,6 +585,16 @@ fun PumpContent(
                 summary = stringResource(R.string.st_pump_iob_summary),
             )
         }
+        SeeAlso(
+            listOf(
+                SeeAlsoLink(
+                    stringResource(R.string.st_set_title),
+                    stringResource(R.string.st_set_overview),
+                    Section.InfusionSet,
+                    actions.openInfusionSet,
+                ),
+            ),
+        )
     }
 
     val close = { dialog = null }

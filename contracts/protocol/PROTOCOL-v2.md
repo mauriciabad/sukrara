@@ -134,7 +134,7 @@ and writers use it. Same bytes over relays and over BLE (`["EVENT", ev]`, [docs/
 
 | Event | kind | signed by | tags | content (decrypted) |
 |---|---|---|---|---|
-| **treatment** | 30078 | `D` (owner's merged log) or a writer `W` (its own entries) | `["d", H("cgm2:tr:"+sid+":"+id)]`, `["c", H("cgm2:treatments:"+sid)]`, `["gk", gk_n]`, exp `created_at`+30 d | `{"v":2,"id","k","a","t","n","u","del","o"}` + `"pr","pen","pd"` on pen entries, `"st","sd"` on site entries (SPEC §1 without `lv`) → `G_n`, NIP-44 from the signer |
+| **treatment** | 30078 | `D` (owner's merged log) or a writer `W` (its own entries) | `["d", H("cgm2:tr:"+sid+":"+id)]`, `["c", H("cgm2:treatments:"+sid)]`, `["gk", gk_n]`, exp `created_at`+30 d | `{"v":3,"id","k","a","t","n","u","del","o"}` + `"pr","pen","pd"` on pen entries, `"st","sd"` on site entries (SPEC §1 without `lv`) → `G_n`, NIP-44 from the signer |
 
 - Pen entries (investigation 29) carry `pr` (primed units), `pen` (serial) and `pd` (the doses) as in SPEC §1; `a` is
   the injected units and the only amount any receiver draws, mutes with or exports. Every publisher and receiver keeps

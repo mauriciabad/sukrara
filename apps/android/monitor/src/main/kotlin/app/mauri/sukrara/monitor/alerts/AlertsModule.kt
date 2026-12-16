@@ -10,6 +10,7 @@ import app.mauri.sukrara.alerts.AlertKind
 import app.mauri.sukrara.alerts.AlertSettings
 import app.mauri.sukrara.alerts.PumpSetNow
 import app.mauri.sukrara.alerts.SoundSettings
+import app.mauri.sukrara.core.data.settings.MySetsSetting
 import app.mauri.sukrara.core.data.settings.SchemaSettings
 import app.mauri.sukrara.core.data.settings.SetReminderSettings
 import app.mauri.sukrara.core.data.settings.SurfaceSettings
@@ -296,7 +297,8 @@ class AlertsModule(
             SetReminderSettings.flow(alertSettings),
             store.settings.map { it.night.fromMin to it.night.toMin }.distinctUntilChanged(),
             alertSettings.flow(GraphSettings.Pump.ClockPrompt),
-        ) { r, night, clockPrompt -> SetCareSettings(r, night.first, night.second, clockPrompt) }
+            MySetsSetting.flow(alertSettings),
+        ) { r, night, clockPrompt, sets -> SetCareSettings(r, night.first, night.second, clockPrompt, sets.sets) }
             .distinctUntilChanged()
             .keptReading("set-care settings") { SetCareSettings() }
 

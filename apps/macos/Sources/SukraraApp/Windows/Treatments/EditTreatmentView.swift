@@ -13,12 +13,11 @@ struct EditTreatmentView: View {
     let treatment: Treatment
     /// The new amount (0 for a note or a set change), note, time (epoch s) and a set change's type and length (nil =
     /// kept).
-    let save: (_ amount: Double, _ note: String, _ at: Int64, _ set: (type: String, days: Int)?) -> Void
+    let save: (_ amount: Double, _ note: String, _ at: Int64, _ set: (type: String, days: Int?)?) -> Void
     let cancel: () -> Void
     var now: () -> Date = Date.init
     /// Her set types (a set change's picker shows with two or more) and her own type's length.
-    var setTypes: [String] = []
-    var ownDays = 3
+    var sets = SetChoice()
     @State private var text: String
     @State private var setType: String?
     /// nil = the entry's own time.
@@ -29,14 +28,13 @@ struct EditTreatmentView: View {
     @FocusState private var focused: Treatment.Kind?
 
     init(
-        treatment: Treatment, save: @escaping (Double, String, Int64, (type: String, days: Int)?) -> Void,
-        cancel: @escaping () -> Void, setTypes: [String] = [], ownDays: Int = 3
+        treatment: Treatment, save: @escaping (Double, String, Int64, (type: String, days: Int?)?) -> Void,
+        cancel: @escaping () -> Void, sets: SetChoice = SetChoice()
     ) {
         self.treatment = treatment
         self.save = save
         self.cancel = cancel
-        self.setTypes = setTypes
-        self.ownDays = ownDays
+        self.sets = sets
         _text = State(initialValue: Self.text(of: treatment))
         _setType = State(initialValue: treatment.st)
     }
@@ -58,11 +56,15 @@ struct EditTreatmentView: View {
     private var at: Int64 { when?.resolve(now: Int64(now().timeIntervalSince1970)) ?? treatment.t }
 
     /// The set change's new type and length (nil = unchanged).
-    private var newSet: (type: String, days: Int)? {
-        guard treatment.k == .site, let setType, setType != treatment.st,
-            let days = PumpSets.days(type: setType, ownDays: ownDays)
-        else { return nil }
-        return (setType, days)
+    private var newSet: (type: String, days: Int?)? {
+        guard treatment.k == .site, let setType, setType != treatment.st else { return nil }
+        return (setType, sets.days(setType))
+    }
+
+    /// Her sets, and the one it was logged with also after she stopped using it.
+    private var setIds: [String] {
+        let hers = sets.sets.map(\.id)
+        return [treatment.st].compactMap { $0 }.filter { !hers.contains($0) } + hers
     }
 
     private var result: (amount: Double, note: String)? {
@@ -103,9 +105,11 @@ struct EditTreatmentView: View {
             }
             VStack(alignment: .leading, spacing: 4) {
                 KindLabel(kind: treatment.k)
-                if treatment.k == .site, setTypes.count > 1 {
-                    Picker(L10n.t("Set type"), selection: $setType) {
-                        ForEach(setTypes, id: \.self) { Text(SetTypeLook.name($0)).tag(String?.some($0)) }
+                if treatment.k == .site, setIds.count > 1 {
+                    Picker(L10n.t("Infusion set"), selection: $setType) {
+                        ForEach(setIds, id: \.self) {
+                            Text(SetTypeLook.name($0, mine: sets.sets)).tag(String?.some($0))
+                        }
                     }
                 }
                 if treatment.k == .note || treatment.k == .site {

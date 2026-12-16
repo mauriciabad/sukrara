@@ -3,32 +3,129 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Foundation
 
-/// *A new set is* (`pump.setNew`): the same type as last time, or always the default.
-public enum SetNew: String, CaseIterable, Sendable, Codable {
-    case last, `default`
-
-    public static func of(_ id: String?) -> SetNew { id.flatMap(SetNew.init(rawValue:)) ?? .last }
-}
-
 /// The reservoir-jump prompt's first button (`first` in contracts/pump/cases/sets.json).
 public enum RefillFirst: String, CaseIterable, Sendable {
     case site, reservoir
 }
 
-/// Her set settings (`pump.sets`, `pump.setNew`, `pump.setDefault`, `pump.setOwnDays`): `chosen` = the types she
-/// ticked (empty = the maker's first), `default` = "" for her first.
-public struct SetConfig: Hashable, Sendable {
-    public var chosen: [String]
-    public var rule: SetNew
-    public var `default`: String
-    public var ownDays: Int
+/// How a set sits on the body, in the lists' words (contracts/pump/sets.json `kind`); `look` = its badge on the card.
+public enum SetKind: String, CaseIterable, Sendable {
+    case straight, angled
+    /// A steel needle that stays in.
+    case steel
+    /// A 12 cm tube, for a Mobi worn on the body.
+    case short
+    /// A patch pump beside its set (Kaleido).
+    case shortPatch
+    /// No tube: the pump clips onto it and stays.
+    case tubeless
+    /// No tube, thrown away whole.
+    case pod
+    /// No tube, a part of it is used again.
+    case patch
 
-    public init(chosen: [String] = [], rule: SetNew = .last, default: String = "", ownDays: Int = 3) {
-        self.chosen = chosen
-        self.rule = rule
-        self.default = `default`
-        self.ownDays = ownDays
+    public var look: SiteLook { self == .pod || self == .patch ? .pod : .set }
+}
+
+/// `ended`: no longer sold, only the search finds it; `upcoming`: announced, in no list.
+public enum SetStatus: String, CaseIterable, Sendable {
+    case current, ended, upcoming
+}
+
+/// A set of the catalogue (`SetCatalog`): `days` as its maker says, `look` = its drawing, `pumps` = the model ids it fits.
+public struct CatalogSet: Hashable, Sendable, Identifiable {
+    public let id: String
+    public let brand: String
+    public let name: String
+    public let days: Int
+    public let kind: SetKind
+    public let look: String
+    public let pumps: [String]
+    public let status: SetStatus
+
+    public init(
+        id: String, brand: String, name: String, days: Int, kind: SetKind, look: String, pumps: [String],
+        status: SetStatus
+    ) {
+        self.id = id
+        self.brand = brand
+        self.name = name
+        self.days = days
+        self.kind = kind
+        self.look = look
+        self.pumps = pumps
+        self.status = status
     }
+}
+
+/// A set she uses (*My infusion sets*, `pump.sets`): `id` = the catalogue's, or a custom one's (`own-…`), what a *Set
+/// changed* entry keeps as its `st`; `days` it lasts her. `name` and `look` only for a custom one.
+public struct MySet: Hashable, Sendable, Codable, Identifiable {
+    public var id: String
+    public var days: Int
+    public var name: String?
+    public var look: String?
+
+    public init(id: String, days: Int, name: String? = nil, look: String? = nil) {
+        self.id = id
+        self.days = days
+        self.name = name
+        self.look = look
+    }
+}
+
+/// Her set settings: `sets` in her order; empty = none added yet.
+public struct SetConfig: Hashable, Sendable {
+    public var sets: [MySet]
+
+    public init(_ sets: [MySet] = []) { self.sets = sets }
+
+    /// A custom set's name, at most.
+    public static let nameMax = 40
+
+    /// `pump.sets` as stored. What isn't a set is left out, one by one: an id nobody knows, a custom one without a name,
+    /// the same one twice.
+    public init(json: String) {
+        struct Wire: Decodable {
+            var id: String
+            var days: Int?
+            var name: String?
+            var look: String?
+        }
+        let wire = (try? JSONDecoder().decode([Wire].self, from: Data(json.utf8))) ?? []
+        var seen = Set<String>()
+        sets = wire.compactMap { w in
+            let known = PumpSets.set(w.id)
+            let range = Int(SettingsSpec.setDays.min)...Int(SettingsSpec.setDays.max)
+            guard let days = w.days.flatMap({ range.contains($0) ? $0 : nil }) ?? known?.days else { return nil }
+            if let known { return MySet(id: known.id, days: days) }
+            let name = String((w.name ?? "").trimmingCharacters(in: .whitespacesAndNewlines).prefix(Self.nameMax))
+            guard !name.isEmpty, PumpSets.isCustom(w.id) else { return nil }
+            let look = w.look.flatMap { SetCatalog.customLooks.contains($0) ? $0 : nil }
+            return MySet(id: w.id, days: days, name: name, look: look ?? SetCatalog.customLooks[0])
+        }.filter { seen.insert($0.id).inserted }
+    }
+
+    /// What `pump.sets` keeps ("" = none).
+    public var json: String {
+        guard !sets.isEmpty, let data = try? JSONEncoder().encode(sets) else { return "" }
+        return String(decoding: data, as: UTF8.self)
+    }
+}
+
+/// What a new set change records for her now: the `sets` to pick from (hers; with none, the ones the log says, newest
+/// first) and the one it starts with, `next` (nil = no set known: the change has no length).
+public struct SetChoice: Hashable, Sendable {
+    public var sets: [MySet]
+    public var next: String?
+
+    public init(sets: [MySet] = [], next: String? = nil) {
+        self.sets = sets
+        self.next = next
+    }
+
+    /// The length a change of `type` records; nil = not known.
+    public func days(_ type: String?) -> Int? { sets.first { $0.id == type }?.days ?? PumpSets.set(type)?.days }
 }
 
 /// A *Set changed* entry as the set's rules read it: `t` epoch s, its type and length (nil = not said).
@@ -54,40 +151,11 @@ public struct SiteEntry: Hashable, Sendable {
     }
 }
 
-/// The set's rules (contracts/pump/sets.json, cases/sets.json; docs/50 "The infusion set"): the types Sets I use offers
-/// per maker, the type a change records, the set the card counts from, and when to ask *New reservoir: new set too?*.
+/// The set's rules (contracts/pump/sets.json, cases/sets.json; docs/50 "The infusion set"): the catalogue, the set a
+/// change records, the set the card counts from, and when to ask *New reservoir: new set too?*.
 public enum PumpSets {
-    public struct SetType: Hashable, Sendable {
-        public let id: String
-        public let look: SiteLook
-        /// nil = her own length (`pump.setOwnDays`).
-        public let days: Int?
-    }
-
+    /// A custom set's id starts with it; the rest tells her custom sets apart.
     public static let own = "own"
-
-    public static let types: [SetType] = [
-        .init(id: "set3", look: .set, days: 3),
-        .init(id: "set2", look: .set, days: 2),
-        .init(id: "extended", look: .set, days: 7),
-        .init(id: "tubeless", look: .set, days: 7),
-        .init(id: "pod", look: .pod, days: 3),
-        .init(id: "patch", look: .pod, days: 3),
-        .init(id: "patch7", look: .pod, days: 7),
-        .init(id: own, look: .set, days: nil),
-    ]
-
-    /// The maker's types by the model id's prefix, the first match (MiniMed Fit before MiniMed).
-    public static let makers: [(model: String, types: [String])] = [
-        ("minimed_fit", ["patch7"]),
-        ("minimed", ["set3", "extended", "set2"]),
-        ("omnipod", ["pod"]),
-        ("tandem_mobi", ["set3", "tubeless", "set2"]),
-        ("tandem", ["set3", "set2"]),
-        ("medtrum", ["patch"]),
-        ("accu_chek_solo", ["set3"]),
-        ("accu_chek", ["set3", "set2"]),
-    ]
 
     /// 6 h either side of a part the pump reported makes a tap the same change.
     public static let sameChangeS: Int64 = 6 * 3600
@@ -98,87 +166,133 @@ public enum PumpSets {
     /// Units rising this much between two statuses are a refill (a source with no refill event).
     public static let jumpU = 10.0
 
-    public static func type(_ id: String?) -> SetType? { types.first { $0.id == id } }
+    private static let byId = Dictionary(uniqueKeysWithValues: SetCatalog.sets.map { ($0.id, $0) })
 
-    /// Sets I use's row: the maker's types, then her own; no maker known: every type.
-    public static func offered(model: String?) -> [String] {
-        if let model, let maker = makers.first(where: { model.hasPrefix($0.model) }) { return maker.types + [own] }
-        return types.map(\.id)
-    }
+    /// The catalogue's set; nil for a custom one or an id this version doesn't know.
+    public static func set(_ id: String?) -> CatalogSet? { id.flatMap { byId[$0] } }
 
-    /// The types she uses: `chosen` (unknown ids dropped, the catalog's order), or with none the maker's first.
-    public static func mine(chosen: [String], model: String?) -> [String] {
-        let picked = types.map(\.id).filter { chosen.contains($0) }
-        return picked.isEmpty ? [offered(model: model)[0]] : picked
-    }
+    public static func isCustom(_ id: String) -> Bool { id == own || id.hasPrefix(own + "-") }
 
-    /// A type's length in days (`own` = `ownDays`); nil for an unknown type.
-    public static func days(type id: String?, ownDays: Int) -> Int? { type(id).map { $0.days ?? ownDays } }
+    /// A new custom set's id (contracts/treatments SPEC `st`): it says nothing of the set, and no two are the same.
+    public static func newCustomId() -> String { "\(own)-\(UUID().uuidString.lowercased().prefix(8))" }
 
-    /// The type a new change records: her only type; else the rule; her first when nothing fits.
-    public static func next(mine: [String], rule: SetNew, default def: String, last: String?) -> String {
-        if mine.count == 1 { return mine[0] }
-        let fallback = mine.contains(def) ? def : mine[0]
-        switch rule {
-        case .default: return fallback
-        case .last: return last.flatMap { mine.contains($0) ? $0 : nil } ?? fallback
+    /// The sets on sale for a pump of `model`, a model id or a family's (`omnipod`: a source that can't tell which); none
+    /// = the pump isn't known.
+    public static func forPump(model: String?) -> [CatalogSet] {
+        guard let model else { return [] }
+        return SetCatalog.sets.filter { s in
+            s.status == .current && s.pumps.contains { $0 == model || $0.hasPrefix(model + "_") }
         }
     }
 
-    /// `next` for `config` on a pump of `model`, after the newest of `entries`.
-    public static func next(config: SetConfig, model: String?, entries: [SiteEntry]) -> String {
-        next(
-            mine: mine(chosen: config.chosen, model: model), rule: config.rule, default: config.default,
-            last: entries.filter { !$0.deleted }.max { $0.t < $1.t }?.type)
+    /// The one set a pump of `model` can have (an Omnipod 5: its pod); nil = several, or not known.
+    public static func only(model: String?) -> CatalogSet? {
+        let sets = forPump(model: model)
+        return sets.count == 1 ? sets[0] : nil
+    }
+
+    /// The sets on sale that aren't `forPump`'s, by brand in the catalogue's order (*Other brands*).
+    public static func brands(model: String?) -> [(brand: String, sets: [CatalogSet])] {
+        let hers = Set(forPump(model: model))
+        var out: [(brand: String, sets: [CatalogSet])] = []
+        for s in SetCatalog.sets where s.status == .current && !hers.contains(s) {
+            if let i = out.firstIndex(where: { $0.brand == s.brand }) {
+                out[i].sets.append(s)
+            } else {
+                out.append((s.brand, [s]))
+            }
+        }
+        return out
+    }
+
+    /// The search: every word of `text` in a set's brand or name ("quickset" finds *Quick-set*); ended ones last.
+    public static func search(_ text: String) -> [CatalogSet] {
+        func squash(_ s: String) -> String { String(s.lowercased().filter { $0.isLetter || $0.isNumber }) }
+        let words = text.split(separator: " ").map { squash(String($0)) }.filter { !$0.isEmpty }
+        guard !words.isEmpty else { return [] }
+        let found = SetCatalog.sets.filter { s in
+            let names = squash(s.brand) + " " + squash(s.name)
+            return s.status != .upcoming && words.allSatisfy(names.contains)
+        }
+        return found.filter { $0.status == .current } + found.filter { $0.status == .ended }
+    }
+
+    /// The badge's icon for a set `id`, a custom one by its drawing (`MySet.look`); nil = an id nobody knows here.
+    public static func look(_ id: String?, config: SetConfig = SetConfig()) -> SiteLook? {
+        if let set = set(id) { return set.kind.look }
+        guard let drawing = config.sets.first(where: { $0.id == id })?.look else { return nil }
+        return SetCatalog.sets.first { $0.look == drawing }?.kind.look
+    }
+
+    /// The sets her log says, newest first, each with the days it had last.
+    private static func logged(_ entries: [SiteEntry]) -> [MySet] {
+        var seen = Set<String>()
+        return entries.filter { !$0.deleted }.sorted { $0.t > $1.t }.compactMap { e in
+            guard let type = e.type, let days = e.days, seen.insert(type).inserted else { return nil }
+            return MySet(id: type, days: days)
+        }
+    }
+
+    /// What a change records now for `config`, after `entries`: the set used last if it's one of them, else the first.
+    public static func choice(config: SetConfig, entries: [SiteEntry]) -> SetChoice {
+        let sets = config.sets.isEmpty ? logged(entries) : config.sets
+        let last = entries.filter { !$0.deleted }.max { $0.t < $1.t }?.type
+        return SetChoice(sets: sets, next: (sets.first { $0.id == last } ?? sets.first)?.id)
     }
 
     /// The set the card counts from at `now`: the newest of the source's site `parts` and her `entries`; an entry within
     /// `sameChangeS` of a part the pump reported is that change (the pump's time; her type and length when the entry
-    /// says a type). No type: `fallback`; no length: the type's (`ownDays` for her own).
+    /// says a type). Who says no type has the one a change would record now (`choice`), if it is of the part's look. Its
+    /// days: the entry's own; a part's are hers for that set, else the part's, else the last ones logged or the maker's.
+    /// No type and no days: nothing to count to (`PumpPart.lifeDays` nil).
     public static func site(
-        parts: [PumpPart], entries: [SiteEntry], now: Int64, fallback: String, ownDays: Int
+        parts: [PumpPart], entries: [SiteEntry], now: Int64, config: SetConfig = SetConfig()
     ) -> PumpPart? {
         let sites = parts.filter { $0.kind == .site && $0.start <= now }
         let mine = entries.filter { !$0.deleted && $0.t <= now }
         let part = sites.max { $0.start < $1.start }
         let entry = mine.max { $0.t < $1.t }
-        func pumpNear(_ t: Int64) -> PumpPart? {
+        func same(_ t: Int64) -> PumpPart? {
             sites.filter { $0.by == .pump && abs($0.start - t) <= sameChangeS }.max { $0.start < $1.start }
+                ?? sites.first { $0.start == t }
         }
         func entryNear(_ t: Int64) -> SiteEntry? {
             mine.filter { abs($0.t - t) <= sameChangeS }.max { $0.t < $1.t }
         }
-        let start: Int64, by: PartBy, said: Said
-        if let entry, part.map({ entry.t > $0.start }) ?? true {
-            if let p = pumpNear(entry.t) {
-                (start, by, said) = (p.start, p.by, merge(p, entry))
-            } else {
-                (start, by, said) = (entry.t, entry.by, Said(type: entry.type, days: entry.days, look: nil))
-            }
-        } else if let p = part {
-            let e = p.by == .pump ? entryNear(p.start) : nil
-            (start, by, said) = (
-                p.start, p.by, e.map { merge(p, $0) } ?? Said(type: p.type, days: p.lifeDays, look: p.look)
-            )
+        let p: PumpPart?, e: SiteEntry?
+        if let entry, part.map({ entry.t >= $0.start }) ?? true {
+            (p, e) = (same(entry.t), entry)
+        } else if let part {
+            (p, e) = (part, part.by == .pump ? entryNear(part.start) : nil)
         } else {
             return nil
         }
-        let type = said.type ?? fallback
-        let days = said.days ?? days(type: type, ownDays: ownDays) ?? days(type: fallback, ownDays: ownDays) ?? ownDays
-        // a type it said gives the look; else the part's own (a pod with no type stays a pod), else the fallback's
-        let look = Self.type(said.type)?.look ?? said.look ?? Self.type(type)?.look ?? .set
+        let choice = choice(config: config, entries: mine)
+        let said = e?.type ?? p?.type
+        let type = said ?? guess(p?.look, choice, config)
+        let hers = config.sets.first { $0.id == type }?.days
+        let partDays = e?.type == nil ? p?.lifeDays : nil
+        let days = e?.days ?? hers ?? partDays ?? type.flatMap { choice.days($0) }
+        // a pod that names no type keeps its look
+        let look = look(said, config: config) ?? p?.look ?? look(type, config: config) ?? .set
+        guard let start = p?.start ?? e?.t, let by = p?.by ?? e?.by else { return nil }
         return PumpPart(kind: .site, look: look, type: type, lifeDays: days, start: start, by: by)
     }
 
-    private struct Said {
-        var type: String?
-        var days: Int?
-        var look: SiteLook?
+    /// The set that went in when nobody said which: the next one of `choice`, of the `look` the pump said.
+    private static func guess(_ look: SiteLook?, _ choice: SetChoice, _ config: SetConfig) -> String? {
+        ([choice.next].compactMap { $0 } + choice.sets.map(\.id)).first {
+            look == nil || Self.look($0, config: config) == look
+        }
     }
 
-    private static func merge(_ p: PumpPart, _ e: SiteEntry) -> Said {
-        e.type != nil
-            ? Said(type: e.type, days: e.days, look: p.look) : Said(type: p.type, days: p.lifeDays, look: p.look)
+    /// `parts` as a follower gets them: the set she wears now with the type and days her own settings gave it (`site`),
+    /// because a follower's device doesn't have them. Every device then counts to the same day.
+    public static func told(
+        parts: [PumpPart], entries: [SiteEntry], now: Int64, config: SetConfig
+    ) -> [PumpPart] {
+        guard let worn = site(parts: parts, entries: entries, now: now, config: config) else { return parts }
+        return parts.map { $0.kind == .site && $0.start == worn.start && $0.by == worn.by ? worn : $0 }
     }
 
     /// Ask *New reservoir: new set too?* about the `refill` (epoch s) at `now`: newer than the one `asked` about, no set

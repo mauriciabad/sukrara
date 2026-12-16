@@ -784,7 +784,7 @@ X({"name": "Glooko (nightscout-connect, Omnipod 5): limited and activity modes f
               "intervals": [iv("suspended", at(-60), at(-30), 0, why="low"),
                             iv("automated", at(-30), PN, 0.6, PN),
                             iv("scheduled", PN, None)],
-              "parts": [{"kind": "site", "look": "pod", "type": "pod", "lifeDays": 3, "start": at(-1440), "by": "pump"}]}})
+              "parts": [{"kind": "site", "look": "pod", "type": "omnipod-5", "lifeDays": 3, "start": at(-1440), "by": "pump"}]}})
 
 X({"name": "an Exercise she logged in the careportal on a Loop site is her exercise, not a mode",
    "source": "loop", "devicestatus": [LOOP_NOW], "profile": None,
@@ -794,9 +794,9 @@ X({"name": "an Exercise she logged in the careportal on a Loop site is her exerc
 X({"name": "Loop's pod activation is the pod's site (3 days, the pump's own event)",
    "source": "loop", "devicestatus": [LOOP_NOW], "profile": None,
    "treatments": [loop_tx("site-pod", -2 * 1440, "Site Change", notes="Pod Activated")],
-   "expect": {"parts": [{"kind": "site", "look": "pod", "type": "pod", "lifeDays": 3, "start": at(-2 * 1440), "by": "pump"}]}})
+   "expect": {"parts": [{"kind": "site", "look": "pod", "type": None, "lifeDays": 3, "start": at(-2 * 1440), "by": "pump"}]}})
 
-X({"name": "AAPS on a Dana: a Site Change she logged in the careportal is a set of a life not known (Sets I use says it); the "
+X({"name": "AAPS on a Dana: a Site Change she logged in the careportal is a set of a life not known (My infusion sets says it); the "
           "insulin and the battery changed in AAPS",
    "source": "aaps", "devicestatus": [AAPS_NOW], "profile": None,
    "treatments": [{"_id": "site-her", "eventType": "Site Change", "created_at": iso(at(-1440)), "enteredBy": "careportal"},

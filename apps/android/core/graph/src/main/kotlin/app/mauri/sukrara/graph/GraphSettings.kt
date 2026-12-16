@@ -3,11 +3,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.graph
 
+import app.mauri.sukrara.core.data.settings.MySetsSetting
 import app.mauri.sukrara.core.data.settings.SchemaSettings
 import app.mauri.sukrara.core.data.settings.Setting
 import app.mauri.sukrara.core.model.GlucoseUnit
-import app.mauri.sukrara.core.model.pump.SetConfig
-import app.mauri.sukrara.core.model.pump.SetNew
 import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.graph.stats.Bands
 import app.mauri.sukrara.graph.stats.TirRange
@@ -102,12 +101,6 @@ object GraphSettings {
         /** Active insulin beside the glucose in the chip and the status bar (S5 shows it; each device's own). */
         val IobBeside = SchemaSettings.bool("pump.iobBeside", default = false)
 
-        /** Sets I use (types, comma list; empty = the maker's first), her own length, *A new set is*, the default. */
-        val Sets = SchemaSettings.text("pump.sets", "")
-        val SetOwnDays = SchemaSettings.number("pump.setOwnDays")
-        val SetRule = SchemaSettings.text("pump.setNew", SetNew.Last.id, SetNew.entries.map { it.id }.toSet())
-        val SetDefault = SchemaSettings.text("pump.setDefault", "")
-
         const val FULL_USUAL = "usual"
         const val FULL_FIXED = "fixed"
 
@@ -161,16 +154,12 @@ object GraphSettings {
                 ->
                 Triple(if (icons) PumpLook.kinds(kinds) else emptySet(), PumpLook.bands(bands), flow)
             }
-        val sets =
-            combine(settings.flow(Pump.Sets), settings.flow(Pump.SetOwnDays), settings.flow(Pump.SetRule), settings.flow(Pump.SetDefault)) {
-                chosen,
-                own,
-                rule,
-                default,
-                ->
-                SetConfig(PumpLook.list(chosen), SetNew.of(rule), default, own.toInt())
-            }
-        return combine(rate, look, chart, sets) { (corrections, window, fixed), (shape, badges, names), (icons, bands, flow), set ->
+        return combine(
+            rate,
+            look,
+            chart,
+            MySetsSetting.flow(settings),
+        ) { (corrections, window, fixed), (shape, badges, names), (icons, bands, flow), set ->
             PumpLook(shape, corrections, window, fixed, badges, names, icons, bands, flow, set)
         }.distinctUntilChanged()
     }

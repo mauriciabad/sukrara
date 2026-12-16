@@ -60,6 +60,7 @@ import app.mauri.sukrara.feature.settings.search.RecentSearches
 import app.mauri.sukrara.feature.settings.sensorend.SensorEndActions
 import app.mauri.sukrara.feature.settings.sensorend.SensorEndContent
 import app.mauri.sukrara.feature.settings.sensorend.SensorEndViewModel
+import app.mauri.sukrara.feature.settings.sets.InfusionSetPages
 import app.mauri.sukrara.feature.settings.statusbar.NotificationPageActions
 import app.mauri.sukrara.feature.settings.statusbar.StatusBarContent
 import app.mauri.sukrara.feature.settings.statusbar.StatusBarViewModel
@@ -71,6 +72,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -149,6 +151,24 @@ sealed interface SettingsRoute {
     /** Settings › Insulin pump › Bands: the chart's band per state. */
     data object PumpBands : SettingsRoute
 
+    /** Settings › Infusion set (#315): the one she wears, its changes and its reminders. */
+    data object InfusionSet : SettingsRoute
+
+    /** Settings › Infusion set › My infusion sets. */
+    data object MySets : SettingsRoute
+
+    /** My infusion sets › Add infusion set. */
+    data object AddSet : SettingsRoute
+
+    /** Add infusion set › Other brands, or one of them. */
+    data class SetBrand(val brand: String? = null) : SettingsRoute
+
+    /** My infusion sets › one set ([id]: the catalogue's, or a custom one's). */
+    data class OneSet(val id: String) : SettingsRoute
+
+    /** Add infusion set › Custom set. */
+    data object CustomSet : SettingsRoute
+
     /** Settings › Insulin pens › one pen › Doses read; [review]: only its last big read, with *Undo this read*. */
     data class PenDoses(val serial: String, val review: Boolean = false) : SettingsRoute
 
@@ -205,8 +225,6 @@ fun SettingsScreen(
     dataRows: @Composable () -> Unit = {},
     /** Settings › Source (the app's page: it holds another Sukrara's follow too). */
     openSource: () -> Unit = {},
-    /** The Pump page (the set's types and reminders), from Settings › Insulin pump. */
-    openPumpPage: () -> Unit = {},
     /** Settings › Insulin pump › Medtrum EasyView (`:integrations`' page, drawn by the app). */
     openMedtrum: () -> Unit = {},
     /** Settings › Insulin pump › Omnipod 5 (`:integrations`' page, drawn by the app). */
@@ -235,7 +253,6 @@ fun SettingsScreen(
             cardPreview,
             dataRows,
             openSource,
-            openPumpPage,
             openMedtrum,
             openOmnipod5,
         )
@@ -262,7 +279,6 @@ private fun SettingsPages(
     cardPreview: @Composable () -> Unit,
     dataRows: @Composable () -> Unit,
     openSource: () -> Unit,
-    openPumpPage: () -> Unit,
     openMedtrum: () -> Unit,
     openOmnipod5: () -> Unit,
 ) {
@@ -288,6 +304,7 @@ private fun SettingsPages(
             val pumpUser by remember(deps.settings) { deps.settings.flow(app.mauri.sukrara.graph.GraphSettings.Pump.User) }
                 .collectAsStateWithLifecycle(false)
             val pumpLinked by remember(deps.pump) { deps.pump.map { it.source != null } }.collectAsStateWithLifecycle(false)
+            val setPump by remember(deps) { deps.infusionSet?.hasPump ?: flowOf(false) }.collectAsStateWithLifecycle(false)
             LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
                 deps.readiness.refresh()
                 deps.featureChecks.refresh()
@@ -314,6 +331,8 @@ private fun SettingsPages(
                     restoreClosedTips = deps::restoreClosedTips,
                     pens = deps.pensAvailable(),
                     pump = deps.pumpOffered && (pumpUser || pumpLinked),
+                    infusionSet = deps.infusionSet != null,
+                    infusionSetPump = setPump,
                     pumpOffered = deps.pumpOffered,
                     updater = deps.updates != null,
                     openProfile = openProfile,
@@ -595,7 +614,7 @@ private fun SettingsPages(
                     iobBeside = vm.actions.iobBeside,
                     openLine = { navigate(SettingsRoute.PumpLine) },
                     openBands = { navigate(SettingsRoute.PumpBands) },
-                    openPumpPage = openPumpPage,
+                    openInfusionSet = { navigate(SettingsRoute.InfusionSet) },
                     openMedtrum = openMedtrum,
                     openOmnipod5 = openOmnipod5,
                 )
@@ -619,6 +638,16 @@ private fun SettingsPages(
                     }
                 }
             }
+        }
+
+        SettingsRoute.InfusionSet,
+        SettingsRoute.MySets,
+        SettingsRoute.AddSet,
+        is SettingsRoute.SetBrand,
+        is SettingsRoute.OneSet,
+        SettingsRoute.CustomSet,
+        -> {
+            deps.infusionSet?.let { InfusionSetPages(it, route, navigate, onBack, openSensorEnd = { navigate(SettingsRoute.SensorEnd) }) }
         }
 
         SettingsRoute.Guide -> {

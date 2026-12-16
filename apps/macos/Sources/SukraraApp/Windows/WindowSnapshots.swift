@@ -613,13 +613,14 @@
         /// The Pump page (S3) over the synthetic pump with a late set, its confirmation after *Changed now*, and Add
         /// Treatment's *Set changed* with two types.
         private static func pumpScenes(t0: Int64) -> [(String, AnyView)] {
-            func page(_ states: Set<String>, chosen: String, logged: Bool) -> AnyView {
+            func page(_ states: Set<String>, sets: [String], logged: Bool) -> AnyView {
                 let app = AppModel(
                     plan: LaunchPlan(
                         mode: .normal, services: .none, data: .isolated(root: URL(fileURLWithPath: "/tmp"))))
                 app.showPump(SyntheticPump.info(.pump), SyntheticPump.day(t0, kind: .pump, states: states))
                 let store = InMemorySettingsStore()
-                store.set(chosen, for: MacSettings.pumpSets)
+                let mine = SetConfig(sets.compactMap { PumpSets.set($0) }.map { MySet(id: $0.id, days: $0.days) })
+                store.set(mine.json, for: MacSettings.pumpSets)
                 app.setConfig = SetConfig(store: store)
                 let tm = TreatmentsModel(rows: [], canWrite: true, actions: nil)
                 let model = PumpPageModel(treatments: tm, app: app)
@@ -628,14 +629,21 @@
                     PumpPageView(app: app, page: model, store: store, openSettings: {}).frame(width: 440, height: 760))
             }
             return [
-                ("pump-page", page(["set-late", "insulin-low"], chosen: "set3,extended", logged: false)),
-                ("pump-page-one-type", page(["set-new"], chosen: "", logged: false)),
+                (
+                    "pump-page",
+                    page(
+                        ["set-late", "insulin-low"], sets: ["minimed-mio-advance", "minimed-extended"], logged: false)
+                ),
+                ("pump-page-no-sets", page(["set-new"], sets: [], logged: false)),
                 (
                     "treatment-add-site",
                     AnyView(
                         AddTreatmentView(
                             focus: .rapid,
-                            setOffer: SetOffer(types: ["set3", "extended"], next: "extended", ownDays: 3),
+                            setOffer: SetChoice(
+                                sets: [
+                                    MySet(id: "minimed-mio-advance", days: 3), MySet(id: "minimed-extended", days: 7),
+                                ], next: "minimed-extended"),
                             save: { _, _ in }, cancel: {}))
                 ),
             ]

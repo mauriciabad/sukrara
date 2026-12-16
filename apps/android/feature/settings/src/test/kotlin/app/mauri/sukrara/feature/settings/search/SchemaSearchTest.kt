@@ -152,6 +152,8 @@ class SchemaSearchTest {
             put("pump.bands", R.string.st_pump_band_paused to page(SettingsRoute.PumpBands))
             put("pump.flow", R.string.st_pump_flow to page(SettingsRoute.Pump))
             put("pump.iobBeside", R.string.st_pump_iob to page(SettingsRoute.Pump))
+            put("pump.sets", R.string.st_set_mine to page(SettingsRoute.InfusionSet))
+            put("pump.setReminders", R.string.st_set_reminders_on to page(SettingsRoute.InfusionSet))
             put("pump.clockPrompt", R.string.st_pump_clock to page(SettingsRoute.Pump))
             put("pens.reading", R.string.st_pens_reading to page(SettingsRoute.Pens))
             put("pens.notify", R.string.st_pens_notify to page(SettingsRoute.Pens))
@@ -191,11 +193,7 @@ class SchemaSearchTest {
             "source.miniMedWear" to "Settings › Sensor's row for MiniMed isn't built yet",
             "pump.omnipod5" to
                 "Settings › Insulin pump › Omnipod 5 (:integrations' page): its row shows only while Omnipod 5 is installed or the reader is on",
-        ) + SET_ROWS.associateWith { "the Pump page (S3, opened from the card) holds them; Settings › Insulin pump links to it" }
-
-    private companion object {
-        val SET_ROWS = listOf("pump.sets", "pump.setOwnDays", "pump.setNew", "pump.setDefault", "pump.setReminders")
-    }
+        )
 
     /** The pages a schema `section` may be on (the section of the overview row the page is under). */
     private val sections: Map<String, Set<Section>> =
@@ -209,7 +207,7 @@ class SchemaSearchTest {
             "statusbar" to setOf(Section.StatusBar),
             "lock" to setOf(Section.LockScreen),
             "pens" to setOf(Section.Pens),
-            "pump" to setOf(Section.Pump),
+            "pump" to setOf(Section.Pump, Section.InfusionSet),
             "general" to setOf(Section.About, Section.SettingsFrom),
         )
 

@@ -62,7 +62,6 @@ import app.mauri.sukrara.feature.home.HomeViewModel
 import app.mauri.sukrara.feature.home.PanelPreview
 import app.mauri.sukrara.feature.home.TreatmentHistoryScreen
 import app.mauri.sukrara.feature.home.banners.HistoryPlace
-import app.mauri.sukrara.feature.home.pump.PumpCallbacks
 import app.mauri.sukrara.feature.home.pump.PumpPage
 import app.mauri.sukrara.feature.home.pump.PumpViewModel
 import app.mauri.sukrara.feature.sensor.libreview.LibreViewSignInRoute
@@ -412,6 +411,30 @@ data class SettingsKey(
                 SettingsRoute.PumpBands
             }
 
+            "set" -> {
+                SettingsRoute.InfusionSet
+            }
+
+            "mysets" -> {
+                SettingsRoute.MySets
+            }
+
+            "addset" -> {
+                SettingsRoute.AddSet
+            }
+
+            "setbrand" -> {
+                SettingsRoute.SetBrand(kind)
+            }
+
+            "oneset" -> {
+                kind?.let(SettingsRoute::OneSet) ?: SettingsRoute.MySets
+            }
+
+            "customset" -> {
+                SettingsRoute.CustomSet
+            }
+
             "sources" -> {
                 SettingsRoute.AlertSources
             }
@@ -462,6 +485,12 @@ data class SettingsKey(
                 SettingsRoute.Pump -> SettingsKey("pump")
                 SettingsRoute.PumpLine -> SettingsKey("pumpline")
                 SettingsRoute.PumpBands -> SettingsKey("pumpbands")
+                SettingsRoute.InfusionSet -> SettingsKey("set")
+                SettingsRoute.MySets -> SettingsKey("mysets")
+                SettingsRoute.AddSet -> SettingsKey("addset")
+                is SettingsRoute.SetBrand -> SettingsKey("setbrand", route.brand)
+                is SettingsRoute.OneSet -> SettingsKey("oneset", route.id)
+                SettingsRoute.CustomSet -> SettingsKey("customset")
                 SettingsRoute.Guide -> SettingsKey("guide")
             }
     }
@@ -534,6 +563,8 @@ fun SukraraNavigation(
     onAboutShow: () -> Unit = {},
     openPump: Boolean = false,
     onPumpShow: () -> Unit = {},
+    openSet: Boolean = false,
+    onSetShow: () -> Unit = {},
     /** A CSV opened with Sukrara (MainActivity's [OpenedFile]), until it is handed to Import history. */
     openFile: Uri? = null,
     onFileShow: () -> Unit = {},
@@ -557,7 +588,15 @@ fun SukraraNavigation(
         if (backStack.last() != about) backStack.add(about)
         aboutShown()
     }
-    // the set's reminder and the reservoir prompt (their tap): the Pump page on top of what is open; Back returns there
+    // the set's reminder and the reservoir prompt (their tap): Settings › Infusion set on top of what is open
+    val setShown by rememberUpdatedState(onSetShow)
+    LaunchedEffect(openSet) {
+        if (!openSet) return@LaunchedEffect
+        val set = SettingsKey.of(SettingsRoute.InfusionSet)
+        if (backStack.last() != set) backStack.add(set)
+        setShown()
+    }
+    // the new-time-zone prompt (its tap): the Pump page on top of what is open; Back returns there
     val pumpShown by rememberUpdatedState(onPumpShow)
     LaunchedEffect(openPump) {
         if (!openPump) return@LaunchedEffect
@@ -701,22 +740,11 @@ fun SukraraNavigation(
                     entry<PumpRoute> {
                         val vm: PumpViewModel = viewModel(factory = PumpViewModel.factory(graph.pumpPage))
                         val state by vm.state.collectAsStateWithLifecycle()
-                        val done by vm.done.collectAsStateWithLifecycle()
                         PumpPage(
                             state,
-                            done,
-                            PumpCallbacks(
-                                onBack = { backStack.pop(PumpRoute) },
-                                onSave = vm::save,
-                                onDelete = vm::delete,
-                                onUndo = vm::undo,
-                                onDoneGone = vm::doneGone,
-                                onConfig = vm::setConfig,
-                                onReminders = vm::setReminders,
-                                onRefill = vm::answerRefill,
-                                onSettings = { backStack.push(SettingsKey("pump")) },
-                                onCloseSameDay = vm::closeSameDay,
-                            ),
+                            onBack = { backStack.pop(PumpRoute) },
+                            onSet = { backStack.push(SettingsKey.of(SettingsRoute.InfusionSet)) },
+                            onSettings = { backStack.push(SettingsKey("pump")) },
                         )
                     }
                     entry<SharingRoute> {
@@ -959,7 +987,6 @@ fun SukraraNavigation(
                             openSensor = { backStack.push(SensorSettingsKey) },
                             openSource = { backStack.push(SourceKey) },
                             // Settings › Insulin pump's *Sets and reminders*: the Pump page (the set's home)
-                            openPumpPage = { backStack.push(PumpRoute) },
                             openMedtrum = { backStack.push(MedtrumRoute) },
                             openOmnipod5 = { backStack.push(Omnipod5Route) },
                             // Settings › Sharing: share / QR, followers, requests (no identity yet: its Set up opens setup)

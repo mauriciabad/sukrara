@@ -387,7 +387,7 @@ public struct PumpMode: Hashable, Sendable, Codable {
 public struct PumpPart: Hashable, Sendable, Codable {
     public var kind: PartKind
     public var look: SiteLook?
-    /// The set type's id from *Sets I use*.
+    /// The set's id (contracts/pump/sets.json), or a custom one's.
     public var type: String?
     public var lifeDays: Int?
     public var start: Int64

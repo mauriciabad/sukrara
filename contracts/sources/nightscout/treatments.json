@@ -2697,7 +2697,7 @@
      {
       "kind": "site",
       "look": "pod",
-      "type": "pod",
+      "type": "omnipod-5",
       "lifeDays": 3,
       "start": 1791913600,
       "by": "pump"
@@ -2830,7 +2830,7 @@
      {
       "kind": "site",
       "look": "pod",
-      "type": "pod",
+      "type": null,
       "lifeDays": 3,
       "start": 1791827200,
       "by": "pump"
@@ -2839,7 +2839,7 @@
    }
   },
   {
-   "name": "AAPS on a Dana: a Site Change she logged in the careportal is a set of a life not known (Sets I use says it); the insulin and the battery changed in AAPS",
+   "name": "AAPS on a Dana: a Site Change she logged in the careportal is a set of a life not known (My infusion sets says it); the insulin and the battery changed in AAPS",
    "source": "aaps",
    "devicestatus": [
     {

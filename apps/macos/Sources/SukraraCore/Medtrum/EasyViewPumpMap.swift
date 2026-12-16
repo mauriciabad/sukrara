@@ -45,8 +45,8 @@ public struct EasyViewPumpMemory: Codable, Equatable, Sendable {
 /// in a way any source explains (contracts/sources/medtrum/README.md "Left out, and why").
 public enum EasyViewPumpMap {
     public static let model = "medtrum_nano"
-    /// The set type the patch badge counts (contracts/pump/sets.json `patch`: 3 days, the pod look).
-    public static let patchType = "patch"
+    /// The set type the patch badge counts (contracts/pump/sets.json).
+    public static let patchType = "medtrum-nano"
     public static let patchDays = 3
     /// A patch start said again within this of the one kept is the same patch.
     public static let samePatchS: Int64 = 3600

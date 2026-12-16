@@ -758,8 +758,10 @@ public enum NightscoutPump {
             let by: PartBy = tx.fromUploader(c.uploader) ? .pump : .person
             guard kind == .site else { return PumpPart(kind: kind, start: tx.t, by: by) }
             let pod = pod(model)
+            // a system that only says *Omnipod* doesn't say which: the type stays open, the pod's 3 days don't
             return PumpPart(
-                kind: kind, look: pod ? .pod : nil, type: pod ? "pod" : nil, lifeDays: pod ? 3 : nil, start: tx.t,
+                kind: kind, look: pod ? .pod : nil, type: pod ? PumpSets.only(model: model)?.id : nil,
+                lifeDays: pod ? 3 : nil, start: tx.t,
                 by: by)
         }
     }

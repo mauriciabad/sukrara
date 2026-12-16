@@ -317,6 +317,9 @@ object NotificationIds {
 
     /** The new-time-zone prompt: set the pump's clock (`pumpcare` PumpClockPrompt). */
     const val PUMP_CLOCK = 53
+
+    /** *Choose your infusion set*: the set's reminders stopped, its days aren't known (`pumpcare`). */
+    const val SET_NO_DAYS = 54
     const val PEN_CHECK = 21
 
     /** *Treatment not saved*: what the quick dialog's lock-screen countdown closed on. */

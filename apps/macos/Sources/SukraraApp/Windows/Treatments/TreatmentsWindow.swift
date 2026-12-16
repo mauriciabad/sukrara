@@ -63,20 +63,6 @@ public final class AddTreatmentFocus {
     }
 }
 
-/// What Add Treatment offers for the pump's set (nil = no pump: no *Set changed*): her types, the type a change records
-/// now (`PumpSets.next`) and her own type's length.
-public struct SetOffer: Equatable, Sendable {
-    public var types: [String]
-    public var next: String
-    public var ownDays: Int
-
-    public init(types: [String], next: String, ownDays: Int) {
-        self.types = types
-        self.next = next
-        self.ownDays = ownDays
-    }
-}
-
 public struct AddTreatmentView: View {
     @State private var fields = TreatmentForm.Fields()
     /// *Set changed* is on, and the type it records.
@@ -101,7 +87,7 @@ public struct AddTreatmentView: View {
     /// Focus moves asked for while the window is open.
     var focusRequests: AddTreatmentFocus?
     /// The pump's set (nil = no *Set changed* toggle).
-    var setOffer: SetOffer?
+    var setOffer: SetChoice?
     /// A pump is linked: the rapid field is *Pen (pump off)* with its note (owner decision E4; docs/50 "Treatments").
     var pumpLinked = false
     /// The pump bolus near a rapid dose in `entries` (`PumpList.near`): Save asks before logging it twice; nil = none.
@@ -113,7 +99,7 @@ public struct AddTreatmentView: View {
         focus: Treatment.Kind, focusRequests: AddTreatmentFocus? = nil,
         quiet: @escaping (Bool, Bool, Int64) -> String? = { _, _, _ in nil },
         penDuplicate: @escaping ([Treatment]) -> Treatment? = { _ in nil },
-        setOffer: SetOffer? = nil,
+        setOffer: SetChoice? = nil,
         pumpLinked: Bool = false,
         pumpDuplicate: @escaping ([Treatment]) -> (t: Int64, units: Double)? = { _ in nil },
         save: @escaping ([Treatment], Bool) -> Void, cancel: @escaping () -> Void
@@ -288,8 +274,8 @@ public struct AddTreatmentView: View {
     /// Something to save: an amount or a note, or *Set changed* (with no invalid amount).
     private var canSave: Bool { fields.canSave || (siteOn && setOffer != nil && !fields.hasInvalidAmount) }
 
-    /// *Set changed*: a switch, and with two or more types the type it records (the same as last time, or her default).
-    private func siteRow(_ offer: SetOffer) -> some View {
+    /// *Set changed*: a switch, and with two or more sets the one it records (the one she used last, until she picks another).
+    private func siteRow(_ offer: SetChoice) -> some View {
         HStack(spacing: 10) {
             Toggle(isOn: $siteOn) {
                 HStack(spacing: 5) {
@@ -299,14 +285,16 @@ public struct AddTreatmentView: View {
             }
             .toggleStyle(.switch)
             .controlSize(.small)
-            if siteOn, offer.types.count > 1 {
-                Picker(L10n.t("Set type"), selection: Binding(get: { siteType ?? offer.next }, set: { siteType = $0 }))
-                {
-                    ForEach(offer.types, id: \.self) { Text(SetTypeLook.name($0)).tag($0) }
+            if siteOn, offer.sets.count > 1 {
+                Picker(
+                    L10n.t("Infusion set"),
+                    selection: Binding(get: { siteType ?? offer.next ?? "" }, set: { siteType = $0 })
+                ) {
+                    ForEach(offer.sets) { Text(SetTypeLook.name($0.id, mine: offer.sets)).tag($0.id) }
                 }
                 .labelsHidden()
                 .fixedSize()
-                .accessibilityLabel(L10n.t("Set type"))
+                .accessibilityLabel(L10n.t("Infusion set"))
             }
         }
         .animation(reduceMotion ? nil : .snappy, value: siteOn)
@@ -323,7 +311,7 @@ public struct AddTreatmentView: View {
             entries.append(
                 Treatment(
                     k: .site, a: 0, t: t, u: TreatmentsModel.millis(d), o: .mac, st: type,
-                    sd: PumpSets.days(type: type, ownDays: offer.ownDays)))
+                    sd: offer.days(type)))
         }
         guard !entries.isEmpty, penAsk == nil, pumpAsk == nil else { return }
         if let pen = penDuplicate(entries) {
@@ -523,10 +511,11 @@ public struct TreatmentsView: View {
                 .padding(10)
             }
             if model.undoAvailable, let u = model.undo {
+                let shown = Self.title(u.shown, mine: model.setChoice().sets)
                 HStack {
                     Text(
                         u.kind == .deleted
-                            ? L10n.t("Deleted \(Self.title(u.shown))") : L10n.t("Changed to \(Self.title(u.shown))"))
+                            ? L10n.t("Deleted \(shown)") : L10n.t("Changed to \(shown)"))
                     Spacer()
                     Button(L10n.t("Undo")) { Task { await model.undoLast() } }
                         .keyboardShortcut("z", modifiers: .command)
@@ -542,14 +531,13 @@ public struct TreatmentsView: View {
         }
         .animation(reduceMotion ? nil : .snappy, value: model.undo)
         .sheet(item: $editing) { row in
-            let sets = model.setTypes()
             EditTreatmentView(
                 treatment: row.treatment,
                 save: { amount, note, at, set in
                     editing = nil
                     Task { await model.edit(row, amount: amount, note: note, at: at, set: set) }
                 },
-                cancel: { editing = nil }, setTypes: sets.mine, ownDays: sets.ownDays)
+                cancel: { editing = nil }, sets: model.setChoice())
         }
         .toolbar {
             Button(action: add) { Label(L10n.t("Add treatment"), systemImage: "plus") }
@@ -570,6 +558,7 @@ public struct TreatmentsView: View {
             ? L10n.t("From your pump · read-only")
             : model.pulled.contains(row.id) ? L10n.t("From Nightscout · change it there") : nil
         return TreatmentRow(
+            mine: model.setChoice().sets,
             row: row, now: now,
             loggedBy: elsewhere ?? Self.loggedBy(row.treatment, mine: model.isMine(row), wearer: model.wearer),
             elsewhere: elsewhere, elsewhereSymbol: pump != nil ? "lock" : "globe",
@@ -663,7 +652,7 @@ public struct TreatmentsView: View {
 
     /// "4.5u rapid insulin", "30g carbs", the note's text; a pump bolus as `bolus` reads ("2.1 of 4u rapid insulin",
     /// "3u now + 3u over 2h").
-    static func title(_ t: Treatment, bolus: BolusText? = nil) -> String {
+    static func title(_ t: Treatment, bolus: BolusText? = nil, mine: [MySet] = []) -> String {
         let a = amount(t.a)
         switch t.k {
         case .rapid:
@@ -673,7 +662,7 @@ public struct TreatmentsView: View {
         case .long: return L10n.t("\(a)u long-acting insulin")
         case .carbs: return L10n.t("\(a)g carbs")
         case .note: return t.n
-        case .site: return SetTypeLook.entry(t)
+        case .site: return SetTypeLook.entry(t, mine: mine)
         }
     }
 }

@@ -61,7 +61,8 @@ data class EasyViewPumpMemory(
  * automation, automation itself, boluses) is left out (README.md "Left out").
  */
 object EasyViewPumpMap {
-    const val PATCH_TYPE = "patch"
+    /** The catalogue's set (contracts/pump/sets.json). */
+    const val PATCH_TYPE = "medtrum-nano"
     const val PATCH_DAYS = 3
 
     /** A patch start within this of the kept one is the same patch (whole minutes and the answer's time jitter). */

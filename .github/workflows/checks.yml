@@ -87,6 +87,8 @@ jobs:
         run: tools/ci/test_garmin_sdk.sh
       - name: Generated settings code is up to date
         run: python3 tools/settings/gen.py --check
+      - name: The infusion set catalogue's generated code and drawings are up to date
+        run: python3 tools/pump/sets.py --check
       - name: The local test relay's tests (loopback only)
         run: python3 tools/relay/test_relay.py
       - name: The release command's tests (the apps registry, change files, CHANGELOGs, notes, store request bodies; no network, no keys)

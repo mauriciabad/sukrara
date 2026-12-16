@@ -23,10 +23,12 @@ import app.mauri.sukrara.core.model.pump.PumpMode
 import app.mauri.sukrara.core.model.pump.PumpParams
 import app.mauri.sukrara.core.model.pump.PumpPart
 import app.mauri.sukrara.core.model.pump.PumpPeak
+import app.mauri.sukrara.core.model.pump.PumpRank
 import app.mauri.sukrara.core.model.pump.PumpSets
 import app.mauri.sukrara.core.model.pump.PumpState
 import app.mauri.sukrara.core.model.pump.PumpTimeLeft
 import app.mauri.sukrara.core.model.pump.PumpUsual
+import app.mauri.sukrara.core.model.pump.SetConfig
 import app.mauri.sukrara.core.model.pump.SiteEntry
 import app.mauri.sukrara.core.model.pump.SiteLook
 
@@ -353,18 +355,25 @@ data class PumpCard(
             }
 
         /**
-         * The set the site badge counts from at [now]: [PumpSets.site] over the source's parts and [sites], a type
-         * missing taking the one a change would record now ([PumpSets.next] for her settings and the pump's maker).
+         * The set the site badge counts from at [now]: [PumpSets.site] over the source's parts and [sites], with
+         * her own sets ([PumpParams.sets]).
          */
         fun site(
             state: PumpState,
             now: Long,
             params: PumpParams,
             sites: List<SiteEntry>,
-        ): PumpPart? {
-            val fallback = PumpSets.next(params.sets, state.status?.model ?: state.source?.model, sites)
-            return PumpSets.site(state.parts, sites, now, fallback, params.sets.ownDays)
-        }
+        ): PumpPart? =
+            // through another Sukrara the pump's part comes with the wearer's own set and days ([told])
+            PumpSets.site(state.parts, sites, now, if (state.source?.rank == PumpRank.Sukrara) SetConfig() else params.sets)
+
+        /** [state] as the wearer's phone tells it to followers: the set she wears with her own type and days ([PumpSets.told]). */
+        fun told(
+            state: PumpState,
+            now: Long,
+            params: PumpParams,
+            sites: List<SiteEntry>,
+        ): PumpState = state.copy(parts = PumpSets.told(state.parts, sites, now, params.sets))
 
         /**
          * The next moment after [now] a card of [card] changes by itself without new pump data: the data turning old

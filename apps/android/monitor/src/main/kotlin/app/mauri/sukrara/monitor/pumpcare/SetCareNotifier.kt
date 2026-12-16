@@ -4,6 +4,7 @@
 package app.mauri.sukrara.monitor.pumpcare
 
 import app.mauri.sukrara.core.model.Clock
+import app.mauri.sukrara.core.model.pump.MySet
 import app.mauri.sukrara.core.model.pump.PumpDays
 import app.mauri.sukrara.core.model.pump.PumpPart
 import app.mauri.sukrara.core.model.pump.PumpSets
@@ -44,19 +45,26 @@ data class SetCareSettings(
     val nightTo: Int = 7 * 60,
     /** The new-time-zone prompt's switch (`pump.clockPrompt`). */
     val clockPrompt: Boolean = true,
+    /** *My infusion sets* (a custom one's name). */
+    val sets: List<MySet> = emptyList(),
 )
 
-enum class SetNotice { REMINDER, REFILL, CLOCK }
+/** [NO_DAYS]: the set's reminders stopped because nobody says any more how many days it lasts. */
+enum class SetNotice { REMINDER, REFILL, CLOCK, NO_DAYS }
 
 /** What the notifier shows (Android: [AndroidSetCarePresenter]; tests: a fake). */
 interface SetCarePresenter {
-    /** The set's reminder: [left] whole days (0 = due today, below 0 late). */
+    /** The set's reminder: [left] whole days (0 = due today, below 0 late); [name] = a custom set's. */
     fun remind(
         start: Long,
         type: String?,
         pod: Boolean,
         left: Int,
+        name: String?,
     )
+
+    /** *Choose your infusion set*: how many days the new one lasts isn't known, so nothing reminds her. */
+    fun askSet()
 
     /** *New reservoir: did you change the set too?* about the [refill]; [first] = the button that comes first. */
     fun askRefill(
@@ -75,7 +83,7 @@ interface SetCareActions {
     /** A *Set changed* entry at [at] (null = now); false = nothing logged (the log is locked, no pump). */
     suspend fun changed(at: Long?): Boolean
 
-    /** The set reminders' switch off (the notification's *Turn off*; the Pump page turns it back on). */
+    /** The set reminders' switch off (the notification's *Turn off*; Settings › Infusion set turns it back on). */
     suspend fun turnOff()
 
     /** The new-time-zone prompt's switch off (its *Turn off*; Settings › Insulin pump turns it back on). */
@@ -87,7 +95,7 @@ interface SetCareActions {
  * the timing). Like the sensor's notifier, every trigger recomputes what shows **now** and sets one alarm:
  * - [update]: the set, the refills and the settings while the app runs;
  * - [check]: the alarm, boot, app update, time change (from the saved set when nothing better is read);
- * - the notification's answers: [changedNow], [snooze], [turnOff], [answerRefill] (also the Pump page's).
+ * - the notification's answers: [changedNow], [snooze], [turnOff], [answerRefill] (also the Infusion set page's).
  * The memory is saved before anything is posted, so a process killed in between never shows the same thing twice.
  */
 class SetCareNotifier(
@@ -133,11 +141,15 @@ class SetCareNotifier(
         mem = mem.copy(clockOffset = inputs.clock?.offsetS, clockT = inputs.clock?.t ?: 0)
         val site = inputs.site
         val life = site?.lifeDays ?: 0
+        if (before.gone && (life > 0 || !s.reminders.on)) presenter.cancel(SetNotice.NO_DAYS)
         mem =
             when {
                 site == null || life <= 0 -> {
                     // not forgotten: the pump's data may only be late (a start, a source away), then the same set is back
                     if (mem.known) presenter.cancel(SetNotice.REMINDER)
+                    // a set is on, but not for how long (a change with no set chosen): the reminders she counted on stop,
+                    // so it says so, once
+                    if (mem.known && site != null && s.reminders.on) presenter.askSet()
                     mem.copy(gone = true)
                 }
 
@@ -336,7 +348,9 @@ class SetCareNotifier(
         }
 
         if (p.remind && mem.known && s.reminders.on) {
-            presenter.remind(mem.siteStart, mem.type, mem.pod, PumpDays.left(mem.siteStart, mem.lifeDays, now, s.nightTo, clock.zone))
+            val name = s.sets.firstOrNull { it.id == mem.type }?.name
+            val left = PumpDays.left(mem.siteStart, mem.lifeDays, now, s.nightTo, clock.zone)
+            presenter.remind(mem.siteStart, mem.type, mem.pod, left, name)
         }
         if (ask) {
             val left = if (mem.known) PumpDays.left(mem.siteStart, mem.lifeDays, now, s.nightTo, clock.zone) else null

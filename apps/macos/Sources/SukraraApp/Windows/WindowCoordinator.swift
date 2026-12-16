@@ -63,12 +63,7 @@ final class WindowCoordinator {
         report = ReportModel(store: store, app: model)
         self.store = store
         pumpPage = PumpPageModel(treatments: treatments, app: model)
-        treatments.setTypes = { [weak model] in
-            guard let model else { return ([], 3) }
-            return (
-                PumpSets.mine(chosen: model.setConfig.chosen, model: model.pump.status?.model), model.setConfig.ownDays
-            )
-        }
+        treatments.setChoice = { [weak model] in model?.setChoice ?? SetChoice() }
         setup.requestNotifications = requestNotifications
         setup.loginItem = model.loginItem
         follow.searchNearby = { [weak adapter] on in adapter?.searchNearby(on) }
@@ -284,10 +279,7 @@ final class WindowCoordinator {
     }
 
     /// What Add Treatment offers for the set: nil without a pump.
-    private var setOffer: SetOffer? {
-        guard model.pumpLinked else { return nil }
-        return SetOffer(types: pumpPage.mine, next: pumpPage.nextType, ownDays: model.setConfig.ownDays)
-    }
+    private var setOffer: SetChoice? { model.pumpLinked ? model.setChoice : nil }
 
     func openReport() {
         windows.show(.report, title: L10n.t("Glucose Report")) { ReportView(model: report) }

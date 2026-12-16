@@ -69,6 +69,9 @@ interface SettingsDeps {
      */
     val pumpOffered: Boolean get() = false
 
+    /** Settings › Infusion set: the set's changes, her sets and the reminders; null in a build (or a test) without it. */
+    val infusionSet: app.mauri.sukrara.feature.settings.sets.InfusionSetPort? get() = null
+
     /** THE pump hub's state (`PumpHub.state`): the source linked, her usual, the pump's maximum, her shape now. */
     val pump: Flow<app.mauri.sukrara.core.model.pump.PumpState> get() =
         flowOf(

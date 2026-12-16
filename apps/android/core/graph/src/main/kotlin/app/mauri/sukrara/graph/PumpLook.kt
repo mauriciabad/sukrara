@@ -34,7 +34,7 @@ data class PumpLook(
     val icons: Set<FloorKind> = ICONS,
     val bands: Set<FloorKind> = PumpBands.DEFAULTS,
     val flow: Boolean = false,
-    /** Her set settings (Sets I use, *A new set is*, her own length): the site badge's type and length. */
+    /** *My infusion sets*: the site badge's set and its days. */
     val sets: SetConfig = SetConfig(),
 ) {
     /** The pump logic's settings: the rate's window, corrections, *Full at*; the day starts at [dayStartMin]. */
@@ -50,9 +50,6 @@ data class PumpLook(
         /** The modes she can rename (schema options `pumpMode`), by their stored id. */
         val MODES: Map<String, OverrideKind> =
             mapOf("less" to OverrideKind.Less, "more" to OverrideKind.More, "sleep" to OverrideKind.Sleep)
-
-        /** A stored comma list (`set3,extended`) as its ids, blanks left out. */
-        fun list(text: String): List<String> = text.split(',').map { it.trim() }.filter { it.isNotEmpty() }
 
         /** A stored icon / band list (`holding,paused`) as floor kinds; an unknown id is left out. */
         fun kinds(text: String): Set<FloorKind> =

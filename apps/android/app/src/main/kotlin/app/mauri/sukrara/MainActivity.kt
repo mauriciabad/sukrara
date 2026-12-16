@@ -24,6 +24,7 @@ import app.mauri.sukrara.core.model.NavTargets
 import app.mauri.sukrara.designsystem.dialog.LocalGlucoseUnit
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
 import app.mauri.sukrara.graph.ClockText
+import app.mauri.sukrara.graph.LocalMySets
 import app.mauri.sukrara.integrations.history.OpenedFile
 import app.mauri.sukrara.monitor.service.StartReason
 import app.mauri.sukrara.sensor.pairing.PairingLoad
@@ -51,6 +52,7 @@ class MainActivity : ComponentActivity() {
     /** The update notification asked for Settings › About, until the navigation has opened it. */
     private var openAbout by mutableStateOf(false)
     private var openPump by mutableStateOf(false)
+    private var openSet by mutableStateOf(false)
 
     /** A CSV opened with Sukrara ([OpenedFile]: checked, never its extras), until the navigation has handed it over. */
     private var openFile by mutableStateOf<Uri?>(null)
@@ -67,6 +69,7 @@ class MainActivity : ComponentActivity() {
             openHealth = healthRationale(intent)
             openAbout = intent?.action == NavTargets.ACTION_ABOUT_PAGE
             openPump = intent?.action == NavTargets.ACTION_PUMP_PAGE
+            openSet = intent?.action == NavTargets.ACTION_INFUSION_SET
             openFile = OpenedFile.of(this, intent)
             updateSukrara(intent)
         }
@@ -75,7 +78,13 @@ class MainActivity : ComponentActivity() {
             // the person's glucose unit: every number the screens show and every number input follows it
             val unit by remember { graph.graphConfig.map { it.unit }.distinctUntilChanged() }.collectAsState(GlucoseUnit.MGDL)
             SukraraTheme {
-                CompositionLocalProvider(LocalGlucoseUnit provides unit, LocalClockLook provides clockLook) {
+                // her custom sets' names and looks, for every set a screen names
+                val mine by remember { graph.mySets }.collectAsState(emptyList())
+                CompositionLocalProvider(
+                    LocalGlucoseUnit provides unit,
+                    LocalClockLook provides clockLook,
+                    LocalMySets provides mine,
+                ) {
                     SukraraNavigation(
                         graph,
                         deepLink,
@@ -90,6 +99,8 @@ class MainActivity : ComponentActivity() {
                         onAboutShow = { openAbout = false },
                         openPump = openPump,
                         onPumpShow = { openPump = false },
+                        openSet = openSet,
+                        onSetShow = { openSet = false },
                         openFile = openFile,
                         onFileShow = { openFile = null },
                     )
@@ -107,6 +118,7 @@ class MainActivity : ComponentActivity() {
         if (healthRationale(intent)) openHealth = true
         if (intent.action == NavTargets.ACTION_ABOUT_PAGE) openAbout = true
         if (intent.action == NavTargets.ACTION_PUMP_PAGE) openPump = true
+        if (intent.action == NavTargets.ACTION_INFUSION_SET) openSet = true
         OpenedFile.of(this, intent)?.let { openFile = it }
         updateSukrara(intent)
     }

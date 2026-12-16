@@ -1,7 +1,7 @@
 // Sukrara — https://github.com/mauriciabad/sukrara
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
-package app.mauri.sukrara.feature.home.pump
+package app.mauri.sukrara.feature.settings.sets
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertContentDescriptionContains
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -19,6 +20,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -30,6 +32,7 @@ import app.mauri.sukrara.core.model.SiteSet
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.TreatmentOrigin
+import app.mauri.sukrara.core.model.pump.MySet
 import app.mauri.sukrara.core.model.pump.PartBy
 import app.mauri.sukrara.core.model.pump.PartKind
 import app.mauri.sukrara.core.model.pump.PumpParams
@@ -53,7 +56,7 @@ import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
 
-/** The Pump page's sheets (#315): a set change logged, corrected and deleted, and a reminder of the set, each with its way back. */
+/** The Infusion set page's sheets (#315): a set change logged, corrected and deleted, and a reminder of the set, each with its way back. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [36], qualifiers = "en-rGB-w411dp-h891dp")
@@ -73,15 +76,15 @@ class SetChangeSheetTest {
             at("2026-12-14T20:14").plusSeconds(37),
             modifiedAt = at("2026-12-14T20:14"),
             origin = TreatmentOrigin.Phone,
-            site = SiteSet("extended", 6), // logged when hers lasted 6 days
+            site = SiteSet("minimed-extended", 6), // logged when hers lasted 6 days
         )
+    private val sets = listOf(MySet("minimed-mio-advance", 3), MySet("minimed-extended", 7))
     private var page by mutableStateOf(
-        PumpPageState(
+        InfusionSetUi(
             now = now,
             treatments = listOf(entry),
-            params = PumpParams(zone = zone, sets = SetConfig(chosen = listOf("set3", "extended"))),
-            choice = SetChoice(listOf("set3", "extended"), "extended", 3),
-            reminders = SetReminderConfig(),
+            params = PumpParams(zone = zone, sets = SetConfig(sets)),
+            choice = SetChoice(sets, "minimed-extended"),
             editable = entry,
         ),
     )
@@ -100,23 +103,26 @@ class SetChangeSheetTest {
     private fun show() =
         compose.setContent {
             SukraraTheme(dark = false, dynamic = false) {
-                PumpPage(
+                InfusionSetContent(
                     page,
                     done,
-                    PumpCallbacks(
-                        onSave = { e, t, type -> saved += Triple(e, t, type) },
-                        onDelete = {
+                    InfusionSetActions(
+                        save = { e, t, type -> saved += Triple(e, t, type) },
+                        delete = {
                             calls += "delete ${it.id}"
                             page = page.copy(treatments = emptyList(), editable = null)
                             done = SetDone.Deleted(it)
                         },
-                        onUndo = {
+                        undo = {
                             calls += "undo"
                             done = null
                         },
-                        onDoneGone = { done = null },
-                        onReminders = { page = page.copy(reminders = it) },
+                        doneGone = { done = null },
+                        reminders = { page = page.copy(reminders = it) },
+                        openAddSet = { calls += "add" },
+                        openPump = { calls += "pump" },
                     ),
+                    onBack = {},
                     zone = zone,
                 )
             }
@@ -130,7 +136,7 @@ class SetChangeSheetTest {
         compose.waitForIdle()
     }
 
-    private fun row(text: String) = compose.onNode(hasAnyAncestor(hasTestTag("pump-last-change")) and hasText(text))
+    private fun row(text: String) = compose.onNode(hasAnyAncestor(hasTestTag("set-last-change")) and hasText(text))
 
     private fun result() = compose.onNodeWithTag("form-result")
 
@@ -146,7 +152,7 @@ class SetChangeSheetTest {
         tap("Save")
         compose.waitForIdle()
         // no time: the log takes the moment of the tap
-        assertEquals(listOf(Triple(null, null, "extended")), saved.toList())
+        assertEquals(listOf(Triple(null, null, "minimed-extended")), saved.toList())
         compose.onNodeWithText("Log set change").assertDoesNotExist()
     }
 
@@ -155,12 +161,12 @@ class SetChangeSheetTest {
         show()
         tap("Log change")
         tap("Yesterday")
-        compose.onNode(hasText("3-day set") and hasText("3 days") and isSelectable()).performClick()
+        compose.onNode(hasText("Mio Advance") and hasText("3 days") and isSelectable()).performClick()
         result().assertContentDescriptionContains("Fri 18", substring = true)
         turn("Hour", by = 1)
         tap("Save")
         compose.waitForIdle()
-        assertEquals(listOf(Triple(null, at("2026-12-15T20:00"), "set3")), saved.toList())
+        assertEquals(listOf(Triple(null, at("2026-12-15T20:00"), "minimed-mio-advance")), saved.toList())
     }
 
     @Test
@@ -222,7 +228,7 @@ class SetChangeSheetTest {
         result().assertContentDescriptionContains("Sun 20", substring = true)
         tap("Save")
         compose.waitForIdle()
-        assertEquals(listOf(Triple(entry, entry.at, "extended")), saved.toList())
+        assertEquals(listOf(Triple(entry, entry.at, "minimed-extended")), saved.toList())
     }
 
     @Test
@@ -248,36 +254,89 @@ class SetChangeSheetTest {
 
     @Test
     fun theConfirmationCorrectsAndUndoes() {
-        val new = entry.copy(id = "s2", at = now, site = SiteSet("set3", 3))
+        val new = entry.copy(id = "s2", at = now, site = SiteSet("minimed-mio-advance", 3))
         show()
         page = page.copy(treatments = listOf(entry, new), editable = new)
         done = SetDone.Logged(new)
         compose.waitForIdle()
-        compose.onNodeWithText("Set changed 19:00 · 3-day set, 3 days").assertExists()
-        compose.onNodeWithTag("pump-change").performClick()
+        compose.onNodeWithText("Set changed 19:00 · Mio Advance, 3 days").assertExists()
+        compose.onNodeWithTag("set-change").performClick()
         compose.onNodeWithText("Edit set change").assertExists()
         compose.onNodeWithText("Today").assertIsSelected()
         tap("Cancel")
         compose.waitForIdle()
-        compose.onNodeWithTag("pump-undo").performClick()
+        compose.onNodeWithTag("set-undo").performClick()
         assertEquals(listOf("undo"), calls)
     }
 
     @Test
     fun aPumpsOwnReportIsntEditable() {
-        val part = PumpPart(PartKind.Site, type = "extended", lifeDays = 7, start = at("2026-12-15T09:00").epochSecond, by = PartBy.Pump)
+        val part =
+            PumpPart(PartKind.Site, type = "minimed-extended", lifeDays = 7, start = at("2026-12-15T09:00").epochSecond, by = PartBy.Pump)
         page = page.copy(pump = PumpState(parts = listOf(part)))
         show()
         row("Tue 15 Dec, 09:00 · from the pump").assertHasNoClickAction()
     }
 
-    /** A follower that may not log sees the wearer's set, without a button that would do nothing. */
+    /** A follower that may not log sees the wearer's set; what is on the wearer's phone is greyed, each with its reason. */
     @Test
-    fun whereNothingCanBeLoggedThereIsNoButton() {
-        page = page.copy(choice = null, editable = null)
+    fun aFollowerSeesWhyItCantLogAndWhereTheRestIs() {
+        page = page.copy(canLog = false, wearer = false, editable = null, params = PumpParams(zone = zone))
         show()
-        compose.onNodeWithTag("pump-log-change").assertDoesNotExist()
+        compose.onNodeWithText("4 days left").assertExists()
+        compose.onNodeWithTag("set-log-change").assertIsNotEnabled()
+        compose.onNodeWithText("Only they can add treatments").assertExists()
         row("Last change").assertHasNoClickAction()
+        // her sets' row and the reminders, each where it is greyed
+        compose.onAllNodesWithText("Comes from their phone", substring = true).assertCountEquals(2)
+        compose.onNodeWithTag("set-reminders-daily").performScrollTo()
+        compose.onNodeWithText("Every day until it's changed").assertIsNotEnabled()
+    }
+
+    /** The + after the sets leads to the list, and the sheet is still there on the way back. */
+    @Test
+    fun anotherSetIsAddedFromTheSheet() {
+        show()
+        tap("Log change")
+        compose.onNodeWithTag("set-add").performScrollTo().performClick()
+        assertEquals(listOf("add"), calls)
+        page = page.copy(choice = SetChoice(sets + MySet("minimed-sure-t", 2), "minimed-extended"))
+        compose.waitForIdle()
+        compose.onNode(hasText("Sure-T") and isSelectable()).assertExists()
+    }
+
+    /** Nothing added yet: a change can still be logged (from the reminder, the dialog), it only has no days. */
+    @Test
+    fun withoutAnySetThePageAsksForOne() {
+        page = page.copy(treatments = emptyList(), editable = null, choice = SetChoice(emptyList(), null), params = PumpParams(zone = zone))
+        show()
+        compose.onNodeWithText("No infusion sets yet").assertExists()
+        compose.onNodeWithTag("set-log-change").assertDoesNotExist()
+        compose.onNodeWithText("Needs an infusion set").assertExists()
+        compose.onNodeWithText("On the due day").assertIsNotEnabled()
+        tap("Add infusion set")
+        assertEquals(listOf("add"), calls)
+    }
+
+    @Test
+    fun withoutAPumpTheFirstRowIsTheWayToOne() {
+        page = page.copy(hasPump = false, canLog = false)
+        show()
+        compose.onNodeWithText("This page needs one").performClick()
+        assertEquals(listOf("pump"), calls)
+        // the row above is the reason: nothing repeats it
+        compose.onNodeWithText("Only they can add treatments").assertDoesNotExist()
+        compose.onNodeWithTag("set-log-change").assertIsNotEnabled()
+        compose.onNodeWithTag("set-last-change").assertDoesNotExist()
+    }
+
+    @Test
+    fun aLateSetSaysHowLateAndSinceWhen() {
+        page = page.copy(now = at("2026-12-22T19:00"))
+        show()
+        compose.onNodeWithText("2 days late").assertExists()
+        compose.onNodeWithText("It was due on Sun 20 Dec").assertExists()
+        compose.onNodeWithText("Next: today, 20:00").assertExists()
     }
 
     @Test
@@ -293,7 +352,7 @@ class SetChangeSheetTest {
         result().assertContentDescriptionContains("Next: Sat 19", substring = true)
         tap("Save")
         compose.waitForIdle()
-        assertEquals(listOf(SensorReminder(1, 1200), SensorReminder(0, 1200)), page.reminders?.reminders)
+        assertEquals(listOf(SensorReminder(1, 1200), SensorReminder(0, 1200)), page.reminders.reminders)
     }
 
     @Test
@@ -313,11 +372,11 @@ class SetChangeSheetTest {
         compose.onNodeWithText("On the due day").performScrollTo().performClick()
         compose.onNodeWithContentDescription("Delete reminder").performClick()
         compose.waitForIdle()
-        assertEquals(emptyList<SensorReminder>(), page.reminders?.reminders)
+        assertEquals(emptyList<SensorReminder>(), page.reminders.reminders)
         compose.onNodeWithText("Reminder deleted").assertExists()
         tap("Undo")
         compose.waitForIdle()
-        assertEquals(listOf(SensorReminder(0, 1200)), page.reminders?.reminders)
+        assertEquals(listOf(SensorReminder(0, 1200)), page.reminders.reminders)
     }
 
     @Test
@@ -325,8 +384,8 @@ class SetChangeSheetTest {
         page = page.copy(reminders = SetReminderConfig(reminders = listOf(SensorReminder(1, 9 * 60), SensorReminder(0, 21 * 60))))
         show()
         compose.onNodeWithText("From the day after it's due, at 21:00").performScrollTo().assertExists()
-        compose.onNodeWithTag("pump-reminders-daily").performClick()
-        assertEquals(false, page.reminders?.daily)
-        assertEquals(true, page.reminders?.on)
+        compose.onNodeWithTag("set-reminders-daily").performClick()
+        assertEquals(false, page.reminders.daily)
+        assertEquals(true, page.reminders.on)
     }
 }

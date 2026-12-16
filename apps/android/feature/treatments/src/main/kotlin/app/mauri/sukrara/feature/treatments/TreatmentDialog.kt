@@ -720,8 +720,8 @@ private fun NoteField(
 
 /**
  * *Set changed* (docs/50 "The infusion set"), while a pump is known ([TreatmentFormState.sets]): adding, a filter chip
- * with the set's mark (on = a *Set changed* entry at the form's time); with two or more types she uses, the type chips
- * under it, the one *A new set is* picks already on. Editing a set change: its type chips only (one type: nothing).
+ * with the set's mark (on = a *Set changed* entry at the form's time); with two or more sets she uses, their chips under
+ * it, the one she used last already on. Editing a set change: its sets only (one: nothing).
  */
 @Composable
 private fun SiteRow(form: TreatmentFormState) {
@@ -753,7 +753,7 @@ private fun SiteRow(form: TreatmentFormState) {
                             haptics.tick()
                             form.siteType = type
                         },
-                        label = { Text(SetText.named(res, type, null, c.ownDays)) },
+                        label = { Text(SetText.named(res, type, c.days(type), c.sets)) },
                     )
                 }
             }

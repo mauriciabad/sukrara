@@ -444,7 +444,7 @@ data class PumpMode(
 data class PumpPart(
     val kind: PartKind,
     val look: SiteLook? = null,
-    /** The set type's id from *Sets I use*. */
+    /** The set's id (contracts/pump/sets.json), or a custom one's. */
     val type: String? = null,
     val lifeDays: Int? = null,
     val start: Long,

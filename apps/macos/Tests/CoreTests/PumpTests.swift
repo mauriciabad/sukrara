@@ -331,33 +331,82 @@ import Testing
         }
     }
 
+    /// The generated catalogue is the contract's (tools/pump/sets.py).
+    @Test func setCatalogue() {
+        let catalog = Self.doc("sets.json")
+        let sets = (catalog["sets"] as! [J]).map { s in
+            CatalogSet(
+                id: s["id"] as! String, brand: s["brand"] as! String, name: s["name"] as! String,
+                days: (s["days"] as! NSNumber).intValue, kind: SetKind(rawValue: s["kind"] as! String)!,
+                look: s["look"] as! String, pumps: s["pumps"] as! [String],
+                status: SetStatus(rawValue: s["status"] as! String)!)
+        }
+        #expect(SetCatalog.sets == sets)
+        #expect(SetCatalog.pumps.count == (catalog["pumps"] as! [J]).count)
+        for p in catalog["pumps"] as! [J] { #expect(SetCatalog.pumps[p["id"] as! String] == p["name"] as? String) }
+        #expect(SetCatalog.customLooks == catalog["customLooks"] as! [String])
+    }
+
+    /// *My infusion sets* as stored: her order, custom sets whole, and what isn't a set left out (Android's
+    /// `MySetsSettingTest` the same).
+    @Test func mySetsAsStored() {
+        let sets = [
+            MySet(id: "minimed-extended", days: 6),
+            MySet(id: "own-1a2b3c4d", days: 4, name: "The blue one", look: "grip"),
+        ]
+        #expect(SetConfig(json: SetConfig(sets).json).sets == sets)
+        #expect(SetConfig([]).json.isEmpty)
+        #expect(SetConfig(json: "set3,extended").sets.isEmpty)
+        let odd =
+            #"[{"id":"minimed-extended","days":99},{"id":"weird","days":3},{"id":"own-5e6f7a8b","days":3},"#
+            + #"{"id":"own-1a2b3c4d","days":3,"name":" Blue ","look":"nope"},{"id":"minimed-extended","days":2}]"#
+        #expect(
+            SetConfig(json: odd).sets == [
+                MySet(id: "minimed-extended", days: 7),
+                MySet(id: "own-1a2b3c4d", days: 3, name: "Blue", look: "round"),
+            ])
+        #expect(PumpSets.newCustomId().wholeMatch(of: /own-[0-9a-f]{8}/) != nil)
+    }
+
     /// The set's rules (contracts/pump/sets.json, cases/sets.json; Android's `PumpContractTest` the same).
     @Test func sets() {
-        let catalog = Self.doc("sets.json")
-        let types = catalog["types"] as! [J]
-        #expect(PumpSets.types.map(\.id) == types.map { $0["id"] as! String })
-        #expect(PumpSets.types.map(\.look.rawValue) == types.map { $0["look"] as! String })
-        #expect(PumpSets.types.map(\.days) == types.map { ($0["days"] as? NSNumber)?.intValue })
-        let makers = catalog["makers"] as! [J]
-        #expect(PumpSets.makers.map(\.model) == makers.map { $0["model"] as! String })
-        #expect(PumpSets.makers.map(\.types) == makers.map { $0["types"] as! [String] })
         let d = Self.doc("cases/sets.json")
         func cases(_ k: String) -> [J] { d[k] as! [J] }
         func i64(_ v: Any?) -> Int64? { (v as? NSNumber)?.int64Value }
         func int(_ v: Any?) -> Int? { (v as? NSNumber)?.intValue }
-        for c in cases("offered") {
-            #expect(PumpSets.offered(model: c["model"] as? String) == c["expect"] as! [String], "\(c["name"]!)")
+        func mine(_ c: J) -> SetConfig {
+            SetConfig(
+                (c["mine"] as! [J]).map {
+                    MySet(
+                        id: $0["id"] as! String, days: int($0["days"])!, name: $0["name"] as? String,
+                        look: $0["look"] as? String)
+                })
         }
-        for c in cases("mine") {
+        func entries(_ c: J) -> [SiteEntry] {
+            (c["entries"] as! [J]).map {
+                SiteEntry(
+                    t: i64($0["t"])!, type: $0["type"] as? String, days: int($0["days"]),
+                    by: ($0["by"] as? String).flatMap(PartBy.init) ?? .person, deleted: $0["deleted"] as? Bool ?? false)
+            }
+        }
+        for c in cases("forPump") {
             #expect(
-                PumpSets.mine(chosen: c["chosen"] as! [String], model: c["model"] as? String)
-                    == c["expect"] as! [String], "\(c["name"]!)")
+                PumpSets.forPump(model: c["model"] as? String).map(\.id) == c["expect"] as! [String], "\(c["name"]!)")
         }
-        for c in cases("next") {
-            let got = PumpSets.next(
-                mine: c["mine"] as! [String], rule: SetNew.of(c["rule"] as? String), default: c["default"] as! String,
-                last: c["last"] as? String)
-            #expect(got == c["expect"] as! String, "\(c["name"]!)")
+        for c in cases("brands") {
+            let got = PumpSets.brands(model: c["model"] as? String)
+            let want = (c["expect"] as! J).mapValues { ($0 as! NSNumber).intValue }
+            #expect(Dictionary(uniqueKeysWithValues: got.map { ($0.brand, $0.sets.count) }) == want, "\(c["name"]!)")
+        }
+        for c in cases("search") {
+            #expect(PumpSets.search(c["text"] as! String).map(\.id) == c["expect"] as! [String], "\(c["name"]!)")
+        }
+        for c in cases("choice") {
+            let got = PumpSets.choice(config: mine(c), entries: entries(c))
+            let e = c["expect"] as! J
+            #expect(got.sets.map(\.id) == e["types"] as! [String], "\(c["name"]!)")
+            #expect(got.next == e["next"] as? String, "\(c["name"]!)")
+            #expect(got.days(got.next) == int(e["days"]), "\(c["name"]!)")
         }
         for c in cases("site") {
             let parts = (c["parts"] as! [J]).map {
@@ -365,25 +414,20 @@ import Testing
                     kind: .site, look: ($0["look"] as? String).flatMap(SiteLook.init), type: $0["type"] as? String,
                     lifeDays: int($0["lifeDays"]), start: i64($0["start"])!, by: PartBy(rawValue: $0["by"] as! String)!)
             }
-            let entries = (c["entries"] as! [J]).map {
-                SiteEntry(
-                    t: i64($0["t"])!, type: $0["type"] as? String, days: int($0["days"]),
-                    by: PartBy(rawValue: $0["by"] as! String)!, deleted: $0["deleted"] as? Bool ?? false)
-            }
-            let got = PumpSets.site(
-                parts: parts, entries: entries, now: i64(c["now"])!, fallback: c["fallback"] as! String,
-                ownDays: int(c["ownDays"])!)
+            let now = i64(c["now"])!
+            let got = PumpSets.site(parts: parts, entries: entries(c), now: now, config: mine(c))
             let name = c["name"] as! String
-            guard let e = c["expect"] as? J else {
-                #expect(got == nil, "\(name)")
-                continue
+            let want = (c["expect"] as? J).map { e in
+                PumpPart(
+                    kind: .site, look: (e["look"] as? String).flatMap(SiteLook.init), type: e["type"] as? String,
+                    lifeDays: int(e["lifeDays"]), start: i64(e["start"])!, by: PartBy(rawValue: e["by"] as! String)!)
             }
-            #expect(got?.kind == .site, "\(name)")
-            #expect(got?.start == i64(e["start"]), "\(name)")
-            #expect(got?.type == e["type"] as? String, "\(name)")
-            #expect(got?.lifeDays == int(e["lifeDays"]), "\(name)")
-            #expect(got?.look?.rawValue == e["look"] as? String, "\(name)")
-            #expect(got?.by.rawValue == e["by"] as? String, "\(name)")
+            #expect(got == want, "\(name)")
+            // a follower has no list of hers: from the part as it is told, the same set and the same days
+            if let want, parts.contains(where: { $0.start == want.start }) {
+                let told = PumpSets.told(parts: parts, entries: entries(c), now: now, config: mine(c))
+                #expect(PumpSets.site(parts: told, entries: entries(c), now: now) == want, "told: \(name)")
+            }
         }
         for c in cases("refill") {
             let got = PumpSets.refillAsk(

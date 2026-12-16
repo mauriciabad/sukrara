@@ -37,8 +37,12 @@ class SetDailyReminderTest {
 
     private val presenter =
         object : SetCarePresenter {
-            override fun remind(start: Long, type: String?, pod: Boolean, left: Int) {
+            override fun remind(start: Long, type: String?, pod: Boolean, left: Int, name: String?) {
                 shown += "${local(clock.now().epochSecond)} $left"
+            }
+
+            override fun askSet() {
+                shown += "set?"
             }
 
             override fun askRefill(refill: Long, first: RefillFirst) = Unit
@@ -71,7 +75,7 @@ class SetDailyReminderTest {
             .toString()
 
     private fun set(start: String, days: Int) =
-        PumpPart(PartKind.Site, SiteLook.Set, "set3", days, at(start).epochSecond, PartBy.Person)
+        PumpPart(PartKind.Site, SiteLook.Set, "minimed-mio-advance", days, at(start).epochSecond, PartBy.Person)
 
     private suspend fun told() = notifier.update(SetCareInputs(wearer = true, site = set), settings)
 

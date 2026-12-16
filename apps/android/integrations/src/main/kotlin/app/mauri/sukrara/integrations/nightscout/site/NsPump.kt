@@ -26,6 +26,7 @@ import app.mauri.sukrara.core.model.pump.PumpIob
 import app.mauri.sukrara.core.model.pump.PumpMode
 import app.mauri.sukrara.core.model.pump.PumpPart
 import app.mauri.sukrara.core.model.pump.PumpRank
+import app.mauri.sukrara.core.model.pump.PumpSets
 import app.mauri.sukrara.core.model.pump.PumpSourceInfo
 import app.mauri.sukrara.core.model.pump.PumpSpan
 import app.mauri.sukrara.core.model.pump.PumpStatus
@@ -1018,7 +1019,8 @@ object NsPump {
             val by = if (tx.fromUploader(c.uploader)) PartBy.Pump else PartBy.Person
             if (kind == PartKind.Site) {
                 val pod = pod(model)
-                PumpPart(kind, if (pod) SiteLook.Pod else null, if (pod) "pod" else null, if (pod) 3 else null, tx.t, by)
+                // a system that only says *Omnipod* doesn't say which: the type stays open, the pod's 3 days don't
+                PumpPart(kind, if (pod) SiteLook.Pod else null, if (pod) PumpSets.only(model)?.id else null, if (pod) 3 else null, tx.t, by)
             } else {
                 PumpPart(kind, start = tx.t, by = by)
             }

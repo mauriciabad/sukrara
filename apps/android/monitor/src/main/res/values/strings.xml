@@ -255,6 +255,8 @@
         <item quantity="one">Pod change %d day late</item>
         <item quantity="other">Pod change %d days late</item>
     </plurals>
+    <string name="set_no_days_title">Choose your infusion set</string>
+    <string name="set_no_days_text">Sukrara doesn\'t know how many days this one lasts, so it can\'t remind you to change it</string>
     <string name="set_reminder_text">%1$s, in since %2$s</string>
     <string name="set_reminder_changed">Log change</string>
     <string name="set_reminder_snooze">Snooze 1 h</string>

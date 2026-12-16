@@ -227,8 +227,8 @@
             let siteStart = midnight0 + site
             var parts = [
                 PumpPart(
-                    kind: .site, look: loop ? .pod : .set, type: loop ? "pod" : "extended", lifeDays: loop ? 3 : 7,
-                    start: siteStart, by: .pump),
+                    kind: .site, look: loop ? .pod : .set, type: loop ? "omnipod-dash" : "minimed-extended",
+                    lifeDays: loop ? 3 : 7, start: siteStart, by: .pump),
                 PumpPart(kind: .insulin, start: siteStart, by: .pump),
             ]
             if !loop { parts.append(PumpPart(kind: .battery, start: last - 5 * 86_400, by: .pump)) }

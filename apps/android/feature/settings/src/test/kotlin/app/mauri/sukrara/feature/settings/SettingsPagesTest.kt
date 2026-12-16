@@ -187,11 +187,9 @@ class SettingsPagesTest {
             "source.nightscoutWear",
             "source.jugglucoWear",
             "sensor.manualStart",
-            // the Pump page (home, S3): Sets I use, her own length, A new set is and its default
+            // Settings › Infusion set (#315; MySetsPagesTest, SetChangeSheetTest)
             "pump.sets",
-            "pump.setOwnDays",
-            "pump.setNew",
-            "pump.setDefault",
+            "pump.setReminders",
             // Settings › Insulin pump › Omnipod 5 (:integrations' page, docs/54 I4)
             "pump.omnipod5",
         ) + SettingsSpec.SETTINGS.map { it.id }.filter { it.startsWith("pens.") || it.startsWith("apps.") } +
@@ -210,8 +208,6 @@ class SettingsPagesTest {
             "lock.hideNotification",
             "lock.background",
             "lock.appearance",
-            // the set's reminders: their editor comes with S3's second part
-            "pump.setReminders",
         )
 
     @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())

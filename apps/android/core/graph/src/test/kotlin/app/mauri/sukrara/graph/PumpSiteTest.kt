@@ -7,6 +7,7 @@ import app.mauri.sukrara.core.model.SiteSet
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.TreatmentOrigin
+import app.mauri.sukrara.core.model.pump.MySet
 import app.mauri.sukrara.core.model.pump.PartBy
 import app.mauri.sukrara.core.model.pump.PartKind
 import app.mauri.sukrara.core.model.pump.PumpInsulin
@@ -14,6 +15,7 @@ import app.mauri.sukrara.core.model.pump.PumpParams
 import app.mauri.sukrara.core.model.pump.PumpPart
 import app.mauri.sukrara.core.model.pump.PumpState
 import app.mauri.sukrara.core.model.pump.PumpStatus
+import app.mauri.sukrara.core.model.pump.SetConfig
 import app.mauri.sukrara.core.model.pump.SiteLook
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -58,28 +60,40 @@ class PumpSiteTest {
         .days
 
     @Test fun `Changed now resets a late set`() {
-        val late = state(PumpPart(PartKind.Site, SiteLook.Set, "extended", 7, t - 9 * 86_400L, PartBy.Pump))
+        val late = state(PumpPart(PartKind.Site, SiteLook.Set, "minimed-extended", 7, t - 9 * 86_400L, PartBy.Pump))
         assertEquals(-2, siteDays(late, emptyList()))
-        assertEquals(3, siteDays(late, listOf(site(t - 60, "set3", 3))))
+        assertEquals(3, siteDays(late, listOf(site(t - 60, "minimed-mio-advance", 3))))
         // undone: the pump's set again
-        assertEquals(-2, siteDays(late, listOf(site(t - 60, "set3", 3, deleted = true))))
+        assertEquals(-2, siteDays(late, listOf(site(t - 60, "minimed-mio-advance", 3, deleted = true))))
     }
 
     @Test fun `a pump that sends no set counts from the entry alone`() {
-        assertEquals(7, siteDays(state(), listOf(site(t - 60, "extended", null))))
+        assertEquals(7, siteDays(state(), listOf(site(t - 60, "minimed-extended", null))))
     }
 
     @Test fun `a reservoir change keeps the set's clock`() {
         val s =
             state(
-                PumpPart(PartKind.Site, SiteLook.Set, "set3", 3, t - 2 * 86_400L, PartBy.Pump),
+                PumpPart(PartKind.Site, SiteLook.Set, "minimed-mio-advance", 3, t - 2 * 86_400L, PartBy.Pump),
                 PumpPart(PartKind.Insulin, start = t - 600, by = PartBy.Pump),
             )
         assertEquals(1, siteDays(s, emptyList()))
     }
 
+    /** A set only the pump reported has the wearer's own type and days on a follower's card too, which has no list of hers. */
+    @Test fun `a follower counts to the same day`() {
+        val reported = state(PumpPart(PartKind.Site, start = t - 2 * 86_400L, by = PartBy.Pump))
+        val hers = params.copy(sets = SetConfig(listOf(MySet("own-1a2b3c4d", 4, "The blue one", "pod"))))
+        assertEquals(2, PumpCard.parts(reported, t, hers).first { it.kind == PartKind.Site }.days)
+        val told = PumpCard.told(reported, t, hers, emptyList())
+        val there = PumpCard.parts(told, t, params).first { it.kind == PartKind.Site }
+        assertEquals(2 to SiteLook.Pod, there.days to there.look)
+        // without the wearer's list it wouldn't know
+        assertEquals(null, PumpCard.parts(reported, t, params).firstOrNull { it.kind == PartKind.Site })
+    }
+
     @Test fun `site entries are never drawn as marks`() {
-        val m = CardModel(emptyList(), listOf(site(t - 60, "set3", 3)), t, Scenes.words())
+        val m = CardModel(emptyList(), listOf(site(t - 60, "minimed-mio-advance", 3)), t, Scenes.words())
         assertEquals(emptyList<Treatment>(), m.marks)
     }
 }

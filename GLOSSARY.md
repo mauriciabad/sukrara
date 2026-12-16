@@ -445,6 +445,11 @@ The place on the body where the infusion set goes in.
 **Pod** · Pod, **Patch** · Parche:
 A pump, or part of one, worn on the skin without a tube.
 
+**My infusion sets** · Mis equipos:
+The sets a person uses, picked from Sukrara's list. One the list doesn't have is a **custom set** · **equipo
+personalizado**.
+_Avoid_: sets I use, set types · tipos de equipo
+
 **Set change** · Cambio de equipo:
 Putting on a new infusion set.
 

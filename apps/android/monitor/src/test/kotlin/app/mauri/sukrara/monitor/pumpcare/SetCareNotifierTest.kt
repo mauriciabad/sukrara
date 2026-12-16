@@ -35,8 +35,12 @@ class SetCareNotifierTest {
 
     private val presenter =
         object : SetCarePresenter {
-            override fun remind(start: Long, type: String?, pod: Boolean, left: Int) {
+            override fun remind(start: Long, type: String?, pod: Boolean, left: Int, name: String?) {
                 shown += "remind:$left"
+            }
+
+            override fun askSet() {
+                shown += "set?"
             }
 
             override fun askRefill(refill: Long, first: RefillFirst) {
@@ -71,7 +75,7 @@ class SetCareNotifierTest {
 
     /** A 3-day set from Jan 12 18:00: due Jan 15 (its day 0 is Jan 12). */
     private val start = Instant.parse("2026-01-12T18:00:00Z").epochSecond
-    private val set3 = PumpPart(PartKind.Site, SiteLook.Set, "set3", 3, start, PartBy.Person)
+    private val set3 = PumpPart(PartKind.Site, SiteLook.Set, "minimed-mio-advance", 3, start, PartBy.Person)
 
     private fun t(s: String) = Instant.parse(s).epochSecond
 
@@ -96,6 +100,45 @@ class SetCareNotifierTest {
         clock.instant = Instant.ofEpochSecond(requireNotNull(alarm))
         notifier.check()
     }
+
+    /** A set with no days ends the reminders she counted on: it says so once, until a set with days is known again. */
+    @Test fun aSetWithNoDaysSaysSoOnce() =
+        runTest {
+            hub()
+            val unknown = set3.copy(type = null, lifeDays = null)
+            hub(unknown)
+            assertEquals(listOf("set?"), shown)
+            assertEquals(null, alarm)
+            hub(unknown.copy(start = start + 86_400))
+            hub(null) // the pump's data only late: nothing to say
+            assertEquals(listOf("set?"), shown)
+            cancelled.clear()
+            hub()
+            assertEquals(true, SetNotice.NO_DAYS in cancelled)
+            assertEquals(t("2026-01-15T20:00:00Z"), alarm)
+        }
+
+    /** She never counted on them (no set added, or the switch off): nothing to say. */
+    @Test fun noDaysFromTheStartOrWithTheSwitchOffSaysNothing() =
+        runTest {
+            hub(set3.copy(type = null, lifeDays = null))
+            settings = settings.copy(reminders = settings.reminders.copy(on = false))
+            hub()
+            hub(set3.copy(type = null, lifeDays = null))
+            assertEquals(emptyList<String>(), shown)
+        }
+
+    /** *Days it lasts* changed while it is worn: the evening moves with it, and one that has passed never rings late. */
+    @Test fun herOwnDaysMoveTheReminder() =
+        runTest {
+            hub()
+            hub(set3.copy(lifeDays = 5))
+            assertEquals(t("2026-01-17T20:00:00Z"), alarm)
+            clock.instant = Instant.parse("2026-01-16T21:00:00Z")
+            hub(set3.copy(lifeDays = 2))
+            assertEquals(emptyList<String>(), shown)
+            assertEquals(t("2026-01-17T20:00:00Z"), alarm)
+        }
 
     @Test fun theDueEveningAt20AndEveryEveningAfter() =
         runTest {
@@ -280,7 +323,7 @@ class SetCareNotifierTest {
 
     @Test fun anExtendedSetWithDaysLeftAsksOnlyTheReservoirFirst() =
         runTest {
-            val ext = PumpPart(PartKind.Site, SiteLook.Set, "extended", 7, start, PartBy.Person)
+            val ext = PumpPart(PartKind.Site, SiteLook.Set, "minimed-extended", 7, start, PartBy.Person)
             hub(ext, refill = clock.now().epochSecond - 600)
             assertEquals(listOf("refill:reservoir"), shown)
         }

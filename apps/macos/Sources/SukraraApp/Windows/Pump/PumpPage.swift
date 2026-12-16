@@ -29,21 +29,64 @@ final class PumpPageModel {
         self.app = app
     }
 
-    /// Her set types on this pump, and the type a change records now.
-    var mine: [String] { PumpSets.mine(chosen: app.setConfig.chosen, model: app.pump.status?.model) }
-    var nextType: String {
-        PumpSets.next(config: app.setConfig, model: app.pump.status?.model, entries: app.siteEntries)
-    }
-
-    /// *Changed now* (`ago` = how long ago, s): a *Set changed* entry with the type `PumpSets.next` gives.
+    /// *Changed now* (`ago` = how long ago, s): a *Set changed* entry of the set used last, with the days it lasts her (with
+    /// no set known it says neither).
     func changed(at t: Int64) async {
-        let type = nextType
+        let choice = app.setChoice
         let e = Treatment(
-            k: .site, a: 0, t: t, u: TreatmentsModel.millis(now()), o: .mac, st: type,
-            sd: PumpSets.days(type: type, ownDays: app.setConfig.ownDays))
+            k: .site, a: 0, t: t, u: TreatmentsModel.millis(now()), o: .mac, st: choice.next,
+            sd: choice.days(choice.next))
         logged = Logged(treatment: e, until: now().addingTimeInterval(Self.undoSeconds))
         NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
         await treatments.add([e])
+    }
+
+    /// Puts `set` on her list, or a changed one in its place. *Days it lasts* of the one she wears is also its change's, so
+    /// its due day moves on every device (contracts/treatments SPEC "Set changed entries"); one that comes (back) onto the
+    /// list while worn takes the days it was logged with.
+    func put(_ set: MySet, store: any SettingsStoring) async {
+        var sets = app.setConfig.sets
+        let worn = newestRow
+        if let i = sets.firstIndex(where: { $0.id == set.id }) {
+            sets[i] = set
+            save(sets, store)
+            if let worn, worn.treatment.st == set.id, worn.treatment.sd != set.days {
+                await treatments.edit(
+                    worn, amount: 0, note: worn.treatment.n, at: worn.treatment.t, set: (set.id, set.days))
+            }
+        } else {
+            var new = set
+            if let days = worn?.treatment.sd, worn?.treatment.st == set.id { new.days = days }
+            save(sets + [new], store)
+        }
+    }
+
+    /// Takes the set `id` off her list; the changes logged with it stay. One she wears that only the pump reported gets its
+    /// own entry first: nothing else says its days any more.
+    func remove(_ id: String, store: any SettingsStoring) async {
+        let nowS = Int64(now().timeIntervalSince1970)
+        if let worn = app.wornSet(now: nowS), worn.type == id, treatments.canWrite,
+            !app.siteEntries.contains(where: {
+                !$0.deleted && $0.type == id && abs($0.t - worn.start) <= PumpSets.sameChangeS
+            })
+        {
+            await treatments.add([
+                Treatment(
+                    k: .site, a: 0, t: worn.start, u: TreatmentsModel.millis(now()), o: .mac, st: id, sd: worn.lifeDays)
+            ])
+        }
+        save(app.setConfig.sets.filter { $0.id != id }, store)
+    }
+
+    /// The newest set change of the log.
+    private var newestRow: TreatmentsModel.Row? {
+        treatments.rows.filter { $0.treatment.k == .site && !$0.treatment.del }.max { $0.treatment.t < $1.treatment.t }
+    }
+
+    private func save(_ sets: [MySet], _ store: any SettingsStoring) {
+        let config = SetConfig(sets)
+        store.set(config.json, for: MacSettings.pumpSets)
+        app.setConfig = config
     }
 
     var undoAvailable: Bool { logged.map { $0.until > now() } ?? false }
@@ -55,11 +98,10 @@ final class PumpPageModel {
         if let row = treatments.rows.first(where: { $0.id == l.treatment.id }) { await treatments.delete(row) }
     }
 
-    /// *Change*: the logged change gets another of her types.
+    /// *Change*: the logged change gets another of her sets.
     func change(to type: String) async {
-        guard let l = logged, let days = PumpSets.days(type: type, ownDays: app.setConfig.ownDays),
-            let row = treatments.rows.first(where: { $0.id == l.treatment.id })
-        else { return }
+        guard let l = logged, let row = treatments.rows.first(where: { $0.id == l.treatment.id }) else { return }
+        let days = app.setChoice.days(type)
         var t = l.treatment
         t.st = type
         t.sd = days
@@ -130,14 +172,13 @@ enum PumpPageText {
 /// The Pump page (S3, docs/50 "Badges and parts"): opened from the card's badge stack or its active-insulin shape, and
 /// from the menus. Each part with its time and its action, where the data comes from and what the active insulin
 /// counts, *Changed now* for the set (with *30 min ago*, *1 h ago*, *Pick a time…*; then *Undo* and, with two or more
-/// types, *Change*), *Sets I use* and *A new set is*, and the way to the pump's settings.
+/// sets, *Change*), *My infusion sets*, and the way to the pump's settings.
 struct PumpPageView: View {
     let app: AppModel
     let page: PumpPageModel
     let store: any SettingsStoring
     let openSettings: () -> Void
     @State private var pickTime = false
-    @State private var sets = SetConfig()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var scheme
 
@@ -147,7 +188,7 @@ struct PumpPageView: View {
                 status(now: context.date)
                 setSection(now: context.date)
                 parts(now: context.date)
-                setsIUse
+                mySets
                 Section {
                     Button(L10n.t("Pump Settings…"), action: openSettings)
                 }
@@ -155,7 +196,6 @@ struct PumpPageView: View {
             .formStyle(.grouped)
         }
         .frame(minWidth: 420, minHeight: 480)
-        .onAppear { sets = SetConfig(store: store) }
         .animation(reduceMotion ? nil : .snappy, value: page.logged)
     }
 
@@ -182,11 +222,9 @@ struct PumpPageView: View {
     @ViewBuilder private func setSection(now: Date) -> some View {
         let nowS = Int64(now.timeIntervalSince1970)
         let params = app.pumpParams
-        let site = PumpSets.site(
-            parts: app.pump.parts, entries: app.siteEntries, now: nowS, fallback: page.nextType,
-            ownDays: params.sets.ownDays)
+        let site = app.wornSet(now: nowS)
         let canWrite = page.treatments.canWrite
-        Section(L10n.t("Set")) {
+        Section(L10n.t("Infusion set")) {
             if let site, let life = site.lifeDays {
                 let left = PumpDays.left(
                     start: site.start, lifeDays: life, now: nowS, dayStartMin: params.dayStartMin, zone: params.zone)
@@ -196,7 +234,7 @@ struct PumpPageView: View {
                         .foregroundStyle(levelStyle(left < 0 ? .error : left == 0 ? .warning : .ok))
                 } label: {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(SetTypeLook.name(site.type))
+                        Text(SetTypeLook.name(site.type, mine: params.sets.sets))
                         Text(PumpPageText.changed(site.start, now: now)).font(.callout).foregroundStyle(.secondary)
                     }
                 }
@@ -244,19 +282,22 @@ struct PumpPageView: View {
         }
     }
 
-    /// "Set changed 20:14 · Extended, 7 days" with *Undo* and, with two or more types, *Change*.
+    /// "Set changed 20:14 · Extended, 7 days" with *Undo* and, with two or more sets, *Change*.
     private func confirmation(_ l: PumpPageModel.Logged) -> some View {
         let at = Clock.time(Date(timeIntervalSince1970: TimeInterval(l.treatment.t)))
-        let what = SetTypeLook.typeAndLength(type: l.treatment.st, days: l.treatment.sd) ?? ""
-        let mine = page.mine
+        let mine = app.setChoice.sets
+        let what = SetTypeLook.typeAndLength(type: l.treatment.st, days: l.treatment.sd, mine: mine)
         return HStack {
-            Label(L10n.t("Set changed \(at) · \(what)"), systemImage: "checkmark.circle.fill")
-                .foregroundStyle(.green)
+            Label(
+                what.map { L10n.t("Set changed \(at) · \($0)") } ?? L10n.t("Set changed \(at)"),
+                systemImage: "checkmark.circle.fill"
+            )
+            .foregroundStyle(.green)
             Spacer()
             if mine.count > 1 {
                 Menu(L10n.t("Change")) {
-                    ForEach(mine, id: \.self) { type in
-                        Button(SetTypeLook.name(type)) { Task { await page.change(to: type) } }
+                    ForEach(mine) { set in
+                        Button(SetTypeLook.name(set.id, mine: mine)) { Task { await page.change(to: set.id) } }
                     }
                 }
                 .fixedSize()
@@ -295,7 +336,7 @@ struct PumpPageView: View {
             case .insulin: L10n.t("Insulin")
             case .battery: L10n.t("Pump battery")
             case .controller: L10n.t("Phone battery")
-            case .site: L10n.t("Set")
+            case .site: L10n.t("Infusion set")
             }
         LabeledContent {
             Text(p.text).monospacedDigit()
@@ -312,81 +353,34 @@ struct PumpPageView: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// *Sets I use* (the maker's types, then her own with its length) and *A new set is* (with two or more types).
-    @ViewBuilder private var setsIUse: some View {
-        let model = app.pump.status?.model
-        let offered = PumpSets.offered(model: model)
-        let mine = PumpSets.mine(chosen: sets.chosen, model: model)
-        Section(L10n.t("Sets I Use")) {
-            ForEach(offered, id: \.self) { type in
-                Toggle(isOn: chosen(type, mine: mine)) {
-                    HStack {
-                        Text(SetTypeLook.name(type))
-                        if let d = PumpSets.type(type)?.days {
-                            Text(SetTypeLook.days(d)).foregroundStyle(.secondary)
+    /// *My infusion sets* (her own first, then her pump's): each on or off. The whole catalogue, custom sets and their days
+    /// are the Infusion set pane's.
+    @ViewBuilder private var mySets: some View {
+        let mine = app.setConfig.sets
+        let offered =
+            mine
+            + PumpSets.forPump(model: app.pump.status?.model ?? app.pump.source?.model).filter { s in
+                !mine.contains { $0.id == s.id }
+            }.map { MySet(id: $0.id, days: $0.days) }
+        if !app.followsSomeoneElse, !offered.isEmpty {
+            Section(L10n.t("My Infusion Sets")) {
+                ForEach(offered) { set in
+                    Toggle(isOn: used(set)) {
+                        HStack {
+                            Text(SetTypeLook.name(set.id, mine: mine))
+                            Text(SetTypeLook.days(set.days)).foregroundStyle(.secondary)
                         }
-                    }
-                }
-                // the last type she uses can't be turned off: one type is always in use
-                .disabled(mine == [type])
-            }
-            if mine.contains(PumpSets.own) {
-                NumberSettingRow(
-                    label: L10n.t("Your own set lasts"), format: MacSettings.pumpSetOwnDays.format,
-                    value: Binding(
-                        get: { Double(sets.ownDays) },
-                        set: {
-                            store.set($0, for: MacSettings.pumpSetOwnDays.spec)
-                            reload()
-                        }))
-            }
-            if mine.count > 1 {
-                Picker(L10n.t("A new set is"), selection: rule) {
-                    Text(L10n.t("The same as last time")).tag(SetNew.last)
-                    Text(L10n.t("Always the default")).tag(SetNew.default)
-                }
-                if sets.rule == .default {
-                    Picker(L10n.t("Default"), selection: defaultType(mine)) {
-                        ForEach(mine, id: \.self) { Text(SetTypeLook.name($0)).tag($0) }
                     }
                 }
             }
         }
     }
 
-    private func chosen(_ type: String, mine: [String]) -> Binding<Bool> {
+    private func used(_ set: MySet) -> Binding<Bool> {
         Binding(
-            get: { mine.contains(type) },
+            get: { app.setConfig.sets.contains { $0.id == set.id } },
             set: { on in
-                var next = mine
-                if on { next.append(type) } else { next.removeAll { $0 == type } }
-                store.set(
-                    PumpSets.types.map(\.id).filter(next.contains).joined(separator: ","), for: MacSettings.pumpSets)
-                reload()
+                Task { if on { await page.put(set, store: store) } else { await page.remove(set.id, store: store) } }
             })
-    }
-
-    private var rule: Binding<SetNew> {
-        Binding(
-            get: { sets.rule },
-            set: {
-                store.set($0.rawValue, for: MacSettings.pumpSetNew)
-                reload()
-            })
-    }
-
-    private func defaultType(_ mine: [String]) -> Binding<String> {
-        Binding(
-            get: { mine.contains(sets.default) ? sets.default : mine[0] },
-            set: {
-                store.set($0, for: MacSettings.pumpSetDefault)
-                reload()
-            })
-    }
-
-    /// The page's settings again, and the app's (the card's site and the next type follow at once).
-    private func reload() {
-        sets = SetConfig(store: store)
-        app.setConfig = sets
     }
 }
