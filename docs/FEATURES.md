@@ -1746,7 +1746,7 @@ there is nothing to undo; TalkBack / VoiceOver read the reason's title and sente
 ## Graph and value card
 
 <p>
-  <img src="img/widgets/widgets-light.webp" alt="Home-screen widgets, light: Glucose + graph (value, arrow, 7d and 1d rings, 12 h chart of a day with meals, the % column and the sensor's days left) and the value widget" width="270">
+  <img src="img/widgets/widgets-light.webp" alt="Home-screen widgets, light: Glucose and graph (value, arrow, 7d and 1d rings, 12 h chart of a day with meals, the % column and the sensor's days left) and the value widget" width="270">
   <img src="img/widgets/widgets-dark.webp" alt="The same widgets in the dark theme" width="270">
 </p>
 
@@ -2594,7 +2594,7 @@ decorative.
 
 
 - One decision per platform (the user, 2026-10-21): `Freshness.look` (Android `graph/Freshness.kt`, Mac `SukraraGraph/Freshness.swift`) turns the latest reading's age into what every surface shows: Android app panel, home widgets of every kind, glucose notification (title, small icon, card, Live Update chip and card), root status-bar icons, LSPosed SystemUI text, Quick Settings tile, widget descriptions for screen readers; Mac menubar title, dropdown and widgets. Steps: up to 90 s the value alone, no time and no *now* (the PoC's look: the owner in #181 found the *now* pointless); from 91 s the reading's time instead; **from 5 min struck through and grey** (no range colour) with the "no trend" ring — for a source whose readings come every 5 min, once its next reading is overdue instead (#216: `max(5 min, cadence + delay + 1 min)`, the cadence seen in the readings, the delay the source's: MiniMed's notification at 7 min 5 s, CareLink 7 min 30 s, a Dexcom 7 min, a 5-minute Nightscout uploader 8 min; 1-minute sensors stay at 5 min; right after setup, before 6 readings show the cadence, a source's declared one: MiniMed's notification and CareLink 5 min, `start_every_s` in contracts/sources/sources.json, so a new MiniMed's first value isn't old at 5 min 40 s; contracts/graph/freshness `stale`), so a value on time never looks old for the minute before the next arrives; **from 20 min no value**: *No reading since 00:32* and the "no readings" icon; **from 3 h no chart**. The reading's time is the clock time while it is today's and at most 12 h old, **the day with it from 12 h or on another day** (*No reading since Tue 7:14 AM*: a bare clock time a day later reads as today's), the date after 6 days (*12 Oct*); every surface redraws at those two ages too (`Freshness.nextChangeAt`), so a widget last drawn in the morning never says *since 7:14 AM* the next day (#105). Shared cases in `contracts/graph/freshness` (`steps`, `times`, `cases`; Android `FreshnessFixtureTest`, Mac `FreshnessFixtureTests`); `tools/check` `freshness-surface` fails a listed surface that formats a value itself or judges the age on its own.
-- A card without a value (the *Glucose graph* widgets on Android and Mac) shows its data's age with the same steps,
+- A card without a value (the *Graph only* widgets on Android and Mac) shows its data's age with the same steps,
   so a chart never looks current when it isn't (`graph_only` in `contracts/graph/freshness`; `Freshness.AgeMark` on
   both): the reading's time on a pill over the chart's top **at every age, fresh too** (a launcher or WidgetKit can
   stop redrawing a widget; one drawn while fresh must still say when its data is from), and VoiceOver says it
@@ -3137,15 +3137,15 @@ out at (16 tiny probe layouts whose images name their size; the exported `ProbeP
 loads; two rounds, ≈ 4 %), once per placement and orientation, when it's placed or resized and while the screen is on
 (the widget is blank for about a second, a tap on it opens the app; stored with the placement in the `widgets` state file as `measured`), and the
 picture is shown at its own aspect ratio (`ContentScale.Fit`), so a size a few dp off leaves a sliver of background,
-never a stretched card: *Glucose* (value, trend, rings / last treatment), *Glucose graph* (the chart alone) and *Glucose and graph*
-(value + slots + chart). Sizes: *Glucose* is placed at 2×1 and resizes down to one cell, where the renderer keeps
+never a stretched card: *Glucose only* (value, trend, rings / last treatment), *Graph only* (the chart alone) and *Glucose and graph*
+(value + slots + chart). Sizes: *Glucose only* is placed at 2×1 and resizes down to one cell, where the renderer keeps
 the value and its arrow and drops the rings (surfaces.json `widget-value` 48×48 in `CardLayoutTest`; `WidgetShotsTest`
-`oneCell`); *Glucose and graph* is placed at 4×3; *Glucose graph* at 4×2. Their style is `widgetCardStyle` (`:core:graph`), the same one `CardLayoutTest` renders. The
+`oneCell`); *Glucose and graph* is placed at 4×3; *Graph only* at 4×2. Their style is `widgetCardStyle` (`:core:graph`), the same one `CardLayoutTest` renders. The
 phone's dynamic colours (#181, as in the PoC): the background is Glance's widget background (`system_accent2_50` light,
 `system_accent2_800` dark, the wallpaper's tint) and the text and grid the system's on-surface colours (`widgetPalette`);
 the values keep Sukrara's range colours. The system corner radius, the widget fills its cell. Freshness as on every surface: the number is
 struck through and greyed from 5 min and replaced by *no readings since …* from 20 min; the graph goes after 3 h.
-*Glucose graph* has no value, so the renderer marks its age on the chart (contracts/graph/freshness `graph_only`, same
+*Graph only* has no value, so the renderer marks its age on the chart (contracts/graph/freshness `graph_only`, same
 rule on the Mac): the reading's time on a pill over the chart's top at every age (a widget the launcher stops
 redrawing still says when its data is from; the pill never grows past the chart), the chart dimmed to 40 % from 5 min,
 the *no readings* icon before the time from 20 min, the value's face instead of the chart from 3 h (`GraphOnlyAgeTest`).
@@ -3240,7 +3240,7 @@ is focusable.
 
 ## Add-the-widget banner
 
-Android, wearer and follower homes (`:widgets` `WidgetPresence` feeds home's `widgetPlaced` and `widgetPinnable` on every resume and the pin callback; `:feature:home` `BannerKind.AddWidget`; tests `BannerSlotTest`, `HomeTextTest` `widgetBanner*`, gallery `widget-banner`, `widget-banner-manual`). Sukrara is meant to be used through the big home-screen widget, so while no graph widget is placed (`AppWidgetManager.getAppWidgetIds` of *Glucose + graph* or *Glucose graph* is empty; the value widget and the lock screen widget don't count) home shows a card under the glucose panel: the widgets icon, *Put your glucose on the home screen* (es *Pon tu glucosa en la pantalla de inicio*), a close button and the pill *Add widget* (es *Añadir widget*). The pill asks the launcher to place *Glucose + graph* (`requestPinAppWidget`; the launcher's own dialog, with the widget's preview in the request: `EXTRA_APPWIDGET_PREVIEW` = Glance `composeForPreview` of the picker's `providePreview`, one layout per preview size: without it Pixel Launcher shows a blank card with the app icon). When the launcher can't pin (`isRequestPinAppWidgetSupported` false, or it refused a request in this run of the app) the card has no button and says *Touch & hold the home screen, then tap Widgets › Sukrara.* (es *Mantén pulsada la pantalla de inicio y toca Widgets › Sukrara.*); a refusal switches it at once. Checked again whenever home resumes and on the pin's success callback, so the card leaves as soon as the widget is placed; the same callback (it carries the new widget's id) opens that widget's *Widget settings* over the app, as placing it from the picker does. Not red, not before setup. Close hides it for good on this phone (`home-banners` `BannerMemory`, not in the settings export: widgets are per launcher; Settings → *Show closed tips* brings it back); placing a widget is not a dismissal, so removing it later (or a launcher reset) brings the card back. No debug command: on the emulator, remove the graph widgets to see it. Mac: none (the menubar is its main surface; macOS has no API to place a widget).
+Android, wearer and follower homes (`:widgets` `WidgetPresence` feeds home's `widgetPlaced` and `widgetPinnable` on every resume and the pin callback; `:feature:home` `BannerKind.AddWidget`; tests `BannerSlotTest`, `HomeTextTest` `widgetBanner*`, gallery `widget-banner`, `widget-banner-manual`). Sukrara is meant to be used through the big home-screen widget, so while no graph widget is placed (`AppWidgetManager.getAppWidgetIds` of *Glucose + graph* or *Graph only* is empty; the value widget and the lock screen widget don't count) home shows a card under the glucose panel: the widgets icon, *Put your glucose on the home screen* (es *Pon tu glucosa en la pantalla de inicio*), a close button and the pill *Add widget* (es *Añadir widget*). The pill asks the launcher to place *Glucose + graph* (`requestPinAppWidget`; the launcher's own dialog, with the widget's preview in the request: `EXTRA_APPWIDGET_PREVIEW` = Glance `composeForPreview` of the picker's `providePreview`, one layout per preview size: without it Pixel Launcher shows a blank card with the app icon). When the launcher can't pin (`isRequestPinAppWidgetSupported` false, or it refused a request in this run of the app) the card has no button and says *Touch & hold the home screen, then tap Widgets › Sukrara.* (es *Mantén pulsada la pantalla de inicio y toca Widgets › Sukrara.*); a refusal switches it at once. Checked again whenever home resumes and on the pin's success callback, so the card leaves as soon as the widget is placed; the same callback (it carries the new widget's id) opens that widget's *Widget settings* over the app, as placing it from the picker does. Not red, not before setup. Close hides it for good on this phone (`home-banners` `BannerMemory`, not in the settings export: widgets are per launcher; Settings → *Show closed tips* brings it back); placing a widget is not a dismissal, so removing it later (or a launcher reset) brings the card back. No debug command: on the emulator, remove the graph widgets to see it. Mac: none (the menubar is its main surface; macOS has no API to place a widget).
 
 <p>
   <img src="img/home/add-widget-banner.webp" alt="Home's banner while no graph widget is placed: Put your glucose on the home screen, a close button and the Add widget pill" width="400">
@@ -4240,9 +4240,9 @@ disable the module in LSPosed (gone after the next System UI restart), or the ki
 ## Mac widgets
 
 - Three desktop / Notification Center widgets in `Sukrara.app/Contents/PlugIns/SukraraWidget.appex` (bundle
-  `app.mauri.sukrara.widget`): **Glucose** (`app.mauri.sukrara.widget.value`: value, trend, badge, rings; small,
-  medium), **Glucose graph** (`….graph`: the chart with time in range beside it; small to extra large), **Glucose +
-  graph** (`….combined`: the whole card; small to extra large). Names in English or Spanish by the system language.
+  `app.mauri.sukrara.widget`): **Glucose only** (`app.mauri.sukrara.widget.value`: value, trend, badge, rings; small,
+  medium), **Graph only** (`….graph`: the chart with time in range beside it; small to extra large), **Glucose
+  and graph** (`….combined`: the whole card; small to extra large). Names in English or Spanish by the system language.
 - Each draws the card of its registered surface (`widget-value`, `widget-graph`, `widget-combined`) through the one
   renderer (`GlucoseCard.widgetImage`), with the app's graph settings, unit and the alert decision from the snapshot.
   Light and dark follow the system. The card sits on its own opaque background (`GlucoseCard.widgetBackground`: the
@@ -4262,7 +4262,7 @@ disable the module in LSPosed (gone after the next System UI restart), or the ki
   another format version shows *Open Sukrara* (no number). The gallery shows the real snapshot, or *Open Sukrara*:
   never a sample value. With no reading to draw, the widget says the app's no-data reason instead of the card's *No readings yet* (the snapshot carries `NoDataReason`, format 4): the *no readings* symbol, the reason and where to go (*Not following anyone yet* · *Open Sukrara to follow with an invite*; their phone not heard: *No readings from their phone* · *Their phone may be off or offline* (es *No llegan lecturas de su móvil* · *Su móvil puede estar apagado o sin conexión*); their phone heard (#265): *No readings from LibreLinkUp* · the source's sentence (LibreView's maintenance with its end), or *Readings aren't arriving* · *Their phone is connected*; es *Aún no sigues a nadie* · *Abre Sukrara para seguir con una invitación*), VoiceOver *Glucose: no data. Not following anyone yet. Open Sukrara to follow with an invite.*; a click opens the panel, which has the action.
 - Honest age without the app: the timeline (`WidgetTimeline`) has an entry at each freshness step of the latest
-  reading (time shown from 91 s, struck through from 5 min — *Glucose graph* shows the reading's time at every age and dims
+  reading (time shown from 91 s, struck through from 5 min — *Graph only* shows the reading's time at every age and dims
   the chart from 5 min —, no value from 20 min, no chart from 3 h), at every mute's
   end with a tick each minute of its last 15 min and every 5 min of the 45 before (the badge counts down), and at the
   sensor's warm-up end and end (a warm-up without readings counts down the same way, each minute of its last 15 min and
@@ -4270,7 +4270,7 @@ disable the module in LSPosed (gone after the next System UI restart), or the ki
   is a full picture, and the Mac refuses a bigger timeline, which left the widget blank through a warm-up (#277: an
   entry a minute, 99 of them); WidgetKit asks again just after the last one. The app reloads the widgets only when the shown value or state changes, at most
   once every 5 min for a new value; a state change (no data, alert, mute) reloads at once (`WidgetReloadPolicy`).
-- VoiceOver: the card's sentence and chart summary (`GlucoseCard.accessibilityLabel`; *Glucose graph* starts with
+- VoiceOver: the card's sentence and chart summary (`GlucoseCard.accessibilityLabel`; *Graph only* starts with
   the data's age: *Glucose: last reading 9:50 AM*, *…, old reading*, *Glucose: no reading since 9:50 AM*), or
   *Glucose: no data. Open Sukrara.*
 - A click asks for quick Add treatment (`sukrara://treatment/new`: *Add treatment*, or the Treatments window when the

@@ -5,7 +5,7 @@ import SukraraCore
 import SwiftUI
 import WidgetKit
 
-/// "Glucose graph": the chart with time in range beside it (small to extra large).
+/// "Graph only": the chart with time in range beside it (small to extra large).
 struct GraphWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: SukraraIDs.WidgetKind.graph, provider: SnapshotProvider()) {

@@ -3,12 +3,12 @@
      Copyright (C) 2026 Maurici Abad
      SPDX-License-Identifier: GPL-3.0-or-later -->
 <resources>
-    <string name="widget_value_label">Glucosa</string>
+    <string name="widget_value_label">Solo glucosa</string>
     <string name="widget_value_description">Tu glucosa, su tendencia y el tiempo en rango</string>
-    <string name="widget_graph_label">Gráfica de glucosa</string>
-    <string name="widget_graph_description">Las últimas horas de glucosa</string>
+    <string name="widget_graph_label">Solo gráfica</string>
+    <string name="widget_graph_description">Las últimas horas, sin tu valor de glucosa</string>
     <string name="widget_combined_label">Glucosa y gráfica</string>
-    <string name="widget_combined_description">Tu glucosa con la gráfica. Toca para anotar un tratamiento</string>
+    <string name="widget_combined_description">Tu glucosa, su tendencia, el tiempo en rango y las últimas horas</string>
     <string name="widget_desc_follower">%1$s: %2$s</string>
     <string name="widget_lock_label">Widget de la pantalla de bloqueo</string>
     <string name="widget_lock_description">Tu glucosa y la gráfica alrededor del icono de huella digital, mostradas por el módulo de System UI de Sukrara</string>

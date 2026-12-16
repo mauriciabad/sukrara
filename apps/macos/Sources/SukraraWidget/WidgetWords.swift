@@ -18,9 +18,9 @@ struct WidgetWords: Sendable {
     let reason: @Sendable (NoDataReason) -> (title: String, next: String)
 
     static let en = WidgetWords(
-        valueName: "Glucose", valueDescription: "Current glucose, trend and time in range.",
-        graphName: "Glucose graph", graphDescription: "The graph with time in range beside it.",
-        combinedName: "Glucose + graph", combinedDescription: "Value, time-in-range rings and the graph.",
+        valueName: "Glucose only", valueDescription: "Current glucose, trend and time in range.",
+        graphName: "Graph only", graphDescription: "The graph with time in range beside it.",
+        combinedName: "Glucose and graph", combinedDescription: "Value, time-in-range rings and the graph.",
         openApp: "Open Sukrara", openAppSpoken: "Glucose: no data. Open Sukrara.", noData: "Glucose: no data.",
         reason: { r in
             let follow = "Open Sukrara to follow with an invite"
@@ -68,9 +68,9 @@ struct WidgetWords: Sendable {
         })
 
     static let es = WidgetWords(
-        valueName: "Glucosa", valueDescription: "Glucosa actual, tendencia y tiempo en rango.",
-        graphName: "Gráfica de glucosa", graphDescription: "La gráfica con el tiempo en rango al lado.",
-        combinedName: "Glucosa + gráfica", combinedDescription: "Valor, anillos de tiempo en rango y la gráfica.",
+        valueName: "Solo glucosa", valueDescription: "Glucosa actual, tendencia y tiempo en rango.",
+        graphName: "Solo gráfica", graphDescription: "La gráfica con el tiempo en rango al lado.",
+        combinedName: "Glucosa y gráfica", combinedDescription: "Valor, anillos de tiempo en rango y la gráfica.",
         openApp: "Abre Sukrara", openAppSpoken: "Glucosa: sin datos. Abre Sukrara.", noData: "Glucosa: sin datos.",
         reason: { r in
             let follow = "Abre Sukrara para seguir con una invitación"

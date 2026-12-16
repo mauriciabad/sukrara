@@ -5,7 +5,7 @@ import SukraraCore
 import SwiftUI
 import WidgetKit
 
-/// "Glucose + graph": the whole card, value, rings and chart (small to extra large).
+/// "Glucose and graph": the whole card, value, rings and chart (small to extra large).
 struct CombinedWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: SukraraIDs.WidgetKind.combined, provider: SnapshotProvider()) {

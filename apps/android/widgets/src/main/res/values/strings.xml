@@ -3,12 +3,12 @@
      Copyright (C) 2026 Maurici Abad
      SPDX-License-Identifier: GPL-3.0-or-later -->
 <resources>
-    <string name="widget_value_label">Glucose</string>
+    <string name="widget_value_label">Glucose only</string>
     <string name="widget_value_description">Your glucose value, trend and time in range</string>
-    <string name="widget_graph_label">Glucose graph</string>
-    <string name="widget_graph_description">The last hours of glucose</string>
+    <string name="widget_graph_label">Graph only</string>
+    <string name="widget_graph_description">The last hours, without your glucose value</string>
     <string name="widget_combined_label">Glucose and graph</string>
-    <string name="widget_combined_description">Your glucose value with the graph. Tap to log a treatment</string>
+    <string name="widget_combined_description">Your glucose value, trend, time in range and the last hours</string>
     <string name="widget_desc_follower">%1$s: %2$s</string>
     <string name="widget_lock_label">Lock screen widget</string>
     <string name="widget_lock_description">Your glucose and graph around the fingerprint icon, shown by Sukrara\'s System UI module</string>
