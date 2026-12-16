@@ -1645,6 +1645,8 @@ the checklist). Not recognised (two posts refused) / check failed → *Send repo
 Coming back: access still on → reading at the next post. *Pair new sensor* → *Is this sensor on your pump?* → *Yes ·
 read it from MiniMed Mobile* (MiniMed: nothing to do, or its setup) / *No, pair it here* (MiniMed the source: the
 source picker first; else the pairing) / Back (nothing). Everything is reachable from Settings › Source without a
+Sensor ended → *Open MiniMed Mobile* (under the card, the card's pill, *Replace sensor* on the notifications and the
+widgets: its front page, since it lets no other app open its pairing page; not on this phone: Settings › Source), clears with the new sensor's warm-up.
 notification; TalkBack reads each checklist line with its state (*Done*, *To do*, *Working*, *Failed*) and the state
 lines as polite live regions.
 

@@ -246,6 +246,18 @@ class NoDataReasonTest {
         assertFalse((NoDataReason.of(here, look, moveOffered = true) as NoDataReason.SensorEnded).move)
     }
 
+    @Test fun `a sensor started in another app opens that app when it is on this phone, else Settings Source`() {
+        val miniMed = Samples.wearer(sensor = SensorState.Ended).copy(spec = SourceSpec(Person.Yours, SourceKind.MiniMed))
+        val look = homeLook(miniMed, NOW, GlucoseUnit.MGDL)
+        val here = NoDataReason.of(miniMed, look, sensorApp = SensorApp.MiniMedMobile)
+        assertEquals(HomeAction.OpenSensorApp, here?.action)
+        // MiniMed Mobile on another phone (CareLink alone)
+        assertEquals(HomeAction.OpenSource, NoDataReason.of(miniMed, look)?.action)
+        // Sukrara's own sensor is paired here, whatever is installed
+        val own = Samples.wearer(sensor = SensorState.Ended)
+        assertEquals(HomeAction.PairSensor, NoDataReason.of(own, homeLook(own, NOW, GlucoseUnit.MGDL))?.action)
+    }
+
     @Test fun `ended and warming up replace any number`() {
         assertEquals(NoDataReason.SensorEnded(), reason(Samples.wearer(sensor = SensorState.Ended)))
         val ready = NOW.plus(Duration.ofMinutes(40))

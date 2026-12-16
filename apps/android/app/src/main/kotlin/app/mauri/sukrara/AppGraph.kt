@@ -4,6 +4,7 @@
 package app.mauri.sukrara
 
 import android.app.Application
+import android.content.Intent
 import android.nfc.Tag
 import android.view.View
 import app.mauri.sukrara.alerts.AlertEvent
@@ -57,6 +58,7 @@ import app.mauri.sukrara.feature.home.HomeAction
 import app.mauri.sukrara.feature.home.MiniMedHome
 import app.mauri.sukrara.feature.home.PenRead
 import app.mauri.sukrara.feature.home.PhoneAppProblem
+import app.mauri.sukrara.feature.home.SensorApp
 import app.mauri.sukrara.feature.home.banners.BannerKind
 import app.mauri.sukrara.feature.home.banners.BlockedTaps
 import app.mauri.sukrara.feature.home.banners.HistoryPlace
@@ -489,6 +491,32 @@ class AppGraph(
         }
 
     private fun jugglucoInstalled(): Boolean = app.packageManager.getLaunchIntentForPackage(JUGGLUCO_PACKAGE) != null
+    /**
+     * The app on this phone that starts a new sensor for your glucose from [s], with its package: someone else's sensor is
+     * started on their phone, a Nightscout site doesn't say its app, and Sukrara's own sensor is paired here.
+     */
+    private fun sensorApp(s: SourceSpec?): Pair<SensorApp, String>? {
+        if (s?.person != Person.Yours) return null
+        val a =
+            when (s.kind) {
+                SourceKind.MiniMed -> SensorApp.MiniMedMobile
+                SourceKind.LibreLinkUp -> SensorApp.Libre
+                SourceKind.PhoneApp -> SensorApp.Juggluco
+                SourceKind.Nightscout, SourceKind.Sensor, SourceKind.Sukrara -> return null
+            }
+        return sensorApp(a)?.let { a to it }
+    }
+
+    private fun sensorApp(a: SensorApp): String? =
+        when (a) {
+            SensorApp.MiniMedMobile -> integrations.miniMedPhone.installed()
+            SensorApp.Libre -> ReaderApps.OFFICIAL.firstOrNull(::appInstalled)
+            SensorApp.Juggluco -> JUGGLUCO_PACKAGE
+        }?.takeIf { launch(it) != null }
+
+    private fun launch(pkg: String): Intent? =
+        app.packageManager.getLaunchIntentForPackage(pkg)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
 
     val sensor: SensorModule by lazy {
         SensorModule(
@@ -1717,6 +1745,9 @@ class AppGraph(
             },
             maintenanceAhead = { integrations.libreLinkUpSource.maintenanceAhead },
             // MoveRules: your glucose from the Libre 3 app (LibreLinkUp), a family Sukrara has tested directly
+            source = { spec },
+            sensorApp = { s -> sensorApp(s)?.first },
+            sensorAppIntent = { a -> sensorApp(a)?.let(::launch) },
             moveFamily = {
                 combine(spec, integrations.libreLinkUpSource.testedFamily, integrations.libreLinkUpSource.libre3App) { s, tested, l3 ->
                     s?.officialAppUploads == true && tested && l3

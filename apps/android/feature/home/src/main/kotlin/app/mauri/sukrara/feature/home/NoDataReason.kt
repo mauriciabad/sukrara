@@ -101,8 +101,9 @@ sealed interface NoDataReason {
     }
 
     /**
-     * The sensor ended: a new one is paired here, or ([renew]) started in the app that reads it for this source (the
-     * Libre app, Juggluco, a site's uploader), so the way out is Settings › Source, not *Pair new sensor*; a site's
+     * The sensor ended: a new one is paired here, or ([renew]) started in the app that reads it for this source (MiniMed
+     * Mobile, the Libre app, Juggluco, a site's uploader): the button opens that app when it is on this phone ([app]),
+     * else Settings › Source, never *Pair new sensor*; a site's
      * sensor opens Settings › Sensor, where its new start is set when the site doesn't say it (docs/44 decision 10).
      */
     data class SensorEnded(
@@ -112,11 +113,14 @@ sealed interface NoDataReason {
          * can start in Sukrara too, a quiet *Start it in Sukrara* beside the way to the Libre app.
          */
         val move: Boolean = false,
+        /** The app the new one is started in, when it is on this phone: its button opens it (#315). */
+        val app: SensorApp? = null,
     ) : NoDataReason {
         override val action =
-            when (renew) {
-                SensorRenew.HERE -> HomeAction.PairSensor
-                SensorRenew.ITS_APP -> HomeAction.OpenSensor
+            when {
+                renew == SensorRenew.HERE -> HomeAction.PairSensor
+                renew == SensorRenew.ITS_APP -> HomeAction.OpenSensor
+                app != null -> HomeAction.OpenSensorApp
                 else -> HomeAction.OpenSource
             }
     }
@@ -263,6 +267,8 @@ sealed interface NoDataReason {
             now: Instant = Instant.now(),
             /** MiniMed's notification channel, when MiniMed is the source (docs/51). */
             miniMed: MiniMedHome? = null,
+            /** The app this source's new sensor is started in, when it is on this phone. */
+            sensorApp: SensorApp? = null,
         ): NoDataReason? {
             val follower = state.spec?.stream == true
             val latest = state.latest
@@ -297,7 +303,7 @@ sealed interface NoDataReason {
 
                 state.sensor == SensorState.Ended -> {
                     val renew = SensorRenew.of(state.spec)
-                    SensorEnded(renew, move = moveOffered && renew == SensorRenew.LIBRE_APP)
+                    SensorEnded(renew, move = moveOffered && renew == SensorRenew.LIBRE_APP, app = sensorApp)
                 }
 
                 // even while the last value shows: every new reading is being dropped, and its age reads wrong
@@ -406,6 +412,9 @@ data class MiniMedHome(
     val messageLang: String? = null,
 )
 
+/** The app on this phone that starts the source's new sensor: *Sensor ended*'s button opens it. */
+enum class SensorApp { MiniMedMobile, Libre, Juggluco }
+
 /** Why Juggluco on this phone sends nothing (home's no-data reason). */
 enum class PhoneAppProblem {
     /** Not installed on this phone (any more). */
@@ -481,6 +490,9 @@ sealed interface HomeAction {
 
     /** *Open MiniMed Mobile* (its status notification hasn't come). */
     data object OpenMiniMed : HomeAction
+
+    /** *Sensor ended*: the app the new one is started in ([SensorApp]). */
+    data object OpenSensorApp : HomeAction
 
     /** *Its notifications*: MiniMed Mobile's notification settings (its status notification may be off). */
     data object MiniMedNotifications : HomeAction

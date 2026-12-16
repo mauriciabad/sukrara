@@ -44,6 +44,7 @@ import app.mauri.sukrara.alerts.AlertKind
 import app.mauri.sukrara.core.data.nfc.TagIntents
 import app.mauri.sukrara.core.model.NavTargets
 import app.mauri.sukrara.core.model.Person
+import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.designsystem.findActivity
@@ -126,6 +127,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import java.util.concurrent.atomic.AtomicBoolean
 import app.mauri.sukrara.core.designsystem.R as DsR
@@ -587,12 +589,27 @@ fun SukraraNavigation(
     }
     // a request (a notification tap, also while the app is open) opens the flow once, on top of home
     val newSensorShown by rememberUpdatedState(onNewSensorShow)
+    val launcher = LocalContext.current
     LaunchedEffect(openNewSensor) {
         if (openNewSensor) {
             // an online source's sensor is started elsewhere: Settings › Sensor says where, or takes its start
             // (*Sensor ended*'s *Replace sensor*, docs/44 decision 10)
-            val key = if (graph.spec.first()?.online == true) SensorSettingsKey else NewSensorKey
-            if (backStack.last() != key) backStack.add(key)
+            // an ended sensor whose new one starts in another app on this phone: that app, as home's button
+            val spec = graph.spec.first()
+            val itsApp =
+                graph.home.sensorAppScreen(spec)?.takeIf {
+                    // a cold start: the source says its sensor's state a moment later
+                    withTimeoutOrNull(SENSOR_STATE_WAIT_MS) {
+                        graph.monitor.hub.state
+                            .first { it.sensor == SensorState.Ended }
+                    } != null
+                }
+            if (itsApp != null) {
+                open(launcher, itsApp)
+            } else {
+                val key = if (spec?.online == true) SensorSettingsKey else NewSensorKey
+                if (backStack.last() != key) backStack.add(key)
+            }
             newSensorShown()
         }
     }
@@ -1403,6 +1420,11 @@ private fun route(
                 ?: backStack.push(if (action == HomeAction.MiniMedAccess) SetupStepRoute(SetupStep.Sensor) else SourceKey)
         }
 
+        // the official app's own front page; gone meanwhile: Settings › Source
+        HomeAction.OpenSensorApp -> {
+            home.sensorAppScreen()?.let { open(context, it) } ?: backStack.push(SourceKey)
+        }
+
         HomeAction.OpenDateSettings -> {
             openSystemScreen(context, Settings.ACTION_DATE_SETTINGS)
         }
@@ -1532,3 +1554,6 @@ private fun BareScreen(content: @Composable () -> Unit) {
         Box(Modifier.safeDrawingPadding()) { content() }
     }
 }
+
+/** How long *Replace sensor* waits for the source to say its sensor ended before it opens the new-sensor flow instead. */
+private const val SENSOR_STATE_WAIT_MS = 2_000L

@@ -17,6 +17,7 @@ import app.mauri.sukrara.core.model.SensorConflict
 import app.mauri.sukrara.core.model.StorageTrouble
 import app.mauri.sukrara.feature.home.MiniMedHome
 import app.mauri.sukrara.feature.home.PhoneAppProblem
+import app.mauri.sukrara.feature.home.SensorApp
 import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.graph.stats.Bands
 import app.mauri.sukrara.graph.stats.GlucoseMetrics
@@ -167,6 +168,8 @@ data class HomeEnvironment(
     val phoneApp: PhoneAppProblem? = null,
     /** MiniMed's notification channel while MiniMed is the source (home's no-data reason, docs/51), null = not it. */
     val miniMed: MiniMedHome? = null,
+    /** The app on this phone that starts the source's new sensor, null = none (*Sensor ended*). */
+    val sensorApp: SensorApp? = null,
     /** Your MiniMed is read from CareLink alone while MiniMed Mobile is on this phone (its notification isn't read). */
     val miniMedMobileUnread: Boolean = false,
     val backedUp: Boolean? = null,

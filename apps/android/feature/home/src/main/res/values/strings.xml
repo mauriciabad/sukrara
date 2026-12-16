@@ -68,6 +68,8 @@
     <!-- The sensor ended, with LibreLinkUp as the source: the new one starts in the Libre app -->
     <string name="reason_ended_body_libre">This sensor has reached its end. Apply a new one and start it in the Libre app.</string>
     <string name="reason_ended_body_libre_move">This sensor has reached its end. Start the new one in the Libre app, or in Sukrara to read it directly.</string>
+    <string name="reason_ended_open_libre">Open the Libre app</string>
+    <string name="reason_ended_open_juggluco">Open Juggluco</string>
     <string name="reason_ended_start_here">Start it in Sukrara</string>
     <string name="banner_minimed_title">Read MiniMed Mobile here too</string>
     <string name="banner_minimed_text">It\'s on this phone: Sukrara can read its notification, offline and about a minute sooner, and keep CareLink for boluses and meals.</string>

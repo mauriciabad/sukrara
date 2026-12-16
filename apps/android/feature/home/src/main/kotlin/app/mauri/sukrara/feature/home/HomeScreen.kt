@@ -738,15 +738,14 @@ private fun GlucoseSection(
                                 callbacks.onAction(HomeAction.AddTreatment)
                             }
 
-                            // a new sensor paired here, or started in the source's app: Settings › Source says how
+                            // a new sensor paired here, or started in the source's app: opened when it is on this
+                            // phone, else Settings › Source says how
                             PillAction.ReplaceSensor -> {
                                 callbacks.onAction(
-                                    if (SensorRenew.of(state.glucose.spec) ==
-                                        SensorRenew.HERE
-                                    ) {
-                                        HomeAction.PairSensor
-                                    } else {
-                                        HomeAction.OpenSource
+                                    when {
+                                        SensorRenew.of(state.glucose.spec) == SensorRenew.HERE -> HomeAction.PairSensor
+                                        state.sensorApp != null -> HomeAction.OpenSensorApp
+                                        else -> HomeAction.OpenSource
                                     },
                                 )
                             }
@@ -1376,9 +1375,22 @@ private fun actionLabel(reason: NoDataReason): String =
 
             is NoDataReason.SensorEnded -> {
                 when (reason.renew) {
-                    SensorRenew.HERE -> R.string.reason_ended_action
-                    SensorRenew.ITS_APP -> R.string.reason_sensor_action
-                    else -> R.string.reason_site_action
+                    SensorRenew.HERE -> {
+                        R.string.reason_ended_action
+                    }
+
+                    SensorRenew.ITS_APP -> {
+                        R.string.reason_sensor_action
+                    }
+
+                    else -> {
+                        when (reason.app) {
+                            SensorApp.MiniMedMobile -> R.string.reason_minimed_open
+                            SensorApp.Libre -> R.string.reason_ended_open_libre
+                            SensorApp.Juggluco -> R.string.reason_ended_open_juggluco
+                            null -> R.string.reason_site_action
+                        }
+                    }
                 }
             }
 

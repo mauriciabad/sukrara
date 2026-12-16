@@ -256,6 +256,8 @@ data class HomeUiState(
     val look: GlucoseLook,
     /** Why there is no value, or null when the card shows one. */
     val reason: NoDataReason?,
+    /** The app on this phone that starts the source's new sensor (the ended sensor's pill opens it), null = none. */
+    val sensorApp: SensorApp? = null,
     val banner: BannerKind?,
     val firstProblem: AlertRequirement?,
     /** The whole alert checklist (its failed steps for *Copy report*); null until it is known. */
@@ -406,7 +408,19 @@ class HomeViewModel(
                 glucose = glucose,
                 now = now,
                 look = look,
-                reason = NoDataReason.of(glucose, look, env.phoneApp, env.moveOffered, env.conflict, env.moveBack, now, env.miniMed),
+                reason =
+                    NoDataReason.of(
+                        glucose,
+                        look,
+                        env.phoneApp,
+                        env.moveOffered,
+                        env.conflict,
+                        env.moveBack,
+                        now,
+                        env.miniMed,
+                        env.sensorApp,
+                    ),
+                sensorApp = env.sensorApp,
                 hiddenCountdowns = env.hiddenCountdowns.takeIf { glucose.spec?.owner == true } ?: HiddenCountdowns(),
                 maintenanceAhead =
                     env.maintenanceAhead?.takeIf {

@@ -25,6 +25,7 @@ import app.mauri.sukrara.core.model.PensPort
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SensorConflict
 import app.mauri.sukrara.core.model.SourceKind
+import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.SystemAccessState
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.pump.PumpState
@@ -40,6 +41,7 @@ import app.mauri.sukrara.feature.home.HomeProfile
 import app.mauri.sukrara.feature.home.MiniMedHome
 import app.mauri.sukrara.feature.home.PenRead
 import app.mauri.sukrara.feature.home.PhoneAppProblem
+import app.mauri.sukrara.feature.home.SensorApp
 import app.mauri.sukrara.feature.home.UploadMarks
 import app.mauri.sukrara.feature.home.banners.BannerMemory
 import app.mauri.sukrara.feature.home.banners.BlockedTaps
@@ -147,6 +149,12 @@ class HomeModule(
     private val bringBackHistory: suspend (HistoryPlace) -> Unit = {},
     /** The screen a MiniMed action opens (its access page, MiniMed Mobile, its notification settings), null = none. */
     private val miniMedIntent: (HomeAction) -> android.content.Intent? = { null },
+    /** The source in use, for [sensorApp]. */
+    private val source: () -> Flow<SourceSpec?> = { flowOf(null) },
+    /** The app on this phone that starts this source's new sensor, checked now (re-read on every resume). */
+    private val sensorApp: (SourceSpec?) -> SensorApp? = { null },
+    /** Opens that app at its own front page (none lets another app open its pairing page: docs/51), null = it's gone. */
+    private val sensorAppIntent: (SensorApp) -> android.content.Intent? = { null },
     /** The next LibreView maintenance window of the LibreLinkUp source's region (home's quiet line). */
     private val maintenanceAhead: () -> Flow<MaintenanceWindow?> = { flowOf(null) },
     /** Your glucose from the Libre 3 app, its sensor of a family Sukrara has tested directly ([MoveRules]). */
@@ -210,6 +218,7 @@ class HomeModule(
 
     private val appInstalled = MutableStateFlow(true)
     private val loopApp = MutableStateFlow(true)
+    private val resumes = MutableStateFlow(0)
 
     init {
         scope.launch { nextSetupStep.collect { step -> env.update { it.copy(nextSetupStep = step) } } }
@@ -249,6 +258,9 @@ class HomeModule(
             }
         }
         scope.launch { miniMed().collect { m -> env.update { it.copy(miniMed = m) } } }
+        scope.launch {
+            combine(source(), resumes) { s, _ -> sensorApp(s) }.collect { a -> env.update { it.copy(sensorApp = a) } }
+        }
         scope.launch { miniMedMobileUnread().collect { u -> env.update { it.copy(miniMedMobileUnread = u) } } }
         scope.launch { historyPlace().collect { h -> env.update { it.copy(historyPlace = h) } } }
         scope.launch { alertSourcesAsk().collect { a -> env.update { it.copy(alertSourcesAsk = a) } } }
@@ -294,6 +306,12 @@ class HomeModule(
     /** The screen [action] opens for MiniMed (access, MiniMed Mobile, its notifications), null = none. */
     fun miniMedScreen(action: HomeAction): android.content.Intent? = miniMedIntent(action)
 
+    /** *Sensor ended*: the app the new one is started in, null = none on this phone. */
+    fun sensorAppScreen(): android.content.Intent? = env.value.sensorApp?.let(sensorAppIntent)
+
+    /** The same for the source [s], checked now. */
+    fun sensorAppScreen(s: SourceSpec?): android.content.Intent? = sensorApp(s)?.let(sensorAppIntent)
+
     /** Re-reads what can change outside the app (the activity calls it on every resume). */
     fun refresh() {
         readinessSource.refresh()
@@ -302,6 +320,7 @@ class HomeModule(
         env.update { it.copy(widgetPlaced = widgetPlaced(), widgetPinnable = widgetPinnable()) }
         appInstalled.value = phoneAppInstalled()
         loopApp.value = loopAppInstalled()
+        resumes.value += 1
         if (env.value.moveOffered) scope.launch { checkMoveEvidence() }
         scope.launch { runCatching { tapsBlocked() }.getOrNull()?.let { b -> env.update { it.copy(tapsBlocked = b) } } }
     }
