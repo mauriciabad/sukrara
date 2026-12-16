@@ -63,7 +63,7 @@ class GlucoseHistory(
             var readAt: Instant? = null
             var readOpen = false
             var shown: Stored? = null
-            merge(recent.map { false }, ticks().map { false }, open.map { false }, changes.map { true }).collect { changed ->
+            merge(emptied(), ticks().map { false }, open.map { false }, changes.map { true }).collect { changed ->
                 val now = clock.now()
                 val last = readAt
                 val opened = open.value
@@ -89,6 +89,19 @@ class GlucoseHistory(
 
     /** The last [DAYS] of readings, oldest first; a new list for every new reading. */
     val days: Flow<List<Reading>> = combine(stored, recent.distinctUntilChanged(), ReadingHistory::join)
+
+    /**
+     * Each live update: true when the live window had readings and has none now: they were deleted (a change of whose
+     * glucose), so the stored days held here are the person's before and are read again at once.
+     */
+    private fun emptied(): Flow<Boolean> =
+        flow {
+            var had = false
+            recent.collect { live ->
+                emit(had && live.isEmpty())
+                had = live.isNotEmpty()
+            }
+        }
 
     private fun ticks(): Flow<Unit> =
         flow {

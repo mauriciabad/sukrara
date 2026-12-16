@@ -1725,6 +1725,7 @@ there is nothing to undo; TalkBack / VoiceOver read the reason's title and sente
 - Android after a restart (#315): a phone that monitors before the first unlock can't read the history yet (it is
   encrypted until then); the stored days are back on every card the moment the phone is unlocked (`GlucoseHistory`,
   `LockedGraphTest`). A read that fails keeps the days already shown and is tried again at the next reading.
+  A change of whose glucose drops the earlier person's days from every card at once, as from storage.
 - **One reading per measurement** (THE rank rule, `contracts/sources/dedup.json`, both apps): readings of two sources within 2 minutes (either way) are the same measurement and the higher rank wins (sensor > phone app > network > online > another Sukrara > imported): a lower stored one goes when the higher arrives, a lower incoming one is dropped, equal ranks keep the first (relay and nearby carry the same reading); one source never merges with itself (a sensor reads every minute). Android: every store goes through `ReadingRank.plan` in one Room transaction (`ReadingDao.upsertRanked`; `SourcesContractTest`, `SukraraDatabaseTest`).
 - Android: imported history (Import history) is stored under its own sources and is part of your history (a change of
   whose glucose deletes it with the rest). It ranks lowest: a reading this phone gets, a backfill included, removes the

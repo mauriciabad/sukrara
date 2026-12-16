@@ -164,4 +164,22 @@ class GlucoseHistoryTest {
             assertEquals(2, seen.size)
             job.cancel()
         }
+
+    /** A change of whose glucose deletes the history: the earlier person's days never stay for the next hourly reload. */
+    @Test fun dropsTheDaysAtOnceWhenTheReadingsAreDeleted() =
+        runTest {
+            val store = InMemoryReadingsRepository()
+            store.upsert(month(40))
+            val live = MutableStateFlow(listOf(reading(clock.now())))
+            val history = GlucoseHistory(clock, store, live)
+            val seen = mutableListOf<GlucoseHistory.Stored>()
+            val job = backgroundScope.launch { history.reads.collect { seen += it } }
+            testScheduler.runCurrent()
+            assertTrue(seen.last().readings.isNotEmpty())
+            store.deleteAll()
+            live.value = emptyList()
+            testScheduler.runCurrent()
+            assertTrue(seen.last().readings.isEmpty() && seen.last().older.isEmpty())
+            job.cancel()
+        }
 }
