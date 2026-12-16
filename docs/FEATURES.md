@@ -2285,7 +2285,6 @@ also draw it from the synthetic pump (docs/DEVELOPMENT.md "The synthetic pump").
   - A pump chosen in Source and not on the card: its name as *Choose pump* has it, *Not on the card* and why (whose it is
     isn't said, it's someone else's, the glucose shown is someone else's, it is read only with its own sensor's glucose). One
     Sukrara can't read: *Sukrara can't read it · It still counts your infusion set's days*, and *Infusion set* works.
-  - The Mac's Pump pane (`PumpPane`) has the switch, the shape with *How to read it* and the modes' names by kind.
 - **Settings › Insulin Pump on the Mac** (#315; `PumpPane`, `PumpHeader`, `PumpPaneTests`): on top which pump it is, with its drawing
   (contracts/pump/pumps.json): *MiniMed 780G*, *Ana's MiniMed 780G* for someone else's, *Your Pump* when nobody can name it. Under it,
   smaller, what it does now: *SmartGuard on* in quiet words (each pump's own name for its auto mode; else *Auto mode*), or the

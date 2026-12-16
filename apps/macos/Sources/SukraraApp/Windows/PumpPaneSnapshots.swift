@@ -69,6 +69,16 @@
                 return m
             }
             let pen = { pumpSettings(nil, user: false, sets: []) }
+            // her newest reading, for the trend's *Your Data*
+            func trend(_ m: SettingsModel, pump: Bool) -> SettingsModel {
+                m.pumpArrows = { pump }
+                m.newestReading = { [unowned m] in TrendPreview.example(m.usedTrend) }
+                return m
+            }
+            let missing = trend(pumpSettings([]), pump: true)
+            missing.arrowArrives = { false }
+            let off = trend(pumpSettings([]), pump: true)
+            off.trendSame = false
             return [
                 pane("settings-pump", .pump, named(), 640),
                 pane("settings-pump-suspended", .pump, pumpSettings(["pause"]), 640),
@@ -85,6 +95,10 @@
                 pane("settings-set-none", .infusionSet, pumpSettings(nil, sets: []), 560),
                 pane("settings-set-theirs", .infusionSet, pumpSettings([], theirs: true, from: .wearer), 560),
                 pane("settings-set-pen", .infusionSet, pen(), 560),
+                pane("settings-trend", .readings, trend(pen(), pump: false), 1330),
+                pane("settings-trend-pump", .readings, trend(pumpSettings([]), pump: true), 1330),
+                pane("settings-trend-pump-missing", .readings, missing, 1330),
+                pane("settings-trend-pump-off", .readings, off, 1330),
             ] + setSheets()
         }
 

@@ -8,8 +8,8 @@ import SwiftUI
 /// Settings › Readings › Trend arrow (#204, #295, #315; contracts/trend): where every arrow, spoken trend and the fast
 /// alerts take the trend from, and how the arrow looks. *Same as your pump* / *Same as your sensor's app* is the parent of
 /// both (on with a pump that sends its arrow until she chooses): while it is on, the choices under it are greyed with the
-/// ones in use picked; off, her own come back. A live preview of the newest value and its arrow on top (registered glyph
-/// surface `trend-preview`). Outside Custom everything is greyed, like the other mirrored settings.
+/// ones in use picked; off, her own come back. On top a value and its arrow (registered glyph surface `trend-preview`), an
+/// example rising or her newest. Outside Custom everything is greyed, like the other mirrored settings.
 struct TrendArrowSection: View {
     @Bindable var model: SettingsModel
 
@@ -17,38 +17,48 @@ struct TrendArrowSection: View {
         let pump = model.pumpArrows(), same = model.trendSame
         let theirs = Greyed.theirs(!model.editable)
         let under = theirs ?? .unless(!same, Self.sameReason(pump: pump))
+        let newest = model.newestReading()
+        // on with no arrow arriving: the calculation that stands in for it is the one picked below, and the line says so
+        let missing = same && !model.arrowArrives()
+        let shown = missing ? model.trend : model.usedTrend
+        PreviewSection {
+            GroupHeader(L10n.t("Trend Arrow"), greyed: theirs).padding(.bottom, 8)
+        } preview: {
+            PreviewFrame(model: model, yoursGreyed: .unless(newest != nil, L10n.t("No readings yet"))) {
+                TrendPreview(
+                    reading: model.previewsYours && newest != nil ? newest : TrendPreview.example(shown),
+                    setting: shown, unit: model.unit, arrows: model.arrows)
+            }
+        }
         Section {
-            TrendPreview(
-                reading: model.newestReading(), setting: model.usedTrend, unit: model.unit, arrows: model.arrows)
-            Toggle(isOn: $model.trendSame) { words(Self.sameTitle(pump: pump), sameLine(pump: pump, on: same)) }
+            SwitchRow(
+                Self.sameTitle(pump: pump),
+                missing
+                    ? L10n.t("No arrow arrives now, so the trend comes from the last readings.")
+                    : sameLine(pump: pump, on: same), isOn: $model.trendSame,
                 // on with nothing to take, it can still be turned off
-                .greyed(
-                    theirs
-                        ?? .unless(model.arrowArrives() || pump || same, L10n.t("Your sensor doesn't send its arrow")),
-                    reason: theirs == nil ? .under : .onClick)
-            Picker(L10n.t("How the trend is calculated"), selection: $model.trend) {
-                ForEach(TrendSetting.own, id: \.self) { s in
-                    words(Self.name(s, pump: pump), Self.line(s, pump: pump), recommended: s == .ownStandard).tag(s)
-                }
+                greyed: theirs
+                    ?? .unless(model.arrowArrives() || pump || same, L10n.t("Your sensor doesn't send its arrow")),
+                says: theirs == nil)
+            choice(L10n.t("How the trend is calculated")) {
+                PictureChoice(
+                    label: L10n.t("How the trend is calculated"),
+                    options: TrendSetting.own.map { s in
+                        .init(
+                            value: s, title: Self.name(s, pump: pump), detail: Self.line(s, pump: pump),
+                            mark: s == .ownStandard ? L10n.t("Recommended") : nil)
+                    }, selection: $model.trend, greyed: under
+                ) { _ in EmptyView() }
             }
-            .pickerStyle(.radioGroup)
-            .greyed(under)
-            Picker(L10n.t("How the arrow looks"), selection: $model.arrows) {
-                ForEach(ArrowStyle.allCases, id: \.self) { a in
-                    HStack(spacing: 12) {
-                        words(Self.name(a), Self.line(a), recommended: a == .standard)
-                        Spacer(minLength: 8)
-                        ArrowStylePreview(arrows: a)
-                    }
-                    .tag(a)
-                }
-            }
-            .pickerStyle(.radioGroup)
-            .greyed(under)
-        } header: {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(L10n.t("Trend Arrow"))
-                GreyedNote(why: theirs)
+            choice(L10n.t("How the arrow looks")) {
+                PictureChoice(
+                    label: L10n.t("How the arrow looks"),
+                    options: ArrowStyle.allCases.map { a in
+                        .init(
+                            value: a, title: Self.name(a), detail: Self.line(a),
+                            mark: a == .standard ? L10n.t("Recommended") : nil)
+                    }, selection: $model.arrows, greyed: under, before: true
+                ) { ArrowStylePreview(arrows: $0) }
             }
         } footer: {
             Text(
@@ -60,20 +70,12 @@ struct TrendArrowSection: View {
         }
     }
 
-    /// A choice: its name, *Recommended* right after it, and its line.
-    private func words(_ title: String, _ line: String, recommended: Bool = false) -> some View {
-        VStack(alignment: .leading, spacing: 1) {
-            HStack(spacing: 6) {
-                Text(title)
-                if recommended {
-                    Text(L10n.t("Recommended")).font(.caption.weight(.medium)).foregroundStyle(.secondary)
-                        .padding(.horizontal, 6).padding(.vertical, 1)
-                        .background(.quaternary, in: Capsule())
-                }
-            }
-            Text(line).font(.callout).foregroundStyle(.secondary)
+    /// A choice under its name, in one row.
+    private func choice(_ title: String, @ViewBuilder _ options: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).fontWeight(.medium).accessibilityAddTraits(.isHeader)
+            options()
         }
-        .padding(.vertical, 2)
     }
 
     static func sameTitle(pump: Bool) -> String {
@@ -87,7 +89,7 @@ struct TrendArrowSection: View {
 
     private func sameLine(pump: Bool, on: Bool) -> String {
         if pump {
-            guard let name = model.pumpState().source?.model.flatMap({ SetCatalog.pumps[$0] }) else {
+            guard let name = model.pumpName else {
                 return on
                     ? L10n.t("The arrows you see on your pump. Turn it off to choose yours.")
                     : L10n.t("Turn it on for the arrows of your pump.")
@@ -155,20 +157,21 @@ struct TrendPreview: View {
 
     var body: some View {
         let look = Self.look(reading, unit: unit)
-        HStack(alignment: .center, spacing: 12) {
+        VStack(spacing: 4) {
             if let text = look?.text {
-                HStack(spacing: 4) {
-                    Text(text).font(.system(size: 28, weight: .bold, design: .rounded)).monospacedDigit()
+                HStack(spacing: 5) {
+                    Text(text).font(.system(size: 34, weight: .bold, design: .rounded)).fontWeight(.bold)
+                        .monospacedDigit()
                         .strikethrough(look?.strike == true)
                     arrow(look)
                 }
                 .foregroundStyle(look?.strike == true ? .secondary : .primary)
             }
             Text(Self.detail(reading, setting: setting, unit: unit))
-                .font(.callout).foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .font(.callout).fontWeight(.regular).foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
         }
-        .padding(.vertical, 4)
+        .padding(.horizontal, 12)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(
             Text(
@@ -183,7 +186,7 @@ struct TrendPreview: View {
 
     /// The card's arrow in the *Arrow style* (`ArrowMark`), or the "no trend" ring.
     @ViewBuilder private func arrow(_ look: GlucoseLook?) -> some View {
-        let size: CGFloat = 22
+        let size: CGFloat = 26
         if look?.trend == .arrow, let rate = look?.rate, let band = look?.band {
             ArrowMark(rate: rate, band: band, arrows: arrows, size: size)
         } else if look?.trend != nil,
@@ -191,6 +194,14 @@ struct TrendPreview: View {
         {
             Image(decorative: cg, scale: 2).renderingMode(.template)
         }
+    }
+
+    /// Made up: 162, rising 2.4 a minute, as `setting` would say it.
+    static func example(_ setting: TrendSetting) -> Reading {
+        let from: TrendFrom = setting == .pump ? .pump : setting == .sensor ? .sensor : .readings
+        var r = Reading(t: Date().addingTimeInterval(-60), mgdl: 162)
+        r.trend = ReadingTrend(rate: 2.4, band: TrendRate.plainBand(2.4), from: from, held: nil)
+        return r
     }
 
     /// The newest reading as the card's data now.

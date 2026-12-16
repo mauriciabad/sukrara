@@ -20389,6 +20389,38 @@
         }
       }
     },
+    "No readings yet" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No readings yet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún no hay lecturas"
+          }
+        }
+      }
+    },
+    "No arrow arrives now, so the trend comes from the last readings." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No arrow arrives now, so the trend comes from the last readings."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ahora no llega ninguna flecha, así que la tendencia sale de las últimas lecturas."
+          }
+        }
+      }
+    },
     "%@ of active insulin" : {
       "localizations" : {
         "en" : {
