@@ -72,6 +72,9 @@ class CareLinkDaysTest {
         val delay: Long,
         val status: Long,
         val offline: Boolean,
+        /** The last time the pump was in the phone's reach, and the server time of its status then. */
+        val told: Long,
+        val heard: Long,
     )
 
     private fun Day.polls() =
@@ -82,6 +85,8 @@ class CareLinkDaysTest {
                     it[1].toLong(),
                     it[2].toLong(),
                     it[3] == "true",
+                    day0 + it[4].toLong(),
+                    day0 + it[5].toLong(),
                 )
             }
         }
@@ -93,10 +98,10 @@ class CareLinkDaysTest {
         p: Poll,
         lead: Long,
     ): JsonObject {
-        val now = at(pump, p.upload)
+        val now = at(pump, p.told)
 
         fun raw(t: Long) = (t + lead + if (stamps == "rewritten") now else at(pump, t)).let { if (minute) it / 60 * 60 else it }
-        val seen = p.upload - 86_400 + 1..p.upload - 60
+        val seen = p.upload - 86_400 + 1..p.told - 60
         val have = readings.map { day0 + it[0] to it[1] }.filter { it.first in seen }
         val filled = have.mapTo(HashSet()) { it.first / 300 }
         val empty = List(slots[1].toInt()) { day0 + slots[0] + 300 * it to 0L }.filter { it.first in seen && it.first / 300 !in filled }
@@ -120,7 +125,9 @@ class CareLinkDaysTest {
             put("data", buildJsonObject { put("dataValues", values) })
         }
         val given =
-            boluses.map { day0 + it[0].toLong() to it[1].toString() }.filter { it.first > p.upload - 86_400 && it.first <= p.upload - 20 }
+            boluses
+                .filter { day0 + it[0].toLong() > p.upload - 86_400 && day0 + it[2].toLong() <= p.told - 20 }
+                .map { day0 + it[0].toLong() to it[1].toString() }
         val markers =
             given.listed().map { (t, u) ->
                 val values =
@@ -142,9 +149,9 @@ class CareLinkDaysTest {
                 "patientData",
                 buildJsonObject {
                     put("lastConduitUpdateServerDateTime", server)
-                    put("lastMedicalDeviceDataUpdateServerTime", server)
+                    put("lastMedicalDeviceDataUpdateServerTime", p.heard * 1000)
                     put("lastConduitDateTime", stamp(p.upload + at(phone, p.upload)))
-                    put("medicalDeviceTime", (p.upload - p.status + now + lead) * 1000)
+                    put("medicalDeviceTime", (p.told - p.status + now + lead) * 1000)
                     put("sgs", JsonArray(sgs))
                     put(
                         "lastSG",
@@ -183,7 +190,7 @@ class CareLinkDaysTest {
                 plan.upsert.forEach { held[it.t] = it }
             }
             kept = CareLinkParse.reconcile(kept, d, Long.MIN_VALUE).kept
-            val newest = readings.last { day0 + it[0] <= p.upload - 60 }
+            val newest = readings.last { day0 + it[0] <= p.told - 60 }
             if (p.offline || p.upload - day0 - newest[0] >= 1200) continue
             val got = held.lastEntry().value
             assertEquals("$name, $lead s, upload ${p.upload - day0}: the newest", newest[1], got.mgdl.toLong())

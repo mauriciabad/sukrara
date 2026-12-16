@@ -27,6 +27,9 @@ struct CareLinkDaysTests {
         var delay: Int
         var status: Int
         var offline: Bool
+        /// The last time the pump was in the phone's reach, and the server time of its status then.
+        var told: Int
+        var heard: Int
 
         init(from decoder: Decoder) throws {
             var c = try decoder.unkeyedContainer()
@@ -34,6 +37,8 @@ struct CareLinkDaysTests {
             delay = try c.decode(Int.self)
             status = try c.decode(Int.self)
             offline = try c.decode(Bool.self)
+            told = try c.decode(Int.self)
+            heard = try c.decode(Int.self)
         }
     }
 
@@ -71,7 +76,7 @@ struct CareLinkDaysTests {
 
     /// The answer of days.json's `_about` at `p`, `lead` more seconds on the pump's clock.
     private static func answer(_ d: Day, _ p: Poll, _ lead: Int, day0: Int) -> [String: Any] {
-        let now = at(d.pump, p.upload)
+        let now = at(d.pump, p.told)
         func raw(_ t: Int) -> Int {
             let x = day0 + t + lead + (d.stamps == "rewritten" ? now : at(d.pump, t))
             return d.minute ? x / 60 * 60 : x
@@ -79,7 +84,7 @@ struct CareLinkDaysTests {
         func listed<T>(_ rows: [(t: Int, v: T)]) -> [(t: Int, v: T)] {
             d.stamps == "sorted" ? rows.sorted { raw($0.t) < raw($1.t) } : rows.sorted { $0.t < $1.t }
         }
-        func seen(_ t: Int) -> Bool { t > p.upload - 86_400 && t <= p.upload - 60 }
+        func seen(_ t: Int) -> Bool { t > p.upload - 86_400 && t <= p.told - 60 }
         let have = d.readings.map { (t: $0[0], v: $0[1]) }.filter { seen($0.t) }
         let filled = Set(have.map { ($0.t + day0) / 300 })
         let empty = (0..<d.slots[1]).map { (t: d.slots[0] + 300 * $0, v: 0) }
@@ -88,8 +93,8 @@ struct CareLinkDaysTests {
         func marker(_ type: String, _ t: Int, _ values: [String: Any]) -> [String: Any] {
             ["type": type, "timestamp": stamp(raw(t)), "data": ["dataValues": values]]
         }
-        let given = d.boluses.map { (t: Int($0[0]), v: $0[1]) }
-            .filter { $0.t > p.upload - 86_400 && $0.t <= p.upload - 20 }
+        let given = d.boluses.filter { Int($0[0]) > p.upload - 86_400 && Int($0[2]) <= p.told - 20 }
+            .map { (t: Int($0[0]), v: $0[1]) }
         let markers =
             listed(given).map {
                 marker(
@@ -106,9 +111,10 @@ struct CareLinkDaysTests {
         let server = (day0 + p.upload + p.delay) * 1000
         return [
             "patientData": [
-                "lastConduitUpdateServerDateTime": server, "lastMedicalDeviceDataUpdateServerTime": server,
+                "lastConduitUpdateServerDateTime": server,
+                "lastMedicalDeviceDataUpdateServerTime": (day0 + p.heard) * 1000,
                 "lastConduitDateTime": stamp(day0 + p.upload + at(d.phone, p.upload)),
-                "medicalDeviceTime": (day0 + p.upload - p.status + now + lead) * 1000, "sgs": sgs,
+                "medicalDeviceTime": (day0 + p.told - p.status + now + lead) * 1000, "sgs": sgs,
                 "lastSG": last.map { ["sg": $0.v, "timestamp": stamp(raw($0.t))] as [String: Any] } ?? ["sg": 0],
                 "lastSGTrend": "NONE", "markers": markers,
             ] as [String: Any]
@@ -141,7 +147,7 @@ struct CareLinkDaysTests {
                 line.append(r)
             }
             held.boluses = CareLink.reconcile(held.boluses, a, keepFrom: .min).kept
-            let newest = try #require(d.readings.last { $0[0] <= p.upload - 60 })
+            let newest = try #require(d.readings.last { $0[0] <= p.told - 60 })
             if p.offline || p.upload - newest[0] >= 1200 { continue }
             let got = try #require(line.max { $0.t < $1.t })
             #expect(got.mgdl == newest[1], "\(d.name), \(lead) s, upload \(p.upload): the newest")

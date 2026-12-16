@@ -223,6 +223,8 @@ data class CareLinkClocks(
     val doubtUntilS: Long = 0,
     /** The last answer said the pump is further behind than its anchor: its clock was set back, or that status was late. */
     val late: CareLinkLate? = null,
+    /** The pump's own clock at the last answer's status (its naive s). */
+    val statusS: Long? = null,
 )
 
 @Serializable
@@ -644,7 +646,9 @@ object CareLinkParse {
             p.double("medicalDeviceTime")?.takeIf { it > 0 }?.let { it / 1000 }
                 ?: naive((p["activeInsulin"] as? JsonObject)?.text("datetime"))?.toDouble()
         val heardS = p.double("lastMedicalDeviceDataUpdateServerTime")?.takeIf { it > 0 }?.let { it / 1000 }
-        val upload = CareLinkStamps.Upload(server / 1000, conduit, lastT, pumpS, heardS)
+        val statusS = pumpS?.let { floor(it).toLong() }
+        val stands = statusS != null && statusS == clocks.statusS
+        val upload = CareLinkStamps.Upload(server / 1000, conduit, lastT, pumpS, heardS, stands)
         val clock = CareLinkStamps.clockNow(upload, clocks, sgPins.values.maxOrNull(), sgPins[lastKey])
         val offset = clock.offset
         val zone = offset - CareLinkStamps.snap(server / 1000 - conduit)
@@ -816,7 +820,7 @@ object CareLinkParse {
         val sortedTreatments = treatments.values.sortedWith(compareBy({ it.t }, { it.kind.name.lowercase() }))
         val keptPins = pins.filterValues { it >= lastUpload - PIN_KEEP_S } + newPins
         val anchors = clocks.anchors.filter { it.lastS >= lastUpload - PIN_KEEP_S }.toMutableList()
-        val told = upload.toldS
+        val told = upload.toldS.takeUnless { blank && stands }
         if (told == null) {
             // nothing said what the clock is now
         } else if (anchors.lastOrNull()?.offsetS == offset) {
@@ -888,7 +892,7 @@ object CareLinkParse {
             pump,
             zone,
             covers,
-            CareLinkClocks(keptPins, anchors.takeLast(ANCHORS_MAX), cut, clock.late),
+            CareLinkClocks(keptPins, anchors.takeLast(ANCHORS_MAX), cut, clock.late, statusS),
             doses.values.sortedWith(compareBy({ it.t }, { it.bolus })),
             boluses.values.sortedWith(compareBy({ it.t }, { it.record })),
             suspends.sortedWith(compareBy({ it.first }, { it.second })),

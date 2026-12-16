@@ -561,18 +561,21 @@ def pump_clock(p):
     return mdt / 1000 if mdt else naive((p.get("activeInsulin") or {}).get("datetime"))
 
 
-def clock_now(p, server, conduit, last_t, anchors, late, newest_pin, last_pin):
+def clock_now(p, server, conduit, last_t, anchors, late, newest_pin, last_pin, stands=False):
     """What turns the pump's stamps into UTC now (s), and 'late' to keep. The pump's own clock at its last status
     (medicalDeviceTime, ms of its local time read as UTC; else activeInsulin.datetime) against the server time that
     status came in (lastMedicalDeviceDataUpdateServerTime, else the conduit's): a delay only makes the pump look behind,
-    so it is at most that. The last answer's clock stays while it is within CLOCK_SLACK_S of it. Further ahead: the
-    pump's clock was set forward, for sure. Further behind: it was set back, or this status came late; it counts at once
-    when no status is that late (a quarter hour), when the last answer is too old to go by, or when the newest reading has
-    no place after the last one on the old clock; else when the next upload says the same."""
+    so it is at most that. A status that 'stands' (the last answer's again: the pump is away from the phone) says
+    nothing new. The last answer's clock stays while it is within CLOCK_SLACK_S of it. Further ahead: the pump's clock
+    was set forward, for sure. Further behind: it was set back, or this status came late; with a reading it counts at
+    once when no status is that late (a quarter hour), when the last answer is too old to go by, or when the newest
+    reading has no place after the last one on the old clock; else when the next upload says the same."""
     phone = snap(server - conduit)
     last = anchors[-1][0] if anchors else None
     pump = pump_clock(p)
     heard = whole(p.get("lastMedicalDeviceDataUpdateServerTime"))
+    if last is not None and stands:
+        return last, None, late
     if last_t is None and (pump is None or not heard):  # blank, and no status of its own time: nothing new
         return (phone, None, None) if last is None else (last, None, late)
     if last_t is not None and pump is not None and not -TOP_S <= pump - last_t <= DAY_S:
@@ -593,7 +596,7 @@ def clock_now(p, server, conduit, last_t, anchors, late, newest_pin, last_pin):
     if most < last:
         return snap(most), None, None
     upload = int(server)
-    if most - last >= ZONE_STEP_S - CLOCK_SLACK_S or upload - anchors[-1][1] > OLD_S:
+    if last_t is not None and (most - last >= ZONE_STEP_S - CLOCK_SLACK_S or upload - anchors[-1][1] > OLD_S):
         return snap(most), None, None
     if last_t is not None and newest_pin is not None and last_pin != newest_pin and last_t + last <= newest_pin + SLOT_S:
         return snap(most), None, None
@@ -660,7 +663,7 @@ def place_sgs(rows, newest, pins, offsets, near, steady, upload, cut):
     if left >= 0:
         tail = [r for r in tail if r.mgdl is not None]  # where there was no reading, nothing to place
     if tail:
-        steps = [b.t0 - a.t0 for a, b in zip(rows[left:] if left >= 0 else tail, tail if left >= 0 else tail[1:])]
+        steps = [b.t0 - a.t0 for a, b in zip([rows[left]] + tail if left >= 0 else tail, tail if left >= 0 else tail[1:])]
         short = [i for i, s in enumerate(steps) if s < SLOT_S]
         if len(short) > SHORT_MAX:
             # two clocks' stamps mixed: what shares a slot can't be told; the rest is on the clock now
@@ -783,8 +786,8 @@ def place_markers(rows, sgs, pins, offsets, near, since, upload):
         sure = bool(ok) and sum(t0 + o in ok for o in by) <= 1
         if not ok:
             # older than the last answer: CareLink lists it late, or an earlier version left it out
-            ok = [t0 + o for o in by if t0 + o <= top]
-            sure = len(ok) == 1
+            ok = [t0 + o for o in tries if t0 + o <= top]
+            sure = sum(t0 + o in ok for o in by) == 1
         last = after.get(typ)
         ordered = [t for t in ok if last is None or t <= last + SAME_ENTRY_S]
         return (ordered or ok or [upload if last is None else min(upload, last - 1)])[0], sure
@@ -797,7 +800,8 @@ def place_markers(rows, sgs, pins, offsets, near, since, upload):
 def parse(payload, prev_sensor=None, clocks=None):
     """display/message's answer -> readings, treatments, the sensor, the pump snapshot, and the clocks to keep:
     'pins' (each stamp's key -> the time it was first given), 'anchors' ([offset, the last upload it held for]),
-    'late' ([offset at most, upload]: the last answer said the pump is further behind) and 'doubtUntil'."""
+    'late' ([offset at most, upload]: the last answer said the pump is further behind), 'doubtUntil' and 'status'
+    (the pump's clock at its last status)."""
     clocks = clocks or {}
     pins = clocks.get("pins") or {}
     anchors = clocks.get("anchors") or []
@@ -811,13 +815,16 @@ def parse(payload, prev_sensor=None, clocks=None):
     last_t, last_sg = newest_of(p)
     blank = last_t is None
     last_key = None if blank else f"SG|{last_t}|{last_sg}"
+    status = pump_clock(p)
+    status = None if status is None else int(status)
+    stands = status is not None and status == clocks.get("status")
     offset, other, behind = clock_now(p, server / 1000, conduit, last_t, anchors, clocks.get("late"),
                                       max((t for k, t in pins.items() if k.startswith("SG|")), default=None),
-                                      pins.get(last_key))
+                                      pins.get(last_key), stands)
     zone = offset - snap(server / 1000 - conduit)
     heard = whole(p.get("lastMedicalDeviceDataUpdateServerTime"))
     # when it was said what the clock is now; None = nothing said it
-    told = last_upload if not blank else min(heard // 1000, last_upload) if heard and pump_clock(p) is not None else None
+    told = last_upload if not blank else min(heard // 1000, last_upload) if heard and status is not None and not stands else None
     # a stamp not seen before: on the clock now, else on an earlier one (written before a clock change, first seen
     # after it), tried newest first
     offsets = [offset] + ([other] if other is not None else [])
@@ -1021,7 +1028,8 @@ def parse(payload, prev_sensor=None, clocks=None):
             "suspends": sorted(suspends),
             "maxBasal": max_basal[1] if max_basal else None,
             "pumpCovers": pump_covers,
-            "clocks": {"pins": kept_pins, "anchors": kept_anchors, "late": behind, "doubtUntil": cut}}
+            "clocks": {"pins": kept_pins, "anchors": kept_anchors, "late": behind, "doubtUntil": cut,
+                       "status": status}}
 
 
 def reconcile(kept, got, keep_from):

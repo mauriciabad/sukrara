@@ -226,14 +226,18 @@ public struct CareLinkClocks: Codable, Equatable, Sendable {
     public var doubtUntil: Int
     /// The last answer said the pump is further behind than its anchor: its clock was set back, or that status was late.
     public var late: CareLinkLate?
+    /// The pump's own clock at the last answer's status (its naive s).
+    public var status: Int?
 
     public init(
-        pins: [String: Int] = [:], anchors: [CareLinkAnchor] = [], doubtUntil: Int = 0, late: CareLinkLate? = nil
+        pins: [String: Int] = [:], anchors: [CareLinkAnchor] = [], doubtUntil: Int = 0, late: CareLinkLate? = nil,
+        status: Int? = nil
     ) {
         self.pins = pins
         self.anchors = anchors
         self.doubtUntil = doubtUntil
         self.late = late
+        self.status = status
     }
 
     public init(from decoder: Decoder) throws {
@@ -242,6 +246,7 @@ public struct CareLinkClocks: Codable, Equatable, Sendable {
         anchors = try c.decodeIfPresent([CareLinkAnchor].self, forKey: .anchors) ?? []
         doubtUntil = try c.decodeIfPresent(Int.self, forKey: .doubtUntil) ?? 0
         late = try c.decodeIfPresent(CareLinkLate.self, forKey: .late)
+        status = try c.decodeIfPresent(Int.self, forKey: .status)
     }
 }
 
@@ -640,11 +645,15 @@ public enum CareLink {
         let pins = clocks.pins
         let sgPins = pins.filter { $0.key.hasPrefix("SG|") }
         let lastKey = said.map { "SG|\($0.t)|\($0.mgdl)" }  // card-ok: a pin's key, never shown
+        let pumpTime =
+            number(p["medicalDeviceTime"]).flatMap { $0 > 0 ? $0 / 1000 : nil }
+            ?? naive(text((p["activeInsulin"] as? [String: Any])?["datetime"])).map(Double.init)
+        let status = pumpTime.map { Int($0.rounded(.down)) }
+        let stands = status != nil && status == clocks.status
         let upload = CareLinkStamps.Upload(
-            server: server / 1000, conduit: conduit, lastT: lastT,
-            pump: number(p["medicalDeviceTime"]).flatMap { $0 > 0 ? $0 / 1000 : nil }
-                ?? naive(text((p["activeInsulin"] as? [String: Any])?["datetime"])).map(Double.init),
-            heard: number(p["lastMedicalDeviceDataUpdateServerTime"]).flatMap { $0 > 0 ? $0 / 1000 : nil })
+            server: server / 1000, conduit: conduit, lastT: lastT, pump: pumpTime,
+            heard: number(p["lastMedicalDeviceDataUpdateServerTime"]).flatMap { $0 > 0 ? $0 / 1000 : nil },
+            stands: stands)
         let clock = CareLinkStamps.clockNow(
             upload, clocks, newestPin: sgPins.values.max(), lastPin: lastKey.flatMap { sgPins[$0] })
         let offset = clock.offset
@@ -789,7 +798,7 @@ public enum CareLink {
         keptPins.merge(newPins) { _, new in new }
         var anchors = clocks.anchors.filter { $0.last >= lastUpload - pinKeep }
         // else nothing said what the clock is now
-        if let told = upload.told {
+        if let told = upload.told, !(blank && stands) {
             if let a = anchors.last, a.offset == offset {
                 anchors[anchors.count - 1] = CareLinkAnchor(offset: offset, last: max(a.last, told))
             } else {
@@ -836,7 +845,8 @@ public enum CareLink {
             readings: readings.keys.sorted().compactMap { readings[$0] }, treatments: sorted,
             sensor: sensor, sensorState: state, pump: pump, zone: zone, covers: covers,
             clocks: CareLinkClocks(
-                pins: keptPins, anchors: Array(anchors.suffix(anchorsMax)), doubtUntil: cut, late: clock.late),
+                pins: keptPins, anchors: Array(anchors.suffix(anchorsMax)), doubtUntil: cut, late: clock.late,
+                status: status),
             doses: doses.values.sorted { ($0.t, $0.bolus ? 1 : 0) < ($1.t, $1.bolus ? 1 : 0) },
             boluses: boluses.values.sorted { ($0.t, $0.record) < ($1.t, $1.record) },
             suspends: suspends.sorted { ($0.t, $0.on ? 1 : 0) < ($1.t, $1.on ? 1 : 0) }, maxBasal: maxBasal?.uh,

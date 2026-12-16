@@ -52,6 +52,8 @@ enum CareLinkStamps {
         var pump: Double?
         /// The server time that status came in (`lastMedicalDeviceDataUpdateServerTime`), nil = the upload's.
         var heard: Double?
+        /// That status is the last answer's again: the pump is away from the phone, which uploads on.
+        var stands = false
 
         /// When it was said what the pump's clock is now: by a reading, or (no sensor) by a status with its own server
         /// time; nil = nothing said it.
@@ -70,14 +72,16 @@ enum CareLinkStamps {
     }
 
     /// What turns the pump's stamps into UTC now. The pump's own clock at its last status against the server time that
-    /// status came in: a delay only makes the pump look behind, so it is at most that. The last answer's clock stays
-    /// while it is within `clockSlack` of it. Further ahead: the pump's clock was set forward, for sure. Further behind:
-    /// it was set back, or this status came late; it counts at once when no status is that late (a quarter hour), when
-    /// the last answer is too old to go by (`old`), or when the newest reading (pinned at `lastPin`) has no place after
-    /// the last one (`newestPin`) on the old clock; else when the next upload says the same.
+    /// status came in: a delay only makes the pump look behind, so it is at most that. A status that `stands` says
+    /// nothing new. The last answer's clock stays while it is within `clockSlack` of it. Further ahead: the pump's
+    /// clock was set forward, for sure. Further behind: it was set back, or this status came late; with a reading it
+    /// counts at once when no status is that late (a quarter hour), when the last answer is too old to go by (`old`),
+    /// or when the newest reading (pinned at `lastPin`) has no place after the last one (`newestPin`) on the old clock;
+    /// else when the next upload says the same.
     static func clockNow(_ u: Upload, _ clocks: CareLinkClocks, newestPin: Int?, lastPin: Int?) -> ClockNow {
         let phone = snap(u.server - Double(u.conduit))
         let last = clocks.anchors.last?.offset
+        if let last, u.stands { return ClockNow(offset: last, late: clocks.late) }
         guard u.told != nil else {
             // blank, and no status of its own time: nothing new
             return last.map { ClockNow(offset: $0, late: clocks.late) } ?? ClockNow(offset: phone)
@@ -104,7 +108,7 @@ enum CareLinkStamps {
         if abs(most - Double(last)) <= Double(clockSlack) { return ClockNow(offset: last) }
         if most < Double(last) { return ClockNow(offset: snap(most)) }
         let upload = Int(u.server)
-        if most - Double(last) >= Double(zoneStep - clockSlack) || upload - anchor.last > old {
+        if u.lastT != nil, most - Double(last) >= Double(zoneStep - clockSlack) || upload - anchor.last > old {
             return ClockNow(offset: snap(most))
         }
         if let t = u.lastT, let newestPin, lastPin != newestPin, t + last <= newestPin + slot {
@@ -371,8 +375,8 @@ enum CareLinkStamps {
             var sure = !ok.isEmpty && by.count(where: { ok.contains(m.t0 + $0) }) <= 1
             if ok.isEmpty {
                 // older than the last answer: CareLink lists it late, or an earlier version left it out
-                ok = by.map { m.t0 + $0 }.filter { $0 <= top }
-                sure = ok.count == 1
+                ok = tries.map { m.t0 + $0 }.filter { $0 <= top }
+                sure = by.count(where: { ok.contains(m.t0 + $0) }) == 1
             }
             let last = after[m.type]
             let t = ok.first { t in last.map { t <= $0 + sameEntry } ?? true } ?? ok.first

@@ -47,7 +47,7 @@ class World:
 
     def __init__(self, seed, lead=0, changes=(), phone=((0, H),), days=2.0, stamps="kept", missed=0.0, offline=(),
                  gaps=(), late=0.0, flat=False, minute=False, jitter=(1, 25), status=(0, 40), zone=H, every=300,
-                 first=0):
+                 first=0, away=(), still=False, late_doses=0.0):
         r = random.Random(seed)
         self.r, self.stamps, self.minute, self.phone = r, stamps, minute, list(phone)
         self.pump = [(0, zone + lead)] + [(t, zone + o) for t, o in changes]
@@ -62,6 +62,12 @@ class World:
                 self.boluses.append((t + 180, round(1 + 0.1 * k, 1)))
             k += 1
             t += r.randint(40 * 60, 160 * 60)
+        # when CareLink first lists each dose: some only one or more answers later
+        q = random.Random(seed + 7)
+        self.listed = {b: b[0] + (q.choice((1, 1, 2, 3, 6, 12, 24)) * 300 if q.random() < late_doses else 0) for b in self.boluses}
+        # the pump out of the phone's reach: the phone uploads on, with what the pump told it last; that status's server
+        # time stands still with it, or is the upload's
+        self.away, self.still = away, still
         self.polls = []
         for i in range(0, n):
             now = DAY0 + 300 * i + 80 + r.randint(0, 15)
@@ -72,25 +78,44 @@ class World:
         self.offline = offline
         self.polls = [p for p in self.polls if p[0] >= DAY0 + first]  # Sukrara signed in then
 
+    def upload(self, poll):
+        """The upload a poll is answered with: the last one before the phone went offline, and the last time the pump was
+        in its reach."""
+        up = min([a for a, b in self.offline if a <= poll[0] < b]) if poll[3] else poll[0]
+        return up, min([up] + [a for a, b in self.away if a <= up < b])
+
+    def holds(self, poll):
+        """The readings and the boluses in a poll's answer."""
+        up, told = self.upload(poll)
+        return ([x for x in self.readings if up - 86400 < x[0] <= told - 60],
+                [x for x in self.boluses if up - 86400 < x[0] and self.listed[x] <= told - 20])
+
+    def status(self, poll):
+        """days.json's poll: [upload, server delay, age of the pump's status then, offline, the last time the pump was in
+        reach, the server time of its status]."""
+        up, told = self.upload(poll)
+        _, delay, age, off = poll
+        return [up - DAY0, delay, age if told == up else 10, off, told - DAY0,
+                (told + 5 if self.still and told < up else up + delay) - DAY0]
+
     def answer(self, g, poll):
         """display/message at a poll, and the newest reading's real time in it."""
-        now, delay, status, off = poll
-        up = now  # the upload it answers with: the last one before the phone went offline
-        if off:
-            up = min(a for a, b in self.offline if a <= now < b)
-        clock = at(self.pump, up)
+        off = poll[3]
+        up, told = self.upload(poll)
+        _, delay, status, _, _, heard = self.status(poll)
+        clock = at(self.pump, told)
 
         def st(t):
             x = t + (clock if self.stamps == "rewritten" else at(self.pump, t))
             return g.stamp(x // 60 * 60 if self.minute else x)
-        have = [x for x in self.readings if up - 86400 < x[0] <= up - 60]
+        have, doses = self.holds(poll)
         filled = {x[0] // 300 for x in have}
         sgs = [(t, {"sg": v, "timestamp": st(t)}) for t, v in have]
-        sgs += [(t, {"sg": 0, "timestamp": st(t)}) for t in self.slots if up - 86400 < t <= up - 60 and t // 300 not in filled]
+        sgs += [(t, {"sg": 0, "timestamp": st(t)}) for t in self.slots if up - 86400 < t <= told - 60 and t // 300 not in filled]
         sgs.sort(key=lambda x: x[1]["timestamp"] if self.stamps == "sorted" else x[0])
         marks = [{"type": "INSULIN", "timestamp": st(t), "data": {"dataValues": {
             "activationType": "MANUAL", "programmedFastAmount": str(u), "deliveredFastAmount": str(u), "completed": True}}}
-            for t, u in self.boluses if up - 86400 < t <= up - 20]
+            for t, u in doses]
         if self.stamps == "sorted":
             marks.sort(key=lambda m: m["timestamp"])
         marks += [{"type": "AUTO_BASAL_DELIVERY", "timestamp": st(t + 20), "data": {"dataValues": {"bolusAmount": "0.1"}}}
@@ -99,7 +124,8 @@ class World:
         server = up + delay
         return {"patientData": {
             "lastConduitUpdateServerDateTime": server * 1000, "lastConduitDateTime": g.stamp(up + at(self.phone, up)),
-            "medicalDeviceTime": (up - status + clock) * 1000, "lastMedicalDeviceDataUpdateServerTime": server * 1000,
+            "medicalDeviceTime": (told - status + clock) * 1000,
+            "lastMedicalDeviceDataUpdateServerTime": (DAY0 + heard) * 1000,
             "sgs": [s for _, s in sgs],
             "lastSG": {"sg": have[-1][1], "timestamp": st(have[-1][0])} if fresh else {"sg": 0},
             "lastSGTrend": "NONE", "markers": marks}}, (have[-1] if fresh else None), up
@@ -136,15 +162,17 @@ def run(w, g, rule, switch=None, offsets=None):
             offsets.append(d["offset_s"])
         store(held, d["readings"], rule)
         kept, _, _ = g.reconcile(kept, d, 0)
-        seen.update(x for x in w.readings if up - 86400 < x[0] <= up - 60)
-        doses.update(x for x in w.boluses if up - 86400 < x[0] <= up - 20)
+        there = w.holds(poll)
+        seen.update(there[0])
+        doses.update(there[1])
         if newest:
             t = max(held) if held else 0
             stale += not (held and held[t] == newest[1] and abs(t - newest[0]) < 1200)
 
     def match(real, got, reach, listed):
-        """Each real one with its nearest of that value -> (those listed that are lost, left over, the furthest off)."""
-        free, lost, off = sorted(got), [], 0
+        """Each real one with its nearest of that value -> (those listed that are lost, left over, the furthest off,
+        how many more than 5 minutes off)."""
+        free, off, far = sorted(got), 0, 0
         pairs = sorted((abs(t - x), i, j) for i, (t, v) in enumerate(sorted(real)) for j, (x, y) in enumerate(free)
                        if v == y and abs(t - x) <= reach)
         used_i, used_j = set(), set()
@@ -153,10 +181,11 @@ def run(w, g, rule, switch=None, offsets=None):
                 used_i.add(i)
                 used_j.add(j)
                 off = max(off, d)
+                far += d > 300
         lost = [x for i, x in enumerate(sorted(real)) if i not in used_i and x in listed]
-        return lost, [x for j, x in enumerate(free) if j not in used_j], off
+        return lost, [x for j, x in enumerate(free) if j not in used_j], off, far
     return {"readings": match(w.readings, held.items(), 2 * H, seen), "newest": stale, "polls": len(w.polls),
-            "boluses": match(w.boluses, [(k["t"], k["units"]) for k in kept.values()], 2 * H, doses), "held": held, "kept": kept}
+            "boluses": match(w.boluses, [(k["t"], k["units"]) for k in kept.values()], 12 * H, doses), "held": held, "kept": kept}
 
 
 def worlds(full):
@@ -217,6 +246,25 @@ def mixed(seed):
                 every=r.choice((300, 300, 300, 900)))
 
 
+def wide(seed, steady):
+    """A day with the pump out of the phone's reach for 20 minutes to 8 hours, doses listed late, no sensor for a while;
+    `steady`: the pump's clock never changes."""
+    r = random.Random(5000 + seed)
+
+    def spans(n, short, long):
+        return tuple((a, a + r.randint(short, long)) for a in (r.randint(DAY0 + H, DAY0 + 20 * H) for _ in range(n)))
+    lead = r.choice((0, 0, r.randint(-900, 900)))
+    changes, t, o = [], DAY0, lead
+    for _ in range(0 if steady else r.choice((1, 1, 2))):
+        t += r.randint(3 * H, 12 * H)
+        o = r.choice((0, o + r.choice((-H, H)), o + r.choice((-9, -6, -3, 3, 6, 9)) * H, r.randint(-900, 900)))
+        changes.append((t, o))
+    return dict(seed=seed, days=1.0, lead=lead, changes=tuple(changes), stamps="kept" if steady else r.choice(("kept", "rewritten", "sorted")),
+                away=spans(r.choice((0, 1, 1, 2)), 1200, 8 * H), still=r.random() < 0.5, late_doses=r.choice((0, 0.1, 0.3)),
+                gaps=spans(r.choice((0, 1, 1, 2)), 1200, 6 * H), late=r.choice((0, 0, 0.05)), missed=r.choice((0, 0, 0.3)),
+                offline=spans(r.choice((0, 0, 0, 1)), 600, 5 * H), every=r.choice((300, 300, 300, 900)))
+
+
 def sides():
     old = [sys.argv[i + 1] for i, a in enumerate(sys.argv) if a == "--old"]
     out = [("now", rules(HERE + "/generate.py"), "values", None)]
@@ -237,7 +285,7 @@ def one(world):
     for who, g, rule, then in SIDES:
         w = World(**world[1])
         x = run(w, g, rule, then and (len(w.polls) // 2, *then))
-        (lost, more, off), (blost, bmore, boff) = x["readings"], x["boluses"]
+        (lost, more, off, _), (blost, bmore, boff, _) = x["readings"], x["boluses"]
         out.append((who, world[0], [len(lost), len(more), x["newest"], len(blost), len(bmore), off, boff]))
     return out
 
@@ -283,6 +331,10 @@ CONTRACT = [  # what both apps must agree on, poll by poll
     ("a flight west: the phone, then the pump by hand, 6 h back while there is no sensor, CareLink lists the stamps in "
      "their order", dict(SHORT, seed=15, changes=((DAY0 + 10000, -6 * H),), phone=((0, H), (DAY0 + 4000, -5 * H)),
                          stamps="sorted", gaps=((DAY0 + 2 * H, DAY0 + 4 * H),))),
+    ("the pump away from the phone for 3 h 30, which uploads on: its last status again, at the server's time of now", dict(
+        SHORT, seed=18, away=((DAY0 + 3000, DAY0 + 16000),))),
+    ("no sensor, boluses listed one or more answers late", dict(
+        SHORT, seed=16, gaps=((DAY0 + H, DAY0 + 6 * H),), late_doses=0.7)),
     ("everything at once", dict(mixed(4), **SHORT)),
 ]
 
@@ -297,26 +349,27 @@ def days(g):
         cases.append({
             "name": name, "stamps": w.stamps, "minute": w.minute, "pump": [[max(t - DAY0, -10 * 86400), o] for t, o in w.pump],
             "phone": [[max(t - DAY0, -10 * 86400), o] for t, o in w.phone], "slots": [w.slots[0] - DAY0, len(w.slots)],
-            "readings": [[t - DAY0, v] for t, v in w.readings], "boluses": [[t - DAY0, u] for t, u in w.boluses],
-            "polls": [[up - DAY0, delay, status, off] for up, delay, status, off in (
-                (min([a for a, b in w.offline if a <= now < b] or [now]), d, s, o) for now, d, s, o in w.polls)],
+            "readings": [[t - DAY0, v] for t, v in w.readings],
+            "boluses": [[t - DAY0, u, w.listed[(t, u)] - DAY0] for t, u in w.boluses],
+            "polls": [w.status(p) for p in w.polls],
             "expect": {"offsets": offsets, "readings": sorted([t - DAY0, v] for t, v in x["held"].items()),
                        "boluses": sorted([k["t"] - DAY0, k["units"]] for k in x["kept"].values()),
                        "lost": [len(x["readings"][0]), len(x["boluses"][0])], "extra": [len(x["readings"][1]), len(x["boluses"][1])],
                        "stale": x["newest"]}})
         e = cases[-1]["expect"]
-        assert e["lost"] == e["extra"] == [0, 0] and not e["stale"], (name, e["lost"], e["extra"], e["stale"])
+        assert e["lost"] == e["extra"] == [0, 0] and not e["stale"] and not x["boluses"][3], (name, e["lost"], e["extra"], e["stale"])
     return {"_about": ABOUT, "day0": DAY0, "cases": cases}
 
 
 ABOUT = [
     "Hours of a made-up pump through display.json's rules (simulate.py runs days of many more).",
     "Times are seconds from 'day0' (real ones), 'pump' and 'phone' each clock's [from, seconds ahead of UTC]. An answer at",
-    "a poll [upload, server delay, age of the pump's status, offline]: lastConduitUpdateServerDateTime and",
-    "lastMedicalDeviceDataUpdateServerTime = upload + delay, medicalDeviceTime = the pump's clock at (upload - status),",
-    "lastConduitDateTime = the phone's at the upload; 'sgs' = the readings with upload - 86400 < t <= upload - 60, and an sg 0 for",
+    "a poll [upload, server delay, age of the pump's status, offline, told = the last time the pump was in the phone's reach,",
+    "heard]: lastConduitUpdateServerDateTime = upload + delay, lastMedicalDeviceDataUpdateServerTime = heard,",
+    "medicalDeviceTime = the pump's clock at (told - status), lastConduitDateTime = the phone's at the upload; 'sgs' = the",
+    "readings with upload - 86400 < t <= told - 60, and an sg 0 for",
     "each 5-minute slot ('slots' = the first, how many) there without one; lastSG = the newest, {sg: 0} when offline or",
-    "older than 1200 s; 'markers' = the boluses up to upload - 20 (MANUAL, delivered as programmed), then an",
+    "older than 1200 s; 'markers' = the boluses [t, units, listed from] listed up to told - 20 (MANUAL, delivered as programmed), then an",
     "AUTO_BASAL_DELIVERY of 0.1 at t + 20 of every third reading. A stamp is the pump's clock when it was written ('kept'),",
     "the pump's clock now ('rewritten'), or 'kept' with each list in the stamps' order ('sorted'); 'minute': its seconds",
     "dropped. 'expect': each answer's offset_s, then what a phone that reads CareLink alone holds at the end (dedup.json's",

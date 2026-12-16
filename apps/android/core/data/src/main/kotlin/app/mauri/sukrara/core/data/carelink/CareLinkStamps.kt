@@ -71,6 +71,8 @@ internal object CareLinkStamps {
         val pumpS: Double?,
         /** The server time that status came in (`lastMedicalDeviceDataUpdateServerTime`), null = the upload's. */
         val heardS: Double?,
+        /** That status is the last answer's again: the pump is away from the phone, which uploads on. */
+        val stands: Boolean = false,
     ) {
         /** When it was said what the pump's clock is now: by a reading, or (no sensor) a status's own server time; null = it wasn't. */
         val toldS: Long?
@@ -91,11 +93,12 @@ internal object CareLinkStamps {
 
     /**
      * What turns the pump's stamps into UTC now. The pump's own clock at its last status against the server time that
-     * status came in: a delay only makes the pump look behind, so it is at most that. The last answer's clock stays while it is within [CLOCK_SLACK_S] of it. Further ahead: the pump's clock
-     * was set forward, for sure. Further behind: it was set back, or this status came late; it counts at once when no
-     * status is that late (a quarter hour), when the last answer is too old to go by ([OLD_S]), or when the newest reading
-     * ([Upload.lastT], pinned at [lastPin]) has no place after the last one ([newestPin]) on the old clock; else when the
-     * next upload says the same.
+     * status came in: a delay only makes the pump look behind, so it is at most that. A status that [Upload.stands]
+     * says nothing new. The last answer's clock stays while it is within [CLOCK_SLACK_S] of it. Further ahead: the
+     * pump's clock was set forward, for sure. Further behind: it was set back, or this status came late; with a reading
+     * it counts at once when no status is that late (a quarter hour), when the last answer is too old to go by
+     * ([OLD_S]), or when the newest reading ([Upload.lastT], pinned at [lastPin]) has no place after the last one
+     * ([newestPin]) on the old clock; else when the next upload says the same.
      */
     fun clockNow(
         u: Upload,
@@ -109,6 +112,7 @@ internal object CareLinkStamps {
         val heard = u.heardS
         val lastT = u.lastT
         var pump = u.pumpS
+        if (last != null && u.stands) return ClockNow(last, late = clocks.late)
         // blank, and no status of its own time: nothing new
         if (u.toldS == null) return if (last != null) ClockNow(last, late = clocks.late) else ClockNow(phone)
         // not the clock its readings are on
@@ -124,7 +128,8 @@ internal object CareLinkStamps {
         if (abs(most - last) <= CLOCK_SLACK_S) return ClockNow(last)
         if (most < last) return ClockNow(snap(most))
         val upload = server.toLong()
-        if (most - last >= ZONE_STEP_S - CLOCK_SLACK_S || upload - clocks.anchors.last().lastS > OLD_S) return ClockNow(snap(most))
+        val sure = most - last >= ZONE_STEP_S - CLOCK_SLACK_S || upload - clocks.anchors.last().lastS > OLD_S
+        if (lastT != null && sure) return ClockNow(snap(most))
         if (lastT != null && newestPin != null && lastPin != newestPin && lastT + last <= newestPin + SLOT_S) return ClockNow(snap(most))
         val late = clocks.late
         if (late != null && upload - late.uploadS < LATE_AGAIN_S) return ClockNow(last, snap(most), late)
@@ -405,8 +410,8 @@ internal object CareLinkStamps {
             var sure = ok.isNotEmpty() && by.count { m.t0 + it in ok } <= 1
             if (ok.isEmpty()) {
                 // older than the last answer: CareLink lists it late, or an earlier version left it out
-                ok = by.map { m.t0 + it }.filter { it <= top }
-                sure = ok.size == 1
+                ok = tries.map { m.t0 + it }.filter { it <= top }
+                sure = by.count { m.t0 + it in ok } == 1
             }
             val last = after[m.type]
             val placed =

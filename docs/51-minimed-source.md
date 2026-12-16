@@ -521,8 +521,9 @@ exactly 08:07 and 09:07, and 63 readings an hour off when the stamps aren't rewr
 - **The pump's own clock now**: its last status (`medicalDeviceTime`, else `activeInsulin.datetime`) against that
   status's server time, never later than `lastSG` allows; a whole quarter hour from UTC when within 90 s of one, else
   its own minutes, ahead or behind. An answer without a reading (no sensor) says it too, by a status with its own
-  server time. The last answer's stays while it is within 90 s. Further ahead counts at once (a delay only makes a pump
-  look behind). Further behind counts at once from a quarter hour on, after an hour without an answer, or when the
+  server time. The last answer's status again says nothing new: the pump is away from the phone, which uploads on. The
+  last answer's stays while it is within 90 s. Further ahead counts at once (a delay only makes a pump look behind).
+  Further behind counts at once with a reading from a quarter hour on, after an hour without an answer, or when the
   newest reading has no place on the old clock; else when the next upload says it too.
 - **Entries** go on the clock of the readings around them, else on the clock now or an earlier answer's, the first that
   puts them after the last answer and at most 2 min past the upload. One nothing explains happened before the upload: it
@@ -568,7 +569,7 @@ winter time, stamps kept, written again or sorted, a sign-in after the change, a
 reading and bolus is there once and that the newest reading is the pump's. `--full` runs it in steps of 10 s, `--old
 FILE` an earlier version beside it, `--from FILE` an update on the way.
 
-| 190 pumps, 2 days each (2026-12-16) | readings lost | answers whose newest was wrong | boluses lost | there twice |
+| 184 pumps, 2 days each (2026-12-16, before the rules for a pump away from the phone) | readings lost | answers whose newest was wrong | boluses lost | there twice |
 |---|---|---|---|---|
 | 0.24.0 | 29,732 | 16,563 | 1,645 | 2 readings, 167 boluses |
 | the first fix (never released) | 3,225 | 2,507 | 178 | 2 readings, 183 boluses |
@@ -578,6 +579,23 @@ FILE` an earlier version beside it, `--from FILE` an update on the way.
 stays within 5 minutes it loses nothing. The 24 are "the one doubt left": signed in 3 hours after the pump was set an hour back, with
 the stamps listed in order.
 
+`wide()` there draws harder days: the pump away from the phone for 20 minutes to 8 hours while the phone uploads on (its
+status's server time moves or stands still: nobody knows which CareLink does), boluses listed up to two hours late, hours
+without a sensor, the phone offline, late statuses.
+
+| 200 random days each (2026-12-16) | newest wrong | boluses lost or more than 5 min off | there twice |
+|---|---|---|---|
+| the pump's clock steady: 0.24.0 | 5,483 | 1,445 | 741 |
+| now | 0 | 19, none lost | 0 |
+| the clock changed once or twice: 0.24.0 | 6,450 | 1,542 | 1,500 |
+| now | 0 | 59 | 4 |
+
+**Where it still errs.** Steady clocks, only when the phone was offline too or a status came minutes late: a first
+sign-in on a status 7 min late puts the day's boluses 7 min off (14 of the 19), a pump away while the phone was offline
+puts one or two off. In 5 of the 200 days with a changed clock one number is worse than 0.24.0's, by one or two boluses
+off or three there twice: the clock changed and a bolus was listed late, or in the first answer after it, 10 min to an
+hour off. Two clocks fit such a stamp, and nothing in the answer tells which.
+
 `days.json` (generate.py writes it from the same pumps) is the short version both apps run in their tests.
 
 **Where the line is.** A dose is never left out, and the newest reading never is: a wrong time or a copy for a while is
@@ -586,8 +604,8 @@ it is taken, or in "the one doubt left". Two readings are one only with one valu
 value within 2.5 min is another reading, until better ones on both sides show there is no gap.
 
 **Not simulated, for want of a real answer**: the order CareLink lists stamps in after a clock change (all three ways
-are), whether it writes them again, what it lists while the pump's clock is being set, a status whose server time isn't
-its own, a value CareLink corrects later, two pumps on one account.
+are), whether it writes them again, what it lists while the pump's clock is being set, which server time CareLink gives
+the status of a pump away (both ways are), a value CareLink corrects later, two pumps on one account.
 
 **The span left out, filled (field report, 2026-12-13 evening).** She installed 0.22.0 fresh, after setting the pump
 back at about 14:30 in Italy: the live answer mixed both clocks, so everything up to 15:29 was left out (as above), and
