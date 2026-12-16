@@ -88,6 +88,8 @@ class FormPartsGoldenTest {
         calendar: Boolean = false,
         sets: Int = 3,
         outlined: Boolean = false,
+        ago: Boolean = false,
+        beyond: Boolean = false,
     ) {
         compose.setContent {
             SukraraTheme(dark = dark, dynamic = false) {
@@ -119,6 +121,8 @@ class FormPartsGoldenTest {
                                 now,
                                 zone = ZoneOffset.UTC,
                                 is24Hour = hour24,
+                                edge = if (beyond) side else 0.dp,
+                                ago = ago,
                                 days = look(PartStyles.days),
                                 time = look(PartStyles.time),
                             )
@@ -154,6 +158,15 @@ class FormPartsGoldenTest {
     @Test fun future() = shot("form-future", Moment.At(LocalDate.of(2026, 12, 16), 15 * 60 + 30), hour24 = false, sets = 1)
 
     @Test fun outlined() = shot("form-outlined", yesterday, outlined = true)
+
+    @Test fun minutesAgo() = shot("form-ago", Moment.Now, ago = true)
+
+    @Test
+    @Config(qualifiers = "es-rES-w360dp-h640dp-xhdpi", fontScale = 1.3f)
+    fun minutesAgoNarrowSpanishLarge() = es { shot("form-ago-es-130", Moment.Ago(20), narrow = true, ago = true, sets = 1) }
+
+    /** In a dialog on a 360 dp phone the calendar takes some of its margin: 44 dp a day. */
+    @Test fun calendarInTheMargin() = shot("form-calendar-margin", yesterday, narrow = true, calendar = true, beyond = true)
 
     @Test fun noSet() = shot("form-no-set", Moment.Now, sets = 0)
 

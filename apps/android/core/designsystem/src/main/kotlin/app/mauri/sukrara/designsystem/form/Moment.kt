@@ -12,11 +12,15 @@ import java.time.ZoneId
 
 /**
  * When something happened, as a form holds it (#315): *now*, which is its own value and not a clock time (saved a minute
- * later it is still now), or a day and a minute of it.
+ * later it is still now), some minutes before now (counted from the saving too), or a day and a minute of it.
  */
 @Immutable
 sealed interface Moment {
     data object Now : Moment
+
+    data class Ago(
+        val minutes: Int,
+    ) : Moment
 
     /** [minute] of the [day] (0–1439) on the phone's clock; [kept] = the entry's own time while nothing was changed. */
     data class At(
@@ -47,19 +51,31 @@ sealed interface Moment {
     }
 }
 
-/** The buttons of a [MomentPicker]: which one a moment is. */
+/** The day buttons of a [MomentPicker]. */
 enum class MomentDay { Now, Today, Yesterday, Other }
 
+/** Which day button a moment is; null = minutes ago, which has its own. */
 fun Moment.dayAt(
     now: Instant,
     zone: ZoneId,
-): MomentDay {
-    if (this !is Moment.At) return MomentDay.Now
+): MomentDay? {
     val today = now.atZone(zone).toLocalDate()
-    return when (day) {
-        today -> MomentDay.Today
-        today.minusDays(1) -> MomentDay.Yesterday
-        else -> MomentDay.Other
+    return when (this) {
+        Moment.Now -> {
+            MomentDay.Now
+        }
+
+        is Moment.Ago -> {
+            null
+        }
+
+        is Moment.At -> {
+            when (day) {
+                today -> MomentDay.Today
+                today.minusDays(1) -> MomentDay.Yesterday
+                else -> MomentDay.Other
+            }
+        }
     }
 }
 
@@ -77,6 +93,10 @@ fun Moment.instant(
             now
         }
 
+        is Moment.Ago -> {
+            now.minusSeconds(minutes * 60L)
+        }
+
         is Moment.At -> {
             val local = LocalDateTime.of(day, LocalTime.of(minute / 60, minute % 60))
             val times = zone.rules.getValidOffsets(local).map { local.toInstant(it) }
@@ -85,13 +105,16 @@ fun Moment.instant(
         }
     }
 
-/** This moment on [day]: its own time of day, or the present one when it was *now*. */
+/** This moment on [day]: its own time of day, *now*'s the present one, *20 min ago*'s what it was then. */
 internal fun Moment.on(
     day: LocalDate,
     now: Instant,
     zone: ZoneId,
-): Moment.At =
-    when (this) {
-        is Moment.At -> on(day)
-        Moment.Now -> now.atZone(zone).let { Moment.At(day, it.hour * 60 + it.minute) }
-    }
+): Moment.At {
+    if (this is Moment.At) return on(day)
+    val present = now.atZone(zone)
+    val then = (instant(now, zone) ?: now).atZone(zone)
+    // ten past midnight, 20 min ago is yesterday's 23:50: today starts at the present time instead
+    val from = if (day == present.toLocalDate() && then.toLocalDate() != day) present else then
+    return Moment.At(day, from.hour * 60 + from.minute)
+}

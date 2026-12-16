@@ -464,6 +464,9 @@
     <string name="ds_moment_yesterday">Yesterday</string>
     <string name="ds_moment_other_day">Other day</string>
     <string name="ds_moment_calendar">Calendar</string>
+    <!-- the row of buttons under Now: what is around the number on the line; a button for TalkBack, %1$s = "20 minutes" -->
+    <string name="ds_moment_min_ago">%1$s min ago</string>
+    <string name="ds_moment_ago_spoken">%1$s ago</string>
     <string name="ds_moment_future">Can\'t be in the future</string>
     <string name="ds_time">Time</string>
     <string name="ds_hour">Hour</string>

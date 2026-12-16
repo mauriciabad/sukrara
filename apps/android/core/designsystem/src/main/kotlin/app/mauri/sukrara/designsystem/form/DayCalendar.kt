@@ -40,8 +40,9 @@ import java.util.Locale
 
 /**
  * M3's calendar in place: no headline, no typing, only days up to [today] (and from [earliest]); a tap picks and is the
- * end of it, the day already chosen included. M3 draws it 360 dp wide: narrower, its days move closer (40 dp, seven in
- * 280) and the month above them says its short name, so its arrows keep their room.
+ * end of it, the day already chosen included. M3 draws it 360 dp wide, its days 48 dp apart: with less it goes into the
+ * form's margin ([edge]; 44 dp apart in a dialog on a 360 dp phone), then the days move closer (never under 40 dp), and
+ * the month above them says its short name where the long one would push its arrows out.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -51,6 +52,7 @@ internal fun DayCalendar(
     earliest: LocalDate?,
     onDay: (LocalDate) -> Unit,
     modifier: Modifier = Modifier,
+    edge: Dp = 0.dp,
 ) {
     val first = earliest ?: today.minusYears(YEARS)
     val days =
@@ -83,18 +85,19 @@ internal fun DayCalendar(
         }
     val title = stringResource(R.string.ds_moment_calendar)
     BoxWithConstraints(modifier.fillMaxWidth().semantics { paneTitle = title }.testTag("moment-calendar")) {
-        val cell = (maxWidth / 7).coerceIn(CELL_MIN, CELL_MAX)
+        // wider than the form only while the days would be too close, and never up to the surface's own edge
+        val room = maxOf(maxWidth, minOf(maxWidth + (edge - KEPT).coerceAtLeast(0.dp) * 2, CELL_MAX * 7))
+        val cell = (room / 7).coerceIn(CELL_MIN, CELL_MAX)
         CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides cell) {
             DatePicker(
                 heard,
-                // M3's own margin goes out of the form's width, so the first day starts where the form does
+                // M3's own margin goes out of it, so its days have the whole room
                 Modifier.layout { m, c ->
-                    val side = MARGIN.roundToPx()
-                    val width = c.maxWidth + 2 * side
+                    val width = (room + MARGIN * 2).roundToPx()
                     val p = m.measure(c.copy(minWidth = width, maxWidth = width))
-                    layout(c.maxWidth, p.height) { p.place(-side, 0) }
+                    layout(c.maxWidth, p.height) { p.place((c.maxWidth - width) / 2, 0) }
                 },
-                dateFormatter = rememberMonthNames(maxWidth - cell * 2),
+                dateFormatter = rememberMonthNames(room - cell * 2),
                 colors = DatePickerDefaults.colors(containerColor = Color.Transparent),
                 title = null,
                 headline = null,
@@ -144,6 +147,9 @@ private fun Long.toDay(): LocalDate = Instant.ofEpochMilli(this).atZone(ZoneOffs
 private const val YEARS = 10L
 private val CELL_MIN = 40.dp
 private val CELL_MAX = 48.dp
+
+/** What stays free of the form's margin. */
+private val KEPT = 8.dp
 
 /** M3's margin either side of the days. */
 private val MARGIN = 12.dp

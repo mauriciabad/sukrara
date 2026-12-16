@@ -31,6 +31,25 @@ class MomentTest {
     }
 
     @Test
+    fun minutesAgoCountFromTheMomentOfSaving() {
+        val ago = Moment.Ago(20)
+        assertEquals(now.minusSeconds(1200), ago.instant(now, zone))
+        assertEquals(now.minusSeconds(1200 - 90), ago.instant(now.plusSeconds(90), zone))
+        assertNull(ago.dayAt(now, zone))
+        // a clock time from there is what it was then: 14:00:30 less 20 min
+        assertEquals(at(today, 13, 40), ago.on(today, now, zone))
+        assertEquals(at(today.minusDays(1), 13, 40), ago.on(today.minusDays(1), now, zone))
+    }
+
+    @Test
+    fun minutesAgoBeforeMidnightNeverMakeTodayLaterThanNow() {
+        val after = Instant.parse("2026-12-16T23:10:00Z") // 00:10 of the 17th: 20 min ago is 23:50
+        val day = today.plusDays(1)
+        assertEquals(at(day, 0, 10), Moment.Ago(20).on(day, after, zone))
+        assertEquals(at(today, 23, 50), Moment.Ago(20).on(today, after, zone))
+    }
+
+    @Test
     fun aDayAndATimeAreThePhonesClock() {
         assertEquals(Instant.parse("2026-12-15T19:14:00Z"), at(today.minusDays(1), 20, 14).instant(now, zone))
         assertEquals(MomentDay.Yesterday, at(today.minusDays(1), 20, 14).dayAt(now, zone))

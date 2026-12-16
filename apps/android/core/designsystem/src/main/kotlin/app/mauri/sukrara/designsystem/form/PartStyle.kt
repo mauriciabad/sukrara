@@ -36,7 +36,7 @@ object PartStyles {
         @Composable @ReadOnlyComposable
         get() =
             MaterialTheme.colorScheme.run {
-                PartStyle(surfaceBright, onSurface, primary, onPrimary, RoundedCornerShape(CornerSize(percent = 50)))
+                PartStyle(surfaceBright, onSurfaceVariant, primary, onPrimary, RoundedCornerShape(CornerSize(percent = 50)))
             }
 
     /** The time's fields ([PartStyle.selected] = the chosen half of a 12-hour day). */
@@ -47,7 +47,7 @@ object PartStyles {
                 PartStyle(surfaceContainerLowest, onSurface, tertiaryContainer, onTertiaryContainer, RoundedCornerShape(16.dp))
             }
 
-    /** The cards of the infusion sets: the chosen one filled and rounder. */
+    /** The cards of the infusion sets: the chosen one filled, rounder and outlined (the light fill alone is hard to see). */
     val cards: PartStyle
         @Composable @ReadOnlyComposable
         get() =
@@ -59,6 +59,7 @@ object PartStyles {
                     onSecondaryContainer,
                     RoundedCornerShape(16.dp),
                     RoundedCornerShape(28.dp),
+                    selectedOutline = BorderStroke(2.dp, primary),
                 )
             }
 }

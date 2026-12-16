@@ -64,15 +64,28 @@ class MomentPickerTest {
     private val today = LocalDate.of(2026, 12, 16)
     private val state = MomentState()
     private var error by mutableStateOf<String?>(null)
+    private var daysShown by mutableStateOf(true)
+    private var done = 0
 
     private fun show(
         hour24: Boolean = true,
         earliest: LocalDate? = null,
         width: Int = 363,
+        ago: Boolean = false,
     ) = compose.setContent {
         SukraraTheme(dark = false, dynamic = false) {
             Column(Modifier.width(width.dp).verticalScroll(rememberScrollState())) {
-                MomentPicker(state, now, zone = zone, is24Hour = hour24, earliest = earliest, error = error)
+                MomentPicker(
+                    state,
+                    now,
+                    is24Hour = hour24,
+                    zone = zone,
+                    earliest = earliest,
+                    error = error,
+                    ago = ago,
+                    daysShown = daysShown,
+                    onDone = { done++ },
+                )
             }
         }
     }
@@ -292,6 +305,76 @@ class MomentPickerTest {
     }
 
     @Test
+    fun minutesAgoAreOfferedOnlyWhereTheFormAsks() {
+        show()
+        compose.onNodeWithTag("moment-ago").assertDoesNotExist()
+    }
+
+    @Test
+    fun minutesAgoAreHeldAsSuchAndAreTheWholeChoice() {
+        show(ago = true)
+        for (m in listOf(5, 10, 15, 20, 30)) compose.onNodeWithContentDescription("$m minutes ago").assertExists()
+        compose.onNodeWithContentDescription("20 minutes ago").performClick()
+        assertEquals(Moment.Ago(20), state.moment)
+        assertEquals(1, done)
+        compose.onNodeWithContentDescription("20 minutes ago").assertIsSelected()
+        assertEquals(now.minusSeconds(1200), state.instant(now, zone))
+        // one choice in all: no day button is it
+        assertEquals(
+            0,
+            compose
+                .onNodeWithTag("moment-days")
+                .fetchSemanticsNode()
+                .children
+                .count { it.config[SemanticsProperties.Selected] },
+        )
+        // Today starts the wheel there
+        tap("Today")
+        assertEquals(Moment.At(today, 13 * 60 + 40), state.moment)
+        compose.onNodeWithTag("moment-ago").assertDoesNotExist()
+        assertEquals(1, done)
+    }
+
+    @Test
+    fun theChosenMinutesAreAlwaysAmongTheOnesThatFit() {
+        assertEquals(listOf(5, 10, 15, 20, 30), agoOffered(null) { it <= 5 })
+        assertEquals(listOf(5, 10, 20, 30), agoOffered(20) { it <= 4 })
+        assertEquals(listOf(5, 20, 30), agoOffered(20) { it <= 3 })
+        assertEquals(listOf(10, 15, 30), agoOffered(10) { it <= 3 })
+    }
+
+    @Test
+    fun nowIsAWholeChoiceEvenWhenItIsChosenAlready() {
+        show(ago = true)
+        tap("Now")
+        assertEquals(1, done)
+        tap("Yesterday")
+        assertEquals(1, done)
+        tap("Now")
+        assertEquals(2, done)
+    }
+
+    @Test
+    fun theFormCanHideTheDaysWhileTheTimeIsTyped() {
+        show()
+        tap("Yesterday")
+        keyboard().performClick()
+        assertTrue(state.typing)
+        daysShown = false
+        compose.waitForIdle()
+        compose.onNodeWithTag("moment-days").assertDoesNotExist()
+        compose.onNodeWithTag("time-typed").assertExists()
+        daysShown = true
+        compose.waitForIdle()
+        // another day keeps the fields, Now folds them and the next time is the wheel
+        tap("Today")
+        compose.onNodeWithTag("time-typed").assertExists()
+        tap("Now")
+        tap("Today")
+        compose.onNodeWithTag("time-wheels").assertExists()
+    }
+
+    @Test
     @Config(qualifiers = "en-rGB-w360dp-h1200dp", fontScale = 2f)
     fun largeTextKeepsEveryButtonWhole() {
         show(width = 280)
@@ -304,17 +387,26 @@ class MomentPickerTest {
         }
     }
 
-    /** The buttons' layout: one line, its shorter date, two lines, as the room goes. */
+    /** The buttons' layout as the room goes: one line, its shorter date, smaller words, two lines. */
     @Test
-    fun theButtonsTakeTheirShorterWordThenTwoLines() {
+    fun theButtonsTakeTheirShorterWordThenShrinkThenTwoLines() {
         val words = listOf(listOf(28.dp), listOf(38.dp), listOf(64.dp), listOf(76.dp, 46.dp))
 
-        fun lines(room: Int) = ButtonLines.of(words, room.dp).map { line -> line.map { it.index to it.word } }
+        fun lines(
+            room: Int,
+            smallest: Float = 1f,
+        ) = ButtonLines.of(words, room.dp, smallest).lines.map { line -> line.map { it.index to it.word } }
         val full = listOf(0 to 0, 1 to 0, 2 to 0, 3 to 0)
         assertEquals(listOf(full), lines(363))
         assertEquals(listOf(full.dropLast(1) + (3 to 1)), lines(270))
         assertEquals(listOf(full.take(2), full.drop(2)), lines(200))
         assertEquals(listOf(full.take(2), listOf(2 to 0, 3 to 1)), lines(150))
+        // large text: on one line while it stays as large as it usually is
+        val large = words.map { w -> w.map { it * 1.86f } }
+        val fit = ButtonLines.of(large, 280.dp, smallest = 1 / 1.86f)
+        assertEquals(1, fit.lines.size)
+        assertTrue("${fit.scale}", fit.scale in 0.54f..0.65f)
+        assertTrue(fit.lines.single().fold(6.dp) { sum, b -> sum + b.width } <= 280.dp)
     }
 
     private fun keyboard() =

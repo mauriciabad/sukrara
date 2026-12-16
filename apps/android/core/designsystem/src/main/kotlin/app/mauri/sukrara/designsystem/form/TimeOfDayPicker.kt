@@ -5,6 +5,7 @@ package app.mauri.sukrara.designsystem.form
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -42,16 +43,14 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -60,6 +59,8 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.lerp
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.mauri.sukrara.core.designsystem.R
@@ -72,8 +73,8 @@ import java.time.format.DateTimeFormatter
 /**
  * A time of day in place (a [MomentPicker]'s, a reminder's): M3's scrolling time picker, and its keyboard button for the
  * two fields that type it. [minute] of the day in, every new one out ([onMinute]); [is24Hour] = the phone's setting
- * (`ClockText.hour24`); [onValid] false = what is being typed is no time. TalkBack changes each field without scrolling:
- * swipe up and down on it, or type it.
+ * (`ClockText.hour24`), [typing] = the fields are shown, [onValid] false = what is being typed is no time. TalkBack
+ * changes each wheel without scrolling: swipe up and down on it, or type it.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -81,11 +82,12 @@ fun TimeOfDayPicker(
     minute: Int,
     onMinute: (Int) -> Unit,
     is24Hour: Boolean,
+    typing: Boolean,
+    onTyping: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     onValid: (Boolean) -> Unit = {},
     style: PartStyle = PartStyles.time,
 ) {
-    var typing by rememberSaveable { mutableStateOf(false) }
     val reduced = LocalReducedMotion.current
     val haptics = rememberHaptics()
     val valid by rememberUpdatedState(onValid)
@@ -105,7 +107,7 @@ fun TimeOfDayPicker(
                 {
                     haptics.tick()
                     valid(true)
-                    typing = !types
+                    onTyping(!types)
                 },
                 if (types) TimePickerDisplayMode.Input else TimePickerDisplayMode.Scroll,
             )
@@ -175,7 +177,7 @@ private fun Wheels(
         if (!hours.isScrollInProgress && option(minute) != hours.selectedOption) hours.scrollToOption(option(minute))
         if (!minutes.isScrollInProgress && minute % 60 != minutes.selectedOption) minutes.scrollToOption(minute % 60)
     }
-    val colors = ScrollFieldDefaults.colors(containerColor = Color.Transparent, selectedContentColor = style.content)
+    val colors = ScrollFieldDefaults.colors(containerColor = Color.Transparent)
     Row(Modifier.fillMaxWidth().testTag("time-wheels"), verticalAlignment = Alignment.CenterVertically) {
         val field = Modifier.weight(1f).height(WHEEL).field(style)
         ScrollField(
@@ -184,7 +186,7 @@ private fun Wheels(
             field,
             colors = colors,
             fieldAccessibilityDescription = { (if (is24Hour) it else it + 1).toString() },
-        ) { i, on, enabled -> ScrollFieldDefaults.Item(if (is24Hour) i else i + 1, on, enabled, colors) }
+        ) { i, on, _ -> Digits(if (is24Hour) i else i + 1, on, style) }
         Text(
             ":",
             Modifier.width(24.dp).clearAndSetSemantics { },
@@ -198,7 +200,7 @@ private fun Wheels(
             field,
             colors = colors,
             fieldAccessibilityDescription = { it.toString() },
-        ) { i, on, enabled -> ScrollFieldDefaults.Item(i, on, enabled, colors) }
+        ) { i, on, _ -> Digits(i, on, style) }
         Column(Modifier.padding(start = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             if (!is24Hour) {
                 HalfOfDay(minute >= NOON, style) { pm ->
@@ -209,6 +211,28 @@ private fun Wheels(
             toggle()
         }
     }
+}
+
+/**
+ * A wheel's value, as `ScrollFieldDefaults.Item` draws it: the chosen one larger and bolder. Its own weight, not the
+ * theme's: the app's theme has no emphasized display style, so there M3's would look like the others.
+ */
+@Composable
+private fun Digits(
+    value: Int,
+    chosen: Boolean,
+    style: PartStyle,
+) {
+    val at by animateFloatAsState(if (chosen) 1f else 0f, Motion.fastEffects(LocalReducedMotion.current), label = "digits")
+    val locale = LocalConfiguration.current.locales[0]
+    val type = MaterialTheme.typography
+    Text(
+        "%02d".format(locale, value),
+        style = lerp(type.displayMedium, type.displayLarge.copy(fontWeight = FontWeight.Medium), at),
+        color = lerp(MaterialTheme.colorScheme.outline, style.content, at),
+        maxLines = 1,
+        softWrap = false,
+    )
 }
 
 /** AM over PM, as the phone's language writes them; the chosen one filled. */

@@ -35,6 +35,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.mauri.sukrara.core.designsystem.R
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
@@ -46,17 +47,19 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 /**
- * A [MomentPicker]'s state, the form's to hold (in a view model, or [rememberMomentState]): the [moment], and whether the
- * calendar is open ([calendar]: it needs the room of what follows the picker in a small form, so hide that meanwhile).
- * [instant] is what to save; null = it can't be saved.
+ * A [MomentPicker]'s state, the form's to hold (in a view model, or [rememberMomentState]): the [moment], whether the
+ * calendar is open ([calendar]) and whether the time is being typed ([typing]): the two that need the room of what else
+ * is in a small form, so hide that meanwhile. [instant] is what to save; null = it can't be saved.
  */
 @Stable
 class MomentState(
     moment: Moment = Moment.Now,
     calendar: Boolean = false,
+    typing: Boolean = false,
 ) {
     var moment: Moment by mutableStateOf(moment)
     var calendar: Boolean by mutableStateOf(calendar)
+    var typing: Boolean by mutableStateOf(typing)
 
     /** False while what is being typed is no time ("29"). */
     internal var timeOk by mutableStateOf(true)
@@ -72,12 +75,27 @@ class MomentState(
             listSaver(
                 save = { s ->
                     val at = s.moment as? Moment.At
-                    listOf(s.calendar, at?.day?.toEpochDay(), at?.minute, at?.kept?.toString())
+                    val ago = s.moment as? Moment.Ago
+                    listOf(s.calendar, s.typing, at?.day?.toEpochDay(), at?.minute ?: ago?.minutes, at?.kept?.toString())
                 },
                 restore = {
-                    val day = it[1] as Long?
-                    val at = day?.let { d -> Moment.At(LocalDate.ofEpochDay(d), it[2] as Int, (it[3] as String?)?.let(Instant::parse)) }
-                    MomentState(at ?: Moment.Now, it[0] as Boolean)
+                    val day = it[2] as Long?
+                    val minutes = it[3] as Int?
+                    val moment =
+                        when {
+                            day != null && minutes != null -> {
+                                Moment.At(LocalDate.ofEpochDay(day), minutes, (it[4] as String?)?.let(Instant::parse))
+                            }
+
+                            minutes != null -> {
+                                Moment.Ago(minutes)
+                            }
+
+                            else -> {
+                                Moment.Now
+                            }
+                        }
+                    MomentState(moment, it[0] as Boolean, it[1] as Boolean)
                 },
             )
     }
@@ -97,7 +115,12 @@ fun rememberMomentState(
  *
  * A part of a form: no surface, title or buttons of its own, at least 280 dp wide, in a sheet or a floating dialog (the
  * form scrolls it: the calendar is 390 dp tall). [now] moves with the clock, [is24Hour] = the phone's setting
- * (`ClockText.hour24`), [earliest] = the first day that can be picked (null = any); [days] and [time] are its look.
+ * (`ClockText.hour24`), [earliest] = the first day that can be picked (null = any). [edge] = the form's margin, which the
+ * calendar may use on a small phone, so its days stay 44 dp apart.
+ *
+ * For a form that unfolds it under a *Now* button of its own: [ago] offers a row of minutes ago under *Now*, [onDone] is
+ * called when a choice is complete (*Now*, minutes ago: nothing more to set, so it can fold), and [daysShown] off leaves
+ * the time alone (while it is typed, over the keyboard of a small phone). [days] and [time] are its look.
  */
 @Composable
 fun MomentPicker(
@@ -108,6 +131,10 @@ fun MomentPicker(
     zone: ZoneId = ZoneId.systemDefault(),
     earliest: LocalDate? = null,
     error: String? = null,
+    edge: Dp = 0.dp,
+    ago: Boolean = false,
+    daysShown: Boolean = true,
+    onDone: () -> Unit = {},
     days: PartStyle = PartStyles.days,
     time: PartStyle = PartStyles.time,
 ) {
@@ -128,23 +155,32 @@ fun MomentPicker(
             MomentDay.Yesterday -> state.moment = state.moment.on(yesterday, now, zone)
             MomentDay.Other -> Unit
         }
+        // the next time unfolds as the wheel, without a keyboard nobody asked for
+        if (day == MomentDay.Now || day == MomentDay.Other) state.typing = false
         // the calendar's own button closes it again
         state.calendar = day == MomentDay.Other && !state.calendar
         if (before != state.moment to state.calendar) haptics.tick()
+        if (day == MomentDay.Now) onDone()
     }
 
     Column(modifier.fillMaxWidth()) {
-        ChoiceButtons(
-            dayChoices(date?.let { DayWords.of(it, locale, alone = true) }, yesterday = earliest == null || !yesterday.isBefore(earliest)),
-            chosen = if (state.calendar) MomentDay.Other.ordinal else chosen.ordinal,
-            onPick = { pick(MomentDay.entries[it]) },
-            modifier = Modifier.testTag("moment-days"),
-            style = days,
-        )
+        Reveal(daysShown) {
+            ChoiceButtons(
+                dayChoices(
+                    date?.let { DayWords.of(it, locale, alone = true) },
+                    yesterday = earliest == null || !yesterday.isBefore(earliest),
+                ),
+                chosen = if (state.calendar) MomentDay.Other.ordinal else chosen?.ordinal ?: -1,
+                onPick = { pick(MomentDay.entries[it]) },
+                modifier = Modifier.testTag("moment-days"),
+                style = days,
+            )
+        }
         val shown =
             when {
                 state.calendar -> Unfolded.Calendar
                 moment is Moment.At -> Unfolded.Time
+                ago -> Unfolded.Ago
                 else -> Unfolded.Nothing
             }
         AnimatedContent(
@@ -161,13 +197,28 @@ fun MomentPicker(
                     Spacer(Modifier.fillMaxWidth())
                 }
 
+                Unfolded.Ago -> {
+                    AgoButtons(
+                        (moment as? Moment.Ago)?.minutes,
+                        onPick = {
+                            haptics.tick()
+                            state.moment = Moment.Ago(it)
+                            onDone()
+                        },
+                        modifier = Modifier.padding(top = GAP),
+                        style = days,
+                    )
+                }
+
                 Unfolded.Time -> {
                     Column {
                         TimeOfDayPicker(
                             minute = (moment as? Moment.At)?.minute ?: now.atZone(zone).let { it.hour * 60 + it.minute },
                             onMinute = { m -> (state.moment as? Moment.At)?.let { state.moment = it.at(m) } },
-                            modifier = Modifier.padding(top = GAP),
                             is24Hour = is24Hour,
+                            typing = state.typing,
+                            onTyping = { state.typing = it },
+                            modifier = Modifier.padding(top = if (daysShown) GAP else 0.dp),
                             onValid = { state.timeOk = it },
                             style = time,
                         )
@@ -189,6 +240,7 @@ fun MomentPicker(
                             state.calendar = false
                         },
                         modifier = Modifier.padding(top = GAP),
+                        edge = edge,
                     )
                 }
             }
@@ -196,9 +248,9 @@ fun MomentPicker(
     }
 }
 
-private enum class Unfolded { Nothing, Time, Calendar }
+private enum class Unfolded { Nothing, Ago, Time, Calendar }
 
-private val GAP = 12.dp
+private val GAP = 8.dp
 
 /** Why the form can't be saved, under the input it is about (null = nothing); TalkBack says it when it comes. */
 @Composable
