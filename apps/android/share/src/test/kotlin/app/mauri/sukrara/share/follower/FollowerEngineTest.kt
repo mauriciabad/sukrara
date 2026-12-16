@@ -16,11 +16,13 @@ import app.mauri.sukrara.core.model.storage.SecureStore
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.core.model.storage.TreatmentDelivery
 import app.mauri.sukrara.core.model.storage.TreatmentRecord
+import app.mauri.sukrara.core.model.wake.Wakes
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemoryReadingsRepository
 import app.mauri.sukrara.core.testing.InMemorySecureStore
 import app.mauri.sukrara.core.testing.InMemoryStateStore
 import app.mauri.sukrara.core.testing.InMemoryTreatmentsRepository
+import app.mauri.sukrara.core.testing.SleepingPhone
 import app.mauri.sukrara.protocol.SignedEvent
 import app.mauri.sukrara.protocol.Wire
 import app.mauri.sukrara.protocol.event.Profile
@@ -96,6 +98,7 @@ class FollowerEngineTest {
         timeoutMs: Long = 25_000,
         secureStore: SecureStore = secure,
         leaves: LeaveSender? = null,
+        wakes: Wakes = Wakes.none { clock.now().toEpochMilli() },
     ) = FollowerEngine(
         crypto,
         FollowerStore(secureStore, crypto),
@@ -110,6 +113,7 @@ class FollowerEngineTest {
         settingsCache = settingsCache,
         network = network,
         leaves = leaves,
+        wakes = wakes,
     )
 
     private val network = FakeNetworkWatch()
@@ -289,6 +293,50 @@ class FollowerEngineTest {
             assertEquals(SourceId.Relay, received.flatten().single().source)
             assertEquals(SourceStatus.Live(Instant.ofEpochSecond(NOW - 30)), e.status.value)
             assertEquals(Instant.ofEpochSecond(NOW - 30), links.last()?.lastHeardAt)
+        }
+
+    /**
+     * The phone asleep: while the wearer's readings come nothing else wakes it; once they stop, the link is looked at, twice
+     * more 5 minutes apart, then as rarely as the health check; the next reading starts it over.
+     */
+    @Test fun aLinkThatGoesQuietInTheSleepIsLookedAt() =
+        runTest {
+            val phone = SleepingPhone(this, clock)
+            val e = engine(wakes = phone.wakes)
+            var (wearer, published) = approve(joined(e))
+            deliverAll(published)
+            runCurrent()
+            val publisher = PublishReadings(ctx)
+
+            suspend fun reading() {
+                val at = clock.now().epochSecond
+                val r = Reading(Instant.ofEpochSecond(at - 5), 123, 0.5, SourceId.Libre3)
+                deliverAll(publisher.onReadings(wearer, listOf(r), at).filter { it.kind == Wire.KIND_LIVE })
+                runCurrent()
+            }
+            repeat(30) {
+                reading()
+                phone.sleep(60)
+            }
+            assertEquals("a minute's readings wake the phone by themselves", emptyList<Long>(), phone.rings)
+            assertEquals(0, relay.checks)
+
+            val quiet = phone.nowS
+            phone.sleep(2 * 3600)
+            assertEquals(listOf(115L, 415L, 715L), phone.rings.take(3).map { it - quiet })
+            assertTrue(
+                "${phone.rings}",
+                phone.rings
+                    .drop(2)
+                    .zipWithNext { a, b -> b - a }
+                    .all { it in 900..910 },
+            )
+            assertEquals(phone.rings.size, relay.checks)
+
+            val before = relay.checks
+            reading()
+            phone.sleep(430)
+            assertEquals(before + 1, relay.checks)
         }
 
     /** #55: the wearer's new sensor reaches the follower while it warms up, before any reading (and its end after). */

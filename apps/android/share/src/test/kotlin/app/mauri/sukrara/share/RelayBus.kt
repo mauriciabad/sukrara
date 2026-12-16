@@ -61,6 +61,8 @@ class RelayBus {
 
         override fun reconnectNow() = Unit
 
+        override fun check(id: String) = Unit
+
         override suspend fun fetch(filters: List<RelayFilter>, timeoutMs: Long): FetchResult =
             FetchResult(stored.filter { e -> filters.any { it.matches(e) } }, 1)
 

@@ -100,6 +100,12 @@ interface RelayTransport {
     fun reconnectNow()
 
     /**
+     * The other side went quiet: a relay that isn't connected is tried now, and one that is gets subscription [id] again; one
+     * that answers nothing at all is gone and gets a new connection (which sends every subscription, and what was missed).
+     */
+    fun check(id: String)
+
+    /**
      * One-shot query: the events every connected relay stores for [filters], collected until each relay sent EOSE or
      * [timeoutMs] passed. [FetchResult.answered] = how many relays sent EOSE.
      */

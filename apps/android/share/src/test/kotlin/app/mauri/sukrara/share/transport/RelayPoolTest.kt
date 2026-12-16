@@ -173,6 +173,92 @@ class RelayPoolTest {
             p.close()
         }
 
+    private fun event(at: Long) = crypto.sign(identity, UnsignedEvent(Wire.KIND_LIVE, "x$at", emptyList(), at))
+
+    /** The wearer's phone asleep: the CPU runs a moment at each reading, so the backoff's delay never ends by itself. */
+    @Test fun aReadingTriesARelayAgainWhoseWaitIsOverByTheClock() =
+        runTest {
+            var now = 1_000L
+            val p = pool(now = { now })
+            p.start()
+            runCurrent()
+            sockets[0].onEvent(SocketEvent.Closed("offline"))
+            runCurrent()
+            now += 1
+            p.publish(event(now))
+            runCurrent()
+            assertEquals("the 2 s aren't over", 1, sockets.size)
+            now += 60
+            p.publish(event(now))
+            runCurrent()
+            assertEquals(2, sockets.size)
+            assertTrue("what waited goes out with it", sockets[1].sent.any { it.contains("x$now") })
+            p.close()
+        }
+
+    /** A socket that died with nothing said: OkHttp's pings count the CPU's time, the next reading finds it. */
+    @Test fun aRelayThatLeavesAReadingUnansweredIsConnectedAgain() =
+        runTest {
+            var now = 1_000L
+            val p = pool(now = { now })
+            p.start()
+            p.publish(event(now))
+            runCurrent()
+            sockets[0].onEvent(SocketEvent.Message("[\"OK\",\"${event(now).id}\",true,\"\"]"))
+            runCurrent()
+            now += 60
+            p.publish(event(now))
+            runCurrent()
+            assertEquals(1, sockets.size)
+            now += 60
+            p.publish(event(now))
+            runCurrent()
+            assertEquals(2, sockets.size)
+            assertTrue(sockets[0].cancelled)
+            assertTrue("the newest reading goes on the new one", sockets[1].sent.any { it.contains("x$now") })
+            p.close()
+        }
+
+    @Test fun aRelayThatNeverAnswersWritesIsLeftAlone() =
+        runTest {
+            var now = 1_000L
+            val p = pool(now = { now })
+            p.start()
+            runCurrent()
+            sockets[0].onEvent(SocketEvent.Message("[\"NOTICE\",\"hello\"]"))
+            runCurrent()
+            repeat(5) {
+                now += 60
+                p.publish(event(now))
+                runCurrent()
+            }
+            assertEquals(1, sockets.size)
+            p.close()
+        }
+
+    @Test fun checkAsksAgainAndReplacesTheRelayThatSaysNothing() =
+        runTest {
+            val p = pool(listOf("wss://a.example", "wss://b.example", "wss://c.example"))
+            p.start()
+            p.subscribe("live", listOf(RelayFilter(kinds = listOf(Wire.KIND_LIVE))))
+            runCurrent()
+            sockets.take(2).forEach { it.onEvent(SocketEvent.Message("[\"EOSE\",\"live\"]")) }
+            sockets[2].onEvent(SocketEvent.Closed("offline"))
+            runCurrent()
+            p.check("live")
+            runCurrent()
+            assertEquals("the one waiting is tried now", 4, sockets.size)
+            assertEquals(2, sockets[0].sent.count { it.startsWith("[\"REQ\",\"live\"") })
+            sockets[0].onEvent(SocketEvent.Message("[\"EOSE\",\"live\"]"))
+            runCurrent()
+            advanceTimeBy(RelayPool.CHECK_MS + 1)
+            runCurrent()
+            assertFalse(sockets[0].cancelled)
+            assertTrue(sockets[1].cancelled)
+            assertEquals(5, sockets.size)
+            p.close()
+        }
+
     @Test fun authRequiredAnswersTheChallengeOnceAndResends() =
         runTest {
             val p = pool()

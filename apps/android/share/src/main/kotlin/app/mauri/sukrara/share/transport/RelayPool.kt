@@ -80,6 +80,9 @@ class RelayPool(
     private class Connection(val job: Job) {
         var socket: RelaySocket? = null
         var open = false
+
+        /** Said something since [check] asked. */
+        var heard = false
         var challenge: String? = null
         var authEventId: String? = null
         var authPending = false
@@ -87,6 +90,16 @@ class RelayPool(
         /** Token bucket of EVENT messages: [EVENT_BURST] at most, refilled by [EVENTS_PER_SECOND]. */
         var budget = EVENT_BURST.toDouble()
         var budgetAt = 0L
+
+        /** When its socket was made (epoch s). */
+        var madeAt = 0L
+
+        /** Ends the wait for the next try ([run]) when its time passed. */
+        val due = Channel<Unit>(Channel.CONFLATED)
+
+        /** When the oldest event the relay hasn't answered since went out (epoch s, 0 = none), and whether it ever answers. */
+        var askedAt = 0L
+        var answers = false
     }
 
     private val connections = mutableMapOf<String, Connection>()
@@ -121,15 +134,50 @@ class RelayPool(
     }
 
     override fun reconnectNow() {
+        scope.launch { connections.filterValues { !it.open }.keys.forEach(::again) }
+    }
+
+    override fun check(id: String) {
         scope.launch {
-            connections.filterValues { !it.open }.keys.forEach { url ->
-                connections.remove(url)?.let {
-                    it.job.cancel()
-                    it.socket?.cancel()
-                }
-                launchRelay(url)
+            val open = connections.filterValues { it.open }
+            connections.filterValues { !it.open }.keys.forEach(::again)
+            open.values.forEach { c ->
+                c.heard = false
+                subscriptions[id]?.let { c.socket?.send(req(id, it)) }
             }
+            delay(CHECK_MS)
+            open.forEach { (url, c) -> if (!c.heard && connections[url] === c) again(url) }
         }
+    }
+
+    /** A new connection to [url] in place of the one it has. */
+    private fun again(url: String) {
+        connections.remove(url)?.let {
+            it.job.cancel()
+            it.socket?.cancel()
+        }
+        launchRelay(url)
+    }
+
+    /**
+     * A publish is the one thing that surely runs on the wearer's sleeping phone, with each reading: OkHttp's pings and the
+     * backoff's delay count the CPU's uptime, so a dead socket was found, and a relay tried again, hours late. A relay whose
+     * wait is over is tried now; one that answered before but not what went out [UNANSWERED_S] ago, or whose connection hangs
+     * as long, is connected again.
+     */
+    private fun revive() {
+        val now = nowSeconds()
+        val gone =
+            connections.filterValues {
+                if (it.open) {
+                    it.answers && it.askedAt > 0 && now - it.askedAt >= UNANSWERED_S
+                } else {
+                    it.socket != null &&
+                        now - it.madeAt >= UNANSWERED_S
+                }
+            }
+        gone.keys.forEach(::again)
+        connections.values.forEach { if (!it.open) it.due.trySend(Unit) }
     }
 
     override fun subscribe(id: String, filters: List<RelayFilter>) {
@@ -157,6 +205,8 @@ class RelayPool(
             val key = outboxKey(event)
             outbox.remove(key)
             outbox[key] = event to now
+            revive()
+            connections.values.forEach { if (it.open && it.askedAt == 0L) it.askedAt = now }
             broadcast(eventMessage(event))
         }
     }
@@ -233,6 +283,7 @@ class RelayPool(
                     }
                 }
             connection.socket = socket
+            connection.madeAt = nowSeconds()
             connection.open = false
             connection.challenge = null
             connection.authEventId = null
@@ -250,6 +301,8 @@ class RelayPool(
                             reason = TOO_BIG
                             break
                         }
+                        connection.heard = true
+                        connection.askedAt = 0
                         if (!connection.open) {
                             connection.open = true
                             openedAt = nowSeconds()
@@ -279,7 +332,12 @@ class RelayPool(
             connection.socket = null
             connection.open = false
             setStatus(url, RelayStatus(connected = false, lastError = why, retryAttempt = attempt + 1))
-            delay(backoff.delayMs(attempt, jitter()))
+            val wait = backoff.delayMs(attempt, jitter())
+            val since = nowSeconds()
+            // by the clock too: the delay alone stops while the phone sleeps ([revive])
+            withTimeoutOrNull(wait) {
+                do connection.due.receive() while (nowSeconds() - since in 0 until (wait + 999) / 1000)
+            }
             attempt++
         }
     }
@@ -322,6 +380,7 @@ class RelayPool(
 
             "OK" -> {
                 val ok = RelayOk.of(msg) ?: return true
+                connection.answers = true
                 if (ok.eventId == connection.authEventId) {
                     if (ok.accepted) resend(socket)
                     return true
@@ -414,5 +473,11 @@ class RelayPool(
 
         /** … and per second after that. */
         const val EVENTS_PER_SECOND = 20
+
+        /** How long [check] waits for a connected relay to say anything. */
+        const val CHECK_MS = 4_000L
+
+        /** A relay that leaves an event unanswered this long is gone (the readings come every minute or five). */
+        const val UNANSWERED_S = 45L
     }
 }

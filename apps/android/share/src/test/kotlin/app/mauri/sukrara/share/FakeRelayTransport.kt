@@ -56,6 +56,13 @@ class FakeRelayTransport(var answering: Int = 1) : RelayTransport {
         reconnects++
     }
 
+    /** How often the engine asked whether the relays are still there. */
+    var checks = 0
+
+    override fun check(id: String) {
+        checks++
+    }
+
     override suspend fun fetch(filters: List<RelayFilter>, timeoutMs: Long): FetchResult =
         if (answering == 0) FetchResult(emptyList(), 0) else FetchResult(stored.filter { e -> filters.any { it.matches(e) } }, answering)
 

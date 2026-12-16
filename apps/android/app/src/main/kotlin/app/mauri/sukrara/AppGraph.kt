@@ -1407,6 +1407,7 @@ class AppGraph(
             // the wearer's pump card (docs/54 P1): their pump is one source of this phone's hub while followed
             pumpHub = PumpAttach(monitor.pumpHub::attach),
             forgetPump = monitor.pumpHubImpl::forget,
+            wakes = wakes,
         )
     }
 

@@ -18,6 +18,8 @@ import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.core.model.storage.TreatmentDelivery
 import app.mauri.sukrara.core.model.storage.TreatmentRecord
 import app.mauri.sukrara.core.model.storage.TreatmentsRepository
+import app.mauri.sukrara.core.model.wake.SleepPoll
+import app.mauri.sukrara.core.model.wake.Wakes
 import app.mauri.sukrara.protocol.KeyPair
 import app.mauri.sukrara.protocol.NostrCrypto
 import app.mauri.sukrara.protocol.SignedEvent
@@ -213,6 +215,8 @@ class FollowerEngine(
     pumpHub: PumpAttach = PumpAttach.None,
     /** Empties this phone's pump stores (a new wearer, or *Stop following* without keeping the history). */
     private val forgetPump: suspend () -> Unit = {},
+    /** Wakes a sleeping phone when the wearer's readings stop coming ([checkLink]). */
+    wakes: Wakes = Wakes.none { clock.now().toEpochMilli() },
 ) : ReadingSource {
     private val pump = FollowerPump(pumpHub)
     private val serial = dispatcher.limitedParallelism(1)
@@ -761,6 +765,8 @@ class FollowerEngine(
         networkWatch = network.watch(::reconnectNow)
         startNearby(out, r)
         pump.start(out, r.pump)
+        checks.value = 0
+        if (r.stream.status == FollowStatus.Active) watchLink(MAX_GAP_S + OVERDUE_S)
         if (!expireIfUnanswered() && (r.stream.status == FollowStatus.New || r.stream.status == FollowStatus.Requested)) {
             sendRequest()
             watchExpiry(out, r.inviteExpiry)
@@ -832,6 +838,31 @@ class FollowerEngine(
         }
     }
 
+    private val late = wakes.slot(::checkLink)
+
+    /** The checks in a row that brought nothing. */
+    private val checks = MutableStateFlow(0)
+
+    /**
+     * The wearer's readings wake a sleeping phone by themselves (the relay sends them). A connection that died in the sleep
+     * brings none and nothing says so: OkHttp's pings and the backoff stop with the CPU. So when the next reading is overdue
+     * ([OVERDUE_S] after it was due) the phone is woken once to ask the relays again, then [CHECK_AGAIN_S] later, then no more
+     * often than monitoring's own health check. While readings come it costs no wake-up at all.
+     */
+    private fun watchLink(inS: Long) = late.plan(inS * 1000)
+
+    private suspend fun checkLink() {
+        val t = transport ?: return
+        if ((_state.value as? FollowState.Following)?.status != FollowStatus.Active) return
+        checks.value += 1
+        val n = checks.value
+        watchLink(if (n < 3) CHECK_AGAIN_S else SleepPoll.RARE_S)
+        t.check(LIVE)
+        nearby?.refresh()
+        // the phone stays awake while the relays answer
+        withTimeoutOrNull(CHECK_WAIT_MS) { checks.first { it == 0 } }
+    }
+
     /** One message that fails (a store write) is dropped; it never ends the source (and the service with it). */
     private suspend fun safely(block: suspend () -> Unit) {
         try {
@@ -848,6 +879,7 @@ class FollowerEngine(
         jobs = emptyList()
         networkWatch?.close()
         networkWatch = null
+        late.cancel()
         transport?.stop()
         transport = null
         nearby?.stop()
@@ -1108,6 +1140,12 @@ class FollowerEngine(
         val batch = wire.sortedBy { it.t }.map { Reading(Instant.ofEpochSecond(it.t), it.sgv, it.rate, source) }
         sink?.send(batch)
         val newest = batch.last().t
+        val known = r.lastHeardAt ?: 0
+        if (newest.epochSecond > known) {
+            checks.value = 0
+            val gap = (newest.epochSecond - known).coerceIn(MIN_GAP_S, MAX_GAP_S)
+            watchLink((newest.epochSecond + gap + OVERDUE_S - now()).coerceIn(OVERDUE_S, MAX_GAP_S + OVERDUE_S))
+        }
         if (_status.value !is SourceStatus.Live || (_status.value as SourceStatus.Live).lastReadingAt < newest) {
             _status.value = SourceStatus.Live(newest)
         }
@@ -1396,6 +1434,13 @@ class FollowerEngine(
         /** A writer's entry no relay or wearer's phone took this long after a send is *Not sent* (PROTOCOL-v2 Writers). */
         const val UNSENT_MS = 120_000L
         private const val HISTORY_INTERVAL = 30 * 60L
+
+        /** The wearer's readings come every minute to five; the next is overdue this long after it was due ([watchLink]). */
+        private const val MIN_GAP_S = 60L
+        private const val MAX_GAP_S = 300L
+        const val OVERDUE_S = 120L
+        const val CHECK_AGAIN_S = 300L
+        private const val CHECK_WAIT_MS = 6_000L
         private const val PERSIST_EVERY = 300L
         private const val RETRY_FIRST_MS = 5_000L
         private const val RETRY_MAX_MS = 300_000L

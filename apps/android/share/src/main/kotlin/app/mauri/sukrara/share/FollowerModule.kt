@@ -11,6 +11,7 @@ import app.mauri.sukrara.core.model.storage.ReadingsRepository
 import app.mauri.sukrara.core.model.storage.SecureStore
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.core.model.storage.TreatmentsRepository
+import app.mauri.sukrara.core.model.wake.Wakes
 import app.mauri.sukrara.protocol.event.Profile
 import app.mauri.sukrara.protocol.follow.LeaveOutbox
 import app.mauri.sukrara.share.ble.AndroidNearbyCentral
@@ -59,6 +60,8 @@ class FollowerModule(
     /** This phone's pump hub: the wearer's pump attaches while followed ([PumpAttach]), [forgetPump] empties its stores. */
     private val pumpHub: PumpAttach = PumpAttach.None,
     private val forgetPump: suspend () -> Unit = {},
+    /** THE wake-ups: a link that went quiet in the phone's sleep is looked at. */
+    private val wakes: Wakes,
 ) {
     private val crypto by lazy { SdkNostrCrypto() }
 
@@ -100,6 +103,7 @@ class FollowerModule(
             leaves = leaves,
             pumpHub = pumpHub,
             forgetPump = forgetPump,
+            wakes = wakes,
         )
     }
 }

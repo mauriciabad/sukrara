@@ -4022,7 +4022,8 @@ tests `GlucoseHubTest`, `MonitorServiceLogicTest`).
   within 10 mg/dL of the low alert's limit or falling to it; after a failure 1, 2, then 5 min later; every 15 min once
   nothing new came for an hour. Never sooner than awake, and a 429's wait always stands. The screen coming on asks what
   is due at once. The alarm stands in for the health check's. A MiniMed glucose that waits for its post's double is
-  decided within 7 s. Exact alarms refused (Android doesn't let
+  decided within 7 s. A follower's phone checks the connection 2 min after a reading was due, 5 and 10 min later, then
+  every 15 min, only while none comes; the wearer's phone tries a lost relay again with each reading. Exact alarms refused (Android doesn't let
   the person do it: `USE_EXACT_ALARM`): inexact ones, about 9 min apart, and the alert checklist says *Alarms and
   reminders*.
 - **Nothing set up to read** (`MonitorStarter`, `Readiness.Nothing`: your sensor with no pairing, i.e. forgotten or
