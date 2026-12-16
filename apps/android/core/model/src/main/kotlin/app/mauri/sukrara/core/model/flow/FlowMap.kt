@@ -248,9 +248,16 @@ private class Drawing(
     private val sensor get() = person(FlowWord.YourSensor, FlowWord.NamedSensor, FlowWord.TheSensor)
 
     /** This phone's own pump app while the glucose is someone else's: the pump is yours. */
-    private val mine =
-        !s.pumpSaid && s.whose == FlowWhose.Theirs && (s.pump == FlowPump.Omnipod5 || s.pump == FlowPump.Aaps || s.pump == FlowPump.Medtrum)
-    private val pump get() = if (mine) FlowName(FlowWord.YourPump) else person(FlowWord.YourPump, FlowWord.NamedPump, FlowWord.ThePump)
+    private val mine = !s.pumpSaid && s.whose == FlowWhose.Theirs && (s.pump == FlowPump.Omnipod5 || s.pump == FlowPump.Aaps)
+
+    /** An EasyView account's beside someone else's glucose, and nobody said whose: neither yours nor theirs. */
+    private val nobodys = !s.pumpSaid && s.whose == FlowWhose.Theirs && s.pump == FlowPump.Medtrum
+    private val pump get() =
+        when {
+            mine -> FlowName(FlowWord.YourPump)
+            nobodys -> FlowName(FlowWord.ThePump)
+            else -> person(FlowWord.YourPump, FlowWord.NamedPump, FlowWord.ThePump)
+        }
 
     private fun say(
         what: FlowSay,

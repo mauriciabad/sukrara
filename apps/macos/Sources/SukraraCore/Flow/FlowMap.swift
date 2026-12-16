@@ -160,10 +160,13 @@ private struct Drawing {
     private var sensor: FlowName { person(.yourSensor, .namedSensor, .theSensor) }
 
     /// This phone's own pump app while the glucose is someone else's: the pump is yours.
-    private var mine: Bool {
-        !s.pumpSaid && s.whose == .theirs && (s.pump == .omnipod5 || s.pump == .aaps || s.pump == .medtrum)
+    private var mine: Bool { !s.pumpSaid && s.whose == .theirs && (s.pump == .omnipod5 || s.pump == .aaps) }
+    /// An EasyView account's beside someone else's glucose, and nobody said whose: neither yours nor theirs.
+    private var nobodys: Bool { !s.pumpSaid && s.whose == .theirs && s.pump == .medtrum }
+    private var pump: FlowName {
+        if mine { return FlowName(.yourPump) }
+        return nobodys ? FlowName(.thePump) : person(.yourPump, .namedPump, .thePump)
     }
-    private var pump: FlowName { mine ? FlowName(.yourPump) : person(.yourPump, .namedPump, .thePump) }
 
     private mutating func say(_ what: FlowSay, _ args: FlowName...) { says.append(FlowSaid(say: what, args: args)) }
 
