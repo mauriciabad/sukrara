@@ -31,6 +31,7 @@ import app.mauri.sukrara.monitor.notify.LiveNotificationContent
 import app.mauri.sukrara.monitor.notify.NotificationIds
 import app.mauri.sukrara.monitor.notify.NotificationPrefs
 import app.mauri.sukrara.monitor.systemui.LockHide
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -83,6 +84,8 @@ class OneNotificationTest {
 
     // the monitoring service runs (it owns the glucose notification)
     private val live = LiveNotification(ctx, { state() }, serviceRunning = { true })
+
+    @After fun close() = live.close()
 
     /** The presenter's clock (elapsed ms): moved by hand to leave a ring window. */
     private var elapsed = 1_000_000L

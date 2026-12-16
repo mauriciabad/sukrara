@@ -72,6 +72,7 @@ class RefusingStorageTest {
     fun tearDown() {
         running.cancel()
         host.graph.scope.cancel()
+        host.graph.monitor.notification.close()
         Survived.note = { _, _ -> }
         Thread.setDefaultUncaughtExceptionHandler(previous)
     }

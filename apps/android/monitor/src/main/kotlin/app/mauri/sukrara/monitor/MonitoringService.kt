@@ -27,6 +27,7 @@ import app.mauri.sukrara.graph.stats.toPoint
 import app.mauri.sukrara.monitor.notify.CardFrame
 import app.mauri.sukrara.monitor.notify.Channels
 import app.mauri.sukrara.monitor.notify.LiveNotificationContent
+import app.mauri.sukrara.monitor.notify.NotificationGroups
 import app.mauri.sukrara.monitor.notify.NotificationIds
 import app.mauri.sukrara.monitor.notify.NotificationPrefs
 import app.mauri.sukrara.monitor.notify.ShadeColor
@@ -110,7 +111,7 @@ class MonitoringService : Service() {
         blurListener = null
         scope.cancel()
         // a post still waiting in the gate must not bring back a notification nothing updates any more
-        monitor.notification.cancelPending()
+        monitor.notification.ended()
         monitor.hubImpl.setService(ServiceState.NotRunning)
         super.onDestroy()
     }
@@ -164,6 +165,8 @@ class MonitoringService : Service() {
         val m = monitor
         m.hubImpl.setService(ServiceState.Running)
         m.healthCheck.schedule()
+        // *Monitoring stopped*'s *Resume* starts the service itself: that notice is gone, its group's summary goes too
+        NotificationGroups.tidy(this, NotificationGroups.Group.INFO)
         // the alert runtime follows the hub while the service runs (its exact alarm covers the time it doesn't); once: what
         // fails after it starts over, the alerts go on ([keep])
         if (!alertsRun) {

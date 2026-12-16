@@ -41,6 +41,14 @@ object NotificationGroups {
         }
     }
 
+    /** [post] for an info notification that can't wait for its turn to sound; the next alert waits instead. */
+    fun postNow(ctx: Context, id: Int, n: Notification, group: Group, channelId: String) {
+        check(n.group == group.key) { "notification $id is not in ${group.key}" }
+        SoundGap.shared.postNow(id, SoundGap.sounds(ctx, channelId)) {
+            runCatching { notify(ctx, id, n, group, channelId) }.onFailure { Log.w(TAG, "post $id: ${it.javaClass.simpleName}") }
+        }
+    }
+
     private fun notify(ctx: Context, id: Int, n: Notification, group: Group, channelId: String) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
         nm.notify(group.summaryId, summary(ctx, group, channelId, n.smallIcon.resId))

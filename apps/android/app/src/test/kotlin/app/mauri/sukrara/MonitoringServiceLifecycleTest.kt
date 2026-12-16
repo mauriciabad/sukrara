@@ -6,6 +6,7 @@ package app.mauri.sukrara
 import android.app.Application
 import android.app.ForegroundServiceStartNotAllowedException
 import android.app.Notification
+import android.app.NotificationManager
 import android.app.Service
 import android.content.pm.ServiceInfo
 import android.os.Looper
@@ -70,7 +71,10 @@ class MonitoringServiceLifecycleTest {
 
     private val host: Host = ApplicationProvider.getApplicationContext()
 
-    @After fun tearDown() = host.graph.scope.cancel()
+    @After fun tearDown() {
+        host.graph.scope.cancel()
+        host.monitor.notification.close()
+    }
 
     @Test fun `created it is in the foreground with the glucose notification, destroyed it leaves nothing running`() {
         val controller = Robolectric.buildService(MonitoringService::class.java).create()
@@ -122,6 +126,39 @@ class MonitoringServiceLifecycleTest {
         // a new service never shows an earlier one's notification: its reading may be hours old
         val next = Robolectric.buildService(MonitoringService::class.java).create()
         assertNull(live.standing())
+        next.destroy()
+    }
+
+    /**
+     * #315: a post on its way when the service ended stayed up: a value nothing updated any more, or *no sensor yet* beside
+     * *Sukrara isn't monitoring*.
+     */
+    @Test fun `what it posts as it ends doesn't stay up after it`() {
+        val live = host.monitor.notification
+        val reading = Reading(Instant.now(), 127, 0.0, SourceId("test"))
+        val state = GlucoseState.Initial.copy(spec = SourceSpec.YourSensor, latest = reading, recent = listOf(reading))
+        val nm = host.getSystemService(NotificationManager::class.java)
+
+        fun shown() = nm.activeNotifications.any { it.id == NotificationIds.GLUCOSE }
+
+        fun post() = live.post(live.content(state, Instant.now()), Instant.now(), force = true)
+        Robolectric
+            .buildService(MonitoringService::class.java)
+            .create()
+            .also { post() }
+            .destroy()
+        // its work winds up on other threads, after it
+        post()
+        repeat(40) {
+            Thread.sleep(50)
+            assertFalse("nothing updates it", it > 2 && shown())
+        }
+        // the next service shows its own again
+        val next = Robolectric.buildService(MonitoringService::class.java).create()
+        post()
+        val until = System.nanoTime() + 5_000_000_000L
+        while (live.standing() == null && System.nanoTime() < until) Thread.sleep(10)
+        assertNotNull(live.standing())
         next.destroy()
     }
 

@@ -5,7 +5,6 @@ package app.mauri.sukrara.monitor.service
 
 import android.app.AlarmManager
 import android.app.Notification
-import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.ServiceStartNotAllowedException
 import android.bluetooth.BluetoothAdapter
@@ -24,8 +23,8 @@ import app.mauri.sukrara.monitor.alerts.AlertAlarm
 import app.mauri.sukrara.monitor.lockedboot.LockedBootReceiver
 import app.mauri.sukrara.monitor.notify.AppActivities
 import app.mauri.sukrara.monitor.notify.Channels
+import app.mauri.sukrara.monitor.notify.NotificationGroups
 import app.mauri.sukrara.monitor.notify.NotificationIds
-import app.mauri.sukrara.monitor.notify.SoundGap
 import app.mauri.sukrara.monitor.sensorend.SensorEndAlarm
 import java.time.Duration
 import java.time.Instant
@@ -53,8 +52,6 @@ class AndroidServiceLauncher(
 class AndroidStoppedNotice(
     private val context: Context,
 ) : StoppedNotice {
-    private val nm = context.getSystemService(NotificationManager::class.java)
-
     override fun show() {
         val resume =
             PendingIntent.getForegroundService(
@@ -88,16 +85,19 @@ class AndroidStoppedNotice(
                 .setContentIntent(tap)
                 .addAction(Notification.Action.Builder(null, context.getString(button), tap).build())
                 .setAutoCancel(true)
+                // never ungrouped beside the glucose notification: Android would bundle the two, and it could be missed (#156)
+                .setGroup(GROUP.key)
                 .build()
         // at once, never waiting in SoundGap: Android is stopping the service, a waiting post could die with the process.
         // Its sound holds back an alert that comes within the second (it waits the rest instead of ringing muted)
-        SoundGap.shared.postNow(NotificationIds.MONITORING_STOPPED, SoundGap.sounds(context, Channels.STATUS)) {
-            runCatching { nm.notify(NotificationIds.MONITORING_STOPPED, notification) }
-                .onFailure { Log.w(TAG, "stopped notice: ${it.javaClass.simpleName}") }
-        }
+        NotificationGroups.postNow(context, NotificationIds.MONITORING_STOPPED, notification, GROUP, Channels.STATUS)
     }
 
-    override fun cancel() = nm.cancel(NotificationIds.MONITORING_STOPPED)
+    override fun cancel() = NotificationGroups.cancel(context, NotificationIds.MONITORING_STOPPED, GROUP)
+
+    private companion object {
+        val GROUP = NotificationGroups.Group.INFO
+    }
 }
 
 /**

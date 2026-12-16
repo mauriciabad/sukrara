@@ -32,6 +32,7 @@ import app.mauri.sukrara.core.model.DndStatus
 import app.mauri.sukrara.core.model.QuietWarning
 import app.mauri.sukrara.core.model.SoundTest
 import app.mauri.sukrara.core.model.UnlockedSound
+import app.mauri.sukrara.core.model.keptReading
 import app.mauri.sukrara.monitor.alerts.AlertCategory
 import app.mauri.sukrara.monitor.alerts.AlertChannels
 import app.mauri.sukrara.monitor.notify.Channels
@@ -107,7 +108,8 @@ class AndroidAlertReadiness(
             val kept = QuietWarning.kept(silencedAnywhere(), hidden)
             if (kept != hidden) scope.launch { saveQuietHidden(kept) }
             facts(last).readiness()
-        }.flowOn(dispatchers.default)
+        }.keptReading("alert checklist")
+            .flowOn(dispatchers.default)
             .stateIn(scope, SharingStarted.WhileSubscribed(STOP_AFTER_MS), facts(last).readiness())
     }
 

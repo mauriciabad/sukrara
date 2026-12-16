@@ -33,6 +33,7 @@ import app.mauri.sukrara.monitor.MonitorModule
 import app.mauri.sukrara.monitor.R
 import app.mauri.sukrara.monitor.alerts.AlertRecord
 import app.mauri.sukrara.monitor.alerts.AlertsModule
+import app.mauri.sukrara.monitor.notify.NotificationGroups
 import app.mauri.sukrara.monitor.notify.NotificationIds
 import app.mauri.sukrara.monitor.sensorend.SensorEndMemory
 import app.mauri.sukrara.monitor.service.StartReason
@@ -102,6 +103,7 @@ class WorkGoesOnTest {
     fun tearDown() {
         running.cancel()
         host.graph.scope.cancel()
+        host.monitor.notification.close()
     }
 
     private fun notice(): Notification? = shadowOf(nm).getNotification(NotificationIds.MONITORING_STOPPED)
@@ -116,6 +118,8 @@ class WorkGoesOnTest {
             host.graph.ready.start()
             withTimeout(30_000) { while (notice() == null) delay(50) }
             assertEquals(host.getString(R.string.monitor_lost_title), notice()!!.extras.getString(Notification.EXTRA_TITLE))
+            // #156: ungrouped, Android bundles it with the glucose notification, where it is missed
+            assertEquals(NotificationGroups.Group.INFO.key, notice()!!.group)
             assertTrue(
                 "setup says it too",
                 withTimeout(5_000) {

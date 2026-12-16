@@ -268,7 +268,7 @@ class LiveNotification(
         now: Instant,
         frame: CardFrame?,
         mode: Mode,
-    ) = synchronized(postLock) { notify(build(content, now, frame, mode)) }
+    ) = synchronized(postLock) { if (over()) cancel() else notify(build(content, now, frame, mode)) }
 
     /** Under [postLock]. */
     private fun notify(notification: Notification) {
@@ -288,6 +288,7 @@ class LiveNotification(
 
     /** A new service starts: what an earlier one posted is no longer what stands (its reading may be hours old). */
     fun forgetStanding() {
+        ended = false
         posted = null
     }
 
@@ -895,6 +896,31 @@ class LiveNotification(
 
     /** Drops a post still waiting in the gate (the service is going away). */
     fun cancelPending() = gate.cancelPending()
+
+    /** The service that kept the notification current ended, and no new one started. */
+    @Volatile private var ended = false
+
+    /**
+     * The service ended: a post it made just before, or still makes while it winds up, would stay up after it with a value
+     * nothing updates any more (#315). It goes, whatever is still on its way; an alert it carries stays, with the alert.
+     */
+    fun ended() {
+        ended = true
+        cancelPending()
+        poster.execute { synchronized(postLock) { if (over()) cancel() } }
+    }
+
+    /** Tests: nothing of it posts any more (a ring window ends 10 s later, in another test's phone). */
+    fun close() {
+        poster.shutdownNow()
+    }
+
+    /** Nothing keeps the notification current and it carries no alert. */
+    private fun over() = ended && alert == null
+
+    private fun cancel() {
+        runCatching { nm.cancel(NotificationIds.GLUCOSE) }
+    }
 
     /**
      * The trend arrow as the renderer draws it (its continuous angle), the number with or without it, or the state's
