@@ -42,6 +42,7 @@ import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.TreatmentQuiet
+import app.mauri.sukrara.core.model.keep
 import app.mauri.sukrara.core.model.pump.PumpAlarmsNow
 import app.mauri.sukrara.graph.Freshness
 import app.mauri.sukrara.graph.stats.GlucosePoint
@@ -55,11 +56,11 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.time.Instant
 import java.time.ZoneId
+import kotlin.time.Duration.Companion.seconds
 import app.mauri.sukrara.alerts.AlertUiState as EngineUiState
 import app.mauri.sukrara.alerts.TreatmentKind as EngineTreatmentKind
 
@@ -204,16 +205,16 @@ class AlertRuntime(
         pumpAlarms: Flow<PumpAlarmsNow?> = emptyFlow(),
         pumpSet: Flow<PumpSetNow?> = emptyFlow(),
     ) {
-        scope.launch { store.settings.collect { safely { onSettings(it) } } }
-        scope.launch { wearerSettings.collect { safely { onWearerSettings(it) } } }
-        scope.launch { treatments.collect { safely { onDoses(dosesOf(it)) } } }
+        scope.keep("alerts", most = 30.seconds) { store.settings.collect { safely { onSettings(it) } } }
+        scope.keep("alerts", most = 30.seconds) { wearerSettings.collect { safely { onWearerSettings(it) } } }
+        scope.keep("alerts", most = 30.seconds) { treatments.collect { safely { onDoses(dosesOf(it)) } } }
         // only what the rules read: the hub's alerts field is this runtime's own output (publishUi → hub.setAlerts), so
         // observing the whole state took the mutex again after every publish (#44)
-        scope.launch { state.map(AlertFeed::of).distinctUntilChanged().collect { safely { onFeed(it) } } }
-        scope.launch { remoteEvents.collect { safely { process(AlertInput.Remote(it)) } } }
-        scope.launch { phoneLocked.filter { !it }.collect { safely { unlocked() } } }
-        scope.launch { pumpAlarms.distinctUntilChanged().collect { safely { onPumpAlarms(it) } } }
-        scope.launch { pumpSet.distinctUntilChanged().collect { safely { onPumpSet(it) } } }
+        scope.keep("alerts", most = 30.seconds) { state.map(AlertFeed::of).distinctUntilChanged().collect { safely { onFeed(it) } } }
+        scope.keep("alerts", most = 30.seconds) { remoteEvents.collect { safely { process(AlertInput.Remote(it)) } } }
+        scope.keep("alerts", most = 30.seconds) { phoneLocked.filter { !it }.collect { safely { unlocked() } } }
+        scope.keep("alerts", most = 30.seconds) { pumpAlarms.distinctUntilChanged().collect { safely { onPumpAlarms(it) } } }
+        scope.keep("alerts", most = 30.seconds) { pumpSet.distinctUntilChanged().collect { safely { onPumpSet(it) } } }
     }
 
     /**

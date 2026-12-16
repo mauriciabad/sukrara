@@ -25,6 +25,7 @@ import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.ReadingHistory
 import app.mauri.sukrara.core.model.ServiceState
 import app.mauri.sukrara.core.model.SourceKind
+import app.mauri.sukrara.core.model.StorageTrouble
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.pump.PumpBolusDetail
@@ -311,6 +312,8 @@ data class HomeUiState(
     val blockedTaps: BlockedTaps = BlockedTaps(),
     /** The blocked feature the banner names ([BannerKind.FeatureBlocked]). */
     val blockedFeature: BlockedFeature? = null,
+    /** What keeps Sukrara from saving now (the not-saving banner's words). */
+    val unsaved: StorageTrouble? = null,
     /** Since when LibreView lacks the glucose ([BannerKind.ClinicUploadBehind]). */
     val clinicBehind: Instant? = null,
     /** The sign-in after which the Libre app stopped uploading ([BannerKind.LibreAppStopped]). */
@@ -428,6 +431,7 @@ class HomeViewModel(
                 widgetPinnable = env.widgetPinnable,
                 blockedTaps = env.tapsBlocked,
                 blockedFeature = env.blockedShown(memory),
+                unsaved = env.unsaved,
                 clinicBehind = env.clinicBehind,
                 libreAppStopped = env.libreAppStopped,
                 garminTip = env.garminShown(memory),

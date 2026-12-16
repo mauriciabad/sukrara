@@ -36,6 +36,8 @@ data class CorruptFile(
     val at: Instant,
     /** The decoder's error type ([reasonOf]), never its message: messages can quote the stored content. */
     val reason: String,
+    /** The history only: how many of its rows were brought back from the damaged file; null = not known (yet). */
+    val broughtBack: Int? = null,
 )
 
 /**
@@ -69,6 +71,12 @@ class CorruptionLog {
         }
     }
 
+    /** [count] rows came back from the damaged file kept at [copy] ([CorruptFile.broughtBack]). */
+    fun broughtBack(
+        copy: File,
+        count: Int,
+    ) = found.update { all -> all.map { if (it.quarantinedTo == copy) it.copy(broughtBack = count) else it } }
+
     /**
      * Reports every kept copy under [roots] (a previous process found them; nobody acknowledged them yet). A copy under
      * several roots belongs to the deepest one (the secrets' dir sits inside the files dir).
@@ -76,7 +84,7 @@ class CorruptionLog {
     fun rescan(roots: List<QuarantineRoot>) {
         roots
             .filter { it.dir.isDirectory }
-            .flatMap { root -> root.dir.walkTopDown().filter { it.isFile && QUARANTINE_MARK in it.name } }
+            .flatMap { root -> root.dir.walkTopDown().filter { it.isFile && QUARANTINE_MARK in it.name && SIDE.none(it.name::endsWith) } }
             .distinctBy { it.canonicalPath }
             .forEach { copy ->
                 val kind =
@@ -102,12 +110,19 @@ class CorruptionLog {
 
     /** The person has seen and copied the report: the copy is renamed `*.seen-<epochMs>` (kept, not re-reported). */
     fun acknowledge(file: CorruptFile) {
-        file.quarantinedTo?.let { copy -> copy.renameTo(File(copy.parentFile, copy.name.replace(QUARANTINE_MARK, SEEN_MARK))) }
+        file.quarantinedTo?.let { copy ->
+            for (f in listOf(copy) + SIDE.map { File(copy.path + it) }) {
+                if (f.exists()) f.renameTo(File(f.parentFile, f.name.replace(QUARANTINE_MARK, SEEN_MARK)))
+            }
+        }
         found.update { it - file }
     }
 
     private companion object {
         const val QUARANTINE_MARK = FileStore.QUARANTINE_MARK
         const val SEEN_MARK = ".seen-"
+
+        /** SQLite's files beside a database: kept and named with it, never a problem of their own. */
+        val SIDE = listOf("-wal", "-shm", "-journal")
     }
 }

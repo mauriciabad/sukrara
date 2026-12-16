@@ -20,6 +20,7 @@ import app.mauri.sukrara.core.model.PenQuestionInfo
 import app.mauri.sukrara.core.model.PenReadAt
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.TreatmentKind
+import app.mauri.sukrara.core.model.keep
 import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.core.model.storage.UploadHold
@@ -134,14 +135,14 @@ class PensModule(
 
     /** Keeps the tap component in step with the source and the setting, and reposts what waits (app start). */
     fun start() {
-        scope.launch {
+        scope.keep("pens") {
             combine(roleSource, readingFlow, fakeNfc) { r, reading, fake ->
                 r?.owner == true && (hasNfc || fake) &&
                     reading != PenReading.Off
             }.distinctUntilChanged()
                 .collect { on -> runCatching { setComponents(on) } }
         }
-        scope.launch {
+        scope.keep("pens") {
             roleSource.distinctUntilChanged().collect { r ->
                 if (r?.owner == true) {
                     ready()

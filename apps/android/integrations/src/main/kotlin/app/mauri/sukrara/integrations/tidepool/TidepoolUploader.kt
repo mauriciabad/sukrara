@@ -7,6 +7,7 @@ import app.mauri.sukrara.core.data.settings.SchemaSettings
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.SourceSpec
+import app.mauri.sukrara.core.model.keep
 import app.mauri.sukrara.core.model.storage.ReadingsRepository
 import app.mauri.sukrara.core.model.storage.SecretUnreadableException
 import app.mauri.sukrara.core.model.storage.SecureStore
@@ -29,7 +30,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -157,13 +157,13 @@ class TidepoolUploader(
 
     fun start(scope: CoroutineScope) {
         if (!loop.start(scope)) return
-        scope.launch { readings.latest().drop(1).collect { loop.kick() } }
-        scope.launch {
+        scope.keep("tidepool") { readings.latest().drop(1).collect { loop.kick() } }
+        scope.keep("tidepool") {
             val now = clock.now()
             treatments.since(now - Duration.ofDays(31)).drop(1).collect { loop.kick() }
         }
-        scope.launch { settingsFlow.distinctUntilChanged().drop(1).collect { loop.kick() } }
-        scope.launch { role.distinctUntilChanged().drop(1).collect { loop.kick() } }
+        scope.keep("tidepool") { settingsFlow.distinctUntilChanged().drop(1).collect { loop.kick() } }
+        scope.keep("tidepool") { role.distinctUntilChanged().drop(1).collect { loop.kick() } }
     }
 
     // MARK: page actions

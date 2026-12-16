@@ -39,6 +39,8 @@ Sukrara is made by Maurici Abad (Spain) as free software
   CareLink sign-in you already have (your patient id, the days asked, the time on your phone) and reads the export it
   makes the same way; only where the import got to (the days done, the counts) is kept until it finishes.
 - **A diagnostic log** that never leaves the phone unless you copy it yourself (*Copy report*).
+- **What stopped Sukrara** the last times, if it ever crashed: where in the code, the time, the app's version, the phone's
+  model and its free space. Never a glucose value or a name. It never leaves the phone.
 
 Only Sukrara can read its storage. Android backup and device-to-device transfer are turned off for Sukrara, so none of
 it goes to a Google backup. Uninstalling Sukrara, or *Clear storage* in Android's settings for Sukrara, deletes all of

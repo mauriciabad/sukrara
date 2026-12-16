@@ -43,8 +43,13 @@ import app.mauri.sukrara.core.model.pump.SuspendWhy
  * stored in one transaction; rows kept with no age limit, as readings.
  */
 class RoomPumpStore(
-    private val dao: PumpDao,
+    private val live: LiveDao<PumpDao>,
 ) : PumpStore {
+    /** On one database for good. */
+    constructor(dao: PumpDao) : this(LiveDao.of(dao))
+
+    private val dao get() = live.now
+
     override suspend fun store(
         info: PumpSourceInfo,
         u: PumpUpdate,

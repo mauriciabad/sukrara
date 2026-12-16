@@ -8,6 +8,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.storage.StorageManager
 import android.provider.Settings
 import android.widget.Toast
 import androidx.compose.foundation.layout.Box
@@ -1404,6 +1405,10 @@ private fun route(
 
         HomeAction.OpenDateSettings -> {
             openSystemScreen(context, Settings.ACTION_DATE_SETTINGS)
+        }
+
+        HomeAction.FreeUpSpace -> {
+            openSystemScreen(context, StorageManager.ACTION_MANAGE_STORAGE)
         }
 
         HomeAction.ResumeMonitoring -> {

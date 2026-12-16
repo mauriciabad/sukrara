@@ -48,7 +48,7 @@ class FileStoreTest {
             val load = store.load()
 
             assertTrue(load is FileLoad.Corrupt)
-            val aside = (load as FileLoad.Corrupt).quarantinedTo
+            val aside = (load as FileLoad.Corrupt).quarantinedTo!!
             assertEquals("pens.txt.corrupt-${clock.now().toEpochMilli()}", aside.name)
             assertEquals("{not a number", aside.readText())
             assertEquals("{not a number", store.file.readText())

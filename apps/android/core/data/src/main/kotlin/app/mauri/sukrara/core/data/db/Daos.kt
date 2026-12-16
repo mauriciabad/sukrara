@@ -214,7 +214,9 @@ interface TreatmentDao {
     @Transaction
     suspend fun upsertIfNewer(treatment: TreatmentEntity): Boolean {
         val stored = get(treatment.id)
-        if (stored != null && !treatment.toRecord().treatment.supersedes(stored.toRecord().treatment)) return false
+        val had = stored?.toRecord()
+        val next = treatment.toRecord()
+        if (had != null && next != null && !next.treatment.supersedes(had.treatment)) return false
         upsert(treatment)
         return true
     }

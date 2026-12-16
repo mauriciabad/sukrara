@@ -2875,7 +2875,7 @@ them; when a home action can open nothing at all (those pages, the treatment win
 can't open that screen* instead of the tap doing nothing (`OpenScreenTest`). The Nearby devices permission and the LibreView sign-in keep *No readings from the sensor*: the alert checklist
 and Settings › Sensor ask for them.
 
-**One banner slot**, by priority: (0) *Monitoring stopped* (Android stopped the service; shown even while the last value is on screen) → Resume monitoring; (1) *Alerts may not ring* + the alert checklist's first problem (`AlertReadiness`,
+**One banner slot**, by priority: (0) *Monitoring stopped* (Android stopped the service; shown even while the last value is on screen) → Resume monitoring; (0b) *Your phone's storage is full* / *Sukrara can't save on this phone* (below) → Free up space; (1) *Alerts may not ring* + the alert checklist's first problem (`AlertReadiness`,
 the same items and order as setup's permission step) → Fix; (2) *Some saved data was damaged*
 (`DataModule.corruption`) → Review; (3) *Finish setup* (next step) → Continue; (4) *Not backed up*; (5) *Add the glucose
 widget*; (6) *Share with your clinic*. 0–2 are *safety* banners: error-container colours with a filled action at the start (clear of the floating button), drawn right under the card so they're on screen without scrolling, and *Add treatment* turns icon-only while one shows or the page is scrolled; tips use the neutral container. 0–2 can't be dismissed; Finish setup's close = later (back after 24 h until
@@ -2926,10 +2926,26 @@ period.* TalkBack reads each row as one line with its goal and *goal met* / *goa
 shares (snaps with reduced motion). Ranges and the average are in the glucose unit, like the chart's range labels.
 Garmin's Numbers page keeps 1 / 7 / 14 / 30 days (`WatchDisplay.REPORT_DAYS`: the watch payload's `rep` carries four).
 
+**A phone that can't save** (Android, #315; `KeptDataStore`, `HubReadings`, `StorageHealth`): on a full phone, or one whose
+storage fails, Sukrara opens, shows every new reading and rings as always, from memory; before, it crashed at every start.
+Home's banner *Your phone's storage is full* (*Sukrara can't save new readings. Alerts still work, but what isn't saved is
+lost if the phone restarts.*) → *Free up space* (Android's own page); *Sukrara can't save on this phone* when there is space
+but storage refuses. It ranks right after *Monitoring stopped*, can't be dismissed, and goes by itself within half a minute
+of there being room: what waited (readings, settings, the alerts' state) is saved then. The history and older days may
+be missing from the card meanwhile.
+*States and exits*: *saving* → storage full → *not saving* (the banner) → free space → *saving* (by itself). Restarted
+while not saving: the readings since it began are gone from this phone (the source's own backfill brings back what it has).
+
+**What stopped Sukrara** (Android, #315, `CrashRecord`): the last 3 crashes, failures survived in the background and
+Android's reasons for the last ends are kept on the phone as text, with no page and no sending (#312 builds on it; how to
+read them: docs/DEVELOPMENT.md "After a crash"). Never a glucose value, an amount, a name or a key. *Clear storage* or an
+uninstall deletes them.
+
 **Damaged data** screen (from the banner's Review; back arrow in the top bar): each damaged file as what it means for
 the person: settings → *Your settings were reset to the defaults. Check your alert levels and mutes.* with *Open alert
 settings* (opens Settings › Alerts); readings / treatments may be
-missing; a key or sign-in may need redoing; other saved data started again (the store's kind is typed in `:core:data`,
+missing, or, once the damaged history gave back what could still be read (#315, it does so by itself in seconds),
+*Sukrara brought back the 25,400 entries it could still read. A few may be missing.*; a key or sign-in may need redoing; other saved data started again (the store's kind is typed in `:core:data`,
 kept copies found at the next start keep it). *Copy report* (store kind and name, the error's class name and the kept
 file's name; never an error message, which can quote the damaged readings or keys), *Got it* (acknowledges it; the banner leaves when none is left), Back. No exception or
 file names on screen.
@@ -3079,7 +3095,7 @@ renderer at the placement's real size: Glance composes for the size the launcher
 squashed: the owner in #181), so, as in the PoC, `WidgetProbe` measures the size the launcher really lays the widget
 out at (16 tiny probe layouts whose images name their size; the exported `ProbeProvider` sees which one the launcher
 loads; two rounds, ≈ 4 %), once per placement and orientation, when it's placed or resized and while the screen is on
-(the widget is blank for about a second; stored with the placement in the `widgets` state file as `measured`), and the
+(the widget is blank for about a second, a tap on it opens the app; stored with the placement in the `widgets` state file as `measured`), and the
 picture is shown at its own aspect ratio (`ContentScale.Fit`), so a size a few dp off leaves a sliver of background,
 never a stretched card: *Glucose* (value, trend, rings / last treatment), *Glucose graph* (the chart alone) and *Glucose and graph*
 (value + slots + chart). Sizes: *Glucose* is placed at 2×1 and resizes down to one cell, where the renderer keeps

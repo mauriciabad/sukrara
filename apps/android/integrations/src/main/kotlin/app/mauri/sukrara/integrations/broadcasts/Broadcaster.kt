@@ -10,6 +10,7 @@ import android.os.Bundle
 import app.mauri.sukrara.core.data.settings.SchemaSettings
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.SourceSpec
+import app.mauri.sukrara.core.model.keep
 import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.integrations.CurrentSensor
@@ -21,7 +22,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import java.security.MessageDigest
@@ -86,7 +86,7 @@ class Broadcaster(
         }
 
     fun start(scope: CoroutineScope) {
-        scope.launch {
+        scope.keep("broadcasts") {
             live.collect { r ->
                 try {
                     onLive(r)

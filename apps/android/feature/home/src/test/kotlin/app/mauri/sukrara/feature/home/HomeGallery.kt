@@ -41,6 +41,7 @@ import app.mauri.sukrara.core.model.SourceProblem
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.SourceStatus
 import app.mauri.sukrara.core.model.StopReason
+import app.mauri.sukrara.core.model.StorageTrouble
 import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
 import app.mauri.sukrara.feature.home.Samples.NOW
@@ -173,6 +174,7 @@ class HomeGallery {
             // a follower's Bluetooth (no switch): Allow, and the close
             "feature-blocked-follower" to
                 ui(Samples.wearer(), banner = BannerKind.FeatureBlocked).copy(blockedFeature = BlockedFeature.BluetoothFollowing),
+            "not-saving" to ui(Samples.wearer(), banner = BannerKind.NotSaving).copy(unsaved = StorageTrouble.Full),
             "data-problem" to ui(Samples.wearer(), banner = BannerKind.DataProblem, problems = 1),
             "profile-not-backed-up" to
                 ui(Samples.wearer(), banner = BannerKind.NotBackedUp)

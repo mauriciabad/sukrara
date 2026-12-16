@@ -5,6 +5,7 @@ package app.mauri.sukrara.share.owner
 
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.GlucoseHub
+import app.mauri.sukrara.core.model.keep
 import app.mauri.sukrara.core.model.pump.PumpParams
 import app.mauri.sukrara.core.model.pump.PumpState
 import app.mauri.sukrara.core.model.storage.TreatmentRecord
@@ -309,13 +310,13 @@ class OwnerEngine(
         readings.chunkEvery = policy.chunkEvery
         jobs =
             listOf(
-                scope.launch(serial) { transport.inbound.collect { locked { onInbound(it) } } },
-                scope.launch(serial) { readingsFrom(hub) },
-                scope.launch(serial) {
+                scope.keep("sharing", serial) { transport.inbound.collect { locked { onInbound(it) } } },
+                scope.keep("sharing", serial) { readingsFrom(hub) },
+                scope.keep("sharing", serial) {
                     sensor.distinctUntilChanged().collect { w -> locked { owner?.let { publish(readings.onSensor(it, w, now())) } } }
                 },
-                scope.launch(serial) { transport.status.collect { render() } },
-                scope.launch(serial) {
+                scope.keep("sharing", serial) { transport.status.collect { render() } },
+                scope.keep("sharing", serial) {
                     while (true) {
                         delay(PublishReadings.CHUNK_EVERY * 1000)
                         locked {
@@ -328,15 +329,15 @@ class OwnerEngine(
                         }
                     }
                 },
-                scope.launch(serial) { relayPolicy.distinctUntilChanged().collect { locked { onPolicy(it) } } },
+                scope.keep("sharing", serial) { relayPolicy.distinctUntilChanged().collect { locked { onPolicy(it) } } },
                 // a follower device named over Bluetooth stays listed out of range too (Nearby devices, the followers list)
-                scope.launch(serial) {
+                scope.keep("sharing", serial) {
                     nearby.links.collect { links ->
                         locked { owner?.let { s -> RememberNearby(s, links.map { it.follower })?.let { commit(it) } } }
                     }
                 },
                 // the source status (#265): its changes, debounced like the settings (a start settles in a moment)
-                scope.launch(serial) {
+                scope.keep("sharing", serial) {
                     combine(
                         hub.state,
                         phoneApp,
@@ -347,13 +348,13 @@ class OwnerEngine(
                         .collect { st -> locked { owner?.let { publish(sourceStatus.onStatus(it, st, now())) } } }
                 },
                 // the pump (docs/54 P1): its event and the hours' rows, debounced like the status
-                scope.launch(serial) {
+                scope.keep("sharing", serial) {
                     combine(pump, pumpParams) { st, p -> st to p }
                         .distinctUntilChanged()
                         .debounce(SETTINGS_DEBOUNCE_MS)
                         .collect { (st, p) -> locked { owner?.let { onPump(it, st, p) } } }
                 },
-                scope.launch(serial) {
+                scope.keep("sharing", serial) {
                     settings.settings().debounce(SETTINGS_DEBOUNCE_MS).collect { w ->
                         locked { owner?.let { apply(settingsMirror.onChange(it, w, now())) } }
                     }

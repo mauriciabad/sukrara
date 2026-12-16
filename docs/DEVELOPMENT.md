@@ -482,6 +482,28 @@ The fake also serves LibreView's app API (`/lv/`), so the LibreView upload goes 
 LibreView keeps them, `dtid`, `lvother`, `lvexpire` and `lvmerge` to reach every state of *Beside the Libre app*
 (docs/QA.md Q30).
 
+## After a crash
+
+Sukrara keeps what stopped it on the phone (`CrashRecord`, docs/ARCHITECTURE.md "Nothing stored ends the process"): the
+last 3 crashes with their stack, what failed in the background and was survived, and Android's own reasons for the last
+ends. Nothing sends it. It is lost with *Clear storage* and with an uninstall, so **read it before either**.
+
+```sh
+D=<serial>                                                  # adb devices; never a phone you weren't asked to read
+adb -s $D logcat -d -b crash,main,system > crash-log.txt    # works with any build, no root; hours back at most
+adb -s $D shell dumpsys activity exit-info app.mauri.sukrara > exit-info.txt   # why Android says it ended, days back
+adb -s $D shell dumpsys dropbox --print data_app_crash > dropbox.txt           # the stacks of the last days' crashes
+adb -s $D shell dumpsys dropbox --print data_app_anr >> dropbox.txt
+adb -s $D shell df -h /data                                 # a full phone?
+adb -s $D shell dumpsys meminfo app.mauri.sukrara
+adb -s $D bugreport                                         # all of it in one file (it holds other apps' data too)
+# the record itself: root, or a debug build (run-as)
+adb -s $D shell su -c 'cat /data/user_de/0/app.mauri.sukrara/files/crash/*.txt'
+```
+
+A release build's stack is obfuscated: `retrace` (`$ANDROID_HOME/cmdline-tools/latest/bin/retrace`) with the release's
+`Sukrara-<version>-android-mapping.txt.gz`. Without a computer: Settings › System › Developer options › *Bug report*.
+
 ## Garmin (Sukrara Aura)
 
 The watch face is `apps/garmin/aura` (Monkey C, Connect IQ; how the code is laid out and the data seam:

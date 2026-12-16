@@ -5,6 +5,7 @@ package app.mauri.sukrara.integrations.omnipod
 
 import android.content.Context
 import app.mauri.sukrara.core.model.Clock
+import app.mauri.sukrara.core.model.keep
 import app.mauri.sukrara.core.model.minimed.AccessRestriction
 import app.mauri.sukrara.core.model.omnipod.Omnipod5Diagnostic
 import app.mauri.sukrara.core.model.omnipod.Omnipod5Post
@@ -30,7 +31,6 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -205,7 +205,7 @@ class Omnipod5Source(
     /** Runs for the app's life: posts are read while [on]; the hub gets them while it collects [pump]. */
     fun start(scope: CoroutineScope) {
         Omnipod5Feed.receiver = this
-        scope.launch {
+        scope.keep("omnipod 5") {
             on.distinctUntilChanged().collect { w ->
                 wanted = w
                 Omnipod5Feed.wanted.value = w
@@ -215,8 +215,8 @@ class Omnipod5Source(
                 events.trySend(Event.Refresh)
             }
         }
-        scope.launch { phone.connected.collect { events.trySend(Event.Refresh) } }
-        scope.launch {
+        scope.keep("omnipod 5") { phone.connected.collect { events.trySend(Event.Refresh) } }
+        scope.keep("omnipod 5") {
             val first = store.data.first()
             updates.tryEmit(Omnipod5Pump.update(first, clock.now().epochSecond))
             while (true) {

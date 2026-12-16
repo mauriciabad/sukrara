@@ -27,6 +27,7 @@ import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SourceStatus
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.UnlockedSound
+import app.mauri.sukrara.core.model.keep
 import app.mauri.sukrara.core.model.pump.PumpAlarmsNow
 import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.core.model.storage.StateStore
@@ -62,7 +63,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 
 /**
@@ -334,14 +334,14 @@ class AlertsModule(
         AlertChannels.ensure(ctx)
         // the wrist (#248): an unlock takes what is up off the watches
         runtime.observe(scope, hub.state, wearerSettings, remoteEvents, PhoneLock(ctx).locked, pumpAlarms, pumpSet)
-        scope.launch {
+        scope.keep("alerts") {
             // *Separate alert notifications* switched: what is up shows again, silently, on the other side
             separateNow.drop(1).distinctUntilChanged().collect {
                 hub.state.value.alerts.firingKinds
                     .forEach { kind -> runCatching { runtime.reshow(kind) } }
             }
         }
-        scope.launch {
+        scope.keep("alerts") {
             // the sensor, its first reading and the settings re-plan; the newest reading only matters as "since the start"
             combine(
                 hub.state
@@ -355,7 +355,7 @@ class AlertsModule(
                 .collect { sensorEnd.update(it.wearer, it.sensor, it.latestS, it.settings) }
         }
         setCare?.let { care ->
-            scope.launch {
+            scope.keep("alerts") {
                 combine(setCareInputs.distinctUntilChanged(), setCareSettings) { i, s -> i to s }
                     .catch { log("set care failed: ${it.javaClass.simpleName}") }
                     .collect { (i, s) ->

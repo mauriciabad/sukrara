@@ -11,6 +11,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import app.mauri.sukrara.core.model.Survived
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -74,6 +75,9 @@ class WidgetRedrawReceiver : BroadcastReceiver() {
                     host.awaitReady()
                     host.widgets.updater.tick()
                 }
+            } catch (e: Throwable) {
+                // a widget that can't be drawn never takes the alarms' process down
+                Survived.report("widget redraw", e)
             } finally {
                 pending.finish()
             }

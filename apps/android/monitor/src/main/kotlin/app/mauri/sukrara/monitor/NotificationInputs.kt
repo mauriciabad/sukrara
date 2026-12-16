@@ -125,4 +125,7 @@ data class NotificationInputs(
     val pump: PumpState = PumpState.None,
     /** Active insulin beside the glucose in the chip (`pump.iobBeside`). */
     val iobBeside: Boolean = false,
-)
+) {
+    /** Without what a source or the stores may have given wrong: the glucose and its alert alone. */
+    fun valueOnly() = copy(treatments = emptyList(), stored = emptyList(), older = emptyList(), pump = PumpState.None)
+}

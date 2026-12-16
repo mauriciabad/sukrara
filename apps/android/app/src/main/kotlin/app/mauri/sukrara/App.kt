@@ -8,9 +8,11 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.content.res.Configuration
 import android.os.LocaleList
+import androidx.work.Configuration
+import app.mauri.sukrara.core.data.diag.CrashRecord
 import app.mauri.sukrara.core.data.userUnlocked
+import app.mauri.sukrara.core.model.Survived
 import app.mauri.sukrara.feature.treatments.TreatmentsHost
 import app.mauri.sukrara.feature.treatments.TreatmentsModule
 import app.mauri.sukrara.graph.RoundedFont
@@ -29,6 +31,7 @@ import app.mauri.sukrara.widgets.WidgetsHost
 import app.mauri.sukrara.widgets.WidgetsModule
 import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicBoolean
+import android.content.res.Configuration as ResConfiguration
 
 /**
  * Builds the [AppGraph] and hands the runtime modules to their Android components (service, receivers): one `XxxHost`
@@ -42,7 +45,8 @@ class App :
     ShareOwnerHost,
     WidgetsHost,
     PensHost,
-    LeaveHost {
+    LeaveHost,
+    Configuration.Provider {
     private val graphOnce =
         lazy {
             // before the first unlock after a restart only its device-protected part loads; the rest waits for the unlock
@@ -65,18 +69,50 @@ class App :
 
     override suspend fun awaitMonitor() = graph.awaitMonitor()
 
+    /** Before anything else of the process, the providers included: what stops it is recorded, what can go on does. */
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(base)
+        CrashRecord.install(this, "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) ${BuildConfig.BUILD_TYPE}")
+    }
+
+    /**
+     * WorkManager's setup (the update check, a pen's reminder, the widgets' redraw), made at its first use: a database of
+     * its own that can't be opened (a full phone) is noted instead of thrown, or it would end the process at every start.
+     */
+    override val workManagerConfiguration: Configuration
+        get() =
+            Configuration
+                .Builder()
+                .setInitializationExceptionHandler { Survived.report("work manager", it) }
+                .setSchedulingExceptionHandler { Survived.report("work manager", it) }
+                .build()
+
+    /** One part of the start that nothing else waits for: failing, it is left out of this run. */
+    @Suppress("TooGenericExceptionCaught")
+    private fun part(
+        what: String,
+        start: () -> Unit,
+    ) {
+        try {
+            start()
+        } catch (e: Throwable) {
+            Survived.report(what, e)
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
         // every clock time in the phone's 12/24-hour setting, read live (the locked-boot notice too)
-        PhoneClock.follow(this)
+        part("clock") { PhoneClock.follow(this) }
         // the cards' rounded face (the value, the rings) on every surface, the app's panel included
-        RoundedFont.init(this)
+        part("font") { RoundedFont.init(this) }
         locales = resources.configuration.locales
         night = resources.configuration.isNight
         graph
         // the GitHub version's updater (#188; none in the Google Play build): built now so its worker and receiver find
         // it in this process; it reads its settings only after the unlock
-        Store.start(graph)
+        part("updates") { Store.start(graph) }
+        graph.scope.launch(graph.dispatchers.io) { CrashRecord.started(this@App) }
         if (!userUnlocked) afterUnlock()
     }
 
@@ -123,7 +159,7 @@ class App :
      * once; a switch between the light and dark theme redraws the widgets and the notification's card (pictures in one
      * palette) without waiting for the next reading.
      */
-    override fun onConfigurationChanged(newConfig: Configuration) {
+    override fun onConfigurationChanged(newConfig: ResConfiguration) {
         super.onConfigurationChanged(newConfig)
         val language = newConfig.locales != locales
         val theme = newConfig.isNight != night
@@ -137,7 +173,7 @@ class App :
         }
     }
 
-    private val Configuration.isNight get() = uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+    private val ResConfiguration.isNight get() = uiMode and ResConfiguration.UI_MODE_NIGHT_MASK == ResConfiguration.UI_MODE_NIGHT_YES
 
     override val treatments: TreatmentsModule get() = graph.treatments
 

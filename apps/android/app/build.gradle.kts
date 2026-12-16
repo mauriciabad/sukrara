@@ -47,6 +47,8 @@ dependencies {
     implementation(libs.androidx.navigation3.runtime)
     // the one HTTP client (DataModule.http) handed to every module that talks to the internet
     implementation(libs.okhttp)
+    // App sets WorkManager up itself (Configuration.Provider): its own database failing must not end the process
+    implementation(libs.androidx.work.runtime)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.android)
     testImplementation(project(":core:testing"))

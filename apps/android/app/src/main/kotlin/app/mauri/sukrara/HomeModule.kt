@@ -214,6 +214,7 @@ class HomeModule(
     init {
         scope.launch { nextSetupStep.collect { step -> env.update { it.copy(nextSetupStep = step) } } }
         env.update { it.copy(installedAt = installedAt()) }
+        scope.launch { data.storage.trouble.collect { t -> env.update { it.copy(unsaved = t) } } }
         scope.launch {
             systemAccess.collect { a ->
                 // as Settings › Status bar: only with root confirmed (asked while the status-bar value is on)
@@ -399,6 +400,7 @@ class HomeModule(
             store = store,
             reason = reason,
             keptAs = quarantinedTo?.name,
+            broughtBack = broughtBack,
             at = at,
         )
 }

@@ -20,6 +20,7 @@ import app.mauri.sukrara.core.model.ModuleState
 import app.mauri.sukrara.core.model.NotificationIcon
 import app.mauri.sukrara.core.model.NotificationStyle
 import app.mauri.sukrara.core.model.SensorState
+import app.mauri.sukrara.core.model.keep
 import app.mauri.sukrara.core.model.pump.PumpParams
 import app.mauri.sukrara.core.model.pump.PumpState
 import app.mauri.sukrara.core.model.storage.SettingsRepository
@@ -138,7 +139,7 @@ class RootStatusBar(
 
     fun start() {
         val ticks = merge(freshnessTicks, pokes, everyMinute()).onStart { emit(Unit) }
-        scope.launch(io) {
+        scope.keep("root status bar", io) {
             combine(
                 hub,
                 combine(prefs, lockPrefs, ::Pair),
@@ -159,7 +160,7 @@ class RootStatusBar(
                 }
         }
         // only someone who turned the value on is asked for root (Magisk shows its prompt; KernelSU / APatch answer at once)
-        scope.launch { if (prefs.first().on) runCatching { access.checkRoot() } }
+        scope.keep("root status bar") { if (prefs.first().on) runCatching { access.checkRoot() } }
     }
 
     /** Settings changed outside the flows (the hello): send again now. */

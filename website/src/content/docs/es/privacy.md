@@ -42,6 +42,8 @@ Sukrara lo desarrolla Maurici Abad (España) como software libre
   hora de tu móvil) y lee la exportación que hace de la misma forma; solo se guarda hasta dónde llegó la importación
   (los días hechos, los recuentos) hasta que termina.
 - **Un registro de diagnóstico** que nunca sale del móvil salvo que lo copies tú (*Copiar informe*).
+- **Qué detuvo Sukrara** las últimas veces, si alguna vez se cerró por un error: en qué parte del código, la hora, la versión
+  de la app, el modelo del móvil y su espacio libre. Nunca un valor de glucosa ni un nombre. Nunca sale del móvil.
 
 Solo Sukrara puede leer su almacenamiento. La copia de seguridad de Android y la transferencia entre dispositivos están
 desactivadas para Sukrara, así que nada de ello va a una copia de seguridad de Google. Desinstalar Sukrara, o *Borrar

@@ -9,6 +9,7 @@ import app.mauri.sukrara.core.model.BlockedFeature
 import app.mauri.sukrara.core.model.ModuleState
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SourceId
+import app.mauri.sukrara.core.model.StorageTrouble
 import app.mauri.sukrara.feature.home.Samples.NOW
 import app.mauri.sukrara.feature.home.banners.BannerKind
 import app.mauri.sukrara.feature.home.banners.BannerMemory
@@ -92,6 +93,14 @@ class BannerSlotTest {
         )
         // Show closed tips brings it back
         assertEquals(BannerKind.FeatureBlocked, pick(env = following, memory = closed.restoreAll()))
+    }
+
+    @Test fun `a phone that can't save comes before the checklist and what is already damaged, never before stopped monitoring`() {
+        val env = everything.copy(unsaved = StorageTrouble.Full)
+        assertEquals(BannerKind.NotSaving, pick(env = env, problems = 1))
+        assertEquals(BannerKind.NotSaving, pick(broken, env, problems = 1))
+        assertEquals(BannerKind.MonitoringStopped, pick(broken, env, stopped = true))
+        assertEquals("it goes by itself", BannerKind.DataProblem, pick(env = env.copy(unsaved = null), problems = 1))
     }
 
     @Test fun `damaged data comes before finish setup`() =

@@ -5,6 +5,7 @@ package app.mauri.sukrara.graph
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import app.mauri.sukrara.core.model.Survived
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.TreatmentOrigin
@@ -194,6 +195,7 @@ class PumpFuzzTest {
         val sizes = listOf(40f to 40f, 70f to 70f, 110f to 50f, 157f to 80f, 244f to 149f, 380f to 60f, 379f to 320f, 60f to 300f)
         val words = Scenes.words()
         val failures = LinkedHashMap<String, Int>()
+        Survived.note = { what, e -> failures.merge("$what: $e", 1, Int::plus) }
         for (seed in 0 until 600) {
             val began = System.nanoTime()
             val m = Make(seed, now, wild = seed % 2 == 1)
@@ -244,6 +246,7 @@ class PumpFuzzTest {
                 failures.merge("$e at $at (wild ${seed % 2 == 1})", 1, Int::plus)
             }
         }
+        Survived.note = { _, _ -> }
         assertEquals(failures.entries.joinToString("\n") { "${it.value} × ${it.key}" }, 0, failures.size)
     }
 

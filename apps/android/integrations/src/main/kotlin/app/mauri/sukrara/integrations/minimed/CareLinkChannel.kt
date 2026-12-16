@@ -25,6 +25,7 @@ import app.mauri.sukrara.core.model.CallOutcome
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.OnlineHealth
 import app.mauri.sukrara.core.model.Reading
+import app.mauri.sukrara.core.model.keep
 import app.mauri.sukrara.core.model.pump.PumpFeed
 import app.mauri.sukrara.core.model.pump.PumpSpan
 import app.mauri.sukrara.core.model.pump.PumpUpdate
@@ -48,7 +49,6 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -358,8 +358,8 @@ class CareLinkChannel(
 
     /** Runs for the app's life: reads while MiniMed is the source and an account is signed in. */
     fun start(scope: CoroutineScope) {
-        scope.launch { network.back.collect { retry() } }
-        scope.launch {
+        scope.keep("carelink") { network.back.collect { retry() } }
+        scope.keep("carelink") {
             phaseFlow.value =
                 store.data
                     .first()

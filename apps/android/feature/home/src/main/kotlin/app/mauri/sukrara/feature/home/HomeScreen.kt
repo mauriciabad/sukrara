@@ -99,6 +99,7 @@ import app.mauri.sukrara.core.model.PenQuestionInfo
 import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceProblem
+import app.mauri.sukrara.core.model.StorageTrouble
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.minimed.MiniMedChannelState
@@ -1496,6 +1497,20 @@ private fun banner(
                     } else {
                         null
                     },
+            )
+        }
+
+        BannerKind.NotSaving -> {
+            val full = state.unsaved != StorageTrouble.Failing
+            Banner(
+                kind.name,
+                DsR.drawable.ds_ic_warning,
+                stringResource(if (full) R.string.banner_full_title else R.string.banner_not_saving_title),
+                stringResource(if (full) R.string.banner_full_text else R.string.banner_not_saving_text),
+                stringResource(R.string.banner_full_action),
+                open(HomeAction.FreeUpSpace),
+                null,
+                severity,
             )
         }
 

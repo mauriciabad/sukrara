@@ -28,6 +28,7 @@ import app.mauri.sukrara.core.model.LifeSettings
 import app.mauri.sukrara.core.model.MaintenanceWindow
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
+import app.mauri.sukrara.core.model.keep
 import app.mauri.sukrara.core.model.minimed.MiniMedPath
 import app.mauri.sukrara.core.model.pump.PumpSource
 import app.mauri.sukrara.core.model.pump.PumpSourceInfo
@@ -631,7 +632,7 @@ class IntegrationsModule(
      * from the last 90 come back by themselves ([HistoryImporter.fillCareLink]: due, missing, never twice).
      */
     private fun fillCareLinkHistory(scope: CoroutineScope) {
-        scope.launch {
+        scope.keep("carelink history") {
             combine(careLinkOwn, careLinkNewest.drop(1)) { account, _ -> account }
                 .collectLatest { account ->
                     if (account == null) return@collectLatest

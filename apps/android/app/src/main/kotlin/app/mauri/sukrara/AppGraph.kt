@@ -40,8 +40,11 @@ import app.mauri.sukrara.core.model.SensorTiming
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
+import app.mauri.sukrara.core.model.Survived
 import app.mauri.sukrara.core.model.SystemClock
 import app.mauri.sukrara.core.model.Treatment
+import app.mauri.sukrara.core.model.keep
+import app.mauri.sukrara.core.model.keptReading
 import app.mauri.sukrara.core.model.minimed.AccessRestriction
 import app.mauri.sukrara.core.model.pump.AapsSystem
 import app.mauri.sukrara.core.model.pump.PartBy
@@ -213,6 +216,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.shareIn
@@ -338,6 +342,7 @@ class AppGraph(
                     flowOf(PumpArrows.of(s?.kind, null))
                 }
             }.distinctUntilChanged()
+            .keptReading("pump arrows") { false }
             .shareIn(scope, SharingStarted.WhileSubscribed(SHARE_STOP_MS), replay = 1)
     }
 
@@ -573,7 +578,8 @@ class AppGraph(
                         .distinctUntilChanged()
                 },
             sourceChanges = sourceChanges,
-            historyChanges = onceUnlocked { flow { emitAll(integrations.historyAdded) } },
+            // an import added readings, or a damaged history got its rows back
+            historyChanges = merge(onceUnlocked { flow { emitAll(integrations.historyAdded) } }, data.historyBroughtBack),
             // monitoring that began before the first unlock reads the stored days as soon as they open (#315)
             historyOpen = unlocked,
             rawReadings = hubReadings,
@@ -1509,6 +1515,7 @@ class AppGraph(
                 .distinctUntilChanged()
         combine(GraphSettings.config(followerSettings.settings, pumpArrows), dayStart) { c, d -> c.copy(dayStartMin = d) }
             .distinctUntilChanged()
+            .keptReading("graph settings") { GraphConfig() }
             .shareIn(scope, SharingStarted.WhileSubscribed(SHARE_STOP_MS), replay = 1)
     }
 
@@ -2075,7 +2082,7 @@ class AppGraph(
                 // a 780G is a pump, and so is a Nightscout site's (docs/54 I1) and AAPS's on the phone (I3): the first time
                 // a real pump speaks, if she never answered *Do you use an insulin pump?*, Sukrara takes it as a yes once
                 // (the pump defaults: the treatments' mute lines off) and the question is done
-                scope.launch {
+                scope.keep("minimed pump") {
                     monitor.pumpHub.state.first { s ->
                         val id = s.source?.id ?: return@first false
                         s.status != null &&
@@ -2096,7 +2103,7 @@ class AppGraph(
                     }
                 }
                 // Omnipod 5's notifications (docs/54 I4) feed the hub while the reader is on, whatever the glucose source
-                scope.launch {
+                scope.keep("minimed pump") {
                     integrations.omnipod5On.collectLatest { on ->
                         if (on) {
                             monitor.pumpHub.attach(integrations.omnipod5.pump)
@@ -2106,7 +2113,7 @@ class AppGraph(
                     }
                 }
                 // a Medtrum EasyView account (docs/54 I5) feeds the hub while signed in, whatever the glucose source
-                scope.launch {
+                scope.keep("minimed pump") {
                     integrations.medtrumPumpOn.collectLatest { on ->
                         if (on) {
                             monitor.pumpHub.attach(integrations.medtrumPump)
@@ -2115,7 +2122,7 @@ class AppGraph(
                         }
                     }
                 }
-                scope.launch {
+                scope.keep("minimed pump") {
                     integrations.miniMedPumpOn.collectLatest { on ->
                         if (on) {
                             monitor.pumpHub.attach(integrations.miniMedPump)
@@ -2128,7 +2135,7 @@ class AppGraph(
             // sending to the watch turned off (the Garmin page, setup): the Garmin tip is closed for the apps found then,
             // as turning the update check off closes its tip; another app turning up on a watch shows it again
             step("garmin tip") {
-                scope.launch {
+                scope.keep("garmin tip") {
                     integrations.aura.on
                         .distinctUntilChanged()
                         .drop(1)
@@ -2146,7 +2153,7 @@ class AppGraph(
             // the listener stays bound while MiniMed Mobile + CareLink is the source (your glucose), and unbinds itself
             // otherwise; someone else's MiniMed, and yours picked as *MiniMed CareLink*, are CareLink alone
             step("minimed") {
-                scope.launch {
+                scope.keep("minimed") {
                     combine(spec, source.data.map { it.careLinkOnly }) { s, only ->
                         s?.takeIf { it.kind == SourceKind.MiniMed }?.person?.let { p -> p to (p == Person.Theirs || only) }
                     }.distinctUntilChanged()
@@ -2157,7 +2164,7 @@ class AppGraph(
                         }
                 }
                 // someone else's MiniMed has something to read once a CareLink sign-in is saved (and nothing once it's gone)
-                scope.launch {
+                scope.keep("minimed") {
                     integrations.careLinkAccount.saved
                         .map { it != CareLinkAccount.Saved.None }
                         .distinctUntilChanged()
@@ -2170,17 +2177,17 @@ class AppGraph(
             }
             // the name LibreLinkUp gives the person it reads: the hub shows it only while LibreLinkUp is the source
             step("source name") {
-                scope.launch {
+                scope.keep("source name") {
                     integrations.libreLinkUpSource.personName.collect { monitor.hubImpl.setName(SourceKind.LibreLinkUp, it) }
                 }
             }
             step("pens") { pens.start() }
             // the sensor's end in the calendar (opt-in, the wearer's phone)
-            step("calendar") { scope.launch { sensorCalendar.keepInLine() } }
+            step("calendar") { scope.keep("calendar") { sensorCalendar.keepInLine() } }
             // a Libre tap opens the new-sensor flow only on the wearer's phone reading the sensor itself (the row
             // shows only then: never on and hidden)
             step("sensor tap") {
-                scope.launch {
+                scope.keep("sensor tap") {
                     spec
                         .map { it?.owner == true && it.readsSensor }
                         .distinctUntilChanged()
@@ -2188,17 +2195,17 @@ class AppGraph(
                 }
             }
             // the alerts' source follows *Settings from* (the wearer's alerts, or rules run here)
-            step("settingsFrom") { scope.launch { followerSettings.keepAlertSource() } }
+            step("settingsFrom") { scope.keep("settingsFrom") { followerSettings.keepAlertSource() } }
             // sharing runs while this phone reads your glucose first-hand (needs an identity: created / restored in
             // Settings › Sharing)
-            step("share") { scope.launch { shareOwner.ownerEngine.followSource(spec, scope) } }
+            step("share") { scope.keep("share") { shareOwner.ownerEngine.followSource(spec, scope) } }
             step("follower") {
                 follower.engine.load()
                 followFoundBehind()
                 // a `leave` a previous run couldn't send goes now (and its notification while it waits)
                 followUntoldLeaves()
                 // a follow that ended (declined, invite used, removed) arms no "no data" alarm for a stream that won't come
-                scope.launch {
+                scope.keep("follower") {
                     follower.engine.state.map { it.ended }.distinctUntilChanged().collect { ended ->
                         if (ended && spec.first()?.stream == true) resetMonitoring(fence = true)
                     }
@@ -2309,7 +2316,8 @@ class AppGraph(
                     delay(Duration.ofHours(1).toMillis())
                 }
             }.flatMapLatest { from -> data.treatments.since(from) }
-        }.shareIn(scope, SharingStarted.WhileSubscribed(SHARE_STOP_MS), replay = 1)
+        }.keptReading("recent treatments") { emptyList() }
+            .shareIn(scope, SharingStarted.WhileSubscribed(SHARE_STOP_MS), replay = 1)
     }
 
     private suspend fun step(
@@ -2320,8 +2328,10 @@ class AppGraph(
             load()
         } catch (e: CancellationException) {
             throw e
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
+            // out of memory too: the steps after it are the alarms'
             android.util.Log.e("Sukrara.app", "$name not loaded: ${e.javaClass.simpleName}")
+            Survived.report("start: $name", e)
         }
     }
 

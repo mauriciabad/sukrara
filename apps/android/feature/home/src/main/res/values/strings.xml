@@ -137,6 +137,11 @@
     <string name="home_quiet_hidden">Warning hidden. Settings › Alert reliability shows it again.</string>
     <string name="req_unlocked">Check once that alerts make a sound while the phone is unlocked: send a test alert.</string>
     <string name="req_bluetooth">Bluetooth or the nearby devices permission is off.</string>
+    <string name="banner_full_title">Your phone\'s storage is full</string>
+    <string name="banner_full_text">Sukrara can\'t save new readings. Alerts still work, but what isn\'t saved is lost if the phone restarts.</string>
+    <string name="banner_full_action">Free up space</string>
+    <string name="banner_not_saving_title">Sukrara can\'t save on this phone</string>
+    <string name="banner_not_saving_text">The phone\'s storage isn\'t taking new readings. Alerts still work, but what isn\'t saved is lost if the phone restarts. Sukrara keeps trying.</string>
     <string name="banner_data_title">Some saved data was damaged</string>
     <plurals name="banner_data_text">
         <item quantity="one">%d file couldn\'t be read and was set aside. Review it to see what was lost.</item>
@@ -278,6 +283,10 @@
     <string name="data_open_alerts">Open alert settings</string>
     <string name="data_store_history_title">Readings and treatments</string>
     <string name="data_store_history_text">Some saved readings or logged treatments may be missing.</string>
+    <plurals name="data_store_history_back">
+        <item quantity="one">Sukrara brought back the %1$s entry it could still read. Others may be missing.</item>
+        <item quantity="other">Sukrara brought back the %1$s entries it could still read. A few may be missing.</item>
+    </plurals>
     <string name="data_store_keys_title">Keys and sign-ins</string>
     <string name="data_store_keys_text">A saved key or sign-in couldn\'t be read. You may need to sign in, pair or share again.</string>
     <string name="data_store_other_title">Other saved data</string>

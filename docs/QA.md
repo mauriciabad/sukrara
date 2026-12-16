@@ -461,6 +461,23 @@ Before the unlock `run-as` can't reach the app (its data dir is locked): `adb ro
       alerts ring; after unlocking the history has those minutes and followers catch up. The Bluetooth link to a Libre 3
       before the first unlock is verified only on a real phone.
 
+### A phone in trouble (Android, #315; emulator with root, the debug build, a source running and a widget placed)
+
+Each: `adb logcat -b crash -c`, do it, open the app twice. No crash, home shows the glucose, the service runs
+(`dumpsys activity services app.mauri.sukrara`: `isForeground=true`), a low still rings, the widget shows the value and
+a tap on it opens its dialog.
+- [ ] A full phone: `dd if=/dev/zero of=/data/local/fill bs=1048576` until it fails, force stop, open: *Your phone's storage
+      is full* → *Free up space* opens Android's page. Delete the file: the banner goes within half a minute, without a
+      restart, and the readings since then are in the history.
+- [ ] A damaged history: force stop, write random bytes over some pages in the middle of `databases/sukrara.db` (its `-wal`
+      deleted), open: *Some saved data was damaged* → Review says how many entries came back; the older days are there.
+- [ ] Damaged settings, state files (`files/state/`, `datastore/`), `pump.db`, `no_backup/androidx.work.workdb` and Glance's
+      `files/datastore/GlanceAppWidgetManager-*`, one at a time, then with the phone full too.
+- [ ] A pump row from the year 2000: `sqlite3 pump.db "insert into delivery(source,start,kind,why)
+      values('minimed',946684800,'suspended','low')"`: opens at once, memory stays low.
+- [ ] `adb shell am crash app.mauri.sukrara`: monitoring is back by itself within a minute; `files/crash/crash-*.txt`
+      (device-protected) has the crash.
+
 ## Q9 Translations
 
 - [ ] Every new key in `values/strings.xml` and `values-es/strings.xml` (the checks and StringsParityTest enforce

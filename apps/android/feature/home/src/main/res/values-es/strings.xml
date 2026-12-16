@@ -113,6 +113,11 @@
     <string name="home_quiet_hidden">Advertencia oculta. Ajustes › Fiabilidad de las alertas la vuelve a mostrar.</string>
     <string name="req_unlocked">Comprueba una vez que las alertas suenan con el teléfono desbloqueado: envía una alerta de prueba.</string>
     <string name="req_bluetooth">El Bluetooth o el permiso de dispositivos cercanos está desactivado.</string>
+    <string name="banner_full_title">El almacenamiento del teléfono está lleno</string>
+    <string name="banner_full_text">Sukrara no puede guardar lecturas nuevas. Las alertas siguen funcionando, pero lo que no se guarda se pierde si el teléfono se reinicia.</string>
+    <string name="banner_full_action">Liberar espacio</string>
+    <string name="banner_not_saving_title">Sukrara no puede guardar en este teléfono</string>
+    <string name="banner_not_saving_text">El almacenamiento del teléfono no acepta lecturas nuevas. Las alertas siguen funcionando, pero lo que no se guarda se pierde si el teléfono se reinicia. Sukrara sigue intentándolo.</string>
     <string name="banner_data_title">Algunos datos guardados estaban dañados</string>
     <plurals name="banner_data_text">
         <item quantity="one">%d archivo no se pudo leer y se ha apartado. Revísalo para ver qué se ha perdido.</item>
@@ -250,6 +255,11 @@
     <string name="data_open_alerts">Abrir ajustes de alertas</string>
     <string name="data_store_history_title">Lecturas y tratamientos</string>
     <string name="data_store_history_text">Puede que falten algunas lecturas guardadas o tratamientos registrados.</string>
+    <plurals name="data_store_history_back">
+        <item quantity="one">Sukrara recuperó %1$s dato que aún se podía leer. Puede que falten otros.</item>
+        <item quantity="many">Sukrara recuperó %1$s datos que aún se podían leer. Puede que falten algunos.</item>
+        <item quantity="other">Sukrara recuperó %1$s datos que aún se podían leer. Puede que falten algunos.</item>
+    </plurals>
     <string name="data_store_keys_title">Claves e inicios de sesión</string>
     <string name="data_store_keys_text">No se pudo leer una clave o un inicio de sesión guardado. Puede que tengas que iniciar sesión, emparejar o compartir de nuevo.</string>
     <string name="data_store_other_title">Otros datos guardados</string>

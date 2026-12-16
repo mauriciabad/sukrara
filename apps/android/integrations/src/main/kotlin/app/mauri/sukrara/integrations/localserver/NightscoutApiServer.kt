@@ -8,6 +8,7 @@ import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.Treatment
+import app.mauri.sukrara.core.model.keep
 import app.mauri.sukrara.core.model.storage.ReadingsRepository
 import app.mauri.sukrara.core.model.storage.SecureStore
 import app.mauri.sukrara.core.model.storage.SettingsRepository
@@ -32,7 +33,6 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -189,9 +189,9 @@ class NightscoutApiServer(
     /** Follows the switch for as long as [scope] lives; the data windows move forward every hour. */
     @OptIn(ExperimentalCoroutinesApi::class)
     fun start(scope: CoroutineScope) {
-        scope.launch { on.distinctUntilChanged().collect { apply(it) } }
+        scope.keep("nightscout api") { on.distinctUntilChanged().collect { apply(it) } }
         // the Wi-Fi is watched only while both switches are on
-        scope.launch {
+        scope.keep("nightscout api") {
             combine(on, lanOn) { a, b -> a && b }
                 .distinctUntilChanged()
                 .flatMapLatest { active ->
@@ -213,7 +213,7 @@ class NightscoutApiServer(
                 }
         }
         // the stores are read only while the API is on (off by default: nobody pays for it)
-        scope.launch {
+        scope.keep("nightscout api") {
             combine(on.distinctUntilChanged(), role) { o, r -> if (o) r else null }
                 .distinctUntilChanged()
                 .flatMapLatest { r ->
@@ -227,7 +227,7 @@ class NightscoutApiServer(
                 }.catch { emit(emptyList()) }
                 .collect { recent = it }
         }
-        scope.launch {
+        scope.keep("nightscout api") {
             on
                 .distinctUntilChanged()
                 .flatMapLatest { o ->

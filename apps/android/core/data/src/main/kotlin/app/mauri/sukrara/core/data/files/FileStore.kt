@@ -8,6 +8,7 @@ import app.mauri.sukrara.core.data.CorruptionLog
 import app.mauri.sukrara.core.data.StoreKind
 import app.mauri.sukrara.core.data.reasonOf
 import app.mauri.sukrara.core.model.Clock
+import app.mauri.sukrara.core.model.Survived
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -24,9 +25,9 @@ sealed interface FileLoad<out T> {
 
     /**
      * The file couldn't be decoded. It stays in place (every later load says Corrupt again, never Missing) and a copy
-     * was kept at [quarantinedTo] and reported. Only a deliberate [FileStore.save] or [FileStore.delete] replaces it.
+     * was kept at [quarantinedTo] (null: the phone's storage had no room for it) and reported. Only a deliberate [FileStore.save] or [FileStore.delete] replaces it.
      */
-    data class Corrupt(val quarantinedTo: File, val reason: String) : FileLoad<Nothing>
+    data class Corrupt(val quarantinedTo: File?, val reason: String) : FileLoad<Nothing>
 }
 
 /** Encodes and decodes one file's content. [decode] throws (anything but [IOException]) on damaged content. */
@@ -98,7 +99,7 @@ class FileStore<T>(
     private fun quarantine(reason: String): FileLoad.Corrupt {
         quarantined?.let { return it }
         val now = clock.now()
-        val copy = file.copyTo(quarantineTarget(file, now.toEpochMilli()), overwrite = true)
+        val copy = setAside(file, now.toEpochMilli())
         corruption.report(CorruptFile(StoreKind.File, store = file.name, quarantinedTo = copy, at = now, reason = reason))
         return FileLoad.Corrupt(copy, reason).also { quarantined = it }
     }
@@ -112,6 +113,25 @@ class FileStore<T>(
             file: File,
             epochMs: Long,
         ): File = File(file.parentFile, "${file.name}$QUARANTINE_MARK$epochMs")
+
+        /**
+         * Copies a damaged [file] aside; null when it is gone or there is no room for a copy (a full phone): what reads it
+         * goes on either way, a copy that can't be made never keeps the app from starting (#315).
+         */
+        fun setAside(
+            file: File,
+            epochMs: Long,
+        ): File? {
+            if (!file.exists()) return null
+            val target = quarantineTarget(file, epochMs)
+            return try {
+                file.copyTo(target, overwrite = true)
+            } catch (e: IOException) {
+                Survived.report("copy of a damaged ${file.name}", e)
+                target.delete()
+                null
+            }
+        }
 
         /** Writes [bytes] to a temp file next to [target], syncs it to disk and renames it over [target]. */
         fun writeAtomically(

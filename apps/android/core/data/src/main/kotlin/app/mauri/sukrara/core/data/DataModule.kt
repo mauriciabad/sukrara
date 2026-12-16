@@ -7,6 +7,8 @@ import android.content.Context
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
+import app.mauri.sukrara.core.data.db.DatabaseSalvage
+import app.mauri.sukrara.core.data.db.LiveDatabase
 import app.mauri.sukrara.core.data.db.PumpDatabase
 import app.mauri.sukrara.core.data.db.QuarantiningOpenHelperFactory
 import app.mauri.sukrara.core.data.db.RoomHistoryImport
@@ -33,6 +35,8 @@ import app.mauri.sukrara.core.data.settings.SettingsTransfer
 import app.mauri.sukrara.core.data.state.TypedStore
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.DispatcherProvider
+import app.mauri.sukrara.core.model.Survived
+import app.mauri.sukrara.core.model.keep
 import app.mauri.sukrara.core.model.pump.PumpStore
 import app.mauri.sukrara.core.model.storage.HistoryImportStore
 import app.mauri.sukrara.core.model.storage.PenLedgerRepository
@@ -40,15 +44,18 @@ import app.mauri.sukrara.core.model.storage.ReadingsRepository
 import app.mauri.sukrara.core.model.storage.SecureStore
 import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.core.model.storage.TreatmentsRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.emitAll
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
@@ -102,6 +109,9 @@ class DataModule(
     /** Every damaged file found; non-empty = the home screen shows the problem. */
     val corruption = CorruptionLog()
 
+    /** Whether what is saved reaches the phone's storage; home says when it doesn't (a full phone, #315). */
+    val storage = StorageHealth(StorageHealth.freeAt { deviceFiles })
+
     val json: Json = SukraraJson
 
     /** The device-protected `files/` dir: readable before the first unlock ([DeviceProtected]). */
@@ -141,7 +151,7 @@ class DataModule(
     }
 
     private val preferenceStores by lazy {
-        PreferenceStores({ store -> datastoreDir(store in DeviceProtected.SETTINGS) }, corruption, clock, scope)
+        PreferenceStores({ store -> datastoreDir(store in DeviceProtected.SETTINGS) }, corruption, clock, scope, storage)
     }
 
     val settings: SettingsRepository by lazy { DataStoreSettingsRepository(preferenceStores) }
@@ -164,11 +174,16 @@ class DataModule(
      */
     val databaseReplaced = MutableStateFlow(false)
 
-    val database: SukraraDatabase by lazy {
+    val database: SukraraDatabase get() = history.now
+
+    /** [database], opened again when its file was found damaged and replaced while it was open. */
+    private val history = LiveDatabase("history") { openHistory() }
+
+    private fun openHistory(): SukraraDatabase {
         requireUnlocked("the database")
-        Room
+        return Room
             .databaseBuilder(context, SukraraDatabase::class.java, SukraraDatabase.FILE)
-            .openHelperFactory(QuarantiningOpenHelperFactory(::quarantineDatabase))
+            .openHelperFactory(QuarantiningOpenHelperFactory(::historyDamaged))
             // no migrations: another version, older or newer, is dropped (every table) and created afresh. This one call
             // covers downgrades too (fallbackToDestructiveMigrationOnDowngrade would require migrations on upgrades again)
             .fallbackToDestructiveMigration(dropAllTables = true)
@@ -187,11 +202,15 @@ class DataModule(
      * The pump stores (contracts/pump/README.md "The stores"): a database of their own, so a pump schema change never
      * replaces the history and treatments in [database]. The same policy: another version is replaced by an empty one.
      */
-    val pumpDatabase: PumpDatabase by lazy {
+    val pumpDatabase: PumpDatabase get() = pumpHistory.now
+
+    private val pumpHistory = LiveDatabase("pump") { openPump() }
+
+    private fun openPump(): PumpDatabase {
         requireUnlocked("the pump database")
-        Room
+        return Room
             .databaseBuilder(context, PumpDatabase::class.java, PumpDatabase.FILE)
-            .openHelperFactory(QuarantiningOpenHelperFactory(::quarantineDatabase))
+            .openHelperFactory(QuarantiningOpenHelperFactory(::pumpDamaged))
             .fallbackToDestructiveMigration(dropAllTables = true)
             .addCallback(
                 object : RoomDatabase.Callback() {
@@ -204,13 +223,13 @@ class DataModule(
     }
 
     /** THE pump stores: the pump hub stores every update here and replays it at start; a person change empties them. */
-    val pumpStore: PumpStore by lazy { RoomPumpStore(pumpDatabase.pump()) }
+    val pumpStore: PumpStore by lazy { RoomPumpStore(pumpHistory.dao { it.pump() }) }
 
     /**
      * Every stored reading: the current person's (a person change deletes them). What the hub, the history, the report,
      * the export and the uploads read.
      */
-    val readings: ReadingsRepository by lazy { RoomReadingsRepository(database.readings()) { fence() } }
+    val readings: ReadingsRepository by lazy { RoomReadingsRepository(history.dao { it.readings() }) { fence() } }
 
     /**
      * The kept history's fence every store of [readings] respects (`ReadingRank.plan`); the app points it at its
@@ -219,13 +238,14 @@ class DataModule(
     @Volatile
     var fence: suspend () -> java.time.Instant? = { null }
 
-    val treatments: TreatmentsRepository by lazy { RoomTreatmentsRepository(database.treatments()) }
+    val treatments: TreatmentsRepository by lazy { RoomTreatmentsRepository(history.dao { it.treatments() }) }
 
     /**
      * Emits at once and after every change of the stored treatments, reading none of them: a trigger for whoever reads
      * its own part of the log (the pen's *Doses read*), where watching the whole log would re-read years of entries.
      */
-    val treatmentChanges: Flow<Unit> = flow { emitAll(database.invalidationTracker.createFlow("treatments").map { }) }
+    val treatmentChanges: Flow<Unit> =
+        history.dao { it }.flow(Unit) { it.invalidationTracker.createFlow("treatments").map { } }
 
     /** The sharing ledger: whether the wearer's inbox already handled gift wrap [id]. */
     suspend fun wrapSeen(id: String): Boolean = database.seenWraps().contains(id)
@@ -257,7 +277,10 @@ class DataModule(
     @Synchronized
     fun hubReadings(): HubReadings {
         check(hub == null) { "one hub per process: share the instance" }
-        return HubReadings({ readings }, recentReadings, historyOpen) { diagLog.log("readings", it) }.also { hub = it }
+        return HubReadings({ readings }, recentReadings, historyOpen, storage) { diagLog.log("readings", it) }.also { h ->
+            hub = h
+            scope.keep("history again") { h.recover() }
+        }
     }
 
     /**
@@ -276,10 +299,10 @@ class DataModule(
     }
 
     /** THE import path (Import history): every importer stores through it, deduplicated (`HistoryImport`). */
-    val historyImport: HistoryImportStore by lazy { RoomHistoryImport(database.readings(), database.treatments()) }
+    val historyImport: HistoryImportStore by lazy { RoomHistoryImport(history.dao { it.readings() }, history.dao { it.treatments() }) }
 
     /** The pen ledger, stored with the treatments of each pen change in one transaction (`:pen`). */
-    val penLedger: PenLedgerRepository by lazy { RoomPenLedgerRepository(database.penLedger()) }
+    val penLedger: PenLedgerRepository by lazy { RoomPenLedgerRepository(history.dao { it.penLedger() }) }
 
     /**
      * The typed state file `files/state/<name>.json`. [whenCorrupt] is what the store continues from if the file is
@@ -305,6 +328,7 @@ class DataModule(
                 clock,
                 scope,
                 open = { if (!deviceProtected) requireUnlocked("typed state '$name'") },
+                health = storage,
             )
         typedStores[name] = store
         return store
@@ -331,20 +355,63 @@ class DataModule(
                     )
                 } + QuarantineRoot(context.getDatabasePath(SukraraDatabase.FILE).parentFile!!, StoreKind.Database),
             )
-            database.openHelper.writableDatabase
-            prune()
-            pumpDatabase.openHelper.writableDatabase
-            Unit
+            // each on its own: a history that can't be opened now never keeps the pump's from opening, nor the reverse
+            attempt("history") { database.openHelper.writableDatabase }
+            attempt("sharing ledger") { prune() }
+            attempt("pump database") { pumpDatabase.openHelper.writableDatabase }
         }
 
-    /** SQLite found the database damaged and is about to recreate it: keep a copy (and its WAL) and report it. */
-    private fun quarantineDatabase(db: File) {
+    @Suppress("TooGenericExceptionCaught")
+    private suspend fun attempt(
+        what: String,
+        block: suspend () -> Unit,
+    ) {
+        try {
+            block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Survived.report(what, e)
+        }
+    }
+
+    private fun historyDamaged(db: File) = setAside(db, history, HISTORY_TABLES) { database.openHelper.writableDatabase }
+
+    private fun pumpDamaged(db: File) = setAside(db, pumpHistory, PUMP_TABLES) { pumpDatabase.openHelper.writableDatabase }
+
+    private val broughtBack = MutableSharedFlow<Unit>(replay = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    /** The history got rows back from a damaged database ([DatabaseSalvage]): who holds stored days reads them again. */
+    val historyBroughtBack: Flow<Unit> = broughtBack
+
+    /**
+     * SQLite found the database damaged and is about to delete it: its file (and its WAL, which holds the newest rows) is
+     * moved aside first, which needs no space, and reported. Then [live] opens a new one and every row of [tables] that
+     * can still be read comes back into it ([DatabaseSalvage]); the damaged file stays.
+     */
+    private fun setAside(
+        db: File,
+        live: LiveDatabase<*>,
+        tables: List<String>,
+        into: () -> SupportSQLiteDatabase,
+    ) {
         val now = clock.now()
-        val kept =
-            listOf(db, File(db.path + "-wal"))
-                .filter { it.exists() }
-                .map { it.copyTo(FileStore.quarantineTarget(it, now.toEpochMilli()), overwrite = true) }
-        corruption.report(CorruptFile(StoreKind.Database, db.name, kept.firstOrNull(), now, "sqlite corruption"))
+        val kept = FileStore.quarantineTarget(db, now.toEpochMilli())
+        val moved = db.renameTo(kept)
+        if (moved) File(db.path + "-wal").renameTo(File(kept.path + "-wal"))
+        corruption.report(CorruptFile(StoreKind.Database, db.name, kept.takeIf { moved }, now, "sqlite corruption"))
+        live.replaced()
+        if (!moved) return
+        scope.launch {
+            // once the reader that found the damage let go of the old file
+            delay(SALVAGE_AFTER_MS)
+            attempt("salvage of ${db.name}") {
+                val rows = DatabaseSalvage.into(kept, into(), tables)
+                corruption.broughtBack(kept, rows)
+                diagLog.log("database", "${db.name} was damaged: $rows rows brought back")
+                broughtBack.tryEmit(Unit)
+            }
+        }
     }
 
     /** Deletes the sharing ledger's entries older than [retention]; pending outbox entries are never deleted. */
@@ -354,5 +421,13 @@ class DataModule(
         database.seenWraps().deleteBefore((now - retention.seenWraps).epochSecond)
         database.rejects().deleteBefore((now - retention.rejects).toEpochMilli())
         database.outbox().deleteSentBefore((now - retention.sentOutbox).toEpochMilli())
+    }
+
+    private companion object {
+        /** What comes back from a damaged database: what the person has, then what sharing already handled. */
+        val HISTORY_TABLES = listOf("readings", "treatments", "pen_ledger", "seen_wraps", "outbox", "rejects")
+        val PUMP_TABLES =
+            listOf("pump_status", "iob", "auto_dose", "delivery", "mode", "pump_part", "pump_alarm", "pump_bolus")
+        const val SALVAGE_AFTER_MS = 500L
     }
 }

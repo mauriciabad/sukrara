@@ -14,6 +14,7 @@ import app.mauri.sukrara.core.model.MoveProgress
 import app.mauri.sukrara.core.model.MoveRules
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SensorConflict
+import app.mauri.sukrara.core.model.StorageTrouble
 import app.mauri.sukrara.feature.home.MiniMedHome
 import app.mauri.sukrara.feature.home.PhoneAppProblem
 import app.mauri.sukrara.graph.GraphConfig
@@ -33,6 +34,14 @@ import java.time.ZoneId
 enum class BannerKind(val safety: Boolean) {
     /** Android stopped monitoring: readings and alerts are paused even while the last value still shows. */
     MonitoringStopped(safety = true),
+
+    /**
+     * Nothing new is being saved ([HomeEnvironment.unsaved], #315): the phone's storage is full, or it fails. Readings and
+     * alarms go on from memory; what isn't saved is gone at the next restart. *Free up space* opens Android's page; it
+     * goes by itself once Sukrara can save again (it tries every few seconds, and what waited is saved then). Above the
+     * alert checklist: it is new, and freeing space also mends the alert steps a full phone fails.
+     */
+    NotSaving(safety = true),
 
     /** Something alerts need is missing (notifications, exact alarm, …): alerts may not ring. */
     AlertsUnreliable(safety = true),
@@ -203,6 +212,8 @@ data class HomeEnvironment(
     val historyPlace: HistoryPlace? = null,
     /** A pump is linked to your own glucose and *Alert sources* isn't answered (SPEC §2): home asks once. */
     val alertSourcesAsk: Boolean = false,
+    /** What keeps Sukrara from saving on this phone now; null = everything is saved. */
+    val unsaved: StorageTrouble? = null,
     /** When Sukrara was first installed on this phone (the guide tip waits [GUIDE_AFTER]); null = not known. */
     val installedAt: Instant? = null,
 ) {
@@ -409,6 +420,10 @@ object HomeBanners {
 
                     BannerKind.AlertsUnreliable -> {
                         readiness?.ready == false
+                    }
+
+                    BannerKind.NotSaving -> {
+                        env.unsaved != null
                     }
 
                     BannerKind.DataProblem -> {

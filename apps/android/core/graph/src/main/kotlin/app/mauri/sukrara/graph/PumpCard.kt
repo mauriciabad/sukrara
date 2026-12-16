@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.graph
 
+import app.mauri.sukrara.core.model.Survived
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.TreatmentOrigin
@@ -304,7 +305,10 @@ data class PumpCard(
          * lock-screen widget): [of] with her boluses taken from the [treatments] the surface already has (the pump's
          * boluses when it sends their details, else the rapid insulin she logged; deleted ones never count:
          * [PumpList.given]), at the surface's own [now], so a picture drawn long after the data strikes it by its own age.
+         * Pump data this can't work out (a source's or a stored row's) leaves the card without its pump, never the person
+         * without their glucose: it is asked at every start, for every surface (#315).
          */
+        @Suppress("TooGenericExceptionCaught") // out of memory too
         fun forCard(
             state: PumpState,
             now: Long,
@@ -314,7 +318,12 @@ data class PumpCard(
             if (state.source == null || state.status == null) return null
             val rapid = treatments.filter { it.kind == TreatmentKind.RapidInsulin && !it.deleted }.map { it.at.epochSecond to it.amount }
             // each unit once: with the pump's bolus details, only its boluses came from the reservoir (PumpList.given)
-            return of(state, now, params, PumpList.given(rapid, state.boluses), siteEntries(treatments))
+            return try {
+                of(state, now, params, PumpList.given(rapid, state.boluses), siteEntries(treatments))
+            } catch (e: Throwable) {
+                Survived.report("pump card", e)
+                null
+            }
         }
 
         /** Her *Set changed* entries as the set's rules read them (a writer follower's as [PartBy.Follower]). */

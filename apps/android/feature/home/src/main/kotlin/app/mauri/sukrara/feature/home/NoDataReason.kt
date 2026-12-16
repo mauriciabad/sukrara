@@ -487,6 +487,9 @@ sealed interface HomeAction {
 
     data object ResumeMonitoring : HomeAction
 
+    /** Android's *Free up space* (home's [app.mauri.sukrara.feature.home.banners.BannerKind.NotSaving]). */
+    data object FreeUpSpace : HomeAction
+
     data object AddTreatment : HomeAction
 
     /** The Pump page (S3): a tap on the card's active-insulin shape or the parts' badges. */

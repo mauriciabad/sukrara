@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.widgets
 
+import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.ContentProvider
@@ -22,6 +23,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import java.io.File
+import java.io.IOException
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
@@ -64,6 +66,8 @@ data class MeasuredSize(
  *
  * So a probe sends up to 16 tiny layouts, each an image whose content:// URI names its size, and [ProbeProvider] sees
  * which one the launcher loads. Round 1 brackets the size (100…55 % of the reported one), round 2 narrows it to ≈ 4 %.
+ * A tap on the empty widget opens the app: should the process end before the picture comes back (a crash, the phone off),
+ * the empty one stays on the home screen, and a widget that ignores taps says nothing about why (#315).
  * It runs when a widget is placed or resized, or has no measurement yet, only while the screen is on, about a second
  * (the widget is blank meanwhile). [store] keeps the result per placement and reported size.
  */
@@ -127,11 +131,13 @@ class WidgetProbe(
     ): SizeF? {
         val nonce = UUID.randomUUID().toString()
         val answer = CompletableDeferred<SizeF>()
+        val tap = PendingIntent.getActivity(context, 0, WidgetTap.intent(context, WidgetTap.OpenApp), PendingIntent.FLAG_IMMUTABLE)
         pending[nonce] = answer
         try {
             val views =
                 widths.distinct().flatMap { w -> heights.distinct().map { h -> SizeF(w, h) } }.associateWith { s ->
                     RemoteViews(context.packageName, R.layout.widget_probe).apply {
+                        setOnClickPendingIntent(R.id.probe_root, tap)
                         setImageViewUri(R.id.probe, Uri.parse("content://${context.packageName}.widgetprobe/$nonce/${s.width}/${s.height}"))
                     }
                 }
@@ -201,10 +207,16 @@ class ProbeProvider : ContentProvider() {
         }
         val ctx = context ?: return null
         val png = File(ctx.cacheDir, "probe.png")
-        if (!png.exists()) {
-            png.outputStream().use { Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, it) }
+        return try {
+            // empty: a full phone cut it short
+            if (png.length() == 0L) {
+                png.outputStream().use { Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, it) }
+            }
+            ParcelFileDescriptor.open(png, ParcelFileDescriptor.MODE_READ_ONLY)
+        } catch (_: IOException) {
+            // the answer is in already; the picture itself shows nothing
+            null
         }
-        return ParcelFileDescriptor.open(png, ParcelFileDescriptor.MODE_READ_ONLY)
     }
 
     override fun getType(uri: Uri) = "image/png"

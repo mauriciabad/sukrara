@@ -15,6 +15,7 @@ import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceStatus
+import app.mauri.sukrara.core.model.keep
 import app.mauri.sukrara.core.model.minimed.AccessRestriction
 import app.mauri.sukrara.core.model.minimed.MiniMedAlertState
 import app.mauri.sukrara.core.model.minimed.MiniMedAlerts
@@ -50,7 +51,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
@@ -440,7 +440,7 @@ class MiniMedSource(
     fun start(scope: CoroutineScope) {
         MiniMedFeed.receiver = this
         MiniMedFeed.reread?.invoke()
-        scope.launch {
+        scope.keep("minimed") {
             combine(source, holds) { s, h -> s || h > 0 }.distinctUntilChanged().collect { w ->
                 MiniMedFeed.wanted.value = w
                 wantedSince = if (w) clock.now() else null
@@ -449,15 +449,15 @@ class MiniMedSource(
                 events.trySend(Event.Refresh)
             }
         }
-        scope.launch { phone.connected.collect { events.trySend(Event.Refresh) } }
-        scope.launch { phone.devOptions.collect { events.trySend(Event.Refresh) } }
-        scope.launch { careLink.health.collect { events.trySend(Event.Refresh) } }
-        scope.launch { careLink.sensor.collect { events.trySend(Event.Refresh) } }
-        scope.launch { careLinkOnly.collect { events.trySend(Event.Refresh) } }
+        scope.keep("minimed") { phone.connected.collect { events.trySend(Event.Refresh) } }
+        scope.keep("minimed") { phone.devOptions.collect { events.trySend(Event.Refresh) } }
+        scope.keep("minimed") { careLink.health.collect { events.trySend(Event.Refresh) } }
+        scope.keep("minimed") { careLink.sensor.collect { events.trySend(Event.Refresh) } }
+        scope.keep("minimed") { careLinkOnly.collect { events.trySend(Event.Refresh) } }
         // CareLink's grid places the notification's slots (its time is exact)
-        scope.launch { careLink.phase.collect { events.trySend(Event.Phase(it)) } }
+        scope.keep("minimed") { careLink.phase.collect { events.trySend(Event.Phase(it)) } }
         // CareLink's readings join the notification's: the hub ranks them (D2: CareLink only fills gaps)
-        scope.launch {
+        scope.keep("minimed") {
             careLink.readings.collect { batch ->
                 if (batch.isNotEmpty()) {
                     out.trySend(batch)
@@ -465,9 +465,9 @@ class MiniMedSource(
                 }
             }
         }
-        scope.launch { life.collect { events.trySend(Event.Refresh) } }
-        scope.launch { checking.collect { events.trySend(Event.Refresh) } }
-        scope.launch {
+        scope.keep("minimed") { life.collect { events.trySend(Event.Refresh) } }
+        scope.keep("minimed") { checking.collect { events.trySend(Event.Refresh) } }
+        scope.keep("minimed") {
             slots = slotsOf(store.data.first())
             while (true) {
                 val wait = if (slots.state.pending != null) SETTLE_TICK_MS else TICK_MS

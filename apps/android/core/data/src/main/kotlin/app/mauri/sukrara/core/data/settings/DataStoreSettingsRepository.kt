@@ -10,6 +10,8 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
 import app.mauri.sukrara.core.data.CorruptFile
 import app.mauri.sukrara.core.data.CorruptionLog
+import app.mauri.sukrara.core.data.KeptDataStore
+import app.mauri.sukrara.core.data.StorageHealth
 import app.mauri.sukrara.core.data.StoreKind
 import app.mauri.sukrara.core.data.files.FileStore
 import app.mauri.sukrara.core.data.reasonOf
@@ -35,6 +37,8 @@ class PreferenceStores(
     private val corruption: CorruptionLog,
     private val clock: Clock,
     private val scope: CoroutineScope,
+    /** Told while a store can't be written; what it lacks is kept in memory meanwhile ([KeptDataStore]). */
+    private val health: StorageHealth = StorageHealth(),
 ) {
     /** Every store in [dir]. */
     constructor(dir: File, corruption: CorruptionLog, clock: Clock, scope: CoroutineScope) : this({ dir }, corruption, clock, scope)
@@ -42,23 +46,29 @@ class PreferenceStores(
     private val known: Set<String> = schemaStores()
     private val opened = mutableMapOf<String, DataStore<Preferences>>()
 
+    /** Damaged stores already copied aside and reported (a full phone can't replace the file: it is read again). */
+    private val damaged = mutableSetOf<String>()
+
     @Synchronized
     fun store(name: String): DataStore<Preferences> {
         require(name in known) { "'$name' is not a settings store of the schema" }
         return opened.getOrPut(name) {
             val file = File(dirOf(name), "$name.preferences_pb")
-            PreferenceDataStoreFactory.create(
-                corruptionHandler =
-                    ReplaceFileCorruptionHandler { error ->
-                        val now = clock.now()
-                        val target = FileStore.quarantineTarget(file, now.toEpochMilli())
-                        val copy = file.takeIf { it.exists() }?.copyTo(target, overwrite = true)
-                        corruption.report(CorruptFile(StoreKind.Settings, name, copy, now, reasonOf(error)))
-                        emptyPreferences()
-                    },
-                scope = scope,
-                produceFile = { file },
-            )
+            val disk =
+                PreferenceDataStoreFactory.create(
+                    corruptionHandler =
+                        ReplaceFileCorruptionHandler { error ->
+                            if (synchronized(damaged) { damaged.add(name) }) {
+                                val now = clock.now()
+                                val copy = FileStore.setAside(file, now.toEpochMilli())
+                                corruption.report(CorruptFile(StoreKind.Settings, name, copy, now, reasonOf(error)))
+                            }
+                            emptyPreferences()
+                        },
+                    scope = scope,
+                    produceFile = { file },
+                )
+            KeptDataStore("settings $name", disk, emptyPreferences(), health, scope)
         }
     }
 }

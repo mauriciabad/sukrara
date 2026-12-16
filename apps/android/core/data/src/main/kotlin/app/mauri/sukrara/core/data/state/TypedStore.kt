@@ -10,6 +10,8 @@ import androidx.datastore.core.Serializer
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import app.mauri.sukrara.core.data.CorruptFile
 import app.mauri.sukrara.core.data.CorruptionLog
+import app.mauri.sukrara.core.data.KeptDataStore
+import app.mauri.sukrara.core.data.StorageHealth
 import app.mauri.sukrara.core.data.StoreKind
 import app.mauri.sukrara.core.data.files.FileStore
 import app.mauri.sukrara.core.data.reasonOf
@@ -51,6 +53,8 @@ class TypedStore<T> internal constructor(
     private val clock: Clock,
     scope: CoroutineScope,
     private val open: () -> Unit = {},
+    /** Told while this file can't be written; what it lacks is kept in memory meanwhile ([KeptDataStore]). */
+    health: StorageHealth = StorageHealth(),
 ) : StateStore<T> {
     val file: File by lazy(fileOf)
 
@@ -59,17 +63,25 @@ class TypedStore<T> internal constructor(
     /** Set when this store's file was found damaged in this process (the report the UI shows). */
     val corruption: StateFlow<CorruptFile?> = corrupted.asStateFlow()
 
-    private val store: DataStore<T> =
-        DataStoreFactory.create(
-            serializer = JsonSerializer(serializer, initial, json),
-            corruptionHandler =
-                ReplaceFileCorruptionHandler { error ->
-                    quarantine(error)
-                    whenCorrupt
-                },
+    private val store: DataStore<T> by lazy {
+        KeptDataStore(
+            name = file.name,
+            disk =
+                DataStoreFactory.create(
+                    serializer = JsonSerializer(serializer, initial, json),
+                    corruptionHandler =
+                        ReplaceFileCorruptionHandler { error ->
+                            quarantine(error)
+                            whenCorrupt
+                        },
+                    scope = scope,
+                    produceFile = { file },
+                ),
+            fallback = whenCorrupt,
+            health = health,
             scope = scope,
-            produceFile = { file },
         )
+    }
 
     override val data: Flow<T> =
         flow {
@@ -84,9 +96,10 @@ class TypedStore<T> internal constructor(
 
     private fun quarantine(error: CorruptionException) {
         val now = clock.now()
-        val aside = FileStore.quarantineTarget(file, now.toEpochMilli())
+        // a full phone can't replace a damaged file either: it is read again and again, one copy and one report do
+        if (corrupted.value != null) return
         // copy, not move: DataStore replaces the file itself right after this handler
-        val kept = file.takeIf { it.exists() }?.copyTo(aside, overwrite = true)
+        val kept = FileStore.setAside(file, now.toEpochMilli())
         val report = CorruptFile(StoreKind.File, store = file.name, quarantinedTo = kept, at = now, reason = reasonOf(error))
         corrupted.value = report
         log.report(report)

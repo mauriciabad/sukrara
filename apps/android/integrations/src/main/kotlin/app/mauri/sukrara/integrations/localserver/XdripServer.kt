@@ -6,6 +6,7 @@ package app.mauri.sukrara.integrations.localserver
 import app.mauri.sukrara.core.data.settings.SchemaSettings
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.Reading
+import app.mauri.sukrara.core.model.keep
 import app.mauri.sukrara.core.model.storage.ReadingsRepository
 import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.integrations.CurrentSensor
@@ -22,7 +23,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.Duration
 import java.time.Instant
@@ -74,12 +74,12 @@ class XdripServer(
     /** Follows the switch and the sensor source for as long as [scope] lives. */
     @OptIn(ExperimentalCoroutinesApi::class)
     fun start(scope: CoroutineScope) {
-        scope.launch {
+        scope.keep("xdrip server") {
             combine(on, jugglucoIsSource) { o, j -> o to j }.distinctUntilChanged().collect { (o, juggluco) -> apply(o, juggluco) }
         }
-        scope.launch { sensor.collect { currentSensor = it } }
+        scope.keep("xdrip server") { sensor.collect { currentSensor = it } }
         // the last 24 h, the window moving forward every hour
-        scope.launch {
+        scope.keep("xdrip server") {
             flow {
                 while (true) {
                     emit(clock.now() - Duration.ofHours(25))

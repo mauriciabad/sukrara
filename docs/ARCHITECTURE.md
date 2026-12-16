@@ -506,6 +506,7 @@ read (new app id, no migration). Nothing is in cloud backup or device transfer (
 | Pump data | `databases/pump.db` (Room `PumpDatabase`, its own version and the same no-migration policy, so a pump change never replaces `sukrara.db`; schema in `core/data/schemas/`): `pump_status` (per source: info, attached, status), `iob`, `auto_dose`, `delivery`, `mode`, `pump_part`, `pump_alarm`, `pump_bolus` (a bolus's pump details by treatment id); every row kept, contracts/pump/README.md "The stores" | `DataModule.pumpStore` (`PumpStore`), stored and replayed by `PumpHubImpl` |
 | Imported history | the same tables: readings under `SourceId.Imported` (`import-libreview`, `import-tidepool`, `import-file`, `import-carelink`), entries with `imported_from`; stored only through THE import path (`HistoryImport` rules in `:core:model`, pure and property-tested; `RoomHistoryImport`, one transaction per batch); `ReadingDao.upsertOwnFirst` lets the sensor's own reading replace an imported copy | `DataModule.historyImport` (`HistoryImportStore`) |
 | Other files | `files/<path>` atomic tmp + fsync + rename | `DataModule.fileStore(path, codec)` → `Loaded / Missing / Corrupt` |
+| What stopped Sukrara | **device-protected** `files/crash/`: `crash-0…2.txt` (the last 3 crashes, 16 KB each, made in advance so a full phone still takes one), `survived.txt`, `exits.txt` (Android's own reasons); plain text, never a value or an error's free words; docs/DEVELOPMENT.md "After a crash" | `CrashRecord` |
 | Diagnostics | `files/diag/diag.log` + `.1`, 512 KB each, `Redact` scrubs keys / tokens | `DiagLog` |
 | Before the first unlock | **device-protected** storage (`/data/user_de/…`, the same paths): what the wearer's monitoring needs then (`DeviceProtected`: the settings stores, typed state and the `sensor` secret above), `files/recent-readings.json` (this phone's own readings of the last 3 h, rewritten with every reading) and `files/locked-readings.csv` (every reading taken before the unlock, merged into `readings` at the unlock and deleted), `files/locked-boot.json` (the fallback plan: times and the *No data* rule, never a value). Everything else is credential-encrypted: `DataModule` throws `LockedStorageException` for it until the unlock (never "missing"); `DiagLog` holds its lines in memory until then | `DataModule.hubReadings` (`HubReadings` over `RecentReadings`), `DataModule.unlock()`; `LockedBootStore` (`:monitor`), written by `AlertRuntime` |
 | Network | one OkHttp client (15 s connect, 30 s read, 60 s call, UA `Sukrara/<version>`, no body logging); one `SukraraJson` (`ignoreUnknownKeys`, `explicitNulls = false`) | `DataModule.http`, `DataModule.json` |
@@ -524,8 +525,30 @@ value and expose their own `corruption` flow; a `FileStore` keeps the damaged fi
 every load (never `Missing`) until a deliberate save or delete; settings read as defaults. A secret that can't be opened throws
 `SecretUnreadableException` on every read and stays in place (an unreadable identity is never "no identity"); a
 transient Keystore error (busy after an OS update) throws `transient = true`, is not reported and deletes nothing; keys
-are never deleted by an error path. A damaged database is copied aside (with its WAL) and reported by
-`QuarantiningOpenHelperFactory` before SQLite recreates it.
+are never deleted by an error path. A damaged database is moved aside (with its WAL; a move needs no space) and reported
+by `QuarantiningOpenHelperFactory` before SQLite recreates it; `LiveDatabase` then opens the new one in the same process
+(the readers follow), and `DatabaseSalvage` brings back every row that can still be read, stepping over damaged pages
+(`CorruptFile.broughtBack`, said on the *Damaged data* page).
+
+**Nothing stored ends the process (#315).** The service, the alarms, the widgets and every reader of a store share one
+process. 0.24.0 crashed at every start on a full phone (no database opens, no file can be written), and with one pump row
+dated in the year 2000. So:
+- *Stores that can't be read or written* keep working from memory. `KeptDataStore` (under every settings and typed
+  store): a change applies at once and is written when storage takes it; `StorageHealth` says so to home
+  (*Your phone's storage is full*). `HubReadings`: a reading the history refuses waits in memory, the card and the alarms
+  have it, and it goes in later. `LiveDao.flow`: a query that fails gives the last value, else none, and runs again.
+- *Long-lived work* is started with `keep(what) { … }` (`:core:model` `Survive.kt`), not `launch`: after a failure it is
+  noted and starts over, as at a process start, with a growing wait. A flow that must not fail its collectors ends with
+  `keptReading(what) { fallback }`.
+- *The net under everything*: `CrashRecord.install` (first thing in `App.attachBaseContext`) keeps a coroutine nobody
+  catches from ending the process; only a thread that dies (the main thread, a library's) is still a crash. It is
+  recorded and Android goes on as always, so the service comes back by itself.
+- *Stored data is bounded work*: what walks over time is cut to what the hub keeps (`PumpFloor`), and pump data that
+  can't be worked out leaves a card without its pump (`PumpCard.forCard`), never without the glucose.
+- WorkManager is set up by `App` (`Configuration.Provider`), so its own database failing is noted too; a widget is then
+  drawn without it. Glance's widget list is never needed and a damaged one is deleted.
+Tests: `StorageFailureTest`, `RefusingStorageTest` (the whole graph on storage that takes nothing: the glucose arrives, a
+very low rings), `SurviveTest`, `CrashRecordTest`, `PumpFuzzTest`; docs/QA.md Q8 "A phone in trouble".
 
 **What device-protected storage costs (#160).** Android encrypts device-protected storage with a key it holds from the
 boot on, without the screen-lock secret. So the sensor pairing (its Keystore key has no user authentication either),

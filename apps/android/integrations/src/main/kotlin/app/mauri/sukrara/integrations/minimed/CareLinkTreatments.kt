@@ -8,6 +8,7 @@ import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.TreatmentOrigin
+import app.mauri.sukrara.core.model.keep
 import app.mauri.sukrara.core.model.storage.HistoryImport
 import app.mauri.sukrara.core.model.storage.TreatmentRecord
 import app.mauri.sukrara.core.model.storage.TreatmentsRepository
@@ -17,7 +18,6 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import java.time.Duration
 import java.time.Instant
 
@@ -48,7 +48,7 @@ class CareLinkTreatments(
     private val gone: Flow<List<String>> = emptyFlow(),
 ) {
     fun start(scope: CoroutineScope) {
-        scope.launch {
+        scope.keep("carelink entries") {
             on.distinctUntilChanged().collectLatest { o ->
                 when (o) {
                     true -> {
@@ -67,10 +67,10 @@ class CareLinkTreatments(
                 }
             }
         }
-        scope.launch {
+        scope.keep("carelink entries") {
             fresh.collect { list -> if (on.first() == true) store(list) }
         }
-        scope.launch {
+        scope.keep("carelink entries") {
             gone.collect { ids -> remove(ids) }
         }
     }

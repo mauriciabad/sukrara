@@ -27,6 +27,7 @@ import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.GlucoseUnit
 import app.mauri.sukrara.core.model.NavTargets
 import app.mauri.sukrara.core.model.SensorState
+import app.mauri.sukrara.core.model.Survived
 import app.mauri.sukrara.designsystem.alerts.AlertWords
 import app.mauri.sukrara.graph.CardSurface
 import app.mauri.sukrara.graph.CardWords
@@ -176,7 +177,11 @@ class LiveNotification(
             // drawn and posted off the caller's (main) thread; the gate keeps posts in order
             poster.execute {
                 runCatching { notifyNow(content, now, frame, Mode.UPDATE) }
-                    .onFailure { Log.w(TAG, "notify failed: ${it.javaClass.simpleName}") }
+                    .onFailure { e ->
+                        Survived.report("glucose notification", e)
+                        // its card couldn't be drawn: the same words without it
+                        if (frame != null) runCatching { notifyNow(content, now, null, Mode.UPDATE) }
+                    }
             }
         }
     }

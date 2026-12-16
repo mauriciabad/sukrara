@@ -7,6 +7,7 @@ import app.mauri.sukrara.core.data.settings.SchemaSettings
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SourceSpec
+import app.mauri.sukrara.core.model.keep
 import app.mauri.sukrara.core.model.storage.ReadingsRepository
 import app.mauri.sukrara.core.model.storage.SecretUnreadableException
 import app.mauri.sukrara.core.model.storage.SecureStore
@@ -31,7 +32,6 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -161,13 +161,13 @@ class NightscoutUploader(
     /** Starts the loop: a cycle now, on every new reading / entry change / setting change, and every 5 minutes. */
     fun start(scope: CoroutineScope) {
         if (!loop.start(scope)) return
-        scope.launch { readings.latest().drop(1).collect { loop.kick() } }
-        scope.launch {
+        scope.keep("nightscout") { readings.latest().drop(1).collect { loop.kick() } }
+        scope.keep("nightscout") {
             val now = clock.now()
             treatments.since(now - Duration.ofDays(31)).drop(1).collect { loop.kick() }
         }
-        scope.launch { settingsFlow.distinctUntilChanged().drop(1).collect { loop.kick() } }
-        scope.launch { role.distinctUntilChanged().drop(1).collect { loop.kick() } }
+        scope.keep("nightscout") { settingsFlow.distinctUntilChanged().drop(1).collect { loop.kick() } }
+        scope.keep("nightscout") { role.distinctUntilChanged().drop(1).collect { loop.kick() } }
     }
 
     // MARK: settings

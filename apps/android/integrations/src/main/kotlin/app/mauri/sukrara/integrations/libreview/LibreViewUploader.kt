@@ -12,6 +12,7 @@ import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.Treatment
+import app.mauri.sukrara.core.model.keep
 import app.mauri.sukrara.core.model.storage.SecretUnreadableException
 import app.mauri.sukrara.core.model.storage.SecureStore
 import app.mauri.sukrara.core.model.storage.SettingsRepository
@@ -37,7 +38,6 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -371,7 +371,7 @@ class LibreViewUploader(
 
     fun start(scope: CoroutineScope) {
         if (!loop.start(scope)) return
-        scope.launch {
+        scope.keep("libreview") {
             readings.collect { r ->
                 if (buffer(r)) keepUnsent()
                 // a live Libre 3 reading: Sukrara holds the sensor, so a hand-over waiting for it goes now
@@ -384,18 +384,18 @@ class LibreViewUploader(
                 if (settingsFlow.first().glucose && since >= intervalMs) loop.kick()
             }
         }
-        scope.launch {
+        scope.keep("libreview") {
             intervalFlow.distinctUntilChanged().collect { min ->
                 intervalMs = (min * 60_000).toLong()
                 loop.kick()
             }
         }
-        scope.launch {
+        scope.keep("libreview") {
             val now = clock.now()
             treatments.since(now - Duration.ofDays(31)).drop(1).collect { changed() }
         }
-        scope.launch { settingsFlow.distinctUntilChanged().drop(1).collect { changed() } }
-        scope.launch {
+        scope.keep("libreview") { settingsFlow.distinctUntilChanged().drop(1).collect { changed() } }
+        scope.keep("libreview") {
             var before = role.first()
             role.distinctUntilChanged().drop(1).collect { now ->
                 // the sensor taken from the Libre app (LibreLinkUp was the source): its upload is handed over at the
@@ -409,7 +409,7 @@ class LibreViewUploader(
             }
         }
         // LibreLinkUp's news: the watchdog judges a sign-in at once; an identity it now knows lets the entries go
-        scope.launch {
+        scope.keep("libreview") {
             var known = officialApp.first()?.deviceType
             officialApp.distinctUntilChanged().drop(1).collect { app ->
                 mutex.withLock { watchdogLocked() }
@@ -417,7 +417,7 @@ class LibreViewUploader(
                 known = app?.deviceType
             }
         }
-        scope.launch {
+        scope.keep("libreview") {
             login.account
                 .distinctUntilChanged()
                 .drop(1)

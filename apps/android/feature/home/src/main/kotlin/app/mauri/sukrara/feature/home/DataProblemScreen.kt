@@ -24,11 +24,13 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
+import java.text.NumberFormat
 import java.time.Instant
 import app.mauri.sukrara.core.designsystem.R as DsR
 
@@ -43,6 +45,8 @@ data class DataProblem(
     /** The file name the damaged bytes were moved to, or null when they were left in place: for the report only. */
     val keptAs: String?,
     val at: Instant,
+    /** [DamagedStore.History]: how many readings and entries were brought back from the damaged file; null = none known. */
+    val broughtBack: Int? = null,
 )
 
 /** The kinds of damaged data, each with its own plain sentence and way forward. */
@@ -100,7 +104,7 @@ fun DataProblemScreen(
         ) {
             Text(stringResource(R.string.data_intro), style = MaterialTheme.typography.bodyLarge)
             problems.forEach { p ->
-                val (title, text) = words(p.kind)
+                val (title, text) = words(p)
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
@@ -130,15 +134,32 @@ fun DataProblemScreen(
 }
 
 @Composable
-private fun words(kind: DamagedStore): Pair<String, String> =
-    when (kind) {
-        DamagedStore.Settings -> stringResource(R.string.data_store_settings_title) to stringResource(R.string.data_store_settings_text)
-        DamagedStore.History -> stringResource(R.string.data_store_history_title) to stringResource(R.string.data_store_history_text)
-        DamagedStore.Keys -> stringResource(R.string.data_store_keys_title) to stringResource(R.string.data_store_keys_text)
-        DamagedStore.Other -> stringResource(R.string.data_store_other_title) to stringResource(R.string.data_store_other_text)
+private fun words(p: DataProblem): Pair<String, String> =
+    when (p.kind) {
+        DamagedStore.Settings -> {
+            stringResource(R.string.data_store_settings_title) to stringResource(R.string.data_store_settings_text)
+        }
+
+        DamagedStore.History -> {
+            val back = p.broughtBack?.takeIf { it > 0 }
+            stringResource(R.string.data_store_history_title) to
+                if (back != null) {
+                    pluralStringResource(R.plurals.data_store_history_back, back, NumberFormat.getIntegerInstance().format(back))
+                } else {
+                    stringResource(R.string.data_store_history_text)
+                }
+        }
+
+        DamagedStore.Keys -> {
+            stringResource(R.string.data_store_keys_title) to stringResource(R.string.data_store_keys_text)
+        }
+
+        DamagedStore.Other -> {
+            stringResource(R.string.data_store_other_title) to stringResource(R.string.data_store_other_text)
+        }
     }
 
 /** The plain-text report for a bug report: no file content, only what failed. */
 internal fun report(p: DataProblem): String =
     "Sukrara damaged data\nstore: ${p.kind.name.lowercase()}:${p.store}\nreason: ${p.reason}\n" +
-        "kept as: ${p.keptAs ?: "-"}\nat: ${p.at}"
+        "kept as: ${p.keptAs ?: "-"}\nat: ${p.at}" + p.broughtBack?.let { "\nbrought back: $it" }.orEmpty()

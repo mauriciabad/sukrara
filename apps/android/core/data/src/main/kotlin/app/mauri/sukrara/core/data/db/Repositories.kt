@@ -36,12 +36,18 @@ import java.time.Instant
  * source change for the same person, a link left with its history: contracts/sources/link.json `fence`).
  */
 class RoomReadingsRepository(
-    private val dao: ReadingDao,
+    private val live: LiveDao<ReadingDao>,
     private val fence: suspend () -> Instant? = { null },
 ) : ReadingsRepository {
-    override fun window(from: Instant): Flow<List<Reading>> = dao.window(from.toEpochMilli()).map { rows -> rows.map { it.toReading() } }
+    /** On one database for good. */
+    constructor(dao: ReadingDao, fence: suspend () -> Instant? = { null }) : this(LiveDao.of(dao), fence)
 
-    override fun latest(): Flow<Reading?> = dao.latest().map { it?.toReading() }
+    private val dao get() = live.now
+
+    override fun window(from: Instant): Flow<List<Reading>> =
+        live.flow(emptyList()) { it.window(from.toEpochMilli()) }.map { rows -> rows.map { it.toReading() } }
+
+    override fun latest(): Flow<Reading?> = live.flow(null) { it.latest() }.map { it?.toReading() }
 
     override suspend fun range(
         from: Instant,
@@ -73,24 +79,31 @@ class RoomReadingsRepository(
     }
 }
 
-class RoomTreatmentsRepository(private val dao: TreatmentDao) : TreatmentsRepository {
+class RoomTreatmentsRepository(private val live: LiveDao<TreatmentDao>) : TreatmentsRepository {
+    /** On one database for good. */
+    constructor(dao: TreatmentDao) : this(LiveDao.of(dao))
+
+    private val dao get() = live.now
+
     override fun between(
         from: Instant,
         to: Instant,
-    ): Flow<List<Treatment>> = dao.between(from.toEpochMilli(), to.toEpochMilli()).map { rows -> rows.map { it.toRecord().treatment } }
+    ): Flow<List<Treatment>> =
+        live.flow(emptyList()) { it.between(from.toEpochMilli(), to.toEpochMilli()) }.map { rows ->
+            rows.mapNotNull { it.toRecord()?.treatment }
+        }
 
     override fun since(from: Instant): Flow<List<Treatment>> =
-        dao.since(from.toEpochMilli()).map { rows ->
-            rows.map {
-                it.toRecord().treatment
-            }
-        }
+        live.flow(emptyList()) { it.since(from.toEpochMilli()) }.map { rows -> rows.mapNotNull { it.toRecord()?.treatment } }
 
     override suspend fun get(id: String): TreatmentRecord? = dao.get(id)?.toRecord()
 
     override suspend fun upsertIfNewer(record: TreatmentRecord): Boolean = dao.upsertIfNewer(record.toEntity())
 
-    override suspend fun changedSince(since: Instant): List<TreatmentRecord> = dao.changedSince(since.toEpochMilli()).map { it.toRecord() }
+    override suspend fun changedSince(since: Instant): List<TreatmentRecord> =
+        dao.changedSince(since.toEpochMilli()).mapNotNull {
+            it.toRecord()
+        }
 
     override suspend fun replace(record: TreatmentRecord) = dao.upsert(record.toEntity())
 
@@ -102,7 +115,7 @@ class RoomTreatmentsRepository(private val dao: TreatmentDao) : TreatmentsReposi
     override suspend fun records(
         from: Instant,
         to: Instant,
-    ): List<TreatmentRecord> = dao.records(from.toEpochMilli(), to.toEpochMilli()).map { it.toRecord() }
+    ): List<TreatmentRecord> = dao.records(from.toEpochMilli(), to.toEpochMilli()).mapNotNull { it.toRecord() }
 
     override suspend fun deleteAll() = dao.deleteAll()
 }
@@ -112,9 +125,15 @@ class RoomTreatmentsRepository(private val dao: TreatmentDao) : TreatmentsReposi
  * entries also by id, tombstones included) and stored in one transaction, by [HistoryImport]'s rules.
  */
 class RoomHistoryImport(
-    private val readings: ReadingDao,
-    private val treatments: TreatmentDao,
+    private val liveReadings: LiveDao<ReadingDao>,
+    private val liveTreatments: LiveDao<TreatmentDao>,
 ) : HistoryImportStore {
+    /** On one database for good. */
+    constructor(readings: ReadingDao, treatments: TreatmentDao) : this(LiveDao.of(readings), LiveDao.of(treatments))
+
+    private val readings get() = liveReadings.now
+    private val treatments get() = liveTreatments.now
+
     override suspend fun importReadings(batch: List<Reading>): Int {
         if (batch.isEmpty()) return 0
         val tolerance = HistoryImport.SAME_READING.toMillis()
@@ -131,7 +150,7 @@ class RoomHistoryImport(
         val from = batch.minOf { it.treatment.at.toEpochMilli() } - tolerance
         val to = batch.maxOf { it.treatment.at.toEpochMilli() } + tolerance
         return treatments.importAround(from, to, batch.map { it.treatment.id }) { stored ->
-            HistoryImport.treatments(stored.map { it.toRecord() }, batch).map { it.toEntity() }
+            HistoryImport.treatments(stored.mapNotNull { it.toRecord() }, batch).map { it.toEntity() }
         }
     }
 
@@ -149,10 +168,15 @@ class RoomHistoryImport(
 internal fun SpanRow.toSpan() = StoredSpan(count, oldest?.let(Instant::ofEpochMilli), newest?.let(Instant::ofEpochMilli))
 
 /** The pen ledger and the pen's view of the log ([PenLedgerDao]): one transaction per pen change. */
-class RoomPenLedgerRepository(private val dao: PenLedgerDao) : PenLedgerRepository {
+class RoomPenLedgerRepository(private val live: LiveDao<PenLedgerDao>) : PenLedgerRepository {
+    /** On one database for good. */
+    constructor(dao: PenLedgerDao) : this(LiveDao.of(dao))
+
+    private val dao get() = live.now
+
     override suspend fun ledger(): String? = dao.ledger()
 
-    override suspend fun insulin(): List<TreatmentRecord> = dao.insulin().map { it.toRecord() }
+    override suspend fun insulin(): List<TreatmentRecord> = dao.insulin().mapNotNull { it.toRecord() }
 
     override suspend fun commit(
         ledger: String,
@@ -187,28 +211,31 @@ internal fun TreatmentRecord.toEntity() =
         importedFrom = importedFrom?.id,
     )
 
-internal fun TreatmentEntity.toRecord() =
-    TreatmentRecord(
+/** null = an entry of a kind this version doesn't know: left out, one row never keeps every start from reading the log (#315). */
+internal fun TreatmentEntity.toRecord(): TreatmentRecord? {
+    val known = TreatmentKind.entries.firstOrNull { it.name == kind } ?: return null
+    return TreatmentRecord(
         treatment =
             Treatment(
                 id = id,
-                kind = TreatmentKind.valueOf(kind),
+                kind = known,
                 amount = amount,
                 at = Instant.ofEpochMilli(at),
                 note = note,
                 modifiedAt = Instant.ofEpochMilli(modifiedAt),
                 deleted = deleted,
-                origin = TreatmentOrigin.valueOf(origin),
+                origin = TreatmentOrigin.entries.firstOrNull { it.name == origin } ?: TreatmentOrigin.Phone,
                 site = if (kind == TreatmentKind.SiteChange.name) site(penJson) else null,
             ),
         creator = creator,
         author = author,
         via = via,
         receivedAt = receivedAt?.let(Instant::ofEpochMilli),
-        delivery = TreatmentDelivery.valueOf(delivery),
+        delivery = TreatmentDelivery.entries.firstOrNull { it.name == delivery } ?: TreatmentDelivery.Local,
         penJson = penJson.takeIf { kind != TreatmentKind.SiteChange.name },
         importedFrom = ImportSource.of(importedFrom),
     )
+}
 
 /** A *Set changed* entry's `st` / `sd` as the `pen_json` column keeps them. */
 private fun siteJson(s: SiteSet): String =

@@ -5,6 +5,7 @@ package app.mauri.sukrara.monitor
 
 import android.content.BroadcastReceiver
 import android.util.Log
+import app.mauri.sukrara.core.model.Survived
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -16,6 +17,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  * A failure or a timeout is logged under [what] (an action name, never data) and never takes the process (and the
  * monitoring service) down. The one helper of every monitor and alert receiver.
  */
+@Suppress("TooGenericExceptionCaught")
 internal fun BroadcastReceiver.runAsync(
     what: String,
     block: suspend () -> Unit,
@@ -24,8 +26,9 @@ internal fun BroadcastReceiver.runAsync(
     receiverScope.launch {
         try {
             withTimeoutOrNull(RECEIVER_BUDGET_MS) { block() } ?: Log.w(RECEIVER_TAG, "$what timed out")
-        } catch (e: Exception) {
-            Log.w(RECEIVER_TAG, "$what failed: ${e.javaClass.simpleName}")
+        } catch (e: Throwable) {
+            // also out of memory: the broadcast is over, the service and its alarms aren't
+            Survived.report("receiver $what", e)
         } finally {
             pending.finish()
         }

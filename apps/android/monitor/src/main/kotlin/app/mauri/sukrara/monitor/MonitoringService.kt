@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.monitor
 
+import android.app.Notification
 import android.app.Service
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager
@@ -18,6 +19,8 @@ import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.NotificationIcon
 import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.ServiceState
+import app.mauri.sukrara.core.model.Survived
+import app.mauri.sukrara.core.model.keep
 import app.mauri.sukrara.core.model.pump.PumpSourcing
 import app.mauri.sukrara.graph.ClockText
 import app.mauri.sukrara.graph.PumpCard
@@ -29,7 +32,9 @@ import app.mauri.sukrara.monitor.notify.NotificationIds
 import app.mauri.sukrara.monitor.notify.NotificationPrefs
 import app.mauri.sukrara.monitor.notify.ShadeColor
 import app.mauri.sukrara.monitor.service.bluetoothPower
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
@@ -42,6 +47,7 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.Instant
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * The one monitoring foreground service, for both roles (`connectedDevice`: the sensor / the nearby wearer over
@@ -60,6 +66,8 @@ import java.time.Instant
 class MonitoringService : Service() {
     private val monitor: MonitorModule get() = monitorHost.monitor
     private val scope by lazy { CoroutineScope(SupervisorJob() + monitor.dispatchers.default) }
+    private var alertsRun = false
+    private var posting: Job? = null
     private var bluetoothReceiver: BroadcastReceiver? = null
     private var screenReceiver: BroadcastReceiver? = null
 
@@ -72,7 +80,7 @@ class MonitoringService : Service() {
         super.onCreate()
         if (!goForeground()) return
         isRunning = true
-        scope.launch { run() }
+        scope.keep("monitoring", most = 30.seconds) { run() }
     }
 
     override fun onStartCommand(
@@ -110,7 +118,14 @@ class MonitoringService : Service() {
             val now = m.clock.now()
             // text only: the settings and the card's inputs aren't read yet (the first real post follows at once)
             val first = m.notification.content(m.hubImpl.state.value, now)
-            val notification = m.notification.build(first.copy(layout = LiveNotificationContent.Layout.TEXT, chip = null), now)
+            val notification =
+                try {
+                    m.notification.build(first.copy(layout = LiveNotificationContent.Layout.TEXT, chip = null), now)
+                } catch (e: RuntimeException) {
+                    // monitoring starts whatever the words of its first notification do: the next post says more
+                    Survived.report("first notification", e)
+                    plain()
+                }
             startForeground(NotificationIds.GLUCOSE, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
             true
         } catch (e: IllegalStateException) {
@@ -119,6 +134,14 @@ class MonitoringService : Service() {
             refused(e)
         }
     }
+
+    /** The least Android takes for a foreground service: the app's icon and name. */
+    private fun plain(): Notification =
+        Notification
+            .Builder(this, Channels.GLUCOSE)
+            .setSmallIcon(applicationInfo.icon)
+            .setContentTitle(applicationInfo.loadLabel(packageManager))
+            .build()
 
     private fun refused(e: Exception): Boolean {
         Log.w(TAG, "foreground refused: ${e.javaClass.simpleName}")
@@ -132,30 +155,52 @@ class MonitoringService : Service() {
         val m = monitor
         m.hubImpl.setService(ServiceState.Running)
         m.healthCheck.schedule()
-        // the alert runtime follows the hub while the service runs (its exact alarm covers the time it doesn't)
-        awaitAlertsModule()?.attach(scope)
+        // the alert runtime follows the hub while the service runs (its exact alarm covers the time it doesn't); once: what
+        // fails after it starts over, the alerts go on ([keep])
+        if (!alertsRun) {
+            awaitAlertsModule()?.let {
+                it.attach(scope)
+                alertsRun = true
+            }
+        }
         // on the main thread like onDestroy: a service that ends meanwhile never leaves a receiver behind (cancelled
         // first, this doesn't run)
         withContext(m.dispatchers.main) {
-            watchBluetooth(m)
-            watchScreen(m)
+            if (bluetoothReceiver == null) watchBluetooth(m)
+            if (screenReceiver == null) watchScreen(m)
         }
-        scope.launch {
-            // a freshness step redraws; a repost (screen on: the card wasn't drawn while off; swiped away) forces a post
-            val reposts = m.repostTicks.map { true }
-            val steps = m.freshnessTicks.onStart { emit(Unit) }.map { false }
-            var last: Pair<GlucoseState, NotificationInputs>? = null
-            merge(
-                combine(m.hubImpl.state, m.notificationInputs, m.pumpHub.state, steps) { state, inputs, pump, _ ->
-                    Triple(state, inputs.copy(pump = pump), false)
-                },
-                reposts.map { Triple(null, null, true) },
-            ).collect { (s, i, force) ->
-                if (s != null && i != null) last = s to i
-                val (state, inputs) = last ?: return@collect
+        if (posting == null) posting = scope.keep("glucose notification") { post(m) }
+        follow(m)
+    }
+
+    /** Keeps the glucose notification what the hub and its settings say. */
+    private suspend fun post(m: MonitorModule) {
+        // a freshness step redraws; a repost (screen on: the card wasn't drawn while off; swiped away) forces a post
+        val reposts = m.repostTicks.map { true }
+        val steps = m.freshnessTicks.onStart { emit(Unit) }.map { false }
+        var last: Pair<GlucoseState, NotificationInputs>? = null
+        merge(
+            combine(m.hubImpl.state, m.notificationInputs, m.pumpHub.state, steps) { state, inputs, pump, _ ->
+                Triple(state, inputs.copy(pump = pump), false)
+            },
+            reposts.map { Triple(null, null, true) },
+        ).collect { (s, i, force) ->
+            if (s != null && i != null) last = s to i
+            val (state, inputs) = last ?: return@collect
+            try {
                 postGlucose(m, state, inputs, force)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                // the alerts are on this notification: the value alone, whatever its card couldn't draw (#315)
+                Survived.report("glucose notification", e)
+                postGlucose(m, state, inputs.valueOnly(), force)
             }
         }
+    }
+
+    /** Runs the source for as long as there is one to read. */
+    private suspend fun follow(m: MonitorModule) {
         // the source, picked again when it changes (Settings › Source, setup) or may have (the sensor forgotten): nothing
         // left to read stops the service
         combine(

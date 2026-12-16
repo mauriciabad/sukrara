@@ -12,6 +12,7 @@ import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.ReadingHistory
 import app.mauri.sukrara.core.model.SourceStatus
 import app.mauri.sukrara.core.model.Treatment
+import app.mauri.sukrara.core.model.keep
 import app.mauri.sukrara.core.model.pump.PumpState
 import app.mauri.sukrara.graph.ClockText
 import app.mauri.sukrara.graph.GraphConfig
@@ -31,7 +32,6 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.onStart
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.time.Instant
@@ -118,7 +118,7 @@ class WidgetUpdater(
     fun start() {
         if (job != null) return
         job =
-            scope.launch {
+            scope.keep("widgets") {
                 val inputs =
                     combine(glucose, treatments, config, placements, combine(stored, lockLook, older, pump, ::Quad)) { g, t, c, p, q ->
                         WidgetInputs(g, t, c, p, q.a, q.b, q.c, q.d)
@@ -160,7 +160,13 @@ class WidgetUpdater(
                 inputs.older,
                 inputs.pump,
             )
-        redraw()
+        try {
+            redraw()
+        } catch (e: Throwable) {
+            // not on screen: the next change, or the kept work starting over, draws it again
+            drawnKey = null
+            throw e
+        }
         // the picture's own next step (freshness, the warm-up's minutes, the sensor's end, the pump data's own steps),
         // whoever else is alive by then: the one alarm the glucose already sets, never one of its own
         nextRedraw(DrawKey.nextStep(inputs, now)?.let(Instant::ofEpochSecond))

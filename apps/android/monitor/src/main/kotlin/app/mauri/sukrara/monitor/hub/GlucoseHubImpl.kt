@@ -19,6 +19,7 @@ import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.SourceStatus
+import app.mauri.sukrara.core.model.keep
 import app.mauri.sukrara.core.model.storage.ReadingsRepository
 import app.mauri.sukrara.core.model.storage.StateStore
 import kotlinx.coroutines.CompletableDeferred
@@ -42,6 +43,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import java.time.Duration
 import java.time.Instant
+import kotlin.time.Duration.Companion.seconds
 
 /** What the hub keeps across process restarts (a typed state file). */
 @Serializable
@@ -99,7 +101,7 @@ class GlucoseHubImpl(
 
     /** Follows the source, the stored readings and the record. Call once, after the app's storage is ready. */
     fun start(): Job =
-        scope.launch(serial) {
+        scope.keep("glucose hub", serial, most = 30.seconds) {
             // source and record land in one update: a state with the source but not yet `monitoringStartedAt` would
             // briefly look "not monitoring" to the alert runtime (no data off, a showing no-data alert cleared)
             launch {

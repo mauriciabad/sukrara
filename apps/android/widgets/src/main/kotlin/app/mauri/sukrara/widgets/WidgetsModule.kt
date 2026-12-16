@@ -3,22 +3,30 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.widgets
 
+import android.appwidget.AppWidgetManager
 import android.content.BroadcastReceiver
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.PowerManager
 import android.util.Log
+import androidx.datastore.core.CorruptionException
+import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
+import androidx.glance.appwidget.compose
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.LockLook
 import app.mauri.sukrara.core.model.Reading
+import app.mauri.sukrara.core.model.Survived
 import app.mauri.sukrara.core.model.Treatment
+import app.mauri.sukrara.core.model.keep
 import app.mauri.sukrara.core.model.pump.PumpState
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.graph.stats.GlucosePoint
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.delay
@@ -28,6 +36,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
+import java.io.File
 
 /**
  * The home-screen widgets' and the lock-screen widget's objects (apps/android/README.md "DI"): built by `AppGraph`
@@ -82,12 +91,28 @@ class WidgetsModule(
             pump = pump,
         )
 
+    /**
+     * Glance's list of widget kinds (its own Preferences file, with no way back from damage): a damaged one is deleted, Glance
+     * writes it again at the next widget broadcast. Until then every broadcast of a widget would fail.
+     */
+    private suspend fun healGlance() {
+        try {
+            GlanceAppWidgetManager(context).getGlanceIds(ValueWidget::class.java)
+        } catch (e: CorruptionException) {
+            Survived.report("glance's widget list", e)
+            File(context.filesDir, "datastore")
+                .listFiles { f -> f.name.startsWith("GlanceAppWidgetManager") }
+                ?.forEach { it.delete() }
+        }
+    }
+
     fun start() {
+        scope.launch { healGlance() }
         presence.refresh()
         updater.start()
-        scope.launch { settings.placements.collect { lockIds = it.lock } }
+        scope.keep("widgets") { settings.placements.collect { lockIds = it.lock } }
         // the picker's generated previews (Android 15+), drawn by the renderer from a sample day
-        scope.launch { publishPreviews(context) }
+        scope.keep("widgets") { publishPreviews(context) }
     }
 
     /**
@@ -145,10 +170,12 @@ class WidgetsModule(
             runCatching { probe.measureDue(settings.placements.first()) }.onFailure { Log.w(TAG, "probe: $it") }
         }
         val manager = GlanceAppWidgetManager(context)
+        val placed = AppWidgetManager.getInstance(context)
         for (kind in WidgetKind.entries) {
             val widget = kind.widget()
-            for (id in manager.getGlanceIds(widget.javaClass)) {
-                runCatching { widget.update(context, id) }.onFailure { Log.w(TAG, "redraw ${kind.name}: $it") }
+            // Android's own list: Glance's is a file of its own, and damaged it ended the process at every redraw (#315)
+            for (id in placed.getAppWidgetIds(ComponentName(context, kind.receiver))) {
+                draw(widget, manager, id).onFailure { Survived.report("widget ${kind.name}", it) }
             }
         }
         val lock = LockWidget()
@@ -159,6 +186,21 @@ class WidgetsModule(
             }
         }
     }
+
+    /**
+     * Glance's own update; it runs as a WorkManager job, whose database a full phone can't open (#315): then the picture is
+     * made and handed to the launcher here, so a widget never goes on showing an old value as current.
+     */
+    private suspend fun draw(
+        widget: GlanceAppWidget,
+        manager: GlanceAppWidgetManager,
+        id: Int,
+    ): Result<Unit> =
+        runCatching { widget.update(context, manager.getGlanceIdBy(id)) }
+            .recoverCatching { e ->
+                if (e is CancellationException) throw e
+                AppWidgetManager.getInstance(context).updateAppWidget(id, widget.compose(context, manager.getGlanceIdBy(id)))
+            }
 
     private companion object {
         const val TAG = "Sukrara.widgets"

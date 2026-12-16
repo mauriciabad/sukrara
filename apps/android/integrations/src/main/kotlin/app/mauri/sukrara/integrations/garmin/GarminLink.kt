@@ -10,6 +10,7 @@ import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.GlucoseUnit
 import app.mauri.sukrara.core.model.KindFacts
 import app.mauri.sukrara.core.model.Treatment
+import app.mauri.sukrara.core.model.keep
 import app.mauri.sukrara.core.model.pump.PumpState
 import app.mauri.sukrara.core.model.storage.ReadingsRepository
 import app.mauri.sukrara.core.model.storage.SettingsRepository
@@ -46,7 +47,6 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -422,12 +422,12 @@ class GarminLink(
     /** Runs the link for as long as [scope] lives. */
     @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
     fun start(scope: CoroutineScope) {
-        scope.launch { on.collect { o -> _state.update { it.copy(on = o) } } }
+        scope.keep("garmin") { on.collect { o -> _state.update { it.copy(on = o) } } }
         // the payloads, rebuilt on every change of what they carry
         val payloads = payloads().shareIn(scope, SharingStarted.Eagerly, 1)
-        scope.launch { payloads.collect { current = it } }
+        scope.keep("garmin") { payloads.collect { current = it } }
         // Garmin Connect, checked every minute
-        scope.launch {
+        scope.keep("garmin") {
             while (true) {
                 val gcm = port.installed()
                 val bluetooth = port.bluetoothAllowed()
@@ -437,7 +437,7 @@ class GarminLink(
         }
         // the port: open only while the link is on, Garmin Connect is there and a watch is known to have a Sukrara app
         // (Garmin Connect said so, or a push reached it): nobody else's glucose server on a phone without one
-        scope.launch {
+        scope.keep("garmin") {
             combine(on, _state) { o, s -> fetchOpen(o, s) }
                 .distinctUntilChanged()
                 .collect { open ->
@@ -455,13 +455,13 @@ class GarminLink(
         val reconnects = watchTick().shareIn(scope, SharingStarted.Eagerly, 1)
         // the switch off: nothing goes to any watch, but Garmin Connect is still asked which of Sukrara's apps each
         // watch has, at start and when a watch connects (home's banner, setup's Garmin step); on, the push asks
-        scope.launch {
+        scope.keep("garmin") {
             combine(on, reconnects) { o, t -> o to t }
                 .distinctUntilChanged()
                 .collectLatest { (o, _) -> if (!o) withContext(io) { detect() } }
         }
         // the push: every new payload (or a kick, or a watch coming back) to every Sukrara app on every watch
-        scope.launch {
+        scope.keep("garmin") {
             combine(on, payloads.debounce(SETTLE_MS), kick, reconnects) { o, p, k, t -> Triple(o, p, k to t) }
                 .distinctUntilChanged { a, b -> a.first == b.first && same(a.second, b.second) && a.third == b.third }
                 .collectLatest { (o, p, t) ->

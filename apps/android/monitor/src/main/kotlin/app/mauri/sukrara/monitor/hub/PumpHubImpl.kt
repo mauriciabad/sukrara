@@ -5,6 +5,8 @@ package app.mauri.sukrara.monitor.hub
 
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.DispatcherProvider
+import app.mauri.sukrara.core.model.Survived
+import app.mauri.sukrara.core.model.keep
 import app.mauri.sukrara.core.model.pump.PumpFeed
 import app.mauri.sukrara.core.model.pump.PumpHub
 import app.mauri.sukrara.core.model.pump.PumpSource
@@ -22,7 +24,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -62,7 +63,7 @@ class PumpHubImpl(
 
     /** Re-picks the source every [TICK_MS] while two or more are known. */
     fun start(): Job =
-        scope.launch(serial) {
+        scope.keep("pump hub", serial) {
             while (true) {
                 delay(TICK_MS)
                 if (feeds.size > 1) publish()
@@ -257,8 +258,14 @@ class PumpHubImpl(
 
     private fun now() = clock.now().epochSecond
 
+    /** What can't be worked out from the sources' data leaves the last state: it turns old by itself. */
+    @Suppress("TooGenericExceptionCaught")
     private fun publish() {
-        mutableState.value = PumpState.of(now(), feeds.values.toList())
+        try {
+            mutableState.value = PumpState.of(now(), feeds.values.toList())
+        } catch (e: Throwable) {
+            Survived.report("pump hub", e)
+        }
     }
 
     companion object {
