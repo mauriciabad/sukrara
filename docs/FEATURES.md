@@ -3189,6 +3189,10 @@ TalkBack reads the renderer's value sentence plus, with a chart, its summary.
   `previewSizeMode`) and shown at the picture's own aspect ratio wherever the picker or the pin dialog lays it out
   (`ContentScale.Fit`: they stretched it before, #181), handed to the system when the widgets start (`setWidgetPreviews`; rate-limited by the
   system, a refused call keeps the previous preview). Older launchers show the static layout (`previewLayout`).
+- **Right after an update** (#315): until Sukrara has drawn again, a placed widget shows Glance's loading card (the
+  widget's background and a small spinner; a tap opens the app), never a value. The resources a widget names keep their
+  numbers between versions, from 0.24.0 on (`apps/android/app/resource-ids.txt`, `ResourceIdsTest`): a launcher that still has the other version's resources open draws the same widget (it drew a big white circle over it,
+  Glance's switch thumb, until the widget was resized).
 - The lock-screen widget around the fingerprint icon (root + the LSPosed module) lives here too, a card surface of its
   own, redrawn with these ([Lock screen widget](#lock-screen-widget)).
 

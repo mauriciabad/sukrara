@@ -12,6 +12,7 @@ import com.android.build.api.variant.ApplicationAndroidComponentsExtension
 import org.gradle.api.GradleException
 import org.gradle.api.Plugin
 import org.gradle.api.Project
+import org.gradle.api.tasks.PathSensitivity
 import org.gradle.kotlin.dsl.configure
 import java.io.File
 
@@ -29,6 +30,12 @@ import java.io.File
  * commit, else "development <commits> <commit> <date>"; debug builds are "development" (the same for every commit,
  * so the build cache keeps them). verify-apk.sh checks it.
  *
+ * **Widget resource ids** (#315): `resource-ids.txt` pins the number of every resource a widget or a custom
+ * notification names (Glance's and the app's own), from 0.24.0 on. They travel as numbers to the launcher, which right
+ * after an update may still have the other version's resources open: with the numbers shifted it drew Glance's tap ripple
+ * as its switch thumb, a big white circle over the widget, until the widget was resized. `ResourceIdsTest` says which
+ * lines to add when a new one isn't in the file; a line there never changes.
+ *
  * Release signing (docs/DEVELOPMENT.md): keystore `SUKRARA_KEYSTORE` (default `~/.android/sukrara-release.jks`,
  * alias `sukrara`), password from env `SUKRARA_KEYSTORE_PASSWORD` only — Gradle never reads the Keychain; the release
  * scripts export it. A release build without them stops in `verifyReleaseSigning` with the instructions.
@@ -41,6 +48,7 @@ class AndroidApplicationConventionPlugin : Plugin<Project> {
         val keystore = providers.environmentVariable("SUKRARA_KEYSTORE").orNull?.let(::File)
             ?: File(System.getProperty("user.home"), ".android/sukrara-release.jks")
         val password = providers.environmentVariable("SUKRARA_KEYSTORE_PASSWORD").orNull
+        val resourceIds = layout.projectDirectory.file("resource-ids.txt").asFile
         val signable = keystore.isFile && !password.isNullOrEmpty()
 
         extensions.configure<ApplicationExtension> {
@@ -80,9 +88,14 @@ class AndroidApplicationConventionPlugin : Plugin<Project> {
             androidResources {
                 generateLocaleConfig = true
                 localeFilters += listOf("en", "es")
+                additionalParameters += listOf("--stable-ids", resourceIds.path)
             }
         }
         testDependencies()
+
+        tasks.named { RESOURCE_LINK.matches(it) }.configureEach {
+            inputs.file(resourceIds).withPropertyName("resourceIds").withPathSensitivity(PathSensitivity.NONE)
+        }
 
         val releaseFlag = providers.environmentVariable("SUKRARA_RELEASE_BUILD").orElse("")
         val buildInfoScript = repoRoot.file("tools/release/build-info.sh").asFile.path
@@ -123,6 +136,9 @@ class AndroidApplicationConventionPlugin : Plugin<Project> {
     private companion object {
         /** The flavor dimension: where the build is distributed. */
         const val STORE = "store"
+
+        /** The tasks that run aapt2 link: `processFullReleaseResources`, `bundlePlayReleaseResources`… */
+        val RESOURCE_LINK = Regex("(process|bundle)\\w+Resources")
 
         /** The manifest placeholder of the `app.mauri.sukrara.build` meta-data (tools/release/build-info.sh). */
         const val BUILD_PLACEHOLDER = "sukraraBuild"
