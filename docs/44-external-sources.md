@@ -1226,6 +1226,93 @@ Discarded or changed, with the reason:
   don't fit one line.
 - Not on the Mac (no phone app is the point) and not in the move tip (#268 keeps its one line).
 
+### On a sleeping phone (#315)
+
+*2026-12-16, Android. From the code, a simulated sleep in the tests and an emulator (Android 17) that really suspends, with the
+fakes. No phone's own night was measured.*
+
+A coroutine's delay, a `Handler`'s and OkHttp's timers count the CPU's uptime, which stops in deep sleep
+([SystemClock](https://developer.android.com/reference/android/os/SystemClock)). A wait of W seconds on a phone awake *a* seconds
+every *P* ends after W / a × P. "30 s in 5 min" is a phone another app keeps busy; "only Sukrara" one that only Sukrara's own
+health check wakes (every 15 min, about 2 s).
+
+| What waited | Planned | 30 s in 5 min | Only Sukrara | Does an alert depend on it? | Already protected by |
+|---|---|---|---|---|---|
+| LibreLinkUp's next call | 60 s | 10 min | hours | **every glucose alert** | nothing; *No data* rings at its time |
+| Nightscout's next call | 5 min (a 5-minute site) | 50 min | hours | **every glucose alert**, the loop's pump card | the same |
+| MiniMed's glucose waiting for its post's double | 6 s | next reading | 5 min | **every glucose alert** | CareLink's alarm 15 s later, when signed in |
+| Follower: a dead relay socket noticed (OkHttp's ping, 60 s + 60 s) | 2 min | 20 min | hours | **every alert on their phone** | readings wake the phone while the socket lives; *No data* |
+| Follower / wearer: the next try of a lost relay | 2 s to 5 min | up to 50 min | hours | **the followers' alerts** | Android's "network is back" |
+| Sensor: the reconnection after a dropped link | 1 to 30 s | 5 min | 15 min or more | **every glucose alert** | once connecting, the Bluetooth chip wakes the phone |
+| Sensor: the restart of a silent link | 10 min | hours | hours | **every glucose alert** | *No data* |
+| EasyView's next call | 2 min | 5 to 10 min | hours | a follower's pump alarms | nothing |
+| CareLink's next call | 5 min | on time | on time | pump alarms, CareLink's own glucose | its alarm (#315, `c27df8809`) |
+
+Never late, checked: the alert engine (repeats, snoozes and mute ends, *No data*, the escalation to followers, the night's window, a value
+growing old in an alert), the sensor's end and the set's reminders: one exact alarm each, with the service dead too. The glucose
+from a sensor read directly, Juggluco, AAPS, Omnipod 5 and MiniMed's posts: their Bluetooth or app wakes the phone and hands it
+over. The uploads, the watch and the widgets follow a reading, so they ride its wake-up; their own retries wait for the next one
+(a minute to five), which no alert needs. Left as they are: the wearer's *still here* message to followers while no reading comes
+(late, the follower's page says their phone is away instead of its sensor; the alert is the same), Health Connect, the update check.
+
+**What changed.** One alarm for all of it (`Wakes`, docs/ARCHITECTURE.md): each wait says when it is due and how long a sleeping
+phone may leave it; the alarm is set for the first of those and everything due goes with it.
+
+| | Wake-ups an hour before → after | Calls an hour, awake → asleep | A reading's age at most, asleep |
+|---|---|---|---|
+| LibreLinkUp | 0 (4 health checks) → **12** (they include the health check) | 60 → 12 | 5 min + 10 s |
+| LibreLinkUp near a low | 0 → **30** | 60 → 30 | 2 min + 10 s |
+| Nightscout, 5-minute site | 0 → **12** | 12 → 12 | as awake: under a minute after the site has it |
+| Nightscout, a reading a minute | 0 → **12**, 30 near a low | 40 → 12 (30) | 5 min (2) |
+| EasyView beside one of them | 0 → **0** more: it rides | 30 → 12 | 5 min |
+| EasyView beside a Bluetooth sensor | 0 → **12** | 30 → 12 | 5 min |
+| CareLink | 12 → 12 | 12 → 12 | as before |
+| Any of them, nothing new for an hour | → **4** instead of the health check's 4 | 6 to 60 → 4 | |
+| Follower, readings coming | 0 → **0** | | |
+| Follower, readings stopped | 0 → 3 in the first 12 min, then **4** instead of the health check's 4 | | a dead link found 3 min (a reading a minute) or 7 min (every 5) after the last one |
+| Sensor connected | 0 → **0** | | |
+
+- **EasyView** is asked only while its pump may show: not since `a9a7bcf31`, until Sukrara asks whose it is (0 wake-ups now).
+- **Why not every minute asleep.** 60 wake-ups an hour keep the mobile radio up most of the night, and Android gives an app 72 such
+  alarms an hour in Doze (`dumpsys alarm` on Android 17: `allow_while_idle_quota=72`), which the alert's own repeats share. Most
+  CGMs give a reading every 5 min. The calls keep LibreLinkUp's minute, and its graph fills the 5-minute points between.
+- **Why every 2 near a low** (within 10 mg/dL of the highest low limit that is on now, or falling to it within 5 min): the one alert where
+  minutes count. It is the only place the battery pays for speed.
+- **A first failure is tried again after a minute**: often the Wi-Fi is only coming back as the phone wakes.
+- **A Nightscout site that gets its readings late** (more than 45 s): awake it is asked again 30 s later; asleep, each reading would come a
+  whole wake-up late ([xDrip+ had it](https://github.com/NightscoutFoundation/xDrip/discussions/3164)). A miss asks again after a
+  minute and moves the next calls 30 s later, 90 s at most.
+
+**What the services allow.** Sleeping phones now make the calls an awake one always made, or fewer.
+- **LibreLinkUp**: Abbott publishes no limit. Clients ask every 1 to 5 min
+  ([nightscout-librelink-up](https://github.com/timoschlueter/nightscout-librelink-up/blob/main/README.md) 5,
+  [nightscout-connect](https://github.com/nightscout/nightscout-connect) 1 to 60, 5 by default). The lockouts reported are *429 locked* after
+  failed logins, not after calls ([#218](https://github.com/timoschlueter/nightscout-librelink-up/issues/218)); Sukrara signs in again only
+  when its token ends.
+- **Nightscout**: the site is the person's own; the software sets no limit we found. Hosts may:
+  [Gluroo's compatible API](https://gluroo.com/support/gluroo-global-connect-ggc-nightscout-compatible-api/) asks for 2 min between
+  polls and 5,000 requests a day. Asleep Sukrara keeps to both. Awake it doesn't on a site with a reading a minute (as before this).
+- **EasyView**: nothing published and no block reported; GlucoDataHandler's least is 2 min
+  ([source](https://github.com/pachi81/GlucoDataHandler/blob/c1753629f7d24dfcb673215fb7cd9ed4d8c33892/common/src/main/java/de/michelinside/glucodatahandler/common/tasks/MedtrumSourceTask.kt#L30)).
+
+**Exact alarms.** `USE_EXACT_ALARM` is granted at install and the person can't turn it off, so nobody meets the fallback today. If a phone
+refuses them anyway, the wake-ups become inexact ones, 7 an hour at most, and the alert checklist (*Alerts may not ring* on home) says
+*Sukrara can't schedule exact alarms*. The Google Play declaration (*Alarm clock*) still fits: the wake-up fetches the glucose the alarm rings on,
+and without it the low alarm is late. It is never used for the uploads, the widgets or the history.
+
+**The network in Doze.** A foreground service keeps it: the calls came in forced deep Doze on Android 17 without the battery exemption.
+
+**Measured** on an emulator that really suspends (Android 17, the fake LibreLinkUp, forced deep Doze, no battery exemption, nothing
+touching it): asleep 1,526 of 1,555 s, 10 wake-ups for the source, none for the health check, 11 calls: 1 to 3 min apart while the
+glucose was near the low alert's limit, 4 min after that. One reached the fake a minute late, after a first try at the wake-up that
+didn't. The build before, the same 25 min: 6 calls, 2 to 6 min apart and growing, none in the last 6 min, where it planned one
+a minute. A real phone should be worse: this emulator's uptime clock runs on through its sleep and something wakes it every 30 s. The
+full lateness shows in the tests (`SleepingPhone`); a real phone's night is still to be looked at.
+
+**The Mac has no such flaw**: its waits are `Task.sleep(for:)`, whose clock runs on through the Mac's sleep
+([why](https://forums.swift.org/t/why-was-continuousclock-chosen-as-the-default-for-task-sleep-for/81047)), and at wake
+(`AppModel.didWake`) every source, relay and the alerts start at once. An asleep Mac reads nothing, as before.
+
 ## Decisions for the owner
 
 **Built (2026-11-18): the `leave`.** A follower that stops tells the wearer, hard to lose (Appendix G, *In Sukrara:
