@@ -233,7 +233,8 @@ public actor PumpFileStore: PumpStoring {
         lines = 0
     }
 
-    /// A cover reaching sealed months: the months it spans drop its rows (the batch's own are in memory).
+    /// A cover reaching sealed months: the months it spans drop its rows (the batch's own are in memory). Which rows go is
+    /// `PumpFeed.merge`'s: an imported history's cover drops every kind, any other's the doses, intervals and boluses.
     private func cover(_ id: String, _ c: PumpSpan) throws {
         for month in months() where month >= Self.month(c.from) && month <= Self.month(c.to) {
             var stored = readMonth(month)
