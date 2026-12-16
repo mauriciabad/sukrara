@@ -16,7 +16,7 @@ Sukrara shows your continuous glucose monitor (CGM) readings live on your **Andr
 bar, home screen widgets, lock screen and notifications, so you rarely need to open the app, and on your **Garmin
 watch**: watch faces (Sukrara Aura so far, and any Connect IQ face can read Sukrara's glucose), a watch app you log from and a data field for workouts. It reads a **FreeStyle Libre 3** straight from the sensor, [other
 sensors](#compatible-cgm-sensors) directly or through Juggluco, and shows your **insulin pump**
-beside it: a MiniMed 780G or any pump AAPS, Loop or Trio runs ([which pumps](#insulin-pumps)). It only
+beside it: a MiniMed 780G, any pump AAPS, Loop or Trio runs, or an Omnipod 5, not yet tried with a real one ([which pumps](#insulin-pumps)). It only
 reads the pump, never controls it. It alerts you when glucose goes low or high or stops
 arriving, with minimal alarm fatigue thanks to smart features and discreet sound packs, and lets you log insulin and
 carbs in seconds. The people who look after you see your glucose live on their Android phone or in their **Mac menu
@@ -116,7 +116,8 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
 - Shows an Omnipod 5 on the card (Android) from the Omnipod 5 app's notifications on the same phone (Settings ›
   Insulin pump › Omnipod 5), beside your own glucose, offline: its mode (Automated, Limited, Manual, Activity),
   active insulin and its alarms (blockage, pod error or expired, insulin low…), read with the app's own words in every
-  language it ships. Built from Omnipod 5 4.1.0's texts and not yet confirmed with a real Omnipod 5.
+  language it ships. Built from Omnipod 5 4.1.0's texts and never tried with a real Omnipod 5: the
+  Omnipod 5 app is the one to trust.
 - Asks a pump user where her alarms should ring (the pump, its app, Sukrara, any mix: in setup, in Settings › Alerts ›
   Alert sources and once on home when a pump is linked) and adapts: beside the pump Sukrara never rings like an alarm;
   without Sukrara it shows lows and highs without a sound. Very low, extremely high and no data always ring as set, and
@@ -313,6 +314,7 @@ Sukrara reads and shows a pump; it never controls one. What you'll see, pump by 
 | Any pump Loop, Trio, AAPS or OpenAPS runs | your Nightscout site, as the glucose source too | Android, Mac | Not yet |
 | Medtrum TouchCare Nano | an EasyView follower account (not shown for now) | Android, Mac | Not yet |
 | Tandem t:slim X2, Mobi (history only) | Tandem Source (Android), or Nightscout with tconnectsync | Android, Mac | Not yet |
+| Omnipod 5 | the Omnipod 5 app's notifications, on the same phone | Android | Not yet |
 | Omnipod 5 (history only) | Nightscout with Glooko | Android, Mac | Not yet |
 
 ## Install

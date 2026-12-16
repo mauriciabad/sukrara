@@ -1,0 +1,8 @@
+• MiniMed through CareLink: glucose below 40 and above 400 mg/dL is read, so a very low alert keeps ringing. Readings and boluses come at their right time, each one once.
+• A pump entry with a wrong date can't stop Sukrara any more.
+• A Nightscout site's sensor error no longer rings as a very low.
+• A pump shows only beside its own person's glucose. Medtrum's isn't shown for now.
+• Changing the Nightscout site asks whether it's the same person's.
+• An old treatment keeps its day when you change its time.
+• Reset All Graph Settings resets only the graph.
+• Active insulin and the arrows are easier to read.

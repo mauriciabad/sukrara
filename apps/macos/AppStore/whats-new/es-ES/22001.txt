@@ -1,0 +1,8 @@
+• MiniMed con CareLink: se lee la glucosa por debajo de 40 y por encima de 400 mg/dL, así que una alerta de muy baja sigue sonando. Las lecturas y los bolos llegan a su hora, una sola vez.
+• Una entrada de la bomba con una fecha errónea ya no puede cerrar Sukrara.
+• Un error del sensor en un sitio de Nightscout ya no suena como una muy baja.
+• Una bomba solo se ve junto a la glucosa de su persona. La de Medtrum no se ve por ahora.
+• Al cambiar el sitio de Nightscout, Sukrara pregunta si es de la misma persona.
+• Un tratamiento antiguo conserva su día cuando cambias la hora.
+• Restablecer los ajustes de la gráfica solo cambia la gráfica.
+• La insulina activa y las flechas se leen mejor.

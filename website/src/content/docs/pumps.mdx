@@ -1,9 +1,9 @@
 ---
 title: Insulin pumps
-description: "Sukrara shows your insulin pump beside your glucose on Android, Mac and Garmin: MiniMed 780G, any pump AAPS, Loop or Trio runs, and the history of Tandem and Omnipod 5. It reads the pump, never controls it."
+description: "Sukrara shows your insulin pump beside your glucose on Android, Mac and Garmin: MiniMed 780G, any pump AAPS, Loop or Trio runs, and Omnipod 5 from its app's notifications. It reads the pump, never controls it."
 head:
   - tag: title
-    content: "Insulin pumps Sukrara works with: MiniMed 780G, AAPS, Loop"
+    content: "Insulin pumps Sukrara works with: MiniMed 780G, AAPS, Loop, Omnipod 5"
 ---
 
 import PumpList from '../../components/PumpList.astro';
@@ -56,6 +56,13 @@ never controls it.
     },
     {
       pump: 'Omnipod 5',
+      through: 'The notifications of the Omnipod 5 app on the same phone, without internet',
+      on: 'Android',
+      when: 'Each time the app updates its notification',
+      note: 'New, and never tried with a real Omnipod 5: the Omnipod 5 app is the one to trust. Turn it on in Settings › Insulin pump. It shows the mode, active insulin and alarms, not your boluses, and needs the Omnipod 5 app on your phone, not the Controller.',
+    },
+    {
+      pump: 'Omnipod 5 history',
       through: 'A Nightscout site that Glooko fills',
       on: 'Android, Mac',
       when: 'History only, 40 minutes late or more',
@@ -65,8 +72,9 @@ never controls it.
 
 Another pump, or CamAPS FX? Not yet: [say which one you use](https://github.com/mauriciabad/sukrara/issues).
 
-You need Sukrara 0.24.0 or newer on Android, 0.22.0 or newer on the Mac. The [GitHub version](/android/#versions) is
-always the newest; a store can be behind.
+Use Sukrara 0.25.0 or newer on Android, 0.22.1 or newer on the Mac. **If you have 0.24.0 on Android, update now**: with a
+pump it could crash at every start, and then no alert rings. The [GitHub version](/android/#versions) is always the
+newest; a store can be behind.
 
 ## What you'll see
 

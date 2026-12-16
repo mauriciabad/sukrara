@@ -1,9 +1,9 @@
 ---
 title: Bombas de insulina
-description: "Sukrara muestra tu bomba de insulina junto a tu glucosa en Android, Mac y Garmin: MiniMed 780G, cualquier bomba que maneje AAPS, Loop o Trio, y el historial de Tandem y Omnipod 5. Lee la bomba, nunca la controla."
+description: "Sukrara muestra tu bomba de insulina junto a tu glucosa en Android, Mac y Garmin: MiniMed 780G, cualquier bomba que maneje AAPS, Loop o Trio, y Omnipod 5 a partir de las notificaciones de su app. Lee la bomba, nunca la controla."
 head:
   - tag: title
-    content: "Bombas de insulina compatibles con Sukrara: MiniMed 780G, AAPS, Loop"
+    content: "Bombas de insulina compatibles con Sukrara: MiniMed 780G, AAPS, Loop, Omnipod 5"
 ---
 
 import PumpList from '../../../components/PumpList.astro';
@@ -56,6 +56,13 @@ Nunca la controla.
     },
     {
       pump: 'Omnipod 5',
+      through: 'Las notificaciones de la app de Omnipod 5 en el mismo móvil, sin internet',
+      on: 'Android',
+      when: 'Cada vez que la app actualiza su notificación',
+      note: 'Nuevo, y nunca probado con un Omnipod 5 real: fíate siempre de la app de Omnipod 5. Actívala en Ajustes › Bomba de insulina. Enseña el modo, la insulina activa y las alarmas, no tus bolos, y necesita la app de Omnipod 5 en tu móvil, no el Controller.',
+    },
+    {
+      pump: 'Historial de Omnipod 5',
       through: 'Un sitio de Nightscout que llene Glooko',
       on: 'Android, Mac',
       when: 'Solo historial, con 40 minutos de retraso o más',
@@ -65,7 +72,8 @@ Nunca la controla.
 
 ¿Otra bomba, o CamAPS FX? Aún no: [di cuál usas](https://github.com/mauriciabad/sukrara/issues).
 
-Necesitas Sukrara 0.24.0 o posterior en Android, 0.22.0 o posterior en el Mac. La
+Usa Sukrara 0.25.0 o posterior en Android, 0.22.1 o posterior en el Mac. **Si tienes la 0.24.0 en Android, actualízala
+ya**: con una bomba podía cerrarse en cada inicio, y entonces no suena ninguna alerta. La
 [versión de GitHub](/es/android/#versions) siempre es la más nueva; una tienda puede ir por detrás.
 
 ## Qué verás

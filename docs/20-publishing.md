@@ -89,7 +89,8 @@ rm /tmp/tapkey /tmp/tapkey.pub
 
 **The cask's `desc`** still says *Live glucose from a Libre 3 wearer in the menu bar* (seen 2026-12-16). It is in the
 tap, not here, and the bump workflow never changes it. Proposed (#315): `desc "Glucose, alerts and insulin pump status in
-the menu bar"`. It can go in at any time: the cask already installs 0.22.0, which shows the pump.
+the menu bar"` (55 characters; Homebrew asks for under 80, without the app's name or a full stop). Send it once the cask
+installs 0.22.1, which corrects the pump's data.
 
 ### Developer ID + notarization (the real fix for "could not verify")
 
@@ -595,7 +596,7 @@ now names the Sukrara phone app and its site. The change was made on 2026-12-01 
 ([rejected](#mac-app-store-rejected-2026-11-30-guideline-2310)).
 
 **For the first App Store version with the pump (drafted 2026-12-16, #315; not entered).** 0.14.5, in review, shows no
-pump: leave its listing as it is. These go in with the version that replaces it (newer than 0.22.0), in the same
+pump: leave its listing as it is. These go in with the version that replaces it (0.22.1 or newer), in the same
 submission. The name, the subtitle, the keywords and the pictures stay (no maker's name belongs in the first three).
 
 | Field | en-US | es-ES |
@@ -606,21 +607,21 @@ submission. The name, the subtitle, the keywords and the pictures stay (no maker
 ```text
 Insulin pump
 • Active insulin beside the glucose and along the chart, what the pump is doing, and what's left in it.
-• The pump of the person you follow, or your own: a MiniMed 780G through CareLink, a Medtrum TouchCare Nano through EasyView, or a pump that AAPS, Loop or Trio sends to your Nightscout site. Only the MiniMed 780G was tried with a real pump so far.
+• The pump of the person you follow, or your own: a MiniMed 780G through CareLink, or a pump that AAPS, Loop or Trio sends to your Nightscout site. Only the MiniMed 780G was tried with a real pump so far.
 • Sukrara only reads a pump. It never controls one and never suggests a dose.
 ```
 
 ```text
 Bomba de insulina
 • La insulina activa junto a la glucosa y a lo largo de la gráfica, lo que hace la bomba y lo que le queda.
-• La bomba de la persona a la que sigues, o la tuya: una MiniMed 780G con CareLink, una Medtrum TouchCare Nano con EasyView, o una bomba que AAPS, Loop o Trio envíe a tu sitio de Nightscout. De momento solo se ha probado la MiniMed 780G con una bomba real.
+• La bomba de la persona a la que sigues, o la tuya: una MiniMed 780G con CareLink, o una bomba que AAPS, Loop o Trio envíe a tu sitio de Nightscout. De momento solo se ha probado la MiniMed 780G con una bomba real.
 • Sukrara solo lee la bomba. Nunca la controla ni sugiere una dosis.
 ```
 
 Three older lines of the description become wrong with that version and change in the same edit, in both languages:
 *It can also show the glucose from Juggluco on your home network* and *What you need* also name a Nightscout site,
 LibreLinkUp and CareLink, and the last line reads *Sukrara is not affiliated with Juggluco or with any sensor or pump
-maker*. **Review risk:** CareLink, EasyView and LibreLinkUp are read without their makers' permission, which guideline
+maker*. **Review risk:** CareLink and LibreLinkUp are read without their makers' permission, which guideline
 5.2.2 may ask for; the [review risk](#mac-app-store-review-risk-2026-11-11-186) above assumed no maker's service at all.
 The owner decides before submitting.
 
@@ -1195,6 +1196,7 @@ so this text (English) wasn't entered and is only what to answer if Play asks:
 > (the missed-reading alarm), repeats the alarm while glucose stays out of range, and alerts the people the user chose
 > when a very low alarm goes unanswered. These alarms are scheduled with setExactAndAllowWhileIdle because they must
 > ring on time while the phone is idle and the app is in the background: a late low glucose alarm can be dangerous.
+> The same alarm wakes the phone to fetch the newest glucose the alarms depend on, when it comes from an online service.
 > SCHEDULE_EXACT_ALARM is not enough: on Android 14 and later it is denied by default for new installs and can be
 > revoked by the user or another app, and the alarms would then fire late without the user noticing. The alarms are
 > the first thing the store listing describes, and every alert can be tried in Settings › Alerts › an alert › Send a
@@ -1245,7 +1247,7 @@ answered *Don't label assets*: no AI-generated content (the owner, 2026-11-12).
 | Category / tags | Medical (set); tags: *Diabetes*, *Health* (whatever Play offers closest) | the same |
 | Contact | `support-googleplay@a.mauri.app`, https://sukrara.mauri.app (set) | the same |
 
-**Full description, en-US** (3978 characters):
+**Full description, en-US** (3995 characters):
 
 ```text
 Sukrara shows your continuous glucose monitor (CGM) readings live on your phone, at a glance, with your insulin pump beside them: in the status bar, home screen widgets, lock screen and notifications, so you rarely need to open the app. It has all the alarms you'd expect, with minimal alarm fatigue thanks to smart features and discreet sound packs. Share your glucose with friends and family, or yourself, through the Android and macOS companion apps (more coming soon...). It's compatible with the DIY diabetes ecosystem (xDrip+, Nightscout...). And it has advanced glucose charts that are beautiful and easy to understand.
@@ -1264,8 +1266,8 @@ Insulin pumps
 Sukrara shows your pump's active insulin and what it's doing. It only reads the pump, it never controls it.
 - MiniMed 780G, through CareLink. The only one tried with a real pump so far.
 - Any pump AAPS runs on the same phone, or AAPS, Loop or Trio send to your Nightscout site.
-- Medtrum TouchCare Nano, through EasyView.
-- History only: Tandem t:slim X2 and Mobi, and Omnipod 5.
+- Omnipod 5, from its app on the same phone. Not yet tried with a real one.
+- History only: Tandem t:slim X2 and Mobi.
 - How to connect each one: sukrara.mauri.app/pumps
 
 Alarms and notifications
@@ -1318,7 +1320,7 @@ Legal
 Sukrara is not a medical device and does not diagnose, treat, cure, or prevent any medical condition. Don't make treatment decisions based on it. Use at your own risk. All product and company names mentioned are trademarks of their respective owners. Sukrara is an independent project, not affiliated with them.
 ```
 
-**Full description, es-ES** (3908 characters):
+**Full description, es-ES** (3936 characters):
 
 ```text
 Sukrara muestra en tu móvil, en directo y de un vistazo, la glucosa de tu monitor continuo (MCG) y tu bomba de insulina: en la barra de estado, widgets, pantalla de bloqueo y notificaciones, así que casi nunca abres la app. Todas las alarmas que esperarías, con mínima fatiga gracias a funciones inteligentes y sonidos discretos. Comparte tu glucosa con familia y amigos, o contigo, con las apps para Android y macOS (y pronto más...). Compatible con el ecosistema DIY de diabetes (xDrip+, Nightscout...). Y con gráficas avanzadas, bonitas y fáciles de entender.
@@ -1337,8 +1339,8 @@ Bombas de insulina
 Sukrara muestra la insulina activa de tu bomba y lo que está haciendo. Solo la lee, nunca la controla.
 - MiniMed 780G, con CareLink. La única probada con una bomba real por ahora.
 - Cualquier bomba que maneje AAPS en el mismo móvil, o que AAPS, Loop o Trio envíen a tu sitio de Nightscout.
-- Medtrum TouchCare Nano, con EasyView.
-- Solo historial: Tandem t:slim X2 y Mobi, y Omnipod 5.
+- Omnipod 5, desde su app en el mismo móvil. Nuevo, aún sin probar con uno real.
+- Solo historial: Tandem t:slim X2 y Mobi.
 - Cómo conectar cada una: sukrara.mauri.app/es/pumps
 
 Alarmas y notificaciones
@@ -1396,10 +1398,24 @@ Every claim above is in the app today (docs/FEATURES.md); change the listing in 
 **Not in Play Console yet (2026-12-16, #315).** The short and the full description above, in both languages, now say
 that Sukrara shows insulin pumps; Play still shows the texts saved on 2026-11-12, which don't. The app name, the
 pictures and every other field stay. **When to send them:** once the appeal is answered **and** Play serves a version
-with the pump (the release after 0.24.0, which also fixes 0.24.0's crash at start with a pump; Play's page was last
-updated on 2026-12-03), never before: the listing would promise what
+with the pump, 0.25.0 or newer (it also fixes 0.24.0's crash at start with a pump; Play's page was last updated on
+2026-12-03), never before: the listing would promise what
 Play's version doesn't do. Steps: *Main store listing* › en-US and es-ES › short and full description › *Save* › *Send
 for review*.
+
+#### What to send with 0.25.0 (Android) and 0.22.1 (Mac), field by field
+
+Prepared 2026-12-16 (#329); nothing is sent. Every other field stays as it is.
+
+| Where | Field | Languages | When |
+|---|---|---|---|
+| Google Play | Release notes: `apps/android/fastlane/metadata/android/<lang>/changelogs/25000.txt` (the release tool sends them with the build) | en-US, es-ES | with 0.25.0's bundle, once the appeal is answered (until then the release runs with `--skip play`) |
+| Google Play | Short description, full description (above) | en-US, es-ES | once Play serves 0.25.0, never before |
+| Google Play | The exact-alarm text ([above](#exact-alarm-declaration)) | en | only if Play asks: the form has no text field |
+| App Store | Nothing | | while 0.14.5 is in review |
+| App Store | *What's New*: `apps/macos/AppStore/whats-new/<lang>/22001.txt` (the release tool sends it) | en-US, es-ES | with the version that follows 0.14.5 |
+| App Store | Promotional text, the pump section and the three older lines of the description ([the listing](#mac-app-store-the-listing-entered-2026-11-11)) | en-US, es-ES | in that same submission, after the owner decides about naming CareLink and LibreLinkUp (5.2.2) |
+| Homebrew | `desc` in the tap's `Casks/sukrara.rb` ([Homebrew](#homebrew)) | en | once the cask installs 0.22.1 |
 
 ### Google Play: what the owner does in Play Console, in order
 
