@@ -26,13 +26,11 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextFieldLabelPosition
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -65,6 +63,7 @@ import app.mauri.sukrara.core.designsystem.R
 import app.mauri.sukrara.core.model.AmountText
 import app.mauri.sukrara.core.model.PenDoseInfo
 import app.mauri.sukrara.core.model.PenEntryInfo
+import app.mauri.sukrara.designsystem.field.SukraraTextField
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.motion.RollingNumber
@@ -236,11 +235,10 @@ fun PenEntrySheet(
                 }
                 HorizontalDivider()
                 if (onNote != null) {
-                    // the Add treatment form's note: its label on the outline, empty while empty, up to 3 lines
-                    OutlinedTextField(
+                    // the Add treatment form's note: empty while empty, up to 3 lines
+                    SukraraTextField(
                         state = noteState,
                         modifier = Modifier.fillMaxWidth().testTag("pen-note"),
-                        labelPosition = TextFieldLabelPosition.Attached(alwaysMinimize = true),
                         label = { MarkedText(noteMark, stringResource(R.string.ds_pen_note)) },
                         inputTransformation = PenNotes.input,
                         lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 3),

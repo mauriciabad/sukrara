@@ -16,7 +16,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -45,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.designsystem.banner.NoticeCard
 import app.mauri.sukrara.designsystem.banner.NoticeTone
+import app.mauri.sukrara.designsystem.field.SukraraTextField
 import app.mauri.sukrara.designsystem.findActivity
 import app.mauri.sukrara.designsystem.motion.Reveal
 import app.mauri.sukrara.designsystem.source.shortRes
@@ -229,14 +229,13 @@ internal fun ColumnScope.RestoreForm(
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive },
         )
     }
-    OutlinedTextField(
+    SukraraTextField(
         value = code,
         onValueChange = {
             code = it
             onClearError()
         },
         label = { Text(stringResource(R.string.sh_restore_code)) },
-        singleLine = true,
         enabled = !restoring,
         // the password manager offers the identity it saved (*Save to password manager*) when the field is tapped
         modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.Password },
@@ -244,14 +243,13 @@ internal fun ColumnScope.RestoreForm(
         visualTransformation = PasswordVisualTransformation(),
     )
     Reveal(code.trim().startsWith("ncryptsec")) {
-        OutlinedTextField(
+        SukraraTextField(
             value = password,
             onValueChange = {
                 password = it
                 onClearError()
             },
             label = { Text(stringResource(R.string.sh_restore_password)) },
-            singleLine = true,
             enabled = !restoring,
             // the code's own password isn't what is saved for Sukrara: offered here, it would replace the code above
             modifier = Modifier.fillMaxWidth().semantics { contentDataType = ContentDataType.None },

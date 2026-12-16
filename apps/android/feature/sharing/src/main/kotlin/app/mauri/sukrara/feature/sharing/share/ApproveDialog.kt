@@ -21,7 +21,6 @@ import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -49,6 +48,7 @@ import androidx.compose.ui.window.DialogProperties
 import app.mauri.sukrara.designsystem.avatar.AvatarImage
 import app.mauri.sukrara.designsystem.banner.NoticeCard
 import app.mauri.sukrara.designsystem.banner.NoticeTone
+import app.mauri.sukrara.designsystem.field.SukraraTextField
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
 import app.mauri.sukrara.feature.sharing.R
 import app.mauri.sukrara.feature.sharing.WriterSwitch
@@ -151,10 +151,9 @@ fun ApproveDialog(
                 } else if (typeCode) {
                     Spacer(Modifier.height(12.dp))
                     val wrong = typed.length == CODE_LEN && typed != request.code
-                    OutlinedTextField(
+                    SukraraTextField(
                         value = typed,
                         onValueChange = { typed = it.filter(Char::isDigit).take(CODE_LEN) },
-                        singleLine = true,
                         label = { Text(stringResource(R.string.sh_approve_type_code)) },
                         isError = wrong,
                         supportingText = { if (wrong) Text(stringResource(R.string.sh_approve_code_wrong)) },

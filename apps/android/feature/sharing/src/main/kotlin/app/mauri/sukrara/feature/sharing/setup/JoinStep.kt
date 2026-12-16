@@ -15,7 +15,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -37,6 +36,7 @@ import app.mauri.sukrara.designsystem.avatar.AvatarImage
 import app.mauri.sukrara.designsystem.banner.NoticeCard
 import app.mauri.sukrara.designsystem.banner.NoticeTone
 import app.mauri.sukrara.designsystem.banner.UpdateNotice
+import app.mauri.sukrara.designsystem.field.SukraraTextField
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
 import app.mauri.sukrara.designsystem.icons.Service
 import app.mauri.sukrara.designsystem.motion.Reveal
@@ -137,14 +137,13 @@ internal fun ColumnScope.JoinStep(
         return
     }
     val busy = u.join == JoinUi.Busy
-    OutlinedTextField(
+    SukraraTextField(
         value = link,
         onValueChange = {
             link = it
             actions.clearJoinError()
         },
         label = { Text(stringResource(R.string.sh_join_link)) },
-        singleLine = true,
         enabled = !busy,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
         modifier = Modifier.fillMaxWidth(),
@@ -187,12 +186,11 @@ private fun NameField(
     onName: (String) -> Unit,
     enabled: Boolean = true,
 ) {
-    OutlinedTextField(
+    SukraraTextField(
         value = name,
         onValueChange = onName,
         label = { Text(stringResource(R.string.sh_join_name)) },
         supportingText = { Text(stringResource(R.string.sh_join_name_hint)) },
-        singleLine = true,
         enabled = enabled,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
         modifier = Modifier.fillMaxWidth(),

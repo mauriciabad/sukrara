@@ -17,7 +17,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -41,6 +40,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.mauri.sukrara.designsystem.field.SukraraTextField
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
 import app.mauri.sukrara.designsystem.motion.Swap
 import app.mauri.sukrara.feature.sensor.R
@@ -172,22 +172,20 @@ private fun Form(
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        OutlinedTextField(
+        SukraraTextField(
             email,
             { email = it },
-            Modifier.fillMaxWidth().semantics { contentType = ContentType.EmailAddress },
+            modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.EmailAddress },
             enabled = !working,
             label = { Text(stringResource(R.string.libreview_email)) },
-            singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
         )
-        OutlinedTextField(
+        SukraraTextField(
             password,
             { password = it },
-            Modifier.fillMaxWidth().semantics { contentType = ContentType.Password },
+            modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.Password },
             enabled = !working,
             label = { Text(stringResource(R.string.libreview_password)) },
-            singleLine = true,
             visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { submit() }),

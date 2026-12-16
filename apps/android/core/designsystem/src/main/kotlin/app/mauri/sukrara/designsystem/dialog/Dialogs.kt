@@ -24,7 +24,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -48,6 +47,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import app.mauri.sukrara.core.designsystem.R
+import app.mauri.sukrara.designsystem.field.SukraraTextField
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
 import app.mauri.sukrara.settings.NumberSpec
 import com.android.settingslib.spa.framework.theme.SettingsDimension
@@ -264,13 +264,12 @@ fun NumberDialog(
                         NumberInput.Check.OutOfRange -> rangeText
                         else -> null
                     }
-                // SPA's SettingsOutlinedTextField (label, the error as supporting text), with a number keyboard and the unit
-                OutlinedTextField(
+                // the label, the range or the error under it, a number keyboard and the unit
+                SukraraTextField(
                     value = text,
                     onValueChange = { text = shown.filter(it) },
                     label = { Text(stringResource(R.string.ds_custom_label)) },
                     suffix = { Text(unit) },
-                    singleLine = true,
                     isError = error != null,
                     supportingText = {
                         Text(error ?: listOfNotNull((check as? NumberInput.Check.Ok)?.let { live(it.value) }, rangeText).joinToString("\n"))

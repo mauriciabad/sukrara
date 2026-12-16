@@ -32,7 +32,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -66,6 +65,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.mauri.sukrara.core.model.Durations
 import app.mauri.sukrara.core.model.Reading
+import app.mauri.sukrara.designsystem.field.SukraraTextField
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
 import app.mauri.sukrara.designsystem.motion.PageBackHandler
 import app.mauri.sukrara.designsystem.motion.Reveal
@@ -474,13 +474,12 @@ private fun IdField(
     valid: Boolean,
     onIdChange: (String) -> Unit,
 ) {
-    OutlinedTextField(
+    SukraraTextField(
         value = id,
         onValueChange = onIdChange,
         modifier = Modifier.fillMaxWidth(),
         label = { Text(stringResource(R.string.newsensor_setup_id_label)) },
         supportingText = { if (!valid) Text(stringResource(R.string.newsensor_setup_id_invalid, length)) },
-        singleLine = true,
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false),
     )
 }

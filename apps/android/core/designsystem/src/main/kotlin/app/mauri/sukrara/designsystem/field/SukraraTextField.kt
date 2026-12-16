@@ -263,9 +263,12 @@ private fun boxColors(): TextFieldColors {
     )
 }
 
-/** Android 14's contrast setting at *Medium* or more (0.5 of 1). */
+/**
+ * Android 14's contrast setting at *Medium* or more (0.5 of 1): every filled box on a near background (a field, the
+ * moment picker, the set cards) is outlined at rest then.
+ */
 @Composable
-private fun highContrast(): Boolean {
+fun highContrast(): Boolean {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return false
     return (LocalContext.current.getSystemService(UiModeManager::class.java)?.contrast ?: 0f) >= 0.5f
 }
