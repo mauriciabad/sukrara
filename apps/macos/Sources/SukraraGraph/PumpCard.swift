@@ -132,12 +132,25 @@ public struct PumpCard: Sendable, Equatable, Codable {
     public var automationT: Int64?
     /// The parts she looks after (the badge stack over the sensor badge, `PumpBadges`).
     public var parts: [Part]
+    /// Active insulin's own time when it came after the rest (nil = `t`): `numberT`.
+    public var iobT: Int64?
+
+    /// Active insulin's own time: `iobT` when it is newer than the rest (`t`), else `t`. It alone decides whether the
+    /// number is struck, gone or said old; the rate, the states and the bolus are live only by `t`. Last heard paused or
+    /// stopped, the number never stands alone as fresh: it ages with the pause, so an old pause is never just left out.
+    public var numberT: Int64 {
+        switch flow {
+        case .flowing, .holding: max(t, iobT ?? t)
+        case .paused, .pauseOver, .stopped: t
+        }
+    }
 
     public init(
         t: Int64, iob: Double?, sendsIob: Bool = true, rate: Double?, flow: PumpFlow = .flowing, usual: Double? = nil,
         peak: Double = PumpPeak.untilWeek, bolus: Bolus? = nil, extended: Extended? = nil,
         states: [State] = [], alarm: AlarmKind? = nil, stale: Int64 = PumpFresh.floorS, lost: Int64 = PumpFresh.lostS,
-        chart: PumpChart? = nil, automation: Automation? = nil, automationT: Int64? = nil, parts: [Part] = []
+        chart: PumpChart? = nil, automation: Automation? = nil, automationT: Int64? = nil, parts: [Part] = [],
+        iobT: Int64? = nil
     ) {
         self.t = t
         self.iob = iob
@@ -156,6 +169,7 @@ public struct PumpCard: Sendable, Equatable, Codable {
         self.automation = automation
         self.automationT = automationT
         self.parts = parts
+        self.iobT = iobT
     }
 
     /// The card's pump input from the pump hub's state at `now` (`PumpState.now`: the rate and flow, her usual, her
@@ -210,7 +224,7 @@ public struct PumpCard: Sendable, Equatable, Codable {
     public static func nextChangeAt(_ card: PumpCard?, now: Int64) -> Int64? {
         guard let card else { return nil }
         let old = card.t + card.stale
-        var times = [old, card.t + card.lost]
+        var times = [old, card.numberT + card.stale, card.numberT + card.lost]
         // a state shows only while the data is fresh: an end after that changes nothing drawn
         times += card.states.compactMap { s in s.end.flatMap { $0 < old ? $0 : nil } }
         if let e = card.extended?.end, e < old { times.append(e) }

@@ -307,7 +307,7 @@ object A11y {
         val state =
             when {
                 face.strike -> {
-                    w.string(R.string.a11y_pump_old) + ", " + ago(now - p.t, w)
+                    w.string(R.string.a11y_pump_old) + ", " + ago(now - p.numberT, w)
                 }
 
                 face.body == PumpFace.Body.STOPPED -> {

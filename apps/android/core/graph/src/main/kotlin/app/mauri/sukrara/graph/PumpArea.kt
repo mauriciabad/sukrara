@@ -47,6 +47,9 @@ object PumpArea {
     /** Points further apart than this (s) leave a gap (or the source's own stale step, when longer). */
     const val GAP_S = 900L
 
+    /** The radius of a point with a gap on both sides. */
+    private const val LONE_DP = 1.2f
+
     /**
      * Whether the band fits a chart [areaH] px tall ([d] px per dp, [t] px per dp of text): decided from the surface's
      * size alone (as if the marker lane and the hour row were there), so it never comes and goes with the data.
@@ -176,6 +179,11 @@ object PumpArea {
             }
         faded {
             for (run in runs) {
+                // one point alone (the first after a gap) has no line yet: a dot, so it shows with the number
+                run.singleOrNull()?.let { q ->
+                    cv.drawCircle(x(q.t), y(q.units), LONE_DP * d, Paint(line).apply { style = Paint.Style.FILL })
+                }
+                if (run.size == 1) continue
                 val p = Path()
                 run.forEachIndexed { i, q -> if (i == 0) p.moveTo(x(q.t), y(q.units)) else p.lineTo(x(q.t), y(q.units)) }
                 cv.drawPath(p, line)
@@ -517,8 +525,8 @@ object PumpArea {
         t: Long,
     ): Double? {
         val gapS = max(GAP_S, card.stale)
-        if (t >= card.t && t - card.t >= card.stale) return null
-        if (card.iob != null && t >= card.t) return card.iob
+        if (t >= card.numberT && t - card.numberT >= card.stale) return null
+        if (card.iob != null && t >= card.numberT) return card.iob
         return card.chart
             ?.iob
             ?.lastOrNull { it.t <= t }

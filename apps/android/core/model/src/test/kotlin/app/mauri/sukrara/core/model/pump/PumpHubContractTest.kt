@@ -375,4 +375,35 @@ class PumpHubContractTest {
             }
         }
     }
+
+    @Test
+    fun `the newest active insulin is the number now, the rest as old as it is`() {
+        fun pair(
+            c: JsonObject,
+            k: String,
+        ) = c
+            .getValue(k)
+            .takeIf { it != JsonNull }
+            ?.jsonArray
+            ?.map { it.jsonPrimitive.double }
+        for (j in doc
+            .getValue("iob")
+            .jsonObject
+            .getValue("cases")
+            .jsonArray) {
+            val c = j.jsonObject
+            val name = c.str("name")
+            val own = pair(c, "status")?.let { (u, age) -> PumpIob(u, IobCounts.Bolus, now - age.toLong()) }
+            val points = c.getValue("points").jsonArray.map { p -> p.jsonArray.map { it.jsonPrimitive.double } }
+            val feed =
+                PumpFeed(
+                    info("minimed", PumpRank.Online),
+                    status = PumpStatus(now - c.l("age"), iob = own),
+                    iob = points.map { (age, u) -> IobPoint(now - age.toLong(), u) },
+                )
+            val st = PumpState.of(now, listOf(feed)).status!!
+            assertEquals(name, now - c.l("age"), st.t)
+            assertEquals(name, pair(c, "expect"), st.iob?.let { listOf(it.units, (now - it.t).toDouble()) })
+        }
+    }
 }

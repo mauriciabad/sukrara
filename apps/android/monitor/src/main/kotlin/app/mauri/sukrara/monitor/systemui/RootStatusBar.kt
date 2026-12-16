@@ -227,7 +227,7 @@ class RootStatusBar(
         fun hook(iconsShown: Boolean) =
             hookState(input.state, input.prefs, input.bands, input.unit, input.lock, input.arrows)
                 .copy(iconsShown = iconsShown)
-                .let { h -> card?.let { h.copy(iob = it.iob, pumpAtS = it.t, pumpStaleS = it.stale, pumpLostS = it.lost) } ?: h }
+                .let { h -> card?.let { h.copy(iob = it.iob, pumpAtS = it.numberT, pumpStaleS = it.stale, pumpLostS = it.lost) } ?: h }
                 .let {
                     if (it.text) {
                         it.copy(
@@ -271,8 +271,8 @@ class RootStatusBar(
     ): Map<String, String> {
         card ?: return emptyMap()
         val w = CardWords.of(res)
-        val fresh = GlucoseCard.pumpGlance(card, card.t, w, unit)?.spoken
-        val old = GlucoseCard.pumpGlance(card, card.t + card.stale, w, unit)?.spoken
+        val fresh = GlucoseCard.pumpGlance(card, card.numberT, w, unit)?.spoken
+        val old = GlucoseCard.pumpGlance(card, card.numberT + card.stale, w, unit)?.spoken
         return listOfNotNull(fresh?.let { HookText.SPOKEN_PUMP to it }, old?.let { HookText.SPOKEN_PUMP_OLD to it }).toMap()
     }
 

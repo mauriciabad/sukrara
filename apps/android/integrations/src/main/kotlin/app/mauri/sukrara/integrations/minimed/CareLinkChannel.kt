@@ -52,7 +52,6 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import java.time.Duration
 import java.time.Instant
@@ -228,7 +227,8 @@ data class CareLinkView(
  * the secure store ([CareLinkAccount]: single-flight refresh, the rotated token written before use).
  *
  * Runs while [config] says so and an account is signed in ([start]), on the timing of poll.json ([CareLinkPoll]: every
- * 5 min, the pump's data comes only from here). Its readings wait in a buffer for the MiniMed source ([readings]), the
+ * 5 min, the pump's doses and states come only from here; [CareLinkTimer] keeps it on a sleeping phone and asks right
+ * after MiniMed Mobile's notification says something new). Its readings wait in a buffer for the MiniMed source ([readings]), the
  * pump's state and series for the pump hub ([pumpUpdates], [CareLinkPumpMap]); https to Medtronic's hosts only (from
  * discovery), redirects never followed; nothing is ever uploaded to CareLink.
  */
@@ -242,6 +242,8 @@ class CareLinkChannel(
     /** Another person is about to be read than the one whose readings this phone holds: deletes theirs first (the app's). */
     private val anotherPerson: suspend () -> Unit = {},
     private val log: (String) -> Unit = {},
+    /** Wakes the phone at an epoch second for the next call ([wake] then), null = no more ([CareLinkTimer]). */
+    alarm: (Long?) -> Unit = {},
 ) {
     private data class Live(
         val outcome: CallOutcome? = null,
@@ -250,7 +252,7 @@ class CareLinkChannel(
     )
 
     private val live = MutableStateFlow(Live())
-    private val kicks = Channel<Unit>(Channel.CONFLATED)
+    private val timer = CareLinkTimer(clock, alarm)
     private val out = Channel<List<Reading>>(BUFFERED_BATCHES, BufferOverflow.DROP_OLDEST)
     private val treatmentsOut = Channel<List<CareLinkTreatment>>(BUFFERED_BATCHES, BufferOverflow.DROP_OLDEST)
     private val goneOut = Channel<List<String>>(BUFFERED_BATCHES, BufferOverflow.DROP_OLDEST)
@@ -278,8 +280,8 @@ class CareLinkChannel(
 
     @Volatile private var linksCheckedS = 0L
 
-    /** CareLink asked to wait (429): no call before this (epoch s), whatever kicks the loop; a new sign-in ends it. */
-    @Volatile private var holdUntilS = 0L
+    /** The pump's words in the last answer, for the diagnostic line when they change ([words]). */
+    @Volatile private var said: String? = null
 
     /** The answer's readings, oldest first, for the MiniMed source (the hub ranks them under the notification's). */
     val readings: Flow<List<Reading>> = out.receiveAsFlow()
@@ -352,9 +354,16 @@ class CareLinkChannel(
     }
 
     /** Ask now (*Try again*, the network back), unless CareLink asked to wait. */
-    fun retry() {
-        kicks.trySend(Unit)
-    }
+    fun retry() = timer.ask()
+
+    /** MiniMed Mobile's notification showed a new reading at [atS] (epoch s): asked as soon as CareLink has it. */
+    fun news(atS: Long) = timer.news(atS)
+
+    /** The notification's picture or message changed, or a pump alert came or went: CareLink says what it means. */
+    fun changed(atS: Long) = timer.changed(atS)
+
+    /** The alarm rang ([alarm]): returns once the call it was for has ended. */
+    suspend fun wake() = timer.wake()
 
     /** Runs for the app's life: reads while MiniMed is the source and an account is signed in. */
     fun start(scope: CoroutineScope) {
@@ -371,7 +380,13 @@ class CareLinkChannel(
                 .collectLatest { (s, saved, w) ->
                     val on = s != null && saved is CareLinkAccount.Saved.Readable && !saved.signedOut && !w
                     live.value = Live(null, network.online(), running = on)
-                    if (on) run()
+                    if (on) {
+                        try {
+                            run()
+                        } finally {
+                            timer.stop()
+                        }
+                    }
                 }
         }
     }
@@ -381,6 +396,7 @@ class CareLinkChannel(
         var margin = CareLinkPoll.MARGIN_S
         var first = true
         while (true) {
+            timer.asking()
             val before = store.data.first().newestS
             val c =
                 try {
@@ -413,21 +429,9 @@ class CareLinkChannel(
                     retryAfterS = c.retryAfterS,
                 )
             margin = next.marginS
-            holdUntilS = if (outcome == CareLinkPoll.Outcome.RateLimited) next.atS ?: 0L else 0L
             // null: only the person acts (signed out: Sign in again)
-            waitFor(next.atS?.let { (it - now).coerceAtLeast(0) })
-        }
-    }
-
-    /** Waits [seconds] (null = until a kick); a kick asks now unless CareLink asked to wait longer. */
-    private suspend fun waitFor(seconds: Long?) {
-        var left = (seconds ?: (Long.MAX_VALUE / 1000)) * 1000
-        while (left > 0) {
-            val step = minOf(left, TICK_MS)
-            val kicked = withTimeoutOrNull(step) { kicks.receive() } != null
-            if (kicked && clock.now().epochSecond >= holdUntilS) return
-            if (!kicked) left -= step
-            live.value = live.value.copy(online = network.online())
+            timer.asked(outcome, next.atS, c.heardS)
+            timer.await { live.value = live.value.copy(online = network.online()) }
         }
     }
 
@@ -446,6 +450,8 @@ class CareLinkChannel(
         /** null = nothing to read (off, or no one picked). */
         val outcome: CareLinkPoll.Outcome?,
         val retryAfterS: Long? = null,
+        /** The pump's last status in the answer (epoch s). */
+        val heardS: Long? = null,
     )
 
     private fun outcomeOf(c: CareLinkCall): CareLinkPoll.Outcome =
@@ -550,7 +556,24 @@ class CareLinkChannel(
             pumpPending.getAndUpdate { it?.let { older -> coalesce(older, u) } ?: u }
             pumpKick.trySend(Unit)
         }
-        return Cycle(CareLinkPoll.Outcome.Ok)
+        d.pump?.let { p ->
+            val words =
+                (
+                    listOfNotNull(
+                        p.shield,
+                        if (p.suspended ==
+                            true
+                        ) {
+                            "suspended"
+                        } else {
+                            null
+                        },
+                    ) + p.banners.map { it.type }
+                ).joinToString(" ")
+            if (words != said) log("carelink pump: $words")
+            said = words
+        }
+        return Cycle(CareLinkPoll.Outcome.Ok, heardS = d.pump?.t)
     }
 
     /** A care partner's links read again: the active patients, or the call's outcome when it failed. */
@@ -673,7 +696,7 @@ class CareLinkChannel(
                 ),
             )
         }
-        holdUntilS = 0L
+        timer.release()
         linksCheckedS = 0L
         val saved = config.data.first()?.patient
         val result =

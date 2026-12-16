@@ -290,4 +290,24 @@ import Testing
         hub.detach("minimed")
         #expect(hub.state(now) == .none)
     }
+
+    @Test func theNewestActiveInsulinIsTheNumberNow() throws {
+        let cases = try #require((doc["iob"] as? J)?["cases"] as? [J])
+        #expect(cases.count == 4)
+        for c in cases {
+            let name = c["name"] as! String
+            let age = i64(c["age"])
+            var st = PumpStatus(t: now - age)
+            if let own = c["status"] as? [NSNumber] {
+                st.iob = PumpIob(units: own[0].doubleValue, counts: .bolus, t: now - own[1].int64Value)
+            }
+            var f = PumpFeed(info: info("minimed", rank: .online), status: st)
+            f.iob = (c["points"] as! [[NSNumber]]).map { IobPoint(t: now - $0[0].int64Value, units: $0[1].doubleValue) }
+            let got = try #require(PumpState.of(now, feeds: [f]).status)
+            #expect(got.t == now - age, "\(name)")
+            let e = c["expect"] as? [NSNumber]
+            #expect(got.iob?.units == e?[0].doubleValue, "\(name)")
+            #expect(got.iob?.t == e.map { now - $0[1].int64Value }, "\(name)")
+        }
+    }
 }

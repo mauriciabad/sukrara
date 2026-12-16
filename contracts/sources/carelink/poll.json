@@ -10,7 +10,14 @@
   "retired_s; signedOut -> null (nothing until the person signs in again). 'renew' = the access token is refreshed",
   "before a call when it expires within renewBefore_s. 'headers' = what Sukrara says it is: display/message's",
   "'appVersion' (the server refuses < 3.7: 'Upgrade application') and 'os', and the discovery path's version",
-  "(discovery.json 'discover')."
+  "(discovery.json 'discover').",
+  "'news' (Android only: MiniMed Mobile's notification on the same phone says when asking is worth it, #315): a new",
+  "reading, or a 'change' (another picture, message or pump alert), seen at 'seen' while the next call is planned at",
+  "'planned' -> next = min(planned, max(seen + delay_s, last + gap_s)); 'last' = the last call. A change the answer",
+  "doesn't know yet ('heard', the pump's last status in it, before 'seen') is asked for once more, never a third time:",
+  "'again' -> min(planned, max(now + gap_s, seen + again_s)). At most 'changes_h' changes an hour move a call, so a",
+  "picture that flickers never asks more than that. Planned by a 429, a refusal or CareLink being down: nothing moves.",
+  "The calls wait by the wall clock and by an exact alarm on Android: a sleeping phone stops a coroutine's clock."
  ],
  "cadence_s": 300,
  "margin_s": 90,
@@ -26,6 +33,84 @@
  ],
  "rateLimited_min_s": 600,
  "retired_s": 3600,
+ "news": {
+  "delay_s": 15,
+  "gap_s": 45,
+  "again_s": 75,
+  "changes_h": 6,
+  "cases": [
+   {
+    "name": "a new reading's post: 15 s later, before the timed call",
+    "seen": 1000,
+    "last": 700,
+    "planned": 1090,
+    "next": 1015
+   },
+   {
+    "name": "the timed call comes first",
+    "seen": 1000,
+    "last": 700,
+    "planned": 1005,
+    "next": 1005
+   },
+   {
+    "name": "a pause 20 s after a call: 45 s between two",
+    "seen": 1000,
+    "last": 980,
+    "planned": 1285,
+    "next": 1025
+   },
+   {
+    "name": "never asked before",
+    "seen": 1000,
+    "last": 0,
+    "planned": 1300,
+    "next": 1015
+   }
+  ],
+  "again": [
+   {
+    "name": "the answer knows the change: the timed call",
+    "seen": 1000,
+    "heard": 1009,
+    "now": 1015,
+    "planned": 1285,
+    "next": 1285
+   },
+   {
+    "name": "not yet in CareLink: once more, 75 s after the change",
+    "seen": 1000,
+    "heard": 900,
+    "now": 1015,
+    "planned": 1285,
+    "next": 1075
+   },
+   {
+    "name": "a late answer: 45 s after it",
+    "seen": 1000,
+    "heard": 900,
+    "now": 1040,
+    "planned": 1285,
+    "next": 1085
+   },
+   {
+    "name": "the timed call comes first",
+    "seen": 1000,
+    "heard": 900,
+    "now": 1015,
+    "planned": 1050,
+    "next": 1050
+   },
+   {
+    "name": "no pump in the answer: once more",
+    "seen": 1000,
+    "heard": null,
+    "now": 1015,
+    "planned": 1285,
+    "next": 1075
+   }
+  ]
+ },
  "headers": {
   "appVersion": "3.8.0",
   "os": "android",

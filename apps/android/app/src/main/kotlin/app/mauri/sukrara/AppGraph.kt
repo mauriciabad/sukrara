@@ -152,6 +152,7 @@ import app.mauri.sukrara.monitor.pumpcare.SetCareMemory
 import app.mauri.sukrara.monitor.sensorend.CalendarRecord
 import app.mauri.sukrara.monitor.sensorend.SensorCalendar
 import app.mauri.sukrara.monitor.sensorend.SensorEndMemory
+import app.mauri.sukrara.monitor.service.AndroidAlarms
 import app.mauri.sukrara.monitor.service.Readiness
 import app.mauri.sukrara.monitor.service.StartReason
 import app.mauri.sukrara.pen.PenLog
@@ -490,7 +491,6 @@ class AppGraph(
             override suspend fun setTreatments(on: Boolean) = source.update { it.copy(careLinkTreatments = on) }
         }
 
-    private fun jugglucoInstalled(): Boolean = app.packageManager.getLaunchIntentForPackage(JUGGLUCO_PACKAGE) != null
     /**
      * The app on this phone that starts a new sensor for your glucose from [s], with its package: someone else's sensor is
      * started on their phone, a Nightscout site doesn't say its app, and Sukrara's own sensor is paired here.
@@ -517,6 +517,7 @@ class AppGraph(
     private fun launch(pkg: String): Intent? =
         app.packageManager.getLaunchIntentForPackage(pkg)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
+    private fun jugglucoInstalled(): Boolean = app.packageManager.getLaunchIntentForPackage(JUGGLUCO_PACKAGE) != null
 
     val sensor: SensorModule by lazy {
         SensorModule(
@@ -1036,6 +1037,7 @@ class AppGraph(
             libreLinkUpServer = BuildVariant.libreLinkUpServer(app),
             miniMedPackage = BuildVariant.miniMedPackage(app),
             careLinkServer = BuildVariant.careLinkServer(app),
+            careLinkAlarm = { at -> AndroidAlarms(app).sourceRead(at, clock) },
             tandemServer = BuildVariant.tandemServer(app),
             easyViewServer = BuildVariant.easyViewServer(app),
             // a lost one only opens the modes and alarms said now again (the stored rows stay)
@@ -1743,11 +1745,11 @@ class AppGraph(
                     }
                 }
             },
-            maintenanceAhead = { integrations.libreLinkUpSource.maintenanceAhead },
-            // MoveRules: your glucose from the Libre 3 app (LibreLinkUp), a family Sukrara has tested directly
             source = { spec },
             sensorApp = { s -> sensorApp(s)?.first },
             sensorAppIntent = { a -> sensorApp(a)?.let(::launch) },
+            maintenanceAhead = { integrations.libreLinkUpSource.maintenanceAhead },
+            // MoveRules: your glucose from the Libre 3 app (LibreLinkUp), a family Sukrara has tested directly
             moveFamily = {
                 combine(spec, integrations.libreLinkUpSource.testedFamily, integrations.libreLinkUpSource.libre3App) { s, tested, l3 ->
                     s?.officialAppUploads == true && tested && l3

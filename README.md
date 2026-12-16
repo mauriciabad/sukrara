@@ -85,7 +85,8 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   care partner account: CareLink alone. If your phone runs
   Sukrara, your Mac follows the phone instead (a second CareLink sign-in with the same login ends the first). The
   sign-in is Medtronic's own page: Sukrara never sees the password, and it never uploads anything to CareLink.
-- Shows a MiniMed 780G pump on the card (both apps, through CareLink): active insulin as a drop that fills with it and
+- Shows a MiniMed 780G pump on the card (both apps, through CareLink, asked every 5 minutes; on the phone active insulin
+  also comes from MiniMed Mobile's notification, so it stays current offline): active insulin as a drop that fills with it and
   the insulin going in now beside it (all automatic insulin over 30 min, 0 while the pump holds it back before a low),
   your usual as its scale; SmartGuard, Safe Basal, a Temp Target, a suspend or a stopped pump in the header's slots and
   as bands on the chart, the active-insulin area and the floor line under the chart, the reservoir, pump battery and

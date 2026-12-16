@@ -11,6 +11,7 @@ class AlarmPolicyTest {
     @Test fun checksThatProtectThePersonAreExactAndRingInDoze() {
         assertEquals(AlarmCall.ExactWhileIdle, AlarmPolicy.call(Wakeup.AlertCheck, canScheduleExact = true))
         assertEquals(AlarmCall.ExactWhileIdle, AlarmPolicy.call(Wakeup.HealthCheck, canScheduleExact = true))
+        assertEquals(AlarmCall.ExactWhileIdle, AlarmPolicy.call(Wakeup.SourceRead, canScheduleExact = true))
     }
 
     @Test fun refusedExactAlarmsFallBackToWhileIdleNotToNothing() {

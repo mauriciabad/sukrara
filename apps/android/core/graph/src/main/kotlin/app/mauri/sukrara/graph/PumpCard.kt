@@ -59,7 +59,7 @@ enum class PumpShapeKind(
  * floor line; null = none); [automation] = the automation level the source said (null = it says none) and
  * [automationT] its own time (null = [t]): while it is automatic and fresh the pump corrects highs itself, so the card
  * hides *Take insulin* ([StatusBadge.card]); [parts] = the parts she looks after (the badge stack over the sensor
- * badge, [PumpBadges]).
+ * badge, [PumpBadges]); [iobT] = active insulin's own time when it came after the rest (null = [t]: [numberT]).
  */
 data class PumpCard(
     val t: Long,
@@ -79,7 +79,20 @@ data class PumpCard(
     val automation: Automation? = null,
     val automationT: Long? = null,
     val parts: List<Part> = emptyList(),
+    val iobT: Long? = null,
 ) {
+    /**
+     * Active insulin's own time: [iobT] when it is newer than the rest ([t]), else [t]. It alone decides whether the
+     * number is struck, gone or said old; the rate, the states and the bolus are live only by [t]. Last heard paused or
+     * stopped, the number never stands alone as fresh: it ages with the pause, so an old pause is never just left out.
+     */
+    val numberT: Long
+        get() =
+            when (flow) {
+                PumpFlow.Flowing, PumpFlow.Holding -> maxOf(t, iobT ?: t)
+                PumpFlow.Paused, PumpFlow.PauseOver, PumpFlow.Stopped -> t
+            }
+
     /** The kinds of [states], most important first. */
     val overrides: List<OverrideKind> get() = states.map { it.kind }
 
@@ -166,6 +179,7 @@ data class PumpCard(
             return PumpCard(
                 t = st.t,
                 iob = n.iob?.units,
+                iobT = n.iob?.t?.takeIf { it > st.t },
                 sendsIob = src.caps.sendsIob,
                 rate = n.rate.uh,
                 flow = n.rate.flow,
@@ -364,7 +378,7 @@ data class PumpCard(
         ): Long? {
             card ?: return null
             val old = card.t + card.stale
-            val times = mutableListOf(old, card.t + card.lost)
+            val times = mutableListOf(old, card.numberT + card.stale, card.numberT + card.lost)
             // a state shows only while the data is fresh: an end after that changes nothing drawn
             card.states.mapNotNullTo(times) { it.end?.takeIf { e -> e < old } }
             card.extended

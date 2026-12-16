@@ -444,6 +444,20 @@ data class PumpState(
     companion object {
         val None = PumpState()
 
+        /**
+         * [s] with the newest active insulin [f] knows: a point of the series newer than the status's own wins, with its
+         * own time (MiniMed Mobile's notification says the number every 5 min, the rest comes from CareLink: #315). The
+         * status's [PumpStatus.t] stays: the rate, the modes and the parts are as old as they are.
+         */
+        private fun newestIob(
+            s: PumpStatus,
+            f: PumpFeed,
+        ): PumpStatus {
+            val p = f.iob.lastOrNull() ?: return s
+            val own = s.iob ?: return s
+            return if (p.t > own.t) s.copy(iob = PumpIob(p.units, own.counts, p.t)) else s
+        }
+
         /** The state of the feed [PumpPick] chooses at [now]. */
         fun of(
             now: Long,
@@ -456,7 +470,7 @@ data class PumpState(
             val f = PumpHistory.under(kin, feeds.filter { it.info.rank == PumpRank.Imported })
             return PumpState(
                 f.info,
-                f.status,
+                f.status?.let { newestIob(it, f) },
                 f.iob,
                 f.doses,
                 PumpRate.slots(f.doses),

@@ -92,7 +92,7 @@ data class PumpGlance(
             p: PumpCard,
             now: Long,
         ): Fresh {
-            val age = now - p.t
+            val age = now - p.numberT
             return when {
                 p.iob == null || age >= p.lost -> Fresh.NONE
                 age >= p.stale -> Fresh.OLD
@@ -115,7 +115,8 @@ data class PumpGlance(
         ): PumpGlance {
             val locale = w.locale
             val fresh = fresh(p, now)
-            val live = fresh == Fresh.LIVE
+            // the bolus, the rate and the states are as old as the pump's status, not as its newest number
+            val live = fresh == Fresh.LIVE && now - p.t < p.stale
             val iob =
                 if (!p.sendsIob) {
                     null
@@ -137,8 +138,9 @@ data class PumpGlance(
             val label =
                 when {
                     fresh == Fresh.NONE -> w.string(R.string.live_no_pump_data)
-                    fresh == Fresh.OLD -> w.pumpAgo(now - p.t)
+                    fresh == Fresh.OLD -> w.pumpAgo(now - p.numberT)
                     bolus != null -> bolus
+                    !live -> w.string(R.string.live_active_insulin)
                     p.flow != PumpFlow.Flowing -> PumpAmount.rate(0.0, locale)
                     else -> p.rate?.let { PumpAmount.rate(it, locale) } ?: w.string(R.string.live_active_insulin)
                 }
@@ -155,7 +157,7 @@ data class PumpGlance(
                         if (fresh == Fresh.OLD) head + ", " + w.string(R.string.a11y_pump_old) else head
                     }
                 }
-            return PumpGlance(fresh, p.t, iob, label, bolus, state, spoken)
+            return PumpGlance(fresh, p.numberT, iob, label, bolus, state, spoken)
         }
 
         private fun cap(

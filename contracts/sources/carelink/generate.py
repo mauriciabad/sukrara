@@ -1514,6 +1514,39 @@ rc = [{"name": "the access token valid for 10 min: keep it", "expiresAt": NOW + 
       {"name": "5 min left: refresh first", "expiresAt": NOW + 300, "now": NOW, "renew": renew(NOW + 300, NOW)},
       {"name": "expired: refresh first", "expiresAt": NOW - 10, "now": NOW, "renew": renew(NOW - 10, NOW)}]
 
+# MiniMed Mobile's notification on the same phone brings a call forward (Android, #315)
+NEWS = {"delay_s": 15, "gap_s": 45, "again_s": 75, "changes_h": 6}
+
+
+def news(seen, last, planned):
+    return min(planned, max(seen + NEWS["delay_s"], last + NEWS["gap_s"]))
+
+
+def again(seen, heard, now, planned):
+    if heard is not None and heard >= seen:
+        return planned
+    return min(planned, max(now + NEWS["gap_s"], seen + NEWS["again_s"]))
+
+
+def W(name, seen, last, planned):
+    return {"name": name, "seen": seen, "last": last, "planned": planned, "next": news(seen, last, planned)}
+
+
+def G(name, seen, heard, now, planned):
+    return {"name": name, "seen": seen, "heard": heard, "now": now, "planned": planned,
+            "next": again(seen, heard, now, planned)}
+
+
+nc = [W("a new reading's post: 15 s later, before the timed call", 1000, 700, 1090),
+      W("the timed call comes first", 1000, 700, 1005),
+      W("a pause 20 s after a call: 45 s between two", 1000, 980, 1285),
+      W("never asked before", 1000, 0, 1300)]
+ng = [G("the answer knows the change: the timed call", 1000, 1009, 1015, 1285),
+      G("not yet in CareLink: once more, 75 s after the change", 1000, 900, 1015, 1285),
+      G("a late answer: 45 s after it", 1000, 900, 1040, 1285),
+      G("the timed call comes first", 1000, 900, 1015, 1050),
+      G("no pump in the answer: once more", 1000, None, 1015, 1285)]
+
 dump("poll.json", {
     "_about": [
         "When the CareLink channel asks (docs/51 'CareLink on Android', Mac CareLinkPoll). MiniMed Mobile uploads each",
@@ -1526,9 +1559,17 @@ dump("poll.json", {
         "retired_s; signedOut -> null (nothing until the person signs in again). 'renew' = the access token is refreshed",
         "before a call when it expires within renewBefore_s. 'headers' = what Sukrara says it is: display/message's",
         "'appVersion' (the server refuses < 3.7: 'Upgrade application') and 'os', and the discovery path's version",
-        "(discovery.json 'discover')."
+        "(discovery.json 'discover').",
+        "'news' (Android only: MiniMed Mobile's notification on the same phone says when asking is worth it, #315): a new",
+        "reading, or a 'change' (another picture, message or pump alert), seen at 'seen' while the next call is planned at",
+        "'planned' -> next = min(planned, max(seen + delay_s, last + gap_s)); 'last' = the last call. A change the answer",
+        "doesn't know yet ('heard', the pump's last status in it, before 'seen') is asked for once more, never a third time:",
+        "'again' -> min(planned, max(now + gap_s, seen + again_s)). At most 'changes_h' changes an hour move a call, so a",
+        "picture that flickers never asks more than that. Planned by a 429, a refusal or CareLink being down: nothing moves.",
+        "The calls wait by the wall clock and by an exact alarm on Android: a sleeping phone stops a coroutine's clock."
     ],
     **POLL,
+    "news": {**NEWS, "cases": nc, "again": ng},
     "headers": HEADERS,
     "cases": pc,
     "renew": rc,

@@ -200,15 +200,18 @@ struct PumpFace: Equatable {
         _ p: PumpCard, kind: PumpShapeKind, now: Int64, full: Double?, shown: Set<OverrideKind>, words w: CardWords
     ) -> PumpFace? {
         guard p.sendsIob else { return nil }
-        let age = now - p.t
+        // the number by its own time, what the pump is doing by the rest's
+        let age = now - p.numberT
         let missing = p.iob == nil || age >= p.lost
         let stale = !missing && age >= p.stale
-        let live = !stale && !missing
+        let live = !stale && !missing && now - p.t < p.stale
         let iob = missing ? 0 : p.iob ?? 0
         let paused = live && p.flow == .paused
         let stopped = live && (p.flow == .stopped || p.flow == .pauseOver)
         let holding = live && p.flow == .holding
         let still = p.flow != .flowing
+        // a fresh number over an older status: the neutral form, as a source that sends no rate
+        let alongside = !missing && !stale && !live
         let bolusHere = live && p.bolus != nil && !shown.contains(.bolus)
         let extHere = live && !bolusHere && p.extended != nil && !shown.contains(.extended)
         let ringed = bolusHere || extHere
@@ -217,7 +220,8 @@ struct PumpFace: Equatable {
         let stateFill = (paused || stopped) && alone
         let hollow = live && !ringed && !stateFill && iob < 0.005
         let level: Double =
-            missing ? 0.5 : still ? 0 : p.rate.flatMap { r in full.map { min(1, max(0, r / max($0, 0.001))) } } ?? 0.5
+            missing || alongside
+            ? 0.5 : still ? 0 : p.rate.flatMap { r in full.map { min(1, max(0, r / max($0, 0.001))) } } ?? 0.5
         let outline: Outline = live && (paused || stopped) ? .octagon : kind == .drop ? .drop : .cookie
         let body: Body =
             missing ? .missing : stale ? .old : stateFill ? (stopped ? .stopped : .paused) : hollow ? .ground : .insulin

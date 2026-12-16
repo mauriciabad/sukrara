@@ -107,6 +107,10 @@
             android:name=".HealthCheckReceiver"
             android:directBootAware="true"
             android:exported="false" />
+        <!-- the exact alarm of a source's next call (CareLink): not before the first unlock, its session is encrypted -->
+        <receiver
+            android:name=".SourceReadReceiver"
+            android:exported="false" />
         <receiver
             android:name=".AlertCheckReceiver"
             android:directBootAware="true"

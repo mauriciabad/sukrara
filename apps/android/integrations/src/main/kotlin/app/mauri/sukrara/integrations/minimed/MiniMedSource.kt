@@ -26,11 +26,14 @@ import app.mauri.sukrara.core.model.minimed.MiniMedFacts
 import app.mauri.sukrara.core.model.minimed.MiniMedHealth
 import app.mauri.sukrara.core.model.minimed.MiniMedMessageKind
 import app.mauri.sukrara.core.model.minimed.MiniMedPath
+import app.mauri.sukrara.core.model.minimed.MiniMedPicture
 import app.mauri.sukrara.core.model.minimed.MiniMedRead
 import app.mauri.sukrara.core.model.minimed.MiniMedSlots
 import app.mauri.sukrara.core.model.minimed.MiniMedSnapshot
 import app.mauri.sukrara.core.model.minimed.MiniMedState
+import app.mauri.sukrara.core.model.minimed.MiniMedVia
 import app.mauri.sukrara.core.model.pump.AlarmKind
+import app.mauri.sukrara.core.model.pump.IobPoint
 import app.mauri.sukrara.core.model.pump.PumpAlarm
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.integrations.nightscout.site.NsSensor
@@ -41,8 +44,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -171,6 +176,8 @@ data class MiniMedSourceState(
     val unitAsked: Boolean = false,
     /** The pump's alerts: those showing and those cleared in the last [MiniMedSource.ALERTS_KEEP_S]. */
     val alerts: List<MiniMedAlertRecord> = emptyList(),
+    /** What the newest readable post showed of the pump's state besides the glucose ([MiniMedSource.shows]), null = none yet. */
+    val shown: String? = null,
 )
 
 /** A self-check running now: of [versionName], [done] of [total] cases. */
@@ -246,6 +253,10 @@ class MiniMedSource(
     /** The CareLink channel (docs/51 M3): its health (null = not signed in), readings, grid and sensor. */
     private val careLink: CareLinkFeed = CareLinkFeed(),
     private val log: (String) -> Unit = {},
+    /** The notification showed a new reading at this time (epoch s): worth asking CareLink ([CareLinkChannel.news]). */
+    private val onNews: (Long) -> Unit = {},
+    /** Its picture or message changed, or a pump alert came or went: CareLink says what it means ([CareLinkChannel.changed]). */
+    private val onChanged: (Long) -> Unit = {},
 ) : ReadingSource,
     MiniMedFeed.Receiver {
     private sealed interface Event {
@@ -322,6 +333,14 @@ class MiniMedSource(
         store.data
             .map { st -> st.alerts.map { PumpAlarm(AlarmKind.of(it.kind) ?: AlarmKind.Other, it.title, it.t, it.cleared) } }
             .distinctUntilChanged()
+
+    private val iobOut = MutableSharedFlow<IobPoint>(extraBufferCapacity = 8, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    /**
+     * The pump's active insulin as MiniMed Mobile's notification shows it, at the post's time (#315): about a minute
+     * after the sensor's reading, without internet. Only from the layout's own view, while the pump is in range.
+     */
+    val pumpIob: Flow<IobPoint> = iobOut.asSharedFlow()
 
     /** The diagnostic lines already written in this process: one line per distinct post. */
     private val logged = LinkedHashSet<String>()
@@ -558,6 +577,10 @@ class MiniMedSource(
         }
         if (post.state == MiniMedState.Ignored) return
         val changed = st.lastState != post.state.name || st.message != post.message
+        // what the post shows of the pump; the pump out of range or the app updating says nothing new of it
+        val shown = if (post.state in LINKED) shows(e.snapshot, post.message) else null
+        val another = shown != null && st.shown != null && shown != st.shown
+        if (shown != null && shown != st.shown) log("minimed shows: $shown")
         store.update {
             it.copy(
                 lastPostS = t,
@@ -569,8 +592,15 @@ class MiniMedSource(
                 removed = false,
                 sinceS = if (changed || it.sinceS == 0L) t else it.sinceS,
                 unit = post.unit?.key ?: it.unit,
+                shown = shown ?: it.shown,
             )
         }
+        if (another) onChanged(t)
+        val iobShown =
+            post.via == MiniMedVia.Layout && e.snapshot.views
+                ?.get(IOB_VIEW)
+                ?.shown == true
+        if (shown != null && iobShown) post.iob?.let { iobOut.tryEmit(IobPoint(t, it)) }
         emit(slots.offer(MiniMedSlots.Post(t, post.state, post.mgdl, post.arrows)))
     }
 
@@ -597,11 +627,19 @@ class MiniMedSource(
             val added = kind?.let { listOf(MiniMedAlertRecord(e.key, it.id, a.title, t)) }.orEmpty()
             st.copy(alerts = keep(kept + added))
         }
+        if (kind != null) onChanged(t)
     }
 
     /** The alerts showing that [gone] says went away end now. */
     private suspend fun clearAlerts(gone: (MiniMedAlertRecord) -> Boolean) {
         val now = clock.now().epochSecond
+        if (store.data
+                .first()
+                .alerts
+                .any { it.cleared == null && gone(it) }
+        ) {
+            onChanged(now)
+        }
         store.update { st ->
             if (st.alerts.none { it.cleared == null && gone(it) }) return@update st
             st.copy(alerts = keep(st.alerts.map { if (it.cleared == null && gone(it)) it.copy(cleared = maxOf(it.t, now)) else it }))
@@ -684,6 +722,7 @@ class MiniMedSource(
             )
         }
         if (found.isEmpty()) return
+        onNews(clock.now().epochSecond - MiniMedSlots.SETTLE_S)
         out.trySend(found.map { Reading(Instant.ofEpochSecond(it.t), it.mgdl, it.rate, SourceId.MiniMed) })
     }
 
@@ -834,6 +873,21 @@ class MiniMedSource(
         private const val MAX_FAILED = 20
         private const val MAX_ALERTS = 50
         private const val MAX_LOGGED = 64
+        private const val IOB_VIEW = "message_active_insulin_value"
+
+        /** The states in which MiniMed Mobile shows the pump as it is now. */
+        private val LINKED =
+            setOf(MiniMedState.Value, MiniMedState.High, MiniMedState.Low, MiniMedState.NoValue, MiniMedState.Message)
+        private val DIGITS = Regex("[0-9]")
+
+        /** What [s] shows of the pump's state: each picture as facts and MiniMed's message, its digits masked. */
+        fun shows(
+            s: MiniMedSnapshot,
+            message: String?,
+        ): String {
+            val pictures = MiniMedPicture.VIEWS.map { name -> name + "=" + (s.pictures[name]?.line ?: "-") }
+            return (pictures + listOfNotNull(message?.let { "message=" + it.replace(DIGITS, "#") })).joinToString(" ")
+        }
 
         /** How long a cleared alert stays in [pumpAlarms] (the hub keeps its own history). */
         const val ALERTS_KEEP_S = 86_400L

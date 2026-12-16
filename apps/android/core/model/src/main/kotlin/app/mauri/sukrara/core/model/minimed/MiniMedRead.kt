@@ -61,7 +61,8 @@ data class MiniMedView(
  * One post as the extractor read it: [views] by MiniMed's view id ([MiniMedVocabulary.VIEWS], [MiniMedAlerts.VIEWS]; a
  * missing key = the layout has no such view), null = the notification has no custom layout. [texts] = every text the
  * post shows (each text view of its layout by MiniMed's id name, and its big text), only for the diagnostic line of a
- * post Sukrara doesn't recognise ([MiniMedDiagnostic]).
+ * post Sukrara doesn't recognise ([MiniMedDiagnostic]). [pictures] = the pictures it shows of the pump's state, by view id
+ * ([MiniMedPicture.VIEWS]).
  */
 data class MiniMedSnapshot(
     val ongoing: Boolean,
@@ -71,6 +72,7 @@ data class MiniMedSnapshot(
     val text: String?,
     val views: Map<String, MiniMedView>?,
     val texts: Map<String, String> = emptyMap(),
+    val pictures: Map<String, MiniMedPicture> = emptyMap(),
 )
 
 /**

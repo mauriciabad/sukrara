@@ -25,6 +25,8 @@ enum PumpArea {
     static let minScaleU = 3.0
     /// Points further apart than this (s) leave a gap (or the source's own stale step, when longer).
     static let gapS: Int64 = 900
+    /// The radius of a point with a gap on both sides.
+    static let loneDp: CGFloat = 1.2
 
     /// Whether the band fits a chart `areaH` pt tall (`d` pt per dp, `t` pt per dp of text): decided from the surface's
     /// size alone (as if the marker lane and the hour row were there), so it never comes and goes with the data.
@@ -111,6 +113,13 @@ enum PumpArea {
             ctx.setLineJoin(.round)
             ctx.setLineCap(.round)
             for run in runs {
+                // one point alone (the first after a gap) has no line yet: a dot, so it shows with the number
+                if run.count == 1 {
+                    let c = CGPoint(x: x(run[0].t), y: y(run[0].units)), r = loneDp * d
+                    ctx.setFillColor(PumpTone.over(insulin, 0.75, ground).cg)
+                    ctx.fillEllipse(in: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r))
+                    continue
+                }
                 let p = CGMutablePath()
                 for (i, q) in run.enumerated() {
                     let pt = CGPoint(x: x(q.t), y: y(q.units))
@@ -353,8 +362,8 @@ enum PumpArea {
     /// shape strikes it and says its age: never a value without it).
     static func valueAt(_ card: PumpCard, _ t: Int64) -> Double? {
         let gap = max(gapS, card.stale)
-        if t >= card.t && t - card.t >= card.stale { return nil }
-        if let v = card.iob, t >= card.t { return v }
+        if t >= card.numberT && t - card.numberT >= card.stale { return nil }
+        if let v = card.iob, t >= card.numberT { return v }
         guard let p = card.chart?.iob.last(where: { $0.t <= t }), t - p.t <= gap else { return nil }
         return p.units
     }

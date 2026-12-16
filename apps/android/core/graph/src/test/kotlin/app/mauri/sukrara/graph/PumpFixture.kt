@@ -54,6 +54,7 @@ internal object PumpFixture {
             alarm = AlarmKind.of(c["alarm"].str()),
             automation = c["automation"].str()?.let { checkNotNull(Automation.of(it)) },
             automationT = c["automationAge"].long()?.let { now - it },
+            iobT = c["iobAge"].long()?.let { now - it },
             chart = c["chart"]?.jsonObject?.let { chart(it, now) },
             parts =
                 c["parts"]?.jsonArray.orEmpty().map { it.jsonObject }.map { o ->

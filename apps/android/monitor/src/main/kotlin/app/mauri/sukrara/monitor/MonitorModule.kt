@@ -249,6 +249,9 @@ interface MonitorHost {
      * once the device-protected part is ([MonitorModule.ready]: the role and the hub).
      */
     suspend fun awaitMonitor()
+
+    /** The source's next call is due ([app.mauri.sukrara.monitor.service.AndroidAlarms.sourceRead]): returns when it ended. */
+    suspend fun readSource() = Unit
 }
 
 /** Home left for this long (rotation, a quick switch) keeps the month in memory. */

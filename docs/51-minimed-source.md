@@ -668,13 +668,77 @@ and checks, so each lands complete. Agents in worktrees from `next`, two at a ti
 | E6 | Medtronic's signing cert SHA-256 | **done 2026-12-12**: MiniMed Mobile 3.4.0 EU, v3 signer *CN=IT Connected Care, O=Medtronic* `e85752c7cc1ef31fa21fd689556b2e589d98b776921ec7c49b70a60139c0c82c` (the `.us` package: check when someone has it) | the pinned certificate |
 | E7 | Does the status notification survive Android 15+'s sensitive-notification redaction and user filter changes (Android 13+ filter types)? | emulator with the fake | listener filter docs |
 
+### How fresh the pump's data is (#315)
+
+*2026-12-16 · the owner's friend saw glucose 2 min old beside active insulin 20 min old, and a gap in its graph up to the
+fresh number. No new data from her phone: the chain from docs/49's measurements, the cause from the code, Android's
+documented clocks and a test of a sleeping phone; her phone's own sleep wasn't measured.*
+
+| Step | Delay after the sensor's reading | Source |
+|---|---|---|
+| Pump → MiniMed Mobile's notification (glucose, arrow, **active insulin**, shield) | 55–76 s, every 5 min | docs/49 |
+| MiniMed Mobile → CareLink | 78–84 s, about 10 s after the notification | docs/49 |
+| CareLink → Sukrara, as planned | the newest reading + 5 min + 90 s: the pump 1.5 to 6.5 min old | poll.json |
+| CareLink → Sukrara, on a phone that slept | 20 min to an hour and more | below |
+| Sukrara → its surfaces | at once (the hub's state is each surface's redraw) | |
+
+- **Cause 1, the call came late.** The channel waited with a coroutine's delay, which runs on the CPU's uptime: *"This
+  clock stops when the system enters deep sleep"* ([SystemClock](https://developer.android.com/reference/android/os/SystemClock)).
+  Nothing else woke Sukrara for CareLink. MiniMed Mobile wakes the phone for its own reading every 5 min, so a wait of
+  300 s needs as many wake-ups as it takes to add up: awake 30 s in each 5 min → a call every **20 min**, 20 s → 30
+  min, 10 s → an hour. The glucose stayed fresh because the notification is handed over at the wake-up itself.
+- **Cause 2, the gap.** An answer carries one active insulin, the newest, never its history, so a late call leaves a gap
+  nothing can fill later; the first point after it had no line to draw, so the number came back and the graph didn't.
+- **Not the cause:** Doze's network block (a foreground service keeps its network,
+  [AOSP `NetworkPolicyManagerService`](https://cs.android.com/android/platform/superproject/main/+/main:frameworks/base/services/core/java/com/android/server/net/NetworkPolicyManagerService.java)).
+  Failures back off 1, 2, 5, 10 min; a 429 waits 10 min or its *Retry-After*.
+
+**Now** (Android; `CareLinkTimer`, poll.json `news`):
+
+- The wait is by the wall clock and an exact alarm wakes the phone for the call (`Wakeup.SourceRead`; a broadcast keeps it
+  awake until the call ends, 9 s at most; no wake lock of ours). A new reading in the notification moves the call to 15 s
+  after it: CareLink has the answer, and the phone and its radio are awake for MiniMed Mobile's own upload. **Still 12
+  calls an hour**, with a steady pump: what an awake phone always did.
+- **The notification's own active insulin** feeds the number and the graph, offline, about a minute after the pump. CareLink's copy of a
+  number already there is left out. The hub takes the newer of the status's and the series'; the status's own time stays, so the
+  rate, the modes and *holding* never look fresher than they are (the reason it wasn't fed before, docs/50 I2).
+- **A change of its picture, its message or a pump alert** asks after 15 s, and once more 75 s after the change when the answer
+  is older than it; at most 6 changes an hour. Whether MiniMed Mobile uploads at a change or only at its next 5-min cycle
+  isn't known: then the pause shows with that upload, 1.5 to 6.5 min after it.
+- **The Mac** needed neither: `Task.sleep` counts the Mac's sleep, and it has no notification.
+
+**How often others ask.** CareLink documents no limit and no block was found reported. xDrip+: the reading + 5 min + 30 s, then
+every 5 min, with an exact alarm and a wake lock ([CareLinkFollowService](https://github.com/NightscoutFoundation/xDrip/blob/e02fd01c1f16fe819a522d83a65e203a1089a41e/app/src/main/java/com/eveningoutpost/dexdrip/cgm/carelinkfollow/CareLinkFollowService.java));
+[minimed-connect-to-nightscout](https://github.com/nightscout/minimed-connect-to-nightscout/blob/master/run.js) and
+[NovaLux's bridge](https://github.com/NovaLux12/carelink-bridge/blob/d1bab66f03827d4066547004581c007ea3fcb469/USER-GUIDE.md) every 5 min;
+[carelink-cumulus-bridge](https://github.com/doctor-schmidt/carelink-cumulus-bridge) every 2 min, *"Do not go below 60"*. The terms
+allow ending *"abusive"* use (docs/49), and a signed-out or blocked account would cost her the pump, so Sukrara stays at
+12 an hour and spends more only on a change.
+
+**The shield's picture.** MiniMed Mobile's status layout stacks `message_icon`, `auto_mode_shield` and `plgm_state` in one corner;
+the shield is drawn in code as a bitmap (also the large icon): the app's resources (3.3.0 EU, names only) hold the plain
+shield and its star, `plgm_lgs_state_*`, and no pause or exercise picture to match by name. One public account, an xDrip+ fork by a
+780G user ([accea60](https://github.com/mortenfyhn/xDrip/commit/accea6045ee026417a07b28eff9539bb6ab1eff9), January 2026,
+read from its own screenshots), says a red stop sign (about 25 % of it near `#df0552`) while delivery is suspended and a green running man (about 26 %
+near `#02ff00`) with a temp target. One phone, one app version, nothing on a suspend before a low, a stopped pump or
+Safe Basal, which may share the red: **not enough to tell someone their insulin is paused**. So a picture is only a reason to ask.
+What would prove it: the diagnostic log now writes one line per change, `minimed shows: auto_mode_shield=117x126 <sign> #rrggbb n% …`,
+and one when CareLink's words change, `carelink pump: AUTO_BASAL TEMP_TARGET`. A few days of them from her phone
+(*Copy report*, only those two kinds of line) say which picture goes with which state, with no reading, name or picture in them. Never pause the pump for it:
+the pauses and temp targets of normal days are enough.
+
+**Opening the official app at the sensor's end.** MiniMed Mobile starts an Instinct, but its sensor pages (`ApplyNewSensorActivity`,
+`ScanNewSensorActivity`) aren't exported, and its one link is CareLink's registration (`carelink://www.carelink.com/registration`): only its front page can be opened
+(its manifest, 3.3.0). Juggluco and the Libre app get the same: their launcher page. Not on this phone: Settings › Source, as before;
+a store page would be wrong where the app is on another phone.
+
 ### Room for the pump round (docs/50), without building it
 
 **Built since (docs/54 I2, docs/50 "In Sukrara" I2):** CareLink's pump data feeds the pump hub as the `minimed` source
 (`contracts/sources/carelink/pump.json`): active insulin, SmartGuard / Safe Basal / suspends / Temp Target, automatic
 doses, every bolus's details (an `UNDETERMINED` one as the unconfirmed ball pile, never a treatment), the reservoir and
-both batteries. CareLink polls every 5 min whether the notification is live or not (`slow_s` dropped: the pump's data
-comes only from CareLink). The pump's alerts (#288) are read by MiniMed's own titles, not yet seen live (docs/50 "In Sukrara" #288); the trend follows the pump (#289).
+both batteries. CareLink polls every 5 min whether the notification is live or not (`slow_s` dropped: the pump's doses
+and states come only from CareLink). The pump's alerts (#288) are read by MiniMed's own titles, not yet seen live (docs/50 "In Sukrara" #288); the trend follows the pump (#289).
 
 - **Active insulin, SmartGuard, reservoir, batteries, alarms**: parsed now and held in the typed state as a `PumpSnapshot` (value + time + channel), with no UI. The pump round moves them into `:core:model` `PumpState` and a `pump` hub flow, adds a slot on the card (`graph` group), and puts them on the wire for followers (**sharing v4**, `formats.json`).
 - **Automatic doses**: not stored this round (D4). The pump round adds a treatment kind or a `pump_events` table, so one DB bump (a history wipe). Import history can't restore MiniMed history (CareLink holds 24 h), so the pump round should land early, or add a CareLink CSV export reader to *Import history › File* first.

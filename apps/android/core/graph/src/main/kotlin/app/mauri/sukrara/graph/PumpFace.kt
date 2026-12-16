@@ -303,15 +303,18 @@ internal data class PumpFace(
         ): PumpFace? {
             val locale = w.locale
             if (!p.sendsIob) return null
-            val age = now - p.t
+            // the number by its own time, what the pump is doing by the rest's
+            val age = now - p.numberT
             val missing = p.iob == null || age >= p.lost
             val stale = !missing && age >= p.stale
-            val live = !stale && !missing
+            val live = !stale && !missing && now - p.t < p.stale
             val iob = if (missing) 0.0 else p.iob ?: 0.0
             val paused = live && p.flow == PumpFlow.Paused
             val stopped = live && (p.flow == PumpFlow.Stopped || p.flow == PumpFlow.PauseOver)
             val holding = live && p.flow == PumpFlow.Holding
             val still = p.flow != PumpFlow.Flowing
+            // a fresh number over an older status: the neutral form, as a source that sends no rate
+            val alongside = !missing && !stale && !live
             val bolusHere = live && p.bolus != null && OverrideKind.Bolus !in shown
             val extHere = live && !bolusHere && p.extended != null && OverrideKind.Extended !in shown
             val ringed = bolusHere || extHere
@@ -323,7 +326,7 @@ internal data class PumpFace(
             val rate = p.rate
             val level =
                 when {
-                    missing -> 0.5
+                    missing || alongside -> 0.5
                     still -> 0.0
                     rate != null && full != null -> (rate / max(full, 0.001)).coerceIn(0.0, 1.0)
                     else -> 0.5

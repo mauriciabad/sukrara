@@ -13,6 +13,7 @@ data class FakeStatus(
     val arrows: Int = 0,
     val iob: String = "1.250",
     val shield: Boolean = true,
+    val mark: Mark = Mark.NONE,
     val message: String? = null,
     val lang: String? = null,
     val renamed: Boolean = false,
@@ -27,6 +28,13 @@ data class FakeStatus(
         RECONNECTING("reconnecting"),
         MESSAGE("message"),
         WARM_UP("warmup"),
+    }
+
+    /** A mark of ours over the shield: MiniMed changes its picture with the pump's state; which is which isn't known. */
+    enum class Mark(val arg: String, val colour: Int) {
+        NONE("none", 0),
+        SQUARE("square", 0xFFB3261E.toInt()),
+        DOT("dot", 0xFF2E7D32.toInt()),
     }
 
     /** The high / low phrase's form: with a line break, without the unit (_NU), or the unit apart (_NO_LINE_BREAK). */
@@ -75,6 +83,7 @@ data class FakeCommand(val status: FakeStatus, val double: Boolean, val cancel: 
                 arrows = arrows,
                 iob = iob,
                 shield = b.getBoolean("shield", true),
+                mark = pick("mark", FakeStatus.Mark.entries.toTypedArray(), { it.arg }, FakeStatus.Mark.NONE),
                 message = b.getString("message"),
                 lang = b.getString("lang"),
                 renamed = renamed,

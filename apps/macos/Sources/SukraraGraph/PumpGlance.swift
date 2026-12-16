@@ -24,7 +24,7 @@ public struct PumpGlance: Equatable, Sendable {
 
     /// The pump data's age at `now`, as the shape judges it (`PumpFace.of`).
     public static func fresh(_ p: PumpCard, now: Int64) -> Fresh {
-        let age = now - p.t
+        let age = now - p.numberT
         if p.iob == nil || age >= p.lost { return .none }
         return age >= p.stale ? .old : .live
     }

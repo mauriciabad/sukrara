@@ -1721,6 +1721,15 @@ adb (a sideloaded APK: Developer options stay off, MiniMed's blocker can't fire)
       title) reads the same: the titles load in every language.
 - [ ] Spanish, dark theme, the largest font: no text cut on the checklist and the rows.
 
+- [ ] Pump data on a sleeping phone (#315; CareLink signed in to the fake, the fake's log open): screen off,
+      `dumpsys deviceidle force-idle` (with and without `deviceidle whitelist +app.mauri.sukrara`): `display/message`
+      still comes every 5 min, about 15 s after each MiniMed fake reading. A post with the same glucose and
+      the fake's `mark square` → a call 15 s later (and one more about 75 s after the post while the answer is older than it),
+      and `minimed shows:` in *Copy report*. CareLink `down=1` for 10 min with readings going on: active insulin and its graph follow the
+      posts (`--es iob`), no rate and no mode beside it, never struck; `pump=suspend` before `down=1`: struck with the pause's age.
+- [ ] Sensor ended (`/_fake?sensor=ended`): *Open MiniMed Mobile* under the card opens the fake's page, from the card's pill and
+      from *Replace sensor* on the notification too; without the fake (`MINIMED --es package off`) all three open Settings › Source or Sensor.
+
 ### Android (CareLink)
 
 On an emulator with `tools/carelink-probe/fake.py` (`adb reverse tcp:8767 tcp:8767`, then `CARELINK --es server

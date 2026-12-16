@@ -11,6 +11,9 @@ enum class Wakeup {
     /** Every 15 min: restart the monitoring service if Android killed it. */
     HealthCheck,
 
+    /** A source's next call (CareLink, every 5 min): late, the glucose and the pump are old and a low rings late. */
+    SourceRead,
+
     /** Redraw the glucose surfaces at a freshness step (nobody needs it while the screen is off). */
     FreshnessStep,
 
@@ -36,10 +39,11 @@ enum class AlarmCall {
 /**
  * Which call each wake-up uses (the one policy; `AndroidAlarms` applies it).
  *
- * Checks that protect the person ([Wakeup.AlertCheck], [Wakeup.HealthCheck]) are exact and allowed while idle. With
+ * Checks that protect the person ([Wakeup.AlertCheck], [Wakeup.HealthCheck]) and a source's calls ([Wakeup.SourceRead])
+ * are exact and allowed while idle. With
  * `USE_EXACT_ALARM` (granted at install, not revocable by the user) Android 12+ gives an app 72 such alarms an hour in
  * Doze (AOSP `AlarmManagerService` `allow_while_idle_quota`); the monitor needs at most ~4 health checks + ~12 alert
- * repeats + a sensor-end check an hour, so the health check never delays a no-data alarm. The "once per 9 minutes"
+ * repeats + a sensor-end check + ~13 source calls an hour, so the health check never delays a no-data alarm. The "once per 9 minutes"
  * rule of older docs is the compat quota of apps without the exact permission (and of `setAndAllowWhileIdle`).
  *
  * `setAlarmClock` is deliberately not used: it would show an alarm icon and become the phone's "next alarm" on the lock
@@ -54,8 +58,16 @@ object AlarmPolicy {
         canScheduleExact: Boolean,
     ): AlarmCall =
         when (wakeup) {
-            Wakeup.AlertCheck, Wakeup.HealthCheck -> if (canScheduleExact) AlarmCall.ExactWhileIdle else AlarmCall.InexactWhileIdle
-            Wakeup.FreshnessStep -> if (canScheduleExact) AlarmCall.ExactRtc else AlarmCall.WindowRtc
-            Wakeup.SensorTick -> AlarmCall.WindowRtc
+            Wakeup.AlertCheck, Wakeup.HealthCheck, Wakeup.SourceRead -> {
+                if (canScheduleExact) AlarmCall.ExactWhileIdle else AlarmCall.InexactWhileIdle
+            }
+
+            Wakeup.FreshnessStep -> {
+                if (canScheduleExact) AlarmCall.ExactRtc else AlarmCall.WindowRtc
+            }
+
+            Wakeup.SensorTick -> {
+                AlarmCall.WindowRtc
+            }
         }
 }

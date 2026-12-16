@@ -15,10 +15,12 @@ import app.mauri.sukrara.core.model.minimed.MiniMedChannelState
 import app.mauri.sukrara.core.model.minimed.MiniMedCheck
 import app.mauri.sukrara.core.model.minimed.MiniMedMessageKind
 import app.mauri.sukrara.core.model.minimed.MiniMedPath
+import app.mauri.sukrara.core.model.minimed.MiniMedPicture
 import app.mauri.sukrara.core.model.minimed.MiniMedSnapshot
 import app.mauri.sukrara.core.model.minimed.MiniMedView
 import app.mauri.sukrara.core.model.minimed.MiniMedVocabulary
 import app.mauri.sukrara.core.model.pump.AlarmKind
+import app.mauri.sukrara.core.model.pump.IobPoint
 import app.mauri.sukrara.core.model.pump.PumpAlarm
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemoryStateStore
@@ -140,7 +142,8 @@ class MiniMedSourceTest {
     private fun snap(
         at: Instant,
         views: Map<String, MiniMedView>,
-    ) = MiniMedSnapshot(true, "STATUS_CHANNEL_ID_1", at, null, null, views)
+        pictures: Map<String, MiniMedPicture> = emptyMap(),
+    ) = MiniMedSnapshot(true, "STATUS_CHANNEL_ID_1", at, null, null, views, pictures = pictures)
 
     private class Run(
         val source: MiniMedSource,
@@ -149,12 +152,23 @@ class MiniMedSourceTest {
     )
 
     private val logged = mutableListOf<String>()
+    private val news = mutableListOf<Long>()
+    private val changes = mutableListOf<Long>()
 
     private fun TestScope.run(
         phone: Phone = Phone(UnconfinedTestDispatcher(testScheduler)),
         careLink: CareLinkFeed = CareLinkFeed(),
     ): Run {
-        val source = MiniMedSource(phone, store, clock, careLink = careLink, log = { logged += it })
+        val source =
+            MiniMedSource(
+                phone,
+                store,
+                clock,
+                careLink = careLink,
+                log = { logged += it },
+                onNews = { news += it },
+                onChanged = { changes += it },
+            )
         source.start(backgroundScope)
         val got = mutableListOf<Reading>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { source.readings.collect { got += it } }
@@ -167,9 +181,10 @@ class MiniMedSourceTest {
         r: Run,
         afterS: Long,
         views: Map<String, MiniMedView>,
+        pictures: Map<String, MiniMedPicture> = emptyMap(),
     ) {
         clock.advance(Duration.ofSeconds(afterS))
-        r.source.posted(PKG, (r.phone as Phone).code, snap(clock.now(), views), vocab(r.phone.code))
+        r.source.posted(PKG, (r.phone as Phone).code, snap(clock.now(), views, pictures), vocab(r.phone.code))
         runCurrent()
     }
 
@@ -193,6 +208,51 @@ class MiniMedSourceTest {
             assertEquals(1, (r.phone as Phone).checks)
             assertEquals(MiniMedChannelState.Live, r.source.page.value.channel)
             assertEquals(SourceStatus.Live(r.got.last().t), r.source.status.value)
+        }
+
+    /** One colour over the whole picture. */
+    private fun picture(colour: Long) = MiniMedPicture.of(IntArray(64 * 64) { colour.toInt() }, 64, 64)!!
+
+    @Test
+    fun `a reading, another picture and a message each tell CareLink's channel, and nothing is claimed from them`() =
+        runTest {
+            val r = run()
+            val shield = mapOf("auto_mode_shield" to picture(0xFF2A62D6))
+            val paused = mapOf("auto_mode_shield" to picture(0xFFDF0552))
+            post(r, 65, value("120 mg/dL"), shield)
+            settle(r)
+            assertEquals("the reading's post", listOf(t0.epochSecond + 66), news)
+            assertEquals("the first picture is no change", emptyList<Long>(), changes)
+            // the insulin paused between two readings: the same glucose, another picture
+            post(r, 30, value("120 mg/dL"), paused)
+            assertEquals(listOf(t0.epochSecond + 101), changes)
+            assertEquals("no new reading", 1, news.size)
+            // the pump out of range hides the shield, and it comes back the same: nothing changed
+            post(r, 60, reconnecting())
+            post(r, 60, value("120 mg/dL"), paused)
+            assertEquals(1, changes.size)
+            post(r, 60, message("Getting ready 1 h 20 min"), paused)
+            assertEquals(2, changes.size)
+            // its countdown isn't a change
+            post(r, 60, message("Getting ready 1 h 19 min"), paused)
+            assertEquals(2, changes.size)
+            assertTrue(logged.any { it == "minimed shows: auto_mode_shield=${paused.values.single().line} plgm_state=- message_icon=-" })
+            assertTrue("no digit of a message is kept", logged.none { "19 min" in it })
+        }
+
+    @Test
+    fun `the notification's active insulin comes with each post while the pump is in range`() =
+        runTest {
+            val r = run()
+            val iob = mutableListOf<IobPoint>()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { r.source.pumpIob.collect { iob += it } }
+            post(r, 65, value("120 mg/dL"))
+            assertEquals(listOf(IobPoint(t0.epochSecond + 65, 1.25)), iob)
+            post(r, 60, reconnecting())
+            assertEquals("out of range: the number there is an old one", 1, iob.size)
+            post(r, 60, value("120 mg/dL") + ("message_active_insulin_value" to MiniMedView(true, text = "--- U")))
+            post(r, 60, value("120 mg/dL") + ("message_active_insulin_value" to MiniMedView(false, text = "1.250 U")))
+            assertEquals(1, iob.size)
         }
 
     @Test

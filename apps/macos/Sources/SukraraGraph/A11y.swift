@@ -564,7 +564,7 @@ enum A11y {
         let f = w.floor
         let state: String?
         if face.strike {
-            state = s.old + ", " + w.age(TimeInterval(now - p.t))
+            state = s.old + ", " + w.age(TimeInterval(now - p.numberT))
         } else if face.body == .stopped {
             state = f.stopped
         } else if let icon = face.icon {

@@ -19,6 +19,7 @@ import app.mauri.sukrara.monitor.HealthCheckReceiver
 import app.mauri.sukrara.monitor.MonitorReceiver
 import app.mauri.sukrara.monitor.MonitoringService
 import app.mauri.sukrara.monitor.R
+import app.mauri.sukrara.monitor.SourceReadReceiver
 import app.mauri.sukrara.monitor.alerts.AlertAlarm
 import app.mauri.sukrara.monitor.lockedboot.LockedBootReceiver
 import app.mauri.sukrara.monitor.notify.Channels
@@ -127,6 +128,31 @@ class AndroidAlarms(
         }
 
     /**
+     * The wake-up of a source's next call at an epoch second (the CareLink channel's timer, #315), replacing the last;
+     * null cancels it. [SourceReadReceiver] runs the call and keeps the phone awake until it ended.
+     */
+    fun sourceRead(
+        at: Long?,
+        clock: Clock,
+    ) {
+        val pi =
+            PendingIntent.getBroadcast(
+                context,
+                SOURCE_READ,
+                Intent(context, SourceReadReceiver::class.java).setAction(SourceReadReceiver.ACTION_READ),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+        runCatching {
+            if (at == null) {
+                am.cancel(pi)
+            } else {
+                val inMs = (at * 1000 - clock.now().toEpochMilli()).coerceAtLeast(0)
+                set(Wakeup.SourceRead, SystemClock.elapsedRealtime() + inMs, pi)
+            }
+        }.onFailure { Log.w(TAG, "source read not scheduled: ${it.javaClass.simpleName}") }
+    }
+
+    /**
      * The alarm of the time before the first unlock ([LockedBootReceiver]: *No data* while Sukrara can't monitor), exact
      * and waking like an alert check. Set and cancelled only by that receiver, which is direct-boot aware.
      */
@@ -201,6 +227,8 @@ class AndroidAlarms(
 
         /** The set's reminders and the reservoir prompt's end (`pumpcare`). */
         const val SET_CARE_CHECK = 5
+
+        const val SOURCE_READ = 6
     }
 }
 

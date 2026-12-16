@@ -11,6 +11,7 @@ import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Paint
 import android.graphics.drawable.Icon
 import android.view.View
 import android.widget.RemoteViews
@@ -126,6 +127,7 @@ object FakeNotification {
         show(R.id.message, message)
         show(R.id.message_icon, message)
         show(R.id.auto_mode_shield, s.shield)
+        if (s.shield && s.mark != FakeStatus.Mark.NONE) rv.setImageViewBitmap(R.id.auto_mode_shield, shield(ctx, s.mark))
         show(R.id.plgm_state, false)
         rv.setTextViewText(R.id.message_active_insulin, label)
         rv.setTextViewText(R.id.message_active_insulin_value, iob)
@@ -139,7 +141,7 @@ object FakeNotification {
             .setOnlyAlertOnce(true)
             .setWhen(System.currentTimeMillis())
             .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
-        if (s.shield) b.setLargeIcon(Icon.createWithBitmap(shield(ctx)))
+        if (s.shield) b.setLargeIcon(Icon.createWithBitmap(shield(ctx, s.mark)))
         return b.build()
     }
 
@@ -204,12 +206,19 @@ object FakeNotification {
         }
     }
 
-    /** The shield as a 117 × 126 bitmap, the size MiniMed's large icon had. */
-    private fun shield(ctx: Context): Bitmap {
+    /** The shield as a 117 × 126 bitmap, the size MiniMed's large icon had, with [mark] over its lower half. */
+    private fun shield(ctx: Context, mark: FakeStatus.Mark): Bitmap {
         val d = ctx.getDrawable(R.drawable.pump_auto_mode_shield)!!
         val bmp = Bitmap.createBitmap(117, 126, Bitmap.Config.ARGB_8888)
         d.setBounds(0, 0, 117, 126)
-        d.draw(Canvas(bmp))
+        val cv = Canvas(bmp)
+        d.draw(cv)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = mark.colour }
+        when (mark) {
+            FakeStatus.Mark.NONE -> Unit
+            FakeStatus.Mark.SQUARE -> cv.drawRect(60f, 66f, 112f, 118f, paint)
+            FakeStatus.Mark.DOT -> cv.drawCircle(86f, 92f, 26f, paint)
+        }
         return bmp
     }
 }

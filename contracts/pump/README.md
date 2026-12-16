@@ -169,6 +169,10 @@ family, where the algorithm runs, rank, its cadence and delay, Control-IQ's bolu
   source then keeps none); no minus unless sent; no active insulin, live bolus or maximum unless sent.
 - **Fresh by its own cadence,** struck apart from glucose: old from `max(300, every + delay + 60)` s (glucose's rule,
   contracts/graph/freshness), lost from `max(3600, 2 × old)` (Nightscout's urgent "Last Clock" at 1 h).
+- **The number now is the newest one** (`cases/hub.json` `iob`): an active-insulin point newer than the status's own
+  wins, with its own time; the status's `t` stays. MiniMed Mobile's notification says the number every 5 min, offline,
+  while the rest comes from CareLink. The card judges the number by its own time and the rate, modes and bolus by the
+  status's; last heard paused or stopped, the number ages with the pause (contracts/graph/pump/shape.json `iobAge`).
 - **One source at a time:** the highest-ranked fresh one (ties: the newer); none fresh: the one heard last; none
   heard: the highest rank. Re-picked every minute, so an old source hands over without a new update. An imported
   history (rank `imported`) is never read on its own (below).

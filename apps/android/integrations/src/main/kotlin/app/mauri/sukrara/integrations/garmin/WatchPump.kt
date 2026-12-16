@@ -43,9 +43,9 @@ data class WatchPump(
             card ?: return null
             val m = pumpStateWord(card, now, unit, words, names)
             return WatchPump(
-                t = card.t,
-                old = card.t + card.stale,
-                lost = card.t + card.lost,
+                t = card.numberT,
+                old = card.numberT + card.stale,
+                lost = card.numberT + card.lost,
                 iob = card.iob?.takeIf { card.sendsIob },
                 mode = m?.let { Mode(it.kind.id, it.word, it.end) },
             )

@@ -366,6 +366,16 @@ public struct PumpState: Hashable, Sendable {
 
     public init() {}
 
+    /// `s` with the newest active insulin `f` knows: a point of the series newer than the status's own wins, with its own
+    /// time (MiniMed Mobile's notification says the number every 5 min, the rest comes from CareLink: #315). The status's
+    /// `t` stays: the rate, the modes and the parts are as old as they are.
+    private static func newestIob(_ s: PumpStatus, _ f: PumpFeed) -> PumpStatus {
+        guard let p = f.iob.last, let own = s.iob, p.t > own.t else { return s }
+        var s = s
+        s.iob = PumpIob(units: p.units, counts: own.counts, t: p.t)
+        return s
+    }
+
     /// The state of the feed `PumpPick` chooses at `now`.
     public static func of(_ now: Int64, feeds: [PumpFeed]) -> PumpState {
         guard let read = PumpPick.pick(now, feeds: feeds) else { return .none }
@@ -374,7 +384,7 @@ public struct PumpState: Hashable, Sendable {
         let f = PumpHistory.under(kin, imported: feeds.filter { $0.info.rank == .imported })
         var s = PumpState()
         s.source = f.info
-        s.status = f.status
+        s.status = f.status.map { newestIob($0, f) }
         s.iob = f.iob
         s.doses = f.doses
         s.slots = PumpRate.slots(f.doses)

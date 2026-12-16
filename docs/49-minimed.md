@@ -72,7 +72,7 @@ MiniMed Mobile and CareLink. Can she use Sukrara?
 | `sg_value` | "NNN mg/dL", "--- mg/dL" (no reading yet), "Above 400 mg/dL", "Below 40 mg/dL", or the mmol/L forms | glucose + unit; `---` = no reading |
 | `sg_trend` | arrow drawable `sg_rate_{1_arrow,2_arrows,3_arrows}_{up,down}_{black,white}`; `GONE` when steady | trend (Medtronic: 1 arrow 1–2, 2 arrows 2–3, 3 arrows > 3 mg/dL/min, [780G guide p. 181](https://www.medtronicdiabetes.com/sites/default/files/library/download-library/user-guides/MiniMed-780G-system-user-guide.pdf)) |
 | `message_active_insulin_value` | "X.XXX U" ("--- U" while reconnecting) | active insulin |
-| `auto_mode_shield` | SmartGuard shield bitmap (also the largeIcon) | SmartGuard on/off; colour = suspended / temp target / on ([a fork reads the colours](https://github.com/mortenfyhn/xDrip/commit/accea6045ee026417a07b28eff9539bb6ab1eff9)) |
+| `auto_mode_shield` | SmartGuard shield bitmap (also the largeIcon), drawn in code: no such picture in its resources | another one = ask CareLink ([51](51-minimed-source.md) "How fresh the pump's data is"); one person's account of the colours: suspended / temp target / on ([a fork reads the colours](https://github.com/mortenfyhn/xDrip/commit/accea6045ee026417a07b28eff9539bb6ab1eff9)) |
 | `plgm_state` | low-glucose suspend icon (640G/670G/770G/780G variants) | suspend state |
 | `message`, `message_icon` | status text replacing the value (warm-up, no signal, calibration, "Delivery Suspended"…, all in the app's strings) | sensor/pump state |
 | `updating`, `reconnecting_to_pump` | "Updating…", "Reconnecting to pump…" | link state: no glucose |

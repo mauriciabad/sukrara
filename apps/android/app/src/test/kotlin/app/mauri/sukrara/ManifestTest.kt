@@ -119,7 +119,14 @@ class ManifestTest {
 
     @Test
     fun `monitoring and alert components are enabled so a reboot or update reaches them`() {
-        listOf("MonitoringService", "BootReceiver", "AlertCheckReceiver", "AlertActionReceiver", "HealthCheckReceiver").forEach {
+        listOf(
+            "MonitoringService",
+            "BootReceiver",
+            "AlertCheckReceiver",
+            "AlertActionReceiver",
+            "HealthCheckReceiver",
+            "SourceReadReceiver",
+        ).forEach {
             assertFalse("$it is disabled", named("app.mauri.sukrara.monitor.$it").attr("enabled") == "false")
         }
     }

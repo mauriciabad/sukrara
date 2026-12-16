@@ -24,7 +24,7 @@ adb -s $E install -r -d -g tools/minimed-fake/app/build/outputs/apk/debug/app-de
 adb -s $E shell dumpsys deviceidle whitelist +app.mauri.sukrara.fake.minimed               # broadcasts may start it
 ```
 
-Both entry points need `android.permission.DUMP`, which adb's shell has and apps don't: only adb drives the fake.
+The app has one page (*MiniMed fake*), for Sukrara's *Open MiniMed Mobile*. Both entry points of the commands need `android.permission.DUMP`, which adb's shell has and apps don't: only adb drives the fake.
 
 ## Commands
 
@@ -45,6 +45,7 @@ or, the same extras, as `adb -s $E shell am start-foreground-service -n app.maur
 | `--ei arrows` | `-3`…`3`: the trend arrows (`sg_trend` + the title's `↑` / `↓`); 0 hides `sg_trend` | `0` |
 | `--es iob` | active insulin, `1.250` style; shown with the language's separator, `---` while reconnecting | `1.250` |
 | `--ez shield` | `auto_mode_shield` shown and the large icon set | `true` |
+| `--es mark` | `none` `square` `dot`: a mark of ours over the shield, in the layout and the large icon: another picture, as MiniMed shows when the pump's state changes (which picture means what isn't known) | `none` |
 | `--es message` | the text of `state message` | `BC_STATUS_NO_SENSOR_SIGNAL` |
 | `--es form` | the high / low phrase's form: `plain` (with a line break), `nu` (no unit), `nolinebreak` (unit apart) | `plain` |
 | `--es lang` | `en` `es` `de` (any language tag; others fall back to English): every word and number in that language | the emulator's |
@@ -68,6 +69,7 @@ $F --es state message                                       # "Sensor out of tou
 $F --es state message --es message "'Calibrate soon'"       # any text (quoted twice: adb's shell, then the device's)
 $F --es state warmup --es lang de                           # "Sensor wird vorbereitet"
 $F --ei mgdl 137 --ez shield false                          # automatic mode off: no shield
+$F --ei mgdl 137 --es mark square                           # the same glucose, another picture: Sukrara asks CareLink
 $F --ei mgdl 150 --ei arrows 1 --es iob 2.000 --ez double true   # 137 with 2.000 U, then 1 s later ↑ 150
 $F --ei mgdl 137 --es layout renamed                        # the layout without sg_value: a reader falls back or refuses
 $F --ez cancel true                                         # gone

@@ -43,7 +43,8 @@ enum PumpFixture {
             extended: ext, states: states, alarm: c.string("alarm").flatMap(AlarmKind.init(rawValue:)),
             chart: c["chart"] == nil ? nil : chart(c.child("chart"), now: now),
             automation: c.string("automation").map { Automation(rawValue: $0)! },
-            automationT: c.number("automationAge").map { now - Int64($0) }, parts: parts)
+            automationT: c.number("automationAge").map { now - Int64($0) }, parts: parts,
+            iobT: c.number("iobAge").map { now - Int64($0) })
     }
 
     /// scenes.json's `chart`: the stored active insulin every `every` s from `from` (s from now) to now, a triangle wave

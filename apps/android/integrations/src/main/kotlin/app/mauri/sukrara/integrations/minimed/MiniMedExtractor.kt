@@ -6,6 +6,8 @@ package app.mauri.sukrara.integrations.minimed
 import android.app.Notification
 import android.content.Context
 import android.content.res.Resources
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
@@ -13,6 +15,7 @@ import android.widget.ImageView
 import android.widget.RemoteViews
 import android.widget.TextView
 import app.mauri.sukrara.core.model.minimed.MiniMedAlerts
+import app.mauri.sukrara.core.model.minimed.MiniMedPicture
 import app.mauri.sukrara.core.model.minimed.MiniMedSnapshot
 import app.mauri.sukrara.core.model.minimed.MiniMedView
 import app.mauri.sukrara.core.model.minimed.MiniMedVocabulary
@@ -45,6 +48,8 @@ object MiniMedExtractor {
             title = n.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString(),
             text = n.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString(),
             views = root?.let { views(it, v) },
+            // after the views: the arrow is masked by then, and a picture is drawn from a copy
+            pictures = root?.let { pictures(it, v) }.orEmpty(),
             texts = (root?.let { texts(it, names) }.orEmpty()) + listOfNotNull(big?.let { "android.bigText" to it }),
         )
     }
@@ -65,6 +70,38 @@ object MiniMedExtractor {
                         else -> MiniMedView(shown)
                     }
             }.toMap()
+
+    /** The pictures of the pump's state [root] shows ([MiniMedPicture.VIEWS]), as facts. */
+    fun pictures(
+        root: View,
+        v: LoadedVocabulary,
+    ): Map<String, MiniMedPicture> =
+        MiniMedPicture.VIEWS
+            .mapNotNull { name ->
+                val image = v.id(name).takeIf { it != 0 }?.let { root.findViewById<View>(it) } as? ImageView ?: return@mapNotNull null
+                if (!shown(image, root)) return@mapNotNull null
+                runCatching { picture(image) }.getOrNull()?.let { name to it }
+            }.toMap()
+
+    private fun picture(image: ImageView): MiniMedPicture? {
+        val d = image.drawable ?: return null
+        val w = d.intrinsicWidth.takeIf { it > 0 } ?: return null
+        val h = d.intrinsicHeight.takeIf { it > 0 } ?: return null
+        val scale = minOf(1f, PICTURE_MAX / maxOf(w, h))
+        val sw = maxOf(1, (w * scale).toInt())
+        val sh = maxOf(1, (h * scale).toInt())
+        val bmp = Bitmap.createBitmap(sw, sh, Bitmap.Config.ARGB_8888)
+        val copy = d.constantState?.newDrawable()?.mutate() ?: return null
+        copy.setBounds(0, 0, sw, sh)
+        copy.draw(Canvas(bmp))
+        val px = IntArray(sw * sh)
+        bmp.getPixels(px, 0, sw, 0, 0, sw, sh)
+        bmp.recycle()
+        return MiniMedPicture.of(px, sw, sh)
+    }
+
+    /** A picture is read at its own size, up to this (px). */
+    private const val PICTURE_MAX = 128f
 
     /** Every non-blank text view's text in [root] by its id's name in MiniMed's [names] (else its id), for the diagnostic line. */
     private fun texts(

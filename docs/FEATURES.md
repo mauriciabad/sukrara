@@ -1552,7 +1552,10 @@ and `carelink` (ranked *online*: CareLink fills gaps and never replaces a stored
   with *Open Chrome settings* stands over the button (`BrowserAutofill`, docs/51 "Password managers") (a care partner following several people: *Whose glucose?*, a tap
   reads one) → *Waiting for the first reading from CareLink* → *Reading received · 288 readings from the last 24
   hours* (the check pops in with a confirm haptic). Tokens only in the Keystore (refreshed one at a time, the rotated
-  one written before use). It polls on MiniMed Mobile's upload timing, slowly while the notification is live; its
+  one written before use). It asks every 5 min on MiniMed Mobile's upload timing, also on a sleeping phone (#315: it
+  waits by the wall clock and an exact alarm wakes the phone for the call), 15 s after the notification's new reading, and
+  once or twice more when the notification's picture or message changes or a pump alert comes or goes (at most 6 changes
+  an hour; a 429's wait always stands). Its
   grid places the notification's slots, its sensor's end is the sensor's life (`maybeEnd`: start = end − *Lasts*).
   Outputs (`outputs.json` `carelink`, `carelink-treatments`): as the notification's; never back to CareLink.
 - **Your glucose with CareLink**: one setup, as MiniMed is used: under the checklist, *MiniMed CareLink* with the two
@@ -1642,11 +1645,11 @@ the checklist). Not recognised (two posts refused) / check failed → *Send repo
 → *Turn off* (the system's page); leaves when off. Before the first unlock: the existing notice. Leaving MiniMed:
 *Where it comes from* → another source; *Also saved on this phone › Notification access* → its page (*Turn off*),
 *Sign out of CareLink* (confirmed).
+Sensor ended → *Open MiniMed Mobile* (under the card, the card's pill, *Replace sensor* on the notifications and the
+widgets: its front page, since it lets no other app open its pairing page; not on this phone: Settings › Source), clears with the new sensor's warm-up.
 Coming back: access still on → reading at the next post. *Pair new sensor* → *Is this sensor on your pump?* → *Yes ·
 read it from MiniMed Mobile* (MiniMed: nothing to do, or its setup) / *No, pair it here* (MiniMed the source: the
 source picker first; else the pairing) / Back (nothing). Everything is reachable from Settings › Source without a
-Sensor ended → *Open MiniMed Mobile* (under the card, the card's pill, *Replace sensor* on the notifications and the
-widgets: its front page, since it lets no other app open its pairing page; not on this phone: Settings › Source), clears with the new sensor's warm-up.
 notification; TalkBack reads each checklist line with its state (*Done*, *To do*, *Working*, *Failed*) and the state
 lines as polite live regions.
 
@@ -1798,7 +1801,7 @@ also draw it from the synthetic pump (docs/DEVELOPMENT.md "The synthetic pump").
 
 - **MiniMed 780G** (I2; Android `CareLinkPumpMap` → `MiniMedPumpSource`, Mac `CareLinkPumpMap` → `AppModel`;
   contracts/sources/carelink `pump.json`): while MiniMed is the source and CareLink is signed in, each CareLink answer
-  (every 5 min, also while MiniMed Mobile's notification is live) feeds the pump hub: active insulin with its own time,
+  (every 5 min, right after MiniMed Mobile's reading) feeds the pump hub: active insulin with its own time,
   the auto basal pulses and SmartGuard's auto corrections as automatic doses (the rate: all automatic insulin over the
   window; holding from the pump's suspend before a low, or 15 min without automatic insulin), SmartGuard (automatic),
   Safe Basal (automation limited, *Enter BG* while it asks for a fingerstick), SmartGuard off (manual), Temp Target (less
@@ -1811,6 +1814,13 @@ also draw it from the synthetic pump (docs/DEVELOPMENT.md "The synthetic pump").
   answered *Do you use an insulin pump?*, Sukrara takes it as a yes (the pump defaults) and doesn't ask. A change of
   person: Android deletes the pump rows with the readings; the Mac keeps them with that person's history and brings
   them back when they are read again.
+- **MiniMed's active insulin, offline** (#315, Android): MiniMed Mobile's notification shows the pump's number with every
+  reading, so it feeds the number and its graph too, while CareLink is signed in: a point every 5 min, about a minute after the
+  pump, without internet. Each part has its own age: with CareLink behind (no internet), the number is as fresh as the
+  notification and stands alone, with no rate, mode or bolus (the neutral form); last heard paused or stopped, it stays
+  struck with the pause's age, so an old pause is never just left out. A change of the notification's picture (the
+  shield) is never read as a state: it only makes Sukrara ask CareLink, which says what it is. *Copy report* holds what the
+  picture looked like and CareLink's words beside it (`minimed shows`, `carelink pump`: sizes and colours, no values).
 - **A Nightscout site's pump** (I1; Android `:integrations` `NsPump` + `NightscoutSource.pumps`, Mac `SukraraCore`
   `NightscoutPump` + `NightscoutSource.pumpUpdates`; contracts/sources/nightscout `devicestatus.json`, `treatments.json`
   `pump`): while Nightscout is the source, every call also reads the site's `devicestatus` since the last one (a day at

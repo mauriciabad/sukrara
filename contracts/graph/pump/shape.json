@@ -1,5 +1,5 @@
 {
- "about": "The active-insulin shape (docs/50 \"The active-insulin shape\", docs/54 G1), run by Android's PumpShapeFixtureTest (:core:graph) and the Mac's PumpShapeFixtureTests (GraphTests). tone: the log fill of active insulin v over the card's ground for her typical peak, its L*, the text picked by APCA (navy #02060D-ish or white) and the WCAG ratios / APCA Lc of the number, the rate's digits and its unit (floors: number >= 3:1, digits >= 4.5:1 or Lc 60, units >= 2.5:1 or Lc 45; each app also sweeps 0-15u). border: the low fill's border weight. size: the number's size x the text radius by its length. faces: a card (times in seconds before now; old from 300 s and lost from 3600 s, PumpFresh's defaults; flow and overrides are contracts/pump/model.json ids; bolus = [delivered, programmed]; extended = [seconds left, length]) with the shape kind, *Full at*'s fixed rate (else twice usual), the pump states a slot beside shows (shown) and the language -> what the shape shows (null = no shape).",
+ "about": "The active-insulin shape (docs/50 \"The active-insulin shape\", docs/54 G1), run by Android's PumpShapeFixtureTest (:core:graph) and the Mac's PumpShapeFixtureTests (GraphTests). tone: the log fill of active insulin v over the card's ground for her typical peak, its L*, the text picked by APCA (navy #02060D-ish or white) and the WCAG ratios / APCA Lc of the number, the rate's digits and its unit (floors: number >= 3:1, digits >= 4.5:1 or Lc 60, units >= 2.5:1 or Lc 45; each app also sweeps 0-15u). border: the low fill's border weight. size: the number's size x the text radius by its length. faces: a card (times in seconds before now; old from 300 s and lost from 3600 s, PumpFresh's defaults; flow and overrides are contracts/pump/model.json ids; bolus = [delivered, programmed]; extended = [seconds left, length]; iobAge = active insulin's own age when it is newer than the rest) with the shape kind, *Full at*'s fixed rate (else twice usual), the pump states a slot beside shows (shown) and the language -> what the shape shows (null = no shape).",
  "grounds": {
   "light": "#FFFFFF",
   "dark": "#1C1C1E"
@@ -1409,6 +1409,136 @@
     "ring": 0.4,
     "strike": false,
     "icon": null
+   },
+   "kind": "drop",
+   "locale": "en",
+   "shown": []
+  },
+  {
+   "name": "the number a minute old, the rest 22 min (MiniMed offline): the number, no rate",
+   "card": {
+    "iob": 2.4,
+    "rate": 0.57,
+    "usual": 0.57,
+    "flow": "flowing",
+    "age": 1320,
+    "iobAge": 60
+   },
+   "expect": {
+    "outline": "drop",
+    "level": 0.5,
+    "body": "insulin",
+    "border": "none",
+    "main": "2.4",
+    "under": null,
+    "underKind": "none",
+    "strike": false,
+    "icon": null,
+    "ring": null
+   },
+   "kind": "drop",
+   "locale": "en",
+   "shown": []
+  },
+  {
+   "name": "the number a minute old, the rest lost: still the number alone",
+   "card": {
+    "iob": 2.4,
+    "rate": 0.57,
+    "usual": 0.57,
+    "flow": "flowing",
+    "age": 3700,
+    "iobAge": 60
+   },
+   "expect": {
+    "outline": "drop",
+    "level": 0.5,
+    "body": "insulin",
+    "border": "none",
+    "main": "2.4",
+    "under": null,
+    "underKind": "none",
+    "strike": false,
+    "icon": null,
+    "ring": null
+   },
+   "kind": "drop",
+   "locale": "en",
+   "shown": []
+  },
+  {
+   "name": "both old: struck by the number's own age",
+   "card": {
+    "iob": 2.4,
+    "rate": 0.57,
+    "usual": 0.57,
+    "flow": "flowing",
+    "age": 1320,
+    "iobAge": 600
+   },
+   "expect": {
+    "outline": "drop",
+    "level": 0.5,
+    "body": "old",
+    "border": "none",
+    "main": "2.4",
+    "under": "10m ago",
+    "underKind": "word",
+    "strike": true,
+    "icon": null,
+    "ring": null
+   },
+   "kind": "drop",
+   "locale": "en",
+   "shown": []
+  },
+  {
+   "name": "last heard paused 22 min ago: a fresh number never stands alone",
+   "card": {
+    "iob": 2.4,
+    "rate": 0.57,
+    "usual": 0.57,
+    "flow": "paused",
+    "age": 1320,
+    "iobAge": 60
+   },
+   "expect": {
+    "outline": "drop",
+    "level": 0,
+    "body": "old",
+    "border": "none",
+    "main": "2.4",
+    "under": "22m ago",
+    "underKind": "word",
+    "strike": true,
+    "icon": null,
+    "ring": null
+   },
+   "kind": "drop",
+   "locale": "en",
+   "shown": []
+  },
+  {
+   "name": "the rest fresh: the rate as always",
+   "card": {
+    "iob": 2.4,
+    "rate": 0.57,
+    "usual": 0.57,
+    "flow": "flowing",
+    "age": 200,
+    "iobAge": 60
+   },
+   "expect": {
+    "outline": "drop",
+    "level": 0.5,
+    "body": "insulin",
+    "border": "none",
+    "main": "2.4",
+    "under": "0.57u/h",
+    "underKind": "rate",
+    "strike": false,
+    "icon": null,
+    "ring": null
    },
    "kind": "drop",
    "locale": "en",

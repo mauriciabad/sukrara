@@ -492,5 +492,17 @@ class CareLinkContractTest {
                 CareLinkPoll.renew(c.long("expiresAt")!!, c.long("now")!!),
             )
         }
+        val n = f.getValue("news").jsonObject
+        assertEquals(n.long("delay_s"), CareLinkPoll.NEWS_DELAY_S)
+        assertEquals(n.long("gap_s"), CareLinkPoll.NEWS_GAP_S)
+        assertEquals(n.long("again_s"), CareLinkPoll.NEWS_AGAIN_S)
+        assertEquals(n.long("changes_h"), CareLinkPoll.NEWS_CHANGES_H.toLong())
+        for (c in n.list("cases")) {
+            assertEquals(c.str("name"), c.long("next"), CareLinkPoll.news(c.long("seen")!!, c.long("last")!!, c.long("planned")!!))
+        }
+        for (c in n.list("again")) {
+            val got = CareLinkPoll.again(c.long("seen")!!, c.long("heard"), c.long("now")!!, c.long("planned")!!)
+            assertEquals(c.str("name"), c.long("next"), got)
+        }
     }
 }

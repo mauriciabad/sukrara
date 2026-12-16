@@ -241,6 +241,8 @@ class IntegrationsModule(
     miniMedPackage: String? = null,
     /** A debug build's fake CareLink (scheme to host:port, tools/carelink-probe/fake.py), null = Medtronic's hosts (release: always). */
     careLinkServer: Pair<String, String>? = null,
+    /** Wakes the phone for CareLink's next call at an epoch second, null = none (`AndroidAlarms.sourceRead`; [CareLinkChannel.wake]). */
+    careLinkAlarm: (Long?) -> Unit = {},
     /** A debug build's fake Tandem Source (scheme to host:port, the `TANDEM` command), null = Tandem's hosts (release: always). */
     tandemServer: Pair<String, String>? = null,
     /** The Medtrum pump source's mapping memory (typed state file `medtrum-pump`). */
@@ -380,13 +382,14 @@ class IntegrationsModule(
             dispatchers.io,
             anotherPerson = anotherCareLinkPerson,
             log = log,
+            alarm = careLinkAlarm,
         )
 
     /**
      * The MiniMed source's pump for the pump hub (docs/54 I2): CareLink's pump data and the pump's alerts from MiniMed
      * Mobile's notifications (#288), while [miniMedPumpOn].
      */
-    val miniMedPump: PumpSource by lazy { MiniMedPumpSource(careLinkChannel, miniMedSource.pumpAlarms) }
+    val miniMedPump: PumpSource by lazy { MiniMedPumpSource(careLinkChannel, miniMedSource.pumpAlarms, miniMedSource.pumpIob) }
 
     /** MiniMed is the source (CareLink may read): its pump feeds the hub. */
     val miniMedPumpOn: Flow<Boolean> = careLinkConfig.data.map { it != null }.distinctUntilChanged()
@@ -442,6 +445,8 @@ class IntegrationsModule(
             sensorLife(SourceKind.MiniMed),
             careLink = CareLinkFeed.of(careLinkChannel),
             log = log,
+            onNews = careLinkChannel::news,
+            onChanged = careLinkChannel::changed,
         ).also {
             MiniMedApp.extra = miniMedPackage
         }

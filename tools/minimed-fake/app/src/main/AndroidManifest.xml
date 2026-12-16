@@ -8,10 +8,20 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 
-    <!-- Both entry points need android.permission.DUMP, which adb's shell holds and apps don't: only adb drives it. -->
+    <!-- Both commands' entry points need android.permission.DUMP, which adb's shell holds and apps don't: only adb drives
+         it. The launcher page is MiniMed's front page for Sukrara's *Open MiniMed Mobile*; it does nothing. -->
     <application
         android:allowBackup="false"
         android:label="MiniMed fake">
+
+        <activity
+            android:name=".FakeActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
 
         <service
             android:name=".FakeService"

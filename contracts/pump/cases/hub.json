@@ -1002,5 +1002,92 @@
         }
       }
     ]
+  },
+  "iob": {
+    "_about": [
+      "The newest active insulin (contracts/pump/README.md 'The hub'): a point of the series newer than the status's own is",
+      "the number now, with its own time; the status's age stays. status = [units, age], null = the source said none;",
+      "points = [age, units]; expect = [units, age] of the state's status."
+    ],
+    "cases": [
+      {
+        "name": "the status's is the newest",
+        "age": 60,
+        "status": [
+          2.4,
+          60
+        ],
+        "points": [
+          [
+            360,
+            2.1
+          ],
+          [
+            60,
+            2.4
+          ]
+        ],
+        "expect": [
+          2.4,
+          60
+        ]
+      },
+      {
+        "name": "the notification said a newer one: the rest stays 20 min old",
+        "age": 1200,
+        "status": [
+          2.4,
+          1200
+        ],
+        "points": [
+          [
+            1200,
+            2.4
+          ],
+          [
+            360,
+            3.1
+          ],
+          [
+            60,
+            2.9
+          ]
+        ],
+        "expect": [
+          2.9,
+          60
+        ]
+      },
+      {
+        "name": "an older point changes nothing",
+        "age": 60,
+        "status": [
+          2.4,
+          60
+        ],
+        "points": [
+          [
+            90,
+            2.6
+          ]
+        ],
+        "expect": [
+          2.4,
+          60
+        ]
+      },
+      {
+        "name": "a source that says no number now keeps none",
+        "age": 60,
+        "status": null,
+        "points": [
+          [
+            360,
+            2.1
+          ]
+        ],
+        "expect": null
+      }
+    ]
   }
 }

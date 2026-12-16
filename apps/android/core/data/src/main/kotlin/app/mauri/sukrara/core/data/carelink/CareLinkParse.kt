@@ -1043,6 +1043,12 @@ object CareLinkPoll {
     const val RATE_LIMITED_MIN_S = 600L
     const val RETIRED_S = 3600L
 
+    /** MiniMed Mobile uploads about 10 s after its notification (docs/49): the wait after a post that says something new. */
+    const val NEWS_DELAY_S = 15L
+    const val NEWS_GAP_S = 45L
+    const val NEWS_AGAIN_S = 75L
+    const val NEWS_CHANGES_H = 6
+
     /** What a round ended in (poll.json `cases` `outcome`). */
     enum class Outcome(
         val id: String,
@@ -1067,7 +1073,8 @@ object CareLinkPoll {
     /**
      * When to ask next after a round that ended in [outcome] at [nowS]. [fresh] = the answer brought a reading newer than
      * the last one; [newestS] = the newest reading's anchored time. MiniMed Mobile's notification on the same phone
-     * changes nothing: the pump's doses and states come only from CareLink (docs/54 I2). (poll.json `cases`)
+     * never makes it later, since the pump's doses and states come only from CareLink (docs/54 I2); a post that says
+     * something new makes it sooner ([news]). (poll.json `cases`)
      */
     fun after(
         outcome: Outcome,
@@ -1104,6 +1111,24 @@ object CareLinkPoll {
                 Next(nowS + BACKOFF_S[(failures.coerceAtLeast(1) - 1).coerceAtMost(BACKOFF_S.size - 1)], marginS)
             }
         }
+
+    /** MiniMed Mobile's notification said something new at [seenS]: the call planned at [plannedS] comes sooner (poll.json `news`). */
+    fun news(
+        seenS: Long,
+        lastS: Long,
+        plannedS: Long,
+    ): Long = minOf(plannedS, maxOf(seenS + NEWS_DELAY_S, lastS + NEWS_GAP_S))
+
+    /**
+     * After the answer to a change seen at [seenS]: when to ask once more, since the pump's last status in it ([heardS],
+     * null = none) is older than the change; [plannedS] when it knows it (poll.json `news.again`).
+     */
+    fun again(
+        seenS: Long,
+        heardS: Long?,
+        nowS: Long,
+        plannedS: Long,
+    ): Long = if (heardS != null && heardS >= seenS) plannedS else minOf(plannedS, maxOf(nowS + NEWS_GAP_S, seenS + NEWS_AGAIN_S))
 
     /** The access token is refreshed before a call when it expires within [RENEW_BEFORE_S]. */
     fun renew(

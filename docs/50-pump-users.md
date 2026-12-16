@@ -789,6 +789,8 @@ are on for everyone. Details decided for her:
 - **Not yet (then):** MiniMed Mobile's *Pump Notifications* (#288, read since: below); CareLink's `lastAlarm` /
   `notificationHistory` aren't mapped (their codes unseen). The notification's own active insulin and shield don't feed
   the pump yet (CareLink's answer carries both with the doses, a pump source mixing two cadences would infer false holds).
+  Since #315 its active insulin does, as points with their own time (the status keeps its own), and another shield only
+  makes Sukrara ask CareLink ([51](51-minimed-source.md) "How fresh the pump's data is").
   Automation history before linking (`AUTO_MODE_STATUS` markers) isn't rebuilt.
 
 **#288, the pump's alerts from MiniMed Mobile (landed, Android; not yet seen live):** MiniMed Mobile mirrors the
