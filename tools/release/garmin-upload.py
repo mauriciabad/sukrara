@@ -67,6 +67,7 @@ class Site:
     base: str = "https://apps-developer.garmin.com"
     developer: str = "87c7df7d-9d58-4fff-a75e-d5a34c239bf5"  # mauri.app, public on the store pages
     sign_in_s: float = 900
+    start_s: float = 60  # Chrome's first start after a boot is slow: never the short page_s of the tests
     page_s: float = 60
     upload_s: float = 1800  # 23 MB, then Garmin's validation
     submit_s: float = 300
@@ -288,7 +289,7 @@ class Chrome:
         if os.path.exists(port_file):
             os.unlink(port_file)
         self.launch(self.landing, "--remote-debugging-port=0")
-        deadline, self.port = time.time() + self.site.page_s, None
+        deadline, self.port = time.time() + self.site.start_s, None
         while self.port is None:
             if os.path.exists(port_file):
                 with open(port_file) as f:
