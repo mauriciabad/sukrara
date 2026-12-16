@@ -61,7 +61,8 @@ class MomentTest {
     fun laterThanNowIsNoTimeAndThePresentMinuteIs() {
         assertNull(at(today, 14, 1).instant(now, zone))
         assertNull(at(today.plusDays(1), 0).instant(now, zone))
-        assertEquals(Instant.parse("2026-12-16T13:00:00Z"), at(today, 14).instant(now, zone))
+        assertEquals(now, at(today, 14).instant(now, zone))
+        assertEquals(Instant.parse("2026-12-16T13:00:00Z"), at(today, 14).instant(now.plusSeconds(30), zone))
         // it becomes one once the clock gets there
         assertEquals(Instant.parse("2026-12-16T13:01:00Z"), at(today, 14, 1).instant(now.plusSeconds(30), zone))
     }
@@ -72,7 +73,7 @@ class MomentTest {
         assertEquals(at(today.minusDays(1), 14), yesterday)
         assertEquals(at(today.minusDays(5), 20, 14), yesterday.at(20 * 60 + 14).on(today.minusDays(5)))
         // the present time is never later than now
-        assertEquals(Instant.parse("2026-12-16T13:00:00Z"), Moment.Now.on(today, now, zone).instant(now, zone))
+        assertEquals(now, Moment.Now.on(today, now, zone).instant(now, zone))
     }
 
     @Test
@@ -93,6 +94,52 @@ class MomentTest {
         assertEquals(t, entry.on(entry.day).at(entry.minute).instant(now, zone))
         assertEquals(Instant.parse("2026-12-14T19:15:00Z"), entry.at(20 * 60 + 15).instant(now, zone))
         assertEquals(Instant.parse("2026-12-13T19:14:00Z"), entry.on(entry.day.minusDays(1)).instant(now, zone))
+    }
+
+    @Test
+    fun turnedAwayAndBackAnEntryIsTheSameInstant() {
+        val t = Instant.parse("2026-12-14T19:14:33.250Z")
+        val state = MomentState(Moment.of(t, zone))
+        val own = state.moment as Moment.At
+        state.moment = own.at(20 * 60 + 15)
+        assertEquals(Instant.parse("2026-12-14T19:15:00Z"), state.instant(now, zone))
+        state.moment = (state.moment as Moment.At).at(own.minute)
+        assertEquals(t, state.instant(now, zone))
+        // over another day, Now and minutes ago too
+        state.moment = own.on(today)
+        state.moment = Moment.Now
+        assertEquals(now, state.instant(now, zone))
+        state.moment = Moment.Ago(20)
+        state.moment = state.moment.on(own.day, now, zone)
+        assertEquals(Instant.parse("2026-12-14T12:40:00Z"), state.instant(now, zone))
+        state.moment = (state.moment as Moment.At).at(own.minute)
+        assertEquals(t, state.instant(now, zone))
+    }
+
+    @Test
+    fun anEntryAheadOfThisClockIsNeverLaterThanNowUntouched() {
+        val t = now.plusSeconds(100) // the other phone's clock is ahead
+        val state = MomentState(Moment.of(t, zone))
+        assertEquals(t, state.instant(now, zone))
+        // another minute ahead is one
+        state.moment = (state.moment as Moment.At).let { it.at(it.minute + 5) }
+        assertNull(state.instant(now, zone))
+        // the zone changed while it was open: untouched is untouched
+        assertEquals(t, Moment.of(t, zone).instant(now, ZoneId.of("Asia/Tokyo")))
+    }
+
+    @Test
+    fun anEntryStaysOnItsSideOfTheHourThatComesTwice() {
+        val first = Instant.parse("2027-10-31T00:30:20Z") // 02:30:20, summer time
+        val second = first.plusSeconds(3600) // 02:30:20 again, winter time
+        val after = Instant.parse("2027-11-02T12:00:00Z")
+        for (t in listOf(first, second)) {
+            val state = MomentState(Moment.of(t, zone))
+            state.moment = (state.moment as Moment.At).at(2 * 60 + 40)
+            assertEquals(t.plusSeconds(580), state.instant(after, zone))
+            state.moment = (state.moment as Moment.At).at(2 * 60 + 30)
+            assertEquals(t, state.instant(after, zone))
+        }
     }
 
     @Test

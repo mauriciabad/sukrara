@@ -45,11 +45,15 @@ import app.mauri.sukrara.designsystem.motion.Reveal
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.ZoneOffset
 
 /**
  * A [MomentPicker]'s state, the form's to hold (in a view model, or [rememberMomentState]): the [moment], whether the
  * calendar is open ([calendar]) and whether the time is being typed ([typing]): the two that need the room of what else
  * is in a small form, so hide that meanwhile. [instant] is what to save; null = it can't be saved.
+ *
+ * Opened on an entry's time ([Moment.of]) it keeps that time through every change, *Now* too: back on its own day and
+ * minute it is the same instant again.
  */
 @Stable
 class MomentState(
@@ -57,7 +61,17 @@ class MomentState(
     calendar: Boolean = false,
     typing: Boolean = false,
 ) {
-    var moment: Moment by mutableStateOf(moment)
+    private var held by mutableStateOf(moment)
+
+    /** The time the entry came with; null = a new one. */
+    private var own: Moment.Own? = (moment as? Moment.At)?.own
+
+    var moment: Moment
+        get() = held
+        set(value) {
+            own = (value as? Moment.At)?.own ?: own
+            held = if (value is Moment.At) value.copy(own = own) else value
+        }
     var calendar: Boolean by mutableStateOf(calendar)
     var typing: Boolean by mutableStateOf(typing)
 
@@ -76,26 +90,37 @@ class MomentState(
                 save = { s ->
                     val at = s.moment as? Moment.At
                     val ago = s.moment as? Moment.Ago
-                    listOf(s.calendar, s.typing, at?.day?.toEpochDay(), at?.minute ?: ago?.minutes, at?.kept?.toString())
+                    val own = s.own
+                    listOf(
+                        s.calendar,
+                        s.typing,
+                        at?.day?.toEpochDay(),
+                        at?.minute ?: ago?.minutes,
+                        own?.at?.toString(),
+                        own?.day?.toEpochDay(),
+                        own?.minute,
+                        own?.offset?.totalSeconds,
+                    )
                 },
                 restore = {
                     val day = it[2] as Long?
                     val minutes = it[3] as Int?
+                    val own =
+                        (it[4] as String?)?.let { at ->
+                            Moment.Own(
+                                Instant.parse(at),
+                                LocalDate.ofEpochDay(it[5] as Long),
+                                it[6] as Int,
+                                ZoneOffset.ofTotalSeconds(it[7] as Int),
+                            )
+                        }
                     val moment =
                         when {
-                            day != null && minutes != null -> {
-                                Moment.At(LocalDate.ofEpochDay(day), minutes, (it[4] as String?)?.let(Instant::parse))
-                            }
-
-                            minutes != null -> {
-                                Moment.Ago(minutes)
-                            }
-
-                            else -> {
-                                Moment.Now
-                            }
+                            minutes == null -> Moment.Now
+                            day == null -> Moment.Ago(minutes)
+                            else -> Moment.At(LocalDate.ofEpochDay(day), minutes, own)
                         }
-                    MomentState(moment, it[0] as Boolean, it[1] as Boolean)
+                    MomentState(moment, it[0] as Boolean, it[1] as Boolean).also { s -> s.own = own }
                 },
             )
     }

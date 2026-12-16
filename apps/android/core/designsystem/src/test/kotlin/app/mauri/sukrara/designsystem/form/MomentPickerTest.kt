@@ -301,7 +301,31 @@ class MomentPickerTest {
         compose.onNodeWithText("Mon 14 Dec").performClick()
         tester.emulateSavedInstanceStateRestore()
         assertTrue(held!!.calendar)
-        assertEquals(Moment.At(today.minusDays(2), 19 * 60 + 14), held!!.moment)
+        assertEquals(Instant.parse("2026-12-14T18:14:00Z"), held!!.instant(now, zone))
+        // turned back after it, the entry's own seconds are still there
+        compose.runOnIdle { held!!.calendar = false }
+        compose.waitForIdle()
+        turn("Hour", 1)
+        assertEquals(kept, held!!.instant(now, zone))
+    }
+
+    @Test
+    fun anEntryAheadOfThisClockHasNoErrorUntilItIsMovedAhead() {
+        val ahead = now.plusSeconds(70)
+        val state = MomentState(Moment.of(ahead, zone))
+        compose.setContent {
+            SukraraTheme(dark = false, dynamic = false) {
+                Column { MomentPicker(state, now, zone = zone, is24Hour = true) }
+            }
+        }
+        compose.onNodeWithTag("form-error").assertDoesNotExist()
+        assertEquals(ahead, state.instant(now, zone))
+        turn("Minute", 5)
+        compose.onNodeWithText("Can't be in the future").assertExists()
+        assertNull(state.instant(now, zone))
+        turn("Minute", -5)
+        compose.onNodeWithText("Can't be in the future").assertDoesNotExist()
+        assertEquals(ahead, state.instant(now, zone))
     }
 
     @Test
