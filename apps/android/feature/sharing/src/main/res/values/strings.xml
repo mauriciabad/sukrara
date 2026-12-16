@@ -311,6 +311,8 @@
     <!-- Follower dialog: close -->
     <string name="sh_followers_close">Close</string>
     <!-- Follower dialog: remove -->
+    <!-- TalkBack: the button beside the follower's name -->
+    <string name="sh_followers_remove_spoken">Remove follower</string>
     <string name="sh_followers_remove">Remove</string>
     <!-- Remove confirmation title; %1$s = name -->
     <string name="sh_followers_remove_title">Remove %1$s?</string>

@@ -50,6 +50,7 @@ import app.mauri.sukrara.designsystem.haptics.rememberHaptics
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.motion.Motion
 import app.mauri.sukrara.designsystem.motion.Reveal
+import app.mauri.sukrara.designsystem.sheet.SheetActions
 import app.mauri.sukrara.designsystem.sheet.SukraraSheet
 
 /*
@@ -236,16 +237,16 @@ fun PenSameSheet(
                     pick == "",
                 ) { pick = "" }
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.ds_cancel)) }
-                Button(
-                    enabled = pick != null,
-                    onClick = {
-                        onAnswer(PenAnswer.Same(pick?.takeIf { it.isNotEmpty() }))
-                        onDismiss()
-                    },
-                ) { Text(stringResource(R.string.ds_pen_save)) }
-            }
+            SheetActions(
+                confirm = stringResource(R.string.ds_pen_save),
+                onConfirm = {
+                    onAnswer(PenAnswer.Same(pick?.takeIf { it.isNotEmpty() }))
+                    onDismiss()
+                },
+                confirmEnabled = pick != null,
+                dismiss = stringResource(R.string.ds_cancel),
+                onDismiss = onDismiss,
+            )
         }
     }
 }

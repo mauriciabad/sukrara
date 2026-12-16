@@ -72,6 +72,10 @@ Connect*, not *Open Garmin Connect*. The noun always stays. The verb stays too w
 - the screen is still empty and this is its first step;
 - TalkBack or VoiceOver reads it: the spoken label is always the whole action, *Add reminder*.
 
+**A sheet's buttons** (`SheetActions`): *Cancel* and *Save* are words only, the same size, side by side under what they
+save; what only shows something has *Done*. *Delete* is never beside them: it is a bin by the title (`SheetTitle`), spoken
+whole (*Delete reminder*), with *Undo* after it.
+
 This is the owner's choice (2026-12-16); the platforms are split. Apple
 [prefers a known symbol to text](https://developer.apple.com/design/human-interface-guidelines/toolbars) and wants no
 *Back* or *Close* in words; Android's own Settings writes

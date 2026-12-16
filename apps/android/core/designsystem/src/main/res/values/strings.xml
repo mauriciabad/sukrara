@@ -6,6 +6,7 @@
     <string name="ds_ok">OK</string>
     <string name="ds_in_use">In use</string>
     <string name="ds_cancel">Cancel</string>
+    <string name="ds_save">Save</string>
     <string name="ds_read_other_title">Read %1$s\'s glucose?</string>
     <string name="ds_read_other_body">%1$s\'s readings on this phone and the treatments logged here are deleted: two people\'s glucose never mix.</string>
     <string name="ds_read_other_body_unnamed">The readings on this phone and the treatments logged here are deleted: two people\'s glucose never mix.</string>
@@ -154,7 +155,7 @@
     <string name="ds_pen_remove">Remove from log</string>
     <string name="ds_pen_save">Save</string>
     <string name="ds_pen_done">Done</string>
-    <string name="ds_pen_delete">Delete</string>
+    <string name="ds_pen_delete">Delete treatment</string>
     <string name="ds_pen_kind_rapid">rapid</string>
     <string name="ds_pen_kind_long">long-acting</string>
     <plurals name="ds_pen_units_spoken">

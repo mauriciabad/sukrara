@@ -68,7 +68,7 @@ import app.mauri.sukrara.designsystem.haptics.rememberHaptics
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.motion.RollingNumber
 import app.mauri.sukrara.designsystem.sheet.SheetActions
-import app.mauri.sukrara.designsystem.sheet.SheetButton
+import app.mauri.sukrara.designsystem.sheet.SheetDelete
 import app.mauri.sukrara.designsystem.sheet.SukraraSheet
 import java.util.Locale
 
@@ -157,8 +157,8 @@ fun PenDoseRow(
  * 1.5u primed*, each dose with *Priming* / *Injected*, the note and the entry it replaced. Once a dose changed:
  * *Cancel* / *Save* ([onSave] with each dose's role; *Remove from log* when every dose is priming). [onSave] null = read
  * only (a follower): the roles in words and *Done*. [onNote] makes the note a field (#207: a pen entry carries a note
- * like any entry); a changed note is saved with *Save* too. [onDelete] (the entry's own delete with its *Undo*) shows
- * *Delete* while nothing is being changed. Built on [SukraraSheet]; every button has its icon.
+ * like any entry); a changed note is saved with *Save* too. [onDelete] (the entry's own delete with its *Undo*) is the bin
+ * beside the title.
  *
  * Feel: a flipped dose's amount flies from its row to the total it joins (the injected amount, or *primed*) and both
  * totals roll to their new values ([RollingNumber]); with reduced motion the numbers simply change. TalkBack hears the
@@ -206,6 +206,12 @@ fun PenEntrySheet(
                             .semantics { liveRegion = LiveRegionMode.Polite },
                     )
                     Text(time(t), style = MaterialTheme.typography.titleMedium)
+                    onDelete?.let { delete ->
+                        SheetDelete(stringResource(R.string.ds_pen_delete), {
+                            delete()
+                            onDismiss()
+                        })
+                    }
                 }
                 val primedLine = listOfNotNull(from, primedText).joinToString(" · ")
                 RollingNumber(
@@ -254,39 +260,23 @@ fun PenEntrySheet(
                     )
                 }
                 if (changed) {
+                    val removes = inj.isEmpty()
                     SheetActions(
-                        end = {
-                            SheetButton(stringResource(R.string.ds_cancel), R.drawable.ds_ic_close, {
-                                roles.clear()
-                                roles.addAll(entry.doses.map { it.primed })
-                                noteState.setTextAndPlaceCursorAtEnd(entry.note)
-                            })
-                            val removes = inj.isEmpty()
-                            SheetButton(
-                                stringResource(if (removes) R.string.ds_pen_remove else R.string.ds_pen_save),
-                                if (removes) R.drawable.ds_ic_delete else R.drawable.ds_ic_check,
-                                {
-                                    if (rolesChanged) onSave?.invoke(roles.toList())
-                                    if (noteChanged && !removes) onNote?.invoke(note.trim())
-                                    onDismiss()
-                                },
-                                primary = true,
-                            )
+                        confirm = stringResource(if (removes) R.string.ds_pen_remove else R.string.ds_pen_save),
+                        onConfirm = {
+                            if (rolesChanged) onSave?.invoke(roles.toList())
+                            if (noteChanged && !removes) onNote?.invoke(note.trim())
+                            onDismiss()
+                        },
+                        dismiss = stringResource(R.string.ds_cancel),
+                        onDismiss = {
+                            roles.clear()
+                            roles.addAll(entry.doses.map { it.primed })
+                            noteState.setTextAndPlaceCursorAtEnd(entry.note)
                         },
                     )
                 } else {
-                    SheetActions(
-                        start =
-                            onDelete?.let { delete ->
-                                {
-                                    SheetButton(stringResource(R.string.ds_pen_delete), R.drawable.ds_ic_delete, {
-                                        delete()
-                                        onDismiss()
-                                    }, destructive = true)
-                                }
-                            },
-                        end = { SheetButton(stringResource(R.string.ds_pen_done), R.drawable.ds_ic_check, onDismiss, primary = true) },
-                    )
+                    SheetActions(confirm = stringResource(R.string.ds_pen_done), onConfirm = onDismiss)
                 }
             }
             FlyingDose(flight)

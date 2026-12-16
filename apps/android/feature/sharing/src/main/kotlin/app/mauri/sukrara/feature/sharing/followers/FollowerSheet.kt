@@ -37,7 +37,7 @@ import app.mauri.sukrara.designsystem.sharing.LinePart
 import app.mauri.sukrara.designsystem.sharing.MarkedLine
 import app.mauri.sukrara.designsystem.sharing.PathMark
 import app.mauri.sukrara.designsystem.sheet.SheetActions
-import app.mauri.sukrara.designsystem.sheet.SheetButton
+import app.mauri.sukrara.designsystem.sheet.SheetDelete
 import app.mauri.sukrara.designsystem.sheet.SukraraSheet
 import app.mauri.sukrara.feature.sharing.R
 import app.mauri.sukrara.feature.sharing.WriterSwitch
@@ -86,7 +86,7 @@ fun FollowerSheet(
     SukraraSheet(onClose, modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             FollowerPicture(follower.avatarJson, name, writer, 56.dp)
-            Column(Modifier.padding(start = 16.dp)) {
+            Column(Modifier.padding(start = 16.dp).weight(1f)) {
                 Text(
                     name,
                     style = MaterialTheme.typography.titleLarge,
@@ -112,6 +112,11 @@ fun FollowerSheet(
                     )
                 }
             }
+            // nothing is deleted: the person stops following, so not a bin
+            SheetDelete(stringResource(R.string.sh_followers_remove_spoken), {
+                haptics.reject()
+                confirming = true
+            }, icon = DsR.drawable.ds_ic_person_remove)
         }
         WriterSwitch(writer, onChange = onWriter)
         if (refused) {
@@ -121,15 +126,7 @@ fun FollowerSheet(
                 color = MaterialTheme.colorScheme.error,
             )
         }
-        SheetActions(
-            start = {
-                SheetButton(stringResource(R.string.sh_followers_remove), DsR.drawable.ds_ic_person_remove, {
-                    haptics.reject()
-                    confirming = true
-                }, destructive = true)
-            },
-            end = { SheetButton(stringResource(R.string.sh_followers_done), DsR.drawable.ds_ic_check, onClose, primary = true) },
-        )
+        SheetActions(confirm = stringResource(R.string.sh_followers_done), onConfirm = onClose)
     }
 }
 

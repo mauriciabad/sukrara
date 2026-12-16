@@ -6,6 +6,7 @@
     <string name="ds_ok">Aceptar</string>
     <string name="ds_in_use">En uso</string>
     <string name="ds_cancel">Cancelar</string>
+    <string name="ds_save">Guardar</string>
     <string name="ds_read_other_title">¿Leer la glucosa de %1$s?</string>
     <string name="ds_read_other_body">Se borran las lecturas de %1$s en este teléfono y los tratamientos registrados aquí: la glucosa de dos personas nunca se mezcla.</string>
     <string name="ds_read_other_body_unnamed">Se borran las lecturas de este teléfono y los tratamientos registrados aquí: la glucosa de dos personas nunca se mezcla.</string>
@@ -152,7 +153,7 @@
     <string name="ds_pen_remove">Quitar del registro</string>
     <string name="ds_pen_save">Guardar</string>
     <string name="ds_pen_done">Hecho</string>
-    <string name="ds_pen_delete">Borrar</string>
+    <string name="ds_pen_delete">Eliminar tratamiento</string>
     <string name="ds_pen_kind_rapid">rápida</string>
     <string name="ds_pen_kind_long">lenta</string>
     <plurals name="ds_pen_units_spoken">

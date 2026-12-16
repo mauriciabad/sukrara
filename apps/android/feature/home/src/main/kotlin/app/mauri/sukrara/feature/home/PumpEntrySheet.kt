@@ -32,7 +32,6 @@ import app.mauri.sukrara.core.model.AmountText
 import app.mauri.sukrara.core.model.pump.BolusLook
 import app.mauri.sukrara.core.model.pump.BolusText
 import app.mauri.sukrara.designsystem.sheet.SheetActions
-import app.mauri.sukrara.designsystem.sheet.SheetButton
 import app.mauri.sukrara.designsystem.sheet.SukraraSheet
 import app.mauri.sukrara.graph.CardWords
 import app.mauri.sukrara.graph.ClockText
@@ -99,11 +98,7 @@ internal fun PumpEntrySheet(
                     modifier = Modifier.padding(start = 8.dp),
                 )
             }
-            SheetActions(
-                end = {
-                    SheetButton(stringResource(R.string.pump_sheet_done), DsR.drawable.ds_ic_check, onDismiss, primary = true)
-                },
-            )
+            SheetActions(confirm = stringResource(R.string.pump_sheet_done), onConfirm = onDismiss)
         }
     }
 }

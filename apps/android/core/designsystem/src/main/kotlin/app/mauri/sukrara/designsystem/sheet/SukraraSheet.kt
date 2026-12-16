@@ -15,12 +15,17 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.exclude
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imeAnimationTarget
 import androidx.compose.foundation.layout.isImeVisible
@@ -32,7 +37,9 @@ import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetState
@@ -51,18 +58,26 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import app.mauri.sukrara.core.designsystem.R
 import kotlinx.coroutines.flow.first
 import kotlin.math.roundToInt
 
 /**
  * THE app's bottom sheet (#207 round 2: one surface for everything opened from a list or a card, never a dialog in one
  * place and a sheet in another): an M3 modal bottom sheet, fully expanded, its content in a column with the app's
- * sheet padding (24 dp sides and bottom) and gap (12 dp); its last row is [SheetActions]. [leaving] = it slides away.
+ * sheet padding (24 dp sides and bottom) and gap (12 dp): [SheetTitle], what the sheet shows, [SheetActions]. [leaving] =
+ * it slides away, then [onLeft].
  * Dialogs stay for confirmations and pickers (M3: a dialog interrupts for a decision, a sheet shows an item's details
  * and actions).
  *
@@ -77,11 +92,20 @@ fun SukraraSheet(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     leaving: Boolean = false,
+    onLeft: () -> Unit = {},
     content: @Composable SheetScope.() -> Unit,
 ) {
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     // the owner closes it (saved, deleted): it slides away like a swipe down would
-    LaunchedEffect(leaving) { if (leaving) state.hide() }
+    val left by rememberUpdatedState(onLeft)
+    LaunchedEffect(leaving) {
+        if (!leaving) return@LaunchedEffect
+        try {
+            state.hide()
+        } finally {
+            left() // caught by a finger on its way down too: what it was open for is done
+        }
+    }
     val keyboard = remember { KeyboardFollowsSheet() }
     val defaultInsets = BottomSheetDefaults.modalWindowInsets
     ModalBottomSheet(
@@ -249,7 +273,69 @@ internal class KeyboardFollowsSheet {
 }
 
 /**
- * A sheet's action row: a destructive action at the start ([start], e.g. [SheetButton] *Delete*), the others at the
+ * A sheet's title, and beside it what removes the thing the sheet is about ([onDelete]; null = nothing to remove): a bin,
+ * the same place in every sheet (#315, the owner: *Cancel* and *Save* are the only buttons under it).
+ */
+@Composable
+fun SheetTitle(
+    text: String,
+    modifier: Modifier = Modifier,
+    onDelete: (() -> Unit)? = null,
+    deleteLabel: String = stringResource(R.string.ds_delete),
+) {
+    Row(
+        modifier.fillMaxWidth().heightIn(min = 48.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(text, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
+        onDelete?.let { SheetDelete(deleteLabel, it) }
+    }
+}
+
+/**
+ * [SheetTitle]'s bin, for a sheet whose title is more than a text. [label] is all TalkBack has: the whole action (*Delete
+ * reminder*). [icon] = another one where nothing is deleted (a follower is removed).
+ */
+@Composable
+fun SheetDelete(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    @DrawableRes icon: Int = R.drawable.ds_ic_delete,
+) {
+    IconButton(onClick, modifier.testTag("sheet-delete")) {
+        Icon(painterResource(icon), contentDescription = label, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/**
+ * A sheet's buttons, its last row: words only, the same size, as wide as the sheet (#315). [dismiss] leaves it as it was
+ * (*Cancel*); a sheet that only shows something has [confirm] alone (*Done*).
+ */
+@Composable
+fun SheetActions(
+    confirm: String,
+    onConfirm: () -> Unit,
+    modifier: Modifier = Modifier,
+    confirmEnabled: Boolean = true,
+    dismiss: String? = null,
+    onDismiss: () -> Unit = {},
+) {
+    val padding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+    Row(modifier.fillMaxWidth().padding(top = 4.dp).height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        val size = Modifier.weight(1f).fillMaxHeight().heightIn(min = 56.dp)
+        if (dismiss != null) FilledTonalButton(onDismiss, size, contentPadding = padding) { SheetWord(dismiss) }
+        Button(onConfirm, size.testTag("sheet-confirm"), enabled = confirmEnabled, contentPadding = padding) { SheetWord(confirm) }
+    }
+}
+
+@Composable
+private fun SheetWord(text: String) = Text(text, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+
+/**
+ * The treatment sheet's own row until its dialog's rework (#315) lands, then gone with [SheetButton]: every other sheet has
+ * [SheetTitle] and the other [SheetActions]. A destructive action at the start ([start], e.g. [SheetButton] *Delete*), the others at the
  * end with the confirming one last (M3 dialogs and sheets).
  */
 @Composable
@@ -266,7 +352,7 @@ fun SheetActions(
 }
 
 /**
- * A sheet's button: always an icon and a word (the owner: every option gets an icon). [primary] = the filled
+ * A button of the treatment sheet's own row (above): an icon and a word. [primary] = the filled
  * confirming button; [destructive] = a text button in the error colour (*Delete*); else a text button.
  */
 @Composable

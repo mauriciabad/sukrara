@@ -172,6 +172,8 @@
     <string name="sh_followers_older">Tiene que actualizar Sukrara</string>
     <string name="sh_followers_footer">Cada seguidor ve tu glucosa, alertas y tratamientos. Quita aquí un dispositivo que ya no uses.</string>
     <string name="sh_followers_close">Cerrar</string>
+    <!-- TalkBack: the button beside the follower's name -->
+    <string name="sh_followers_remove_spoken">Quitar seguidor</string>
     <string name="sh_followers_remove">Quitar</string>
     <string name="sh_followers_remove_title">¿Quitar a %1$s?</string>
     <string name="sh_followers_remove_text">Dejarán de ver tus datos. Para volver a seguirte necesitarán una invitación nueva.</string>
