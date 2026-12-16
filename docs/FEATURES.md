@@ -2468,20 +2468,40 @@ Wearer* shows the wearer's, read-only) but for the places' own and *When they do
   the read-only summary outside *This Mac's own* too, `MetricNeed`, `SettingsWindowTests`; docs/44 Appendix G
   §4 Q3). States and exits: the line goes by itself once the readings cover a quarter of the period; the metric's page
   (Mac *Details…*) picks a shorter one.
-- **Android**: Settings › *Metrics* (`ds_ic_speed`): the live card on top; the three metrics (each row opens its page;
-  summary *Time in range · 7 days*, *Active insulin*); *Last treatment* (a two-target row: its switch, and its page with how
-  long each kind shows); *Time-in-range rings*; *Reset metrics* while anything differs. A metric's page: the live card,
-  *Shows* as radio rows (each with what it is and its goal; *Active insulin* greyed with *Needs an insulin pump*, or saying
-  which metric has it now), *Period* (the one number input with the kind's choices; greyed for active insulin), *Dimmed*
-  (not the main one). The rings' page: *Number in the ring* (radio rows), *Rewards*, *Colour order* (drag, its own Reset),
-  *See also* Readings.
+- **Never the same metric twice**: a period another metric of the same kind shows is greyed in *Period* and can't be typed
+  (*Your second metric shows this already*); a kind chosen where its period is taken starts at the first usual one that is
+  free (Android; the Mac's pane with #315 step 7).
+- **Android**: Settings › *Metrics* (`ds_ic_speed`), every page with the preview on top (*Example · Your data*, below). Three
+  groups: *Your metrics* (main, second, third: each row with its own picture by the renderer, dimmed as the card dims it),
+  *Temporary metrics* (*Pump status*, *Last treatment* with its switch), *All metrics* (*Metrics shown*, *Metrics order*);
+  *Reset metrics* while anything differs.
+  - A metric's page: *What it shows* (each kind with its picture, what it is and its goal; *Active insulin* greyed with
+    *Needs an insulin pump*, or with a pump *Sukrara has no data from your pump* / *Your pump doesn't send this*, or saying
+    which metric it would swap with), *Only this metric* (*Period*, greyed for active insulin; *Dimmed*, off and greyed on
+    the main one), *How it looks*: *Active insulin shape* (opens *Insulin pump* until its own page) or *Time in range ring*,
+    with which other metrics have the same; GMI, average and variability have none. The third says when the phone has no room
+    for it, any of them when *Metrics shown* leaves it out.
+  - *Metrics shown* (none to three, *When they don't fit*, the notification's and the widgets' own) and *Metrics order*: each
+    choice with the glucose and its metrics as it leaves them.
+  - *Pump status*: every status with its picture and what it means, in the connected pump's own words (*SmartGuard*, *Temp
+    Target*; without one *auto mode*: contracts/pump/words.json). *Insulin stopped* is always on. What the pump never sends is
+    greyed under *On other pumps*; without a pump everything is, under a row that opens *Insulin pump*.
+  - *Last treatment*: its switch, *How long it shows* (rapid insulin greyed with a pump: its boluses are in active insulin).
+  - *Time in range ring* (from a metric that shows one, or the search): which metrics use it, *Number in the ring*, *Rewards*,
+    *Colour order* (drag, its own Reset), *See also* Readings.
+- **The preview** (`SettingsPreview`, THE one for every page with the card): *Example*, a made-up day drawn by the renderer with
+  the person's settings (`ExampleCard`, surface `settings-example`: every pump status once, a sensor, a set, the reservoir and
+  the battery), or *Your data*, home's card live. White ground in light as a widget's, outlined with Android's high contrast.
+  It opens on the example, the choice holds from page to page while Settings is open and isn't stored, and the preview keeps
+  its height.
 - **Mac**: the *Metrics* pane: the same rows with *Details…* (a sheet), then *Time-in-range rings* (*Number in the ring*
   with *Ranges…*, *Rewards*), *Colour order* and *Reset Metrics…* (confirmation). Outside Custom the pane shows what's in
   use, read-only.
 
 **States and exits**: *a metric that isn't the one you want* → its page (Mac *Details…*); *active insulin chosen, then no
 pump* → the next metrics move up by themselves, and it comes back with the pump; *the last treatment off* → its switch, on
-the list and on its page; *a temporary metric* → it goes by itself when it ends; *changed from the defaults* → *Reset
+the list and on its page; *Metrics shown: None*, or fewer than the metric you look at → its page says so, *Metrics shown*
+brings them back; *a pump status hidden* → its switch on *Pump status*; *a temporary metric* → it goes by itself when it ends; *changed from the defaults* → *Reset
 metrics* (Android, a confirmation) / *Reset Metrics…* (Mac, a confirmation), the colour order alone with its Reset; *a
 follower mirroring the wearer* → every value read-only with *Settings from* above (Android: the pages open, the switches
 show the value; Mac: the summary), out through *Settings from* (*Custom*). Every row and page with TalkBack / VoiceOver: a

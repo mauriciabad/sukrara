@@ -779,7 +779,7 @@ throwaway data. Schema: `contracts/settings/settings.json`; `tools/check/run.sh`
       and the notification buttons (*Reset fine-tuning* asks first). Falling fast's *Trend arrow* row and Readings ›
       Trend arrow show the same choice and change each other. Change *Bedtime* in Sensor end: Night alerts › *Starts*
       shows it (and back). Sensor end's *Sensor time left* rows and Graph's change each other. Every *See also*
-      row opens its page and Back returns: Alerts ↔ Alert reliability, Alerts ↔ Readings, Metrics › Time-in-range rings → Readings, Graph's
+      row opens its page and Back returns: Alerts ↔ Alert reliability, Alerts ↔ Readings, Time in range ring → Readings, Graph's
       *Ranges* → Readings, Sensor ↔ Sensor end, Night alerts → Sensor end (wearer), and Sharing / Share with apps /
       Backup / Import and export link the other three (no Backup on a follower). TalkBack reads every link row.
 - [ ] What is greyed says why (#315, docs/SETTINGS.md §2), both apps, light and dark, English and Spanish, font size 1× and
@@ -802,16 +802,22 @@ throwaway data. Schema: `contracts/settings/settings.json`; `tools/check/run.sh`
       while off) and what it does; Done and Esc close it; VoiceOver reads *… details* on the button. TalkBack reads the
       row and its switch as two nodes.
 - [ ] Metrics (#315; docs/39), light and dark, English and Spanish, font size 1× and 2×, wearer and follower, a pump
-      that sends active insulin, one that doesn't, and pens, TalkBack / VoiceOver. Android: Settings › *Metrics* lists *Main
-      metric*, *Second metric*, *Third metric* (each opens its page), then *Last treatment* (a switch beside a row that opens
-      its page) and *Time-in-range rings*. Nothing chosen: with the pump active insulin, 7 and 30 days; without, 7, 30 and 1
-      day. *Active insulin* on the second metric's page swaps it with the main one; without a pump it is greyed with *Needs
-      an insulin pump*. Choose GMI on a 1-day metric: its period becomes 14 days and *Period* offers 7 / 14 / 30 days. *Last
-      treatment*: 1 h of rapid insulin: the slot goes an hour after a dose; off: it never shows. *Time-in-range rings*: *Very
-      good* changes every ring's number, *Rewards* off drops the laurel, the colour order drags and resets. *Reset metrics*
-      asks first. A follower in Wearer: the wearer's values, read-only. A widget's own *Metrics: None* shows the glucose
-      alone, *Up to 1* the main metric. Mac: the Metrics pane does the same with *Details…* sheets (Done and Esc close them);
-      outside Custom it is a read-only summary.
+      that sends active insulin, one that doesn't, and pens, TalkBack / VoiceOver. Android: Settings › *Metrics* has *Your
+      metrics*, *Temporary metrics* and *All metrics*, each row with its picture. On every page *Example* and *Your data*
+      swap the preview without moving the page; the choice holds on the next page, and Settings opened again starts on the
+      example. Nothing chosen: with the pump active insulin, 7 and 30 days; without, 7, 30 and 1 day. *Active insulin* on the
+      second metric's page swaps it with the main one; without a pump it is greyed with *Needs an insulin pump*, and a tap
+      offers *Choose pump*. Choose GMI on a 1-day metric: its period becomes 14 days and *Period* offers 7 / 14 / 30 days; a
+      period another time in range has is greyed with *Your … metric shows this already*, typed under *Custom…* too. *How it
+      looks* names the metrics that share the ring. *Metrics shown*: none to three on home, the notification's and the
+      widgets' own; *Make them smaller* shows three on the phone; with 1, the second's page says it doesn't show. *Metrics
+      order*: both choices on home and in their pictures. *Pump status*: a status off doesn't show on home while it lasts;
+      *Insulin stopped* can't be turned off; a 780G has *SmartGuard* and *Temp Target*, and *On other pumps* greyed; without a
+      pump everything is, under *Insulin pump*. *Last treatment*: 1 h of carbs: the metric goes an hour after a meal; off: it
+      never shows. *Time in range ring*: *Very good* changes every ring's number, *Rewards* off drops the laurel, the colour
+      order drags and resets. *Reset metrics* asks first. A follower in Wearer: the wearer's values, read-only. A widget's own
+      *Metrics: None* shows the glucose alone, *Up to 1* the main metric. Mac: the Metrics pane does the same with *Details…*
+      sheets (Done and Esc close them); outside Custom it is a read-only summary.
 - [ ] The metrics beside the glucose (#315), a phone with a pump, the app, a 2×1 and a wide widget, the notification, the lock
       screen: suspend the pump: its square stands next to the main metric, active insulin stays; with active insulin as the
       second metric it stays too and the main one gives way. Wide widget: a third one shows. *Insulin stopped* shows whatever is

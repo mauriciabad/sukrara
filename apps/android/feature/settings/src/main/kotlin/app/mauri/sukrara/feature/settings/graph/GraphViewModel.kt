@@ -6,6 +6,7 @@ package app.mauri.sukrara.feature.settings.graph
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.mauri.sukrara.core.data.settings.Setting
+import app.mauri.sukrara.core.model.pump.OverrideKind
 import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.graph.GraphPlace
@@ -13,6 +14,7 @@ import app.mauri.sukrara.graph.GraphSettings
 import app.mauri.sukrara.graph.GraphText
 import app.mauri.sukrara.graph.MarkShow
 import app.mauri.sukrara.graph.PlaceOverride
+import app.mauri.sukrara.graph.PumpLook
 import app.mauri.sukrara.graph.RingSpec
 import app.mauri.sukrara.graph.stats.Band
 import app.mauri.sukrara.graph.stats.TirRange
@@ -43,6 +45,33 @@ class GraphViewModel(
     fun slots(slots: List<RingSpec>) = set(GraphSettings.Slots, GraphText.slotsText(slots))
 
     fun lastOn(on: Boolean) = set(GraphSettings.Last, on)
+
+    fun metricsShown(n: Int) = set(GraphSettings.MetricsCount, "$n")
+
+    fun metricsSmaller(on: Boolean) = set(GraphSettings.MetricsFit, if (on) GraphSettings.FIT_SMALLER else GraphSettings.FIT_FEWER)
+
+    /** A place's own *Metrics shown*; null = Same as the app. */
+    fun metricsPlace(
+        place: GraphPlace,
+        n: Int?,
+    ) = set(GraphSettings.MetricsCountPlace.getValue(place), n?.toString() ?: GraphSettings.SAME_AS_APP)
+
+    fun mainLeft(on: Boolean) = set(GraphSettings.MetricsSide, if (on) GraphSettings.SIDE_LEFT else GraphSettings.SIDE_RIGHT)
+
+    fun temporaryBefore(on: Boolean) =
+        set(GraphSettings.TemporaryPlace, if (on) GraphSettings.TEMPORARY_BEFORE else GraphSettings.TEMPORARY_AFTER)
+
+    /** [kind] beside the glucose or not: changed on the stored list, so two quick taps both hold. */
+    fun pumpStatus(
+        kind: OverrideKind,
+        on: Boolean,
+    ) {
+        viewModelScope.launch {
+            settings.update(GraphSettings.PumpStatus) { t ->
+                PumpLook.statusesText(PumpLook.statuses(t).let { if (on) it + kind else it - kind })
+            }
+        }
+    }
 
     fun ringRange(range: TirRange) = set(GraphSettings.RingRange, range.name)
 

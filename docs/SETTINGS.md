@@ -55,7 +55,7 @@ here every greyed thing does. A snackbar and not a toast, because it can
 
 A preview is drawn by the code that draws the real thing (`GlucoseCard`, `PumpPreview`, the widget, the status bar
 text), never by a lookalike. A card shows **example data**, marked as an example and chosen so every option is seen, and
-one tap shows **the person's own**. One shared component does this everywhere. Choices of a look each show their look.
+one tap shows **the person's own**. One shared component does this everywhere (Android `SettingsPreview` over `ExampleCard`). Choices of a look each show their look.
 
 - **Good:** *Arrow style*: each choice turns its own arrow, drawn by the renderer.
 - **Bad:** *Status bar & notification*: a sketched phone whose chip has another colour and arrow than the real one.
@@ -67,7 +67,7 @@ one tap shows **the person's own**. One shared component does this everywhere. C
 - ***Same as your pump*, *Automatic*** are parents, not one more choice: a main switch above the choices. On, the
   choices are greyed, the one in use stays ticked and *Recommended* still shows. Off, they start from that one.
   A place's single value keeps *Same as the app* as its first choice ([38](38-place-overrides.md)).
-- **Good:** *Second metric*: main switch on top; off, its choices are greyed with the tick in place.
+- **Good:** *Last treatment*: main switch on top; off, how long each shows is greyed with its value in place.
 - **Bad:** *As on the pump*, listed as a fourth arrow style, and only when there is a pump.
 
 ## 5. One page per thing, several doors

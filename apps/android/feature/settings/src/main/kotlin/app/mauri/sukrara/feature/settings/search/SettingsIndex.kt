@@ -192,6 +192,9 @@ object SettingsIndex {
             is SettingsRoute.MetricPage -> route.slot.title
             SettingsRoute.LastTreatment -> R.string.st_last
             SettingsRoute.TirRings -> R.string.st_tir_title
+            SettingsRoute.MetricsShown -> R.string.st_shown
+            SettingsRoute.MetricsOrder -> R.string.st_order
+            SettingsRoute.PumpStatus -> R.string.st_pstatus
             SettingsRoute.ImportExport -> R.string.st_files_title
             SettingsRoute.GraphMarks -> R.string.st_marks_title
             is SettingsRoute.PlacePage -> placeTitle(route.setting)
@@ -238,8 +241,18 @@ object SettingsIndex {
                 SettingsRoute.Graph
             }
 
-            is SettingsRoute.MetricPage, SettingsRoute.LastTreatment, SettingsRoute.TirRings -> {
+            is SettingsRoute.MetricPage,
+            SettingsRoute.LastTreatment,
+            SettingsRoute.MetricsShown,
+            SettingsRoute.MetricsOrder,
+            SettingsRoute.PumpStatus,
+            -> {
                 SettingsRoute.Metrics
+            }
+
+            // the ring is how a metric looks: from the second, which shows one with a pump and without
+            SettingsRoute.TirRings -> {
+                SettingsRoute.MetricPage(MetricSlot.Second)
             }
 
             // a setting's page with its places is under its home: Time shown in Graph, the sensor time in Sensor end
@@ -333,9 +346,10 @@ object SettingsIndex {
         target: SearchTarget,
         @StringRes summary: Int? = null,
         seen: Seen = Seen.Everyone,
+        @StringRes group: Int = R.string.st_see_also,
     ) {
         val on = SearchTarget.Page(route)
-        add(SearchEntry(title, on, trail(route), target, summary, R.string.st_see_also, highlight = null, seen = seen))
+        add(SearchEntry(title, on, trail(route), target, summary, group, highlight = null, seen = seen))
     }
 
     /** The row of [route]'s parent page that opens [route] (titled with [route]'s title): the result opens [route]. */
@@ -881,11 +895,18 @@ object SettingsIndex {
             )
             rows(SettingsRoute.GraphMarks, null, R.string.st_marks_reset to null)
 
-            // Metrics (docs/39): a row per thing beside the value, each opening its page; the rings' look on a page of its own
+            // Metrics (docs/39, #315): the three metrics, the temporary ones, how many and in which order
             val metrics = SettingsRoute.Metrics
-            for (slot in MetricSlot.entries) pageRow(SettingsRoute.MetricPage(slot), null)
-            pageRow(SettingsRoute.LastTreatment, null)
-            pageRow(SettingsRoute.TirRings, null)
+            for (slot in MetricSlot.entries) pageRow(SettingsRoute.MetricPage(slot), R.string.st_metrics_yours)
+            pageRow(
+                SettingsRoute.PumpStatus,
+                R.string.st_metrics_temporary,
+                R.string.st_pstatus_summary,
+                keywords = R.string.st_pstatus_keywords,
+            )
+            pageRow(SettingsRoute.LastTreatment, R.string.st_metrics_temporary)
+            pageRow(SettingsRoute.MetricsShown, R.string.st_metrics_all)
+            pageRow(SettingsRoute.MetricsOrder, R.string.st_metrics_all)
             rows(metrics, null, R.string.st_metrics_reset_all to null)
             for (slot in MetricSlot.entries) {
                 val page = SettingsRoute.MetricPage(slot)
@@ -898,11 +919,79 @@ object SettingsIndex {
                     R.string.st_metric_kind_average to null,
                     R.string.st_metric_kind_cv to R.string.st_metric_kind_cv_summary,
                 )
-                rows(page, null, R.string.st_metric_period to null)
-                if (slot.dims) rows(page, null, R.string.st_metric_dimmed to R.string.st_metric_dimmed_summary)
+                rows(
+                    page,
+                    R.string.st_metric_only,
+                    R.string.st_metric_period to R.string.st_metric_period_summary,
+                    R.string.st_metric_dimmed to R.string.st_metric_dimmed_summary,
+                )
+                link(
+                    page,
+                    R.string.st_tir_title,
+                    SearchTarget.Page(SettingsRoute.TirRings),
+                    R.string.st_ring_row,
+                    group = R.string.st_metric_looks,
+                )
             }
-            rows(SettingsRoute.LastTreatment, null, R.string.st_last_show to null)
-            rows(SettingsRoute.LastTreatment, R.string.st_last_long, R.string.st_last_rapid to null, R.string.st_last_carbs to null)
+            link(
+                SettingsRoute.MetricPage(MetricSlot.Main),
+                R.string.st_iob_shape,
+                SearchTarget.Page(SettingsRoute.Pump),
+                group = R.string.st_metric_looks,
+            )
+            rows(SettingsRoute.LastTreatment, null, R.string.st_last_show to R.string.st_last_note)
+            rows(
+                SettingsRoute.LastTreatment,
+                R.string.st_last_long,
+                R.string.st_last_rapid to R.string.st_last_rapid_sub,
+                R.string.st_last_carbs to R.string.st_last_carbs_sub,
+            )
+            link(SettingsRoute.LastTreatment, R.string.st_order, SearchTarget.Page(SettingsRoute.MetricsOrder))
+            val shown = SettingsRoute.MetricsShown
+            rows(
+                shown,
+                R.string.st_place_app,
+                R.string.st_shown_0 to R.string.st_shown_0_sub,
+                R.string.st_shown_1 to R.string.st_shown_1_sub,
+                R.string.st_shown_2 to R.string.st_shown_2_sub,
+                R.string.st_shown_3 to R.string.st_shown_3_sub,
+            )
+            rows(
+                shown,
+                R.string.st_shown_fit,
+                R.string.st_shown_fewer to R.string.st_shown_fewer_sub,
+                R.string.st_shown_smaller to R.string.st_shown_smaller_sub,
+            )
+            rows(shown, R.string.st_places_group, R.string.st_place_notification to null, R.string.st_place_widgets to null)
+            val order = SettingsRoute.MetricsOrder
+            rows(
+                order,
+                R.string.st_metric_main,
+                R.string.st_order_right to R.string.st_order_right_sub,
+                R.string.st_order_left to R.string.st_order_left_sub,
+            )
+            rows(
+                order,
+                R.string.st_metrics_temporary,
+                R.string.st_order_after to R.string.st_order_after_sub,
+                R.string.st_order_before to R.string.st_order_before_sub,
+            )
+            val status = SettingsRoute.PumpStatus
+            rows(
+                status,
+                null,
+                R.string.st_pstatus_stopped to R.string.st_pstatus_stopped_sub,
+                R.string.st_pstatus_paused to R.string.st_pstatus_paused_sub,
+                R.string.st_pstatus_limited to null,
+                R.string.st_pstatus_manual to null,
+                R.string.st_pstatus_less to R.string.st_pstatus_less_sub,
+                R.string.st_pstatus_bolus to R.string.st_pstatus_bolus_sub,
+                R.string.st_pstatus_extended to R.string.st_pstatus_extended_sub,
+                R.string.st_pstatus_more to R.string.st_pstatus_more_sub,
+                R.string.st_pstatus_sleep to R.string.st_pstatus_sleep_sub,
+            )
+            link(status, R.string.st_order, SearchTarget.Page(order))
+            link(status, R.string.st_pump_line, SearchTarget.Page(SettingsRoute.PumpLine), R.string.st_pstatus_line)
             val rings = SettingsRoute.TirRings
             rows(rings, R.string.st_tir_number, R.string.st_tir_in_range to null, R.string.st_tir_tight to null)
             rows(rings, null, R.string.st_tir_rewards to R.string.st_tir_rewards_summary)

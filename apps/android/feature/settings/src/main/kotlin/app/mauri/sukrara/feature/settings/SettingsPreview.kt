@@ -1,0 +1,192 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+package app.mauri.sukrara.feature.settings
+
+import android.app.UiModeManager
+import android.os.Build
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import app.mauri.sukrara.designsystem.haptics.rememberHaptics
+import app.mauri.sukrara.designsystem.rows.Greyable
+import app.mauri.sukrara.designsystem.rows.Greyed
+import app.mauri.sukrara.graph.CardSurface
+import app.mauri.sukrara.graph.CardWords
+import app.mauri.sukrara.graph.ExampleCard
+import app.mauri.sukrara.graph.GraphConfig
+import app.mauri.sukrara.graph.GraphPalette
+
+/**
+ * *Example* or *Your data* on every page's preview: one choice for all of them while Settings is open (the app keeps it
+ * as long as a settings page is on its back stack), never stored: Settings opens on the example.
+ */
+class PreviewChoice {
+    var yours by mutableStateOf(false)
+}
+
+/**
+ * What the app puts in the pages' previews: the note of a follower's page ([note]), and the person's own card, live, as
+ * home draws it, without a ground ([yours]: the whole card, or with `all` its header with room for every metric). The
+ * app gives them, as another feature draws them; nothing in tests. [choice]: null (a page alone) = the page keeps its own.
+ */
+class OwnPreview(
+    val note: @Composable () -> Unit = {},
+    val yours: @Composable (all: Boolean) -> Unit = {},
+    val choice: PreviewChoice? = null,
+)
+
+/**
+ * THE preview of a settings page (#315, docs/SETTINGS.md "Previews are real"): what the page changes, by the renderer,
+ * on the card's ground, with made-up data ([example], with [config]: the person's settings) or their own, one tap apart.
+ * [yoursGreyed] = why there is nothing of theirs to show. It keeps its height whatever the page below changes.
+ */
+@Composable
+fun SettingsPreview(
+    example: ExampleCard.Picture,
+    config: GraphConfig,
+    own: OwnPreview,
+    modifier: Modifier = Modifier,
+    yoursGreyed: Greyed? = null,
+) {
+    val choice = own.choice ?: remember { PreviewChoice() }
+    val yours = choice.yours && yoursGreyed == null
+    val resources = LocalResources.current
+    val words = remember(resources) { CardWords.of(resources) }
+    Column(modifier) {
+        own.note()
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            PreviewGround(Modifier.fillMaxWidth()) {
+                Box(Modifier.padding(horizontal = 12.dp, vertical = if (example is ExampleCard.Header) 20.dp else 12.dp)) {
+                    if (yours) {
+                        own.yours(example is ExampleCard.Header)
+                    } else {
+                        val spoken =
+                            stringResource(
+                                R.string.st_preview_spoken,
+                                ExampleCard.describe(example, config, words, CardSurface.SETTINGS_EXAMPLE),
+                            )
+                        ExamplePicture(
+                            example,
+                            config,
+                            Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = spoken },
+                        )
+                    }
+                }
+            }
+            ExampleOrYours(yours, yoursGreyed) { choice.yours = it }
+        }
+    }
+}
+
+/** M3 Expressive's connected buttons (what replaced segmented buttons) under the preview. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun ExampleOrYours(
+    yours: Boolean,
+    yoursGreyed: Greyed?,
+    onChoose: (Boolean) -> Unit,
+) {
+    val haptics = rememberHaptics()
+    val colors = ToggleButtonDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceBright)
+    Row(
+        Modifier.padding(top = 10.dp).selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+    ) {
+        for (own in listOf(false, true)) {
+            Greyable(yoursGreyed.takeIf { own }) { usable ->
+                ToggleButton(
+                    checked = yours == own,
+                    onCheckedChange = {
+                        if (yours != own) haptics.tick()
+                        onChoose(own)
+                    },
+                    // a choice of two, as a radio button reads it
+                    modifier = Modifier.semantics { role = Role.RadioButton },
+                    enabled = usable,
+                    shapes =
+                        if (own) {
+                            ButtonGroupDefaults.connectedTrailingButtonShapes()
+                        } else {
+                            ButtonGroupDefaults.connectedLeadingButtonShapes()
+                        },
+                    colors = colors,
+                ) { Text(stringResource(if (own) R.string.st_preview_yours else R.string.st_preview_example)) }
+            }
+        }
+    }
+}
+
+/**
+ * THE ground of a preview: white in light, as a widget's and what the renderer clears around its marks with; the page's
+ * raised surface in dark. Outlined with Android's contrast at high: white on the light page is told apart by 1.2:1 only.
+ */
+@Composable
+internal fun PreviewGround(
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val light = Color(GraphPalette.of(false).bg)
+    Surface(
+        modifier,
+        shape = RoundedCornerShape(28.dp),
+        color = if (scheme.surface.luminance() < 0.5f) scheme.surfaceContainerHigh else light,
+        border = if (highContrast()) BorderStroke(1.dp, scheme.outline) else null,
+        content = content,
+    )
+}
+
+/** Android's contrast set to medium or high (Settings › Accessibility › Colour contrast). */
+@Composable
+private fun highContrast(): Boolean {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return false
+    val context = LocalContext.current
+    return remember(context) { (context.getSystemService(UiModeManager::class.java)?.contrast ?: 0f) >= 0.5f }
+}
+
+/** One short line about the preview above it. */
+@Composable
+internal fun PreviewNote(
+    text: String,
+    modifier: Modifier = Modifier,
+) = Text(
+    text,
+    modifier.padding(horizontal = 32.dp, vertical = 8.dp),
+    style = MaterialTheme.typography.bodyMedium,
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+)

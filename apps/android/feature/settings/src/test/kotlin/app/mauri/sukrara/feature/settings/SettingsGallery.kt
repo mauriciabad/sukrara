@@ -77,6 +77,10 @@ import app.mauri.sukrara.feature.settings.graph.LastTreatmentContent
 import app.mauri.sukrara.feature.settings.graph.MetricContent
 import app.mauri.sukrara.feature.settings.graph.MetricSlot
 import app.mauri.sukrara.feature.settings.graph.MetricsContent
+import app.mauri.sukrara.feature.settings.graph.MetricsOrderContent
+import app.mauri.sukrara.feature.settings.graph.MetricsScenes
+import app.mauri.sukrara.feature.settings.graph.MetricsShownContent
+import app.mauri.sukrara.feature.settings.graph.PumpStatusContent
 import app.mauri.sukrara.feature.settings.graph.Reorder
 import app.mauri.sukrara.feature.settings.graph.SensorTimeContent
 import app.mauri.sukrara.feature.settings.graph.TimeShownContent
@@ -351,14 +355,24 @@ class SettingsGallery {
             // the third metric on, no metric without a recent treatment, the last treatment off, very good, no rewards
             "metrics-custom" to { MetricsContent(customMetrics, GraphActions(), {}) },
             "metrics-follower" to {
-                MetricsContent(GraphConfig(), GraphActions(), {}, readOnly = true) { SettingsFromNote(fromWearer, {}) }
+                MetricsContent(
+                    GraphConfig(),
+                    GraphActions(),
+                    {},
+                    readOnly = true,
+                    preview = OwnPreview({ SettingsFromNote(fromWearer, {}) }),
+                )
             },
             "metric-main" to { MetricContent(MetricSlot.Main, GraphConfig(), GraphActions(), {}) },
             "metric-third" to { MetricContent(MetricSlot.Third, GraphConfig(), GraphActions(), {}) },
             "metric-third-on" to { MetricContent(MetricSlot.Third, customMetrics, GraphActions(), {}) },
-            "metric-insulin" to { MetricContent(MetricSlot.Second, customMetrics, GraphActions(), {}, sendsIob = true) },
+            "metric-insulin" to { MetricContent(MetricSlot.Second, customMetrics, GraphActions(), {}, pump = MetricsScenes.PUMP) },
             "last-treatment" to { LastTreatmentContent(GraphConfig(), GraphActions(), {}) },
             "last-treatment-off" to { LastTreatmentContent(customMetrics, GraphActions(), {}) },
+            "metrics-shown" to { MetricsShownContent(GraphConfig(), GraphActions(), {}) },
+            "metrics-order" to { MetricsOrderContent(GraphConfig(), GraphActions(), {}, pump = MetricsScenes.PUMP) },
+            "pump-status" to { PumpStatusContent(GraphConfig(), GraphActions(), {}, pump = MetricsScenes.PUMP) },
+            "pump-status-none" to { PumpStatusContent(GraphConfig(), GraphActions(), {}) },
             "tir-rings" to { TirRingsContent(GraphConfig(), GraphActions(), {}) },
             "tir-rings-custom" to { TirRingsContent(customMetrics, GraphActions(), {}) },
             "finetuning" to { FineTuningContent(AlertsUi(AlertSettings(), AlertUiState()), {}) {} },

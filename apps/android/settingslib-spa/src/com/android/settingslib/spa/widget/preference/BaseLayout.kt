@@ -16,8 +16,10 @@
 
 package com.android.settingslib.spa.widget.preference
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -52,6 +54,28 @@ import com.android.settingslib.spa.widget.ui.SettingsTitle
  * [BaseLayout] and [Radio2].
  */
 val LocalPreferenceNote = compositionLocalOf<(@Composable () -> Unit)?> { null }
+
+/**
+ * Sukrara: a label right after a row's title (*Recommended*), on the line under it when it doesn't fit. Read by
+ * [BaseLayout] and [Radio2].
+ */
+val LocalPreferenceTitleMark = compositionLocalOf<(@Composable () -> Unit)?> { null }
+
+/** Sukrara: a picture under a row's texts (what the option looks like), greyed with the row. Read as the two above. */
+val LocalPreferenceBelow = compositionLocalOf<(@Composable () -> Unit)?> { null }
+
+/** Sukrara: [title] with [LocalPreferenceTitleMark] beside it. */
+@Composable
+internal fun MarkedTitle(title: @Composable () -> Unit) {
+    val mark = LocalPreferenceTitleMark.current ?: return title()
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(SettingsSpace.extraSmall4),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        title()
+        mark()
+    }
+}
 
 @Composable
 internal fun BaseLayout(
@@ -136,10 +160,11 @@ private fun Titles(
 ) {
     Column(modifier) {
         Column(textModifier) {
-            SettingsTitle(title, titleContentDescription)
+            MarkedTitle { SettingsTitle(title, titleContentDescription) }
             subTitle()
         }
         LocalPreferenceNote.current?.invoke()
+        LocalPreferenceBelow.current?.let { Box(textModifier) { it() } }
     }
 }
 

@@ -37,6 +37,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import app.mauri.sukrara.core.model.pump.OverrideKind
 import app.mauri.sukrara.designsystem.dialog.Choice
 import app.mauri.sukrara.designsystem.dialog.ChoiceDialog
 import app.mauri.sukrara.designsystem.dialog.LocalGlucoseUnit
@@ -106,12 +107,28 @@ class GraphActions(
     val openPlaces: (PlaceSetting) -> Unit = {},
     val reset: (GraphSection) -> Unit = {},
     val openMarks: () -> Unit = {},
-    /** Settings › Readings (the ranges: Graph's *Ranges* row, Time-in-range rings' *See also*). */
+    /** Settings › Readings (the ranges: Graph's *Ranges* row, Time in range ring's *See also*). */
     val openReadings: () -> Unit = {},
-    /** Metrics' pages: a metric's, the last treatment's, the time-in-range rings'. */
+    /** Metrics' pages: a metric's, the last treatment's, the time in range ring's. */
     val openMetric: (MetricSlot) -> Unit = {},
     val openLast: () -> Unit = {},
     val openRings: () -> Unit = {},
+    /** *Metrics shown*: in the app, when they don't fit, and a place's own (null = Same as the app). */
+    val metricsShown: (Int) -> Unit = {},
+    val metricsSmaller: (Boolean) -> Unit = {},
+    val metricsPlace: (GraphPlace, Int?) -> Unit = { _, _ -> },
+    /** *Metrics order*: the main metric on the left, the temporary ones before it. */
+    val mainLeft: (Boolean) -> Unit = {},
+    val temporaryBefore: (Boolean) -> Unit = {},
+    /** One of the pump's statuses shows beside the glucose or not. */
+    val pumpStatus: (OverrideKind, Boolean) -> Unit = { _, _ -> },
+    val openShown: () -> Unit = {},
+    val openOrder: () -> Unit = {},
+    val openPumpStatus: () -> Unit = {},
+    /** Settings › Insulin pump: to choose one, the active insulin's shape, and its *States on the line*. */
+    val openPump: () -> Unit = {},
+    val openShape: () -> Unit = {},
+    val openPumpLine: () -> Unit = {},
 )
 
 /** The page's open dialog (one at a time), saved across rotation. */
@@ -409,7 +426,7 @@ enum class PlaceSetting { Hours, SensorTime }
 
 /** The places' group of a setting's page: each place's own value or *Same as the app*, and where else to change it. */
 @Composable
-private fun PlacesGroup(
+internal fun PlacesGroup(
     modifier: Modifier = Modifier,
     row: @Composable (GraphPlace) -> Unit,
 ) {

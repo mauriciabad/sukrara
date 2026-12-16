@@ -44,7 +44,11 @@ import app.mauri.sukrara.feature.settings.graph.LastTreatmentContent
 import app.mauri.sukrara.feature.settings.graph.MetricContent
 import app.mauri.sukrara.feature.settings.graph.MetricSlot
 import app.mauri.sukrara.feature.settings.graph.MetricsContent
+import app.mauri.sukrara.feature.settings.graph.MetricsOrderContent
+import app.mauri.sukrara.feature.settings.graph.MetricsShownContent
 import app.mauri.sukrara.feature.settings.graph.PlaceSetting
+import app.mauri.sukrara.feature.settings.graph.PumpHere
+import app.mauri.sukrara.feature.settings.graph.PumpStatusContent
 import app.mauri.sukrara.feature.settings.graph.SensorTimeContent
 import app.mauri.sukrara.feature.settings.graph.TimeShownContent
 import app.mauri.sukrara.feature.settings.graph.TirRingsContent
@@ -71,6 +75,8 @@ import app.mauri.sukrara.feature.settings.statusbar.openLiveUpdateSettings
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
@@ -120,7 +126,16 @@ sealed interface SettingsRoute {
     /** Settings › Metrics › Last treatment. */
     data object LastTreatment : SettingsRoute
 
-    /** Settings › Metrics › Time-in-range rings: their number, rewards and colour order. */
+    /** Settings › Metrics › Metrics shown: how many, when they don't fit, each place's own. */
+    data object MetricsShown : SettingsRoute
+
+    /** Settings › Metrics › Metrics order: the main metric's side, the temporary ones' place. */
+    data object MetricsOrder : SettingsRoute
+
+    /** Settings › Metrics › Pump status: which of the pump's statuses show beside the glucose. */
+    data object PumpStatus : SettingsRoute
+
+    /** Settings › Metrics › a metric › Time in range ring: its number, rewards and colour order, the same for all. */
     data object TirRings : SettingsRoute
 
     /** Settings › Import and export: Export data, Import history, the settings file (docs/35 §7). */
@@ -222,6 +237,10 @@ fun SettingsScreen(
     onReviewFinish: (ThresholdReviewResult) -> Unit = { onBack() },
     /** The live card the Readings, Graph and Metrics pages show on top (the app's own panel; nothing in tests). */
     preview: @Composable () -> Unit = {},
+    /** The same card without its sides, for the pages that put it on a preview's ground ([OwnPreview.yours]). */
+    ownPreview: @Composable (all: Boolean) -> Unit = {},
+    /** *Example* or *Your data* on every page, kept by the app while Settings is open. */
+    previewChoice: PreviewChoice? = null,
     /** Import and export's data rows (Import history, Export data: `:integrations`' rows, drawn by the app). */
     dataRows: @Composable () -> Unit = {},
     /** Settings › Source (the app's page: it holds another Sukrara's follow too). */
@@ -233,6 +252,7 @@ fun SettingsScreen(
 ) {
     // the pages are drawn in SPA's SettingsTheme; the glucose card keeps the app's theme (the one renderer, its colours)
     val cardPreview: @Composable () -> Unit = { SukraraTheme { preview() } }
+    val cardOwn: @Composable (Boolean) -> Unit = { all -> SukraraTheme { ownPreview(all) } }
     // every page and its dialogs in SPA's SettingsTheme (the pages' scaffold sets it too, for pages placed by the app)
     SettingsChrome {
         SettingsPages(
@@ -252,6 +272,8 @@ fun SettingsScreen(
             openFinishSetup,
             onReviewFinish,
             cardPreview,
+            cardOwn,
+            previewChoice,
             dataRows,
             openSource,
             openMedtrum,
@@ -278,6 +300,8 @@ private fun SettingsPages(
     openFinishSetup: () -> Unit,
     onReviewFinish: (ThresholdReviewResult) -> Unit,
     cardPreview: @Composable () -> Unit,
+    cardOwn: @Composable (Boolean) -> Unit,
+    previewChoice: PreviewChoice?,
     dataRows: @Composable () -> Unit,
     openSource: () -> Unit,
     openMedtrum: () -> Unit,
@@ -507,13 +531,28 @@ private fun SettingsPages(
         is SettingsRoute.MetricPage,
         SettingsRoute.LastTreatment,
         SettingsRoute.TirRings,
+        SettingsRoute.MetricsShown,
+        SettingsRoute.MetricsOrder,
+        SettingsRoute.PumpStatus,
         is SettingsRoute.PlacePage,
         -> {
             val vm = viewModel { GraphViewModel(deps.settings) }
             val config by vm.config.collectAsStateWithLifecycle()
             val from by deps.settingsFrom.state.collectAsStateWithLifecycle(null)
-            // a pump that sends active insulin: the metrics not chosen start with it
-            val sendsIob by remember(deps.pump) { deps.pump.map { it.source?.caps?.sendsIob == true } }.collectAsStateWithLifecycle(false)
+            // the pump: what the metrics not chosen start with, and what the metrics' pages say and grey
+            val pump by remember(deps) {
+                combine(
+                    deps.pump,
+                    deps.settings.flow(app.mauri.sukrara.graph.GraphSettings.Pump.User),
+                ) { p, user -> PumpHere(user, p.source) }
+                    .distinctUntilChanged()
+            }.collectAsStateWithLifecycle(PumpHere())
+            val own =
+                OwnPreview(
+                    note = { SettingsFromNote(from, { navigate(SettingsRoute.SettingsFrom) }) },
+                    yours = cardOwn,
+                    choice = previewChoice,
+                )
             val withNote: @Composable () -> Unit = {
                 SettingsFromNote(from, { navigate(SettingsRoute.SettingsFrom) }, preview = cardPreview)
             }
@@ -537,6 +576,19 @@ private fun SettingsPages(
                     openMetric = { navigate(SettingsRoute.MetricPage(it)) },
                     openLast = { navigate(SettingsRoute.LastTreatment) },
                     openRings = { navigate(SettingsRoute.TirRings) },
+                    metricsShown = vm::metricsShown,
+                    metricsSmaller = vm::metricsSmaller,
+                    metricsPlace = vm::metricsPlace,
+                    mainLeft = vm::mainLeft,
+                    temporaryBefore = vm::temporaryBefore,
+                    pumpStatus = vm::pumpStatus,
+                    openShown = { navigate(SettingsRoute.MetricsShown) },
+                    openOrder = { navigate(SettingsRoute.MetricsOrder) },
+                    openPumpStatus = { navigate(SettingsRoute.PumpStatus) },
+                    openPump = { navigate(SettingsRoute.Pump) },
+                    // the shape is the Insulin pump page's first group (its own page comes with #315 step 5)
+                    openShape = { navigate(SettingsRoute.Pump) },
+                    openPumpLine = { navigate(SettingsRoute.PumpLine) },
                 )
             config?.let {
                 when (route) {
@@ -551,21 +603,33 @@ private fun SettingsPages(
                             onBack,
                             readOnly = from.readOnly,
                             coverage = rememberCoverage(deps, it),
-                            sendsIob = sendsIob,
-                            preview = withNote,
+                            pump = pump,
+                            preview = own,
                         )
                     }
 
                     is SettingsRoute.MetricPage -> {
-                        MetricContent(route.slot, it, actions, onBack, readOnly = from.readOnly, sendsIob = sendsIob, preview = withNote)
+                        MetricContent(route.slot, it, actions, onBack, readOnly = from.readOnly, pump = pump, preview = own)
                     }
 
                     SettingsRoute.LastTreatment -> {
-                        LastTreatmentContent(it, actions, onBack, readOnly = from.readOnly, preview = withNote)
+                        LastTreatmentContent(it, actions, onBack, readOnly = from.readOnly, pump = pump, preview = own)
                     }
 
                     SettingsRoute.TirRings -> {
-                        TirRingsContent(it, actions, onBack, readOnly = from.readOnly, preview = withNote)
+                        TirRingsContent(it, actions, onBack, readOnly = from.readOnly, pump = pump, preview = own)
+                    }
+
+                    SettingsRoute.MetricsShown -> {
+                        MetricsShownContent(it, actions, onBack, readOnly = from.readOnly, pump = pump, preview = own)
+                    }
+
+                    SettingsRoute.MetricsOrder -> {
+                        MetricsOrderContent(it, actions, onBack, readOnly = from.readOnly, pump = pump, preview = own)
+                    }
+
+                    SettingsRoute.PumpStatus -> {
+                        PumpStatusContent(it, actions, onBack, readOnly = from.readOnly, pump = pump, preview = own)
                     }
 
                     is SettingsRoute.PlacePage -> {

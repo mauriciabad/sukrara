@@ -59,6 +59,12 @@ class SchemaSearchTest {
             put("graph.last", R.string.st_last to page(SettingsRoute.Metrics))
             put("graph.lastRapidHours", R.string.st_last_rapid to page(SettingsRoute.LastTreatment))
             put("graph.lastCarbsHours", R.string.st_last_carbs to page(SettingsRoute.LastTreatment))
+            put("graph.metricsCount", R.string.st_shown_3 to page(SettingsRoute.MetricsShown))
+            put("graph.metricsCount.place", R.string.st_place_notification to page(SettingsRoute.MetricsShown))
+            put("graph.metricsFit", R.string.st_shown_smaller to page(SettingsRoute.MetricsShown))
+            put("graph.metricsSide", R.string.st_order_left to page(SettingsRoute.MetricsOrder))
+            put("graph.temporaryPlace", R.string.st_order_before to page(SettingsRoute.MetricsOrder))
+            put("pump.statusMetrics", R.string.st_pstatus_paused to page(SettingsRoute.PumpStatus))
             put("graph.sensorTime", R.string.st_graph_sensor to page(SettingsRoute.SensorEnd))
             put("graph.sensorTime.place", R.string.st_place_notification to page(SettingsRoute.PlacePage(PlaceSetting.SensorTime)))
             put("sensor.countdownHours", R.string.st_sensorend_countdown_hours to page(SettingsRoute.SensorEnd))
@@ -194,19 +200,9 @@ class SchemaSearchTest {
             "source.miniMedWear" to "Settings › Sensor's row for MiniMed isn't built yet",
             "pump.omnipod5" to
                 "Settings › Insulin pump › Omnipod 5 (:integrations' page): its row shows only while Omnipod 5 is installed or the reader is on",
-        ) + METRICS_PAGES.associateWith { "Metrics shown, Metrics order and Pump status: their pages come next (#315 step 3)" } +
-            NEXT_STEPS.associateWith { "mirrored since sharing format 5, its page comes with #315 steps 4 and 5" }
+        ) + NEXT_STEPS.associateWith { "mirrored since sharing format 5, its page comes with #315 steps 4 and 5" }
 
     private companion object {
-        val METRICS_PAGES =
-            listOf(
-                "graph.metricsCount",
-                "graph.metricsCount.place",
-                "graph.metricsFit",
-                "graph.metricsSide",
-                "graph.temporaryPlace",
-                "pump.statusMetrics",
-            )
         val NEXT_STEPS =
             listOf(
                 "glucose.trendSame",

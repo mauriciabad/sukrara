@@ -79,6 +79,20 @@
         "valueText",
         "timeKind"
       ],
+      "ExampleCard": [
+        "draw",
+        "describe",
+        "size",
+        "fits",
+        "roomForAll",
+        "Picture",
+        "Card",
+        "Header",
+        "Metric",
+        "Status",
+        "LastLogged",
+        "Moment"
+      ],
       "Guide": [
         "draw",
         "size",
@@ -306,6 +320,24 @@
         ],
         "files": [
           "apps/android/feature/settings/src/main/kotlin/app/mauri/sukrara/feature/settings/guide/GuidePage.kt"
+        ]
+      },
+      {
+        "id": "settings-example",
+        "kind": "card",
+        "entry": "ExamplePicture",
+        "parts": [
+          "all"
+        ],
+        "size": "The settings pages' example (docs/SETTINGS.md 'Previews are real'), a made-up day with the person's settings: the whole card 379 x 300; with the same style also its header alone 379 x 84 (500 x 74 with room for every metric) and one metric 64 x 64 as a row's picture; drawn at the width the page has, in proportion",
+        "sizes": [
+          [
+            379,
+            300
+          ]
+        ],
+        "files": [
+          "apps/android/feature/settings/src/main/kotlin/app/mauri/sukrara/feature/settings/ExamplePicture.kt"
         ]
       },
       {

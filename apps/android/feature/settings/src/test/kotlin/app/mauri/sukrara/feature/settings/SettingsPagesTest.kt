@@ -54,6 +54,12 @@ class SettingsPagesTest {
             "graph.last",
             "graph.lastRapidHours",
             "graph.lastCarbsHours",
+            "graph.metricsCount",
+            "graph.metricsCount.place",
+            "graph.metricsFit",
+            "graph.metricsSide",
+            "graph.temporaryPlace",
+            "pump.statusMetrics",
             "graph.sensorTime",
             "graph.sensorTime.place",
             // Settings › Lock screen
@@ -209,13 +215,6 @@ class SettingsPagesTest {
             "lock.hideNotification",
             "lock.background",
             "lock.appearance",
-            // Metrics shown, Metrics order and Pump status: their pages come next (#315 step 3)
-            "graph.metricsCount",
-            "graph.metricsCount.place",
-            "graph.metricsFit",
-            "graph.metricsSide",
-            "graph.temporaryPlace",
-            "pump.statusMetrics",
             // mirrored since sharing format 5, their pages come with #315 steps 4 and 5
             "glucose.trendSame",
             "graph.iob",

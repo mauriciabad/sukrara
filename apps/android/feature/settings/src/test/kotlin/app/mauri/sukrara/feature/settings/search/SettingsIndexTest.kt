@@ -108,7 +108,12 @@ import app.mauri.sukrara.feature.settings.graph.LastTreatmentContent
 import app.mauri.sukrara.feature.settings.graph.MetricContent
 import app.mauri.sukrara.feature.settings.graph.MetricSlot
 import app.mauri.sukrara.feature.settings.graph.MetricsContent
+import app.mauri.sukrara.feature.settings.graph.MetricsOrderContent
+import app.mauri.sukrara.feature.settings.graph.MetricsScenes
+import app.mauri.sukrara.feature.settings.graph.MetricsShownContent
 import app.mauri.sukrara.feature.settings.graph.PlaceSetting
+import app.mauri.sukrara.feature.settings.graph.PumpHere
+import app.mauri.sukrara.feature.settings.graph.PumpStatusContent
 import app.mauri.sukrara.feature.settings.graph.SensorTimeContent
 import app.mauri.sukrara.feature.settings.graph.TimeShownContent
 import app.mauri.sukrara.feature.settings.graph.TirRingsContent
@@ -391,7 +396,22 @@ class SettingsIndexTest {
             Scene("last treatment", SearchTarget.Page(SettingsRoute.LastTreatment)) {
                 LastTreatmentContent(GraphConfig(), GraphActions(), {})
             },
-            Scene("time-in-range rings", SearchTarget.Page(SettingsRoute.TirRings)) {
+            // with a pump: the main one's other door, and what its pages say
+            Scene("main metric, pump", SearchTarget.Page(SettingsRoute.MetricPage(MetricSlot.Main))) {
+                MetricContent(MetricSlot.Main, GraphConfig(), GraphActions(), {}, pump = MetricsScenes.PUMP)
+            },
+            Scene(
+                "metrics shown",
+                SearchTarget.Page(SettingsRoute.MetricsShown),
+            ) { MetricsShownContent(GraphConfig(), GraphActions(), {}) },
+            Scene(
+                "metrics order",
+                SearchTarget.Page(SettingsRoute.MetricsOrder),
+            ) { MetricsOrderContent(GraphConfig(), GraphActions(), {}) },
+            Scene("pump status", SearchTarget.Page(SettingsRoute.PumpStatus)) {
+                PumpStatusContent(GraphConfig(), GraphActions(), {}, pump = PumpHere(user = true))
+            },
+            Scene("time in range ring", SearchTarget.Page(SettingsRoute.TirRings)) {
                 TirRingsContent(GraphConfig(), GraphActions(), {})
             },
             Scene("import and export", SearchTarget.Page(SettingsRoute.ImportExport)) {
@@ -589,6 +609,11 @@ class SettingsIndexTest {
             // the app's time shown as one-tap values (3 h … 24 h, Custom…): values, found by the page's own row
             scene == "time shown" -> {
                 row == string(DsR.string.ds_custom) || Regex("\\d+ h").matches(row)
+            }
+
+            // the way to choose a pump, as Infusion set's: found as Insulin pump
+            scene == "pump status" -> {
+                row == string(R.string.st_pump_title)
             }
 
             // relays are listed by their host

@@ -28,6 +28,9 @@ enum class CardSurface(
 
     /** The card guide (#303): each mark's example as the card draws it, one part per picture ([Guide]). */
     GUIDE("guide", Kind.CARD),
+
+    /** The settings pages' example (#315): the whole card, its header, or one metric as a row's picture ([ExampleCard]). */
+    SETTINGS_EXAMPLE("settings-example", Kind.CARD),
     NOTIFICATION_TEXT("notification-text", Kind.GLYPH),
     WIDGET_DESCRIPTION("widget-description", Kind.GLYPH),
 

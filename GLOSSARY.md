@@ -120,7 +120,12 @@ One number beside the glucose, such as time in range or active insulin: **main**
 _Avoid_: ring, slot, stat · anillo, hueco, estadística
 
 **Ring** · Anillo:
-The circle around a metric that shows its share. Only the drawing, never the metric.
+The circle around a metric that shows its share. Only the drawing, never the metric. The page of its look is *Time in
+range ring* · *Anillo de tiempo en rango*.
+
+**Temporary metric** · Métrica temporal:
+What takes a metric's place for a while: a pump status or the last treatment.
+_Avoid_: override, badge · insignia
 
 **Rewards** · Premios:
 The laurel, flowers and crown a time in range ring earns · laurel, flores y corona.

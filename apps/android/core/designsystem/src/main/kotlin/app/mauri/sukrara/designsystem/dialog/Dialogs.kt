@@ -218,7 +218,9 @@ fun unitText(spec: NumberSpec): String =
  * the allowed range as supporting text and an error in its place while the text isn't valid; OK saves. Exact values
  * are typed, never dragged: glucose limits and minutes are precise. [label] names an option ("1 h", "Off"), [sub]
  * says more under it; [live] says what a valid typed value means, under the field as it changes ("Low: 56–69 mg/dL").
- * [focusField] false keeps the keyboard closed (screenshot tests).
+ * [focusField] false keeps the keyboard closed (screenshot tests). [message]: one line on what the number is, over the
+ * options. [refuse]: why a value the format takes can't be chosen here (another metric has it), null = it can: its option
+ * is greyed with the reason, a typed one can't be saved.
  */
 @Suppress("ktlint:compose:modifier-missing-check")
 @Composable
@@ -231,6 +233,8 @@ fun NumberDialog(
     focusField: Boolean = true,
     sub: (Double) -> String? = { null },
     live: (Double) -> String? = { null },
+    message: String? = null,
+    refuse: (Double) -> String? = { null },
     onChoose: (Double) -> Unit,
 ) {
     // a glucose format follows the screen's unit (mmol/L: its schema variant), values stay stored ones
@@ -245,7 +249,10 @@ fun NumberDialog(
     var text by rememberSaveable { mutableStateOf(shown.initialText(selected)) }
     val unit = unitText(shown.spec)
     val rangeText = stringResource(R.string.ds_custom_range, shown.shownMin, shown.shownMax, unit)
-    val check = shown.check(text)
+    val check =
+        shown.check(text).let { c ->
+            (c as? NumberInput.Check.Ok)?.let { ok -> refuse(ok.value)?.let { NumberInput.Check.Rejected(it) } } ?: c
+        }
 
     // OK and the keyboard's Done: a valid typed value saves and closes
     fun save() {
@@ -257,8 +264,12 @@ fun NumberDialog(
     }
     SettingsDialog(title = title, onDismissRequest = onClose) {
         Column(Modifier.selectableGroup().verticalScroll(rememberScrollState())) {
+            message?.let {
+                Box(Modifier.padding(horizontal = SettingsDimension.dialogItemPaddingHorizontal, vertical = 8.dp)) { SettingsBody(it) }
+            }
             for (p in shown.options) {
-                DialogRadio(label(p), sub(p), !custom && shown.same(p, selected)) {
+                val why = refuse(p)?.let { Greyed(it) }
+                DialogRadio(label(p), sub(p), !custom && shown.same(p, selected), greyed = why) {
                     haptics.confirm()
                     onChoose(p)
                     onClose()

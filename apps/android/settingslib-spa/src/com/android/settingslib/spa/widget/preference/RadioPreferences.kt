@@ -110,7 +110,7 @@ fun Radio2(
             )
         }
         Column(modifier = Modifier.weight(1f)) {
-            SettingsListItem(text = option.text, enabled = enabled)
+            MarkedTitle { SettingsListItem(text = option.text, enabled = enabled) }
             if (option.summary.isNotEmpty()) {
                 // Sukrara: greyed with the title (AOSP's summary kept its contrast)
                 Box(Modifier.alphaForEnabled(enabled)) {
@@ -120,6 +120,7 @@ fun Radio2(
                 }
             }
             LocalPreferenceNote.current?.invoke()
+            LocalPreferenceBelow.current?.let { Box(Modifier.alphaForEnabled(enabled)) { it() } }
         }
         trailing?.let {
             Spacer(modifier = Modifier.width(SettingsSpace.extraSmall6))

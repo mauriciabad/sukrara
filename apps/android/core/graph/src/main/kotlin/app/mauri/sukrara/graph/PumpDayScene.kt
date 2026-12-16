@@ -28,8 +28,8 @@ import kotlin.math.roundToLong
 import kotlin.math.sin
 
 /**
- * The made-up pump day for the chart's goldens (synthetic only; the design prototype's `PumpDay`, as the debug builds'
- * SyntheticPump makes it): a dose-only 780G-like pump, now = the day's 19:00 ([Scenes.NOW]); auto basal held when
+ * The made-up pump day of the settings' examples ([ExampleCard]) and the chart's goldens (synthetic only; the design prototype's `PumpDay`, as the debug builds'
+ * SyntheticPump makes it): a dose-only 780G-like pump, now = the day's 19:00 ([NOW]); auto basal held when
  * glucose 25 min ahead is under 100, the set changed at 12:30 (delivery off 12:26-12:34), a Temp Target 150 16:00-17:45
  * with a pause 16:40-17:15, meals with boluses at 08:05, 13:55 and 18:52. [states] add a state on the last minutes.
  */

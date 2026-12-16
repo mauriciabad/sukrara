@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
@@ -76,6 +77,7 @@ import app.mauri.sukrara.feature.sensor.newsensor.PumpSensorGate
 import app.mauri.sukrara.feature.settings.AlertThresholdRows
 import app.mauri.sukrara.feature.settings.DataLinks
 import app.mauri.sukrara.feature.settings.DataPage
+import app.mauri.sukrara.feature.settings.PreviewChoice
 import app.mauri.sukrara.feature.settings.QuietKind
 import app.mauri.sukrara.feature.settings.SettingsDeps
 import app.mauri.sukrara.feature.settings.SettingsPage
@@ -345,6 +347,18 @@ data class SettingsKey(
                 SettingsRoute.TirRings
             }
 
+            "metricsshown" -> {
+                SettingsRoute.MetricsShown
+            }
+
+            "metricsorder" -> {
+                SettingsRoute.MetricsOrder
+            }
+
+            "pumpstatus" -> {
+                SettingsRoute.PumpStatus
+            }
+
             "files" -> {
                 SettingsRoute.ImportExport
             }
@@ -469,6 +483,9 @@ data class SettingsKey(
                 is SettingsRoute.MetricPage -> SettingsKey("metric", route.slot.name)
                 SettingsRoute.LastTreatment -> SettingsKey("last")
                 SettingsRoute.TirRings -> SettingsKey("tirrings")
+                SettingsRoute.MetricsShown -> SettingsKey("metricsshown")
+                SettingsRoute.MetricsOrder -> SettingsKey("metricsorder")
+                SettingsRoute.PumpStatus -> SettingsKey("pumpstatus")
                 SettingsRoute.ImportExport -> SettingsKey("files")
                 SettingsRoute.GraphMarks -> SettingsKey("marks")
                 is SettingsRoute.PlacePage -> SettingsKey("places", route.setting.name)
@@ -724,6 +741,8 @@ fun SukraraNavigation(
     }
     val context = LocalContext.current
     val navScope = rememberCoroutineScope()
+    // *Example* or *Your data* on the settings pages: one choice while Settings is open, a new one each time it opens
+    val previewChoice = remember(backStack.any { it is SettingsKey }) { PreviewChoice() }
     Box(modifier) {
         AppScreens(
             backStack = backStack,
@@ -1017,6 +1036,11 @@ fun SukraraNavigation(
                             },
                             // the Readings, Graph and Metrics pages show home's own panel, redrawn as each setting changes
                             preview = { PanelPreview(viewModel(factory = HomeViewModel.factory(graph.home))) },
+                            // and the same on a preview's own ground: *Your data* beside *Example* (#315)
+                            ownPreview = { all ->
+                                PanelPreview(viewModel(factory = HomeViewModel.factory(graph.home)), sides = 0.dp, all = all)
+                            },
+                            previewChoice = previewChoice,
                             // Import and export's Import history and Export data (`:integrations`' rows and state)
                             dataRows = {
                                 DataFileRows(
@@ -1107,7 +1131,7 @@ fun SukraraNavigation(
                                 else -> {
                                     val pump by graph.monitor.pumpHub.state
                                         .collectAsStateWithLifecycle()
-                                    WatchValueContent(p, a, o, set, back, sendsIob = pump.source?.caps?.sendsIob == true)
+                                    WatchValueContent(p, a, o, set, back, pump = pump.source)
                                 }
                             }
                         }

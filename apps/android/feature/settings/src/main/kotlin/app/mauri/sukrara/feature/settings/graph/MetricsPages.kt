@@ -18,15 +18,19 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.mauri.sukrara.core.data.settings.Setting
+import app.mauri.sukrara.core.model.pump.OverrideKind
+import app.mauri.sukrara.core.model.pump.PumpSourceInfo
 import app.mauri.sukrara.designsystem.dialog.LocalGlucoseUnit
 import app.mauri.sukrara.designsystem.dialog.NumberDialog
 import app.mauri.sukrara.designsystem.dialog.NumberInput
@@ -34,6 +38,7 @@ import app.mauri.sukrara.designsystem.rows.CardRow
 import app.mauri.sukrara.designsystem.rows.DangerRow
 import app.mauri.sukrara.designsystem.rows.FooterText
 import app.mauri.sukrara.designsystem.rows.Greyed
+import app.mauri.sukrara.designsystem.rows.GreyedFix
 import app.mauri.sukrara.designsystem.rows.MainSwitchRow
 import app.mauri.sukrara.designsystem.rows.NavigationRow
 import app.mauri.sukrara.designsystem.rows.RadioRow
@@ -44,43 +49,56 @@ import app.mauri.sukrara.designsystem.rows.ValueRow
 import app.mauri.sukrara.designsystem.rows.greyedBySwitch
 import app.mauri.sukrara.designsystem.rows.greyedReadOnly
 import app.mauri.sukrara.designsystem.rows.greyedUnless
+import app.mauri.sukrara.feature.settings.MetricPicture
+import app.mauri.sukrara.feature.settings.OwnPreview
+import app.mauri.sukrara.feature.settings.PreviewNote
 import app.mauri.sukrara.feature.settings.R
 import app.mauri.sukrara.feature.settings.SeeAlso
 import app.mauri.sukrara.feature.settings.SeeAlsoLink
 import app.mauri.sukrara.feature.settings.SettingsPage
+import app.mauri.sukrara.feature.settings.SettingsPreview
 import app.mauri.sukrara.feature.settings.numberLabeler
 import app.mauri.sukrara.feature.settings.search.Section
+import app.mauri.sukrara.graph.CardWords
+import app.mauri.sukrara.graph.ExampleCard
 import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.graph.GraphPalette
 import app.mauri.sukrara.graph.GraphSettings
 import app.mauri.sukrara.graph.GraphText
+import app.mauri.sukrara.graph.PumpShapeKind
 import app.mauri.sukrara.graph.RingSpec
 import app.mauri.sukrara.graph.SlotKind
 import app.mauri.sukrara.graph.stats.Band
 import app.mauri.sukrara.graph.stats.Goal
 import app.mauri.sukrara.graph.stats.TirRange
+import app.mauri.sukrara.settings.NumberSpec
 import app.mauri.sukrara.settings.SettingsSpec
 import app.mauri.sukrara.core.designsystem.R as DsR
 
 /*
- * Settings › Metrics (docs/39): what sits beside the value on every card. The page lists the things beside the value
- * in the card's order of importance, each a two-target row (the switch shows or hides it, the row opens its page: the
- * stock pattern of a feature with its own options, as each alert), then the time-in-range rings' look on a page of
- * its own. Every page has the live card on top.
+ * Settings › Metrics (docs/39, #315): what stands beside the glucose on every card, in three groups: the person's three
+ * metrics, the temporary ones, and how many show in which order. Each row has the thing's own picture and opens its
+ * page; every page has the preview on top ([SettingsPreview]: an example or the person's own card).
  */
 
 /** The metrics, each with a page of its own: always three (*Metrics shown* says how many of them show). */
 enum class MetricSlot(
     @param:StringRes val title: Int,
-    @param:StringRes val footer: Int,
-    /** Its row's icon: where it sits among the three (the main at the right end). */
+    /** Its row's icon on a watch's page: where it sits among the three. */
     @param:DrawableRes val icon: Int,
     /** What choosing active insulin on another metric's page says while this one has it. */
     @param:StringRes val swap: Int,
+    /** What another metric's *Period* says of the one this metric shows. */
+    @param:StringRes val taken: Int,
 ) {
-    Main(R.string.st_metric_main, R.string.st_metric_main_footer, DsR.drawable.ds_ic_metric_main, R.string.st_metric_swap_main),
-    Second(R.string.st_metric_second, R.string.st_metric_other_footer, DsR.drawable.ds_ic_metric_second, R.string.st_metric_swap_second),
-    Third(R.string.st_metric_third, R.string.st_metric_other_footer, DsR.drawable.ds_ic_metric_third, R.string.st_metric_swap_third),
+    Main(R.string.st_metric_main, DsR.drawable.ds_ic_metric_main, R.string.st_metric_swap_main, R.string.st_metric_taken_main),
+    Second(
+        R.string.st_metric_second,
+        DsR.drawable.ds_ic_metric_second,
+        R.string.st_metric_swap_second,
+        R.string.st_metric_taken_second,
+    ),
+    Third(R.string.st_metric_third, DsR.drawable.ds_ic_metric_third, R.string.st_metric_swap_third, R.string.st_metric_taken_third),
     ;
 
     /** This metric's settings in [c] ([sendsIob] = a pump sends active insulin: the metrics not chosen start with it). */
@@ -112,22 +130,35 @@ fun withMetric(
     }
 }
 
-/** [this] showing [kind]: a period that kind can't have becomes its default (a GMI needs a week at least). */
-fun RingSpec.withKind(kind: SlotKind): RingSpec {
+/**
+ * Metric [i] of [all] showing [kind]. A period the kind can't have becomes its default (a GMI needs a week at least), and
+ * one another metric shows already becomes the first of the usual ones that is free: a metric is never there twice.
+ */
+fun ofKind(
+    all: List<RingSpec>,
+    i: Int,
+    kind: SlotKind,
+): RingSpec {
     if (kind == SlotKind.IOB) return RingSpec.INSULIN
+    val now = all[i]
     val spec = GraphText.windowSpec(kind)
-    return copy(kind = kind, windowS = if (spec.valid(windowS.toDouble())) windowS else spec.default.toLong())
+    val kept = now.windowS.takeIf { spec.valid(it.toDouble()) }
+    val usual = GraphConfig.DEFAULT_SLOTS.map { it.windowS }.filter { spec.valid(it.toDouble()) }
+    val window =
+        (listOfNotNull(kept, spec.default.toLong()) + usual + spec.presets.map { it.toLong() })
+            .first { w -> all.withIndex().none { (j, s) -> j != i && s.kind == kind && s.windowS == w } }
+    return now.copy(kind = kind, windowS = window)
 }
 
-/** A kind's icon, each its own: a ring, the lab's A1c, a glucose line over time, a trace between a low and a high; active insulin the drop. */
-@DrawableRes
-fun metricKindIcon(kind: SlotKind): Int =
-    when (kind) {
-        SlotKind.IOB -> DsR.drawable.ds_ic_water_drop
-        SlotKind.TIR -> DsR.drawable.ds_ic_donut_large
-        SlotKind.GMI -> DsR.drawable.ds_ic_science
-        SlotKind.AVERAGE -> DsR.drawable.ds_ic_monitoring
-        SlotKind.CV -> DsR.drawable.ds_ic_dia_range
+/** The metric of [all] other than the [i]-th that shows [kind] over [windowS]: the period can't be chosen twice. */
+fun shownBy(
+    all: List<RingSpec>,
+    i: Int,
+    windowS: Long,
+): MetricSlot? =
+    MetricSlot.entries.firstOrNull {
+        it.ordinal != i &&
+            all[it.ordinal].let { s -> s.kind == all[i].kind && s.windowS == windowS }
     }
 
 @Composable
@@ -142,7 +173,7 @@ fun metricKindName(kind: SlotKind): String =
         },
     )
 
-/** One line on what a kind is, with its goal (the gauge's tick): "Estimated A1c · goal under 7 %". */
+/** One line on what a kind is, with its goal (the gauge's tick): "The A1c your average points to · goal: under 7%". */
 @Composable
 private fun metricKindSummary(kind: SlotKind): String =
     when (kind) {
@@ -193,12 +224,90 @@ internal fun tirSpan(
 @Composable
 internal fun tirName(r: TirRange): String = stringResource(if (r == TirRange.TIGHT) R.string.st_tir_tight else R.string.st_tir_in_range)
 
+/** The person's pump as the metrics' pages need it: [user] = they say they use one, [source] = where its data comes from. */
+data class PumpHere(
+    val user: Boolean = false,
+    val source: PumpSourceInfo? = null,
+) {
+    /** They have a pump, whether or not its data comes. */
+    val any: Boolean get() = user || source != null
+
+    /** Its active insulin comes: the metrics not chosen start with it. */
+    val sendsIob: Boolean get() = source?.caps?.sendsIob == true
+}
+
+/** Why what needs a pump's data is greyed: no pump (the way to choose one), or one whose data doesn't come. */
+@Composable
+internal fun pumpNeeds(
+    pump: PumpHere,
+    openPump: () -> Unit,
+): Greyed? =
+    when {
+        pump.source != null -> null
+        pump.user -> Greyed(stringResource(R.string.st_pump_not_here))
+        else -> Greyed(stringResource(R.string.st_needs_pump), GreyedFix(stringResource(R.string.st_choose_pump), openPump))
+    }
+
+/** Why active insulin can't be a metric now: [pumpNeeds], or a pump that doesn't send it. */
+@Composable
+private fun insulinNeeds(
+    pump: PumpHere,
+    openPump: () -> Unit,
+): Greyed? = pumpNeeds(pump, openPump) ?: greyedUnless(pump.sendsIob, stringResource(R.string.st_pump_not_sent))
+
+/** *Metrics shown* as its choices say it: "Up to 3". */
+@Composable
+internal fun shownName(n: Int): String = stringResource(SHOWN[n.coerceIn(SHOWN.indices)].first)
+
+/** The choices of *Metrics shown*, by their number, with what each leaves. */
+internal val SHOWN =
+    listOf(
+        R.string.st_shown_0 to R.string.st_shown_0_sub,
+        R.string.st_shown_1 to R.string.st_shown_1_sub,
+        R.string.st_shown_2 to R.string.st_shown_2_sub,
+        R.string.st_shown_3 to R.string.st_shown_3_sub,
+    )
+
+/** *Metrics shown*'s row: "Up to 3, as many as fit". */
+@Composable
+private fun shownSummary(c: GraphConfig): String =
+    when {
+        c.appMetrics < 1 -> stringResource(R.string.st_shown_0_sub)
+        c.appMetrics == 1 -> shownName(1)
+        c.metricsSmaller -> stringResource(R.string.st_shown_row_smaller, shownName(c.appMetrics))
+        else -> stringResource(R.string.st_shown_row_fewer, shownName(c.appMetrics))
+    }
+
+/** *Metrics order*'s row: "Main on the right, temporary ones after it". */
+@Composable
+private fun orderSummary(c: GraphConfig): String =
+    stringResource(
+        when {
+            c.mainLeft && c.temporaryBefore -> R.string.st_order_left_before
+            c.mainLeft -> R.string.st_order_left_after
+            c.temporaryBefore -> R.string.st_order_right_before
+            else -> R.string.st_order_right_after
+        },
+    )
+
+/** The *See also* row to *Metrics order* of the temporary metrics' pages: where they stand. */
+@Composable
+internal fun OrderRow(
+    c: GraphConfig,
+    onClick: () -> Unit,
+) = NavigationRow(
+    stringResource(R.string.st_order),
+    onClick,
+    summary = stringResource(if (c.temporaryBefore) R.string.st_order_before else R.string.st_order_after),
+    icon = DsR.drawable.ds_ic_swap_horiz,
+)
+
 /**
- * Settings › Metrics: the live card on top; the main, second and third metric; the last treatment; the time-in-range
- * rings' page; Reset metrics. [readOnly] = a follower not in Custom (*Settings from*): every switch shows the value in
- * use and can't be flipped; the pages open and show it. [sendsIob] = a pump sends active insulin. A metric the card
- * doesn't draw for want of readings says why in its summary ([coverage]: window seconds → how much of it the readings
- * cover; [MetricNeed]).
+ * Settings › Metrics: *Your metrics* (the main, second and third), *Temporary metrics* (the pump's status, the last
+ * treatment), *All metrics* (how many show, in which order), Reset metrics once something differs. [readOnly] = a
+ * follower not in Custom (*Settings from*): every switch shows the value in use and can't be flipped; the pages open and
+ * show it. A metric the card doesn't draw for want of readings says why in its summary ([coverage]: window seconds → how
+ * much of it the readings cover; [MetricNeed]).
  */
 @Composable
 fun MetricsContent(
@@ -208,8 +317,8 @@ fun MetricsContent(
     modifier: Modifier = Modifier,
     readOnly: Boolean = false,
     coverage: Map<Long, Double> = emptyMap(),
-    sendsIob: Boolean = false,
-    preview: @Composable () -> Unit = {},
+    pump: PumpHere = PumpHere(),
+    preview: OwnPreview = OwnPreview(),
 ) {
     @Composable
     fun summaryOf(spec: RingSpec): String {
@@ -217,39 +326,48 @@ fun MetricsContent(
         return "${metricSummary(spec)}\n${metricNeedText(need)}"
     }
     SettingsPage(stringResource(R.string.st_metrics_title), onBack, modifier) {
-        PreviewCard(preview)
-        SettingsGroup {
+        SettingsPreview(ExampleCard.Card(pump.sendsIob), c, preview)
+        SettingsGroup(title = stringResource(R.string.st_metrics_yours)) {
             for (slot in MetricSlot.entries) {
+                val spec = slot.of(c, pump.sendsIob)
                 NavigationRow(
                     stringResource(slot.title),
                     { actions.openMetric(slot) },
-                    summary = summaryOf(slot.of(c, sendsIob)),
-                    icon = slot.icon,
+                    summary = summaryOf(spec),
+                    leading = { MetricPicture(ExampleCard.Metric(spec, slot.ordinal), c) },
                 )
             }
         }
-        SettingsGroup {
+        SettingsGroup(title = stringResource(R.string.st_metrics_temporary)) {
+            NavigationRow(
+                stringResource(R.string.st_pstatus),
+                actions.openPumpStatus,
+                summary = stringResource(R.string.st_pstatus_summary),
+                greyed = pumpNeeds(pump, actions.openPump),
+                leading = { MetricPicture(ExampleCard.Status(OverrideKind.Paused), c) },
+            )
             SplitSwitchRow(
                 stringResource(R.string.st_last),
                 c.lastOn,
                 actions.lastOn,
                 actions.openLast,
-                summary = stringResource(R.string.st_last_summary),
-                icon = DsR.drawable.ds_ic_history,
+                summary = stringResource(if (pump.sendsIob) R.string.st_last_summary_pump else R.string.st_last_summary),
                 switchGreyed = greyedReadOnly(readOnly),
+                leading = { MetricPicture(ExampleCard.LastLogged(pump.sendsIob), c) },
             )
         }
-        SettingsGroup {
+        SettingsGroup(title = stringResource(R.string.st_metrics_all)) {
             NavigationRow(
-                stringResource(R.string.st_tir_title),
-                actions.openRings,
-                summary =
-                    stringResource(
-                        if (c.ringMarks) R.string.st_tir_summary_rewards else R.string.st_tir_summary,
-                        tirName(c.ringRange),
-                        tirSpan(c.ringRange, c),
-                    ),
-                icon = DsR.drawable.ds_ic_palette,
+                stringResource(R.string.st_shown),
+                actions.openShown,
+                summary = shownSummary(c),
+                icon = DsR.drawable.ds_ic_visibility,
+            )
+            NavigationRow(
+                stringResource(R.string.st_order),
+                actions.openOrder,
+                summary = orderSummary(c),
+                icon = DsR.drawable.ds_ic_swap_horiz,
             )
         }
         if (GraphSection.Metrics.changed(c) && !readOnly) {
@@ -264,14 +382,28 @@ fun MetricsContent(
                 )
             }
         }
-        FooterText(stringResource(R.string.st_metrics_footer))
     }
 }
 
+/** How many of the three metrics home's card shows on this phone as it is now (its width, the display size). */
+@Composable
+internal fun phoneFits(
+    c: GraphConfig,
+    pump: Boolean,
+): Int {
+    val width = LocalConfiguration.current.screenWidthDp - 32f
+    val resources = LocalResources.current
+    val words = remember(resources) { CardWords.of(resources) }
+    return remember(c, width, pump, words) { ExampleCard.fits(width, c, words, pump) }
+}
+
 /**
- * A metric's page (Metrics › Main metric, …): the live card; what it shows, one tap each, with what each is and its goal
- * (active insulin needs a pump that sends it, [sendsIob]; where another metric has it, choosing it swaps the two); its
- * period (the kind's own choices: a GMI from a week; active insulin is always now); dimmed (never the main one).
+ * A metric's page (Metrics › Main metric, …): *What it shows*, one tap each, with its picture and what it is (active
+ * insulin needs a pump that sends it; where another metric has it, choosing it swaps the two); *Only this metric*: its
+ * period (the kind's own choices: a GMI from a week; never one another metric of its kind has; active insulin is always
+ * now) and dimmed (never the main one); *How it looks*: the door to the active insulin's shape or the time in range
+ * ring, which all metrics share. [watch] = a watch's own metric: its *Same as the app* switch in the preview's place, and
+ * nothing about the phone.
  */
 @Composable
 fun MetricContent(
@@ -281,55 +413,84 @@ fun MetricContent(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     readOnly: Boolean = false,
-    sendsIob: Boolean = false,
-    /** Why active insulin can't be chosen; null = it can. */
-    insulinNeeds: String? = if (sendsIob) null else stringResource(R.string.st_needs_pump),
-    preview: @Composable () -> Unit = {},
+    pump: PumpHere = PumpHere(),
+    preview: OwnPreview = OwnPreview(),
+    watch: (@Composable () -> Unit)? = null,
 ) {
     var choosing by rememberSaveable { mutableStateOf(false) }
-    val all = c.metrics(sendsIob)
-    val spec = slot.of(c, sendsIob)
-    val period = periodLabeler()
+    val all = c.metrics(pump.sendsIob)
+    val spec = all[slot.ordinal]
     val set: (RingSpec) -> Unit = { actions.slots(withMetric(all, slot.ordinal, it)) }
     val insulin = spec.kind == SlotKind.IOB
-    val swap = MetricSlot.entries.firstOrNull { it != slot && it.of(c, sendsIob).kind == SlotKind.IOB }?.let { stringResource(it.swap) }
+    // why each thing on the page can't be used
+    val needs = if (watch != null) Greyed(stringResource(R.string.st_watch_insulin)) else insulinNeeds(pump, actions.openPump)
+    val noPeriod = greyedUnless(!insulin, stringResource(R.string.st_metric_period_iob))
+    val noDim =
+        greyedUnless(slot.dims, stringResource(R.string.st_metric_dimmed_main))
+            ?: greyedUnless(!insulin, stringResource(R.string.st_metric_dimmed_iob))
+    val swap = MetricSlot.entries.firstOrNull { it != slot && all[it.ordinal].kind == SlotKind.IOB }?.let { stringResource(it.swap) }
+    val period = periodLabeler()
     SettingsPage(stringResource(slot.title), onBack, modifier) {
-        PreviewCard(preview)
-        SettingsGroup(Modifier.selectableGroup(), title = stringResource(R.string.st_metric_shows), greyedAbove = greyedReadOnly(readOnly)) {
+        if (watch != null) {
+            PreviewCard(watch)
+        } else {
+            // enough of them to see this one, the third smaller than the phone would
+            val shown =
+                c.copy(
+                    appMetrics = maxOf(c.appMetrics, slot.ordinal + 1),
+                    metricsSmaller =
+                        c.metricsSmaller || slot == MetricSlot.Third,
+                )
+            SettingsPreview(ExampleCard.Card(pump.sendsIob), shown, preview)
+            val fits = phoneFits(c, pump.sendsIob)
+            when {
+                slot.ordinal >= c.appMetrics -> {
+                    PreviewNote(stringResource(R.string.st_metric_not_shown, shownName(c.appMetrics)))
+                }
+
+                slot == MetricSlot.Third && fits < MetricSlot.entries.size -> {
+                    PreviewNote(stringResource(R.string.st_metric_third_room, fits))
+                }
+            }
+        }
+        SettingsGroup(
+            Modifier.selectableGroup(),
+            title = stringResource(R.string.st_metric_shows),
+            greyedAbove = greyedReadOnly(readOnly),
+        ) {
             for (kind in SlotKind.entries) {
                 val iob = kind == SlotKind.IOB
                 RadioRow(
                     metricKindName(kind),
                     spec.kind == kind,
-                    { set(spec.withKind(kind)) },
-                    summary = if (iob) listOfNotNull(metricKindSummary(kind), swap).joinToString("\n") else metricKindSummary(kind),
-                    greyed = insulinNeeds?.takeIf { iob }?.let { Greyed(it) },
-                    icon = metricKindIcon(kind),
+                    { set(ofKind(all, slot.ordinal, kind)) },
+                    summary = swap?.takeIf { iob && needs == null } ?: metricKindSummary(kind),
+                    greyed = needs.takeIf { iob },
+                    leading = { MetricPicture(ExampleCard.Metric(if (spec.kind == kind) spec else ofKind(all, slot.ordinal, kind)), c) },
                 )
             }
         }
-        SettingsGroup {
+        SettingsGroup(title = stringResource(R.string.st_metric_only)) {
             ValueRow(
                 stringResource(R.string.st_metric_period),
-                if (insulin) stringResource(R.string.st_metric_period_iob) else period(spec.windowS.toDouble()),
+                if (insulin) "" else period(spec.windowS.toDouble()),
                 { choosing = true },
                 icon = DsR.drawable.ds_ic_schedule,
-                greyed = greyedUnless(!insulin, stringResource(R.string.st_metric_period_iob)),
-                readOnly = readOnly,
+                greyed = noPeriod,
+                readOnly = readOnly && !insulin,
+                description = stringResource(R.string.st_metric_period_summary),
             )
-            if (slot.dims) {
-                SwitchRow(
-                    stringResource(R.string.st_metric_dimmed),
-                    spec.faded,
-                    { on -> set(spec.copy(faded = on)) },
-                    summary = stringResource(R.string.st_metric_dimmed_summary),
-                    icon = DsR.drawable.ds_ic_opacity,
-                    greyed = greyedUnless(!insulin, stringResource(R.string.st_metric_period_iob)),
-                    readOnly = readOnly,
-                )
-            }
+            SwitchRow(
+                stringResource(R.string.st_metric_dimmed),
+                spec.faded && noDim == null,
+                { on -> set(spec.copy(faded = on)) },
+                summary = stringResource(R.string.st_metric_dimmed_summary),
+                icon = DsR.drawable.ds_ic_opacity,
+                greyed = noDim,
+                readOnly = readOnly && noDim == null,
+            )
         }
-        FooterText(stringResource(slot.footer))
+        if (watch == null) LooksGroup(slot, all, c, actions)
     }
     if (choosing) {
         NumberDialog(
@@ -338,13 +499,89 @@ fun MetricContent(
             spec.windowS.toDouble(),
             period,
             { choosing = false },
+            refuse = takenBy(all, slot),
         ) { w -> set(spec.copy(windowS = w.toLong())) }
     }
 }
 
+/** Why a period can't be [slot]'s: another metric of its kind shows it. */
+@Composable
+private fun takenBy(
+    all: List<RingSpec>,
+    slot: MetricSlot,
+): (Double) -> String? {
+    val res = LocalResources.current
+    return { w -> shownBy(all, slot.ordinal, w.toLong())?.let { res.getString(it.taken) } }
+}
+
+/** *How it looks*, after what the metric shows: the page its looks are on. The report's numbers have none to set. */
+@Composable
+private fun LooksGroup(
+    slot: MetricSlot,
+    all: List<RingSpec>,
+    c: GraphConfig,
+    actions: GraphActions,
+) {
+    val kind = all[slot.ordinal].kind
+    if (kind != SlotKind.IOB && kind != SlotKind.TIR) return
+    SettingsGroup(title = stringResource(R.string.st_metric_looks)) {
+        if (kind == SlotKind.IOB) {
+            NavigationRow(
+                stringResource(R.string.st_iob_shape),
+                actions.openShape,
+                summary =
+                    stringResource(
+                        R.string.st_iob_shape_summary,
+                        stringResource(
+                            if (c.pump.shape == PumpShapeKind.DROP) R.string.st_pump_shape_drop else R.string.st_pump_shape_cookie,
+                        ),
+                        numberLabeler()(SettingsSpec.RATE_WINDOW, c.pump.windowMin.toDouble()),
+                    ),
+                icon = DsR.drawable.ds_ic_dia_active_insulin,
+            )
+        } else {
+            NavigationRow(
+                stringResource(R.string.st_tir_title),
+                actions.openRings,
+                summary = stringResource(ringRow(slot, all)),
+                icon = DsR.drawable.ds_ic_donut_large,
+            )
+        }
+    }
+}
+
+/** The ring's row on [slot]'s page: which other metrics have the same ring. */
+@StringRes
+internal fun ringRow(
+    slot: MetricSlot,
+    all: List<RingSpec>,
+): Int {
+    val others = MetricSlot.entries.filter { it != slot && all[it.ordinal].kind == SlotKind.TIR }
+    return when (others.singleOrNull()) {
+        MetricSlot.Main -> R.string.st_ring_row_main
+        MetricSlot.Second -> R.string.st_ring_row_second
+        MetricSlot.Third -> R.string.st_ring_row_third
+        null -> if (others.isEmpty()) R.string.st_ring_row else R.string.st_ring_row_all
+    }
+}
+
+/** The ring's page, its first line: whose ring it is. */
+@StringRes
+internal fun ringUsers(all: List<RingSpec>): Int =
+    when (MetricSlot.entries.filter { all[it.ordinal].kind == SlotKind.TIR }) {
+        listOf(MetricSlot.Main, MetricSlot.Second) -> R.string.st_ring_by_main_second
+        listOf(MetricSlot.Main, MetricSlot.Third) -> R.string.st_ring_by_main_third
+        listOf(MetricSlot.Second, MetricSlot.Third) -> R.string.st_ring_by_second_third
+        listOf(MetricSlot.Main) -> R.string.st_ring_by_main
+        listOf(MetricSlot.Second) -> R.string.st_ring_by_second
+        listOf(MetricSlot.Third) -> R.string.st_ring_by_third
+        emptyList<MetricSlot>() -> R.string.st_ring_by_none
+        else -> R.string.st_ring_by_all
+    }
+
 /**
- * Metrics › Last treatment: the live card; its main switch; how long rapid insulin and carbs show (greyed while it's
- * off); what it shows.
+ * Metrics › Last treatment: the preview just after one; its main switch; how long rapid insulin and carbs show (greyed
+ * while it's off; rapid insulin with a pump: its boluses are in active insulin); *See also* Metrics order.
  */
 @Composable
 fun LastTreatmentContent(
@@ -353,47 +590,84 @@ fun LastTreatmentContent(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     readOnly: Boolean = false,
-    preview: @Composable () -> Unit = {},
+    pump: PumpHere = PumpHere(),
+    preview: OwnPreview = OwnPreview(),
 ) {
-    var open by rememberSaveable { mutableStateOf<String?>(null) }
+    var open by rememberSaveable { mutableStateOf<LastLong?>(null) }
     val label = numberLabeler()
+    val inPump = greyedUnless(!pump.sendsIob, stringResource(R.string.st_last_rapid_pump))
     SettingsPage(stringResource(R.string.st_last), onBack, modifier) {
-        PreviewCard(preview)
-        MainSwitchRow(stringResource(R.string.st_last_show), c.lastOn, actions.lastOn, readOnly = readOnly)
+        SettingsPreview(ExampleCard.Card(pump.sendsIob, ExampleCard.Moment.TREATED), c, preview)
+        MainSwitchRow(
+            stringResource(R.string.st_last_show),
+            c.lastOn,
+            actions.lastOn,
+            readOnly = readOnly,
+            note = stringResource(R.string.st_last_note),
+        )
         SettingsGroup(title = stringResource(R.string.st_last_long), greyedAbove = greyedBySwitch(c.lastOn)) {
-            for ((setting, title) in LAST_HOURS) {
+            for (k in LastLong.entries) {
+                val rapid = k == LastLong.Rapid
+                val hours = label(k.spec, k.hours(c))
                 ValueRow(
-                    stringResource(title),
-                    label(setting.second, hours(setting.first, c)),
-                    { open = setting.first.id },
-                    readOnly = readOnly,
+                    stringResource(k.title),
+                    if (rapid) hours else stringResource(R.string.st_last_up_to, hours),
+                    { open = k },
+                    icon = k.icon,
+                    greyed = inPump.takeIf { rapid },
+                    readOnly = readOnly && !(rapid && inPump != null),
+                    description = stringResource(k.sub),
                 )
             }
         }
-        FooterText(stringResource(R.string.st_last_footer))
+        PreviewNote(stringResource(R.string.st_last_footer))
+        SettingsGroup(title = stringResource(R.string.st_see_also)) { OrderRow(c, actions.openOrder) }
     }
-    LAST_HOURS.firstOrNull { it.first.first.id == open }?.let { (setting, title) ->
-        val (s, spec) = setting
-        NumberDialog(stringResource(title), NumberInput(spec), hours(s, c), { v -> label(spec, v) }, { open = null }) { v ->
-            actions.number(s, v)
-        }
+    open?.let { k ->
+        NumberDialog(
+            stringResource(k.title),
+            NumberInput(k.spec),
+            k.hours(c),
+            { v -> label(k.spec, v) },
+            { open = null },
+            message = stringResource(k.message),
+        ) { v -> actions.number(k.setting, v) }
     }
 }
 
 /** How long each kind shows: its setting with its format, and its row. */
-private val LAST_HOURS =
-    listOf(
-        (GraphSettings.LastRapidHours to SettingsSpec.RAPID_HOURS) to R.string.st_last_rapid,
-        (GraphSettings.LastCarbsHours to SettingsSpec.CARBS_HOURS) to R.string.st_last_carbs,
-    )
+private enum class LastLong(
+    val setting: Setting<Double>,
+    val spec: NumberSpec,
+    @param:StringRes val title: Int,
+    @param:StringRes val sub: Int,
+    @param:StringRes val message: Int,
+    @param:DrawableRes val icon: Int,
+) {
+    Rapid(
+        GraphSettings.LastRapidHours,
+        SettingsSpec.RAPID_HOURS,
+        R.string.st_last_rapid,
+        R.string.st_last_rapid_sub,
+        R.string.st_last_rapid_message,
+        DsR.drawable.ds_ic_dia_insulin_rapid,
+    ),
+    Carbs(
+        GraphSettings.LastCarbsHours,
+        SettingsSpec.CARBS_HOURS,
+        R.string.st_last_carbs,
+        R.string.st_last_carbs_sub,
+        R.string.st_last_carbs_message,
+        DsR.drawable.ds_ic_dia_carbs,
+    ),
+    ;
 
-private fun hours(
-    s: Setting<Double>,
-    c: GraphConfig,
-): Double = (if (s == GraphSettings.LastRapidHours) c.lastShown.rapidS else c.lastShown.carbsS) / 3600.0
+    fun hours(c: GraphConfig): Double = (if (this == Rapid) c.lastShown.rapidS else c.lastShown.carbsS) / 3600.0
+}
 
 /**
- * Metrics › Time-in-range rings: how every time-in-range ring looks : the live card; what its number counts (in range or very good, with the values each counts); the rewards;
+ * Time in range ring (from a metric that shows one): how every time in range ring looks: the preview with the line that
+ * says which metrics use it; what its number counts (in range or very good, with the values each counts); the rewards;
  * the colour order (drag; its own Reset); *See also* Readings, where the ranges are set.
  */
 @Composable
@@ -403,10 +677,12 @@ fun TirRingsContent(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     readOnly: Boolean = false,
-    preview: @Composable () -> Unit = {},
+    pump: PumpHere = PumpHere(),
+    preview: OwnPreview = OwnPreview(),
 ) {
     SettingsPage(stringResource(R.string.st_tir_title), onBack, modifier) {
-        PreviewCard(preview)
+        SettingsPreview(ExampleCard.Card(pump.sendsIob), c, preview)
+        PreviewNote(stringResource(ringUsers(c.metrics(pump.sendsIob))))
         SettingsGroup(Modifier.selectableGroup(), title = stringResource(R.string.st_tir_number), greyedAbove = greyedReadOnly(readOnly)) {
             for (r in TirRange.entries) {
                 RadioRow(tirName(r), c.ringRange == r, { actions.ringRange(r) }, summary = tirSpan(r, c))

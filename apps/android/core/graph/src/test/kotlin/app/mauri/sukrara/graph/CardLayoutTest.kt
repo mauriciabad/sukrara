@@ -298,6 +298,8 @@ class CardLayoutTest {
                     )
                 },
             ) { it.appPanelStyle() },
+            // the settings' example (ExampleCard.kt): the app panel's style, the whole card
+            Shape("settings-example", GraphPlace.APP, listOf(CardPart.ALL to 0f), sizes("settings-example")) { it.appPanelStyle() },
             // Layout coverage only, not a registered surface (not in the app; surfaces.json "about"): the shape the Mac
             // shares answers with in expect.json (a wide 3-ring lock-screen card). Drop it only together with the
             // expect.json answers it alone produces.

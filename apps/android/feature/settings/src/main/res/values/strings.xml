@@ -966,17 +966,15 @@
     <string name="st_finish_setup">Finish setup</string>
     <!-- Settings › Metrics (docs/39): what sits beside the value. Once "Rings" -->
     <string name="st_metrics_title">Metrics</string>
-    <string name="st_overview_metrics">Time in range, GMI and last treatment beside the value</string>
-    <string name="st_metrics_keywords">Rings, stats, statistics, GMI, A1c, average, CV, variability, time in range, rewards, laurel, crown, last treatment, slots</string>
+    <string name="st_overview_metrics">Active insulin, time in range, pump status, last treatment</string>
+    <string name="st_metrics_keywords">Rings, stats, statistics, GMI, A1c, average, CV, variability, time in range, rewards, laurel, crown, last treatment, slots, active insulin, IOB</string>
     <string name="st_metric_main">Main metric</string>
     <string name="st_metric_second">Second metric</string>
     <string name="st_metric_third">Third metric</string>
-    <string name="st_metric_shows">Shows</string>
+    <string name="st_metric_shows">What it shows</string>
     <string name="st_metric_period">Period</string>
     <string name="st_metric_dimmed">Dimmed</string>
     <string name="st_metric_dimmed_summary">Lighter than the main metric</string>
-    <string name="st_metric_main_footer">The main metric sits at the right end, at full strength. In the sensor\'s last hours its countdown ring goes around it.</string>
-    <string name="st_metric_other_footer">Shows to the left of the main metric, when there\'s room. A small widget or the notification shows fewer.</string>
     <!-- what a metric shows, and one line on it (a goal from the international consensus, as the gauge's tick) -->
     <string name="st_metric_kind_iob">Active insulin</string>
     <string name="st_metric_kind_iob_summary">Insulin still working, as your pump counts it</string>
@@ -993,33 +991,157 @@
     <string name="st_metric_kind_tir">Time in range</string>
     <string name="st_metric_kind_tir_summary">A ring of the time in each range</string>
     <string name="st_metric_kind_gmi">GMI</string>
-    <string name="st_metric_kind_gmi_summary" formatted="false">Estimated A1c · goal under 7 %</string>
+    <string name="st_metric_kind_gmi_summary" formatted="false">The A1c your average points to · goal: under 7%</string>
     <string name="st_metric_kind_average">Average glucose</string>
-    <string name="st_metric_kind_average_summary">Goal under %1$s</string>
+    <string name="st_metric_kind_average_summary">The mean of your readings · goal: under %1$s</string>
     <string name="st_metric_kind_cv">Variability</string>
-    <string name="st_metric_kind_cv_summary" formatted="false">CV: how much glucose swings · goal 36 % or less</string>
+    <string name="st_metric_kind_cv_summary" formatted="false">How much your glucose swings · goal: 36% or less</string>
     <!-- a metric's row: what it shows and its period, "Time in range · 1 day" -->
     <string name="st_metric_summary">%1$s · %2$s</string>
     <string name="st_last">Last treatment</string>
     <string name="st_last_show">Show the last treatment</string>
-    <string name="st_last_footer">The time since your last rapid insulin or carbs, the amount, and a ring for the time its alerts stay quiet. A small amount of carbs shows for less time; long-acting insulin and notes don\'t show.</string>
-    <string name="st_tir_title">Time-in-range rings</string>
-    <!-- the rings page's row: what the number counts, and whether the rewards are on: "In range (70–179 mg/dL) · rewards" -->
-    <string name="st_tir_summary">%1$s (%2$s)</string>
-    <string name="st_tir_summary_rewards">%1$s (%2$s) · rewards</string>
+    <string name="st_last_footer">Long-acting insulin and notes show on the graph, not here.</string>
+    <string name="st_tir_title">Time in range ring</string>
     <string name="st_tir_number">Number in the ring</string>
     <string name="st_tir_in_range">In range</string>
     <string name="st_tir_tight">Very good</string>
     <!-- a range of values with the unit, "70–179 mg/dL" -->
     <string name="st_tir_span">%1$s–%2$s %3$s</string>
     <string name="st_tir_rewards">Rewards</string>
-    <string name="st_tir_rewards_summary" formatted="false">Laurel from 90 %, flowers from 95 %, crown at 100 %</string>
+    <string name="st_tir_rewards_summary" formatted="false">Laurel from 90%, flowers from 95%, crown at 100%</string>
     <string name="st_tir_order">Colour order</string>
-    <string name="st_tir_order_footer">The ring\'s colours clockwise from 12 o\'clock. Drag a row by its handle or long-press it; TalkBack offers Move up and Move down.</string>
+    <string name="st_tir_order_footer">The ring\'s colours, clockwise from the top. Drag a row to move it.</string>
+    <!-- Settings › Metrics, its three groups -->
+    <string name="st_metrics_yours">Your metrics</string>
+    <string name="st_metrics_temporary">Temporary metrics</string>
+    <string name="st_metrics_all">All metrics</string>
+    <string name="st_pstatus">Pump status</string>
+    <string name="st_pstatus_summary">Insulin suspended or stopped, and modes</string>
+    <string name="st_pstatus_keywords">suspended, stopped, SmartGuard, auto mode, manual, mode, bolus</string>
+    <string name="st_last_summary_pump">For a while after you log carbs</string>
+    <!-- What a pump user hears instead of "Needs an insulin pump" -->
+    <string name="st_pump_not_here">Sukrara has no data from your pump</string>
+    <string name="st_pump_not_sent">Your pump doesn\'t send this</string>
+    <string name="st_pump_page_needs">This page needs one</string>
+    <!-- A settings preview: the made-up day, or the person's own card -->
+    <string name="st_preview_example">Example</string>
+    <string name="st_preview_yours">Your data</string>
+    <string name="st_preview_spoken">Example: %1$s</string>
+    <!-- A metric's page -->
+    <string name="st_metric_only">Only this metric</string>
+    <string name="st_metric_looks">How it looks</string>
+    <string name="st_metric_period_summary">The days it counts, up to now</string>
+    <string name="st_metric_dimmed_main">The main metric is never dimmed</string>
+    <string name="st_metric_dimmed_iob">Active insulin is never dimmed</string>
+    <string name="st_metric_taken_main">Your main metric shows this already</string>
+    <string name="st_metric_taken_second">Your second metric shows this already</string>
+    <string name="st_metric_taken_third">Your third metric shows this already</string>
+    <!-- %1$d = how many metrics fit beside the glucose in the app -->
+    <string name="st_metric_third_room">Your phone fits %1$d. The third shows where there is room, as on a wide widget.</string>
+    <!-- %1$s = Metrics shown's choice ("Only 1") -->
+    <string name="st_metric_not_shown">It doesn\'t show in the app now. Metrics shown: %1$s</string>
+    <string name="st_iob_shape">Active insulin shape</string>
+    <!-- "Drop · insulin rate over 30 min" -->
+    <string name="st_iob_shape_summary">%1$s · insulin rate over %2$s</string>
+    <string name="st_ring_row">Number, rewards and colours</string>
+    <string name="st_ring_row_all">Number, rewards and colours. The same for your three metrics</string>
+    <string name="st_ring_row_main">Number, rewards and colours. Your main metric has the same</string>
+    <string name="st_ring_row_second">Number, rewards and colours. Your second metric has the same</string>
+    <string name="st_ring_row_third">Number, rewards and colours. Your third metric has the same</string>
+    <string name="st_ring_by_all">All your metrics use it: what you change here changes in the three.</string>
+    <string name="st_ring_by_main_second">Your main and second metrics use it: what you change here changes in both.</string>
+    <string name="st_ring_by_main_third">Your main and third metrics use it: what you change here changes in both.</string>
+    <string name="st_ring_by_second_third">Your second and third metrics use it: what you change here changes in both.</string>
+    <string name="st_ring_by_main">Your main metric uses it.</string>
+    <string name="st_ring_by_second">Your second metric uses it.</string>
+    <string name="st_ring_by_third">Your third metric uses it.</string>
+    <string name="st_ring_by_none">None of your metrics shows time in range now.</string>
+    <!-- Metrics › Metrics shown -->
+    <string name="st_shown">Metrics shown</string>
+    <string name="st_shown_0">None</string>
+    <string name="st_shown_0_sub">Only your glucose</string>
+    <string name="st_shown_1">Only 1</string>
+    <string name="st_shown_1_sub">The main one</string>
+    <string name="st_shown_2">Up to 2</string>
+    <string name="st_shown_2_sub">The main and the second</string>
+    <string name="st_shown_3">Up to 3</string>
+    <string name="st_shown_3_sub">All of them</string>
+    <!-- "Up to 3, as many as fit" -->
+    <string name="st_shown_row_fewer">%1$s, as many as fit</string>
+    <string name="st_shown_row_smaller">%1$s, smaller when they don\'t fit</string>
+    <string name="st_shown_fit">When they don\'t fit</string>
+    <string name="st_shown_fewer">Show fewer</string>
+    <string name="st_shown_fewer_sub">Your glucose stays big</string>
+    <string name="st_shown_smaller">Make them smaller</string>
+    <string name="st_shown_smaller_sub">All show, with your glucose smaller too</string>
+    <string name="st_recommended">Recommended</string>
+    <!-- Metrics › Metrics order -->
+    <string name="st_order">Metrics order</string>
+    <string name="st_order_right_after">Main on the right, temporary ones after it</string>
+    <string name="st_order_right_before">Main on the right, temporary ones before it</string>
+    <string name="st_order_left_after">Main on the left, temporary ones after it</string>
+    <string name="st_order_left_before">Main on the left, temporary ones before it</string>
+    <string name="st_order_all">All of them, to see the order.</string>
+    <string name="st_order_fits">All of them, to see the order. Your phone fits %1$d.</string>
+    <string name="st_order_right">On the right</string>
+    <string name="st_order_right_sub">The others to its left</string>
+    <string name="st_order_left">On the left</string>
+    <string name="st_order_left_sub">Beside your glucose, the others to its right</string>
+    <string name="st_order_after">After the main metric</string>
+    <string name="st_order_after_sub">Between the main and the second</string>
+    <string name="st_order_before">Before the main metric</string>
+    <string name="st_order_before_sub">The main one moves aside while it lasts</string>
+    <string name="st_order_footer_pump">Temporary metrics are your pump\'s status and your last treatment. When there\'s no room for all, they take the place of the last metric, never of active insulin.</string>
+    <string name="st_order_footer">The temporary metric is your last treatment. When there\'s no room for all, it takes the place of the last metric.</string>
+    <!-- Metrics › Pump status -->
+    <string name="st_pstatus_intro">Shows beside your glucose while it lasts.</string>
+    <string name="st_pstatus_stopped">Insulin stopped</string>
+    <string name="st_pstatus_stopped_sub">Something failed, such as a blockage</string>
+    <string name="st_pstatus_always">Always shown: it needs you</string>
+    <string name="st_pstatus_paused">Insulin suspended</string>
+    <string name="st_pstatus_paused_sub">You told the pump to stop</string>
+    <!-- %1$s = what the connected pump calls its auto mode (st_auto_…) -->
+    <string name="st_pstatus_limited">Auto mode limited</string>
+    <string name="st_pstatus_limited_sub">%1$s is on but can\'t adjust to your glucose</string>
+    <string name="st_pstatus_manual">Manual mode</string>
+    <string name="st_pstatus_manual_sub">%1$s is off: you set the basal</string>
+    <string name="st_pstatus_less">Mode with less insulin</string>
+    <string name="st_pstatus_less_sub">Such as Exercise, Activity or Temp Target</string>
+    <string name="st_pstatus_less_named">A higher glucose goal for a while, as for exercise</string>
+    <string name="st_pstatus_bolus">Bolus in progress</string>
+    <string name="st_pstatus_bolus_sub">How much has gone in so far</string>
+    <string name="st_pstatus_extended">Extended bolus</string>
+    <string name="st_pstatus_extended_sub">How much is still to go in</string>
+    <string name="st_pstatus_more">Mode with more insulin</string>
+    <string name="st_pstatus_more_sub">Such as Eating Soon on AAPS</string>
+    <string name="st_pstatus_sleep">Sleep mode</string>
+    <string name="st_pstatus_sleep_sub">For the night, as on Tandem pumps</string>
+    <string name="st_pstatus_others">On other pumps</string>
+    <!-- %1$s = the pump: MiniMed 780G -->
+    <string name="st_pstatus_others_named">Your %1$s doesn\'t send these</string>
+    <string name="st_pstatus_others_pump">Your pump doesn\'t send these</string>
+    <string name="st_pstatus_line">The same on the graph</string>
+    <!-- A pump's own words (contracts/pump/words.json, PumpWordsTest): its auto mode as a sentence starts with it, and its mode with less insulin -->
+    <string name="st_auto_mode">Auto mode</string>
+    <string name="st_auto_minimed">SmartGuard</string>
+    <string name="st_auto_omnipod">Automated Mode</string>
+    <string name="st_auto_tandem">Control-IQ</string>
+    <string name="st_more_aaps">Eating Soon</string>
+    <string name="st_less_minimed">Temp Target</string>
+    <string name="st_less_omnipod">Activity</string>
+    <string name="st_less_tandem">Exercise</string>
+    <!-- Metrics › Last treatment -->
+    <string name="st_last_note">How long ago it was and how much. The ring is what\'s left of its automatic mute.</string>
+    <string name="st_last_rapid_sub">About as long as it works</string>
+    <string name="st_last_rapid_pump">Your boluses are already in active insulin</string>
+    <string name="st_last_carbs_sub">A small amount shows for less time</string>
+    <!-- "Up to 3 h" -->
+    <string name="st_last_up_to">Up to %1$s</string>
+    <string name="st_last_rapid_message">From when you log it</string>
+    <string name="st_last_carbs_message">The longest they show. Fewer carbs show for less</string>
     <string name="st_metrics_reset_all">Reset metrics</string>
     <string name="st_metrics_reset_all_title">Reset the metrics?</string>
-    <string name="st_metrics_reset_all_text">The metrics, the last treatment and the time-in-range rings go back to their defaults. Your ranges stay.</string>
-    <string name="st_metrics_footer">A metric shows once there\'s data for a quarter of its period. The app, the notification and the widgets show them; a widget can show fewer in its own settings.</string>
+    <string name="st_metrics_reset_all_text">The metrics, which ones show and in which order, the last treatment and the time in range ring go back to their defaults. Your ranges stay.</string>
     <!-- Settings › Source (docs/44 Person × Source): whose glucose and where it comes from -->
     <string name="st_source_title">Source</string>
     <string name="st_source_summary">Whose glucose and where it comes from</string>

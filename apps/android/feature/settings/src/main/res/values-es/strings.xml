@@ -550,7 +550,7 @@
     <string name="st_graph_sensor">Tiempo restante del sensor</string>
     <string name="st_graph_reset_all">Restablecer la gráfica</string>
     <string name="st_graph_reset_all_title">¿Restablecer la gráfica?</string>
-    <string name="st_graph_reset_all_text">Las líneas, el tiempo mostrado, junto a la gráfica, los tratamientos en la gráfica y el tiempo del sensor vuelven a sus valores por defecto. Tus rangos y métricas se mantienen.</string>
+    <string name="st_graph_reset_all_text">Las líneas, el tiempo mostrado, junto a la gráfica, los tratamientos en la gráfica y el tiempo del sensor vuelven a los valores predeterminados. Tus rangos y métricas se mantienen.</string>
     <string name="st_move_up">Subir</string>
     <string name="st_move_down">Bajar</string>
     <string name="st_move_top">Mover al principio</string>
@@ -966,17 +966,15 @@
     <string name="st_finish_setup">Termina la configuración</string>
     <!-- Ajustes › Métricas (docs/39): lo que va junto al valor. Antes "Anillos" -->
     <string name="st_metrics_title">Métricas</string>
-    <string name="st_overview_metrics">Tiempo en rango, GMI y último tratamiento junto al valor</string>
-    <string name="st_metrics_keywords">Anillos, estadísticas, GMI, A1c, media, CV, variabilidad, tiempo en rango, premios, laurel, corona, último tratamiento, huecos</string>
+    <string name="st_overview_metrics">Insulina activa, tiempo en rango, estado de la bomba, último tratamiento</string>
+    <string name="st_metrics_keywords">Anillos, estadísticas, GMI, A1c, media, CV, variabilidad, tiempo en rango, premios, laurel, corona, último tratamiento, huecos, insulina activa, IOB</string>
     <string name="st_metric_main">Métrica principal</string>
     <string name="st_metric_second">Segunda métrica</string>
     <string name="st_metric_third">Tercera métrica</string>
-    <string name="st_metric_shows">Muestra</string>
+    <string name="st_metric_shows">Qué muestra</string>
     <string name="st_metric_period">Periodo</string>
     <string name="st_metric_dimmed">Atenuada</string>
     <string name="st_metric_dimmed_summary">Más clara que la métrica principal</string>
-    <string name="st_metric_main_footer">La métrica principal va en el extremo derecho, con toda su intensidad. En las últimas horas del sensor, su anillo de cuenta atrás la rodea.</string>
-    <string name="st_metric_other_footer">Va a la izquierda de la métrica principal, si cabe. Un widget pequeño o la notificación muestran menos.</string>
     <!-- lo que muestra una métrica, y una línea sobre ella (un objetivo del consenso internacional, como la marca del indicador) -->
     <string name="st_metric_kind_iob">Insulina activa</string>
     <string name="st_metric_kind_iob_summary">La insulina que aún hace efecto, según tu bomba</string>
@@ -993,33 +991,157 @@
     <string name="st_metric_kind_tir">Tiempo en rango</string>
     <string name="st_metric_kind_tir_summary">Un anillo con el tiempo en cada rango</string>
     <string name="st_metric_kind_gmi">GMI</string>
-    <string name="st_metric_kind_gmi_summary" formatted="false">A1c estimada · objetivo por debajo del 7 %</string>
+    <string name="st_metric_kind_gmi_summary" formatted="false">La A1c que indica tu media · objetivo: menos del 7 %</string>
     <string name="st_metric_kind_average">Glucosa media</string>
-    <string name="st_metric_kind_average_summary">Objetivo por debajo de %1$s</string>
+    <string name="st_metric_kind_average_summary">La media de tus lecturas · objetivo: menos de %1$s</string>
     <string name="st_metric_kind_cv">Variabilidad</string>
-    <string name="st_metric_kind_cv_summary" formatted="false">CV: cuánto oscila la glucosa · objetivo 36 % o menos</string>
+    <string name="st_metric_kind_cv_summary" formatted="false">Cuánto oscila tu glucosa · objetivo: 36 % o menos</string>
     <!-- la fila de una métrica: lo que muestra y su periodo, "Tiempo en rango · 1 día" -->
     <string name="st_metric_summary">%1$s · %2$s</string>
     <string name="st_last">Último tratamiento</string>
     <string name="st_last_show">Mostrar el último tratamiento</string>
-    <string name="st_last_footer">El tiempo desde tu última insulina rápida o hidratos, la cantidad y un anillo con el tiempo que sus alertas siguen en silencio. Si los hidratos son pocos, se ven menos tiempo; la insulina lenta y las notas no se muestran.</string>
-    <string name="st_tir_title">Anillos de tiempo en rango</string>
-    <!-- la fila de la página de los anillos: lo que cuenta el número y si los premios están activados: "En rango (70–179 mg/dL) · premios" -->
-    <string name="st_tir_summary">%1$s (%2$s)</string>
-    <string name="st_tir_summary_rewards">%1$s (%2$s) · premios</string>
+    <string name="st_last_footer">La insulina lenta y las notas se ven en la gráfica, no aquí.</string>
+    <string name="st_tir_title">Anillo de tiempo en rango</string>
     <string name="st_tir_number">Número del anillo</string>
     <string name="st_tir_in_range">En rango</string>
     <string name="st_tir_tight">Muy bien</string>
     <!-- un intervalo de valores con la unidad, "70–179 mg/dL" -->
     <string name="st_tir_span">%1$s–%2$s %3$s</string>
     <string name="st_tir_rewards">Premios</string>
-    <string name="st_tir_rewards_summary" formatted="false">Laurel desde el 90 %, flores desde el 95 %, corona al 100 %</string>
+    <string name="st_tir_rewards_summary" formatted="false">Laurel desde el 90 %, flores desde el 95 %, corona al 100 %</string>
     <string name="st_tir_order">Orden de colores</string>
-    <string name="st_tir_order_footer">Los colores del anillo en el sentido del reloj desde las 12. Arrastra una fila por su asa o mantenla pulsada; TalkBack ofrece Subir y Bajar.</string>
+    <string name="st_tir_order_footer">Los colores del anillo, en el sentido del reloj desde arriba. Arrastra una fila para moverla.</string>
+    <!-- Ajustes › Métricas, sus tres grupos -->
+    <string name="st_metrics_yours">Tus métricas</string>
+    <string name="st_metrics_temporary">Métricas temporales</string>
+    <string name="st_metrics_all">Todas las métricas</string>
+    <string name="st_pstatus">Estado de la bomba</string>
+    <string name="st_pstatus_summary">Insulina suspendida o detenida, y modos</string>
+    <string name="st_pstatus_keywords">suspendida, detenida, SmartGuard, modo automático, manual, modo, bolo</string>
+    <string name="st_last_summary_pump">Un rato después de registrar hidratos</string>
+    <!-- Lo que lee quien usa bomba en vez de "Necesita una bomba de insulina" -->
+    <string name="st_pump_not_here">Sukrara no tiene datos de tu bomba</string>
+    <string name="st_pump_not_sent">Tu bomba no lo envía</string>
+    <string name="st_pump_page_needs">Esta página necesita una</string>
+    <!-- Una vista previa de ajustes: el día inventado, o la tarjeta de la persona -->
+    <string name="st_preview_example">Ejemplo</string>
+    <string name="st_preview_yours">Tus datos</string>
+    <string name="st_preview_spoken">Ejemplo: %1$s</string>
+    <!-- La página de una métrica -->
+    <string name="st_metric_only">Solo esta métrica</string>
+    <string name="st_metric_looks">Su aspecto</string>
+    <string name="st_metric_period_summary">Los días que cuenta, hasta ahora</string>
+    <string name="st_metric_dimmed_main">La principal nunca se atenúa</string>
+    <string name="st_metric_dimmed_iob">La insulina activa nunca se atenúa</string>
+    <string name="st_metric_taken_main">Tu métrica principal ya muestra esto</string>
+    <string name="st_metric_taken_second">Tu segunda métrica ya muestra esto</string>
+    <string name="st_metric_taken_third">Tu tercera métrica ya muestra esto</string>
+    <!-- %1$d = cuántas métricas caben junto a la glucosa en la app -->
+    <string name="st_metric_third_room">En tu móvil caben %1$d. La tercera se ve donde haya sitio, como en un widget ancho.</string>
+    <!-- %1$s = la opción de Métricas visibles ("Solo 1") -->
+    <string name="st_metric_not_shown">Ahora no se ve en la app. Métricas visibles: %1$s</string>
+    <string name="st_iob_shape">Forma de la insulina activa</string>
+    <!-- "Gota · tasa de insulina en 30 min" -->
+    <string name="st_iob_shape_summary">%1$s · tasa de insulina en %2$s</string>
+    <string name="st_ring_row">Número, premios y colores</string>
+    <string name="st_ring_row_all">Número, premios y colores. Lo mismo en tus tres métricas</string>
+    <string name="st_ring_row_main">Número, premios y colores. Tu métrica principal usa lo mismo</string>
+    <string name="st_ring_row_second">Número, premios y colores. Tu segunda métrica usa lo mismo</string>
+    <string name="st_ring_row_third">Número, premios y colores. Tu tercera métrica usa lo mismo</string>
+    <string name="st_ring_by_all">Lo usan tus tres métricas: lo que cambies aquí cambia en todas.</string>
+    <string name="st_ring_by_main_second">Lo usan tu métrica principal y la segunda: lo que cambies aquí cambia en las dos.</string>
+    <string name="st_ring_by_main_third">Lo usan tu métrica principal y la tercera: lo que cambies aquí cambia en las dos.</string>
+    <string name="st_ring_by_second_third">Lo usan tu segunda y tu tercera métrica: lo que cambies aquí cambia en las dos.</string>
+    <string name="st_ring_by_main">Lo usa tu métrica principal.</string>
+    <string name="st_ring_by_second">Lo usa tu segunda métrica.</string>
+    <string name="st_ring_by_third">Lo usa tu tercera métrica.</string>
+    <string name="st_ring_by_none">Ninguna de tus métricas muestra ahora el tiempo en rango.</string>
+    <!-- Métricas › Métricas visibles -->
+    <string name="st_shown">Métricas visibles</string>
+    <string name="st_shown_0">Ninguna</string>
+    <string name="st_shown_0_sub">Solo tu glucosa</string>
+    <string name="st_shown_1">Solo 1</string>
+    <string name="st_shown_1_sub">La principal</string>
+    <string name="st_shown_2">Hasta 2</string>
+    <string name="st_shown_2_sub">La principal y la segunda</string>
+    <string name="st_shown_3">Hasta 3</string>
+    <string name="st_shown_3_sub">Todas</string>
+    <!-- "Hasta 3, las que quepan" -->
+    <string name="st_shown_row_fewer">%1$s, las que quepan</string>
+    <string name="st_shown_row_smaller">%1$s, más pequeñas si no caben</string>
+    <string name="st_shown_fit">Cuando no caben</string>
+    <string name="st_shown_fewer">Mostrar menos</string>
+    <string name="st_shown_fewer_sub">Tu glucosa sigue grande</string>
+    <string name="st_shown_smaller">Hacerlas más pequeñas</string>
+    <string name="st_shown_smaller_sub">Se ven todas, con tu glucosa más pequeña</string>
+    <string name="st_recommended">Recomendado</string>
+    <!-- Métricas › Orden de las métricas -->
+    <string name="st_order">Orden de las métricas</string>
+    <string name="st_order_right_after">Principal a la derecha, temporales después</string>
+    <string name="st_order_right_before">Principal a la derecha, temporales antes</string>
+    <string name="st_order_left_after">Principal a la izquierda, temporales después</string>
+    <string name="st_order_left_before">Principal a la izquierda, temporales antes</string>
+    <string name="st_order_all">Todas, para ver el orden.</string>
+    <string name="st_order_fits">Todas, para ver el orden. En tu móvil caben %1$d.</string>
+    <string name="st_order_right">A la derecha</string>
+    <string name="st_order_right_sub">Las demás, a su izquierda</string>
+    <string name="st_order_left">A la izquierda</string>
+    <string name="st_order_left_sub">Junto a tu glucosa; las demás, a su derecha</string>
+    <string name="st_order_after">Después de la principal</string>
+    <string name="st_order_after_sub">Entre la principal y la segunda</string>
+    <string name="st_order_before">Antes de la principal</string>
+    <string name="st_order_before_sub">La principal se aparta mientras dura</string>
+    <string name="st_order_footer_pump">Las métricas temporales son el estado de tu bomba y tu último tratamiento. Si no caben todas, ocupan el sitio de la última métrica, nunca el de la insulina activa.</string>
+    <string name="st_order_footer">La métrica temporal es tu último tratamiento. Si no caben todas, ocupa el sitio de la última métrica.</string>
+    <!-- Métricas › Estado de la bomba -->
+    <string name="st_pstatus_intro">Se ve junto a tu glucosa mientras dura.</string>
+    <string name="st_pstatus_stopped">Insulina detenida</string>
+    <string name="st_pstatus_stopped_sub">Algo ha fallado, como un bloqueo</string>
+    <string name="st_pstatus_always">Siempre se ve: te necesita</string>
+    <string name="st_pstatus_paused">Insulina suspendida</string>
+    <string name="st_pstatus_paused_sub">Le dijiste a la bomba que parara</string>
+    <!-- %1$s = cómo llama la bomba conectada a su modo automático (st_auto_…) -->
+    <string name="st_pstatus_limited">Modo automático limitado</string>
+    <string name="st_pstatus_limited_sub">%1$s está activado, pero no puede ajustarse a tu glucosa</string>
+    <string name="st_pstatus_manual">Modo manual</string>
+    <string name="st_pstatus_manual_sub">%1$s está desactivado: la basal la pones tú</string>
+    <string name="st_pstatus_less">Modo con menos insulina</string>
+    <string name="st_pstatus_less_sub">Como Ejercicio, Actividad u Objetivo temporal</string>
+    <string name="st_pstatus_less_named">Un objetivo de glucosa más alto un rato, como en el deporte</string>
+    <string name="st_pstatus_bolus">Bolo en curso</string>
+    <string name="st_pstatus_bolus_sub">Cuánto ha entrado ya</string>
+    <string name="st_pstatus_extended">Bolo extendido</string>
+    <string name="st_pstatus_extended_sub">Cuánto queda por entrar</string>
+    <string name="st_pstatus_more">Modo con más insulina</string>
+    <string name="st_pstatus_more_sub">Como Comiendo Pronto en AAPS</string>
+    <string name="st_pstatus_sleep">Modo de sueño</string>
+    <string name="st_pstatus_sleep_sub">Para la noche, como en las bombas Tandem</string>
+    <string name="st_pstatus_others">En otras bombas</string>
+    <!-- %1$s = la bomba: MiniMed 780G -->
+    <string name="st_pstatus_others_named">Tu %1$s no envía estos</string>
+    <string name="st_pstatus_others_pump">Tu bomba no envía estos</string>
+    <string name="st_pstatus_line">Lo mismo en la gráfica</string>
+    <!-- Las palabras de cada bomba (contracts/pump/words.json, PumpWordsTest): su modo automático al empezar una frase, y su modo con menos insulina -->
+    <string name="st_auto_mode">El modo automático</string>
+    <string name="st_auto_minimed">SmartGuard</string>
+    <string name="st_auto_omnipod">El Modo Automatizado</string>
+    <string name="st_auto_tandem">Control-IQ</string>
+    <string name="st_more_aaps">Comiendo Pronto</string>
+    <string name="st_less_minimed">Objetivo temporal</string>
+    <string name="st_less_omnipod">Actividad</string>
+    <string name="st_less_tandem">Ejercicio</string>
+    <!-- Métricas › Último tratamiento -->
+    <string name="st_last_note">Cuánto hace y la cantidad. El anillo es lo que queda de su silencio automático.</string>
+    <string name="st_last_rapid_sub">Más o menos lo que dura su efecto</string>
+    <string name="st_last_rapid_pump">Tus bolos ya están en la insulina activa</string>
+    <string name="st_last_carbs_sub">Si son pocos, se ven menos tiempo</string>
+    <!-- "Hasta 3 h" -->
+    <string name="st_last_up_to">Hasta %1$s</string>
+    <string name="st_last_rapid_message">Desde que la registras</string>
+    <string name="st_last_carbs_message">Lo máximo que se ven. Si son pocos, menos tiempo</string>
     <string name="st_metrics_reset_all">Restablecer las métricas</string>
     <string name="st_metrics_reset_all_title">¿Restablecer las métricas?</string>
-    <string name="st_metrics_reset_all_text">Las métricas, el último tratamiento y los anillos de tiempo en rango vuelven a sus valores por defecto. Tus rangos se mantienen.</string>
-    <string name="st_metrics_footer">Una métrica se muestra cuando hay datos de una cuarta parte de su periodo. La app, la notificación y los widgets las muestran; un widget puede mostrar menos en sus propios ajustes.</string>
+    <string name="st_metrics_reset_all_text">Las métricas, cuáles se ven y en qué orden, el último tratamiento y el anillo de tiempo en rango vuelven a los valores predeterminados. Tus rangos se quedan.</string>
     <string name="st_source_title">Origen</string>
     <string name="st_source_summary">De quién es la glucosa y de dónde viene</string>
     <string name="st_source_whose">De quién es la glucosa</string>

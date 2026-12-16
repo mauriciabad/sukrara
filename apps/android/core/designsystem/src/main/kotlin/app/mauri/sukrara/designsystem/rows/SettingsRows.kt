@@ -83,6 +83,8 @@ import com.android.settingslib.spa.widget.button.CategoryButton
 import com.android.settingslib.spa.widget.preference.CheckboxPreference
 import com.android.settingslib.spa.widget.preference.CheckboxPreferenceModel
 import com.android.settingslib.spa.widget.preference.ListPreferenceOption
+import com.android.settingslib.spa.widget.preference.LocalPreferenceBelow
+import com.android.settingslib.spa.widget.preference.LocalPreferenceTitleMark
 import com.android.settingslib.spa.widget.preference.MainSwitchPreference
 import com.android.settingslib.spa.widget.preference.Preference
 import com.android.settingslib.spa.widget.preference.PreferenceModel
@@ -373,7 +375,8 @@ fun SwitchRow(
  * the line opens [onClick]'s page, the switch turns the thing on or off. TalkBack reads two nodes: the row and a
  * switch named [title]. [greyed]: the row and its switch, and the row still opens its page (people see what is there).
  * [switchGreyed]: only the switch; the row doesn't write that reason, so its [summary] or the page has to. [warning]: the thing is on but
- * something outside the app stops it (icon and summary in the error colour; the row opens the fix).
+ * something outside the app stops it (icon and summary in the error colour; the row opens the fix). [leading] replaces
+ * [icon] as in [SwitchRow].
  */
 @Composable
 fun SplitSwitchRow(
@@ -387,6 +390,7 @@ fun SplitSwitchRow(
     greyed: Greyed? = null,
     switchGreyed: Greyed? = null,
     warning: Boolean = false,
+    leading: (@Composable () -> Unit)? = null,
 ) {
     val haptics = rememberHaptics()
     val shown = if (warning) warningText(summary) else summary
@@ -395,7 +399,7 @@ fun SplitSwitchRow(
     // the row opens its page either way; the switch beside it says why
     RowBox(title, modifier, grey, opens = true) {
         TwoTargetSwitchPreference(
-            switchModel(title, shown, iconOf(icon, null, warning), checked, grey.usable) {
+            switchModel(title, shown, iconOf(icon, leading, warning), checked, grey.usable) {
                 haptics.toggle(it)
                 onCheckedChange(it)
             },
@@ -473,7 +477,8 @@ fun ActionRow(
 
 /**
  * A value that opens a choice or number dialog: the current [value] below the title (SPA ListPreference's summary).
- * [readOnly]: shown at full contrast but not opened (a follower's mirrored setting).
+ * [readOnly]: shown at full contrast but not opened (a follower's mirrored setting). [description]: what the thing is,
+ * under its value, which is then in the text's colour.
  */
 @Composable
 fun ValueRow(
@@ -484,15 +489,32 @@ fun ValueRow(
     @DrawableRes icon: Int? = null,
     greyed: Greyed? = null,
     readOnly: Boolean = false,
+    description: String? = null,
 ) {
     val grey = if (readOnly) theirs() else rowGrey(greyed)
+    val shown = if (description == null) value else valueOver(value, description)
     RowBox(title, modifier, grey) {
         if (readOnly) {
             // full contrast, no click; TalkBack: "disabled" (as RestrictedSwitchPreference marks what can't change here)
-            Preference(model(title, value, iconOf(icon, null), true, null), rowModifier = Modifier.semantics { disabled() })
+            Preference(model(title, shown, iconOf(icon, null), true, null), rowModifier = Modifier.semantics { disabled() })
         } else {
-            Preference(model(title, value, iconOf(icon, null), grey.usable, onClick))
+            Preference(model(title, shown, iconOf(icon, null), grey.usable, onClick))
         }
+    }
+}
+
+/** [value] in the text's colour over [description]; no value (*Period* of active insulin), the description alone. */
+@Composable
+private fun valueOver(
+    value: String,
+    description: String,
+): CharSequence {
+    if (value.isEmpty()) return description
+    val ink = MaterialTheme.colorScheme.onSurface
+    return buildAnnotatedString {
+        withStyle(SpanStyle(color = ink)) { append(value) }
+        append("\n")
+        append(description)
     }
 }
 
@@ -577,7 +599,9 @@ fun DangerRow(
  * One option of a choice that stays on the page (two or three options that shouldn't hide behind a dialog): SPA
  * RadioPreferences' row (Radio2); the whole row selects (TalkBack: "radio button, selected"). Put the options of one
  * choice in one [SettingsGroup] with `Modifier.selectableGroup()`. [icon] / [leading] after the radio button, as SPA
- * draws an option's icon. [tag]: what the option needs, as a label at the row's end ([RowTag], e.g. *Root*).
+ * draws an option's icon. [tag]: what the option needs, as a label at the row's end ([RowTag], e.g. *Root*). [mark]: a
+ * label that judges it (*Recommended*), right after the title, so it never takes the room of [below]: what the option
+ * looks like, under its texts (decorative: the texts say it).
  */
 @Composable
 fun RadioRow(
@@ -590,21 +614,29 @@ fun RadioRow(
     @DrawableRes icon: Int? = null,
     leading: (@Composable () -> Unit)? = null,
     tag: String? = null,
+    mark: String? = null,
+    below: (@Composable () -> Unit)? = null,
 ) {
     val haptics = rememberHaptics()
     val grey = rowGrey(greyed)
     // SPA greys an option's texts, not its icon
-    val mark = iconOf(icon, leading)
-    val i: (@Composable () -> Unit)? = if (mark == null || grey.usable) mark else ({ Box(Modifier.alphaForEnabled(false)) { mark() } })
+    val picture = iconOf(icon, leading)
+    val i: (@Composable () -> Unit)? =
+        if (picture == null || grey.usable) picture else ({ Box(Modifier.alphaForEnabled(false)) { picture() } })
     RowBox(title, modifier, grey) {
-        Radio2(
-            ListPreferenceOption(id = 1, text = title, summary = summary.orEmpty(), icon = i),
-            if (selected) 1 else 0,
-            grey.usable,
-            trailing = tag?.let { { RowTag(it) } },
+        CompositionLocalProvider(
+            LocalPreferenceTitleMark provides mark?.let { { RowTag(it) } },
+            LocalPreferenceBelow provides below,
         ) {
-            if (!selected) haptics.tick()
-            onSelect()
+            Radio2(
+                ListPreferenceOption(id = 1, text = title, summary = summary.orEmpty(), icon = i),
+                if (selected) 1 else 0,
+                grey.usable,
+                trailing = tag?.let { { RowTag(it) } },
+            ) {
+                if (!selected) haptics.tick()
+                onSelect()
+            }
         }
     }
 }

@@ -1,0 +1,13 @@
+{
+  "about": "Whose word it is (#315): what each pump calls its auto mode and its mode with less insulin, by model id (or its family's: a model starting with it), and which statuses a source can send beside the glucose (options pumpMetric), by source id. A text names only the connected pump's words; another pump, or none, reads 'Auto mode'. A source that isn't here can send any status its capabilities allow (PumpCaps.liveBolus for bolus and extended). Android: PumpWords (:feature:settings), PumpWordsTest; the Mac's pages take them with #315 step 7.",
+  "default": {"auto": {"en": "Auto mode", "es": "Modo automático"}},
+  "models": [
+    {"id": "minimed_780g", "auto": {"en": "SmartGuard", "es": "SmartGuard"}, "less": {"en": "Temp Target", "es": "Objetivo temporal"}},
+    {"id": "omnipod_5", "auto": {"en": "Automated Mode", "es": "Modo Automatizado"}, "less": {"en": "Activity", "es": "Actividad"}},
+    {"id": "tandem", "auto": {"en": "Control-IQ", "es": "Control-IQ"}, "less": {"en": "Exercise", "es": "Ejercicio"}}
+  ],
+  "sources": [
+    {"id": "minimed", "sends": ["paused", "limited", "manual", "less"]},
+    {"id": "omnipod5", "sends": ["limited", "manual", "less"]}
+  ]
+}

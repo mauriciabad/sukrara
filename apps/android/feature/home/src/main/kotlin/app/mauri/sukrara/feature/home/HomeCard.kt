@@ -25,6 +25,7 @@ import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -93,6 +94,7 @@ import app.mauri.sukrara.graph.CardPart
 import app.mauri.sukrara.graph.CardSurface
 import app.mauri.sukrara.graph.CardWords
 import app.mauri.sukrara.graph.ChartView
+import app.mauri.sukrara.graph.ExampleCard
 import app.mauri.sukrara.graph.GlucoseCard
 import app.mauri.sukrara.graph.GlucoseLook
 import app.mauri.sukrara.graph.GraphConfig
@@ -447,6 +449,45 @@ fun PanelCard(
             val open = stringResource(R.string.home_pump_open)
             laid.shape?.let { PumpTap(it, open, "pump-shape", onPump) }
             laid.badges?.let { PumpTap(it, open, "pump-badges", onPump) }
+        }
+    }
+}
+
+/** The panel's header alone, every metric of the person's at once, in the proportions of the example beside it. */
+@Composable
+internal fun AllMetrics(
+    glucose: GlucoseState,
+    history: List<Reading>,
+    treatments: List<Treatment>,
+    now: Instant,
+    config: GraphConfig,
+    pump: PumpCard?,
+    modifier: Modifier = Modifier,
+) {
+    val words = CardWords.of(LocalContext.current.resources)
+    val model =
+        remember(glucose, history, treatments, now, words, pump) {
+            panelModel(glucose, history.map { it.toPoint() }, treatments, now, words, pump = pump)
+        }
+    val style = remember(config) { ExampleCard.roomForAll(config.copy(appMetrics = 3, ringMarks = false).appPanelStyle()) }
+    val spoken = remember(model, style) { A11y.card(model, style, CardSurface.APP_PANEL) }
+    val palette = GraphPalette.of(MaterialTheme.colorScheme.background.luminance() < 0.5f)
+    val (w, h) = ExampleCard.size(ExampleCard.Header(pump = pump != null))
+    Canvas(
+        modifier.fillMaxWidth().aspectRatio(w / h).clearAndSetSemantics { contentDescription = spoken },
+    ) {
+        drawIntoCanvas {
+            GlucoseCard.draw(
+                it.nativeCanvas,
+                size.width,
+                size.height,
+                model,
+                style,
+                palette,
+                size.width / w,
+                CardSurface.APP_PANEL,
+                CardPart.HEADER,
+            )
         }
     }
 }

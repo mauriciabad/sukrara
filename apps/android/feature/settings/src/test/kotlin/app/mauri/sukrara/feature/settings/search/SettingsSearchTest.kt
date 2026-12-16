@@ -180,7 +180,7 @@ class SettingsSearchTest {
         // a moved row keeps its words: the metrics' rows are found in Metrics, the settings file on Import and export
         assertTrue(SettingsSearch.match("gmi", index()).any { it.section == Section.Metrics })
         assertEquals(
-            "Metrics › Time-in-range rings › Number in the ring",
+            "Metrics › Second metric › Time in range ring › Number in the ring",
             SettingsSearch.match("very good", index()).first { it.section == Section.Metrics }.where,
         )
         assertEquals("Import and export › Settings file", SettingsSearch.match("reset all settings", index()).first().where)

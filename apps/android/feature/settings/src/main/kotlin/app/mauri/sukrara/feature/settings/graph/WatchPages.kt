@@ -10,6 +10,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import app.mauri.sukrara.core.model.pump.PumpSourceInfo
 import app.mauri.sukrara.designsystem.dialog.Choice
 import app.mauri.sukrara.designsystem.dialog.NumberDialog
 import app.mauri.sukrara.designsystem.dialog.NumberInput
@@ -275,8 +276,9 @@ fun WatchValueContent(
     set: (WatchDisplay) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
-    sendsIob: Boolean = false,
+    pump: PumpSourceInfo? = null,
 ) {
+    val sendsIob = pump?.caps?.sendsIob == true
     val following = own.at(page) == null
     val c = own.applyTo(app).copy(slots = app.metrics(sendsIob).mapIndexed { i, s -> own.slots[i] ?: s })
     val followRow: @Composable () -> Unit = {
@@ -312,8 +314,8 @@ fun WatchValueContent(
                     onBack,
                     modifier,
                     readOnly = following,
-                    insulinNeeds = stringResource(R.string.st_watch_insulin),
-                    preview = followRow,
+                    pump = PumpHere(source = pump),
+                    watch = followRow,
                 )
             }
 
