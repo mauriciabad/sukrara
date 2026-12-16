@@ -12,6 +12,7 @@ import app.mauri.sukrara.core.model.pump.IobPoint
 import app.mauri.sukrara.core.model.pump.ModeKind
 import app.mauri.sukrara.core.model.pump.PumpBolus
 import app.mauri.sukrara.core.model.pump.PumpBolusDetail
+import app.mauri.sukrara.core.model.pump.PumpFeed
 import app.mauri.sukrara.core.model.pump.PumpMode
 import app.mauri.sukrara.core.model.pump.PumpRate
 import app.mauri.sukrara.core.model.pump.PumpState
@@ -180,15 +181,18 @@ object PumpFloor {
         now: Long,
     ): Pair<List<FloorSegment>, List<StateSpan>> {
         val none = emptyList<FloorSegment>() to emptyList<StateSpan>()
-        val first =
+        val oldest =
             listOfNotNull(
                 iob.minOfOrNull { it.t },
                 slots.minOfOrNull { it.start },
                 intervals.minOfOrNull { it.start },
                 modes.minOfOrNull { it.start },
             ).minOrNull() ?: return none
-        if (first >= now) return none
-        val last = min(now, status.t)
+        if (oldest >= now) return none
+        // at most what the hub keeps: a state that began long ago and never ended (a source's wrong clock, an end that
+        // never came) would otherwise cost a piece per 5 minutes since then, at every start, until the memory ran out (#315)
+        val first = max(oldest, now - PumpFeed.KEEP_S)
+        val last = max(first, min(now, status.t))
         val auto = status.automation
         val cuts = sortedSetOf(first, now, last)
         var s = PumpRate.slotOf(first) + PumpRate.SLOT_S

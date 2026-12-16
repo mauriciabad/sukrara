@@ -2023,6 +2023,8 @@ also draw it from the synthetic pump (docs/DEVELOPMENT.md "The synthetic pump").
   where the plot would drop under 56 dp (the 332×138 combined widget, the notification's chart; decided from the size
   alone, floor.json `surfaces`): the shape keeps the number. Automatic doses are never marks. TalkBack / VoiceOver add
   "Active insulin 6.2 units, pump holding insulin back" (and "extended bolus going in") after the chart's summary.
+  It goes back at most the hub's 15 days, whatever a stored row says: a suspend stamped years ago (a pump or a cloud with
+  a wrong clock) is left out of CareLink's answer and can never cost a piece per 5 minutes since then (#315, `PumpFuzzTest`).
 - **The chart's mode bands** (G4, `PumpBands` on both apps; contracts/graph/pump/bands.json): a pump state's time
   tints the chart's background, the range areas and the hour grid, from the plot's top to the area's floor; never
   the readings, the marks, the area or the floor line. Less insulin turns the range areas violet (a hue blend), with a

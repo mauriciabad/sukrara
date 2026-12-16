@@ -150,8 +150,11 @@ public enum PumpFloor {
         let firsts = [
             iob.map(\.t).min(), slots.map(\.start).min(), intervals.map(\.start).min(), modes.map(\.start).min(),
         ]
-        guard let first = firsts.compactMap({ $0 }).min(), first < now else { return ([], []) }
-        let last = Swift.min(now, status.t)
+        guard let oldest = firsts.compactMap({ $0 }).min(), oldest < now else { return ([], []) }
+        // at most what the hub keeps: a state that began long ago and never ended (a source's wrong clock, an end that
+        // never came) would otherwise cost a piece per 5 minutes since then, at every start (#315)
+        let first = Swift.max(oldest, now - PumpFeed.keepS)
+        let last = Swift.max(first, Swift.min(now, status.t))
         let auto = status.automation
         var cuts: Set<Int64> = [first, now, last]
         var s = PumpRate.slotOf(first) + PumpRate.slotS

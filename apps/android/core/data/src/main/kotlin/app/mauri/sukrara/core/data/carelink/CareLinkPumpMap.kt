@@ -64,6 +64,9 @@ object CareLinkPumpMap {
     /** The pump battery rising this much at once: a new AA. */
     const val BATTERY_NEW_PCT = 20.0
 
+    /** A suspend marker stamped further before the status isn't this answer's (it lists 24 h): its clock is wrong (#315). */
+    const val SUSPEND_OLDEST_S = 2 * 86_400L
+
     private val LOW = setOf("SUSPENDED_BEFORE_LOW", "SUSPENDED_ON_LOW")
     private val PAUSE = setOf("DELIVERY_SUSPEND", "LOAD_RESERVOIR")
     private val ORDER = listOf(ModeKind.Stopped, ModeKind.Pause, ModeKind.Limited, ModeKind.Manual, ModeKind.Less)
@@ -160,6 +163,7 @@ object CareLinkPumpMap {
         val intervals = ArrayList<DeliveryInterval>()
         var run: Long? = null
         for ((st, on) in d.suspends) {
+            if (st < t - SUSPEND_OLDEST_S) continue
             if (on && run == null) {
                 run = st
             } else if (!on && run != null) {

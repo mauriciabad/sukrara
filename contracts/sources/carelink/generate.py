@@ -1234,6 +1234,7 @@ SHIELD = {"AUTO_BASAL": ["automatic", "SmartGuard"], "SAFE_BASAL": ["limited", "
 LOW_BANNERS = ("SUSPENDED_BEFORE_LOW", "SUSPENDED_ON_LOW")
 PAUSE_BANNERS = ("DELIVERY_SUSPEND", "LOAD_RESERVOIR")
 TEMP_TARGET_MGDL = 150  # the 780G's Temp Target (docs/53 §1.2)
+SUSPEND_OLDEST_S = 2 * 86400  # a suspend marker stamped further before the status isn't this answer's (it lists 24 h)
 BATTERY_NEW_PCT = 20  # the pump battery rising this much at once: a new AA (a battery part starts)
 
 
@@ -1307,6 +1308,8 @@ def pump_update(g, mem):
     intervals = []
     run = None
     for st, on in g["suspends"]:
+        if st < t - SUSPEND_OLDEST_S:
+            continue
         if on and run is None:
             run = st
         elif not on and run is not None:
@@ -1402,6 +1405,9 @@ PU("suspended before a low: the pump holding, its suspend and resume from the ma
        mk("LOW_GLUCOSE_SUSPENDED", GRID - 300, deliverySuspended=False)] + auto_basal(1),
        extra={"pumpBannerState": [{"type": "SUSPENDED_BEFORE_LOW", "timeRemaining": 0}], "pumpSuspended": True})],
    check=lambda us: us[0]["status"]["delivery"][:2] == ["suspended", "low"] and len(us[0]["intervals"]) == 1)
+PU("a suspend marker on a wrong clock (the year 2000): left out, never a suspend that began long ago and never ended",
+   [payload(markers=[mk("LOW_GLUCOSE_SUSPENDED", 946684800, deliverySuspended=True)] + auto_basal(12))],
+   check=lambda us: us[0]["intervals"] == [])
 PU("a manual suspend (DELIVERY_SUSPEND): paused by her until she resumes",
    [payload(markers=auto_basal(10, end=GRID - 600), extra={"pumpBannerState": [{"type": "DELIVERY_SUSPEND"}],
                                                           "pumpSuspended": True})],
@@ -1439,7 +1445,8 @@ dump("pump.json", {
         "end from timeRemaining), a suspend by her = pause, NO_DELIVERY = stopped (by the pump); id 'minimed-<kind>-<start>'.",
         "alarms [kind, t, cleared]: BG_REQUIRED = bg_required, NO_DELIVERY = delivery_stopped, cleared when no longer said.",
         "parts: the pump battery rising 20 points at once = a new battery. intervals [kind, start, end, why] from the",
-        "LOW_GLUCOSE_SUSPENDED markers (suspended for a low, open until resumed). doses, boluses, maxBasal and covers",
+        "LOW_GLUCOSE_SUSPENDED markers (suspended for a low, open until resumed; one stamped more than 2 days before the",
+        "status is left out: an answer lists 24 h, so its clock is wrong, #315). doses, boluses, maxBasal and covers",
         "(the span whose doses, intervals and bolus details the answer lists in full) as the parse gives them. Banner",
         "and shield names: xDrip+ PumpBannerState / TherapyAlgorithmState (NightscoutFoundation/xDrip e02fd01),",
         "paul1956/CareLink UserMessageConstants (1d48c0e); the 780G's answers in docs/49 'What patientData held'.",

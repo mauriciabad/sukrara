@@ -47,6 +47,9 @@ public enum CareLinkPumpMap {
     /// The pump battery rising this much at once: a new AA.
     public static let batteryNewPct = 20.0
 
+    /// A suspend marker stamped further before the status isn't this answer's (it lists 24 h): its clock is wrong (#315).
+    static let suspendOldestS: Int64 = 2 * 86_400
+
     static let low: Set<String> = ["SUSPENDED_BEFORE_LOW", "SUSPENDED_ON_LOW"]
     static let pause: Set<String> = ["DELIVERY_SUSPEND", "LOAD_RESERVOIR"]
     static let order: [ModeKind] = [.stopped, .pause, .limited, .manual, .less]
@@ -131,7 +134,7 @@ public enum CareLinkPumpMap {
         }
         var intervals: [DeliveryInterval] = []
         var run: Int64?
-        for s in d.suspends {
+        for s in d.suspends where Int64(s.t) >= t - suspendOldestS {
             if s.on && run == nil {
                 run = Int64(s.t)
             } else if !s.on, let r = run {
