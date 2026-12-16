@@ -2990,7 +2990,7 @@ start of the process, and opens setup, which says the same above every step unti
 *States and exits*: *not monitoring* → choose whose glucose and where from → *monitoring* (the notification goes). Before,
 the app went quiet: no notification, and setup from its first page without a word.
 
-**Work that keeps failing** (Android, #315): what readings, alerts and followers depend on starts over by itself after any
+**Work that keeps failing** (Android, #315): what readings, alerts and followers depend on starts over by itself (never twice within a second, so it can't drain the battery) after any
 failure; when that doesn't mend it (3 times in a row), the alert checklist's *Alert delivery* is missing: home's *Alerts may
 not ring* with *Copy report*, until it has worked for a minute. A page that fails never stays up with an old value: it
 starts over with what is true now, or closes with *That page failed, so Sukrara closed it. Readings and alerts go on.*
