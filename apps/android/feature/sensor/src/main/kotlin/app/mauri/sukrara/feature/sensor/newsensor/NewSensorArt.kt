@@ -42,6 +42,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -54,6 +55,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.nfc.phoneBack
+import app.mauri.sukrara.designsystem.rows.groupCard
 import app.mauri.sukrara.feature.sensor.R
 import app.mauri.sukrara.core.designsystem.R as DsR
 
@@ -94,10 +96,18 @@ internal fun ScanArt(spot: Offset) {
     }
 }
 
-/** A Libre seen from above: a flat disc with the filament's dot in the middle. */
-private fun DrawScope.sensorDisc(center: Offset, r: Float, fill: Color = Color.White, mark: Color = Color.LightGray) {
-    drawCircle(fill, r, center)
-    drawCircle(mark, r * 0.32f, center)
+/**
+ * A Libre 3 seen from above (the only sensor started with a tap): a flat disc with its round window near the edge and the
+ * slot in it, where `SensorLook.Libre3`'s drawing has them.
+ */
+private fun DrawScope.sensorDisc(center: Offset, r: Float) {
+    drawCircle(Color.White, r, center)
+    val window = center + Offset(r * 0.18f, -r * 0.46f)
+    drawCircle(Color.LightGray, r * 0.26f, window)
+    rotate(22f, window) {
+        val slot = Size(r * 0.17f, r * 0.34f)
+        drawRoundRect(Color.White, window - Offset(slot.width / 2, slot.height / 2), slot, CornerRadius(slot.width / 2))
+    }
 }
 
 /** The tag is being read: the sensor with a spinner around it. */
@@ -107,7 +117,7 @@ internal fun ReadingArt() {
     Box(Modifier.size(HeroHeight * 0.8f).clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
         CircularProgressIndicator(Modifier.size(HeroHeight * 0.8f), strokeWidth = 8.dp, strokeCap = StrokeCap.Round)
         Canvas(Modifier.size(88.dp)) {
-            sensorDisc(center, size.minDimension / 2, cs.surfaceContainerLowest, cs.outlineVariant)
+            sensorDisc(center, size.minDimension / 2)
             drawCircle(cs.outline, size.minDimension / 2, center, style = Stroke(size.minDimension * 0.03f))
         }
     }
@@ -270,7 +280,7 @@ internal fun PairSteps(at: PairProgress) {
 /** A note card under the text: an icon, a title and a line or two. */
 @Composable
 internal fun Note(title: String, text: String) {
-    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.groupCard)) {
         Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Icon(
                 painterResource(DsR.drawable.ds_ic_info),

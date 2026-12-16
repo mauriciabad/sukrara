@@ -199,6 +199,7 @@ class SettingsTransfer(
                 "source.miniMedWear" to "kept with the source in its own file: its sensors' length, set on Settings › Sensor",
                 "source.nightscoutWear" to "kept with the source in its own file: its sensors' length, set on Settings › Sensor",
                 "source.jugglucoWear" to "kept with the source in its own file: its sensors' length, set on Settings › Sensor",
+                "source.sensorLook" to "kept with the source in its own file: which sensor it is, chosen on Settings › Sensor",
                 CONFIRMED_ID to "a record of the person's review, not an option (cleared when the alert settings change)",
                 "sharing.nostr" to "who receives the data: changed only on the Sharing page, with the followers in view",
                 "sharing.bleFollowers" to "who receives the data: changed only on the Sharing page, with the followers in view",

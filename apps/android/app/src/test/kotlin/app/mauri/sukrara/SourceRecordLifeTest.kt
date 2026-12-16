@@ -50,15 +50,36 @@ class SourceRecordLifeTest {
                 .wearMin,
         )
         assertEquals(21600, SourceRecord.of(llu).lifeOf(SourceKind.LibreLinkUp, llu).wearMin)
-        // the others: whole days from 1 to 30
+        // the others: whole days from 1 to 365 (an Eversense)
         assertEquals(
-            43200,
+            525_600,
             SourceRecord
                 .of(nightscout)
-                .withWear(SourceKind.Nightscout, 99_999)
+                .withWear(SourceKind.Nightscout, 999_999)
                 .lifeOf(SourceKind.Nightscout, nightscout)
                 .wearMin,
         )
+    }
+
+    @Test fun `the sensor the person says they wear sets its length, per source, until whose glucose changes`() {
+        val r = SourceRecord.of(nightscout).withSensor(SourceKind.Nightscout, "dexcom-g7")
+        assertEquals("dexcom-g7", r.sensorLook[SourceKind.Nightscout.id])
+        assertEquals(14400, r.lifeOf(SourceKind.Nightscout, nightscout).wearMin)
+        // the length can still be another, and the sensor stays
+        assertEquals("dexcom-g7", r.withWear(SourceKind.Nightscout, 20160).sensorLook[SourceKind.Nightscout.id])
+        // another source has its own
+        val two = r.with(llu).withSensor(SourceKind.LibreLinkUp, "libre-2")
+        assertEquals(20160, two.lifeOf(SourceKind.LibreLinkUp, llu).wearMin)
+        assertEquals(14400, two.with(nightscout).lifeOf(SourceKind.Nightscout, nightscout).wearMin)
+        // a year under the skin
+        assertEquals(525_600, r.withSensor(SourceKind.Nightscout, "eversense-365").lifeOf(SourceKind.Nightscout, nightscout).wearMin)
+        // not said again: the length stays
+        val unsaid = r.withSensor(SourceKind.Nightscout, null)
+        assertEquals(emptyMap<String, String>(), unsaid.sensorLook)
+        assertEquals(14400, unsaid.lifeOf(SourceKind.Nightscout, nightscout).wearMin)
+        // the other person's sensor is forgotten, but the source that reads them already keeps its own
+        assertEquals(emptyMap<String, String>(), two.forAnotherPerson().sensorLook)
+        assertEquals(setOf(SourceKind.LibreLinkUp.id), two.forAnotherPerson(SourceKind.LibreLinkUp).sensorLook.keys)
     }
 
     @Test fun `the manual start is only the running source's`() {

@@ -1244,7 +1244,10 @@ def check_settings(ch, rep):
 
 
 def check_looks(ch, rep):
-    """looks: see the module doc. Whole tree at the change's revision."""
+    """looks: see the module doc. Only for a change that touches a drawing, its list or the generator."""
+    if not any("ds_look_" in p or "Looks/" in p or "SensorCatalog." in p or p.startswith(("tools/looks/", "contracts/sensor/sensors"))
+               for p in ch.files):
+        return
     import importlib.util
     path = os.path.join(HERE, "..", "looks", "gen.py")
     spec = importlib.util.spec_from_file_location("looks_gen", path)

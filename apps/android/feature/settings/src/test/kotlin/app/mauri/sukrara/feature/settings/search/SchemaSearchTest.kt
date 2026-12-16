@@ -85,6 +85,7 @@ class SchemaSearchTest {
             put("source.libreLinkUpWear", R.string.st_sensor_lasts to sensor)
             put("source.nightscoutWear", R.string.st_sensor_lasts to sensor)
             put("source.jugglucoWear", R.string.st_sensor_lasts to sensor)
+            put("source.sensorLook", R.string.st_sensor_choose to sensor)
             put("sensor.manualStart", R.string.st_sensor_started to sensor)
             put("alerts.on", R.string.st_alerts_main to page(SettingsRoute.Alerts))
             put("alerts.kind.on", R.string.st_kind_low to page(SettingsRoute.Alerts))

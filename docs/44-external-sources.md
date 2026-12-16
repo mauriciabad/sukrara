@@ -951,7 +951,7 @@ Added:
   app's notification later), your glucose, never ahead of now; the newer wins, the source's on a tie; the length is the
   source's wear setting; the default warm-up. A new manual start is a new sensor (`manual-<start>`).
 - **One wear length per source** (schema `source.libreLinkUpWear`: the number format `wearLibre`, 14 / 15 days, no
-  custom, default 15; `source.nightscoutWear`, `source.jugglucoWear`: `wear`, 10 / 14 / 15 days or 1–30, default
+  custom, default 15; `source.nightscoutWear`, `source.jugglucoWear`: `wear`, 10 / 14 / 15 days or 1–365, default
   15), remembered across sensors and source changes, through THE number input (on Android its choice dialog when the
   format takes no custom value). The default stays 15 for LibreLinkUp (the QA review: a wrong 14 marks a working 3 Plus
   ended on its last day and keeps no data quiet; a wrong 15 only shows one day too many). Juggluco's length came along:

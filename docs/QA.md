@@ -566,6 +566,11 @@ over nothing:
 - [ ] Unit tests: `NewSensorFlowTest` (steps after the tap, home button). Every stage: `SensorGallery` (JVM, light
       and dark, font 1× and 2×, some in Spanish; no debug command forces a stage). Emulator: home's button filled
       after `SYNTHETIC --ei endsInMin 0`, tonal with `--ei endsInMin 600`, gone otherwise.
+- [ ] Drawings (#315): *Which sensor?* shows each family's own; Settings › Sensor's top the one Sukrara reads, with the
+      time left, the name, the end and *Pair new sensor*. With a Nightscout site (or Juggluco, MiniMed) it is the plain
+      one, *Your sensor*; *Choose sensor* › Dexcom G7 shows its drawing and name and *Lasts* says 10 days; *Another
+      sensor* goes back to the plain one. Light and dark: the white discs stand out from the row. *Hold your phone to
+      the sensor*: the disc's round window is near its edge, as a Libre 3's.
 - [ ] Settings → Glucose source (one page): header with the sensor (family, red *Untested* tag when unverified, serial,
       dates, status) and *Pair new sensor*; *Read glucose from*: *This phone* (named family) / *Juggluco* (from
       Juggluco to *This phone* asks first, then the New sensor screen); *Sensor*: open on scan, *Forget this sensor*.

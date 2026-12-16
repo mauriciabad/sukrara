@@ -82,7 +82,7 @@ object SettingsSpec {
     val REMINDER_DAYS = NumberSpec("reminderDays", "d", 1.0, 14.0, 1.0, 1.0, 1.0, 0, listOf(1.0, 2.0, 3.0, 7.0), 1.0, mapOf(0.0 to "end_day"), true, 0)
     val REMINDER_HOURS = NumberSpec("reminderHours", "h", 1.0, 72.0, 1.0, 1.0, 1.0, 0, listOf(2.0, 4.0, 12.0, 24.0, 48.0), 12.0, mapOf(), true, 0)
     val ENDED_REPEAT_HOURS = NumberSpec("endedRepeatHours", "h", 1.0, 12.0, 1.0, 1.0, 1.0, 0, listOf(0.0, 1.0, 2.0, 4.0), 2.0, mapOf(0.0 to "off"), true, 0)
-    val WEAR = NumberSpec("wear", "d", 1440.0, 43200.0, 1440.0, 1440.0, 1440.0, 0, listOf(14400.0, 20160.0, 21600.0), 21600.0, mapOf(), true, 0)
+    val WEAR = NumberSpec("wear", "d", 1440.0, 525600.0, 1440.0, 1440.0, 1440.0, 0, listOf(14400.0, 20160.0, 21600.0), 21600.0, mapOf(), true, 0)
     val WEAR_LIBRE = NumberSpec("wearLibre", "d", 20160.0, 21600.0, 1440.0, 1440.0, 1440.0, 0, listOf(20160.0, 21600.0), 21600.0, mapOf(), false, 0)
     val THRESHOLD_VERY_LOW = NumberSpec("thresholdVeryLow", "mg/dL", 40.0, 80.0, 1.0, 1.0, 1.0, 0, listOf(50.0, 54.0, 55.0, 60.0, 65.0), 55.0, mapOf(), true, 0, NumberSpec("thresholdVeryLow", "mmol/L", 2.2, 4.4, 0.1, 0.1, 1.0, 1, listOf(2.8, 3.0, 3.1, 3.3, 3.6), 3.1, mapOf(), true, 0))
     val THRESHOLD_LOW = NumberSpec("thresholdLow", "mg/dL", 50.0, 120.0, 1.0, 1.0, 1.0, 0, listOf(60.0, 65.0, 70.0, 75.0, 80.0), 70.0, mapOf(), true, 0, NumberSpec("thresholdLow", "mmol/L", 2.8, 6.6, 0.1, 0.1, 1.0, 1, listOf(3.3, 3.6, 3.9, 4.2, 4.4), 3.9, mapOf(), true, 0))
@@ -233,6 +233,7 @@ object SettingsSpec {
         SettingInfo("source.libreLinkUpWear", "number", "wearLibre", false, null, "state:libreLinkUpWear", "defaults:libreLinkUpWear", null, null, null, listOf()),
         SettingInfo("source.nightscoutWear", "number", "wear", false, null, "state:nightscoutWear", "defaults:nightscoutWear", null, null, null, listOf()),
         SettingInfo("source.jugglucoWear", "number", "wear", false, null, "state:jugglucoWear", "defaults:jugglucoWear", null, null, null, listOf()),
+        SettingInfo("source.sensorLook", "string", null, false, null, "state:sensorLook", "", null, "android", "The Mac has the drawings and the list (SensorCatalog); its Source pane asks with #315's Mac step", listOf()),
         SettingInfo("sensor.manualStart", "state", null, false, null, "state:manualStart", "defaults:sensorManualStart", null, null, null, listOf()),
         SettingInfo("settings.pane", "enum", null, false, null, "", "defaults:settingsPane", null, "mac", "The Mac Settings window reopens on the last pane it showed (HIG Settings); Android settings are a navigation stack that starts at its top", listOf()),
         SettingInfo("update.automaticChecks", "bool", null, false, null, "settings:updateChecks", "system:SPUUpdater.automaticallyChecksForUpdates", null, null, null, listOf()),
@@ -372,6 +373,7 @@ object SettingsSpec {
         const val LIBRE_LINK_UP_WEAR = "libreLinkUpWear"
         const val NIGHTSCOUT_WEAR = "nightscoutWear"
         const val JUGGLUCO_WEAR = "jugglucoWear"
+        const val SENSOR_LOOK = "sensorLook"
         const val MANUAL_START = "manualStart"
         const val UPDATE_CHECKS = "updateChecks"
         const val UPDATE_INSTALL = "updateInstall"

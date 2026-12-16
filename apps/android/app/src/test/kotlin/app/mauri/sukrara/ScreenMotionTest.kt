@@ -50,6 +50,7 @@ class ScreenMotionTest {
                 NewSensorKey,
                 LibreViewSignInKey,
                 SensorSettingsKey,
+                ChooseSensorKey,
             )
         pages.forEach { assertEquals(it.toString(), ScreenMotion.Page, screenMotion(it)) }
     }

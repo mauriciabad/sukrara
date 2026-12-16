@@ -103,7 +103,7 @@
     <string name="libreview_error_maintenance">LibreView is down for maintenance. Sign in once it\'s back, usually within the hour.</string>
     <!-- choosing the sensor family; brand names are not translated -->
     <string name="newsensor_choose_title">Which sensor?</string>
-    <string name="newsensor_choose_text">Pick the sensor you are wearing. Sukrara reads it on this phone.</string>
+    <string name="newsensor_choose_text">Choose the sensor you are wearing. Sukrara reads it on this phone.</string>
     <string name="newsensor_untested_tag">Untested</string>
     <string name="newsensor_untested_tag_description">untested with real sensors</string>
     <string name="newsensor_untested_title">Untested with real sensors</string>

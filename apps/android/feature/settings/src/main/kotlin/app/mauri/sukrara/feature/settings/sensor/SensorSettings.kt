@@ -9,7 +9,9 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.mauri.sukrara.core.model.MoveProgress
+import app.mauri.sukrara.core.model.SensorCatalog
 import app.mauri.sukrara.core.model.SensorConflict
+import app.mauri.sukrara.core.model.SensorLook
 import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
@@ -93,6 +95,35 @@ enum class SourceLink {
 data class SensorFamily(val label: String, val untested: Boolean, val skippedOld: Int = 0)
 
 /**
+ * Which sensor the page is about: its drawing and its name (null = the source doesn't say and neither did the person:
+ * the plain drawing and *Your sensor*, never a guess). [canChoose]: the person may say it (*Choose sensor*); [picked]:
+ * what they said (a [SensorCatalog] id).
+ */
+data class WornSensor(
+    val look: SensorLook = SensorLook.Other,
+    val name: String? = null,
+    val canChoose: Boolean = false,
+    val picked: String? = null,
+) {
+    companion object {
+        /** A sensor this phone reads itself, or whose family the source names: the `SensorProfile`'s id and label. */
+        fun read(
+            profile: String,
+            label: String,
+        ) = WornSensor(SensorCatalog.lookOf(profile), label)
+
+        /** A source that doesn't say which: what the person said. */
+        fun picked(
+            id: String?,
+            canChoose: Boolean,
+        ): WornSensor {
+            val s = SensorCatalog.of(id)
+            return WornSensor(s?.look ?: SensorLook.Other, s?.name, canChoose, s?.id)
+        }
+    }
+}
+
+/**
  * Everything Settings › Sensor shows. [sensor] is null until a sensor is known; [account] null = not signed in.
  */
 data class SensorSettingsState(
@@ -119,6 +150,8 @@ data class SensorSettingsState(
     val life: LifeRows? = null,
     /** A Libre 3 is read here (your glucose): *Move to the Libre app* shows. */
     val libre3: Boolean = false,
+    /** The sensor at the top of the page. */
+    val worn: WornSensor = WornSensor(),
     /** Another app on this phone has the sensor too (*Your sensor is in two apps*). */
     val conflict: SensorConflict? = null,
     /** The way back to the Libre app (*Continue moving* / *Take it back*), null = none. */
@@ -177,6 +210,9 @@ interface SensorSettingsPort {
     /** The source's wear length (minutes; its schema setting, [LifeRows.wearSetting]). */
     fun setWear(minutes: Int) = Unit
 
+    /** Which sensor you wear, for a source that doesn't say ([SensorCatalog] id, null = not said); its days become the wear length. */
+    fun setSensor(id: String?) = Unit
+
     /** When your sensor started (a manual start, [LifeRows.canSetStart]); null removes it. */
     fun setStart(start: Instant?) = Unit
 }
@@ -202,6 +238,8 @@ class SensorSettingsViewModel(private val port: SensorSettingsPort) : ViewModel(
     fun setJugglucoSecret(secret: String) = port.setJugglucoSecret(secret)
 
     fun setWear(minutes: Int) = port.setWear(minutes)
+
+    fun setSensor(id: String?) = port.setSensor(id)
 
     fun setStart(start: Instant?) = port.setStart(start)
 

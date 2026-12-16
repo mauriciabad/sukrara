@@ -21,6 +21,7 @@ import app.mauri.sukrara.core.model.MoveProgress
 import app.mauri.sukrara.core.model.OtherReader
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SourceId
+import app.mauri.sukrara.designsystem.rows.groupsBackground
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
 import app.mauri.sukrara.feature.sensor.libreview.LibreViewSignInContent
 import app.mauri.sukrara.feature.sensor.libreview.SignInError
@@ -95,8 +96,8 @@ class SensorGallery {
         val density = LocalDensity.current
         CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
             SukraraTheme(dark = dark, dynamic = false) {
-                // the app's Scaffold gives the screens their surface and content colour
-                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { content() }
+                // the app gives the flow this ground (BareScreen), and the screens their content colour
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.groupsBackground) { content() }
             }
         }
     }

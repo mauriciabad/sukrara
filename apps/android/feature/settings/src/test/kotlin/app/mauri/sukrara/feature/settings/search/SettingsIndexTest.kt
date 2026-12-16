@@ -126,6 +126,7 @@ import app.mauri.sukrara.feature.settings.sensor.SensorSettingsContent
 import app.mauri.sukrara.feature.settings.sensor.SensorSettingsState
 import app.mauri.sukrara.feature.settings.sensor.SensorSummary
 import app.mauri.sukrara.feature.settings.sensor.SourceChoice
+import app.mauri.sukrara.feature.settings.sensor.WornSensor
 import app.mauri.sukrara.feature.settings.sensorend.SensorCalendarPort
 import app.mauri.sukrara.feature.settings.sensorend.SensorCalendarState
 import app.mauri.sukrara.feature.settings.sensorend.SensorEndActions
@@ -568,6 +569,7 @@ class SettingsIndexTest {
                     sensor.copy(
                         spec = SourceSpec(Person.Yours, SourceKind.Nightscout),
                         life = LifeRows(now.minusSeconds(86_400), now.plusSeconds(9 * 86_400), true, true, 14400, "source.nightscoutWear"),
+                        worn = WornSensor(canChoose = true),
                     ),
                     now,
                     zone,

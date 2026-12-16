@@ -3,9 +3,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.feature.settings.sensor
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
@@ -15,8 +19,14 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import app.mauri.sukrara.core.model.CatalogSensor
+import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.SensorAction
+import app.mauri.sukrara.core.model.SensorCatalog
+import app.mauri.sukrara.core.model.SensorSale
 import app.mauri.sukrara.core.model.SensorState
+import app.mauri.sukrara.core.model.SourceKind
+import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
 import kotlinx.coroutines.Dispatchers
@@ -33,6 +43,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import java.time.Instant
 import java.time.ZoneOffset
@@ -52,6 +63,7 @@ class SensorSettingsTest {
             SensorState.Active(sensor.endsAt),
             sensor,
             LibreViewSummary("me@example.invalid", 123456789),
+            worn = WornSensor.read("libre3", "FreeStyle Libre 3 / 3 Plus"),
         )
 
     private class FakePort(initial: SensorSettingsState) : SensorSettingsPort {
@@ -87,7 +99,9 @@ class SensorSettingsTest {
     fun `shows the sensor, when it ends and the account`() {
         show(working)
         compose.onNodeWithText("3MH00ABCDEF").assertExists()
-        compose.onNodeWithText("10d", substring = true).assertExists()
+        compose.onNodeWithText("10 days left").assertExists()
+        compose.onNodeWithText("FreeStyle Libre 3 / 3 Plus").assertExists()
+        compose.onNodeWithText("Ends Fri, Nov 6", substring = true).assertExists()
         compose.onNodeWithText("me@example.invalid").performScrollTo().assertExists()
         compose.onAllNodesWithTextFirst("123456789").assertExists()
     }
@@ -125,15 +139,15 @@ class SensorSettingsTest {
     fun `an ended sensor offers Pair new sensor`() {
         var paired = 0
         show(working.copy(state = SensorState.Ended), SensorSettingsActions(pairNewSensor = { paired++ }))
-        compose.onNodeWithText("This sensor has ended", substring = true).assertExists()
-        compose.onAllNodesWithTextFirst("Pair new sensor").performClick()
+        compose.onNodeWithText("Sensor ended").assertExists()
+        compose.onNodeWithText("Pair new sensor").performClick()
         assertEquals(1, paired)
     }
 
     @Test
     fun `an ended sensor shows no time left`() {
         show(working.copy(state = SensorState.Ended))
-        compose.onNodeWithText(" · in ", substring = true).assertDoesNotExist()
+        compose.onNodeWithText(" left", substring = true).assertDoesNotExist()
     }
 
     @Test
@@ -152,8 +166,15 @@ class SensorSettingsTest {
 
     @Test
     fun `an untested family is named and tagged, its no-value reasons are said`() {
-        show(working.copy(family = SensorFamily("Dexcom G7 / ONE+", untested = true), link = SourceLink.NoValueCalibration))
-        compose.onNodeWithText("Dexcom G7 / ONE+ · untested").assertExists()
+        show(
+            working.copy(
+                family = SensorFamily("Dexcom G7 / ONE+", untested = true),
+                worn = WornSensor.read("dexcom-g7", "Dexcom G7 / ONE+"),
+                link = SourceLink.NoValueCalibration,
+            ),
+        )
+        compose.onNodeWithText("Dexcom G7 / ONE+").assertExists()
+        compose.onNodeWithText("Untested").assertExists()
         compose.onNodeWithText("asks for a calibration", substring = true).assertExists()
         compose.onNodeWithText("Working", substring = true).assertDoesNotExist()
     }
@@ -165,6 +186,85 @@ class SensorSettingsTest {
         compose.onAllNodes(hasText("the sensor reports an error", substring = true)).onFirst().assertExists()
         compose.onAllNodesWithTextFirst("Pair new sensor").performClick()
         assertEquals(1, paired)
+    }
+
+    /** #315: nobody named it: the plain drawing's name, how to say it, and what the source doesn't say. */
+    @Test
+    fun `a site's sensor is yours until you choose it`() {
+        var choose = 0
+        val site =
+            working.copy(
+                sensor = null,
+                spec = SourceSpec(Person.Yours, SourceKind.Nightscout),
+                life = LifeRows(now.minusSeconds(86_400), now.plusSeconds(9 * 86_400), false, true, 14400, "source.nightscoutWear"),
+                worn = WornSensor(canChoose = true),
+            )
+        show(site, SensorSettingsActions(chooseSensor = { choose++ }))
+        compose.onNodeWithText("9 days left").assertExists()
+        compose.onNodeWithText("Your sensor").assertExists()
+        compose.onNodeWithText("Pair new sensor").assertDoesNotExist()
+        compose.onNodeWithText("Nightscout doesn't say which sensor it is", substring = true).assertExists()
+        compose.onNodeWithText("Choose sensor").performScrollTo().performClick()
+        assertEquals(1, choose)
+    }
+
+    @Test
+    fun `no sensor has no name, the last day is in hours`() {
+        var state by mutableStateOf(working.copy(state = SensorState.None, sensor = null, worn = WornSensor()))
+        compose.setContent {
+            SukraraTheme(dark = false, dynamic = false) { SensorSettingsContent(state, now, ZoneOffset.UTC, SensorSettingsActions()) {} }
+        }
+        compose.onAllNodesWithTextFirst("No sensor paired yet").assertExists()
+        compose.onNodeWithText("Your sensor").assertDoesNotExist()
+        state = working.copy(sensor = sensor.copy(endsAt = now.plusSeconds(5 * 3600)))
+        compose.onNodeWithText("5h left").assertExists()
+    }
+
+    @Test
+    fun `choosing a sensor, by its name or brand, also one no longer made`() {
+        val chosen = mutableListOf<String?>()
+        compose.setContent {
+            SukraraTheme(
+                dark = false,
+                dynamic = false,
+            ) { ChooseSensorContent("nightscout", "stelo", { chosen += it }) {} }
+        }
+        compose.onNodeWithText("Dexcom G6").assertDoesNotExist()
+        compose.onNode(hasSetTextAction()).performTextInput("dexcom g6")
+        compose.onNode(hasStateDescription("No longer made")).assertExists()
+        compose.onNodeWithText("Dexcom G6").performClick()
+        compose.onNodeWithText("Another sensor").performScrollTo().performClick()
+        assertEquals(listOf("dexcom-g6", null), chosen)
+    }
+
+    @Test
+    fun `the search reads every word, accents aside, and never offers what isn't on sale yet`() {
+        val all = SensorCatalog.choices("nightscout")
+        assertEquals(listOf("libre-2-plus"), SensorSearch.find(all, " Líbre  2 plus ").map { it.id })
+        assertEquals(listOf("smartguide"), SensorSearch.find(all, "roche").map { it.id })
+        assertEquals(emptyList<CatalogSensor>(), SensorSearch.find(all, "G8"))
+        assertTrue(SensorSearch.find(all, "").all { it.sale == SensorSale.Current })
+    }
+
+    /** The lengths *Lasts* names sensors under are the catalogue's. */
+    @Test
+    fun `the length's examples last that long`() {
+        val res = RuntimeEnvironment.getApplication().resources
+        for (days in listOf(10, 14, 15)) {
+            val names = SensorCatalog.SENSORS.filter { it.days == days }.map { it.name }
+            for (libre in listOf(false, true)) {
+                val hint = wearHint(res, days * 1440.0, libre) ?: continue
+                for (n in hint.split(", ", " or ")) {
+                    assertTrue(
+                        "$n: $days days",
+                        names.any {
+                            it.removePrefix("FreeStyle ").removePrefix("Dexcom ") ==
+                                n.removePrefix("FreeStyle ").removePrefix("Dexcom ")
+                        },
+                    )
+                }
+            }
+        }
     }
 
     @Test

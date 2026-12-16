@@ -407,7 +407,7 @@ object SettingsIndex {
 
     /** Rows of Settings › Sensor (another feature's page) in [group]. */
     private fun MutableList<SearchEntry>.sensor(
-        @StringRes group: Int,
+        @StringRes group: Int?,
         vararg rows: Pair<Int, Int?>,
     ) {
         val on = SearchTarget.Other(OtherPage.Sensor)
@@ -526,14 +526,14 @@ object SettingsIndex {
             add(overview(R.string.st_profile_title, R.string.st_profile_summary, SearchTarget.Other(OtherPage.Profile), seen = Seen.Wearer))
             // Settings › Sensor's own rows (another feature's page)
             sensor(
-                R.string.st_sensor_current,
+                null,
                 R.string.st_sensor_reading_from to null,
                 R.string.st_sensor_status to null,
                 R.string.st_sensor_serial to null,
                 R.string.st_sensor_started to null,
                 R.string.st_sensor_lasts to R.string.st_sensor_lasts_title,
-                R.string.st_sensor_ends to null,
                 R.string.st_sensor_pair_new to R.string.st_sensor_pair_new_summary,
+                R.string.st_sensor_choose to R.string.st_sensor_choose_summary,
             )
             // Settings › Source's own rows (the app's page: it holds another Sukrara's follow too)
             val source = SearchTarget.Other(OtherPage.Source)

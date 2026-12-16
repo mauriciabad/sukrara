@@ -20,8 +20,10 @@ import app.mauri.sukrara.feature.settings.sensor.SensorSettingsState
 import app.mauri.sukrara.feature.settings.sensor.SensorSummary
 import app.mauri.sukrara.feature.settings.sensor.SourceChoice
 import app.mauri.sukrara.feature.settings.sensor.SourceLink
+import app.mauri.sukrara.feature.settings.sensor.WornSensor
 import app.mauri.sukrara.sensor.SensorInfo
 import app.mauri.sukrara.sensor.SensorModule
+import app.mauri.sukrara.sensor.SensorProfile
 import app.mauri.sukrara.sensor.ble.LinkStatus
 import app.mauri.sukrara.sensor.ble.NoValueReason
 import app.mauri.sukrara.sensor.juggluco.JugglucoStatus
@@ -65,6 +67,9 @@ interface SensorSettingsSensors {
     /** Whether a pairing is saved (a damaged one counts: the source then says "scan the sensor again"). */
     suspend fun paired(): Boolean
 
+    /** The saved sensor's family; null = none saved, or it can't be read. */
+    suspend fun pairedProfile(): SensorProfile?
+
     suspend fun forgetPairing()
 
     /** The source starts over (a new driver and connection). */
@@ -98,6 +103,8 @@ class SensorModulePort(private val m: SensorModule) : SensorSettingsSensors {
     }
 
     override suspend fun paired() = m.pairings.load() != PairingLoad.None
+
+    override suspend fun pairedProfile() = (m.pairings.load() as? PairingLoad.Ok)?.pairing?.profile
 
     override suspend fun forgetPairing() = m.pairings.forget()
 
@@ -143,6 +150,11 @@ class SensorSettingsBridge(
     private val saveWear: suspend (Int) -> Unit = {},
     /** Stores your sensor's start set by hand (null = none). */
     private val saveStart: suspend (Instant?) -> Unit = {},
+    /** Which sensor the person said they wear through THE source ([SensorCatalog] id, null = not said), and stores it. */
+    private val picked: Flow<String?> = flowOf(null),
+    private val saveSensor: suspend (String?) -> Unit = {},
+    /** LibreLinkUp says its sensor is a Libre 3 / 3 Plus. */
+    private val lluLibre3: Flow<Boolean> = flowOf(false),
     /** Two apps on one sensor, the way back to the Libre app and whether a Libre 3 is read here (its *Move* row). */
     private val moveExtras: Flow<Triple<SensorConflict?, MoveProgress?, Boolean>> = flowOf(Triple(null, null, false)),
 ) : SensorSettingsPort {
@@ -150,11 +162,16 @@ class SensorSettingsBridge(
     private val recheck = MutableStateFlow(0)
 
     /** Whether a pairing is saved: read (Keystore) only when the source's status changes kind (it restarts on every pairing change). */
-    private val paired: Flow<Boolean> =
+    private val paired: Flow<Paired> =
         sensors.detail
             .map { it::class }
             .distinctUntilChanged()
-            .map { sensors.paired() }
+            .map { Paired(sensors.paired(), sensors.pairedProfile()) }
+
+    private data class Paired(
+        val any: Boolean,
+        val profile: SensorProfile?,
+    )
 
     override val state: Flow<SensorSettingsState> =
         combine(
@@ -173,14 +190,31 @@ class SensorSettingsBridge(
                 account = account.email?.let { LibreViewSummary(it, receiverId, account is LibreViewAccountState.SignInAgain) },
                 link = linkOf(detail),
                 family = (detail as? SensorStatus.Direct)?.let { SensorFamily(it.profile.label, !it.profile.verified, it.skipped) },
-                paired = paired,
+                paired = paired.any,
                 openOnScan = openOnScan,
-                stopped = stopped(detail, service, somethingToRead = paired || juggluco),
+                stopped = stopped(detail, service, somethingToRead = paired.any || juggluco),
                 jugglucoSecret = secretSet,
                 spec = running,
                 life = life,
+                worn = worn((detail as? SensorStatus.Direct)?.profile ?: paired.profile),
             )
+        }.combine(combine(picked, lluLibre3, ::Pair)) { s, (id, libre3) ->
+            if (s.spec?.readsSensor == false) s.copy(worn = wornElsewhere(s.spec, id, libre3)) else s
         }.combine(moveExtras) { s, (conflict, move, libre3) -> s.copy(conflict = conflict, moveBack = move, libre3 = libre3) }
+
+    private fun worn(profile: SensorProfile?) = profile?.let { WornSensor.read(it.id, it.label) } ?: WornSensor()
+
+    /** Which sensor a source other than this phone's own reading brings: what it says, else what the person said. */
+    private fun wornElsewhere(
+        spec: SourceSpec?,
+        picked: String?,
+        libre3: Boolean,
+    ): WornSensor =
+        if (spec?.kind == SourceKind.LibreLinkUp && libre3) {
+            worn(SensorProfile.Libre3)
+        } else {
+            WornSensor.picked(picked, canChoose = spec?.kind?.wear != null)
+        }
 
     /** Whether readings really arrive: [SensorState] calls a connecting link or a silent Juggluco Active. */
     private fun linkOf(detail: SensorStatus): SourceLink =
@@ -261,6 +295,10 @@ class SensorSettingsBridge(
 
     override fun setWear(minutes: Int) {
         scope.launch { saveWear(minutes) }
+    }
+
+    override fun setSensor(id: String?) {
+        scope.launch { saveSensor(id) }
     }
 
     override fun setStart(start: Instant?) {

@@ -1533,6 +1533,15 @@ class AppGraph(
                     .distinctUntilChanged(),
             life = lifeRows,
             saveWear = { minutes -> spec.first()?.kind?.let { kind -> source.update { it.withWear(kind, minutes) } } },
+            picked =
+                combine(spec, source.data) { s, r -> s?.kind?.let { r.sensorLook[it.id] } }
+                    .distinctUntilChanged(),
+            saveSensor = { id -> spec.first()?.kind?.let { kind -> source.update { it.withSensor(kind, id) } } },
+            lluLibre3 =
+                spec
+                    .map { it?.kind == SourceKind.LibreLinkUp }
+                    .distinctUntilChanged()
+                    .flatMapLatest { if (it) integrations.libreLinkUpSource.testedFamily else flowOf(false) },
             saveStart = { start -> source.update { it.copy(manualStart = start?.epochSecond ?: 0) } },
             moveExtras =
                 combine(

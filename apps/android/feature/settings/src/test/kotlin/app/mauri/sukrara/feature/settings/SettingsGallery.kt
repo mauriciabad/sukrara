@@ -77,6 +77,7 @@ import app.mauri.sukrara.feature.settings.graph.TimeShownContent
 import app.mauri.sukrara.feature.settings.graph.TirRingsContent
 import app.mauri.sukrara.feature.settings.lock.LockScreenContent
 import app.mauri.sukrara.feature.settings.lock.LockWidgetUi
+import app.mauri.sukrara.feature.settings.sensor.ChooseSensorContent
 import app.mauri.sukrara.feature.settings.sensor.LibreViewSummary
 import app.mauri.sukrara.feature.settings.sensor.LifeRows
 import app.mauri.sukrara.feature.settings.sensor.OpenOnScan
@@ -87,6 +88,7 @@ import app.mauri.sukrara.feature.settings.sensor.SensorSettingsState
 import app.mauri.sukrara.feature.settings.sensor.SensorSummary
 import app.mauri.sukrara.feature.settings.sensor.SourceChoice
 import app.mauri.sukrara.feature.settings.sensor.SourceLink
+import app.mauri.sukrara.feature.settings.sensor.WornSensor
 import app.mauri.sukrara.feature.settings.sensorend.SensorCalendarPort
 import app.mauri.sukrara.feature.settings.sensorend.SensorCalendarState
 import app.mauri.sukrara.feature.settings.sensorend.SensorEndActions
@@ -165,7 +167,8 @@ class SettingsGallery {
             SensorSummary("3MH00SYNTH1", now.minusSeconds(5 * 86_400 + 20 * 3600), now.plusSeconds(9 * 86_400 + 4 * 3600)),
             LibreViewSummary("wearer@example.invalid", 2_864_434_397),
             // read directly, the family is named (the Sensor row: its icon is the page's sensor icon)
-            family = SensorFamily("Libre 3", untested = false),
+            family = SensorFamily("FreeStyle Libre 3 / 3 Plus", untested = false),
+            worn = WornSensor.read("libre3", "FreeStyle Libre 3 / 3 Plus"),
         )
 
     /** Your glucose from a Nightscout site without a *Sensor Start* (docs/44 decision 10): its start not known. */
@@ -178,6 +181,7 @@ class SettingsGallery {
             null,
             spec = nightscout,
             life = LifeRows(null, null, manual = false, canSetStart = true, wearMin = 10 * 1440, wearSetting = "source.nightscoutWear"),
+            worn = WornSensor(canChoose = true),
         )
 
     /** The same site with the start you set 2 days ago, a Dexcom G7's 10 days. */
@@ -209,6 +213,7 @@ class SettingsGallery {
                     wearMin = 15 * 1440,
                     wearSetting = "source.libreLinkUpWear",
                 ),
+            worn = WornSensor.read("libre3", "FreeStyle Libre 3 / 3 Plus"),
         )
 
     /** A follower of a made-up wearer whose settings arrived yesterday. */
@@ -639,6 +644,26 @@ class SettingsGallery {
                 ) {}
             },
             "sensor-librelinkup" to { SensorSettingsContent(sensorLibreLinkUp, now, zone, SensorSettingsActions()) {} },
+            "sensor-site-chosen" to {
+                SensorSettingsContent(
+                    sensorSiteManual.copy(worn = WornSensor.picked("dexcom-g7", canChoose = true)),
+                    now,
+                    zone,
+                    SensorSettingsActions(),
+                ) {}
+            },
+            "sensor-untested" to {
+                SensorSettingsContent(
+                    sensorWorking.copy(
+                        family = SensorFamily("Dexcom G7 15 Day / Stelo", untested = true),
+                        worn = WornSensor.read("dexcom-g7-15", "Dexcom G7 15 Day / Stelo"),
+                    ),
+                    now,
+                    zone,
+                    SensorSettingsActions(),
+                ) {}
+            },
+            "sensor-choose" to { ChooseSensorContent("nightscout", "dexcom-one-plus", {}) {} },
             "sensor-none" to {
                 SensorSettingsContent(
                     SensorSettingsState(SourceChoice.Libre3Direct, SensorState.None, null, null),
@@ -767,6 +792,8 @@ class SettingsGallery {
                     "sensor-juggluco-unreachable",
                     "sensor-site-unknown",
                     "sensor-site-manual",
+                    "sensor-site-chosen",
+                    "sensor-choose",
                     "sensor-librelinkup",
                     "from-wearer",
                     "from-custom",

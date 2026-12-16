@@ -286,11 +286,8 @@
     <string name="st_alarm_off_text">Sonará como una notificación normal: más baja y sin abrirse sobre la pantalla de bloqueo.</string>
     <string name="st_threshold_between">Debe estar por encima de %1$s y por debajo de %2$s (las alertas vecinas)</string>
     <!-- Settings › Sensor -->
-    <string name="st_sensor_current">Sensor actual</string>
     <string name="st_sensor_status">Estado</string>
     <string name="st_sensor_serial">Número de serie</string>
-    <string name="st_sensor_family">Sensor</string>
-    <string name="st_sensor_family_untested">%1$s · sin probar</string>
     <string name="st_sensor_status_searching">Buscando el sensor: mantén el móvil cerca</string>
     <string name="st_sensor_status_no_value_calibration">Conectado, sin valor: el sensor pide una calibración. Hazla en la app o el receptor de Dexcom.</string>
     <string name="st_sensor_status_no_value_temporary">Conectado, sin valor por ahora: un problema pasajero del sensor. Los valores vuelven solos.</string>
@@ -302,8 +299,6 @@
         <item quantity="other">%1$d sensores %2$s anteriores cercanos ya han terminado: Sukrara los ignora y busca el nuevo.</item>
     </plurals>
     <string name="st_sensor_started">Inicio</string>
-    <string name="st_sensor_ends">Termina</string>
-    <string name="st_sensor_ends_in">%1$s · en %2$s</string>
     <string name="st_sensor_pair_new">Emparejar sensor nuevo</string>
     <string name="st_sensor_pair_new_summary">Empareja un sensor nuevo con este móvil</string>
     <string name="st_sensor_pair_new_juggluco">Empareja un sensor para que Sukrara lo lea directamente en vez de Juggluco</string>
@@ -318,8 +313,6 @@
     <string name="st_sensor_status_stopped">Monitorización detenida</string>
     <string name="st_sensor_stopped_text">La monitorización está detenida, así que no se lee el sensor. No hay lecturas ni avisos hasta que la reanudes.</string>
     <string name="st_sensor_resume">Reanudar</string>
-    <string name="st_sensor_none_text">Aún no hay sensor. Empareja un sensor para empezar a recibir lecturas.</string>
-    <string name="st_sensor_ended_text">Este sensor ha terminado. Ponte uno nuevo y emparéjalo.</string>
     <string name="st_sensor_sign_in_needed">Inicia sesión en LibreView para que Sukrara pueda iniciar el sensor o tomar el control.</string>
     <string name="st_sensor_bluetooth_permission_text">Sukrara necesita el permiso de Dispositivos cercanos para leer el sensor. Emparejar sensor nuevo lo pide.</string>
     <string name="st_sensor_scan_again_text">Sukrara no puede usar el emparejamiento guardado. Vuelve a escanear el sensor: sigue funcionando y no se pierde nada.</string>
@@ -1075,6 +1068,27 @@
     <string name="st_sensor_lasts_14_libre">FreeStyle Libre 3 o Libre 2</string>
     <string name="st_sensor_lasts_15_libre">Libre 3 Plus o Libre 2 Plus</string>
     <string name="st_sensor_life_footer">%1$s no dice cuánto dura un sensor. Una duración demasiado corta lo termina antes, y entonces una falta de lecturas no suena.</string>
+    <!-- Settings › Sensor, its top: the sensor's drawing, the time left, its name, its end; Choose sensor (#315) -->
+    <plurals name="st_sensor_days_left">
+        <item quantity="one">Queda %1$d día</item>
+        <item quantity="many">Quedan %1$d días</item>
+        <item quantity="other">Quedan %1$d días</item>
+    </plurals>
+    <string name="st_sensor_left">Quedan %1$s</string>
+    <string name="st_sensor_ended_title">Sensor finalizado</string>
+    <string name="st_sensor_warming_title">Calentando el sensor</string>
+    <string name="st_sensor_worn_ends">Termina el %1$s</string>
+    <string name="st_sensor_worn_ended">Terminó el %1$s</string>
+    <string name="st_sensor_yours">Tu sensor</string>
+    <string name="st_sensor_untested">Sin probar</string>
+    <string name="st_sensor_choose">Elegir sensor</string>
+    <string name="st_sensor_choose_summary">Para ver su dibujo y cuánto dura</string>
+    <string name="st_sensor_choose_search">Buscar</string>
+    <string name="st_sensor_choose_nothing">Ningún sensor con ese nombre</string>
+    <string name="st_sensor_choose_ended">Ya no se fabrica</string>
+    <string name="st_sensor_choose_other">Otro sensor</string>
+    <string name="st_sensor_choose_other_summary">Con un dibujo sin marca</string>
+    <string name="st_sensor_which_footer">%1$s no dice qué sensor es ni cuánto dura. Una duración demasiado corta lo termina antes, y entonces una falta de lecturas no suena.</string>
     <string name="st_sensor_start_log">Registrar inicio del sensor</string>
     <string name="st_sensor_start_edit">Editar inicio del sensor</string>
     <string name="st_sensor_start_delete">Eliminar inicio del sensor</string>

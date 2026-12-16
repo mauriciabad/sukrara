@@ -27,6 +27,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -54,6 +55,7 @@ import app.mauri.sukrara.designsystem.openWeb
 import app.mauri.sukrara.designsystem.rows.FooterText
 import app.mauri.sukrara.designsystem.rows.NavigationRow
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
+import app.mauri.sukrara.designsystem.rows.groupsBackground
 import app.mauri.sukrara.designsystem.source.sourceSummary
 import app.mauri.sukrara.feature.home.DataProblemScreen
 import app.mauri.sukrara.feature.home.HomeAction
@@ -85,6 +87,7 @@ import app.mauri.sukrara.feature.settings.graph.PlaceSetting
 import app.mauri.sukrara.feature.settings.graph.WatchPage
 import app.mauri.sukrara.feature.settings.graph.WatchSettingsContent
 import app.mauri.sukrara.feature.settings.graph.WatchValueContent
+import app.mauri.sukrara.feature.settings.sensor.ChooseSensorScreen
 import app.mauri.sukrara.feature.settings.sensor.SensorSettingsScreen
 import app.mauri.sukrara.feature.settings.sensor.SensorSettingsViewModel
 import app.mauri.sukrara.feature.sharing.backup.BackupViewModel
@@ -513,6 +516,10 @@ data object LibreViewSignInKey : NavKey
 /** Settings › Sensor (the settings overview's Sensor row; the new-sensor flow's "change it in Settings › Sensor"). */
 @Serializable
 data object SensorSettingsKey : NavKey
+
+/** Settings › Sensor › Choose sensor: which one it is, for a source that doesn't say (#315). */
+@Serializable
+data object ChooseSensorKey : NavKey
 
 /** *Move to the Libre app* (#272): Settings › Sensor, the source picker, the two-apps state, an ended sensor. */
 @Serializable
@@ -957,7 +964,8 @@ fun SukraraNavigation(
                                         onBack = { backStack.remove(NewSensorKey) },
                                     )
                                 } else {
-                                    BareScreen {
+                                    // the ground a group's rows read on (its first step is one)
+                                    BareScreen(MaterialTheme.colorScheme.groupsBackground) {
                                         NewSensorRoute(
                                             viewModel = viewModel(factory = graph.sensorUi.newSensorViewModels),
                                             onSignIn = { backStack.add(LibreViewSignInKey) },
@@ -1178,6 +1186,13 @@ fun SukraraNavigation(
                             onSource = { backStack.push(SourceKey) },
                             onMoveToLibreApp = { backStack.push(MoveBackKey) },
                             onKeepHere = { backStack.push(KeepHereKey) },
+                            onChooseSensor = { backStack.push(ChooseSensorKey) },
+                        )
+                    }
+                    entry<ChooseSensorKey> {
+                        ChooseSensorScreen(
+                            viewModel = viewModel(factory = SensorSettingsViewModel.factory(graph.sensorSettings)),
+                            onBack = { backStack.remove(ChooseSensorKey) },
                         )
                     }
                     entry<MoveBackKey> {
@@ -1575,8 +1590,11 @@ private fun copy(
  * through in the light theme and the step bar sat under the status bar).
  */
 @Composable
-private fun BareScreen(content: @Composable () -> Unit) {
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+private fun BareScreen(
+    color: Color = MaterialTheme.colorScheme.background,
+    content: @Composable () -> Unit,
+) {
+    Surface(Modifier.fillMaxSize(), color = color) {
         Box(Modifier.safeDrawingPadding()) { content() }
     }
 }

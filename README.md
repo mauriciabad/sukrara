@@ -74,6 +74,9 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   phone: glucose a few minutes late, treatments both ways (the site's read-only), the sensor's life from its Sensor
   Start (or the start you set when it has none), and never uploaded back to the same site. Your own site's missing days
   come back by themselves (the last 90 days), never twice, and a stop sticks.
+- Draws your sensor: each one where you choose which to start, and yours on top of Settings › Sensor with the days it has
+  left. When the source doesn't say which you wear, choose it from 30, by brand, and Sukrara knows how long it lasts
+  (Android).
 - Can read LibreLinkUp as the source while the Libre app keeps the sensor (your own glucose, or someone else's with
   your LibreLinkUp account), on the phone and on a Mac without Sukrara on the phone: about 30 seconds late, 12
   hours back, the sensor's life; while the Libre app uploads your glucose to LibreView, Sukrara sends your treatments

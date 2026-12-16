@@ -6,6 +6,7 @@ package app.mauri.sukrara
 import app.mauri.sukrara.core.data.libreview.LibreViewAccountState
 import app.mauri.sukrara.core.data.settings.SchemaSettings
 import app.mauri.sukrara.core.model.Person
+import app.mauri.sukrara.core.model.SensorLook
 import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.ServiceState
 import app.mauri.sukrara.core.model.SourceKind
@@ -15,6 +16,7 @@ import app.mauri.sukrara.core.testing.InMemorySettingsRepository
 import app.mauri.sukrara.feature.settings.sensor.LifeRows
 import app.mauri.sukrara.feature.settings.sensor.SourceChoice
 import app.mauri.sukrara.feature.settings.sensor.SourceLink
+import app.mauri.sukrara.feature.settings.sensor.WornSensor
 import app.mauri.sukrara.sensor.SensorInfo
 import app.mauri.sukrara.sensor.SensorProfile
 import app.mauri.sukrara.sensor.ble.LinkStatus
@@ -55,6 +57,10 @@ class SensorSettingsBridgeTest {
         override fun openTapAllow() = Unit
 
         override suspend fun paired() = paired
+
+        var profile: SensorProfile? = null
+
+        override suspend fun pairedProfile() = profile.takeIf { paired }
 
         override suspend fun forgetPairing() {
             paired = false
@@ -99,11 +105,45 @@ class SensorSettingsBridgeTest {
             hubSensor = hubSensor,
             life = life,
             saveWear = { events += "wear $it" },
+            picked = picked,
+            saveSensor = { events += "sensor $it" },
+            lluLibre3 = lluLibre3,
             saveStart = { events += "start ${it?.epochSecond}" },
         )
 
     private val hubSensor = MutableStateFlow<SensorState>(SensorState.None)
     private val life = MutableStateFlow<LifeRows?>(null)
+    private val picked = MutableStateFlow<String?>(null)
+    private val lluLibre3 = MutableStateFlow(false)
+
+    /** #315: the drawing and the name are what the phone reads, what the source says, or what the person said. */
+    @Test fun `no sensor is claimed that nobody named`() =
+        runTest {
+            val b = bridge()
+
+            suspend fun worn(kind: SourceKind) = b.state.first { it.spec?.kind == kind }.worn
+            assertEquals("nothing paired", WornSensor(), worn(SourceKind.Sensor))
+            sensors.paired = true
+            sensors.profile = SensorProfile.DexcomG6
+            sensors.detail.value = SensorStatus.NoSensor
+            assertEquals("the saved one, not read now", SensorLook.DexcomG6, worn(SourceKind.Sensor).look)
+            sensors.detail.value = SensorStatus.Direct(SensorProfile.DexcomG7, "G7", "G7", LinkStatus.Live)
+            assertEquals(WornSensor(SensorLook.DexcomG7, "Dexcom G7 / ONE+"), worn(SourceKind.Sensor))
+
+            // the saved pairing says nothing about another source's sensor
+            for (kind in listOf(SourceKind.Nightscout, SourceKind.PhoneApp, SourceKind.MiniMed, SourceKind.LibreLinkUp)) {
+                spec.value = SourceSpec(Person.Yours, kind)
+                assertEquals("$kind", WornSensor(canChoose = true), worn(kind))
+            }
+            lluLibre3.value = true
+            assertEquals(WornSensor(SensorLook.Libre3, "FreeStyle Libre 3 / 3 Plus"), worn(SourceKind.LibreLinkUp))
+            spec.value = SourceSpec(Person.Yours, SourceKind.Nightscout)
+            picked.value = "stelo"
+            assertEquals(WornSensor(SensorLook.DexcomG7, "Stelo", canChoose = true, picked = "stelo"), worn(SourceKind.Nightscout))
+            b.setSensor(null)
+            runCurrent()
+            assertEquals(listOf("sensor null"), events)
+        }
 
     @Test fun `an online source's sensor is the hub's, with its life, and the page's choices are stored`() =
         runTest {

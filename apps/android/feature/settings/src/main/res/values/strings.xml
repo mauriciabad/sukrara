@@ -289,11 +289,8 @@
     <string name="st_alarm_off_text">It will ring as a normal notification: quieter, and it won\'t open over the lock screen.</string>
     <string name="st_threshold_between">Must be above %1$s and below %2$s (the neighbouring alerts)</string>
     <!-- Settings › Sensor -->
-    <string name="st_sensor_current">Current sensor</string>
     <string name="st_sensor_status">Status</string>
     <string name="st_sensor_serial">Serial number</string>
-    <string name="st_sensor_family">Sensor</string>
-    <string name="st_sensor_family_untested">%1$s · untested</string>
     <string name="st_sensor_status_searching">Looking for the sensor: keep the phone near it</string>
     <string name="st_sensor_status_no_value_calibration">Connected, no value: the sensor asks for a calibration. Do it in the Dexcom app or receiver.</string>
     <string name="st_sensor_status_no_value_temporary">Connected, no value for now: a temporary sensor issue. Values come back by themselves.</string>
@@ -304,8 +301,6 @@
         <item quantity="other">%1$d older %2$s sensors nearby have ended: Sukrara skips them and looks for your new one.</item>
     </plurals>
     <string name="st_sensor_started">Started</string>
-    <string name="st_sensor_ends">Ends</string>
-    <string name="st_sensor_ends_in">%1$s · in %2$s</string>
     <string name="st_sensor_pair_new">Pair new sensor</string>
     <string name="st_sensor_pair_new_summary">Pair a new sensor with this phone</string>
     <string name="st_sensor_pair_new_juggluco">Pair a sensor so Sukrara reads it directly instead of Juggluco</string>
@@ -320,8 +315,6 @@
     <string name="st_sensor_status_stopped">Monitoring stopped</string>
     <string name="st_sensor_stopped_text">Monitoring is stopped, so the sensor isn\'t being read. No readings or alerts until you resume.</string>
     <string name="st_sensor_resume">Resume</string>
-    <string name="st_sensor_none_text">No sensor yet. Pair a sensor to start getting readings.</string>
-    <string name="st_sensor_ended_text">This sensor has ended. Apply a new one and pair it.</string>
     <string name="st_sensor_sign_in_needed">Sign in to LibreView so Sukrara can start or take over the sensor.</string>
     <string name="st_sensor_bluetooth_permission_text">Sukrara needs the Nearby devices permission to read the sensor. Pair new sensor asks for it.</string>
     <string name="st_sensor_scan_again_text">Sukrara can’t use the saved pairing. Scan the sensor again: it keeps running and nothing is lost.</string>
@@ -1082,6 +1075,26 @@
     <string name="st_sensor_lasts_14_libre">FreeStyle Libre 3 or Libre 2</string>
     <string name="st_sensor_lasts_15_libre">Libre 3 Plus or Libre 2 Plus</string>
     <string name="st_sensor_life_footer">%1$s doesn\'t say how long a sensor lasts. Too short a length ends it early, and then a gap in readings doesn\'t ring.</string>
+    <!-- Settings › Sensor, its top: the sensor's drawing, the time left, its name, its end; Choose sensor (#315) -->
+    <plurals name="st_sensor_days_left">
+        <item quantity="one">%1$d day left</item>
+        <item quantity="other">%1$d days left</item>
+    </plurals>
+    <string name="st_sensor_left">%1$s left</string>
+    <string name="st_sensor_ended_title">Sensor ended</string>
+    <string name="st_sensor_warming_title">Sensor warming up</string>
+    <string name="st_sensor_worn_ends">Ends %1$s</string>
+    <string name="st_sensor_worn_ended">Ended %1$s</string>
+    <string name="st_sensor_yours">Your sensor</string>
+    <string name="st_sensor_untested">Untested</string>
+    <string name="st_sensor_choose">Choose sensor</string>
+    <string name="st_sensor_choose_summary">To see its picture and how long it lasts</string>
+    <string name="st_sensor_choose_search">Search</string>
+    <string name="st_sensor_choose_nothing">No sensor with that name</string>
+    <string name="st_sensor_choose_ended">No longer made</string>
+    <string name="st_sensor_choose_other">Another sensor</string>
+    <string name="st_sensor_choose_other_summary">With a plain picture</string>
+    <string name="st_sensor_which_footer">%1$s doesn\'t say which sensor it is or how long it lasts. Too short a length ends it early, and then a gap in readings doesn\'t ring.</string>
     <string name="st_sensor_start_log">Log sensor start</string>
     <string name="st_sensor_start_edit">Edit sensor start</string>
     <string name="st_sensor_start_delete">Delete sensor start</string>

@@ -186,6 +186,7 @@ class SettingsPagesTest {
             "source.libreLinkUpWear",
             "source.nightscoutWear",
             "source.jugglucoWear",
+            "source.sensorLook",
             "sensor.manualStart",
             // Settings › Infusion set (#315; MySetsPagesTest, SetChangeSheetTest)
             "pump.sets",

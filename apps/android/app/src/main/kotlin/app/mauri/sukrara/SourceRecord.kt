@@ -5,6 +5,7 @@ package app.mauri.sukrara
 
 import app.mauri.sukrara.core.model.LifeSettings
 import app.mauri.sukrara.core.model.Person
+import app.mauri.sukrara.core.model.SensorCatalog
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
@@ -56,6 +57,11 @@ data class SourceRecord(
     val jugglucoWear: Int = 0,
     val miniMedWear: Int = 0,
     /**
+     * Which sensor the person said they wear, by source ([SourceKind.id] to a [SensorCatalog] id; schema
+     * `source.sensorLook`), for a source that doesn't say: its name and drawing, remembered across sensors.
+     */
+    val sensorLook: Map<String, String> = emptyMap(),
+    /**
      * When your sensor started, set on the Sensor page (schema `sensor.manualStart`, epoch s; 0 = none): only for the
      * source and person it was set for, so a source or person change clears it ([with]).
      */
@@ -86,13 +92,14 @@ data class SourceRecord(
      * This record after a change of whose glucose: the Nightscout site and LibreLinkUp's pick were the other person's,
      * so neither is read for the new one until the person confirms the site or LibreLinkUp picks again (docs/44
      * Appendix G finding 4). [except]: the source that reads the new person already keeps its own. The sensor's start set by
-     * hand was the other person's sensor's.
+     * hand and which sensor it is were the other person's.
      */
     fun forAnotherPerson(except: SourceKind? = null): SourceRecord =
         copy(
             nightscoutUrl = nightscoutUrl.takeIf { except == SourceKind.Nightscout }.orEmpty(),
             libreLinkUpPatient = libreLinkUpPatient.takeIf { except == SourceKind.LibreLinkUp }.orEmpty(),
             careLinkPatient = careLinkPatient.takeIf { except == SourceKind.MiniMed }.orEmpty(),
+            sensorLook = sensorLook.filterKeys { it == except?.id },
             manualStart = 0,
         )
 
@@ -110,6 +117,20 @@ data class SourceRecord(
         }
 
     /**
+     * This record with the sensor the person says they wear through [kind] ([id] in [SensorCatalog]; null = not said):
+     * its days become the source's wear length when the source's format takes them; not said keeps the length.
+     */
+    fun withSensor(
+        kind: SourceKind,
+        id: String?,
+    ): SourceRecord {
+        val sensor = SensorCatalog.of(id) ?: return copy(sensorLook = sensorLook - kind.id)
+        val minutes = sensor.days?.let { it * MIN_PER_DAY }
+        val fits = minutes != null && wearSpec(kind)?.coerce(minutes.toDouble())?.toInt() == minutes
+        return copy(sensorLook = sensorLook + (kind.id to sensor.id)).let { if (fits) it.withWear(kind, minutes) else it }
+    }
+
+    /**
      * What [kind]'s sensor life needs from the person while [running] is THE source (the answer, or what an unanswered
      * phone reads): whose glucose, the valid wear length, the manual start (only [kind]'s own).
      */
@@ -124,6 +145,8 @@ data class SourceRecord(
     }
 
     companion object {
+        private const val MIN_PER_DAY = 24 * 60
+
         fun of(spec: SourceSpec?) = SourceRecord().with(spec)
 
         /** [kind]'s wear length format (schema `wear` / `wearLibre`); null = the source says the length. */

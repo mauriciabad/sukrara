@@ -15,14 +15,10 @@ import android.nfc.NfcAdapter
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -45,19 +41,18 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -65,20 +60,24 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.mauri.sukrara.core.model.Durations
 import app.mauri.sukrara.core.model.Reading
+import app.mauri.sukrara.core.model.SensorCatalog
 import app.mauri.sukrara.designsystem.field.SukraraTextField
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
+import app.mauri.sukrara.designsystem.looks.drawable
 import app.mauri.sukrara.designsystem.motion.PageBackHandler
 import app.mauri.sukrara.designsystem.motion.Reveal
 import app.mauri.sukrara.designsystem.motion.Swap
 import app.mauri.sukrara.designsystem.nfc.DefaultAntenna
 import app.mauri.sukrara.designsystem.nfc.antennaSpot
 import app.mauri.sukrara.designsystem.openPage
+import app.mauri.sukrara.designsystem.rows.LookRow
 import app.mauri.sukrara.feature.sensor.R
 import app.mauri.sukrara.feature.sensor.StopAppSteps
 import app.mauri.sukrara.feature.sensor.rememberOpenAppInfo
 import app.mauri.sukrara.graph.CardWords
 import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.sensor.SensorProfile
+import com.android.settingslib.spa.framework.theme.SettingsShape
 import kotlinx.coroutines.delay
 import java.time.Duration
 import java.time.Instant
@@ -425,43 +424,25 @@ internal fun secondsLeft(step: NewSensorStep.ConfirmUntested, now: Instant): Int
 }
 
 /**
- * The families, one button row each (#267: a tap goes on, no *Continue*; the whole row is the target, a tick confirms);
- * the untested ones tagged.
+ * The families, one button row each with its drawing: people know their sensor by sight, and a row holds several names
+ * (#267: a tap goes on, no *Continue*; the whole row is the target, a tick confirms); the untested ones tagged.
  */
 @Composable
 private fun SensorChoices(
     onChoose: (SensorProfile) -> Unit,
 ) {
-    val untested = stringResource(R.string.newsensor_untested_tag_description)
-    val haptics = rememberHaptics()
-    Column(Modifier.fillMaxWidth()) {
+    val untested = stringResource(R.string.newsensor_untested_tag)
+    val spoken = stringResource(R.string.newsensor_untested_tag_description)
+    // the page has its own margins: the group's shape without the 16 dp a SettingsGroup adds beside it
+    Column(Modifier.fillMaxWidth().clip(SettingsShape.CornerLarge2), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         SensorProfile.pairable.forEach { profile ->
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 56.dp)
-                    .clickable(role = Role.Button) {
-                        haptics.tick()
-                        onChoose(profile)
-                    }.semantics(mergeDescendants = true) {
-                        if (!profile.verified) stateDescription = untested
-                    }.padding(horizontal = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Text(profile.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                if (!profile.verified) {
-                    Text(
-                        stringResource(R.string.newsensor_untested_tag),
-                        Modifier
-                            .clearAndSetSemantics {}
-                            .background(MaterialTheme.colorScheme.errorContainer, MaterialTheme.shapes.small)
-                            .padding(horizontal = 8.dp, vertical = 2.dp),
-                        color = MaterialTheme.colorScheme.onErrorContainer,
-                        style = MaterialTheme.typography.labelMedium,
-                    )
-                }
-            }
+            LookRow(
+                SensorCatalog.lookOf(profile.id).drawable,
+                profile.label,
+                { onChoose(profile) },
+                tag = untested.takeUnless { profile.verified },
+                tagDescription = spoken.takeUnless { profile.verified },
+            )
         }
     }
 }
