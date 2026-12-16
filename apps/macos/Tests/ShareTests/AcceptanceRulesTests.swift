@@ -153,7 +153,7 @@ struct AcceptanceRulesTests {
         _ = follower.receive(v.event("key-1"), now: v.now)
         _ = follower.receive(v.event("roster-1"), now: v.now)
         func live(_ sgv: Int, at: Int) throws -> [FollowerSession.Delta] {
-            let body = "{\"v\":4,\"t\":\(v.now - 60),\"sgv\":\(sgv),\"r\":null,\"dev\":\"x\"}"
+            let body = "{\"v\":5,\"t\":\(v.now - 60),\"sgv\":\(sgv),\"r\":null,\"dev\":\"x\"}"
             let content = try crypto.nip44Encrypt(body, from: v.secret("D"), to: v.pub("G1"))
             let event = try crypto.sign(
                 kind: Wire.kindLive, content: content, tags: [["gk", Wire.gk(groupPublicKey: v.pub("G1"))]],
