@@ -41,6 +41,7 @@ import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.motion.Motion
 import app.mauri.sukrara.designsystem.rows.greyedUnless
 import app.mauri.sukrara.designsystem.rows.greyedWhile
+import app.mauri.sukrara.designsystem.source.SamePersonDialog
 import app.mauri.sukrara.designsystem.source.iconRes
 import app.mauri.sukrara.designsystem.source.labelRes
 import app.mauri.sukrara.designsystem.source.onlineHealthText

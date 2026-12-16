@@ -411,8 +411,8 @@ words are the build's own stand-in resources under Omnipod 5's resource names, `
 loaded by name like Omnipod 5's: `--es post status|alarm`, `--es mode auto|limited|manual|nopod`, `--es iob 0.85|-`,
 `--ez activity true`, `--es alarm occlusion|expired|expired-advisory|low|exit|start|glucose|info|unknown`, `--es title`
 / `--es text` to replace the words, `--es lang en|es`, `--ei id N`, `--ez cancel true` takes post `id` down, `--ez reader true|false` turns the reader on or off (nothing posted); it logs
-`OMNIPOD hub: …`; turn the reader on in Settings › Insulin pump › Omnipod 5 first). The Mac's:
-`sukrara-snap card|windows|shell|pump|showcase|showcase-low <dir>` (`-es` for Spanish; `showcase` = the website's and stores' example day) and `SUKRARA_DEV=1 SUKRARA_FIXTURE=1` (a debug dev run's
+`OMNIPOD hub: …`; choose Omnipod 5 in Settings › Source › *Choose pump* first). The Mac's:
+`sukrara-snap card|windows|shell|pump|flow|showcase|showcase-low <dir>` (`-es` for Spanish; `showcase` = the website's and stores' example day) and `SUKRARA_DEV=1 SUKRARA_FIXTURE=1` (a debug dev run's
 QR scanner reads the made-up `SyntheticCamera` feed, never the Mac's camera; its *Stop Following* with *Keep it* writes
 the made-up week as a kept history). A debug dev run walks the online sources against servers on this Mac (docs/44
 Appendix G finding 17, `DevOnline`): `SUKRARA_DEV_LIBRELINKUP=http://127.0.0.1:8766` sends LibreLinkUp's calls to

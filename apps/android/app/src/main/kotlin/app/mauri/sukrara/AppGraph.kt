@@ -45,6 +45,7 @@ import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.Survived
 import app.mauri.sukrara.core.model.SystemClock
 import app.mauri.sukrara.core.model.Treatment
+import app.mauri.sukrara.core.model.flow.FlowClinic
 import app.mauri.sukrara.core.model.keep
 import app.mauri.sukrara.core.model.keptReading
 import app.mauri.sukrara.core.model.minimed.AccessRestriction
@@ -54,8 +55,10 @@ import app.mauri.sukrara.core.model.pump.MySet
 import app.mauri.sukrara.core.model.pump.PartBy
 import app.mauri.sukrara.core.model.pump.PartKind
 import app.mauri.sukrara.core.model.pump.PumpGlucose
+import app.mauri.sukrara.core.model.pump.PumpOf
 import app.mauri.sukrara.core.model.pump.PumpPerson
 import app.mauri.sukrara.core.model.pump.PumpState
+import app.mauri.sukrara.core.model.pump.PumpSystem
 import app.mauri.sukrara.core.model.pump.SetConfig
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.core.model.storage.TreatmentRecord
@@ -234,6 +237,7 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Duration
 import java.time.Instant
 
@@ -468,12 +472,83 @@ class AppGraph(
      * a Nightscout site's pump is that site's person's alone.
      */
     private val pumpGlucose: Flow<PumpGlucose?> by lazy {
-        combine(spec, nightscoutSourceConfig.data) { s, site ->
+        combine(spec, source.data) { s, r ->
             s?.let {
-                val root = if (it.kind == SourceKind.Nightscout) NightscoutSite.parse(site.url).root else ""
-                PumpGlucose(it.person, it.kind, root.takeIf(String::isNotEmpty)?.let(NsPump::sourceId))
+                val root = if (it.kind == SourceKind.Nightscout) NightscoutSite.parse(r.nightscoutUrl).root else ""
+                r.pumpGlucose(it, root.takeIf(String::isNotEmpty)?.let(NsPump::sourceId))
             }
         }.distinctUntilChanged()
+    }
+
+    /** Where the glucose goes on to (the clinic), and whether the maps may suggest it: not once its tip is closed. */
+    private val flowClinic: Flow<FlowClinic> by lazy {
+        combine(integrations.clinicSends, integrations.clinicUploadSet, home.bannerMemory.data) { sends, set, memory ->
+            FlowClinic(sends, suggest = set == false && !memory.dismissed(BannerKind.ShareWithClinic, clock.now()))
+        }.distinctUntilChanged()
+    }
+
+    /** The pump used, whose it is, and the sensor and the pump as Settings › Source shows them. */
+    val pump: AppPump by lazy {
+        AppPump(
+            data.settings,
+            spec,
+            pumpGlucose,
+            flow { emitAll(monitor.hub.state) },
+            flow { emitAll(monitor.pumpHub.state) },
+            easyView = { integrations.medtrumPump.view },
+            omnipodBlocked = {
+                integrations.omnipod5.view
+                    .map { v -> v.on && (!v.access || v.words == false) }
+                    .distinctUntilChanged()
+            },
+            miniMed = {
+                combine(
+                    source.data.map { it.careLinkOnly },
+                    spec,
+                    integrations.miniMedSource.page.map { it.channel },
+                    integrations.careLinkChannel.health,
+                ) { only, s, channel, careLink ->
+                    if (s?.kind == SourceKind.MiniMed) {
+                        MiniMedWays(channel.takeIf { s.person == Person.Yours && !only }, careLink)
+                    } else {
+                        MiniMedWays()
+                    }
+                }.distinctUntilChanged()
+            },
+            sensor = { sensorSettings.state },
+            clinic = { flowClinic },
+            other = {
+                follower.engine.state
+                    .map { (it as? FollowState.Following)?.source }
+                    .distinctUntilChanged()
+            },
+            none = { alerts.store.updateSettings { it.copy(rings = emptySet()) } },
+        )
+    }
+
+    /**
+     * The person said whose pump source [pump] is ([PumpPerson]): the one's whose glucose shows ([same]) or someone else's,
+     * whose rows go from the stores once it is off the card.
+     */
+    suspend fun answerPump(
+        pump: String,
+        same: Boolean,
+    ) {
+        source.update { it.answerPump(pump, same) }
+        if (!same) monitor.pumpHubImpl.restart(pump)
+    }
+
+    /** Omnipod 5 was installed again: what was said of it goes, and it is off the card before its first post is read. */
+    private suspend fun omnipod5Again() {
+        source.update { it.askPumpAgain(Omnipod5Pump.ID) }
+        if (Omnipod5Pump.ID !in source.data.first().pumpWhose) return
+        withTimeoutOrNull(OFF_CARD_MS) { monitor.pumpHub.state.first { it.source?.id != Omnipod5Pump.ID } }
+    }
+
+    /** Another person's data is here from now on: what was said of a pump was of the one before, and their rows go. */
+    private suspend fun forgetPump() {
+        source.update { it.anotherShown() }
+        monitor.pumpHubImpl.forget()
     }
 
     /** Whom the LibreLinkUp source reads, kept in [source] next to the answer. */
@@ -640,7 +715,8 @@ class AppGraph(
             // monitoring that began before the first unlock reads the stored days as soon as they open (#315)
             historyOpen = unlocked,
             rawReadings = hubReadings,
-            phonePumps = AapsFeed.pumps,
+            // AAPS's broadcast, unless another pump (or none) was chosen
+            phonePumps = combine(AapsFeed.pumps, pump.aaps) { p, on -> p.takeIf { on } }.distinctUntilChanged(),
             pumpGlucose = pumpGlucose,
             madeUpPumps = BuildVariant.madeUpPumps,
             sourceLost = { data.sourceLost },
@@ -732,7 +808,7 @@ class AppGraph(
                 flow {
                     ready.await()
                     emitAll(
-                        combine(setCareInputs(), data.settings.flow(GraphSettings.Pump.User)) { i, user ->
+                        combine(setCareInputs(), GraphSettings.usesPump(data.settings)) { i, user ->
                             if (i.wearer && (user || i.site != null)) PumpSetNow(i.site?.start) else null
                         },
                     )
@@ -750,7 +826,7 @@ class AppGraph(
             data.treatments.since(clock.now().minusSeconds(SetCare.RECENT_S)),
             graphConfig.map { it.pumpParams() }.distinctUntilChanged(),
             // the new-time-zone prompt: the pump's clock as CareLink last placed it (UTC − pump-local, negated)
-            combine(careLinkClock(), data.settings.flow(GraphSettings.Pump.User), ::Pair),
+            combine(careLinkClock(), GraphSettings.usesPump(data.settings), ::Pair),
         ) { owner, pump, tr, params, (pumpClock, user) ->
             val now = clock.now().epochSecond
             // no pump (she says so, and none is linked): nothing to remind about; her changes stay in the log
@@ -849,8 +925,7 @@ class AppGraph(
             pumpOffered = PUMP_OFFERED,
             infusionSet = infusionSet,
             pump = monitor.pumpHub.state,
-            medtrum = integrations.medtrumSummary,
-            omnipod5 = integrations.omnipod5Row,
+            sourceNow = flow { emitAll(pump.now) },
             clinicBanner =
                 combine(integrations.clinicUploadSet, home.bannerMemory.data) { set, memory ->
                     set == false && !memory.dismissed(BannerKind.ShareWithClinic, clock.now())
@@ -1069,8 +1144,12 @@ class AppGraph(
             // a lost one only forgets the alarms and modes said before (the stored rows stay); the next post says them again
             omnipod5State = data.typedStore("omnipod5", Omnipod5Memory.serializer(), Omnipod5Memory(), whenCorrupt = Omnipod5Memory()),
             omnipod5Fake = BuildVariant.omnipod5Fake(app),
+            omnipod5Again = ::omnipod5Again,
             importedPump = { info, u -> monitor.pumpHubImpl.imported(info, u) },
             restartPump = { id -> monitor.pumpHubImpl.restart(id) },
+            omnipod5On = pump.omnipod5,
+            whosePump = flow { emitAll(pump.whose) },
+            answerPump = ::answerPump,
             careLinkWebView = BuildVariant.careLinkWebView(app),
             libreViewWeb = BuildVariant.libreViewWeb(app),
             // a lost one only makes each watch follow the app's settings again
@@ -1211,11 +1290,13 @@ class AppGraph(
             // *Do you use an insulin pump?*: only where Settings › Insulin pump exists
             pump =
                 if (PUMP_OFFERED) {
-                    SetupPump(data.settings.flow(GraphSettings.Pump.User), mySets.map { it.isNotEmpty() }) { on ->
-                        GraphSettings.usePump(data.settings, on)
-                        // no pump: her Alert sources answer goes too (SPEC §2: no preset outlives its page)
-                        if (!on) alerts.store.updateSettings { it.copy(rings = emptySet()) }
-                    }
+                    SetupPump(
+                        chosen = pump.system,
+                        sets = mySets.map { it.isNotEmpty() },
+                        held = flow { emitAll(pump.now) }.map { it.held != null }.distinctUntilChanged(),
+                        answered = pump.chosen.map { it.isNotEmpty() },
+                        choose = pump::choose,
+                    )
                 } else {
                     null
                 },
@@ -1253,6 +1334,7 @@ class AppGraph(
                 ),
             // what a source change says stays: a sensor's pairing only when one is paired
             sensorPaired = { sensor.pairings.exists() },
+            sensorRead = { (sensor.pairings.load() as? PairingLoad.Ok)?.pairing?.profile?.id },
             libre3Read = { (sensor.pairings.load() as? PairingLoad.Ok)?.pairing?.profile == SensorProfile.Libre3 },
             // *Read your sensor directly?*: the LibreLinkUp account's sensor when known, else the Libre 3 app here
             directOffer = {
@@ -1271,6 +1353,7 @@ class AppGraph(
             },
             link = link,
             untoldLeave = untoldLeave,
+            clinic = flow { emitAll(flowClinic) },
             sourceLost = combine(data.sourceLosses, spec) { lost, s -> lost && s == null }.distinctUntilChanged(),
         )
     }
@@ -1439,7 +1522,7 @@ class AppGraph(
             scheduleLeaves = { LeaveWorker.schedule(app) },
             // the wearer's pump card (docs/54 P1): their pump is one source of this phone's hub while followed
             pumpHub = PumpAttach(monitor.pumpHub::attach),
-            forgetPump = monitor.pumpHubImpl::forget,
+            forgetPump = ::forgetPump,
             wakes = wakes,
             pumpGone = { monitor.pumpHubImpl.detach(PumpPerson.FOLLOWED) },
         )
@@ -2206,22 +2289,23 @@ class AppGraph(
                 // a real pump speaks, if she never answered *Do you use an insulin pump?*, Sukrara takes it as a yes once
                 // (the pump defaults: the treatments' mute lines off) and the question is done
                 scope.keep("minimed pump") {
-                    monitor.pumpHub.state.first { s ->
-                        val id = s.source?.id ?: return@first false
-                        s.status != null &&
-                            (
-                                id == integrations.miniMedPump.info.id || id == integrations.medtrumPump.info.id ||
-                                    id == Omnipod5Pump.ID ||
-                                    id.startsWith(NsPump.SOURCE_ID) || id == AapsSystem.ID
-                            )
-                    }
+                    val spoke =
+                        monitor.pumpHub.state
+                            .first { s ->
+                                s.status != null &&
+                                    s.source
+                                        ?.id
+                                        ?.let(PumpSystem::ofPump)
+                                        .let { it != null && it != PumpSystem.Sukrara }
+                            }.source!!
+                            .id
                     val answered =
                         SetupStep.Pump in
                             setup.setupStore.data
                                 .first()
                                 .completed
-                    if (!answered && !data.settings.flow(GraphSettings.Pump.User).first()) {
-                        GraphSettings.usePump(data.settings, true)
+                    if (!answered && pump.chosen.first().isEmpty()) {
+                        pump.choose(PumpSystem.ofPump(spoke))
                         setup.setupStore.update(SetupMachine::completePump)
                     }
                 }
@@ -2236,15 +2320,18 @@ class AppGraph(
                         }
                     }
                 }
-                // a Medtrum EasyView account (docs/54 I5) while signed in: it follows someone, and whether that is the person
-                // shown isn't known, so the hub never reads it yet
+                // a Medtrum EasyView account (docs/54 I5) while signed in: it follows someone, so the hub reads it only once the
+                // person said it is the one shown; another account or person is another pump
                 scope.keep("minimed pump") {
-                    integrations.medtrumPumpOn.collectLatest { on ->
-                        if (on) {
-                            monitor.pumpHub.attach(integrations.medtrumPump)
-                        } else {
-                            monitor.pumpHubImpl.detach(integrations.medtrumPump.info.id)
+                    combine(
+                        integrations.medtrumPump.pumps,
+                        pump.medtrum,
+                    ) { p, on -> p.takeIf { on } }.distinctUntilChanged().collectLatest { p ->
+                        for (id in monitor.pumpHub.state.value
+                            .let { it.attached + it.withheld }) {
+                            if (PumpPerson.of(id) == PumpOf.Account && id != p?.info?.id) monitor.pumpHubImpl.detach(id)
                         }
+                        if (p != null) monitor.pumpHub.attach(p)
                     }
                 }
                 scope.keep("minimed pump") {
@@ -2504,6 +2591,9 @@ class AppGraph(
 
         /** A config nobody draws with stops being read after this (a screen rotation keeps it). */
         const val SHARE_STOP_MS = 5_000L
+
+        /** How long the pump hub may take to put a pump off the card. */
+        const val OFF_CARD_MS = 5_000L
 
         /** Settings › Insulin pump and setup's *Do you use an insulin pump?* exist (since the MiniMed source's pump, docs/54 I2). */
         val PUMP_OFFERED: Boolean = true

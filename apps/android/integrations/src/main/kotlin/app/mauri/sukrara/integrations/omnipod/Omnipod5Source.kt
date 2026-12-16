@@ -69,6 +69,9 @@ interface Omnipod5Phone {
 
     fun versionName(pkg: String): String?
 
+    /** When [pkg] was installed (ms); an update keeps it. */
+    fun installedAt(pkg: String): Long?
+
     fun accessGranted(): Boolean
 
     fun restriction(): AccessRestriction
@@ -100,6 +103,8 @@ class AndroidOmnipod5Phone(
 
     override fun versionName(pkg: String): String? = Omnipod5App.versionName(context.packageManager, pkg)
 
+    override fun installedAt(pkg: String): Long? = Omnipod5App.installedAt(context.packageManager, pkg)
+
     override fun accessGranted(): Boolean = access.granted()
 
     override fun restriction(): AccessRestriction = access.restriction()
@@ -117,7 +122,7 @@ class AndroidOmnipod5Phone(
 }
 
 /**
- * What Settings › Insulin pump › Omnipod 5 shows: the reader [on], Omnipod 5's version installed (null = not on this
+ * What Settings › Source › Omnipod 5 shows: the reader [on] (it is the pump chosen), Omnipod 5's version installed (null = not on this
  * phone), the notification access ([access]; [restricted] = Android may block it, an install from a file), the
  * listener bound ([connected]), whether its words loaded ([words]: null = not looked yet), the status line last read,
  * the newest open alarm's title and the newest post's time (epoch s, null = none yet).
@@ -135,10 +140,13 @@ data class Omnipod5View(
 )
 
 /**
- * The Omnipod 5 pump source (docs/54 I4, #292): while the reader is on ([on], schema `pump.omnipod5`), Omnipod 5's posts
+ * The Omnipod 5 pump source (docs/54 I4, #292): while it is the pump chosen ([on], schema `source.pump`), Omnipod 5's posts
  * on this phone, read with the app's own words ([Omnipod5Read]), feed the pump hub ([pump]): the status line's mode and
  * active insulin, its alarms until their post goes. Every post not read whole writes one diagnostic line (digits
  * masked), once per distinct line in this process. Read-only: it never acts on a notification.
+ *
+ * Its posts don't say whose pump it is (docs/44 "Whose pump"). An app removed and installed again is the one sign that
+ * another person may have set it up: [again], before anything of it is read.
  */
 class Omnipod5Source(
     private val phone: Omnipod5Phone,
@@ -146,6 +154,8 @@ class Omnipod5Source(
     private val on: Flow<Boolean>,
     private val clock: Clock,
     private val log: (String) -> Unit = {},
+    /** The app is another installation than the one read before: what was said of it doesn't hold. */
+    private val again: suspend () -> Unit = {},
 ) : Omnipod5Feed.Receiver {
     private sealed interface Event {
         data class Posted(
@@ -217,6 +227,7 @@ class Omnipod5Source(
         }
         scope.keep("omnipod 5") { phone.connected.collect { events.trySend(Event.Refresh) } }
         scope.keep("omnipod 5") {
+            phone.installed()?.let { sameApp(it) }
             val first = store.data.first()
             updates.tryEmit(Omnipod5Pump.update(first, clock.now().epochSecond))
             while (true) {
@@ -238,11 +249,28 @@ class Omnipod5Source(
             is Event.Posted -> if (wanted) posted(e)
             is Event.Removed -> clear { it == e.key }
             is Event.Showing -> clear { it !in e.keys }
-            Event.Refresh -> Unit
+            Event.Refresh -> phone.installed()?.let { sameApp(it) }
         }
     }
 
+    /** Whether [pkg] is the installation read so far; another one starts from nothing, after [again]. */
+    private suspend fun sameApp(pkg: String) {
+        val at = phone.installedAt(pkg) ?: return
+        val was = store.data.first().installedAt
+        if (was == at) return
+        if (was == 0L) {
+            store.update { it.copy(installedAt = at) }
+            return
+        }
+        log("omnipod5: installed again")
+        again()
+        val fresh = Omnipod5Memory(installedAt = at)
+        store.update { fresh }
+        updates.tryEmit(Omnipod5Pump.update(fresh, clock.now().epochSecond))
+    }
+
     private suspend fun posted(e: Event.Posted) {
+        sameApp(e.pkg)
         val code = phone.versionCode(e.pkg) ?: return
         val version = phone.versionName(e.pkg).orEmpty()
         val w =

@@ -91,10 +91,8 @@ class SettingsModule(
             app.mauri.sukrara.core.model.pump
                 .PumpState(),
         ),
-    /** Medtrum EasyView's account ([SettingsDeps.medtrum]). */
-    medtrum: Flow<String?> = flowOf(null),
-    /** Omnipod 5's reader ([SettingsDeps.omnipod5]). */
-    omnipod5: Flow<Boolean?> = flowOf(null),
+    /** The sensor and the pump now ([SettingsDeps.sourceNow]). */
+    sourceNow: Flow<app.mauri.sukrara.feature.settings.source.SourceNow?> = flowOf(null),
 ) {
     val deps: SettingsDeps =
         object : SettingsDeps {
@@ -158,8 +156,7 @@ class SettingsModule(
             override val pumpOffered = pumpOffered
             override val infusionSet = infusionSet
             override val pump = pump
-            override val medtrum = medtrum
-            override val omnipod5 = omnipod5
+            override val sourceNow = sourceNow
             override val pumpArrows = pumpArrows
         }
 

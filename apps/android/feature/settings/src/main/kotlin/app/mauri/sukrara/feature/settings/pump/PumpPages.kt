@@ -50,7 +50,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.mauri.sukrara.core.data.settings.Setting
 import app.mauri.sukrara.core.model.Clock
-import app.mauri.sukrara.core.model.pump.AapsSystem
 import app.mauri.sukrara.core.model.pump.OverrideKind
 import app.mauri.sukrara.core.model.pump.PumpAlgorithm
 import app.mauri.sukrara.core.model.pump.PumpState
@@ -77,6 +76,9 @@ import app.mauri.sukrara.feature.settings.SettingsPage
 import app.mauri.sukrara.feature.settings.graph.shapeName
 import app.mauri.sukrara.feature.settings.numberLabeler
 import app.mauri.sukrara.feature.settings.search.Section
+import app.mauri.sukrara.feature.settings.search.SectionIcon
+import app.mauri.sukrara.feature.settings.source.SourceNow
+import app.mauri.sukrara.feature.settings.source.pumpLine
 import app.mauri.sukrara.graph.BadgeFormat
 import app.mauri.sukrara.graph.CardWords
 import app.mauri.sukrara.graph.FloorKind
@@ -94,10 +96,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.time.Instant
 import app.mauri.sukrara.core.designsystem.R as DsR
 
 /**
- * What Settings › Insulin pump shows: the [look] (`GraphConfig.pump`), *I use an insulin pump* ([user]), active insulin
+ * What Settings › Insulin pump shows: the [look] (`GraphConfig.pump`), whether a pump is chosen ([user]), active insulin
  * beside the glucose ([iobBeside]) and from the pump hub the [source] linked (null = none). [readOnly] = a follower
  * mirroring the wearer's (the mirrored rows show her values and can't change).
  */
@@ -107,16 +110,11 @@ data class PumpUi(
     val iobBeside: Boolean = false,
     val source: app.mauri.sukrara.core.model.pump.PumpSourceInfo? = null,
     val readOnly: Boolean = false,
-    /** Every pump source the hub holds (`PumpState.attached`): AAPS's broadcast among them once it spoke. */
-    val attached: List<String> = emptyList(),
-    /** Medtrum EasyView's account: whose pump, else the email; null = not signed in. */
-    val medtrum: String? = null,
+    /** The pump used, its age or what keeps it off the card, as Settings › Source says it at [at] (null = not known yet). */
+    val sourceNow: SourceNow? = null,
+    val at: Instant = Instant.EPOCH,
     /** The new-time-zone prompt's switch (`pump.clockPrompt`). */
     val clockPrompt: Boolean = true,
-    /** Omnipod 5's reader: on or off; null = no row (off, and Omnipod 5 isn't on this phone). */
-    val omnipod5: Boolean? = null,
-    /** Omnipod 5's reader is on and its pump isn't shown: the glucose shown is someone else's (`PumpPerson`). */
-    val omnipod5Withheld: Boolean = false,
 ) {
     /** The pump's clock is known only through CareLink: the new-time-zone prompt's switch shows there. */
     val clock: Boolean get() = source?.id == "minimed"
@@ -127,7 +125,6 @@ data class PumpUi(
 
 /** What the pump pages change; each writes one schema setting ([GraphSettings.Pump]). */
 class PumpActions(
-    val user: (Boolean) -> Unit = {},
     /** Her name for a mode, "" = her pump's word. */
     val modeName: (OverrideKind, String) -> Unit = { _, _ -> },
     val iobBeside: (Boolean) -> Unit = {},
@@ -137,21 +134,19 @@ class PumpActions(
     val openGraph: () -> Unit = {},
     /** The Pump page: the set's types and reminders live there. */
     val openInfusionSet: () -> Unit = {},
-    /** Settings › Insulin pump › Medtrum EasyView. */
-    val openMedtrum: () -> Unit = {},
-    /** Settings › Insulin pump › Omnipod 5. */
-    val openOmnipod5: () -> Unit = {},
+    /** Settings › Source: the pump's row opens it; without a pump, *Choose pump*. */
+    val openSource: () -> Unit = {},
+    val openChoosePump: () -> Unit = {},
 )
 
 /** The pump pages' state and edits: [GraphSettings.Pump]'s settings over the pump hub's [pump] state. */
 class PumpViewModel(
     private val settings: SettingsRepository,
     pump: Flow<PumpState>,
+    private val clock: Clock,
     readOnly: Flow<Boolean>,
-    /** She no longer uses a pump: her Alert sources answer goes too (SPEC §2: no preset outlives its page). */
-    private val forgetRings: suspend () -> Unit = {},
-    medtrum: Flow<String?> = kotlinx.coroutines.flow.flowOf(null),
-    omnipod5: Flow<Boolean?> = kotlinx.coroutines.flow.flowOf(null),
+    /** Which pump, and what it says now (Settings › Source's own state). */
+    sourceNow: Flow<SourceNow?> = kotlinx.coroutines.flow.flowOf(null),
 ) : ViewModel() {
     private val p = GraphSettings.Pump
 
@@ -159,25 +154,23 @@ class PumpViewModel(
         combine(
             GraphSettings.config(settings),
             combine(
-                settings.flow(p.User),
+                GraphSettings.usesPump(settings),
                 settings.flow(p.IobBeside),
                 settings.flow(p.ClockPrompt),
                 ::Triple,
             ),
             pump,
-            combine(readOnly, medtrum, omnipod5) { ro, m, o -> Triple(ro, m, o) },
-        ) { c, (user, iob, clockPrompt), state, (ro, medtrum, omnipod5) ->
+            combine(readOnly, sourceNow, ::Pair),
+        ) { c, (user, iob, clockPrompt), state, (ro, from) ->
             PumpUi(
                 look = c.pump,
                 user = user,
                 iobBeside = iob,
                 source = state.source,
                 readOnly = ro,
-                attached = state.attached,
-                medtrum = medtrum,
+                sourceNow = from,
+                at = clock.now(),
                 clockPrompt = clockPrompt,
-                omnipod5 = omnipod5,
-                omnipod5Withheld = "omnipod5" in state.withheld,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -192,12 +185,6 @@ class PumpViewModel(
 
     val actions =
         PumpActions(
-            user = { on ->
-                viewModelScope.launch {
-                    GraphSettings.usePump(settings, on)
-                    if (!on) forgetRings()
-                }
-            },
             modeName = { kind, name -> set(p.ModeNames, PumpLook.modeNamesText(look().modeNames + (kind to name.trim()))) },
             iobBeside = { set(p.IobBeside, it) },
             clockPrompt = { set(p.ClockPrompt, it) },
@@ -219,9 +206,8 @@ private val MODES =
     )
 
 /**
- * Settings › Insulin pump (docs/50 "Settings"): *I use an insulin pump* while no pump is linked (off: only the switch and
- * what it does), where its data comes from, the pump's clock, the active insulin's shape, her names for the modes, and
- * active insulin beside the glucose in the chip. What the card shows of the pump is in Metrics and Graph (#315): *See
+ * Settings › Insulin pump (docs/50 "Settings"): where the pump comes from (its row opens Source), or *Choose pump* without
+ * one and nothing else; the pump's clock, the active insulin's shape, her names for the modes, and active insulin beside the glucose in the chip. What the card shows of the pump is in Metrics and Graph (#315): *See
  * also*. A follower on *Their settings* sees the mirrored rows read-only.
  */
 @Suppress("ktlint:compose:content-slot-reused") // drawn once at the top (the rule counts the early return as a branch)
@@ -238,46 +224,16 @@ fun PumpContent(
     SettingsPage(stringResource(R.string.st_pump_title), onBack, modifier) {
         app.mauri.sukrara.feature.settings.graph
             .PreviewCard(preview)
-        if (ui.source == null) {
+        // where the pump comes from: its row as Settings › Source has it, which opens it; without one, *Choose pump*
+        if (ui.sourceNow?.pump == null && ui.source == null) {
+            ChoosePumpRow(used = false, null, Instant.EPOCH, actions.openChoosePump, actions.openSource)
+        } else {
             SettingsGroup {
-                MainSwitchRow(
-                    stringResource(R.string.st_pump_user),
-                    ui.user,
-                    actions.user,
-                    note = stringResource(if (ui.user) R.string.st_pump_no_source else R.string.st_pump_user_off),
-                )
-            }
-        }
-        // AAPS on this phone: how to bring its pump here, then where it comes from (docs/54 I3)
-        val aaps = rememberAapsInstalled()
-        when {
-            ui.source?.id == AapsSystem.ID -> FooterText(stringResource(R.string.st_pump_aaps_on))
-            aaps && AapsSystem.ID !in ui.attached -> FooterText(stringResource(R.string.st_pump_aaps_off))
-        }
-        // a pump read from its maker's cloud: Medtrum EasyView's follower account (docs/54 I5), whether or not she said
-        // she uses a pump yet (signing in is how a Medtrum pump comes to Sukrara)
-        SettingsGroup {
-            NavigationRow(
-                stringResource(R.string.st_pump_medtrum),
-                actions.openMedtrum,
-                // not on the card yet, signed in or not: whose pump the account follows isn't known (PumpPerson)
-                summary = stringResource(R.string.st_pump_medtrum_withheld),
-                icon = DsR.drawable.ds_ic_cloud,
-            )
-            // Omnipod 5 on this phone (docs/54 I4): its notifications, read once she turns it on; the row stays while on
-            ui.omnipod5?.let { on ->
                 NavigationRow(
-                    stringResource(R.string.st_pump_omnipod5),
-                    actions.openOmnipod5,
-                    summary =
-                        stringResource(
-                            when {
-                                !on -> R.string.st_pump_omnipod5_off
-                                ui.omnipod5Withheld -> R.string.st_pump_omnipod5_withheld
-                                else -> R.string.st_pump_omnipod5_on
-                            },
-                        ),
-                    icon = if (on) DsR.drawable.ds_ic_notifications else DsR.drawable.ds_ic_notifications_off,
+                    stringResource(R.string.st_source_title),
+                    actions.openSource,
+                    summary = ui.sourceNow?.let { pumpLine(it, ui.at) },
+                    leading = { SectionIcon(Section.Source) },
                 )
             }
         }
@@ -414,25 +370,3 @@ private fun ModeNameDialog(
 
 /** A slot is narrow: her names stay short (docs/50: "the system's word, short"). */
 private const val MAX_NAME = 16
-
-/** One of AAPS's builds is on this phone (its broadcast can bring the pump), looked up off the main thread. */
-@Composable
-private fun rememberAapsInstalled(): Boolean {
-    val ctx = LocalContext.current
-    var on by remember { mutableStateOf(false) }
-    androidx.compose.runtime.LaunchedEffect(Unit) {
-        on =
-            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                AapsSystem.PACKAGES.any { pkg ->
-                    runCatching {
-                        ctx.packageManager.getApplicationInfo(
-                            pkg,
-                            android.content.pm.PackageManager.ApplicationInfoFlags
-                                .of(0),
-                        )
-                    }.isSuccess
-                }
-            }
-    }
-    return on
-}

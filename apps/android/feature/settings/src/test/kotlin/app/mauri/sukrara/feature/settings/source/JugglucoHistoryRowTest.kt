@@ -11,9 +11,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import app.mauri.sukrara.core.data.history.FillStatus
-import app.mauri.sukrara.core.model.Person
-import app.mauri.sukrara.core.model.SourceKind
-import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
 import app.mauri.sukrara.feature.settings.sensor.SensorSettingsActions
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -27,7 +24,7 @@ import org.robolectric.annotation.GraphicsMode
 import java.time.Instant
 
 /**
- * #299: Settings › Source with Juggluco says how its history comes back (the Nightscout row's states, Juggluco's words);
+ * #299: Settings › Source › Juggluco says how its history comes back (the Nightscout row's states, Juggluco's words);
  * a tap is the person's ask, or *Stop* while it runs. Review images: build/outputs/roborazzi/juggluco-history-*.png.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -43,14 +40,9 @@ class JugglucoHistoryRowTest {
         val taps = ArrayList<String>()
         compose.setContent {
             SukraraTheme(dark = false, dynamic = false) {
-                SourcePageContent(
-                    SourcePageState(SourceSpec(Person.Yours, SourceKind.PhoneApp), answered = true),
-                    null,
-                    Instant.parse("2026-12-14T12:00:00Z"),
-                    SourceActions(),
-                    SensorSettingsActions(),
-                    jugglucoHistory = { JugglucoHistoryRow(pulling, fill, pull = { taps += "pull" }, stop = { taps += "stop" }) },
-                )
+                JugglucoRows(null, SensorSettingsActions()) {
+                    JugglucoHistoryRow(pulling, fill, pull = { taps += "pull" }, stop = { taps += "stop" })
+                }
             }
         }
         compose.onNodeWithText("Bringing back readings: back to", substring = true).performClick()

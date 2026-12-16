@@ -125,11 +125,14 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   opens to its doses; *Add treatment* starts in Carbs while a pump is linked and asks before
   logging a dose next to a pump bolus, so nothing counts twice.
 - Shows a pump only beside its own person's glucose: the one that comes with the glucose (CareLink, Nightscout, a
-  followed Sukrara), or your phone's own pump apps beside your own. Following your child never shows your pump.
-- Signs in to a Medtrum patch pump's EasyView follower account (both apps; Settings › Insulin pump › Medtrum EasyView),
-  but doesn't show its pump for now: the account can't say whether the person it follows is the one whose glucose shows.
+  followed Sukrara), or your phone's own pump apps beside your own. Following your child never shows your pump; when your
+  phone runs your child's, Sukrara asks whose it is (Android).
+- Puts the sensor and the pump on one page, Settings › Source (Android), with a small map of how both reach your phone, and
+  lets you choose the pump first: it decides how your glucose can arrive.
+- Shows a Medtrum Nano on the card (Android) through an EasyView follower account, once you say whose pump it is: the
+  account follows someone, and Sukrara asks by name. On the Mac it can be signed in to but not shown yet.
 - Shows an Omnipod 5 on the card (Android) from the Omnipod 5 app's notifications on the same phone (Settings ›
-  Insulin pump › Omnipod 5), beside your own glucose, offline: its mode (Automated, Limited, Manual, Activity),
+  Source › Choose pump), beside your own glucose, offline: its mode (Automated, Limited, Manual, Activity),
   active insulin and its alarms (blockage, pod error or expired, insulin low…), read with the app's own words in every
   language it ships. Built from Omnipod 5 4.1.0's texts and never tried with a real Omnipod 5: the
   Omnipod 5 app is the one to trust.
@@ -331,7 +334,7 @@ Sukrara reads and shows a pump; it never controls one. What you'll see, pump by 
 | MiniMed 780G | CareLink | Android, Mac | Yes, on Android |
 | Any pump AAPS runs | AAPS on the same phone | Android | Not yet |
 | Any pump Loop, Trio, AAPS or OpenAPS runs | your Nightscout site, as the glucose source too | Android, Mac | Not yet |
-| Medtrum TouchCare Nano | an EasyView follower account (not shown for now) | Android, Mac | Not yet |
+| Medtrum TouchCare Nano | an EasyView follower account | Android | Not yet |
 | Tandem t:slim X2, Mobi (history only) | Tandem Source (Android), or Nightscout with tconnectsync | Android, Mac | Not yet |
 | Omnipod 5 | the Omnipod 5 app's notifications, on the same phone | Android | Not yet |
 | Omnipod 5 (history only) | Nightscout with Glooko | Android, Mac | Not yet |

@@ -24,6 +24,14 @@ enum AppService: String, CaseIterable {
     /// as its App Store listing shows it. Medtronic's terms allow its marks only with its written permission; the owner
     /// chose to show it anyway (docs/10).
     case careLink
+    /// MiniMed Mobile, on the phone that sends to CareLink: only on the map of how the glucose arrives (`FlowLine`).
+    case miniMed
+    /// The Libre app that sends to LibreLinkUp (FreeStyle Libre 3's icon): on the map.
+    case libreApp
+    /// EasyPatch, the app that runs a Medtrum Nano: on the map.
+    case easyPatch
+    /// EasyView, the account Sukrara reads a Medtrum Nano from (EasyFollow's icon).
+    case easyView
 
     /// The file in `Resources/ServiceIcons` (nil: Sukrara, the app's own icon).
     var file: (name: String, ext: String)? {
@@ -32,6 +40,10 @@ enum AppService: String, CaseIterable {
         case .nightscout: ("nightscout", "svg")
         case .libreLinkUp: ("librelinkup", "png")
         case .careLink: ("carelink", "png")
+        case .miniMed: ("minimed", "png")
+        case .libreApp: ("libreapp", "png")
+        case .easyPatch: ("easypatch", "png")
+        case .easyView: ("easyview", "png")
         case .sukrara: nil
         }
     }
@@ -81,8 +93,15 @@ struct ServiceIcon: View {
     var size: ServiceIconSize = .row
     @ScaledMetric(relativeTo: .body) private var scale: CGFloat = 1
 
+    var body: some View { ServiceArt(service: service, side: size.rawValue * scale) }
+}
+
+/// `ServiceIcon`'s drawing at any size (`FlowLine`'s stops keep theirs whatever the text size).
+struct ServiceArt: View {
+    let service: AppService
+    let side: CGFloat
+
     var body: some View {
-        let side = size.rawValue * scale
         let tile = side * 824 / 1024
         ZStack {
             if let image = service.image {

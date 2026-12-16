@@ -1198,7 +1198,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Abbott está haciendo mantenimiento de LibreView, así que LibreLinkUp no envía glucosa. Vuelve sola cuando acabe. Para tener glucosa mientras tanto, cambia el origen."
+            "value" : "Abbott está haciendo mantenimiento de LibreView, así que LibreLinkUp no envía glucosa. Vuelve sola cuando acabe. Para tener glucosa mientras tanto, cambia la fuente."
           }
         }
       }
@@ -1934,7 +1934,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cambiar Origen…"
+            "value" : "Cambiar Fuente…"
           }
         }
       }
@@ -4303,7 +4303,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sin origen: Sukrara no lee nada hasta que elijas de dónde viene la glucosa."
+            "value" : "Sin fuente: Sukrara no lee nada hasta que elijas de dónde viene la glucosa."
           }
         }
       }
@@ -4367,7 +4367,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sin vigilancia: no hay origen"
+            "value" : "Sin vigilancia: no hay fuente"
           }
         }
       }
@@ -4527,7 +4527,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Elegir un Origen…"
+            "value" : "Elegir una Fuente…"
           }
         }
       }
@@ -13472,7 +13472,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Origen"
+            "value" : "Fuente"
           }
         }
       }
@@ -13488,7 +13488,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Puedes cambiarlo cuando quieras en Ajustes › Origen."
+            "value" : "Puedes cambiarlo cuando quieras en Ajustes › Fuente."
           }
         }
       }
@@ -14304,7 +14304,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sukrara no recibe glucosa hasta que vuelvas a iniciar sesión o elijas otro origen. Las lecturas que ya hay se quedan."
+            "value" : "Sukrara no recibe glucosa hasta que vuelvas a iniciar sesión o elijas otra fuente. Las lecturas que ya hay se quedan."
           }
         }
       }
@@ -14352,7 +14352,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Esta cuenta sigue a varias personas. Elige la que muestra Sukrara; puedes cambiarla en Ajustes › Origen."
+            "value" : "Esta cuenta sigue a varias personas. Elige la que muestra Sukrara; puedes cambiarla en Ajustes › Fuente."
           }
         }
       }
@@ -15664,7 +15664,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sukrara cierra su sesión de CareLink y no recibe glucosa hasta que vuelvas a entrar o elijas otro origen. Las lecturas que ya hay se quedan."
+            "value" : "Sukrara cierra su sesión de CareLink y no recibe glucosa hasta que vuelvas a entrar o elijas otra fuente. Las lecturas que ya hay se quedan."
           }
         }
       }
@@ -15680,7 +15680,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Esta cuenta de cuidador sigue a varias personas. Elige la que muestra Sukrara; puedes cambiarla en Ajustes › Origen."
+            "value" : "Esta cuenta de cuidador sigue a varias personas. Elige la que muestra Sukrara; puedes cambiarla en Ajustes › Fuente."
           }
         }
       }
@@ -19537,6 +19537,582 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Equipo"
+          }
+        }
+      }
+    },
+    "an app" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "an app"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "una app"
+          }
+        }
+      }
+    },
+    "Its account" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Its account"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Su cuenta"
+          }
+        }
+      }
+    },
+    "Its app" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Its app"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Su app"
+          }
+        }
+      }
+    },
+    "Libre app" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Libre app"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App Libre"
+          }
+        }
+      }
+    },
+    "%1$@'s Sukrara" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@'s Sukrara"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara de %1$@"
+          }
+        }
+      }
+    },
+    "Other phone" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Other phone"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otro móvil"
+          }
+        }
+      }
+    },
+    "the pump" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "the pump"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "la bomba"
+          }
+        }
+      }
+    },
+    "the sensor" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "the sensor"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "el sensor"
+          }
+        }
+      }
+    },
+    "This Mac" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This Mac"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este Mac"
+          }
+        }
+      }
+    },
+    "Sukrara gets them through %1$@, on the internet." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara gets them through %1$@, on the internet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara las recibe por %1$@, en internet."
+          }
+        }
+      }
+    },
+    "Nothing new arrives from %1$@: neither the glucose nor the pump." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing new arrives from %1$@: neither the glucose nor the pump."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No llega nada nuevo de %1$@: ni la glucosa ni la bomba."
+          }
+        }
+      }
+    },
+    "Choose where your glucose comes from." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose where your glucose comes from."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige de dónde viene tu glucosa."
+          }
+        }
+      }
+    },
+    "Nothing new arrives from %1$@, so there is no glucose." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing new arrives from %1$@, so there is no glucose."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No llega nada nuevo de %1$@, así que no hay glucosa."
+          }
+        }
+      }
+    },
+    "No glucose has arrived yet." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No glucose has arrived yet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún no ha llegado la glucosa."
+          }
+        }
+      }
+    },
+    "%1$@ sends the glucose to the Libre app by Bluetooth. The app shares it with LibreLinkUp, and Sukrara reads it through the internet." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ sends the glucose to the Libre app by Bluetooth. The app shares it with LibreLinkUp, and Sukrara reads it through the internet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ envía la glucosa a la app Libre por Bluetooth. La app la comparte con LibreLinkUp, y Sukrara la lee por internet."
+          }
+        }
+      }
+    },
+    "The pump reaches Sukrara through its app and its online account. The glucose arrives by its own way." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The pump reaches Sukrara through its app and its online account. The glucose arrives by its own way."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La bomba llega a Sukrara por su app y su cuenta online. La glucosa llega por su propio camino."
+          }
+        }
+      }
+    },
+    "Only the glucose reaches Sukrara. Nothing arrives from the pump." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only the glucose reaches Sukrara. Nothing arrives from the pump."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo la glucosa llega a Sukrara. De la bomba no llega nada."
+          }
+        }
+      }
+    },
+    "The sensor sends your glucose to Juggluco by Bluetooth, and Sukrara reads it on your network." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The sensor sends your glucose to Juggluco by Bluetooth, and Sukrara reads it on your network."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El sensor envía tu glucosa a Juggluco por Bluetooth, y Sukrara la lee en tu red."
+          }
+        }
+      }
+    },
+    "The sensor sends the glucose to its app, the app to an online account, and Sukrara reads that account through the internet." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The sensor sends the glucose to its app, the app to an online account, and Sukrara reads that account through the internet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El sensor envía la glucosa a su app, la app a una cuenta online, y Sukrara lee esa cuenta por internet."
+          }
+        }
+      }
+    },
+    "Sukrara on the other phone gets the glucose and sends it here, by Bluetooth or through the internet." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara on the other phone gets the glucose and sends it here, by Bluetooth or through the internet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La Sukrara del otro móvil recibe la glucosa y la envía aquí, por Bluetooth o por internet."
+          }
+        }
+      }
+    },
+    "The sensor sends the glucose to the pump, and the pump sends both to its app. Sukrara gets them through its online account." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The sensor sends the glucose to the pump, and the pump sends both to its app. Sukrara gets them through its online account."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El sensor envía la glucosa a la bomba, y la bomba envía las dos a su app. Sukrara las recibe por su cuenta online."
+          }
+        }
+      }
+    },
+    "Nothing is connected yet. Choose where your glucose comes from." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing is connected yet. Choose where your glucose comes from."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún no hay nada conectado. Elige de dónde viene tu glucosa."
+          }
+        }
+      }
+    },
+    "%1$@ sends the glucose to Juggluco by Bluetooth, and Sukrara reads it on your network." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ sends the glucose to Juggluco by Bluetooth, and Sukrara reads it on your network."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ envía la glucosa a Juggluco por Bluetooth, y Sukrara la lee en tu red."
+          }
+        }
+      }
+    },
+    "%1$@ gets the glucose and sends it here, by Bluetooth or through the internet." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ gets the glucose and sends it here, by Bluetooth or through the internet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ recibe la glucosa y la envía aquí, por Bluetooth o por internet."
+          }
+        }
+      }
+    },
+    "%1$@ gets the glucose and the pump, and sends both here, by Bluetooth or through the internet." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ gets the glucose and the pump, and sends both here, by Bluetooth or through the internet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ recibe la glucosa y la bomba, y envía las dos aquí, por Bluetooth o por internet."
+          }
+        }
+      }
+    },
+    "%1$@ gets no glucose now." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ gets no glucose now."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ no recibe glucosa ahora."
+          }
+        }
+      }
+    },
+    "%1$@ doesn't reach this device, so nothing arrives." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ doesn't reach this device, so nothing arrives."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ no llega a este dispositivo, así que no llega nada."
+          }
+        }
+      }
+    },
+    "%1$@ isn't on the card." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ isn't on the card."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ no se ve en la tarjeta."
+          }
+        }
+      }
+    },
+    "%1$@ lost %2$@, so neither the glucose nor the pump arrive." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ lost %2$@, so neither the glucose nor the pump arrive."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ perdió %2$@, así que no llegan ni la glucosa ni la bomba."
+          }
+        }
+      }
+    },
+    "Nothing arrives from %1$@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing arrives from %1$@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De %1$@ no llega nada."
+          }
+        }
+      }
+    },
+    "%1$@ sends its data to %2$@, and Sukrara reads it through %3$@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ sends its data to %2$@, and Sukrara reads it through %3$@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ envía sus datos a %2$@, y Sukrara los lee por %3$@."
+          }
+        }
+      }
+    },
+    "%1$@ doesn't arrive: nothing comes from %2$@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ doesn't arrive: nothing comes from %2$@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ no llega: no viene nada de %2$@."
+          }
+        }
+      }
+    },
+    "Nothing has arrived from %1$@ yet." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing has arrived from %1$@ yet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún no ha llegado nada de %1$@."
+          }
+        }
+      }
+    },
+    "%1$@ sends the glucose to the Nightscout site, and Sukrara reads it through the internet." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ sends the glucose to the Nightscout site, and Sukrara reads it through the internet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ envía la glucosa al sitio de Nightscout, y Sukrara la lee por internet."
+          }
+        }
+      }
+    },
+    "%1$@ and %2$@ send their data to %3$@, which sends it to the Nightscout site. Sukrara reads the site through the internet." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ and %2$@ send their data to %3$@, which sends it to the Nightscout site. Sukrara reads the site through the internet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ y %2$@ envían sus datos a %3$@, que los envía al sitio de Nightscout. Sukrara lee el sitio por internet."
+          }
+        }
+      }
+    },
+    "%1$@ sends the glucose to %2$@, and the pump sends both to %3$@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ sends the glucose to %2$@, and the pump sends both to %3$@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ envía la glucosa a %2$@, y la bomba envía las dos a %3$@."
           }
         }
       }

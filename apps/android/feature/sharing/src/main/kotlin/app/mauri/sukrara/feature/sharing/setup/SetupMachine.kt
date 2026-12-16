@@ -6,6 +6,7 @@ package app.mauri.sukrara.feature.sharing.setup
 import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
+import app.mauri.sukrara.core.model.pump.PumpSystem
 import kotlinx.serialization.Serializable
 
 /**
@@ -25,6 +26,13 @@ enum class SetupStep {
      */
     Person,
 
+    /**
+     * Her own glucose, in a build with the pump's settings (null [SetupFacts.pump]: no step): *Do you use an insulin
+     * pump?*, Settings' own list, *No* first. Asked before the source, because the pump decides how the glucose can arrive:
+     * one that brings it is connected right away, another goes on to [Source], which then puts first what goes with it.
+     */
+    Pump,
+
     /** *Where does it come from?*: the sources the person can use, grouped by what they feel; stores the answer. */
     Source,
 
@@ -33,13 +41,6 @@ enum class SetupStep {
     Permissions,
     Sensor,
 
-    /**
-     * Her own glucose, in a build with the pump's settings (null [SetupFacts.pump]: no step): *Do you use an insulin
-     * pump?* *Yes* stores it with the pump defaults (Settings › Insulin pump shows, the treatments' mute lines go:
-     * the active-insulin area says the same); *No* changes nothing; both final here, the Pump page's switch (or the
-     * search) changes it later. Before the alerts, where L2 asks which device rings.
-     */
-    Pump,
     Alerts,
 
     /**
@@ -156,8 +157,14 @@ data class SetupFacts(
     val pens: Boolean? = null,
     /** Sukrara has root (the root step is then done by itself). */
     val root: Boolean = false,
-    /** She uses an insulin pump (`pump.user`); null = this build doesn't ask (no step). */
+    /** She uses an insulin pump (`source.pump`); null = this build doesn't ask (no step). */
     val pump: Boolean? = null,
+    /** Which one; null = none, or not answered. */
+    val pumpSystem: PumpSystem? = null,
+    /** It is chosen and not on the card (whose it is isn't known, or it only comes with its own glucose). */
+    val pumpHeld: Boolean = false,
+    /** The pump was answered, *No pump* included. */
+    val pumpAnswered: Boolean = false,
     /** *My infusion sets* has one. */
     val sets: Boolean = false,
     /**
@@ -361,7 +368,8 @@ object SetupMachine {
     ): SetupStep? {
         val steps = steps(facts)
         val before = steps.getOrNull(steps.indexOf(step) - 1) ?: return null
-        return before.takeIf { step == SetupStep.Source || facts.spec == null || it != SetupStep.Person }
+        val asks = step == SetupStep.Source || step == SetupStep.Pump
+        return before.takeIf { asks || facts.spec == null || it != SetupStep.Person }
     }
 
     /**
@@ -462,7 +470,7 @@ object SetupMachine {
 
     fun completeWelcome(record: SetupRecord): SetupRecord = record.done(SetupStep.Welcome)
 
-    /** *Yes* or *No* to *Do you use an insulin pump?*: the step is done (the answer is the setting's). */
+    /** The answer to *Do you use an insulin pump?*: the step is done (which pump is the setting's). */
     fun completePump(record: SetupRecord): SetupRecord = record.done(SetupStep.Pump)
 
     /** *Continue* on the infusion sets' step, with one added. */

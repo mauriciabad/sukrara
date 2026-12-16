@@ -177,7 +177,8 @@ class AlertsViewModel(
     /** She uses a pump or one is linked (Settings › Insulin pump's row shows the same). */
     private val pumpShown =
         combine(
-            deps.settings.flow(app.mauri.sukrara.graph.GraphSettings.Pump.User),
+            app.mauri.sukrara.graph.GraphSettings
+                .usesPump(deps.settings),
             deps.pump,
         ) { user, pump -> user || pump.source != null }
 

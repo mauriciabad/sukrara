@@ -21,6 +21,7 @@ import app.mauri.sukrara.feature.settings.PreviewNote
 import app.mauri.sukrara.feature.settings.R
 import app.mauri.sukrara.feature.settings.SettingsPage
 import app.mauri.sukrara.feature.settings.SettingsPreview
+import app.mauri.sukrara.feature.settings.pump.ChoosePumpRow
 import app.mauri.sukrara.feature.settings.search.Section
 import app.mauri.sukrara.feature.settings.search.SectionIcon
 import app.mauri.sukrara.graph.ExampleCard
@@ -61,24 +62,13 @@ internal enum class PumpWords(
     }
 }
 
-/**
- * THE first row of a page that needs a pump, without one: it opens Settings › Insulin pump, whose switch turns the pump
- * on (until #315 step 6: *Choose pump* in Source). With a pump whose data doesn't come it says that instead.
- */
+/** [ChoosePumpRow] for these pages: the first row while no pump's data comes, gone once it does. */
 @Composable
 internal fun ChoosePumpRow(
     pump: PumpHere,
-    openPump: () -> Unit,
+    actions: GraphActions,
 ) {
-    if (pump.source != null) return
-    SettingsGroup {
-        NavigationRow(
-            stringResource(R.string.st_pump_title),
-            openPump,
-            summary = stringResource(if (pump.user) R.string.st_pump_not_here else R.string.st_pump_page_needs),
-            icon = DsR.drawable.ds_ic_dia_pump,
-        )
-    }
+    if (pump.source == null) ChoosePumpRow(pump.user, pump.now, pump.at, actions.openChoosePump, actions.openSource)
 }
 
 /**
@@ -97,11 +87,11 @@ fun PumpStatusContent(
     pump: PumpHere = PumpHere(),
     preview: OwnPreview = OwnPreview(),
 ) {
-    val needs = pumpNeeds(pump, actions.openPump)
+    val needs = pumpNeeds(pump, actions.openChoosePump)
     val words = PumpWords.of(pump.source?.model)
     val sent = pump.source?.let(PumpWords::sends)
     SettingsPage(stringResource(R.string.st_pstatus), onBack, modifier) {
-        ChoosePumpRow(pump, actions.openPump)
+        ChoosePumpRow(pump, actions)
         SettingsPreview(ExampleCard.Card(pump = true, ExampleCard.Moment.SUSPENDED), c, preview, yoursGreyed = needs)
         PreviewNote(stringResource(R.string.st_pstatus_intro))
         GreyedBelow(needs) {

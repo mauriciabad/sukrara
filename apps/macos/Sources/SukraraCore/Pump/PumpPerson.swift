@@ -9,23 +9,44 @@ public enum PumpOf: String, CaseIterable, Sendable {
     case source
     /// An app on the phone: the person's whose phone it is.
     case device
-    /// A separate account that follows someone: whether that is the person shown isn't known.
+    /// A separate account that follows someone: shown once somebody says it is the person shown (`WhosePump`).
     case account
     /// Import history: your own.
     case `import`
 }
 
+/// The answer to *Is this Lucía's pump?* (`PumpPerson`): `same` = it is the pump of the person shown then (`shown`), else
+/// someone else's. It holds for that person alone.
+public struct WhosePump: Hashable, Codable, Sendable {
+    public var shown: String
+    public var same: Bool
+
+    public init(shown: String, same: Bool) {
+        self.shown = shown
+        self.same = same
+    }
+}
+
 /// Whose glucose shows now, as the pump rule reads it: the person (nil on the Mac, which doesn't ask), where it comes
-/// from, and the pump id of the Nightscout site read now (nil = none).
+/// from, the pump id of the Nightscout site read now (nil = none), the id of the person shown (on the Mac the source's own:
+/// the wearer's, the account's; nil = it can't tell one person from the next, so nothing said of a pump holds) and the
+/// answers given, by pump source id.
 public struct PumpGlucose: Hashable, Sendable {
     public var person: Person?
     public var source: SourceKind
     public var site: String?
+    public var shown: String?
+    public var answers: [String: WhosePump]
 
-    public init(person: Person? = nil, source: SourceKind, site: String? = nil) {
+    public init(
+        person: Person? = nil, source: SourceKind, site: String? = nil, shown: String? = nil,
+        answers: [String: WhosePump] = [:]
+    ) {
         self.person = person
         self.source = source
         self.site = site
+        self.shown = shown
+        self.answers = answers
     }
 }
 
@@ -57,11 +78,58 @@ public enum PumpPerson {
         guard let glucose else { return false }
         switch of(pump) {
         case .source: return source(pump) == glucose.source && (base(pump) != nightscout || pump == glucose.site)
-        case .device, .import: return glucose.person == .yours
-        case .account, nil: return false
+        case .import: return glucose.person == .yours
+        case .device: return glucose.answers[pump] == nil ? glucose.person == .yours : said(pump, glucose) == true
+        case .account: return keyed(pump) && said(pump, glucose) == true
+        case nil: return false
         }
     }
 
-    /// Whether a follower takes the wearer's pump of source `src` (sources.json `relayed`).
-    public static func relayed(_ src: String) -> Bool { of(src) != .account }
+    /// What was said of `pump` about the person shown now: theirs (true), someone else's (false); nil = nothing.
+    public static func said(_ pump: String, _ glucose: PumpGlucose) -> Bool? {
+        guard let a = glucose.answers[pump], !a.shown.isEmpty, a.shown == glucose.shown else { return nil }
+        return a.same
+    }
+
+    /// Whether Sukrara asks whose pump source `pump` is (sources.json `pumpKeying` `asks`): an account's until someone
+    /// answers for the person shown; a pump app's of the phone only when it was said to be another person's than its
+    /// owner's and somebody else shows now. It stays hidden meanwhile.
+    public static func asks(_ pump: String, _ glucose: PumpGlucose?) -> Bool {
+        guard let glucose, glucose.shown != nil, said(pump, glucose) == nil else { return false }
+        switch of(pump) {
+        case .account: return keyed(pump)
+        case .device: return glucose.answers[pump] != nil
+        default: return false
+        }
+    }
+
+    /// `answers` once somebody says pump source `pump` is the one's shown (`same`) or someone else's. A pump app of the
+    /// phone that is its owner's keeps no answer: that is what it is until somebody says otherwise.
+    public static func answered(
+        _ answers: [String: WhosePump], _ pump: String, person: Person?, shown: String, same: Bool
+    ) -> [String: WhosePump] {
+        var answers = answers
+        let usual = of(pump) == .device && same == (person == .yours)
+        answers[pump] = usual ? nil : WhosePump(shown: shown, same: same)
+        return answers
+    }
+
+    /// A source id that names what it reads (`medtrum:1a2b3c4d`): the bare id could be anyone's.
+    private static func keyed(_ pump: String) -> Bool { pump.contains(":") && !pump.hasSuffix(":") }
+
+    /// Source `base`'s id for what it reads (`what`: a site's root, an account and whom it follows): one per person, so
+    /// another's rows never mix into this one's. `base:` + FNV-1a 32 of `what`, hex.
+    public static func id(_ base: String, _ what: String) -> String {
+        var h: UInt32 = 0x811c_9dc5
+        for b in what.utf8 {
+            h ^= UInt32(b)
+            h = h &* 0x0100_0193
+        }
+        let hex = String(h, radix: 16)
+        return base + ":" + String(repeating: "0", count: 8 - hex.count) + hex
+    }
+
+    /// Whether a follower takes the wearer's pump of source `src` (sources.json `relayed`): an account's only by the id
+    /// that says the wearer answered for it (an older version shares the bare one, unasked).
+    public static func relayed(_ src: String) -> Bool { of(src) != .account || keyed(src) }
 }

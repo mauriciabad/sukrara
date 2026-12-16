@@ -236,6 +236,8 @@ object SettingsSpec {
         SettingInfo("general.readAloudShortcut", "bool", null, false, null, "", "defaults:readAloudShortcut", null, "mac", "A system-wide keyboard shortcut is the Mac's way to ask from any app, and it may clash with another app's; Android asks through the Read glucose aloud app shortcut (launcher, TalkBack's actions on the app icon), which needs no setting", listOf()),
         SettingInfo("source.person", "enum", null, false, null, "state:person", "", null, "android", "The Mac doesn't ask whose glucose (owner, 2026-11-18: \"it is pointless to ask that in mac\"): it never uploads, shares or rings sensor reminders, so the answer only changed words. Its card says glucose, names come from the source, and readings and treatment logs stay apart per person by the source's identity (docs/44 'Decisions for the owner')", listOf()),
         SettingInfo("source.kind", "enum", null, false, null, "state:kind", "defaults:sourceKind", null, null, null, listOf()),
+        SettingInfo("source.pump", "string", null, false, null, "graph:sourcePump", "defaults:sourcePump", null, null, null, listOf()),
+        SettingInfo("source.pumpWhose", "string", null, false, null, "state:pumpWhose", "defaults:pumpWhose", null, null, null, listOf()),
         SettingInfo("source.jugglucoAddress", "string", null, false, null, "", "defaults:jugglucoAddress", null, "mac", "The Mac reads Juggluco's web server on the home network (source.kind lanJuggluco); Android reads Juggluco on the phone itself (source.kind phoneApp), at a fixed loopback address", listOf()),
         SettingInfo("source.jugglucoSecret", "secret", null, false, null, "secure:juggluco", "keychain:jugglucoSecret", null, null, null, listOf()),
         SettingInfo("source.nightscoutUrl", "string", null, false, null, "state:nightscoutUrl", "defaults:nightscoutURL", null, null, null, listOf()),
@@ -302,7 +304,6 @@ object SettingsSpec {
         SettingInfo("pens.pen", "group", null, false, null, "pens:pens", "", null, "android", "Only the wearer's phone reads insulin pens over NFC; the Mac shows the entries it gets (pen keys pr, pen, pd)", listOf()),
         SettingInfo("sensorCalendar.on", "bool", null, false, null, "integrations:sensorCalendar", "", null, "android", "The wearer's phone knows the sensor's end; the Mac follower has no sensor to put in a calendar", listOf()),
         SettingInfo("sensorCalendar.calendarId", "enum", null, false, null, "integrations:sensorCalendarId", "", null, "android", "The wearer's phone knows the sensor's end; the Mac follower has no sensor to put in a calendar", listOf()),
-        SettingInfo("pump.user", "bool", null, false, null, "graph:pumpUser", "defaults:pumpUser", null, null, null, listOf()),
         SettingInfo("pump.shape", "enum", null, false, null, "graph:pumpShape", "defaults:pumpShape", null, null, null, listOf()),
         SettingInfo("pump.rateCorrections", "bool", null, true, "graph.pumpCorrections", "graph:pumpCorrections", "defaults:pumpCorrections", null, null, null, listOf()),
         SettingInfo("pump.rateWindow", "number", "rateWindow", true, "graph.pumpWindow", "graph:pumpWindow", "defaults:pumpWindow", null, null, null, listOf()),
@@ -326,7 +327,6 @@ object SettingsSpec {
         SettingInfo("pump.tipExtra", "number", "tipExtra", true, "graph.tipExtra", "graph:tipExtra", "defaults:tipExtra", null, null, null, listOf()),
         SettingInfo("pump.clockPrompt", "bool", null, false, null, "graph:pumpClockPrompt", "", null, "android", "The wearer's phone prompts its wearer, as the set's reminders and the reservoir prompt (pump.setReminders); the Mac has no Pump care notifications", listOf()),
         SettingInfo("pump.iobBeside", "bool", null, false, null, "statusbar:pumpIobBeside", "defaults:menubarPumpIob", null, null, null, listOf()),
-        SettingInfo("pump.omnipod5", "bool", null, false, null, "integrations:pumpOmnipod5", "", null, "android", "Omnipod 5's phone app runs on the person's phone, and only Android lets an app read another app's notifications; the Mac reads no pump app", listOf()),
         SettingInfo("pump.easyViewSecret", "secret", null, false, null, "secure:easyViewPump", "keychain:easyViewPumpSecret", null, null, null, listOf()),
         SettingInfo("healthConnect.on", "bool", null, false, null, "integrations:healthConnect", "", null, "android", "Health Connect is an Android platform store; macOS has none for a follower", listOf()),
     )
@@ -402,6 +402,8 @@ object SettingsSpec {
         const val UNIT = "unit"
         const val PERSON = "person"
         const val KIND = "kind"
+        const val SOURCE_PUMP = "sourcePump"
+        const val PUMP_WHOSE = "pumpWhose"
         const val JUGGLUCO = "juggluco"
         const val NIGHTSCOUT_URL = "nightscoutUrl"
         const val NIGHTSCOUT_TREATMENTS = "nightscoutTreatments"
@@ -473,7 +475,6 @@ object SettingsSpec {
         const val PENS = "pens"
         const val SENSOR_CALENDAR = "sensorCalendar"
         const val SENSOR_CALENDAR_ID = "sensorCalendarId"
-        const val PUMP_USER = "pumpUser"
         const val PUMP_SHAPE = "pumpShape"
         const val PUMP_CORRECTIONS = "pumpCorrections"
         const val PUMP_WINDOW = "pumpWindow"
@@ -497,7 +498,6 @@ object SettingsSpec {
         const val TIP_EXTRA = "tipExtra"
         const val PUMP_CLOCK_PROMPT = "pumpClockPrompt"
         const val PUMP_IOB_BESIDE = "pumpIobBeside"
-        const val PUMP_OMNIPOD5 = "pumpOmnipod5"
         const val EASY_VIEW_PUMP = "easyViewPump"
         const val HEALTH_CONNECT = "healthConnect"
     }

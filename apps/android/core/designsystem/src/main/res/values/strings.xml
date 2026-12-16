@@ -269,8 +269,6 @@
     <string name="ds_llu_lane">Through LibreLinkUp</string>
     <string name="ds_llu_late">About 30 s late</string>
     <string name="ds_llu_internet">Needs internet</string>
-    <string name="ds_path_sensor">Sensor</string>
-    <string name="ds_path_libre_app">Libre app</string>
     <string name="ds_direct_point_upload">Still uploads to LibreView</string>
     <string name="ds_direct_point_upload_text">Your clinic and LibreLinkUp followers keep seeing your glucose.</string>
     <string name="ds_direct_point_back">Back to the Libre app any time</string>
@@ -425,7 +423,6 @@
     <string name="ds_wearer_st_pump_app_changed">Sukrara can\'t read MiniMed Mobile since its update.</string>
     <!-- MiniMed's notification channel, the wearer's own source (docs/51 "States and exits"); the words of M2's screens may refine them -->
     <string name="ds_minimed_lane">From MiniMed Mobile\'s notification</string>
-    <string name="ds_path_pump">Pump</string>
     <string name="ds_minimed_late">About 1 min late</string>
     <string name="ds_minimed_offline">No internet needed</string>
     <string name="ds_carelink_lane">From CareLink</string>
@@ -469,6 +466,94 @@
     <string name="ds_rings_not_chosen">Not chosen</string>
     <string name="ds_rings_kind_silent">Without sound (Alert sources)</string>
     <string name="ds_no_page">This phone can’t open that screen</string>
+    <!-- The map of how the glucose and the pump reach Sukrara (FlowLine; contracts/sources/flow.json holds the same texts) -->
+    <string name="ds_flow_sensor">Sensor</string>
+    <string name="ds_flow_pump">Pump</string>
+    <string name="ds_flow_dexcom_app">Dexcom app</string>
+    <string name="ds_flow_libre_app">Libre app</string>
+    <string name="ds_flow_omnipod5">Omnipod 5 app</string>
+    <string name="ds_flow_its_app">Its app</string>
+    <string name="ds_flow_its_account">Its account</string>
+    <string name="ds_flow_this_phone">This phone</string>
+    <string name="ds_flow_this_mac">This Mac</string>
+    <string name="ds_flow_your_phone">Your phone</string>
+    <string name="ds_flow_other_phone">Other phone</string>
+    <string name="ds_flow_their_phone">Their phone</string>
+    <string name="ds_flow_named_sukrara">%1$s\'s Sukrara</string>
+    <string name="ds_flow_your_pump_name">Your pump</string>
+    <string name="ds_flow_libre_optional">Libre, optional</string>
+    <string name="ds_flow_libre2_optional">Libre 2, optional</string>
+    <string name="ds_flow_libre_only">Only Libre</string>
+    <string name="ds_flow_libre2_only">Only Libre 2</string>
+    <string name="ds_flow_set_up">Set up</string>
+    <string name="ds_flow_your_sensor">your sensor</string>
+    <string name="ds_flow_named_sensor">%1$s\'s sensor</string>
+    <string name="ds_flow_the_sensor">the sensor</string>
+    <string name="ds_flow_your_pump">your pump</string>
+    <string name="ds_flow_named_pump">%1$s\'s pump</string>
+    <string name="ds_flow_the_pump">the pump</string>
+    <string name="ds_flow_an_app">an app</string>
+    <string name="ds_flow_the_omnipod5_app">the Omnipod 5 app</string>
+    <string name="ds_flow_say_nothing">Nothing is connected yet. Choose where your glucose comes from.</string>
+    <string name="ds_flow_say_choose_glucose">Choose where your glucose comes from.</string>
+    <string name="ds_flow_say_direct">%1$s sends the glucose to Sukrara by Bluetooth.</string>
+    <string name="ds_flow_say_direct_dexcom">%1$s sends the glucose to Sukrara and to the Dexcom app, by Bluetooth.</string>
+    <string name="ds_flow_say_direct_pump">%1$s sends the glucose to Sukrara and to %2$s, by Bluetooth.</string>
+    <string name="ds_flow_say_direct_dexcom_pump">%1$s sends the glucose to Sukrara, to the Dexcom app and to %2$s, by Bluetooth.</string>
+    <string name="ds_flow_say_sensor_lost">Sukrara lost %1$s, so no glucose arrives.</string>
+    <string name="ds_flow_say_on_phone">%1$s sends the glucose to Juggluco by Bluetooth, and Juggluco gives it to Sukrara on this phone.</string>
+    <string name="ds_flow_say_on_phone_only">Juggluco gives Sukrara the glucose on this phone.</string>
+    <string name="ds_flow_say_on_network">%1$s sends the glucose to Juggluco by Bluetooth, and Sukrara reads it on your network.</string>
+    <string name="ds_flow_say_libre_link_up">%1$s sends the glucose to the Libre app by Bluetooth. The app shares it with LibreLinkUp, and Sukrara reads it through the internet.</string>
+    <string name="ds_flow_say_site">%1$s sends the glucose to the Nightscout site, and Sukrara reads it through the internet.</string>
+    <string name="ds_flow_say_site_both">%1$s and %2$s send their data to %3$s, which sends it to the Nightscout site. Sukrara reads the site through the internet.</string>
+    <string name="ds_flow_say_glucose_waiting">No glucose has arrived yet.</string>
+    <string name="ds_flow_say_glucose_stopped">Nothing new arrives from %1$s, so there is no glucose.</string>
+    <string name="ds_flow_say_through_pump">%1$s sends the glucose to %2$s, and the pump sends both to %3$s.</string>
+    <string name="ds_flow_say_both_on_phone">Sukrara gets them from %1$s on this phone.</string>
+    <string name="ds_flow_say_both_online">Sukrara gets them through %1$s, on the internet.</string>
+    <string name="ds_flow_say_both_ways">Sukrara gets them from %1$s on this phone, and through %2$s on the internet.</string>
+    <string name="ds_flow_say_both_arrive_on_phone">The glucose and the active insulin arrive from %1$s on this phone.</string>
+    <string name="ds_flow_say_both_arrive_online">The glucose and the pump arrive through %1$s.</string>
+    <string name="ds_flow_say_pump_there_glucose_online">Sukrara reads the pump in that app, and the glucose through %1$s on the internet.</string>
+    <string name="ds_flow_say_glucose_online">The glucose arrives through %1$s.</string>
+    <string name="ds_flow_say_both_stopped">Nothing new arrives from %1$s: neither the glucose nor the pump.</string>
+    <string name="ds_flow_say_both_stopped_twice">Nothing new arrives from %1$s or %2$s: neither the glucose nor the pump.</string>
+    <string name="ds_flow_say_pump_lost">%1$s lost %2$s, so neither the glucose nor the pump arrive.</string>
+    <string name="ds_flow_say_other">%1$s gets the glucose and sends it here, by Bluetooth or through the internet.</string>
+    <string name="ds_flow_say_other_both">%1$s gets the glucose and the pump, and sends both here, by Bluetooth or through the internet.</string>
+    <string name="ds_flow_say_other_stopped">%1$s doesn\'t reach this device, so nothing arrives.</string>
+    <string name="ds_flow_say_other_no_glucose">%1$s gets no glucose now.</string>
+    <string name="ds_flow_say_pump_on_phone">%1$s sends its data to %2$s, and Sukrara reads it there.</string>
+    <string name="ds_flow_say_pump_online">%1$s sends its data to %2$s, and Sukrara reads it through %3$s.</string>
+    <string name="ds_flow_say_pump_both_ways">%1$s sends its data to %2$s. Sukrara reads it there and through %3$s.</string>
+    <string name="ds_flow_say_pump_stopped">%1$s doesn\'t arrive: nothing comes from %2$s.</string>
+    <string name="ds_flow_say_pump_waiting">Nothing has arrived from %1$s yet.</string>
+    <string name="ds_flow_say_pump_not_live">Nothing arrives live from %1$s.</string>
+    <string name="ds_flow_say_pump_nothing">Nothing arrives from %1$s.</string>
+    <string name="ds_flow_say_pump_held">%1$s isn\'t on the card.</string>
+    <string name="ds_flow_say_nothing_through">Nothing arrives through %1$s.</string>
+    <string name="ds_flow_say_clinic_glucose">Sukrara also sends the glucose to %1$s, where the clinic can see it.</string>
+    <string name="ds_flow_say_clinic_treatments">Sukrara also sends the treatments to %1$s, where the clinic can see them.</string>
+    <string name="ds_flow_say_clinic_stopped">%1$s gets nothing now.</string>
+    <string name="ds_flow_say_clinic_waiting">Nothing has reached %1$s yet.</string>
+    <string name="ds_flow_say_clinic_offer">Sukrara could also send the glucose to %1$s, for your clinic.</string>
+    <string name="ds_flow_say_list_sensor">The sensor sends your glucose to Sukrara by Bluetooth.</string>
+    <string name="ds_flow_say_list_phone">The sensor sends your glucose to Juggluco by Bluetooth, and Juggluco gives it to Sukrara on this phone.</string>
+    <string name="ds_flow_say_list_network">The sensor sends your glucose to Juggluco by Bluetooth, and Sukrara reads it on your network.</string>
+    <string name="ds_flow_say_list_online">The sensor sends the glucose to its app, the app to an online account, and Sukrara reads that account through the internet.</string>
+    <string name="ds_flow_say_list_other">Sukrara on the other phone gets the glucose and sends it here, by Bluetooth or through the internet.</string>
+    <string name="ds_flow_say_list_together">The sensor sends the glucose to the pump, and the pump sends both to its app. Sukrara gets them from that app on this phone, or through its online account.</string>
+    <string name="ds_flow_say_list_together_online">The sensor sends the glucose to the pump, and the pump sends both to its app. Sukrara gets them through its online account.</string>
+    <string name="ds_flow_say_list_apart">The pump reaches Sukrara through its app. The glucose arrives by its own way.</string>
+    <string name="ds_flow_say_list_apart_online">The pump reaches Sukrara through its app and its online account. The glucose arrives by its own way.</string>
+    <string name="ds_flow_say_list_glucose_only">Only the glucose reaches Sukrara. Nothing arrives from the pump.</string>
+    <string name="ds_flow_say_list_libre_view">If it is a %1$s, and you want, Sukrara also sends it to LibreView, for your clinic.</string>
+    <string name="ds_flow_say_list_libre_view_on">If it is a %1$s, Sukrara also sends it to LibreView, for your clinic.</string>
+    <string name="ds_flow_say_list_tidepool">Sukrara also sends it to Tidepool, for your clinic.</string>
+    <string name="ds_flow_clinic_set_up">Set up %1$s</string>
+    <string name="ds_flow_clinic_no">Don\'t suggest it</string>
+    <!-- end of the map -->
     <!-- TalkBack only: a text field whose content is wrong; the text under it says why -->
     <string name="ds_field_error">Not valid</string>
     <!-- a form's moment (MomentPicker): its day buttons, the calendar's button for TalkBack, the time's fields, the error -->
@@ -513,4 +598,43 @@
     <!-- the search of a page's list -->
     <string name="ds_search_close">Close search</string>
     <string name="ds_search_clear">Clear search</string>
+    <!-- Settings › Source and setup: the pumps a person chooses from (PumpTexts), names not translated -->
+    <string name="ds_pump_minimed" translatable="false">MiniMed 780G</string>
+    <string name="ds_pump_loop" translatable="false">Loop, Trio</string>
+    <string name="ds_pump_omnipod5" translatable="false">Omnipod 5</string>
+    <string name="ds_pump_aaps" translatable="false">AAPS</string>
+    <string name="ds_pump_medtrum" translatable="false">Medtrum Nano</string>
+    <string name="ds_pump_tslim" translatable="false">Tandem t:slim X2</string>
+    <string name="ds_pump_mobi" translatable="false">Tandem Mobi</string>
+    <string name="ds_pump_yours">Your pump</string>
+    <string name="ds_choose_pump">Choose pump</string>
+    <string name="ds_choose_source">Choose source</string>
+    <string name="ds_tag_untested">Untested</string>
+    <string name="ds_tag_recommended">Recommended</string>
+    <string name="ds_only_your_glucose">Only with your own glucose</string>
+    <!-- Whose pump (docs/44): the one question about a pump that can't say whose it is, by the name of the person shown (%1$s) -->
+    <string name="ds_whose_pump">Whose pump</string>
+    <string name="ds_whose_pump_title">Is this %1$s\'s pump?</string>
+    <string name="ds_whose_pump_title_yours">Is this your pump?</string>
+    <string name="ds_whose_pump_title_theirs">Is this their pump?</string>
+    <string name="ds_whose_pump_account">This EasyView account follows %1$s.</string>
+    <string name="ds_whose_pump_account_unnamed">This EasyView account follows someone.</string>
+    <string name="ds_whose_pump_device">Sukrara reads %1$s on this phone.</string>
+    <string name="ds_whose_pump_rule_yours">The pump shows beside your glucose only if it\'s yours: another person\'s active insulin would be dangerous.</string>
+    <string name="ds_whose_pump_rule">The pump shows beside %1$s\'s glucose only if it\'s the same person\'s: another person\'s active insulin would be dangerous.</string>
+    <string name="ds_whose_pump_rule_theirs">The pump shows beside their glucose only if it\'s the same person\'s: another person\'s active insulin would be dangerous.</string>
+    <string name="ds_whose_pump_mine">It\'s mine</string>
+    <string name="ds_whose_pump_named">It\'s %1$s\'s</string>
+    <string name="ds_whose_pump_same">Same person</string>
+    <string name="ds_whose_pump_else">Someone else\'s</string>
+    <string name="ds_whose_pump_of">%1$s\'s</string>
+    <string name="ds_whose_pump_not_said">Not on the card until you say it</string>
+    <string name="ds_whose_pump_else_off">Someone else\'s: not on the card</string>
+    <string name="ds_whose_pump_yours_off">Yours: not on the card, the glucose is someone else\'s</string>
+    <!-- A pump on its own page while it isn't on the card (WhosePumpGroup) -->
+    <string name="ds_not_on_card">Not on the card</string>
+    <string name="ds_not_on_card_account">An EasyView account follows someone. Until you say if that\'s the person whose glucose you see, this pump doesn\'t show: another person\'s active insulin would be dangerous.</string>
+    <string name="ds_not_on_card_person">This pump was another person\'s, and the card shows someone new. It doesn\'t show until you say whose it is.</string>
+    <string name="ds_not_on_card_else">You said it\'s someone else\'s: another person\'s active insulin beside this glucose would be dangerous.</string>
+    <string name="ds_not_on_card_glucose">The pump on this phone is yours, and the card shows someone else\'s glucose.</string>
 </resources>

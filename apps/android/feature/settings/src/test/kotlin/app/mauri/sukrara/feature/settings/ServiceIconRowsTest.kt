@@ -21,17 +21,21 @@ import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
+import app.mauri.sukrara.core.model.pump.PumpSystem
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.designsystem.icons.Service
 import app.mauri.sukrara.designsystem.icons.serviceIconTag
 import app.mauri.sukrara.designsystem.rows.ROW_ICON_TAG
 import app.mauri.sukrara.designsystem.rows.ROW_TAG
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
-import app.mauri.sukrara.feature.settings.sensor.SensorSettingsActions
 import app.mauri.sukrara.feature.settings.sensor.SensorSettingsContent
 import app.mauri.sukrara.feature.settings.sensor.SensorSettingsState
 import app.mauri.sukrara.feature.settings.sensor.SensorSummary
 import app.mauri.sukrara.feature.settings.sensor.SourceChoice
+import app.mauri.sukrara.feature.settings.source.SourceActions
+import app.mauri.sukrara.feature.settings.source.SourceNow
+import app.mauri.sukrara.feature.settings.source.SourcePageContent
+import app.mauri.sukrara.feature.settings.source.SourcePageState
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -78,27 +82,20 @@ class ServiceIconRowsTest {
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/icons-$name.png")
     }
 
-    @Test
-    fun theSourcePageShowsJugglucosOwnIcon() {
+    private var source by mutableStateOf(SourceNow(SourceSpec(Person.Yours, SourceKind.PhoneApp)))
+    private var careLinkOnly by mutableStateOf(false)
+
+    private fun sourcePage() =
         compose.setContent {
             SukraraTheme(dark = false, dynamic = false) {
-                app.mauri.sukrara.feature.settings.source.SourcePageContent(
-                    app.mauri.sukrara.feature.settings.source.SourcePageState(
-                        app.mauri.sukrara.core.model.SourceSpec(
-                            app.mauri.sukrara.core.model.Person.Yours,
-                            app.mauri.sukrara.core.model.SourceKind.PhoneApp,
-                        ),
-                        answered = true,
-                    ),
-                    null,
-                    now,
-                    app.mauri.sukrara.feature.settings.source
-                        .SourceActions(),
-                    SensorSettingsActions(),
-                )
+                SourcePageContent(SourcePageState(source, careLinkOnly = careLinkOnly), now, SourceActions())
             }
         }
-        assertRowIcon("Where it comes from", serviceIconTag(Service.Juggluco))
+
+    @Test
+    fun theSourcePageShowsJugglucosOwnIcon() {
+        sourcePage()
+        assertRowIcon("Juggluco", serviceIconTag(Service.Juggluco))
         assertRowIcon("Whose glucose", ROW_ICON_TAG)
         capture("source")
     }
@@ -106,61 +103,39 @@ class ServiceIconRowsTest {
     /** The owner: "why not use own sukrara icon for sukrara?": another Sukrara is Sukrara's own app icon, not the drop. */
     @Test
     fun theSourcePageShowsSukrarasOwnIconForAnotherSukrara() {
-        compose.setContent {
-            SukraraTheme(dark = false, dynamic = false) {
-                app.mauri.sukrara.feature.settings.source.SourcePageContent(
-                    app.mauri.sukrara.feature.settings.source.SourcePageState(
-                        app.mauri.sukrara.core.model.SourceSpec.TheirSukrara,
-                        answered = true,
-                        name = "Ana",
-                    ),
-                    null,
-                    now,
-                    app.mauri.sukrara.feature.settings.source
-                        .SourceActions(),
-                    SensorSettingsActions(),
-                )
-            }
-        }
-        assertRowIcon("Where it comes from", serviceIconTag(Service.Sukrara))
+        source = SourceNow(SourceSpec.TheirSukrara, name = "Ana")
+        sourcePage()
+        assertRowIcon("Ana's Sukrara", serviceIconTag(Service.Sukrara))
         capture("source-sukrara")
     }
 
     /**
-     * The owner: "the minimed and carelink don't show their respective icons": *Where it comes from* shows the app the
-     * MiniMed source reads, MiniMed Mobile's for *MiniMed Mobile + CareLink*, CareLink's for *MiniMed CareLink* (yours
-     * read through CareLink alone, or someone else's).
+     * The owner: "the minimed and carelink don't show their respective icons": the source's row shows the app it is read
+     * from, MiniMed Mobile's for yours with its notification, CareLink's read through CareLink alone or someone else's.
      */
     @Test
     fun theSourcePageShowsMiniMedMobileOrCareLink() {
-        var spec by mutableStateOf(SourceSpec(Person.Yours, SourceKind.MiniMed))
-        var careLinkOnly by mutableStateOf(false)
-        compose.setContent {
-            SukraraTheme(dark = false, dynamic = false) {
-                app.mauri.sukrara.feature.settings.source.SourcePageContent(
-                    app.mauri.sukrara.feature.settings.source
-                        .SourcePageState(spec, answered = true, careLinkOnly = careLinkOnly),
-                    null,
-                    now,
-                    app.mauri.sukrara.feature.settings.source
-                        .SourceActions(),
-                    SensorSettingsActions(),
-                )
-            }
-        }
-
-        fun shows(service: Service) {
-            compose.waitForIdle()
-            assertRowIcon("Where it comes from", serviceIconTag(service))
-            val other = if (service == Service.MiniMed) Service.CareLink else Service.MiniMed
-            compose.onAllNodesWithTag(serviceIconTag(other), useUnmergedTree = true).assertCountEquals(0)
-        }
-        shows(Service.MiniMed)
+        source = SourceNow(SourceSpec(Person.Yours, SourceKind.MiniMed), pump = PumpSystem.MiniMed)
+        sourcePage()
+        assertRowIcon("MiniMed 780G", serviceIconTag(Service.MiniMed))
         careLinkOnly = true
-        shows(Service.CareLink)
+        compose.waitForIdle()
+        assertRowIcon("MiniMed 780G", serviceIconTag(Service.CareLink))
         careLinkOnly = false
-        spec = SourceSpec(Person.Theirs, SourceKind.MiniMed)
-        shows(Service.CareLink)
+        source = SourceNow(SourceSpec(Person.Theirs, SourceKind.MiniMed), pump = PumpSystem.MiniMed)
+        compose.waitForIdle()
+        assertRowIcon("MiniMed CareLink", serviceIconTag(Service.CareLink))
+    }
+
+    /** A pump with a way of its own has its app's icon, also while it isn't on the card. */
+    @Test
+    fun theSourcePageShowsThePumpsOwnIcon() {
+        source = SourceNow(SourceSpec.YourSensor, pump = PumpSystem.Omnipod5)
+        sourcePage()
+        assertRowIcon("Omnipod\u00A05", serviceIconTag(Service.Omnipod5))
+        source = SourceNow(SourceSpec.YourSensor, pump = PumpSystem.Medtrum)
+        compose.waitForIdle()
+        assertRowIcon("Medtrum Nano", serviceIconTag(Service.EasyPatch))
     }
 
     @Test

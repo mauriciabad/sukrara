@@ -8,6 +8,7 @@ import app.mauri.sukrara.core.data.settings.SchemaSettings
 import app.mauri.sukrara.core.data.settings.Setting
 import app.mauri.sukrara.core.model.GlucoseUnit
 import app.mauri.sukrara.core.model.pump.PumpScale
+import app.mauri.sukrara.core.model.pump.PumpSystem
 import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.graph.stats.Bands
 import app.mauri.sukrara.graph.stats.TirRange
@@ -15,7 +16,9 @@ import app.mauri.sukrara.settings.SettingsSpec
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 
 /**
  * THE source of [GraphConfig]: the `graph.*` settings of the schema, read by schema id (store and key from the
@@ -123,8 +126,8 @@ object GraphSettings {
 
     /** The pump's settings (schema `pump.*`): read into [PumpLook] by [pumpLook]. */
     object Pump {
-        /** She uses an insulin pump (the first-run question, Settings › Pump's switch): not mirrored. */
-        val User = SchemaSettings.bool("pump.user", default = false)
+        /** The pump used ([PumpSystem.id]; "" = not answered, [PumpSystem.NONE]): Settings › Source, setup. Not mirrored. */
+        val System = SchemaSettings.text("source.pump", "", PumpSystem.entries.map { it.id }.toSet() + PumpSystem.NONE + "")
 
         /** The new-time-zone prompt (CareLink's pump clock against this phone's zone): the wearer's phone's own. */
         val ClockPrompt = SchemaSettings.bool("pump.clockPrompt", default = true)
@@ -156,21 +159,26 @@ object GraphSettings {
         private fun format(id: String) =
             SchemaSettings.text(id, BadgeFormat.BOTH.id, SettingsSpec.OPTIONS.getValue("pumpBadges").toSet())
 
-        /** The mirrored rows (what a follower takes from the wearer; [User], [Shape] and [IobBeside] are each device's). */
+        /** The mirrored rows (what a follower takes from the wearer; [System], [Shape] and [IobBeside] are each device's). */
         val MIRRORED: List<Setting<*>> = listOf(Corrections, Window, ScaleAuto) + SCALE + listOf(Reservoir, Battery, ModeNames, Line, Bands)
     }
 
+    /** Whether the person uses a pump, also one Sukrara can't read. */
+    fun usesPump(settings: SettingsRepository): Flow<Boolean> =
+        settings.flow(Pump.System).map { PumpSystem.of(it) != null }.distinctUntilChanged()
+
     /**
-     * *Do you use an insulin pump?* (setup) or Settings › Pump's switch: stores the answer and sets the pump defaults.
-     * Yes takes every treatment's mute line off (the active-insulin area says the same, docs/50 "The chart"); no puts
-     * them back as Sukrara starts them. The bands are on by default already.
+     * The pump chosen (Settings › Source › *Choose pump*, setup; null = *No pump*). The first one sets the pump defaults:
+     * every treatment's mute line off (the active-insulin area says the same, docs/50 "The chart"); none puts them back as
+     * Sukrara starts them. The bands are on by default already.
      */
-    suspend fun usePump(
+    suspend fun choosePump(
         settings: SettingsRepository,
-        on: Boolean,
+        pump: PumpSystem?,
     ) {
-        settings.set(Pump.User, on)
-        settings.update(Marks) { text -> pumpMarks(MarkShow.parse(text), on).text }
+        val had = PumpSystem.of(settings.flow(Pump.System).first()) != null
+        settings.set(Pump.System, pump?.id ?: PumpSystem.NONE)
+        if (had != (pump != null)) settings.update(Marks) { text -> pumpMarks(MarkShow.parse(text), pump != null).text }
     }
 
     /** [m] with every kind's mute line as a pump user ([pump]: off) or as Sukrara starts them. */

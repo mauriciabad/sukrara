@@ -226,17 +226,17 @@ class MonitorModule(
 
     /**
      * Reads [source] into the glucose hub until cancelled, and beside it the pumps that come with it: the source's own
-     * (Nightscout) and, for [yours], a pump app on this phone. A pump that fails starts over by itself: the glucose beside
+     * (Nightscout) and a pump app on this phone, which the hub reads only while it is known to be the person's whose glucose
+     * shows (`PumpPerson`: yours, or a child's on the parent's phone once said). A pump that fails starts over by itself: the glucose beside
      * it never stops for it (#315).
      */
     suspend fun read(
         source: ReadingSource,
-        yours: Boolean,
     ) = coroutineScope {
         (source as? PumpSourcing)?.let { ps ->
             keep("source pump") { ps.pumps.collectLatest { p -> p?.let { pumpHub.attach(it) } } }
         }
-        if (yours) keep("phone pump") { phonePumps.collectLatest { p -> p?.let { pumpHub.attach(it) } } }
+        keep("phone pump") { phonePumps.collectLatest { p -> p?.let { pumpHub.attach(it) } } }
         hubImpl.attach(source)
     }
 

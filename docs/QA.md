@@ -1536,21 +1536,29 @@ docs/44 Person × Source; FEATURES.md *Source*. Emulator / a dev Mac with synthe
 
 - [ ] Fresh install: setup's *Whose glucose* shows two illustrated cards (light and dark), nothing preselected; a pick
       lifts its card, the ring breathes once, a tick; with *Remove animations* it snaps. TalkBack reads "radio button".
-- [ ] *Yours* → Source shows the sensor (*Recommended* line), Juggluco and *Sukrara on your other phone*; *Someone
-      else's* → Juggluco and *Their Sukrara*. Back from Source returns to the cards, nothing stored.
-- [ ] Settings › Source: *Whose glucose* and *Where it comes from* open the steps alone (no *Step N of M*); *Whose
+- [ ] *Yours* → *Do you use an insulin pump?* (*No* first; each group has its map) → Source, the Libre 3 *Recommended*;
+      *Someone else's* → Source at once, *Their Sukrara* first. Back from Source returns to the pumps, then to the cards;
+      nothing stored but the pump's answer. *MiniMed 780G* goes straight to its own step, *Omnipod 5* opens its page over the
+      source step, which then starts with *With your Omnipod 5*.
+- [ ] Settings › Source, each of: a pen user, a 780G (also with MiniMed Mobile out of the pump's reach, and beside a Libre 3),
+      an Omnipod 5 (also without the notification access), AAPS, a Nightscout site with a pump, Tandem, *Pump not listed*, a
+      followed Sukrara, nothing yet: the map and the rows say the same thing, nothing that isn't on the card looks in use,
+      TalkBack reads the map as one sentence and each row with its state, 2x text turns the map. *Choose pump* › *No pump*
+      with an Omnipod 5: at once, *Undo*; with a 780G: *Choose source* says why, Back keeps the pump. The search finds
+      *Choose pump*, *Choose source* and *Whose pump* (try "omnipod", "bomba").
+- [ ] Settings › Source: *Whose glucose* and *Choose source* open the steps alone (no *Step N of M*); *Whose
       glucose* → *Continue* → the source, Back → the cards again (the pick kept), Back → Settings › Source unchanged; a
       change says what changes (*Switch to …?*; from their Sukrara to Juggluco nothing about a sensor), a change of
-      person with history asks *Delete the earlier history?* (*Export CSV first*, *Cancel*). *Last reading* reads *Just
-      now* / *2 minutes ago* / *None yet*. Juggluco not installed: *Connect Juggluco* says so. Press a person card: the
+      person with history asks *Delete the earlier history?* (*Export CSV first*, *Cancel*). The source's row reads *just
+      now* / *2 min ago* / *None yet*. Juggluco not installed: *Connect Juggluco* says so. Press a person card: the
       ripple stays inside its rounded corners.
-- [ ] Their Sukrara: the follow rows and *Settings from* are on Settings › Source; Settings › Sharing says sharing is for
+- [ ] Their Sukrara: the follow rows and *Settings from* are on its page under Settings › Source; Settings › Sharing says sharing is for
       your own glucose and leads there. *Stop following* → setup.
 - [ ] Juggluco's history (#299; emulator: a fake Juggluco on the phone's loopback serving synthetic months with
       `count` / `interval` / `find[date][$lt]` honoured, e.g. `adb reverse tcp:17580 tcp:<port>`; never a real phone):
       setup with Juggluco says *Your history is coming back* (*Continue* only); right after the first reading the fake
       logs pages `count=5000&interval=270&find[date][$lt]=…` about one a second, each below the last, to its first
-      reading; Settings › Source › *Bring back your history* says *Bringing back readings: back to …*, the day moving
+      reading; Settings › Source › *Juggluco* › *Bring back your history* says *Bringing back readings: back to …*, the day moving
       back, then *Juggluco's history comes back by itself*; the graph scrolls back months, the report has them. A tap
       while it runs → *Stopped: tap to continue*, nothing by itself on the next connection; a tap goes on where it
       stopped. The fake answering 500 → *Juggluco didn't answer: it tries again later*, the glucose stays live.
@@ -1962,7 +1970,7 @@ CareLink (`tools/carelink-probe/fake.py`) or a fake Nightscout site serving the 
       averaged* and *Automatic corrections* (the rate under the number changes), *Scale* off: each number changes the value
       above it and *How to read it*; a multiplier of 0 with no extra for the colour is refused (*At least 0.5u*); Automatic
       on again puts its numbers back. A mode name (`less`: the slot shows it; *Use the pump's word* puts the system's back).
-      Detach the pump (`PUMP --ez on false`): the row stays while *I use an insulin pump* is on; turning it off hides the
+      Detach the pump (`PUMP --ez on false`): the row stays while a pump is chosen (Settings › Source); *No pump* hides the
       page's rows, and the graph's and the shape's pages are greyed with the way to choose a pump. TalkBack reads every row,
       the tiles as radio buttons and the grid as one sentence. Light and dark.
 - [ ] First run (debug build, a fresh install with your own sensor): after the sensor step *Do you use an insulin
@@ -1989,8 +1997,8 @@ CareLink (`tools/carelink-probe/fake.py`) or a fake Nightscout site serving the 
       her boluses as ▼ *From your pump*). Then `curl '…/_fake?pump=safe'` (automation limited), `bg` (*Enter BG*),
       `temp` (less insulin, its ring with 2 h), `low` (holding), `suspend` (paused), `stopped` (*Delivery stopped*, red),
       `manual`, back to `auto`: each appears within one answer and leaves at the next; `offline=1`: the pump data turns
-      old by its own clock. A fresh install that never answered the pump question turns *I use an insulin pump* on by
-      itself once the pump speaks. TalkBack / VoiceOver read the shape and each state.
+      old by its own clock. A fresh install that never answered the pump question takes the pump as chosen
+      once it speaks. TalkBack / VoiceOver read the shape and each state.
 - [ ] Followers (P1, sharing format 4, PROTOCOL-v2 "Pump"; Q22's pair or a test Mac following the emulator wearer,
       the local relay only): the wearer's synthetic pump `auto`: the relay logs a kind 30078 pump event within seconds
       and the hour chunks grow pump rows; the follower's app panel / the Mac's menu-bar card and widgets show the same
@@ -2029,7 +2037,7 @@ CareLink (`tools/carelink-probe/fake.py`) or a fake Nightscout site serving the 
       chosen*; a quieted alert's row says *Without sound (Alert sources)*); home's tip after `PUMP` attaches with no
       answer (*Choose* opens the page and the tip goes once answered; close, *Undo*, *Show closed tips*). With *the
       pump* only and a fake low: the low shows on the notification without sound or vibration, very low rings at
-      alarm volume, a follower rings both; turning *I use an insulin pump* off clears the answer. TalkBack reads each
+      alarm volume, a follower rings both; *Choose pump* › *No pump* (Mac: *I use an insulin pump* off) clears the answer. TalkBack reads each
       check box with its note; the Mac's Settings › Alerts section and the panel's tip (`SUKRARA_PUMP=auto`) the same
       with VoiceOver, in Spanish too.
 
@@ -2088,7 +2096,7 @@ CareLink (`tools/carelink-probe/fake.py`) or a fake Nightscout site serving the 
       *Delete*, 15g typed and left on *Set* is kept as a draft. Home's + opens the same as a sheet. Spanish at 360 dp,
       text 1.3× and 2×, 360 × 640 with the number pad up (the title and *Save* stay in sight), dark, TalkBack (*Set
       change, due today*; the dialog's name changes), *Remove animations*. No pump (`PUMP --ez on false`, no set logged,
-      *I use an insulin pump* off): the title, no switch, the cursor in Rapid. Mac: *Log Set Change* in the panel and
+      none chosen in Source): the title, no switch, the cursor in Rapid. Mac: *Log Set Change* in the panel and
       the right-click menu logs and opens on the change; ⌘Z in Treatments takes a delete back; VoiceOver.
 - [ ] On the emulator with the fake CareLink (MiniMed source): home's last 24 h and the Treatments page show her pump
       boluses with the lock, the extended bolus as one row, the unconfirmed piles and the automatic runs between her
@@ -2113,42 +2121,46 @@ CareLink (`tools/carelink-probe/fake.py`) or a fake Nightscout site serving the 
       following one person: the same. Someone else's LibreLinkUp → CareLink: *Is it the same person?*. The Mac: another site
       → *Same Person* keeps the graph, *Someone Else* empties it and *Also saved on this Mac* lists the first. TalkBack /
       VoiceOver read the question and both answers.
-- [ ] **Whose pump** (docs/44; the emulator, synthetic data): someone else's glucose (a followed Sukrara or the fake
-      LibreLinkUp), then `OMNIPOD --ez reader true` + `OMNIPOD`, `AAPS …` and an EasyView sign-in (`MEDTRUM`): no active
-      insulin, pump state or pump icon on the card, a widget, the notification, the pump page or the watch, and the
-      log's hub line says no source; a followed wearer's own pump stays the one shown. Settings › Insulin pump: *Omnipod
-      5* and *Medtrum EasyView* say *Not on the card*, their pages why. Settings › Source › yours: the Omnipod 5 pump
-      comes by itself; back to someone else's: gone at once. EasyView's shows with neither. The Mac: an EasyView
-      account signed in, any source: no pump from it, the pane says why.
-- [ ] (Waits for the *whose pump* question: until then its pump is never shown, only the page and the sign-in can be walked.)
-      A Medtrum patch pump through EasyView (I5; a throwaway local fake EasyView answering the follower login and
+- [ ] **Whose pump** (docs/44, #328; the emulator, synthetic data; the fake EasyView below): your own glucose, Settings ›
+      Source › *Choose pump* › *Medtrum Nano* → sign in → *Is this your pump?* names the person the account follows. *Cancel*:
+      no pump on the card, a widget, the notification, the pump page or the watch (the log's hub line says no source), the
+      page and Source say why, and opening either asks again; force-stop and reopen: the same. *It's mine* → it shows.
+      Then *Whose glucose* → someone else's: gone at once, and asked again by that person's name; *Someone else's* → hidden,
+      not asked again, *Whose pump* on its page changes it; back to yours: asked again, never shown by the first answer. The
+      fake lists another person instead: the pump leaves and the question names the new one. A new sign-in with another
+      email: asked. Someone else's LibreLinkUp → CareLink, *Same person*: the answer holds; *Someone else*: asked.
+- [ ] **A child's pump on the parent's phone**: someone else's glucose (a followed Sukrara or the fake LibreLinkUp), then
+      *Choose pump* (*MiniMed*, *Loop*, *Tandem* greyed: *Only with your own glucose*) › *Omnipod 5* → *Is this Ana's pump?*
+      → *It's Ana's*: `OMNIPOD` shows beside Ana's glucose. *Whose glucose* → yours: gone at once and asked. *It's mine*
+      instead: hidden beside Ana's, by itself on the card beside your own. `AAPS …` the same. (A removed and installed
+      Omnipod 5 app asks again: `WhosePumpTest`, `Omnipod5SourceTest`.) A followed wearer's own pump
+      stays the one shown while nothing is said. The Mac: an EasyView account signed in, any source: no pump, the pane says why.
+- [ ] A Medtrum patch pump through EasyView (I5; a throwaway local fake EasyView answering the follower login and
       `/mobile/ajax/monitor?flag=monitor_list` with contracts/sources/medtrum's synthetic `pump_status`, times moved to
       now, never a real account; Android `MEDTRUM --es server http://127.0.0.1:<port>` + `adb reverse`; the Mac's
-      pictures `EASYVIEW_PUMP=1 PUMP_CHART_OUT=<dir> swift test --filter EasyViewPumpRenders`): Settings › Insulin pump
-      shows *Medtrum EasyView* ("Not on the card for now…") whether or not a pump is linked. Its page: a wrong
-      password says "EasyView refused the email or password" and saves nothing; the right one closes the dialog, names
-      the person (*Whose pump*) and says "Last pump data just now"; the card's shape shows the active insulin without a
+      pictures `EASYVIEW_PUMP=1 PUMP_CHART_OUT=<dir> swift test --filter EasyViewPumpRenders`). Its page: a wrong
+      password says "EasyView refused the email or password" and saves nothing; the right one closes the dialog and asks
+      whose pump it is; said to be yours, "Last pump data just now"; the card's shape shows the active insulin without a
       rate line, the pod badge and insulin left (no *Automatic corrections* row on the pump page). The fake's code 69:
       a pause slot; 96: the red octagon, "stopped" and *Insulin flow blocked*; 64: holding; back to 32: each closes. The
       fake stopped: "EasyView doesn't answer" with *Try again* (and by itself within 2 min once it's back). A second
-      person with a pump: *Whose pump* to pick. *Sign out* (confirmed): the pump leaves the card, the page asks to sign
-      in. TalkBack / VoiceOver read the status line once as it changes.
+      person with a pump: *The account follows* to pick, then whose it is. *Sign out* (confirmed): the pump leaves the card,
+      the page asks to sign in. TalkBack / VoiceOver read the status line once as it changes.
 - [ ] Omnipod 5 on the phone (I4, Android; the debug `OMNIPOD` command, words of its own under Omnipod 5's resource
-      names; a real Omnipod 5 only on a tester's US phone): Settings › Insulin pump shows *Omnipod 5* ("Read its
-      notifications to show your pump"; on a phone without Omnipod 5 and the reader off, no row). Its page: the switch
-      on → without notification access *Needs notification access* and *Notification access* opens Android's page (App
-      info first for an install from a file); with it, *Waiting for Omnipod 5's status notification*. `OMNIPOD`: "Auto
+      names; a real Omnipod 5 only on a tester's US phone): Settings › Source › *Choose pump* › *Omnipod 5*: the
+      map follows *Where your glucose comes from*; *Allow notification access* opens Android's page (App info first for an
+      install from a file) and Source has its row; without the access the row is red. Its page: with the access, *Waiting for Omnipod 5's status notification*. `OMNIPOD`: "Auto
       (stand-in) · 0.85 U active · just now" on the page, the card's shape with 0.85 u and no rate line, *Take insulin*
       hidden; `--es mode limited`: the half-shield slot, back to auto ends it; `--ez activity true`: the less-insulin
       slot; `--es mode nopod`: active insulin without a mode. `--es post alarm`: *Alarm showing · Pod blocked
       (stand-in)*, the red octagon and *Insulin flow blocked*; `--ez cancel true` on its id clears it;
       `--es alarm expired-advisory` and `unknown`: a generic alarm only (no icon, no pill), and `unknown` writes its
       diagnostic line (digits masked); `glucose` and `info`: nothing on the card. `--es lang es`: the Spanish
-      stand-in words read the same. The switch off: the pump leaves the card (MiniMed's reading, if any, keeps the
+      stand-in words read the same. *Choose pump* › *No pump*: the pump leaves the card, *Undo* brings it back (MiniMed's reading, if any, keeps the
       listener). TalkBack reads the status line once as it changes. `unknown` again adds no line. On a tester's
       phone: *Copy report* carries any `omnipod5 post not read whole` line; compare it with reader.json.
 - [ ] The unexplained-high checklist (L3, contracts/alerts/SPEC.md §9; timelines `contracts/alerts/scenarios/prompts.txt`)
-      on the emulator with the debug pump: *I use an insulin pump* on, a set logged 3 days ago (Pump page › *Pick a
+      on the emulator with the debug pump: a pump chosen in Source, a set logged 3 days ago (Pump page › *Pick a
       time…*), `SYNTHETIC --ei level 280` (a high that stays), *Add treatment* › rapid insulin 90 min ago: within a
       reading the *Pump care* notification *Still high after your bolus* (notification volume, never an alarm sound;
       silent with *Alert sources* = the pump only) with the site / tubing or pod / ketones lines expanded and nothing about
@@ -2178,7 +2190,7 @@ already: `GuideContractTest` / `GuideShotsTest` (`:core:graph`: every picture, l
 - [ ] Android: Settings › *Card guide* (the row above *About*, and search "guide", "legend", "icons") opens the page:
       the intro, *How to read it* first, every picture sharp at its size and none cut; light and dark (each picture
       follows the theme); a 2× font wraps the sentences and keeps the pictures whole; TalkBack reads each item as its
-      sentence and each section title as a heading. With *I use an insulin pump* on (debug build, `PUMP --es state
+      sentence and each section title as a heading. With a pump (debug build, `PUMP --es state
       auto`): the pump's items and sections appear; off: none. Back returns where it came from.
 - [ ] Android tip: on a phone where Sukrara was installed over a day ago, with setup done and no higher tip, home shows
       *Learn what the card shows*; *Open guide* opens the page and the tip is gone after Back; close → snackbar

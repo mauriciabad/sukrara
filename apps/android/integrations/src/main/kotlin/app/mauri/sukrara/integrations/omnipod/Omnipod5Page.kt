@@ -7,29 +7,36 @@ import android.content.Context
 import android.text.format.DateUtils
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
-import app.mauri.sukrara.core.data.settings.SchemaSettings
 import app.mauri.sukrara.core.model.storage.StateStore
+import app.mauri.sukrara.designsystem.icons.Service
+import app.mauri.sukrara.designsystem.icons.ServiceIcon
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.motion.Motion
 import app.mauri.sukrara.designsystem.openPage
 import app.mauri.sukrara.designsystem.rows.FooterText
 import app.mauri.sukrara.designsystem.rows.InfoRow
-import app.mauri.sukrara.designsystem.rows.MainSwitchRow
 import app.mauri.sukrara.designsystem.rows.NavigationRow
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
-import app.mauri.sukrara.designsystem.rows.SettingsIntro
+import app.mauri.sukrara.designsystem.source.WhosePumpGroup
+import app.mauri.sukrara.designsystem.source.WhosePumpState
 import app.mauri.sukrara.integrations.R
 import app.mauri.sukrara.integrations.minimed.ListenerAccess
 import kotlinx.coroutines.flow.Flow
@@ -40,10 +47,8 @@ import java.time.Instant
 import java.util.Locale
 import app.mauri.sukrara.core.designsystem.R as DsR
 
-/** The Omnipod 5 reader's setting (schema `pump.omnipod5`). */
+/** The Omnipod 5 reader's memory outside the app. */
 object Omnipod5Settings {
-    val On = SchemaSettings.bool("pump.omnipod5", default = false)
-
     /** The source's memory in memory only (tests, and the module's default). */
     fun inMemory(): StateStore<Omnipod5Memory> =
         object : StateStore<Omnipod5Memory> {
@@ -58,19 +63,18 @@ object Omnipod5Settings {
 
 class Omnipod5ViewModel(
     private val source: Omnipod5Source,
-    /** Turns the reader on or off (`pump.omnipod5`). */
-    private val turn: suspend (Boolean) -> Unit,
     private val access: ListenerAccess,
     private val context: Context,
-    /** Someone else's glucose shows: this phone's own pump is read and never shown beside it (`PumpPerson`). */
-    val someoneElses: Flow<Boolean>,
+    /** Whose pump it is, and the person's answer (`PumpPerson`). */
+    val whose: Flow<WhosePumpState?>,
+    private val answer: suspend (pump: String, same: Boolean) -> Unit,
     private val now: () -> Instant,
 ) : ViewModel() {
     val view: StateFlow<Omnipod5View> = source.view
 
     fun actions() =
         Omnipod5Actions(
-            turn = { on -> viewModelScope.launch { turn(on) } },
+            answerPump = { pump, same -> viewModelScope.launch { answer(pump, same) } },
             openAccess = {
                 val restricted = source.view.value.restricted
                 context.openPage(if (restricted) access.appInfo() else access.page(), access.list())
@@ -83,7 +87,7 @@ class Omnipod5ViewModel(
 }
 
 class Omnipod5Actions(
-    val turn: (Boolean) -> Unit = {},
+    val answerPump: (pump: String, same: Boolean) -> Unit = { _, _ -> },
     /** Sukrara's notification access page (*Allow*, *Turn off*); App info first where Android blocks it. */
     val openAccess: () -> Unit = {},
     val openOmnipod: () -> Unit = {},
@@ -97,10 +101,10 @@ fun Omnipod5Page(
     modifier: Modifier = Modifier,
 ) {
     val view by viewModel.view.collectAsStateWithLifecycle()
-    val someoneElses by viewModel.someoneElses.collectAsStateWithLifecycle(false)
+    val whose by viewModel.whose.collectAsStateWithLifecycle(null)
     val actions = viewModel.actions()
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { actions.refresh() }
-    Omnipod5Content(view, viewModel.nowInstant(), actions, modifier, someoneElses)
+    Omnipod5Content(view, viewModel.nowInstant(), actions, modifier, whose)
 }
 
 /** The reader's state in this page's words. */
@@ -156,10 +160,10 @@ private fun units(u: Double): String =
         .format(u)
 
 /**
- * Settings › Insulin pump › Omnipod 5 (docs/54 I4, #292): *Read Omnipod 5's notifications* (on: its pump on the card
- * with your own glucose, wherever it comes from; *Not on the card* says why while someone else's shows), and while on, what it read last (or why it can't: not installed, no access, a version
- * it can't read, waiting), the alarm showing, the notification access (allow, or turn off on Android's page), *Open
- * Omnipod 5*. The footer says it isn't confirmed with a real Omnipod 5 yet.
+ * Settings › Source › Omnipod 5 (docs/54 I4, #292): why it isn't on the card and whose pump it is while that needs saying,
+ * what Sukrara read last (or why it can't), the alarm showing, the notification access (allow, or turn off on Android's
+ * page) and the app. Another pump, or none, is *Choose pump*'s: no switch here turns the pump off. The footer says it isn't
+ * confirmed with a real Omnipod 5 yet.
  */
 @Composable
 fun Omnipod5Content(
@@ -167,28 +171,13 @@ fun Omnipod5Content(
     now: Instant,
     actions: Omnipod5Actions,
     modifier: Modifier = Modifier,
-    someoneElses: Boolean = false,
+    whose: WhosePumpState? = null,
 ) = Column(modifier) {
     val reduced = LocalReducedMotion.current
-    SettingsIntro(stringResource(R.string.in_op5_intro))
+    whose?.let { WhosePumpGroup(it, actions.answerPump) }
     SettingsGroup {
-        MainSwitchRow(
-            stringResource(R.string.in_op5_read),
-            view.on,
-            actions.turn,
-            note = stringResource(if (view.on) R.string.in_op5_read_on else R.string.in_op5_read_off),
-        )
-    }
-    if (view.on) {
-        SettingsGroup {
-            // why the card doesn't show it: the pump here is this phone's person's, the glucose another's
-            if (someoneElses) {
-                InfoRow(
-                    stringResource(R.string.in_pump_withheld),
-                    summary = stringResource(R.string.in_op5_withheld),
-                    icon = DsR.drawable.ds_ic_warning,
-                )
-            }
+        // without the access the row below is the state, and the fix
+        if (view.access) {
             val text = omnipod5StatusText(view, now)
             // the state changes by itself as posts come: cross-fades, and TalkBack hears it once
             AnimatedContent(text, transitionSpec = { Motion.fadeThrough(reduced) }, label = "omnipod5-state") { t ->
@@ -196,29 +185,41 @@ fun Omnipod5Content(
                     stringResource(R.string.in_op5_state),
                     Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     summary = t,
-                    icon = DsR.drawable.ds_ic_dia_pump,
+                    icon = DsR.drawable.ds_ic_schedule,
                 )
             }
-            view.alarm?.let {
-                InfoRow(stringResource(R.string.in_op5_alarm), summary = it, icon = DsR.drawable.ds_ic_warning)
-            }
+        }
+        view.alarm?.let {
+            InfoRow(stringResource(R.string.in_op5_alarm), summary = it, icon = DsR.drawable.ds_ic_warning)
+        }
+        NavigationRow(
+            stringResource(R.string.in_op5_access),
+            actions.openAccess,
+            summary =
+                stringResource(
+                    when {
+                        view.access -> R.string.in_op5_access_on
+                        view.restricted -> R.string.in_op5_access_restricted
+                        else -> R.string.in_op5_access_off
+                    },
+                ),
+            icon = if (view.access) DsR.drawable.ds_ic_notifications else DsR.drawable.ds_ic_notifications_off,
+            warning = !view.access,
+        )
+        if (view.installed != null) {
             NavigationRow(
-                stringResource(R.string.in_op5_access),
-                actions.openAccess,
-                summary =
-                    stringResource(
-                        when {
-                            view.access -> R.string.in_op5_access_on
-                            view.restricted -> R.string.in_op5_access_restricted
-                            else -> R.string.in_op5_access_off
-                        },
-                    ),
-                icon = if (view.access) DsR.drawable.ds_ic_notifications else DsR.drawable.ds_ic_notifications_off,
-                warning = !view.access,
+                stringResource(R.string.in_op5_open),
+                actions.openOmnipod,
+                leading = { ServiceIcon(Service.Omnipod5) },
+                trailing = {
+                    Icon(
+                        painterResource(DsR.drawable.ds_ic_open_in_new),
+                        contentDescription = null,
+                        Modifier.padding(start = 8.dp).size(20.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                },
             )
-            if (view.installed != null) {
-                NavigationRow(stringResource(R.string.in_op5_open), actions.openOmnipod, icon = DsR.drawable.ds_ic_open_in_new)
-            }
         }
     }
     FooterText(stringResource(R.string.in_op5_footer))

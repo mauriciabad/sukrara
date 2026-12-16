@@ -21,6 +21,7 @@ fun InfusionSetPages(
     navigate: (SettingsRoute) -> Unit,
     onBack: () -> Unit,
     openSensorEnd: () -> Unit,
+    openChoosePump: () -> Unit,
 ) {
     val vm = viewModel { InfusionSetViewModel(port) }
     val state by vm.ui.collectAsStateWithLifecycle()
@@ -72,6 +73,7 @@ fun InfusionSetPages(
                     openMySets = { navigate(SettingsRoute.MySets) },
                     openAddSet = { navigate(SettingsRoute.AddSet) },
                     openPump = { navigate(SettingsRoute.Pump) },
+                    openChoosePump = openChoosePump,
                     openSensorEnd = openSensorEnd,
                 ),
                 onBack,

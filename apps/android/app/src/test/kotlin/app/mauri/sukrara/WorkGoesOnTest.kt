@@ -179,7 +179,7 @@ class WorkGoesOnTest {
             graph.ready.start()
             withTimeout(30_000) { graph.ready.await() }
             val source = WithBrokenPump()
-            val reading = running.launch { graph.monitor.read(source, yours = true) }
+            val reading = running.launch { graph.monitor.read(source) }
             withTimeout(10_000) { while (source.asked < 2) delay(50) }
             assertTrue(reading.isActive)
             source.batches.value = listOf(Reading(Instant.now(), 111, null, SourceId.Nightscout))

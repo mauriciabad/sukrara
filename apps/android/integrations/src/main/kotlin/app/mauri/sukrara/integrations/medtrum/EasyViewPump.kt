@@ -11,6 +11,7 @@ import app.mauri.sukrara.core.data.medtrum.EvOutcome
 import app.mauri.sukrara.core.data.medtrum.EvPerson
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.OnlineHealth
+import app.mauri.sukrara.core.model.pump.PumpPerson
 import app.mauri.sukrara.core.model.pump.PumpSource
 import app.mauri.sukrara.core.model.pump.PumpSourceInfo
 import app.mauri.sukrara.core.model.pump.PumpUpdate
@@ -27,18 +28,21 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.onCompletion
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 
 /** What the Medtrum source keeps between answers (typed state file `medtrum-pump`): the mapping's memory. */
 @Serializable
 data class EasyViewState(
-    /** Whose pump the memory is about (a new person starts it over). */
-    val uid: String? = null,
+    /** The pump id the memory is about ([EasyViewPump.idOf]; another account's or person's starts it over). */
+    val pump: String? = null,
     val memory: EasyViewPumpMemory = EasyViewPumpMemory(),
 )
 
@@ -53,7 +57,8 @@ enum class EvSignIn {
 
 /**
  * What Settings › Insulin pump › Medtrum EasyView shows: the account ([email] empty = none), the server, the health,
- * whose pump among [people] ([uid], [name]), the pump's last data ([newest], epoch s). [pick]: several people with a
+ * whose pump among [people] ([uid], [name]) as the hub knows it ([pump]; null = nobody found yet), the pump's last data
+ * ([newest], epoch s). [pick]: several people with a
  * pump and none chosen; [noPump]: the person chosen sends no pump data.
  */
 data class EasyViewView(
@@ -67,13 +72,15 @@ data class EasyViewView(
     val newest: Long? = null,
     val pick: Boolean = false,
     val noPump: Boolean = false,
+    val pump: String? = null,
 )
 
 /**
  * THE Medtrum EasyView pump source (docs/54 I5; contracts/sources/medtrum; the Mac's `EasyViewPumpSource`): the
  * follower account (schema `pump.easyViewSecret`, the secure store: email, password, server, cookie, whose pump) and,
- * while the hub collects [updates] (the app attaches it while an account is signed in), the status call every 2 min
- * with the failures' backoff (poll.json). A cookie EasyView stops taking signs in once more with the saved password; a
+ * while the hub collects the pump ([pumps]: one per account and person it follows, so another's is another source the
+ * hub knows nothing of: `PumpPerson`), the status call every 2 min with the failures' backoff (poll.json). Until somebody
+ * says whose pump it is the hub doesn't collect it, so the sign-in and [lookUp] ask once for the names alone. A cookie EasyView stops taking signs in once more with the saved password; a
  * refused password is forgotten and never retried by itself (the page says *Sign in again*).
  */
 class EasyViewPump(
@@ -82,17 +89,12 @@ class EasyViewPump(
     private val store: StateStore<EasyViewState>,
     private val clock: Clock,
     private val io: CoroutineDispatcher,
-    /**
-     * Another person's pump is read now (*Whose pump*, another account): the hub drops this source's rows before their
-     * first update (`PumpHubImpl.restart`), so the one before's insulin, modes and parts never show as theirs.
-     */
-    private val newPerson: suspend () -> Unit = {},
+    /** Another person's pump is read now: the rows of the one before ([idOf]) go from the stores (`PumpHubImpl.restart`). */
+    private val left: suspend (pump: String) -> Unit = {},
     /** Wakes a sleeping phone for the next call ([SleepPoll] says when): the pump's alarms reach the followers from here. */
     wakes: Wakes = Wakes.none { clock.now().toEpochMilli() },
     private val online: () -> Boolean,
-) : PumpSource {
-    override val info: PumpSourceInfo = EasyViewPumpMap.INFO
-
+) {
     @Serializable
     private data class Stored(
         val email: String,
@@ -111,9 +113,10 @@ class EasyViewPump(
     private val viewFlow = MutableStateFlow(EasyViewView())
     val view: StateFlow<EasyViewView> = viewFlow.asStateFlow()
 
-    /** An account with a password: the app attaches the source while this is true. */
-    private val onFlow = MutableStateFlow(false)
-    val on: StateFlow<Boolean> = onFlow.asStateFlow()
+    private val pumpFlow = MutableStateFlow<PumpSource?>(null)
+
+    /** The pump the account reads, for the hub; null = signed out, or whose it is isn't known yet. */
+    val pumps: StateFlow<PumpSource?> = pumpFlow.asStateFlow()
 
     /** Reads the saved account (once at the app's load step). */
     suspend fun load() {
@@ -122,7 +125,8 @@ class EasyViewPump(
     }
 
     private fun show(s: Stored?) {
-        onFlow.value = s?.password != null
+        val id = s?.takeIf { it.password != null }?.let { idOf(it) }
+        if (id != pumpFlow.value?.info?.id) pumpFlow.value = id?.let(::Reading)
         viewFlow.update {
             if (s == null) {
                 EasyViewView()
@@ -134,6 +138,7 @@ class EasyViewPump(
                     health = if (s.password == null) OnlineHealth.SignedOut else it.health,
                     uid = s.uid,
                     name = s.name,
+                    pump = s.uid?.let { u -> idOf(s.email, u) },
                 )
             }
         }
@@ -153,7 +158,10 @@ class EasyViewPump(
         show(s)
     }
 
-    /** Signs in (the page's dialog): saved only when EasyView takes it; the same email keeps whose pump. */
+    /**
+     * Signs in (the page's dialog): saved only when EasyView takes it; the same email keeps whose pump. The people it
+     * follows are read at once, so the person can be asked by name.
+     */
     suspend fun signIn(
         email: String,
         password: String,
@@ -166,8 +174,13 @@ class EasyViewPump(
                 EvOutcome.Ok -> {
                     val old = runCatching { read() }.getOrNull()?.takeIf { it.email.equals(e, ignoreCase = true) }
                     viewFlow.update { it.copy(health = OnlineHealth.Connecting, newest = null, pick = false, noPump = false) }
-                    write(Stored(e, password, server, l.cookie, old?.uid, old?.name.orEmpty()))
-                    timer.kick()
+                    val s = Stored(e, password, server, l.cookie, old?.uid, old?.name.orEmpty())
+                    write(s)
+                    l.cookie
+                        ?.let { c -> withContext(io) { api.status(server, c) } }
+                        ?.body
+                        ?.let { whose(s, it) }
+                    kick()
                     EvSignIn.Done
                 }
 
@@ -186,8 +199,8 @@ class EasyViewPump(
         }
 
     /**
-     * *Sign out*: the account goes; the pump leaves the card (its stored rows stay as history). Whose pump and the memory
-     * stay: signing in again ends a pause or stop that was open then, and another person's pump starts clean.
+     * *Sign out*: the account goes; the pump leaves the card (its stored rows stay as history). The memory stays: signing
+     * in again with the same account ends a pause or stop that was open then, and another person's pump starts clean.
      */
     suspend fun signOut() =
         mutex.withLock {
@@ -195,9 +208,16 @@ class EasyViewPump(
             show(null)
         }
 
-    /** *Try again* now. */
-    fun retry() {
-        timer.kick()
+    /** *Try again* now: the pump while the hub reads it, else the names. */
+    suspend fun retry() {
+        kick()
+        lookUp()
+    }
+
+    /** Whom the account follows, read once while the hub doesn't collect the pump (nobody said whose it is). */
+    suspend fun lookUp() {
+        if (collected > 0) return
+        mutex.withLock { answer(reading = null) }
     }
 
     /** Whose pump among the account's people. */
@@ -211,7 +231,7 @@ class EasyViewPump(
                     .orEmpty()
             write(s.copy(uid = uid, name = name))
         }
-        timer.kick()
+        kick()
     }
 
     /** One round's result: what was said, and the update for the hub. */
@@ -221,13 +241,28 @@ class EasyViewPump(
         val update: PumpUpdate? = null,
     )
 
-    override val updates: Flow<PumpUpdate> =
+    @Volatile private var collected = 0
+
+    /** Ask now, when the hub collects the pump: a kick left for later would be one call more at its start. */
+    private fun kick() {
+        if (collected > 0) timer.kick()
+    }
+
+    /** The pump [id] reads: it says nothing once the account reads another one. */
+    private inner class Reading(
+        id: String,
+    ) : PumpSource {
+        override val info: PumpSourceInfo = EasyViewPumpMap.INFO.copy(id = id)
+        override val updates: Flow<PumpUpdate> = rounds(id)
+    }
+
+    private fun rounds(id: String): Flow<PumpUpdate> =
         flow {
             timer.running {
                 var failures = 0
                 var answeredS = clock.now().epochSecond
                 while (true) {
-                    val r = mutex.withLock { round() }
+                    val r = mutex.withLock { round(id) }
                     r.update?.let { emit(it) }
                     failures = if (r.outcome == "network" || r.outcome == "server") failures + 1 else 0
                     val nowS = clock.now().epochSecond
@@ -238,7 +273,7 @@ class EasyViewPump(
                     timer.await(wait, SleepPoll.waitS(wait, nowS - answeredS, failures), held = { limited })
                 }
             }
-        }
+        }.onStart { collected++ }.onCompletion { collected-- }
 
     private fun health(o: EvOutcome): OnlineHealth =
         when (o) {
@@ -247,7 +282,30 @@ class EasyViewPump(
             else -> if (online()) OnlineHealth.Unreachable else OnlineHealth.Offline
         }
 
-    private suspend fun round(): Round {
+    /** [body]'s people on the page and whose pump is read ([EasyView.pick]), saved; null = nobody yet. */
+    private suspend fun whose(
+        s: Stored,
+        body: JsonObject,
+    ): Stored? {
+        val people = EasyView.people(body)
+        val uid = EasyView.pick(people, s.uid)
+        if (uid == null) {
+            viewFlow.update {
+                it.copy(health = OnlineHealth.NotShared, people = people, pick = people.count { p -> p.pump } > 1, noPump = false)
+            }
+            return null
+        }
+        val now = s.copy(uid = uid, name = people.firstOrNull { it.uid == uid }?.name.orEmpty())
+        // another person is another pump: it leaves the hub with this, before anything of theirs is read
+        if (now != s) write(now)
+        viewFlow.update {
+            it.copy(health = OnlineHealth.Live, people = people, pick = false, noPump = EasyView.pumpStatus(body, uid) == null)
+        }
+        return now
+    }
+
+    /** Asks EasyView and hands its answer to [reading] (null = only whose pump); what went wrong as [Round]. */
+    private suspend fun answer(reading: (suspend (Stored, JsonObject) -> Round)?): Round {
         val s =
             try {
                 read()
@@ -278,43 +336,28 @@ class EasyViewPump(
             return failed(answer.outcome, answer.retryAfterS)
         }
         val body = answer.body!!
-        val people = EasyView.people(body)
-        val uid = EasyView.pick(people, s.uid)
-        if (uid == null) {
-            viewFlow.update {
-                it.copy(health = OnlineHealth.NotShared, people = people, pick = people.count { p -> p.pump } > 1, noPump = false)
-            }
-            return Round("notShared")
-        }
-        val name = people.firstOrNull { it.uid == uid }?.name.orEmpty()
-        if (uid != s.uid || name != s.name) write(s.copy(cookie = cookie, uid = uid, name = name))
-        val kept = store.data.first()
-        // another person's pump (with data or not yet): the rows of the one before go first, their memory with them
-        val st =
-            if (kept.uid == uid) {
-                kept
-            } else {
-                if (kept.uid != null) newPerson()
-                EasyViewState(uid).also { fresh -> store.update { fresh } }
-            }
-        val ps = EasyView.pumpStatus(body, uid)
-        if (ps == null) {
-            viewFlow.update { it.copy(health = OnlineHealth.Live, people = people, pick = false, noPump = true) }
-            return Round("notShared")
-        }
-        val (u, m) = EasyViewPumpMap.update(ps, st.memory)
-        store.update { EasyViewState(uid, m) }
-        viewFlow.update {
-            it.copy(
-                health = OnlineHealth.Live,
-                people = people,
-                pick = false,
-                noPump = false,
-                newest = u?.status?.t ?: it.newest,
-            )
-        }
-        return Round("ok", update = u)
+        val now = whose(s.copy(cookie = cookie), body) ?: return Round("notShared")
+        return reading?.invoke(now, body) ?: Round("ok")
     }
+
+    private suspend fun round(id: String): Round =
+        answer { s, body ->
+            // the account reads another person since this one was attached: theirs is never said as this one's
+            if (idOf(s) != id) return@answer Round("notShared")
+            val kept = store.data.first()
+            val st =
+                if (kept.pump == id) {
+                    kept
+                } else {
+                    kept.pump?.let { left(it) }
+                    EasyViewState(id).also { fresh -> store.update { fresh } }
+                }
+            val ps = EasyView.pumpStatus(body, s.uid!!) ?: return@answer Round("notShared")
+            val (u, m) = EasyViewPumpMap.update(ps, st.memory)
+            store.update { EasyViewState(id, m) }
+            viewFlow.update { it.copy(newest = u?.status?.t ?: it.newest) }
+            Round("ok", update = u)
+        }
 
     private fun failed(
         o: EvOutcome,
@@ -335,6 +378,14 @@ class EasyViewPump(
         /** The secure store's name (schema `pump.easyViewSecret`). */
         val NAME = SettingsSpec.Keys.EASY_VIEW_PUMP
         private val json = Json { ignoreUnknownKeys = true }
+
+        /** The hub's id for the pump account [email] reads of [uid] (`medtrum:…`): another account or person is another one. */
+        fun idOf(
+            email: String,
+            uid: String,
+        ): String = PumpPerson.id(EasyViewPumpMap.INFO.id, "${email.trim().lowercase()}/$uid")
+
+        private fun idOf(s: Stored): String? = s.uid?.let { idOf(s.email, it) }
     }
 }
 

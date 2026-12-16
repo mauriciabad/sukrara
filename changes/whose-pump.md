@@ -1,0 +1,7 @@
+---
+apps: [android]
+kind: feature
+---
+- **A Medtrum Nano shows on the card**, through its EasyView account, once you say whose pump it is (#328): the account
+  follows someone, so Sukrara asks by name, and again when the person or the account changes. The same question covers a
+  parent's phone that runs the child's Omnipod 5 or AAPS.

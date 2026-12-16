@@ -9,6 +9,9 @@ import app.mauri.sukrara.core.model.SensorCatalog
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
+import app.mauri.sukrara.core.model.pump.PumpGlucose
+import app.mauri.sukrara.core.model.pump.PumpPerson
+import app.mauri.sukrara.core.model.pump.WhosePump
 import app.mauri.sukrara.core.model.storage.ReadingsRepository
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.settings.NumberSpec
@@ -17,6 +20,14 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.Serializable
+import java.util.UUID
+
+/** What was said of one pump, in the state file ([WhosePump]). */
+@Serializable
+data class PumpAnswer(
+    val shown: String,
+    val same: Boolean,
+)
 
 /**
  * The typed state file `source.json` (schema `source.person`, `source.kind`, `source.nightscoutUrl`,
@@ -66,6 +77,14 @@ data class SourceRecord(
      * source and person it was set for, so a source or person change clears it ([with]).
      */
     val manualStart: Long = 0,
+    /**
+     * The person shown now: a random id from the first answer on, new whenever whose glucose changes ([anotherShown]); never
+     * shared or exported.
+     * [pumpWhose] = what the person said of a pump that can't say whose it is (schema `source.pumpWhose`), by its source id:
+     * it holds while the person it was said of is the one shown ([PumpPerson]).
+     */
+    val shown: String = "",
+    val pumpWhose: Map<String, PumpAnswer> = emptyMap(),
 ) {
     val spec: SourceSpec? get() = SourceSpec.of(Person.of(person), SourceKind.of(kind))
 
@@ -75,7 +94,66 @@ data class SourceRecord(
      */
     fun with(spec: SourceSpec?): SourceRecord {
         val same = spec?.person?.id == person && spec?.kind?.id == kind
-        return copy(person = spec?.person?.id, kind = spec?.kind?.id, manualStart = if (same) manualStart else 0)
+        val next = copy(person = spec?.person?.id, kind = spec?.kind?.id, manualStart = if (same) manualStart else 0)
+        // the same person for sure only from one of your sources to another, or between two accounts of someone else's the
+        // person answered for (*Is it the same person?*): a follow left or started names its own wearer
+        val follow = !same && spec?.person == Person.Theirs && SourceKind.Sukrara.id in listOf(kind, spec.kind.id)
+        val going = spec != null && person == spec.person.id && kind != null
+        return if (going && !follow) next else next.anotherShown()
+    }
+
+    /** This record with another person shown: what was said of a pump was said of the one before (nothing said: no id yet). */
+    fun anotherShown(): SourceRecord = copy(shown = if (pumpWhose.isEmpty()) "" else newShown())
+
+    /**
+     * This record once the person said whose pump [pump] is: the person's whose glucose shows ([same]) or someone else's.
+     * Only while somebody's glucose shows ([spec]).
+     */
+    fun answerPump(
+        pump: String,
+        same: Boolean,
+    ): SourceRecord {
+        val person = spec?.person ?: return this
+        val id = shown.ifEmpty { newShown() }
+        return copy(
+            shown = id,
+            pumpWhose =
+                PumpPerson
+                    .answered(pumpWhose.mapValues { (_, a) -> WhosePump(a.shown, a.same) }, pump, person, id, same)
+                    .mapValues { (_, a) -> PumpAnswer(a.shown, a.same) },
+        )
+    }
+
+    /**
+     * This record once the app of pump [pump] may be another person's than it was said to be (removed and installed again):
+     * asked again, off the card until then. One nobody spoke of is the phone's person's, as before.
+     */
+    fun askPumpAgain(pump: String): SourceRecord =
+        pumpWhose[pump]?.let { copy(pumpWhose = pumpWhose + (pump to it.copy(shown = ""))) } ?: this
+
+    /**
+     * Whose glucose shows for THE rule of whose pump shows ([PumpPerson]): [running] = what the phone reads, [site] = the
+     * Nightscout pump id. The person shown and the answers count only while this record is about the same person as
+     * [running] (the two can come a moment apart: never an answer with the next person's glucose).
+     */
+    fun pumpGlucose(
+        running: SourceSpec,
+        site: String?,
+    ): PumpGlucose {
+        val same = running.person.id == person
+        return PumpGlucose(
+            running.person,
+            running.kind,
+            site,
+            shown.takeIf { same },
+            if (same) {
+                pumpWhose.mapValues { (_, a) ->
+                    WhosePump(a.shown, a.same)
+                }
+            } else {
+                pumpWhose.mapValues { (_, a) -> WhosePump("", a.same) }
+            },
+        )
     }
 
     /** The stored wear length of [kind] (minutes, 0 = the default; a source that says it has none). */
@@ -101,7 +179,7 @@ data class SourceRecord(
             careLinkPatient = careLinkPatient.takeIf { except == SourceKind.MiniMed }.orEmpty(),
             sensorLook = sensorLook.filterKeys { it == except?.id },
             manualStart = 0,
-        )
+        ).anotherShown()
 
     /** This record with [kind]'s wear length set to [minutes]. */
     fun withWear(
@@ -146,6 +224,8 @@ data class SourceRecord(
 
     companion object {
         private const val MIN_PER_DAY = 24 * 60
+
+        private fun newShown() = UUID.randomUUID().toString()
 
         fun of(spec: SourceSpec?) = SourceRecord().with(spec)
 

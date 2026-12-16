@@ -5,7 +5,6 @@ package app.mauri.sukrara.designsystem.source
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -13,7 +12,6 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -21,7 +19,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -32,30 +29,25 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import app.mauri.sukrara.core.designsystem.R
-import app.mauri.sukrara.designsystem.icons.PackageIcon
-import app.mauri.sukrara.designsystem.icons.Service
-import app.mauri.sukrara.designsystem.icons.ServiceIcon
+import app.mauri.sukrara.core.model.flow.FlowPicture
+import app.mauri.sukrara.core.model.flow.FlowPlace
+import app.mauri.sukrara.core.model.flow.FlowStop
+import app.mauri.sukrara.core.model.flow.FlowVia
+import app.mauri.sukrara.core.model.flow.FlowWay
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.rows.groupCard
+import app.mauri.sukrara.designsystem.source.flow.FlowLane
+import app.mauri.sukrara.designsystem.source.flow.FlowTexts
 import kotlin.math.PI
-import kotlin.math.floor
 import kotlin.math.sin
 
 /**
@@ -104,9 +96,7 @@ fun DirectReadExplainer(
             content = scheme.onPrimaryContainer,
             line = scheme.primary,
             // Sukrara uploads to LibreView too (owner, 2026-12-03): the reading lands in Sukrara, then goes on up
-            nodes = listOf(sensorNode(), sukraraNode(), Node("LibreView") { ServiceIcon(Service.LibreView) }),
-            internet = listOf(false, true),
-            pops = 1,
+            path = DIRECT,
             drop = phase?.let { p -> { directDrop(p.value) } },
             landed = phase?.let { p -> { landing(p.value, DIRECT_LANDS) } },
             facts =
@@ -121,18 +111,8 @@ fun DirectReadExplainer(
             container = scheme.groupCard,
             content = scheme.onSurface,
             line = scheme.outline,
-            nodes =
-                listOf(
-                    sensorNode(),
-                    Node(stringResource(R.string.ds_path_libre_app)) {
-                        if (libreAppPackage != null) PackageIcon(libreAppPackage) else GlyphNode(R.drawable.ds_ic_smartphone)
-                    },
-                    Node("LibreView") { ServiceIcon(Service.LibreView) },
-                    Node("LibreLinkUp") { ServiceIcon(Service.LibreLinkUp) },
-                    sukraraNode(),
-                ),
-            internet = listOf(false, true, true, true),
-            pops = 4,
+            path = LIBRE_LINK_UP,
+            packages = libreAppPackage?.let { mapOf(FlowPlace.LibreApp to it) }.orEmpty(),
             drop = phase?.let { p -> { lluDrop(p.value) } },
             landed = phase?.let { p -> { landing(p.value, LLU_LANDS) } },
             facts = listOf(R.drawable.ds_ic_hourglass_top to R.string.ds_llu_late, R.drawable.ds_ic_public to R.string.ds_llu_internet),
@@ -178,14 +158,7 @@ fun MiniMedLanes(
             container = scheme.groupCard,
             content = scheme.onSurface,
             line = scheme.primary,
-            nodes =
-                listOf(
-                    Node(stringResource(R.string.ds_path_pump)) { GlyphNode(R.drawable.ds_ic_dia_pump) },
-                    Node("MiniMed Mobile") { ServiceIcon(Service.MiniMed) },
-                    sukraraNode(),
-                ),
-            internet = listOf(false, false),
-            pops = 2,
+            path = NOTIFICATION,
             drop = phase?.let { p -> { miniMedDrop(p.value) } },
             landed = phase?.let { p -> { landing(p.value, MINIMED_LANDS) } },
             facts =
@@ -200,15 +173,7 @@ fun MiniMedLanes(
             container = scheme.groupCard,
             content = scheme.onSurface,
             line = scheme.outline,
-            nodes =
-                listOf(
-                    Node(stringResource(R.string.ds_path_pump)) { GlyphNode(R.drawable.ds_ic_dia_pump) },
-                    Node("MiniMed Mobile") { ServiceIcon(Service.MiniMed) },
-                    Node("CareLink") { GlyphNode(R.drawable.ds_ic_cloud) },
-                    sukraraNode(),
-                ),
-            internet = listOf(false, true, true),
-            pops = 3,
+            path = CARELINK,
             drop = phase?.let { p -> { careLinkDrop(p.value) } },
             landed = phase?.let { p -> { landing(p.value, CARELINK_LANDS) } },
             facts =
@@ -236,30 +201,33 @@ internal fun miniMedDrop(phase: Float): Float? =
         else -> null
     }
 
-/** One stop on a lane: its name (under it when every name fits, always for TalkBack) and its icon. */
-private class Node(
-    val label: String,
-    val icon: @Composable () -> Unit,
-)
+/** A lane's path: each stop and how the next way goes, the last one without. */
+private fun path(vararg hops: Pair<FlowPlace, FlowVia?>): FlowPicture =
+    FlowPicture(
+        hops.map { (place, _) -> FlowStop(place, FlowStop.usual(place)) },
+        hops.toList().zipWithNext { (from, via), (to, _) -> FlowWay(from, to, via!!) },
+        emptyList(),
+    )
 
-@Composable
-private fun sensorNode() = Node(stringResource(R.string.ds_path_sensor)) { GlyphNode(R.drawable.ds_ic_dia_sensor) }
-
-@Composable
-private fun sukraraNode() = Node("Sukrara") { ServiceIcon(Service.Sukrara) }
-
-/** A plain symbol in a round tile, the size of an app icon (the sensor, a phone). */
-@Composable
-private fun GlyphNode(
-    @DrawableRes icon: Int,
-) {
-    Box(
-        Modifier.size(APP_ICON).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(painterResource(icon), contentDescription = null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurface)
-    }
-}
+private val DIRECT =
+    path(FlowPlace.Sensor to FlowVia.Bluetooth, FlowPlace.Sukrara to FlowVia.Internet, FlowPlace.LibreView to null)
+private val LIBRE_LINK_UP =
+    path(
+        FlowPlace.Sensor to FlowVia.Bluetooth,
+        FlowPlace.LibreApp to FlowVia.Internet,
+        FlowPlace.LibreView to FlowVia.Internet,
+        FlowPlace.LibreLinkUp to FlowVia.Internet,
+        FlowPlace.Sukrara to null,
+    )
+private val NOTIFICATION =
+    path(FlowPlace.Pump to FlowVia.Bluetooth, FlowPlace.MiniMed to FlowVia.Phone, FlowPlace.Sukrara to null)
+private val CARELINK =
+    path(
+        FlowPlace.Pump to FlowVia.Bluetooth,
+        FlowPlace.MiniMed to FlowVia.Internet,
+        FlowPlace.CareLink to FlowVia.Internet,
+        FlowPlace.Sukrara to null,
+    )
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -269,15 +237,14 @@ private fun Lane(
     container: Color,
     content: Color,
     line: Color,
-    nodes: List<Node>,
-    internet: List<Boolean>,
-    /** The node that pops as the drop lands: Sukrara's. */
-    pops: Int,
+    path: FlowPicture,
     drop: (() -> Float?)?,
     landed: (() -> Float)?,
     facts: List<Pair<Int, Int>>,
+    /** The installed app of a stop that has several. */
+    packages: Map<FlowPlace, String> = emptyMap(),
 ) {
-    val path = nodes.joinToString(", ") { it.label }
+    val res = LocalResources.current
     Column(
         Modifier
             .fillMaxWidth()
@@ -302,20 +269,15 @@ private fun Lane(
                 )
             }
         }
-        PathLine(
-            nodes,
-            internet,
-            pops,
-            line,
-            MaterialTheme.colorScheme.primary,
-            container,
-            content,
-            drop,
-            landed,
-            Modifier.semantics {
-                contentDescription =
-                    path
-            },
+        FlowLane(
+            path,
+            says = path.stops.joinToString(", ") { FlowTexts.name(res, it.name) },
+            line = line,
+            words = content,
+            ground = container,
+            packages = packages,
+            drop = drop,
+            landed = landed,
         )
         FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             for ((icon, words) in facts) {
@@ -326,103 +288,6 @@ private fun Lane(
             }
         }
     }
-}
-
-/**
- * The nodes spread over the width, joined by a line per hop (dashed = through the internet, an arrowhead at its end),
- * the drop at [drop] (hop index + the part of it travelled; null = none: it waits inside an app), drawn under the nodes
- * so an app "holds" it while it waits. The names go under the nodes only when every one fits its place.
- */
-@Composable
-private fun PathLine(
-    nodes: List<Node>,
-    internet: List<Boolean>,
-    pops: Int,
-    line: Color,
-    dropColor: Color,
-    background: Color,
-    labelColor: Color,
-    drop: (() -> Float?)?,
-    landed: (() -> Float)?,
-    modifier: Modifier = Modifier,
-) {
-    val n = nodes.size
-    Layout(
-        content = {
-            nodes.forEachIndexed { i, node ->
-                Box(
-                    Modifier
-                        .size(NODE)
-                        .graphicsLayer {
-                            // Sukrara's icon pops as the drop lands (a sine bump, 15 %)
-                            val bump = if (i == pops && landed != null) landed() else 0f
-                            scaleX = 1f + 0.15f * bump
-                            scaleY = 1f + 0.15f * bump
-                        }.clip(CircleShape)
-                        .background(background),
-                    contentAlignment = Alignment.Center,
-                ) { node.icon() }
-            }
-            nodes.forEach { node ->
-                Text(
-                    node.label,
-                    Modifier.clearAndSetSemantics {},
-                    style = MaterialTheme.typography.labelSmall,
-                    color = labelColor,
-                    maxLines = 1,
-                )
-            }
-        },
-        modifier =
-            modifier.fillMaxWidth().drawBehind {
-                val s = NODE.toPx()
-                val y = s / 2
-                val step = if (n > 1) (size.width - s) / (n - 1) else 0f
-
-                fun cx(i: Int) = s / 2 + i * step
-                val gap = 4.dp.toPx()
-                for (i in 0 until n - 1) {
-                    hop(Offset(cx(i) + s / 2 + gap, y), Offset(cx(i + 1) - s / 2 - gap, y), line, internet.getOrElse(i) { false })
-                }
-                val at = drop?.invoke() ?: return@drawBehind
-                val hop = floor(at).toInt().coerceIn(0, n - 2)
-                val f = FastOutSlowInEasing.transform((at - hop).coerceIn(0f, 1f))
-                drawCircle(dropColor, 5.dp.toPx(), Offset(cx(hop) + f * step, y))
-            },
-    ) { measurables, constraints ->
-        val w = constraints.maxWidth
-        val s = NODE.roundToPx()
-        val icons = measurables.take(n).map { it.measure(Constraints.fixed(s, s)) }
-        val labels = measurables.drop(n).map { it.measure(Constraints(maxWidth = w)) }
-        val step = if (n > 1) (w - s).toFloat() / (n - 1) else 0f
-        val gap = 4.dp.roundToPx()
-        val xs =
-            labels.mapIndexed { i, l ->
-                (s / 2 + i * step - l.width / 2f).toInt().coerceIn(0, (w - l.width).coerceAtLeast(0))
-            }
-        val fit = labels.indices.all { i -> i == 0 || xs[i] >= xs[i - 1] + labels[i - 1].width + gap }
-        val labelTop = s + gap
-        val h = if (fit) labelTop + labels.maxOf { it.height } else s
-        layout(w, h) {
-            icons.forEachIndexed { i, p -> p.place((i * step).toInt(), 0) }
-            if (fit) labels.forEachIndexed { i, p -> p.place(xs[i], labelTop) }
-        }
-    }
-}
-
-/** One hop of a path: a line (dashed through the internet) and its arrowhead. */
-private fun DrawScope.hop(
-    from: Offset,
-    to: Offset,
-    color: Color,
-    dashed: Boolean,
-) {
-    val stroke = 2.dp.toPx()
-    val dash = if (dashed) PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx())) else null
-    drawLine(color, from, to, stroke, StrokeCap.Round, dash)
-    val head = 5.dp.toPx()
-    drawLine(color, to, Offset(to.x - head, to.y - head), stroke, StrokeCap.Round)
-    drawLine(color, to, Offset(to.x - head, to.y + head), stroke, StrokeCap.Round)
 }
 
 /** What reading directly keeps or allows: its icon, a title and one line. */
@@ -494,9 +359,3 @@ internal fun landing(
     val t = (phase - at) / 0.1f
     return if (t in 0f..1f) sin(PI * t).toFloat() else 0f
 }
-
-/** App icons' size in Settings lists (SPA's `appIconItemSize`). */
-private val APP_ICON = 32.dp
-
-/** A node's round tile: the app icon and a ring of the lane's colour around it (the drop hides under it). */
-private val NODE = 36.dp

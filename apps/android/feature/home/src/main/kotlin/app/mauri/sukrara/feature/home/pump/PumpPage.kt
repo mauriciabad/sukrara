@@ -160,7 +160,7 @@ private fun sourceLine(
     val src = state.pump.source ?: return stringResource(R.string.pump_no_source)
     // one name per source, the same as the Mac's Pump page (PumpPageText.source); an unknown source its id
     val name =
-        when (src.id) {
+        when (src.id.substringBefore(':')) {
             "synthetic" -> {
                 stringResource(R.string.pump_source_test)
             }
@@ -189,14 +189,12 @@ private fun sourceLine(
                 stringResource(R.string.pump_source_tandem)
             }
 
+            "nightscout" -> {
+                stringResource(R.string.pump_source_nightscout)
+            }
+
             else -> {
-                if (src.id == "nightscout" ||
-                    src.id.startsWith("nightscout:")
-                ) {
-                    stringResource(R.string.pump_source_nightscout)
-                } else {
-                    src.id
-                }
+                src.id
             }
         }
     val counts =

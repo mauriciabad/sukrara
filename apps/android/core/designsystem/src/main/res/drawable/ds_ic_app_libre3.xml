@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sukrara — https://github.com/mauriciabad/sukrara
+     Copyright (C) 2026 Maurici Abad
+     SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- FreeStyle Libre 3's app icon (Abbott; the sensor and the 3 on yellow), for a Libre 3 or 3 Plus.
+     ds_ic_app_libre3_art is the square icon its App Store listing (apps.apple.com/us/app/id1524572429) publishes, unchanged, scaled to 288 px; it fills the
+     72 dp visible area of the 108 dp adaptive canvas. Shown when the app isn't installed (otherwise designsystem's
+     AppIcons loads the app's own), only on rows that name it (docs/10-showcase.md "Service and app icons"). -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background>
+        <color android:color="#FFD100"/>
+    </background>
+    <foreground>
+        <inset android:drawable="@drawable/ds_ic_app_libre3_art" android:inset="16.667%"/>
+    </foreground>
+</adaptive-icon>

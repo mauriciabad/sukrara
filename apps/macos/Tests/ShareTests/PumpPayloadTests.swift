@@ -123,5 +123,8 @@ struct PumpPayloadTests {
         #expect(feed.rows(hour: 3600, PumpRows()).isEmpty)
         #expect(feed.pump(p).count == 1)
         #expect(feed.pump(medtrum) == [.detach])
+        // a wearer who said it is theirs shares it by the id that names what it reads
+        medtrum.source?.id = "medtrum:0000000a"
+        #expect(feed.pump(medtrum).count == 1)
     }
 }

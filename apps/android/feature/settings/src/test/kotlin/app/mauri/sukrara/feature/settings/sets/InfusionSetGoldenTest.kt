@@ -4,6 +4,8 @@
 package app.mauri.sukrara.feature.settings.sets
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -88,7 +90,10 @@ class InfusionSetGoldenTest {
         act: () -> Unit = {},
         page: @Composable () -> Unit,
     ) {
-        compose.setContent { SukraraTheme(dark = dark, dynamic = false) { page() } }
+        compose.setContent {
+            // the app icons load at once, so a picture never depends on how fast they came
+            SukraraTheme(dark = dark, dynamic = false) { CompositionLocalProvider(LocalInspectionMode provides true) { page() } }
+        }
         compose.waitForIdle()
         act()
         compose.waitForIdle()

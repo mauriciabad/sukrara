@@ -4,6 +4,7 @@
 package app.mauri.sukrara
 
 import android.app.Application
+import android.content.pm.PackageInfo
 import androidx.test.core.app.ApplicationProvider
 import app.mauri.sukrara.core.data.medtrum.EasyViewPumpMap
 import app.mauri.sukrara.core.model.Person
@@ -16,10 +17,12 @@ import app.mauri.sukrara.core.model.pump.PumpSource
 import app.mauri.sukrara.core.model.pump.PumpSourceInfo
 import app.mauri.sukrara.core.model.pump.PumpState
 import app.mauri.sukrara.core.model.pump.PumpStatus
+import app.mauri.sukrara.core.model.pump.PumpSystem
 import app.mauri.sukrara.core.model.pump.PumpUpdate
 import app.mauri.sukrara.graph.GraphSettings
+import app.mauri.sukrara.integrations.medtrum.EasyViewPump
+import app.mauri.sukrara.integrations.omnipod.Omnipod5App
 import app.mauri.sukrara.integrations.omnipod.Omnipod5Pump
-import app.mauri.sukrara.integrations.omnipod.Omnipod5Settings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -41,6 +44,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.io.File
 
@@ -83,8 +87,7 @@ class WhosePumpTest {
         File(host.filesDir, "state/omnipod5.json").writeText(
             """{"status":{"t":${now - 60},"mode":"auto","modeWord":"Automated","iob":3.2},"lastPostS":${now - 60}}""",
         )
-        host.graph.data.settings
-            .set(Omnipod5Settings.On, true)
+        host.graph.pump.choose(PumpSystem.Omnipod5)
     }
 
     private suspend fun reads(
@@ -120,9 +123,8 @@ class WhosePumpTest {
                 host.graph.monitor.pumpHub.state.value.withheld,
             )
 
-            // nor in a treatment for the child: no *Set* side and no cursor in Carbs, though the parent says they use one
-            GraphSettings.usePump(host.graph.data.settings, true)
-            delay(500)
+            // nor in a treatment for the child: no *Set* side and no cursor in Carbs, though the parent's own pump is chosen
+            assertTrue(GraphSettings.usesPump(host.graph.data.settings).first())
             assertNull(
                 host.graph.treatments.sets
                     .read(),
@@ -155,6 +157,118 @@ class WhosePumpTest {
             assertNothingShown("the child's card again")
         }
 
+    private val lucia = EasyViewPumpMap.INFO.copy(id = EasyViewPump.idOf("me@example.com", "70002"))
+
+    /** Signed in to EasyView, which follows Lucía: hidden, then hers, and hidden again with every change. */
+    @Test
+    fun `an EasyView pump shows only after a yes, for the person and the account it was given for`() =
+        runBlocking {
+            reads(Person.Theirs, SourceKind.LibreLinkUp)
+            host.graph.ready.await()
+            val attached =
+                running.launch {
+                    host.graph.monitor.pumpHub
+                        .attach(pump(lucia, 4.5))
+                }
+            shown { it.withheld == listOf(lucia.id) }
+            assertNothingShown("not answered")
+
+            host.graph.answerPump(lucia.id, same = true)
+            assertEquals(4.5, shown { it.source?.id == lucia.id && it.status != null }.status!!.iob!!.units, 1e-9)
+
+            // the account follows another person now: another pump, so never shown by Lucía's yes
+            val marc = EasyViewPumpMap.INFO.copy(id = EasyViewPump.idOf("me@example.com", "70003"))
+            val other =
+                running.launch {
+                    host.graph.monitor.pumpHub
+                        .attach(pump(marc, 9.0))
+                }
+            shown { it.withheld == listOf(marc.id) }
+            assertEquals(
+                4.5,
+                host.graph.monitor.pumpHub.state.value.status!!
+                    .iob!!
+                    .units,
+                1e-9,
+            )
+            other.cancel()
+
+            // your own glucose now, and then someone else's again: Lucía's yes was for the one before
+            reads(Person.Yours, SourceKind.LibreLinkUp)
+            shown { it.source == null && it.withheld == listOf(lucia.id) }
+            assertNothingShown("yours")
+            reads(Person.Theirs, SourceKind.Nightscout)
+            delay(1_000)
+            assertNothingShown("someone else, maybe not the same")
+
+            // someone else's, said: hidden and its rows gone
+            host.graph.answerPump(lucia.id, same = true)
+            shown { it.source?.id == lucia.id && it.status != null }
+            host.graph.answerPump(lucia.id, same = false)
+            shown { it.source == null }
+            assertNothingShown("someone else's")
+            assertNull(
+                host.graph.data.pumpStore
+                    .rows(lucia.id),
+            )
+            attached.cancel()
+        }
+
+    /** The child's Omnipod 5 runs on the parent's phone: beside the child's glucose once said, never beside the parent's. */
+    @Test
+    fun `a child's pump on the parent's phone never shows beside the parent's glucose`() =
+        runBlocking {
+            omnipodOn()
+            reads(Person.Theirs, SourceKind.LibreLinkUp)
+            host.graph.ready.await()
+            shown { it.withheld == listOf(Omnipod5Pump.ID) }
+            host.graph.answerPump(Omnipod5Pump.ID, same = true)
+            shown { it.source?.id == Omnipod5Pump.ID }
+            reads(Person.Yours, SourceKind.LibreLinkUp)
+            shown { it.source == null }
+            delay(1_000)
+            assertNothingShown("the parent's card")
+            // the parent says it is theirs after all
+            host.graph.answerPump(Omnipod5Pump.ID, same = true)
+            shown { it.source?.id == Omnipod5Pump.ID }
+            Unit
+        }
+
+    /** The child's app was removed and somebody's installed on the same phone: off the card, and asked about again. */
+    @Test
+    fun `an Omnipod 5 app installed again loses its answer`() =
+        runBlocking {
+            val omnipod = PackageInfo().apply { packageName = Omnipod5App.PACKAGE }
+            omnipod.firstInstallTime = 1
+            shadowOf(host.packageManager).installPackage(omnipod)
+            omnipodOn()
+            reads(Person.Theirs, SourceKind.LibreLinkUp)
+            host.graph.ready.await()
+            host.graph.answerPump(Omnipod5Pump.ID, same = true)
+            shown { it.source?.id == Omnipod5Pump.ID }
+            // an update of the app changes nothing
+            host.graph.integrations.omnipod5
+                .refresh()
+            delay(500)
+            assertEquals(
+                Omnipod5Pump.ID,
+                host.graph.monitor.pumpHub.state.value.source
+                    ?.id,
+            )
+            omnipod.firstInstallTime = 2
+            shadowOf(host.packageManager).installPackage(omnipod)
+            host.graph.integrations.omnipod5
+                .refresh()
+            shown { it.withheld == listOf(Omnipod5Pump.ID) }
+            assertNothingShown("installed again")
+            assertTrue(
+                withTimeout(20_000) {
+                    host.graph.pump.whose
+                        .first { it?.asks == true }
+                } != null,
+            )
+        }
+
     @Test
     fun `an EasyView account's pump shows on nobody's card while nobody said whose it is`() =
         runBlocking {
@@ -164,7 +278,7 @@ class WhosePumpTest {
                 val job =
                     running.launch {
                         host.graph.monitor.pumpHub
-                            .attach(pump(EasyViewPumpMap.INFO, 4.5))
+                            .attach(pump(lucia, 4.5))
                     }
                 delay(1_500)
                 assertNothingShown(person.id)

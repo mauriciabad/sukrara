@@ -9,6 +9,8 @@ plugins {
     // the form parts' goldens (form/FormPartsGoldenTest, #315)
     id("sukrara.screenshots.goldens")
     id("sukrara.contracts")
+    // FlowGallery: every map of how the glucose arrives, for the review (build/outputs/roborazzi)
+    id("sukrara.screenshots.gallery")
 }
 
 dependencies {

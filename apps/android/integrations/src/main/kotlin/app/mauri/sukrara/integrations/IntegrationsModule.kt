@@ -18,7 +18,6 @@ import app.mauri.sukrara.core.data.libreview.LibreViewLogin
 import app.mauri.sukrara.core.data.libreview.LibreViewStatus
 import app.mauri.sukrara.core.data.libreview.email
 import app.mauri.sukrara.core.data.medtrum.EasyView
-import app.mauri.sukrara.core.data.medtrum.EasyViewPumpMap
 import app.mauri.sukrara.core.model.AlertControls
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.DispatcherProvider
@@ -29,6 +28,7 @@ import app.mauri.sukrara.core.model.MaintenanceWindow
 import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
+import app.mauri.sukrara.core.model.flow.FlowSend
 import app.mauri.sukrara.core.model.keep
 import app.mauri.sukrara.core.model.minimed.MiniMedPath
 import app.mauri.sukrara.core.model.orAgain
@@ -43,6 +43,7 @@ import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.core.model.storage.TreatmentsRepository
 import app.mauri.sukrara.core.model.storage.UploadHold
 import app.mauri.sukrara.core.model.wake.Wakes
+import app.mauri.sukrara.designsystem.source.WhosePumpState
 import app.mauri.sukrara.graph.GraphSettings
 import app.mauri.sukrara.integrations.broadcasts.BcState
 import app.mauri.sukrara.integrations.broadcasts.Broadcaster
@@ -260,8 +261,15 @@ class IntegrationsModule(
     omnipod5State: StateStore<Omnipod5Memory> = Omnipod5Settings.inMemory(),
     /** A debug build's Omnipod 5 stand-in (Sukrara's own package, the `OMNIPOD` command), null = Omnipod 5 only (release: always). */
     omnipod5Fake: String? = null,
+    /** Omnipod 5 was removed and installed again: what was said of whose pump it is doesn't hold (docs/44 "Whose pump"). */
+    omnipod5Again: suspend () -> Unit = {},
     /** Import history's pump rows to the pump hub's imported history (`PumpHubImpl.imported`). */
     importedPump: suspend (PumpSourceInfo, PumpUpdate) -> Unit = { _, _ -> },
+    /** Omnipod 5 is the pump chosen (schema `source.pump`), and the glucose doesn't come with another one: its notifications are read. */
+    val omnipod5On: Flow<Boolean> = flowOf(false),
+    /** Whose pump the one in use is, and the person's answer (`PumpPerson`): the pumps' own pages ask. */
+    private val whosePump: Flow<WhosePumpState?> = flowOf(null),
+    private val answerPump: suspend (pump: String, same: Boolean) -> Unit = { _, _ -> },
     /** A pump source reads another person's pump: its rows go and it starts again (`PumpHubImpl.restart`). */
     restartPump: suspend (String) -> Unit = {},
     /** A debug build's choice: CareLink's sign-in in the WebView even where an Auth Tab could open (release: never). */
@@ -415,8 +423,8 @@ class IntegrationsModule(
 
     /**
      * The Medtrum EasyView pump source (docs/54 I5): its follower account (the secure store) and, while signed in
-     * ([medtrumPumpOn]), its pump for the hub. The account follows someone, and whether that is the person whose glucose
-     * shows isn't known: the hub doesn't read it ([app.mauri.sukrara.core.model.pump.PumpPerson]).
+     * ([EasyViewPump.pumps]), its pump for the hub. The account follows someone: the hub reads it only once the person said
+     * it is the one whose glucose shows ([app.mauri.sukrara.core.model.pump.PumpPerson]).
      */
     val medtrumPump =
         EasyViewPump(
@@ -425,16 +433,13 @@ class IntegrationsModule(
             easyViewState,
             clock,
             dispatchers.io,
-            newPerson = { restartPump(EasyViewPumpMap.INFO.id) },
+            left = restartPump,
             wakes = wakes,
             online = network::online,
         )
 
-    /** A Medtrum account is signed in: its pump feeds the hub. */
-    val medtrumPumpOn: Flow<Boolean> = medtrumPump.on
-
     /**
-     * The Omnipod 5 reader (docs/54 I4, #292): while it's on (Settings › Insulin pump › Omnipod 5, `pump.omnipod5`),
+     * The Omnipod 5 reader (docs/54 I4, #292): while it is the pump chosen ([omnipod5On]),
      * Omnipod 5's posts on this phone feed the hub while your glucose shows, wherever it comes from (it is this phone's
      * person's pump: never on someone else's card).
      */
@@ -442,24 +447,11 @@ class IntegrationsModule(
         Omnipod5Source(
             AndroidOmnipod5Phone(context, miniMedPhone.access),
             omnipod5State,
-            settings.flow(Omnipod5Settings.On),
+            omnipod5On,
             clock,
             log,
+            again = omnipod5Again,
         ).also { Omnipod5App.fake = omnipod5Fake }
-
-    /** The Omnipod 5 reader is on: its pump feeds the hub. */
-    val omnipod5On: Flow<Boolean> = settings.flow(Omnipod5Settings.On).distinctUntilChanged()
-
-    /** Someone else's glucose shows: this phone's own pumps aren't shown beside it. */
-    private val someoneElses: Flow<Boolean> = role.map { it?.person == Person.Theirs }.distinctUntilChanged()
-
-    private val turnOmnipod5: suspend (Boolean) -> Unit = { settings.set(Omnipod5Settings.On, it) }
-
-    /** Omnipod 5's row on Settings › Insulin pump: on or off; null = hidden (off, and Omnipod 5 isn't on this phone). */
-    val omnipod5Row: Flow<Boolean?> = omnipod5.view.map { v -> if (!v.on && v.installed == null) null else v.on }.distinctUntilChanged()
-
-    /** Medtrum EasyView's row on Settings › Insulin pump: whose pump, else the email; null = not signed in. */
-    val medtrumSummary: Flow<String?> = medtrumPump.view.map { v -> if (v.email.isEmpty()) null else v.name.ifEmpty { v.email } }
 
     /** Glucose from a MiniMed pump, when it is the source (docs/51): MiniMed Mobile's notification and CareLink. */
     val miniMedSource: MiniMedSource =
@@ -743,6 +735,9 @@ class IntegrationsModule(
             combine(tidepool.settingsFlow, tidepool.signedInKnown) { s, signed -> signed?.let { s.on && it } },
         ) { w, lv, tp -> clinicSet(w, lv, tp) }.distinctUntilChanged()
 
+    /** Where Sukrara sends for the clinic now, for the map of how the glucose arrives (`FlowState.clinic`). */
+    val clinicSends: Flow<List<FlowSend>> = combine(libreView.page, tidepool.page, ::clinicSends).distinctUntilChanged()
+
     /**
      * Reads what is signed in, each on its own: one that fails is read again in [scope] and never keeps the others (and the
      * sources' [start]) waiting.
@@ -800,13 +795,13 @@ class IntegrationsModule(
         get() = viewModelFactory { initializer { AppsViewModel(this@IntegrationsModule, context, dispatchers.io) } }
 
     val easyViewViewModels: ViewModelProvider.Factory
-        get() = viewModelFactory { initializer { EasyViewViewModel(medtrumPump) { clock.now() } } }
+        get() = viewModelFactory { initializer { EasyViewViewModel(medtrumPump, whosePump, answerPump) { clock.now() } } }
 
     val omnipod5ViewModels: ViewModelProvider.Factory
         get() =
             viewModelFactory {
                 initializer {
-                    Omnipod5ViewModel(omnipod5, turnOmnipod5, miniMedPhone.access, context, someoneElses) { clock.now() }
+                    Omnipod5ViewModel(omnipod5, miniMedPhone.access, context, whosePump, answerPump) { clock.now() }
                 }
             }
 

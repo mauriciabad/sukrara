@@ -61,7 +61,9 @@ class SameWordsTest {
     fun aRowOnTwoKindsOfPageHasWordsForEach() {
         val rows =
             SettingsIndex.entries.filter {
-                it.group != R.string.st_see_also && it.on != SearchTarget.Page(SettingsRoute.Overview)
+                // a row that opens another page's own row (*Choose pump* on Insulin pump) has that row's words
+                val link = it.target != it.on && SettingsIndex.entries.any { o -> o.title == it.title && o.on == it.target }
+                it.group != R.string.st_see_also && it.on != SearchTarget.Page(SettingsRoute.Overview) && !link
             }
         val problems = mutableListOf<String>()
         for ((title, places) in rows.groupBy { it.title }) {

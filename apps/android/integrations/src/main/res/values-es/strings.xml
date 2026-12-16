@@ -165,7 +165,7 @@
     <string name="in_status_unreadable">No se puede leer el token guardado: vuelve a introducirlo</string>
     <string name="in_status_paused">En pausa: otra app (%1$s) sube datos a este sitio</string>
     <string name="in_status_official_app_uploads">En pausa: LibreLinkUp no dice qué app Libre sube tu glucosa, e iniciar sesión junto a una app que Sukrara no conoce podría parar su subida. Lo que anotes aquí espera: cuando Sukrara lea tu sensor, toca Tomar el relevo y se sube desde aquí.</string>
-    <string name="in_status_same_as_source">Es tu origen: la glucosa nunca vuelve a él; los tratamientos van en ambos sentidos en Ajustes › Origen</string>
+    <string name="in_status_same_as_source">Es tu fuente: la glucosa nunca vuelve a ella; los tratamientos van en ambos sentidos en Ajustes › Fuente</string>
     <string name="in_status_waiting">Activado · aún no se ha enviado nada</string>
     <plurals name="in_status_ok">
         <item quantity="one">Última subida %1$s · %2$d elemento</item>
@@ -250,7 +250,7 @@
     <string name="in_lv_earlier_text">También sube la glucosa de este sensor desde el %1$s. Si otra app ya la envió, LibreView la cuenta dos veces.</string>
     <string name="in_lv_earlier_send">Enviar</string>
     <string name="in_lv_entries_summary">Los tratamientos que añadas o cambies a partir de ahora; editar o borrar corrige lo que tiene LibreView</string>
-    <string name="in_lv_footer">Sukrara usa la cuenta de LibreView con la que iniciaste sesión una vez (la de LibreLink o la app Libre 3): su email y contraseña se guardan cifrados en este teléfono, y la subida inicia sesión con ellos por sí sola. LibreView acepta un dispositivo que sube por cada app Libre: si otro dispositivo sube como la que usa Sukrara, Sukrara pregunta antes de tomar el relevo. Mientras la app Libre sube tu glucosa (LibreLinkUp es tu origen), Sukrara envía solo tus tratamientos, como la otra app Libre, así que la subida de la app Libre sigue. La glucosa sube de un Libre 3 conectado a este teléfono o de un Libre 1 o 2 leído con Juggluco.</string>
+    <string name="in_lv_footer">Sukrara usa la cuenta de LibreView con la que iniciaste sesión una vez (la de LibreLink o la app Libre 3): su email y contraseña se guardan cifrados en este teléfono, y la subida inicia sesión con ellos por sí sola. LibreView acepta un dispositivo que sube por cada app Libre: si otro dispositivo sube como la que usa Sukrara, Sukrara pregunta antes de tomar el relevo. Mientras la app Libre sube tu glucosa (LibreLinkUp es tu fuente), Sukrara envía solo tus tratamientos, como la otra app Libre, así que la subida de la app Libre sigue. La glucosa sube de un Libre 3 conectado a este teléfono o de un Libre 1 o 2 leído con Juggluco.</string>
     <string name="in_lv_take_over_title">Otro dispositivo sube datos a esta cuenta</string>
     <string name="in_lv_take_over_text">LibreView acepta datos de un dispositivo por app Libre, y ahora otro dispositivo sube como la app Libre 3 (la propia app Libre 3 o Juggluco). Si Sukrara toma el relevo, ese dispositivo deja de subir a LibreView. Hazlo solo si Sukrara debe ser quien sube.</string>
     <string name="in_lv_take_over">Tomar el relevo</string>
@@ -536,7 +536,7 @@
     <string name="in_llu_sign_out">Cerrar sesión en LibreLinkUp</string>
     <string name="in_llu_sign_out_summary">Las lecturas que ya hay se quedan</string>
     <string name="in_llu_sign_out_title">¿Cerrar sesión en LibreLinkUp?</string>
-    <string name="in_llu_sign_out_text">Sukrara no recibe glucosa hasta que vuelvas a iniciar sesión o elijas otro origen. Las lecturas que ya hay se quedan.</string>
+    <string name="in_llu_sign_out_text">Sukrara no recibe glucosa hasta que vuelvas a iniciar sesión o elijas otra fuente. Las lecturas que ya hay se quedan.</string>
     <string name="in_nss_title">Nightscout</string>
     <string name="in_nss_site">Sitio</string>
     <string name="in_nss_site_none">Sin conectar</string>
@@ -657,7 +657,7 @@
     <string name="in_mt_account">Cuenta</string>
     <string name="in_mt_sign_in">Iniciar sesión</string>
     <string name="in_mt_sign_in_again">Volver a iniciar sesión</string>
-    <string name="in_mt_whose">De quién es la bomba</string>
+    <string name="in_mt_follows">La cuenta sigue a</string>
     <string name="in_mt_whose_none">Aún sin elegir</string>
     <string name="in_mt_status">Estado</string>
     <string name="in_mt_status_connecting">Conectando…</string>
@@ -684,14 +684,6 @@
     <string name="in_mt_sign_in_failed">No se pudo conectar con EasyView</string>
     <string name="in_mt_sign_in_wait">EasyView pidió esperar: inténtalo más tarde</string>
     <string name="in_mt_footer">Se lee como lo lee EasyFollow. Los bolos no se muestran: EasyView no dice cuáles fueron automáticos.</string>
-    <!-- Ajustes › Bomba de insulina › Omnipod 5 (docs/54 I4, #292) -->
-    <string name="in_pump_withheld">No se ve en la tarjeta</string>
-    <string name="in_mt_withheld">Una cuenta de EasyView sigue a alguien, y Sukrara aún no sabe si es la persona cuya glucosa ves. Hasta que lo sepa no muestra esta bomba: la insulina activa de otra persona sería peligrosa.</string>
-    <string name="in_op5_intro">Muestra tu Omnipod 5 en la tarjeta a partir de sus notificaciones en este teléfono: el modo, la insulina activa y sus alarmas. Sin internet.</string>
-    <string name="in_op5_withheld">La bomba de este móvil es tuya, y la tarjeta muestra la glucosa de otra persona.</string>
-    <string name="in_op5_read">Leer las notificaciones de Omnipod 5</string>
-    <string name="in_op5_read_on">Activado: tu bomba se ve en la tarjeta junto a tu propia glucosa.</string>
-    <string name="in_op5_read_off">Desactivado: Sukrara no mira Omnipod 5.</string>
     <string name="in_op5_state">Estado</string>
     <string name="in_op5_state_missing">Omnipod 5 no está en este teléfono</string>
     <string name="in_op5_state_access">Necesita acceso a las notificaciones</string>
@@ -703,9 +695,9 @@
     <string name="in_op5_no_pod">Ningún Pod activo</string>
     <string name="in_op5_alarm">Alarma en pantalla</string>
     <string name="in_op5_access">Acceso a las notificaciones</string>
-    <string name="in_op5_access_on">Permitido. Se desactiva en la página de Android</string>
-    <string name="in_op5_access_off">Permítelo: Sukrara solo lee MiniMed Mobile y Omnipod 5</string>
+    <string name="in_op5_access_on">Activado</string>
+    <string name="in_op5_access_off">Desactivado: Sukrara no puede leer tu bomba</string>
     <string name="in_op5_access_restricted">Android lo bloquea en apps instaladas desde un archivo: antes, en Información de la aplicación, ⋮ › Permitir ajustes restringidos</string>
-    <string name="in_op5_open">Abrir Omnipod 5</string>
-    <string name="in_op5_footer">Hecho con los textos del propio Omnipod 5, aún sin probar con un Omnipod 5 real. Fíate siempre de Omnipod 5.</string>
+    <string name="in_op5_open">App Omnipod 5</string>
+    <string name="in_op5_footer">Sukrara lee tu bomba en las notificaciones de la app Omnipod 5, sin internet. Aún sin probar con un Omnipod 5 real: fíate siempre de su app.</string>
 </resources>

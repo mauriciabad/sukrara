@@ -71,6 +71,12 @@ public enum EasyViewPumpMap {
             liveBolus: false),
         rank: .online, everyS: Int64(EasyViewPoll.every), delayS: 120)
 
+    /// The hub's id for the pump account `email` reads of `uid` (`medtrum:…`): another account or person is another one
+    /// (Android's `EasyViewPump.idOf`).
+    public static func id(email: String, uid: String) -> String {
+        PumpPerson.id(info.id, email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() + "/" + uid)
+    }
+
     /// What delivery a status code says (nil = nothing).
     static func delivery(_ code: Int?) -> (DeliveryKind, SuspendWhy?)? {
         guard let code else { return nil }

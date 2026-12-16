@@ -68,6 +68,8 @@ data class Omnipod5Memory(
     /** The version whose words loaded ("" = none yet) and whether they were enough to read it. */
     val version: String = "",
     val wordsOk: Boolean? = null,
+    /** When the app all this is of was installed (ms), 0 = not seen yet. */
+    val installedAt: Long = 0,
 )
 
 /**

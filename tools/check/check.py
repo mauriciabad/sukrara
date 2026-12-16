@@ -1367,8 +1367,8 @@ def check_settings(ch, rep):
 
 def check_looks(ch, rep):
     """looks: see the module doc. Only for a change that touches a drawing, its list or the generator."""
-    if not any("ds_look_" in p or "Looks/" in p or "pump_look_" in p or "SensorCatalog." in p or "SetCatalog." in p
-               or p.startswith(("tools/looks/", "contracts/sensor/sensors", "contracts/pump/sets"))
+    if not any("ds_look_" in p or "Looks/" in p or "pump_look_" in p or "SensorCatalog." in p or "SetCatalog." in p or "PumpCatalog." in p or "pump_pic_" in p
+               or p.startswith(("tools/looks/", "contracts/sensor/sensors", "contracts/pump/sets", "contracts/pump/pumps"))
                for p in ch.files):
         return
     import importlib.util

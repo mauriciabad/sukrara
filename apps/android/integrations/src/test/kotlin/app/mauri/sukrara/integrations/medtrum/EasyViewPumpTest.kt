@@ -13,6 +13,7 @@ import app.mauri.sukrara.core.testing.InMemorySecureStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -23,6 +24,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
@@ -31,6 +33,7 @@ import okhttp3.mockwebserver.RecordedRequest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -113,7 +116,7 @@ class EasyViewPumpTest {
 
     private val secure = InMemorySecureStore()
     private val state = InMemoryEasyViewState()
-    private val restarts = AtomicInteger(0)
+    private val left = CopyOnWriteArrayList<String>()
 
     private fun pump() =
         EasyViewPump(
@@ -122,9 +125,12 @@ class EasyViewPumpTest {
             state,
             clock,
             Dispatchers.IO,
-            newPerson = { restarts.incrementAndGet() },
+            left = { left += it },
             wakes = wakes,
         ) { true }
+
+    /** The pump the account reads now, as the hub collects it. */
+    private suspend fun EasyViewPump.now() = withTimeout(10_000) { pumps.filterNotNull().first() }
 
     private val clock = FakeClock(Instant.ofEpochSecond(1752563600))
 
@@ -137,8 +143,8 @@ class EasyViewPumpTest {
         runBlocking {
             val p = pump()
             p.signIn("ana@example.com", "right", "eu")
-            val job = launch(Dispatchers.IO) { p.updates.collect {} }
-            // the first call, and the sign-in's own
+            val job = launch(Dispatchers.IO) { p.now().updates.collect {} }
+            // the sign-in's own (whom it follows), and the first of the pump
             withTimeout(10_000) { while (cookiesSeen.size < 2) delay(10) }
             withTimeout(10_000) { alarm.first { it == 300_000L } }
             // another source's wake-up 2 min later asks it too: one radio, and from then on one wake-up for both
@@ -163,8 +169,8 @@ class EasyViewPumpTest {
         runBlocking {
             val p = pump()
             assertEquals(EvSignIn.Done, p.signIn(" ana@example.com ", "right", "fr"))
-            assertTrue(p.on.value)
-            val u = withTimeout(10_000) { p.updates.first() }
+            assertNotNull(p.pumps.value)
+            val u = withTimeout(10_000) { p.now().updates.first() }
             assertEquals(1752563491L, u.status!!.t)
             assertEquals(0.5, u.status!!.iob!!.units, 0.0)
             // the form as calls.json says, the cookie sent back, EasyFollow's tag on every call
@@ -178,7 +184,8 @@ class EasyViewPumpTest {
                 ),
                 forms.single(),
             )
-            assertEquals(listOf("session=1"), cookiesSeen)
+            // the sign-in asks whom the account follows (the question names them), then the hub reads the pump
+            assertEquals(listOf("session=1", "session=1"), cookiesSeen)
             assertTrue(tags.all { it == EasyView.APP_TAG })
             // the one with a pump picked, named on the page
             assertEquals("70002", p.view.value.uid)
@@ -192,10 +199,11 @@ class EasyViewPumpTest {
             val p = pump()
             p.signIn("ana@example.com", "right", "eu")
             cookie = "session=2"
-            val u = withTimeout(10_000) { p.updates.first() }
+            val u = withTimeout(10_000) { p.now().updates.first() }
             assertEquals(1752563491L, u.status!!.t)
             assertEquals(2, logins.get())
-            assertEquals(listOf("session=1", "session=2"), cookiesSeen)
+            // the sign-in's own, the one refused, and the one after the new sign-in
+            assertEquals(listOf("session=1", "session=1", "session=2"), cookiesSeen)
         }
 
     @Test
@@ -206,16 +214,16 @@ class EasyViewPumpTest {
             // the password changed on EasyView's side and the session ended
             password = "new"
             cookie = "session=2"
-            val job = launch(Dispatchers.IO) { p.updates.collect {} }
+            val job = launch(Dispatchers.IO) { p.now().updates.collect {} }
             withTimeout(10_000) { p.view.first { it.health == OnlineHealth.SignedOut } }
             job.cancel()
-            assertFalse(p.on.value)
+            assertNull(p.pumps.value)
             assertFalse(p.view.value.signedIn)
             assertEquals("ana@example.com", p.view.value.email)
             assertEquals(2, logins.get())
             // a new sign-in brings it back
             assertEquals(EvSignIn.Done, p.signIn("ana@example.com", "new", "eu"))
-            assertTrue(p.on.value)
+            assertNotNull(p.pumps.value)
         }
 
     @Test
@@ -223,7 +231,7 @@ class EasyViewPumpTest {
         runBlocking {
             val p = pump()
             assertEquals(EvSignIn.Refused, p.signIn("ana@example.com", "wrong", "eu"))
-            assertFalse(p.on.value)
+            assertNull(p.pumps.value)
             assertEquals("", p.view.value.email)
         }
 
@@ -233,16 +241,63 @@ class EasyViewPumpTest {
             answer = body("two pump users, none picked")
             val p = pump()
             p.signIn("ana@example.com", "right", "eu")
-            val job = launch(Dispatchers.IO) { p.updates.collect {} }
-            withTimeout(10_000) { p.view.first { it.pick } }
+            // named at the sign-in itself, before any pump is read
+            assertTrue(p.view.value.pick)
             assertNull(p.view.value.uid)
-            job.cancel()
+            assertNull("nobody's pump until one is picked", p.pumps.value)
             p.choose("70003")
-            val u = withTimeout(10_000) { p.updates.first() }
+            val u = withTimeout(10_000) { p.now().updates.first() }
             assertEquals(1.25, u.status!!.iob!!.units, 0.0)
             assertEquals("Marc", p.view.value.name)
             // the first person read: nobody's rows to drop
-            assertEquals(0, restarts.get())
+            assertEquals(0, left.size)
+        }
+
+    /** The account follows another person from one answer to the next: their pump is another one, never said as the first's. */
+    @Test
+    fun aPersonWhoChangesByThemselvesIsAnotherPump() =
+        runBlocking {
+            val p = pump()
+            p.signIn("ana@example.com", "right", "eu")
+            val first = p.now()
+            assertEquals(EasyViewPump.idOf("Ana@example.com ", "70002"), first.info.id)
+            assertEquals("medtrum", first.info.id.substringBefore(':'))
+            val said = CopyOnWriteArrayList<Double?>()
+            val job = launch(Dispatchers.IO) { first.updates.collect { said += it.status?.iob?.units } }
+            withTimeout(10_000) { while (said.isEmpty()) delay(10) }
+            // the first one stopped sharing, Marc is the only one with a pump now
+            answer =
+                JsonObject(
+                    body("two pump users, none picked").let { b ->
+                        b + (
+                            "monitorlist" to
+                                JsonArray(
+                                    b.getValue("monitorlist").jsonArray.filter {
+                                        it.jsonObject
+                                            .getValue("uid")
+                                            .jsonPrimitive.content == "70003"
+                                    },
+                                )
+                        )
+                    },
+                )
+            p.retry()
+            val next = withTimeout(10_000) { p.pumps.first { it != null && it.info.id != first.info.id } }!!
+            assertEquals(EasyViewPump.idOf("ana@example.com", "70003"), next.info.id)
+            assertEquals("Marc", p.view.value.name)
+            p.retry()
+            delay(300)
+            assertEquals("nothing of Marc's came as the first one's", listOf(0.5), said.distinct())
+            job.cancel()
+            assertEquals(
+                1.25,
+                withTimeout(10_000) { next.updates.first() }
+                    .status!!
+                    .iob!!
+                    .units,
+                0.0,
+            )
+            assertEquals(listOf(first.info.id), left.toList())
         }
 
     @Test
@@ -252,15 +307,15 @@ class EasyViewPumpTest {
             val p = pump()
             p.signIn("ana@example.com", "right", "eu")
             p.choose("70002")
-            withTimeout(10_000) { p.updates.first() }
-            assertEquals(0, restarts.get())
+            withTimeout(10_000) { p.now().updates.first() }
+            assertEquals(0, left.size)
             p.choose("70003")
-            val u = withTimeout(10_000) { p.updates.first() }
+            val u = withTimeout(10_000) { p.now().updates.first() }
             assertEquals(1.25, u.status!!.iob!!.units, 0.0)
-            assertEquals(1, restarts.get())
+            assertEquals(1, left.size)
             // the same person again: nothing dropped
-            withTimeout(10_000) { p.updates.first() }
-            assertEquals(1, restarts.get())
+            withTimeout(10_000) { p.now().updates.first() }
+            assertEquals(1, left.size)
         }
 
     @Test
@@ -270,15 +325,15 @@ class EasyViewPumpTest {
             val p = pump()
             p.signIn("ana@example.com", "right", "eu")
             p.choose("70002")
-            withTimeout(10_000) { p.updates.first() }
+            withTimeout(10_000) { p.now().updates.first() }
             // the CGM user picked: no pump in the answer, but the one before's rows don't stay as theirs
             answer = body("the CGM user picked")
             p.choose("70001")
-            val reading = launch(Dispatchers.IO) { p.updates.collect {} }
+            val reading = launch(Dispatchers.IO) { p.now().updates.collect {} }
             withTimeout(10_000) { while (!p.view.value.noPump) delay(10) }
             reading.cancel()
-            assertEquals("70001", state.data.first().uid)
-            assertEquals(1, restarts.get())
+            assertEquals(EasyViewPump.idOf("ana@example.com", "70001"), state.data.first().pump)
+            assertEquals(1, left.size)
         }
 
     @Test
@@ -311,7 +366,7 @@ class EasyViewPumpTest {
                 )
             val p = pump()
             p.signIn("ana@example.com", "right", "eu")
-            val u = withTimeout(10_000) { p.updates.first() }
+            val u = withTimeout(10_000) { p.now().updates.first() }
             assertEquals(ModeKind.Pause, u.modes.single().kind)
             assertTrue(
                 state.data
@@ -320,7 +375,7 @@ class EasyViewPumpTest {
                     .isNotEmpty(),
             )
             p.signOut()
-            assertFalse(p.on.value)
+            assertNull(p.pumps.value)
             assertEquals("", p.view.value.email)
             // the pause open at sign-out is remembered: the next answer without it ends it (never stuck paused)
             assertTrue(
@@ -331,10 +386,10 @@ class EasyViewPumpTest {
             )
             answer = body("the trace")
             p.signIn("ana@example.com", "right", "eu")
-            val again = withTimeout(10_000) { p.updates.first() }
+            val again = withTimeout(10_000) { p.now().updates.first() }
             val pause = again.modes.single()
             assertEquals(ModeKind.Pause, pause.kind)
             assertEquals(again.status!!.t, pause.end)
-            assertEquals(0, restarts.get())
+            assertEquals(0, left.size)
         }
 }

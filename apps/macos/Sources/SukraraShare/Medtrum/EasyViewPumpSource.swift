@@ -78,6 +78,9 @@ public struct EasyViewSnapshot: Sendable, Equatable {
 
     /// An account that reads (or tries to): the pump source belongs in the hub.
     public var signedIn: Bool { !email.isEmpty && !signInAgain }
+
+    /// The pump read, as the hub knows it (`PumpPerson`: an account's shows once somebody says whose it is); nil = none.
+    public var pumpId: String? { signedIn && !picked.isEmpty ? EasyViewPumpMap.id(email: email, uid: picked) : nil }
 }
 
 /// What the source keeps between runs (`state.json`): whose pump the memory is for, and the mapping's memory (an open
@@ -197,7 +200,7 @@ public actor EasyViewPumpSource: EasyViewSourcing {
             s.health = .connecting
             publish(s)
             publishAccount()
-            if on { start() }
+            if on { start() } else { await names() }
             return .connected
         case .refused:
             // never retried by itself; a saved account with this email can't sign in by itself any more
@@ -217,6 +220,24 @@ public actor EasyViewPumpSource: EasyViewSourcing {
             if on { start() }
             return online ? .unreachable : .offline
         }
+    }
+
+    /// Whom the account follows, read once after a sign-in while the pump isn't (nobody said whose it is): the question
+    /// names them.
+    private func names() async {
+        guard var a = try? account(), let cookie = a.cookie else { return }
+        let gen = generation
+        let (o, body, _) = await status(server: a.server, cookie: cookie)
+        guard gen == generation, o == .ok, let body else { return }
+        var s = current
+        s.people = EasyView.people(body)
+        if let uid = EasyView.pick(s.people, saved: a.uid) {
+            a.uid = uid
+            a.name = s.people.first { $0.uid == uid }?.name
+            save(a)
+        }
+        publish(s)
+        publishAccount()
     }
 
     public func pick(_ uid: String) async {
@@ -479,6 +500,11 @@ public actor EasyViewPumpSource: EasyViewSourcing {
         var snapshot = snapshot
         // a change of person is never taken back (`.off` after a sign-out, a copy made before the change)
         snapshot.personSeq = max(snapshot.personSeq, current.personSeq)
+        // another account or person: what the one before's pump said last is never handed on as theirs
+        if snapshot.pumpSeq == current.pumpSeq, snapshot.picked != current.picked || snapshot.email != current.email {
+            snapshot.pump = nil
+            snapshot.lastData = nil
+        }
         current = snapshot
         for c in subscribers.values { c.yield(snapshot) }
     }

@@ -77,7 +77,7 @@ struct WidgetWords: Sendable {
             let why = "Abre Sukrara para ver por qué"
             switch r {
             case .offlineBuild: return ("Sin vigilancia", "Versión de desarrollo")
-            case .noSource: return ("Sin origen", "Abre Sukrara para elegir uno")
+            case .noSource: return ("Sin fuente", "Abre Sukrara para elegir una")
             case .nightscout(.noSite): return ("Sin conexión con Nightscout", "Abre Sukrara para conectar")
             case .notFollowing: return ("Aún no sigues a nadie", follow)
             case .waitingApproval:

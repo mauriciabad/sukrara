@@ -17,7 +17,6 @@ import android.util.Log
 import android.view.WindowManager
 import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.NotificationIcon
-import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.ServiceState
 import app.mauri.sukrara.core.model.Survived
 import app.mauri.sukrara.core.model.keep
@@ -228,7 +227,7 @@ class MonitoringService : Service() {
                     m.starter.nothingToRead()
                     stopSelf()
                 } else {
-                    m.read(source, yours = role?.person == Person.Yours)
+                    m.read(source)
                 }
             }
     }

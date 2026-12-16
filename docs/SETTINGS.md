@@ -85,7 +85,7 @@ A service, an app or a device has its brand icon (`ServiceIcon`, `SourceIcon`); 
 icon; nothing has an unrelated one, better none. One thing has one icon on every page, and no icon repeats on a page.
 
 - **Good:** *Share with apps*: LibreView, Tidepool and Nightscout, each with its own.
-- **Bad:** *Medtrum EasyView* has a cloud. The sensor has a sensor, some sliders and a calendar, depending on the page.
+- **Bad:** *Share with apps* has a cloud for every service. The sensor has a sensor, some sliders and a calendar, depending on the page.
 
 ## 7. Words
 

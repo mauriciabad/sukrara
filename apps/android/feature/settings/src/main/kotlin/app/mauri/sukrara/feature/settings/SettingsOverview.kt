@@ -49,6 +49,10 @@ class OverviewActions(
     val open: (SettingsRoute) -> Unit = {},
     /** Settings › Source: whose glucose and where it comes from (the app's page). */
     val openSource: () -> Unit = {},
+    /** Source's *Choose pump*: the way out of a row that needs one. */
+    val openChoosePump: () -> Unit = {},
+    /** The service's own page under Source: a search result's row is there. */
+    val openSourceService: () -> Unit = {},
     val openSensor: () -> Unit = {},
     val openSharing: () -> Unit = {},
     val openApps: () -> Unit = {},
@@ -140,6 +144,7 @@ fun SettingsOverviewContent(
             onOpenOther = {
                 when (it) {
                     OtherPage.Source -> actions.openSource()
+                    OtherPage.SourceService -> actions.openSourceService()
                     OtherPage.Sensor -> actions.openSensor()
                     OtherPage.Sharing -> actions.openSharing()
                     OtherPage.Apps -> actions.openApps()
@@ -355,7 +360,7 @@ fun SettingsOverviewContent(
                         greyedUnless(
                             actions.infusionSetPump,
                             stringResource(R.string.st_set_needs_pump),
-                            GreyedFix(stringResource(R.string.st_choose_pump)) { actions.open(SettingsRoute.Pump) },
+                            GreyedFix(stringResource(DsR.string.ds_choose_pump), actions.openChoosePump),
                         ),
                     opensGreyed = false,
                     leading = { SectionIcon(Section.InfusionSet) },

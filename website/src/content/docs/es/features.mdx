@@ -62,7 +62,7 @@ import FeatureTile from '../../../components/features/FeatureTile.astro';
   <FeatureTile icon="key" title="Cifrada de extremo a extremo">Por relés Nostr públicos. Sin cuenta ni servidor que mantener.</FeatureTile>
   <FeatureTile icon="bluetooth" title="Bluetooth de cerca">Sin internet cuando estáis cerca.</FeatureTile>
   <FeatureTile icon="person" title="Sigue a alguien">En Android o en un Mac, con tus propias alertas.</FeatureTile>
-  <FeatureTile icon="water_drop" title="La tuya o la de otra persona">Una sola app para llevar el sensor o seguir: elígelo al empezar y cámbialo cuando quieras en Ajustes › Origen. El Mac solo pregunta de dónde viene.</FeatureTile>
+  <FeatureTile icon="water_drop" title="La tuya o la de otra persona">Una sola app para llevar el sensor o seguir: elígelo al empezar y cámbialo cuando quieras en Ajustes › Fuente. El Mac solo pregunta de dónde viene.</FeatureTile>
   <FeatureTile icon="edit_note" title="Tus seguidores registran">Insulina e hidratos, si les dejas.</FeatureTile>
   <FeatureTile icon="person_remove" title="Sabes quién deja de seguirte">Tu móvil te lo dice, aunque el suyo estuviera sin conexión en ese momento.</FeatureTile>
   <FeatureTile icon="smartphone" title="Dónde se cortan las lecturas">Quien te sigue ve tu fuente y tu sensor. Sin lecturas, sabe si es tu móvil o, por ejemplo, LibreLinkUp.</FeatureTile>
@@ -97,7 +97,7 @@ import FeatureTile from '../../../components/features/FeatureTile.astro';
   <FeatureTile icon="science" title="Directamente, aún sin probar">Dexcom G6, G7 / ONE+, G7 15 Day / Stelo, Accu-Chek SmartGuide, Aidex X / LinX.</FeatureTile>
   <FeatureTile icon="dia_pump" title="A través de una MiniMed 780G">Instinct, Simplera Sync o Guardian 4, el sensor que lee tu bomba. Sin internet, con MiniMed Mobile en el mismo móvil Android.</FeatureTile>
   <FeatureTile icon="dia_sensor" title="Tu sensor, dibujado">Los ajustes muestran tu sensor y los días que le quedan. Si la fuente no dice cuál llevas, elígelo entre 30, por marca: así también se sabe cuánto dura. En Android.</FeatureTile>
-  <FeatureTile icon="timer" title="Fin del sensor">Una cuenta atrás, recordatorios y tu calendario si quieres. Con cualquier origen: indica el inicio y la duración donde no los dice. Cuando termina, un botón abre la app que inicia el siguiente.</FeatureTile>
+  <FeatureTile icon="timer" title="Fin del sensor">Una cuenta atrás, recordatorios y tu calendario si quieres. Con cualquier fuente: indica el inicio y la duración donde no los dice. Cuando termina, un botón abre la app que inicia el siguiente.</FeatureTile>
 </FeatureGrid>
 
 ## Funciona con
@@ -106,7 +106,7 @@ import FeatureTile from '../../../components/features/FeatureTile.astro';
   <FeatureTile app="libreview" title="LibreView">Le envía glucosa y tratamientos, para que tu consulta los siga viendo.</FeatureTile>
   <FeatureTile app="tidepool" title="Tidepool">Le envía glucosa, insulina, hidratos y notas.</FeatureTile>
   <FeatureTile app="nightscout" title="Nightscout">Envía a tu sitio, o actúa como su API.</FeatureTile>
-  <FeatureTile app="nightscout" title="Nightscout como origen">Lee tu sitio, o el de otra persona: tratamientos en ambos sentidos, la vida del sensor desde su Sensor Start, o el inicio que indiques.</FeatureTile>
+  <FeatureTile app="nightscout" title="Nightscout como fuente">Lee tu sitio, o el de otra persona: tratamientos en ambos sentidos, la vida del sensor desde su Sensor Start, o el inicio que indiques.</FeatureTile>
   <FeatureTile app="libreview" title="Sigue con la app Libre">Lee LibreLinkUp mientras la app Libre tiene el sensor, unos 30 segundos tarde. Toma el sensor con un toque cuando quieras: tras tres días sin cortes, el inicio te lo sugiere.</FeatureTile>
   <FeatureTile app="libreview" title="Vuelve a la app Libre">Devuelve el sensor a la app Libre cualquier día de su vida: Sukrara lo suelta al momento y marca cada paso a medida que la app Libre lo toma.</FeatureTile>
   <FeatureTile icon="dia_sensor" title="Dos apps en un sensor">Si otra app del móvil también lee tu sensor y ninguna recibe lecturas, Sukrara se aparta y te pregunta qué app se lo queda.</FeatureTile>
@@ -117,6 +117,7 @@ import FeatureTile from '../../../components/features/FeatureTile.astro';
   <FeatureTile icon="cloud" title="MiniMed CareLink">La glucosa, los bolos y las comidas de tu 780G, y tus últimos 90 días. También con MiniMed Mobile en un iPhone, o para seguir a alguien con una cuenta de cuidador. Sukrara nunca ve tu contraseña.</FeatureTile>
   <FeatureTile icon="dia_pump" title="Tandem Source">Recupera el historial de una t:slim X2 o Mobi: las lecturas de su sensor, los bolos y los hidratos. Las condiciones de Tandem no permiten otras apps, así que Sukrara te avisa antes.</FeatureTile>
   <FeatureTile icon="dia_pump" title="Omnipod 5">En Android, con la app de Omnipod 5 en el mismo móvil, tu bomba aparece en la tarjeta junto a tu propia glucosa, a partir de sus notificaciones, sin internet: el modo, la insulina activa y sus alarmas, con las palabras de la propia app en cualquier idioma. Nunca probado con un Omnipod 5 real.</FeatureTile>
+  <FeatureTile icon="dia_pump" title="De quién es la bomba">Cuando una cuenta o una app no puede decir de quién es la bomba (Medtrum EasyView, o el Omnipod 5 o el AAPS de tu hijo en tu móvil), Sukrara lo pregunta una vez, por su nombre. Hasta que respondas, no la muestra.</FeatureTile>
   <FeatureTile app="healthConnect" title="Health Connect">Escribe tu glucosa.</FeatureTile>
   <FeatureTile app="xdrip" title="xDrip+">Actúa como su API, para esferas de Garmin y más.</FeatureTile>
   <FeatureTile app="aaps" title="AAPS">Recibe tu glucosa en directo. En el mismo móvil, Sukrara muestra la bomba que maneja, sin internet.</FeatureTile>

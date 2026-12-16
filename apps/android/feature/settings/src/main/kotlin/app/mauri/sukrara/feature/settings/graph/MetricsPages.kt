@@ -59,6 +59,7 @@ import app.mauri.sukrara.feature.settings.SettingsPage
 import app.mauri.sukrara.feature.settings.SettingsPreview
 import app.mauri.sukrara.feature.settings.numberLabeler
 import app.mauri.sukrara.feature.settings.search.Section
+import app.mauri.sukrara.feature.settings.source.SourceNow
 import app.mauri.sukrara.graph.CardWords
 import app.mauri.sukrara.graph.ExampleCard
 import app.mauri.sukrara.graph.GraphConfig
@@ -73,6 +74,7 @@ import app.mauri.sukrara.graph.stats.Goal
 import app.mauri.sukrara.graph.stats.TirRange
 import app.mauri.sukrara.settings.NumberSpec
 import app.mauri.sukrara.settings.SettingsSpec
+import java.time.Instant
 import app.mauri.sukrara.core.designsystem.R as DsR
 
 /*
@@ -224,10 +226,15 @@ internal fun tirSpan(
 @Composable
 internal fun tirName(r: TirRange): String = stringResource(if (r == TirRange.TIGHT) R.string.st_tir_tight else R.string.st_tir_in_range)
 
-/** The person's pump as the metrics' pages need it: [user] = they say they use one, [source] = where its data comes from. */
+/**
+ * The person's pump as the metrics' pages need it: [user] = they chose one, [source] = where its data comes from, [now] =
+ * what Settings › Source says of it, [at] that moment.
+ */
 data class PumpHere(
     val user: Boolean = false,
     val source: PumpSourceInfo? = null,
+    val now: SourceNow? = null,
+    val at: Instant = Instant.EPOCH,
     /** What its shape says now; null = nothing yet. */
     val shape: ShapeData? = null,
 ) {
@@ -242,20 +249,20 @@ data class PumpHere(
 @Composable
 internal fun pumpNeeds(
     pump: PumpHere,
-    openPump: () -> Unit,
+    openChoosePump: () -> Unit,
 ): Greyed? =
     when {
         pump.source != null -> null
         pump.user -> Greyed(stringResource(R.string.st_pump_not_here))
-        else -> Greyed(stringResource(R.string.st_needs_pump), GreyedFix(stringResource(R.string.st_choose_pump), openPump))
+        else -> Greyed(stringResource(R.string.st_needs_pump), GreyedFix(stringResource(DsR.string.ds_choose_pump), openChoosePump))
     }
 
 /** Why active insulin can't be a metric now: [pumpNeeds], or a pump that doesn't send it. */
 @Composable
 internal fun insulinNeeds(
     pump: PumpHere,
-    openPump: () -> Unit,
-): Greyed? = pumpNeeds(pump, openPump) ?: greyedUnless(pump.sendsIob, stringResource(R.string.st_pump_not_sent))
+    openChoosePump: () -> Unit,
+): Greyed? = pumpNeeds(pump, openChoosePump) ?: greyedUnless(pump.sendsIob, stringResource(R.string.st_pump_not_sent))
 
 /** *Metrics shown* as its choices say it: "Up to 3". */
 @Composable
@@ -345,7 +352,7 @@ fun MetricsContent(
                 stringResource(R.string.st_pstatus),
                 actions.openPumpStatus,
                 summary = stringResource(R.string.st_pstatus_summary),
-                greyed = pumpNeeds(pump, actions.openPump),
+                greyed = pumpNeeds(pump, actions.openChoosePump),
                 leading = { MetricPicture(ExampleCard.Status(OverrideKind.Paused), c) },
             )
             SplitSwitchRow(
@@ -425,7 +432,7 @@ fun MetricContent(
     val set: (RingSpec) -> Unit = { actions.slots(withMetric(all, slot.ordinal, it)) }
     val insulin = spec.kind == SlotKind.IOB
     // why each thing on the page can't be used
-    val needs = if (watch != null) Greyed(stringResource(R.string.st_watch_insulin)) else insulinNeeds(pump, actions.openPump)
+    val needs = if (watch != null) Greyed(stringResource(R.string.st_watch_insulin)) else insulinNeeds(pump, actions.openChoosePump)
     val noPeriod = greyedUnless(!insulin, stringResource(R.string.st_metric_period_iob))
     val noDim =
         greyedUnless(slot.dims, stringResource(R.string.st_metric_dimmed_main))

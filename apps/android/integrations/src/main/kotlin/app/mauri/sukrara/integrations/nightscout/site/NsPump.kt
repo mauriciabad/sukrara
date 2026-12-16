@@ -25,6 +25,7 @@ import app.mauri.sukrara.core.model.pump.PumpInsulin
 import app.mauri.sukrara.core.model.pump.PumpIob
 import app.mauri.sukrara.core.model.pump.PumpMode
 import app.mauri.sukrara.core.model.pump.PumpPart
+import app.mauri.sukrara.core.model.pump.PumpPerson
 import app.mauri.sukrara.core.model.pump.PumpRank
 import app.mauri.sukrara.core.model.pump.PumpSets
 import app.mauri.sukrara.core.model.pump.PumpSourceInfo
@@ -80,16 +81,9 @@ object NsPump {
 
     /**
      * The pump source's id for the site at [root]: one per site, so another site's (another person's) rows never mix
-     * into this one's and its replay ends when the site is left (`nightscout:` + FNV-1a 32 of the root, hex).
+     * into this one's and its replay ends when the site is left ([PumpPerson.id]).
      */
-    fun sourceId(root: String): String {
-        var h = 0x811c9dc5L
-        for (b in root.toByteArray(Charsets.UTF_8)) {
-            h = h xor (b.toLong() and 0xff)
-            h = (h * 0x01000193L) and 0xffffffffL
-        }
-        return "$SOURCE_ID:" + h.toString(16).padStart(8, '0')
-    }
+    fun sourceId(root: String): String = PumpPerson.id(SOURCE_ID, root)
 
     /** tconnectsync's `enteredBy` / `device` (its parser's `ENTERED_BY`). */
     const val TCONNECTSYNC = "Pump (tconnectsync)"

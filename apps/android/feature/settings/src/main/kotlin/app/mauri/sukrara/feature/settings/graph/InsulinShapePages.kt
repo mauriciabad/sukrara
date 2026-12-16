@@ -153,13 +153,13 @@ fun InsulinShapeContent(
     preview: OwnPreview = OwnPreview(),
 ) {
     var averaging by rememberSaveable { mutableStateOf(false) }
-    val needs = insulinNeeds(pump, actions.openPump)
+    val needs = insulinNeeds(pump, actions.openChoosePump)
     val data = if (preview.showsYours(needs)) pump.shapeOrExample() else ShapeData.EXAMPLE
     val look = c.pump
     val label = numberLabeler()
     val drop = look.shape == PumpShapeKind.DROP
     SettingsPage(stringResource(R.string.st_iob_shape), onBack, modifier) {
-        ChoosePumpRow(pump, actions.openPump)
+        ChoosePumpRow(pump, actions)
         SettingsPreview(ExampleCard.Header(pump = true, all = false), c, preview, yoursGreyed = needs)
         GreyedBelow(needs) {
             SettingsGroup(title = stringResource(R.string.st_shape)) {
@@ -396,12 +396,12 @@ fun ScaleContent(
     preview: OwnPreview = OwnPreview(),
 ) {
     var open by rememberSaveable { mutableStateOf<ScaleDialog?>(null) }
-    val needs = insulinNeeds(pump, actions.openPump)
+    val needs = insulinNeeds(pump, actions.openChoosePump)
     val scale = c.pump.scale
     val mine = pump.shapeOrExample()
     val drop = c.pump.shape == PumpShapeKind.DROP
     SettingsPage(stringResource(R.string.st_scale), onBack, modifier) {
-        ChoosePumpRow(pump, actions.openPump)
+        ChoosePumpRow(pump, actions)
         PreviewFrame(preview, yoursGreyed = needs) { yours -> ShapeGrid(c.pump.shape, scale, if (yours) mine else ShapeData.EXAMPLE) }
         GreyedBelow(needs) {
             MainSwitchRow(

@@ -58,12 +58,15 @@ class Omnipod5SourceTest {
         var access = true
         val bound = MutableStateFlow(true)
         var rebinds = 0
+        var installed = 1L
 
         override fun installed(): String = Omnipod5App.PACKAGE
 
         override fun versionCode(pkg: String): Long = 4_001_000
 
         override fun versionName(pkg: String): String = "4.1.0"
+
+        override fun installedAt(pkg: String): Long = installed
 
         override fun accessGranted(): Boolean = access
 
@@ -87,6 +90,9 @@ class Omnipod5SourceTest {
         val logs: MutableList<String>,
         val updates: MutableList<PumpUpdate>,
         val clock: FakeClock,
+        val phone: Phone,
+        /** What the hub had got when each new installation was noticed. */
+        val again: List<Int>,
     ) {
         val last: PumpUpdate get() = updates.last()
     }
@@ -96,12 +102,14 @@ class Omnipod5SourceTest {
         val on = MutableStateFlow(true)
         val logs = ArrayList<String>()
         val clock = FakeClock(Instant.ofEpochSecond(T + 60))
-        val source = Omnipod5Source(Phone(w, d), Omnipod5Settings.inMemory(), on, clock) { logs += it }
         val updates = ArrayList<PumpUpdate>()
+        val again = ArrayList<Int>()
+        val phone = Phone(w, d)
+        val source = Omnipod5Source(phone, Omnipod5Settings.inMemory(), on, clock, { logs += it }) { again += updates.size }
         source.start(backgroundScope)
         backgroundScope.launch(d) { source.pump.updates.collect { updates += it } }
         runCurrent()
-        return Run(source, on, logs, updates, clock)
+        return Run(source, on, logs, updates, clock, phone, again)
     }
 
     private fun post(
@@ -127,6 +135,36 @@ class Omnipod5SourceTest {
         assertTrue(i.caps.sendsIob)
         assertFalse(i.caps.liveRate || i.caps.separatesAutoBoluses || i.caps.sendsMinus || i.caps.liveBolus || i.caps.sendsMax)
     }
+
+    /** Removed and installed again, another person may have set it up: said first, and nothing of the one before is left. */
+    @Test
+    fun `an app installed again is another one, noticed before its first post is read`() =
+        runTest {
+            val r = run()
+            r.source.posted(Omnipod5App.PACKAGE, "s", status("status_bar_automated_mode", "3.2"))
+            runCurrent()
+            assertEquals(
+                3.2,
+                r.last.status!!
+                    .iob!!
+                    .units,
+                1e-9,
+            )
+            assertTrue("an update of the app or the same one", r.again.isEmpty())
+            r.phone.installed = 2L
+            val before = r.updates.size
+            r.source.posted(Omnipod5App.PACKAGE, "s", status("status_bar_manual_mode", "0.4", t = T + 60))
+            runCurrent()
+            assertEquals("said once, before anything of it reached the hub", listOf(before), r.again)
+            assertNull("the one before's active insulin is gone", r.updates[before].status?.iob)
+            assertEquals(
+                0.4,
+                r.last.status!!
+                    .iob!!
+                    .units,
+                1e-9,
+            )
+        }
 
     @Test
     fun `the status line becomes the mode and active insulin, Limited and Activity become modes`() =

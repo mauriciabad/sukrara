@@ -61,12 +61,6 @@
     <string name="sh_setup_source_title">Where does your glucose come from?</string>
     <!-- Setup source step: title for someone else's glucose -->
     <string name="sh_setup_source_title_theirs">Where does their glucose come from?</string>
-    <!-- Setup source step: the group of sources on this phone that work without internet -->
-    <string name="sh_setup_source_group_offline">On this phone · works offline</string>
-    <!-- Setup source step: the group of Sukrara streams -->
-    <string name="sh_setup_source_group_sukrara">From another Sukrara · internet or Bluetooth nearby</string>
-    <!-- Setup source step: the most direct source's line; %1$s = what it brings -->
-    <string name="sh_setup_source_recommended">Recommended · %1$s</string>
     <!-- LibreLinkUp picked for your own glucose while Sukrara could read the sensor: a sheet with the drawn comparison -->
     <string name="sh_direct_title">Read your sensor directly?</string>
     <string name="sh_direct_read">Read it directly</string>
@@ -728,7 +722,6 @@
     <string name="sh_setup_garmin_later">Settings › Share with apps › Garmin keeps all of this.</string>
     <string name="sh_setup_ready_title_pending">Some essentials are left for later</string>
     <string name="sh_setup_ready_pending">Still to do: %1$s. Home\'s Finish setup banner brings you back to them.</string>
-    <string name="sh_setup_source_group_online">Online · needs internet</string>
     <string name="sh_setup_source_change_nightscout">Sukrara reads your Nightscout site instead: glucose a few minutes late, and treatments both ways. The history on this phone stays.</string>
     <string name="sh_setup_source_change_llu">Sukrara reads your glucose from LibreLinkUp, about 30 s late: the Libre app keeps the sensor and its alarms. The history on this phone stays.</string>
     <string name="sh_setup_source_change_minimed">Sukrara reads your glucose from MiniMed Mobile\'s notification, about 1 min late: your pump keeps the sensor and its alarms. The history on this phone stays.</string>
@@ -868,7 +861,54 @@
     <string name="sh_setup_minimed_unit_switch">Show %1$s</string>
     <string name="sh_setup_minimed_unit_keep">Keep %1$s</string>
     <string name="sh_setup_pump_title">Do you use an insulin pump?</string>
-    <string name="sh_setup_pump_body">Sukrara then shows its active insulin, what it\'s doing and its parts beside your glucose. Settings › Insulin pump changes it later.</string>
-    <string name="sh_setup_pump_yes">Yes, I use one</string>
     <string name="sh_setup_pump_no">No</string>
+    <!-- Settings › Source › Choose pump, and setup's pump step (#315) -->
+    <string name="sh_pump_intro">Sukrara shows its active insulin and status. It never controls it.</string>
+    <string name="sh_pump_none">No pump</string>
+    <string name="sh_pump_none_means">You use pens, or no insulin</string>
+    <string name="sh_pump_group_together">It brings your glucose too</string>
+    <string name="sh_pump_minimed">With its own sensor: Instinct, Simplera Sync or Guardian 4</string>
+    <string name="sh_pump_loop">Or any pump your Nightscout site shows</string>
+    <string name="sh_pump_group_apart">Your glucose comes separately</string>
+    <string name="sh_pump_omnipod5">From its app on this phone, not from the Controller</string>
+    <string name="sh_pump_aaps">On this phone: Dana, Omnipod DASH, Medtrum and others</string>
+    <string name="sh_pump_medtrum">From its EasyView account, needs internet</string>
+    <string name="sh_pump_group_nothing">Only your glucose arrives</string>
+    <string name="sh_pump_tandem">Past days, when you import them</string>
+    <string name="sh_pump_not_listed">Pump not listed</string>
+    <string name="sh_pump_other">Sukrara still counts your infusion set\'s days and reminds you to change it</string>
+    <!-- Settings › Source › Choose source, and setup's source step -->
+    <string name="sh_source_intro">Where your glucose comes from. Your history stays.</string>
+    <string name="sh_source_leaving">Your glucose came with your %1$s. Choose where it comes from now: nothing changes until it connects.</string>
+    <string name="sh_source_intro_theirs">Where %1$s\'s glucose comes from. Each one says if the pump comes too.</string>
+    <string name="sh_source_intro_theirs_unnamed">Where their glucose comes from. Each one says if the pump comes too.</string>
+    <string name="sh_source_with_pump">With your %1$s</string>
+    <string name="sh_source_group_sensor">Sukrara reads your sensor</string>
+    <string name="sh_source_libre3" translatable="false">FreeStyle Libre 3, 3 Plus</string>
+    <string name="sh_source_libre3_means">Every minute, offline, no other app</string>
+    <string name="sh_source_libre3_not_pump">Only if it isn\'t paired with your pump</string>
+    <string name="sh_source_dexcom" translatable="false">Dexcom G7, ONE+, Stelo, G6</string>
+    <string name="sh_source_dexcom_means">Every 5 min, offline, beside the Dexcom app</string>
+    <string name="sh_source_dexcom_short" translatable="false">Dexcom G7, G6</string>
+    <string name="sh_source_dexcom_beside">Sukrara reads it, beside the Dexcom app</string>
+    <string name="sh_source_libre_plus" translatable="false">FreeStyle Libre 2 Plus, 3 Plus</string>
+    <string name="sh_source_libre_plus_means">Through LibreLinkUp: your pump reads the sensor</string>
+    <string name="sh_source_other_sensor">Another sensor</string>
+    <string name="sh_source_other_sensor_means" translatable="false">Accu-Chek SmartGuide, AiDEX X, LinX</string>
+    <string name="sh_source_pump_sensor">Your pump\'s sensor</string>
+    <string name="sh_source_pump_sensor_means" translatable="false">Instinct, Simplera Sync, Guardian 4</string>
+    <string name="sh_source_group_app">An app on this phone · works offline</string>
+    <string name="sh_source_juggluco" translatable="false">Juggluco</string>
+    <string name="sh_source_juggluco_means">Libre 2 and the other sensors it reads</string>
+    <string name="sh_source_group_online">An online account · needs internet</string>
+    <string name="sh_source_llu_means">What your Libre app shares, about 30 s late</string>
+    <string name="sh_source_ns_means">Glucose and treatments, about 2 min late. Also brings a pump</string>
+    <string name="sh_source_minimed_means">Its sensor\'s glucose, with the pump</string>
+    <string name="sh_source_group_sukrara">Another Sukrara</string>
+    <string name="sh_source_sukrara_means">All that phone shows, the pump too</string>
+    <string name="sh_source_theirs_sukrara">Glucose, pump, treatments and alerts</string>
+    <string name="sh_source_theirs_carelink">Glucose and pump of a MiniMed 780G, as a care partner</string>
+    <string name="sh_source_theirs_ns">Glucose, and the pump if it has one</string>
+    <string name="sh_source_theirs_llu">Only glucose, from their Libre app</string>
+    <string name="sh_source_theirs_juggluco">Only glucose, if it gets theirs</string>
 </resources>

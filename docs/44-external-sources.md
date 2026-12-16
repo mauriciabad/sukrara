@@ -210,9 +210,10 @@ whose glucose shows; not known = not shown, and the pump's page says why.** What
 | The pump comes from | Whose it is | Shows with |
 |---|---|---|
 | the glucose source itself: CareLink's (a care partner's patient included), the Nightscout site's, the followed Sukrara's | the same account, site or stream, so the same person's | that source alone; another site's pump is another person's |
-| an app on this phone: AAPS, Omnipod 5, MiniMed Mobile's notifications | the person's whose phone it is | your glucose only |
+| an app on this phone: AAPS, Omnipod 5 | the person's whose phone it is, until somebody says otherwise | your glucose; the person's it was said to be |
+| MiniMed Mobile's notifications | the person's whose phone it is | your glucose only |
 | Import history (Tidepool, Tandem Source, CareLink's days) | yours | your glucose only |
-| a separate account: Medtrum EasyView | someone it follows; the account doesn't say whether that is the person shown | **nobody's, until Sukrara asks** |
+| a separate account: Medtrum EasyView | someone it follows; the account doesn't say whether that is the person shown, so Sukrara asks once | the person's it was said to be; nobody's until then |
 
 Checked against real cases: "the pump belongs to whose device it is" fails for CareLink care partners, Nightscout and
 EasyView (accounts, not devices); "EasyView is the followed person's" fails for an adult who made a follower account for
@@ -241,13 +242,35 @@ Juggluco on the network (Mac): Sukrara reads whichever phone answers, and an add
 (a phone's changes by itself), so two people's Juggluco on one network can share a history.
 
 Left out, with the reason: matching the names EasyView and the glucose source give (two people share a name, one person is
-spelled two ways); comparing EasyView's sensor glucose with the shown one (only Medtrum's own sensor sends it). A phone
-that controls someone else's pump (a parent's phone running the child's Omnipod 5 or AAPS) shows no pump beside the
-child's glucose: safe, and answered by the same question as EasyView's.
+spelled two ways); comparing EasyView's sensor glucose with the shown one (only Medtrum's own sensor sends it). 
+
+**The question (#328, the owner 2026-12-16: ask once, naming the person).** *Is this your pump?* / *Is this Ana's pump?*,
+right after the EasyView sign-in, and for a parent's phone that runs the child's Omnipod 5 or AAPS (picked beside the child's
+glucose; nothing said = the phone's person's). What keeps the answer from ever lending one person's pump to another:
+
+- **The pump's id names what it reads**: `medtrum:` + a hash of the account and the person it follows, as a Nightscout site
+  has its own. Another account, or another person followed, is another pump: hidden, asked about, its rows apart. The bare
+  `medtrum` is never shown, and a follower takes only the id with a name in it (an older wearer never asked).
+- **The answer names the person shown**: a random id (`source.json` `shown`) that changes with *Whose glucose*, *Someone
+  else*, another LibreLinkUp or CareLink person, a follow joined or left, and a source picked after none. Going back to the
+  first person is another id too. On the Mac it is the source's own (the wearer, the patient, the site); Juggluco on the
+  network has none, because whichever phone answers is read, so nothing said of a pump holds there.
+- **One record**: whose glucose, the id and the answers are written together, and the rule takes them only while they are
+  about the person the phone reads, so no order of events pairs one person's glucose with the other's answer.
+- *Same person* (another site or account) keeps the answer; the glucose's own answer alone never shows an account's pump.
+
+**An Omnipod 5 app that changes hands.** Its notifications are all Sukrara reads of it, and they name nobody: the status
+line is the mode and the active insulin, the alarms a title and a text; no account, name or serial. What can be told is the
+app itself: removed and installed again, its install time is new (an update keeps it). Then what was said of it is void: the
+pump is off the card before anything of it is read, what the old app last said is forgotten, and Sukrara asks again.
+**Not closed, because nothing Sukrara can read tells it:** the app reset or its data cleared in Android's settings, then set
+up by another person (the status line says *No Active Pod* in between, as at every Pod change); and an app nobody was asked
+about, which is taken as the phone's person's (the owner's decision). AAPS is the same without the install check: what it
+sends names nobody either.
 
 ## Naming
 
-**Source** (es *Origen*): one word, the in/out pair with *Share with apps*, its summary says what it brings
+**Source** (es *Fuente*, GLOSSARY.md): one word, the in/out pair with *Share with apps*, its summary says what it brings
 (*LibreLinkUp · glucose, sensor life*). Not *Glucose source* (the owner's point: more than glucose), *Data source*
 ("data" adds nothing), *Connections* (in the Libre app: where it **sends**), *CGM* (a Nightscout site isn't one) or *BG
 source* (jargon). The person: *Whose glucose · Yours / Someone else's*; "wearer / follower" leave the UI.
@@ -1222,7 +1245,7 @@ Added:
   it in Sukrara* show the same rows. Never shown when none is installed or all are stopped.
 - **The recommendation** (`MoveRules.recommendDirect`, designsystem `DirectReadExplainer`, setup `DirectReadSheet`):
   LibreLinkUp picked for your own glucose asks first, with the owner's reasons drawn, not written: two lanes with the
-  glucose's path (each stop the real app icon, internet hops dashed), a drop running both on one clock, the delay and
+  glucose's path (drawn as the map draws it, `FlowLane`: each stop the real app icon, each way its sign, internet hops dashed), a drop running both on one clock, the delay and
   internet need as icon facts, then the three reassurances (LibreView upload kept, back any time, mid-sensor). The
   same explainer on the sensor's connect step and behind *Compare with LibreLinkUp* under the picker.
 - How good apps present such a choice: say the difference explicitly and highlight the recommended option
@@ -1330,6 +1353,23 @@ full lateness shows in the tests (`SleepingPhone`); a real phone's night is stil
 **The Mac has no such flaw**: its waits are `Task.sleep(for:)`, whose clock runs on through the Mac's sleep
 ([why](https://forums.swift.org/t/why-was-continuousclock-chosen-as-the-default-for-task-sleep-for/81047)), and at wake
 (`AppModel.didWake`) every source, relay and the alerts start at once. An asleep Mac reads nothing, as before.
+
+### The model: a sensor and a pump, as one thing (#315, 2026-12-16)
+
+The owner chose it over two lists set up apart: glucose and pump are related. Four rules: the pump is asked first, because it
+decides how the glucose can arrive (with it, apart, or not at all); choosing a pump always shows what happens to the glucose;
+choosing a source puts first what goes with the pump, and what can't work says so before it is picked; leaving a pump that
+brought the glucose asks for the new source before anything stops.
+
+- **Added** (Android): `source.pump` (one answer, replaces *I use an insulin pump* and Omnipod 5's switch), `pumpSystems` in
+  sources.json, Settings › Source with its map, *Choose pump*, *Choose source*, a page per pump and per service, setup's pump
+  question before the source, whose pump ([above](#whose-pump)), the pumps' catalogue and drawings (`contracts/pump/pumps.json`).
+  The Mac has the contract, the rule with its tests, `source.pump` behind its switch, and its pane later.
+- **Left out, with the reason:** a 780G's pump beside another maker's sensor (two live readers with their own sign-in and
+  retries; not known whether CareLink sends the pump's data then): it is said *not on the card*. The two MiniMed rows of the
+  old picker: one row, and *Read MiniMed Mobile's notification* on its page. CareLink's region on the pump's page: its own
+  step asks it beside the sign-in, once. The uploader's name (*Loop*) on the map: the site's pump doesn't hand it on yet, so
+  it says *Its app*.
 
 ## Decisions for the owner
 

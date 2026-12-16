@@ -275,6 +275,26 @@ _Avoid_: experimental, beta
 Where this device gets its glucose from: the sensor itself, another app, a website or another Sukrara.
 _Avoid_: provider, input, uploader · **origen**, proveedor
 
+**Choose pump**, **Choose source** · Elegir bomba, Elegir fuente:
+The two lists of Settings › Source, and setup's. The pump comes first: it decides how the glucose can arrive.
+
+**Map** · Mapa:
+The small drawing of how the glucose and the pump reach Sukrara.
+_Avoid_: diagram, flow · diagrama, flujo
+
+**Its app** · Su app:
+The maker's app between a sensor or pump and Sukrara, when the map can't name it.
+
+**Not on the card** · No se ve en la tarjeta:
+A pump that is chosen and that Sukrara doesn't show, with the reason. Never *off* or *error*: nothing is broken.
+_Avoid_: hidden, withheld · oculta
+
+**Whose pump** · De quién es la bomba:
+The answer to *Is this Ana's pump?*, for a pump that can't say it.
+
+**Don't suggest it** · No sugerirlo:
+The map's no to a clinic service that could be set up.
+
 **Live** · En directo:
 Readings that arrive as the sensor makes them.
 _Avoid_: real time, online · **en vivo**, en tiempo real

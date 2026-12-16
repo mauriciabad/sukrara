@@ -10,8 +10,8 @@ import Testing
 @testable import SukraraApp
 
 /// The Medtrum pump in the model (docs/54 I5): an EasyView account follows someone, and whether that is the person whose
-/// glucose shows isn't known (contracts/sources/sources.json `pumps`: `account`), so its pump reaches neither the card
-/// nor the stores. Offline: no service, a fake clock, snapshots made here.
+/// glucose shows isn't known until somebody says so (contracts/sources/sources.json `pumps`: `account`): its pump reaches
+/// neither the card nor the stores before that, and never with another person's glucose. Offline: no service, a fake clock, snapshots made here.
 @Suite struct AppModelEasyViewTests {
     static let t: Int64 = 1_752_563_491
 
@@ -36,6 +36,76 @@ import Testing
 
     static func scratch() -> URL {
         FileManager.default.temporaryDirectory.appending(path: "sukrara-easyview-\(UUID().uuidString)")
+    }
+
+    static func llu(_ patient: String) -> LibreLinkUpSnapshot {
+        var s = LibreLinkUpSnapshot.off
+        s.patient = patient
+        return s
+    }
+
+    @MainActor func waits(_ model: AppModel, for units: Double?) async {
+        for _ in 0..<500 where model.pump.status?.iob?.units != units { try? await Task.sleep(for: .milliseconds(10)) }
+        #expect(model.pump.status?.iob?.units == units)
+    }
+
+    /// Said to be Ana's, it shows with Ana's glucose alone: gone at once with another person, another account, or a source
+    /// that can't tell whose glucose it is, and never by the answer given for the one before.
+    @MainActor @Test func itShowsOnlyWithThePersonItWasSaidToBe() async throws {
+        let model = Self.model()
+        var kept: [String: WhosePump] = [:]
+        model.onPumpAnswers = { kept = $0 }
+        model.sourceKind = .libreLinkUp
+        model.apply(libreLinkUp: Self.llu("ana"))
+        let lucia = Self.snapshot("Lucía", "70002", iob: 4.5)
+        let id = try #require(lucia.pumpId)
+        model.apply(easyView: lucia)
+        #expect(model.pump == .none)
+        #expect(PumpPerson.asks(id, model.pumpGlucose))
+        model.answerPump(id, same: true)
+        await waits(model, for: 4.5)
+        #expect(kept[id]?.same == true)
+
+        // LibreLinkUp reads another person now
+        model.apply(libreLinkUp: Self.llu("leo"))
+        #expect(model.pump == .none)
+        #expect(PumpPerson.asks(id, model.pumpGlucose))
+        model.apply(libreLinkUp: Self.llu("ana"))
+        await waits(model, for: 4.5)
+
+        // the account follows someone else now: their first answer is never shown by Ana's yes
+        model.apply(easyView: Self.snapshot("Marc", "70003", iob: 9, personSeq: 1))
+        #expect(model.pump == .none)
+        try? await Task.sleep(for: .milliseconds(50))
+        #expect(model.pump == .none)
+
+        // Juggluco on the network can't say whose it is: nothing is asked, nothing said is kept
+        model.sourceKind = .lanJuggluco
+        let before = model.pumpAnswers
+        model.answerPump(id, same: true)
+        #expect(model.pumpAnswers == before)
+        #expect(model.pump == .none)
+        await model.stop()
+    }
+
+    @MainActor @Test func saidToBeSomeoneElsesItsRowsGo() async throws {
+        let dir = Self.scratch()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = PumpFileStore(directory: dir)
+        let model = Self.model(store)
+        model.sourceKind = .libreLinkUp
+        model.apply(libreLinkUp: Self.llu("ana"))
+        let lucia = Self.snapshot("Lucía", "70002", iob: 4.5)
+        let id = try #require(lucia.pumpId)
+        model.apply(easyView: lucia)
+        model.answerPump(id, same: true)
+        await waits(model, for: 4.5)
+        model.answerPump(id, same: false)
+        #expect(model.pump == .none)
+        for _ in 0..<500 where try await store.rows(id) != nil { try? await Task.sleep(for: .milliseconds(10)) }
+        #expect(try await store.rows(id) == nil)
+        #expect(!PumpPerson.asks(id, model.pumpGlucose))
+        await model.stop()
     }
 
     /// Whatever the Mac reads: a parent following their child, LibreLinkUp, a site, CareLink, nothing yet.

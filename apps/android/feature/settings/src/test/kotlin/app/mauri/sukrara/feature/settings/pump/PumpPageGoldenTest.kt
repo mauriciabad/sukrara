@@ -6,6 +6,7 @@ package app.mauri.sukrara.feature.settings.pump
 import android.content.res.Configuration
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalInspectionMode
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
 import app.mauri.sukrara.graph.PumpShapeKind
@@ -67,7 +68,8 @@ class PumpPageGoldenTest {
             }
         captureRoboImage("build/goldens/$name.png", GOLDEN, options) {
             SukraraTheme(dark = dark, dynamic = false) {
-                CompositionLocalProvider(LocalReducedMotion provides true) { page() }
+                // the app icons load at once, so a picture never depends on how fast they came
+                CompositionLocalProvider(LocalReducedMotion provides true, LocalInspectionMode provides true) { page() }
             }
         }
     }

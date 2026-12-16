@@ -7,6 +7,7 @@ import Foundation
 
 #if DEBUG
     import SukraraApp
+    import SukraraTesting
 
     let args = Array(CommandLine.arguments.dropFirst())
     // the showcase is always drawn at its story's time: the process's clock goes there before anything reads its zone
@@ -73,6 +74,15 @@ import Foundation
         do {
             let n = try PumpSnapshots.render(to: URL(fileURLWithPath: args[1]))
             print("sukrara-snap: \(n) synthetic pump states in \(args[1])/pump.txt")
+        } catch {
+            FileHandle.standardError.write(Data("sukrara-snap: \(error)\n".utf8))
+            exit(1)
+        }
+    case "flow":
+        do {
+            let maps = FlowCases.mac
+            let n = try FlowSnapshots.render(maps, to: URL(fileURLWithPath: args[1]))
+            print("sukrara-snap: \(n) sheets of \(maps.count) maps in \(args[1])")
         } catch {
             FileHandle.standardError.write(Data("sukrara-snap: \(error)\n".utf8))
             exit(1)

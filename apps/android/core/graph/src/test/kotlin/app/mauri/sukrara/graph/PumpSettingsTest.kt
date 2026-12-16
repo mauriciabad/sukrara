@@ -18,6 +18,7 @@ import app.mauri.sukrara.core.model.pump.PumpRate
 import app.mauri.sukrara.core.model.pump.PumpScale
 import app.mauri.sukrara.core.model.pump.PumpSourceInfo
 import app.mauri.sukrara.core.model.pump.PumpState
+import app.mauri.sukrara.core.model.pump.PumpSystem
 import app.mauri.sukrara.core.testing.InMemorySettingsRepository
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -57,7 +58,8 @@ class PumpSettingsTest {
         runTest {
             assertEquals(PumpLook(), config().pump)
             assertEquals(PumpBands.DEFAULTS, PumpLook().bands)
-            assertFalse(settings.flow(p.User).first())
+            assertEquals("not answered", "", settings.flow(p.System).first())
+            assertFalse(GraphSettings.usesPump(settings).first())
             assertFalse(settings.flow(p.IobBeside).first())
         }
 
@@ -138,13 +140,18 @@ class PumpSettingsTest {
     /** Yes to the pump takes every treatment's mute line off; no puts them back as Sukrara starts them. */
     @Test fun usingAPumpSetsItsDefaults() =
         runTest {
-            GraphSettings.usePump(settings, true)
-            assertTrue(settings.flow(p.User).first())
+            GraphSettings.choosePump(settings, PumpSystem.Omnipod5)
+            assertTrue(GraphSettings.usesPump(settings).first())
             val m = config().marks
             assertTrue(MarkShow.KINDS.none { m.has(it, MarkShow.LINE) })
             assertTrue("the rest stays", m.has("rapid", MarkShow.POINT) && m.has("rapid", MarkShow.AMOUNT))
-            GraphSettings.usePump(settings, false)
-            assertFalse(settings.flow(p.User).first())
+            // another pump is no first one: a mute line put back by hand stays
+            settings.update(GraphSettings.Marks) { GraphSettings.pumpMarks(MarkShow.parse(it), pump = false).text }
+            GraphSettings.choosePump(settings, PumpSystem.Other)
+            assertEquals(MarkShow.DEFAULT, config().marks)
+            GraphSettings.choosePump(settings, null)
+            assertFalse(GraphSettings.usesPump(settings).first())
+            assertEquals(PumpSystem.NONE, settings.flow(p.System).first())
             assertEquals(MarkShow.DEFAULT, config().marks)
         }
 

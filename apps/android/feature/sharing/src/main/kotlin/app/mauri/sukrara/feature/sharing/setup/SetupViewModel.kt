@@ -19,6 +19,8 @@ import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.SystemAccessState
+import app.mauri.sukrara.core.model.flow.FlowClinic
+import app.mauri.sukrara.core.model.pump.PumpSystem
 import app.mauri.sukrara.designsystem.root.AccessProblem
 import app.mauri.sukrara.designsystem.root.AccessRunner
 import app.mauri.sukrara.feature.sharing.DirectOffer
@@ -175,6 +177,23 @@ data class SetupUi(
     val garminUpdate: SetupGarminUpdate? = null,
     /** Reading your sensor directly vs LibreLinkUp: explained, and asked when LibreLinkUp is picked. */
     val direct: DirectUi = DirectUi(),
+    /** The family of the sensor this phone reads (a `SensorProfile` id): its row is the one in use. */
+    val sensor: String? = null,
+    /** The pump chosen on the way here, stored with the source that goes with it ([SetupViewModel.choosePump]); null = none. */
+    val pending: PendingPump? = null,
+    /** The name of the person shown, someone else's only; null = not known. */
+    val personName: String? = null,
+    /** Where the glucose goes on to from this phone (LibreView, Tidepool), for the lists' maps. */
+    val clinic: FlowClinic = FlowClinic(),
+)
+
+/**
+ * A pump waiting for its source: [system] (null = *No pump*); [left] = the pump in use that brings the glucose until the
+ * new source connects (null = the glucose never came with one).
+ */
+data class PendingPump(
+    val system: PumpSystem?,
+    val left: PumpSystem? = null,
 )
 
 /**
@@ -224,6 +243,8 @@ class SetupViewModel(
      * shows: your own sensor is a change of whose glucose, asked with its history first). Once per opening.
      */
     review: SourceSpec? = null,
+    /** A pump chosen before this opened (`PumpSystem.id`, `none`): stored with the source picked here, not before. */
+    pump: String? = null,
 ) : ViewModel() {
     /** Walk, Finish or Visit ([Mode]); null until setup opened from home has read what is left. */
     private val mode = saved.getMutableStateFlow(MODE, if (openedOn != null) Mode.Visit.name else null)
@@ -246,6 +267,9 @@ class SetupViewModel(
 
     /** Whose glucose picked on the person step (screen state: a rotation keeps it); the source step stores it. */
     private val person = saved.getMutableStateFlow<String?>(PERSON, null)
+
+    /** The pump chosen on the pump step (or before setup opened), waiting for its source: `PumpSystem.id`, `none`; null = none. */
+    private val pendingPump = saved.getMutableStateFlow<String?>(PUMP, pump)
 
     /** The source waiting to connect before it replaces the stored one ([SetupUi.connecting]): "person/kind". */
     private val connecting = saved.getMutableStateFlow<String?>(CONNECTING, null)
@@ -299,17 +323,17 @@ class SetupViewModel(
         combine(
             inputs,
             m.readiness.readiness,
-            combine(mode, alone, shown, connecting) { a, b, c, d -> Where(a, b, c, d) },
+            combine(mode, alone, shown, connecting, pendingPump, ::Where),
             combine(restore, busy, editing, ::Locals),
             combine(
                 joining,
                 m.pendingInvite,
                 combine(sourceChange, person, ::Pair),
-                combine(rootUi, m.untoldLeave, m.sourceLost, ::Triple),
+                combine(rootUi, m.untoldLeave, m.sourceLost, m.clinic, ::Beside),
                 ::Others,
             ),
-        ) { i, readiness, (modeName, aloneName, backTo, waiting), l, (join, invite, pending, rootAndUntold) ->
-            val (root, untold, lost) = rootAndUntold
+        ) { i, readiness, (modeName, aloneName, backTo, waiting, waitingPump), l, (join, invite, pending, beside) ->
+            val (root, untold, lost, clinic) = beside
             val (change, picked) = pending
             // opened from home: nothing until the walk-or-finish decision is made (no step flashes, no early "over")
             val mode = modeName?.let(Mode::valueOf) ?: return@combine null
@@ -327,13 +351,18 @@ class SetupViewModel(
                     root = i.answers.root,
                     garmin = i.answers.garmin,
                     pump = i.answers.pump?.user,
+                    pumpSystem = i.answers.pump?.system,
+                    pumpHeld = i.answers.pump?.held == true,
+                    pumpAnswered = i.answers.pump?.answered == true,
                     sets = i.answers.pump?.sets == true,
                 )
             val steps = SetupMachine.steps(facts)
             val single = mode != Mode.Walk
             val step =
                 if (single) {
-                    aloneName?.let(SetupStep::valueOf)?.takeIf { it in steps }
+                    // *Choose pump* opens from Settings whoever's glucose shows: the walk asks it of your own only
+                    val visits = mode == Mode.Visit && facts.pump != null
+                    aloneName?.let(SetupStep::valueOf)?.takeIf { it in steps || (it == SetupStep.Pump && visits) }
                 } else {
                     backTo?.let(SetupStep::valueOf)?.takeIf { it in steps } ?: SetupMachine.next(i.record, facts)
                 }
@@ -363,6 +392,17 @@ class SetupViewModel(
                 person = picked?.let(Person::of),
                 sourceChange = change.takeIf { step == SetupStep.Source },
                 connecting = waiting?.let(::specOf),
+                personName = i.glucose.name?.takeIf { it.isNotBlank() && i.running?.person == Person.Theirs },
+                clinic = clinic,
+                pending =
+                    waitingPump?.let { p ->
+                        PendingPump(
+                            PumpSystem.of(p),
+                            i.answers.pump
+                                ?.system
+                                ?.takeIf { it.source != null && it.source == i.spec?.kind },
+                        )
+                    },
                 root = root,
                 untold = untold,
                 sourceLost = lost,
@@ -373,7 +413,7 @@ class SetupViewModel(
         if (review != null && saved.get<Boolean>(REVIEWED) != true) {
             saved[REVIEWED] = true
             person.value = review.person.id
-            reviewSource(review)
+            viewModelScope.launch { reviewChosen(review) }
         }
         // opened from home: the walk where it stopped, or (the walk is over) the first skipped step that still matters
         if (mode.value == null) {
@@ -392,6 +432,7 @@ class SetupViewModel(
     fun onResume() {
         m.refresh()
         viewModelScope.launch { offerDirect() }
+        viewModelScope.launch { sensor.value = m.sensorRead() }
     }
 
     /**
@@ -414,6 +455,12 @@ class SetupViewModel(
             return
         }
         if (u.single) {
+            // *Choose pump* went on to the source: Back there returns to the pumps, nothing changed
+            if (step == SetupStep.Source && openedOn == SetupStep.Pump && mode.value == Mode.Visit.name) {
+                pendingPump.value = null
+                alone.value = SetupStep.Pump.name
+                return
+            }
             // Settings › Source's *Whose glucose* goes on to the source: Back there returns to the cards (the pick kept)
             if (step == SetupStep.Source && openedOn == SetupStep.Person && mode.value == Mode.Visit.name) {
                 alone.value = SetupStep.Person.name
@@ -431,7 +478,9 @@ class SetupViewModel(
             return
         }
         val previous = SetupMachine.previous(step, u.facts) ?: return onLeave()
-        shown.value = previous.name
+        // someone else's glucose was just picked (not stored yet): no pump was asked on the way here
+        val asked = previous != SetupStep.Pump || u.person != Person.Theirs
+        shown.value = (if (asked) previous else SetupStep.Person).name
     }
 
     fun readinessFix(r: app.mauri.sukrara.core.model.AlertRequirement) = m.readiness.fix(r)
@@ -445,13 +494,14 @@ class SetupViewModel(
     fun continueWelcome() = record(SetupMachine::completeWelcome)
 
     /**
-     * A tap on a person card: whose glucose is picked (nothing stored yet) and the source step shows, in the walk or on
-     * its own (Settings › Source's *Whose glucose*).
+     * A tap on a person card: whose glucose is picked (nothing stored yet) and the next question shows: in the walk the
+     * pump for your own, else the source; on its own (Settings › Source's *Whose glucose*) the source.
      */
     fun choosePerson(picked: Person) {
         person.value = picked.id
         if (mode.value == Mode.Walk.name) {
-            shown.value = SetupStep.Source.name
+            val asks = picked == Person.Yours && ui.value?.facts?.pump != null
+            shown.value = (if (asks) SetupStep.Pump else SetupStep.Source).name
         } else {
             alone.value = SetupStep.Source.name
         }
@@ -520,6 +570,9 @@ class SetupViewModel(
                 )
             ) {
                 SourcePick.Same -> {
+                    // the source is right already: the pump that asked for it is stored now
+                    pendingPump.value?.let { m.pump?.choose(PumpSystem.of(it)) }
+                    pendingPump.value = null
                     // your MiniMed's other row: the same source read another way, its step next
                     val row = miniMedPick?.takeIf { spec == MINIMED_YOURS }
                     miniMedPick = null
@@ -545,6 +598,19 @@ class SetupViewModel(
                     sourceChange.value = change
                 }
             }
+        }
+    }
+
+    /** [spec] chosen somewhere else (a pump, its page): your MiniMed with its app's notification when that is on this phone. */
+    private suspend fun reviewChosen(spec: SourceSpec) {
+        if (spec == MINIMED_YOURS && m.sources.stored.first() != spec) {
+            reviewMiniMed(
+                !m.miniMed.state
+                    .first()
+                    .installed,
+            )
+        } else {
+            reviewSource(spec)
         }
     }
 
@@ -675,6 +741,8 @@ class SetupViewModel(
     fun cancelSource() {
         sourceChange.value = null
         miniMedPick = null
+        // the pump asked for this source: not taken, so it doesn't wait for another one the person picks later
+        if (PumpSystem.of(pendingPump.value)?.source != null) pendingPump.value = null
     }
 
     /**
@@ -744,6 +812,16 @@ class SetupViewModel(
         }
         m.sources.set(spec)
         person.value = null
+        // the pump that waited for this source, or the one the source brings; another source picked apart keeps the pump
+        val pump = pendingPump.value
+        pendingPump.value = null
+        if (spec.person == Person.Yours) {
+            if (pump != null) {
+                m.pump?.choose(PumpSystem.of(pump))
+            } else if (spec == MINIMED_YOURS) {
+                m.pump?.choose(PumpSystem.MiniMed)
+            }
+        }
         m.startMonitoring()
         // another person: LibreLinkUp's pick (cleared with the other person's history) is made again by the rule
         val another = before != null && before.person != spec.person
@@ -1197,24 +1275,52 @@ class SetupViewModel(
             write(SetupMachine::completePens)
         }
 
+    /** The family of the sensor this phone reads, re-read on resume ([SetupUi.sensor]). */
+    val sensor = MutableStateFlow<String?>(null)
+
     /**
-     * *Yes* / *No* on *Do you use an insulin pump?*: stored with the pump defaults. *No* is the step done; *Yes* asks
-     * where her alarms ring next, on the same step (*Continue* is done).
+     * A tap in the pump list (null = *No pump*). A pump that brings the glucose goes on to its source, which is stored with
+     * it. One that doesn't is stored at once, and the glucose stays as it is; but while the pump in use brings the glucose
+     * nothing stops yet: the source step asks where it comes from now, and both change together once that connects.
      */
-    fun answerPump(on: Boolean) =
-        act {
-            m.pump?.answer?.invoke(on)
-            if (!on) write(SetupMachine::completePump)
+    fun choosePump(system: PumpSystem?) {
+        if (busy.value) return
+        viewModelScope.launch {
+            busy.value = true
+            try {
+                val stored = m.sources.stored.first()
+                val used = m.pump?.chosen?.first()
+                val brings = system?.source
+                val leaves = stored != null && stored.person == Person.Yours && used?.source == stored.kind && system != used
+                if (brings != null || leaves) {
+                    pendingPump.value = system?.id ?: PumpSystem.NONE
+                } else {
+                    pendingPump.value = null
+                    m.pump?.choose(system)
+                }
+                if (mode.value == Mode.Walk.name) {
+                    m.setupStore.update(SetupMachine::completePump)
+                    shown.value = SetupStep.Source.name
+                } else {
+                    alone.value = SetupStep.Source.name.takeIf { brings != null || leaves }
+                }
+                busy.value = false
+                if (brings != null) reviewChosen(SourceSpec(Person.Yours, brings))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                android.util.Log.w("Sukrara.setup", "pump failed: ${e.javaClass.simpleName}")
+            } finally {
+                busy.value = false
+            }
         }
+    }
 
     /** A tick on *Where should your alarms ring?* (SPEC §2 "Alert sources"): saved at once, as in Settings. */
     fun setRing(
         r: app.mauri.sukrara.alerts.AlertRinger,
         on: Boolean,
     ) = act { m.saveRing(r, on) }
-
-    /** *Continue* under *Where should your alarms ring?*: the pump step done (an untouched choice = not chosen). */
-    fun completePump() = record(SetupMachine::completePump)
 
     /** *Continue* on the infusion sets' step. */
     fun completeSets() = record(SetupMachine::completeSets)
@@ -1385,7 +1491,15 @@ class SetupViewModel(
         val join: JoinUi,
         val invite: String?,
         val change: Pair<SourceChange?, String?>,
-        val root: Triple<RootUi, String?, Boolean>,
+        val beside: Beside,
+    )
+
+    /** What every step may show: root, the follow not told yet, damaged settings, the clinic the glucose goes on to. */
+    private data class Beside(
+        val root: RootUi,
+        val untold: String?,
+        val lost: Boolean,
+        val clinic: FlowClinic,
     )
 
     /** Where setup is: the mode, the step shown alone, the walk's Back target, the source waiting to connect. */
@@ -1394,6 +1508,7 @@ class SetupViewModel(
         val alone: String?,
         val shown: String?,
         val connecting: String?,
+        val pump: String?,
     )
 
     private data class Locals(
@@ -1417,6 +1532,7 @@ class SetupViewModel(
         private const val CONNECTING = "setup.connecting"
         private const val LEAVING = "setup.leaving"
         private const val MINIMED_PICK = "setup.miniMedPick"
+        private const val PUMP = "setup.pump"
 
         private fun idOf(spec: SourceSpec) = "${spec.person.id}/${spec.kind.id}"
 
@@ -1427,6 +1543,7 @@ class SetupViewModel(
             module: SetupModule,
             startAt: SetupStep? = null,
             review: SourceSpec? = null,
-        ) = viewModelFactory { initializer { SetupViewModel(module, startAt, createSavedStateHandle(), review) } }
+            pump: String? = null,
+        ) = viewModelFactory { initializer { SetupViewModel(module, startAt, createSavedStateHandle(), review, pump) } }
     }
 }

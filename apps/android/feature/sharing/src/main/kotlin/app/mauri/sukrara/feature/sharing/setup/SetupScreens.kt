@@ -48,7 +48,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -70,6 +69,7 @@ import app.mauri.sukrara.core.model.RootAccess
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.UnlockedSound
+import app.mauri.sukrara.core.model.pump.PumpSystem
 import app.mauri.sukrara.designsystem.alerts.AlertSourcesChoice
 import app.mauri.sukrara.designsystem.alerts.PumpApps
 import app.mauri.sukrara.designsystem.alerts.rememberPumpApp
@@ -138,6 +138,11 @@ fun SetupScreen(
     careLink: @Composable (CareLinkPlace) -> Unit = {},
     /** The infusion sets to pick from (Settings' own list, joined by the app). */
     setChoices: @Composable () -> Unit = {},
+    /**
+     * A pump with a page of its own (what to allow or sign in to) was picked: true = opened. [visit]: from Settings, where
+     * that page stores it; in the walk it opens over the source step, which is next.
+     */
+    onOpenPump: (pump: PumpSystem?, visit: Boolean) -> Boolean = { _, _ -> false },
 ) {
     LifecycleResumeEffect(viewModel) {
         viewModel.onResume()
@@ -151,6 +156,7 @@ fun SetupScreen(
     val garminApps by viewModel.garminApps.collectAsStateWithLifecycle()
     val garminUpdate by viewModel.garminUpdate.collectAsStateWithLifecycle()
     val direct by viewModel.direct.collectAsStateWithLifecycle()
+    val sensor by viewModel.sensor.collectAsStateWithLifecycle()
     val u =
         ui?.copy(
             nearby = search,
@@ -160,6 +166,7 @@ fun SetupScreen(
             garminApps = garminApps,
             garminUpdate = garminUpdate,
             direct = direct,
+            sensor = sensor,
         )
             ?: return
     val haptics = rememberHaptics()
@@ -183,7 +190,18 @@ fun SetupScreen(
     }
     PageBackHandler { viewModel.back(onDone) }
     val actions =
-        viewModel.actions(onOpenSensorSetup, thresholdRows, onExportHistory, onDone, onOpenHistoryImport, onUpdateGarmin, onUpdateSukrara)
+        viewModel.actions(
+            onOpenSensorSetup,
+            thresholdRows,
+            onExportHistory,
+            onDone,
+            onOpenHistoryImport,
+            onUpdateGarmin,
+            onUpdateSukrara,
+        ) { p ->
+            val alone = ui?.visit == true
+            onOpenPump(p, alone).also { if (it && !alone) viewModel.choosePump(p) }
+        }
     SetupContent(u, actions.copy(sendTestAlert = sendTestAlert, careLink = careLink, setChoices = setChoices), modifier)
 }
 
@@ -290,11 +308,10 @@ data class SetupActions(
     val skip: (SetupStep) -> Unit = {},
     /** *Set up the rest* on Ready. */
     val setUpRest: () -> Unit = {},
-    /** *Yes* / *No* on *Do you use an insulin pump?*. */
-    val answerPump: (Boolean) -> Unit = {},
-    /** A tick on *Where should your alarms ring?* (saved at once), and *Continue* under it (the step done). */
+    /** A tap in the pump list (null = *No pump*). */
+    val pickPump: (PumpSystem?) -> Unit = {},
+    /** A tick on *Where should your alarms ring?* on the alert step (saved at once). */
     val setRing: (app.mauri.sukrara.alerts.AlertRinger, Boolean) -> Unit = { _, _ -> },
-    val completePump: () -> Unit = {},
     /** *Read my pens* / *I don't use a smart pen* on the pens step. */
     val readPens: () -> Unit = {},
     val completePens: () -> Unit = {},
@@ -329,6 +346,7 @@ private fun SetupViewModel.actions(
     onOpenHistoryImport: () -> Unit,
     onUpdateGarmin: (String, Boolean) -> Unit,
     onUpdateSukrara: () -> Unit,
+    onOpenPump: (PumpSystem?) -> Boolean,
 ): SetupActions {
     val context = LocalContext.current
     return remember(this) {
@@ -396,9 +414,9 @@ private fun SetupViewModel.actions(
             readPens = ::readPens,
             completePens = ::completePens,
             completeSets = ::completeSets,
-            answerPump = ::answerPump,
+            // in the walk a pump's own page opens over the next step: it is chosen either way
+            pickPump = { p -> if (!onOpenPump(p)) choosePump(p) },
             setRing = ::setRing,
-            completePump = ::completePump,
             openHistoryImport = { openHistoryImport(onOpenHistoryImport) },
             checkRoot = ::checkRoot,
             completeRoot = ::completeRoot,
@@ -424,6 +442,16 @@ fun SetupContent(
 ) {
     val step = u.step ?: return
     val reduced = LocalReducedMotion.current
+    // opened from Settings › Source, the two lists are its pages
+    if (u.visit && (step == SetupStep.Pump || step == SetupStep.Source)) {
+        AnimatedContent(
+            step,
+            modifier,
+            transitionSpec = { Motion.fadeThrough(reduced) },
+            label = "source-list",
+        ) { if (it == SetupStep.Pump) ChoosePumpPage(u, actions) else ChooseSourcePage(u, actions) }
+        return
+    }
     Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.groupsBackground) {
         Column(Modifier.fillMaxSize().safeDrawingPadding()) {
             Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1056,41 +1084,6 @@ private fun ColumnScope.PensStep(
 }
 
 /**
- * *Do you use an insulin pump?* (docs/50 "Settings"; her own glucose, in a build with the pump's settings): what Sukrara
- * shows for a pump, *Yes, I use one* (the pump defaults; Settings › Insulin pump shows) or *No* (nothing changes, the
- * step done). After a yes the same step asks *Where should your alarms ring?* (contracts/alerts/SPEC.md §2 "Alert
- * sources": the pump, its app, Sukrara, each tick saved; *Continue* is done, nothing ticked = not chosen). Settings ›
- * Insulin pump's switch and Settings › Alerts › Alert sources change them later.
- */
-@Composable
-private fun ColumnScope.PumpStep(
-    u: SetupUi,
-    actions: SetupActions,
-) {
-    StepCircle(DsR.drawable.ds_ic_dia_pump)
-    if (u.facts.pump == true) {
-        val context = LocalContext.current
-        StepHeader(stringResource(DsR.string.ds_rings_where), stringResource(DsR.string.ds_rings_intro))
-        AlertSourcesChoice(
-            u.rings,
-            actions.setRing,
-            rememberPumpApp(),
-            onOpenApp = { context.openPage(PumpApps.notificationSettings(it.pkg)) },
-            title = null,
-        )
-        StepButtons(stringResource(R.string.sh_setup_continue), actions.completePump, greyed = greyedWhile(u.busy))
-        return
-    }
-    StepHeader(stringResource(R.string.sh_setup_pump_title), stringResource(R.string.sh_setup_pump_body))
-    StepButtons(
-        stringResource(R.string.sh_setup_pump_yes),
-        { actions.answerPump(true) },
-        greyed = greyedWhile(u.busy),
-        secondary = listOf(stringResource(R.string.sh_setup_pump_no) to { actions.answerPump(false) }),
-    )
-}
-
-/**
  * *Which infusion sets do you use?* (#315; her own glucose, with a pump): Settings' own list, each tap on her list at once.
  * *Continue* needs one, *Later* is always there.
  */
@@ -1102,13 +1095,7 @@ private fun ColumnScope.SetsStep(
     StepCircle(DsR.drawable.ds_ic_dia_set)
     StepHeader(stringResource(R.string.sh_setup_sets_title), stringResource(R.string.sh_setup_sets_body))
     // the list has the settings pages' own side margin: its rows keep their width
-    Box(
-        Modifier.layout { measurable, constraints ->
-            val beyond = (STEP_MARGIN - LIST_MARGIN).roundToPx()
-            val p = measurable.measure(constraints.copy(minWidth = 0, maxWidth = constraints.maxWidth + 2 * beyond))
-            layout(constraints.maxWidth, p.height) { p.place(-beyond, 0) }
-        },
-    ) { actions.setChoices() }
+    WideList { actions.setChoices() }
     StepButtons(
         stringResource(R.string.sh_setup_continue),
         actions.completeSets,
@@ -1117,9 +1104,9 @@ private fun ColumnScope.SetsStep(
     )
 }
 
-/** A step's side margin, and how much of it the sets' list leaves. */
-private val STEP_MARGIN = 24.dp
-private val LIST_MARGIN = 8.dp
+/** A step's side margin, and how much of it a list leaves ([WideList]). */
+internal val STEP_MARGIN = 24.dp
+internal val LIST_MARGIN = 8.dp
 
 /**
  * *Root* (docs/36 §11): is this phone rooted? Signs of root (LSPosed, a root manager) answer the question and ask for

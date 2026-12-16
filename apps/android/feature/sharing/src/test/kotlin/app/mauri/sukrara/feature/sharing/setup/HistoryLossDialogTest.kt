@@ -3,6 +3,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.feature.sharing.setup
 
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -131,7 +133,7 @@ class HistoryLossDialogTest {
     @Test fun aTapOnASourceAsksForTheConfirmation() {
         show(null)
         // #267: no *Continue*, the row itself acts
-        compose.onNodeWithText("Juggluco on this phone").performScrollTo().performClick()
+        compose.onNode(hasText("Juggluco") and hasClickAction()).performScrollTo().performClick()
         assertEquals(listOf("review:theirs:phoneApp"), calls)
     }
 }

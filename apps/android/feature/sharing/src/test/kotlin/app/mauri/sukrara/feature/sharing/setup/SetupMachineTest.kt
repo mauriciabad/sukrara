@@ -217,27 +217,26 @@ class SetupMachineTest {
     }
 
     @Test
-    fun `the pump question - her own glucose in a build with the pump's settings, before the alerts, yes or no final`() {
+    fun `the pump question - her own glucose in a build with the pump's settings, before the source, any answer final`() {
         // a build without it: no step
         assertTrue(SetupStep.Pump !in m.steps(facts))
         val asked = facts.copy(pump = false)
-        assertEquals(listOf(Sensor, SetupStep.Pump, Alerts), m.steps(asked).let { it.subList(it.indexOf(Sensor), it.indexOf(Alerts) + 1) })
+        assertEquals(listOf(Welcome, SetupStep.Person, SetupStep.Pump, SetupStep.Source), m.steps(asked).take(4))
         assertTrue(SetupStep.Pump.essential && SetupStep.Pump.skippable)
         // never for someone else's glucose or another Sukrara's (the wearer's pump settings come with theirs)
         assertTrue(SetupStep.Pump !in m.steps(asked.copy(spec = SourceSpec.TheirSukrara)))
         assertTrue(SetupStep.Pump !in m.steps(asked.copy(spec = SourceSpec(Person.Theirs, SourceKind.PhoneApp))))
-        // reached after the sensor; yes or no completes it, the walk goes on to the alerts
+        // Back from the source returns to it, and from it to whose glucose
+        assertEquals(SetupStep.Pump, m.previous(SetupStep.Source, asked.copy(spec = null, running = null)))
+        assertEquals(SetupStep.Person, m.previous(SetupStep.Pump, asked.copy(spec = null, running = null)))
+        // any answer completes it, the walk goes on
+        assertEquals(Permissions, m.next(m.completePump(wearer()), asked))
+        assertEquals(Permissions, m.next(m.completePump(wearer()), asked.copy(pump = true)))
+        // no Finish-setup banner for it (only what alerts need asks again)
         val r = m.skip(m.completePermissions(wearer()), Sensor)
-        assertEquals(SetupStep.Pump, m.next(r, asked))
-        assertEquals(Alerts, m.next(m.completePump(r), asked))
-        assertEquals(Alerts, m.next(m.completePump(r), asked.copy(pump = true)))
-        // skipped: no Finish-setup banner for it (only what alerts need asks again)
-        val skipped = m.skip(r, SetupStep.Pump)
-        assertEquals(Alerts, m.next(skipped, asked))
-        assertTrue(m.finishItems(m.skip(skipped, Alerts), asked).none { it.step == SetupStep.Pump })
-        // an install that finished setup before the question existed isn't sent back for it
-        val before = m.skip(m.skip(r, Alerts), Ready)
-        assertTrue(m.next(before, asked) != SetupStep.Pump)
+        assertTrue(m.finishItems(m.skip(r, Alerts), asked).none { it.step == SetupStep.Pump })
+        // an install that went past it before the question existed, or moved, isn't sent back for it
+        assertTrue(m.next(r, asked) != SetupStep.Pump)
     }
 
     @Test

@@ -176,7 +176,7 @@ object DebugFakes {
      * reader by name like Omnipod 5's. `status` (the default) is ongoing, id 5001: the mode word in the status format
      * with `iob` ("-" shows dashes), `activity` puts the Activity line in its text. `alarm` is an alerting post, id 5100
      * + the alarm's place; `title` / `text` replace the words. `cancel` takes post `id` down (an alarm cleared). Turn
-     * the reader on in Settings › Insulin pump › Omnipod 5 first. Logs the pump hub after it (tag SukraraDebug).
+     * the reader on in Settings › Source › Choose pump › Omnipod 5 first. Logs the pump hub after it (tag SukraraDebug).
      */
     private fun omnipod(
         context: Context,
@@ -186,7 +186,10 @@ object DebugFakes {
             val on = intent.getBooleanExtra("reader", true)
             val graph = context.graph
             graph.scope.launch {
-                graph.data.settings.set(app.mauri.sukrara.integrations.omnipod.Omnipod5Settings.On, on)
+                graph.pump.choose(
+                    app.mauri.sukrara.core.model.pump.PumpSystem.Omnipod5
+                        .takeIf { on },
+                )
                 Log.i("SukraraDebug", "OMNIPOD: reader ${if (on) "on" else "off"}")
             }
             return

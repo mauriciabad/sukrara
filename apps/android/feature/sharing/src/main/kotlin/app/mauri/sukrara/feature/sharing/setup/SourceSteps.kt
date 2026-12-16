@@ -3,9 +3,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.feature.sharing.setup
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -16,23 +20,39 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.mauri.sukrara.core.model.Person
-import app.mauri.sukrara.core.model.SourceGroup
+import app.mauri.sukrara.core.model.SensorLook
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
+import app.mauri.sukrara.core.model.flow.FlowClinic
+import app.mauri.sukrara.core.model.flow.FlowList
+import app.mauri.sukrara.core.model.flow.FlowMap
+import app.mauri.sukrara.core.model.flow.FlowPump
+import app.mauri.sukrara.core.model.flow.FlowSource
+import app.mauri.sukrara.core.model.flow.FlowState
+import app.mauri.sukrara.core.model.flow.FlowWhose
+import app.mauri.sukrara.core.model.pump.PumpSystem
 import app.mauri.sukrara.designsystem.banner.NoticeCard
 import app.mauri.sukrara.designsystem.icons.Service
+import app.mauri.sukrara.designsystem.icons.ServiceIcon
+import app.mauri.sukrara.designsystem.looks.drawable
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
-import app.mauri.sukrara.designsystem.rows.ChoiceRow
+import app.mauri.sukrara.designsystem.rows.LookImage
+import app.mauri.sukrara.designsystem.rows.PickRow
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
+import app.mauri.sukrara.designsystem.rows.SettingsIntro
+import app.mauri.sukrara.designsystem.rows.SettingsScaffoldPage
 import app.mauri.sukrara.designsystem.source.PICK_BEAT_MS
 import app.mauri.sukrara.designsystem.source.PersonChoiceCard
-import app.mauri.sukrara.designsystem.source.SourceIcon
+import app.mauri.sukrara.designsystem.source.SamePersonDialog
+import app.mauri.sukrara.designsystem.source.flow.FlowRow
 import app.mauri.sukrara.designsystem.source.labelRes
-import app.mauri.sukrara.designsystem.source.sourceMeans
+import app.mauri.sukrara.designsystem.source.nameRes
 import app.mauri.sukrara.designsystem.source.titleRes
 import app.mauri.sukrara.feature.sharing.KeepFollowingDialog
 import app.mauri.sukrara.feature.sharing.LeaveLinkDialog
@@ -100,89 +120,363 @@ internal fun ColumnScope.PersonStep(
 }
 
 /**
- * *Where does your (their) glucose come from?*: the sources for the person picked, grouped by what the person feels
- * (on this phone, offline / from another Sukrara), each with what it brings, the most direct one marked *Recommended*
- * (its line starts with it: a label at the row's end squeezed the title): reading your sensor here, or MiniMed Mobile
- * when it is on the phone. A tap acts (#267, [SetupMachine.pick]: the
- * designsystem's [ChoiceRow], no *Continue*): the source in use says *In use* and goes on to its own step; the first
- * pick, or one replacing a source with nothing to lose, is stored and its step slides in; a change that takes something
- * says what first (*Switch to …?*, *Keep following?*, *Delete the earlier history?*), *Cancel* = the picker as it was.
- * An online source then switches only once it connects ([SetupUi.connecting]).
+ * *Where does your (their) glucose come from?*: [SourceList] under the step's title, with what a tap may ask first
+ * ([SourceQuestions]). Opened from Settings › Source it is the page *Choose source* ([ChooseSourcePage]).
  */
 @Composable
 internal fun ColumnScope.SourceStep(
     u: SetupUi,
     actions: SetupActions,
 ) {
-    val running = u.facts.spec ?: u.facts.running
-    val person = u.person ?: running?.person ?: Person.Yours
-    // the source in use for the person shown (another person's picker has none in use)
-    val inUse =
-        u.facts.spec
-            ?.takeIf { it.person == person }
-            ?.kind
     StepHeader(
-        stringResource(if (person == Person.Yours) R.string.sh_setup_source_title else R.string.sh_setup_source_title_theirs),
-        null,
+        stringResource(if (personOf(u) == Person.Yours) R.string.sh_setup_source_title else R.string.sh_setup_source_title_theirs),
+        leavingText(u),
     )
-    val kinds = SourceKind.forPerson(person)
-    // the most direct: your sensor read here; with MiniMed Mobile on the phone, it (the pump keeps its sensor: reading it
-    // directly would cut SmartGuard off, docs/51)
-    val recommended =
-        when {
-            person != Person.Yours -> null
-            u.miniMed.installed && SourceKind.MiniMed in kinds -> SourceKind.MiniMed
-            else -> SourceKind.Sensor
-        }
-    // your MiniMed has two rows, always: *MiniMed Mobile + CareLink* here, *MiniMed CareLink* (CareLink alone) online
-    val rows = pickerRows(kinds, person)
-    for (group in SourceGroup.entries) {
-        val inGroup = rows.filter { it.group == group }
-        if (inGroup.isEmpty()) continue
-        SettingsGroup(
-            title =
-                stringResource(
-                    when (group) {
-                        SourceGroup.Sukrara -> R.string.sh_setup_source_group_sukrara
-                        SourceGroup.Online -> R.string.sh_setup_source_group_online
-                        SourceGroup.Offline, SourceGroup.Network -> R.string.sh_setup_source_group_offline
-                    },
-                ),
-        ) {
-            for (row in inGroup) {
-                val kind = row.kind
-                val spec = SourceSpec(person, kind)
-                val miniMed = person == Person.Yours && kind == SourceKind.MiniMed
-                ChoiceRow(
-                    title = stringResource(spec.titleRes(row.careLinkOnly)),
-                    onClick = {
-                        if (!u.busy) {
-                            if (miniMed) {
-                                actions.reviewMiniMed(row.careLinkOnly)
-                            } else {
-                                actions.reviewSource(spec)
-                            }
-                        }
-                    },
-                    inUse = inUse == kind && (!miniMed || row.careLinkOnly == u.miniMed.careLinkOnly),
-                    summary =
-                        sourceMeans(spec, grouped = true, careLinkOnly = row.careLinkOnly).let { means ->
-                            if (kind == recommended && !row.careLinkOnly) {
-                                stringResource(R.string.sh_setup_source_recommended, means)
-                            } else {
-                                means
-                            }
-                        },
-                    leading = { SourceIcon(spec, careLinkOnly = row.careLinkOnly) },
+    WideList { SourceList(u, actions) }
+    SourceQuestions(u, actions)
+}
+
+/** Settings › Source › *Choose source*: the same list, as a settings page. */
+@Composable
+internal fun ChooseSourcePage(
+    u: SetupUi,
+    actions: SetupActions,
+) = SettingsScaffoldPage(stringResource(DsR.string.ds_choose_source), actions.back) {
+    val name = u.personName
+    SettingsIntro(
+        leavingText(u)
+            ?: when {
+                personOf(u) == Person.Yours -> stringResource(R.string.sh_source_intro)
+                name != null -> stringResource(R.string.sh_source_intro_theirs, name)
+                else -> stringResource(R.string.sh_source_intro_theirs_unnamed)
+            },
+    )
+    SourceList(u, actions)
+    SourceQuestions(u, actions)
+}
+
+/** The person the picker is for: the one just picked, else the one shown. */
+private fun personOf(u: SetupUi): Person = u.person ?: (u.facts.spec ?: u.facts.running)?.person ?: Person.Yours
+
+/** The pump in use brought the glucose and is being left: why the source is asked; null = it isn't. */
+@Composable
+private fun leavingText(u: SetupUi): String? =
+    u.pending
+        ?.left
+        ?.takeIf { u.pending.system?.source == null }
+        ?.let { stringResource(R.string.sh_source_leaving, stringResource(it.nameRes)) }
+
+/** A list of rows with the settings pages' own side margin, inside a setup step's wider one. */
+@Composable
+internal fun WideList(content: @Composable ColumnScope.() -> Unit) =
+    Box(
+        Modifier.layout { measurable, constraints ->
+            val beyond = (STEP_MARGIN - LIST_MARGIN).roundToPx()
+            val p = measurable.measure(constraints.copy(minWidth = 0, maxWidth = constraints.maxWidth + 2 * beyond))
+            layout(constraints.maxWidth, p.height) { p.place(-beyond, 0) }
+        },
+    ) { Column(content = content) }
+
+/** A section's map, as the first cell of its group (contracts/sources/flow.json `list`). */
+@Composable
+private fun MapCell(
+    section: FlowList,
+    state: FlowState,
+) = FlowRow(FlowMap.list(section, state))
+
+/**
+ * The sources for the person picked, what goes with the pump first, then by how the glucose gets here: each group with its
+ * map, each row with what it brings. A tap acts (#267, [SetupMachine.pick]): the one in use says *In use* and goes on to its
+ * own step; a change that takes something says what first ([SourceQuestions]). What can't work with the pump says so before
+ * it is picked.
+ */
+@Composable
+internal fun SourceList(
+    u: SetupUi,
+    actions: SetupActions,
+) {
+    val person = personOf(u)
+    val state = FlowState(whose = if (person == Person.Yours) FlowWhose.Yours else FlowWhose.Theirs, name = u.personName, clinic = u.clinic)
+    if (person == Person.Yours) YourSources(u, actions, state) else TheirSources(u, actions, state)
+    if (u.direct.asking) DirectReadSheet(u.direct.libreApp, actions.readDirectly, actions.keepLlu, actions.dismissDirect)
+}
+
+/** The kind in use, for the person the picker is for. */
+private fun inUse(u: SetupUi): SourceKind? =
+    u.facts.spec
+        ?.takeIf { it.person == personOf(u) }
+        ?.kind
+
+/** A tap on [spec]: your MiniMed is read the way it is now, or with its app's notification when that is on this phone. */
+private fun pick(
+    u: SetupUi,
+    actions: SetupActions,
+    spec: SourceSpec,
+) {
+    if (u.busy) return
+    if (spec == SourceSpec(Person.Yours, SourceKind.MiniMed)) {
+        actions.reviewMiniMed(if (inUse(u) == SourceKind.MiniMed) u.miniMed.careLinkOnly else !u.miniMed.installed)
+    } else {
+        actions.reviewSource(spec)
+    }
+}
+
+@Composable
+private fun SourceRow(
+    u: SetupUi,
+    actions: SetupActions,
+    kind: SourceKind,
+    service: Service,
+    title: String,
+    summary: String,
+    tag: String? = null,
+) = PickRow(
+    title,
+    { pick(u, actions, SourceSpec(personOf(u), kind)) },
+    summary = summary,
+    tag = tag,
+    inUse = inUse(u) == kind,
+) { ServiceIcon(service) }
+
+/** A sensor Sukrara reads itself, by its drawing; [profiles]: its families. Another than the one paired: the new-sensor flow. */
+@Composable
+private fun SensorRow(
+    u: SetupUi,
+    actions: SetupActions,
+    profiles: Set<String>,
+    look: SensorLook?,
+    title: String,
+    summary: String,
+    tag: String? = null,
+) {
+    val reads = inUse(u) == SourceKind.Sensor
+    val this1 = reads && u.sensor in profiles
+    PickRow(
+        title,
+        { if (reads && u.sensor != null && !this1 && !u.busy) actions.openSensorSetup() else pick(u, actions, SourceSpec.YourSensor) },
+        summary = summary,
+        tag = tag,
+        inUse = this1,
+    ) { look?.let { LookImage(it.drawable, 40.dp) } ?: RowGlyph(DsR.drawable.ds_ic_dia_sensor) }
+}
+
+@Composable
+internal fun RowGlyph(
+    @DrawableRes icon: Int,
+) = Icon(painterResource(icon), contentDescription = null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+
+@Composable
+private fun YourSources(
+    u: SetupUi,
+    actions: SetupActions,
+    state: FlowState,
+) {
+    // the pump just chosen, else the one used; one that brings its own glucose is the source itself
+    val pump = if (u.pending != null) u.pending.system else u.facts.pumpSystem
+    val omnipod = pump == PumpSystem.Omnipod5
+    val untested = stringResource(DsR.string.ds_tag_untested)
+    val recommended = stringResource(DsR.string.ds_tag_recommended)
+    val reads = inUse(u)
+    val dexcom = reads == SourceKind.Sensor && u.sensor in DEXCOM
+    when {
+        omnipod -> {
+            SettingsGroup(title = stringResource(R.string.sh_source_with_pump, stringResource(pump.nameRes))) {
+                SensorRow(
+                    u,
+                    actions,
+                    DEXCOM,
+                    SensorLook.DexcomG7,
+                    stringResource(R.string.sh_source_dexcom_short),
+                    stringResource(R.string.sh_source_dexcom_beside),
+                    untested,
+                )
+                SourceRow(
+                    u,
+                    actions,
+                    SourceKind.LibreLinkUp,
+                    Service.LibreLinkUp,
+                    stringResource(R.string.sh_source_libre_plus),
+                    stringResource(R.string.sh_source_libre_plus_means),
+                    untested,
                 )
             }
         }
-        // reading your sensor directly vs LibreLinkUp: explained under the direct option, before picking
-        if (person == Person.Yours && u.direct.worth && inGroup.any { it.kind == SourceKind.Sensor }) {
-            CompareDirectButton(actions.compareDirect)
+
+        // the 780G brings its glucose: another source only for another sensor
+        reads == SourceKind.MiniMed && u.pending?.left == null -> {
+            SettingsGroup(title = stringResource(R.string.sh_source_with_pump, stringResource(PumpSystem.MiniMed.nameRes))) {
+                PickRow(
+                    stringResource(R.string.sh_source_pump_sensor),
+                    { pick(u, actions, SourceSpec(Person.Yours, SourceKind.MiniMed)) },
+                    summary = stringResource(R.string.sh_source_pump_sensor_means),
+                    inUse = true,
+                ) { RowGlyph(DsR.drawable.ds_ic_dia_sensor) }
+            }
         }
     }
-    if (u.direct.asking) DirectReadSheet(u.direct.libreApp, actions.readDirectly, actions.keepLlu, actions.dismissDirect)
+    val miniMedHere = u.miniMed.installed && pump == null
+    SettingsGroup(title = stringResource(R.string.sh_source_group_sensor)) {
+        MapCell(FlowList.Sensor, state)
+        SensorRow(
+            u,
+            actions,
+            LIBRE3,
+            SensorLook.Libre3,
+            stringResource(R.string.sh_source_libre3),
+            stringResource(if (omnipod) R.string.sh_source_libre3_not_pump else R.string.sh_source_libre3_means),
+            // a 780G keeps its sensor: reading it directly would cut SmartGuard off (docs/51)
+            recommended.takeIf { pump == null && !miniMedHere && reads != SourceKind.Sensor },
+        )
+        if (!omnipod) {
+            SensorRow(
+                u,
+                actions,
+                DEXCOM,
+                SensorLook.DexcomG7,
+                stringResource(R.string.sh_source_dexcom),
+                stringResource(R.string.sh_source_dexcom_means),
+                untested.takeIf { !dexcom || pump != null },
+            )
+        }
+        SensorRow(
+            u,
+            actions,
+            OTHERS,
+            null,
+            stringResource(R.string.sh_source_other_sensor),
+            stringResource(R.string.sh_source_other_sensor_means),
+            untested,
+        )
+    }
+    // reading your sensor directly vs LibreLinkUp: explained under the direct option, before picking
+    if (u.direct.worth) CompareDirectButton(actions.compareDirect)
+    SettingsGroup(title = stringResource(R.string.sh_source_group_app)) {
+        MapCell(FlowList.App, state)
+        SourceRow(
+            u,
+            actions,
+            SourceKind.PhoneApp,
+            Service.Juggluco,
+            stringResource(R.string.sh_source_juggluco),
+            stringResource(R.string.sh_source_juggluco_means),
+        )
+    }
+    SettingsGroup(title = stringResource(R.string.sh_source_group_online)) {
+        MapCell(FlowList.Online, state)
+        if (!omnipod) {
+            SourceRow(
+                u,
+                actions,
+                SourceKind.LibreLinkUp,
+                Service.LibreLinkUp,
+                stringResource(DsR.string.ds_source_librelinkup),
+                stringResource(R.string.sh_source_llu_means),
+            )
+        }
+        SourceRow(
+            u,
+            actions,
+            SourceKind.Nightscout,
+            Service.Nightscout,
+            stringResource(DsR.string.ds_source_nightscout),
+            stringResource(R.string.sh_source_ns_means),
+        )
+    }
+    if (pump == null && reads != SourceKind.MiniMed) {
+        SettingsGroup(title = stringResource(DsR.string.ds_pump_yours)) {
+            FlowRow(FlowMap.of(state.copy(source = FlowSource.MiniMed, pump = FlowPump.MiniMed, clinic = FlowClinic())))
+            SourceRow(
+                u,
+                actions,
+                SourceKind.MiniMed,
+                Service.MiniMed,
+                stringResource(DsR.string.ds_pump_minimed),
+                stringResource(R.string.sh_source_minimed_means),
+                recommended.takeIf { miniMedHere },
+            )
+        }
+    }
+    SettingsGroup(title = stringResource(R.string.sh_source_group_sukrara)) {
+        MapCell(FlowList.Other, state)
+        SourceRow(
+            u,
+            actions,
+            SourceKind.Sukrara,
+            Service.Sukrara,
+            stringResource(DsR.string.ds_source_sukrara_yours),
+            stringResource(R.string.sh_source_sukrara_means),
+        )
+    }
+}
+
+/** Someone else's: each row says whether their pump comes too. Their Juggluco has no map: how their glucose reaches it isn't known. */
+@Composable
+private fun TheirSources(
+    u: SetupUi,
+    actions: SetupActions,
+    state: FlowState,
+) {
+    SettingsGroup(title = stringResource(R.string.sh_source_group_sukrara)) {
+        MapCell(FlowList.Other, state)
+        SourceRow(
+            u,
+            actions,
+            SourceKind.Sukrara,
+            Service.Sukrara,
+            stringResource(DsR.string.ds_source_sukrara_theirs),
+            stringResource(R.string.sh_source_theirs_sukrara),
+        )
+    }
+    SettingsGroup(title = stringResource(R.string.sh_source_group_online)) {
+        MapCell(FlowList.Online, state)
+        SourceRow(
+            u,
+            actions,
+            SourceKind.MiniMed,
+            Service.CareLink,
+            stringResource(DsR.string.ds_source_carelink),
+            stringResource(R.string.sh_source_theirs_carelink),
+        )
+        SourceRow(
+            u,
+            actions,
+            SourceKind.Nightscout,
+            Service.Nightscout,
+            stringResource(DsR.string.ds_source_nightscout),
+            stringResource(R.string.sh_source_theirs_ns),
+        )
+        SourceRow(
+            u,
+            actions,
+            SourceKind.LibreLinkUp,
+            Service.LibreLinkUp,
+            stringResource(DsR.string.ds_source_librelinkup),
+            stringResource(R.string.sh_source_theirs_llu),
+        )
+    }
+    SettingsGroup(title = stringResource(R.string.sh_source_group_app)) {
+        SourceRow(
+            u,
+            actions,
+            SourceKind.PhoneApp,
+            Service.Juggluco,
+            stringResource(R.string.sh_source_juggluco),
+            stringResource(R.string.sh_source_theirs_juggluco),
+        )
+    }
+}
+
+/** The sensor families (`SensorProfile` ids) behind each row. */
+private val LIBRE3 = setOf("libre3")
+private val DEXCOM = setOf("dexcom-g7", "dexcom-g7-15", "dexcom-g6")
+private val OTHERS = setOf("accu-chek-smartguide", "aidex-x")
+
+/** What a tap in [SourceList] asks before it changes anything: the link left, the same person, the history that goes, the switch. */
+@Composable
+internal fun SourceQuestions(
+    u: SetupUi,
+    actions: SetupActions,
+) {
     val change = u.sourceChange ?: return
     // one person, one link: another source picked on a phone that follows a Sukrara asks first
     change.link?.let { link ->
@@ -273,31 +567,6 @@ internal fun ColumnScope.JugglucoStep(
         )
     }
 }
-
-/** A row of the source picker: [kind], read through CareLink alone ([careLinkOnly]: your MiniMed's online row), in [group]. */
-internal data class PickerRow(
-    val kind: SourceKind,
-    val careLinkOnly: Boolean,
-    val group: SourceGroup,
-)
-
-/**
- * The picker's rows for [person]: one per source in its own group, except your MiniMed, listed twice whatever is
- * installed (the page also says what Sukrara reads): *MiniMed Mobile + CareLink* on this phone and *MiniMed CareLink*,
- * CareLink alone, online.
- */
-internal fun pickerRows(
-    kinds: List<SourceKind>,
-    person: Person,
-): List<PickerRow> =
-    kinds.flatMap { kind ->
-        val own = PickerRow(kind, careLinkOnly = false, group = kind.group(person))
-        if (person == Person.Yours && kind == SourceKind.MiniMed) {
-            listOf(own, PickerRow(kind, careLinkOnly = true, group = SourceGroup.Online))
-        } else {
-            listOf(own)
-        }
-    }
 
 /** Juggluco's package (its launcher opens it so the person can turn its web server on). */
 private const val JUGGLUCO_PACKAGE = "tk.glucodata"

@@ -64,6 +64,22 @@ enum class Service(
     MiniMed(listOf("com.medtronic.diabetes.minimedmobile.eu", "com.medtronic.diabetes.minimedmobile.us"), R.drawable.ds_ic_app_minimed),
     CareLink(listOf("com.medtronic.diabetes.carepartner", "com.medtronic.diabetes.carepartner.us"), R.drawable.ds_ic_app_carelink),
 
+    // an Omnipod 5 pod's phone app, whose notifications Sukrara reads
+    Omnipod5(listOf("com.insulet.myblue.pdm"), R.drawable.ds_ic_app_omnipod5),
+
+    // a Medtrum Nano: EasyPatch, the app that runs it, and EasyView, the account Sukrara signs in to (EasyFollow's icon)
+    EasyPatch(emptyList(), R.drawable.ds_ic_app_medtrum),
+    EasyView(emptyList(), R.drawable.ds_ic_app_easyfollow),
+
+    // AAPS's own legacy launcher icon (AGPL-3.0), unchanged
+    Aaps(listOf("info.nightscout.androidaps", "info.nightscout.aapspumpcontrol"), R.drawable.ds_ic_app_aaps),
+
+    // the app that has to stay beside a Dexcom G7 Sukrara reads
+    Dexcom(listOf("com.dexcom.g7"), R.drawable.ds_ic_app_dexcom_g7),
+
+    // the Libre app that sends to LibreLinkUp: many packages, so the caller names the installed one ([PackageIcon])
+    LibreApp(emptyList(), R.drawable.ds_ic_app_libre3),
+
     // another Sukrara (the wearer's phone a follower reads): this app's own launcher icon
     Sukrara(emptyList(), null),
 }

@@ -147,12 +147,21 @@ class MiniMedStepTest {
         assertEquals(listOf(true), picked)
     }
 
+    /** One row for the pump; how it is read (its notification or CareLink alone) follows what is on this phone. */
     @Test
-    fun `the picker lists both of your MiniMed's rows, whatever is installed`() {
-        val rows = pickerRows(SourceKind.forPerson(Person.Yours), Person.Yours).filter { it.kind == SourceKind.MiniMed }
-        assertEquals(listOf(false to SourceGroup.Offline, true to SourceGroup.Online), rows.map { it.careLinkOnly to it.group })
-        val theirs = pickerRows(SourceKind.forPerson(Person.Theirs), Person.Theirs).filter { it.kind == SourceKind.MiniMed }
-        assertEquals(listOf(false to SourceGroup.Online), theirs.map { it.careLinkOnly to it.group })
+    fun `the picker has one MiniMed 780G, read with its app's notification when that is here`() {
+        val picked = mutableListOf<Boolean>()
+        var here by mutableStateOf(true)
+        compose.setContent {
+            SetupContent(
+                ui(SetupStep.Source, installed = here).let { it.copy(facts = it.facts.copy(spec = null, running = null)) },
+                SetupActions(reviewMiniMed = { picked += it }),
+            )
+        }
+        compose.onNodeWithText("MiniMed 780G").performScrollTo().performClick()
+        here = false
+        compose.onNodeWithText("MiniMed 780G").performScrollTo().performClick()
+        assertEquals(listOf(false, true), picked)
     }
 
     @Test

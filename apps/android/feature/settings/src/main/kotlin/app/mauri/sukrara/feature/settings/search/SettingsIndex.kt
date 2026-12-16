@@ -26,7 +26,7 @@ import app.mauri.sukrara.graph.GraphPart
 import app.mauri.sukrara.core.designsystem.R as DsR
 
 /** Settings pages that belong to other features: the overview opens them ([SettingsSearchBar]'s `onOpenOther`). */
-enum class OtherPage { Source, Sensor, Sharing, Apps, Profile, Backup, Export, Import }
+enum class OtherPage { Source, SourceService, Sensor, Sharing, Apps, Profile, Backup, Export, Import }
 
 /** Where a search result leads: a settings page, or another feature's page. */
 sealed interface SearchTarget {
@@ -135,7 +135,7 @@ enum class Section(
             when (target) {
                 is SearchTarget.Other -> {
                     when (target.page) {
-                        OtherPage.Source -> Source
+                        OtherPage.Source, OtherPage.SourceService -> Source
                         OtherPage.Sensor -> Sensor
                         OtherPage.Sharing -> Sharing
                         OtherPage.Apps -> Apps
@@ -549,27 +549,54 @@ object SettingsIndex {
             // Settings › Source's own rows (the app's page: it holds another Sukrara's follow too)
             val source = SearchTarget.Other(OtherPage.Source)
             add(SearchEntry(R.string.st_source_whose, source, listOf(R.string.st_source_title)))
-            add(SearchEntry(R.string.st_source_from, source, listOf(R.string.st_source_title)))
+            add(
+                SearchEntry(
+                    DsR.string.ds_choose_pump,
+                    source,
+                    listOf(R.string.st_source_title),
+                    keywords = R.string.st_source_pump_keywords,
+                ),
+            )
+            add(
+                SearchEntry(
+                    DsR.string.ds_choose_source,
+                    source,
+                    listOf(R.string.st_source_title),
+                    keywords = R.string.st_source_source_keywords,
+                ),
+            )
+            // on the pump's own page (an EasyView account's, this phone's Omnipod 5 or AAPS), which Source's row opens
+            add(
+                SearchEntry(
+                    DsR.string.ds_whose_pump,
+                    source,
+                    listOf(R.string.st_source_title),
+                    highlight = null,
+                    keywords = R.string.st_source_whose_keywords,
+                ),
+            )
+            // the service in use has a page of its own, which its row opens: these rows are there
+            val service = SearchTarget.Other(OtherPage.SourceService)
             add(
                 SearchEntry(
                     R.string.st_sensor_juggluco_secret,
-                    source,
+                    service,
                     listOf(R.string.st_source_title),
                     group = R.string.st_sensor_juggluco,
                 ),
             )
             // a Nightscout site's rows (`:integrations`' NightscoutSourceRows): the site (its token with it), both ways
-            add(SearchEntry(R.string.st_source_ns_site, source, listOf(R.string.st_source_title), group = R.string.st_source_ns))
-            add(SearchEntry(R.string.st_source_ns_treatments, source, listOf(R.string.st_source_title), group = R.string.st_source_ns))
+            add(SearchEntry(R.string.st_source_ns_site, service, listOf(R.string.st_source_title), group = R.string.st_source_ns))
+            add(SearchEntry(R.string.st_source_ns_treatments, service, listOf(R.string.st_source_title), group = R.string.st_source_ns))
             // LibreLinkUp's rows (`:integrations`' LibreLinkUpSourceRows): the account (its password with it), whose glucose
-            add(SearchEntry(R.string.st_source_llu_account, source, listOf(R.string.st_source_title), group = R.string.st_source_llu))
-            add(SearchEntry(R.string.st_source_llu_whose, source, listOf(R.string.st_source_title), group = R.string.st_source_llu))
+            add(SearchEntry(R.string.st_source_llu_account, service, listOf(R.string.st_source_title), group = R.string.st_source_llu))
+            add(SearchEntry(R.string.st_source_llu_whose, service, listOf(R.string.st_source_title), group = R.string.st_source_llu))
             // MiniMed's CareLink (`:integrations`' CareLinkPage): the account (its tokens with it), the region, whose glucose,
             // the pump's boluses and meals
             add(
                 SearchEntry(
                     R.string.st_source_carelink_account,
-                    source,
+                    service,
                     listOf(R.string.st_source_title),
                     group = R.string.st_source_carelink,
                 ),
@@ -577,7 +604,7 @@ object SettingsIndex {
             add(
                 SearchEntry(
                     R.string.st_source_carelink_region,
-                    source,
+                    service,
                     listOf(R.string.st_source_title),
                     group = R.string.st_source_carelink,
                 ),
@@ -585,7 +612,7 @@ object SettingsIndex {
             add(
                 SearchEntry(
                     R.string.st_source_carelink_whose,
-                    source,
+                    service,
                     listOf(R.string.st_source_title),
                     group = R.string.st_source_carelink,
                 ),
@@ -593,7 +620,7 @@ object SettingsIndex {
             add(
                 SearchEntry(
                     R.string.st_source_carelink_treatments,
-                    source,
+                    service,
                     listOf(R.string.st_source_title),
                     group = R.string.st_source_carelink,
                 ),
@@ -602,7 +629,7 @@ object SettingsIndex {
             add(
                 SearchEntry(
                     R.string.st_source_minimed_read,
-                    source,
+                    service,
                     listOf(R.string.st_source_title),
                     group = R.string.st_source_minimed,
                 ),
@@ -1118,10 +1145,32 @@ object SettingsIndex {
             pageRow(SettingsRoute.CustomSet, null, R.string.st_set_custom_summary, pumpOnly = true, seen = Seen.Wearer)
             rows(SettingsRoute.CustomSet, null, R.string.st_set_lasts to null, pumpOnly = true, seen = Seen.Wearer)
 
-            // Settings › Insulin pump (docs/50 "Settings"): only in a build that has it; found also while she says no (the
-            // way back to *I use an insulin pump*)
+            // Settings › Insulin pump (docs/50 "Settings"): only in a build that has it; its first row opens Source,
+            // where the pump is chosen
             val pump = SettingsRoute.Pump
-            rows(pump, null, R.string.st_pump_user to null, R.string.st_pump_medtrum to null, pumpOnly = true)
+            add(
+                SearchEntry(
+                    R.string.st_source_title,
+                    SearchTarget.Page(pump),
+                    trail(pump),
+                    SearchTarget.Other(OtherPage.Source),
+                    R.string.st_source_summary,
+                    highlight = null,
+                    pumpOnly = true,
+                ),
+            )
+            // without a pump the first row is Source's own *Choose pump*: the result is that row
+            add(
+                SearchEntry(
+                    DsR.string.ds_choose_pump,
+                    SearchTarget.Page(pump),
+                    trail(pump),
+                    SearchTarget.Other(OtherPage.Source),
+                    R.string.st_pump_page_needs,
+                    highlight = null,
+                    pumpOnly = true,
+                ),
+            )
             pageRow(SettingsRoute.InsulinShape, null, pumpOnly = true)
             val shape = SettingsRoute.InsulinShape
             // the shape's tiles: found as their group (the tiles are one choice, no row of their own)

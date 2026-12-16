@@ -125,8 +125,8 @@ internal fun partNeeds(
 ): Greyed? =
     when (part) {
         GraphPart.SENSOR -> null
-        GraphPart.SET -> if (pump.any) null else pumpNeeds(pump, actions.openPump)
-        else -> pumpNeeds(pump, actions.openPump)
+        GraphPart.SET -> if (pump.any) null else pumpNeeds(pump, actions.openChoosePump)
+        else -> pumpNeeds(pump, actions.openChoosePump)
     }
 
 /** "Off on widgets": the places of [part] that differ from the app; null = none. */
@@ -240,9 +240,9 @@ fun IobGraphContent(
     preview: OwnPreview = OwnPreview(),
 ) {
     val part = GraphPart.IOB
-    val needs = pumpNeeds(pump, actions.openPump)
+    val needs = pumpNeeds(pump, actions.openChoosePump)
     SettingsPage(stringResource(R.string.st_iobgraph), onBack, modifier) {
-        ChoosePumpRow(pump, actions.openPump)
+        ChoosePumpRow(pump, actions)
         SettingsPreview(ExampleCard.Card(pump = true), c, preview, yoursGreyed = needs)
         GreyedBelow(needs) {
             PartSwitch(part, c, actions, readOnly)
@@ -297,7 +297,7 @@ fun TimeLeftContent(
 ) {
     val needs = partNeeds(part, pump, actions)
     SettingsPage(stringResource(PartWords.of(part).title), onBack, modifier) {
-        if (needs != null) ChoosePumpRow(pump, actions.openPump)
+        if (needs != null) ChoosePumpRow(pump, actions)
         SettingsPreview(ExampleCard.Card(pump = part != GraphPart.SENSOR || pump.sendsIob), c, preview, yoursGreyed = needs)
         GreyedBelow(needs) {
             PartSwitch(part, c, actions)

@@ -238,6 +238,8 @@ public enum SettingsSpec {
         SettingInfo(id: "general.readAloudShortcut", type: "bool", number: nil, mirror: false, wire: nil, android: "", mac: "defaults:readAloudShortcut", path: nil, only: "mac", reason: "A system-wide keyboard shortcut is the Mac's way to ask from any app, and it may clash with another app's; Android asks through the Read glucose aloud app shortcut (launcher, TalkBack's actions on the app icon), which needs no setting", mirrorExcept: []),
         SettingInfo(id: "source.person", type: "enum", number: nil, mirror: false, wire: nil, android: "state:person", mac: "", path: nil, only: "android", reason: "The Mac doesn't ask whose glucose (owner, 2026-11-18: \"it is pointless to ask that in mac\"): it never uploads, shares or rings sensor reminders, so the answer only changed words. Its card says glucose, names come from the source, and readings and treatment logs stay apart per person by the source's identity (docs/44 'Decisions for the owner')", mirrorExcept: []),
         SettingInfo(id: "source.kind", type: "enum", number: nil, mirror: false, wire: nil, android: "state:kind", mac: "defaults:sourceKind", path: nil, only: nil, reason: nil, mirrorExcept: []),
+        SettingInfo(id: "source.pump", type: "string", number: nil, mirror: false, wire: nil, android: "graph:sourcePump", mac: "defaults:sourcePump", path: nil, only: nil, reason: nil, mirrorExcept: []),
+        SettingInfo(id: "source.pumpWhose", type: "string", number: nil, mirror: false, wire: nil, android: "state:pumpWhose", mac: "defaults:pumpWhose", path: nil, only: nil, reason: nil, mirrorExcept: []),
         SettingInfo(id: "source.jugglucoAddress", type: "string", number: nil, mirror: false, wire: nil, android: "", mac: "defaults:jugglucoAddress", path: nil, only: "mac", reason: "The Mac reads Juggluco's web server on the home network (source.kind lanJuggluco); Android reads Juggluco on the phone itself (source.kind phoneApp), at a fixed loopback address", mirrorExcept: []),
         SettingInfo(id: "source.jugglucoSecret", type: "secret", number: nil, mirror: false, wire: nil, android: "secure:juggluco", mac: "keychain:jugglucoSecret", path: nil, only: nil, reason: nil, mirrorExcept: []),
         SettingInfo(id: "source.nightscoutUrl", type: "string", number: nil, mirror: false, wire: nil, android: "state:nightscoutUrl", mac: "defaults:nightscoutURL", path: nil, only: nil, reason: nil, mirrorExcept: []),
@@ -304,7 +306,6 @@ public enum SettingsSpec {
         SettingInfo(id: "pens.pen", type: "group", number: nil, mirror: false, wire: nil, android: "pens:pens", mac: "", path: nil, only: "android", reason: "Only the wearer's phone reads insulin pens over NFC; the Mac shows the entries it gets (pen keys pr, pen, pd)", mirrorExcept: []),
         SettingInfo(id: "sensorCalendar.on", type: "bool", number: nil, mirror: false, wire: nil, android: "integrations:sensorCalendar", mac: "", path: nil, only: "android", reason: "The wearer's phone knows the sensor's end; the Mac follower has no sensor to put in a calendar", mirrorExcept: []),
         SettingInfo(id: "sensorCalendar.calendarId", type: "enum", number: nil, mirror: false, wire: nil, android: "integrations:sensorCalendarId", mac: "", path: nil, only: "android", reason: "The wearer's phone knows the sensor's end; the Mac follower has no sensor to put in a calendar", mirrorExcept: []),
-        SettingInfo(id: "pump.user", type: "bool", number: nil, mirror: false, wire: nil, android: "graph:pumpUser", mac: "defaults:pumpUser", path: nil, only: nil, reason: nil, mirrorExcept: []),
         SettingInfo(id: "pump.shape", type: "enum", number: nil, mirror: false, wire: nil, android: "graph:pumpShape", mac: "defaults:pumpShape", path: nil, only: nil, reason: nil, mirrorExcept: []),
         SettingInfo(id: "pump.rateCorrections", type: "bool", number: nil, mirror: true, wire: "graph.pumpCorrections", android: "graph:pumpCorrections", mac: "defaults:pumpCorrections", path: nil, only: nil, reason: nil, mirrorExcept: []),
         SettingInfo(id: "pump.rateWindow", type: "number", number: "rateWindow", mirror: true, wire: "graph.pumpWindow", android: "graph:pumpWindow", mac: "defaults:pumpWindow", path: nil, only: nil, reason: nil, mirrorExcept: []),
@@ -328,7 +329,6 @@ public enum SettingsSpec {
         SettingInfo(id: "pump.tipExtra", type: "number", number: "tipExtra", mirror: true, wire: "graph.tipExtra", android: "graph:tipExtra", mac: "defaults:tipExtra", path: nil, only: nil, reason: nil, mirrorExcept: []),
         SettingInfo(id: "pump.clockPrompt", type: "bool", number: nil, mirror: false, wire: nil, android: "graph:pumpClockPrompt", mac: "", path: nil, only: "android", reason: "The wearer's phone prompts its wearer, as the set's reminders and the reservoir prompt (pump.setReminders); the Mac has no Pump care notifications", mirrorExcept: []),
         SettingInfo(id: "pump.iobBeside", type: "bool", number: nil, mirror: false, wire: nil, android: "statusbar:pumpIobBeside", mac: "defaults:menubarPumpIob", path: nil, only: nil, reason: nil, mirrorExcept: []),
-        SettingInfo(id: "pump.omnipod5", type: "bool", number: nil, mirror: false, wire: nil, android: "integrations:pumpOmnipod5", mac: "", path: nil, only: "android", reason: "Omnipod 5's phone app runs on the person's phone, and only Android lets an app read another app's notifications; the Mac reads no pump app", mirrorExcept: []),
         SettingInfo(id: "pump.easyViewSecret", type: "secret", number: nil, mirror: false, wire: nil, android: "secure:easyViewPump", mac: "keychain:easyViewPumpSecret", path: nil, only: nil, reason: nil, mirrorExcept: []),
         SettingInfo(id: "healthConnect.on", type: "bool", number: nil, mirror: false, wire: nil, android: "integrations:healthConnect", mac: "", path: nil, only: "android", reason: "Health Connect is an Android platform store; macOS has none for a follower", mirrorExcept: []),
     ]
@@ -383,6 +383,8 @@ public enum SettingsSpec {
         public static let guideTipClosed = "guideTipClosed"
         public static let readAloudShortcut = "readAloudShortcut"
         public static let sourceKind = "sourceKind"
+        public static let sourcePump = "sourcePump"
+        public static let pumpWhose = "pumpWhose"
         public static let jugglucoAddress = "jugglucoAddress"
         public static let nightscoutURL = "nightscoutURL"
         public static let nightscoutTreatments = "nightscoutTreatments"
@@ -400,7 +402,6 @@ public enum SettingsSpec {
         public static let menubarPillCorners = "menubarPillCorners"
         public static let menubarColor = "menubarColor"
         public static let menubarTrend = "menubarTrend"
-        public static let pumpUser = "pumpUser"
         public static let pumpShape = "pumpShape"
         public static let pumpCorrections = "pumpCorrections"
         public static let pumpWindow = "pumpWindow"

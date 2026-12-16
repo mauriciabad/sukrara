@@ -36,6 +36,7 @@ import app.mauri.sukrara.core.model.pump.PumpPerson
 import app.mauri.sukrara.core.model.pump.PumpRank
 import app.mauri.sukrara.core.model.pump.PumpSourceInfo
 import app.mauri.sukrara.core.model.pump.PumpState
+import app.mauri.sukrara.core.model.pump.PumpSystem
 import app.mauri.sukrara.core.model.pump.QuickSide
 import app.mauri.sukrara.core.model.storage.TreatmentDelivery
 import app.mauri.sukrara.designsystem.form.Moment
@@ -335,13 +336,13 @@ class QuickSetTest {
         }
 
     /**
-     * She said she uses a pump and no pump data shows (none linked, or an EasyView account's, which shows beside nobody's
-     * glucose): her own word is enough for *Set*, not for the cursor (no boluses come in by themselves).
+     * She chose a pump and no pump data shows (none linked, or an EasyView account's, which shows beside nobody's glucose
+     * until somebody says whose it is): her own word is enough for *Set*, not for the cursor (no boluses come in by themselves).
      */
     @Test fun herOwnWordIsEnoughForTheSet() {
         attached(pump("medtrum", PumpRank.Online, "medtrum_nano"))
         assertNull(app.pump.value.source)
-        runBlocking { GraphSettings.usePump(app.settings, true) }
+        runBlocking { GraphSettings.choosePump(app.settings, PumpSystem.Medtrum) }
         open {
             compose.onNodeWithTag("treatment-rapid").assertIsFocused()
             tap("quick-set")
@@ -531,12 +532,12 @@ class QuickSetTest {
 
     /**
      * Someone who follows a person and wears a pump of her own: a treatment here is the other person's, so her pump, and
-     * her *I use an insulin pump*, change nothing in it.
+     * her having chosen one, change nothing in it.
      */
     @Test fun aFollowersOwnPumpIsNotTheirs() {
         following()
         attached(pump("omnipod5", PumpRank.PhoneApp, "omnipod_5"))
-        runBlocking { GraphSettings.usePump(app.settings, true) }
+        runBlocking { GraphSettings.choosePump(app.settings, PumpSystem.Omnipod5) }
         assertNull(app.treatments.sets.now.value)
         assertFalse(app.treatments.pumpLinked.value)
         val dose = listOf(NewEntry(TreatmentKind.RapidInsulin, 3.0))

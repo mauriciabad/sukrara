@@ -1138,15 +1138,10 @@
     <string name="st_source_title">Source</string>
     <string name="st_source_summary">Whose glucose and where it comes from</string>
     <string name="st_source_whose">Whose glucose</string>
-    <string name="st_source_from">Where it comes from</string>
-    <!-- the newest reading's age as the row's summary ("2 minutes ago", "Just now", "None yet") -->
-    <string name="st_source_last">Last reading</string>
-    <string name="st_source_just_now">Just now</string>
     <string name="st_source_none_yet">None yet</string>
     <string name="st_source_not_chosen">Not chosen yet</string>
     <string name="st_source_ask">Sukrara asks once more whose glucose this is and where it comes from. It keeps reading as now until you answer.</string>
     <string name="st_source_answer">Answer</string>
-    <string name="st_source_sensor_summary">Pair a new sensor, its life, LibreView</string>
     <!-- Settings › Source with Juggluco not answering: the rows under it (Open Juggluco) and Where it comes from are the ways out -->
     <string name="st_source_juggluco_unreachable">Juggluco doesn’t answer, so Sukrara gets no readings.</string>
     <string name="st_source_juggluco_missing">Juggluco isn’t installed on this phone, so Sukrara gets no readings.</string>
@@ -1163,9 +1158,7 @@
     <!-- TalkBack's "double tap to …" -->
     <string name="st_juggluco_history_action">bring it back</string>
     <string name="st_juggluco_history_stop_action">stop</string>
-    <string name="st_source_footer">Changing whose glucose deletes the history on this phone (Sukrara asks first). Changing the source keeps it.</string>
     <string name="st_source_import">Import history</string>
-    <string name="st_source_import_summary">Bring back your history from LibreView, Tidepool, CareLink or a file</string>
     <!-- Settings › Sharing when this phone doesn't read your glucose first-hand -->
     <string name="st_sharing_not_here">Sharing with Sukrara followers is for your own glucose, read on this phone. Change it in Source.</string>
     <string name="st_source_ns">Nightscout</string>
@@ -1254,18 +1247,6 @@
     <string name="st_pump_title">Insulin pump</string>
     <string name="st_overview_pump">Where its data comes from, mode names</string>
     <string name="st_pump_keywords">pump, insulin pump, active insulin, IOB, basal, drop, cookie, AAPS, Medtrum, EasyView</string>
-    <string name="st_pump_medtrum" translatable="false">Medtrum EasyView</string>
-    <string name="st_pump_medtrum_withheld">Not on the card for now: Sukrara can\'t tell whose pump it is</string>
-    <string name="st_pump_omnipod5" translatable="false">Omnipod 5</string>
-    <string name="st_pump_omnipod5_on">Reading its notifications</string>
-    <string name="st_pump_omnipod5_withheld">Not on the card: the glucose shown is someone else\'s</string>
-    <string name="st_pump_omnipod5_off">Read its notifications to show your pump</string>
-    <string name="st_pump_user">I use an insulin pump</string>
-    <string name="st_pump_user_off">On: the card shows your pump\'s active insulin, its state and its parts once its data comes to Sukrara.</string>
-    <string name="st_pump_no_source">No pump linked yet: these settings apply once its data comes to Sukrara.</string>
-    <!-- AAPS on this phone (docs/54 I3): its plugin's name as AAPS 4 shows it, untranslated -->
-    <string name="st_pump_aaps_off">Using AAPS? Turn on its External Companion Apps plugin: your pump shows here beside your own glucose, even without internet.</string>
-    <string name="st_pump_aaps_on">Your pump comes from AAPS on this phone, through its External Companion Apps plugin.</string>
     <string name="st_pump_clock">Pump\'s clock</string>
     <string name="st_pump_clock_summary">Asks you to set it when it\'s 30 min or more off this phone\'s time</string>
     <string name="st_pump_corrections">Automatic corrections</string>
@@ -1343,8 +1324,6 @@
     <string name="st_set_mine_footer">A new change starts with the set you used last. You can pick another one there.</string>
     <!-- why something is greyed -->
     <string name="st_set_needs_pump">Needs an insulin pump</string>
-    <string name="st_choose_pump">Choose pump</string>
-    <string name="st_set_page_needs_pump">This page needs one</string>
     <string name="st_set_needs_set">Needs an infusion set</string>
     <string name="st_set_only_they_add">Only they can add treatments</string>
     <string name="st_set_see_pump">Its data, reservoir and battery</string>
@@ -1542,4 +1521,82 @@
     <string name="st_marks_summary_all">Everything for every kind</string>
     <string name="st_marks_summary_point">%1$s: mark only</string>
     <string name="st_marks_summary_custom">Custom for each kind</string>
+    <!-- Settings › Source (#315): the sensor and the pump as one thing. %1$s = what it brings, %2$s = its age ("2 min ago") -->
+    <string name="st_source_together">Sensor and pump</string>
+    <string name="st_source_brings" translatable="false">%1$s · %2$s</string>
+    <string name="st_source_both">Glucose and pump</string>
+    <string name="st_source_glucose">Glucose</string>
+    <string name="st_source_pump">Pump</string>
+    <string name="st_source_ago">%1$s ago</string>
+    <string name="st_source_pump_far">No glucose or pump for %1$s: bring the phone near the pump</string>
+    <string name="st_source_both_stopped">Nothing new: last glucose %1$s</string>
+    <string name="st_source_glucose_stopped">No new glucose: the last one %1$s</string>
+    <string name="st_source_pump_unread">Sukrara doesn\'t read it, but counts your infusion set\'s days</string>
+    <string name="st_source_pump_past">Pump: only past days, when you import them</string>
+    <string name="st_source_pump_access">Not read: allow notification access</string>
+    <string name="st_source_pump_waiting">Nothing from the pump yet</string>
+    <string name="st_source_pump_stopped">No new pump data: the last %1$s</string>
+    <string name="st_source_held_not_said">Not on the card until you say whose pump it is</string>
+    <string name="st_source_held_else">Not on the card: it\'s someone else\'s</string>
+    <string name="st_source_held_glucose">Not on the card: the glucose shown is someone else\'s</string>
+    <string name="st_source_held_own">Not on the card: Sukrara reads it only with its own sensor\'s glucose</string>
+    <string name="st_source_choose_pump_none">Its active insulin and status, beside your glucose</string>
+    <string name="st_source_choose_pump_theirs">Its active insulin and status, beside the glucose</string>
+    <string name="st_source_choose_pump_together">Another one, or none. Your glucose comes with this one</string>
+    <string name="st_source_choose_pump_other">Another one, or none</string>
+    <string name="st_source_pump_comes">Comes with %1$s\'s glucose</string>
+    <string name="st_source_pump_comes_theirs">Comes with their glucose</string>
+    <string name="st_source_choose_any">A sensor, an app or an online account</string>
+    <string name="st_source_choose_other">Another sensor, app or account</string>
+    <string name="st_source_choose_pumps">Your pump brings the glucose. Choose another only if you wear another sensor</string>
+    <string name="st_source_choose_site">Nightscout brings both. Choose another only if you wear another sensor</string>
+    <string name="st_source_choose_with_your">Another sensor or app, to go with your %1$s</string>
+    <string name="st_source_choose_with">Another sensor or app, to go with %1$s</string>
+    <string name="st_source_choose_theirs">Another way to get %1$s\'s glucose</string>
+    <string name="st_source_choose_theirs_unnamed">Another way to get their glucose</string>
+    <string name="st_source_see_pump">Infusion set, reservoir, battery, modes</string>
+    <string name="st_source_see_sensor">Current sensor and its life</string>
+    <string name="st_source_see_sensor_named">%1$s\'s sensor and its life</string>
+    <string name="st_source_import_summary">From LibreView, Tidepool, CareLink, Tandem or a file</string>
+    <string name="st_source_removed">%1$s stops showing</string>
+    <!-- Settings › Source › Choose pump › a pump: connecting it -->
+    <string name="st_connect_leaving">Your glucose came with your %1$s. Choose where it comes from now: nothing changes until it connects.</string>
+    <string name="st_connect_glucose">Where your glucose comes from</string>
+    <string name="st_connect_choose">Choose where your glucose comes from</string>
+    <string name="st_connect_now">As now. Your pump only adds the insulin</string>
+    <string name="st_connect_now_only">As now</string>
+    <string name="st_connect_now_until">As now, until you pair a new sensor with your pump</string>
+    <string name="st_connect_not_yet">Not yet: your pump brings its own glucose</string>
+    <string name="st_connect_dexcom" translatable="false">Dexcom G7, G6</string>
+    <string name="st_connect_dexcom_means">Sukrara reads it, beside the Dexcom app</string>
+    <string name="st_connect_libre_plus" translatable="false">FreeStyle Libre 2 Plus, 3 Plus</string>
+    <string name="st_connect_libre_plus_means">Through LibreLinkUp: your pump reads the sensor</string>
+    <string name="st_connect_libre_plus_foot">First link your Omnipod and LibreView accounts at omnipod.com, and invite yourself to LibreLinkUp.</string>
+    <string name="st_connect_pump_sensor">Your pump\'s sensor</string>
+    <string name="st_connect_pump_sensor_means" translatable="false">Instinct, Simplera Sync, Guardian 4</string>
+    <string name="st_connect_libre3_plus" translatable="false">FreeStyle Libre 3 Plus</string>
+    <string name="st_connect_libre3_plus_means">Every minute, offline</string>
+    <string name="st_connect_libre3_paired">Paired with your pump, it sends only to the pump</string>
+    <string name="st_connect_minimed">Sign in to CareLink</string>
+    <string name="st_connect_minimed_foot">Use the account you have in MiniMed Mobile. Sukrara never sees your password.</string>
+    <string name="st_connect_access">Allow notification access</string>
+    <string name="st_connect_use">Use %1$s</string>
+    <string name="st_connect_omnipod_foot">Sukrara reads your pump from the Omnipod 5 app\'s notifications on this phone. They don\'t have your glucose. Not yet checked with a real Omnipod 5: always trust its app.</string>
+    <string name="st_connect_tandem_import">Your pump\'s past days, from Tandem Source</string>
+    <string name="st_connect_tandem_foot">Sukrara can\'t show your pump live: Tandem shares its data hours later.</string>
+    <string name="st_connect_aaps_now">As now. AAPS only adds the pump</string>
+    <string name="st_connect_aaps_title">In AAPS</string>
+    <string name="st_connect_aaps_config">Configuration</string>
+    <string name="st_connect_aaps_config_where">In the menu. In older versions, Config Builder</string>
+    <string name="st_connect_aaps_plugin" translatable="false">External Companion Apps</string>
+    <string name="st_connect_aaps_plugin_where">Turn it on under Synchronization. In older versions, Samsung Tizen</string>
+    <string name="st_connect_aaps_app">AAPS app</string>
+    <string name="st_connect_aaps_waiting">Waiting for AAPS</string>
+    <string name="st_connect_aaps_waiting_means">Your pump shows here at its next loop, in about 5 min</string>
+    <!-- Settings › Insulin pump: where the pump comes from -->
+    <!-- other words that find these rows in the settings search, never shown -->
+    <string name="st_source_pump_keywords">MiniMed 780G, Omnipod 5, AAPS, AndroidAPS, Loop, Trio, Medtrum, EasyView, Tandem, t:slim, Mobi, insulin pump, no pump</string>
+    <string name="st_source_source_keywords">where it comes from, sensor, app, account, Libre, Dexcom, Juggluco, LibreLinkUp, Nightscout, CareLink</string>
+    <string name="st_source_whose_keywords">EasyView, Omnipod 5, AAPS, not on the card, someone else\'s pump</string>
+    <string name="st_connect_aaps_missing">AAPS isn\'t on this phone</string>
 </resources>

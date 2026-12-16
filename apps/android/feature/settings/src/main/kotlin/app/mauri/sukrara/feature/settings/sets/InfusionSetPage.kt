@@ -73,6 +73,7 @@ import app.mauri.sukrara.feature.settings.R
 import app.mauri.sukrara.feature.settings.SeeAlso
 import app.mauri.sukrara.feature.settings.SeeAlsoLink
 import app.mauri.sukrara.feature.settings.SettingsPage
+import app.mauri.sukrara.feature.settings.pump.ChoosePumpRow
 import app.mauri.sukrara.feature.settings.search.Section
 import app.mauri.sukrara.graph.ClockText
 import app.mauri.sukrara.graph.SetText
@@ -101,6 +102,7 @@ data class InfusionSetActions(
     val openMySets: () -> Unit = {},
     val openAddSet: () -> Unit = {},
     val openPump: () -> Unit = {},
+    val openChoosePump: () -> Unit = {},
     val openSensorEnd: () -> Unit = {},
 )
 
@@ -165,14 +167,7 @@ fun InfusionSetContent(
     }
     SettingsPage(stringResource(R.string.st_set_title), onBack, modifier, snackbar = snackbar) {
         if (grey.pump != null) {
-            SettingsGroup {
-                NavigationRow(
-                    stringResource(R.string.st_pump_title),
-                    actions.openPump,
-                    summary = stringResource(R.string.st_set_page_needs_pump),
-                    icon = DsR.drawable.ds_ic_dia_pump,
-                )
-            }
+            ChoosePumpRow(used = false, null, Instant.EPOCH, actions.openChoosePump, openSource = {})
         }
         GreyedBelow(grey.pump) {
             WornGroup(ui, grey, done, actions, zone)

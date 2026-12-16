@@ -291,7 +291,7 @@ also after LibreView refused the last upload, since the delete is the change tha
 - **See all → the Treatments page** (Android, #207): the section header's *See all* (shown whenever there is a treatment in the last 31 days; *Nothing logged in the last 24 hours* when only older ones exist) opens *Treatments*: the last 31 days (the treatments and readings home already holds for the chart) by day under sticky *Today* / *Yesterday* / *Mon, Nov 10* headers, newest first, the same rows without the time since, *Add treatment*, and a footer: *The last 31 days. Older treatments are in your export and in LibreView or Tidepool if you upload there.* Empty: *No treatments in the last 31 days*. `HomeViewModel` with `HISTORY_WINDOW`, `HomeViewModelTest`. **States and exits**: *Treatments page* → back / the top bar's arrow (home); a row → its edit dialog / pen sheet / menu / swipe as on home, *Treatment deleted* → *Undo*; *Add treatment* → the dialog.
 - **Edit from the list** (Android, #75; a sheet since #207): a row this phone may change (the wearer: every typed treatment; a writer: the ones it created) is one button (TalkBack *edit*) that opens the treatment form on that treatment in the app's bottom sheet, with *Delete* as a bin beside the title (snackbar *Deleted: 30g carbs* with *Undo*, 10 s) (`NavTargets.EXTRA_TREATMENT_ID`, `TreatmentsModule.edit`, `EditAndRetryTest`, `EditDialogTest`): *Edit rapid insulin* / *Edit long insulin* / *Edit carbs* / *Edit note* with only that kind's amount (the kind never changes, contracts/treatments SPEC §1: to change it, delete the treatment and add it again) and its note, *When?* starting at its time (another clock time stays on the treatment's own day; *Now* and *Minutes ago* move it to today); *Save* stores a newer version (synced like any edit) and the snackbar says *Changed: 5u rapid insulin* with *Undo* (the version it replaced comes back as a newer one). A treatment deleted meanwhile or no longer this phone's to change: *This treatment can't be changed any more*. Pen rows keep their sheet. Mac: the Treatments window's *Edit…* (a sheet: the amount or the note's text, and its time) and *Delete* with Undo, for the treatments this Mac logged (`EditTreatmentView`).
 - **Delivery on a writer's phone** (Android follower that may add treatments, #75; `FollowerEngine.UNSENT_MS`, `TreatmentDelivery.Failed`, `FollowerEngineTest`, `HomeViewModelTest`): a treatment it wrote shows *Sending…* under its row until a relay accepts it or the wearer's phone echoes it (the echo of the same version counts too, so a Bluetooth-only link without relays delivers), then nothing; nothing took it within 2 minutes, or it couldn't be sent at all (not connected, no longer allowed) → *Not sent* in the error colour with *Retry* (TalkBack: *Retry sending 30g carbs*), and it is still sent again on every connect. *Retry* sends the same version again now (`TreatmentLog.retry`) and the line goes back to *Sending…*; a late relay OK still delivers it. Mac: *Sending* / *Sent* / *On the phone* / *Not sent* + *Retry* ([Mac menu and windows](#mac-menu-and-windows)).
-- **THE kinds' order** (Android + Mac, #199 round 2: one source of truth so the phone, the Mac and the watch never drift; `KindOrder` in Android `:core:model` and Mac `SukraraCore`, cases in `contracts/treatments/kind-order.json`, `KindOrderTest` / `KindOrderTests`): the focused kind first, then the others as the dialog shows them (Rapid · Long · Carbs). **Carbs** while glucose is low: the newest fresh reading (the alerts' 15 min) under the low alert's threshold in force now (the night one inside its window; alert on or off: eating is what a low needs either way), or an alert carbs answer is ringing (very low, low, falling fast; the alert an Add treatment answers counts too); else the other insulin for 2 h after a pen was read on this phone (**Long-acting** after a rapid pen, **Rapid** after a long-acting one; as long as the read's notification lasts; the ledger's last read, kept across restarts); else **Carbs** while a pump is linked (a source reports it: its boluses come in by themselves, so carbs are what she logs by hand; *I use an insulin pump* alone isn't one; #315); else **Rapid**. Every Add treatment focuses the order's first, whichever way it was opened (the glucose notification, an alert's *Treatment*, a widget, the Quick Settings tile, home's *Add treatment* and card pill, a pen read's *Add treatment*; the Mac's panel, pill, widgets and notifications): no way in decides on its own. The facts are gathered once per device (Android `TreatmentsModule.kindFacts`: `AppAlertHints` + `PensModule.newestRead` + the pump hub; Mac `AppModel.kindFacts`, which never has a pen read: a Mac reads no pens). Sukrara's watch app gets the same order in the payload's `log.order` (contracts/watchface/payload), computed from the phone's facts at `sent`. Editing an entry focuses its own kind. The order only picks the focused field: every field stays one tap away (Next / Tab walks them), no new state.
+- **THE kinds' order** (Android + Mac, #199 round 2: one source of truth so the phone, the Mac and the watch never drift; `KindOrder` in Android `:core:model` and Mac `SukraraCore`, cases in `contracts/treatments/kind-order.json`, `KindOrderTest` / `KindOrderTests`): the focused kind first, then the others as the dialog shows them (Rapid · Long · Carbs). **Carbs** while glucose is low: the newest fresh reading (the alerts' 15 min) under the low alert's threshold in force now (the night one inside its window; alert on or off: eating is what a low needs either way), or an alert carbs answer is ringing (very low, low, falling fast; the alert an Add treatment answers counts too); else the other insulin for 2 h after a pen was read on this phone (**Long-acting** after a rapid pen, **Rapid** after a long-acting one; as long as the read's notification lasts; the ledger's last read, kept across restarts); else **Carbs** while a pump is linked (a source reports it: its boluses come in by themselves, so carbs are what she logs by hand; a pump only chosen isn't one; #315); else **Rapid**. Every Add treatment focuses the order's first, whichever way it was opened (the glucose notification, an alert's *Treatment*, a widget, the Quick Settings tile, home's *Add treatment* and card pill, a pen read's *Add treatment*; the Mac's panel, pill, widgets and notifications): no way in decides on its own. The facts are gathered once per device (Android `TreatmentsModule.kindFacts`: `AppAlertHints` + `PensModule.newestRead` + the pump hub; Mac `AppModel.kindFacts`, which never has a pen read: a Mac reads no pens). Sukrara's watch app gets the same order in the payload's `log.order` (contracts/watchface/payload), computed from the phone's facts at `sent`. Editing an entry focuses its own kind. The order only picks the focused field: every field stays one tap away (Next / Tab walks them), no new state.
 - **In the app it is a bottom sheet** (#207 round 2): opened from home (*Add treatment*, a card pill, a list row) the same form is the content of the app's bottom sheet (`SukraraSheet`: drag handle, swipe down / back / a tap above it cancel), *Cancel* and *Save* as words only and, on an edit, *Delete* as a bin beside the title. The sheet and the keyboard move as one (#181, as on iOS): the field that opens the keyboard waits for the sheet to start rising and the sheet keeps the keyboard's final height from the keyboard's first frame, so both come up together; a drag down takes the keyboard along under the finger (`WindowInsetsController.controlWindowInsetsAnimation`, the content keeping the keyboard's height meanwhile) and it leaves with a dismissed sheet or comes back up with one that springs back, the same with reduced motion (direct manipulation; every `SukraraSheet` with a field gets it); from outside the app (notification, widget, tile, a low alert, the lock screen) it stays the floating dialog below. Goldens `TreatmentDialogGoldenTest` (*treatment-sheet-edit*).
 - The treatment dialog on Android (home screen and `QuickTreatmentActivity`) is laid out as the PoC's (#181): the title with the *When* chip at the end of its line (a rounded button: *Now*, *16 min ago*, *Today 14:05*, *Yesterday 23:40*, an older day *12 Oct 14:05*, cross-fading when it changes; TalkBack *When: Now, collapsed*; a tap unfolds the time under it, the next entry), Rapid / Long / Carbs side by side (one under the other where the longest label doesn't fit) with large digits, then the Note (wraps up to 3 lines, empty while empty: no example text, #181; the byte count from 80 of 100 bytes). Each label starts with the kind's chart marker (`TreatmentMarks.marker`, its colour: rapid ▼, long ▽, carbs ●, note ◆) and always sits small at the top inside the field on one line, with the unit (`u` / `g`) shown throughout, so no field and not the dialog changes height when the focus moves, not even for a frame (`TreatmentDialogHeightTest`, every frame, en + es, 360 / 412 dp, 1.3× text). Carbs get the plain number pad, insulin the decimal one. The optional lines (kept draft, pen, quiet, limits) slide in and out with their own gap. The action row has *Open Sukrara* / *Unlock* at the start and *Cancel*, *Save* at the end (`TreatmentDialogLayoutTest`; goldens `TreatmentDialogGoldenTest`).
 - **The time, inside the dialog** (Android, #315, approved 2026-12-16; `DialogTime.kt`, `DialogPlace.kt`, the shared `MomentPicker` of `:core:designsystem`; both sides of the dialog, the sheets and the edits too): a tap on the time button unfolds *Now · Today · Yesterday ·* a calendar under the title line, no second dialog, and the button's arrow turns. Under *Now*, *5 · 10 · 15 · 20 · 30 min ago* (es *Hace … min*; as many as fit); *Today* and *Yesterday* show the hour and minute wheels, from the present time, with a button to type them; the calendar takes any past day, whose button then says it (*Wed 10 Jun*). **One thing is open at a time**: the number pad leaves as the time unfolds; *Now* and *min ago* fold it and bring the cursor and the pad back where they were; a tap on a field, the arrow or back fold it and keep its time; the calendar and the typed time take the fields' place (on a phone under 720 dp tall the day buttons go too while typing: the time button says the day). 308 dp as it opens, 428 on *Now*, 524 with the wheels. The floating dialog's top edge stays where it is and it grows down, up only where it would pass the screen's end (`DialogPlaceTest`). The button says *20 min ago* for minutes ago and any time in the last hour, else *Today 14:05*, *Yesterday 23:40*, *12 Oct 14:05*, and follows the clock while the dialog is open. Minutes ago are saved that long before the moment of saving, not of picking. A day and time are saved as picked, never moved to another day: **later than now** can't be saved (*Can't be in the future* under the wheels, *Save* off, the folded button red with the error's icon) until it is another time, *Now*, or the clock gets there. The minute the clock is in is now. An entry that has a time (an edit, a pen's injection, a new reservoir, a kept draft) opens on its own day and keeps its exact time, to the second, while that minute is the one picked. Cases: `days` in `contracts/treatments/treatment-form.json` (clock changes, another time zone, an entry ahead of this clock); `TreatmentFormTest`, `WhenAndQuietTest`, `DialogTimeTest`; goldens `quick-time-*`.
@@ -299,7 +299,7 @@ also after LibreView refused the last upload, since the delete is the change tha
 - The treatment dialog's form (Android + Mac, `TreatmentForm`, cases in `contracts/treatments/treatment-form.json`): insulin rounds to 0.1u (≤ 100u), carbs to whole grams (≤ 500g), `,` or `.` as decimal mark; 0, or 0 after rounding, is invalid; one invalid field blocks Save; a blank note adds nothing, a note is trimmed and clipped to 100 bytes.
 - Writer scope (investigation 24; Android + Mac; `WriterScope`): a follower allowed to add treatments (a writer) creates treatments and changes or deletes **only the ones it created**; the wearer changes any. The wearer's phone refuses a writer's change to the wearer's own or another writer's entry (logged `treatment REJECTED: … may only change its own entries`; no echo, so the writer's copy stays *not accepted yet*). Followers apply the same rule: each entry's creator is the key that signed its first accepted version; a writer's copy that arrives after the wearer's echo of it is ignored, not counted as rejected; the wearer's own entry replaces a copy a writer forged first, whatever its version.
 - **Lock-screen countdown** (Android, round 52, 0.11.52; `:feature:treatments` `QuickTreatmentActivity.kt`, `LockCountdown.kt`, `LockCountdownTest`): while the quick dialog is over the keyguard (*lock mode*: `KeyguardManager.isKeyguardLocked`, checked on every resume, so a widget on the lock screen, the glucose notification, the Quick Settings tile and a pen notification's *Add treatment* all count, swipe-only locks too) it closes by itself after *Time to save* (Settings → Lock screen, `lockTreatmentTime`, 10–120 s, default 10 s (the owner's call, #181; was 20 s); raised to Android's *Time to take action* and to at least 60 s with TalkBack). The time counts from the dialog's first frame. Touches and typing never add time (in a pocket they type too). *Cancel* carries the countdown: a 24 dp ring that empties every frame with the seconds left inside it (the user asked to see the seconds count, 2026-10-25; the spec had a ring only), primary colour; it pulses once at 5 s, plus one light haptic tick if something was typed. The time unfolds inside the dialog, so the ring stays in sight and the countdown runs on. *Already logged by your pen?* holds the countdown while it is open (below). Timeout: the dialog fades out (no haptic); entries that could be saved, each amount exactly as Save stores it, are kept as a draft (#100, below: toast *Not saved yet: unlock and tap the notification to finish*), anything else typed gets *Not saved: the dialog closed on the lock screen*. The screen going off closes it at once, no toast. *Unlock* takes *Open Sukrara*'s place at the start of the action row (the PoC's lock version; no separate countdown line, the ring on *Cancel* says it; the two cross-fade): the countdown pauses for the unlock prompt; success keeps the same dialog with every input (amounts, note, *When?*, the focused field and its keyboard), the ring shrinks away and *Open Sukrara* comes back; a cancelled or failed prompt resumes with at least 5 s. Unlocking on the lock screen itself (fingerprint) ends lock mode the same way. When the action row doesn't fit (Spanish at 320 dp) *Unlock* wraps to its own start-aligned line above Cancel / Save; no button is ellipsized. *Remove animations*: the ring steps once per second, no fill-in, no pulse (the tick stays). TalkBack: the digits are hidden; Cancel's state is *Closes in N seconds* in 5 s steps, one polite *Closes in 10 seconds*, *Unlock* reads *Unlock to keep editing*. The home screen's dialog never counts down.
-- **The quick actions dialog: *Treatment* | *Set* for a pump user** (both apps, #315: "that dialog is not for treatments, it is for quick actions"; Android `QuickActions.kt` in `:feature:treatments`, Mac `QuickActions.swift`; the rules are `correct`, `opens` and `word` in contracts/pump/cases/sets.json and `due` in cases/days.json). The treatment form is the same for pen and pump users (Rapid, Long, Carbs, Note, *When*). Where a pen user has the title, someone with a pump known (a linked source, *I use an insulin pump*, or a set change logged in the last month) has a switch: *Treatment* | *Set* (es *Tratamiento* | *Equipo*; *Pod*, *Patch* by the pump's model), *Set* with the card's own badge (its icon, the days left, its colours). Each side has the dialog to itself at the pen user's height, its own fields and its own time. A pen user sees no switch and no change. **Whose pump**: always the one of the person the treatment is logged for, the one whose glucose the card shows (both apps ask only the pump hub, which gives a pump only when it is known to be theirs: `PumpPerson`): your own for your glucose; following, the wearer's as they share it, or known from a set change in their log. A pump the follower wears, and their *I use an insulin pump*, change nothing: no *Set*, the cursor in Rapid, no *Already given by your pump?*. A follower allowed to add treatments logs the wearer's set change; it is on its way to them like any treatment.
+- **The quick actions dialog: *Treatment* | *Set* for a pump user** (both apps, #315: "that dialog is not for treatments, it is for quick actions"; Android `QuickActions.kt` in `:feature:treatments`, Mac `QuickActions.swift`; the rules are `correct`, `opens` and `word` in contracts/pump/cases/sets.json and `due` in cases/days.json). The treatment form is the same for pen and pump users (Rapid, Long, Carbs, Note, *When*). Where a pen user has the title, someone with a pump known (a linked source, one chosen in Source, or a set change logged in the last month) has a switch: *Treatment* | *Set* (es *Tratamiento* | *Equipo*; *Pod*, *Patch* by the pump's model), *Set* with the card's own badge (its icon, the days left, its colours). Each side has the dialog to itself at the pen user's height, its own fields and its own time. A pen user sees no switch and no change. **Whose pump**: always the one of the person the treatment is logged for, the one whose glucose the card shows (both apps ask only the pump hub, which gives a pump only when it is known to be theirs: `PumpPerson`): your own for your glucose; following, the wearer's as they share it, or known from a set change in their log. A pump the follower wears, and the one they chose, change nothing: no *Set*, the cursor in Rapid, no *Already given by your pump?*. A follower allowed to add treatments logs the wearer's set change; it is on its way to them like any treatment.
   - *Set*: the set that went in (the one a change records now; its drawing, its name; with two or more, a tap turns it into the cards of the set change's sheet, `SetCards`: each set's drawing, name and days, the chosen one outlined and filled, and a + (*Add infusion set*); picking one folds them, the Mac the same with its own `SetCards`), *Next change Wed 23 Dec* from the time on the chip, and the note (where it went in); *Save* is ready at once. A custom set has its own name and drawing; correcting a change whose set left her list, its card stays, with the days it was logged with. **The +** opens *Add infusion set* over the dialog (Android, `AddSetActivity`; over the lock screen it asks to unlock first, the countdown standing still), which waits under it with what was typed: back from it, the set that is new in her list is the chosen one. The Mac's + (*Add a Set…*) opens the Pump page, where her sets are, and chooses the new one the same way. A device that follows someone has no +: her list is on her own phone. No set added: one card that says what adding one is good for (the Mac: *No set added yet* · *Add a Set…*), no number on the switch, and *Save* still logs the change, with no due day. Its time is its own, any past day (a change logged late), and the next change follows it.
   - **Logged under 6 h ago** (by when it went in or when it was logged; on the Mac the changes this Mac wrote): *Set* shows that change, its time on the chip and *Logged · next Wed 23 Dec* (the Mac: *Changed today 11:54 · next …*), to correct its set, time and note (*Save* once something changed) or delete it (the bin at the end of the title line; the Mac: *Delete*), so a second one is never logged by mistake. No bin over the lock screen: a touch in a pocket never deletes. A change this device may not edit (another writer's, a Nightscout site's) doesn't show: *Save* logs a new one.
   - **The side it opens on**: *Treatment*, except after a new reservoir nobody answered about (*Did you change the set too?*, 12 h): then *Set*, at the reservoir's time, *With the new reservoir · next …*. Never while glucose is low, an alert rings, a kept draft waits, or it was opened for a treatment (an alert's *Treatment*, home's *Eat carbs* / *Take insulin*, a pen read's *Add treatment*). A due or late set only says so on the badge. The Mac offers it once per reservoir (the phone asks the question and keeps its answer).
@@ -565,7 +565,7 @@ with the service's own icon, `ServiceIcon`) → Alerts → Notifications → Ope
 
 Android (`apps/android/feature/sharing` `setup/`): a calm ordered journey from install to home, in two parts (#181:
 start with the fewest steps, finish the rest now or later). The order is binding: the **essentials** (what must be set
-before monitoring and alerts can be trusted) **Welcome → Whose glucose → Source → Permissions → Sensor → Alert thresholds**, then
+before monitoring and alerts can be trusted) **Welcome → Whose glucose → Insulin pump (your own glucose) → Source → Permissions → Sensor → Alert thresholds**, then
 **The essentials are done**, then the **optional steps** **Your infusion sets (with a pump) → Keep Sukrara up to date (GitHub version) → Root (root
 features) → Status bar & notification → Your followers → Insulin pens (a phone with NFC) → Your Garmin watch (Garmin
 Connect on the phone, or a Sukrara app on a watch) → Bring your history back → home**
@@ -754,13 +754,15 @@ mirrors the wearer; every other → this device's own rules): today's wearers an
   passed, landing on the same shape; reduced motion: it changes at once, the art stays still; the press ripple stays
   inside the card's corners. Someone else's art is in violet (Android) / purple (Mac), never a low's red or pink. Under them, in setup, *You can change it any time in Settings › Source.* Nothing is
   stored until the source is.
-- **Where does your (their) glucose come from?** The sources for that person, one button row each (the designsystem's
-  `ChoiceRow`, SPA's row with the option's state at its end; Mac: `SourceKindChoice`'s button rows), grouped by what the person feels (*On this phone · works offline*, *From another Sukrara ·
-  internet or Bluetooth nearby*: either is enough, said once in the title, not again in its rows),
-  each with its icon (the app's or service's own: Juggluco's, Nightscout's owl, LibreLinkUp's, and Sukrara's own app
-  icon for *Their Sukrara* / *Sukrara on your phone*; the sensor's as a symbol; Mac: the same in its rows,
-  `SourceIcon`) and what it brings (*Live every minute · no other app*: the group's title
-  says *works offline*, the rows don't repeat it), the sensor marked *Recommended*. A tap acts (#267, `SetupMachine.pick`;
+- **Where does your (their) glucose come from?** (`SourceStep`; the same list is Settings › Source › *Choose source*,
+  `SourceList`). Groups by how the glucose gets here, each with its [map](#the-map-of-how-the-glucose-arrives-both-apps):
+  *Sukrara reads your sensor* (one row per family: FreeStyle Libre 3, Dexcom, another sensor; the one read says *In use*,
+  another opens the new-sensor flow), *An app on this phone · works offline* (Juggluco), *An online account · needs
+  internet* (LibreLinkUp, Nightscout), *Your pump* (a MiniMed 780G, for someone without another pump), *Another Sukrara*.
+  With a pump, what goes with it comes first (*With your Omnipod 5*: a Dexcom Sukrara reads, or a Libre 2 Plus / 3 Plus
+  through LibreLinkUp, both *Untested*; *With your MiniMed 780G*: your pump's sensor). *Recommended*: the Libre 3, or the
+  780G while MiniMed Mobile is on this phone. Someone else's: *Their Sukrara*, CareLink, Nightscout, LibreLinkUp, Juggluco,
+  each saying whether their pump comes too. The Mac keeps `SourceKindChoice`'s rows until its pane is redrawn. A tap acts (#267, `SetupMachine.pick`;
   WCAG 3.2.2: rows are buttons, not radio buttons that navigate; a tick, the ripple, the next step slides in on the
   shared axis, a fade with reduced motion; TalkBack / VoiceOver: *LibreLinkUp, In use, …, button*). The source in use
   says **In use** with a check in the text's colour (it pops in) and goes on to its own step (Connect or status;
@@ -788,7 +790,7 @@ mirrors the wearer; every other → this device's own rules): today's wearers an
   history), then the sensor step; a pairing never changes whose glucose by itself (Appendix G finding 11).
 - **One person, one link** (Android; contracts/sources/link.json, docs/44 Appendix G, the owner 2026-11-18): the phone
   either follows a Sukrara (*Their Sukrara* / *Sukrara on your other phone*) or reads one other source, never both.
-  Every path that picks another source while it follows (Settings › Source's *Where it comes from*, *Whose glucose* →
+  Every path that picks another source while it follows (Settings › Source's *Choose source*, *Whose glucose* →
   its source, setup's source step, *Pair new sensor* while following) asks first, **Keep following Ana?** (*your other
   phone* / *this Sukrara* with no name yet): *Ana's Sukrara already sends this phone the glucose it reads, from whichever
   source it uses, with treatments, pen doses, alerts and settings. Reading LibreLinkUp here instead means this phone
@@ -847,16 +849,32 @@ mirrors the wearer; every other → this device's own rules): today's wearers an
   badge or Bluetooth warning, no mirrored alerts, the source's own sensor and no-data reasons (*Not monitoring: no
   Nightscout site yet* · *Connect Nightscout…*), and the source's own treatment log: Juggluco on the network has one
   now (`juggluco/treatments.json`), as LibreLinkUp and Nightscout (Appendix G findings 1, 8, 9, 13, 14).
-- **Settings › Source** (Android: the overview's row right after Alerts, its summary *Yours · sensor* / *Ana ·
-  Sukrara*, its icon the *input* arrow, the drop being Readings'; the Mac: Settings › Source pane): *Whose glucose* and
-  *Where it comes from* (each opens the step above on its own, without the walk's step counter; *Whose glucose* goes on
-  to the source, where Back returns to the cards; Back from the cards changes nothing), *Last reading* (*Just now* /
-  *2 minutes ago* / *None yet*, cross-fading as it changes; no live region, so TalkBack never speaks the minutes ticking by), then the source's own rows: the sensor → Settings › Sensor (it
+- **Settings › Source, the sensor and the pump as one thing** (#315, docs/44 "The model"; Android `SourcePageContent` from
+  `SourceNow`, the hubs' own answers, `SourceNowTest`; the overview's row right after Alerts). *Whose glucose*; then
+  *Sensor and pump*: the map of how both arrive and one row per service with what it brings and its age (*Glucose and
+  pump · 2 min ago*), or what stopped, in red, which opens the fix. The row opens that service's page (the sensor's is
+  Settings › Sensor; Juggluco, a site, LibreLinkUp, MiniMed and a followed Sukrara have their own, with the rows below;
+  a pump its own). A pump that isn't on the card is dimmed, says why, has no age, and its way ends at the crossed-out eye.
+  Then **Choose pump** and **Choose source** (setup's lists as pages), *Also saved on this phone*, *See also* (Insulin
+  pump, Sensor, Import history). The Mac's pane keeps its rows until its step.
+- **Choose pump** (Android; `PumpList`, `ChoosePumpPage`; contracts/sources/sources.json `pumpSystems`, schema `source.pump`,
+  `PumpSystem`): *No pump*, then three groups by what the pump does to the glucose, each with its map. *It brings your
+  glucose too*: MiniMed 780G, *Loop, Trio* (a Nightscout site). *Your glucose comes separately*: Omnipod 5, AAPS, Medtrum
+  Nano. *Only your glucose arrives*: Tandem t:slim X2, Tandem Mobi, *Pump not listed*. A row that is one pump has its
+  drawing (contracts/pump/pumps.json, tools/looks), AAPS and Loop their app's icon. A pump's page (`ConnectPumpContent`)
+  asks *Where your glucose comes from*, today's source ticked while it can go on, and the map follows the answer; its
+  button stores the pump and goes on to what the chosen source needs. The sensor a 780G or an Omnipod 5 reads is drawn on
+  the pump also before anything is ticked; a 780G's own sensor is ticked when Sukrara has no glucose yet, and stays
+  unticked when a source is in use, so nobody swaps it by accident. Coming from a 780G nothing is ticked: the glucose
+  needs a new source, and both change together once that connects. A 780G beside another maker's sensor isn't read yet
+  (*Not yet: your pump brings its own glucose*). Beside someone else's glucose only Omnipod 5, AAPS and Medtrum can be
+  picked, and Sukrara asks whose the pump is; the rest is greyed (*Only with your own glucose*).
+- **A service's rows** (its page under Settings › Source; on the Mac in the pane): the sensor → Settings › Sensor (it
   keeps the physical sensor: pairing, life, LibreView; its *Glucose from* row leads here); Juggluco → its state
   (not installed, not answering: why, the rows under it being the way out; refused), *Open Juggluco*, *Bring back your
   history* (Android) / *History* (Mac) and the API secret; another Sukrara → the follow (who, waiting with its code,
   the last reading, adding treatments, the relays, Bluetooth, *Reconnect* (Android: the relays and Bluetooth try again
-  now), *Stop following*) and *Settings from*; Android while it follows, *Where it comes from* still lists every source,
+  now), *Stop following*) and *Settings from*; Android while it follows, *Choose source* still lists every source,
   behind *Keep following?*. Android **Also saved on this phone** (Appendix G finding 12): what the phone keeps for a
   source it doesn't read now, each removable without reconnecting it: *Sign out of LibreLinkUp* (the account's email;
   *Sign out of LibreLinkUp?* · the account and whom it follows stay in LibreLinkUp) and *Forget Nightscout site* (its
@@ -868,9 +886,7 @@ mirrors the wearer; every other → this device's own rules): today's wearers an
   address and API secret (*Forget…*), each only while that source isn't the one in use, then every kept history not
   shown (the person's name or the source's, *Sukrara on a phone · kept 18 Nov 2026*, *Delete…*: *Delete Ana's
   history?* · *This can't be undone.*); one pattern for all: a button with an ellipsis, a confirmation (*Sign Out*;
-  *Forget* and *Delete* destructive; *Cancel*), a tap of haptic when done; hidden when empty. The foot: *Changing
-  whose glucose deletes the history on this phone (Sukrara asks first). Changing the source keeps it.*; *See also* the
-  sensor and Import history for your own glucose. Settings › Sharing on any other source says sharing is for your own
+  *Forget* and *Delete* destructive; *Cancel*), a tap of haptic when done; hidden when empty. Settings › Sharing on any other source says sharing is for your own
   glucose read on this device, with a row to Source. **The name** of whose glucose (*Someone else's · Leo Example*, the
   overview's summary, alerts, the glucose notification, widgets' descriptions) comes from the source in use only: the
   stream's wearer, LibreLinkUp's person; none from a source that gives none (Android `GlucoseState.name`; a follow
@@ -921,7 +937,12 @@ mirrors the wearer; every other → this device's own rules): today's wearers an
   nothing: that source may read someone else. Kept histories not shown are listed in Settings › Source (*Also saved on
   this Mac*).
 
-**States and exits**: *Whose glucose* → tap a card → Source; Back → Welcome (setup) or Settings › Source unchanged.
+**States and exits** (Settings › Source): *nothing connected* → the map's sensor is grey; *Choose pump* and *Choose source*
+both work. *Broken* → the red row → its page, the fix; mends by itself. *Not on the card* → the pump's row → its page says
+the whole reason, with *Whose pump*. *Choose pump* → a pump → its page → its button, or Back (nothing changed) → Source.
+*No pump*: one apart from the glucose goes at once, with *Undo*; one that brought the glucose → *Choose source* says why it
+asks, and the pump goes on until the new source connects (Back keeps it). *Pump not listed* → Source, whose row opens
+Infusion set. Its history, *My infusion sets* and a sign-in stay. *Whose glucose* → tap a card → Source; Back → Welcome (setup) or Settings › Source unchanged.
 Source → tap a row → the one in use: its own step / first pick or nothing to lose: stored, its step / *Switch to …?* →
 *Switch* / *Cancel* (the picker as it was) / *Delete the earlier history?* → *Export CSV first* (back to the dialog) /
 *Delete and continue* / *Cancel* (nothing changes); Back → *Whose glucose* (also when opened from Settings › Source's
@@ -961,6 +982,45 @@ nothing changes; *Sign Out* / *Forget* / *Delete*) → the row goes (the group w
 asks to sign in or connect; a forgotten site's history is listed until deleted, and comes back if that site is
 connected again. Everything
 reachable from Settings › Source without a notification; TalkBack / VoiceOver read every card, row and state.
+
+## The map of how the glucose arrives (both apps)
+
+#315, step 6: how the glucose and the pump reach Sukrara, drawn: on Settings › Source, in *Choose pump* and *Choose source*
+(setup's too) and on a pump's page (Android; the Mac's pane comes with its step). Android also draws with it two comparisons:
+*Read your sensor directly?* and *Read MiniMed Mobile and CareLink* (`FlowLane`: the same stops, ways and signs, in the
+lane's colours, the drop waiting where the data waits).
+
+- **One model** (`FlowMap`, `:core:model` `flow/` and Mac `SukraraCore/Flow`; cases `contracts/sources/flow.json`): from
+  what the hub says (source, sensor family, pump, each link's state, whose glucose, the clinic) to stops, ways, signs and
+  sentences. Left to right: the sensor and the pump, the apps and accounts between, Sukrara where the ways meet, the
+  clinic after it. A way Sukrara doesn't use is drawn only when the person must know it: the Dexcom app that has to stay
+  beside a G7 (none with a G6, whose place Sukrara takes), the pump that hears the same sensor.
+- **Never untrue.** Only a link that works is drawn whole. *Broken* is red up to a broken link and faint after it;
+  *nothing has come yet* is faint, not red; a pump that isn't on the card ([docs/44](44-external-sources.md) "Whose
+  pump") ends at a crossed-out eye, whatever the caller says about EasyView's or about this phone's pump apps beside
+  someone else's glucose; what isn't connected is grey, with no way. `FlowContractTest` checks it over every mix of states.
+- **Signs**: Bluetooth, a phone (from one app to another on this phone: a notification, a broadcast, Juggluco's web
+  server), Wi-Fi (the Mac's Juggluco on the network), a globe (the internet, the line dashed); Bluetooth and globe when it
+  can be either or this device can't tell. A way that stopped keeps its sign before the break, when there is room.
+- **The clinic** (Android, your glucose; `clinicSends`, `ClinicSendsTest`): LibreView and Tidepool while they are signed
+  in and on, with what each really gets (the glucose, or the treatments alone), broken while the upload is stopped.
+  Neither set up: the one that takes this sensor's glucose (LibreView for a Libre 3 read here or a Libre 1 / 2 through
+  Juggluco, else Tidepool) stands grey after Sukrara with *Set up*. Not suggested where another service already sends the
+  glucose on: CareLink, the Libre app, a Nightscout site. A Mac sends nothing, so it never shows one.
+- **The layout** (`FlowLayout`, cases `contracts/sources/flow-layout.json`): the same numbers on both apps, from 272 dp
+  inside the card, 1x to 2x text. The long way is the lowest, what hears the same sensor as Sukrara stands in its column,
+  one row where one row is true. A name that doesn't fit shrinks to 78 % at most; then the map turns, top to bottom.
+- **Drawn** by `FlowLine` (Android `:core:designsystem` `source/flow`, Mac `Windows/Flow`): light, dark, high contrast.
+  On opening a drop leaves each device once and stops where nothing goes on; when a way breaks the red runs up to the
+  break, a repair goes on from it, a new way is drawn from its start, and a drop follows. Reduced motion: none of it.
+  Tests `FlowLineTest` / `FlowLineTests`; sheets `FlowGallery`, `sukrara-snap flow`.
+- TalkBack and VoiceOver read the whole map as one item, in sentences; *Set up LibreView* is a button of its own.
+
+**States and exits**: *grey stop* → nothing to tap, the page's rows connect it. *Broken*, *not on the card* → the page's
+row says why and opens the fix; the map mends by itself. *Set up* under LibreView or Tidepool → a menu: *Set up
+LibreView*, *Set up Tidepool* (its page; Back changes nothing) or *Don't suggest it*, the same no as closing the
+[Share-with-your-clinic](#share-with-your-clinic-banner) tip: neither shows any more → *Undo*, Settings › *Show closed
+tips*, or setting one up in Share with apps. *Set up* → the way is drawn; turning the upload off takes it away again.
 
 ## Nightscout as a source (both apps)
 
@@ -1277,8 +1337,8 @@ says the same of its site (*nothing arrives while your site is down*), as on the
   when nothing speaks against it: no loop or pump app (`MoveRules.LOOP_APPS`), and the LibreLinkUp account's sensor a
   Libre 3 / 3 Plus (`pt` 4) uploaded by the FreeStyle Libre 3 app (`dtid` 40068) once known, else the FreeStyle Libre
   3 app installed on this phone; never for someone else's glucose, never when LibreLinkUp is already the source. The
-  sheet draws the comparison instead of a paragraph: two lanes with the path the glucose travels, each stop the real
-  app icon (*Sukrara reads your sensor* · *Recommended*: sensor → Sukrara → LibreView, Sukrara's upload dashed, *Every minute*, *No internet needed*;
+  sheet draws the comparison instead of a paragraph: two lanes with the path the glucose travels, drawn as
+  [the map](#the-map-of-how-the-glucose-arrives-both-apps) draws it (*Sukrara reads your sensor* · *Recommended*: sensor → Sukrara → LibreView, each way with its sign, *Every minute*, *No internet needed*;
   *Through LibreLinkUp*: sensor → the Libre app → LibreView → LibreLinkUp → Sukrara with the internet hops dashed, *About
   30 s late*, *Needs internet*), a drop running each path on the same clock (the direct one lands at once,
   Sukrara's icon pops and it goes on up to LibreView; LibreLinkUp's waits in every app; reduced motion: still, with the arrows), then *Still uploads to
@@ -1865,30 +1925,39 @@ also draw it from the synthetic pump (docs/DEVELOPMENT.md "The synthetic pump").
   AAPS's profile switch and running modes), and the parts' changes (a pod's site: 3 days). A source's rows are its
   site's (one source per site), ranked as an online service: a fresher pump on the phone wins. The first time it
   speaks, as for MiniMed, an install that never answered the pump question takes it as a yes.
-- **Whose pump** (both apps, 2026-12-16; the rule contracts/sources/sources.json `pumps`, `pumpKeying`, `relayed`;
-  Android `:core:model` `pump/PumpPerson`, Mac `SukraraCore` `PumpPerson`; docs/44 "Whose pump"): a pump shows only when
-  it is known to be the person's whose glucose shows. The pump that comes with the glucose source (CareLink, the
-  Nightscout site read now, a followed Sukrara) is that person's; a pump app on this phone (AAPS, Omnipod 5, MiniMed
-  Mobile's notifications) and imported pump history are yours, so they show beside your own glucose only; an account
-  that follows someone (EasyView) shows beside nobody's until Sukrara can ask. The pump hub is the one gate, so the card,
+- **Whose pump** (both apps, 2026-12-16; the rule contracts/sources/sources.json `pumps`, `pumpKeying`, `pumpAnswers`,
+  `relayed`; Android `:core:model` `pump/PumpPerson`, Mac `SukraraCore` `PumpPerson`; docs/44 "Whose pump"): a pump shows
+  only when it is known to be the person's whose glucose shows. The pump that comes with the glucose source (CareLink, the
+  Nightscout site read now, a followed Sukrara) is that person's; imported pump history is yours; a pump app on this phone
+  (AAPS, Omnipod 5) is yours until somebody says otherwise. An account that follows someone (Medtrum EasyView) can't say
+  whose it is, so Sukrara **asks once, naming the person**: *Is this your pump?* / *Is this Ana's pump?* (`WhosePumpDialog`,
+  #328), right after the sign-in, and *This EasyView account follows Lucía García.* The answer (schema `source.pumpWhose`)
+  holds for that person, that account and whom it follows: another person shown, another account or another person
+  followed is asked again, and until then the pump is hidden, also after a restart. The same question covers a parent's
+  phone that runs the child's Omnipod 5 or AAPS: picked beside the child's glucose it is asked, with yours as what it is
+  otherwise; the child's pump never shows beside the parent's own glucose. An Omnipod 5 app removed and installed again may
+  be another person's: what was said of it is void, the pump leaves the card and Sukrara asks again (the app's notifications
+  name nobody, so one reset and set up by someone else without that can't be told: docs/44). The pump hub is the one gate, so the card,
   widgets, notification, Live Update, status bar, Mac menu bar, pump page, alerts and prompts, the high checklist, the
-  watch and followers never get another person's; a pump that isn't shown isn't stored either, and rows an earlier
-  version stored never show. **States and exits**: *shown*; *not shown* (the pump's row and page in Settings › Insulin pump say
-  *Not on the card* with the reason: someone else's glucose shows → Settings › Source is the exit, by itself once your own
-  shows; EasyView → none yet, the question waits for the source page's redesign); no glucose source → no pump. A change
-  of whose glucose, of the Nightscout site or of the source takes the other's pump off at once. A follower whose
-  wearer runs an older version that shares an EasyView pump shows no pump.
+  watch and followers never get another person's; a pump that isn't shown is neither collected nor stored, and rows an
+  earlier version stored never show. **States and exits**: *shown*; *not said* → the question, by itself when Source or the
+  pump's page opens (*Cancel*, Back: hidden still), or *Whose pump* on its page any time; *someone else's* → hidden, its
+  rows deleted, *Whose pump* changes it; *yours beside someone else's glucose* → hidden, back by itself with your own
+  glucose; *it brings its own glucose and the glucose comes from elsewhere* (a 780G beside a Libre 3) → hidden, *Choose
+  source* › your pump's sensor; no glucose source → no pump. A change of whose glucose, of the Nightscout site or of the
+  source takes the other's pump off at once. A follower whose wearer runs an older version that shares an EasyView pump
+  nobody was asked about shows no pump. The Mac has the rule; its question comes with its Source pane, so an EasyView pump
+  stays hidden there until then.
 - **A Medtrum patch pump through EasyView** (I5; Android `:core:data` `medtrum/EasyView` + `EasyViewPumpMap`,
   `:integrations` `medtrum/EasyViewPump` + `EasyViewPage`; Mac `SukraraCore` `EasyView` + `EasyViewPumpMap`,
-  `SukraraShare` `EasyViewApi` + `EasyViewPumpSource`, `EasyViewRows`; contracts/sources/medtrum): Settings › Insulin
-  pump › *Medtrum EasyView* signs in with an EasyView follower account (the one Medtrum's EasyFollow app uses; email,
+  `SukraraShare` `EasyViewApi` + `EasyViewPumpSource`, `EasyViewRows`; contracts/sources/medtrum): Settings › Source ›
+  *Choose pump* › *Medtrum Nano* (Mac: Settings › Pump) signs in with an EasyView follower account (the one Medtrum's EasyFollow app uses; email,
   password, the server: *Europe and others* or *France*; the password is kept in the Android secure store / the Mac's
-  Keychain and sent only to Medtrum). **Its pump isn't shown for now** (docs/44 "Whose pump"): the account follows
-  someone, and Sukrara can't tell whether that is the person whose glucose shows, so nothing is asked of EasyView,
-  stored, shown, alerted on or shared; the page says *Not on the card* and why, before anyone signs in, and the row on
-  Settings › Insulin pump says it too. Once it is known whose pump it is, this is how it reads: Sukrara asks EasyView every 2 min (every 5 on a sleeping phone)
+  Keychain and sent only to Medtrum). Right after the sign-in Sukrara reads the names of the people the account follows
+  and asks whose pump it is ("Whose pump" above); until somebody answers nothing more is asked of EasyView, and the page says
+  *Not on the card* and why first. Once it is the person's shown: Sukrara asks EasyView every 2 min (every 5 on a sleeping phone)
   (failures back off to 15 min, a 429 waits at least 10 min) for the people the account follows and reads the one
-  with a pump (several: she picks *Whose pump*). Each answer gives the pump's last contact, its active insulin (said
+  with a pump (several: she picks *The account follows*). Each answer gives the pump's last contact, its active insulin (said
   to count boluses), insulin left and the patch: a 3-day patch started its *remaining time* before its end (the pod
   badge and the insulin's time left). Medtrum's status codes: delivering (32, 33, a new patch activated), suspended
   before / at a low (64, 65: holding, its floor stretch), a suspend by her or a new patch being filled, primed or
@@ -1899,7 +1968,7 @@ also draw it from the synthetic pump (docs/DEVELOPMENT.md "The synthetic pump").
   hidden. Ranked as an online service (a pump on the phone wins). The first time it speaks, as for MiniMed, an
   install that never answered the pump question takes it as a yes. The page says the status in words: connecting,
   the last pump data's age, no internet, EasyView doesn't answer, refused (*Sign in again*), asked to wait, nobody
-  with a Medtrum pump shares with the account, several people (*Whose pump*), the person's account has no pump data.
+  with a Medtrum pump shares with the account, several people (*The account follows*), the person's account has no pump data.
 
 - **Treatments for pump users** (S4; docs/50 "Treatments"; the rules `PumpList` in Android `:core:model` and Mac
   `SukraraCore`, cases contracts/pump/cases/list.json): **her pump's boluses are read-only everywhere**: every
@@ -1941,13 +2010,13 @@ also draw it from the synthetic pump (docs/DEVELOPMENT.md "The synthetic pump").
   Nightscout site of the same AAPS while fresh (6 min); quiet, the site takes over. The two are one pump (`system`
   `aaps`, contracts/pump/README.md "One pump, two sources"): the broadcast's data wins, the site's fills only what it
   doesn't say (its earlier days, the SMBs, temporary targets, profile switches, running modes, parts, alarms), so
-  nothing counts twice. Settings › Insulin pump says how to turn it on when AAPS is installed and its broadcast never
-  came, and where the pump comes from while it is the source.
+  nothing counts twice. *Choose pump* › *AAPS* says
+  what to turn on there and waits for its first broadcast.
 - **Omnipod 5 on the phone** (I4, #292, Android only: the Mac reads no app's notifications; `:core:model`
   `omnipod/Omnipod5Read`, `:integrations` `omnipod/Omnipod5Source` + `Omnipod5Pump` + `Omnipod5Page`, the listener
-  `MiniMedListener`; contracts/sources/omnipod5 `reader.json`): Settings › Insulin pump › *Omnipod 5* (the row shows
-  while Omnipod 5 is installed or the reader is on) › *Read Omnipod 5's notifications* (`pump.omnipod5`, off by
-  default). While on and your own glucose shows, wherever it comes from, Sukrara's notification access (the one MiniMed Mobile uses; the
+  `MiniMedListener`; contracts/sources/omnipod5 `reader.json`): Settings › Source › *Choose pump* › *Omnipod 5*
+  (`source.pump`: its notifications are read only while it is the pump chosen). While your own glucose shows, wherever it
+  comes from, or a child's whose pump this phone was said to run, Sukrara's notification access (the one MiniMed Mobile uses; the
   listener now stays bound while either wants it) reads Omnipod 5's posts with the app's own words, loaded by resource
   name from the installed app in every language it carries (nothing of Omnipod's text is in Sukrara): the status line
   (`%1$s (IOB: %2$s U)`) gives the automation (Automated, Limited, Manual; Limited and Manual also as modes, the app's
@@ -2182,8 +2251,8 @@ also draw it from the synthetic pump (docs/DEVELOPMENT.md "The synthetic pump").
   - *Reservoir* and *Pump battery* also choose what they say, each choice as the card writes it: both, the time first, the
     amount, the time.
   - *Treatments*: per kind its mark, mute line, amount and how long ago, each with what the example's own treatment says.
-  - Without a pump everything is there: what needs one is greyed with the reason, opens, and its page starts with the way to
-    choose one. Resetting the graph or the treatments keeps a pump user's mute lines off (both apps).
+  - Without a pump everything is there: what needs one is greyed with the reason, opens, and its page starts with Source's
+    *Choose pump* row (with a chosen pump whose data doesn't come, that pump as Source says it). Resetting the graph or the treatments keeps a pump user's mute lines off (both apps).
 - **Active insulin shape** (#315; from a metric that shows it, and from Insulin pump; Android `InsulinShapePages`, Mac
   Insulin Pump pane): drop or cookie, drawn by the renderer with the card's own number; *How to read it*, the shape across
   active insulin and down the insulin rate (none, her average, the longest tip); *Scale*; *Time averaged* (15 / 30 / 60
@@ -2192,16 +2261,19 @@ also draw it from the synthetic pump (docs/DEVELOPMENT.md "The synthetic pump").
   average rate); off, each is a multiplier of that over 1 to 14 days plus an extra (a multiplier at 0: a fixed maximum),
   with the value it makes shown, never under 0.5u and 0.05u/h. Turning Automatic on puts the numbers back to its own.
 - **Settings › Insulin pump** (S2; Android `PumpPages`, Mac `PumpPane`): on Android a row under the devices (with the sensor
-  and the pens) while a pump is linked or *I use an insulin pump* is on, and always found by the settings search ("pump");
-  on the Mac a pane in the settings toolbar. Without a pump linked it starts with *I use an insulin pump* (off: that switch
-  and what it does, nothing else). Then where its data comes from, the pump's clock, *Active insulin shape*, *Mode names*
+  and the pens) while a pump is linked or chosen, and always found by the settings search ("pump"); on the Mac a pane in
+  the settings toolbar. Android: its first row is where the pump comes from, its age or what keeps it off the card (it opens
+  Source), or *Choose pump* without one. The Mac, without a pump linked, starts with *I use an insulin pump* (off: that
+  switch and what it does, nothing else). Then the pump's clock, *Active insulin shape*, *Mode names*
   (less insulin, more insulin, sleep: hers, or the pump's word; a dialog with *Use the pump's word*), *Active insulin beside
   the glucose* (chip and status bar / menu bar); *See also* Graph and Infusion set. A mode that arrives without a name says
   what it does: *More insulin*, *Less insulin*, *Sleep*.
-- **First run: *Do you use an insulin pump?*** (S2; Android `SetupStep.Pump`, Mac `SetupFlow.Step.pump`): her own
-  glucose only, after the sensor (Android) or Follow / Connect (Mac) and before the alerts; *Yes, I use one* turns
-  *I use an insulin pump* on (the page shows, every treatment's mute line goes); *No* changes nothing; both equal and
-  final; *Skip* leaves no banner; an install that finished setup before the question isn't asked.
+- **First run: *Do you use an insulin pump?*** (Android `SetupStep.Pump`, Mac `SetupFlow.Step.pump`): her own glucose only.
+  Android: after *Whose glucose* and before the source, because the pump decides how the glucose can arrive; *Choose pump*'s
+  own list, *No* first. A 780G or a site goes on to connect it (pump and glucose at once); another is stored, its page opens
+  with what it needs, and the source step follows with what goes with it first. A first pump takes every treatment's mute
+  line off; where her alarms ring is asked on the alert step. Mac: after Follow / Connect and before the alerts, *Yes, I use
+  one* / *No*. Final; an install that finished setup before the question isn't asked.
 - **Followers see the wearer's pump card** (P1, sharing format 4, PROTOCOL-v2 "Pump"): the wearer's phone sends what
   its pump hub reads: one replaceable `pump` event (the source and its cadence, where the algorithm runs, active
   insulin with what it counts, automation and delivery with the reported basal rate, the modes running, each part's
@@ -2346,26 +2418,24 @@ live pump source's data and has no state to leave; importing again changes nothi
 (Tidepool's and Tandem Source's) never count twice (the one reaching later shows, the other only before it), and it
 goes with a change of person like the readings. A blank CareLink answer (MiniMed Mobile offline) sends nothing: the pump data turns old and then
 lost by its own clock and comes back fresh with the next answer. A Safe Basal, Temp Target, suspend or *No delivery*
-ends at the first answer that no longer says it (also one the hub took late: answers are never dropped). Medtrum EasyView: *not on the card* for now, signed in or not ("Whose pump" above); signing in keeps the account (a refused password
+ends at the first answer that no longer says it (also one the hub took late: answers are never dropped). Medtrum EasyView: *not on the card* until somebody says whose pump it is ("Whose pump" above); signing in keeps the account (a refused password
 says so in the dialog and saves nothing; *Cancel* leaves the page as it was); EasyView refusing the saved password
 later signs out with *Sign in again* on the page, never retried by itself; EasyView not answering or no internet shows
 *Try again* (it also tries by itself); asked to wait says so and waits; nobody sharing a pump shows *Try again*;
-several people show *Whose pump* (changeable any time; another person's pump starts clean, the rows of the one before
+several people show *The account follows* (changeable any time, and asked whose it is again; another person's pump starts clean, the rows of the one before
 go, also after a restart, a sign-out and another account, and before their pump sends any data); *Sign out* (confirmed) detaches its pump (its rows stay as history; the card is the glucose card again) and forgets
 the account; a pause or stop ends at the first answer that no longer says it, also one open when she signed out. A Nightscout pump comes while Nightscout is the source and the site
 has a pump's data from the last 3 days (an SMB or temp basal deleted or edited there goes from its data at the next
 read); it leaves when another source is picked, the site changes (another site is
 another source: its rows stay its own) or the pump data stops (old, then no data, as above); a state the uploader
 doesn't send (Loop's open loop without its profile, Control-IQ's through tconnectsync) is "unknown", never guessed.
-AAPS on the phone (Android): *not on* (AAPS installed, its plugin off) → Settings › Insulin pump's line says to turn on
-*External Companion Apps* in AAPS; *on* → its pump on the card at its first broadcast (the line then says it comes from
-AAPS on this phone), a bolus's ring filling as it goes in and leaving at 100 %; AAPS quiet → old after 6 min (its
+AAPS on the phone (Android): *not on* (chosen, its plugin off) → its page says what to turn on and *Waiting for AAPS*; *on* → its pump on the card at its first broadcast (Source's row has its age), a bolus's ring filling as it goes in and leaving at 100 %; AAPS quiet → old after 6 min (its
 Nightscout site, if it is the source, takes over), no data after an hour; quiet 6 h (plugin turned off, AAPS removed)
 → it leaves the hub and the card, and comes back with the next broadcast. A follower sees the bolus without its
 share (the sharing format carries none: no ring).
 Settings › Insulin pump: its row shows while a pump is
-linked or *I use an insulin pump* is on; the switch on its page turns it off (the rows go, the overview's row with
-them once she leaves; a linked pump keeps it, nothing to turn off) and back on (the search finds the page after a no);
+linked or chosen (Mac: or *I use an insulin pump* is on); Source's *Choose pump* › *No pump* ends it and a pump brings it
+back (the search finds both);
 every row changes back the way it changed, *Mode names* has *Use the pump's word*, the fixed rate's dialog *Cancel*;
 a follower on *Their settings* sees the mirrored rows read-only (Settings from › This device's own changes them).
 The setup question's answer is the same switch. On a follower the card is the wearer's and so are its
@@ -2394,7 +2464,7 @@ outside (nothing is logged), *Save*. A logged set change leaves with *Undo* or *
 the Infusion set page (its time, its set, or the bin, then *Undo*), a swipe or *Delete* in the treatment lists (the set's clock goes back
 to the change before), or the entry's edit sheet there (*Edit set change*); a set added → a second tap, or
 *Remove from my sets* on its page, each with *Undo* (the changes logged with it stay); *Days it lasts* changed → changed again (the set she wears moves with it);
-the search → its arrow, Back, × to empty it; *Custom set* → *Save*, or back (nothing added). No pump known (no source, *I use an insulin pump* off, no set change in the
+the search → its arrow, Back, × to empty it; *Custom set* → *Save*, or back (nothing added). No pump known (no source, none chosen, no set change in the
 last month): no *Set* in the dialog; the Pump page itself opens only from a pump card. The treatment row's pump marks are history too: an
 unconfirmed bolus's pile stays until the pump says what happened (a confirmed bolus becomes her ▼ treatment and the
 pile goes; nothing to undo in Sukrara, nothing it quiets), a meal's level icon and an alarm's icon scroll out of the
@@ -2420,7 +2490,7 @@ follower phone or a Mac following someone else, whose switch isn't shown, and on
 new set now: it goes; the set change has the lists' *Undo*), *Turn off* (the switch off; Settings › Alerts turns it
 on again), a swipe / dismissal (away for the rest of that high, a restart too), the high ending (a reading under the
 high alert's threshold: it goes by itself and may ask again in a later high), a set change from any place, the alerts
-switch off or *I use an insulin pump* off. Mute all holds it (it asks when Mute all ends, if still true); a restart
+switch off or no pump chosen any more (Mac: *I use an insulin pump* off). Mute all holds it (it asks when Mute all ends, if still true); a restart
 shows it again without sound while it is up. Without the notification: the switch in Settings › Alerts (TalkBack /
 VoiceOver read it as a switch with its summary); the checklist itself is the notification's (expanded on Android).
 A follower never gets it, and a Mac that mirrors her phone leaves it to the phone.
@@ -2543,7 +2613,7 @@ octagon means the pump isn't working as usual), *The value* (fresh, the arrow, i
 *Beside the value* (time in range 7 and 30 days, the rewards, the last treatment), *Active insulin*, *The pump's
 states*, *The graph* (dots and range bands, the % column, treatments and their mute lines, the sensor's days) and *Your
 pump on the graph* (the area, the floor line, the bands, the treatment row's pump marks, the parts). The pump's
-sections show only to a pump user (*I use an insulin pump* or a linked pump, in a build that offers the pump). TalkBack
+sections show only to a pump user (a pump chosen or linked, in a build that offers the pump). TalkBack
 and VoiceOver read each item as its sentence and each section title as a heading. Android: Settings › *Card guide*
 (*What every mark means*, above *About*; search: guide, legend, icons, marks…; `:feature:settings` `guide/GuidePage.kt`,
 `SettingsRoute.Guide`), a picture beside its sentence (the graph's above it), each settling in with a short scale and
@@ -3221,7 +3291,7 @@ and treatments to LibreView or Tidepool so your care team sees them." with two p
 *Tidepool*, each with the service's own app icon (`BannerChoice` → `ServiceIcon`, 32 dp as AOSP Settings draws app
 icons, as in the PoC), opening
 Settings → Share with apps → LibreView or Tidepool, and a close button. Not red. Either upload signed in and on hides it.
-Close hides it on both places (the home-banners memory); the snackbar's *Undo* and Settings › *Show closed tips* bring it back ([Closed tips](#closed-tips)).
+Close hides it on both places (the home-banners memory), and the [map](#the-map-of-how-the-glucose-arrives-both-apps) stops suggesting it too; the snackbar's *Undo* and Settings › *Show closed tips* bring it back ([Closed tips](#closed-tips)).
 Mac: none.
 
 **States and exits**: *shown* (neither upload set up) → *LibreView* or *Tidepool* opens that page (Back returns); it

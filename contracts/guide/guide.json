@@ -7,7 +7,7 @@
   "recordGoldens). Each app draws an item's example itself (Android Guide.kt, Mac Guide.swift: the same made-up data).",
   "item: id; part = the card part the picture draws (value, slots, graph: surfaces.json 'guide');",
   "slots = how many slots the picture holds (its width: 64 dp each, 9 dp apart; 0 = the part's own width);",
-  "pump = shown only to pump users (Settings › Insulin pump › I use a pump, or a pump linked); en / es = its sentence",
+  "pump = shown only to pump users (a pump chosen in Settings › Source, or linked); en / es = its sentence",
   "(also what TalkBack / VoiceOver read for the picture). A section shows when one of its items does."
  ],
  "title": {

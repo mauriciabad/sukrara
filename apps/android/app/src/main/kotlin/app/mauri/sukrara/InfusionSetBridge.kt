@@ -57,7 +57,7 @@ class InfusionSetBridge(
 
     // a follower can't say whether they use a pump: a linked one does, or a set change of theirs
     override val hasPump: Flow<Boolean> =
-        combine(settings.flow(GraphSettings.Pump.User), pump, wearer, choice) { user, p, mine, c ->
+        combine(GraphSettings.usesPump(settings), pump, wearer, choice) { user, p, mine, c ->
             p.source != null || if (mine) user else c != null
         }.distinctUntilChanged()
 

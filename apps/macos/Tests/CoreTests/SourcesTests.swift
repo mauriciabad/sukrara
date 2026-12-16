@@ -89,15 +89,59 @@ import Testing
             let glucose = source.flatMap(SourceKind.init(rawValue:)).map {
                 PumpGlucose(
                     person: (c["person"] as? String).flatMap(Person.init(rawValue:)), source: $0,
-                    site: c["site"] as? String)
+                    site: c["site"] as? String, shown: c["shown"] as? String, answers: Self.answers(c))
             }
             for id in c["shows"] as? [String] ?? [] { #expect(PumpPerson.shows(id, glucose), "\(name): \(id)") }
             for id in c["hides"] as? [String] ?? [] { #expect(!PumpPerson.shows(id, glucose), "\(name): \(id)") }
+            if let asks = c["asks"] as? [String] {
+                let all = (c["shows"] as? [String] ?? []) + (c["hides"] as? [String] ?? [])
+                #expect(all.filter { PumpPerson.asks($0, glucose) } == asks, "\(name): asks")
+            }
         }
         #expect(run > 10)
         let relayed = try #require(doc["relayed"] as? [String: [String]])
         for id in relayed["takes"] ?? [] { #expect(PumpPerson.relayed(id), "\(id)") }
         for id in relayed["refuses"] ?? [] { #expect(!PumpPerson.relayed(id), "\(id)") }
+    }
+
+    static func answers(_ c: [String: Any]) -> [String: WhosePump] {
+        (c["answers"] as? [String: [String: Any]] ?? [:]).mapValues {
+            WhosePump(shown: $0["shown"] as? String ?? "", same: $0["same"] as? Bool ?? false)
+        }
+    }
+
+    @Test func anAnswerIsKeptForThePersonShown() throws {
+        let cases = try #require(try json("sources/sources.json")["pumpAnswers"] as? [[String: Any]])
+        #expect(cases.count == 8)
+        for c in cases {
+            let pump = try #require(c["pump"] as? String)
+            let kept = PumpPerson.answered(
+                [pump: WhosePump(shown: "before", same: true)], pump,
+                person: (c["person"] as? String).flatMap(Person.init(rawValue:)), shown: "p1",
+                same: try #require(c["same"] as? Bool))
+            #expect(kept[pump] == (c["keeps"] as? Bool).map { WhosePump(shown: "p1", same: $0) }, "\(c)")
+        }
+    }
+
+    /// A pump as a person chooses it (`PumpSystem`; Android's PumpPersonContractTest the same), and the ids both apps make.
+    @Test func thePumpsToChooseFrom() throws {
+        let doc = try json("sources/sources.json")
+        let systems = try #require(doc["pumpSystems"] as? [[String: Any]])
+        #expect(systems.compactMap { $0["id"] as? String } == PumpSystem.allCases.map(\.rawValue))
+        for c in systems {
+            let s = try #require(PumpSystem(rawValue: c["id"] as? String ?? ""))
+            #expect(c["glucose"] as? String == s.glucose.rawValue)
+            #expect(c["source"] as? String == s.source?.rawValue)
+            #expect(c["pumps"] as? [String] == s.pumps)
+        }
+        for p in try #require(doc["pumps"] as? [[String: Any]]) {
+            #expect(PumpSystem.of(pump: p["id"] as? String ?? "") != nil)
+        }
+        #expect(PumpSystem.of(pump: "medtrum:0000000a") == .medtrum)
+        let id = EasyViewPumpMap.id(email: " Ana@Example.com", uid: "70002")
+        #expect(id == EasyViewPumpMap.id(email: "ana@example.com", uid: "70002"))
+        #expect(id != EasyViewPumpMap.id(email: "ana@example.com", uid: "70003"))
+        #expect(id.hasPrefix("medtrum:") && id.count == "medtrum:".count + 8)
     }
 
     @Test func everyReadingIdRanksAsTheContractSays() throws {

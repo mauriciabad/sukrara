@@ -126,7 +126,7 @@ final class WindowCoordinator {
     /// read-only, and what a token that can only read means.
     func apply(nightscout snapshot: NightscoutSnapshot) {
         guard model.sourceKind == .nightscout else { return }
-        usePumpOnFirstLink(spoke: snapshot.pump != nil)
+        usePumpOnFirstLink(snapshot.pump == nil ? nil : .nightscout)
         treatments.actions = nightscoutActions
         treatments.isFollowing = false
         treatments.wearer = nil
@@ -159,11 +159,11 @@ final class WindowCoordinator {
     /// A pump source spoke (the MiniMed source's pump, docs/54 I2; a Nightscout site's, I1): a pump is linked, so if she
     /// never answered *Do you use an insulin pump?* Sukrara takes it as a yes once (the pump defaults: the treatments'
     /// mute lines off) and the question is done.
-    private func usePumpOnFirstLink(spoke: Bool) {
-        guard SettingsModel.pumpOffered, spoke, !settings.pumpUser else { return }
+    private func usePumpOnFirstLink(_ spoke: PumpSystem?) {
+        guard SettingsModel.pumpOffered, let spoke, !settings.pumpUser else { return }
         var flow = SetupFlow(store: settings.store)
         guard flow.states[.pump] != .done else { return }
-        settings.pumpUser = true
+        settings.usePump(spoke)
         flow.complete(.pump)
         flow.save(to: settings.store)
     }
@@ -172,12 +172,12 @@ final class WindowCoordinator {
     /// question as a yes once, as the other pump sources do.
     func apply(easyView snapshot: EasyViewSnapshot) {
         settings.easyView.revision += 1
-        usePumpOnFirstLink(spoke: snapshot.pump?.status != nil)
+        usePumpOnFirstLink(snapshot.pump?.status == nil ? nil : .medtrum)
     }
 
     func apply(careLink snapshot: CareLinkSnapshot) {
         guard model.sourceKind == .miniMed else { return }
-        usePumpOnFirstLink(spoke: snapshot.pump?.status != nil)
+        usePumpOnFirstLink(snapshot.pump?.status == nil ? nil : .miniMed)
         treatments.actions = careLinkActions
         treatments.isFollowing = false
         treatments.wearer = nil

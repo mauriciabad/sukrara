@@ -32,6 +32,7 @@ class SchemaSearchTest {
 
     private val sensor = SearchTarget.Other(OtherPage.Sensor)
     private val source = SearchTarget.Other(OtherPage.Source)
+    private val service = SearchTarget.Other(OtherPage.SourceService)
     private val low = AlertKind.LOW
 
     /** Each schema setting's row: its title and the page it's on. */
@@ -78,19 +79,21 @@ class SchemaSearchTest {
             put("update.automaticChecks", R.string.st_update_auto_checks to page(SettingsRoute.About))
             put("update.automaticInstall", R.string.st_update_auto_install to page(SettingsRoute.About))
             put("source.person", R.string.st_source_whose to source)
-            put("source.kind", R.string.st_source_from to source)
-            put("source.jugglucoSecret", R.string.st_sensor_juggluco_secret to source)
-            put("source.nightscoutUrl", R.string.st_source_ns_site to source)
-            put("source.nightscoutSecret", R.string.st_source_ns_site to source)
-            put("source.nightscoutTreatments", R.string.st_source_ns_treatments to source)
-            put("source.libreLinkUpPatient", R.string.st_source_llu_whose to source)
-            put("source.libreLinkUpSecret", R.string.st_source_llu_account to source)
-            put("source.careLinkSecret", R.string.st_source_carelink_account to source)
-            put("pump.easyViewSecret", R.string.st_pump_medtrum to page(SettingsRoute.Pump))
-            put("source.careLinkCountry", R.string.st_source_carelink_region to source)
-            put("source.careLinkPatient", R.string.st_source_carelink_whose to source)
-            put("source.careLinkTreatments", R.string.st_source_carelink_treatments to source)
-            put("source.careLinkOnly", R.string.st_source_minimed_read to source)
+            put("source.kind", DsR.string.ds_choose_source to source)
+            put("source.pump", DsR.string.ds_choose_pump to source)
+            put("source.pumpWhose", DsR.string.ds_whose_pump to source)
+            put("source.jugglucoSecret", R.string.st_sensor_juggluco_secret to service)
+            put("source.nightscoutUrl", R.string.st_source_ns_site to service)
+            put("source.nightscoutSecret", R.string.st_source_ns_site to service)
+            put("source.nightscoutTreatments", R.string.st_source_ns_treatments to service)
+            put("source.libreLinkUpPatient", R.string.st_source_llu_whose to service)
+            put("source.libreLinkUpSecret", R.string.st_source_llu_account to service)
+            put("source.careLinkSecret", R.string.st_source_carelink_account to service)
+            put("pump.easyViewSecret", DsR.string.ds_choose_pump to source)
+            put("source.careLinkCountry", R.string.st_source_carelink_region to service)
+            put("source.careLinkPatient", R.string.st_source_carelink_whose to service)
+            put("source.careLinkTreatments", R.string.st_source_carelink_treatments to service)
+            put("source.careLinkOnly", R.string.st_source_minimed_read to service)
             put("source.libreLinkUpWear", R.string.st_sensor_lasts to sensor)
             put("source.nightscoutWear", R.string.st_sensor_lasts to sensor)
             put("source.jugglucoWear", R.string.st_sensor_lasts to sensor)
@@ -149,7 +152,6 @@ class SchemaSearchTest {
             put("lock.background", R.string.st_lock_background to page(SettingsRoute.LockScreen))
             put("lock.appearance", R.string.st_lock_appearance to page(SettingsRoute.LockScreen))
             put("lock.treatmentTime", R.string.st_lock_time to page(SettingsRoute.LockScreen))
-            put("pump.user", R.string.st_pump_user to page(SettingsRoute.Pump))
             put("pump.shape", R.string.st_shape to page(SettingsRoute.InsulinShape))
             put("pump.rateCorrections", R.string.st_pump_corrections to page(SettingsRoute.InsulinShape))
             put("pump.rateWindow", R.string.st_pump_window to page(SettingsRoute.InsulinShape))
@@ -202,8 +204,6 @@ class SchemaSearchTest {
             "sharing.nostrInterval" to "Settings › Sharing (another feature's page): found as that page",
             "sharing.bleFollowers" to "Settings › Sharing (another feature's page): found as that page",
             "source.miniMedWear" to "Settings › Sensor's row for MiniMed isn't built yet",
-            "pump.omnipod5" to
-                "Settings › Insulin pump › Omnipod 5 (:integrations' page): its row shows only while Omnipod 5 is installed or the reader is on",
         ) + NEXT_STEPS.associateWith { "mirrored since sharing format 5, its page comes with #315 step 5" }
 
     private companion object {

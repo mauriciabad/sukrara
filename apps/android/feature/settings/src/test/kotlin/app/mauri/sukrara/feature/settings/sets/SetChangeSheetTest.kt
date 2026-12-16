@@ -122,7 +122,7 @@ class SetChangeSheetTest {
                         doneGone = { done = null },
                         reminders = { page = page.copy(reminders = it) },
                         openAddSet = { calls += "add" },
-                        openPump = { calls += "pump" },
+                        openChoosePump = { calls += "pump" },
                         openMySets = { calls += "sets" },
                     ),
                     onBack = {},

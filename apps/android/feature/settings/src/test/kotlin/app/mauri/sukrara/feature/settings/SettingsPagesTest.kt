@@ -131,6 +131,8 @@ class SettingsPagesTest {
             // Settings › Source (the app joins it: whose glucose and where from, setup's two steps in place)
             "source.person",
             "source.kind",
+            "source.pump",
+            "source.pumpWhose",
             // Settings › Source › Juggluco's web server (the SecureStore, through the sensor module)
             "source.jugglucoSecret",
             // Settings › Source › Nightscout (`:integrations`' rows, joined by the app; the token through setup's Connect)
@@ -168,7 +170,6 @@ class SettingsPagesTest {
             // Settings › Settings from (a follower)
             "follower.settingsFrom",
             // Settings › Insulin pump and its States on the line, Bands (docs/50 "Settings")
-            "pump.user",
             "pump.shape",
             "pump.rateCorrections",
             "pump.rateWindow",
@@ -200,7 +201,6 @@ class SettingsPagesTest {
             "pump.sets",
             "pump.setReminders",
             // Settings › Insulin pump › Omnipod 5 (:integrations' page, docs/54 I4)
-            "pump.omnipod5",
         ) + SettingsSpec.SETTINGS.map { it.id }.filter { it.startsWith("pens.") || it.startsWith("apps.") } +
             setOf("healthConnect.on")
 

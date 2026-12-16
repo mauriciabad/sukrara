@@ -41,6 +41,12 @@ object Omnipod5App {
         pkg: String,
     ): String? = runCatching { pm.getPackageInfo(pkg, 0).versionName }.getOrNull()
 
+    /** When [pkg] was installed (updates keep it; removed and installed again is a new one), null = it isn't here. */
+    fun installedAt(
+        pm: PackageManager,
+        pkg: String,
+    ): Long? = runCatching { pm.getPackageInfo(pkg, 0).firstInstallTime }.getOrNull()
+
     /** Opens Omnipod 5 (*Open Omnipod 5*), null when it can't be. */
     fun open(context: Context): Intent? =
         context.packageManager.getLaunchIntentForPackage(PACKAGE)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

@@ -799,7 +799,7 @@ of set failures at about 0.25 false alarms a day ([PMC6154252](https://pmc.ncbi.
 [PMC5298734](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC5298734/)). Sukrara asks the simple, teachable version, so
 she knows why it asked.
 
-- **When it asks** (all of them, at a reading): she uses a pump (*I use an insulin pump* on or a pump linked); it is **her own
+- **When it asks** (all of them, at a reading): she uses a pump (one chosen, `source.pump`, or linked); it is **her own
   glucose** (Android: the wearer's own phone; the Mac: on its own rules, never while it follows someone else, §2 "Alert
   sources": a parent would be asked about "your bolus, your set"; Settings › Alerts shows its switch only then); the alerts and the checklist are on; the newest reading is fresh
   (§1) and **at or above 250 mg/dL** (or a HI); her **newest bolus** was **90 min to 4 h ago** (a bolus she gave: a rapid

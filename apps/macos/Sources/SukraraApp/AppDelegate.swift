@@ -42,7 +42,9 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         model.menubarStyle = MenubarStyle(store: store)
         model.widgetGraph = GraphConfig.load(from: store, wearer: nil, place: .widget)
         model.setConfig = SetConfig(store: store)
-        model.pumpUser = store.value(MacSettings.pumpUser)
+        model.pumpUser = store.usesPump
+        model.pumpAnswers = store.pumpAnswers
+        model.onPumpAnswers = { [store] in store.pumpAnswers = $0 }
         if model.lan != nil || model.nightscout != nil {
             secrets = services.secrets
             lanSecret = JugglucoModel.secret(secrets)
@@ -434,7 +436,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         model.careLinkConfig = careLinkConfig
         model.sensorLifeSettings = SensorLifeSettings(store: store)
         model.setConfig = SetConfig(store: store)
-        model.pumpUser = store.value(MacSettings.pumpUser)
+        model.pumpUser = store.usesPump
         shortcut?.set(on: store.value(MacSettings.readAloudShortcut))
     }
 

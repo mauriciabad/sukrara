@@ -45,6 +45,7 @@ class AddSetActivity : ComponentActivity() {
                                 navigate = { stack.add(SettingsKey.of(it)) },
                                 onBack = { if (stack.size > 1) stack.removeLastOrNull() else finish() },
                                 openSensorEnd = {},
+                                openChoosePump = {},
                             )
                         }
                     }

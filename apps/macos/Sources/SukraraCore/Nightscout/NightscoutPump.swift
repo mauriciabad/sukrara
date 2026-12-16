@@ -25,16 +25,8 @@ public enum NightscoutPump {
     public static let sourceId = "nightscout"
 
     /// The pump source's id for the site at `root`: one per site, so another site's (another person's) rows never mix
-    /// into this one's and its replay ends when the site is left (`nightscout:` + FNV-1a 32 of the root, hex).
-    public static func sourceId(root: String) -> String {
-        var h: UInt32 = 0x811c_9dc5
-        for b in root.utf8 {
-            h ^= UInt32(b)
-            h = h &* 0x0100_0193
-        }
-        let hex = String(h, radix: 16)
-        return "\(sourceId):" + String(repeating: "0", count: 8 - hex.count) + hex
-    }
+    /// into this one's and its replay ends when the site is left (`PumpPerson.id`).
+    public static func sourceId(root: String) -> String { PumpPerson.id(sourceId, root) }
     /// tconnectsync's `enteredBy` / `device` (its parser's `ENTERED_BY`).
     public static let tconnectsync = "Pump (tconnectsync)"
     /// Pump data older than this isn't a pump now (a loop given up, an old upload).

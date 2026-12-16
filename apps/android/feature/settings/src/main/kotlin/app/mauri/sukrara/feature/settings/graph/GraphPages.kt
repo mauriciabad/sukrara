@@ -150,6 +150,9 @@ class GraphActions(
     val openShown: () -> Unit = {},
     val openOrder: () -> Unit = {},
     val openPumpStatus: () -> Unit = {},
+    /** Settings › Source's *Choose pump*, and Source itself (the pump's row of a page that needs its data). */
+    val openChoosePump: () -> Unit = {},
+    val openSource: () -> Unit = {},
     /** Settings › Insulin pump, Infusion set, Sensor end and Metrics, and the active insulin's shape. */
     val openPump: () -> Unit = {},
     val openSet: () -> Unit = {},
@@ -314,7 +317,7 @@ fun GraphContent(
     }
     val label = numberLabeler()
     val glucose = glucoseLabeler()
-    val needs = pumpNeeds(pump, actions.openPump)
+    val needs = pumpNeeds(pump, actions.openChoosePump)
     val row: @Composable (GraphPart, Greyed?, Boolean) -> Unit = { k, why, theirs ->
         PartRow(k, c.part(k), { actions.part(k, it) }, { actions.openPart(k) }, why, theirs)
     }

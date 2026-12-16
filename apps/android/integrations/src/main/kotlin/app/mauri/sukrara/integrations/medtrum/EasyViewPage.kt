@@ -40,11 +40,14 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.mauri.sukrara.core.model.OnlineHealth
 import app.mauri.sukrara.designsystem.dialog.Choice
 import app.mauri.sukrara.designsystem.dialog.ChoiceDialog
+import app.mauri.sukrara.designsystem.icons.Service
+import app.mauri.sukrara.designsystem.icons.ServiceIcon
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.motion.Motion
 import app.mauri.sukrara.designsystem.rows.DangerRow
@@ -54,11 +57,13 @@ import app.mauri.sukrara.designsystem.rows.InfoRow
 import app.mauri.sukrara.designsystem.rows.NavigationRow
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import app.mauri.sukrara.designsystem.rows.SettingsIntro
-import app.mauri.sukrara.designsystem.rows.ValueRow
 import app.mauri.sukrara.designsystem.rows.greyedUnless
 import app.mauri.sukrara.designsystem.rows.greyedWhile
+import app.mauri.sukrara.designsystem.source.WhosePumpGroup
+import app.mauri.sukrara.designsystem.source.WhosePumpState
 import app.mauri.sukrara.designsystem.source.iconRes
 import app.mauri.sukrara.integrations.R
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -79,6 +84,9 @@ sealed interface EvSignInUi {
 
 class EasyViewViewModel(
     private val pump: EasyViewPump,
+    /** Whose pump it is, and the person's answer (`PumpPerson`). */
+    val whose: Flow<WhosePumpState?>,
+    private val answer: suspend (pump: String, same: Boolean) -> Unit,
     private val now: () -> Instant,
 ) : ViewModel() {
     val view: StateFlow<EasyViewView> = pump.view
@@ -96,9 +104,11 @@ class EasyViewViewModel(
                 }
             },
             signOut = { viewModelScope.launch { runCatching { pump.signOut() } } },
-            retry = pump::retry,
+            retry = { viewModelScope.launch { runCatching { pump.retry() } } },
             choose = { viewModelScope.launch { runCatching { pump.choose(it) } } },
             reset = { signInFlow.value = EvSignInUi.Idle },
+            answerPump = { p, same -> viewModelScope.launch { answer(p, same) } },
+            lookUp = { viewModelScope.launch { runCatching { pump.lookUp() } } },
         )
 
     fun nowInstant() = now()
@@ -110,6 +120,9 @@ class EasyViewActions(
     val retry: () -> Unit = {},
     val choose: (String) -> Unit = {},
     val reset: () -> Unit = {},
+    val answerPump: (pump: String, same: Boolean) -> Unit = { _, _ -> },
+    /** Signed in, and whom the account follows isn't known yet: asked when the page opens. */
+    val lookUp: () -> Unit = {},
 )
 
 @Composable
@@ -119,7 +132,13 @@ fun EasyViewPage(
 ) {
     val view by viewModel.view.collectAsStateWithLifecycle()
     val signIn by viewModel.signIn.collectAsStateWithLifecycle()
-    EasyViewContent(view, signIn, viewModel.nowInstant(), viewModel.actions(), modifier)
+    val whose by viewModel.whose.collectAsStateWithLifecycle(null)
+    val actions = viewModel.actions()
+    LifecycleResumeEffect(view.signedIn) {
+        if (view.signedIn) actions.lookUp()
+        onPauseOrDispose { }
+    }
+    EasyViewContent(view, signIn, viewModel.nowInstant(), actions, modifier, whose)
 }
 
 /** The status in this page's words, null = nothing to say beyond the card. */
@@ -185,8 +204,9 @@ fun easyViewStatusText(
     }
 
 /**
- * Settings › Insulin pump › Medtrum EasyView (docs/54 I5): the follower account (sign in / signed in as, the server),
- * whose pump when several people share one, the status with its one exit (*Sign in again*, *Try again*, *Pick*), and
+ * Settings › Source › Medtrum Nano (docs/54 I5): once signed in, whose pump it is, asked right after ([whose]: until
+ * somebody answers it isn't on the card, and the page says why first); the follower account (sign in / signed in as, the
+ * server), which person when several share a pump with it, the status with its one exit (*Sign in again*, *Try again*, *Pick*), and
  * *Sign out* (confirmed: the pump leaves the card). The password is never shown.
  */
 @Composable
@@ -196,6 +216,7 @@ fun EasyViewContent(
     now: Instant,
     actions: EasyViewActions,
     modifier: Modifier = Modifier,
+    whose: WhosePumpState? = null,
 ) = Column(modifier) {
     val reduced = LocalReducedMotion.current
     var editing by rememberSaveable { mutableStateOf(false) }
@@ -205,33 +226,29 @@ fun EasyViewContent(
         editing = true
     }
     SettingsIntro(stringResource(R.string.in_mt_intro))
+    // several people with a pump: which one first, then whose it is
+    whose?.let { WhosePumpGroup(it, actions.answerPump) }
     SettingsGroup {
-        // an EasyView account follows someone, and whether that is the person shown isn't known (`PumpPerson`): said
-        // before anyone signs in
-        InfoRow(
-            stringResource(R.string.in_pump_withheld),
-            summary = stringResource(R.string.in_mt_withheld),
-            icon = DsR.drawable.ds_ic_warning,
-        )
-        ValueRow(
+        NavigationRow(
             stringResource(R.string.in_mt_account),
-            view.email.ifEmpty { stringResource(R.string.in_mt_sign_in) },
             open,
-            icon = DsR.drawable.ds_ic_account_circle,
+            summary = view.email.ifEmpty { stringResource(R.string.in_mt_sign_in) },
+            leading = { ServiceIcon(Service.EasyView) },
         )
         val pumps = view.people.filter { it.pump }
         if (view.signedIn && pumps.size > 1) {
             NavigationRow(
-                stringResource(R.string.in_mt_whose),
+                stringResource(R.string.in_mt_follows),
                 { choosing = true },
                 summary = view.name.ifEmpty { stringResource(R.string.in_mt_whose_none) },
                 icon = DsR.drawable.ds_ic_dia_pump,
             )
         } else if (view.signedIn && view.name.isNotEmpty()) {
-            InfoRow(stringResource(R.string.in_mt_whose), summary = view.name, icon = DsR.drawable.ds_ic_dia_pump)
+            InfoRow(stringResource(R.string.in_mt_follows), summary = view.name, icon = DsR.drawable.ds_ic_dia_pump)
         }
-        // nothing is asked of EasyView while its pump isn't shown: only a refused password is worth a word
-        if (view.email.isNotEmpty() && (!view.signedIn || view.health != OnlineHealth.Connecting)) {
+        // a pump that isn't on the card isn't read: the group above says it, and no status is waited for
+        val unread = view.health == OnlineHealth.Live && whose?.shows == false
+        if (view.email.isNotEmpty() && (!view.signedIn || (view.health != OnlineHealth.Connecting && !unread))) {
             val text = easyViewStatusText(view, now)
             val health = if (!view.signedIn) OnlineHealth.SignedOut else view.health
             // the state changes by itself as calls come back: cross-fades, and TalkBack hears it once
@@ -254,7 +271,7 @@ fun EasyViewContent(
 
                         pick -> {
                             NavigationRow(
-                                stringResource(R.string.in_mt_whose),
+                                stringResource(R.string.in_mt_follows),
                                 { choosing = true },
                                 summary = t,
                                 icon = h.iconRes(),
@@ -296,7 +313,7 @@ fun EasyViewContent(
     if (editing) SignInDialog(view, signIn, actions) { editing = false }
     if (choosing) {
         ChoiceDialog(
-            stringResource(R.string.in_mt_whose),
+            stringResource(R.string.in_mt_follows),
             view.people.filter { it.pump }.map { Choice(it.name.ifBlank { it.uid }, it.uid) },
             view.uid.orEmpty(),
             onClose = { choosing = false },

@@ -239,19 +239,26 @@ public final class SettingsModel {
     /// The pump logic's settings in use (the day from the alert settings' night end), for her usual and her shape.
     @ObservationIgnored public var pumpParams: () -> PumpParams = { PumpParams() }
 
-    /// *I use an insulin pump* (each device's own): a yes takes the treatments' mute lines off this Mac's own
-    /// *Treatments on the graph*, a no puts them back (the pump defaults, `PumpLook.marks`).
+    /// *I use an insulin pump* (each device's own; schema `source.pump`). Which pump isn't asked here yet: one that speaks,
+    /// or Settings › Source, says it.
     public var pumpUser: Bool {
-        get { _ = revision; return store.value(MacSettings.pumpUser) }
-        set {
-            store.set(newValue, for: MacSettings.pumpUser)
+        get { _ = revision; return store.usesPump }
+        set { usePump(newValue ? store.pumpSystem ?? .other : nil) }
+    }
+
+    /// The pump used (nil = no pump). The first one takes the treatments' mute lines off this Mac's own *Treatments on the
+    /// graph*, none puts them back (the pump defaults, `PumpLook.marks`).
+    public func usePump(_ pump: PumpSystem?) {
+        let had = store.usesPump
+        store.set(pump?.rawValue ?? PumpSystem.none, for: MacSettings.sourcePump)
+        if had != (pump != nil) {
             store.set(
-                PumpLook.marks(MarkShow.parseSettings(store.value(MacSettings.marks)), pump: newValue).settingsText,
+                PumpLook.marks(MarkShow.parseSettings(store.value(MacSettings.marks)), pump: pump != nil).settingsText,
                 for: MacSettings.marks)
-            // no pump: her Alert sources answer goes too (SPEC §2: no preset outlives the row that shows it)
-            if !newValue && !alerts.settings.rings.isEmpty { alerts.update { $0.rings = [] } }
-            revision += 1
         }
+        // no pump: her Alert sources answer goes too (SPEC §2: no preset outlives the row that shows it)
+        if pump == nil && !alerts.settings.rings.isEmpty { alerts.update { $0.rings = [] } }
+        revision += 1
     }
 
     /// The active-insulin shape: a person's own look, never mirrored.

@@ -187,6 +187,8 @@ class SettingsTransfer(
         val KEPT: Map<String, String> =
             mapOf(
                 "source.person" to "whose glucose this phone shows: changed only in Settings › Source, where it says what it deletes",
+                "source.pump" to "which pump this phone reads: chosen in Settings › Source, where it is connected",
+                "source.pumpWhose" to "whose pump it is, said on this phone for the person it shows: asked again on another",
                 "source.kind" to "where glucose comes from: changed only in Settings › Source, switching it would drop the sensor",
                 "source.nightscoutUrl" to "the Nightscout source's site: set with its token in setup's Connect step",
                 "source.nightscoutTreatments" to "goes with the Nightscout source's site: set on Settings › Source",

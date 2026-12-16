@@ -101,8 +101,8 @@ class TreatmentsModule(
             log,
             pump,
             pumpParams,
-            // *I use an insulin pump* is this device's person's answer, not a followed one's
-            combine(settings.flow(GraphSettings.Pump.User), person) { user, spec -> user && spec?.theirs != true },
+            // the pump chosen is this device's person's, not a followed one's
+            combine(GraphSettings.usesPump(settings), person) { used, spec -> used && spec?.theirs != true },
             repository.since(clock.now().minusSeconds(SetCare.RECENT_S)),
             scope,
             clock,

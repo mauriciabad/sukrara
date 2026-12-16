@@ -251,10 +251,10 @@ fun SettingsScreen(
     dataRows: @Composable () -> Unit = {},
     /** Settings › Source (the app's page: it holds another Sukrara's follow too). */
     openSource: () -> Unit = {},
-    /** Settings › Insulin pump › Medtrum EasyView (`:integrations`' page, drawn by the app). */
-    openMedtrum: () -> Unit = {},
-    /** Settings › Insulin pump › Omnipod 5 (`:integrations`' page, drawn by the app). */
-    openOmnipod5: () -> Unit = {},
+    /** Settings › Source › the service's own page (a search result's row is there). */
+    openSourceService: () -> Unit = openSource,
+    /** Settings › Source › *Choose pump*. */
+    openChoosePump: () -> Unit = {},
 ) {
     // the pages are drawn in SPA's SettingsTheme; the glucose card keeps the app's theme (the one renderer, its colours)
     val cardPreview: @Composable () -> Unit = { SukraraTheme { preview() } }
@@ -282,8 +282,8 @@ fun SettingsScreen(
             previewChoice,
             dataRows,
             openSource,
-            openMedtrum,
-            openOmnipod5,
+            openSourceService,
+            openChoosePump,
         )
     }
 }
@@ -310,8 +310,8 @@ private fun SettingsPages(
     previewChoice: PreviewChoice?,
     dataRows: @Composable () -> Unit,
     openSource: () -> Unit,
-    openMedtrum: () -> Unit,
-    openOmnipod5: () -> Unit,
+    openSourceService: () -> Unit,
+    openChoosePump: () -> Unit,
 ) {
     val clock = deps.clock
     when (route) {
@@ -332,8 +332,10 @@ private fun SettingsPages(
             val source by deps.source.collectAsStateWithLifecycle(null)
             val sourceName by deps.sourceName.collectAsStateWithLifecycle(null)
             // Settings › Insulin pump's row: she uses a pump, or one is linked
-            val pumpUser by remember(deps.settings) { deps.settings.flow(app.mauri.sukrara.graph.GraphSettings.Pump.User) }
-                .collectAsStateWithLifecycle(false)
+            val pumpUser by remember(deps.settings) {
+                app.mauri.sukrara.graph.GraphSettings
+                    .usesPump(deps.settings)
+            }.collectAsStateWithLifecycle(false)
             val pumpLinked by remember(deps.pump) { deps.pump.map { it.source != null } }.collectAsStateWithLifecycle(false)
             val setPump by remember(deps) { deps.infusionSet?.hasPump ?: flowOf(false) }.collectAsStateWithLifecycle(false)
             LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
@@ -348,6 +350,8 @@ private fun SettingsPages(
                 OverviewActions(
                     open = navigate,
                     openSource = openSource,
+                    openSourceService = openSourceService,
+                    openChoosePump = openChoosePump,
                     openSensor = openSensor,
                     openSharing = openSharing,
                     openApps = openApps,
@@ -552,10 +556,14 @@ private fun SettingsPages(
             val pump by remember(deps) {
                 combine(
                     deps.pump,
-                    deps.settings.flow(app.mauri.sukrara.graph.GraphSettings.Pump.User),
+                    app.mauri.sukrara.graph.GraphSettings
+                        .usesPump(deps.settings),
+                    deps.sourceNow,
                     vm.config.filterNotNull(),
-                ) { p, user, c -> PumpHere(user, p.source, ShapeData.of(PumpCard.of(p, deps.clock.now().epochSecond, c.pumpParams()))) }
-                    .distinctUntilChanged()
+                ) { p, user, now, c ->
+                    val at = deps.clock.now()
+                    PumpHere(user, p.source, now, at, ShapeData.of(PumpCard.of(p, at.epochSecond, c.pumpParams())))
+                }.distinctUntilChanged()
             }.collectAsStateWithLifecycle(PumpHere())
             val own =
                 OwnPreview(
@@ -599,6 +607,8 @@ private fun SettingsPages(
                     openShown = { navigate(SettingsRoute.MetricsShown) },
                     openOrder = { navigate(SettingsRoute.MetricsOrder) },
                     openPumpStatus = { navigate(SettingsRoute.PumpStatus) },
+                    openChoosePump = openChoosePump,
+                    openSource = openSource,
                     openPump = { navigate(SettingsRoute.Pump) },
                     openSet = { navigate(SettingsRoute.InfusionSet) },
                     openSensorEnd = { navigate(SettingsRoute.SensorEnd) },
@@ -677,23 +687,21 @@ private fun SettingsPages(
                     app.mauri.sukrara.feature.settings.pump.PumpViewModel(
                         deps.settings,
                         deps.pump,
+                        deps.clock,
                         deps.settingsFrom.state.map { it.readOnly },
-                        forgetRings = { deps.alertSettings.update { it.copy(rings = emptySet()) } },
-                        medtrum = deps.medtrum,
-                        omnipod5 = deps.omnipod5,
+                        deps.sourceNow,
                     )
                 }
             val ui by vm.ui.collectAsStateWithLifecycle()
             val actions =
                 app.mauri.sukrara.feature.settings.pump.PumpActions(
-                    user = vm.actions.user,
                     modeName = vm.actions.modeName,
                     iobBeside = vm.actions.iobBeside,
                     openShape = { navigate(SettingsRoute.InsulinShape) },
                     openGraph = { navigate(SettingsRoute.Graph) },
                     openInfusionSet = { navigate(SettingsRoute.InfusionSet) },
-                    openMedtrum = openMedtrum,
-                    openOmnipod5 = openOmnipod5,
+                    openSource = openSource,
+                    openChoosePump = openChoosePump,
                 )
             val from by deps.settingsFrom.state.collectAsStateWithLifecycle(null)
             ui?.let {
@@ -710,12 +718,23 @@ private fun SettingsPages(
         is SettingsRoute.OneSet,
         SettingsRoute.CustomSet,
         -> {
-            deps.infusionSet?.let { InfusionSetPages(it, route, navigate, onBack, openSensorEnd = { navigate(SettingsRoute.SensorEnd) }) }
+            deps.infusionSet?.let {
+                InfusionSetPages(
+                    it,
+                    route,
+                    navigate,
+                    onBack,
+                    openSensorEnd = { navigate(SettingsRoute.SensorEnd) },
+                    openChoosePump = openChoosePump,
+                )
+            }
         }
 
         SettingsRoute.Guide -> {
-            val pumpUser by remember(deps.settings) { deps.settings.flow(app.mauri.sukrara.graph.GraphSettings.Pump.User) }
-                .collectAsStateWithLifecycle(false)
+            val pumpUser by remember(deps.settings) {
+                app.mauri.sukrara.graph.GraphSettings
+                    .usesPump(deps.settings)
+            }.collectAsStateWithLifecycle(false)
             val pumpLinked by remember(deps.pump) { deps.pump.map { it.source != null } }.collectAsStateWithLifecycle(false)
             val config by remember(deps.settings) {
                 app.mauri.sukrara.graph.GraphSettings

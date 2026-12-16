@@ -660,7 +660,7 @@ both (`PumpSettingsTest(s)`). Decided for her:
   states of the pump, not modes she sets.
 - **Badges:** *units* and *time* fall back to the other when a badge has only one ("0u", "12%" while charging); the
   spoken words always say both.
-- **Mirrored as the table says;** the shape, *I use an insulin pump* and active insulin beside the glucose are each
+- **Mirrored as the table says;** the shape, the pump chosen (`source.pump`) and active insulin beside the glucose are each
   device's own. Wire keys in PROTOCOL-v2 "Settings".
 - **Not yet:** time in automation as a metric kind. A ring needs the automation history over the ring's period (7–90
   days) and the pump hub keeps 15 days; it comes with the stored history's reader (with S5 or a metrics milestone),
@@ -1040,7 +1040,7 @@ per preset in `scenarios/sources.txt`. Decided for her:
   asks nor applies it (review, 2026-12-14: a parent's Mac with *Your pump* ticked would have shown the child's lows
   without sound), as a follower phone never does; the followers' run, the `alert` events and the escalation never read it (followers' pump alarms are P2's,
   "Followers" above). The rules don't change: episodes, repeats, quiet rules, headlines, history.
-- **No preset outlives its row:** turning *I use an insulin pump* off clears the answer; the row shows while she uses a
+- **No preset outlives its row:** choosing *No pump* (Mac: *I use an insulin pump* off) clears the answer; the row shows while she uses a
   pump, one is linked or an answer exists, and each quieted alert's own summary says *Without sound (Alert sources)*.
 - **Dropped:** a separate "silence very low too" switch (noise, and the escalation problem above); checking whether the
   app she ticked is installed before quieting Sukrara (left: the pump rings anyway, and the page names the app it
@@ -1165,7 +1165,7 @@ I4's Omnipod 5 and I5's EasyView landed "whatever the glucose source": a parent 
 on the child's card. Omnipod 5 now shows beside your own glucose only, and EasyView's pump isn't shown until Sukrara
 asks whose it is.
 
-**I5, a Medtrum patch pump through EasyView (landed, both apps):** Settings › Insulin pump › *Medtrum EasyView* signs
+**I5, a Medtrum patch pump through EasyView (landed, both apps):** Settings › Source › *Choose pump* › *Medtrum Nano* signs
 in with an EasyView follower account and, while signed in, the pump of the person it follows is a pump source whatever
 the glucose source ([contracts/sources/medtrum](../contracts/sources/medtrum/README.md): the calls, whose pump, the
 mapping, the polling; built from GlucoDataHandler's real follower trace and client, the Home Assistant integration's
@@ -1259,7 +1259,7 @@ Decided for her:
   (fresh, its arrow, its time, old, no readings), the slots (time in range, rewards, the last treatment), the
   active-insulin shape, the pump's states, the graph (dots and bands, the % column, treatments and mute lines, the
   sensor's days) and the pump's graph marks (area, floor line, bands, the treatment row's pump marks, the parts).
-  The pump's sections show only to a pump user (*I use an insulin pump* or a linked pump), the same condition as
+  The pump's sections show only to a pump user (a pump chosen or linked), the same condition as
   Settings › Insulin pump's row.
 - **Made-up examples, said once:** the page starts with *Made-up examples, drawn as your card draws them.*, so no
   picture can be taken for her own data; the examples use the defaults for what a mark depends on (the % column on,

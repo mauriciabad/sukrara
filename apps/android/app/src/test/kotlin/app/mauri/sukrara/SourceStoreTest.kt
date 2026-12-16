@@ -6,11 +6,16 @@ package app.mauri.sukrara
 import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
+import app.mauri.sukrara.core.model.pump.PumpPerson
 import app.mauri.sukrara.core.testing.InMemoryStateStore
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** A damaged source file (read as "no answer" after quarantine) never stops monitoring: the other copy answers. */
@@ -73,4 +78,58 @@ class SourceStoreTest {
             store.heal()
             assertNull(store.data.first().spec)
         }
+
+    private val mt = "medtrum:0000000a"
+
+    private fun SourceRecord.shows() = PumpPerson.shows(mt, pumpGlucose(spec!!, null))
+
+    /** What was said of a pump holds from one source of the same person to another, and for nobody else, also after a restart. */
+    @Test
+    fun `an answer about a pump is void with another person`() {
+        val ana = SourceRecord.of(SourceSpec(Person.Theirs, SourceKind.LibreLinkUp)).answerPump(mt, same = true)
+        assertTrue(ana.shows())
+        assertTrue(Json.decodeFromString<SourceRecord>(Json.encodeToString(ana)).shows())
+        // the same person, through a site (*Same person*)
+        assertTrue(ana.with(SourceSpec(Person.Theirs, SourceKind.Nightscout)).shows())
+        val mine = ana.with(SourceSpec(Person.Yours, SourceKind.LibreLinkUp))
+        val others =
+            mapOf(
+                "yours" to mine,
+                "yours and back" to mine.with(SourceSpec(Person.Theirs, SourceKind.LibreLinkUp)),
+                "another someone else" to ana.forAnotherPerson(SourceKind.LibreLinkUp),
+                "a follow" to ana.with(SourceSpec.TheirSukrara),
+                "no source in between" to ana.with(null).with(SourceSpec(Person.Theirs, SourceKind.LibreLinkUp)),
+                "a source after none" to ana.copy(kind = null).with(SourceSpec(Person.Theirs, SourceKind.LibreLinkUp)),
+            )
+        for ((what, r) in others) assertFalse(what, r.shows())
+        val followed = SourceRecord.of(SourceSpec.TheirSukrara).answerPump(mt, same = true)
+        assertTrue(followed.shows())
+        assertFalse("left their Sukrara", followed.with(SourceSpec(Person.Theirs, SourceKind.Nightscout)).shows())
+        assertFalse("another wearer joined", followed.anotherShown().shows())
+    }
+
+    /** The running source and the record can come a moment apart: neither order shows one person's pump with the other's glucose. */
+    @Test
+    fun `an answer never goes with a source of another person`() {
+        val ana =
+            SourceRecord
+                .of(
+                    SourceSpec(Person.Theirs, SourceKind.LibreLinkUp),
+                ).answerPump(mt, same = true)
+                .answerPump("omnipod5", true)
+        val mine = SourceSpec(Person.Yours, SourceKind.LibreLinkUp)
+        for (pump in listOf(mt, "omnipod5")) {
+            assertFalse(PumpPerson.shows(pump, ana.pumpGlucose(mine, null)))
+            assertFalse(PumpPerson.shows(pump, ana.with(mine).pumpGlucose(ana.spec!!, null)))
+        }
+        // nobody's glucose: nothing to say it of
+        assertEquals(SourceRecord(), SourceRecord().answerPump(mt, same = true))
+        // its app installed again: what was said is void and asked again; one nobody spoke of stays the phone's person's
+        val hers = SourceRecord.of(SourceSpec.TheirSukrara).answerPump("omnipod5", same = true)
+        val again = hers.askPumpAgain("omnipod5").pumpGlucose(SourceSpec.TheirSukrara, null)
+        assertFalse(PumpPerson.shows("omnipod5", again))
+        assertTrue(PumpPerson.asks("omnipod5", again))
+        val unasked = SourceRecord.of(SourceSpec.YourSensor)
+        assertEquals(unasked, unasked.askPumpAgain("omnipod5"))
+    }
 }

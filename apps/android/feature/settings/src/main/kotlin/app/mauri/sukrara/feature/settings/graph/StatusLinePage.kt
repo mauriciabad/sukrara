@@ -63,12 +63,12 @@ fun StatusLineContent(
     preview: OwnPreview = OwnPreview(),
 ) {
     var open by rememberSaveable { mutableStateOf<FloorKind?>(null) }
-    val needs = pumpNeeds(pump, actions.openPump)
+    val needs = pumpNeeds(pump, actions.openChoosePump)
     val words = PumpWords.of(pump.source?.model)
     val sent = pump.source?.let(::lineKinds)
     val row: @Composable (FloorKind, PumpWords) -> Unit = { k, w -> LineRow(k, w, c, actions, readOnly) { open = k } }
     SettingsPage(stringResource(R.string.st_line), onBack, modifier) {
-        ChoosePumpRow(pump, actions.openPump)
+        ChoosePumpRow(pump, actions)
         SettingsPreview(ExampleCard.Card(pump = true), c, preview, yoursGreyed = needs)
         GreyedBelow(needs) {
             PartSwitch(GraphPart.LINE, c, actions, readOnly)

@@ -670,12 +670,12 @@
     <string name="in_import_err_tandem_signed_out">The Tandem sign-in didn\'t finish. Sign in again: what was added stays.</string>
     <string name="in_import_err_tandem_refused">Tandem Source doesn\'t let Sukrara download your history right now. Tandem may have changed it: try again after a Sukrara update.</string>
     <string name="in_import_err_tandem_unavailable">Tandem Source isn\'t answering. What was added stays: import again later.</string>
-    <string name="in_mt_title" translatable="false">Medtrum EasyView</string>
+    <string name="in_mt_title" translatable="false">Medtrum Nano</string>
     <string name="in_mt_intro">Shows a Medtrum patch pump on the card: its state, active insulin, insulin left and the patch\'s time. Sign in with an EasyView follower account (the one EasyFollow uses).</string>
     <string name="in_mt_account">Account</string>
     <string name="in_mt_sign_in">Sign in</string>
     <string name="in_mt_sign_in_again">Sign in again</string>
-    <string name="in_mt_whose">Whose pump</string>
+    <string name="in_mt_follows">The account follows</string>
     <string name="in_mt_whose_none">Not chosen yet</string>
     <string name="in_mt_status">Status</string>
     <string name="in_mt_status_connecting">Connecting…</string>
@@ -703,15 +703,7 @@
     <string name="in_mt_sign_in_wait">EasyView asked to wait: try again later</string>
     <string name="in_mt_footer">Read the way EasyFollow reads it. Boluses aren\'t shown: EasyView doesn\'t say which were automatic.</string>
     <!-- Settings › Insulin pump › Omnipod 5 (docs/54 I4, #292): Omnipod 5's notification read on this phone -->
-    <!-- A pump Sukrara reads and doesn't show, because it may be another person's -->
-    <string name="in_pump_withheld">Not on the card</string>
-    <string name="in_mt_withheld">An EasyView account follows someone, and Sukrara can\'t tell yet if that\'s the person whose glucose you see. Until it can, it doesn\'t show this pump: another person\'s active insulin would be dangerous.</string>
     <string name="in_op5_title" translatable="false">Omnipod 5</string>
-    <string name="in_op5_intro">Shows your Omnipod 5 on the card from its notifications on this phone: the mode, active insulin and its alarms. Offline.</string>
-    <string name="in_op5_withheld">The pump on this phone is yours, and the card shows someone else\'s glucose.</string>
-    <string name="in_op5_read">Read Omnipod 5\'s notifications</string>
-    <string name="in_op5_read_on">On: your pump shows on the card beside your own glucose.</string>
-    <string name="in_op5_read_off">Off: Sukrara doesn\'t look at Omnipod 5.</string>
     <string name="in_op5_state">Status</string>
     <string name="in_op5_state_missing">Omnipod 5 isn\'t on this phone</string>
     <string name="in_op5_state_access">Needs notification access</string>
@@ -725,9 +717,9 @@
     <string name="in_op5_no_pod">No active Pod</string>
     <string name="in_op5_alarm">Alarm showing</string>
     <string name="in_op5_access">Notification access</string>
-    <string name="in_op5_access_on">Allowed. Turned off on Android\'s page</string>
-    <string name="in_op5_access_off">Allow it: Sukrara reads only MiniMed Mobile and Omnipod 5</string>
+    <string name="in_op5_access_on">On</string>
+    <string name="in_op5_access_off">Off: Sukrara can\'t read your pump</string>
     <string name="in_op5_access_restricted">Android blocks it for apps installed from a file: in App info, ⋮ › Allow restricted settings first</string>
-    <string name="in_op5_open">Open Omnipod 5</string>
-    <string name="in_op5_footer">Built from Omnipod 5\'s own texts, not yet checked with a real Omnipod 5. Omnipod 5 stays the one to trust.</string>
+    <string name="in_op5_open">Omnipod 5 app</string>
+    <string name="in_op5_footer">Sukrara reads your pump from the Omnipod 5 app\'s notifications, without internet. Not yet checked with a real Omnipod 5: always trust its app.</string>
 </resources>

@@ -34,7 +34,7 @@ import kotlin.math.sin
  * with a pause 16:40-17:15, meals with boluses at 08:05, 13:55 and 18:52. [states] add a state on the last minutes.
  */
 internal object PumpDayScene {
-    /** A pump user's settings: the pump defaults took every treatment's mute line off ([GraphSettings.usePump]). */
+    /** A pump user's settings: the pump defaults took every treatment's mute line off ([GraphSettings.choosePump]). */
     val CONFIG = GraphConfig(marks = GraphSettings.pumpMarks(MarkShow.DEFAULT, pump = true))
 
     private const val MIN = 60L

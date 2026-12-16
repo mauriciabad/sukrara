@@ -310,7 +310,7 @@ per-place windows and sensor time, the alerts main switch) is per device and nev
   `tipDays`, `tipExtra` (numbers, the shape's scale: contracts/pump "The scale"). Sent already, at its default, for #315's
   next step (a phone stores and passes it on; nothing reads it yet): `trendSame` (`auto` / `on` / `off`: the parent of
   `trend` and `arrowStyle`, which lose their `pump` value then; `auto` = on with a pump that sends its arrow).
-  The shape, *I use an insulin pump* and active insulin in the menu bar are each device's own.
+  The shape, the pump chosen (`source.pump`) and active insulin in the menu bar are each device's own.
 - `alerts`: the [alerts SPEC §3](../alerts/SPEC.md) shape with only `alerts.<kind>.{on, mgdl|rate, repeatMin}` for the 7
   kinds other than `no_data`, `muteAfterInsulin`, `muteFallingHigh`, `muteRisingLow` (#193), `muteAfterCarbs`
   (`{on, min}`), `persistence` (`{lowMin, highMin, marginMgdl}`, #37) and `night` (`{on, from, to, alerts.<kind>.{on,

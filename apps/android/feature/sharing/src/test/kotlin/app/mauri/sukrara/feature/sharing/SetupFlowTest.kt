@@ -149,12 +149,16 @@ class SetupFlowTest {
         tap("Start")
         tap("Yours")
         shows("Where does your glucose come from?")
-        tap("Sukrara reads your sensor")
+        tap("FreeStyle Libre 3, 3 Plus")
         shows("Let alerts reach you")
-        // #267: the pick acted on tap, so Back shows the picker again, the source in use marked
+        // #267: the pick acted on tap, so Back shows the picker again; no sensor is paired yet, so no row says In use
         back()
         shows("Where does your glucose come from?")
-        compose.onNode(hasStateDescription("In use")).assertExists()
+        compose.onNode(hasStateDescription("In use")).assertDoesNotExist()
+        // the same row again goes on with setup, not to a new sensor
+        tap("FreeStyle Libre 3, 3 Plus")
+        shows("Let alerts reach you")
+        back()
         back()
         back()
         back()
@@ -207,7 +211,7 @@ class SetupFlowTest {
         tap("Start")
         tap("Yours")
         shows("Where does your glucose come from?")
-        tap("Sukrara reads your sensor")
+        tap("FreeStyle Libre 3, 3 Plus")
         shows("Let alerts reach you")
         tap("Continue")
         shows("Connect your sensor")

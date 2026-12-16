@@ -107,7 +107,7 @@ Alerts → done. The step is a self-ticking checklist (the pattern of the move's
   either way).
 - *Developer options are on: MiniMed Mobile won't open after a restart or an update.* *Turn off* (opens them), when on.
 - *Continue* once access is on and the check passed (a reading isn't required: *Waiting…* says why, as Nightscout).
-- **Add CareLink** shows the two channels as lanes (the `DirectReadExplainer` pattern): *From the notification* pump →
+- **Add CareLink** shows the two channels as lanes (the `DirectReadExplainer` pattern, drawn with the map's stops, ways and signs: `FlowLane`): *From the notification* pump →
   MiniMed → Sukrara, *About 1 min late*, *No internet needed*; *From CareLink* pump → MiniMed → CareLink → Sukrara,
   dashed hops, *About 1.5 min late*, *24 h back, boluses, meals*.
 

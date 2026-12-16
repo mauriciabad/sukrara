@@ -80,11 +80,8 @@ interface SettingsDeps {
                 .PumpState(),
         )
 
-    /** Medtrum EasyView's account (docs/54 I5) on Settings › Insulin pump: whose pump, else the email; null = not signed in. */
-    val medtrum: Flow<String?> get() = flowOf(null)
-
-    /** Omnipod 5's reader (docs/54 I4) on Settings › Insulin pump: on or off; null = no row (off, Omnipod 5 not installed). */
-    val omnipod5: Flow<Boolean?> get() = flowOf(null)
+    /** The sensor and the pump as Settings › Source says them: Settings › Insulin pump's first row is the pump's. */
+    val sourceNow: Flow<app.mauri.sukrara.feature.settings.source.SourceNow?> get() = flowOf(null)
 
     /** Whether this phone reads insulin pens (the wearer's phone with NFC): Settings shows *Insulin pens* only then. */
     fun pensAvailable(): Boolean = false

@@ -6,6 +6,8 @@ package app.mauri.sukrara.feature.settings.graph
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
@@ -26,6 +28,7 @@ import app.mauri.sukrara.feature.settings.OwnPreview
 import app.mauri.sukrara.feature.settings.PreviewChoice
 import app.mauri.sukrara.feature.settings.R
 import app.mauri.sukrara.graph.GraphConfig
+import app.mauri.sukrara.graph.GraphPart
 import app.mauri.sukrara.graph.GraphPlace
 import app.mauri.sukrara.graph.GraphText
 import app.mauri.sukrara.graph.PumpLook
@@ -146,7 +149,7 @@ class MetricsPagesTest {
     @Test
     fun `without a pump the statuses show, greyed, under the way to choose one`() {
         var opened = 0
-        show { PumpStatusContent(GraphConfig(), GraphActions(openPump = { opened++ }), {}) }
+        show { PumpStatusContent(GraphConfig(), GraphActions(openChoosePump = { opened++ }), {}) }
         compose.onNodeWithText("This page needs one", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("Auto mode is off: you set the basal", useUnmergedTree = true).assertExists()
         for (brand in listOf("SmartGuard", "MiniMed", "Control-IQ")) {
@@ -154,8 +157,33 @@ class MetricsPagesTest {
         }
         compose.onNode(hasText("Insulin suspended") and isToggleable()).assertIsNotEnabled()
         compose.onNodeWithText("Your data").assertIsNotEnabled()
-        compose.onNodeWithText("Insulin pump").performClick()
+        compose.onNodeWithText("Choose pump").performClick()
         assertEquals(1, opened)
+    }
+
+    @Test
+    fun `every graph page that needs a pump starts with Source's Choose pump row, and with the pump while its data doesn't come`() {
+        val opened = mutableListOf<String>()
+        val actions = GraphActions(openChoosePump = { opened += "choose" }, openSource = { opened += "source" })
+        val c = GraphConfig()
+        val pages: List<@Composable (PumpHere) -> Unit> =
+            listOf(GraphPart.IOB, GraphPart.LINE, GraphPart.RESERVOIR, GraphPart.BATTERY)
+                .map { k -> @Composable { p: PumpHere -> PartContent(k, c, actions, {}, pump = p) } } +
+                listOf({ p -> InsulinShapeContent(c, actions, {}, pump = p) }, { p -> ScaleContent(c, actions, {}, pump = p) })
+        var page by mutableIntStateOf(0)
+        var pump by mutableStateOf(PumpHere())
+        show { key(page) { pages[page](pump) } }
+        for (i in pages.indices) {
+            page = i
+            pump = PumpHere()
+            compose.onNodeWithText("This page needs one", useUnmergedTree = true).assertExists()
+            compose.onNodeWithText("Choose pump").performClick()
+            pump = PumpHere(user = true)
+            compose.waitForIdle()
+            compose.onNodeWithText("This page needs one", useUnmergedTree = true).assertDoesNotExist()
+            compose.onAllNodesWithText("Insulin pump")[0].performClick()
+        }
+        assertEquals(List(pages.size) { listOf("choose", "source") }.flatten(), opened)
     }
 
     @Test

@@ -23,6 +23,7 @@ import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.SourceStatus
+import app.mauri.sukrara.core.model.pump.PumpSystem
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemorySettingsRepository
 import app.mauri.sukrara.core.testing.InMemoryStateStore
@@ -31,6 +32,7 @@ import app.mauri.sukrara.feature.sharing.setup.JoinUi
 import app.mauri.sukrara.feature.sharing.setup.LluConnectOutcome
 import app.mauri.sukrara.feature.sharing.setup.LluConnection
 import app.mauri.sukrara.feature.sharing.setup.LluSourcePort
+import app.mauri.sukrara.feature.sharing.setup.PendingPump
 import app.mauri.sukrara.feature.sharing.setup.RestoreUi
 import app.mauri.sukrara.feature.sharing.setup.SetupCard
 import app.mauri.sukrara.feature.sharing.setup.SetupRecord
@@ -110,8 +112,19 @@ class SetupViewModelTest {
             directOffer = { direct },
             link = link,
             untoldLeave = untold,
+            pump =
+                SetupPump(pump) {
+                    pump.value = it
+                    events += "pump:${it?.id}"
+                }.takeIf { asksPump },
         )
     }
+
+    /** The pump used (`source.pump`). */
+    private val pump = MutableStateFlow<PumpSystem?>(null)
+
+    /** Setup has its pump step; the tests of the other steps walk without it. */
+    private var asksPump = false
 
     /** Whether reading the sensor directly is worth recommending on this phone (`MoveRules.recommendDirect`). */
     private var direct = DirectOffer()
@@ -1046,6 +1059,131 @@ class SetupViewModelTest {
             assertTrue(left)
             assertEquals(walk, recorded())
             assertEquals(SetupCard.Resume(SetupStep.Alerts), module.card.first())
+        }
+
+    @Test
+    fun `setup asks the pump before the source, and a pump that brings the glucose is the source`() =
+        runTest {
+            asksPump = true
+            val vm = vm()
+            vm.ui.launchIn(backgroundScope)
+            vm.ui.first { it?.step == SetupStep.Welcome }
+            vm.continueWelcome()
+            vm.ui.first { it?.step == SetupStep.Person }
+            vm.choosePerson(Person.Yours)
+            vm.ui.first { it?.step == SetupStep.Pump }
+            vm.choosePump(PumpSystem.Nightscout)
+            vm.ui.first { SetupStep.Pump in it!!.record.completed && it.facts.spec != null }
+            assertEquals(SourceSpec(Person.Yours, SourceKind.Nightscout), roles.role.value)
+            assertEquals(PumpSystem.Nightscout, pump.value)
+            // stored with its source, never before it
+            assertTrue(events.indexOf("pump:nightscout") > events.indexOf("source:yours:nightscout"))
+        }
+
+    @Test
+    fun `no pump goes on to the source, and Back from there returns to the pump, then to whose glucose`() =
+        runTest {
+            asksPump = true
+            val vm = vm()
+            vm.ui.launchIn(backgroundScope)
+            vm.ui.first { it?.step == SetupStep.Welcome }
+            vm.continueWelcome()
+            vm.ui.first { it?.step == SetupStep.Person }
+            vm.choosePerson(Person.Yours)
+            vm.ui.first { it?.step == SetupStep.Pump }
+            assertTrue("nothing stored before the answer", events.isEmpty())
+            vm.choosePump(null)
+            assertEquals(Person.Yours, vm.ui.first { it?.step == SetupStep.Source }!!.person)
+            assertEquals(listOf("pump:null"), events)
+            vm.back {}
+            vm.ui.first { it?.step == SetupStep.Pump }
+            vm.back {}
+            vm.ui.first { it?.step == SetupStep.Person }
+            vm.choosePerson(Person.Yours)
+            vm.ui.first { it?.step == SetupStep.Pump }
+            vm.choosePump(null)
+            vm.ui.first { it?.step == SetupStep.Source }
+            events.clear()
+            vm.reviewSource(SourceSpec.YourSensor)
+            vm.ui.first { it?.step == SetupStep.Permissions }
+            assertEquals(listOf("reset", "source:yours:sensor", "start"), events.filter { !it.startsWith("pump:") })
+        }
+
+    @Test
+    fun `someone else's glucose has no pump question, and Back from its source returns to whose glucose`() =
+        runTest {
+            asksPump = true
+            val vm = vm()
+            vm.ui.launchIn(backgroundScope)
+            vm.ui.first { it?.step == SetupStep.Welcome }
+            vm.continueWelcome()
+            vm.ui.first { it?.step == SetupStep.Person }
+            vm.choosePerson(Person.Theirs)
+            vm.ui.first { it?.step == SetupStep.Source }
+            vm.back {}
+            vm.ui.first { it?.step == SetupStep.Person }
+            assertTrue(events.isEmpty())
+        }
+
+    /** Settings › Source › *Choose pump*: the walk skips it there, the page opens (a parent's phone may run the child's). */
+    @Test
+    fun `Choose pump opens with someone else's glucose and with another Sukrara's`() =
+        runTest {
+            asksPump = true
+            val sources =
+                listOf(
+                    SourceSpec(Person.Theirs, SourceKind.PhoneApp),
+                    SourceSpec.TheirSukrara,
+                    SourceSpec(Person.Yours, SourceKind.Sukrara),
+                )
+            for (spec in sources) {
+                roles.role.value = spec
+                val vm = vm(startAt = SetupStep.Pump)
+                val ui = vm.ui.first { it != null }!!
+                assertEquals("$spec", SetupStep.Pump, ui.step)
+                assertTrue(ui.visit)
+            }
+        }
+
+    @Test
+    fun `no pump while the pump brings the glucose asks for the new source, and nothing stops before it is there`() =
+        runTest {
+            asksPump = true
+            roles.role.value = SourceSpec(Person.Yours, SourceKind.MiniMed)
+            pump.value = PumpSystem.MiniMed
+            val vm = vm(startAt = SetupStep.Pump)
+            vm.ui.launchIn(backgroundScope)
+            vm.ui.first { it?.step == SetupStep.Pump }
+            vm.choosePump(null)
+            val asked = vm.ui.first { it?.step == SetupStep.Source && it.pending != null }!!
+            assertEquals(PendingPump(null, PumpSystem.MiniMed), asked.pending)
+            assertEquals(PumpSystem.MiniMed, pump.value)
+            // Back keeps the pump
+            vm.back {}
+            vm.ui.first { it?.step == SetupStep.Pump && it.pending == null }
+            assertEquals(PumpSystem.MiniMed, pump.value)
+            assertTrue(events.isEmpty())
+            // the new source takes the place of both
+            vm.choosePump(null)
+            vm.ui.first { it?.step == SetupStep.Source }
+            vm.chooseSource(SourceSpec.YourSensor)
+            vm.ui.first { it?.facts?.spec == SourceSpec.YourSensor }
+            assertEquals(listOf("source:yours:sensor", "pump:null"), events.filter { it != "start" })
+            assertNull(pump.value)
+        }
+
+    @Test
+    fun `a pump apart from the glucose is stored at once and the glucose stays as it is`() =
+        runTest {
+            asksPump = true
+            roles.role.value = SourceSpec.YourSensor
+            val vm = vm(startAt = SetupStep.Pump)
+            vm.ui.launchIn(backgroundScope)
+            vm.ui.first { it?.step == SetupStep.Pump }
+            vm.choosePump(PumpSystem.Other)
+            vm.ui.first { it?.step == null }
+            assertEquals(listOf("pump:other"), events)
+            assertEquals(SourceSpec.YourSensor, roles.role.value)
         }
 }
 

@@ -8,6 +8,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onRoot
@@ -17,6 +19,7 @@ import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.designsystem.icons.Service
 import app.mauri.sukrara.designsystem.icons.serviceIconTag
+import app.mauri.sukrara.designsystem.rows.ROW_TAG
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Rule
 import org.junit.Test
@@ -95,18 +98,26 @@ class ConnectStepIconTest {
 
     /**
      * The picker's MiniMed rows show the app each reads (the owner: "the minimed and carelink don't show their
-     * respective icons"): yours *MiniMed Mobile + CareLink* MiniMed Mobile's, *MiniMed CareLink* CareLink's; someone
-     * else's (CareLink alone) CareLink's.
+     * respective icons"): yours is one row, *MiniMed 780G*, MiniMed Mobile's (CareLink stands on the map over it);
+     * someone else's (CareLink alone) CareLink's.
      */
     @Test
     fun pickerShowsMiniMedMobileAndCareLink() {
         var person by mutableStateOf(Person.Yours)
         compose.setContent { SetupContent(ui(SourceKind.Sensor, SetupStep.Source).copy(person = person), SetupActions()) }
-        compose.onAllNodesWithTag(serviceIconTag(Service.MiniMed), useUnmergedTree = true).assertCountEquals(1)
-        compose.onAllNodesWithTag(serviceIconTag(Service.CareLink), useUnmergedTree = true).assertCountEquals(1)
+        assertRowIcons(Service.MiniMed, 1)
+        assertRowIcons(Service.CareLink, 0)
         person = Person.Theirs
         compose.waitForIdle()
-        compose.onAllNodesWithTag(serviceIconTag(Service.MiniMed), useUnmergedTree = true).assertCountEquals(0)
-        compose.onAllNodesWithTag(serviceIconTag(Service.CareLink), useUnmergedTree = true).assertCountEquals(1)
+        assertRowIcons(Service.MiniMed, 0)
+        assertRowIcons(Service.CareLink, 1)
     }
+
+    /** How many rows have [service]'s icon (the maps draw it too). */
+    private fun assertRowIcons(
+        service: Service,
+        count: Int,
+    ) = compose
+        .onAllNodes(hasTestTag(serviceIconTag(service)) and hasAnyAncestor(hasTestTag(ROW_TAG)), useUnmergedTree = true)
+        .assertCountEquals(count)
 }

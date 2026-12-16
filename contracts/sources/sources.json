@@ -37,27 +37,39 @@
     "'pumps' = whose pump each pump source (contracts/pump, by its id before ':') reads, 'of': 'source' = it comes with the",
     "glucose source 'source' (the same account, site or stream), so it is the same person's; 'device' = an app on this",
     "phone, so it is the person's whose phone it is: shown with your glucose only; 'import' = your own imported history;",
-    "'account' = a separate account that follows someone and can't say whether that is the person shown: shown with",
-    "nobody's glucose until Sukrara asks whose pump it is. An id not listed is shown with nobody's. 'pumpKeying' = which",
+    "'account' = a separate account that follows someone and can't say whether that is the person shown: Sukrara asks once",
+    "('Is this Lucía's pump?') and it is hidden until someone says yes for the person shown. Its id names whom it reads",
+    "('medtrum:' + a hash of the account and the person it follows): the bare id is never shown, and another account or",
+    "person is another id, so it is asked again. An id not listed is shown with nobody's. 'pumpKeying' = which",
     "pumps show, per (person, source): 'person' null = the Mac, which doesn't ask, so only a 'source' pump is ever known;",
     "'source' null = no glucose source; 'site' = the pump id of the Nightscout site read now (another site's pump is",
     "another person's). A pump that isn't shown reaches nothing: no card, widget, notification, menu bar, alert, prompt,",
     "watch, export or follower, and it is neither asked for nor stored. 'relayed' = what a follower takes from the wearer's",
-    "pump event by its 'src' id: an 'account' pump isn't known to be the wearer's, so it is refused as *no pump*."
+    "pump event by its 'src' id: an 'account' pump by its bare id was never asked about (an older version), so it is refused",
+    "as *no pump*; by the id that names whom it reads, the wearer said it is theirs. 'shown' = the id of the person shown",
+    "(absent or null = the device can't tell one person from the next: nothing said holds and nothing is asked); 'answers' =",
+    "what was said, by pump id: {shown: the person shown then, same: it is their pump}; 'asks' = the pumps Sukrara asks",
+    "about now (hidden meanwhile). An answer holds for the person it was given for alone. A 'device' pump is the phone's",
+    "person's until somebody says otherwise: a parent's phone that runs the child's. 'pumpAnswers' = what is kept after an",
+    "answer ('keeps' null = nothing: a 'device' pump said to be the phone's person's). 'pumpSystems' = a pump as a person",
+    "chooses it (schema source.pump), in the lists' order: 'glucose' with = 'source' brings both, separate = the glucose",
+    "comes on its own way; 'pumps' = the pump sources it feeds (every 'pumps' id in one system; tandemMobi, the same maker's other pump, shares tandem's); 'list' = Choose pump offers",
+    "it; 'goesWith' = the sensors that go with it, first in the lists, each {sensor, through, untested}; 'never' = one that",
+    "can't be read beside it, with the app's reason. A sensor Sukrara reads already stays allowed (it may not be the pump's)."
   ],
   "persons": ["yours", "theirs"],
   "sources": [
     {"id": "sensor", "persons": ["yours"], "platforms": ["android"], "firstHand": true, "offline": true, "group": "offline", "delay_s": 60, "backfill": true, "brings": ["sensorLife"], "life": "full", "wear": null, "readings": ["libre3", "dexcom-g7", "dexcom-g6", "accu-chek-smartguide", "aidex-x"]},
     {"id": "phoneApp", "persons": ["yours", "theirs"], "platforms": ["android"], "firstHand": true, "offline": true, "group": "offline", "delay_s": 60, "backfill": true, "brings": ["sensorLife"], "life": "start", "wear": "source.jugglucoWear", "readings": ["juggluco"]},
     {"id": "lanJuggluco", "persons": ["yours", "theirs"], "platforms": ["mac"], "firstHand": true, "offline": true, "group": "network", "delay_s": 60, "backfill": true, "brings": ["sensorLife"], "life": "start", "wear": "source.jugglucoWear", "readings": ["juggluco-lan"]},
-    {"id": "nightscout", "persons": ["yours", "theirs"], "platforms": ["android", "mac"], "firstHand": true, "offline": false, "group": "online", "delay_s": 120, "backfill": true, "brings": ["treatments"], "life": "maybeStart", "wear": "source.nightscoutWear", "readings": ["nightscout"]},
+    {"id": "nightscout", "persons": ["yours", "theirs"], "platforms": ["android", "mac"], "firstHand": true, "offline": false, "group": "online", "delay_s": 120, "backfill": true, "brings": ["treatments", "pump"], "life": "maybeStart", "wear": "source.nightscoutWear", "readings": ["nightscout"]},
     {"id": "libreLinkUp", "persons": ["yours", "theirs"], "platforms": ["android", "mac"], "firstHand": true, "offline": false, "group": "online", "delay_s": 90, "backfill": true, "brings": ["sensorLife"], "life": "start", "wear": "source.libreLinkUpWear", "readings": ["librelinkup", "librelinkup-graph"]},
-    {"id": "miniMed", "persons": ["yours", "theirs"], "platforms": ["android", "mac"], "firstHand": true, "brings": ["sensorLife", "treatments"], "life": "maybeEnd", "wear": "source.miniMedWear", "readings": ["minimed", "carelink"],
+    {"id": "miniMed", "persons": ["yours", "theirs"], "platforms": ["android", "mac"], "firstHand": true, "brings": ["sensorLife", "treatments", "pump"], "life": "maybeEnd", "wear": "source.miniMedWear", "readings": ["minimed", "carelink"],
      "channels": [
       {"id": "notification", "platforms": ["android"], "persons": ["yours"], "offline": true, "delay_s": 65, "start_every_s": 300, "backfill": false, "readings": ["minimed"]},
       {"id": "careLink", "platforms": ["android", "mac"], "persons": ["yours", "theirs"], "offline": false, "delay_s": 90, "start_every_s": 300, "backfill": true, "readings": ["carelink"]}
      ]},
-    {"id": "sukrara", "persons": ["yours", "theirs"], "platforms": ["android", "mac"], "firstHand": false, "offline": false, "group": "sukrara", "delay_s": 60, "backfill": true, "brings": ["sensorLife", "treatments", "alerts", "settings"], "life": "full", "wear": null, "readings": ["relay", "nearby"]}
+    {"id": "sukrara", "persons": ["yours", "theirs"], "platforms": ["android", "mac"], "firstHand": false, "offline": false, "group": "sukrara", "delay_s": 60, "backfill": true, "brings": ["sensorLife", "treatments", "pump", "alerts", "settings"], "life": "full", "wear": null, "readings": ["relay", "nearby"]}
   ],
   "keying": [
     {"person": "yours", "source": "sensor", "settingsFrom": "wearer", "owner": true, "stream": false, "alertRole": "WEARER"},
@@ -93,6 +105,17 @@
     {"id": "tandem-source", "of": "import"},
     {"id": "carelink", "of": "import"}
   ],
+  "pumpSystems": [
+    {"id": "miniMed", "glucose": "with", "source": "miniMed", "pumps": ["minimed", "carelink"], "list": true},
+    {"id": "nightscout", "glucose": "with", "source": "nightscout", "pumps": ["nightscout"], "list": true},
+    {"id": "sukrara", "glucose": "with", "source": "sukrara", "pumps": ["sukrara"], "list": false},
+    {"id": "omnipod5", "glucose": "separate", "pumps": ["omnipod5"], "list": true, "goesWith": [{"sensor": "dexcom", "through": "sensor", "untested": true}, {"sensor": "librePlus", "through": "libreLinkUp", "untested": true}]},
+    {"id": "aaps", "glucose": "separate", "pumps": ["aaps"], "list": true},
+    {"id": "medtrum", "glucose": "separate", "pumps": ["medtrum"], "list": true},
+    {"id": "tandem", "glucose": "separate", "pumps": ["tandem-source"], "list": true, "goesWith": [{"sensor": "dexcom", "through": "sensor", "untested": true}], "never": ["libre3Plus"]},
+    {"id": "tandemMobi", "glucose": "separate", "pumps": ["tandem-source"], "list": true, "goesWith": [{"sensor": "dexcom", "through": "sensor", "untested": true}], "never": ["libre3Plus"]},
+    {"id": "other", "glucose": "separate", "pumps": ["tidepool"], "list": true}
+  ],
   "pumpKeying": [
     {"name": "your own sensor: your phone's pump apps and your imports", "person": "yours", "source": "sensor", "site": null, "shows": ["aaps", "omnipod5", "tidepool", "tandem-source", "carelink"], "hides": ["minimed", "nightscout:0000000a", "sukrara", "medtrum", "unknown"]},
     {"name": "a parent follows their child through Sukrara: the child's relayed pump, never the parent's", "person": "theirs", "source": "sukrara", "site": null, "shows": ["sukrara"], "hides": ["aaps", "omnipod5", "medtrum", "minimed", "nightscout:0000000a", "tidepool", "tandem-source", "carelink", "unknown"]},
@@ -109,9 +132,36 @@
     {"name": "the Mac follows a Sukrara", "person": null, "source": "sukrara", "site": null, "shows": ["sukrara"], "hides": ["medtrum", "minimed", "nightscout:0000000a", "tidepool", "aaps"]},
     {"name": "the Mac reads LibreLinkUp", "person": null, "source": "libreLinkUp", "site": null, "shows": [], "hides": ["medtrum", "minimed", "sukrara"]},
     {"name": "the Mac reads a Nightscout site", "person": null, "source": "nightscout", "site": "nightscout:0000000a", "shows": ["nightscout:0000000a"], "hides": ["nightscout:0000000b", "medtrum", "sukrara"]},
-    {"name": "the Mac reads CareLink", "person": null, "source": "miniMed", "site": null, "shows": ["minimed"], "hides": ["medtrum", "carelink", "sukrara"]}
+    {"name": "the Mac reads CareLink", "person": null, "source": "miniMed", "site": null, "shows": ["minimed"], "hides": ["medtrum", "carelink", "sukrara"]},
+    {"name": "signed in to EasyView, nobody answered yet: hidden and asked", "person": "yours", "source": "sensor", "site": null, "shown": "p1", "answers": {}, "shows": ["omnipod5"], "hides": ["medtrum:0000000a", "medtrum"], "asks": ["medtrum:0000000a"]},
+    {"name": "your own Medtrum: you said it is yours", "person": "yours", "source": "sensor", "site": null, "shown": "p1", "answers": {"medtrum:0000000a": {"shown": "p1", "same": true}}, "shows": ["medtrum:0000000a", "aaps"], "hides": ["medtrum:0000000b", "medtrum"], "asks": ["medtrum:0000000b"]},
+    {"name": "a parent shows Ana's glucose and said the account follows Ana", "person": "theirs", "source": "libreLinkUp", "site": null, "shown": "p2", "answers": {"medtrum:0000000a": {"shown": "p2", "same": true}}, "shows": ["medtrum:0000000a"], "hides": ["omnipod5", "aaps", "medtrum:0000000b", "tidepool"], "asks": ["medtrum:0000000b"]},
+    {"name": "said to be someone else's: hidden, not asked again", "person": "yours", "source": "sensor", "site": null, "shown": "p1", "answers": {"medtrum:0000000a": {"shown": "p1", "same": false}}, "shows": ["omnipod5"], "hides": ["medtrum:0000000a"], "asks": []},
+    {"name": "the person shown changed: the yes was for the one before", "person": "theirs", "source": "libreLinkUp", "site": null, "shown": "p3", "answers": {"medtrum:0000000a": {"shown": "p2", "same": true}}, "shows": [], "hides": ["medtrum:0000000a"], "asks": ["medtrum:0000000a"]},
+    {"name": "the person shown changed: the no was for the one before", "person": "theirs", "source": "libreLinkUp", "site": null, "shown": "p3", "answers": {"medtrum:0000000a": {"shown": "p2", "same": false}}, "shows": [], "hides": ["medtrum:0000000a"], "asks": ["medtrum:0000000a"]},
+    {"name": "the same person from another source: the yes holds", "person": "yours", "source": "nightscout", "site": "nightscout:0000000a", "shown": "p1", "answers": {"medtrum:0000000a": {"shown": "p1", "same": true}}, "shows": ["medtrum:0000000a", "nightscout:0000000a"], "hides": ["nightscout:0000000b"], "asks": []},
+    {"name": "a parent's phone runs the child's Omnipod 5, beside the child's glucose", "person": "theirs", "source": "sukrara", "site": null, "shown": "p2", "answers": {"omnipod5": {"shown": "p2", "same": true}}, "shows": ["omnipod5", "sukrara"], "hides": ["aaps", "medtrum"], "asks": []},
+    {"name": "... and then the parent's own glucose: never the child's pump, asked again", "person": "yours", "source": "sensor", "site": null, "shown": "p4", "answers": {"omnipod5": {"shown": "p2", "same": true}}, "shows": ["aaps"], "hides": ["omnipod5"], "asks": ["omnipod5"]},
+    {"name": "a parent's own glucose, and the AAPS on their phone is the child's", "person": "yours", "source": "sensor", "site": null, "shown": "p1", "answers": {"aaps": {"shown": "p1", "same": false}}, "shows": ["omnipod5"], "hides": ["aaps"], "asks": []},
+    {"name": "your phone's Omnipod 5 beside someone else's glucose, nothing said: yours, so hidden and not asked", "person": "theirs", "source": "libreLinkUp", "site": null, "shown": "p2", "answers": {}, "shows": [], "hides": ["omnipod5", "aaps"], "asks": []},
+    {"name": "the child's Omnipod 5 app was installed again on the parent's phone: what was said of it is void", "person": "theirs", "source": "sukrara", "site": null, "shown": "p2", "answers": {"omnipod5": {"shown": "", "same": true}}, "shows": ["sukrara"], "hides": ["omnipod5", "aaps"], "asks": ["omnipod5"]},
+    {"name": "an answer with no person can't hold", "person": "yours", "source": "sensor", "site": null, "shown": "", "answers": {"medtrum:0000000a": {"shown": "", "same": true}}, "shows": ["omnipod5"], "hides": ["medtrum:0000000a"], "asks": ["medtrum:0000000a"]},
+    {"name": "an answer never lends another source's pump", "person": "yours", "source": "sensor", "site": null, "shown": "p1", "answers": {"minimed": {"shown": "p1", "same": true}, "nightscout:0000000a": {"shown": "p1", "same": true}, "unknown": {"shown": "p1", "same": true}, "medtrum": {"shown": "p1", "same": true}}, "shows": [], "hides": ["minimed", "nightscout:0000000a", "unknown", "medtrum"], "asks": []},
+    {"name": "the Mac follows a Sukrara, the account said to be that wearer's", "person": null, "source": "sukrara", "site": null, "shown": "w1", "answers": {"medtrum:0000000a": {"shown": "w1", "same": true}}, "shows": ["medtrum:0000000a", "sukrara"], "hides": ["medtrum:0000000b", "omnipod5"], "asks": ["medtrum:0000000b"]},
+    {"name": "the Mac follows another wearer now", "person": null, "source": "sukrara", "site": null, "shown": "w2", "answers": {"medtrum:0000000a": {"shown": "w1", "same": true}}, "shows": ["sukrara"], "hides": ["medtrum:0000000a"], "asks": ["medtrum:0000000a"]},
+    {"name": "the Mac can't tell whose glucose it reads: nothing is asked, nothing holds", "person": null, "source": "libreLinkUp", "site": null, "shown": null, "answers": {"medtrum:0000000a": {"shown": "w1", "same": true}}, "shows": [], "hides": ["medtrum:0000000a"], "asks": []}
   ],
-  "relayed": {"takes": ["minimed", "nightscout:0000000a", "aaps", "omnipod5", "a-source-of-a-newer-version"], "refuses": ["medtrum"]},
+  "pumpAnswers": [
+    {"pump": "medtrum:0000000a", "person": "yours", "same": true, "keeps": true},
+    {"pump": "medtrum:0000000a", "person": "yours", "same": false, "keeps": false},
+    {"pump": "medtrum:0000000a", "person": "theirs", "same": true, "keeps": true},
+    {"pump": "medtrum:0000000a", "person": null, "same": false, "keeps": false},
+    {"pump": "omnipod5", "person": "yours", "same": true, "keeps": null},
+    {"pump": "omnipod5", "person": "yours", "same": false, "keeps": false},
+    {"pump": "aaps", "person": "theirs", "same": true, "keeps": true},
+    {"pump": "aaps", "person": "theirs", "same": false, "keeps": null}
+  ],
+  "relayed": {"takes": ["minimed", "nightscout:0000000a", "aaps", "omnipod5", "medtrum:0000000a", "a-source-of-a-newer-version"], "refuses": ["medtrum"]},
   "invalid": [
     {"person": "theirs", "source": "sensor", "why": "a sensor Sukrara reads is on this device's own person"}
   ]

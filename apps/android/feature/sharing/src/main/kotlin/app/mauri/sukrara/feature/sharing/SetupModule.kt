@@ -16,6 +16,8 @@ import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.SystemAccessPort
 import app.mauri.sukrara.core.model.SystemAccessState
+import app.mauri.sukrara.core.model.flow.FlowClinic
+import app.mauri.sukrara.core.model.pump.PumpSystem
 import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.core.model.storage.StoredSpan
@@ -225,6 +227,8 @@ class SetupModule(
     val sensorPaired: suspend () -> Boolean = { false },
     /** A Libre 3 is read on this phone: *LibreLinkUp* opens *Move to the Libre app* instead of a switch (#272). */
     val libre3Read: suspend () -> Boolean = { false },
+    /** The family of the sensor read on this phone (a `SensorProfile` id), null = none paired: *In use* on its row. */
+    val sensorRead: suspend () -> String? = { null },
     /**
      * Reading your sensor directly is worth recommending over LibreLinkUp (`MoveRules.recommendDirect`: a Libre 3 from
      * the Libre 3 app, no loop or pump app), and the Libre app installed here (its icon in the explainer); read fresh.
@@ -239,6 +243,8 @@ class SetupModule(
     val untoldLeave: Flow<String?> = flowOf(null),
     /** Sukrara monitored here and its damaged settings lost what: setup says why it is asking again (#315). */
     val sourceLost: Flow<Boolean> = flowOf(false),
+    /** Where the glucose goes on to from here (LibreView, Tidepool), as Settings › Source's map has it. */
+    val clinic: Flow<FlowClinic> = flowOf(FlowClinic()),
 ) {
     /** Root as setup's facts see it ([SetupFacts.root]): Sukrara has root. */
     val rootGranted: Flow<Boolean> by lazy { systemAccess.state.map { it.granted }.distinctUntilChanged() }
@@ -255,7 +261,7 @@ class SetupModule(
     val pensAnswered: Flow<Boolean?> by lazy { pens?.answered ?: flowOf(null) }
 
     /** The pump step's and the infusion sets' facts ([SetupFacts.pump], [SetupFacts.sets]); null = no such steps in this build. */
-    val pumpFact: Flow<PumpFact?> by lazy { pump?.let { combine(it.user, it.sets, ::PumpFact) } ?: flowOf(null) }
+    val pumpFact: Flow<PumpFact?> by lazy { pump?.let { combine(it.chosen, it.sets, it.held, it.answered, ::PumpFact) } ?: flowOf(null) }
 
     /** The Garmin step's fact ([SetupFacts.garmin]): the switch while the step is offered, else null. */
     val garminFact: Flow<Boolean?> by lazy {
@@ -363,6 +369,9 @@ class SetupModule(
                     root = root,
                     garmin = answers.garmin,
                     pump = answers.pump?.user,
+                    pumpSystem = answers.pump?.system,
+                    pumpHeld = answers.pump?.held == true,
+                    pumpAnswered = answers.pump?.answered == true,
                     sets = answers.pump?.sets == true,
                 ),
             )
@@ -396,21 +405,28 @@ private data class Answers(
     val pump: PumpFact?,
 )
 
-/** She uses a pump ([user]) and *My infusion sets* has one ([sets]). */
+/** The pump used ([system]; null = none, or not answered) and whether *My infusion sets* has one ([sets]). */
 data class PumpFact(
-    val user: Boolean,
+    val system: PumpSystem?,
     val sets: Boolean,
-)
+    val held: Boolean = false,
+    val answered: Boolean = false,
+) {
+    val user: Boolean get() = system != null
+}
 
 /**
- * *Do you use an insulin pump?* (docs/50 "Settings"): her answer as stored ([user], `pump.user`) and [answer], which
- * stores it with the pump defaults (a yes takes the treatments' mute lines off; `GraphSettings.usePump`).
+ * *Do you use an insulin pump?*, the same list as Settings › Source › *Choose pump*: the one used ([chosen], schema
+ * `source.pump`) and [choose], which stores it with the pump defaults (`GraphSettings.choosePump`; null = *No pump*).
  */
 class SetupPump(
-    val user: Flow<Boolean>,
+    val chosen: Flow<PumpSystem?>,
     /** *My infusion sets* has one. */
     val sets: Flow<Boolean> = flowOf(false),
-    val answer: suspend (Boolean) -> Unit,
+    /** It isn't on the card: whose it is isn't known, or it only comes with its own glucose. */
+    val held: Flow<Boolean> = flowOf(false),
+    val answered: Flow<Boolean> = flowOf(false),
+    val choose: suspend (PumpSystem?) -> Unit,
 )
 
 /** The setup record and the facts it is read against, at one moment ([SetupModule.progress]). */

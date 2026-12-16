@@ -49,6 +49,8 @@ import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
+import app.mauri.sukrara.core.model.flow.FlowPlace
+import app.mauri.sukrara.core.model.pump.PumpSystem
 import app.mauri.sukrara.designsystem.findActivity
 import app.mauri.sukrara.designsystem.motion.ScreenHost
 import app.mauri.sukrara.designsystem.motion.ScreenMotion
@@ -188,6 +190,10 @@ data class SetupStepRoute(
      * shows (a change of whose glucose, asked with its history first: docs/44 Appendix G finding 11).
      */
     val yourSensor: Boolean = false,
+    /** The source step confirming this source of yours at once (a `SourceKind` id: a pump's page chose it). */
+    val review: String? = null,
+    /** The pump stored with the source picked there (`PumpSystem.id`), not before. */
+    val pump: String? = null,
 ) : NavKey
 
 @Serializable
@@ -554,9 +560,45 @@ data object KeepHereKey : NavKey
 @Serializable
 data object SourceKey : NavKey
 
+/** Settings › Source › the service that brings the glucose (Juggluco, a site, LibreLinkUp, MiniMed, another Sukrara). */
+@Serializable
+data object SourceServiceKey : NavKey
+
+/** Settings › Source › *Choose pump* › a pump ([system], a `PumpSystem` id). */
+@Serializable
+data class ConnectPumpKey(
+    val system: String,
+) : NavKey
+
 /** Settings › Source › MiniMed › CareLink: the MiniMed source's second channel (docs/51). */
 @Serializable
 data object CareLinkKey : NavKey
+
+/** *Choose pump* and the pump's page are over: what is under them (Settings › Source) shows. */
+private fun NavBackStack<NavKey>.leavePumpLists() =
+    removeAll { it is ConnectPumpKey || it == MedtrumRoute || it == SetupStepRoute(SetupStep.Pump) }
+
+/**
+ * A pump with a page of its own was picked (*Choose pump*, setup's pump step): true = its page opens. From Settings
+ * ([visit]) the page connects it; in the walk it is chosen already and only what it needs shows (AAPS's steps, the
+ * notification access, EasyView's sign-in), over the step that follows.
+ */
+private fun openPump(
+    backStack: NavBackStack<NavKey>,
+    pump: PumpSystem?,
+    visit: Boolean,
+): Boolean {
+    val page =
+        when (pump) {
+            PumpSystem.Medtrum -> MedtrumRoute
+            PumpSystem.Omnipod5 -> if (visit) ConnectPumpKey(pump.id) else Omnipod5Route
+            PumpSystem.Aaps -> ConnectPumpKey(pump.id)
+            PumpSystem.MiniMed, PumpSystem.Tandem, PumpSystem.TandemMobi -> ConnectPumpKey(pump.id).takeIf { visit }
+            PumpSystem.Nightscout, PumpSystem.Sukrara, PumpSystem.Other, null -> null
+        } ?: return false
+    backStack.push(page)
+    return true
+}
 
 /** Invite links (`sukrara:` / `https://sukrara.mauri.app/join…`) open setup's join step (or say where they work). */
 fun isInviteLink(uri: Uri?): Boolean =
@@ -913,6 +955,7 @@ fun SukraraNavigation(
                             },
                             careLink = { place -> CareLinkSetup(graph, place, null) },
                             setChoices = { SetupSets(graph) { backStack.push(SettingsKey.of(it)) } },
+                            onOpenPump = { pump, visit -> openPump(backStack, pump, visit) },
                         )
                     }
                     entry<SetupStepRoute> { key ->
@@ -924,7 +967,10 @@ fun SukraraNavigation(
                                         SetupViewModel.factory(
                                             graph.setup,
                                             startAt = key.step,
-                                            review = SourceSpec.YourSensor.takeIf { key.yourSensor },
+                                            review =
+                                                SourceSpec.YourSensor.takeIf { key.yourSensor }
+                                                    ?: SourceKind.of(key.review)?.let { SourceSpec.of(Person.Yours, it) },
+                                            pump = key.pump,
                                         ),
                                 ),
                             onOpenSensorSetup = { backStack.add(NewSensorKey) },
@@ -944,6 +990,7 @@ fun SukraraNavigation(
                             },
                             careLink = { place -> CareLinkSetup(graph, place, null) },
                             setChoices = { SetupSets(graph) { backStack.push(SettingsKey.of(it)) } },
+                            onOpenPump = { pump, visit -> openPump(backStack, pump, visit) },
                         )
                     }
                     entry<NewSensorKey> {
@@ -1020,8 +1067,22 @@ fun SukraraNavigation(
                             openSensor = { backStack.push(SensorSettingsKey) },
                             openSource = { backStack.push(SourceKey) },
                             // Settings › Insulin pump's *Sets and reminders*: the Pump page (the set's home)
-                            openMedtrum = { backStack.push(MedtrumRoute) },
-                            openOmnipod5 = { backStack.push(Omnipod5Route) },
+                            openSourceService = {
+                                backStack.push(SourceKey)
+                                // the sensor Sukrara reads has no service page: its row on Source leads on
+                                navScope.launch {
+                                    if (graph.spec
+                                            .first()
+                                            ?.kind
+                                            .let { it != null && it != SourceKind.Sensor }
+                                    ) {
+                                        backStack.push(
+                                            SourceServiceKey,
+                                        )
+                                    }
+                                }
+                            },
+                            openChoosePump = { backStack.push(SetupStepRoute(SetupStep.Pump)) },
                             // Settings › Sharing: share / QR, followers, requests (no identity yet: its Set up opens setup)
                             openSharing = { backStack.push(SharingRoute) },
                             openApps = { backStack.push(AppsRoute) },
@@ -1153,6 +1214,15 @@ fun SukraraNavigation(
                     entry<MedtrumRoute> {
                         SettingsPage(stringResource(IntegrationsR.string.in_mt_title), { backStack.pop(MedtrumRoute) }) {
                             EasyViewPage(viewModel(factory = graph.integrations.easyViewViewModels))
+                            // opened from *Choose pump*: signing in is choosing it; signed in already, one button does
+                            UseMedtrum(
+                                graph,
+                                fromList = SetupStepRoute(SetupStep.Pump) in backStack,
+                                openSource = {
+                                    backStack.leavePumpLists()
+                                    backStack.push(SetupStepRoute(SetupStep.Source, pump = PumpSystem.Medtrum.id))
+                                },
+                            )
                         }
                     }
                     entry<Omnipod5Route> {
@@ -1244,6 +1314,35 @@ fun SukraraNavigation(
                             graph,
                             openStep = { backStack.push(SetupStepRoute(it)) },
                             openSensor = { backStack.push(SensorSettingsKey) },
+                            openService = { backStack.push(SourceServiceKey) },
+                            openPump = { system ->
+                                when (system) {
+                                    PumpSystem.Omnipod5 -> backStack.push(Omnipod5Route)
+
+                                    PumpSystem.Medtrum -> backStack.push(MedtrumRoute)
+
+                                    PumpSystem.Aaps, PumpSystem.Tandem, PumpSystem.TandemMobi -> backStack.push(ConnectPumpKey(system.id))
+
+                                    // nothing of it arrives: its infusion set is what Sukrara counts
+                                    PumpSystem.Other -> backStack.push(SettingsKey.of(SettingsRoute.InfusionSet))
+
+                                    // beside another sensor: its page says what it needs
+                                    PumpSystem.MiniMed, PumpSystem.Nightscout -> backStack.push(SetupStepRoute(SetupStep.Pump))
+
+                                    PumpSystem.Sukrara -> backStack.push(SourceServiceKey)
+                                }
+                            },
+                            openInsulinPump = { backStack.push(SettingsKey.of(SettingsRoute.Pump)) },
+                            openImport = { backStack.push(ImportRoute) },
+                            openClinic = { backStack.push(if (it == FlowPlace.Tidepool) TidepoolRoute else LibreViewRoute) },
+                            onBack = { backStack.remove(SourceKey) },
+                        )
+                    }
+                    entry<SourceServiceKey> {
+                        SourceServiceScreen(
+                            graph,
+                            openStep = { backStack.push(SetupStepRoute(it)) },
+                            openSensor = { backStack.push(SensorSettingsKey) },
                             openNewSensor = { backStack.add(NewSensorKey) },
                             openImport = { backStack.push(ImportRoute) },
                             openSettingsFrom = { backStack.push(SettingsKey.of(SettingsRoute.SettingsFrom)) },
@@ -1252,8 +1351,25 @@ fun SukraraNavigation(
                                 backStack.retainAll { it == HomeRoute }
                                 backStack.add(SetupRoute)
                             },
-                            onBack = { backStack.remove(SourceKey) },
+                            onBack = { backStack.remove(SourceServiceKey) },
                         )
+                    }
+                    entry<ConnectPumpKey> { key ->
+                        PumpSystem.of(key.system)?.let { system ->
+                            ConnectPumpScreen(
+                                graph,
+                                system,
+                                // the lists go: Back from the source's step returns to Source, where nothing changed
+                                openSource = { review, pump ->
+                                    if (pump != null) backStack.leavePumpLists()
+                                    backStack.push(SetupStepRoute(SetupStep.Source, review = review?.kind?.id, pump = pump?.id))
+                                },
+                                openImport = { backStack.push(ImportRoute) },
+                                // AAPS: what to turn on there stays on screen until its first data comes
+                                onConnect = { if (system != PumpSystem.Aaps) backStack.leavePumpLists() },
+                                onBack = { backStack.pop(key) },
+                            )
+                        }
                     }
                     entry<CareLinkKey> {
                         CareLinkScreen(

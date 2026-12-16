@@ -86,8 +86,10 @@ public enum MacSettings {
     /// in steps (#295, #289).
     public static let arrowStyle = SettingSpec(key: SettingsSpec.Keys.arrowStyle, defaultValue: "pump")
     // Settings › Pump (schema section `pump`; read into `PumpLook` by `GraphConfig.load`)
-    /// She uses an insulin pump (the first-run question, the Pump pane's switch): each device's own.
-    public static let pumpUser = SettingSpec(key: SettingsSpec.Keys.pumpUser, defaultValue: false)
+    /// The pump used (`PumpSystem`, schema `source.pump`; "" = not answered, `none` = no pump): each device's own.
+    public static let sourcePump = SettingSpec(key: SettingsSpec.Keys.sourcePump, defaultValue: "")
+    /// What was said of a pump that can't say whose it is (`WhosePump` by its id, JSON; schema `source.pumpWhose`).
+    public static let pumpWhose = SettingSpec(key: SettingsSpec.Keys.pumpWhose, defaultValue: "")
     /// The active-insulin shape: `drop` or `cookie` (options `pumpShape`); not mirrored.
     public static let pumpShape = SettingSpec(key: SettingsSpec.Keys.pumpShape, defaultValue: "drop")
     /// *Automatic corrections* counted in the rate.
@@ -234,6 +236,23 @@ extension SettingsStoring {
     public var storedSettingsFrom: SettingsFrom {
         SettingsFrom(rawValue: value(MacSettings.settingsFrom)) ?? .wearer
     }
+}
+
+extension SettingsStoring {
+    /// `pumpWhose` as values; what can't be read is no answer (the pump stays hidden and is asked about).
+    public var pumpAnswers: [String: WhosePump] {
+        get {
+            (try? JSONDecoder().decode([String: WhosePump].self, from: Data(value(MacSettings.pumpWhose).utf8))) ?? [:]
+        }
+        nonmutating set {
+            let data = newValue.isEmpty ? nil : try? JSONEncoder().encode(newValue)
+            set(data.map { String(decoding: $0, as: UTF8.self) } ?? "", for: MacSettings.pumpWhose)
+        }
+    }
+
+    /// The pump used (`source.pump`); nil = not answered, or no pump (`usesPump` tells them apart from a pump).
+    public var pumpSystem: PumpSystem? { PumpSystem(rawValue: value(MacSettings.sourcePump)) }
+    public var usesPump: Bool { pumpSystem != nil }
 }
 
 extension SetConfig {

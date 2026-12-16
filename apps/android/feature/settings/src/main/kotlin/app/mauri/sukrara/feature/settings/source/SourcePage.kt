@@ -7,60 +7,68 @@ import android.text.format.DateUtils
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import app.mauri.sukrara.core.model.Durations
 import app.mauri.sukrara.core.model.Person
+import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
+import app.mauri.sukrara.core.model.flow.FlowMap
+import app.mauri.sukrara.core.model.flow.FlowNow
+import app.mauri.sukrara.core.model.minimed.MiniMedChannelState
+import app.mauri.sukrara.core.model.pump.PumpLink
+import app.mauri.sukrara.core.model.pump.PumpPicture
+import app.mauri.sukrara.core.model.pump.PumpSystem
 import app.mauri.sukrara.designsystem.icons.Service
 import app.mauri.sukrara.designsystem.icons.ServiceIcon
+import app.mauri.sukrara.designsystem.looks.drawable
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.motion.Motion
-import app.mauri.sukrara.designsystem.openPage
 import app.mauri.sukrara.designsystem.rows.DangerRow
-import app.mauri.sukrara.designsystem.rows.FooterText
-import app.mauri.sukrara.designsystem.rows.InfoRow
+import app.mauri.sukrara.designsystem.rows.Greyed
+import app.mauri.sukrara.designsystem.rows.LookImage
 import app.mauri.sukrara.designsystem.rows.NavigationRow
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
+import app.mauri.sukrara.designsystem.rows.greyedUnless
 import app.mauri.sukrara.designsystem.source.SourceIcon
+import app.mauri.sukrara.designsystem.source.WhosePumpAsk
+import app.mauri.sukrara.designsystem.source.flow.FlowClinicActions
+import app.mauri.sukrara.designsystem.source.flow.FlowRow
 import app.mauri.sukrara.designsystem.source.labelRes
-import app.mauri.sukrara.designsystem.source.sourceMeans
+import app.mauri.sukrara.designsystem.source.nameRes
+import app.mauri.sukrara.designsystem.source.service
 import app.mauri.sukrara.designsystem.source.titleRes
 import app.mauri.sukrara.feature.settings.R
-import app.mauri.sukrara.feature.settings.SeeAlso
-import app.mauri.sukrara.feature.settings.SeeAlsoLink
 import app.mauri.sukrara.feature.settings.StateStrip
+import app.mauri.sukrara.feature.settings.pump.PumpBrands
 import app.mauri.sukrara.feature.settings.search.Section
-import app.mauri.sukrara.feature.settings.sensor.JugglucoGroup
-import app.mauri.sukrara.feature.settings.sensor.JugglucoSecretDialog
-import app.mauri.sukrara.feature.settings.sensor.SensorSettingsActions
-import app.mauri.sukrara.feature.settings.sensor.SensorSettingsState
-import app.mauri.sukrara.feature.settings.sensor.SourceLink
+import app.mauri.sukrara.feature.settings.search.SectionIcon
+import app.mauri.sukrara.graph.CardWords
+import app.mauri.sukrara.graph.drawable
 import java.time.Duration
 import java.time.Instant
 import app.mauri.sukrara.core.designsystem.R as DsR
 
 /**
- * What Settings › Source shows (docs/44 "Settings"): what the phone runs on ([spec]), whether the person answered
- * ([answered]: an install updated from before the question runs on what it was set up to read until they do), the
- * name of the person a stream follows ([name]) and the newest reading ([latest]).
+ * What Settings › Source shows (docs/44 "Settings"): the glucose and the pump as they arrive ([now]), whether the person
+ * answered ([answered]: an install updated from before the question runs on what it was set up to read until they do).
  */
 data class SourcePageState(
-    val spec: SourceSpec?,
-    val answered: Boolean,
-    val name: String? = null,
-    val latest: Instant? = null,
+    val now: SourceNow,
+    val answered: Boolean = true,
     /** What this phone holds for sources not in use ([AlsoSaved]), each with its removal. */
     val saved: AlsoSaved = AlsoSaved(),
     /** A follow this phone left whose wearer isn't told yet (their name, "" = unknown; null = none: PROTOCOL-v2 "Leave"). */
     val untold: String? = null,
-    /** Your MiniMed with no MiniMed Mobile on this phone: CareLink alone, named *MiniMed CareLink*. */
+    /** Your MiniMed read from CareLink alone. */
     val careLinkOnly: Boolean = false,
+    /** A pump just taken off (*No pump*), while its *Undo* shows. */
+    val removed: PumpSystem? = null,
 )
 
 /**
@@ -82,8 +90,21 @@ data class AlsoSaved(
 class SourceActions(
     /** *Whose glucose*: setup's person step, then its source step (Back = unchanged). */
     val changePerson: () -> Unit = {},
-    /** *Where it comes from*: setup's source step (Back = unchanged). */
+    /** *Choose source* and *Choose pump*: setup's own lists, as pages (Back = unchanged). */
     val changeSource: () -> Unit = {},
+    val changePump: () -> Unit = {},
+    /** The service that brings the glucose: its page (the sensor's, the site's, the account's, the follow's). */
+    val openSource: () -> Unit = {},
+    /** The pump's own page. */
+    val openPump: (PumpSystem) -> Unit = {},
+    /** Settings › Insulin pump. */
+    val openInsulinPump: () -> Unit = {},
+    /** *Is this Lucía's pump?* answered. */
+    val answerPump: (pump: String, same: Boolean) -> Unit = { _, _ -> },
+    /** The map's clinic, when it may be set up: which one, and *Don't suggest it*. */
+    val clinic: FlowClinicActions? = null,
+    val undoRemoved: () -> Unit = {},
+    val removedGone: () -> Unit = {},
     val openSensor: () -> Unit = {},
     val openImport: () -> Unit = {},
     /** *Sign out of LibreLinkUp* (another source in use): the account is forgotten, nothing reconnects. */
@@ -97,29 +118,20 @@ class SourceActions(
 )
 
 /**
- * Settings › Source (docs/44 "Settings"): *Whose glucose* and *Where it comes from* (each opens setup's step in place:
- * one pattern for the choice, and Back changes nothing), the state now, then the source's own rows: the sensor's page,
- * Juggluco's API secret and *Open Juggluco*, a Nightscout site's ([siteRows]: the site, its health, treatments both
- * ways), or another Sukrara's follow ([streamRows]: who, the request, the relays, Bluetooth, *Stop following*). An unanswered install says Sukrara asks once more, with *Answer*. The foot says
- * what each change keeps; *See also* the sensor and Import history where they apply.
+ * Settings › Source (docs/44 "The model"): *Whose glucose*, then the sensor and the pump as one thing: the map of how they
+ * reach Sukrara and a row per service with what it brings and its age, each opening that service's page; *Choose pump* and
+ * *Choose source* (setup's own lists: Back changes nothing); what this phone keeps for a source not in use; *See also*.
+ * An unanswered install says Sukrara asks once more, with *Answer*. A pump that can't say whose it is asks here once too.
  */
 @Composable
 fun SourcePageContent(
     state: SourcePageState,
-    sensor: SensorSettingsState?,
     now: Instant,
     actions: SourceActions,
-    sensorActions: SensorSettingsActions,
     modifier: Modifier = Modifier,
-    streamRows: @Composable () -> Unit = {},
-    /** An online source's rows (a Nightscout site, LibreLinkUp: account, health, …), from `:integrations`. */
-    siteRows: @Composable () -> Unit = {},
-    /** Juggluco's *Bring back your history* ([JugglucoHistoryRow]), from the sensor module's read-back. */
-    jugglucoHistory: @Composable () -> Unit = {},
 ) = Column(modifier) {
-    val spec = state.spec
-    val context = LocalContext.current
-    var editingSecret by rememberSaveable { mutableStateOf(false) }
+    val n = state.now
+    val spec = n.spec
     // the follow this phone left hasn't reached the wearer yet (offline): it goes by itself once online (the Mac's words)
     state.untold?.let { wearer ->
         StateStrip(
@@ -139,7 +151,7 @@ fun SourcePageContent(
         val whose =
             spec?.let { s ->
                 val label = stringResource(s.person.labelRes())
-                if (s.person == Person.Theirs && !state.name.isNullOrBlank()) "$label · ${state.name}" else label
+                if (s.person == Person.Theirs && !n.name.isNullOrBlank()) "$label · ${n.name}" else label
             }
         NavigationRow(
             stringResource(R.string.st_source_whose),
@@ -147,127 +159,346 @@ fun SourcePageContent(
             summary = whose ?: stringResource(R.string.st_source_not_chosen),
             icon = if (spec?.person == Person.Theirs) DsR.drawable.ds_ic_group else DsR.drawable.ds_ic_person,
         )
+    }
+    SettingsGroup(title = stringResource(R.string.st_source_together)) {
+        val state1 = n.flow(now.epochSecond)
+        FlowRow(remember(state1) { FlowMap.of(state1) }, clinic = actions.clinic)
+        if (spec != null) GlucoseRow(n, spec, now, state.careLinkOnly, actions.openSource)
+        n.pump?.takeIf { !n.together && it != PumpSystem.Sukrara }?.let { PumpRow(n, it, now) { actions.openPump(it) } }
+    }
+    Choosers(n, actions)
+    AlsoSavedGroup(state.saved, actions)
+    Links(n, actions)
+    n.whose?.let { WhosePumpAsk(it, actions.answerPump) }
+}
+
+/** *14 min*, *1 h 30 min*, in the app's one way. */
+@Composable
+private fun minutesText(min: Long): String = Durations.text(min, CardWords.of(LocalResources.current).durations)
+
+/** *2 min ago*, *just now*, as the rows of this page write an age. */
+@Composable
+internal fun age(
+    at: Instant,
+    now: Instant,
+): String {
+    val min = Duration.between(at, now).toMinutes()
+    return when {
+        min < 1 -> stringResource(DsR.string.ds_online_just_now)
+        min < MIN_PER_H -> stringResource(R.string.st_source_ago, minutesText(min))
+        else -> DateUtils.getRelativeTimeSpanString(at.toEpochMilli(), now.toEpochMilli(), DateUtils.MINUTE_IN_MILLIS).toString()
+    }
+}
+
+/** The service that brings the glucose (and the pump, when they come together): what it brings and its age, or what stopped. */
+@Composable
+private fun GlucoseRow(
+    n: SourceNow,
+    spec: SourceSpec,
+    now: Instant,
+    careLinkOnly: Boolean,
+    open: () -> Unit,
+) {
+    val reduced = LocalReducedMotion.current
+    val both = n.together && n.pumpAt != null
+    val what = stringResource(if (both) R.string.st_source_both else R.string.st_source_glucose)
+    val latest = n.latest
+    val stopped = n.glucoseNow == FlowNow.Broken
+    val minutes = latest?.let { Duration.between(it, now).toMinutes().toInt() } ?: 0
+    val text =
+        when {
+            latest == null -> {
+                stringResource(R.string.st_source_none_yet)
+            }
+
+            stopped && n.miniMed == MiniMedChannelState.PumpOutOfRange -> {
+                stringResource(
+                    R.string.st_source_pump_far,
+                    minutesText(minutes.toLong()),
+                )
+            }
+
+            stopped && n.together -> {
+                stringResource(R.string.st_source_both_stopped, age(latest, now))
+            }
+
+            stopped -> {
+                stringResource(R.string.st_source_glucose_stopped, age(latest, now))
+            }
+
+            else -> {
+                stringResource(R.string.st_source_brings, what, age(latest, now))
+            }
+        }
+    val title =
+        when (spec.kind) {
+            SourceKind.Sensor -> {
+                n.sensorName ?: stringResource(R.string.st_sensor)
+            }
+
+            SourceKind.PhoneApp -> {
+                Service.Juggluco.name
+            }
+
+            SourceKind.MiniMed -> {
+                stringResource(
+                    if (spec.person ==
+                        Person.Yours
+                    ) {
+                        DsR.string.ds_pump_minimed
+                    } else {
+                        DsR.string.ds_source_carelink
+                    },
+                )
+            }
+
+            SourceKind.Sukrara -> {
+                theirSukrara(n, spec)
+            }
+
+            else -> {
+                stringResource(spec.titleRes(careLinkOnly))
+            }
+        }
+    // the line changes by itself as readings come and minutes pass: it cross-fades; no live region (TalkBack would speak
+    // every minute while the page is open), the row reads it when focused
+    AnimatedContent(text to stopped, transitionSpec = { Motion.fadeThrough(reduced) }, label = "source-glucose") { (t, warn) ->
         NavigationRow(
-            stringResource(R.string.st_source_from),
-            actions.changeSource,
-            summary =
-                spec?.let { "${stringResource(it.titleRes(state.careLinkOnly))}\n${sourceMeans(it, careLinkOnly = state.careLinkOnly)}" }
-                    ?: stringResource(R.string.st_source_not_chosen),
-            leading = spec?.let { s -> { SourceIcon(s, careLinkOnly = state.careLinkOnly) } },
-            icon = DsR.drawable.ds_ic_water_drop.takeIf { spec == null },
+            title,
+            open,
+            summary = t,
+            leading = {
+                val look = n.sensorLook
+                if (spec.kind == SourceKind.Sensor &&
+                    look != null
+                ) {
+                    LookImage(look.drawable, 36.dp)
+                } else {
+                    SourceIcon(spec, careLinkOnly = careLinkOnly)
+                }
+            },
+            warning = warn,
         )
-        if (spec != null) {
-            val reduced = LocalReducedMotion.current
-            val latest = state.latest
-            val ago =
+    }
+}
+
+/** *Ana's Sukrara*, else *Sukrara on your other phone* / *Their Sukrara*. */
+@Composable
+private fun theirSukrara(
+    n: SourceNow,
+    spec: SourceSpec,
+): String =
+    n.name?.takeIf { it.isNotBlank() && spec.person == Person.Theirs }?.let { stringResource(DsR.string.ds_flow_named_sukrara, it) }
+        ?: stringResource(spec.titleRes())
+
+/** The pump with a way of its own: its age, what keeps it off the card (never red: nothing is broken), or what stopped. */
+@Composable
+private fun PumpRow(
+    n: SourceNow,
+    pump: PumpSystem,
+    now: Instant,
+    open: () -> Unit,
+) {
+    val reduced = LocalReducedMotion.current
+    val held = n.held
+    val (text, warn) = pumpText(n, pump, now)
+    val dim = if (held != null || pump.unread) Modifier.alpha(OFF_CARD) else Modifier
+    AnimatedContent(text to warn, transitionSpec = { Motion.fadeThrough(reduced) }, label = "source-pump") { (t, w) ->
+        NavigationRow(
+            stringResource(pump.nameRes),
+            open,
+            summary = t,
+            icon = DsR.drawable.ds_ic_dia_pump.takeIf { pump == PumpSystem.Other },
+            leading =
+                when (pump) {
+                    PumpSystem.Other -> null
+                    PumpSystem.Tandem -> ({ LookImage(PumpPicture.Tslim.drawable, 36.dp, dim) })
+                    PumpSystem.TandemMobi -> ({ LookImage(PumpPicture.Mobi.drawable, 36.dp, dim) })
+                    else -> pump.service?.let { s -> { ServiceIcon(s, dim) } }
+                },
+            warning = w,
+        )
+    }
+}
+
+/** What [pump]'s row says: its age, why it isn't on the card, or what stopped (true = something to fix). */
+@Composable
+private fun pumpText(
+    n: SourceNow,
+    pump: PumpSystem,
+    now: Instant,
+): Pair<String, Boolean> {
+    val held = n.held
+    val at = n.pumpAt?.let(Instant::ofEpochSecond)
+    return when {
+        held != null -> {
+            stringResource(heldRes(held)) to false
+        }
+
+        pump == PumpSystem.Other -> {
+            stringResource(R.string.st_source_pump_unread) to false
+        }
+
+        pump.unread -> {
+            stringResource(R.string.st_source_pump_past) to false
+        }
+
+        n.pumpBlocked -> {
+            stringResource(R.string.st_source_pump_access) to true
+        }
+
+        at == null -> {
+            stringResource(R.string.st_source_pump_waiting) to false
+        }
+
+        n.pumpLink(now.epochSecond) == PumpLink.Fresh -> {
+            stringResource(R.string.st_source_brings, stringResource(R.string.st_source_pump), age(at, now)) to
+                false
+        }
+
+        else -> {
+            stringResource(R.string.st_source_pump_stopped, age(at, now)) to true
+        }
+    }
+}
+
+/** The pump in use in one line, for Settings › Insulin pump: its name, then what [pumpText] says. */
+@Composable
+fun pumpLine(
+    n: SourceNow,
+    now: Instant,
+): String? = n.pump?.let { stringResource(R.string.st_source_brings, stringResource(it.nameRes), pumpText(n, it, now).first) }
+
+/** Why a pump isn't on the card, in a row. */
+fun heldRes(held: PumpHeld): Int =
+    when (held) {
+        PumpHeld.NotSaid -> R.string.st_source_held_not_said
+        PumpHeld.SomeoneElses -> R.string.st_source_held_else
+        PumpHeld.GlucoseElse -> R.string.st_source_held_glucose
+        PumpHeld.OwnGlucose -> R.string.st_source_held_own
+    }
+
+/** *Choose pump*, first (it decides how the glucose can arrive), and *Choose source*. */
+@Composable
+private fun Choosers(
+    n: SourceNow,
+    actions: SourceActions,
+) = SettingsGroup {
+    val theirs = n.spec?.person == Person.Theirs
+    val name = n.name?.takeIf { it.isNotBlank() && theirs }
+    val pump = n.pump
+    val comes = theirs && n.together && n.pumpAt != null
+    NavigationRow(
+        stringResource(DsR.string.ds_choose_pump),
+        actions.changePump,
+        summary =
+            stringResource(
                 when {
-                    latest == null -> {
-                        stringResource(R.string.st_source_none_yet)
+                    theirs -> R.string.st_source_choose_pump_theirs
+                    pump == null -> R.string.st_source_choose_pump_none
+                    n.together -> R.string.st_source_choose_pump_together
+                    else -> R.string.st_source_choose_pump_other
+                },
+            ),
+        icon = DsR.drawable.ds_ic_dia_pump,
+        greyed =
+            if (comes) {
+                Greyed(
+                    name?.let { stringResource(R.string.st_source_pump_comes, it) } ?: stringResource(R.string.st_source_pump_comes_theirs),
+                )
+            } else {
+                null
+            },
+        trailing = if (pump == null && !theirs) ({ PumpBrands() }) else null,
+    )
+    NavigationRow(
+        stringResource(DsR.string.ds_choose_source),
+        actions.changeSource,
+        summary =
+            when {
+                n.spec == null -> {
+                    stringResource(R.string.st_source_choose_any)
+                }
+
+                theirs -> {
+                    name?.let { stringResource(R.string.st_source_choose_theirs, it) }
+                        ?: stringResource(R.string.st_source_choose_theirs_unnamed)
+                }
+
+                n.together && pump == PumpSystem.Nightscout -> {
+                    stringResource(R.string.st_source_choose_site)
+                }
+
+                n.together -> {
+                    stringResource(R.string.st_source_choose_pumps)
+                }
+
+                pump == PumpSystem.Omnipod5 -> {
+                    stringResource(R.string.st_source_choose_with_your, stringResource(pump.nameRes))
+                }
+
+                pump == PumpSystem.Aaps -> {
+                    stringResource(R.string.st_source_choose_with, stringResource(pump.nameRes))
+                }
+
+                else -> {
+                    stringResource(R.string.st_source_choose_other)
+                }
+            },
+        icon = DsR.drawable.ds_ic_input,
+    )
+}
+
+@Composable
+private fun Links(
+    n: SourceNow,
+    actions: SourceActions,
+) {
+    val theirs = n.spec?.person == Person.Theirs
+    val name = n.name?.takeIf { it.isNotBlank() && theirs }
+    SettingsGroup(title = stringResource(R.string.st_see_also)) {
+        NavigationRow(
+            stringResource(R.string.st_pump_title),
+            actions.openInsulinPump,
+            summary = stringResource(R.string.st_source_see_pump),
+            leading = { SectionIcon(Section.Pump) },
+        )
+        NavigationRow(
+            stringResource(R.string.st_sensor),
+            actions.openSensor,
+            summary =
+                when {
+                    name != null -> {
+                        stringResource(R.string.st_source_see_sensor_named, name)
                     }
 
-                    Duration.between(latest, now) < Duration.ofMinutes(1) -> {
-                        stringResource(R.string.st_source_just_now)
+                    // LibreView takes a Libre read here or by Juggluco alone
+                    !theirs && (n.sensorSource == SourceId.Libre3 || n.spec?.kind == SourceKind.PhoneApp) -> {
+                        stringResource(
+                            R.string.st_sensor_summary,
+                        )
                     }
 
                     else -> {
-                        DateUtils
-                            .getRelativeTimeSpanString(
-                                latest.toEpochMilli(),
-                                now.toEpochMilli(),
-                                DateUtils.MINUTE_IN_MILLIS,
-                            ).toString()
+                        stringResource(R.string.st_source_see_sensor)
                     }
-                }
-            // the line changes by itself as readings come and minutes pass: it cross-fades; no live region (TalkBack
-            // would speak every minute while the page is open), the row reads it when focused
-            AnimatedContent(ago, transitionSpec = { Motion.fadeThrough(reduced) }, label = "source-last") { text ->
-                InfoRow(stringResource(R.string.st_source_last), summary = text, icon = DsR.drawable.ds_ic_schedule)
-            }
-        }
+                },
+            leading = { SectionIcon(Section.Sensor) },
+        )
+        NavigationRow(
+            stringResource(R.string.st_source_import),
+            actions.openImport,
+            summary = stringResource(R.string.st_source_import_summary),
+            leading = { SectionIcon(Section.ImportExport) },
+            greyed = greyedUnless(!theirs, stringResource(DsR.string.ds_only_your_glucose)),
+            opensGreyed = false,
+        )
     }
-    when (spec?.kind) {
-        SourceKind.Sensor -> {
-            SettingsGroup {
-                NavigationRow(
-                    stringResource(R.string.st_sensor),
-                    actions.openSensor,
-                    summary = stringResource(R.string.st_source_sensor_summary),
-                    icon = DsR.drawable.ds_ic_tune,
-                )
-            }
-        }
-
-        SourceKind.PhoneApp -> {
-            val open = context.packageManager.getLaunchIntentForPackage(JUGGLUCO_PACKAGE)
-            // on this page the ways out are right here (Open Juggluco, Where it comes from): the strip only says why
-            if (sensor?.link == SourceLink.JugglucoUnreachable) {
-                StateStrip(
-                    DsR.drawable.ds_ic_link_off,
-                    stringResource(if (open == null) R.string.st_source_juggluco_missing else R.string.st_source_juggluco_unreachable),
-                    emptyList(),
-                    warning = true,
-                )
-            }
-            if (sensor?.link == SourceLink.JugglucoRefused) {
-                StateStrip(
-                    DsR.drawable.ds_ic_key,
-                    stringResource(R.string.st_sensor_juggluco_refused_text),
-                    listOf(stringResource(R.string.st_sensor_juggluco_secret_change) to { editingSecret = true }),
-                )
-            }
-            if (open != null) {
-                SettingsGroup {
-                    NavigationRow(
-                        stringResource(R.string.st_sensor_open_juggluco),
-                        { context.openPage(open) },
-                        summary = stringResource(R.string.st_source_open_juggluco_summary),
-                        leading = { ServiceIcon(Service.Juggluco) },
-                    )
-                }
-            }
-            jugglucoHistory()
-            JugglucoGroup(sensor?.jugglucoSecret == true) { editingSecret = true }
-            if (editingSecret) {
-                JugglucoSecretDialog(
-                    isSet = sensor?.jugglucoSecret == true,
-                    onSave = sensorActions.setJugglucoSecret,
-                    onClose = { editingSecret = false },
-                )
-            }
-        }
-
-        // MiniMed's rows (MiniMedSourceRows) come through the same slot with its channels (docs/51 M2, M3)
-        SourceKind.Nightscout, SourceKind.LibreLinkUp, SourceKind.MiniMed -> {
-            siteRows()
-        }
-
-        SourceKind.Sukrara -> {
-            streamRows()
-        }
-
-        null -> {
-            Unit
-        }
-    }
-    AlsoSavedGroup(state.saved, actions)
-    FooterText(stringResource(R.string.st_source_footer))
-    SeeAlso(
-        listOfNotNull(
-            SeeAlsoLink(
-                stringResource(R.string.st_sensor),
-                stringResource(R.string.st_sensor_summary),
-                Section.Sensor,
-                actions.openSensor,
-            ).takeIf { spec?.owner == true && spec.kind != SourceKind.Sensor },
-            SeeAlsoLink(
-                stringResource(R.string.st_source_import),
-                stringResource(R.string.st_source_import_summary),
-                Section.ImportExport,
-                actions.openImport,
-            ).takeIf { spec?.owner == true },
-        ),
-    )
 }
+
+/** An icon of a pump that isn't on the card: it never looks in use. */
+private const val OFF_CARD = 0.5f
+private const val MIN_PER_H = 60
 
 /**
  * *Also saved on this phone* (Appendix G finding 12): the accounts this phone keeps for sources it doesn't read now,
@@ -324,6 +555,3 @@ private fun AlsoSavedGroup(
         }
     }
 }
-
-/** Juggluco's package (its launcher opens it so the person can turn its web server on). */
-private const val JUGGLUCO_PACKAGE = "tk.glucodata"
