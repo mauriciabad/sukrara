@@ -24,6 +24,7 @@ import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 /** A point of an outline (the shape's own, so the geometry stays plain arithmetic). */
 internal data class Pt(
@@ -140,9 +141,20 @@ internal object PumpOutline {
     ): Triple<List<Pt>, Pt, Float> {
         val (unit, tc, tr) =
             when (face.outline) {
-                PumpFace.Outline.OCTAGON -> Triple(octagon(), Pt(0f, 0f), 0.88f)
-                PumpFace.Outline.DROP -> drop(face.level.toFloat())
-                PumpFace.Outline.COOKIE -> Triple(cookie(face.level.toFloat()), Pt(0f, 0f), 0.9f)
+                PumpFace.Outline.OCTAGON -> {
+                    Triple(octagon(), Pt(0f, 0f), cos(PI.toFloat() / 8))
+                }
+
+                PumpFace.Outline.DROP -> {
+                    drop(face.level.toFloat())
+                }
+
+                PumpFace.Outline.COOKIE -> {
+                    val pts = cookie(face.level.toFloat())
+                    // a little outside the ruffle's valleys, so the words stay centred however deep it is
+                    val valley = pts.minOf { hypot(it.x, it.y) }
+                    Triple(pts, Pt(0f, 0f), valley + (1 - valley) * 0.25f)
+                }
             }
         return Triple(unit.map { Pt(cx + it.x * r, cy + it.y * r) }, Pt(cx + tc.x * r, cy + tc.y * r), tr * r)
     }
@@ -175,32 +187,6 @@ internal object PumpOutline {
             val ty = (p1.y - p0.y) / l
             Pt(pts[i].x - ty * sgn * dist, pts[i].y + tx * sgn * dist)
         }
-    }
-
-    /** [pts] scaled towards [o] by [s]. */
-    fun scaled(
-        pts: List<Pt>,
-        o: Pt,
-        s: Float,
-    ) = pts.map { Pt(o.x + (it.x - o.x) * s, o.y + (it.y - o.y) * s) }
-
-    /** The width inside the outline along the horizontal line [y] (0 outside). */
-    fun chord(
-        pts: List<Pt>,
-        y: Float,
-    ): Float {
-        var lo = Float.POSITIVE_INFINITY
-        var hi = Float.NEGATIVE_INFINITY
-        for (i in pts.indices) {
-            val a = pts[i]
-            val b = pts[(i + 1) % pts.size]
-            if ((a.y <= y && b.y > y) || (b.y <= y && a.y > y)) {
-                val x = a.x + (b.x - a.x) * (y - a.y) / (b.y - a.y)
-                lo = min(lo, x)
-                hi = max(hi, x)
-            }
-        }
-        return if (hi > lo) hi - lo else 0f
     }
 
     fun bounds(pts: List<Pt>) = RectF(pts.minOf { it.x }, pts.minOf { it.y }, pts.maxOf { it.x }, pts.maxOf { it.y })
@@ -484,21 +470,46 @@ internal object PumpShape {
         d: Float,
     ) = max(2.2f * d, r * 0.13f)
 
-    private val heavy: Typeface = Typeface.create(Typeface.DEFAULT, 800, false)
-    private val bold: Typeface = Typeface.create(Typeface.DEFAULT, 700, false)
-
-    private fun font(
-        size: Float,
-        heavy: Boolean,
-    ) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        typeface = if (heavy) this@PumpShape.heavy else bold
-        textSize = size
-    }
-
-    private fun cap(p: Paint): Float {
-        val r = Rect()
-        p.getTextBounds("H", 0, 1, r)
-        return r.height().toFloat()
+    /** The words of [face] in an outline whose text circle is [tr] wide (radius) and whose border [bw]; and the radius left. */
+    fun words(
+        face: PumpFace,
+        tr: Float,
+        bw: Float,
+        d: Float,
+    ): Pair<PumpWords.Fit, Float> {
+        val ring = face.border == PumpFace.Border.RING
+        val r =
+            max(
+                tr * 0.5f,
+                tr -
+                    if (ring) {
+                        bw * 1.95f
+                    } else if (face.banded) {
+                        bw * 1.15f
+                    } else {
+                        0f
+                    },
+            )
+        val isWord = face.underKind == PumpFace.Under.WORD
+        val fit =
+            PumpWords.fit(
+                r = r,
+                margin = r * PumpWords.margin(face.border),
+                gapMin = 1.8f * d,
+                number = PumpWords.text(face.main, heavy = true),
+                under =
+                    face.under?.let {
+                        val text = PumpWords.text(it, heavy = false)
+                        PumpWords.Line(
+                            text,
+                            target = r * if (ring) PumpWords.RING_LINE else min(PumpWords.LINE, PumpWords.LINE_WIDTH / text.width),
+                            floor = (if (isWord) 4 else 7) * d,
+                            drop = !isWord || ring,
+                        )
+                    },
+                icon = face.icon != null,
+            )
+        return fit to r
     }
 
     /** Draws [face] (its inks [k]) centred on ([cx], [cy]) at radius [r]; returns what it wrote, for the layout report. */
@@ -556,84 +567,12 @@ internal object PumpShape {
                 cv.drawPath(shape, fill)
             }
         }
-        // 2. the words: the number, one line under it, an icon over it on the shape alone
-        val inset = if (face.border == PumpFace.Border.RING) bw * 1.55f + bw * 0.4f else bw * 1.15f
-        val s = if (face.banded) max(0.5f, (tr - inset) / tr) else 1f
-        val room = if (face.banded) PumpOutline.scaled(pts, tc, s) else pts
-        val rr = tr * s
-        val gap = max(1.5f * d, rr * 0.1f)
-        val iconH = rr * 0.5f
-        val rateSz = max(7 * d, rr * 0.25f)
-        var wordSz = max(6.5f * d, rr * 0.27f)
-        var under = face.under
-        val isWord = face.underKind == PumpFace.Under.WORD
-        var size = PumpTone.size(face.main).toFloat() * rr
-        var yIcon = 0f
-        var yNum = 0f
-        var yUnder = 0f
-        val bounds = PumpOutline.bounds(room)
-        val maxH = min(rr * 1.42f, bounds.height() * 0.8f)
-        var shortened = false
-
-        fun underSz() = if (isWord) wordSz else rateSz
-        for (step in 0 until 8) {
-            val top = if (face.icon != null) iconH + gap else 0f
-            val below = if (under != null) gap + cap(font(underSz(), false)) else 0f
-            val roomH = maxH - top - below
-            val nCap = cap(font(size, true))
-            if (nCap > roomH) {
-                val s2 = size * roomH / nCap
-                // the shrink ladder: under 0.42 R the rate goes first
-                if (s2 < rr * PumpTone.MIN_NUMBER && under != null && !isWord) {
-                    under = null
-                    continue
-                }
-                size = max(rr * 0.36f, s2)
-            }
-            val nh = cap(font(size, true))
-            val total = top + nh + below
-            var yy = tc.y - total / 2 + if (face.outline == PumpFace.Outline.DROP) rr * 0.03f else 0f
-            val lim = bounds.bottom - rr * 0.1f
-            if (yy + total > lim) yy = lim - total
-            if (face.icon != null) {
-                yIcon = yy + iconH / 2
-                yy += iconH + gap
-            }
-            yNum = yy + nh
-            yy = yNum
-            if (under != null) {
-                yy += gap
-                yUnder = yy + cap(font(underSz(), false))
-            }
-            val nRoom =
-                minOf(PumpOutline.chord(room, yNum - nh), PumpOutline.chord(room, yNum), PumpOutline.chord(room, yNum - nh / 2)) * 0.86f
-            val nw = font(size, true).measureText(face.main)
-            if (nw > nRoom + 0.5f) {
-                size *= nRoom / nw
-                continue
-            }
-            val u = under
-            if (u != null) {
-                val uc = cap(font(underSz(), false))
-                val uRoom = min(PumpOutline.chord(room, yUnder - uc), PumpOutline.chord(room, yUnder)) * 0.86f
-                val uw = font(underSz(), false).measureText(u)
-                if (uw > uRoom) {
-                    if (!isWord) {
-                        // the rate shortens ("0.57/h"), then goes
-                        val short = if (u.endsWith("u/h")) u.dropLast(3) + "/h" else null
-                        under = short?.takeIf { !shortened && font(rateSz, false).measureText(it) <= uRoom }
-                        shortened = true
-                        continue
-                    } else if (wordSz > 6 * d) {
-                        wordSz = max(6 * d, wordSz * uRoom / uw)
-                        continue
-                    }
-                }
-            }
-            break
-        }
+        // 2. the words, as large as the outline's circle lets them ([PumpWords]): the number, one line under it, an icon
+        // over it on the shape alone
+        val (w, rr) = words(face, tr, bw, d)
+        val yNum = tc.y + w.baseline
         val num =
-            font(size, true).apply {
+            PumpWords.font(w.number, heavy = true).apply {
                 color = k.ink.argb
                 textAlign = Paint.Align.CENTER
             }
@@ -641,60 +580,197 @@ internal object PumpShape {
         if (face.strike) {
             val xr = Rect()
             num.getTextBounds("x", 0, 1, xr)
-            val w = num.measureText(face.main)
+            val half = num.measureText(face.main) / 2
             val sy = yNum - xr.height() * 0.55f
             cv.drawLine(
-                tc.x - w / 2,
+                tc.x - half,
                 sy,
-                tc.x + w / 2,
+                tc.x + half,
                 sy,
                 Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     color = k.ink.argb
-                    strokeWidth = max(1.5f * d, size * 0.06f)
+                    strokeWidth = max(1.5f * d, w.number * 0.06f)
                 },
             )
         }
-        under?.let { runs(cv, it, tc.x, yUnder, font(underSz(), false), k.under.argb, k.unit.argb) }
+        val under = face.under?.takeIf { w.under > 0 }
+        under?.let {
+            val line =
+                PumpWords.font(w.under, heavy = false).apply {
+                    color = k.under.argb
+                    textAlign = Paint.Align.CENTER
+                }
+            cv.drawText(it, tc.x, tc.y + w.underBaseline, line)
+        }
         face.icon?.let {
-            PumpIcons.draw(
-                cv,
-                it,
-                RectF(tc.x - iconH / 2, yIcon - iconH / 2, tc.x + iconH / 2, yIcon + iconH / 2),
-                k.icon.argb,
-            )
+            val h = rr * PumpWords.ICON / 2
+            PumpIcons.draw(cv, it, RectF(tc.x - h, tc.y + w.icon - h, tc.x + h, tc.y + w.icon + h), k.icon.argb)
         }
         return listOfNotNull(face.main, under).joinToString(" ")
     }
+}
 
-    /** [text] centred on [x], the units after a number ("u/h", "/h", the "u" of "6.5u", the "m" of "22m") in [unit]. */
-    private fun runs(
-        cv: Canvas,
-        text: String,
-        x: Float,
-        y: Float,
-        p: Paint,
-        main: Int,
-        unit: Int,
-    ) {
-        val parts = ArrayList<Pair<StringBuilder, Boolean>>()
-        var afterDigit = false
-        for (ch in text) {
-            val isUnit = afterDigit && (ch.isLetter() || ch == '/')
-            if (ch.isDigit()) {
-                afterDigit = true
-            } else if (!isUnit) {
-                afterDigit = false
+/**
+ * The words on the shape, as large as its text circle lets them (contracts/graph/pump/shape.json `fit`, README.md "The
+ * words on the shape"; the Mac's `PumpWords` the same): the number, at most one line under it, a state's icon over it,
+ * every corner a margin clear of the circle.
+ */
+internal object PumpWords {
+    /** The line's size and a bolus's ring's, × the circle's radius; the icon's, and the gap between two rows. */
+    const val LINE = 0.44f
+    const val RING_LINE = 0.56f
+    const val ICON = 0.56f
+    private const val GAP = 0.13f
+
+    /** The line at most this wide, × the radius: a long word ("22m ago") leaves the widest part to the number. */
+    const val LINE_WIDTH = 1.5f
+
+    /** The number at most this large with a line under it, and alone. */
+    private const val MOST = 1.18f
+    private const val MOST_ALONE = 1.35f
+
+    /** What a glyph's round corners leave free of its box's corners, × its height. */
+    private const val CORNER = 0.16f
+
+    /**
+     * The line at most this share of the number, so the number stays the main one; at its least size, the number at least
+     * [NUMBER_OF_LINE] times it, else the line goes (a state's word stays: it says why the number is grey).
+     */
+    private const val LINE_OF_NUMBER = 0.62f
+    private const val NUMBER_OF_LINE = 1.2f
+
+    /** The margin to the circle, × its radius: the fill's edge needs air; a band is an edge of its own, a bolus's ring most. */
+    fun margin(b: PumpFace.Border): Float =
+        when (b) {
+            PumpFace.Border.NONE -> 0.16f
+            PumpFace.Border.BAND, PumpFace.Border.FADE, PumpFace.Border.DASHED -> 0.09f
+            PumpFace.Border.RING -> 0.07f
+        }
+
+    private val heavy: Typeface = Typeface.create(Typeface.DEFAULT, 800, false)
+    private val bold: Typeface = Typeface.create(Typeface.DEFAULT, 700, false)
+
+    fun font(
+        size: Float,
+        heavy: Boolean,
+    ) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        typeface = if (heavy) this@PumpWords.heavy else bold
+        textSize = size
+    }
+
+    /** A text's width and cap height in em. */
+    data class Text(
+        val width: Float,
+        val cap: Float,
+    )
+
+    /** [s] measured with every digit as wide as a 0, so a size never moves with the digits. */
+    fun text(
+        s: String,
+        heavy: Boolean,
+    ): Text {
+        val p = font(100f, heavy)
+        val r = Rect()
+        p.getTextBounds("H", 0, 1, r)
+        return Text(p.measureText(s.map { if (it.isDigit()) '0' else it }.joinToString("")) / 100 - 0.06f, r.height() / 100f)
+    }
+
+    data class Line(
+        val text: Text,
+        val target: Float,
+        val floor: Float,
+        val drop: Boolean,
+    )
+
+    /** The sizes (the line's 0: none), and the baselines and the icon's centre from the circle's centre (y-down). */
+    data class Fit(
+        val number: Float,
+        val baseline: Float,
+        val under: Float,
+        val underBaseline: Float,
+        val icon: Float,
+    )
+
+    fun fit(
+        r: Float,
+        margin: Float,
+        gapMin: Float,
+        number: Text,
+        under: Line?,
+        icon: Boolean,
+    ): Fit {
+        val rho = r - margin
+        val gap = max(gapMin, GAP * r)
+        val ih = if (icon) ICON * r else 0f
+
+        /** The rows at these sizes centred in the range they fit in, null when they don't. */
+        fun place(
+            n: Float,
+            u: Float,
+        ): Fit? {
+            var lo = Float.NEGATIVE_INFINITY
+            var hi = Float.POSITIVE_INFINITY
+            var y = 0f
+
+            fun row(
+                half: Float,
+                h: Float,
+            ): Boolean {
+                val c = h * CORNER
+                for ((px, py) in arrayOf(half - c to y, half to y + c, half to y + h - c, half - c to y + h)) {
+                    if (px > rho) return false
+                    val q = sqrt(rho * rho - px * px)
+                    lo = max(lo, -q - py)
+                    hi = min(hi, q - py)
+                }
+                y += h
+                return true
             }
-            val last = parts.lastOrNull()
-            if (last != null && last.second == isUnit) last.first.append(ch) else parts += StringBuilder().append(ch) to isUnit
+            if (icon) {
+                if (!row(ih / 2, ih)) return null
+                y += gap
+            }
+            if (!row(n * number.width / 2, n * number.cap)) return null
+            val base = y
+            if (u > 0 && under != null) {
+                y += gap
+                if (!row(u * under.text.width / 2, u * under.text.cap)) return null
+            }
+            if (lo > hi) return null
+            val top = (lo + hi) / 2
+            return Fit(n, top + base, u, if (u > 0) top + y else 0f, top + ih / 2)
         }
-        p.textAlign = Paint.Align.LEFT
-        var cx = x - parts.sumOf { p.measureText(it.first.toString()).toDouble() }.toFloat() / 2
-        for ((s, u) in parts) {
-            p.color = if (u) unit else main
-            cv.drawText(s.toString(), cx, y, p)
-            cx += p.measureText(s.toString())
+
+        /** The largest number over a line of [u]. */
+        fun largest(u: Float): Fit? {
+            var a = 0.3f * r
+            var b = (if (u > 0) MOST else MOST_ALONE) * r
+            place(b, u)?.let { return it }
+            var best = place(a, u) ?: return null
+            repeat(20) {
+                val m = (a + b) / 2
+                val f = place(m, u)
+                if (f != null) {
+                    a = m
+                    best = f
+                } else {
+                    b = m
+                }
+            }
+            return best
         }
+        if (under != null) {
+            val top = max(under.target, under.floor)
+            for (k in 0 until 34) {
+                val u = max(under.floor, top * (1 - 0.03f * k))
+                val last = u <= under.floor
+                val f = largest(u)
+                val least = last && (!under.drop || (f != null && f.number >= NUMBER_OF_LINE * u))
+                if (f != null && (f.number * LINE_OF_NUMBER >= u || least)) return f
+                if (last) break
+            }
+        }
+        return largest(0f) ?: Fit(0.3f * r, 0.15f * r * number.cap, 0f, 0f, 0f)
     }
 }
 

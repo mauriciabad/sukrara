@@ -38,16 +38,13 @@ import UniformTypeIdentifiers
             #expect((t.white ? "white" : "navy") == c.string("ink"), "\(name) ink")
             #expect(t.ink.hex == c.string("inkHex"), "\(name) ink colour")
             #expect(t.rate.hex == c.string("rate"), "\(name) rate")
-            #expect(t.unit.hex == c.string("unit"), "\(name) unit")
             let ratio = c.child("ratio")
             #expect(abs(PumpTone.contrast(t.ink, t.fill) - ratio.number("number")!) < 0.006, "\(name) number ratio")
             #expect(abs(PumpTone.contrast(t.rate, t.fill) - ratio.number("rate")!) < 0.006, "\(name) rate ratio")
-            #expect(abs(PumpTone.contrast(t.unit, t.fill) - ratio.number("unit")!) < 0.006, "\(name) unit ratio")
         }
     }
 
-    /// The floors hold at every active insulin, both themes: number ≥ 3:1, digits ≥ 4.5:1 (or Lc 60), units ≥ 2.5:1
-    /// (or Lc 45).
+    /// The floors hold at every active insulin, both themes: number ≥ 3:1, the line under it ≥ 4.5:1 (or Lc 60).
     @Test func contrastFloors() {
         for theme in ["light", "dark"] {
             for peak in [2.0, 5, 12] {
@@ -58,9 +55,6 @@ import UniformTypeIdentifiers
                     #expect(
                         PumpTone.contrast(t.rate, t.fill) >= 4.5 || abs(PumpTone.apca(t.rate, t.fill)) >= 60,
                         "\(theme) \(v) rate")
-                    #expect(
-                        PumpTone.contrast(t.unit, t.fill) >= 2.5 || abs(PumpTone.apca(t.unit, t.fill)) >= 45,
-                        "\(theme) \(v) unit")
                 }
             }
         }
@@ -72,9 +66,51 @@ import UniformTypeIdentifiers
         }
     }
 
-    @Test func size() {
-        for c in Self.list("size") {
-            #expect(PumpTone.size(c.string("text")!) == c.number("size")!, "\(c.string("text")!)")
+    @Test func fit() {
+        for c in Self.list("fit") {
+            let name = c.string("name")!, n = c.child("number"), e = c.child("expect")
+            let u = c["under"] == nil ? nil : c.child("under")
+            func text(_ j: JSON) -> PumpWords.Text { .init(width: j.number("width")!, cap: j.number("cap")!) }
+            let f = PumpWords.fit(
+                radius: c.number("radius")!, margin: c.number("margin")!, gapMin: c.number("gapMin")!, number: text(n),
+                under: u.map {
+                    .init(
+                        text: text($0), target: $0.number("target")!, floor: $0.number("floor")!, drop: $0.bool("drop")!
+                    )
+                }, icon: c.bool("icon") ?? false)
+            #expect(abs(f.number - e.number("number")!) < 0.01, "\(name): \(f)")
+            #expect(abs(f.baseline - e.number("baseline")!) < 0.01, "\(name): \(f)")
+            #expect(abs(f.under - (e.number("under") ?? 0)) < 0.01, "\(name): \(f)")
+            #expect(abs(f.underBaseline - (e.number("underBaseline") ?? 0)) < 0.01, "\(name): \(f)")
+            if let icon = e.number("icon") { #expect(abs(f.icon - icon) < 0.01, "\(name): \(f)") }
+        }
+    }
+
+    /// Whatever the face and the size: the number is the larger, a rate is never under 7 pt (it goes) and a state's
+    /// word always shows.
+    @Test func theWordsStayReadable() {
+        for kind in PumpShapeKind.allCases {
+            for (name, p, shown) in PumpShapeRenders.states {
+                for rate in [0, 0.28, 0.57, 2.4] where p.rate != nil {
+                    var p = p
+                    p.rate = rate
+                    guard
+                        let face = PumpFace.of(
+                            p, kind: kind, now: Self.now, full: PumpUsual.full(usual: 0.57, fixed: nil), shown: shown,
+                            words: .en)
+                    else { continue }
+                    for r in [15, 23, 32, 42] as [CGFloat] {
+                        let o = PumpOutline.of(face, c: .zero, r: r)
+                        let w = PumpShape.words(
+                            face, circle: o.tr, band: PumpShape.bandWidth(r, d: 1), d: 1
+                        ).fit
+                        #expect(w.number >= w.under, "\(kind) \(name) \(r)")
+                        #expect(w.under == 0 || face.underKind == .word || w.under >= 7, "\(kind) \(name) \(r)")
+                        #expect(
+                            face.underKind != .word || face.border == .ring || w.under > 0, "\(kind) \(name) \(r)")
+                    }
+                }
+            }
         }
     }
 

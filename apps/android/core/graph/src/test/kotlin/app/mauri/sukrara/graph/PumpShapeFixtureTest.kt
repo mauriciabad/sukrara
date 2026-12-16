@@ -27,7 +27,7 @@ import kotlin.math.abs
 
 /**
  * The active-insulin shape against contracts/graph/pump/shape.json (the Mac's PumpShapeFixtureTests runs the same file):
- * the log fill, its L*, the text picked by APCA and its contrast, the border fade, the number's size by its length, and
+ * the log fill, its L*, the text picked by APCA and its contrast, the border fade, the words' fit, and
  * what the shape shows in every state of docs/50.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -63,15 +63,13 @@ class PumpShapeFixtureTest {
             assertEquals("$name ink", c["ink"].str(), if (t.white) "white" else "navy")
             assertEquals("$name ink colour", c["inkHex"].str(), t.ink.hex)
             assertEquals("$name rate", c["rate"].str(), t.rate.hex)
-            assertEquals("$name unit", c["unit"].str(), t.unit.hex)
             val ratio = c["ratio"]!!.jsonObject
             assertEquals("$name number ratio", ratio["number"].double()!!, PumpTone.contrast(t.ink, t.fill), 0.006)
             assertEquals("$name rate ratio", ratio["rate"].double()!!, PumpTone.contrast(t.rate, t.fill), 0.006)
-            assertEquals("$name unit ratio", ratio["unit"].double()!!, PumpTone.contrast(t.unit, t.fill), 0.006)
         }
     }
 
-    /** The floors hold at every active insulin, both themes: number ≥ 3:1, digits ≥ 4.5:1 (or Lc 60), units ≥ 2.5:1 (or Lc 45). */
+    /** The floors hold at every active insulin, both themes: number ≥ 3:1, the line under it ≥ 4.5:1 (or Lc 60). */
     @Test
     fun contrastFloors() {
         for (theme in listOf("light", "dark")) {
@@ -81,7 +79,6 @@ class PumpShapeFixtureTest {
                     val t = PumpTone.tone(v, peak, ground(theme))
                     assertTrue("$theme $v number", PumpTone.contrast(t.ink, t.fill) >= 3 - 1e-9)
                     assertTrue("$theme $v rate", PumpTone.contrast(t.rate, t.fill) >= 4.5 || abs(PumpTone.apca(t.rate, t.fill)) >= 60)
-                    assertTrue("$theme $v unit", PumpTone.contrast(t.unit, t.fill) >= 2.5 || abs(PumpTone.apca(t.unit, t.fill)) >= 45)
                 }
             }
         }
@@ -93,8 +90,33 @@ class PumpShapeFixtureTest {
     }
 
     @Test
-    fun size() {
-        for (c in list("size")) assertEquals(c["text"].str(), c["size"].double()!!, PumpTone.size(c["text"].str()!!), 0.0)
+    fun fit() {
+        for (c in list("fit")) {
+            val name = c["name"].str()!!
+
+            fun f(
+                o: JsonObject,
+                k: String,
+            ) = o[k].double()?.toFloat() ?: 0f
+
+            fun text(o: JsonObject) = PumpWords.Text(f(o, "width"), f(o, "cap"))
+            val u = c["under"]?.jsonObject
+            val e = c["expect"]!!.jsonObject
+            val w =
+                PumpWords.fit(
+                    r = f(c, "radius"),
+                    margin = f(c, "margin"),
+                    gapMin = f(c, "gapMin"),
+                    number = text(c["number"]!!.jsonObject),
+                    under = u?.let { PumpWords.Line(text(it), f(it, "target"), f(it, "floor"), it["drop"].bool()!!) },
+                    icon = c["icon"].bool() == true,
+                )
+            assertEquals("$name number", f(e, "number"), w.number, 0.02f)
+            assertEquals("$name baseline", f(e, "baseline"), w.baseline, 0.02f)
+            assertEquals("$name under", f(e, "under"), w.under, 0.02f)
+            assertEquals("$name under's baseline", f(e, "underBaseline"), w.underBaseline, 0.02f)
+            if ("icon" in e) assertEquals("$name icon", f(e, "icon"), w.icon, 0.02f)
+        }
     }
 
     private fun card(j: JsonObject): PumpCard {

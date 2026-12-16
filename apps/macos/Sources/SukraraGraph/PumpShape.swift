@@ -92,17 +92,21 @@ enum PumpOutline {
     /// The outline for `face` around `c` at radius `r`: points, where the words centre, the radius they scale with.
     static func of(_ face: PumpFace, c: CGPoint, r: CGFloat) -> (pts: [CGPoint], tc: CGPoint, tr: CGFloat) {
         let unit: [CGPoint]
-        var tc = CGPoint.zero, tr: CGFloat = 0.9
+        var tc = CGPoint.zero, tr: CGFloat = 1
         switch face.outline {
         case .octagon:
             unit = octagon()
-            tr = 0.88
+            tr = cos(.pi / 8)
         case .drop:
             let d = drop(CGFloat(face.level))
             unit = d.pts
             tc = d.c
             tr = d.r
-        case .cookie: unit = cookie(CGFloat(face.level))
+        case .cookie:
+            unit = cookie(CGFloat(face.level))
+            // a little outside the ruffle's valleys, so the words stay centred however deep it is
+            let valley = unit.map { hypot($0.x, $0.y) }.min() ?? 1
+            tr = valley + (1 - valley) * 0.25
         }
         return (
             unit.map { CGPoint(x: c.x + $0.x * r, y: c.y + $0.y * r) }, CGPoint(x: c.x + tc.x * r, y: c.y + tc.y * r),
@@ -134,25 +138,6 @@ enum PumpOutline {
             ty /= l
             return CGPoint(x: pts[i].x - ty * sgn * dist, y: pts[i].y + tx * sgn * dist)
         }
-    }
-
-    /// `pts` scaled towards `o` by `s`.
-    static func scaled(_ pts: [CGPoint], _ o: CGPoint, _ s: CGFloat) -> [CGPoint] {
-        pts.map { CGPoint(x: o.x + ($0.x - o.x) * s, y: o.y + ($0.y - o.y) * s) }
-    }
-
-    /// The width inside the outline along the horizontal line `y` (0 outside).
-    static func chord(_ pts: [CGPoint], _ y: CGFloat) -> CGFloat {
-        var lo = CGFloat.infinity, hi = -CGFloat.infinity
-        for i in pts.indices {
-            let a = pts[i], b = pts[(i + 1) % pts.count]
-            if (a.y <= y && b.y > y) || (b.y <= y && a.y > y) {
-                let x = a.x + (b.x - a.x) * (y - a.y) / (b.y - a.y)
-                lo = min(lo, x)
-                hi = max(hi, x)
-            }
-        }
-        return hi > lo ? hi - lo : 0
     }
 }
 
@@ -430,115 +415,156 @@ enum PumpShape {
             ctx.setFillColor(k.fill.cg)
             ctx.fillPath()
         }
-        // 2. the words: the number, one line under it, an icon over it on the shape alone
-        let inset = face.border == .ring ? bw * 1.55 + bw * 0.4 : bw * 1.15
-        let s = face.banded ? max(0.5, (o.tr - inset) / o.tr) : 1
-        let room = face.banded ? PumpOutline.scaled(o.pts, o.tc, s) : o.pts
-        let tc = o.tc, R = o.tr * s
-        let gap = max(1.5 * d, R * 0.1), iconH = R * 0.5
-        let rateSz = max(7 * d, R * 0.25)
-        var wordSz = max(6.5 * d, R * 0.27)
-        var under = face.under
-        let isWord = face.underKind == .word
-        func cap(_ size: CGFloat, _ weight: NSFont.Weight) -> CGFloat { CTFontGetCapHeight(font(size, weight)) }
-        var size = CGFloat(PumpTone.size(face.main)) * R
-        var yIcon: CGFloat = 0, yNum: CGFloat = 0, yUnder: CGFloat = 0
-        let bounds = PumpOutline.path(room).boundingBoxOfPath
-        let maxH = min(R * 1.42, bounds.height * 0.8)
-        var shortened = false
-        func underSz() -> CGFloat { isWord ? wordSz : rateSz }
-        for _ in 0..<8 {
-            let top = face.icon != nil ? iconH + gap : 0
-            let below = under != nil ? gap + cap(underSz(), .bold) : 0
-            let roomH = maxH - top - below
-            if cap(size, .heavy) > roomH {
-                let s2 = size * roomH / cap(size, .heavy)
-                // the shrink ladder: under 0.42 R the rate goes first
-                if s2 < R * CGFloat(PumpTone.minNumber) && under != nil && !isWord {
-                    under = nil
-                    continue
-                }
-                size = max(R * 0.36, s2)
-            }
-            let total = top + cap(size, .heavy) + below
-            var y = tc.y - total / 2 + (face.outline == .drop ? R * 0.03 : 0)
-            let lim = bounds.maxY - R * 0.1
-            if y + total > lim { y = lim - total }
-            if face.icon != nil {
-                yIcon = y + iconH / 2
-                y += iconH + gap
-            }
-            yNum = y + cap(size, .heavy)
-            y = yNum
-            if under != nil {
-                y += gap
-                yUnder = y + cap(underSz(), .bold)
-            }
-            let nh = cap(size, .heavy)
-            let nRoom =
-                min(
-                    PumpOutline.chord(room, yNum - nh), PumpOutline.chord(room, yNum),
-                    PumpOutline.chord(room, yNum - nh / 2)) * 0.86
-            let nw = Ink.width(face.main, font(size, .heavy))
-            if nw > nRoom + 0.5 {
-                size *= nRoom / nw
-                continue
-            }
-            if let u = under {
-                let uc = cap(underSz(), .bold)
-                let uRoom = min(PumpOutline.chord(room, yUnder - uc), PumpOutline.chord(room, yUnder)) * 0.86
-                let uw = Ink.width(u, font(underSz(), .bold))
-                if uw > uRoom {
-                    if !isWord {
-                        // the rate shortens ("0.57/h"), then goes
-                        let short = u.hasSuffix("u/h") ? String(u.dropLast(3)) + "/h" : nil
-                        under =
-                            !shortened && short.map { Ink.width($0, font(rateSz, .bold)) <= uRoom } == true
-                            ? short : nil
-                        shortened = true
-                        continue
-                    } else if wordSz > 6 * d {
-                        wordSz = max(6 * d, wordSz * uRoom / uw)
-                        continue
-                    }
-                }
-            }
-            break
-        }
-        Ink.draw(ctx, face.main, x: tc.x, y: yNum, font(size, .heavy), k.ink.cg, align: 0.5, strike: face.strike)
-        if let u = under {
-            runs(ctx, u, x: tc.x, y: yUnder, font(underSz(), .bold), main: k.under.cg, unit: k.unit.cg)
+        // 2. the words, as large as the outline's circle lets them (`PumpWords`): the number, one line under it, an icon
+        // over it on the shape alone
+        let (w, R) = words(face, circle: o.tr, band: bw, d: d)
+        Ink.draw(
+            ctx, face.main, x: o.tc.x, y: o.tc.y + w.baseline, font(w.number, .heavy), k.ink.cg, align: 0.5,
+            strike: face.strike)
+        let under = w.under > 0 ? face.under : nil
+        if let under {
+            Ink.draw(
+                ctx, under, x: o.tc.x, y: o.tc.y + w.underBaseline, font(w.under, .bold), k.under.cg, align: 0.5)
         }
         if let icon = face.icon {
+            let h = R * PumpWords.icon
             PumpIcons.draw(
-                ctx, icon, box: CGRect(x: tc.x - iconH / 2, y: yIcon - iconH / 2, width: iconH, height: iconH),
+                ctx, icon, box: CGRect(x: o.tc.x - h / 2, y: o.tc.y + w.icon - h / 2, width: h, height: h),
                 color: k.icon.cg)
         }
         return [face.main, under].compactMap { $0 }.joined(separator: " ")
     }
 
-    static func font(_ size: CGFloat, _ w: NSFont.Weight) -> CTFont { Ink.font(size, w) }
-
-    /// `text` centred on `x`, the units after a number ("u/h", "/h", the "u" of "6.5u", the "m" of "22m") in `unit`.
-    static func runs(
-        _ ctx: CGContext, _ text: String, x: CGFloat, y: CGFloat, _ f: CTFont, main: CGColor, unit: CGColor
+    /// The words of `face` in an outline whose text circle is `tr` wide (radius) and whose border `bw`, and the radius
+    /// left for them inside it.
+    static func words(_ face: PumpFace, circle tr: CGFloat, band bw: CGFloat, d: CGFloat) -> (
+        fit: PumpWords.Fit, radius: CGFloat
     ) {
-        var parts: [(String, Bool)] = []
-        var afterDigit = false
-        for ch in text {
-            let isUnit = afterDigit && (ch.isLetter || ch == "/")
-            if ch.isNumber { afterDigit = true } else if !isUnit { afterDigit = false }
-            if let last = parts.last, last.1 == isUnit {
-                parts[parts.count - 1].0.append(ch)
-            } else {
-                parts.append((String(ch), isUnit))
+        let R = max(tr * 0.5, tr - (face.border == .ring ? bw * 1.95 : face.banded ? bw * 1.15 : 0))
+        let isWord = face.underKind == .word
+        let fit = PumpWords.fit(
+            radius: R, margin: R * PumpWords.margin(face.border), gapMin: 1.8 * d,
+            number: PumpWords.Text(face.main, .heavy),
+            under: face.under.map {
+                let text = PumpWords.Text($0, .bold)
+                return PumpWords.Line(
+                    text: text,
+                    target: R
+                        * (face.border == .ring
+                            ? PumpWords.ringLine : min(PumpWords.line, PumpWords.lineWidth / text.width)),
+                    floor: (isWord ? 4 : 7) * d, drop: !isWord || face.border == .ring)
+            }, icon: face.icon != nil)
+        return (fit, R)
+    }
+
+    static func font(_ size: CGFloat, _ w: NSFont.Weight) -> CTFont { Ink.font(size, w) }
+}
+
+/// The words on the shape, as large as its text circle lets them (contracts/graph/pump/shape.json `fit`, README.md "The
+/// words on the shape"; PumpShape.kt `PumpWords` the same): the number, at most one line under it, a state's icon over
+/// it, every corner a margin clear of the circle.
+enum PumpWords {
+    /// The line's size and a bolus's ring's, × the circle's radius; the icon's, and the gap between two rows.
+    static let line: CGFloat = 0.44, ringLine: CGFloat = 0.56, icon: CGFloat = 0.56, gap: CGFloat = 0.13
+    /// The line at most this wide, × the radius: a long word ("22m ago") leaves the widest part to the number.
+    static let lineWidth: CGFloat = 1.5
+    /// The number at most this large with a line under it, and alone.
+    static let most: CGFloat = 1.18, mostAlone: CGFloat = 1.35
+    /// What a glyph's round corners leave free of its box's corners, × its height.
+    static let corner: CGFloat = 0.16
+    /// The line at most this share of the number, so the number stays the main one; at its least size, the number at
+    /// least this many times it, else the line goes (a state's word stays: it says why the number is grey).
+    static let lineOfNumber: CGFloat = 0.62, numberOfLine: CGFloat = 1.2
+
+    /// The margin to the circle, × its radius: the fill's edge needs air; a band is an edge of its own, a bolus's ring
+    /// most of all (the owner, #315).
+    static func margin(_ b: PumpFace.Border) -> CGFloat {
+        switch b {
+        case .none: 0.16
+        case .band, .fade, .dashed: 0.09
+        case .ring: 0.07
+        }
+    }
+
+    /// A text's width and cap height in em; every digit as wide as a 0, so a size never moves with the digits.
+    struct Text {
+        var width, cap: CGFloat
+        init(width: CGFloat, cap: CGFloat) {
+            self.width = width
+            self.cap = cap
+        }
+        init(_ s: String, _ weight: NSFont.Weight) {
+            let f = Ink.font(100, weight)
+            width = Ink.width(String(s.map { $0.isNumber ? "0" : $0 }), f) / 100 - 0.06
+            cap = CTFontGetCapHeight(f) / 100
+        }
+    }
+    struct Line { var text: Text, target, floor: CGFloat, drop: Bool }
+    /// The sizes (the line's 0: none), and the baselines and the icon's centre from the circle's centre (y-down).
+    struct Fit: Equatable { var number, baseline, under, underBaseline, icon: CGFloat }
+
+    static func fit(
+        radius R: CGFloat, margin: CGFloat, gapMin: CGFloat, number: Text, under: Line?, icon hasIcon: Bool
+    ) -> Fit {
+        let rho = R - margin, gap = max(gapMin, Self.gap * R), ih = hasIcon ? Self.icon * R : 0
+        /// The rows at these sizes centred in the range they fit in, nil when they don't.
+        func place(_ n: CGFloat, _ u: CGFloat) -> Fit? {
+            var lo = -CGFloat.infinity, hi = CGFloat.infinity, y: CGFloat = 0
+            func row(_ half: CGFloat, _ h: CGFloat) -> Bool {
+                let c = h * corner
+                for (px, py) in [(half - c, y), (half, y + c), (half, y + h - c), (half - c, y + h)] {
+                    guard px <= rho else { return false }
+                    let q = (rho * rho - px * px).squareRoot()
+                    lo = max(lo, -q - py)
+                    hi = min(hi, q - py)
+                }
+                y += h
+                return true
+            }
+            if hasIcon {
+                guard row(ih / 2, ih) else { return nil }
+                y += gap
+            }
+            guard row(n * number.width / 2, n * number.cap) else { return nil }
+            let base = y
+            if u > 0, let under {
+                y += gap
+                guard row(u * under.text.width / 2, u * under.text.cap) else { return nil }
+            }
+            guard lo <= hi else { return nil }
+            let top = (lo + hi) / 2
+            return Fit(
+                number: n, baseline: top + base, under: u, underBaseline: u > 0 ? top + y : 0, icon: top + ih / 2)
+        }
+        /// The largest number over a line of `u`.
+        func largest(_ u: CGFloat) -> Fit? {
+            var a = 0.3 * R, b = (u > 0 ? most : mostAlone) * R
+            if let f = place(b, u) { return f }
+            guard var best = place(a, u) else { return nil }
+            for _ in 0..<20 {
+                let m = (a + b) / 2
+                if let f = place(m, u) {
+                    a = m
+                    best = f
+                } else {
+                    b = m
+                }
+            }
+            return best
+        }
+        if let under {
+            let top = max(under.target, under.floor)
+            for k in 0..<34 {
+                let u = max(under.floor, top * (1 - 0.03 * CGFloat(k))), last = u <= under.floor
+                if let f = largest(u),
+                    f.number * lineOfNumber >= u || last && (f.number >= numberOfLine * u || !under.drop)
+                {
+                    return f
+                }
+                if last { break }
             }
         }
-        var cx = x - parts.reduce(0) { $0 + Ink.width($1.0, f) } / 2
-        for (s, u) in parts {
-            Ink.draw(ctx, s, x: cx, y: y, f, u ? unit : main)
-            cx += Ink.width(s, f)
-        }
+        return largest(0) ?? Fit(number: 0.3 * R, baseline: 0.15 * R * number.cap, under: 0, underBaseline: 0, icon: 0)
     }
 }
 

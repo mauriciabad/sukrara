@@ -341,12 +341,11 @@ A pump card's main slot (docs/50 "The active-insulin shape", docs/54 G1), run by
 from the pump hub's state by `PumpCard.of`); the renderer decides `PumpFace` (what it shows) and `PumpInks` (its colours).
 
 - `tone`: for active insulin `v`, her typical `peak` and the card's ground (`grounds`), the log fill's `strength`, its
-  `lstar`, the `fill`, the text picked by APCA (`ink`: `navy` / `white`, `inkHex`), the rate's digits and unit
-  (`rate`, `unit`), and their WCAG `ratio` / APCA `lc` (`#RRGGBB` exact, ratios ± 0.006). Each app also sweeps 0–15u
-  at three peaks in both themes and checks the floors: number ≥ 3:1, digits ≥ 4.5:1 or Lc 60, units ≥ 2.5:1 or Lc 45.
+  `lstar`, the `fill`, the text picked by APCA (`ink`: `navy` / `white`, `inkHex`), the line under the
+  number (`rate`, its unit too), and their WCAG `ratio` / APCA `lc` (`#RRGGBB` exact, ratios ± 0.006). Each app also sweeps 0–15u
+  at three peaks in both themes and checks the floors: number ≥ 3:1, the line ≥ 4.5:1 or Lc 60.
 - `border`: the low fill's border weight, 1 − smoothstep(v ÷ 0.45u).
-- `size`: the number's size × the text radius by its length (the fitting to the shape's width and the shrink ladder,
-  0.42 R before the rate goes, are font-dependent and checked by eye in the goldens).
+- `fit`: *The words on the shape*, below.
 - `faces`: a `card` (`iob` null = no data; `age` s; `rate` u/h, null = no live rate; `usual`; `flow` and `overrides`
   as contracts/pump/model.json ids; `bolus` `[delivered, programmed]`; `extended` `[seconds left, length]`;
   `sendsIob`), the shape `kind`, *Full at*'s `fixed` rate (else twice `usual`), the pump states a slot beside shows
@@ -354,6 +353,19 @@ from the pump hub's state by `PumpCard.of`); the renderer decides `PumpFace` (wh
   (`insulin`, `ground`, `paused`, `stopped`, `old`, `missing`), `border` (`none`, `band`, `fade`, `dashed`, `ring`),
   `ring` (the outside ring's share), `main`, `under` and `underKind` (`rate` / `word` / `none`), `icon` (a state's on
   the shape alone), `strike`; `expect` null = no shape (iLet).
+
+**The words on the shape** (`PumpWords`; the owner, #315: "the texts should be larger, and get way closer to the shape
+edges", the rate "as much as possible", then "a slight bigger margin"). The words are rows centred in the outline's
+*text circle* of radius R: the drop's round body, the octagon's inner circle, the cookie's valleys plus a quarter of the
+ruffle; a border takes 1.15 of its width off R, a bolus's ring 1.95. Every row is as wide as its text with each digit as
+wide as a 0 (so a size never moves with the digits) and as tall as its capitals; a row's corners are cut by 0.16 of its
+height. All corners stay a margin inside the circle: 0.16 R from the fill's edge, 0.09 R from a band (0u, a low fill, no
+data), 0.07 R from a bolus's ring. The line under the number is 0.44 R (0.56 R in a bolus's ring) and at most 1.5 R wide;
+a state's icon over the number is 0.56 R; rows are 0.13 R apart. The number is then the largest that fits, up to 1.18 R
+(1.35 R alone). The line gives way in steps of 3 % while it is over 0.62 of the number, down to 7 dp for a rate and 4 dp
+for a word; there a rate (or a bolus's "of 6.5u") goes when the number isn't 1.2 times it, a state's word stays. The
+`fit` cases give the radius, margin, gap and text measures (`width` and `cap` in em) and expect the sizes, the baselines
+and the icon's centre from the circle's centre (± 0.02).
 
 ## The pump's header slots (`pump/slots.json`)
 

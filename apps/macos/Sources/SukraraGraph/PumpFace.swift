@@ -111,12 +111,9 @@ enum PumpTone {
         }
         return k > 0 ? c : start
     }
-    /// The rate's digits (≥ 4.5:1, else Lc 60) and its unit a step quieter (≥ 2.5:1, else Lc 45), from `ink` on `fill`.
-    static func rateInks(_ ink: PumpRgb, on fill: PumpRgb) -> (PumpRgb, PumpRgb) {
-        (
-            floorFade(ink, on: fill, upTo: 0.35, wcag: 4.5, lc: 60),
-            floorFade(ink, on: fill, upTo: 0.8, wcag: 2.5, lc: 45)
-        )
+    /// The line under the number, its unit too (≥ 4.5:1, else Lc 60): a step quieter than `ink` on `fill`.
+    static func rateInk(_ ink: PumpRgb, on fill: PumpRgb) -> PumpRgb {
+        floorFade(ink, on: fill, upTo: 0.35, wcag: 4.5, lc: 60)
     }
 
     /// The fill and its text for active insulin `v`: the insulin blue at the log strength over `ground`; the text the
@@ -127,7 +124,6 @@ enum PumpTone {
         var ink: PumpRgb
         var white: Bool
         var rate: PumpRgb
-        var unit: PumpRgb
     }
 
     static func tone(_ v: Double, peak: Double, ground g: PumpRgb) -> Tone {
@@ -143,22 +139,8 @@ enum PumpTone {
             }
         }
         let ink = whiteWins ? PumpRgb.white : deep
-        let (rate, unit) = rateInks(ink, on: fill)
-        return Tone(strength: t0, fill: fill, ink: ink, white: whiteWins, rate: rate, unit: unit)
+        return Tone(strength: t0, fill: fill, ink: ink, white: whiteWins, rate: rateInk(ink, on: fill))
     }
-
-    /// The number's size, × the text radius, by its length (1 character 0.98 … 5 and more 0.52).
-    static func size(_ text: String) -> Double {
-        switch text.count {
-        case ...1: 0.98
-        case 2: 0.86
-        case 3: 0.74
-        case 4: 0.62
-        default: 0.52
-        }
-    }
-    /// The number never shrinks under this × the text radius while the rate line shows: then the rate goes.
-    static let minNumber = 0.42
 }
 
 /// What the shape shows for a card's pump at `now` (docs/50 "States"; contracts/graph/pump/shape.json `faces`;
@@ -255,8 +237,8 @@ struct PumpFace: Equatable {
         var rate: String? =
             word == nil && live && pctBolus == nil
             ? (holding || paused || stopped
-                ? PumpAmount.rate(0, locale: w.locale)
-                : p.rate.map { PumpAmount.rate($0, locale: w.locale) })
+                ? PumpAmount.rate(0, locale: w.locale, short: true)
+                : p.rate.map { PumpAmount.rate($0, locale: w.locale, short: true) })
             : nil
         // alone, the state slot 2 would show wears its icon, in the rate's place
         let top = live && alone && !stopped ? p.overrides.first : nil
@@ -282,9 +264,8 @@ struct PumpFace: Equatable {
 struct PumpInks: Equatable {
     var fill: PumpRgb
     var ink: PumpRgb
-    /// The line under the number: its digits and its unit a step quieter.
+    /// The line under the number, a step quieter than it.
     var under: PumpRgb
-    var unit: PumpRgb
     /// The band (0u, a minus, the low fill's border), the dashes and their gaps, the ring's track and progress.
     var band: PumpRgb
     var gap: PumpRgb
@@ -297,7 +278,7 @@ struct PumpInks: Equatable {
         let ink = PumpRgb(pal.ink), soft = PumpRgb(pal.inkSoft), low = PumpRgb(pal.low)
         let accent = PumpRgb(TreatmentMarks.tonalInk("rapid", dark: dark))
         let t = PumpTone.tone(f.v, peak: peak, ground: g)
-        var fill = t.fill, text = t.ink, rate = t.rate, unit = t.unit
+        var fill = t.fill, text = t.ink, rate = t.rate
         var word: PumpRgb? = nil
         var iconCol = t.ink
         switch f.body {
@@ -308,31 +289,25 @@ struct PumpInks: Equatable {
         case .paused:
             fill = PumpTone.over(soft, dark ? 0.24 : 0.16, g)
             text = ink
-            (rate, unit) = PumpTone.rateInks(text, on: fill)
+            rate = PumpTone.rateInk(text, on: fill)
             iconCol = PumpTone.over(ink, 0.8, g)
         case .stopped:
             fill = PumpTone.over(low, dark ? 0.26 : 0.14, g)
             text = ink
-            (rate, unit) = PumpTone.rateInks(text, on: fill)
+            rate = PumpTone.rateInk(text, on: fill)
             word = low
         case .old, .missing:
             fill = PumpTone.over(soft, dark ? 0.16 : 0.10, g)
             text = soft
-            (rate, unit) = PumpTone.rateInks(text, on: fill)
+            rate = PumpTone.rateInk(text, on: fill)
             word = soft
         }
         if f.body == .ground {
             // the rate on the card's own ground, in the insulin tone
             rate = PumpTone.faded(accent, on: g, upTo: 0.35, keep: 4.5)
-            unit = PumpTone.faded(accent, on: g, upTo: 0.8, keep: 2.5)
         }
-        // a word ("22m ago", "no data", "stopped") in its state's ink, its unit a step quieter; a bolus's "of 6.5u" and
-        // the rate in the rate's inks
-        var under = rate, underUnit = unit
-        if f.underKind == .word && f.border != .ring, let word {
-            under = word
-            underUnit = PumpTone.faded(word, on: fill, upTo: 0.8, keep: 2.5)
-        }
+        // a word ("22m ago", "no data", "stopped") in its state's ink; a bolus's "of 6.5u" and the rate in the rate's
+        let under = f.underKind == .word && f.border != .ring ? word ?? rate : rate
         let band: PumpRgb =
             switch f.border {
             case .band: PumpTone.over(accent, 0.5, g)
@@ -342,7 +317,7 @@ struct PumpInks: Equatable {
             case .none: fill
             }
         return PumpInks(
-            fill: fill, ink: text, under: under, unit: underUnit, band: band,
+            fill: fill, ink: text, under: under, band: band,
             gap: PumpTone.over(soft, dark ? 0.22 : 0.155, g),
             progress: PumpRgb(TreatmentMarks.color("rapid", dark: dark)), icon: iconCol)
     }

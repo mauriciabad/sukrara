@@ -1223,7 +1223,7 @@
     <string name="st_guide_shape_title">Insulina activa</string>
     <string name="st_guide_shape">La insulina activa de tu bomba, en unidades.</string>
     <string name="st_guide_shape_rate">Debajo, lo que la bomba pone ahora; la forma se afila cuanto más pone.</string>
-    <string name="st_guide_shape_holding">Redonda con 0u/h: la bomba retiene la insulina por sí sola, como debe.</string>
+    <string name="st_guide_shape_holding">Redonda con 0/h: la bomba retiene la insulina por sí sola, como debe.</string>
     <string name="st_guide_shape_bolus">Un bolo entrando: su anillo se llena hasta la dosis.</string>
     <string name="st_guide_shape_stopped">Parada por la bomba: la etiqueta dice qué arreglar.</string>
     <string name="st_guide_shape_old">Gris y tachada: los datos de la bomba son antiguos.</string>

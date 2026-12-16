@@ -47,7 +47,7 @@ enum GuideText {
         case "last": "Your last treatment: the time since, the amounts, and a ring while it keeps alerts quiet."
         case "shape": "Your pump's active insulin, in units."
         case "shape-rate": "Under it, what the pump gives now; the shape sharpens as it gives more."
-        case "shape-holding": "Round with 0u/h: the pump holds insulin back by itself, as it should."
+        case "shape-holding": "Round with 0/h: the pump holds insulin back by itself, as it should."
         case "shape-bolus": "A bolus going in: its ring fills up to the dose."
         case "shape-stopped": "Stopped by the pump: the label says what to fix."
         case "shape-old": "Grey and struck through: the pump's data is old."

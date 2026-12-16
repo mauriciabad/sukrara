@@ -18565,18 +18565,18 @@
         }
       }
     },
-    "Round with 0u/h: the pump holds insulin back by itself, as it should." : {
+    "Round with 0/h: the pump holds insulin back by itself, as it should." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Round with 0u/h: the pump holds insulin back by itself, as it should."
+            "value" : "Round with 0/h: the pump holds insulin back by itself, as it should."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Redonda con 0u/h: la bomba retiene la insulina por sí sola, como debe."
+            "value" : "Redonda con 0/h: la bomba retiene la insulina por sí sola, como debe."
           }
         }
       }

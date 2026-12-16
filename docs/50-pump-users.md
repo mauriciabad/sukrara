@@ -95,9 +95,10 @@ stays a viewer: no dose advice, no pump commands, no active insulin of its own.
 states, layers and layout; only the outline differs.
 
 - **The number** is the pump's active insulin, with no label: 2 decimals under 1u, 1 from 1u (0.25, 2.4, 12.6), the
-  source's minus sign when it sends one ("−0.3", hollow). Sized by its length (1 character 0.98 R … 5 characters
-  0.52 R, then fitted to the width). When room is short: the number shrinks to 0.42 R, the rate shortens to "0.57/h",
-  then the rate goes.
+  source's minus sign when it sends one ("−0.3", hollow). **The number and the rate are as large as the shape lets them**
+  (#315: the rate at 7 dp couldn't be read): both fitted into its round body, a margin clear of the edge, less at a
+  border and least inside a bolus's ring, the number always the main one. Where the rate would go under 7 dp, it goes
+  ([contracts/graph](../contracts/graph/README.md) "The words on the shape").
 - **The fill = active insulin**, from the card's ground at 0u to the full insulin blue (the light theme's saturated
   blue, on both themes), on a log curve: strength = ln(1 + v/a) ÷ ln(1 + top/a), a = her typical peak ÷ 10,
   top = 2.5 × the peak. Her typical peak = the median of the last 7 days' highest daily active insulin (the pump's own
@@ -107,11 +108,10 @@ states, layers and layout; only the outline differs.
   1 − smoothstep(v ÷ 0.45u).
 - **The point (drop) or the ruffle (cookie) = what the pump is giving now:** a round bead at 0; the point grows (the
   body shrinks to make room), or a 9-lobe ruffle deepens, as the rate rises to **full** (twice her usual by default).
-- **The rate line** under the number, "0.57u/h", faded towards the fill as far as contrast allows; units ("u/h",
-  "/h", "u", "m") a step quieter than their digits.
+- **The rate line** under the number, "0.57/h" (the number above is units too, so the "u" isn't said; the Live Update and
+  the settings write "0.57u/h"), a step quieter than the number, the unit in the same ink as its digits.
 - **Text on the fill:** near-black navy (`#02060D`) or white, whichever has the higher APCA |Lc|; the big number keeps
-  WCAG ≥ 3:1 (the fill deepens where white wins but misses it), the rate's digits ≥ 4.5:1 (or Lc 60), units ≥ 2.5:1
-  (or Lc 45). Light: white from about 0.6 × her typical peak; dark: white always.
+  WCAG ≥ 3:1 (the fill deepens where white wins but misses it), the line under it ≥ 4.5:1 (or Lc 60). Light: white from about 0.6 × her typical peak; dark: white always.
 - **One band width for every border:** max(2.2 dp, 0.13 r), an exact region on the outline (not a clipped stroke);
   progress and track share it; the drop's progress starts on its apex with a round cap and the tip stays sharp; every
   colour opaque (no double opacity); icons centred by their ink, not their image box.
@@ -124,11 +124,11 @@ states, layers and layout; only the outline differs.
 | 0u / negative | hollow; "−0.3" when the source sends a minus |
 | A bolus going in | with a slot showing the bolus (slot 2, priority 4): the shape keeps its active-insulin face. Alone (one slot): "A · outside": the fill steps back by a band and a gap, the band runs on the edge as its own ring (grey track, insulin-blue progress, 100 % = that bolus) |
 | An extended bolus | the shape keeps showing active insulin for its whole length; the slow part lives in slot 2 (priority 5) and on the floor line. Alone: the outside ring shows the time left around the active insulin |
-| Pump holding basal back (the algorithm working) | the round body, the insulin fill, "0u/h"; no icon, no pill |
-| Paused / stopped / pause over, beside its slot | an **octagon** (not normal operation: her action, or one she must take) on the insulin fill, no coloured border, "0u/h" |
-| Paused, alone (only one slot fits) | the grey octagon and the pause icon, which sits above the number in place of the rate line (no "0u/h", as a mode's icon alone) |
+| Pump holding basal back (the algorithm working) | the round body, the insulin fill, "0/h"; no icon, no pill |
+| Paused / stopped / pause over, beside its slot | an **octagon** (not normal operation: her action, or one she must take) on the insulin fill, no coloured border, "0/h" |
+| Paused, alone (only one slot fits) | the grey octagon and the pause icon, which sits above the number in place of the rate line (no "0/h", as a mode's icon alone) |
 | Stopped / pause over, alone | the red octagon, "stopped" |
-| A mode, alone | its icon on the insulin fill, its ink fitted to 0.5 R (clearly bigger than an icon there usually is), on the rate's line; modes never tint the fill |
+| A mode, alone | its icon on the insulin fill, its ink fitted to 0.56 R (clearly bigger than an icon there usually is), in the rate line's place, over the number; modes never tint the fill |
 | Old data | grey, the number struck, "22m ago" |
 | No data | one dashed ring on the outer edge (half the band wide, a whole dash centred on the apex), "--"; light fill `#F0F0F1`, gaps `#E8E8E9`, dashes `#A6A6A9`; dark `#323234`, `#3A3A3C`, `#6D6D71` |
 | No live rate (Omnipod 5 via Glooko, CamAPS, iLet) | the neutral medium point / ruffle, no rate line |
@@ -268,7 +268,7 @@ Mode names).
 | **Pause** | a manual suspend; Omnipod 5 pause 0.5–2 h, Tandem Stop insulin, Loop suspend, AAPS Disconnect | its end, if set | ❙❙, grey | grey · fade + hatching |
 | **Pause over** | a pause whose time ran out, not restarted | — | ❙❙, red | red · red hatching |
 | **Stopped by the pump** | occlusion, empty, flat battery, pod expired, an alarm | — | octagon, red | red · red hatching |
-| **Holding** (the algorithm) | 780G before a low, Control-IQ suspend, Medtrum predictive suspend, AAPS zero temp | — | none (the shape's "0u/h") | hollow capsule + sparkle · fade off |
+| **Holding** (the algorithm) | 780G before a low, Control-IQ suspend, Medtrum predictive suspend, AAPS zero temp | — | none (the shape's "0/h") | hollow capsule + sparkle · fade off |
 
 Colours never alone (every state has its icon and words). Amber shares its family with high glucose and carbs: the
 rocket and the hue band carry it. [53](53-more-pumps.md) §1.2 has each system's data.
@@ -1387,6 +1387,18 @@ list rows on Android's home and Treatments page and the Mac's Treatments window.
   better, but it is THE order's contract and the watch's log list: a separate change); a 16-day-old pump bolus loses
   its details and lock where the hub's 15 days end (CareLink's own entries keep the lock: `via`); the Mac's run badge is
   an SF Symbol triangle, not the renderer's marker.
+
+**The review of 0.24.0 on a pump user's phone (#315, 2026-12-16; landed on both apps).** The owner picked from the real
+cards, today's beside three options each:
+
+- **The shape's words** fill it: added the fit (`PumpWords`), "/h" for "u/h" on the shape, one ink for the line under the
+  number. Picked over a bigger number with a smaller rate and over "u/h" in full (the rate a fifth smaller); then, in a
+  second round, more margin to the edge and a larger number against the rate. Discarded: the number's fixed size per
+  length, the shrink ladder and the quieter unit (small and pale was why it couldn't be read); a condensed font for the
+  rate (a second face on the card for a few per cent).
+- **Number of arrows** (MiniMed's look) draws Sukrara's own arrow, tips touching
+  ([contracts/trend](../contracts/trend/README.md) "Arrow style"). Discarded: spread apart where there's room, smaller
+  ones that never touch (the tips get small again), a gap cut where they overlap (looked broken).
 
 ## Decisions for the owner
 

@@ -51,9 +51,6 @@ internal object PumpTone {
     /** The insulin blue the fill runs to: the light theme's saturated one on both themes (white keeps 5:1 on it). */
     val BASE = PumpRgb.of(0xFF1A62D6.toInt())
 
-    /** The number never shrinks under this × the text radius while the rate line shows: then the rate goes. */
-    const val MIN_NUMBER = 0.42
-
     /** [c] at [a] laid over the opaque [g]. */
     fun over(
         c: PumpRgb,
@@ -161,11 +158,11 @@ internal object PumpTone {
         return if (k > 0) c else start
     }
 
-    /** The rate's digits (≥ 4.5:1, else Lc 60) and its unit a step quieter (≥ 2.5:1, else Lc 45), from [ink] on [fill]. */
-    fun rateInks(
+    /** The line under the number, its unit too (≥ 4.5:1, else Lc 60): a step quieter than [ink] on [fill]. */
+    fun rateInk(
         ink: PumpRgb,
         fill: PumpRgb,
-    ) = floorFade(ink, fill, 0.35, 4.5, 60.0) to floorFade(ink, fill, 0.8, 2.5, 45.0)
+    ) = floorFade(ink, fill, 0.35, 4.5, 60.0)
 
     /** The fill and its text for one active insulin: [strength] on the log curve, [white] = white text (else navy). */
     data class Tone(
@@ -174,7 +171,6 @@ internal object PumpTone {
         val ink: PumpRgb,
         val white: Boolean,
         val rate: PumpRgb,
-        val unit: PumpRgb,
     )
 
     /**
@@ -198,19 +194,8 @@ internal object PumpTone {
             }
         }
         val ink = if (whiteWins) PumpRgb.WHITE else deep
-        val (rate, unit) = rateInks(ink, fill)
-        return Tone(t0, fill, ink, whiteWins, rate, unit)
+        return Tone(t0, fill, ink, whiteWins, rateInk(ink, fill))
     }
-
-    /** The number's size, × the text radius, by its length (1 character 0.98 … 5 and more 0.52). */
-    fun size(text: String): Double =
-        when (text.length) {
-            0, 1 -> 0.98
-            2 -> 0.86
-            3 -> 0.74
-            4 -> 0.62
-            else -> 0.52
-        }
 }
 
 /**
@@ -384,8 +369,8 @@ internal data class PumpFace(
             var under =
                 when {
                     word != null || !live || (bolusHere && pctBolus != null) -> null
-                    holding || paused || stopped -> PumpAmount.rate(0.0, locale)
-                    else -> rate?.let { PumpAmount.rate(it, locale) }
+                    holding || paused || stopped -> PumpAmount.rate(0.0, locale, short = true)
+                    else -> rate?.let { PumpAmount.rate(it, locale, short = true) }
                 }
             // alone, the state slot 2 would show wears its icon, in the rate's place
             val top = if (live && alone && !stopped) p.overrides.firstOrNull() else null
@@ -423,9 +408,8 @@ internal data class PumpFace(
 internal data class PumpInks(
     val fill: PumpRgb,
     val ink: PumpRgb,
-    /** The line under the number: its digits and its unit a step quieter. */
+    /** The line under the number, a step quieter than it. */
     val under: PumpRgb,
-    val unit: PumpRgb,
     /** The band (0u, a minus, the low fill's border), the dashes, the ring's track. */
     val band: PumpRgb,
     /** The no-data gaps between the dashes. */
@@ -450,7 +434,6 @@ internal data class PumpInks(
             var fill = t.fill
             var text = t.ink
             var rate = t.rate
-            var unit = t.unit
             var word: PumpRgb? = null
             var icon = t.ink
             when (f.body) {
@@ -464,46 +447,30 @@ internal data class PumpInks(
                 PumpFace.Body.PAUSED -> {
                     fill = PumpTone.over(soft, if (dark) 0.24 else 0.16, g)
                     text = ink
-                    PumpTone.rateInks(text, fill).let { (a, b) ->
-                        rate = a
-                        unit = b
-                    }
+                    rate = PumpTone.rateInk(text, fill)
                     icon = PumpTone.over(ink, 0.8, g)
                 }
 
                 PumpFace.Body.STOPPED -> {
                     fill = PumpTone.over(low, if (dark) 0.26 else 0.14, g)
                     text = ink
-                    PumpTone.rateInks(text, fill).let { (a, b) ->
-                        rate = a
-                        unit = b
-                    }
+                    rate = PumpTone.rateInk(text, fill)
                     word = low
                 }
 
                 PumpFace.Body.OLD, PumpFace.Body.MISSING -> {
                     fill = PumpTone.over(soft, if (dark) 0.16 else 0.10, g)
                     text = soft
-                    PumpTone.rateInks(text, fill).let { (a, b) ->
-                        rate = a
-                        unit = b
-                    }
+                    rate = PumpTone.rateInk(text, fill)
                     word = soft
                 }
             }
             if (f.body == PumpFace.Body.GROUND) {
                 // the rate on the card's own ground, in the insulin tone
                 rate = PumpTone.faded(accent, g, 0.35, 4.5)
-                unit = PumpTone.faded(accent, g, 0.8, 2.5)
             }
-            // a word ("22m ago", "no data", "stopped") in its state's ink, its unit a step quieter; a bolus's "of 6.5u"
-            // and the rate in the rate's inks
-            var under = rate
-            var underUnit = unit
-            if (f.underKind == PumpFace.Under.WORD && f.border != PumpFace.Border.RING && word != null) {
-                under = word
-                underUnit = PumpTone.faded(word, fill, 0.8, 2.5)
-            }
+            // a word ("22m ago", "no data", "stopped") in its state's ink; a bolus's "of 6.5u" and the rate in the rate's
+            val under = word?.takeIf { f.underKind == PumpFace.Under.WORD && f.border != PumpFace.Border.RING } ?: rate
             val band =
                 when (f.border) {
                     PumpFace.Border.BAND -> PumpTone.over(accent, 0.5, g)
@@ -516,7 +483,6 @@ internal data class PumpInks(
                 fill = fill,
                 ink = text,
                 under = under,
-                unit = underUnit,
                 band = band,
                 gap = PumpTone.over(soft, if (dark) 0.22 else 0.155, g),
                 progress = PumpRgb.of(TreatmentMarks.color(TreatmentMarks.palette(dark), "rapid")),

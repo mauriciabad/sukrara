@@ -166,8 +166,8 @@
      "part": "slots",
      "slots": 1,
      "pump": true,
-     "en": "Round with 0u/h: the pump holds insulin back by itself, as it should.",
-     "es": "Redonda con 0u/h: la bomba retiene la insulina por sí sola, como debe."
+     "en": "Round with 0/h: the pump holds insulin back by itself, as it should.",
+     "es": "Redonda con 0/h: la bomba retiene la insulina por sí sola, como debe."
     },
     {
      "id": "shape-bolus",

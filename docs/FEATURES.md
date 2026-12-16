@@ -1982,9 +1982,11 @@ also draw it from the synthetic pump (docs/DEVELOPMENT.md "The synthetic pump").
   with pump data the main slot, the rightmost, is a drop (the default) or a cookie: the number is the pump's own
   active insulin (2 decimals under 1u, 1 from 1u, the source's minus), the fill is that insulin on a log curve
   (her typical daily peak's scale, full at 2.5 × it), the point (drop) or the ruffle (cookie) is what goes in now
-  against *Full at* (twice her usual), and the line under the number is that rate ("0.57u/h", its units a step
-  quieter). Text is navy or white by APCA, with WCAG floors (number 3:1, digits 4.5:1, units 2.5:1). States: 0u and a
-  minus hollow; the pump holding basal back a round body with "0u/h"; paused / stopped an octagon ("0u/h" beside its
+  against *Full at* (twice her usual), and the line under the number is that rate ("0.57/h").
+  Both are as large as the shape lets them (#315, `PumpWords`, contracts/graph README "The words on the shape"): a
+  margin clear of the edge, less at a border and least in a bolus's ring, the number always the larger; a rate that
+  would go under 7 dp goes. Text is navy or white by APCA, with WCAG floors (number 3:1, the line 4.5:1). States: 0u and a
+  minus hollow; the pump holding basal back a round body with "0/h"; paused / stopped an octagon ("0/h" beside its
   slot, alone the grey octagon with ❙❙ or the red octagon with "stopped"); a mode alone its icon over the number;
   old data grey and struck with "22m ago"; no data one dashed ring with "--"; no live rate the neutral form with no
   rate line; a bolus alone the outside ring filling with "3.0 of 6.5u"; an extended bolus alone the outside ring with
