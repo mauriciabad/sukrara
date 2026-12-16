@@ -575,7 +575,9 @@ class NightscoutSourceTest {
                 pulls(),
             )
             assertEquals(setOf(10, 11, 12).map { LocalDate.of(2026, 11, it).toEpochDay() }.toSet(), f.settled.keys)
-            assertTrue(stored.any { it.t >= Instant.parse("2026-11-11T00:00:00Z") && it.t < Instant.parse("2026-11-12T00:00:00Z") })
+            // handed on before the days settled, stored a moment later
+            val middle = Instant.parse("2026-11-11T00:00:00Z")..Instant.parse("2026-11-11T23:59:59Z")
+            withTimeout(10_000) { while (stored.none { it.t in middle }) kotlinx.coroutines.delay(20) }
             // later reads: nothing is missing any more
             val asked = requests.size
             clock.instant = now + Duration.ofHours(1)
