@@ -70,6 +70,11 @@
   "strings_warn_only": [],
   "cleartext_ok": [
     {
+      "path": "apps/android/core/model/src/main/kotlin/app/mauri/sukrara/core/model/support/Redact.kt",
+      "contains": "\"http\",",
+      "reason": "not a URL: the word before a status number in the diagnostic log (HTTP 429), which the report's filter keeps"
+    },
+    {
       "path": "apps/android/integrations/src/main/kotlin/app/mauri/sukrara/integrations/minimed/CareLinkSignInActivity.kt",
       "contains": "\"http\" -> u.host in LOCAL",
       "reason": "CareLink's sign-in page check: an http page is accepted only on this phone's loopback or the emulator's host (127.0.0.1, localhost, 10.0.2.2: a debug build's CARELINK fake, which the debug network security config allows); every other http page or navigation is refused"

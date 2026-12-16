@@ -15,6 +15,7 @@ import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemoryHistoryImport
 import app.mauri.sukrara.core.testing.InMemoryReadingsRepository
 import app.mauri.sukrara.core.testing.InMemoryTreatmentsRepository
+import app.mauri.sukrara.core.testing.SentLog
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
 import app.mauri.sukrara.integrations.R
 import app.mauri.sukrara.integrations.history.OpenedFile.Refusal
@@ -46,6 +47,10 @@ import java.time.ZoneId
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], qualifiers = "w411dp-h891dp-xxhdpi")
 class OpenedFileTest {
+    /** Every line logged here could go in a report (#312). */
+    @get:Rule
+    val sentLog = SentLog()
+
     @get:Rule val compose = createComposeRule()
 
     private val app: Application = ApplicationProvider.getApplicationContext()
@@ -128,6 +133,7 @@ class OpenedFileTest {
                 tidepool,
                 clock,
                 Dispatchers.Unconfined,
+                log = { SentLog.line(it) },
             ).apply { start(CoroutineScope(Dispatchers.Unconfined)) }
         val opened = MutableStateFlow<Uri?>(null)
         val model =

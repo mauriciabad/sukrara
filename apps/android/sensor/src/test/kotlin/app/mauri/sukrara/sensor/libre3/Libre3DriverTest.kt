@@ -5,6 +5,7 @@ package app.mauri.sukrara.sensor.libre3
 
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SourceId
+import app.mauri.sukrara.core.testing.SentLog
 import app.mauri.sukrara.sensor.ble.BleLink
 import app.mauri.sukrara.sensor.ble.LinkStatus
 import app.mauri.sukrara.sensor.ble.SensorEvents
@@ -20,6 +21,7 @@ import app.mauri.sukrara.sensor.pairing.Pairing
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import java.time.Instant
 import java.util.UUID
@@ -31,6 +33,10 @@ import java.util.UUID
  * sensor data of anyone's is in here.
  */
 class Libre3DriverTest {
+    /** Every line logged here could go in a report (#312). */
+    @get:Rule
+    val sentLog = SentLog()
+
     private fun hex(s: String) = ByteArray(s.length / 2) { s.substring(it * 2, it * 2 + 2).toInt(16).toByte() }
 
     private fun ByteArray.hex() = joinToString("") { "%02x".format(it) }
@@ -197,6 +203,7 @@ class Libre3DriverTest {
                 clockMs = { clockMs },
                 random = { it.fill(0xAB.toByte()) },
                 lastLifeCount = lastLifeCount,
+                log = { SentLog.line(it) },
             )
         val allChars =
             setOf(
@@ -572,8 +579,8 @@ class Libre3DriverTest {
         val u = Session()
         u.connect()
         u.link.take()
-        u.driver.onLinkFailed("descriptor write failed: 133")
-        assertEquals(LinkStatus.Reconnecting("descriptor write failed: 133"), u.events.lastStatus())
+        u.driver.onLinkFailed("descriptor write failed: status 133")
+        assertEquals(LinkStatus.Reconnecting("descriptor write failed: status 133"), u.events.lastStatus())
         assertEquals(listOf("disconnect"), u.link.take())
     }
 

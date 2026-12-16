@@ -22,6 +22,7 @@ import app.mauri.sukrara.core.model.pump.PumpStatus
 import app.mauri.sukrara.core.model.pump.PumpUpdate
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.FakePumpStore
+import app.mauri.sukrara.core.testing.SentLog
 import app.mauri.sukrara.core.testing.TestDispatchers
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -37,11 +38,16 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Rule
 import org.junit.Test
 import java.time.Duration
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class PumpHubTest {
+    /** Every line logged here could go in a report (#312). */
+    @get:Rule
+    val sentLog = SentLog()
+
     private val clock = FakeClock()
     private val caps = PumpCaps(false, true, true, false, false, true)
 
@@ -76,8 +82,14 @@ class PumpHubTest {
         madeUp: Set<String> = anyones,
     ): PumpHubImpl {
         val dispatchers = TestDispatchers(StandardTestDispatcher(testScheduler))
-        return PumpHubImpl(CoroutineScope(backgroundScope.coroutineContext + dispatchers.dispatcher), dispatchers, clock, glucose, madeUp)
-            .also { it.start() }
+        return PumpHubImpl(
+            CoroutineScope(backgroundScope.coroutineContext + dispatchers.dispatcher),
+            dispatchers,
+            clock,
+            glucose,
+            madeUp,
+            log = { SentLog.line(it) },
+        ).also { it.start() }
     }
 
     @Test

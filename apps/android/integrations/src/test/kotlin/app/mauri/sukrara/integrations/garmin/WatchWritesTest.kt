@@ -11,6 +11,7 @@ import app.mauri.sukrara.core.model.TreatmentOrigin
 import app.mauri.sukrara.core.testing.Contracts
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemorySecureStore
+import app.mauri.sukrara.core.testing.SentLog
 import app.mauri.sukrara.integrations.localserver.HttpRequest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
@@ -29,6 +30,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import java.net.URLEncoder
 import java.time.Instant
@@ -40,6 +42,10 @@ import java.time.Instant
  * contract's answer. Mutes run the alert runtime's own actions, each id once.
  */
 class WatchWritesTest {
+    /** Every line logged here could go in a report (#312). */
+    @get:Rule
+    val sentLog = SentLog()
+
     private val entries = Json.parseToJsonElement(Contracts.file("watchface/payload/entries.json").readText()).jsonObject
     private val mutes = Json.parseToJsonElement(Contracts.file("watchface/payload/mutes.json").readText()).jsonObject
     private val undos = Json.parseToJsonElement(Contracts.file("watchface/payload/undos.json").readText()).jsonObject
@@ -151,7 +157,7 @@ class WatchWritesTest {
                         WatchLogged.Off
                     }
                 }
-            val writes = WatchWrites({ key }, port, null, clock)
+            val writes = WatchWrites({ key }, port, null, clock, log = { SentLog.line(it) })
             val a = writes.answer(request(WatchWrites.ENTRIES, c))
             assertEquals(name, "200 OK", a.status)
             assertJson(name, answer, Json.parseToJsonElement(a.body))
@@ -181,7 +187,7 @@ class WatchWritesTest {
             assertEquals(name, c.getValue("signed").jsonPrimitive.content, signed)
             val port = Port()
             WatchUndone.entries.firstOrNull { it.r == r }?.let { port.undone = it }
-            val a = WatchWrites({ key }, port, null, clock).answer(request(WatchWrites.UNDO, c))
+            val a = WatchWrites({ key }, port, null, clock, log = { SentLog.line(it) }).answer(request(WatchWrites.UNDO, c))
             assertEquals(name, "200 OK", a.status)
             assertJson(name, answer, Json.parseToJsonElement(a.body))
             if (r in setOf("sig", "clock", "id")) {
@@ -197,14 +203,14 @@ class WatchWritesTest {
     fun noKeyOnThePhoneSignsNothing() {
         val c = entries.getValue("cases").jsonArray[0].jsonObject
         val port = Port()
-        val a = WatchWrites({ null }, port, null, clock).answer(request(WatchWrites.ENTRIES, c))
+        val a = WatchWrites({ null }, port, null, clock, log = { SentLog.line(it) }).answer(request(WatchWrites.ENTRIES, c))
         assertTrue(a.body.contains("\"r\":\"sig\""))
         assertTrue(port.got.isEmpty())
     }
 
     @Test
     fun notARequestIsABadRequest() {
-        val w = WatchWrites({ key }, Port(), null, clock)
+        val w = WatchWrites({ key }, Port(), null, clock, log = { SentLog.line(it) })
         assertEquals(
             "400 Bad Request",
             w
@@ -254,7 +260,7 @@ class WatchWritesTest {
                     calls += "unmuteAll()"
                 }
             }
-        val writes = WatchWrites({ key }, Port(), controls, clock)
+        val writes = WatchWrites({ key }, Port(), controls, clock, log = { SentLog.line(it) })
         for (c in mutes.getValue("cases").jsonArray.map { it.jsonObject }) {
             val name = c.getValue("name").jsonPrimitive.content
             val body = c.getValue("body").jsonObject

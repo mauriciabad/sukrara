@@ -154,7 +154,7 @@ class DataModule(
     val http: OkHttpClient by lazy { Http.client(appVersion) }
 
     val diagLog: DiagLog by lazy {
-        DiagLog({ File(credentialFiles, "diag") }, clock, dispatchers.io, scope, writable = userUnlocked)
+        DiagLog({ File(credentialFiles, DiagLog.DIR) }, clock, dispatchers.io, scope, writable = userUnlocked)
     }
 
     private val preferenceStores by lazy {

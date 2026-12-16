@@ -427,7 +427,7 @@ internal class Libre3Driver(
 
     /** The sensor has ended: no more reconnects (each one costs battery) until a new sensor is scanned. */
     private fun stopForGood(why: String) {
-        log("sensor ${pairing.serial} ended ($why): not reconnecting")
+        log("sensor ended ($why): not reconnecting")
         events.onEndedForGood(pairing.serial)
         link?.close()
         events.onStatus(LinkStatus.SensorEnded)

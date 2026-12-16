@@ -15,6 +15,7 @@ import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemoryHistoryImport
 import app.mauri.sukrara.core.testing.InMemoryReadingsRepository
 import app.mauri.sukrara.core.testing.InMemoryTreatmentsRepository
+import app.mauri.sukrara.core.testing.SentLog
 import app.mauri.sukrara.integrations.minimed.CareLinkAnswer
 import app.mauri.sukrara.integrations.minimed.CareLinkTreatments
 import kotlinx.coroutines.Dispatchers
@@ -68,7 +69,7 @@ internal class PumpWorld(
     val log = InMemoryTreatmentsRepository()
     private val store = InMemoryHistoryImport(stored, log, now = { now })
     private var kept = emptyMap<String, CareLinkTreatment>()
-    private val live = CareLinkTreatments(emptyFlow(), flow { emit(kept) }, flowOf(true), log, clock)
+    private val live = CareLinkTreatments(emptyFlow(), flow { emit(kept) }, flowOf(true), log, clock, log = { SentLog.line(it) })
     var clocks = CareLinkClocks()
 
     private fun offset(t: Instant): Long = pumpS - changes.filter { t < it.first }.sumOf { it.second }
@@ -217,6 +218,7 @@ internal class PumpWorld(
                 liveClocks = { if (liveClock) anchors else emptyList() },
                 leftOut = { clocks.doubtUntilS.takeIf { it > 0 }?.let(Instant::ofEpochSecond) },
                 livePins = { if (liveClock) clocks.pins else emptyMap() },
+                log = { SentLog.line(it) },
             )
         i.importTexts(reports.toList())
         return i.state.value

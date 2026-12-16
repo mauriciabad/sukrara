@@ -11,6 +11,7 @@ import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemoryHistoryImport
 import app.mauri.sukrara.core.testing.InMemoryReadingsRepository
 import app.mauri.sukrara.core.testing.InMemoryTreatmentsRepository
+import app.mauri.sukrara.core.testing.SentLog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
@@ -28,6 +29,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import java.time.Duration
 import java.time.Instant
@@ -41,6 +43,10 @@ import java.util.Base64
  * (run twice adds nothing) and every way it ends. Synthetic data only (contracts/history/tandem-source.json).
  */
 class TandemSourceTest {
+    /** Every line logged here could go in a report (#312). */
+    @get:Rule
+    val sentLog = SentLog()
+
     private val now = Instant.parse("2026-11-14T15:00:00Z")
     private val clock = FakeClock(now, ZoneId.of("America/New_York"))
     private val readings = InMemoryReadingsRepository()
@@ -118,6 +124,7 @@ class TandemSourceTest {
             pause = { waits += it },
             pump = { info, u -> pumped += info to u },
             tandem = client,
+            log = { SentLog.line(it) },
         )
 
     private fun back(signIn: TandemSignIn) = "${signIn.redirect}?code=the-code&state=${signIn.state}"

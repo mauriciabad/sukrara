@@ -7,10 +7,12 @@ import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.testing.FakeClock
+import app.mauri.sukrara.core.testing.SentLog
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import java.time.Instant
 
@@ -20,6 +22,10 @@ import java.time.Instant
  * the source has that reading, which can reach the runtime a moment later, or after the sensor in the same state.
  */
 class AlertWarmupEndTest {
+    /** Every line logged here could go in a report (#312). */
+    @get:Rule
+    val sentLog = SentLog()
+
     private val clock = FakeClock(Instant.ofEpochSecond(1_760_000_040L))
     private val rig = AlertRig(clock)
     private val start = clock.now()

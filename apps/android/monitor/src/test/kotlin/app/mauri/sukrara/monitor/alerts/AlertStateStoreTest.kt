@@ -9,18 +9,24 @@ import app.mauri.sukrara.alerts.AlertSettings
 import app.mauri.sukrara.alerts.KindRule
 import app.mauri.sukrara.core.model.AlertQuietReason
 import app.mauri.sukrara.core.model.AlertUiState
+import app.mauri.sukrara.core.testing.SentLog
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 
 /**
  * What survives a process death (a new runtime over the same stores).
  */
 class AlertStateStoreTest {
+    /** Every line logged here could go in a report (#312). */
+    @get:Rule
+    val sentLog = SentLog()
+
     private val rig = AlertRig()
 
     @Test fun episodeAndMuteSurviveProcessDeathWithoutRingingAgain() =

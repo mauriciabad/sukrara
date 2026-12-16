@@ -411,8 +411,13 @@ class GarminLink(
                     }
                     // times only (never a value): what the app got and when, for adb logcat -s Sukrara.Garmin
                     report?.let { r ->
-                        val runs = r.runs.joinToString(" ") { "${it.kind}@${it.at}/sent ${it.sent}/reading ${it.readingAt}" }
-                        trace("${profile.key} report: drawn ${r.drawn?.epochSecond} since ${r.drawnSince?.epochSecond}; runs $runs")
+                        val runs =
+                            r.runs.joinToString(
+                                "; ",
+                            ) { "${it.kind} ${ago(it.at)}, sent ${ago(it.sent)}, reading ${ago(it.readingAt)}" }
+                        trace(
+                            "${profile.key} report: drawn ${ago(r.drawn?.epochSecond)} since ${ago(r.drawnSince?.epochSecond)}; runs $runs",
+                        )
                     }
                 }
             },
@@ -649,7 +654,11 @@ class GarminLink(
                             if (app.profile == WatchProfile.App) out = out + ("w" to d.id.toString())
                             val result = port.send(d, id, MonkeyC.encode(out))
                             val readingAt = (payload["g"] as? Map<*, *>)?.get("t")
-                            trace("push ${app.key}${if (id == app.beta) " beta" else ""} sent $sent reading $readingAt: $result")
+                            trace(
+                                "push ${app.key}${if (id == app.beta) " beta" else ""} sent ${ago(
+                                    (sent as? Number)?.toLong(),
+                                )} reading ${ago((readingAt as? Number)?.toLong())}: $result",
+                            )
                             val at = clock.now()
                             l =
                                 when (result) {
@@ -739,7 +748,7 @@ class GarminLink(
         // a watch that (re)connects is asked again about every app
         for (d in devices.orEmpty()) if (d.connected && before[d.id]?.connected != true) checked.keys.removeAll { it.first == d.id }
         if (devices != null && (_state.value.answering != true || devices.map { it.id }.toSet() != before.keys)) {
-            trace("Garmin Connect knows ${devices.size} watches, ${devices.count { it.connected }} connected")
+            trace("Garmin Connect knows ${devices.size} watches, connected: ${devices.count { it.connected }} of ${devices.size}")
         }
         _state.update { s ->
             s.copy(
@@ -836,6 +845,10 @@ class GarminLink(
         val p = current?.of(profile, watch) ?: return HttpAnswer("503 Service Unavailable", "{}")
         return HttpAnswer("200 OK", json(p + ("sent" to clock.now().epochSecond.toInt())).toString())
     }
+
+    /** "12 s ago" for a line of the log ([epochS] 0 or null = never). */
+    private fun ago(epochS: Long?): String =
+        if (epochS == null || epochS <= 0) "never" else "${clock.now().epochSecond - epochS} s ago"
 
     /** A link event in logcat (`Sukrara.Garmin`) and the diagnostic log: times, ids and states only, never a value or the key. */
     private fun trace(line: String) {

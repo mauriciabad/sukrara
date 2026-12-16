@@ -252,8 +252,8 @@ class TandemSource(
         val request = b.header("User-Agent", "Sukrara/$version (Android)").build()
         check(hostOk(request.url)) { "$what: not a Tandem host" }
         http.newCall(request).execute().use { r ->
-            if (r.code in signedOutOn) throw TandemFailure(401, "$what: ${r.code}")
-            if (!r.isSuccessful) throw TandemFailure(r.code, "$what: ${r.code}", r.header("Retry-After")?.trim()?.toLongOrNull())
+            if (r.code in signedOutOn) throw TandemFailure(401, "$what: status ${r.code}")
+            if (!r.isSuccessful) throw TandemFailure(r.code, "$what: status ${r.code}", r.header("Retry-After")?.trim()?.toLongOrNull())
             val body = r.body ?: throw TandemFailure(0, "$what: no body")
             val text =
                 body.source().let { src -> if (src.request(MAX_BYTES + 1)) null else body.string() }

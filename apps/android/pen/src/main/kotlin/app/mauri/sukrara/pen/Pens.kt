@@ -159,7 +159,7 @@ class Pens(
     private fun decode(json: String?): Ledger =
         json?.let {
             runCatching { JSON.decodeFromString(Ledger.serializer(), it) }
-                .onFailure { e -> diagnostic("pen ledger unreadable, starting empty: ${e.message}") }
+                .onFailure { e -> diagnostic("pens: their record can't be read, starting empty: ${e.javaClass.simpleName}") }
                 .getOrNull()
         } ?: Ledger()
 

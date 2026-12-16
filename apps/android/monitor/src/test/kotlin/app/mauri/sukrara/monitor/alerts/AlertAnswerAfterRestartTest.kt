@@ -3,10 +3,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.monitor.alerts
 
+import app.mauri.sukrara.core.testing.SentLog
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 
 /**
@@ -15,6 +17,10 @@ import org.junit.Test
  * runtime reads the saved alerts first; it used to see no alert machine yet and drop the answer.
  */
 class AlertAnswerAfterRestartTest {
+    /** Every line logged here could go in a report (#312). */
+    @get:Rule
+    val sentLog = SentLog()
+
     private val rig = AlertRig()
 
     private suspend fun answered() =

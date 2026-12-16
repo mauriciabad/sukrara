@@ -686,7 +686,7 @@ class MiniMedSource(
             } finally {
                 checking.value = null
             }
-        log("minimed check ${v.pkg} ${v.versionCode}: ${r.check.id} ${r.passed}/${r.total}")
+        log("minimed check ${v.pkg} version ${v.versionCode}: ${r.check.id}, ${r.passed} of ${r.total} checks")
         val rec =
             MiniMedCheckRecord(
                 v.pkg,

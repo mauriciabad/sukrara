@@ -20,6 +20,7 @@ import app.mauri.sukrara.core.testing.Contracts
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemorySecureStore
 import app.mauri.sukrara.core.testing.InMemoryStateStore
+import app.mauri.sukrara.core.testing.SentLog
 import app.mauri.sukrara.integrations.nightscout.site.NetworkState
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -48,6 +49,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import java.time.Duration
 import java.time.Instant
@@ -59,6 +61,10 @@ import java.util.concurrent.CopyOnWriteArrayList
  * bodies (contracts/sources/librelinkup): no real account is ever contacted.
  */
 class LibreLinkUpSourceTest {
+    /** Every line logged here could go in a report (#312). */
+    @get:Rule
+    val sentLog = SentLog()
+
     private val server = MockWebServer()
     private val graphFile = Json.parseToJsonElement(Contracts.file("sources/librelinkup/graph.json").readText()).jsonObject
     private val now = Instant.ofEpochSecond(graphFile.getValue("now").jsonPrimitive.long)
@@ -167,6 +173,7 @@ class LibreLinkUpSourceTest {
             warn = { warned += it },
             wakes = wakes,
             lowLimit = { lowLimit },
+            log = { SentLog.line(it) },
         )
     }
 

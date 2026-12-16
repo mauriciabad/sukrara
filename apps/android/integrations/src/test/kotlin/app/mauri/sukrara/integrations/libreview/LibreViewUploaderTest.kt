@@ -19,6 +19,7 @@ import app.mauri.sukrara.core.testing.InMemorySecureStore
 import app.mauri.sukrara.core.testing.InMemorySettingsRepository
 import app.mauri.sukrara.core.testing.InMemoryStateStore
 import app.mauri.sukrara.core.testing.InMemoryTreatmentsRepository
+import app.mauri.sukrara.core.testing.SentLog
 import app.mauri.sukrara.designsystem.errors.Trouble
 import app.mauri.sukrara.integrations.CurrentSensor
 import app.mauri.sukrara.integrations.librelinkup.LluUploader
@@ -41,6 +42,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import java.time.Duration
 import java.time.Instant
@@ -51,6 +53,10 @@ import java.time.ZoneOffset
  * the app's one LibreView account (issue #177): signed in once, never asked for here.
  */
 class LibreViewUploaderTest {
+    /** Every line logged here could go in a report (#312). */
+    @get:Rule
+    val sentLog = SentLog()
+
     private val server = MockWebServer()
     private val now = Instant.parse("2026-10-28T12:00:00Z")
     private val clock = FakeClock(now, ZoneOffset.UTC)
@@ -179,6 +185,7 @@ class LibreViewUploaderTest {
             Dispatchers.Unconfined,
             latest = latest,
             officialApp = officialApp,
+            log = { SentLog.line(it) },
         )
 
     /** The fake's accounts: an alias of "me" is the same account. */

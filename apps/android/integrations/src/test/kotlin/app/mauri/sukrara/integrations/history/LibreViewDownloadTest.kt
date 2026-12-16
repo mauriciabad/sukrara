@@ -14,6 +14,7 @@ import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemoryHistoryImport
 import app.mauri.sukrara.core.testing.InMemoryReadingsRepository
 import app.mauri.sukrara.core.testing.InMemoryTreatmentsRepository
+import app.mauri.sukrara.core.testing.SentLog
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
 import app.mauri.sukrara.integrations.R
 import app.mauri.sukrara.integrations.history.LibreViewDownloadActivity.Result
@@ -39,6 +40,10 @@ import java.time.ZoneId
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], qualifiers = "w411dp-h891dp-xxhdpi")
 class LibreViewDownloadTest {
+    /** Every line logged here could go in a report (#312). */
+    @get:Rule
+    val sentLog = SentLog()
+
     @get:Rule val compose = createComposeRule()
 
     private val app: Application = ApplicationProvider.getApplicationContext()
@@ -77,6 +82,7 @@ class LibreViewDownloadTest {
                 { null },
                 FakeClock(Instant.parse("2026-11-14T15:00:00Z"), ZoneId.of("America/New_York")),
                 Dispatchers.Unconfined,
+                log = { SentLog.line(it) },
             ).apply { start(CoroutineScope(Dispatchers.Unconfined)) }
         val model = ImportViewModel(importer, flowOf(true), flowOf(false to ""), flowOf(null), Dispatchers.Unconfined)
         compose.setContent { SukraraTheme(dark = false, dynamic = false) { ImportPage(model, openTidepool = {}) } }

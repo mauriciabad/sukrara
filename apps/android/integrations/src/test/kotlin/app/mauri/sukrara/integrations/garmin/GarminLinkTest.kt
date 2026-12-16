@@ -22,6 +22,7 @@ import app.mauri.sukrara.core.testing.InMemoryReadingsRepository
 import app.mauri.sukrara.core.testing.InMemorySecureStore
 import app.mauri.sukrara.core.testing.InMemorySettingsRepository
 import app.mauri.sukrara.core.testing.InMemoryTreatmentsRepository
+import app.mauri.sukrara.core.testing.SentLog
 import app.mauri.sukrara.graph.GraphSettings
 import app.mauri.sukrara.graph.LastTreatment
 import app.mauri.sukrara.graph.RingSpec
@@ -45,12 +46,17 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import java.time.Duration
 import java.time.Instant
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class GarminLinkTest {
+    /** Every line logged here could go in a report (#312). */
+    @get:Rule
+    val sentLog = SentLog()
+
     private val clock = FakeClock(Instant.parse("2026-11-16T10:09:36Z"))
 
     /** Garmin Connect as the test sets it: the watches, whether the face is on them, what each send ends in. */
@@ -134,7 +140,7 @@ class GarminLinkTest {
             port,
             clock,
             d,
-            {},
+            { SentLog.line(it) },
             fetchPort = 0,
             key = key,
             watchDisplays = flowOf(own),

@@ -126,7 +126,7 @@ class Broadcaster(
                     if (delivered.isNotEmpty()) {
                         store.update { BroadcastPlan.after(it, d, r.lifeCount, delivered) }
                         hold.value = null
-                        log("broadcast to ${delivered.size} app(s)")
+                        log("broadcast to ${delivered.size} apps")
                     }
                 }
             }

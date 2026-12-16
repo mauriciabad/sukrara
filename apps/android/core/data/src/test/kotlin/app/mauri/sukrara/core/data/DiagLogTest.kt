@@ -4,7 +4,7 @@
 package app.mauri.sukrara.core.data
 
 import app.mauri.sukrara.core.data.diag.DiagLog
-import app.mauri.sukrara.core.data.diag.Redact
+import app.mauri.sukrara.core.model.support.Redact
 import app.mauri.sukrara.core.testing.FakeClock
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -23,15 +23,21 @@ class DiagLogTest {
     fun `lines are kept in order and rotate into one previous file`() =
         runTest {
             val log = DiagLog(tmp.root, FakeClock(), StandardTestDispatcher(testScheduler), backgroundScope, maxBytes = 200)
-            repeat(20) { log.log("relay", "event $it") }
+            repeat(20) { log.log("relay", "$it tries") }
             testScheduler.advanceUntilIdle()
 
-            assertTrue(File(tmp.root, "diag.log").length() <= 200)
-            assertTrue(File(tmp.root, "diag.log.1").length() <= 200)
-            assertFalse(File(tmp.root, "diag.log.2").exists())
+            assertTrue(File(tmp.root, "activity.log").length() <= 200)
+            assertTrue(File(tmp.root, "activity.log.1").length() <= 200)
+            assertFalse(File(tmp.root, "activity.log.2").exists())
             val lines = log.snapshot().lines().filter { it.isNotEmpty() }
-            assertTrue(lines.last().endsWith("event 19"))
-            assertEquals(lines.map { it.substringAfterLast(' ').toInt() }.sorted(), lines.map { it.substringAfterLast(' ').toInt() })
+            assertTrue(lines.last().endsWith("19 tries"))
+            assertEquals(
+                lines
+                    .map {
+                        it.substringBeforeLast(' ').substringAfterLast(' ').toInt()
+                    }.sorted(),
+                lines.map { it.substringBeforeLast(' ').substringAfterLast(' ').toInt() },
+            )
         }
 
     @Test
@@ -48,7 +54,6 @@ class DiagLogTest {
         assertFalse(text, text.contains("abc123"))
         assertFalse(text, text.contains("eyJ"))
         assertFalse(text, text.contains("3f9a1c0b"))
-        assertTrue(text, text.contains("x=1"))
     }
 
     @Test

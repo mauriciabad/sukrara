@@ -482,8 +482,15 @@ class HistoryImporter(
             if (refused != null) {
                 // the layout only (digits as 0): never a reading's time in the log
                 when (val why = refused.why) {
-                    is ImportFailure.UnknownDates -> log("import file: dates not read, like \"${FileDates.shape(why.example)}\"")
-                    else -> log("import file: not a glucose file")
+                    is ImportFailure.UnknownDates -> {
+                        log(
+                            "import file: dates not read, of the shape ${FileDates.shape(why.example).replace('0', 'n')}",
+                        )
+                    }
+
+                    else -> {
+                        log("import file: not a glucose file")
+                    }
                 }
                 return fail(refused.source, refused.why, ImportTally())
             }
@@ -544,8 +551,15 @@ class HistoryImporter(
         }
         val tally = sink.tally
         log(
-            "import file (${source.id}, ${files.size}): ${tally.readings} readings, ${tally.entries} entries, ${tally.alreadyHere} here" +
-                if (source == ImportSource.CareLink) ", ${tally.pumpEvents} pump events, ${tally.pumpOff} off" else "",
+            "import file (${source.id}, ${files.size} files): ${tally.readings} readings, ${tally.entries} entries, " +
+                "${tally.alreadyHere} entries here before" +
+                if (source ==
+                    ImportSource.CareLink
+                ) {
+                    ", ${tally.pumpEvents} events of the pump, ${tally.pumpOff} entries with it off"
+                } else {
+                    ""
+                },
         )
     }
 
@@ -775,7 +789,7 @@ class HistoryImporter(
             fail(source, ImportFailure.Network(UserErrors.of(e)), sink.tally)
         }
         val tally = sink.tally
-        log("import tidepool: ${tally.readings} readings, ${tally.entries} entries, ${tally.alreadyHere} here, pump ${tally.pump}")
+        log("import tidepool: ${tally.readings} readings, ${tally.entries} entries, ${tally.alreadyHere} entries here before")
     }
 
     /**
@@ -837,7 +851,7 @@ class HistoryImporter(
             fail(source, ImportFailure.Network(UserErrors.of(e)), sink.tally)
         }
         val tally = sink.tally
-        log("import tandem: ${tally.readings} readings, ${tally.entries} entries, ${tally.alreadyHere} here, pump ${tally.pump}")
+        log("import tandem: ${tally.readings} readings, ${tally.entries} entries, ${tally.alreadyHere} entries here before")
     }
 
     /** One blocking Tandem Source request on [io], tried again after a 429 / 503 as Tandem asks. */
@@ -849,7 +863,7 @@ class HistoryImporter(
             } catch (e: TandemFailure) {
                 if (!e.busy || ++tries > RETRIES) throw e
                 val waitS = (e.retryAfterS ?: busyWaitS).coerceIn(1, MAX_WAIT_S)
-                log("import tandem: busy (${e.code}), waiting ${waitS}s")
+                log("import tandem: busy (status ${e.code}), waiting ${waitS}s")
                 pause(waitS * 1000)
             }
         }
@@ -1012,7 +1026,9 @@ class HistoryImporter(
             // ended here (stopped, failed, done): not running; only the process ending leaves `running` set
             withContext(NonCancellable) { progress.update { if (it.open) it.copy(running = false) else it } }
         }
-        log("import carelink: ${tally.readings} readings, ${tally.entries} entries, ${tally.alreadyHere} here, ${p.done} windows")
+        log(
+            "import carelink: ${tally.readings} readings, ${tally.entries} entries, ${tally.alreadyHere} entries here before, ${p.done} windows",
+        )
     }
 
     /** CareLink has nothing in the period. */
@@ -1073,7 +1089,7 @@ class HistoryImporter(
             } catch (e: TpFailure) {
                 if (!e.busy || ++tries > RETRIES) throw e
                 val waitS = (e.retryAfterS ?: busyWaitS).coerceIn(1, MAX_WAIT_S)
-                log("import tidepool: busy (${e.code}), waiting ${waitS}s")
+                log("import tidepool: busy (status ${e.code}), waiting ${waitS}s")
                 pause(waitS * 1000)
             }
         }

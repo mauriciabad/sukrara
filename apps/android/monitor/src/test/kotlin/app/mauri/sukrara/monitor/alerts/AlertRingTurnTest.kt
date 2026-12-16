@@ -3,8 +3,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.monitor.alerts
 
+import app.mauri.sukrara.core.testing.SentLog
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Rule
 import org.junit.Test
 import java.time.Duration
 
@@ -13,6 +15,10 @@ import java.time.Duration
  * silent re-post never waits.
  */
 class AlertRingTurnTest {
+    /** Every line logged here could go in a report (#312). */
+    @get:Rule
+    val sentLog = SentLog()
+
     @Test fun everyLoudAlertWaitsItsTurnAndSilentOnesDont() =
         runBlocking {
             val rig = AlertRig()

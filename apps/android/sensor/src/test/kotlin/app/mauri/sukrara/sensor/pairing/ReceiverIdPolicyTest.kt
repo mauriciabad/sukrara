@@ -5,6 +5,7 @@ package app.mauri.sukrara.sensor.pairing
 
 import app.mauri.sukrara.core.testing.InMemorySecureStore
 import app.mauri.sukrara.core.testing.InMemoryStateStore
+import app.mauri.sukrara.core.testing.SentLog
 import app.mauri.sukrara.sensor.libre3.Libre3Nfc
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -12,6 +13,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 
 /**
@@ -20,6 +22,10 @@ import org.junit.Test
  * it back. The tap logic runs over a scripted NFC transceiver: we check every command that reaches the sensor.
  */
 class ReceiverIdPolicyTest {
+    /** Every line logged here could go in a report (#312). */
+    @get:Rule
+    val sentLog = SentLog()
+
     private fun hex(s: String) = ByteArray(s.length / 2) { s.substring(it * 2, it * 2 + 2).toInt(16).toByte() }
 
     private val running = hex("00A500010001000000C04E1E0D0101040C043036385A4D524631382F97")
@@ -114,7 +120,7 @@ class ReceiverIdPolicyTest {
         runTest {
             val ids = InMemoryStateStore(ReceiverIdState(account = account))
             val store = PairingStore(InMemorySecureStore())
-            val nfc = NfcPairing(store, ids, {}, StandardTestDispatcher(testScheduler))
+            val nfc = NfcPairing(store, ids, {}, StandardTestDispatcher(testScheduler), log = { SentLog.line(it) })
             val (acc, first) = nfc.receiverIds()
             assertEquals(account, acc)
             assertEquals(first, nfc.receiverIds().second)
@@ -130,7 +136,14 @@ class ReceiverIdPolicyTest {
         runTest {
             val store = PairingStore(InMemorySecureStore())
             var restarts = 0
-            val nfc = NfcPairing(store, InMemoryStateStore(ReceiverIdState()), { restarts++ }, StandardTestDispatcher(testScheduler))
+            val nfc =
+                NfcPairing(
+                    store,
+                    InMemoryStateStore(ReceiverIdState()),
+                    { restarts++ },
+                    StandardTestDispatcher(testScheduler),
+                    log = { SentLog.line(it) },
+                )
             val p = (Libre3Nfc.run(FakeTag(running, paired)::transceive, account, own, { nowMs }, {}) as Libre3Nfc.Result.Paired)
             store.save(p.pairing.copy(kAuth = ByteArray(149), ended = true))
             assertEquals(PairOutcome.Paired("068ZMRF18", activated = false), nfc.handle(p))

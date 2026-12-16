@@ -16,6 +16,7 @@ import app.mauri.sukrara.core.model.pump.PumpRank
 import app.mauri.sukrara.core.model.pump.PumpUpdate
 import app.mauri.sukrara.core.testing.Contracts
 import app.mauri.sukrara.core.testing.FakeClock
+import app.mauri.sukrara.core.testing.SentLog
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,12 +33,17 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import java.time.Instant
 
 /** The Omnipod 5 pump source (docs/54 I4): posts read with the app's own words (reader.json's English) → the pump hub. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class Omnipod5SourceTest {
+    /** Every line logged here could go in a report (#312). */
+    @get:Rule
+    val sentLog = SentLog()
+
     private val en: Map<String, String> by lazy {
         Json
             .parseToJsonElement(Contracts.file("sources/omnipod5/reader.json").readText())
@@ -105,7 +111,11 @@ class Omnipod5SourceTest {
         val updates = ArrayList<PumpUpdate>()
         val again = ArrayList<Int>()
         val phone = Phone(w, d)
-        val source = Omnipod5Source(phone, Omnipod5Settings.inMemory(), on, clock, { logs += it }) { again += updates.size }
+        val log: (String) -> Unit = {
+            logs += it
+            SentLog.line(it)
+        }
+        val source = Omnipod5Source(phone, Omnipod5Settings.inMemory(), on, clock, log) { again += updates.size }
         source.start(backgroundScope)
         backgroundScope.launch(d) { source.pump.updates.collect { updates += it } }
         runCurrent()

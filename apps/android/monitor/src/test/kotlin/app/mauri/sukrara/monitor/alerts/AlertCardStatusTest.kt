@@ -9,14 +9,20 @@ import app.mauri.sukrara.alerts.Doses
 import app.mauri.sukrara.alerts.Rules
 import app.mauri.sukrara.core.model.CardStatus
 import app.mauri.sukrara.core.model.TreatmentKind
+import app.mauri.sukrara.core.testing.SentLog
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Rule
 import org.junit.Test
 import java.time.Duration
 import app.mauri.sukrara.alerts.TreatmentKind as EngineTreatmentKind
 
 /** The badge's answer the runtime publishes for every card surface (contracts/graph/status.json's statuses). */
 class AlertCardStatusTest {
+    /** Every line logged here could go in a report (#312). */
+    @get:Rule
+    val sentLog = SentLog()
+
     private val rig = AlertRig()
 
     @Test fun lowAsksForCarbsThenTheCarbsCoverIt() =

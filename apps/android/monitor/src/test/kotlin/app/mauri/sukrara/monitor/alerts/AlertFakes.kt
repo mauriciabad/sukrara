@@ -24,6 +24,7 @@ import app.mauri.sukrara.core.model.pump.PumpAlarm
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemorySettingsRepository
 import app.mauri.sukrara.core.testing.InMemoryStateStore
+import app.mauri.sukrara.core.testing.SentLog
 import app.mauri.sukrara.monitor.lockedboot.LockedBootPlan
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.time.Instant
@@ -163,6 +164,7 @@ class AlertRig(val clock: FakeClock = FakeClock(Instant.ofEpochSecond(1_760_000_
             zone = { ZoneOffset.UTC },
             locked = { locked },
             highCheckPresenter = highCheck,
+            log = { SentLog.line(it) },
         )
 
     fun reading(mgdl: Int, at: Instant = clock.now()) = Reading(at, mgdl, null, SourceId.Libre3)

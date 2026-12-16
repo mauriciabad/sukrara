@@ -5,11 +5,13 @@ package app.mauri.sukrara.monitor.alerts
 
 import app.mauri.sukrara.alerts.AlertGroup
 import app.mauri.sukrara.core.model.GlucoseState
+import app.mauri.sukrara.core.testing.SentLog
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import java.time.Instant
 
@@ -18,6 +20,10 @@ import java.time.Instant
  * every wake-up meets a fresh process, no hub, only the saved record, and still posts no data on time, exactly once.
  */
 class AlertCheckReceiverTest {
+    /** Every line logged here could go in a report (#312). */
+    @get:Rule
+    val sentLog = SentLog()
+
     private val rig = AlertRig()
 
     @Test fun serviceDeadNoDataPostsOnceOnTime() =

@@ -17,6 +17,7 @@ import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemorySecureStore
 import app.mauri.sukrara.core.testing.InMemoryStateStore
 import app.mauri.sukrara.core.testing.InMemoryTreatmentsRepository
+import app.mauri.sukrara.core.testing.SentLog
 import app.mauri.sukrara.integrations.nightscout.site.NetworkState
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -55,6 +56,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import java.net.URLDecoder
 import java.time.Instant
@@ -70,6 +72,10 @@ import java.util.concurrent.atomic.AtomicReference
  * readings and the blank payload. No real account is ever contacted.
  */
 class CareLinkChannelTest {
+    /** Every line logged here could go in a report (#312). */
+    @get:Rule
+    val sentLog = SentLog()
+
     private val server = MockWebServer()
     private val discovery = Json.parseToJsonElement(Contracts.file("sources/carelink/discovery.json").readText()).jsonObject
     private val display = Json.parseToJsonElement(Contracts.file("sources/carelink/display.json").readText()).jsonObject
@@ -273,7 +279,7 @@ class CareLinkChannelTest {
     ): CareLinkChannel {
         secure = InMemorySecureStore()
         val api = CareLink(OkHttpClient(), "http" to "127.0.0.1:${server.port}")
-        return CareLinkChannel(CareLinkAccount(secure, api, clock), config, state, Net(), clock, Dispatchers.IO)
+        return CareLinkChannel(CareLinkAccount(secure, api, clock), config, state, Net(), clock, Dispatchers.IO, log = { SentLog.line(it) })
     }
 
     /** A sign-in through the fake: the page's state echoed back with the code the fake hands out. */
@@ -438,7 +444,14 @@ class CareLinkChannelTest {
                 val c = channel(config)
                 val repo = InMemoryTreatmentsRepository()
                 // as IntegrationsModule wires it: *Boluses and meals from the pump* never touched reads on
-                CareLinkTreatments(c.treatments, c.pumpEntries, config.data.map { it?.treatments }, repo, clock).start(scope)
+                CareLinkTreatments(
+                    c.treatments,
+                    c.pumpEntries,
+                    config.data.map { it?.treatments },
+                    repo,
+                    clock,
+                    log = { SentLog.line(it) },
+                ).start(scope)
                 signIn(c)
                 c.start(scope)
                 withTimeout(10_000) {

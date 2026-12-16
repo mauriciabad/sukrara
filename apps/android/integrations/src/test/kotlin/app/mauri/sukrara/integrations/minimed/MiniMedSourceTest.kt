@@ -25,6 +25,7 @@ import app.mauri.sukrara.core.model.pump.PumpAlarm
 import app.mauri.sukrara.core.model.wake.Wakes
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemoryStateStore
+import app.mauri.sukrara.core.testing.SentLog
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -38,6 +39,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import java.time.Duration
 import java.time.Instant
@@ -46,6 +48,10 @@ import java.time.ZoneOffset
 /** The MiniMed source over its notification channel (docs/51 M2): trust, readings on the pump's grid, every state. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class MiniMedSourceTest {
+    /** Every line logged here could go in a report (#312). */
+    @get:Rule
+    val sentLog = SentLog()
+
     private val t0 = Instant.ofEpochSecond(1_797_120_000)
     private val clock = FakeClock(t0, ZoneOffset.UTC)
     private val store = InMemoryStateStore(MiniMedSourceState())
@@ -166,7 +172,10 @@ class MiniMedSourceTest {
                 store,
                 clock,
                 careLink = careLink,
-                log = { logged += it },
+                log = {
+                    logged += it
+                    SentLog.line(it)
+                },
                 onNews = { news += it },
                 onChanged = { changes += it },
                 wakes = wakes,

@@ -24,6 +24,7 @@ import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemorySecureStore
 import app.mauri.sukrara.core.testing.InMemoryStateStore
 import app.mauri.sukrara.core.testing.InMemoryTreatmentsRepository
+import app.mauri.sukrara.core.testing.SentLog
 import app.mauri.sukrara.integrations.nightscout.NsDocs
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -47,6 +48,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import java.net.URLDecoder
 import java.time.Duration
@@ -57,6 +59,10 @@ import java.util.concurrent.CopyOnWriteArrayList
 
 /** The Nightscout source against a fake site (MockWebServer on loopback): no real Nightscout is ever contacted. */
 class NightscoutSourceTest {
+    /** Every line logged here could go in a report (#312). */
+    @get:Rule
+    val sentLog = SentLog()
+
     private val server = MockWebServer()
     private val now = Instant.parse("2026-11-18T12:00:00Z")
     private val clock = FakeClock(now, ZoneOffset.UTC)
@@ -201,6 +207,7 @@ class NightscoutSourceTest {
                 .groupBy { it.t.epochSecond / 3600 }
                 .mapValues { (_, rs) -> rs.map { it.t.epochSecond / 300 }.distinct().size }
         },
+        log = { SentLog.line(it) },
     )
 
     /** What the phone holds (the hub's store, as far as the fill measures it). */

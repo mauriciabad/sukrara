@@ -60,13 +60,18 @@ class SensorModule(
     jugglucoHistory: StateStore<FillMemory>,
     /** THE wake-ups: a sensor gone quiet in the phone's sleep is reconnected. */
     wakes: Wakes,
+    /** The diagnostic log: the link's events and states, never a value or the sensor's id. */
+    private val diag: (String) -> Unit = {},
 ) {
     companion object {
         private const val TAG = "Sukrara.sensor"
     }
 
     private val app = context.applicationContext
-    private val log: (String) -> Unit = { Log.i(TAG, it) }
+    private val log: (String) -> Unit = {
+        Log.i(TAG, it)
+        diag(it)
+    }
 
     val pairings = PairingStore(secure)
 

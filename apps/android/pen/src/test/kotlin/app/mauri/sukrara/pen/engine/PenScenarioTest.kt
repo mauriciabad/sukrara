@@ -4,6 +4,7 @@
 package app.mauri.sukrara.pen.engine
 
 import app.mauri.sukrara.core.testing.Contracts
+import app.mauri.sukrara.core.testing.SentLog
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
@@ -20,6 +21,7 @@ import kotlinx.serialization.json.long
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.fail
+import org.junit.Rule
 import org.junit.Test
 import java.io.File
 import java.time.LocalTime
@@ -30,6 +32,10 @@ import java.time.ZonedDateTime
  * Runs contracts/pens/scenarios.json through [PenEngine]: the fixture is the contract (docs/29-novopen.md).
  */
 class PenScenarioTest {
+    /** Every line logged here could go in a report (#312). */
+    @get:Rule
+    val sentLog = SentLog()
+
     private val fixture: File = Contracts.file("pens/scenarios.json")
 
     private val d0 = ZonedDateTime.of(2026, 10, 20, 0, 0, 0, 0, ZoneOffset.UTC).toEpochSecond()
@@ -89,7 +95,7 @@ class PenScenarioTest {
                     offer = l("offer", d.offer),
                 )
             } ?: PenRules()
-        val engine = PenEngine(rules, newId = { "n${++n}" })
+        val engine = PenEngine(rules, newId = { "n${++n}" }, log = { SentLog.line(it) })
         val first = sc["first"]?.jsonPrimitive?.boolean == true
         val entries = LinkedHashMap<String, PenEntry>()
         sc["entries"]?.jsonArray?.forEach { e ->

@@ -4,6 +4,7 @@
 package app.mauri.sukrara.core.data.diag
 
 import app.mauri.sukrara.core.model.Clock
+import app.mauri.sukrara.core.model.support.Redact
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -12,12 +13,12 @@ import java.io.File
 import java.io.IOException
 
 /**
- * The app's diagnostic log (`files/diag/diag.log` + one rotated `diag.log.1`, each at most [maxBytes]): what the
- * "Copy report" button shares. Every module logs here instead of its own files.
+ * The app's diagnostic log (`files/diag/activity.log` + one rotated `activity.log.1`, each at most [maxBytes]): the
+ * *Recent activity* of a report the person sends (#312). Every module logs here instead of its own files.
  *
- * Rule for callers: log events and states, never glucose values, treatment amounts, keys, tokens or serials (free
- * text can't be scrubbed of those reliably: a number may be a glucose value or a retry count). [Redact] still scrubs
- * what looks like a key, token, secret query parameter or sensor serial, as a second line of defence.
+ * Rule for callers: log events and states, never glucose values, treatment amounts, names, addresses, keys, tokens or
+ * serials, and never an error's own message (it may quote any of them). [Redact] is the second line of defence, at
+ * every write: a number stays only where the line says what it counts.
  *
  * The files are credential-encrypted: before the first unlock after a restart ([writable] false) the lines wait in
  * memory (the newest [HELD] of them) and are written at the first line after the unlock.
@@ -41,7 +42,11 @@ class DiagLog(
     /** One writer at a time, in call order. */
     private val writer = io.limitedParallelism(1)
     private val dir by lazy(dirOf)
-    private val current by lazy { File(dir, NAME) }
+    private val current by lazy {
+        // the log up to 0.25.0 was written for this phone only (serials, doses): never in a report
+        for (old in OLD) File(dir, old).delete()
+        File(dir, NAME)
+    }
     private val previous by lazy { File(dir, "$NAME.1") }
 
     /** Lines logged before the unlock (writer only). */
@@ -52,14 +57,15 @@ class DiagLog(
         tag: String,
         message: String,
     ) {
-        val line = "${clock.now()} $tag ${Redact.scrub(message)}\n"
+        // "sensor authorized" of the sensor says sensor once
+        val line = "${clock.now()} $tag ${Redact.scrub(message).removePrefix("$tag ").replace('\n', ' ')}\n"
         scope.launch(writer) { append(line) }
     }
 
-    /** Both files, oldest first (for "Copy report"), and the lines still waiting for the unlock. */
+    /** Both files, oldest first, and the lines still waiting for the unlock. */
     suspend fun snapshot(): String =
         withContext(writer) {
-            val files = if (writable()) listOf(previous, current).filter { it.exists() }.joinToString("") { it.readText() } else ""
+            val files = if (writable()) files(dir).joinToString("") { it.readText() } else ""
             files + held.joinToString("")
         }
 
@@ -88,31 +94,17 @@ class DiagLog(
         }
     }
 
-    private companion object {
-        const val NAME = "diag.log"
-        const val DEFAULT_MAX_BYTES = 512L * 1024
+    companion object {
+        /** Its folder under the credential-encrypted files. */
+        const val DIR = "diag"
+        private const val NAME = "activity.log"
+        private val OLD = listOf("diag.log", "diag.log.1")
+        private const val DEFAULT_MAX_BYTES = 512L * 1024
+
+        /** The log's files in [dir], oldest first. */
+        internal fun files(dir: File): List<File> = listOf(File(dir, "$NAME.1"), File(dir, NAME)).filter { it.exists() }
 
         /** Lines kept in memory before the first unlock. */
-        const val HELD = 500
+        private const val HELD = 500
     }
-}
-
-/** Removes secrets from free text before it is logged. */
-object Redact {
-    private val rules: List<Pair<Regex, String>> =
-        listOf(
-            // Nostr keys and other bech32 entities
-            Regex("\\b(nsec|npub|nprofile|ncryptsec)1[02-9ac-hj-np-z]{20,}\\b") to "$1…",
-            // credentials in URLs and headers
-            Regex("(?i)\\b(token|secret|api-secret|password|pass|key|auth)=([^&\\s]+)") to "$1=…",
-            Regex("(?i)\\b(Bearer|Basic)\\s+[A-Za-z0-9._~+/=-]+") to "$1 …",
-            // long hex (keys, hashes, event ids) and long opaque tokens (JWT, base64)
-            Regex("\\b[0-9a-fA-F]{16,}\\b") to "<hex>",
-            Regex("\\b[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}\\b") to "<token>",
-            Regex("[A-Za-z0-9+/]{32,}={0,2}") to "<token>",
-            // sensor serials (Libre: 9–11 upper-case letters and digits with at least two of each)
-            Regex("\\b(?=[A-Z0-9]*[0-9][A-Z0-9]*[0-9])(?=[A-Z0-9]*[A-Z][A-Z0-9]*[A-Z])[A-Z0-9]{9,11}\\b") to "<serial>",
-        )
-
-    fun scrub(text: String): String = rules.fold(text) { acc, (pattern, replacement) -> pattern.replace(acc, replacement) }
 }

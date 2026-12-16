@@ -6,9 +6,11 @@ package app.mauri.sukrara.monitor.alerts
 import app.mauri.sukrara.alerts.AlertGroup
 import app.mauri.sukrara.alerts.AlertKind
 import app.mauri.sukrara.alerts.AlertSettings
+import app.mauri.sukrara.core.testing.SentLog
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import java.time.Instant
 
@@ -18,6 +20,10 @@ import java.time.Instant
  * swipe; the swipe of a notification a new ring already replaced (its delete intent's firing) changes nothing.
  */
 class AlertDismissalTest {
+    /** Every line logged here could go in a report (#312). */
+    @get:Rule
+    val sentLog = SentLog()
+
     private val rig = AlertRig()
     private val t0 = rig.clock.now().epochSecond
     private var runtime = rig.runtime()

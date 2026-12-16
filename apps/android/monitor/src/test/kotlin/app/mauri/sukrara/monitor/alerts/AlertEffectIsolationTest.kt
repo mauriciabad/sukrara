@@ -11,6 +11,7 @@ import app.mauri.sukrara.alerts.Side
 import app.mauri.sukrara.core.model.AlertUiState
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.core.testing.InMemoryStateStore
+import app.mauri.sukrara.core.testing.SentLog
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -18,6 +19,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 
 /**
@@ -26,6 +28,10 @@ import org.junit.Test
  * armed and the state saved. Every failure is logged without health data and shown on home until the step works.
  */
 class AlertEffectIsolationTest {
+    /** Every line logged here could go in a report (#312). */
+    @get:Rule
+    val sentLog = SentLog()
+
     private val rig = AlertRig()
     private val logged = mutableListOf<String>()
 
@@ -102,7 +108,10 @@ class AlertEffectIsolationTest {
             { if (mirrorFails) throw IllegalStateException("relay down") },
             { if (publishFails) throw IllegalStateException("hub") else published = it },
             rig.clock,
-            log = { logged += it },
+            log = {
+                logged += it
+                SentLog.line(it)
+            },
         )
 
     private val low get() = rig.wearerState(latest = rig.reading(60))

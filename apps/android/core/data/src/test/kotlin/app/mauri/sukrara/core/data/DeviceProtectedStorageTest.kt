@@ -129,11 +129,11 @@ class DeviceProtectedStorageTest {
             val data = data()
             data.diagLog.log("test", "before")
             assertTrue(data.diagLog.snapshot().contains("before"))
-            assertFalse(File(ce, "diag/diag.log").exists())
+            assertFalse(File(ce, "diag/activity.log").exists())
             unlocked = true
             data.diagLog.log("test", "after")
             data.diagLog.snapshot()
-            val written = File(ce, "diag/diag.log").readText()
+            val written = File(ce, "diag/activity.log").readText()
             assertTrue(written.indexOf("before") in 0 until written.indexOf("after"))
         }
 

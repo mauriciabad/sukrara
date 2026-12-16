@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.sensor.dexcom
 
+import app.mauri.sukrara.core.testing.SentLog
 import app.mauri.sukrara.sensor.SensorProfile
 import app.mauri.sukrara.sensor.ble.FailReason
 import app.mauri.sukrara.sensor.ble.LinkStatus
@@ -18,10 +19,15 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 
 /** Dexcom G6 / ONE: the handshake keyed by the typed transmitter id, frames from DiaBLE (MIT). Untested on hardware. */
 class G6DriverTest {
+    /** Every line logged here could go in a report (#312). */
+    @get:Rule
+    val sentLog = SentLog()
+
     private val trace = Trace.of("g6-session")
     private val nowMs = 1_800_000_000_000L
     private val nowS = nowMs / 1000
@@ -31,7 +37,7 @@ class G6DriverTest {
     private fun driver(
         events: BrandEvents,
         pairing: Pairing = Pairing.scanned(SensorProfile.DexcomG6, "8GABCD", 1L),
-    ) = G6Driver(pairing, events, random = { token.copyInto(it) }, clockMs = { nowMs })
+    ) = G6Driver(pairing, events, random = { token.copyInto(it) }, clockMs = { nowMs }, log = { SentLog.line(it) })
 
     /** Authenticated and bonded, the transmitter's clock at 100 000 s, its session started an hour ago. */
     private fun streaming(events: BrandEvents, link: BrandLink = BrandLink()): G6Driver =

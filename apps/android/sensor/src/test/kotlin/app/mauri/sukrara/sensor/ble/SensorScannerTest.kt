@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.sensor.ble
 
+import app.mauri.sukrara.core.testing.SentLog
 import app.mauri.sukrara.sensor.SensorProfile
 import app.mauri.sukrara.sensor.brand.Advert
 import app.mauri.sukrara.sensor.brand.BrandEvents
@@ -15,10 +16,15 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 
 /** The scan windows, the filters, giving up on Bluetooth off / no permission, and "not found" after a while. */
 class SensorScannerTest {
+    /** Every line logged here could go in a report (#312). */
+    @get:Rule
+    val sentLog = SentLog()
+
     private class FakeScanner : BleScanner {
         override var isBluetoothOn = true
         var denied = false
@@ -38,14 +44,14 @@ class SensorScannerTest {
         }
     }
 
-    private val g6 = G6Driver(Pairing.scanned(SensorProfile.DexcomG6, "8GABCD", 1L), BrandEvents())
+    private val g6 = G6Driver(Pairing.scanned(SensorProfile.DexcomG6, "8GABCD", 1L), BrandEvents(), log = { SentLog.line(it) })
 
     @Test
     fun scansFilteredWindowsUntilTheSensorShowsUp() =
         runTest {
             val scanner = FakeScanner()
             val events = BrandEvents()
-            val found = async { SensorScanner(scanner).find(g6, events) }
+            val found = async { SensorScanner(scanner, log = { SentLog.line(it) }).find(g6, events) }
             runCurrent()
             assertEquals(listOf(listOf(ScanSpec(name = "DexcomCD"))), scanner.starts)
             assertEquals(LinkStatus.Scanning, events.last())
@@ -66,7 +72,7 @@ class SensorScannerTest {
         runTest {
             val scanner = FakeScanner()
             val events = BrandEvents()
-            val found = async { SensorScanner(scanner).find(g6, events) }
+            val found = async { SensorScanner(scanner, log = { SentLog.line(it) }).find(g6, events) }
             repeat(SensorScanner.NOT_FOUND_WINDOWS) { advanceTimeBy(SensorScanner.WINDOW_MS + SensorScanner.PAUSE_MS) }
             runCurrent()
             assertEquals(LinkStatus.SensorNotFound, events.last())
@@ -80,11 +86,11 @@ class SensorScannerTest {
         runTest {
             val off = FakeScanner().apply { isBluetoothOn = false }
             val events = BrandEvents()
-            assertEquals(ScanOutcome.Stopped, SensorScanner(off).find(g6, events))
+            assertEquals(ScanOutcome.Stopped, SensorScanner(off, log = { SentLog.line(it) }).find(g6, events))
             assertEquals(LinkStatus.WaitingForBluetooth, events.last())
 
             val denied = FakeScanner().apply { this.denied = true }
-            assertEquals(ScanOutcome.Stopped, SensorScanner(denied).find(g6, events))
+            assertEquals(ScanOutcome.Stopped, SensorScanner(denied, log = { SentLog.line(it) }).find(g6, events))
             assertEquals(LinkStatus.PermissionMissing, events.last())
             assertTrue(denied.starts.isEmpty())
         }
@@ -94,7 +100,7 @@ class SensorScannerTest {
         runTest {
             val scanner = FakeScanner()
             val events = BrandEvents()
-            val found = async { SensorScanner(scanner).find(g6, events, limit = SensorScanner.RESCAN_WINDOWS) }
+            val found = async { SensorScanner(scanner, log = { SentLog.line(it) }).find(g6, events, limit = SensorScanner.RESCAN_WINDOWS) }
             advanceTimeBy(SensorScanner.WINDOW_MS + 1)
             runCurrent()
             assertEquals(ScanOutcome.NotFound, found.await())

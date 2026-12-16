@@ -8,8 +8,10 @@ import app.mauri.sukrara.alerts.PumpAlertKind
 import app.mauri.sukrara.core.model.pump.AlarmKind
 import app.mauri.sukrara.core.model.pump.PumpAlarm
 import app.mauri.sukrara.core.model.pump.PumpAlarmsNow
+import app.mauri.sukrara.core.testing.SentLog
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Rule
 import org.junit.Test
 import java.time.Instant
 
@@ -19,6 +21,10 @@ import java.time.Instant
  * a restart shows it again silently unless swiped, Mute all holds it, *Stop following* takes it away.
  */
 class PumpAlertRuntimeTest {
+    /** Every line logged here could go in a report (#312). */
+    @get:Rule
+    val sentLog = SentLog()
+
     private val rig = AlertRig()
     private val t0 = rig.clock.now().epochSecond
     private var runtime = rig.runtime()

@@ -18,6 +18,7 @@ import app.mauri.sukrara.core.testing.InMemorySecureStore
 import app.mauri.sukrara.core.testing.InMemorySettingsRepository
 import app.mauri.sukrara.core.testing.InMemoryStateStore
 import app.mauri.sukrara.core.testing.InMemoryTreatmentsRepository
+import app.mauri.sukrara.core.testing.SentLog
 import app.mauri.sukrara.core.testing.importRecords
 import app.mauri.sukrara.integrations.upload.UploadStatus
 import kotlinx.coroutines.Dispatchers
@@ -42,6 +43,7 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import java.time.Duration
 import java.time.Instant
@@ -50,6 +52,10 @@ import java.util.Base64
 
 /** The Tidepool upload against a fake Tidepool (MockWebServer on loopback): no real account is ever contacted. */
 class TidepoolUploaderTest {
+    /** Every line logged here could go in a report (#312). */
+    @get:Rule
+    val sentLog = SentLog()
+
     private val server = MockWebServer()
     private val now = Instant.parse("2026-10-28T12:00:00Z")
     private val clock = FakeClock(now, ZoneId.of("Europe/Madrid"))
@@ -170,6 +176,7 @@ class TidepoolUploaderTest {
                 clock,
                 Dispatchers.Unconfined,
                 baseUrl = server.url("/").toString(),
+                log = { SentLog.line(it) },
             )
         runBlocking { uploader.load() }
     }
@@ -227,6 +234,7 @@ class TidepoolUploaderTest {
                     clock,
                     Dispatchers.Unconfined,
                     baseUrl = server.url("/").toString(),
+                    log = { SentLog.line(it) },
                 )
             again.load()
             assertEquals("me@example.com", again.page.first().email)

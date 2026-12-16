@@ -5,15 +5,21 @@ package app.mauri.sukrara.monitor.alerts
 
 import app.mauri.sukrara.alerts.AlertInput
 import app.mauri.sukrara.alerts.Rules
+import app.mauri.sukrara.core.testing.SentLog
 import app.mauri.sukrara.monitor.lockedboot.LockedBootPlan
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 
 /** The alert runtime keeps the plan for the time before the first unlock in step with every save. */
 class LockedBootPlanSaveTest {
+    /** Every line logged here could go in a report (#312). */
+    @get:Rule
+    val sentLog = SentLog()
+
     private val rig = AlertRig()
 
     @Test fun everyReadingKeepsItsTimeButNotItsValue() =

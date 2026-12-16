@@ -12,9 +12,11 @@ import app.mauri.sukrara.alerts.Firing
 import app.mauri.sukrara.alerts.Side
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SourceId
+import app.mauri.sukrara.core.testing.SentLog
 import app.mauri.sukrara.core.testing.trended
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Rule
 import org.junit.Test
 
 /**
@@ -22,6 +24,10 @@ import org.junit.Test
  * sound per second, so only the first posted rings (the others show without sound).
  */
 class AlertRingOrderTest {
+    /** Every line logged here could go in a report (#312). */
+    @get:Rule
+    val sentLog = SentLog()
+
     private val rig = AlertRig()
 
     private fun settings(lowAlarm: Boolean) =

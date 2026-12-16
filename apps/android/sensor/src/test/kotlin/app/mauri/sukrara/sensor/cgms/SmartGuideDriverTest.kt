@@ -4,6 +4,7 @@
 package app.mauri.sukrara.sensor.cgms
 
 import app.mauri.sukrara.core.model.GlucoseRange
+import app.mauri.sukrara.core.testing.SentLog
 import app.mauri.sukrara.sensor.SensorProfile
 import app.mauri.sukrara.sensor.ble.FailReason
 import app.mauri.sukrara.sensor.ble.LinkStatus
@@ -19,6 +20,7 @@ import app.mauri.sukrara.sensor.pairing.Pairing
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 
 /**
@@ -26,6 +28,10 @@ import org.junit.Test
  * (`accu/java.cpp`, GPL-3). Untested on a real sensor.
  */
 class SmartGuideDriverTest {
+    /** Every line logged here could go in a report (#312). */
+    @get:Rule
+    val sentLog = SentLog()
+
     private val trace = Trace.of("smartguide")
     private val nowMs = 1_800_000_000_000L
     private val nowS = nowMs / 1000
@@ -34,7 +40,7 @@ class SmartGuideDriverTest {
     private fun driver(
         events: BrandEvents,
         pairing: Pairing = Pairing.scanned(SensorProfile.SmartGuide, "", 1L),
-    ) = SmartGuideDriver(pairing, events, clockMs = { nowMs })
+    ) = SmartGuideDriver(pairing, events, clockMs = { nowMs }, log = { SentLog.line(it) })
 
     /** Bonded, subscribed, and the session start known from a status read: 4762 minutes ago. */
     private fun running(events: BrandEvents, link: BrandLink = BrandLink()): SmartGuideDriver =

@@ -65,9 +65,13 @@ internal class GattLink(
     private sealed interface Op {
         val characteristic: UUID
 
-        data class Subscribe(override val characteristic: UUID) : Op
+        data class Subscribe(override val characteristic: UUID) : Op {
+            override fun toString() = "Subscribe"
+        }
 
-        data class Indicate(override val characteristic: UUID) : Op
+        data class Indicate(override val characteristic: UUID) : Op {
+            override fun toString() = "Indicate"
+        }
 
         class Write(override val characteristic: UUID, val value: ByteArray) : Op {
             override fun toString() = "Write"
@@ -77,7 +81,9 @@ internal class GattLink(
             override fun toString() = "WriteNoResponse"
         }
 
-        data class Read(override val characteristic: UUID) : Op
+        data class Read(override val characteristic: UUID) : Op {
+            override fun toString() = "Read"
+        }
 
         data object Bond : Op {
             override val characteristic: UUID = UUID(0, 0)
@@ -249,7 +255,7 @@ internal class GattLink(
             is GattEvent.OperationDone -> {
                 if (running == null || running is Op.Read || running == Op.Bond) return // not what is waiting
                 timeout?.cancel()
-                if (e.status != 0) return driver.onLinkFailed("operation on ${e.characteristic} failed: ${e.status}")
+                if (e.status != 0) return driver.onLinkFailed("operation on ${short(e.characteristic)} failed: status ${e.status}")
                 opRunning = false
                 running = null
                 pumpOps()
@@ -264,7 +270,7 @@ internal class GattLink(
             is GattEvent.Read -> {
                 if (running !is Op.Read) return
                 timeout?.cancel()
-                if (e.status != 0) return driver.onLinkFailed("read of ${e.characteristic} failed: ${e.status}")
+                if (e.status != 0) return driver.onLinkFailed("read of ${short(e.characteristic)} failed: status ${e.status}")
                 opRunning = false
                 running = null
                 tries = 0
@@ -279,6 +285,9 @@ internal class GattLink(
             }
         }
     }
+
+    /** The part of a characteristic's id that differs between a sensor's characteristics: what the log says. */
+    private fun short(characteristic: UUID) = "characteristic ${characteristic.toString().take(8)}"
 
     // MARK: operation queue (one outstanding GATT operation per connection)
 
@@ -307,7 +316,8 @@ internal class GattLink(
             if (runCatching { c.isBonded }.getOrDefault(false)) return bondSettled(true)
             armTimeout("bond", bondTimeoutMs) { if (running == Op.Bond) bondSettled(false) }
         } else {
-            armTimeout(op.toString()) { driver.onLinkFailed("$op timed out") }
+            val what = "$op of ${short(op.characteristic)}"
+            armTimeout(what) { driver.onLinkFailed("$what timed out") }
         }
         guarded {
             val issued =
@@ -321,7 +331,7 @@ internal class GattLink(
                 }
             if (!issued) {
                 timeout?.cancel()
-                driver.onLinkFailed("$op on ${op.characteristic} rejected")
+                driver.onLinkFailed("$op of ${short(op.characteristic)} rejected")
             }
         }
     }

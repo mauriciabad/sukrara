@@ -5,6 +5,7 @@ package app.mauri.sukrara.sensor.dexcom
 
 import app.mauri.sukrara.core.model.GlucoseRange
 import app.mauri.sukrara.core.model.SourceId
+import app.mauri.sukrara.core.testing.SentLog
 import app.mauri.sukrara.sensor.SensorProfile
 import app.mauri.sukrara.sensor.ble.LinkStatus
 import app.mauri.sukrara.sensor.ble.NoValueReason
@@ -18,6 +19,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 
 /**
@@ -26,6 +28,10 @@ import org.junit.Test
  * port, not a restatement of it. Untested on a real sensor.
  */
 class G7DriverTest {
+    /** Every line logged here could go in a report (#312). */
+    @get:Rule
+    val sentLog = SentLog()
+
     private val trace = Trace.of("g7-session")
     private val nowMs = 1_800_000_000_000L
     private val nowS = nowMs / 1000
@@ -34,7 +40,7 @@ class G7DriverTest {
     private fun driver(
         events: BrandEvents = BrandEvents(),
         profile: SensorProfile = SensorProfile.DexcomG7,
-    ) = G7Driver(Pairing.scanned(profile, "", 1L), events, clockMs = { nowMs })
+    ) = G7Driver(Pairing.scanned(profile, "", 1L), events, clockMs = { nowMs }, log = { SentLog.line(it) })
 
     private fun streaming(events: BrandEvents, link: BrandLink = BrandLink()): G7Driver =
         driver(events).also {
@@ -215,7 +221,7 @@ class G7DriverTest {
     fun aSessionStartedLongBeforeThePairingIsAskedAbout() {
         val fourDays = 4 * 86_400L
         val asked = BrandEvents()
-        val d = G7Driver(Pairing.scanned(SensorProfile.DexcomG7, "", nowMs), asked, clockMs = { nowMs })
+        val d = G7Driver(Pairing.scanned(SensorProfile.DexcomG7, "", nowMs), asked, clockMs = { nowMs }, log = { SentLog.line(it) })
         d.onConnected(BrandLink(), chars, 0)
         d.onNotification(Dexcom.AUTHENTICATION, byteArrayOf(0x05, 0x01, 0x01))
         d.onEgv(G7Messages.Egv(fourDays, 10, 5, mgdl = 120, state = 6, trend = null))
@@ -224,7 +230,7 @@ class G7DriverTest {
 
         val used = BrandEvents()
         val known = Pairing.scanned(SensorProfile.DexcomG7, "", nowMs).copy(startEpoch = nowS - fourDays)
-        G7Driver(known, used, clockMs = { nowMs }).also {
+        G7Driver(known, used, clockMs = { nowMs }, log = { SentLog.line(it) }).also {
             it.onConnected(BrandLink(), chars, 0)
             it.onNotification(Dexcom.AUTHENTICATION, byteArrayOf(0x05, 0x01, 0x01))
             it.onEgv(G7Messages.Egv(fourDays, 10, 5, mgdl = 120, state = 6, trend = null))
@@ -232,7 +238,7 @@ class G7DriverTest {
         assertEquals(listOf(120), used.readings.map { it.mgdl })
 
         val fresh = BrandEvents()
-        G7Driver(Pairing.scanned(SensorProfile.DexcomG7, "", nowMs), fresh, clockMs = { nowMs }).also {
+        G7Driver(Pairing.scanned(SensorProfile.DexcomG7, "", nowMs), fresh, clockMs = { nowMs }, log = { SentLog.line(it) }).also {
             it.onConnected(BrandLink(), chars, 0)
             it.onNotification(Dexcom.AUTHENTICATION, byteArrayOf(0x05, 0x01, 0x01))
             it.onEgv(G7Messages.Egv(3600, 10, 5, mgdl = 120, state = 6, trend = null)) // warm-up + setup: no question

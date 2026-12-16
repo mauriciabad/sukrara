@@ -9,6 +9,7 @@ import app.mauri.sukrara.alerts.AlertSettings
 import app.mauri.sukrara.alerts.Firing
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SourceId
+import app.mauri.sukrara.core.testing.SentLog
 import app.mauri.sukrara.core.testing.trended
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -16,6 +17,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 
 /**
@@ -25,6 +27,10 @@ import org.junit.Test
  * listed until an alert of that group shows normally again, and it never stops the next alert.
  */
 class AlertShowFallbackTest {
+    /** Every line logged here could go in a report (#312). */
+    @get:Rule
+    val sentLog = SentLog()
+
     private val rig = AlertRig()
     private val logged = mutableListOf<String>()
 
@@ -68,7 +74,10 @@ class AlertShowFallbackTest {
             { },
             { rig.published = it },
             rig.clock,
-            log = { logged += it },
+            log = {
+                logged += it
+                SentLog.line(it)
+            },
         )
 
     private fun later(min: Long = 1) {

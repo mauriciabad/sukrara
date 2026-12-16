@@ -60,6 +60,8 @@ class PensModule(
     val logChanges: Flow<Any> = kotlinx.coroutines.flow.flowOf(Unit),
     /** *Next time, just tap your pen*: how often it was shown (typed state "pen-hints"). */
     private val tapHints: StateStore<PenTapHint>? = null,
+    /** The diagnostic log: never a dose or a pen's serial number. */
+    private val diag: (String) -> Unit = {},
 ) {
     private val hasNfc = context.packageManager.hasSystemFeature(PackageManager.FEATURE_NFC)
     private val log = log
@@ -86,7 +88,10 @@ class PensModule(
             reading = { reading() },
             setReading = { settings.set(Reading, it.value) },
             changed = { l -> changed(l) },
-            diagnostic = { Log.i(TAG, it) },
+            diagnostic = {
+                Log.i(TAG, it)
+                diag(it)
+            },
         )
 
     /** One injection's window (s): doses this close are one session (setting `pens.cluster`). */

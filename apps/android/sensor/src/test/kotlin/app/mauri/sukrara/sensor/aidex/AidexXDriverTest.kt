@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.sensor.aidex
 
+import app.mauri.sukrara.core.testing.SentLog
 import app.mauri.sukrara.sensor.SensorProfile
 import app.mauri.sukrara.sensor.ble.FailReason
 import app.mauri.sukrara.sensor.ble.LinkStatus
@@ -20,6 +21,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 
 /**
@@ -27,6 +29,10 @@ import org.junit.Test
  * must match the recorded bytes, and the decrypted replies the recorded plaintexts. Untested on a real sensor.
  */
 class AidexXDriverTest {
+    /** Every line logged here could go in a report (#312). */
+    @get:Rule
+    val sentLog = SentLog()
+
     private val trace = Trace.of("aidex-x")
     private val serial = String(trace["serial"], Charsets.US_ASCII)
     private val iv = AidexX.iv(serial)
@@ -38,7 +44,9 @@ class AidexXDriverTest {
         events: BrandEvents,
         s: String = serial,
         start: Long = 0,
-    ) = AidexXDriver(Pairing.scanned(SensorProfile.AidexX, s, 1L).copy(startEpoch = start), events, clockMs = { nowMs })
+    ) = AidexXDriver(Pairing.scanned(SensorProfile.AidexX, s, 1L).copy(startEpoch = start), events, clockMs = {
+        nowMs
+    }, log = { SentLog.line(it) })
 
     @Test
     fun keysComeFromTheSerialAlone() {

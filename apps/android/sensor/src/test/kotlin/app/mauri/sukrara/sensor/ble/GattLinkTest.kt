@@ -5,6 +5,7 @@ package app.mauri.sukrara.sensor.ble
 
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.wake.Wakes
+import app.mauri.sukrara.core.testing.SentLog
 import app.mauri.sukrara.core.testing.SleepingPhone
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
@@ -16,11 +17,16 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import java.util.UUID
 
 /** The link's queue, timeouts and recovery against a fake Bluetooth stack (virtual time). */
 class GattLinkTest {
+    /** Every line logged here could go in a report (#312). */
+    @get:Rule
+    val sentLog = SentLog()
+
     private val chA = UUID.fromString("00000001-0000-1000-8000-00805f9b34fb")
     private val chB = UUID.fromString("00000002-0000-1000-8000-00805f9b34fb")
 
@@ -150,7 +156,7 @@ class GattLinkTest {
         val driver = FakeDriver()
         val statuses = Statuses()
         val scope = CoroutineScope(StandardTestDispatcher(test.testScheduler))
-        val link = GattLink(connector, "AA:BB:CC:DD:EE:FF", driver, statuses, scope, wakes = wakes)
+        val link = GattLink(connector, "AA:BB:CC:DD:EE:FF", driver, statuses, scope, wakes = wakes, log = { SentLog.line(it) })
 
         fun connectAndDiscover() {
             val gen = connector.current.generation

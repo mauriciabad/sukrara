@@ -3,13 +3,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.monitor.lockedboot
 
+import app.mauri.sukrara.core.testing.SentLog
 import app.mauri.sukrara.monitor.alerts.FakeAlarm
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Rule
 import org.junit.Test
 
 /** The boot path before the first unlock: notice, alarm, ring, and the unlock that ends it. */
 class LockedBootTest {
+    /** Every line logged here could go in a report (#312). */
+    @get:Rule
+    val sentLog = SentLog()
+
     private class FakeSurface : LockedBootSurface {
         val log = mutableListOf<String>()
 

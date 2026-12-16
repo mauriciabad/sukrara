@@ -11,6 +11,7 @@ import app.mauri.sukrara.core.model.SourceStatus
 import app.mauri.sukrara.core.model.storage.SecureStore
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemorySecureStore
+import app.mauri.sukrara.core.testing.SentLog
 import app.mauri.sukrara.sensor.SensorProfile
 import app.mauri.sukrara.sensor.ble.BleScanner
 import app.mauri.sukrara.sensor.ble.FailReason
@@ -44,6 +45,7 @@ import kotlinx.coroutines.withTimeout
 import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import java.io.IOException
 import java.net.InetSocketAddress
@@ -54,6 +56,10 @@ import java.util.UUID
 import java.util.concurrent.Executors
 
 class SourceManagerTest {
+    /** Every line logged here could go in a report (#312). */
+    @get:Rule
+    val sentLog = SentLog()
+
     private val start = Instant.parse("2026-10-20T08:00:00Z")
     private val pairing =
         Pairing("3MH0001", "AA:BB:CC:DD:EE:FF", start.epochSecond, 0, 21_600, 60, pin = ByteArray(4), kAuth = ByteArray(149))
@@ -152,6 +158,7 @@ class SourceManagerTest {
                 clock = clock,
                 dispatcher = dispatcher,
                 io = dispatcher,
+                log = { SentLog.line(it) },
             )
     }
 
@@ -548,6 +555,7 @@ class SourceManagerTest {
                     clock = FakeClock(),
                     dispatcher = Dispatchers.Default.limitedParallelism(1),
                     io = Dispatchers.IO,
+                    log = { SentLog.line(it) },
                 )
             try {
                 manager.start()
@@ -595,6 +603,7 @@ class SourceManagerTest {
                     clock = FakeClock(),
                     dispatcher = Dispatchers.Default.limitedParallelism(1),
                     io = Dispatchers.IO,
+                    log = { SentLog.line(it) },
                 )
             try {
                 manager.start()
@@ -646,6 +655,7 @@ class SourceManagerTest {
                 io = StandardTestDispatcher(test.testScheduler),
                 probe = probe,
                 readerApp = { reader },
+                log = { SentLog.line(it) },
             )
 
         /** Time passes on both clocks, in probe-sized steps. */

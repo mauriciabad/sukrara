@@ -28,6 +28,7 @@ import app.mauri.sukrara.monitor.hub.GlucoseHistory
 import app.mauri.sukrara.monitor.hub.GlucoseHubImpl
 import app.mauri.sukrara.monitor.hub.MonitorRecord
 import app.mauri.sukrara.monitor.hub.PumpHubImpl
+import app.mauri.sukrara.monitor.hub.ReadingsTrace
 import app.mauri.sukrara.monitor.notify.Channels
 import app.mauri.sukrara.monitor.notify.SharingLine
 import app.mauri.sukrara.monitor.readaloud.ReadAloud
@@ -54,6 +55,7 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.shareIn
 
 /**
@@ -104,6 +106,8 @@ class MonitorModule(
     sourceLost: () -> Boolean = { false },
     /** THE wake-ups of what waits for something outside the phone: [SourceReadReceiver] and the screen coming on ring them. */
     val wakes: Wakes = Wakes.none(SystemClock::elapsedRealtime),
+    /** The diagnostic log: starts, stores that failed and when readings came ([ReadingsTrace]), never values. */
+    private val diag: (String) -> Unit = {},
 ) {
     val hubImpl = GlucoseHubImpl(scope, dispatchers, clock, readings, record, spec)
 
@@ -111,7 +115,11 @@ class MonitorModule(
     val hub: GlucoseHub get() = hubImpl
 
     /** THE pump hub, beside the glucose hub (docs/54 A2): the pump sources attach to it, every pump surface reads it. */
-    val pumpHubImpl = PumpHubImpl(scope, dispatchers, clock, pumpGlucose, madeUpPumps, log = { android.util.Log.w("Sukrara.pump", it) })
+    val pumpHubImpl =
+        PumpHubImpl(scope, dispatchers, clock, pumpGlucose, madeUpPumps, log = {
+            android.util.Log.w("Sukrara.pump", it)
+            diag(it)
+        })
     val pumpHub: PumpHub get() = pumpHubImpl
 
     private val glucoseHistory = GlucoseHistory(clock, readings, hubImpl.state.map { it.recent }, historyChanges, rawReadings, historyOpen)
@@ -146,7 +154,10 @@ class MonitorModule(
             readiness = readiness,
             launcher = AndroidServiceLauncher(context),
             notice = AndroidStoppedNotice(context),
-            log = { android.util.Log.i("Sukrara.monitor", it) },
+            log = {
+                android.util.Log.i("Sukrara.monitor", it)
+                diag(it)
+            },
             spec = { spec.first() },
             sourceLost = sourceLost,
         )
@@ -222,6 +233,13 @@ class MonitorModule(
     private val hubs by lazy {
         hubImpl.start()
         pumpHubImpl.start()
+        scope.keep("readings trace") {
+            val trace = ReadingsTrace()
+            hubImpl.state
+                .mapNotNull { it.latest?.t }
+                .distinctUntilChanged()
+                .collect { trace.arrived(clock.now()).forEach(diag) }
+        }
     }
 
     /**

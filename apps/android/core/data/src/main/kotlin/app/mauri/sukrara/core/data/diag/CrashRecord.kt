@@ -12,6 +12,7 @@ import android.os.Process
 import android.os.SystemClock
 import android.util.Log
 import app.mauri.sukrara.core.model.Survived
+import app.mauri.sukrara.core.model.support.Redact
 import java.io.File
 import java.io.RandomAccessFile
 import java.time.Instant

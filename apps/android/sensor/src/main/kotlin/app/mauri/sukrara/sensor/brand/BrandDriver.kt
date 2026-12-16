@@ -169,7 +169,7 @@ internal abstract class BrandDriver(
 
     /** The sensor said its session is over for good: no more connections until a new sensor is paired. */
     protected fun ended(why: String) {
-        log("sensor ${pairing.label} ended ($why): not reconnecting")
+        log("sensor ended ($why): not reconnecting")
         events.onSensorEnded(pairing.label)
         events.onEndedForGood(pairing.label)
         link?.close()

@@ -134,7 +134,7 @@ class CareLinkTreatments(
                 r.copy(treatment = r.treatment.copy(deleted = true, modifiedAt = maxOf(now, r.treatment.modifiedAt.plusMillis(1)))),
             )
         }
-        if (ids.isNotEmpty()) log("carelink: ${ids.size} pump entries CareLink no longer lists")
+        if (ids.isNotEmpty()) log("carelink: ${ids.size} entries CareLink no longer lists")
     }
 
     /** Stores [list]: a new entry, or one whose dose changed (a bolus still running, then stopped), or one hidden. */
@@ -152,7 +152,7 @@ class CareLinkTreatments(
         }
         if (versions.isNotEmpty()) replaceCopies(versions, kept.first().keys + list.map { it.id })
         versions.forEach { treatments.upsertIfNewer(it) }
-        if (list.isNotEmpty()) log("carelink: ${list.size} pump entries")
+        if (list.isNotEmpty()) log("carelink: ${list.size} entries of the pump")
     }
 
     /** Removes the stored copies of [live] (the channel's entries): pump entries that aren't one of the channel's [own]. */
@@ -168,7 +168,7 @@ class CareLinkTreatments(
         if (stored.isEmpty()) return
         val copies = HistoryImport.pairs(stored, live.map { ImportEntry(it) }).values
         copies.forEach { drop(it) }
-        if (copies.isNotEmpty()) log("carelink: ${copies.size} stored copies replaced by CareLink's")
+        if (copies.isNotEmpty()) log("carelink: ${copies.size} copies replaced by CareLink's")
     }
 
     /**

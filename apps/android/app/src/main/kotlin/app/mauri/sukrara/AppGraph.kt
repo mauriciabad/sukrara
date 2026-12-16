@@ -647,6 +647,7 @@ class AppGraph(
             // a lost memory reads Juggluco's history once more (what is stored already isn't added twice)
             jugglucoHistory = data.typedStore("juggluco-history", FillMemory.serializer(), FillMemory(), whenCorrupt = FillMemory()),
             wakes = wakes,
+            diag = { data.diagLog.log("sensor", it) },
         )
     }
 
@@ -720,6 +721,7 @@ class AppGraph(
             pumpGlucose = pumpGlucose,
             madeUpPumps = BuildVariant.madeUpPumps,
             sourceLost = { data.sourceLost },
+            diag = { data.diagLog.log("monitor", it) },
         )
     }
 
@@ -738,8 +740,9 @@ class AppGraph(
             // the alert alarm found the service dead: bring it back (a refusal shows "Monitoring stopped")
             restarter = { startMonitoring(StartReason.AlertCheck) },
             clock = clock,
-            // the diagnostic log behind Copy report; every line reaches logcat too (AlertsModule)
+            // the diagnostic log; every line reaches logcat too (AlertsModule)
             diagLog = { data.diagLog.log("alerts", it) },
+            logEvent = { data.diagLog.log("alerts", it) },
             scope = scope,
             dispatchers = dispatchers,
             needsBluetooth = needsBluetooth(),
@@ -1968,6 +1971,10 @@ class AppGraph(
             holdsLibreAppUpload = integrations.libreView.holdsLibreAppUpload,
             email = data.libreViewLogin.account.map { it.email.orEmpty() },
             linkState = sensor::linkState,
+            log = {
+                android.util.Log.i("Sukrara.move", it)
+                data.diagLog.log("sensor", it)
+            },
             packages = app.packageManager,
             detail = sensor.source.detail,
             keepHereNow = sensor.source::keepHere,
@@ -2179,6 +2186,7 @@ class AppGraph(
             logChanges = data.treatmentChanges,
             // a lost one only shows *Next time, just tap your pen* again (at most 3 times)
             tapHints = data.typedStore("pen-hints", PenTapHint.serializer(), PenTapHint(), whenCorrupt = PenTapHint()),
+            diag = { data.diagLog.log("pens", it) },
             log =
                 object : PenLog {
                     override suspend fun ledger() = data.penLedger.ledger()
@@ -2279,6 +2287,7 @@ class AppGraph(
             must("infer") { inferSource() }
             sourceLost()
             step("root") { monitor.readyUnlocked() }
+            step("known names") { KnownNames(this@AppGraph).start() }
             must("widgets") { widgets.start() }
             must("sign-ins") { integrations.load(scope) }
             step("integrations") { integrations.start(scope) }

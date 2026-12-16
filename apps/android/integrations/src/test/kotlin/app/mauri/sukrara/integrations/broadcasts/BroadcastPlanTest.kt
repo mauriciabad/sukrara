@@ -7,6 +7,7 @@ import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemorySettingsRepository
 import app.mauri.sukrara.core.testing.InMemoryStateStore
+import app.mauri.sukrara.core.testing.SentLog
 import app.mauri.sukrara.integrations.CurrentSensor
 import app.mauri.sukrara.integrations.broadcasts.BroadcastPayloads.GLUCODATA
 import app.mauri.sukrara.integrations.broadcasts.BroadcastPayloads.LIBRE
@@ -23,12 +24,17 @@ import kotlinx.coroutines.test.setMain
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import java.time.Duration
 import java.time.Instant
 
 /** What goes out to other apps (a closed loop may dose from it) and what never does. */
 class BroadcastPlanTest {
+    /** Every line logged here could go in a report (#312). */
+    @get:Rule
+    val sentLog = SentLog()
+
     private val now = Instant.parse("2026-10-28T12:00:00Z")
     private val serial = "3MH0012345"
     private val sensor = CurrentSensor(serial, now - Duration.ofDays(3), now + Duration.ofDays(12))
@@ -157,7 +163,7 @@ class BroadcastPlanTest {
                     apps,
                     clock,
                     Dispatchers.Unconfined,
-                ) {}
+                ) { SentLog.line(it) }
             // nothing allowed: nothing sent
             b.onLive(live())
             assertTrue(apps.sent.isEmpty())
@@ -193,7 +199,7 @@ class BroadcastPlanTest {
                         apps,
                         FakeClock(now),
                         Dispatchers.Unconfined,
-                    ) {}
+                    ) { SentLog.line(it) }
                 assertTrue(b.allow("app.aaps"))
                 apps.signers["app.aaps"] = "bb02"
                 val vm = BroadcastsViewModel(b, apps, flowOf(true), Dispatchers.Unconfined)

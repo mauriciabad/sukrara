@@ -358,7 +358,7 @@ class TidepoolUploader(
             store.update {
                 it.withRole(r, rs).copy(failures = 0, nextAttemptMs = 0, lastError = null, lastOkMs = nowMs, lastCount = plan.count)
             }
-            log("tidepool: ${plan.cbg.size} readings, ${plan.upserts.size + plan.deletes.size} entries, notes ${plan.noteCreates.size}")
+            log("tidepool: ${plan.cbg.size} readings, ${plan.upserts.size + plan.deletes.size} entries, ${plan.noteCreates.size} notes")
         } catch (e: TpSignedOut) {
             log("tidepool: signed out by Tidepool")
             client.session = null

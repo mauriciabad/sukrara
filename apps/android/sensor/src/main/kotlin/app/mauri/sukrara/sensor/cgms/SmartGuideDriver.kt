@@ -104,7 +104,7 @@ internal class SmartGuideDriver(
 
     /** One measurement record → a reading, a state, or nothing (no CRC, no start yet). */
     fun measurement(m: CgmService.Measurement) {
-        if (m.crcOk != true) return log("measurement without a correct E2E-CRC dropped")
+        if (m.crcOk != true) return log("measurement without a correct checksum dropped")
         val a = m.annunciation
         if (a.sessionStopped) {
             // confirm with the status before saying so (one flipped flag must not stop anything)

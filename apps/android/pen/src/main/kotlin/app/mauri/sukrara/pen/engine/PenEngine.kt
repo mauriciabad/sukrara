@@ -424,7 +424,7 @@ class PenEngine(
         val reset = old != null && s.penNow < old.lastPenNow
         if (reset) {
             w.clockChanged = true
-            log("pen ${s.serial}: clock went back (${old!!.lastPenNow} → ${s.penNow})")
+            log("pen: clock went back ${old.lastPenNow - s.penNow} s")
         }
         val doses = pen.doses.toMutableMap()
         val read =
@@ -440,7 +440,7 @@ class PenEngine(
             if (k in doses) continue
             if (d.t > s.at + rules.future) {
                 w.future++
-                log("pen ${s.serial}: dose ${d.a} u at ${d.t} is after the scan (${s.at}); ignored")
+                log("pen: a dose ${d.t - s.at} s after the read: left out")
                 doses[k] = Seen(d.t, r1(d.a), FUTURE, inc = d.incomplete)
                 continue
             }

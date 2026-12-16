@@ -1295,7 +1295,7 @@ test password manager: create a vault, turn its *Educational hints* off, lock it
 
 - [ ] No password manager (a Google APIs image without an account answers *no create options*): Settings › Sharing ›
       Backup › *Save to password manager* → the red card *No password manager can save it* with *Open settings* and
-      *Make a recovery code instead*; `run-as app.mauri.sukrara cat files/diag/diag.log` has `password manager: none
+      *Make a recovery code instead*; `run-as app.mauri.sukrara cat files/diag/activity.log` has `password manager: none
       takes passwords (TYPE_NO_CREATE_OPTIONS)`.
 - [ ] *Open settings* opens *Passwords & passkeys*; Back without changes asks again (same card); turn KeePassDX on,
       Back → the system's sheet *Save password to sign in to Sukrara?* opens by itself.

@@ -8,6 +8,7 @@ import app.mauri.sukrara.core.data.history.FillStatus
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemoryStateStore
+import app.mauri.sukrara.core.testing.SentLog
 import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -21,6 +22,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import java.net.InetSocketAddress
 import java.time.Duration
@@ -31,6 +33,10 @@ import java.util.concurrent.CopyOnWriteArrayList
 
 /** Everything Juggluco holds, brought back once (#299), against a fake Juggluco on loopback serving 60 days. */
 class JugglucoHistoryTest {
+    /** Every line logged here could go in a report (#312). */
+    @get:Rule
+    val sentLog = SentLog()
+
     private val now = Instant.parse("2026-12-14T12:00:00Z")
     private val clock = FakeClock(now, ZoneOffset.UTC)
     private val store = InMemoryStateStore(FillMemory())
@@ -81,7 +87,7 @@ class JugglucoHistoryTest {
 
     private fun source() = JugglucoSource(OkHttpClient(), "http://127.0.0.1:${server.address.port}") { ZoneOffset.UTC }
 
-    private fun history() = JugglucoHistory(store, clock, pagePause = Duration.ZERO)
+    private fun history() = JugglucoHistory(store, clock, pagePause = Duration.ZERO, log = { SentLog.line(it) })
 
     private fun ltOf(q: String) = q.substringAfter("find[date][\$lt]=").toLong()
 

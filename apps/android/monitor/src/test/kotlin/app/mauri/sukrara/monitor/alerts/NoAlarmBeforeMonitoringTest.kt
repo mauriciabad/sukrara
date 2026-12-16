@@ -6,15 +6,21 @@ package app.mauri.sukrara.monitor.alerts
 import app.mauri.sukrara.alerts.AlertGroup
 import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.SourceSpec
+import app.mauri.sukrara.core.testing.SentLog
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import java.time.Duration
 
 /** no "no data" alarm before monitoring has started, and it arrives on time once it has. */
 class NoAlarmBeforeMonitoringTest {
+    /** Every line logged here could go in a report (#312). */
+    @get:Rule
+    val sentLog = SentLog()
+
     private val rig = AlertRig()
 
     @Test fun freshInstallWithoutRoleNeverAlertsOrSchedules() =

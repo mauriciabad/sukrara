@@ -15,6 +15,7 @@ import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemoryHistoryImport
 import app.mauri.sukrara.core.testing.InMemoryReadingsRepository
 import app.mauri.sukrara.core.testing.InMemoryTreatmentsRepository
+import app.mauri.sukrara.core.testing.SentLog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
@@ -25,6 +26,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import java.io.File
 import java.time.Duration
@@ -37,6 +39,10 @@ import java.time.ZoneId
  * exports of contracts/history.
  */
 class CareLinkImportTest {
+    /** Every line logged here could go in a report (#312). */
+    @get:Rule
+    val sentLog = SentLog()
+
     private val clock = FakeClock(Instant.parse("2026-12-12T12:00:00Z"), ZoneId.of("Europe/Madrid"))
     private val readings = InMemoryReadingsRepository()
     private val treatments = InMemoryTreatmentsRepository()
@@ -57,7 +63,7 @@ class CareLinkImportTest {
     private val us get() = csv("a US export")
 
     private fun importer(pump: Boolean = true) =
-        HistoryImporter(store, { null }, clock, Dispatchers.Unconfined, pumpEntries = { pump }, pause = {})
+        HistoryImporter(store, { null }, clock, Dispatchers.Unconfined, pumpEntries = { pump }, pause = {}, log = { SentLog.line(it) })
 
     private suspend fun all() = readings.range(clock.now() - Duration.ofDays(91), clock.now())
 
@@ -145,7 +151,16 @@ class CareLinkImportTest {
                 )
             }
             val live = listOf(CareLinkCsv.LiveClock(3600, Instant.parse("2026-12-12T20:01:20Z").epochSecond))
-            val importer = HistoryImporter(store, { null }, clock, Dispatchers.Unconfined, pause = {}, liveClocks = { live })
+            val importer =
+                HistoryImporter(
+                    store,
+                    { null },
+                    clock,
+                    Dispatchers.Unconfined,
+                    pause = {},
+                    liveClocks = { live },
+                    log = { SentLog.line(it) },
+                )
             importer.importFile(csv("the live channel's pump clock"))
             assertEquals(listOf("live-bolus", "live-meal"), treatments.all.map { it.treatment.id }.sorted())
         }

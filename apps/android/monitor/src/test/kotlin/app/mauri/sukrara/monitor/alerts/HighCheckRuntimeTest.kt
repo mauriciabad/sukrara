@@ -5,8 +5,10 @@ package app.mauri.sukrara.monitor.alerts
 
 import app.mauri.sukrara.alerts.Doses
 import app.mauri.sukrara.alerts.PumpSetNow
+import app.mauri.sukrara.core.testing.SentLog
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Rule
 import org.junit.Test
 
 /**
@@ -15,6 +17,10 @@ import org.junit.Test
  * away; on a follower's phone it never asks. The Mac's `theUnexplainedHighChecklistAsksOnceAndGoes`.
  */
 class HighCheckRuntimeTest {
+    /** Every line logged here could go in a report (#312). */
+    @get:Rule
+    val sentLog = SentLog()
+
     private val rig = AlertRig()
     private val bolus = rig.clock.now().epochSecond
 

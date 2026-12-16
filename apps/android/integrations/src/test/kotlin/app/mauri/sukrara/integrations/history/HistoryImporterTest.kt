@@ -24,6 +24,7 @@ import app.mauri.sukrara.core.testing.InMemorySecureStore
 import app.mauri.sukrara.core.testing.InMemorySettingsRepository
 import app.mauri.sukrara.core.testing.InMemoryStateStore
 import app.mauri.sukrara.core.testing.InMemoryTreatmentsRepository
+import app.mauri.sukrara.core.testing.SentLog
 import app.mauri.sukrara.core.testing.importRecords
 import app.mauri.sukrara.integrations.tidepool.TidepoolUploader
 import app.mauri.sukrara.integrations.tidepool.TpSignIn
@@ -44,6 +45,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import java.time.Duration
 import java.time.Instant
@@ -56,6 +58,10 @@ import java.time.ZoneId
  * minutes. Synthetic data only.
  */
 class HistoryImporterTest {
+    /** Every line logged here could go in a report (#312). */
+    @get:Rule
+    val sentLog = SentLog()
+
     private val now = Instant.parse("2026-11-14T15:00:00Z")
 
     /** A reading Tidepool holds 10 months back: the walk back reaches it (less than a year of nothing before it). */
@@ -80,6 +86,7 @@ class HistoryImporterTest {
             Dispatchers.Unconfined,
             pause = { waits += it },
             pump = { info, u -> pumped += info to u },
+            log = { SentLog.line(it) },
         )
 
     /** What the import handed the pump hub's imported history. */
@@ -167,6 +174,7 @@ class HistoryImporterTest {
                 clock,
                 Dispatchers.Unconfined,
                 baseUrl = server.url("/").toString(),
+                log = { SentLog.line(it) },
             )
         runBlocking { tidepool.load() }
     }
@@ -231,7 +239,7 @@ class HistoryImporterTest {
             val file = libreFile(3, ZoneId.of("America/New_York"))
             // back home in Madrid: the file's clock is six hours behind this phone's
             val home = FakeClock(now, ZoneId.of("Europe/Madrid"))
-            val importer = HistoryImporter(store, { null }, home, Dispatchers.Unconfined, pause = {})
+            val importer = HistoryImporter(store, { null }, home, Dispatchers.Unconfined, pause = {}, log = { SentLog.line(it) })
             importer.importFile(file)
             assertEquals(0, (importer.state.value as ImportState.Done).tally.added)
             assertEquals(6, treatments.all.size)

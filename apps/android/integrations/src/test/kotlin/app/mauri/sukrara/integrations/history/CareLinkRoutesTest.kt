@@ -5,9 +5,11 @@ package app.mauri.sukrara.integrations.history
 
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SourceId
+import app.mauri.sukrara.core.testing.SentLog
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import java.time.Instant
 import java.time.LocalDate
@@ -20,6 +22,10 @@ import kotlin.math.abs
  * ([PumpWorld], made up). The routes come in any order, with the pump's clock off, set by hand, or on another zone.
  */
 class CareLinkRoutesTest {
+    /** Every line logged here could go in a report (#312). */
+    @get:Rule
+    val sentLog = SentLog()
+
     private val now = Instant.parse("2026-12-14T18:00:00Z")
     private val madrid = ZoneId.of("Europe/Madrid")
 

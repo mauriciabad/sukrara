@@ -45,7 +45,7 @@ internal sealed interface Libre3Value {
 
         /** [capped] and [uncapped] are the packet's raw little-endian words (bytes 2–3 and 15–16). */
         fun decode(capped: Int, uncapped: Int): Libre3Value {
-            if (capped and DQ_ERROR != 0) return None("data quality error 0x%04x".format(capped))
+            if (capped and DQ_ERROR != 0) return None("data quality error, ${code(capped)}")
             val value = capped and VALUE_MASK
             val unc = uncapped.takeIf { it in VALID_MGDL }
             return when ((capped shr RANGE_SHIFT) and 0x3) {
@@ -59,7 +59,7 @@ internal sealed interface Libre3Value {
                     ) {
                         Lo
                     } else {
-                        None("below-range flag with $value / $uncapped")
+                        None("below-range flag with another value")
                     }
                 }
 
@@ -70,15 +70,19 @@ internal sealed interface Libre3Value {
                             unc ?: value.takeIf { it > GlucoseRange.CEILING } ?: GlucoseRange.HI,
                         )
                     } else {
-                        None("above-range flag with $value / $uncapped")
+                        None("above-range flag with another value")
                     }
                 }
 
                 else -> {
-                    None("no-range flag 0x%04x".format(capped))
+                    None("no-range flag")
                 }
             }
         }
+
+        /** The error's code for the log, which never says a glucose value: the low bits may be one. */
+        private fun code(capped: Int): String =
+            (capped and VALUE_MASK).let { if (it < GlucoseRange.FLOOR) "code $it" else "with a value" }
 
         private fun byValue(capped: Int, uncapped: Int): Libre3Value {
             val mgdl = if (uncapped in VALID_MGDL) uncapped else capped

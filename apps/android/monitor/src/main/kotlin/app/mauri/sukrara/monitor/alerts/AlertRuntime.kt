@@ -87,6 +87,8 @@ class AlertRuntime(
     private val newId: () -> String = AlertEngine::randomId,
     /** The diagnostic log (`DiagLog`): step names and exception classes only, never values. */
     private val log: (String) -> Unit = {},
+    /** The diagnostic log's plain events: what rang or couldn't and what the person answered, by the alert's name only. */
+    private val logEvent: (String) -> Unit = {},
     /** Saves what the phone needs before the first unlock after a restart (`LockedBootStore`), with every save. */
     private val lockedBoot: (LockedBootPlan) -> Unit = {},
     /** The monotonic clock in s (`SystemClock.elapsedRealtime`): a wall clock set back is measured exactly. */
@@ -279,19 +281,33 @@ class AlertRuntime(
         process(AlertInput.Tick)
     }
 
-    override suspend fun mute(kind: String, minutes: Int) = action(kind) { AlertInput.Mute(it, minutes) }
+    override suspend fun mute(kind: String, minutes: Int) {
+        logEvent("$kind: muted for ${minutes * 60} s")
+        action(kind) { AlertInput.Mute(it, minutes) }
+    }
 
-    override suspend fun unmute(kind: String) = action(kind) { AlertInput.Unmute(it) }
+    override suspend fun unmute(kind: String) {
+        logEvent("$kind: unmuted")
+        action(kind) { AlertInput.Unmute(it) }
+    }
 
-    override suspend fun remindLess(kind: String) = action(kind) { AlertInput.RemindLess(it) }
+    override suspend fun remindLess(kind: String) {
+        logEvent("$kind: remind less")
+        action(kind) { AlertInput.RemindLess(it) }
+    }
 
-    override suspend fun remindAsUsual(kind: String) = action(kind) { AlertInput.RemindAsUsual(it) }
+    override suspend fun remindAsUsual(kind: String) {
+        logEvent("$kind: remind as usual")
+        action(kind) { AlertInput.RemindAsUsual(it) }
+    }
 
     override suspend fun muteAll(minutes: Int?) {
+        logEvent("all alerts: muted ${minutes?.let { "for ${it * 60} s" } ?: "until turned on"}")
         process(AlertInput.MuteAll(if (minutes == null) Rules.NEVER else now() + minutes * 60L))
     }
 
     override suspend fun unmuteAll() {
+        logEvent("all alerts: unmuted")
         process(AlertInput.UnmuteAll)
     }
 
@@ -476,7 +492,7 @@ class AlertRuntime(
             when (e) {
                 is PumpAlertEffect.Ring -> {
                     presenter.beforeRing()
-                    attempt(Step.Notify) { presenter.showPump(e.kind, e.cause, who, silent = false) }
+                    if (attempt(Step.Notify) { presenter.showPump(e.kind, e.cause, who, silent = false) }) logEvent("pump alert: rang")
                 }
 
                 is PumpAlertEffect.Show -> {
@@ -705,6 +721,7 @@ class AlertRuntime(
         if (quiet) {
             dismissed.remove(group)
             onWrist -= group
+            logEvent("${f.kind.wire}: shown without sound, another app rings")
             return post(m, group, f, silent = true, relax)
         }
         // swiped or tapped away: only a ring brings it back
@@ -726,6 +743,7 @@ class AlertRuntime(
             unposted.remove(group)
             forget(Step.Plain, group)
             forget(Step.Problem, group)
+            if (!silent) logEvent("${f.kind.wire}: rang")
             return
         }
         val standIn =
@@ -735,6 +753,7 @@ class AlertRuntime(
             } else {
                 attempt(Step.Problem, group) { presenter.showProblem(group, silent) }
             }
+        if (!silent) logEvent("${f.kind.wire}: ${if (standIn) "rang as a plain notification" else "couldn't be shown"}")
         unposted[group] = standIn || (silent && unposted[group] != false) // nothing rang: a loud post stays loud
     }
 

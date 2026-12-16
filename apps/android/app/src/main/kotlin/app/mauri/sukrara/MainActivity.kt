@@ -147,6 +147,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        graph.data.diagLog.log("app", "opened")
+    }
+
     override fun onResume() {
         super.onResume()
         // *Use 24-hour format* or the time zone changed while Sukrara was away (#166): every time shown redraws now

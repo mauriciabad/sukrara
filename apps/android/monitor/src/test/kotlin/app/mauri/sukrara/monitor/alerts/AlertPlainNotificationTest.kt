@@ -18,6 +18,7 @@ import app.mauri.sukrara.core.model.AlertRequirement
 import app.mauri.sukrara.core.model.GlucoseUnit
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SourceId
+import app.mauri.sukrara.core.testing.SentLog
 import app.mauri.sukrara.core.testing.trended
 import app.mauri.sukrara.graph.TrendAngle
 import app.mauri.sukrara.monitor.R
@@ -28,6 +29,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -43,6 +45,10 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class AlertPlainNotificationTest {
+    /** Every line logged here could go in a report (#312). */
+    @get:Rule
+    val sentLog = SentLog()
+
     private val app: Context = ApplicationProvider.getApplicationContext()
     private val nm = app.getSystemService(NotificationManager::class.java)
 
@@ -70,7 +76,7 @@ class AlertPlainNotificationTest {
     }
 
     private fun runtime(presenter: AlertPresenter) =
-        AlertRuntime(rig.store, rig.treatments, presenter, rig.alarm, { }, { rig.published = it }, rig.clock)
+        AlertRuntime(rig.store, rig.treatments, presenter, rig.alarm, { }, { rig.published = it }, rig.clock, log = { SentLog.line(it) })
 
     private fun posted(group: AlertGroup): Notification =
         nm.activeNotifications

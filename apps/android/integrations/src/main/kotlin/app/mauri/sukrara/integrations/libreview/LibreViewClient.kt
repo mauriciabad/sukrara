@@ -101,6 +101,9 @@ class LibreViewClient internal constructor(
     constructor(http: OkHttpClient) : this(http, ASSETS, LINK_CONFIG, false)
 
     companion object {
+        /** A reason LibreView answers with, not a sentence. */
+        private const val MAX_WORD = 40
+
         const val ASSETS = "https://fsll3.freestyleserver.com/Payloads/Mobile/FSLibre3/Android/Assets/3.3.0/DE.json"
         const val LINK_CONFIG =
             "https://fsll.freestyleserver.com/Payloads/Mobile/FSLibreLink/Android/Config/FSLibreLink_Android_2.10_GB_config.json"
@@ -262,7 +265,7 @@ class LibreViewClient internal constructor(
                     status == UserErrors.MAINTENANCE -> LvPost.Retry(Trouble.Maintenance)
                     status == 20 && "wrongDevice" in reason -> LvPost.SignInAgain
                     status == 20 && "invalid" in reason.lowercase() -> LvPost.InvalidSession
-                    else -> LvPost.Rejected("$status ${reason.take(80)}".trim())
+                    else -> LvPost.Rejected("status $status ${word(reason)}".trim())
                 }
             }
         }
@@ -349,4 +352,9 @@ class LibreViewClient internal constructor(
             r.code to runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull()
         }
     }
+
+    /** LibreView's reason when it is a code ("wrongPassword"); its sentences may say anything, so not even their start. */
+    private fun word(
+        reason: String,
+    ): String = reason.takeIf { r -> r.length <= MAX_WORD && r.all { it in 'a'..'z' || it in 'A'..'Z' } }.orEmpty()
 }

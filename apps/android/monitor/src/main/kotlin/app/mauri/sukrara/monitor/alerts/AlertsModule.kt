@@ -95,8 +95,10 @@ class AlertsModule(
     private val remoteEvents: Flow<AlertEvent> = emptyFlow(),
     /** A follower's: the wearer's pump alarms from the newest pump event (SPEC §8); null = none heard in this run. */
     private val pumpAlarms: Flow<PumpAlarmsNow?> = emptyFlow(),
-    /** The diagnostic log (`DiagLog`, behind *Copy report*): what failed and its exception class, never values. */
+    /** The diagnostic log (`DiagLog`, a report's *Recent activity*): what failed and its exception class, never values. */
     diagLog: (String) -> Unit = {},
+    /** The diagnostic log too: what rang (with how loud the phone was, [PhoneSound]) and what the person answered. */
+    private val logEvent: (String) -> Unit = {},
     /** Whether this phone can add entries now (the quick treatment dialog opens): an alert offers *Treatment*. */
     canLogTreatments: () -> Boolean = { false },
     /**
@@ -214,6 +216,7 @@ class AlertsModule(
             hub::setAlerts,
             clock,
             log = log,
+            logEvent = { line -> logEvent(if (line.endsWith("rang")) "$line (${PhoneSound.now(ctx)})" else line) },
             lockedBoot = LockedBootStore.of(ctx)::write,
             elapsed = { android.os.SystemClock.elapsedRealtime() / 1000 },
             locked = { runCatching { PhoneLock.now(ctx) }.getOrDefault(true) },

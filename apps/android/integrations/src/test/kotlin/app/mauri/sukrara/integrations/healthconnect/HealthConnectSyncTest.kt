@@ -10,25 +10,32 @@ import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemoryReadingsRepository
 import app.mauri.sukrara.core.testing.InMemorySettingsRepository
 import app.mauri.sukrara.core.testing.InMemoryStateStore
+import app.mauri.sukrara.core.testing.SentLog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import java.time.Duration
 import java.time.Instant
 
 /** What goes into Health Connect, that nothing goes twice, and that every failure becomes a state. */
 class HealthConnectSyncTest {
+    /** Every line logged here could go in a report (#312). */
+    @get:Rule
+    val sentLog = SentLog()
+
     private val now = Instant.parse("2026-10-28T12:00:30Z")
     private val clock = FakeClock(now)
     private val readings = InMemoryReadingsRepository()
     private val store = InMemoryStateStore(HcState())
     private val role = MutableStateFlow<SourceSpec?>(SourceSpec.YourSensor)
     private val health = FakeHealth()
-    private val sync = HealthConnectSync(InMemorySettingsRepository(), store, readings, role, health, clock, Dispatchers.Unconfined) {}
+    private val sync =
+        HealthConnectSync(InMemorySettingsRepository(), store, readings, role, health, clock, Dispatchers.Unconfined) { SentLog.line(it) }
 
     private fun r(
         minAgo: Long,

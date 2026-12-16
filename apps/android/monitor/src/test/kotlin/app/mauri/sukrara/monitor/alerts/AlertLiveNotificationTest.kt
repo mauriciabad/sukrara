@@ -16,6 +16,7 @@ import app.mauri.sukrara.alerts.AlertKind
 import app.mauri.sukrara.alerts.AlertReading
 import app.mauri.sukrara.alerts.AlertSettings
 import app.mauri.sukrara.alerts.Firing
+import app.mauri.sukrara.core.testing.SentLog
 import app.mauri.sukrara.graph.Freshness
 import app.mauri.sukrara.monitor.AlertActionReceiver
 import app.mauri.sukrara.monitor.R
@@ -25,6 +26,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -44,6 +46,10 @@ import java.util.Locale
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class AlertLiveNotificationTest {
+    /** Every line logged here could go in a report (#312). */
+    @get:Rule
+    val sentLog = SentLog()
+
     private val ctx: Context = ApplicationProvider.getApplicationContext()
     private val nm = ctx.getSystemService(NotificationManager::class.java)
     private val rig = AlertRig()
@@ -60,6 +66,7 @@ class AlertLiveNotificationTest {
             rig.clock,
             newId = { "id${++ids}" },
             zone = { java.time.ZoneOffset.UTC },
+            log = { SentLog.line(it) },
         )
 
     @Before fun setUp() {

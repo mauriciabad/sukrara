@@ -12,9 +12,11 @@ import app.mauri.sukrara.alerts.Doses
 import app.mauri.sukrara.alerts.ScenarioDevice
 import app.mauri.sukrara.alerts.SensorWindow
 import app.mauri.sukrara.core.testing.FakeClock
+import app.mauri.sukrara.core.testing.SentLog
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
@@ -27,6 +29,10 @@ import java.time.Instant
  */
 @RunWith(Parameterized::class)
 class AlertRuntimeTest(private val name: String, private val sc: AlertScenarios.Scenario) {
+    /** Every line logged here could go in a report (#312). */
+    @get:Rule
+    val sentLog = SentLog()
+
     /** The wearer phone: monitoring has started (the scenarios begin with readings). */
     private class RuntimeDevice(settings: AlertSettings, t0: Long) : ScenarioDevice {
         private val clock = FakeClock(Instant.ofEpochSecond(t0))

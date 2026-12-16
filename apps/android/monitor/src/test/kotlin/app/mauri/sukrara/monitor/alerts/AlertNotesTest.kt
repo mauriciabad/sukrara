@@ -5,14 +5,20 @@ package app.mauri.sukrara.monitor.alerts
 
 import app.mauri.sukrara.core.model.AlertNote
 import app.mauri.sukrara.core.model.AlertNoteType
+import app.mauri.sukrara.core.testing.SentLog
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Rule
 import org.junit.Test
 import java.time.Duration
 import java.time.Instant
 
 /** Settings › Alerts › Lately: what the runtime remembers, newest first, bounded, and kept across a restart. */
 class AlertNotesTest {
+    /** Every line logged here could go in a report (#312). */
+    @get:Rule
+    val sentLog = SentLog()
+
     @Test fun alertMutesAndClearAreRememberedAcrossARestart() =
         runBlocking {
             val rig = AlertRig()

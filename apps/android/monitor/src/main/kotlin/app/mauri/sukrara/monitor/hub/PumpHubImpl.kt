@@ -340,7 +340,7 @@ class PumpHubImpl(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            log("pump store: $what failed: ${e.javaClass.simpleName}: ${e.message}")
+            log("pump store: $what failed: ${e.javaClass.simpleName}")
             null
         }
 

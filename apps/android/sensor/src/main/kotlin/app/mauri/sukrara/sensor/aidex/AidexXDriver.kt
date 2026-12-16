@@ -149,7 +149,7 @@ internal class AidexXDriver(
         when (plain[0].toInt() and 0xFF) {
             AidexX.CURRENT_ENDED -> {
                 endedFrames++
-                log("Aidex: sensor says it ended ($endedFrames/$ENDED_CONFIRMATIONS)")
+                log("Aidex: sensor says it ended ($endedFrames of $ENDED_CONFIRMATIONS times)")
                 if (endedFrames >= ENDED_CONFIRMATIONS) ended("the sensor said so")
             }
 

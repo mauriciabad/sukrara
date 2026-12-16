@@ -225,7 +225,7 @@ class HealthConnectSync(
 
     /** Records the failure and when to try again; a failing store here too is only logged (never a crash). */
     private suspend fun fail(code: Int) {
-        log("health connect write failed: $code")
+        log("health connect write failed: error $code")
         val now = clock.now().toEpochMilli()
         try {
             backOff(code, now)

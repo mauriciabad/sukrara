@@ -203,7 +203,7 @@ class WatchWrites(
         val at = t.toLongOrNull()?.let(Instant::ofEpochSecond) ?: return ok(id, "when")
         val done = lock.withLock { entries.add(WatchEntry(id, kind, a, at, force == "1")) }
         // ids and outcomes only, never an amount or the key
-        log("watch entry $id: ${done.javaClass.simpleName}")
+        log("watch entry: ${done.javaClass.simpleName}")
         return when (done) {
             is WatchLogged.Stored -> ok(id, "stored", "e" to entryJson(done.treatment))
             is WatchLogged.Known -> ok(id, "known", "e" to (done.treatment?.let(::entryJson) ?: JsonNull))
@@ -223,7 +223,7 @@ class WatchWrites(
         checked(id, listOf(id, s), s, mac)?.let { return it }
         if (!UUID_V4.matches(id)) return ok(id, "id")
         val done = lock.withLock { entries.undo(id) }
-        log("watch undo $id: ${done.r}")
+        log("watch undo: ${done.r}")
         return ok(id, done.r)
     }
 
@@ -268,7 +268,7 @@ class WatchWrites(
                 else -> controls.mute(side, minutes!!)
             }
             doneMutes[id] = now
-            log("watch $act $side ${minutes ?: 0} min: $id")
+            log("watch $act $side ${minutes ?: 0} min")
             ok(id, "done")
         }
     }

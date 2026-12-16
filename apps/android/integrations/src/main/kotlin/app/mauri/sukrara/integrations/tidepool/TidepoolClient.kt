@@ -248,7 +248,8 @@ class TidepoolClient(
         if (okMissing && r.code == 404) return missing
         if (r.code !in 200..299) {
             val where = path.substringBefore('?').replace(s.userId, "{user}")
-            throw TpFailure(r.code, "$method $where: HTTP ${r.code}", where, r.retryAfter?.trim()?.toLongOrNull())
+            val what = where.replace(Regex("(?<=/data_sets/)[^/]+"), "{id}")
+            throw TpFailure(r.code, "$method $what: HTTP ${r.code}", where, r.retryAfter?.trim()?.toLongOrNull())
         }
         return r.body
     }

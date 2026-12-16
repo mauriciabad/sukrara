@@ -11,6 +11,7 @@ import app.mauri.sukrara.core.model.storage.ImportSource
 import app.mauri.sukrara.core.model.storage.TreatmentRecord
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemoryTreatmentsRepository
+import app.mauri.sukrara.core.testing.SentLog
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.runCurrent
@@ -18,11 +19,16 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import java.time.Instant
 
 /** The pump's boluses and meals in the log (docs/51 D4): read-only, by CareLink's id, never doubled; the switch hides them. */
 class CareLinkTreatmentsTest {
+    /** Every line logged here could go in a report (#312). */
+    @get:Rule
+    val sentLog = SentLog()
+
     private val t0 = Instant.parse("2026-01-15T10:00:00Z").epochSecond
     private val bolus = CareLinkTreatment("b1", t0, CareLinkTreatment.Kind.Rapid, 2.1, programmed = 4.0)
     private val meal = CareLinkTreatment("m1", t0, CareLinkTreatment.Kind.Carbs, 55.0)
@@ -34,7 +40,7 @@ class CareLinkTreatmentsTest {
             val clock = FakeClock()
             val on = MutableStateFlow<Boolean?>(true)
             val kept = MutableStateFlow(mapOf(bolus.id to bolus, meal.id to meal))
-            val t = CareLinkTreatments(emptyFlow(), kept, on, repo, clock)
+            val t = CareLinkTreatments(emptyFlow(), kept, on, repo, clock, log = { SentLog.line(it) })
             t.start(backgroundScope)
             runCurrent()
             val b = repo.get("b1")!!
@@ -64,7 +70,16 @@ class CareLinkTreatmentsTest {
             val repo = InMemoryTreatmentsRepository()
             val clock = FakeClock(Instant.parse("2026-01-15T12:00:00Z"))
             val gone = MutableStateFlow<List<String>>(emptyList())
-            val t = CareLinkTreatments(emptyFlow(), MutableStateFlow(emptyMap()), MutableStateFlow(true), repo, clock, gone = gone)
+            val t =
+                CareLinkTreatments(
+                    emptyFlow(),
+                    MutableStateFlow(emptyMap()),
+                    MutableStateFlow(true),
+                    repo,
+                    clock,
+                    gone = gone,
+                    log = { SentLog.line(it) },
+                )
             t.start(backgroundScope)
             t.store(listOf(bolus, meal))
             repo.upsertIfNewer(imported("imp", TreatmentKind.RapidInsulin, 2.0, Instant.ofEpochSecond(t0)))
@@ -97,7 +112,7 @@ class CareLinkTreatmentsTest {
             repo.upsertIfNewer(imported("imp-old-meal", TreatmentKind.Carbs, 30.0, Instant.ofEpochSecond(t0 - 86_400 * 20)))
             val on = MutableStateFlow<Boolean?>(true)
             val kept = MutableStateFlow(mapOf(bolus.id to bolus))
-            val t = CareLinkTreatments(emptyFlow(), kept, on, repo, clock)
+            val t = CareLinkTreatments(emptyFlow(), kept, on, repo, clock, log = { SentLog.line(it) })
             t.start(backgroundScope)
             runCurrent()
             val replaced = repo.get("imp-bolus")!!
@@ -123,7 +138,19 @@ class CareLinkTreatmentsTest {
         runTest {
             val repo = InMemoryTreatmentsRepository()
             val kept = MutableStateFlow(mapOf(bolus.id to bolus))
-            val t = CareLinkTreatments(emptyFlow(), kept, MutableStateFlow(true), repo, FakeClock(Instant.parse("2026-01-15T12:00:00Z")))
+            val t =
+                CareLinkTreatments(
+                    emptyFlow(),
+                    kept,
+                    MutableStateFlow(
+                        true,
+                    ),
+                    repo,
+                    FakeClock(Instant.parse("2026-01-15T12:00:00Z")),
+                    log = {
+                        SentLog.line(it)
+                    },
+                )
             t.store(listOf(bolus))
             // read again with nothing remembered, its clock placed a minute off: another id
             val again = bolus.copy(id = "b2", t = t0 + 60)
@@ -141,7 +168,15 @@ class CareLinkTreatmentsTest {
             val repo = InMemoryTreatmentsRepository()
             repo.upsertIfNewer(imported("imp-1", TreatmentKind.RapidInsulin, 2.1, Instant.ofEpochSecond(t0)))
             repo.upsertIfNewer(imported("imp-2", TreatmentKind.RapidInsulin, 2.1, Instant.ofEpochSecond(t0 + 240)))
-            val t = CareLinkTreatments(emptyFlow(), MutableStateFlow(emptyMap()), MutableStateFlow(true), repo, FakeClock())
+            val t =
+                CareLinkTreatments(
+                    emptyFlow(),
+                    MutableStateFlow(emptyMap()),
+                    MutableStateFlow(true),
+                    repo,
+                    FakeClock(),
+                    log = { SentLog.line(it) },
+                )
             t.store(listOf(bolus))
             assertTrue(repo.get("imp-1")!!.treatment.deleted)
             assertFalse(repo.get("imp-2")!!.treatment.deleted)
@@ -151,7 +186,15 @@ class CareLinkTreatmentsTest {
     fun `an answer removes an imported copy on another clock, and only that (issue 315)`() =
         runTest {
             val repo = InMemoryTreatmentsRepository()
-            val t = CareLinkTreatments(emptyFlow(), MutableStateFlow(emptyMap()), MutableStateFlow(true), repo, FakeClock())
+            val t =
+                CareLinkTreatments(
+                    emptyFlow(),
+                    MutableStateFlow(emptyMap()),
+                    MutableStateFlow(true),
+                    repo,
+                    FakeClock(),
+                    log = { SentLog.line(it) },
+                )
             val hour = 3600L
 
             suspend fun import(
@@ -185,7 +228,15 @@ class CareLinkTreatmentsTest {
             val repo = InMemoryTreatmentsRepository()
             repo.upsertIfNewer(imported("other-dose", TreatmentKind.RapidInsulin, 3.0, Instant.ofEpochSecond(t0)))
             repo.upsertIfNewer(imported("far", TreatmentKind.RapidInsulin, 2.1, Instant.ofEpochSecond(t0 + 600)))
-            val t = CareLinkTreatments(emptyFlow(), MutableStateFlow(emptyMap()), MutableStateFlow(true), repo, FakeClock())
+            val t =
+                CareLinkTreatments(
+                    emptyFlow(),
+                    MutableStateFlow(emptyMap()),
+                    MutableStateFlow(true),
+                    repo,
+                    FakeClock(),
+                    log = { SentLog.line(it) },
+                )
             t.store(listOf(bolus))
             assertEquals(false, repo.get("other-dose")!!.treatment.deleted)
             assertEquals(false, repo.get("far")!!.treatment.deleted)

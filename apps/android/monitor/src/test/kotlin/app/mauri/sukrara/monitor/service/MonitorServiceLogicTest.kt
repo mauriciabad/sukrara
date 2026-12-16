@@ -11,6 +11,7 @@ import app.mauri.sukrara.core.model.StopReason
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemoryReadingsRepository
 import app.mauri.sukrara.core.testing.InMemoryStateStore
+import app.mauri.sukrara.core.testing.SentLog
 import app.mauri.sukrara.core.testing.TestDispatchers
 import app.mauri.sukrara.monitor.hub.GlucoseHubImpl
 import app.mauri.sukrara.monitor.hub.MonitorRecord
@@ -23,6 +24,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Rule
 import org.junit.Test
 import java.time.Duration
 import java.time.Instant
@@ -30,6 +32,10 @@ import java.time.Instant
 /** MonitorStarter, HealthCheck, FreshnessTicker and the Bluetooth state mapping. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class MonitorServiceLogicTest {
+    /** Every line logged here could go in a report (#312). */
+    @get:Rule
+    val sentLog = SentLog()
+
     private val role = MutableStateFlow<SourceSpec?>(SourceSpec.YourSensor)
     private var allowed = true
     private var launches = 0
@@ -82,13 +88,19 @@ class MonitorServiceLogicTest {
         hub.start()
         runCurrent()
         val starter =
-            MonitorStarter(hub, { r ->
-                asked += r
-                readiness
-            }, {
-                launches++
-                allowed
-            }, notice)
+            MonitorStarter(
+                hub,
+                { r ->
+                    asked += r
+                    readiness
+                },
+                {
+                    launches++
+                    allowed
+                },
+                notice,
+                log = { SentLog.line(it) },
+            )
         return hub to starter
     }
 
@@ -134,13 +146,20 @@ class MonitorServiceLogicTest {
             runCurrent()
             val now = MutableStateFlow<SourceSpec?>(null)
             val starter =
-                MonitorStarter(hub, { r ->
-                    asked += r
-                    Readiness.Ready
-                }, {
-                    launches++
-                    true
-                }, notice, spec = { now.value })
+                MonitorStarter(
+                    hub,
+                    { r ->
+                        asked += r
+                        Readiness.Ready
+                    },
+                    {
+                        launches++
+                        true
+                    },
+                    notice,
+                    spec = { now.value },
+                    log = { SentLog.line(it) },
+                )
             assertEquals(StartResult.NotNeeded, starter.start(StartReason.LockedBoot))
             // unlocked: the source is decided again (their Sukrara); the hub hasn't seen it yet
             now.value = SourceSpec.TheirSukrara
