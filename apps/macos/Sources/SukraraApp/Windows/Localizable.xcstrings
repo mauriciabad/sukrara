@@ -17557,18 +17557,18 @@
         }
       }
     },
-    "An octagon: the pump isn't working as usual. Grey is suspended, red is stopped." : {
+    "An octagon: the pump isn't working as usual. The status beside it says why." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "An octagon: the pump isn't working as usual. Grey is suspended, red is stopped."
+            "value" : "An octagon: the pump isn't working as usual. The status beside it says why."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un octágono: la bomba no funciona como siempre. Gris es suspendida; rojo, detenida."
+            "value" : "Un octágono: la bomba no funciona como siempre. El estado de al lado dice por qué."
           }
         }
       }
@@ -17685,134 +17685,6 @@
         }
       }
     },
-    "Time in range over 7 days, and 30 days fainter. The ring shows each range's share." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Time in range over 7 days, and 30 days fainter. The ring shows each range's share."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tiempo en rango de 7 días, y de 30 más tenue. El anillo muestra la parte de cada rango."
-          }
-        }
-      }
-    },
-    "A laurel from 90 % in range, flowers from 95 %, a crown at 100 %." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A laurel from 90 % in range, flowers from 95 %, a crown at 100 %."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Un laurel desde el 90 % en rango, flores desde el 95 % y una corona al 100 %."
-          }
-        }
-      }
-    },
-    "Your last treatment: the time since, the amounts, and a ring while it keeps alerts quiet." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your last treatment: the time since, the amounts, and a ring while it keeps alerts quiet."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tu último tratamiento: el tiempo desde entonces, las cantidades y un anillo mientras mantiene las alertas en silencio."
-          }
-        }
-      }
-    },
-    "Your pump's active insulin, in units." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your pump's active insulin, in units."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La insulina activa de tu bomba, en unidades."
-          }
-        }
-      }
-    },
-    "Under it, what the pump gives now; the shape sharpens as it gives more." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Under it, what the pump gives now; the shape sharpens as it gives more."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Debajo, lo que la bomba pone ahora; la forma se afila cuanto más pone."
-          }
-        }
-      }
-    },
-    "Round with 0/h: the pump holds insulin back by itself, as it should." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Round with 0/h: the pump holds insulin back by itself, as it should."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Redonda con 0/h: la bomba retiene la insulina por sí sola, como debe."
-          }
-        }
-      }
-    },
-    "A bolus going in: its ring fills up to the dose." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A bolus going in: its ring fills up to the dose."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Un bolo entrando: su anillo se llena hasta la dosis."
-          }
-        }
-      }
-    },
-    "Stopped by the pump: the label says what to fix." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stopped by the pump: the label says what to fix."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Parada por la bomba: la etiqueta dice qué arreglar."
-          }
-        }
-      }
-    },
     "Grey and struck through: the pump's data is old." : {
       "localizations" : {
         "en" : {
@@ -17825,118 +17697,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Gris y tachada: los datos de la bomba son antiguos."
-          }
-        }
-      }
-    },
-    "The pump's states" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The pump's states"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Estados de la bomba"
-          }
-        }
-      }
-    },
-    "Less insulin, such as Exercise or Temp Target: violet, with its value." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Less insulin, such as Exercise or Temp Target: violet, with its value."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Menos insulina, como Ejercicio u Objetivo temporal: violeta, con su valor."
-          }
-        }
-      }
-    },
-    "More insulin, such as Eating Soon: amber." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "More insulin, such as Eating Soon: amber."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Más insulina, como Comiendo Pronto: ámbar."
-          }
-        }
-      }
-    },
-    "Sleep: indigo." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sleep: indigo."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sueño: añil."
-          }
-        }
-      }
-    },
-    "Automation limited, until it's back." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Automation limited, until it's back."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Automatización limitada, hasta que vuelva."
-          }
-        }
-      }
-    },
-    "Manual mode: the pump doesn't adjust insulin by itself." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Manual mode: the pump doesn't adjust insulin by itself."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Modo manual: la bomba no ajusta la insulina por sí sola."
-          }
-        }
-      }
-    },
-    "An extended bolus: what's still to come, and its time left." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "An extended bolus: what's still to come, and its time left."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Un bolo extendido: lo que falta por entrar y el tiempo que queda."
           }
         }
       }
@@ -17989,38 +17749,6 @@
         }
       }
     },
-    "Triangles are insulin (hollow: long-acting), dots are carbs. The line is how long alerts stay quiet." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Triangles are insulin (hollow: long-acting), dots are carbs. The line is how long alerts stay quiet."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Los triángulos son insulina (huecos: lenta); los puntos, hidratos. La línea es cuánto tiempo callan las alertas."
-          }
-        }
-      }
-    },
-    "The sensor's days left." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The sensor's days left."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Los días que le quedan al sensor."
-          }
-        }
-      }
-    },
     "Your pump on the graph" : {
       "localizations" : {
         "en" : {
@@ -18049,70 +17777,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "El área azul es la gráfica de insulina activa: cuánta seguía haciendo efecto en cada momento."
-          }
-        }
-      }
-    },
-    "Under it, the pump status line marks what isn't usual: insulin suspended or stopped, basal at 0, a mode." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Under it, the pump status line marks what isn't usual: insulin suspended or stopped, basal at 0, a mode."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Debajo, la línea de estado marca lo que no es habitual: la insulina suspendida o detenida, la basal a 0, un modo."
-          }
-        }
-      }
-    },
-    "Behind the curve, hatching is insulin suspended, dots are auto mode limited and a tint is a mode." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Behind the curve, hatching is insulin suspended, dots are auto mode limited and a tint is a mode."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tras la curva, el rayado es insulina suspendida; los puntos, el modo automático limitado, y el tinte, un modo."
-          }
-        }
-      }
-    },
-    "On the treatment row: balls are a bolus the pump didn't confirm, a plate a meal announced by size, an icon a pump alarm." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "On the treatment row: balls are a bolus the pump didn't confirm, a plate a meal announced by size, an icon a pump alarm."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "En la fila de tratamientos: las bolas son un bolo que la bomba no confirmó; un plato, una comida anunciada por tamaño; un icono, una alarma de la bomba."
-          }
-        }
-      }
-    },
-    "Your pump's parts over the sensor's days: battery, insulin left and the set's days." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your pump's parts over the sensor's days: battery, insulin left and the set's days."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Las piezas de tu bomba sobre los días del sensor: batería, insulina restante y días del set."
           }
         }
       }
@@ -20113,6 +19777,598 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ envía la glucosa a %2$@, y la bomba envía las dos a %3$@."
+          }
+        }
+      }
+    },
+    "Laurel from 90%, flowers from 95%, crown at 100%" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Laurel from 90%, flowers from 95%, crown at 100%"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Laurel desde el 90 %, flores desde el 95 %, corona al 100 %"
+          }
+        }
+      }
+    },
+    "The A1c your average points to · goal: under 7%" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The A1c your average points to · goal: under 7%"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La A1c que indica tu media · objetivo: menos del 7 %"
+          }
+        }
+      }
+    },
+    "The mean of your readings" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The mean of your readings"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La media de tus lecturas"
+          }
+        }
+      }
+    },
+    "How much your glucose swings · goal: 36% or less" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How much your glucose swings · goal: 36% or less"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuánto oscila tu glucosa · objetivo: 36 % o menos"
+          }
+        }
+      }
+    },
+    "How long ago it was and how much. The ring is what's left of its automatic mute." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How long ago it was and how much. The ring is what's left of its automatic mute."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuánto hace y la cantidad. El anillo es lo que queda de su silencio automático."
+          }
+        }
+      }
+    },
+    "Under the number, what the pump gives now; the shape sharpens as it gives more." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Under the number, what the pump gives now; the shape sharpens as it gives more."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bajo el número, lo que la bomba pone ahora; la forma se afila cuanto más pone."
+          }
+        }
+      }
+    },
+    "Round with 0/h: basal at 0. It's normal." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Round with 0/h: basal at 0. It's normal."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Redonda con 0/h: basal a 0. Es normal."
+          }
+        }
+      }
+    },
+    "Insulin stopped: the label says what to fix." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Insulin stopped: the label says what to fix."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Insulina detenida: la etiqueta dice qué arreglar."
+          }
+        }
+      }
+    },
+    "Under it, your treatments. The line is how long alerts stay quiet." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Under it, your treatments. The line is how long alerts stay quiet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Debajo, tus tratamientos. La línea es cuánto tiempo callan las alertas."
+          }
+        }
+      }
+    },
+    "Under it, the pump status line shows each status while it lasts." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Under it, the pump status line shows each status while it lasts."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Debajo, la línea de estado muestra cada estado mientras dura."
+          }
+        }
+      }
+    },
+    "A status can also shade the graph above the line." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A status can also shade the graph above the line."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un estado también puede sombrear la gráfica de encima."
+          }
+        }
+      }
+    },
+    "Pump status" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pump status"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estado de la bomba"
+          }
+        }
+      }
+    },
+    "Something failed, such as a blockage" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Something failed, such as a blockage"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Algo ha fallado, como un bloqueo"
+          }
+        }
+      }
+    },
+    "You told the pump to stop" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You told the pump to stop"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le dijiste a la bomba que parara"
+          }
+        }
+      }
+    },
+    "Auto mode gives no basal for a while. It's normal" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auto mode gives no basal for a while. It's normal"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El modo automático no da basal un rato. Es normal"
+          }
+        }
+      }
+    },
+    "Auto mode is on but can't adjust to your glucose" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auto mode is on but can't adjust to your glucose"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El modo automático está activado, pero no puede ajustarse a tu glucosa"
+          }
+        }
+      }
+    },
+    "Auto mode is off: you set the basal" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auto mode is off: you set the basal"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El modo automático está desactivado: la basal la pones tú"
+          }
+        }
+      }
+    },
+    "Such as Exercise, Activity or Temp Target" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Such as Exercise, Activity or Temp Target"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Como Ejercicio, Actividad u Objetivo temporal"
+          }
+        }
+      }
+    },
+    "Such as Eating Soon on AAPS" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Such as Eating Soon on AAPS"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Como Comiendo Pronto en AAPS"
+          }
+        }
+      }
+    },
+    "For the night, as on Tandem pumps" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "For the night, as on Tandem pumps"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para la noche, como en las bombas Tandem"
+          }
+        }
+      }
+    },
+    "Sleep mode" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sleep mode"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modo de sueño"
+          }
+        }
+      }
+    },
+    "How much has gone in so far" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How much has gone in so far"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuánto ha entrado ya"
+          }
+        }
+      }
+    },
+    "Bolus in progress" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bolus in progress"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bolo en curso"
+          }
+        }
+      }
+    },
+    "How much is still to go in" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How much is still to go in"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuánto queda por entrar"
+          }
+        }
+      }
+    },
+    "Extended bolus" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extended bolus"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bolo extendido"
+          }
+        }
+      }
+    },
+    "Marks from your pump" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marks from your pump"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marcas de tu bomba"
+          }
+        }
+      }
+    },
+    "The pump didn't say whether it went in" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The pump didn't say whether it went in"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La bomba no dijo si entró"
+          }
+        }
+      }
+    },
+    "Bolus not confirmed" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bolus not confirmed"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bolo sin confirmar"
+          }
+        }
+      }
+    },
+    "The fuller the plate, the bigger the meal" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The fuller the plate, the bigger the meal"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuanto más lleno el plato, más comida"
+          }
+        }
+      }
+    },
+    "Meal announced by size" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meal announced by size"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comida anunciada por tamaño"
+          }
+        }
+      }
+    },
+    "Pump alarm: insulin stopped" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pump alarm: insulin stopped"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alarma de la bomba: insulina detenida"
+          }
+        }
+      }
+    },
+    "Pump alarm: no sensor signal" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pump alarm: no sensor signal"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alarma de la bomba: sin señal del sensor"
+          }
+        }
+      }
+    },
+    "Pump alarm: auto mode needs you" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pump alarm: auto mode needs you"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alarma de la bomba: el modo automático te necesita"
+          }
+        }
+      }
+    },
+    "Until it ends" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Until it ends"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hasta que termine"
+          }
+        }
+      }
+    },
+    "Until you change it" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Until you change it"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hasta que lo cambies"
+          }
+        }
+      }
+    },
+    "Insulin left, and for how long" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Insulin left, and for how long"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuánta queda, y para cuánto"
+          }
+        }
+      }
+    },
+    "Charge left, and for how long" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Charge left, and for how long"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuánta queda, y para cuánto"
           }
         }
       }

@@ -1,14 +1,17 @@
 {
  "about": [
-  "THE card guide (#303): every mark of the card and the graph, one picture drawn by the renderer and one sentence each,",
-  "in reading order. Both apps show it (Android Settings › What the symbols mean, GuideContractTest; Mac Help › What the Symbols Mean,",
+  "THE card guide (#303): every mark of the card and the graph, in reading order: one picture drawn by the renderer and",
+  "what it means. Both apps show it (Android Settings › What the symbols mean, GuideContractTest; Mac Help › What the Symbols Mean,",
   "GuideContractTests) and the website's guide page is built from this file (website/src/pages/…/guide), its pictures",
   "copies of Android's GuideShotsTest goldens (website/src/assets/android/guide-<item>-<theme>.webp, refreshed by",
   "recordGoldens). Each app draws an item's example itself (Android Guide.kt, Mac Guide.swift: the same made-up data).",
-  "item: id; part = the card part the picture draws (value, slots, graph: surfaces.json 'guide');",
+  "item: id; part = the card part the picture draws (value, slots, graph: surfaces.json 'guide'), or one symbol alone, a",
+  "row of its own with its `name` (#315): metric (one metric beside the glucose), status (a pump status's tile: its line",
+  "and shading, FloorKind), mark (a treatment's, MarkLook or kind), alarm (AlarmIcon), left (a time left): the id's end",
+  "says which. A symbol's name and words are its row's in Graph and Metrics settings where it has one;",
   "slots = how many slots the picture holds (its width: 64 dp each, 9 dp apart; 0 = the part's own width);",
-  "pump = shown only to pump users (a pump chosen in Settings › Source, or linked); en / es = its sentence",
-  "(also what TalkBack / VoiceOver read for the picture). A section shows when one of its items does."
+  "pump = the apps show it only to pump users (a pump chosen in Settings › Source, or linked), the website to all, tagged; en / es = its sentence",
+  "(also what TalkBack / VoiceOver read for the picture; a symbol whose name says it all has none)."
  ],
  "title": {
   "en": "What the symbols mean",
@@ -57,8 +60,8 @@
      "part": "slots",
      "slots": 2,
      "pump": true,
-     "en": "An octagon: the pump isn't working as usual. Grey is suspended, red is stopped.",
-     "es": "Un octágono: la bomba no funciona como siempre. Gris es suspendida; rojo, detenida."
+     "en": "An octagon: the pump isn't working as usual. The status beside it says why.",
+     "es": "Un octágono: la bomba no funciona como siempre. El estado de al lado dice por qué."
     }
    ]
   },
@@ -115,28 +118,88 @@
    "es": "Junto al valor",
    "items": [
     {
-     "id": "tir",
-     "part": "slots",
-     "slots": 2,
+     "id": "metric-tir",
+     "part": "metric",
+     "slots": 0,
      "pump": false,
-     "en": "Time in range over 7 days, and 30 days fainter. The ring shows each range's share.",
-     "es": "Tiempo en rango de 7 días, y de 30 más tenue. El anillo muestra la parte de cada rango."
+     "name": {
+      "en": "Time in range",
+      "es": "Tiempo en rango"
+     },
+     "en": "A ring of the time in each range",
+     "es": "Un anillo con el tiempo en cada rango"
     },
     {
-     "id": "rewards",
-     "part": "slots",
-     "slots": 1,
+     "id": "metric-rewards",
+     "part": "metric",
+     "slots": 0,
      "pump": false,
-     "en": "A laurel from 90 % in range, flowers from 95 %, a crown at 100 %.",
-     "es": "Un laurel desde el 90 % en rango, flores desde el 95 % y una corona al 100 %."
+     "name": {
+      "en": "Rewards",
+      "es": "Premios"
+     },
+     "en": "Laurel from 90%, flowers from 95%, crown at 100%",
+     "es": "Laurel desde el 90 %, flores desde el 95 %, corona al 100 %"
     },
     {
-     "id": "last",
-     "part": "slots",
-     "slots": 1,
+     "id": "metric-gmi",
+     "part": "metric",
+     "slots": 0,
      "pump": false,
-     "en": "Your last treatment: the time since, the amounts, and a ring while it keeps alerts quiet.",
-     "es": "Tu último tratamiento: el tiempo desde entonces, las cantidades y un anillo mientras mantiene las alertas en silencio."
+     "name": {
+      "en": "GMI",
+      "es": "GMI"
+     },
+     "en": "The A1c your average points to · goal: under 7%",
+     "es": "La A1c que indica tu media · objetivo: menos del 7 %"
+    },
+    {
+     "id": "metric-average",
+     "part": "metric",
+     "slots": 0,
+     "pump": false,
+     "name": {
+      "en": "Average glucose",
+      "es": "Glucosa media"
+     },
+     "en": "The mean of your readings",
+     "es": "La media de tus lecturas"
+    },
+    {
+     "id": "metric-cv",
+     "part": "metric",
+     "slots": 0,
+     "pump": false,
+     "name": {
+      "en": "Variability",
+      "es": "Variabilidad"
+     },
+     "en": "How much your glucose swings · goal: 36% or less",
+     "es": "Cuánto oscila tu glucosa · objetivo: 36 % o menos"
+    },
+    {
+     "id": "metric-iob",
+     "part": "metric",
+     "slots": 0,
+     "pump": true,
+     "name": {
+      "en": "Active insulin",
+      "es": "Insulina activa"
+     },
+     "en": "Insulin still working, as your pump counts it",
+     "es": "La insulina que aún hace efecto, según tu bomba"
+    },
+    {
+     "id": "metric-last",
+     "part": "metric",
+     "slots": 0,
+     "pump": false,
+     "name": {
+      "en": "Last treatment",
+      "es": "Último tratamiento"
+     },
+     "en": "How long ago it was and how much. The ring is what's left of its automatic mute.",
+     "es": "Cuánto hace y la cantidad. El anillo es lo que queda de su silencio automático."
     }
    ]
   },
@@ -146,44 +209,28 @@
    "es": "Insulina activa",
    "items": [
     {
-     "id": "shape",
-     "part": "slots",
-     "slots": 1,
-     "pump": true,
-     "en": "Your pump's active insulin, in units.",
-     "es": "La insulina activa de tu bomba, en unidades."
-    },
-    {
      "id": "shape-rate",
      "part": "slots",
      "slots": 1,
      "pump": true,
-     "en": "Under it, what the pump gives now; the shape sharpens as it gives more.",
-     "es": "Debajo, lo que la bomba pone ahora; la forma se afila cuanto más pone."
+     "en": "Under the number, what the pump gives now; the shape sharpens as it gives more.",
+     "es": "Bajo el número, lo que la bomba pone ahora; la forma se afila cuanto más pone."
     },
     {
      "id": "shape-holding",
      "part": "slots",
      "slots": 1,
      "pump": true,
-     "en": "Round with 0/h: the pump holds insulin back by itself, as it should.",
-     "es": "Redonda con 0/h: la bomba retiene la insulina por sí sola, como debe."
-    },
-    {
-     "id": "shape-bolus",
-     "part": "slots",
-     "slots": 2,
-     "pump": true,
-     "en": "A bolus going in: its ring fills up to the dose.",
-     "es": "Un bolo entrando: su anillo se llena hasta la dosis."
+     "en": "Round with 0/h: basal at 0. It's normal.",
+     "es": "Redonda con 0/h: basal a 0. Es normal."
     },
     {
      "id": "shape-stopped",
      "part": "value",
      "slots": 0,
      "pump": true,
-     "en": "Stopped by the pump: the label says what to fix.",
-     "es": "Parada por la bomba: la etiqueta dice qué arreglar."
+     "en": "Insulin stopped: the label says what to fix.",
+     "es": "Insulina detenida: la etiqueta dice qué arreglar."
     },
     {
      "id": "shape-old",
@@ -192,61 +239,6 @@
      "pump": true,
      "en": "Grey and struck through: the pump's data is old.",
      "es": "Gris y tachada: los datos de la bomba son antiguos."
-    }
-   ]
-  },
-  {
-   "id": "states",
-   "en": "The pump's states",
-   "es": "Estados de la bomba",
-   "items": [
-    {
-     "id": "state-less",
-     "part": "slots",
-     "slots": 2,
-     "pump": true,
-     "en": "Less insulin, such as Exercise or Temp Target: violet, with its value.",
-     "es": "Menos insulina, como Ejercicio u Objetivo temporal: violeta, con su valor."
-    },
-    {
-     "id": "state-more",
-     "part": "slots",
-     "slots": 2,
-     "pump": true,
-     "en": "More insulin, such as Eating Soon: amber.",
-     "es": "Más insulina, como Comiendo Pronto: ámbar."
-    },
-    {
-     "id": "state-sleep",
-     "part": "slots",
-     "slots": 2,
-     "pump": true,
-     "en": "Sleep: indigo.",
-     "es": "Sueño: añil."
-    },
-    {
-     "id": "state-limited",
-     "part": "slots",
-     "slots": 2,
-     "pump": true,
-     "en": "Automation limited, until it's back.",
-     "es": "Automatización limitada, hasta que vuelva."
-    },
-    {
-     "id": "state-manual",
-     "part": "slots",
-     "slots": 2,
-     "pump": true,
-     "en": "Manual mode: the pump doesn't adjust insulin by itself.",
-     "es": "Modo manual: la bomba no ajusta la insulina por sí sola."
-    },
-    {
-     "id": "state-extended",
-     "part": "slots",
-     "slots": 2,
-     "pump": true,
-     "en": "An extended bolus: what's still to come, and its time left.",
-     "es": "Un bolo extendido: lo que falta por entrar y el tiempo que queda."
     }
    ]
   },
@@ -276,16 +268,55 @@
      "part": "graph",
      "slots": 0,
      "pump": false,
-     "en": "Triangles are insulin (hollow: long-acting), dots are carbs. The line is how long alerts stay quiet.",
-     "es": "Los triángulos son insulina (huecos: lenta); los puntos, hidratos. La línea es cuánto tiempo callan las alertas."
-    },
+     "en": "Under it, your treatments. The line is how long alerts stay quiet.",
+     "es": "Debajo, tus tratamientos. La línea es cuánto tiempo callan las alertas."
+    }
+   ]
+  },
+  {
+   "id": "marks",
+   "en": "Treatments",
+   "es": "Tratamientos",
+   "items": [
     {
-     "id": "chart-sensor",
-     "part": "graph",
+     "id": "mark-rapid",
+     "part": "mark",
      "slots": 0,
      "pump": false,
-     "en": "The sensor's days left.",
-     "es": "Los días que le quedan al sensor."
+     "name": {
+      "en": "Rapid insulin",
+      "es": "Insulina rápida"
+     }
+    },
+    {
+     "id": "mark-long",
+     "part": "mark",
+     "slots": 0,
+     "pump": false,
+     "name": {
+      "en": "Long-acting insulin",
+      "es": "Insulina lenta"
+     }
+    },
+    {
+     "id": "mark-carbs",
+     "part": "mark",
+     "slots": 0,
+     "pump": false,
+     "name": {
+      "en": "Carbs",
+      "es": "Hidratos"
+     }
+    },
+    {
+     "id": "mark-note",
+     "part": "mark",
+     "slots": 0,
+     "pump": false,
+     "name": {
+      "en": "Notes",
+      "es": "Notas"
+     }
     }
    ]
   },
@@ -307,32 +338,259 @@
      "part": "graph",
      "slots": 0,
      "pump": true,
-     "en": "Under it, the pump status line marks what isn't usual: insulin suspended or stopped, basal at 0, a mode.",
-     "es": "Debajo, la línea de estado marca lo que no es habitual: la insulina suspendida o detenida, la basal a 0, un modo."
+     "en": "Under it, the pump status line shows each status while it lasts.",
+     "es": "Debajo, la línea de estado muestra cada estado mientras dura."
     },
     {
      "id": "chart-bands",
      "part": "graph",
      "slots": 0,
      "pump": true,
-     "en": "Behind the curve, hatching is insulin suspended, dots are auto mode limited and a tint is a mode.",
-     "es": "Tras la curva, el rayado es insulina suspendida; los puntos, el modo automático limitado, y el tinte, un modo."
-    },
+     "en": "A status can also shade the graph above the line.",
+     "es": "Un estado también puede sombrear la gráfica de encima."
+    }
+   ]
+  },
+  {
+   "id": "states",
+   "en": "Pump status",
+   "es": "Estado de la bomba",
+   "items": [
     {
-     "id": "chart-pump-marks",
-     "part": "graph",
+     "id": "status-stopped",
+     "part": "status",
      "slots": 0,
      "pump": true,
-     "en": "On the treatment row: balls are a bolus the pump didn't confirm, a plate a meal announced by size, an icon a pump alarm.",
-     "es": "En la fila de tratamientos: las bolas son un bolo que la bomba no confirmó; un plato, una comida anunciada por tamaño; un icono, una alarma de la bomba."
+     "name": {
+      "en": "Insulin stopped",
+      "es": "Insulina detenida"
+     },
+     "en": "Something failed, such as a blockage",
+     "es": "Algo ha fallado, como un bloqueo"
     },
     {
-     "id": "chart-parts",
-     "part": "graph",
+     "id": "status-paused",
+     "part": "status",
      "slots": 0,
      "pump": true,
-     "en": "Your pump's parts over the sensor's days: battery, insulin left and the set's days.",
-     "es": "Las piezas de tu bomba sobre los días del sensor: batería, insulina restante y días del set."
+     "name": {
+      "en": "Insulin suspended",
+      "es": "Insulina suspendida"
+     },
+     "en": "You told the pump to stop",
+     "es": "Le dijiste a la bomba que parara"
+    },
+    {
+     "id": "status-holding",
+     "part": "status",
+     "slots": 0,
+     "pump": true,
+     "name": {
+      "en": "Basal at 0",
+      "es": "Basal a 0"
+     },
+     "en": "Auto mode gives no basal for a while. It's normal",
+     "es": "El modo automático no da basal un rato. Es normal"
+    },
+    {
+     "id": "status-limited",
+     "part": "status",
+     "slots": 0,
+     "pump": true,
+     "name": {
+      "en": "Auto mode limited",
+      "es": "Modo automático limitado"
+     },
+     "en": "Auto mode is on but can't adjust to your glucose",
+     "es": "El modo automático está activado, pero no puede ajustarse a tu glucosa"
+    },
+    {
+     "id": "status-manual",
+     "part": "status",
+     "slots": 0,
+     "pump": true,
+     "name": {
+      "en": "Manual mode",
+      "es": "Modo manual"
+     },
+     "en": "Auto mode is off: you set the basal",
+     "es": "El modo automático está desactivado: la basal la pones tú"
+    },
+    {
+     "id": "status-less",
+     "part": "status",
+     "slots": 0,
+     "pump": true,
+     "name": {
+      "en": "Less insulin",
+      "es": "Menos insulina"
+     },
+     "en": "Such as Exercise, Activity or Temp Target",
+     "es": "Como Ejercicio, Actividad u Objetivo temporal"
+    },
+    {
+     "id": "status-more",
+     "part": "status",
+     "slots": 0,
+     "pump": true,
+     "name": {
+      "en": "More insulin",
+      "es": "Más insulina"
+     },
+     "en": "Such as Eating Soon on AAPS",
+     "es": "Como Comiendo Pronto en AAPS"
+    },
+    {
+     "id": "status-sleep",
+     "part": "status",
+     "slots": 0,
+     "pump": true,
+     "name": {
+      "en": "Sleep mode",
+      "es": "Modo de sueño"
+     },
+     "en": "For the night, as on Tandem pumps",
+     "es": "Para la noche, como en las bombas Tandem"
+    },
+    {
+     "id": "metric-bolus",
+     "part": "metric",
+     "slots": 0,
+     "pump": true,
+     "name": {
+      "en": "Bolus in progress",
+      "es": "Bolo en curso"
+     },
+     "en": "How much has gone in so far",
+     "es": "Cuánto ha entrado ya"
+    },
+    {
+     "id": "metric-extended",
+     "part": "metric",
+     "slots": 0,
+     "pump": true,
+     "name": {
+      "en": "Extended bolus",
+      "es": "Bolo extendido"
+     },
+     "en": "How much is still to go in",
+     "es": "Cuánto queda por entrar"
+    }
+   ]
+  },
+  {
+   "id": "pump-marks",
+   "en": "Marks from your pump",
+   "es": "Marcas de tu bomba",
+   "items": [
+    {
+     "id": "mark-unconfirmed",
+     "part": "mark",
+     "slots": 0,
+     "pump": true,
+     "name": {
+      "en": "Bolus not confirmed",
+      "es": "Bolo sin confirmar"
+     },
+     "en": "The pump didn't say whether it went in",
+     "es": "La bomba no dijo si entró"
+    },
+    {
+     "id": "mark-meal-usual",
+     "part": "mark",
+     "slots": 0,
+     "pump": true,
+     "name": {
+      "en": "Meal announced by size",
+      "es": "Comida anunciada por tamaño"
+     },
+     "en": "The fuller the plate, the bigger the meal",
+     "es": "Cuanto más lleno el plato, más comida"
+    },
+    {
+     "id": "alarm-stopped",
+     "part": "alarm",
+     "slots": 0,
+     "pump": true,
+     "name": {
+      "en": "Pump alarm: insulin stopped",
+      "es": "Alarma de la bomba: insulina detenida"
+     }
+    },
+    {
+     "id": "alarm-signal",
+     "part": "alarm",
+     "slots": 0,
+     "pump": true,
+     "name": {
+      "en": "Pump alarm: no sensor signal",
+      "es": "Alarma de la bomba: sin señal del sensor"
+     }
+    },
+    {
+     "id": "alarm-automation",
+     "part": "alarm",
+     "slots": 0,
+     "pump": true,
+     "name": {
+      "en": "Pump alarm: auto mode needs you",
+      "es": "Alarma de la bomba: el modo automático te necesita"
+     }
+    }
+   ]
+  },
+  {
+   "id": "left",
+   "en": "Time left",
+   "es": "Tiempo restante",
+   "items": [
+    {
+     "id": "left-sensor",
+     "part": "left",
+     "slots": 0,
+     "pump": false,
+     "name": {
+      "en": "Sensor",
+      "es": "Sensor"
+     },
+     "en": "Until it ends",
+     "es": "Hasta que termine"
+    },
+    {
+     "id": "left-set",
+     "part": "left",
+     "slots": 0,
+     "pump": true,
+     "name": {
+      "en": "Infusion set",
+      "es": "Equipo de infusión"
+     },
+     "en": "Until you change it",
+     "es": "Hasta que lo cambies"
+    },
+    {
+     "id": "left-reservoir",
+     "part": "left",
+     "slots": 0,
+     "pump": true,
+     "name": {
+      "en": "Reservoir",
+      "es": "Reservorio"
+     },
+     "en": "Insulin left, and for how long",
+     "es": "Cuánta queda, y para cuánto"
+    },
+    {
+     "id": "left-battery",
+     "part": "left",
+     "slots": 0,
+     "pump": true,
+     "name": {
+      "en": "Pump battery",
+      "es": "Batería de la bomba"
+     },
+     "en": "Charge left, and for how long",
+     "es": "Cuánta queda, y para cuánto"
     }
    ]
   }

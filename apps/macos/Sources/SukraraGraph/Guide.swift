@@ -7,29 +7,51 @@ import SukraraCore
 
 /// The card guide (#303, contracts/guide/guide.json): every mark of the card and the chart, each drawn by the renderer
 /// itself (surface `guide`) from a made-up example, in the person's unit, ranges, arrow style and pump shape, so the
-/// picture is exactly what their card draws. The sections and items are guide.json's (GuideContractTests); the words
+/// picture is exactly what their card draws: a part of the card, or one symbol alone (`Part.symbol`). The sections and items are guide.json's (GuideContractTests); the words
 /// are the window's. Android's `Guide` the same.
 public enum Guide {
-    /// One picture and its sentence: `id` is guide.json's, `part` the card part it draws, `slots` how many slots the
-    /// picture holds (its width; 0 = the part's own), `pump` = only for pump users.
+    /// What a picture draws: a card part, or one symbol alone, which has a name and a row of its own: a metric beside the
+    /// glucose, a pump status's tile (its icon, its shading and its line), a treatment's mark, a pump alarm's icon or a
+    /// time left beside the graph.
+    public enum Part: String, Sendable {
+        case value, slots, graph, metric, status, mark, alarm, left
+
+        public var symbol: Bool { ![.value, .slots, .graph].contains(self) }
+
+        /// The card part it is drawn from; nil = the renderer draws it without a card.
+        var card: CardPart? {
+            switch self {
+            case .value: .value
+            case .slots, .metric: .slots
+            case .graph: .graph
+            default: nil
+            }
+        }
+    }
+
+    /// One picture and its words: `id` is guide.json's, `part` what it draws, `slots` how many slots the picture holds
+    /// (its width; 0 = the part's own), `pump` = about a pump.
     public struct Item: Sendable, Equatable, Identifiable {
         public let id: String
-        public let part: CardPart
+        public let part: Part
         public let slots: Int
         public let pump: Bool
 
-        init(_ id: String, _ part: CardPart, slots: Int = 0, pump: Bool = false) {
+        init(_ id: String, _ part: Part, slots: Int = 0, pump: Bool = false) {
             self.id = id
             self.part = part
             self.slots = slots
             self.pump = pump
         }
+
+        /// Which symbol: what its id says after its part ("status-paused": *paused*).
+        var key: String { String(id.drop { $0 != "-" }.dropFirst()) }
     }
 
     public struct Section: Sendable, Equatable, Identifiable {
         public let id: String
         public let items: [Item]
-        /// Every item is for pump users: the section shows only to them.
+        /// Every item is about a pump.
         public var pump: Bool { items.allSatisfy(\.pump) }
     }
 
@@ -38,53 +60,99 @@ public enum Guide {
         Section(
             id: "rules",
             items: [
-                Item("rule-pill", .value), Item("rule-colour", .value),
-                Item("rule-ring", .slots, slots: 3, pump: true), Item("rule-fill", .slots, slots: 1, pump: true),
+                Item("rule-pill", .value),
+                Item("rule-colour", .value),
+                Item("rule-ring", .slots, slots: 3, pump: true),
+                Item("rule-fill", .slots, slots: 1, pump: true),
                 Item("rule-octagon", .slots, slots: 2, pump: true),
             ]),
         Section(
             id: "value",
             items: [
-                Item("value", .value), Item("arrow", .value), Item("late", .value), Item("old", .value),
+                Item("value", .value),
+                Item("arrow", .value),
+                Item("late", .value),
+                Item("old", .value),
                 Item("no-readings", .value),
             ]),
         Section(
             id: "slots",
-            items: [Item("tir", .slots, slots: 2), Item("rewards", .slots, slots: 1), Item("last", .slots, slots: 1)]),
+            items: [
+                Item("metric-tir", .metric),
+                Item("metric-rewards", .metric),
+                Item("metric-gmi", .metric),
+                Item("metric-average", .metric),
+                Item("metric-cv", .metric),
+                Item("metric-iob", .metric, pump: true),
+                Item("metric-last", .metric),
+            ]),
         Section(
             id: "shape",
             items: [
-                Item("shape", .slots, slots: 1, pump: true), Item("shape-rate", .slots, slots: 1, pump: true),
-                Item("shape-holding", .slots, slots: 1, pump: true), Item("shape-bolus", .slots, slots: 2, pump: true),
-                Item("shape-stopped", .value, pump: true), Item("shape-old", .slots, slots: 1, pump: true),
-            ]),
-        Section(
-            id: "states",
-            items: [
-                Item("state-less", .slots, slots: 2, pump: true), Item("state-more", .slots, slots: 2, pump: true),
-                Item("state-sleep", .slots, slots: 2, pump: true), Item("state-limited", .slots, slots: 2, pump: true),
-                Item("state-manual", .slots, slots: 2, pump: true),
-                Item("state-extended", .slots, slots: 2, pump: true),
+                Item("shape-rate", .slots, slots: 1, pump: true),
+                Item("shape-holding", .slots, slots: 1, pump: true),
+                Item("shape-stopped", .value, pump: true),
+                Item("shape-old", .slots, slots: 1, pump: true),
             ]),
         Section(
             id: "chart",
             items: [
-                Item("chart-readings", .graph), Item("chart-column", .graph), Item("chart-treatments", .graph),
-                Item("chart-sensor", .graph),
+                Item("chart-readings", .graph),
+                Item("chart-column", .graph),
+                Item("chart-treatments", .graph),
+            ]),
+        Section(
+            id: "marks",
+            items: [
+                Item("mark-rapid", .mark),
+                Item("mark-long", .mark),
+                Item("mark-carbs", .mark),
+                Item("mark-note", .mark),
             ]),
         Section(
             id: "pump-chart",
             items: [
-                Item("chart-insulin", .graph, pump: true), Item("chart-floor", .graph, pump: true),
-                Item("chart-bands", .graph, pump: true), Item("chart-pump-marks", .graph, pump: true),
-                Item("chart-parts", .graph, pump: true),
+                Item("chart-insulin", .graph, pump: true),
+                Item("chart-floor", .graph, pump: true),
+                Item("chart-bands", .graph, pump: true),
+            ]),
+        Section(
+            id: "states",
+            items: [
+                Item("status-stopped", .status, pump: true),
+                Item("status-paused", .status, pump: true),
+                Item("status-holding", .status, pump: true),
+                Item("status-limited", .status, pump: true),
+                Item("status-manual", .status, pump: true),
+                Item("status-less", .status, pump: true),
+                Item("status-more", .status, pump: true),
+                Item("status-sleep", .status, pump: true),
+                Item("metric-bolus", .metric, pump: true),
+                Item("metric-extended", .metric, pump: true),
+            ]),
+        Section(
+            id: "pump-marks",
+            items: [
+                Item("mark-unconfirmed", .mark, pump: true),
+                Item("mark-meal-usual", .mark, pump: true),
+                Item("alarm-stopped", .alarm, pump: true),
+                Item("alarm-signal", .alarm, pump: true),
+                Item("alarm-automation", .alarm, pump: true),
+            ]),
+        Section(
+            id: "left",
+            items: [
+                Item("left-sensor", .left),
+                Item("left-set", .left, pump: true),
+                Item("left-reservoir", .left, pump: true),
+                Item("left-battery", .left, pump: true),
             ]),
     ]
 
     /// Every item, in order.
     public static var items: [Item] { sections.flatMap(\.items) }
 
-    /// The sections a person sees: the pump's only with a pump.
+    /// The sections a build shows: the pump's only where it offers the pump.
     public static func sections(pump: Bool) -> [Section] {
         sections.compactMap { s in
             let items = s.items.filter { pump || !$0.pump }
@@ -98,18 +166,21 @@ public enum Guide {
     public static let slotGap: CGFloat = 9
     public static let laurelRoom: CGFloat = 30
     public static let graphSize = CGSize(width: 328, height: 132)
+    public static let symbolSide: CGFloat = 40
+    /// A mark's half-size, an alarm's icon and a time left's height in a symbol, points.
+    private static let markR: CGFloat = 8, alarmSide: CGFloat = 18, leftH: CGFloat = 14
 
     /// `n` slots side by side: 64 pt each, 9 pt apart (the renderer's slot and gap at `slotsHeight`).
     public static func slotsWidth(_ n: Int) -> CGFloat { slotWidth * CGFloat(n) + slotGap * CGFloat(max(n - 1, 0)) }
 
-    /// A picture's size in points (surfaces.json `guide`): the value, the slots (as wide as its slots, a laurel's room
-    /// around a ring that wears one), the chart.
+    /// A picture's size in points (surfaces.json `guide`): the value, the slots (as wide as its slots), the chart; a symbol
+    /// is a square.
     public static func size(_ item: Item) -> CGSize {
         switch item.part {
         case .value: valueSize
-        case .slots:
-            CGSize(width: slotsWidth(item.slots) + (item.id == "rewards" ? laurelRoom : 0), height: slotsHeight)
-        default: graphSize
+        case .slots: CGSize(width: slotsWidth(item.slots), height: slotsHeight)
+        case .graph: graphSize
+        default: CGSize(width: symbolSide, height: symbolSide)
         }
     }
 
@@ -126,7 +197,6 @@ public enum Guide {
         _ item: Item, config: GraphConfig, unit: GlucoseUnit, dark: Bool, surface: CardSurface, scale: CGFloat = 2,
         words: CardWords = .current
     ) -> CGImage? {
-        let (data, st) = prepared(item, config: config, unit: unit, words: words)
         let pal = GraphPalette.of(dark: dark)
         let size = size(item)
         let pw = max(1, Int(size.width * scale)), ph = max(1, Int(size.height * scale))
@@ -140,19 +210,102 @@ public enum Guide {
         ctx.scaleBy(x: scale, y: -scale)
         ctx.setFillColor(pal.bg)
         ctx.fill(CGRect(origin: .zero, size: size))
-        GlucoseCard.draw(
-            ctx, size: size, readings: data.readings, marks: data.marks, now: data.now, st, pal, surface: surface,
-            part: item.part, metricsOf: data.metrics, alerts: data.alerts)
+        draw(ctx, item, size, config: config, unit: unit, words: words, pal, surface: surface)
         return ctx.makeImage()
     }
 
-    /// What `item` lays out (tests): the elements of its picture.
-    static func layout(_ item: Item, config: GraphConfig = GraphConfig(), ctx: CGContext) -> CardLayout {
-        let (data, st) = prepared(item, config: config, unit: .mgdl, words: .en)
+    /// `item`'s example on `ctx`, `size` big: the card's layout, nil for a symbol the renderer draws without a card.
+    @discardableResult
+    private static func draw(
+        _ ctx: CGContext, _ item: Item, _ size: CGSize, config: GraphConfig, unit: GlucoseUnit, words: CardWords,
+        _ pal: GraphPalette, surface: CardSurface
+    ) -> CardLayout? {
+        guard let part = item.part.card else {
+            symbol(ctx, item, size, words: words, pal)
+            return nil
+        }
+        let (data, st) = prepared(item, config: config, unit: unit, words: words)
+        // a metric is the card's own slot, all of it in the symbol's square
+        let slot = CGSize(width: slotWidth + (item.id == "metric-rewards" ? laurelRoom : 0), height: slotsHeight)
+        let box = item.part.symbol ? slot : size
+        let k = item.part.symbol ? size.width / slot.width : 1
+        ctx.saveGState()
+        defer { ctx.restoreGState() }
+        ctx.translateBy(x: 0, y: (size.height - box.height * k) / 2)
+        ctx.scaleBy(x: k, y: k)
         return GlucoseCard.draw(
-            ctx, size: size(item), readings: data.readings, marks: data.marks, now: data.now, st,
-            GraphPalette.of(dark: false), surface: .guide, part: item.part, metricsOf: data.metrics,
-            alerts: data.alerts)
+            ctx, size: box, readings: data.readings, marks: data.marks, now: data.now, st, pal, surface: surface,
+            part: part, metricsOf: data.metrics, alerts: data.alerts)
+    }
+
+    /// A symbol drawn as its row in Settings › Pump draws it, or as the graph does: centred in `size`.
+    private static func symbol(
+        _ ctx: CGContext, _ item: Item, _ size: CGSize, words: CardWords, _ pal: GraphPalette
+    ) {
+        let box = CGRect(origin: .zero, size: size)
+        switch item.part {
+        case .status:
+            guard let kind = FloorKind(rawValue: item.key),
+                let tile = PumpPreview.tile(
+                    kind, shade: true, side: size.width, scale: 4, ground: pal.bg, dark: pal.dark)
+            else { return }
+            // an image stands on its head in the card's y-down context
+            ctx.saveGState()
+            ctx.translateBy(x: 0, y: size.height)
+            ctx.scaleBy(x: 1, y: -1)
+            ctx.draw(tile, in: box)
+            ctx.restoreGState()
+        case .mark:
+            TreatmentMarks.marker(
+                ctx, item.key, x: box.midX, y: box.midY, r: markR, color: TreatmentMarks.color(item.key, dark: pal.dark)
+            )
+        // an icon cuts what is under it: in a layer of its own
+        case .alarm:
+            guard let icon = AlarmIcon(rawValue: item.key) else { return }
+            ctx.beginTransparencyLayer(auxiliaryInfo: nil)
+            PumpMarks.draw(ctx, [(x: box.midX, icon: icon)], cy: box.midY, pal, d: alarmSide / PumpMarks.iconDp)
+            ctx.endTransparencyLayer()
+        default:
+            left(ctx, item.key, box, words: words, pal)
+        }
+    }
+
+    /// A time left as the card's bottom left writes it, the amount alone for the reservoir and the battery; smaller when
+    /// its words are longer than `box`.
+    private static func left(_ ctx: CGContext, _ key: String, _ box: CGRect, words: CardWords, _ pal: GraphPalette) {
+        func place(_ width: (CGFloat) -> CGFloat) -> (CGPoint, CGFloat) {
+            let h = min(leftH, leftH * box.width / width(leftH))
+            return (CGPoint(x: box.midX - width(h) / 2, y: box.midY - h / 2), h)
+        }
+        if key == "sensor" {
+            let sensor = SensorInfo(
+                start: TimeInterval(ago(2 * 86_400)), end: TimeInterval(now + 12 * 86_400 + 3600),
+                warmupEnd: TimeInterval(ago(2 * 86_400) + 3600))
+            let at = TimeInterval(now)
+            guard let look = SensorBadge.look(sensor, now: at, latest: at, words: words) else { return }
+            let (p, h) = place { SensorBadge.width(look, h: $0) }
+            SensorBadge.draw(ctx, x: p.x, y: p.y, h: h, look, pal)
+            return
+        }
+        let part: PumpCard.Part? =
+            switch key {
+            case "set": PumpCard.Part(kind: .site, look: .set, days: 5)
+            case "reservoir": PumpCard.Part(kind: .insulin, units: 112, leftS: 176_400)
+            case "battery": PumpCard.Part(kind: .battery, pct: 80, leftS: 345_600)
+            default: nil
+            }
+        guard let part,
+            let item = PumpBadges.items([part], words: words, reservoir: .units, battery: .units).first
+        else { return }
+        let (p, h) = place { PumpBadges.width(item, h: $0) }
+        PumpBadges.draw(ctx, item, x: p.x, y: p.y, h: h, pal, ground: PumpRgb(pal.bg))
+    }
+
+    /// What `item` lays out (tests): the elements of its picture; nil for a symbol without a card.
+    static func layout(_ item: Item, config: GraphConfig = GraphConfig(), ctx: CGContext) -> CardLayout? {
+        draw(
+            ctx, item, size(item), config: config, unit: .mgdl, words: .en, GraphPalette.of(dark: false),
+            surface: .guide)
     }
 
     /// The example's data and its style: the app panel's with the person's ranges, arrows, pump shape and unit.
@@ -234,6 +387,13 @@ public enum Guide {
             states: states, alarm: alarm, chart: chart, automation: .automatic, parts: parts)
     }
 
+    /// `pump`'s status without its active insulin: a symbol is one thing.
+    private static func alone(_ pump: PumpCard) -> PumpCard {
+        var p = pump
+        p.sendsIob = false
+        return p
+    }
+
     private static func state(
         _ kind: OverrideKind, since: Int64? = nil, end: Int64? = nil, name: String? = nil, target: Double? = nil
     ) -> PumpCard.State {
@@ -305,14 +465,26 @@ public enum Guide {
         case "no-readings": return Example(readings: readings(126, 0, ageS: 1800))
 
         // beside the value
-        case "tir":
+        case "metric-tir":
             return Example(
-                readings: readings(132, lo: 60, hi: 215), style: slotsOnly(Array(GraphConfig.defaultSlots.prefix(2))))
-        case "rewards":
+                readings: readings(132, lo: 60, hi: 215), style: slotsOnly([RingSpec(window: 86_400, marks: false)]))
+        case "metric-gmi":
+            return Example(
+                readings: readings(132, days: 15, lo: 80, hi: 215),
+                style: slotsOnly([RingSpec(window: 14 * 86_400, kind: .gmi)]))
+        case "metric-average":
+            return Example(
+                readings: readings(132, lo: 80, hi: 215), style: slotsOnly([RingSpec(window: 86_400, kind: .average)]))
+        case "metric-cv":
+            return Example(
+                readings: readings(132, lo: 80, hi: 215), style: slotsOnly([RingSpec(window: 86_400, kind: .cv)]))
+        case "metric-iob":
+            return Example(readings: readings(124), pump: pump(iob: 2.4, rate: 0.6), style: slotsOnly())
+        case "metric-rewards":
             return Example(
                 readings: readings(132, lo: 92, hi: 176, periodH: 5),
                 style: slotsOnly(Array(GraphConfig.defaultSlots.prefix(1))))
-        case "last":
+        case "metric-last":
             let rapid = mark("i", "rapid", 4.5, agoS: 2400), carbs = mark("c", "carbs", 45, agoS: 2400)
             var alerts = mutes([rapid, carbs])
             alerts.last = LastTreatment.Info(
@@ -325,16 +497,15 @@ public enum Guide {
                 })
 
         // the active-insulin shape
-        case "shape": return Example(readings: readings(124), pump: pump(iob: 2.4, rate: 0.6), style: slotsOnly())
         case "shape-rate": return Example(readings: readings(124), pump: pump(iob: 1.1, rate: 1.6), style: slotsOnly())
         case "shape-holding":
             return Example(
                 readings: readings(88, -0.6), pump: pump(iob: 0.7, rate: 0, flow: .holding), style: slotsOnly())
-        case "shape-bolus":
+        case "metric-bolus":
             return Example(
                 readings: readings(150),
-                pump: pump(
-                    iob: 2, rate: 0.6, states: [state(.bolus)], bolus: PumpCard.Bolus(delivered: 3, programmed: 6.5)),
+                pump: alone(
+                    pump(states: [state(.bolus)], bolus: PumpCard.Bolus(delivered: 3, programmed: 6.5))),
                 style: slotsOnly())
         case "shape-stopped":
             return Example(
@@ -344,35 +515,14 @@ public enum Guide {
                 style: slotsOnly())
         case "shape-old": return Example(readings: readings(124), pump: pump(ageS: 1320), style: slotsOnly())
 
-        // the pump's states beside the shape
-        case "state-less":
-            return Example(
-                readings: readings(124),
-                pump: pump(states: [state(.less, since: 1800, end: 3600, name: "Temp Target", target: 150)]),
-                style: slotsOnly())
-        case "state-more":
-            return Example(
-                readings: readings(196, 1.0),
-                pump: pump(rate: 1.4, states: [state(.more, since: 600, end: 6600, name: "Boost")]), style: slotsOnly())
-        case "state-sleep":
-            return Example(
-                readings: readings(112),
-                pump: pump(iob: 0.8, rate: 0.5, states: [state(.sleep, since: 7200, end: 14400, name: "Sleep")]),
-                style: slotsOnly())
-        case "state-limited":
-            return Example(
-                readings: readings(124), pump: pump(rate: 0.6, states: [state(.limited, since: 2100)]),
-                style: slotsOnly())
-        case "state-manual":
-            return Example(
-                readings: readings(124), pump: pump(rate: 0.6, states: [state(.manual, since: 5400)]),
-                style: slotsOnly())
-        case "state-extended":
+        // what the pump is giving, alone beside the glucose
+        case "metric-extended":
             return Example(
                 readings: readings(150),
-                pump: pump(
-                    states: [state(.extended, end: 3720)],
-                    extended: PumpCard.Extended(end: now + 3720, length: 7200, units: 1.6)),
+                pump: alone(
+                    pump(
+                        states: [state(.extended, end: 3720)],
+                        extended: PumpCard.Extended(end: now + 3720, length: 7200, units: 1.6))),
                 style: slotsOnly())
 
         // the chart
@@ -387,14 +537,6 @@ public enum Guide {
             return Example(
                 readings: readings(176, 0.4, lo: 95, hi: 190, periodH: 4), marks: marks, alerts: mutes(marks),
                 style: chart(3))
-        case "chart-sensor":
-            return Example(
-                readings: readings(128, lo: 90, hi: 160),
-                sensor: SensorInfo(
-                    start: TimeInterval(ago(2 * 86_400)), end: TimeInterval(now + 12 * 86_400 + 3600),
-                    warmupEnd: TimeInterval(ago(2 * 86_400) + 3600)),
-                style: chart(3))
-
         // the pump on the chart
         case "chart-insulin":
             let marks = [mark("i", "rapid", 5, agoS: 9000)]
@@ -428,33 +570,6 @@ public enum Guide {
                             StateSpan(kind: .paused, start: ago(12_600), end: ago(10_200)),
                             StateSpan(kind: .less, start: ago(6_000), end: ago(2_400)),
                         ])),
-                style: chart(4, pump: true))
-        case "chart-pump-marks":
-            return Example(
-                readings: readings(138, 0.3, lo: 90, hi: 180, periodH: 4),
-                pump: pump(
-                    chart: PumpChart(
-                        iob: iob(4),
-                        entries: [
-                            PumpEntry(id: "u", t: ago(10_800), look: .unconfirmed, units: 1.5),
-                            PumpEntry(id: "m1", t: ago(6_600), look: .mealLess),
-                            PumpEntry(id: "m2", t: ago(3_600), look: .mealMore),
-                        ],
-                        alarms: [ChartAlarm(t: ago(1_200), icon: .signal)])),
-                style: chart(4, pump: true))
-        case "chart-parts":
-            return Example(
-                readings: readings(128, lo: 90, hi: 160),
-                sensor: SensorInfo(
-                    start: TimeInterval(ago(5 * 86_400)), end: TimeInterval(now + 9 * 86_400 + 3600),
-                    warmupEnd: TimeInterval(ago(5 * 86_400) + 3600)),
-                pump: pump(
-                    chart: PumpChart(iob: iob(4)),
-                    parts: [
-                        PumpCard.Part(kind: .site, look: .set, days: 1),
-                        PumpCard.Part(kind: .insulin, units: 112, leftS: 172_800),
-                        PumpCard.Part(kind: .battery, pct: 80, leftS: 19 * 86_400),
-                    ]),
                 style: chart(4, pump: true))
         default:
             preconditionFailure("no guide example \(id)")

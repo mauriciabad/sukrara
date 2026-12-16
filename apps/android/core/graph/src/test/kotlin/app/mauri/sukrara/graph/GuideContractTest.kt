@@ -13,12 +13,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.GraphicsMode
 
 /**
  * The card guide's sections and items are THE guide's (contracts/guide/guide.json): the same ids in the same order,
- * each with its part, width and pump flag, and an example the renderer draws (the Mac's GuideContractTests the same).
+ * each with its part, width and pump flag, a symbol with a name, and an example the renderer draws (the Mac's GuideContractTests the same).
  */
 @RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class GuideContractTest {
     private val sections by lazy { Fixtures.read("../guide/guide.json")["sections"]!!.jsonArray.map { it.jsonObject } }
 
@@ -32,6 +34,7 @@ class GuideContractTest {
                 assertEquals("${item.id} part", o["part"].str(), item.part.name.lowercase())
                 assertEquals("${item.id} slots", o["slots"].long()!!.toInt(), item.slots)
                 assertEquals("${item.id} pump", o["pump"].bool(), item.pump)
+                assertEquals("${item.id} has a name", "name" in o, item.part.symbol)
             }
         }
     }
@@ -53,7 +56,9 @@ class GuideContractTest {
             val (w, h) = Guide.size(item)
             val bmp = android.graphics.Bitmap.createBitmap((w * 2).toInt(), (h * 2).toInt(), android.graphics.Bitmap.Config.ARGB_8888)
             val layout = Guide.draw(android.graphics.Canvas(bmp), item, w * 2, h * 2, 2f, GraphConfig(), words, false, CardSurface.GUIDE)
-            assertTrue("${item.id} draws nothing", layout.elements.isNotEmpty())
+            // a symbol without a card: something stands on the empty picture
+            val empty = android.graphics.Bitmap.createBitmap(bmp.width, bmp.height, android.graphics.Bitmap.Config.ARGB_8888)
+            assertTrue("${item.id} draws nothing", layout?.elements?.isNotEmpty() ?: !bmp.sameAs(empty))
         }
     }
 }

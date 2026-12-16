@@ -10,7 +10,7 @@ import Testing
 @testable import SukraraGraph
 
 /// The *What the Symbols Mean* window says THE guide's words (contracts/guide/guide.json, Android's GuideStringsTest the same): every
-/// section's heading and item's sentence in English in the code, in Spanish in the String Catalog, the title's Spanish
+/// section's heading, symbol's name and item's sentence in English in the code, in Spanish in the String Catalog, the title's Spanish
 /// too; and the panel's guide tip follows its rule (`GuideTip`, Android's `BannerKind.LearnTheCard`).
 struct GuideTextTests {
     static var guide: [String: Any] {
@@ -30,17 +30,24 @@ struct GuideTextTests {
             #expect(catalog[GuideText.sectionEnglish(id)]?["es"] == s["es"] as? String, "section \(id) es")
             for o in s["items"] as? [[String: Any]] ?? [] {
                 let item = try #require(o["id"] as? String)
+                let name = o["name"] as? [String: String]
                 #expect(GuideText.english(item) == o["en"] as? String, "\(item)")
-                #expect(catalog[GuideText.english(item)]?["es"] == o["es"] as? String, "\(item) es")
+                #expect(GuideText.nameEnglish(item) == name?["en"], "\(item)'s name")
+                for (text, es) in [(GuideText.english(item), o["es"] as? String), (name?["en"], name?["es"])] {
+                    if let text { #expect(catalog[text]?["es"] == es, "\(text) es") }
+                }
             }
         }
     }
 
-    /// Every item the window shows has its own sentence (never its id), read as it is ("90 %" stays).
-    @Test func everyItemHasASentence() {
+    /// Every symbol the window shows has its name and every other item its sentence, read as it is ("90%" stays).
+    @Test func everyItemHasItsWords() {
         for item in Guide.items {
-            #expect(GuideText.english(item.id) != item.id, "\(item.id)")
-            #expect(L10n.raw(GuideText.english(item.id)) == GuideText.english(item.id), "\(item.id)")
+            #expect(
+                (item.part.symbol ? GuideText.nameEnglish(item.id) : GuideText.english(item.id)) != nil, "\(item.id)")
+            for text in [GuideText.nameEnglish(item.id), GuideText.english(item.id)].compactMap(\.self) {
+                #expect(L10n.raw(text) == text, "\(item.id)")
+            }
         }
     }
 

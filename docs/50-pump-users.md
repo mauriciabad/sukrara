@@ -1245,7 +1245,8 @@ the reader's rule and cases are [contracts/sources/omnipod5](../contracts/source
   reader.json. A debug build's `OMNIPOD` command posts stand-in notifications with its own words under Omnipod 5's
   resource names (docs/DEVELOPMENT.md).
 
-**H1, the card guide (landed, for everyone; the pump's items for pump users):** [`contracts/guide/guide.json`](../contracts/guide/guide.json)
+**H1, the card guide (landed, for everyone; since #315 each symbol in a row of its own with its settings row's
+picture and words):** [`contracts/guide/guide.json`](../contracts/guide/guide.json)
 is THE guide: its sections, items (the card part each picture draws, its width, *pump*) and their sentences in English
 and Spanish. Android (Settings › *What the symbols mean*, `:core:graph` `Guide`, `:feature:settings` `guide/GuidePage.kt`), the
 Mac (*What the Symbols Mean* window, `SukraraGraph` `Guide`) and the website (`/guide/`, `website/src/components/CardGuide.astro`,

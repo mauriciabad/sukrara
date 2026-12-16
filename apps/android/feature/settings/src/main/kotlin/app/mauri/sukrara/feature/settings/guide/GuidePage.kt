@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.feature.settings.guide
 
+import android.content.res.Resources
 import androidx.annotation.StringRes
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Canvas
@@ -28,7 +29,9 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -36,10 +39,11 @@ import androidx.compose.ui.unit.dp
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.motion.Motion
 import app.mauri.sukrara.designsystem.rows.FooterText
+import app.mauri.sukrara.designsystem.rows.InfoRow
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import app.mauri.sukrara.feature.settings.R
 import app.mauri.sukrara.feature.settings.SettingsPage
-import app.mauri.sukrara.graph.CardPart
+import app.mauri.sukrara.feature.settings.highContrast
 import app.mauri.sukrara.graph.CardSurface
 import app.mauri.sukrara.graph.CardWords
 import app.mauri.sukrara.graph.GraphConfig
@@ -49,9 +53,10 @@ import app.mauri.sukrara.graph.Guide
 /**
  * Settings › What the symbols mean (#303, contracts/guide/guide.json): what every mark on the card and the graph means, the rules
  * first. Each item is a made-up example drawn by the renderer itself (surface `guide`: [Guide]) in the person's unit,
- * ranges, arrow style and pump shape, on the card's own ground in the theme's light or dark, with its one sentence;
- * TalkBack reads the item as that sentence. The pump's items show only to a pump user ([pump]). Reached from the
- * settings overview, its search and home's *What the symbols mean* tip; Back leaves.
+ * ranges, arrow style and pump shape: a part of the card on the card's own ground with its one sentence, which TalkBack
+ * reads, or a symbol in a row of its own, with the picture, the name and the words of its row in Graph and Metrics
+ * settings. The pump's show only to a pump user ([pump]). Reached from Settings › Help and feedback, the search and home's
+ * *What the symbols mean* tip; Back leaves.
  */
 @Composable
 fun GuideContent(
@@ -65,27 +70,67 @@ fun GuideContent(
         FooterText(stringResource(R.string.st_guide_intro))
         for (section in Guide.sections(pump)) {
             SettingsGroup(title = stringResource(sectionTitle(section.id))) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    for (item in section.items) GuideItem(item, config, words)
+                if (section.items.all { it.part.symbol }) {
+                    for (item in section.items) SymbolRow(item, config, words)
+                } else {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        for (item in section.items) GuideItem(item, config, words)
+                    }
                 }
             }
         }
     }
 }
 
-/** One mark: its picture beside its sentence (under it when the picture is the graph), read as the sentence. */
+/** One symbol, as its row in settings shows it: its picture on the row, its name and what it means. */
+@Composable
+private fun SymbolRow(
+    item: Guide.Item,
+    config: GraphConfig,
+    words: CardWords,
+) {
+    val resources = LocalResources.current
+    InfoRow(
+        itemName(resources, item.id),
+        summary = itemText(resources, item.id),
+        leading = {
+            val ground = MaterialTheme.colorScheme.surfaceBright
+            val contrast = highContrast()
+            Canvas(Modifier.size(Guide.size(item).first.dp)) {
+                drawIntoCanvas {
+                    val dark = ground.luminance() < 0.5f
+                    Guide.draw(
+                        it.nativeCanvas,
+                        item,
+                        size.width,
+                        size.height,
+                        density,
+                        config,
+                        words,
+                        dark,
+                        CardSurface.GUIDE,
+                        ground.toArgb(),
+                        contrast,
+                    )
+                }
+            }
+        },
+    )
+}
+
+/** One part of the card: its picture beside its sentence (under it when the picture is the graph), read as the sentence. */
 @Composable
 private fun GuideItem(
     item: Guide.Item,
     config: GraphConfig,
     words: CardWords,
 ) {
-    val sentence = stringResource(itemText(item.id))
+    val sentence = itemText(LocalResources.current, item.id).orEmpty()
     val text: @Composable (Modifier) -> Unit = { m ->
         Text(sentence, m, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
     }
     val semantics = Modifier.clearAndSetSemantics { contentDescription = sentence }
-    if (item.part == CardPart.GRAPH) {
+    if (item.part.wide) {
         Column(semantics.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             GuidePicture(item, config, words, Modifier.fillMaxWidth())
             text(Modifier)
@@ -150,48 +195,109 @@ internal fun sectionTitle(id: String): Int =
         "value" -> R.string.st_guide_value_title
         "slots" -> R.string.st_guide_slots
         "shape" -> R.string.st_guide_shape_title
-        "states" -> R.string.st_guide_states
         "chart" -> R.string.st_guide_chart
-        else -> R.string.st_guide_pump_chart
+        "marks" -> R.string.st_marks_title
+        "pump-chart" -> R.string.st_guide_pump_chart
+        "states" -> R.string.st_pstatus
+        "pump-marks" -> R.string.st_guide_pump_marks
+        "left" -> R.string.st_graph_left
+        else -> error("no title for guide section $id")
     }
 
-/** An item's sentence: `st_guide_<id>` (dashes as underscores; guide.json's `en` / `es`, GuideStringsTest). */
-@StringRes
-internal fun itemText(id: String): Int =
-    when (id) {
-        "rule-pill" -> R.string.st_guide_rule_pill
-        "rule-colour" -> R.string.st_guide_rule_colour
-        "rule-ring" -> R.string.st_guide_rule_ring
-        "rule-fill" -> R.string.st_guide_rule_fill
-        "rule-octagon" -> R.string.st_guide_rule_octagon
-        "value" -> R.string.st_guide_value
-        "arrow" -> R.string.st_guide_arrow
-        "late" -> R.string.st_guide_late
-        "old" -> R.string.st_guide_old
-        "no-readings" -> R.string.st_guide_no_readings
-        "tir" -> R.string.st_guide_tir
-        "rewards" -> R.string.st_guide_rewards
-        "last" -> R.string.st_guide_last
-        "shape" -> R.string.st_guide_shape
-        "shape-rate" -> R.string.st_guide_shape_rate
-        "shape-holding" -> R.string.st_guide_shape_holding
-        "shape-bolus" -> R.string.st_guide_shape_bolus
-        "shape-stopped" -> R.string.st_guide_shape_stopped
-        "shape-old" -> R.string.st_guide_shape_old
-        "state-less" -> R.string.st_guide_state_less
-        "state-more" -> R.string.st_guide_state_more
-        "state-sleep" -> R.string.st_guide_state_sleep
-        "state-limited" -> R.string.st_guide_state_limited
-        "state-manual" -> R.string.st_guide_state_manual
-        "state-extended" -> R.string.st_guide_state_extended
-        "chart-readings" -> R.string.st_guide_chart_readings
-        "chart-column" -> R.string.st_guide_chart_column
-        "chart-treatments" -> R.string.st_guide_chart_treatments
-        "chart-sensor" -> R.string.st_guide_chart_sensor
-        "chart-insulin" -> R.string.st_guide_chart_insulin
-        "chart-floor" -> R.string.st_guide_chart_floor
-        "chart-bands" -> R.string.st_guide_chart_bands
-        "chart-pump-marks" -> R.string.st_guide_chart_pump_marks
-        "chart-parts" -> R.string.st_guide_chart_parts
-        else -> error("no sentence for guide item $id")
-    }
+/** A symbol's name, its row's in Graph and Metrics settings where it has one (guide.json's `name`, GuideStringsTest). */
+internal fun itemName(
+    res: Resources,
+    id: String,
+): String =
+    res.getString(
+        when (id) {
+            "metric-tir" -> R.string.st_metric_kind_tir
+            "metric-rewards" -> R.string.st_tir_rewards
+            "metric-gmi" -> R.string.st_metric_kind_gmi
+            "metric-average" -> R.string.st_metric_kind_average
+            "metric-cv" -> R.string.st_metric_kind_cv
+            "metric-iob" -> R.string.st_metric_kind_iob
+            "metric-last" -> R.string.st_last
+            "metric-bolus" -> R.string.st_pstatus_bolus
+            "metric-extended" -> R.string.st_pstatus_extended
+            "status-stopped" -> R.string.st_pstatus_stopped
+            "status-paused" -> R.string.st_pstatus_paused
+            "status-holding" -> R.string.st_line_zero
+            "status-limited" -> R.string.st_pstatus_limited
+            "status-manual" -> R.string.st_pstatus_manual
+            "status-less" -> R.string.st_pump_mode_less
+            "status-more" -> R.string.st_pump_mode_more
+            "status-sleep" -> R.string.st_pstatus_sleep
+            "mark-rapid" -> R.string.st_marks_rapid
+            "mark-long" -> R.string.st_marks_long
+            "mark-carbs" -> R.string.st_marks_carbs
+            "mark-note" -> R.string.st_marks_note
+            "mark-unconfirmed" -> R.string.st_guide_unconfirmed
+            "mark-meal-usual" -> R.string.st_guide_meal
+            "alarm-stopped" -> R.string.st_guide_alarm_stopped
+            "alarm-signal" -> R.string.st_guide_alarm_signal
+            "alarm-automation" -> R.string.st_guide_alarm_automation
+            "left-sensor" -> R.string.st_left_sensor
+            "left-set" -> R.string.st_set_title
+            "left-reservoir" -> R.string.st_left_reservoir
+            "left-battery" -> R.string.st_left_battery
+            else -> error("no name for guide symbol $id")
+        },
+    )
+
+/** An item's sentence, or what a symbol means (guide.json's `en` / `es`); null = its name says it all. */
+internal fun itemText(
+    res: Resources,
+    id: String,
+): String? {
+    // no pump's own name here: the guide is the same for everyone
+    val auto = res.getString(R.string.st_auto_mode)
+    val text =
+        when (id) {
+            "rule-pill" -> R.string.st_guide_rule_pill
+            "rule-colour" -> R.string.st_guide_rule_colour
+            "rule-ring" -> R.string.st_guide_rule_ring
+            "rule-fill" -> R.string.st_guide_rule_fill
+            "rule-octagon" -> R.string.st_guide_rule_octagon
+            "value" -> R.string.st_guide_value
+            "arrow" -> R.string.st_guide_arrow
+            "late" -> R.string.st_guide_late
+            "old" -> R.string.st_guide_old
+            "no-readings" -> R.string.st_guide_no_readings
+            "metric-tir" -> R.string.st_metric_kind_tir_summary
+            "metric-rewards" -> R.string.st_tir_rewards_summary
+            "metric-gmi" -> R.string.st_metric_kind_gmi_summary
+            "metric-average" -> R.string.st_guide_average
+            "metric-cv" -> R.string.st_metric_kind_cv_summary
+            "metric-iob" -> R.string.st_metric_kind_iob_summary
+            "metric-last" -> R.string.st_last_note
+            "metric-bolus" -> R.string.st_pstatus_bolus_sub
+            "metric-extended" -> R.string.st_pstatus_extended_sub
+            "shape-rate" -> R.string.st_guide_shape_rate
+            "shape-holding" -> R.string.st_guide_shape_holding
+            "shape-stopped" -> R.string.st_guide_shape_stopped
+            "shape-old" -> R.string.st_guide_shape_old
+            "chart-readings" -> R.string.st_guide_chart_readings
+            "chart-column" -> R.string.st_guide_chart_column
+            "chart-treatments" -> R.string.st_guide_chart_treatments
+            "chart-insulin" -> R.string.st_guide_chart_insulin
+            "chart-floor" -> R.string.st_guide_chart_floor
+            "chart-bands" -> R.string.st_guide_chart_bands
+            "status-stopped" -> R.string.st_pstatus_stopped_sub
+            "status-paused" -> R.string.st_pstatus_paused_sub
+            "status-holding" -> return res.getString(R.string.st_line_zero_sub, auto)
+            "status-limited" -> return res.getString(R.string.st_pstatus_limited_sub, auto)
+            "status-manual" -> return res.getString(R.string.st_pstatus_manual_sub, auto)
+            "status-less" -> R.string.st_pstatus_less_sub
+            "status-more" -> R.string.st_pstatus_more_sub
+            "status-sleep" -> R.string.st_pstatus_sleep_sub
+            "mark-unconfirmed" -> R.string.st_guide_unconfirmed_sub
+            "mark-meal-usual" -> R.string.st_guide_meal_sub
+            "left-sensor" -> R.string.st_left_sensor_row
+            "left-set" -> R.string.st_left_set_row
+            "left-reservoir" -> R.string.st_left_reservoir_row
+            "left-battery" -> R.string.st_left_battery_row
+            else -> return null
+        }
+    return res.getString(text)
+}

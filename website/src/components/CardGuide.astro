@@ -3,8 +3,8 @@
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
- * The card guide (#303): every mark of the card and the graph, one picture and one sentence each, in the page's
- * language and the viewer's theme. THE guide is contracts/guide/guide.json (read through `@repo`, never copied): the
+ * The card guide (#303): every mark of the card and the graph, one picture and one sentence each (a symbol: its name
+ * and what it means), in the page's language and the viewer's theme. THE guide is contracts/guide/guide.json (read through `@repo`, never copied): the
  * apps show the same sections and sentences (Android Settings › What the symbols mean, the Mac's What the Symbols Mean window). The pictures
  * are copies of the Android app's GuideShotsTest goldens (src/assets/android/guide-<item>-<theme>[-es].webp), drawn by
  * the app's renderer from made-up examples; recording the goldens refreshes them.
@@ -14,7 +14,8 @@ import { Picture } from 'astro:assets';
 import type { ImageMetadata } from 'astro';
 import guide from '@repo/contracts/guide/guide.json';
 
-type Item = { id: string; part: string; slots: number; pump: boolean; en: string; es: string };
+type Words = { en: string; es: string };
+type Item = { id: string; part: string; slots: number; pump: boolean; name?: Words } & Partial<Words>;
 type Section = { id: string; en: string; es: string; items: Item[] };
 
 
@@ -54,7 +55,7 @@ const cssWidth = (src: ImageMetadata) => Math.round(src.width / 3);
 						fallbackFormat: 'png' as const,
 					};
 					return (
-						<li class:list={['sk-guide__item', { 'is-wide': i.part === 'graph' }]}>
+						<li class:list={['sk-guide__item', { 'is-wide': i.part === 'graph', 'is-symbol': i.name }]}>
 							<span class="sk-guide__pic sk-guide__pic--light" aria-hidden="true">
 								<Picture src={light} {...common} />
 							</span>
@@ -63,6 +64,7 @@ const cssWidth = (src: ImageMetadata) => Math.round(src.width / 3);
 							</span>
 							<p>
 								{i.pump && !s.pump && <span class="sk-guide__tag">{t('site.guide.pumpTag')}</span>}
+								{i.name && <strong>{i.name[lang]}</strong>}
 								{i[lang]}
 							</p>
 						</li>
@@ -114,11 +116,30 @@ const cssWidth = (src: ImageMetadata) => Math.round(src.width / 3);
 		flex: 0 0 auto;
 		max-width: 55%;
 	}
+	/* a symbol is drawn to its edges: on the card's ground, as the other pictures have theirs */
+	.is-symbol .sk-guide__pic {
+		padding: 0.5rem;
+		border-radius: 0.75rem;
+		box-shadow: 0 0 0 1px var(--sl-color-hairline);
+		background: #fff;
+	}
+	.is-symbol .sk-guide__pic--dark {
+		background: #1c1c1e;
+	}
+	.is-symbol .sk-guide__pic :global(img) {
+		border-radius: 0;
+		box-shadow: none;
+	}
+	.is-symbol strong {
+		display: block;
+	}
 	.is-wide .sk-guide__pic {
 		max-width: 100%;
 	}
 	.sk-guide__pic :global(img) {
 		display: block;
+		/* Starlight spaces the img from the <source>s before it: the picture would sit low in its box */
+		margin: 0;
 		height: auto;
 		max-width: 100%;
 		border-radius: 0.75rem;

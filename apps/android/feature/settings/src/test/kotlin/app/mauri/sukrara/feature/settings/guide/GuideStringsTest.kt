@@ -15,13 +15,14 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.util.Locale
 
-/** Settings › What the symbols mean says THE guide's words (contracts/guide/guide.json `en` / `es`): its title and every sentence. */
+/** Settings › What the symbols mean says THE guide's words (contracts/guide/guide.json `en` / `es`): its title, every sentence and name. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class GuideStringsTest {
@@ -41,15 +42,19 @@ class GuideStringsTest {
                 assertEquals("section $id $lang", s[lang]!!.jsonPrimitive.content, res.getString(sectionTitle(id)))
                 for (o in s["items"]!!.jsonArray.map { it.jsonObject }) {
                     val item = o["id"]!!.jsonPrimitive.content
-                    assertEquals("$item $lang", o[lang]!!.jsonPrimitive.content, res.getString(itemText(item)))
+                    assertEquals("$item $lang", o[lang]?.jsonPrimitive?.content, itemText(res, item))
+                    val name = o["name"]?.jsonObject ?: continue
+                    assertEquals("$item's name $lang", name[lang]!!.jsonPrimitive.content, itemName(res, item))
                 }
             }
         }
     }
 
-    /** Every item the screen can show has its sentence (the renderer's list is guide.json's: GuideContractTest). */
+    /** Every symbol has its name and every other item its sentence (the renderer's list is guide.json's: GuideContractTest). */
     @Test
-    fun everyItemHasASentence() {
-        Guide.ITEMS.forEach { itemText(it.id) }
+    fun everyItemHasItsWords() {
+        for (item in Guide.ITEMS) {
+            if (item.part.symbol) itemName(app.resources, item.id) else assertNotNull(item.id, itemText(app.resources, item.id))
+        }
     }
 }

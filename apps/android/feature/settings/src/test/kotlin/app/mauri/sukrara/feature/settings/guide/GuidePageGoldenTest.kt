@@ -83,8 +83,8 @@ class GuidePageGoldenTest {
     fun pumpDark() = shot("guide-page-pump-dark", dark = true, heightDp = TALL) { GuideContent(true, GraphConfig(), {}) }
 
     private companion object {
-        const val SHORT = 2300
-        const val TALL = 5200
+        const val SHORT = 2900
+        const val TALL = 5900
     }
 }
 

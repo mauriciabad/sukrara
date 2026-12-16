@@ -24,24 +24,57 @@ import kotlin.math.sin
 /**
  * The card guide (#303, contracts/guide/guide.json): every mark of the card and chart, each drawn by the renderer
  * itself (surface `guide`) from a made-up example, in the person's unit, ranges, arrow style and pump shape, so the
- * picture is exactly what their card draws. The sections and items are guide.json's (GuideContractTest); the words are
+ * picture is exactly what their card draws: a part of the card, or one symbol alone ([Part.symbol]), as its row in
+ * Graph and Metrics settings shows it. The sections and items are guide.json's (GuideContractTest); the words are
  * the screen's. The Mac's `Guide` the same.
  */
 object Guide {
-    /** One picture and its sentence: [id] is guide.json's, [part] the card part it draws, [pump] = only for pump users. */
+    /** What a picture draws: a [card] part, or one [symbol] alone, which has a name and a row of its own. */
+    enum class Part(
+        internal val card: CardPart?,
+        val symbol: Boolean = false,
+    ) {
+        VALUE(CardPart.VALUE),
+        SLOTS(CardPart.SLOTS),
+        GRAPH(CardPart.GRAPH),
+
+        /** One metric beside the glucose. */
+        METRIC(CardPart.SLOTS, symbol = true),
+
+        /** A pump status's tile: its icon, its shading and its line. */
+        STATUS(null, symbol = true),
+
+        /** A treatment's mark on the graph. */
+        MARK(null, symbol = true),
+
+        /** A pump alarm's icon on the graph. */
+        ALARM(null, symbol = true),
+
+        /** A time left beside the graph. */
+        LEFT(null, symbol = true),
+        ;
+
+        /** As wide as the page: its words go under it. */
+        val wide: Boolean get() = this == GRAPH
+    }
+
+    /** One picture and its words: [id] is guide.json's, [part] what it draws, [pump] = about a pump. */
     data class Item(
         val id: String,
-        val part: CardPart,
+        val part: Part,
         /** How many slots the picture holds (its width); 0 = the part's own width. */
         val slots: Int = 0,
         val pump: Boolean = false,
-    )
+    ) {
+        /** Which symbol: what its id says after its part ("status-paused": *paused*). */
+        internal val key: String get() = id.substringAfter('-')
+    }
 
     data class Section(
         val id: String,
         val items: List<Item>,
     ) {
-        /** Every item is for pump users: the section shows only to them. */
+        /** Every item is about a pump. */
         val pump: Boolean get() = items.all { it.pump }
     }
 
@@ -51,70 +84,101 @@ object Guide {
             Section(
                 "rules",
                 listOf(
-                    Item("rule-pill", CardPart.VALUE),
-                    Item("rule-colour", CardPart.VALUE),
-                    Item("rule-ring", CardPart.SLOTS, slots = 3, pump = true),
-                    Item("rule-fill", CardPart.SLOTS, slots = 1, pump = true),
-                    Item("rule-octagon", CardPart.SLOTS, slots = 2, pump = true),
+                    Item("rule-pill", Part.VALUE),
+                    Item("rule-colour", Part.VALUE),
+                    Item("rule-ring", Part.SLOTS, slots = 3, pump = true),
+                    Item("rule-fill", Part.SLOTS, slots = 1, pump = true),
+                    Item("rule-octagon", Part.SLOTS, slots = 2, pump = true),
                 ),
             ),
             Section(
                 "value",
                 listOf(
-                    Item("value", CardPart.VALUE),
-                    Item("arrow", CardPart.VALUE),
-                    Item("late", CardPart.VALUE),
-                    Item("old", CardPart.VALUE),
-                    Item("no-readings", CardPart.VALUE),
+                    Item("value", Part.VALUE),
+                    Item("arrow", Part.VALUE),
+                    Item("late", Part.VALUE),
+                    Item("old", Part.VALUE),
+                    Item("no-readings", Part.VALUE),
                 ),
             ),
             Section(
                 "slots",
                 listOf(
-                    Item("tir", CardPart.SLOTS, slots = 2),
-                    Item("rewards", CardPart.SLOTS, slots = 1),
-                    Item("last", CardPart.SLOTS, slots = 1),
+                    Item("metric-tir", Part.METRIC),
+                    Item("metric-rewards", Part.METRIC),
+                    Item("metric-gmi", Part.METRIC),
+                    Item("metric-average", Part.METRIC),
+                    Item("metric-cv", Part.METRIC),
+                    Item("metric-iob", Part.METRIC, pump = true),
+                    Item("metric-last", Part.METRIC),
                 ),
             ),
             Section(
                 "shape",
                 listOf(
-                    Item("shape", CardPart.SLOTS, slots = 1, pump = true),
-                    Item("shape-rate", CardPart.SLOTS, slots = 1, pump = true),
-                    Item("shape-holding", CardPart.SLOTS, slots = 1, pump = true),
-                    Item("shape-bolus", CardPart.SLOTS, slots = 2, pump = true),
-                    Item("shape-stopped", CardPart.VALUE, pump = true),
-                    Item("shape-old", CardPart.SLOTS, slots = 1, pump = true),
-                ),
-            ),
-            Section(
-                "states",
-                listOf(
-                    Item("state-less", CardPart.SLOTS, slots = 2, pump = true),
-                    Item("state-more", CardPart.SLOTS, slots = 2, pump = true),
-                    Item("state-sleep", CardPart.SLOTS, slots = 2, pump = true),
-                    Item("state-limited", CardPart.SLOTS, slots = 2, pump = true),
-                    Item("state-manual", CardPart.SLOTS, slots = 2, pump = true),
-                    Item("state-extended", CardPart.SLOTS, slots = 2, pump = true),
+                    Item("shape-rate", Part.SLOTS, slots = 1, pump = true),
+                    Item("shape-holding", Part.SLOTS, slots = 1, pump = true),
+                    Item("shape-stopped", Part.VALUE, pump = true),
+                    Item("shape-old", Part.SLOTS, slots = 1, pump = true),
                 ),
             ),
             Section(
                 "chart",
                 listOf(
-                    Item("chart-readings", CardPart.GRAPH),
-                    Item("chart-column", CardPart.GRAPH),
-                    Item("chart-treatments", CardPart.GRAPH),
-                    Item("chart-sensor", CardPart.GRAPH),
+                    Item("chart-readings", Part.GRAPH),
+                    Item("chart-column", Part.GRAPH),
+                    Item("chart-treatments", Part.GRAPH),
+                ),
+            ),
+            Section(
+                "marks",
+                listOf(
+                    Item("mark-rapid", Part.MARK),
+                    Item("mark-long", Part.MARK),
+                    Item("mark-carbs", Part.MARK),
+                    Item("mark-note", Part.MARK),
                 ),
             ),
             Section(
                 "pump-chart",
                 listOf(
-                    Item("chart-insulin", CardPart.GRAPH, pump = true),
-                    Item("chart-floor", CardPart.GRAPH, pump = true),
-                    Item("chart-bands", CardPart.GRAPH, pump = true),
-                    Item("chart-pump-marks", CardPart.GRAPH, pump = true),
-                    Item("chart-parts", CardPart.GRAPH, pump = true),
+                    Item("chart-insulin", Part.GRAPH, pump = true),
+                    Item("chart-floor", Part.GRAPH, pump = true),
+                    Item("chart-bands", Part.GRAPH, pump = true),
+                ),
+            ),
+            Section(
+                "states",
+                listOf(
+                    Item("status-stopped", Part.STATUS, pump = true),
+                    Item("status-paused", Part.STATUS, pump = true),
+                    Item("status-holding", Part.STATUS, pump = true),
+                    Item("status-limited", Part.STATUS, pump = true),
+                    Item("status-manual", Part.STATUS, pump = true),
+                    Item("status-less", Part.STATUS, pump = true),
+                    Item("status-more", Part.STATUS, pump = true),
+                    Item("status-sleep", Part.STATUS, pump = true),
+                    Item("metric-bolus", Part.METRIC, pump = true),
+                    Item("metric-extended", Part.METRIC, pump = true),
+                ),
+            ),
+            Section(
+                "pump-marks",
+                listOf(
+                    Item("mark-unconfirmed", Part.MARK, pump = true),
+                    Item("mark-meal-usual", Part.MARK, pump = true),
+                    Item("alarm-stopped", Part.ALARM, pump = true),
+                    Item("alarm-signal", Part.ALARM, pump = true),
+                    Item("alarm-automation", Part.ALARM, pump = true),
+                ),
+            ),
+            Section(
+                "left",
+                listOf(
+                    Item("left-sensor", Part.LEFT),
+                    Item("left-set", Part.LEFT, pump = true),
+                    Item("left-reservoir", Part.LEFT, pump = true),
+                    Item("left-battery", Part.LEFT, pump = true),
                 ),
             ),
         )
@@ -122,19 +186,20 @@ object Guide {
     /** Every item, in order. */
     val ITEMS: List<Item> get() = SECTIONS.flatMap { it.items }
 
-    /** The sections a person sees: the pump's only with a pump ([pump]). */
+    /** The sections a build shows: the pump's only where it offers the pump ([pump]). */
     fun sections(pump: Boolean): List<Section> =
         SECTIONS.mapNotNull { s -> s.copy(items = s.items.filter { pump || !it.pump }).takeIf { it.items.isNotEmpty() } }
 
     /**
-     * A picture's size in dp (surfaces.json `guide`): the value, the slots (as wide as [Item.slots] slots, a laurel's
-     * room around a ring that wears one), the chart.
+     * A picture's size in dp (surfaces.json `guide`): the value, the slots (as wide as [Item.slots] slots), the chart; a
+     * symbol is a square the size of a settings row's picture.
      */
     fun size(item: Item): Pair<Float, Float> =
         when (item.part) {
-            CardPart.VALUE -> VALUE_W to VALUE_H
-            CardPart.SLOTS -> slotsWidth(item.slots) + (if (item.id == "rewards") LAUREL_ROOM else 0f) to SLOTS_H
-            else -> WIDE_W to GRAPH_H
+            Part.VALUE -> VALUE_W to VALUE_H
+            Part.SLOTS -> slotsWidth(item.slots) to SLOTS_H
+            Part.GRAPH -> WIDE_W to GRAPH_H
+            else -> SYMBOL to SYMBOL
         }
 
     /** [n] slots side by side: 64 dp each, 9 dp apart (the renderer's slot and gap at [SLOTS_H]). */
@@ -148,10 +213,18 @@ object Guide {
     const val LAUREL_ROOM = 30f
     const val WIDE_W = 328f
     const val GRAPH_H = 132f
+    private const val SYMBOL = 40f
+
+    /** A mark's half-size, an alarm's icon and a time left's height in a [SYMBOL], dp. */
+    private const val MARK_R = 8f
+    private const val ALARM = 18f
+    private const val LEFT_H = 14f
 
     /**
      * Draws [item]'s example on [cv] ([w] × [h] px, [d] px per dp) in the [dark] or light palette, with [config]'s unit,
      * ranges, arrow style and pump shape, for [surface] (the guide's: the surface names itself); the clock is [NOW].
+     * [ground] = the colour it stands on when that isn't the card's own (a settings row), [contrast] = the phone's high
+     * contrast. The card's layout; null for a symbol the renderer draws without a card.
      */
     fun draw(
         cv: Canvas,
@@ -163,19 +236,96 @@ object Guide {
         words: CardWords,
         dark: Boolean,
         surface: CardSurface,
-    ): CardLayout {
+        ground: Int? = null,
+        contrast: Boolean = false,
+    ): CardLayout? {
+        val part = item.part.card
+        if (part == null) {
+            symbol(cv, item, w, h, d, words, dark, ground ?: GraphPalette.of(dark).bg, contrast)
+            return null
+        }
         val ex = example(item.id, words)
         val base = GraphConfig(bands = config.bands, unit = config.unit, arrows = config.arrows)
-        val st0 = base.appPanelStyle().copy(pumpShape = config.pump.shape)
+        val st0 = base.appPanelStyle().copy(pumpShape = config.pump.shape, ground = ground)
         val st = ex.style(st0, base)
-        return GlucoseCard.draw(cv, w, h, ex.model, st, GraphPalette.of(dark), d, surface, item.part)
+        val pal = ExampleCard.palette(dark, ground)
+        if (!item.part.symbol) return GlucoseCard.draw(cv, w, h, ex.model, st, pal, d, surface, part)
+        // a metric is the card's own slot, all of it in the symbol's square
+        val room = SLOT_W + if (item.id == "metric-rewards") LAUREL_ROOM else 0f
+        val k = SYMBOL / room
+        val saved = cv.save()
+        cv.translate(0f, (h - SLOTS_H * k * d) / 2)
+        val laid = GlucoseCard.draw(cv, w, SLOTS_H * k * d, ex.model, st, pal, d * k, surface, part)
+        cv.restoreToCount(saved)
+        return laid
     }
 
-    /** What TalkBack would read of [item]'s picture on a card (the screen reads the guide's sentence instead). */
-    fun model(
+    /** A symbol drawn as its row in Graph settings draws it, or as the graph does: centred in [w] × [h] px. */
+    private fun symbol(
+        cv: Canvas,
         item: Item,
+        w: Float,
+        h: Float,
+        d: Float,
         words: CardWords,
-    ): CardModel = example(item.id, words).model
+        dark: Boolean,
+        ground: Int,
+        contrast: Boolean,
+    ) {
+        val pal = GraphPalette.of(dark)
+        when (item.part) {
+            Part.STATUS -> {
+                PumpPreview.tile(cv, FloorKind.entries.first { it.id == item.key }, true, w, ground, dark, d, contrast)
+            }
+
+            Part.MARK -> {
+                val color = TreatmentMarks.color(TreatmentMarks.palette(dark), item.key)
+                TreatmentMarks.marker(cv, item.key, w / 2, h / 2, MARK_R * d, color)
+            }
+
+            // an icon cuts what is under it: in a layer of its own
+            Part.ALARM -> {
+                val layer = cv.saveLayer(0f, 0f, w, h, null)
+                val icon = AlarmIcon.entries.first { it.id == item.key }
+                PumpMarks.draw(cv, listOf(PumpMarks.Placed(w / 2, icon)), h / 2, pal, ALARM / PumpMarks.ICON_DP * d)
+                cv.restoreToCount(layer)
+            }
+
+            else -> {
+                left(cv, item.key, w, h, d, words, pal, ground)
+            }
+        }
+    }
+
+    /** A time left as the card's bottom left writes it, the amount alone for the reservoir and the battery. */
+    private fun left(
+        cv: Canvas,
+        key: String,
+        w: Float,
+        h: Float,
+        d: Float,
+        words: CardWords,
+        pal: GraphPalette,
+        ground: Int,
+    ) {
+        val tall = LEFT_H * d
+
+        // smaller when its words are longer than the square
+        fun fit(width: (Float) -> Float) = (tall * w / width(tall)).coerceAtMost(tall)
+        if (key == "sensor") {
+            val look = SensorBadge.look(SensorInfo(ago(2 * 86_400), NOW + 12 * 86_400 + 3600), NOW, NOW, words)!!
+            val s = fit { SensorBadge.width(look, it) }
+            SensorBadge.draw(cv, (w - SensorBadge.width(look, s)) / 2, (h - s) / 2, s, look, pal)
+        } else {
+            val kind = PARTS_LEFT.getValue(key)
+            val parts = ExampleCard.PARTS.filter { it.kind == kind }
+            val item = PumpBadges.items(parts, words, BadgeFormat.UNITS, BadgeFormat.UNITS).single()
+            val s = fit { PumpBadges.width(item, it) }
+            PumpBadges.draw(cv, item, (w - PumpBadges.width(item, s)) / 2, (h - s) / 2, s, pal, PumpRgb.of(ground))
+        }
+    }
+
+    private val PARTS_LEFT = mapOf("set" to PartKind.Site, "reservoir" to PartKind.Insulin, "battery" to PartKind.Battery)
 
     /** The clock of every example: 2027-01-15 08:00 UTC. */
     const val NOW = 1_800_000_000L
@@ -275,6 +425,9 @@ object Guide {
         chart = chart,
         parts = parts,
     )
+
+    /** [pump]'s status without its active insulin: a symbol is one thing. */
+    private fun alone(pump: PumpCard) = pump.copy(sendsIob = false)
 
     private const val USUAL = 0.6
 
@@ -381,15 +534,34 @@ object Guide {
             }
 
             // beside the value
-            "tir" -> {
-                Example(card(readings(132, lo = 60, hi = 215), w), slotsOnly(GraphConfig.DEFAULT_SLOTS.take(2)))
+            "metric-tir" -> {
+                Example(card(readings(132, lo = 60, hi = 215), w), slotsOnly(listOf(RingSpec(86_400, marks = false))))
             }
 
-            "rewards" -> {
+            "metric-gmi" -> {
+                Example(
+                    card(readings(132, days = 15, lo = 80, hi = 215), w),
+                    slotsOnly(listOf(RingSpec(14 * 86_400L, kind = SlotKind.GMI))),
+                )
+            }
+
+            "metric-average" -> {
+                Example(card(readings(132, lo = 80, hi = 215), w), slotsOnly(listOf(RingSpec(86_400, kind = SlotKind.AVERAGE))))
+            }
+
+            "metric-cv" -> {
+                Example(card(readings(132, lo = 80, hi = 215), w), slotsOnly(listOf(RingSpec(86_400, kind = SlotKind.CV))))
+            }
+
+            "metric-iob" -> {
+                Example(card(readings(124), w, pump = pump(iob = 2.4, rate = 0.6)), slotsOnly())
+            }
+
+            "metric-rewards" -> {
                 Example(card(readings(132, lo = 92, hi = 176, periodH = 5.0), w), slotsOnly(GraphConfig.DEFAULT_SLOTS.take(1)))
             }
 
-            "last" -> {
+            "metric-last" -> {
                 Example(
                     card(
                         readings(146, -0.8),
@@ -405,10 +577,6 @@ object Guide {
             }
 
             // the active-insulin shape
-            "shape" -> {
-                Example(card(readings(124), w, pump = pump(iob = 2.4, rate = 0.6)), slotsOnly())
-            }
-
             "shape-rate" -> {
                 Example(card(readings(124), w, pump = pump(iob = 1.1, rate = 1.6)), slotsOnly())
             }
@@ -417,12 +585,12 @@ object Guide {
                 Example(card(readings(88, -0.6), w, pump = pump(iob = 0.7, rate = 0.0, flow = PumpFlow.Holding)), slotsOnly())
             }
 
-            "shape-bolus" -> {
+            "metric-bolus" -> {
                 Example(
                     card(
                         readings(150),
                         w,
-                        pump = pump(iob = 2.0, rate = 0.6, states = listOf(state(OverrideKind.Bolus)), bolus = PumpCard.Bolus(3.0, 6.5)),
+                        pump = alone(pump(states = listOf(state(OverrideKind.Bolus)), bolus = PumpCard.Bolus(3.0, 6.5))),
                     ),
                     slotsOnly(),
                 )
@@ -450,49 +618,18 @@ object Guide {
                 Example(card(readings(124), w, pump = pump(ageS = 1320)), slotsOnly())
             }
 
-            // the pump's states beside the shape
-            "state-less" -> {
-                Example(
-                    card(readings(124), w, pump = pump(states = listOf(state(OverrideKind.Less, 1800, 3600, "Temp Target", 150.0)))),
-                    slotsOnly(),
-                )
-            }
-
-            "state-more" -> {
-                Example(
-                    card(readings(196, 1.0), w, pump = pump(rate = 1.4, states = listOf(state(OverrideKind.More, 600, 6600, "Boost")))),
-                    slotsOnly(),
-                )
-            }
-
-            "state-sleep" -> {
-                Example(
-                    card(
-                        readings(112),
-                        w,
-                        pump = pump(iob = 0.8, rate = 0.5, states = listOf(state(OverrideKind.Sleep, 7200, 14400, "Sleep"))),
-                    ),
-                    slotsOnly(),
-                )
-            }
-
-            "state-limited" -> {
-                Example(card(readings(124), w, pump = pump(rate = 0.6, states = listOf(state(OverrideKind.Limited, 2100)))), slotsOnly())
-            }
-
-            "state-manual" -> {
-                Example(card(readings(124), w, pump = pump(rate = 0.6, states = listOf(state(OverrideKind.Manual, 5400)))), slotsOnly())
-            }
-
-            "state-extended" -> {
+            // what the pump is giving, alone beside the glucose
+            "metric-extended" -> {
                 Example(
                     card(
                         readings(150),
                         w,
                         pump =
-                            pump(
-                                states = listOf(state(OverrideKind.Extended, endS = 3720)),
-                                extended = PumpCard.Extended(NOW + 3720, 7200, 1.6),
+                            alone(
+                                pump(
+                                    states = listOf(state(OverrideKind.Extended, endS = 3720)),
+                                    extended = PumpCard.Extended(NOW + 3720, 7200, 1.6),
+                                ),
                             ),
                     ),
                     slotsOnly(),
@@ -520,13 +657,6 @@ object Guide {
                                 treatment("l", TreatmentKind.LongInsulin, 14.0, 9000),
                             ),
                     ),
-                    chart(3),
-                )
-            }
-
-            "chart-sensor" -> {
-                Example(
-                    card(readings(128, lo = 90, hi = 160), w, sensor = SensorInfo(ago(2 * 86_400), NOW + 12 * 86_400 + 3600)),
                     chart(3),
                 )
             }
@@ -590,51 +720,6 @@ object Guide {
                                                 StateSpan(FloorKind.PAUSED, ago(12_600), ago(10_200)),
                                                 StateSpan(FloorKind.LESS, ago(6_000), ago(2_400)),
                                             ),
-                                    ),
-                            ),
-                    ),
-                    chart(4, pump = true),
-                )
-            }
-
-            "chart-pump-marks" -> {
-                Example(
-                    card(
-                        readings(138, 0.3, lo = 90, hi = 180, periodH = 4.0),
-                        w,
-                        pump =
-                            pump(
-                                chart =
-                                    PumpChart(
-                                        iob = iob(4),
-                                        entries =
-                                            listOf(
-                                                PumpEntry("u", ago(10_800), MarkLook.UNCONFIRMED, 1.5),
-                                                PumpEntry("m1", ago(6_600), MarkLook.MEAL_LESS),
-                                                PumpEntry("m2", ago(3_600), MarkLook.MEAL_MORE),
-                                            ),
-                                        alarms = listOf(ChartAlarm(ago(1_200), AlarmIcon.SIGNAL)),
-                                    ),
-                            ),
-                    ),
-                    chart(4, pump = true),
-                )
-            }
-
-            "chart-parts" -> {
-                Example(
-                    card(
-                        readings(128, lo = 90, hi = 160),
-                        w,
-                        sensor = SensorInfo(ago(5 * 86_400), NOW + 9 * 86_400 + 3600),
-                        pump =
-                            pump(
-                                chart = PumpChart(iob = iob(4)),
-                                parts =
-                                    listOf(
-                                        PumpCard.Part(PartKind.Site, look = SiteLook.Set, days = 1),
-                                        PumpCard.Part(PartKind.Insulin, units = 112.0, leftS = 172_800),
-                                        PumpCard.Part(PartKind.Battery, pct = 80.0, leftS = 19 * 86_400L),
                                     ),
                             ),
                     ),

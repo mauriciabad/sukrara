@@ -107,9 +107,7 @@ object ExampleCard {
         surface: CardSurface,
         ground: Int? = null,
     ): CardLayout {
-        val card = GraphPalette.of(dark)
-        // a row in the dark is lighter than the card, whose tracks would vanish on it
-        val pal = if (ground != null && dark) card.copy(grid = ROW_GRID) else card
+        val pal = palette(dark, ground)
         val st = style(p, config).copy(ground = ground)
         val part =
             when (p) {
@@ -124,6 +122,16 @@ object ExampleCard {
         } finally {
             cv.restoreToCount(saved)
         }
+    }
+
+    /** The card's colours on [ground] (null = the card's own). */
+    internal fun palette(
+        dark: Boolean,
+        ground: Int?,
+    ): GraphPalette {
+        val card = GraphPalette.of(dark)
+        // a row in the dark is lighter than the card, whose tracks would vanish on it
+        return if (ground != null && dark) card.copy(grid = ROW_GRID) else card
     }
 
     /** What TalkBack says of [p]'s card. */

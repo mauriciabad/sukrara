@@ -2600,23 +2600,27 @@ row is the setting's name and value, its switch a switch; Back (Android) or Done
 
 ## What the symbols mean (both apps)
 
-#303. What every mark on the card and the graph means, for everyone: one picture and one sentence per mark. THE
-guide is `contracts/guide/guide.json` (sections, items, the card part each picture draws, *pump*, the English and
-Spanish sentences); each app's code and words are bound to it (Android `GuideContractTest`, `GuideStringsTest`; Mac
+#303. What every mark on the card and the graph means, for everyone: one picture and one sentence per mark; a symbol has
+a row of its own, with the picture, the name and the words of its row in Graph and Metrics settings (#315). THE guide is
+`contracts/guide/guide.json` (sections, items, what each picture draws, *pump*, the English and Spanish words); each app's code and words are bound to it (Android `GuideContractTest`, `GuideStringsTest`; Mac
 `GuideContractTests`) and the website's `/guide/` (es `/es/guide/`) is built from it. Every picture is drawn by the
 renderer itself (registered surface `guide`: Android `Guide.draw`, Mac `Guide`), a made-up example in the person's
 unit, ranges, arrow style and pump shape with every other setting at its default (so a mark she turned off is still
-explained), on the card's own ground in the theme's light or dark; the page says *Made-up examples, drawn as your card
+explained), on the card's own ground in the theme's light or dark (Android's symbols on their row); the page says *Made-up examples, drawn as your card
 draws them.* first. Sections: *How to read it* (the rules, once: a filled label under the value asks for an action;
-colour never alone; for pump users a ring ends and a filled square doesn't, blue fill is always active insulin, an
-octagon means the pump isn't working as usual), *The value* (fresh, the arrow, its time after 90 s, old, no readings),
-*Beside the value* (time in range 7 and 30 days, the rewards, the last treatment), *Active insulin*, *The pump's
-states*, *The graph* (dots and range bands, the % column, treatments and their mute lines, the sensor's days) and *Your
-pump on the graph* (the area, the floor line, the bands, the treatment row's pump marks, the parts). The pump's
-sections show only to a pump user (a pump chosen or linked, in a build that offers the pump). TalkBack
-and VoiceOver read each item as its sentence and each section title as a heading. Android: Settings › *Help and feedback* › *What the symbols mean*
-(*Everything on your glucose card and graph*, above *About*; search: guide, legend, icons, marks…; `:feature:settings` `guide/GuidePage.kt`,
-`SettingsRoute.Guide`), a picture beside its sentence (the graph's above it), each settling in with a short scale and
+colour never alone; a ring ends and a filled square doesn't, blue fill is always active insulin, an octagon means the
+pump isn't working as usual), *The value* (fresh, the arrow, its time after 90 s, old, no readings), *Beside the value*
+(a row per metric: time in range, its rewards, GMI, average glucose, variability, active insulin, the last treatment),
+*Active insulin* (the rate under the number, basal at 0, stopped, old), *The graph* (dots and range bands, the % column,
+the mute lines), *Treatments* (a row per mark), *Your pump on the graph* (the area, the status line, the shading), *Pump
+status* (a row per status: its tile with its line and shading; the two boluses, which show only beside the glucose, as
+their metric), *Marks from your pump* (a bolus not confirmed, a meal by size, each alarm's icon) and *Time left* (sensor,
+infusion set, reservoir, pump battery). The pump's show only to a pump user (a pump chosen or linked, in a build that offers the
+pump), on the website to everyone; a text says *Auto
+mode*, never one pump's name for it. TalkBack and VoiceOver read each item as its words and each section title as a
+heading. Android: Settings › *Help and feedback* › *What the symbols mean*
+(*Everything on your glucose card and graph*; search: guide, legend, icons, marks…; `:feature:settings` `guide/GuidePage.kt`,
+`SettingsRoute.Guide`), a picture beside its sentence (the graph's above it) or a symbol's row (`InfoRow`), the pictures settling in with a short scale and
 fade (none with reduced motion); goldens `guide-<item>-<theme>[-es]` (`:core:graph` `GuideShotsTest`, the website's
 copies) and `guide-page[-pump]-<theme>` (`GuidePageGoldenTest`).
 Mac: the *What the Symbols Mean* window (`Windows/Guide/GuideView.swift`, words in `GuideText.swift`, Spanish in the string

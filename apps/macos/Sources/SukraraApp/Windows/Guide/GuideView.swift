@@ -7,10 +7,10 @@ import SwiftUI
 
 /// The *What the Symbols Mean* window (#303, contracts/guide/guide.json): what every mark on the card and the graph means, the rules
 /// first. Each item is a made-up example drawn by the renderer itself (surface `guide`: `Guide.image`) in the person's
-/// unit, ranges, arrow style and pump shape, on the card's ground in the window's light or dark, beside its one
-/// sentence (the graph's above it); VoiceOver reads the item as that sentence. The pump's sections only for a pump
-/// user. Reached from the Help menu, the menu bar value's right-click menu, Settings › General and the panel's tip;
-/// ⌘W closes it. Android's Settings › What the symbols mean.
+/// unit, ranges, arrow style and pump shape, on the card's ground in the window's light or dark: a part of the card beside
+/// its one sentence (the graph's above it), or a symbol beside its name and what it means; VoiceOver reads the item as
+/// its words. The pump's only for a pump user. Reached from the Help menu, the menu bar value's right-click menu,
+/// Settings › General and the panel's tip; ⌘W closes it. Android's Settings › Help and feedback › What the symbols mean.
 struct GuideView: View {
     let app: AppModel
     let settings: SettingsModel
@@ -57,7 +57,8 @@ struct GuideContent: View {
     }
 }
 
-/// One mark: its picture beside its sentence (under the picture when it is the graph), read as the sentence.
+/// One item: its picture beside its sentence (under the picture when it is the graph) or a symbol's name and meaning,
+/// read as those words.
 private struct GuideItemRow: View {
     let item: Guide.Item
     let config: GraphConfig
@@ -68,9 +69,20 @@ private struct GuideItemRow: View {
     static let pictureColumn = Guide.slotsWidth(3) + 16
 
     var body: some View {
-        let sentence = GuideText.sentence(item.id)
+        let sentence = GuideText.sentence(item.id) ?? ""
+        let name = GuideText.name(item.id)
         Group {
-            if item.part == .graph {
+            if let name {
+                HStack(spacing: 12) {
+                    GuidePicture(item: item, config: config, unit: unit, animate: animate)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(name)
+                        if !sentence.isEmpty {
+                            Text(sentence).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                }
+            } else if item.part == .graph {
                 VStack(alignment: .leading, spacing: 8) {
                     GuidePicture(item: item, config: config, unit: unit, animate: animate)
                     Text(sentence).fixedSize(horizontal: false, vertical: true)
@@ -86,7 +98,7 @@ private struct GuideItemRow: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(sentence)
+        .accessibilityLabel([name, sentence].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ". "))
     }
 }
 

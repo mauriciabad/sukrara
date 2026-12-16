@@ -9,7 +9,8 @@ import Testing
 @testable import SukraraGraph
 
 /// The card guide's sections and items are THE guide's (contracts/guide/guide.json, Android's GuideContractTest the
-/// same): the same ids in the same order, each with its part, width and pump flag, and an example the renderer draws.
+/// same): the same ids in the same order, each with its part, width and pump flag, a symbol with a name, and an example the
+/// renderer draws.
 struct GuideContractTests {
     static var sections: [[String: Any]] {
         let url = Contracts.url("guide/guide.json")
@@ -32,6 +33,7 @@ struct GuideContractTests {
                 #expect(o["part"] as? String == item.part.rawValue, "\(item.id) part")
                 #expect((o["slots"] as? NSNumber)?.intValue == item.slots, "\(item.id) slots")
                 #expect((o["pump"] as? Bool) == item.pump, "\(item.id) pump")
+                #expect((o["name"] != nil) == item.part.symbol, "\(item.id) has a name")
             }
         }
     }
@@ -49,12 +51,19 @@ struct GuideContractTests {
         for item in Guide.items {
             let size = Guide.size(item)
             let lay = Guide.layout(item, ctx: cardContext(size))
-            #expect(!lay.elements.isEmpty, "\(item.id) draws nothing")
-            #expect(lay.surface == .guide)
+            #expect((lay == nil) == (item.part.card == nil), "\(item.id)")
+            if let lay {
+                #expect(!lay.elements.isEmpty, "\(item.id) draws nothing")
+                #expect(lay.surface == .guide)
+            }
             for dark in [false, true] {
                 let img = Guide.image(
                     item, config: GraphConfig(), unit: .mgdl, dark: dark, surface: .guide, scale: 2, words: .en)
                 #expect(img?.width == Int(size.width * 2) && img?.height == Int(size.height * 2), "\(item.id)")
+                // a symbol without a card: something stands on the card's ground
+                let data = img?.dataProvider?.data.map { $0 as Data } ?? Data()
+                let pixels = stride(from: 0, to: data.count - 3, by: 4).lazy.map { data[$0..<($0 + 4)].map { $0 } }
+                #expect(pixels.contains { $0 != data.prefix(4).map { $0 } }, "\(item.id) draws nothing")
             }
         }
     }

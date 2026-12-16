@@ -13,8 +13,11 @@ enum GuideText {
     /// A section's heading, in the window's language.
     static func section(_ id: String) -> String { L10n.raw(sectionEnglish(id)) }
 
-    /// An item's sentence, in the window's language: also what VoiceOver reads for its picture.
-    static func sentence(_ id: String) -> String { L10n.raw(english(id)) }
+    /// An item's sentence, or what a symbol means, in the window's language: VoiceOver reads it for the picture.
+    static func sentence(_ id: String) -> String? { english(id).map(L10n.raw) }
+
+    /// A symbol's name, in the window's language.
+    static func name(_ id: String) -> String? { nameEnglish(id).map(L10n.raw) }
 
     static func sectionEnglish(_ id: String) -> String {
         switch id {
@@ -22,55 +25,101 @@ enum GuideText {
         case "value": "The value"
         case "slots": "Beside the value"
         case "shape": "Active insulin"
-        case "states": "The pump's states"
         case "chart": "The graph"
+        case "marks": "Treatments"
         case "pump-chart": "Your pump on the graph"
+        case "states": "Pump status"
+        case "pump-marks": "Marks from your pump"
+        case "left": "Time left"
         default: id
         }
     }
 
-    static func english(_ id: String) -> String {
+    /// A symbol's name in English, its row's in Settings where it has one; nil = the item isn't a symbol.
+    static func nameEnglish(_ id: String) -> String? {
+        switch id {
+        case "metric-tir": "Time in range"
+        case "metric-rewards": "Rewards"
+        case "metric-gmi": "GMI"
+        case "metric-average": "Average glucose"
+        case "metric-cv": "Variability"
+        case "metric-iob": "Active insulin"
+        case "metric-last": "Last treatment"
+        case "mark-rapid": "Rapid insulin"
+        case "mark-long": "Long-acting insulin"
+        case "mark-carbs": "Carbs"
+        case "mark-note": "Notes"
+        case "status-stopped": "Insulin stopped"
+        case "status-paused": "Insulin suspended"
+        case "status-holding": "Basal at 0"
+        case "status-limited": "Auto mode limited"
+        case "status-manual": "Manual mode"
+        case "status-less": "Less insulin"
+        case "status-more": "More insulin"
+        case "status-sleep": "Sleep mode"
+        case "metric-bolus": "Bolus in progress"
+        case "metric-extended": "Extended bolus"
+        case "mark-unconfirmed": "Bolus not confirmed"
+        case "mark-meal-usual": "Meal announced by size"
+        case "alarm-stopped": "Pump alarm: insulin stopped"
+        case "alarm-signal": "Pump alarm: no sensor signal"
+        case "alarm-automation": "Pump alarm: auto mode needs you"
+        case "left-sensor": "Sensor"
+        case "left-set": "Infusion set"
+        case "left-reservoir": "Reservoir"
+        case "left-battery": "Pump battery"
+        default: nil
+        }
+    }
+
+    /// An item's sentence in English, or what a symbol means; nil = the symbol's name says it all.
+    static func english(_ id: String) -> String? {
         switch id {
         case "rule-pill": "A filled label under the value asks you to do something now."
         case "rule-colour": "Colour never speaks alone: a word, an icon or a shape says the same."
         case "rule-ring":
             "A ring ends: it shows the time left. A filled square doesn't: it shows the time since it began."
         case "rule-fill": "Blue fill is always active insulin: the more insulin, the deeper the blue."
-        case "rule-octagon": "An octagon: the pump isn't working as usual. Grey is suspended, red is stopped."
+        case "rule-octagon": "An octagon: the pump isn't working as usual. The status beside it says why."
         case "value": "Your newest glucose, in its range's colour."
         case "arrow": "Where it's heading: the steeper the arrow, the faster."
         case "late": "After a minute and a half, the reading's time shows under it."
         case "old": "Old: struck through and grey, with a circle instead of the arrow."
         case "no-readings": "No reading for 20 minutes: the time of the last one."
-        case "tir": "Time in range over 7 days, and 30 days fainter. The ring shows each range's share."
-        case "rewards": "A laurel from 90 % in range, flowers from 95 %, a crown at 100 %."
-        case "last": "Your last treatment: the time since, the amounts, and a ring while it keeps alerts quiet."
-        case "shape": "Your pump's active insulin, in units."
-        case "shape-rate": "Under it, what the pump gives now; the shape sharpens as it gives more."
-        case "shape-holding": "Round with 0/h: the pump holds insulin back by itself, as it should."
-        case "shape-bolus": "A bolus going in: its ring fills up to the dose."
-        case "shape-stopped": "Stopped by the pump: the label says what to fix."
+        case "metric-tir": "A ring of the time in each range"
+        case "metric-rewards": "Laurel from 90%, flowers from 95%, crown at 100%"
+        case "metric-gmi": "The A1c your average points to · goal: under 7%"
+        case "metric-average": "The mean of your readings"
+        case "metric-cv": "How much your glucose swings · goal: 36% or less"
+        case "metric-iob": "Insulin still working, as your pump counts it"
+        case "metric-last": "How long ago it was and how much. The ring is what's left of its automatic mute."
+        case "shape-rate": "Under the number, what the pump gives now; the shape sharpens as it gives more."
+        case "shape-holding": "Round with 0/h: basal at 0. It's normal."
+        case "shape-stopped": "Insulin stopped: the label says what to fix."
         case "shape-old": "Grey and struck through: the pump's data is old."
-        case "state-less": "Less insulin, such as Exercise or Temp Target: violet, with its value."
-        case "state-more": "More insulin, such as Eating Soon: amber."
-        case "state-sleep": "Sleep: indigo."
-        case "state-limited": "Automation limited, until it's back."
-        case "state-manual": "Manual mode: the pump doesn't adjust insulin by itself."
-        case "state-extended": "An extended bolus: what's still to come, and its time left."
         case "chart-readings": "Each dot is a reading in its range's colour; the bands are your ranges."
         case "chart-column": "On the left, each range's share of the graph's hours, as piled dots."
-        case "chart-treatments":
-            "Triangles are insulin (hollow: long-acting), dots are carbs. The line is how long alerts stay quiet."
-        case "chart-sensor": "The sensor's days left."
+        case "chart-treatments": "Under it, your treatments. The line is how long alerts stay quiet."
         case "chart-insulin": "The blue area is the active insulin graph: how much was still working at each moment."
-        case "chart-floor":
-            "Under it, the pump status line marks what isn't usual: insulin suspended or stopped, basal at 0, a mode."
-        case "chart-bands":
-            "Behind the curve, hatching is insulin suspended, dots are auto mode limited and a tint is a mode."
-        case "chart-pump-marks":
-            "On the treatment row: balls are a bolus the pump didn't confirm, a plate a meal announced by size, an icon a pump alarm."
-        case "chart-parts": "Your pump's parts over the sensor's days: battery, insulin left and the set's days."
-        default: id
+        case "chart-floor": "Under it, the pump status line shows each status while it lasts."
+        case "chart-bands": "A status can also shade the graph above the line."
+        case "status-stopped": "Something failed, such as a blockage"
+        case "status-paused": "You told the pump to stop"
+        case "status-holding": "Auto mode gives no basal for a while. It's normal"
+        case "status-limited": "Auto mode is on but can't adjust to your glucose"
+        case "status-manual": "Auto mode is off: you set the basal"
+        case "status-less": "Such as Exercise, Activity or Temp Target"
+        case "status-more": "Such as Eating Soon on AAPS"
+        case "status-sleep": "For the night, as on Tandem pumps"
+        case "metric-bolus": "How much has gone in so far"
+        case "metric-extended": "How much is still to go in"
+        case "mark-unconfirmed": "The pump didn't say whether it went in"
+        case "mark-meal-usual": "The fuller the plate, the bigger the meal"
+        case "left-sensor": "Until it ends"
+        case "left-set": "Until you change it"
+        case "left-reservoir": "Insulin left, and for how long"
+        case "left-battery": "Charge left, and for how long"
+        default: nil
         }
     }
 }
