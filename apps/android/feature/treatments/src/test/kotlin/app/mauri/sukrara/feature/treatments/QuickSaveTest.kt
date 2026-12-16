@@ -166,4 +166,60 @@ class QuickSaveTest {
             assertEquals(listOf("4.5", "30", "Pasta"), listOf(draft.rapid, draft.carbs, draft.note))
             assertEquals(t0, draft.at)
         }
+
+    private fun TestScope.moduleOn(
+        repository: TreatmentsRepository,
+        sync: TreatmentSync = LocalTreatmentSync(),
+    ) = TreatmentsModule(
+        repository,
+        sync,
+        clock,
+        glucose,
+        InMemorySettingsRepository(),
+        CoroutineScope(UnconfinedTestDispatcher(testScheduler)),
+        hints,
+        drafts = drafts,
+        draftNotice = notice,
+    )
+
+    /** The insulin stored, the carbs refused (or the reverse): offering both again would count the stored one twice. */
+    @Test fun onlyWhatThePhoneRefusedIsOfferedAgain() =
+        runTest {
+            for (refused in listOf(TreatmentKind.Carbs, TreatmentKind.RapidInsulin)) {
+                repo.deleteAll()
+                val half =
+                    object : TreatmentsRepository by repo {
+                        override suspend fun upsertIfNewer(record: TreatmentRecord) =
+                            if (record.treatment.kind == refused) throw IOException("disk full") else repo.upsertIfNewer(record)
+                    }
+                val m = moduleOn(half)
+                val saved = m.save(listOf(NewEntry(TreatmentKind.RapidInsulin, 4.5), NewEntry(TreatmentKind.Carbs, 30.0)), null)!!
+                val stored = visible().map { it.kind }
+                val draft = m.draft()!!
+                if (refused == TreatmentKind.Carbs) {
+                    assertEquals(listOf(TreatmentKind.RapidInsulin), stored)
+                    assertEquals("" to "30", draft.rapid to draft.carbs)
+                } else {
+                    assertEquals(listOf(TreatmentKind.Carbs), stored)
+                    assertEquals("4.5" to "", draft.rapid to draft.carbs)
+                }
+                // Undo still takes back what was stored
+                saved.undo()
+                assertTrue(visible().isEmpty())
+            }
+        }
+
+    /** Stored, and only handing it to sharing failed: it counts already, so it isn't offered again. */
+    @Test fun aStoredEntryThatSharingFailsOnIsNotOfferedAgain() =
+        runTest {
+            val sharing =
+                object : TreatmentSync by LocalTreatmentSync() {
+                    override suspend fun publish(record: TreatmentRecord) = throw IOException("outbox")
+                }
+            val m = moduleOn(repo, sharing)
+            m.save(listOf(NewEntry(TreatmentKind.RapidInsulin, 4.5), NewEntry(TreatmentKind.Carbs, 30.0)), null)
+            assertEquals(2, visible().size)
+            assertNull(m.draft())
+            assertTrue(notices.isEmpty())
+        }
 }

@@ -137,13 +137,15 @@ class TreatmentsModule(
                     throw e
                 } catch (e: Exception) {
                     // a refused write (a full phone) never crashes the app, and never loses the dose quietly: alerts and
-                    // followers go by it, and the person saw it saved. *Treatment not saved* offers it again (#315)
-                    Survived.report("treatment save", e)
+                    // followers go by it, and the person saw it saved. *Treatment not saved* offers what isn't stored, and
+                    // only that: a dose offered again counts twice (#315)
+                    val half = e as? TreatmentLog.NotStored
+                    Survived.report("treatment save", half?.cause ?: e)
                     runCatching {
-                        TreatmentDraft.of(entries, at ?: now, now)?.let { d -> drafts.update { d } }
+                        TreatmentDraft.of(half?.left ?: entries, at ?: now, now)?.let { d -> drafts.update { d } }
                         draftNotice.show("")
                     }
-                    emptyList()
+                    half?.stored.orEmpty()
                 }
             }
         return Saved {

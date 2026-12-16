@@ -5,11 +5,13 @@ package app.mauri.sukrara.feature.treatments
 
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.SourceSpec
+import app.mauri.sukrara.core.model.Survived
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentOrigin
 import app.mauri.sukrara.core.model.storage.TreatmentDelivery
 import app.mauri.sukrara.core.model.storage.TreatmentRecord
 import app.mauri.sukrara.core.model.storage.TreatmentsRepository
+import kotlinx.coroutines.CancellationException
 import java.time.Instant
 import java.util.UUID
 
@@ -31,11 +33,20 @@ class TreatmentLog(
     /** Thrown when this phone may not write (see [WriterScope]); the UI only offers writing when it may. */
     class NotAllowed : IllegalStateException("this phone can't add treatments")
 
+    /** Some of one save's entries couldn't be stored ([left]); the others are ([stored]). */
+    class NotStored(
+        val stored: List<Treatment>,
+        val left: List<NewEntry>,
+        cause: Throwable,
+    ) : Exception(cause)
+
     /**
-     * Stores [entries] at [at] (null = now) as new treatments; returns them. [id]: the one entry's id when another
+     * Stores [entries] at [at] (null = now) as new treatments; returns them. Each on its own: one the phone refuses never
+     * keeps the others out, and [NotStored] says which is which (only those may be offered again, or a dose counts twice). [id]: the one entry's id when another
      * device made it (Sukrara on the watch: contracts/treatments, the creating device makes the id), else new ones.
      * [via]: where it came from, kept with the record ([TreatmentRecord.FROM_WATCH]).
      */
+    @Suppress("TooGenericExceptionCaught") // whatever kept it out, it isn't stored
     suspend fun add(
         entries: List<NewEntry>,
         at: Instant?,
@@ -45,7 +56,10 @@ class TreatmentLog(
         val writer = sync.writer.value ?: throw NotAllowed()
         require(id == null || entries.size == 1) { "one id for one entry" }
         val now = clock.now()
-        return entries.map { entry ->
+        val stored = mutableListOf<Treatment>()
+        val left = mutableListOf<NewEntry>()
+        var refused: Exception? = null
+        for (entry in entries) {
             val treatment =
                 Treatment(
                     id = id ?: newId(),
@@ -57,9 +71,18 @@ class TreatmentLog(
                     origin = TreatmentOrigin.Phone,
                     site = entry.site,
                 )
-            write(TreatmentRecord(treatment, creator = writer.key, author = writer.key, via = via, delivery = writer.delivery))
-            treatment
+            try {
+                write(TreatmentRecord(treatment, creator = writer.key, author = writer.key, via = via, delivery = writer.delivery))
+                stored += treatment
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                left += entry
+                refused = e
+            }
         }
+        refused?.let { throw NotStored(stored, left, it) }
+        return stored
     }
 
     /**
@@ -139,8 +162,16 @@ class TreatmentLog(
     /** Whether the pen reader may write now (the wearer's phone, sharing or not). */
     fun penMayWrite(): Boolean = sync.writer.value?.throughOutbox == false
 
+    @Suppress("TooGenericExceptionCaught") // it is stored: sharing it is tried again, by its delivery state
     private suspend fun write(record: TreatmentRecord) {
-        if (repository.upsertIfNewer(record)) sync.publish(record)
+        if (!repository.upsertIfNewer(record)) return
+        try {
+            sync.publish(record)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Survived.report("treatment sharing", e)
+        }
     }
 
     private val TreatmentWriter.delivery get() = if (throughOutbox) TreatmentDelivery.Pending else TreatmentDelivery.Local
