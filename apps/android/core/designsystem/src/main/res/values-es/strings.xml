@@ -5,6 +5,13 @@
 <resources>
     <string name="ds_ok">Aceptar</string>
     <string name="ds_in_use">En uso</string>
+    <!-- why something is greyed (docs/SETTINGS.md §2): the state of a greyed row that still opens, then reasons -->
+    <string name="ds_not_available">No disponible</string>
+    <string name="ds_working">Un momento…</string>
+    <string name="ds_from_their_phone">Viene de su móvil</string>
+    <string name="ds_needs_switch">Necesita activar el interruptor de arriba</string>
+    <string name="ds_pick_one">Elige una opción</string>
+    <string name="ds_needs_sign_in">Escribe tu correo y contraseña</string>
     <string name="ds_cancel">Cancelar</string>
     <string name="ds_save">Guardar</string>
     <string name="ds_read_other_title">¿Leer la glucosa de %1$s?</string>
@@ -68,6 +75,9 @@
     <string name="ds_unlocked_no_alert">No hay ninguna alerta activada, así que no hay nada que probar.</string>
     <string name="ds_unlocked_mode_on">No molestar está activo: desactívalo para la prueba, así el silencio será del teléfono y no del modo.</string>
     <string name="ds_unlocked_silent">El teléfono está en vibración o en silencio, o el volumen de la alerta está a cero: sube el sonido para la prueba.</string>
+    <string name="ds_unlocked_why_no_alert">No hay ninguna alerta activada</string>
+    <string name="ds_unlocked_why_mode_on">No molestar está activado</string>
+    <string name="ds_unlocked_why_silent">El móvil no suena ahora</string>
     <string name="ds_req_bluetooth">Bluetooth</string>
     <string name="ds_req_bluetooth_why">El sensor envía las lecturas por Bluetooth.</string>
 

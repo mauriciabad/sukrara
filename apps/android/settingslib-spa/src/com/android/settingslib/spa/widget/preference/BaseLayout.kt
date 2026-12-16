@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
@@ -45,6 +46,12 @@ import com.android.settingslib.spa.framework.theme.SettingsTheme
 import com.android.settingslib.spa.framework.theme.isSpaExpressiveEnabled
 import com.android.settingslib.spa.widget.ui.LocalIsInCategory
 import com.android.settingslib.spa.widget.ui.SettingsTitle
+
+/**
+ * Sukrara: one more line under a row's summary, at full contrast also when the row is greyed (why it is greyed). Read by
+ * [BaseLayout] and [Radio2].
+ */
+val LocalPreferenceNote = compositionLocalOf<(@Composable () -> Unit)?> { null }
 
 @Composable
 internal fun BaseLayout(
@@ -83,7 +90,9 @@ internal fun BaseLayout(
             title = title,
             titleContentDescription = titleContentDescription,
             subTitle = subTitle,
-            modifier = alphaModifier.weight(1f).padding(vertical = paddingVertical),
+            // Sukrara: the row's alpha on the title and summary only, the note under them keeps its contrast
+            modifier = Modifier.weight(1f).padding(vertical = paddingVertical),
+            textModifier = alphaModifier,
         )
         widget()
     }
@@ -123,10 +132,14 @@ private fun Titles(
     titleContentDescription: String?,
     subTitle: @Composable () -> Unit,
     modifier: Modifier,
+    textModifier: Modifier,
 ) {
     Column(modifier) {
-        SettingsTitle(title, titleContentDescription)
-        subTitle()
+        Column(textModifier) {
+            SettingsTitle(title, titleContentDescription)
+            subTitle()
+        }
+        LocalPreferenceNote.current?.invoke()
     }
 }
 

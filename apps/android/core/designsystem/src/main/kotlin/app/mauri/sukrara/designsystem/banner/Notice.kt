@@ -44,6 +44,8 @@ import androidx.compose.ui.unit.dp
 import app.mauri.sukrara.core.designsystem.R
 import app.mauri.sukrara.designsystem.icons.Service
 import app.mauri.sukrara.designsystem.icons.ServiceIcon
+import app.mauri.sukrara.designsystem.rows.Greyable
+import app.mauri.sukrara.designsystem.rows.Greyed
 import com.android.settingslib.spa.framework.theme.SettingsShape
 
 /*
@@ -78,7 +80,8 @@ enum class NoticeTone(
 data class NoticeAction(
     val label: String,
     val onClick: () -> Unit,
-    val enabled: Boolean = true,
+    /** Why it can't be pressed now. */
+    val greyed: Greyed? = null,
 )
 
 /** One of a notice's equal choices (*LibreView* / *Tidepool*, *Turn on* / *Not now*); [service]: its app icon. */
@@ -186,11 +189,13 @@ fun NoticeCard(
                         secondary.forEach { TextAction(it, accent) }
                         action?.let { a ->
                             if (error) {
-                                Button(
-                                    onClick = a.onClick,
-                                    enabled = a.enabled,
-                                    colors = ButtonDefaults.buttonColors(containerColor = colors.error, contentColor = colors.onError),
-                                ) { Text(a.label) }
+                                Greyable(a.greyed) { usable ->
+                                    Button(
+                                        onClick = a.onClick,
+                                        enabled = usable,
+                                        colors = ButtonDefaults.buttonColors(containerColor = colors.error, contentColor = colors.onError),
+                                    ) { Text(a.label) }
+                                }
                             } else {
                                 TextAction(a, accent)
                             }
@@ -217,8 +222,10 @@ private fun TextAction(
     a: NoticeAction,
     color: Color,
 ) {
-    TextButton(onClick = a.onClick, enabled = a.enabled, colors = ButtonDefaults.textButtonColors(contentColor = color)) {
-        Text(a.label)
+    Greyable(a.greyed) { usable ->
+        TextButton(onClick = a.onClick, enabled = usable, colors = ButtonDefaults.textButtonColors(contentColor = color)) {
+            Text(a.label)
+        }
     }
 }
 

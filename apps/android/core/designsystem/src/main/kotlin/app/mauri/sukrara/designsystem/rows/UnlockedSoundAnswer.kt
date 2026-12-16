@@ -72,14 +72,24 @@ fun UnlockedSoundAnswer(
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
         }
-        FilledTonalButton(
-            onClick = {
-                haptics.confirm()
-                if (onTest()) sent = true
-            },
-            enabled = soundTest == SoundTest.Ready,
-            modifier = Modifier.heightIn(min = 48.dp).testTag("unlocked-test"),
-        ) { Text(stringResource(R.string.ds_unlocked_send)) }
+        // the line above in short
+        val why =
+            when (soundTest) {
+                SoundTest.Ready -> null
+                SoundTest.NoAlert -> R.string.ds_unlocked_why_no_alert
+                SoundTest.ModeOn -> R.string.ds_unlocked_why_mode_on
+                SoundTest.Silent -> R.string.ds_unlocked_why_silent
+            }
+        Greyable(why?.let { Greyed(stringResource(it)) }) { usable ->
+            FilledTonalButton(
+                onClick = {
+                    haptics.confirm()
+                    if (onTest()) sent = true
+                },
+                enabled = usable,
+                modifier = Modifier.heightIn(min = 48.dp).testTag("unlocked-test"),
+            ) { Text(stringResource(R.string.ds_unlocked_send)) }
+        }
         AnimatedVisibility(sent || answer != UnlockedSound.Unchecked) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.ds_unlocked_question), style = MaterialTheme.typography.bodyMedium)

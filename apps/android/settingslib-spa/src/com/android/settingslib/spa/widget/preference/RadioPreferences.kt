@@ -41,6 +41,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.android.settingslib.spa.framework.compose.highlightBackground
 import com.android.settingslib.spa.framework.compose.thenIf
 import com.android.settingslib.spa.framework.theme.SettingsDimension
+import com.android.settingslib.spa.framework.theme.SettingsOpacity.alphaForEnabled
 import com.android.settingslib.spa.framework.theme.SettingsSpace
 import com.android.settingslib.spa.framework.theme.isSpaExpressiveEnabled
 import com.android.settingslib.spa.widget.ui.Category
@@ -111,10 +112,14 @@ fun Radio2(
         Column(modifier = Modifier.weight(1f)) {
             SettingsListItem(text = option.text, enabled = enabled)
             if (option.summary.isNotEmpty()) {
-                SettingsBody(
-                    body = option.summary,
-                )
+                // Sukrara: greyed with the title (AOSP's summary kept its contrast)
+                Box(Modifier.alphaForEnabled(enabled)) {
+                    SettingsBody(
+                        body = option.summary,
+                    )
+                }
             }
+            LocalPreferenceNote.current?.invoke()
         }
         trailing?.let {
             Spacer(modifier = Modifier.width(SettingsSpace.extraSmall6))

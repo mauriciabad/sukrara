@@ -43,6 +43,8 @@ internal fun TwoTargetPreference(
     title: String,
     summary: () -> CharSequence,
     primaryEnabled: () -> Boolean = { true },
+    // Sukrara: a greyed row can still open its page
+    primaryClickable: () -> Boolean = primaryEnabled,
     primaryOnClick: (() -> Unit)?,
     icon: @Composable (() -> Unit)? = null,
     widget: @Composable () -> Unit,
@@ -60,7 +62,7 @@ internal fun TwoTargetPreference(
     ) {
         if (isSpaExpressiveEnabled) {
             val onClickWithLog = wrapOnClickWithLog(primaryOnClick)
-            val enabled = primaryEnabled()
+            val enabled = primaryClickable()
             val modifier =
                 if (onClickWithLog != null) {
                     Modifier.clickable(enabled = enabled, onClick = onClickWithLog)

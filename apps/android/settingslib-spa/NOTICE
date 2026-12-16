@@ -25,6 +25,10 @@ Changes against the AOSP sources (each is also marked "Sukrara:" in the code whe
   restricted/RestrictedBaseSwitchPreference.kt does.
 - widget/preference/Preference.kt: Preference takes an optional rowModifier (applied before the
   click), for the same read-only rows' semantics.
+- widget/preference/BaseLayout.kt: LocalPreferenceNote, one more line under a row's summary that keeps
+  its contrast when the row is greyed (why it is greyed); RadioPreferences.kt draws it too and greys an
+  option's summary with its title. TwoTargetPreference.kt, TwoTargetSwitchPreference.kt:
+  primaryClickable (a greyed row still opens its page) and switchModifier.
 - widget/scaffold/CustomizedAppBar.kt: pages open with the large title expanded, like Android 17's
   View-based Settings pages (BasePreferencesFragment.onResume → setExpanded(true)); SPA's expressive
   bar starts collapsed.

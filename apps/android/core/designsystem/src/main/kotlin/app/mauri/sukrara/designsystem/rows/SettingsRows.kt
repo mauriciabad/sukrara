@@ -48,6 +48,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsPropertyKey
+import androidx.compose.ui.semantics.SemanticsPropertyReceiver
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
@@ -72,6 +73,7 @@ import app.mauri.sukrara.designsystem.motion.Motion
 import com.android.settingslib.spa.framework.compose.HighlightBox
 import com.android.settingslib.spa.framework.compose.HighlightSurface
 import com.android.settingslib.spa.framework.theme.SettingsDimension
+import com.android.settingslib.spa.framework.theme.SettingsOpacity.alphaForEnabled
 import com.android.settingslib.spa.framework.theme.SettingsShape
 import com.android.settingslib.spa.framework.theme.SettingsSpace
 import com.android.settingslib.spa.framework.theme.settingsBackground
@@ -105,8 +107,8 @@ import com.android.settingslib.spa.widget.ui.SettingsBody
  *
  * This file only adapts them to the app's calls (one function per kind of row) and adds what the app needs on top:
  * group titles that TalkBack reads as headings, a toggle haptic, read-only mirrored rows at full contrast, the error
- * colour for a row whose feature something outside the app blocks. Stock rows have no chevron; a disabled row is
- * greyed out and says why in its summary. Pages are drawn in SPA's SettingsTheme ([SettingsChrome]).
+ * colour for a row whose feature something outside the app blocks. Stock rows have no chevron. No row has an `enabled`:
+ * what greys it is the reason it's greyed for ([Greyed], which every row says). Pages are drawn in SPA's SettingsTheme ([SettingsChrome]).
  */
 
 /** The test tag of every row (the settings search index test reads each row's title, its first text, by it). */
@@ -147,8 +149,13 @@ fun SettingsGroup(
     title: String? = null,
     /** Beside the title (a section's Reset icon), end-aligned. */
     titleAction: (@Composable () -> Unit)? = null,
+    /** Greys every row of the group; the reason stands once, under the title. */
+    greyed: Greyed? = null,
+    /** As [greyed], when the row above the group is the reason (its main switch): not written, as in [GreyedBelow]. */
+    greyedAbove: Greyed? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val grey = rowGrey(greyed.takeIf { greyedAbove == null })
     // SPA's Category draws the card and gives its rows their surface; its own title has no heading semantics, so the
     // title is drawn above it in the same place (SPA: 4 dp above the title inside the category's padding, which then
     // pads the rows only: the title's bottom gives that 4 dp back). The rows are measured first and the title composed
@@ -158,12 +165,19 @@ fun SettingsGroup(
         // the group's title on the rows' semantics (no TalkBack effect): the search index test reads each row's group
         val rows =
             subcompose(GroupSlot.Rows) {
-                Category(modifier = Modifier.semantics { if (title != null) this[SettingsGroupTitle] = title }) { content() }
+                Category(modifier = Modifier.semantics { if (title != null) this[SettingsGroupTitle] = title }) {
+                    GreyedBelow(greyedAbove ?: greyed) { content() }
+                }
             }.map { it.measure(loose) }
         val rowsHeight = rows.sumOf { it.height }
         val head =
-            if (title != null && rowsHeight > 0) {
-                subcompose(GroupSlot.Title) { GroupTitle(title, titleAction) }.map { it.measure(loose) }
+            if ((title != null || grey.written) && rowsHeight > 0) {
+                subcompose(GroupSlot.Title) {
+                    Column {
+                        title?.let { GroupTitle(it, titleAction) }
+                        if (grey.written) GroupReason(grey.why!!)
+                    }
+                }.map { it.measure(loose) }
             } else {
                 emptyList()
             }
@@ -198,6 +212,21 @@ private fun GroupTitle(
         // a search result that names the group flashes its title (SPA's HighlightBox, as for a row)
         Box(Modifier.weight(1f).semantics(mergeDescendants = true) { heading() }) { HighlightBox(title) { CategoryTitle(title) } }
         action?.invoke()
+    }
+}
+
+/** Why the whole group is greyed, once, under its title. */
+@Composable
+private fun GroupReason(why: Greyed) {
+    // under the title's words: CategoryTitle starts them 8 dp in
+    Box(
+        Modifier
+            .padding(
+                horizontal = SettingsSpace.small1 + SettingsSpace.extraSmall4,
+            ).padding(top = SettingsSpace.extraSmall4)
+            .saysWhy(why),
+    ) {
+        SettingsBody(why.reason)
     }
 }
 
@@ -249,10 +278,20 @@ private fun iconOf(
 private fun RowBox(
     title: String,
     modifier: Modifier = Modifier,
+    /** Says why on a tap; its reason is under the summary or read by TalkBack. */
+    grey: RowGrey? = null,
+    /** The greyed row still opens its page: a tap does that. */
+    opens: Boolean = false,
     content: @Composable () -> Unit,
 ) {
-    Box(modifier.testTag(ROW_TAG)) { HighlightBox(title, content) }
+    Box(modifier.testTag(ROW_TAG).saysWhy(grey?.why.takeUnless { opens })) {
+        if (grey?.why == null) HighlightBox(title, content) else WithReason(grey, opens) { HighlightBox(title, content) }
+    }
 }
+
+/** A row showing a value this phone doesn't decide ([readOnly]), at full contrast: a tap says whose it is. */
+@Composable
+private fun theirs(why: String? = null) = RowGrey(why?.let(::Greyed) ?: greyedReadOnly(true), written = false)
 
 private fun model(
     title: String,
@@ -295,9 +334,9 @@ private fun warningText(text: CharSequence?): CharSequence? =
     }
 
 /**
- * SPA's SwitchPreference: the whole row toggles (TalkBack: "switch, on"). A disabled row is greyed out and explains
- * why in [summary]. [readOnly]: a value this phone doesn't decide (a follower's mirrored setting): the switch shows it
- * at full contrast but can't be flipped (TalkBack: "switch, on, disabled"; the page says why and how to change it).
+ * SPA's SwitchPreference: the whole row toggles (TalkBack: "switch, on"). [greyed]: why it can't, under the [summary].
+ * [readOnly]: a value this phone doesn't decide (a follower's mirrored setting): the switch shows it at full contrast
+ * but can't be flipped (TalkBack: "switch, on, disabled"; the page says why and how to change it, a tap says it short).
  * [leading] replaces [icon] (an app's icon, [app.mauri.sukrara.designsystem.icons.ServiceIcon]): decorative.
  */
 @Composable
@@ -308,18 +347,19 @@ fun SwitchRow(
     modifier: Modifier = Modifier,
     summary: String? = null,
     @DrawableRes icon: Int? = null,
-    enabled: Boolean = true,
+    greyed: Greyed? = null,
     readOnly: Boolean = false,
     leading: (@Composable () -> Unit)? = null,
 ) {
     val haptics = rememberHaptics()
     val i = iconOf(icon, leading)
-    RowBox(title, modifier) {
+    val grey = if (readOnly) theirs() else rowGrey(greyed)
+    RowBox(title, modifier, grey) {
         if (readOnly) {
             SwitchPreference(switchModel(title, summary, i, checked, changeable = true, onCheckedChange = null), readOnlySwitch(checked))
         } else {
             SwitchPreference(
-                switchModel(title, summary, i, checked, enabled) {
+                switchModel(title, summary, i, checked, grey.usable) {
                     haptics.toggle(it)
                     onCheckedChange(it)
                 },
@@ -331,7 +371,8 @@ fun SwitchRow(
 /**
  * Two targets in one row, SPA's TwoTargetSwitchPreference (AOSP's PrimarySwitchPreference): left of the chevron and
  * the line opens [onClick]'s page, the switch turns the thing on or off. TalkBack reads two nodes: the row and a
- * switch named [title]. [enabled] greys the left part, [switchEnabled] the switch. [warning]: the thing is on but
+ * switch named [title]. [greyed]: the row and its switch, and the row still opens its page (people see what is there).
+ * [switchGreyed]: only the switch; the row doesn't write that reason, so its [summary] or the page has to. [warning]: the thing is on but
  * something outside the app stops it (icon and summary in the error colour; the row opens the fix).
  */
 @Composable
@@ -343,20 +384,25 @@ fun SplitSwitchRow(
     modifier: Modifier = Modifier,
     summary: String? = null,
     @DrawableRes icon: Int? = null,
-    enabled: Boolean = true,
-    switchEnabled: Boolean = enabled,
+    greyed: Greyed? = null,
+    switchGreyed: Greyed? = null,
     warning: Boolean = false,
 ) {
     val haptics = rememberHaptics()
     val shown = if (warning) warningText(summary) else summary
-    RowBox(title, modifier) {
+    val row = rowGrey(greyed)
+    val grey = if (row.usable) RowGrey(switchGreyed, written = false, dims = false) else row
+    // the row opens its page either way; the switch beside it says why
+    RowBox(title, modifier, grey, opens = true) {
         TwoTargetSwitchPreference(
-            switchModel(title, shown, iconOf(icon, null, warning), checked, switchEnabled) {
+            switchModel(title, shown, iconOf(icon, null, warning), checked, grey.usable) {
                 haptics.toggle(it)
                 onCheckedChange(it)
             },
-            primaryEnabled = { enabled },
+            primaryEnabled = { row.usable },
+            primaryClickable = { true },
             primaryOnClick = onClick,
+            switchModifier = Modifier.saysWhy(grey.why),
         )
     }
 }
@@ -368,6 +414,8 @@ fun SplitSwitchRow(
  * what a tap does, for TalkBack, when the title doesn't say it ("Fix"). [summary] may be styled text (one paragraph per
  * line); [summaryDescription] = what TalkBack says for it instead (values in full). [trailing]: a status at the row's
  * end, decorative (Material's trailing icon for a status; [summaryDescription] says it): a follower's Bluetooth mark.
+ * [greyed]: what its page is about can't be used now, and why; the row still opens the page, so people see what is
+ * there, unless [opensGreyed] is false (there is nothing to see).
  */
 @Composable
 fun NavigationRow(
@@ -376,7 +424,8 @@ fun NavigationRow(
     modifier: Modifier = Modifier,
     summary: CharSequence? = null,
     @DrawableRes icon: Int? = null,
-    enabled: Boolean = true,
+    greyed: Greyed? = null,
+    opensGreyed: Boolean = true,
     leading: (@Composable () -> Unit)? = null,
     warning: Boolean = false,
     onClickLabel: String? = null,
@@ -384,9 +433,13 @@ fun NavigationRow(
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val shown = if (warning) warningText(summary) else summary
-    RowBox(title, modifier) {
+    val grey = rowGrey(greyed)
+    val opens = !grey.usable && opensGreyed
+    RowBox(title, modifier, grey, opens) {
         Preference(
-            model(title, shown, iconOf(icon, leading, warning), enabled, onClick, summaryDescription),
+            // greyed and tappable: the look from the model, the tap from the row's own modifier
+            model(title, shown, iconOf(icon, leading, warning), grey.usable, onClick.takeUnless { opens }, summaryDescription),
+            rowModifier = if (opens) Modifier.clickable(onClickLabel = onClickLabel, onClick = onClick) else Modifier,
             onClickLabel = onClickLabel,
             widget = trailing ?: {},
         )
@@ -406,14 +459,15 @@ fun ActionRow(
     modifier: Modifier = Modifier,
     summary: String? = null,
     @DrawableRes icon: Int? = null,
-    enabled: Boolean = true,
+    greyed: Greyed? = null,
     leading: (@Composable () -> Unit)? = null,
     onClickLabel: String? = null,
     warning: Boolean = false,
 ) {
     val shown = if (warning) warningText(summary) else summary
-    RowBox(title, modifier) {
-        Preference(model(title, shown, iconOf(icon, leading, warning), enabled, onClick), onClickLabel = onClickLabel)
+    val grey = rowGrey(greyed)
+    RowBox(title, modifier, grey) {
+        Preference(model(title, shown, iconOf(icon, leading, warning), grey.usable, onClick), onClickLabel = onClickLabel)
     }
 }
 
@@ -428,15 +482,16 @@ fun ValueRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     @DrawableRes icon: Int? = null,
-    enabled: Boolean = true,
+    greyed: Greyed? = null,
     readOnly: Boolean = false,
 ) {
-    RowBox(title, modifier) {
+    val grey = if (readOnly) theirs() else rowGrey(greyed)
+    RowBox(title, modifier, grey) {
         if (readOnly) {
             // full contrast, no click; TalkBack: "disabled" (as RestrictedSwitchPreference marks what can't change here)
             Preference(model(title, value, iconOf(icon, null), true, null), rowModifier = Modifier.semantics { disabled() })
         } else {
-            Preference(model(title, value, iconOf(icon, null), enabled, onClick))
+            Preference(model(title, value, iconOf(icon, null), grey.usable, onClick))
         }
     }
 }
@@ -495,11 +550,12 @@ fun DangerRow(
     modifier: Modifier = Modifier,
     summary: String? = null,
     @DrawableRes icon: Int? = null,
-    enabled: Boolean = true,
+    greyed: Greyed? = null,
 ) {
     var asking by rememberSaveable { mutableStateOf(false) }
     val haptics = rememberHaptics()
-    RowBox(title, modifier) { Preference(model(title, summary, iconOf(icon, null), enabled, onClick = { asking = true })) }
+    val grey = rowGrey(greyed)
+    RowBox(title, modifier, grey) { Preference(model(title, summary, iconOf(icon, null), grey.usable, onClick = { asking = true })) }
     if (asking) {
         AlertDialog(
             onDismissRequest = { asking = false },
@@ -530,18 +586,21 @@ fun RadioRow(
     onSelect: () -> Unit,
     modifier: Modifier = Modifier,
     summary: String? = null,
-    enabled: Boolean = true,
+    greyed: Greyed? = null,
     @DrawableRes icon: Int? = null,
     leading: (@Composable () -> Unit)? = null,
     tag: String? = null,
 ) {
     val haptics = rememberHaptics()
-    val i = iconOf(icon, leading)
-    RowBox(title, modifier) {
+    val grey = rowGrey(greyed)
+    // SPA greys an option's texts, not its icon
+    val mark = iconOf(icon, leading)
+    val i: (@Composable () -> Unit)? = if (mark == null || grey.usable) mark else ({ Box(Modifier.alphaForEnabled(false)) { mark() } })
+    RowBox(title, modifier, grey) {
         Radio2(
             ListPreferenceOption(id = 1, text = title, summary = summary.orEmpty(), icon = i),
             if (selected) 1 else 0,
-            enabled,
+            grey.usable,
             trailing = tag?.let { { RowTag(it) } },
         ) {
             if (!selected) haptics.tick()
@@ -564,16 +623,17 @@ fun ChoiceRow(
     modifier: Modifier = Modifier,
     summary: String? = null,
     inUse: Boolean = false,
-    enabled: Boolean = true,
+    greyed: Greyed? = null,
     @DrawableRes icon: Int? = null,
     leading: (@Composable () -> Unit)? = null,
     tag: String? = null,
 ) {
     val haptics = rememberHaptics()
     val state = if (inUse) stringResource(R.string.ds_in_use) else null
-    RowBox(title, modifier) {
+    val grey = rowGrey(greyed)
+    RowBox(title, modifier, grey) {
         Preference(
-            model(title, summary, iconOf(icon, leading), enabled, {
+            model(title, summary, iconOf(icon, leading), grey.usable, {
                 haptics.tick()
                 onClick()
             }),
@@ -675,18 +735,19 @@ fun CheckboxRow(
     modifier: Modifier = Modifier,
     summary: String? = null,
     @DrawableRes icon: Int? = null,
-    enabled: Boolean = true,
+    greyed: Greyed? = null,
 ) {
     val haptics = rememberHaptics()
     val i = iconOf(icon, null)
-    RowBox(title, modifier) {
+    val grey = rowGrey(greyed)
+    RowBox(title, modifier, grey) {
         CheckboxPreference(
             object : CheckboxPreferenceModel {
                 override val title = title
                 override val summary = { summary.orEmpty() }
                 override val icon = i
                 override val checked = { checked }
-                override val changeable = { enabled }
+                override val changeable = { grey.usable }
                 override val onCheckedChange: (Boolean) -> Unit = {
                     haptics.toggle(it)
                     onCheckedChange(it)
@@ -699,8 +760,9 @@ fun CheckboxRow(
 /**
  * A feature's own switch at the top of its page, SPA's MainSwitchPreference ("Using the main setting to disable the
  * feature disables all other related settings"): a primaryContainer pill, title only. [note]: one line under the pill,
- * aligned with its title, in SPA's body style: what the state means or why the switch can't be used ("Sign in first",
- * "All alerts are off"). [readOnly] as in [SwitchRow].
+ * aligned with its title, in SPA's body style: what the state means ("All alerts are off"). [greyed]: why the switch
+ * can't be used ("Sign in first"), in the note's place. [readOnly] as in [SwitchRow]; [readOnlyWhy] when it isn't the
+ * wearer's choice. What the switch turns off goes in a [GreyedBelow].
  */
 @Composable
 fun MainSwitchRow(
@@ -708,12 +770,16 @@ fun MainSwitchRow(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
-    enabled: Boolean = true,
+    greyed: Greyed? = null,
     readOnly: Boolean = false,
+    readOnlyWhy: String? = null,
     note: String? = null,
 ) {
     val haptics = rememberHaptics()
-    RowBox(title, modifier) {
+    val grey = if (readOnly) theirs(readOnlyWhy) else rowGrey(greyed)
+    val line = grey.why?.reason?.takeIf { grey.written } ?: note
+    // written under the pill, not in it
+    RowBox(title, modifier, RowGrey(grey.why, written = false)) {
         Column {
             if (readOnly) {
                 MainSwitchPreference(
@@ -722,13 +788,13 @@ fun MainSwitchRow(
                 )
             } else {
                 MainSwitchPreference(
-                    switchModel(title, null, null, checked, enabled) {
+                    switchModel(title, null, null, checked, grey.usable) {
                         haptics.toggle(it)
                         onCheckedChange(it)
                     },
                 )
             }
-            if (note != null) {
+            if (line != null) {
                 // the pill's title starts 16 dp (its margin) + 32 dp (its padding) in
                 Box(
                     Modifier.padding(
@@ -737,7 +803,7 @@ fun MainSwitchRow(
                         bottom = SettingsSpace.extraSmall4,
                     ),
                 ) {
-                    SettingsBody(note)
+                    SettingsBody(line)
                 }
             }
         }
@@ -748,7 +814,6 @@ fun MainSwitchRow(
 data class RowButton(
     val text: String,
     @DrawableRes val icon: Int,
-    val enabled: Boolean = true,
     val onClick: () -> Unit,
 )
 
@@ -770,7 +835,7 @@ fun ActionButtonsRow(
         CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
             ActionButtons(
                 buttons.mapIndexed { i, b ->
-                    ActionButton(b.text, vectors[i], b.enabled) {
+                    ActionButton(b.text, vectors[i]) {
                         haptics.confirm()
                         b.onClick()
                     }
@@ -799,26 +864,33 @@ fun SectionButton(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    enabled: Boolean = true,
+    greyed: Greyed? = null,
     /** The whole action for TalkBack and the settings search where the icon says the verb: "Add reminder" beside a +. */
     spoken: String? = null,
 ) {
+    val grey = rowGrey(greyed)
+    val say = rememberGreyedAnswer()
     val act by rememberUpdatedState(onClick)
+    val state: SemanticsPropertyReceiver.() -> Unit = {
+        grey.why?.let {
+            disabled()
+            stateDescription = it.reason
+        }
+    }
     Box(
         modifier.padding(vertical = SettingsSpace.extraSmall4).then(
             if (spoken == null) {
-                Modifier.semantics { if (!enabled) disabled() }
+                Modifier.semantics { state() }
             } else {
                 Modifier.clearAndSetSemantics {
                     contentDescription = spoken
                     role = Role.Button
-                    if (enabled) {
+                    state()
+                    if (grey.usable) {
                         onClick(label = null) {
                             act()
                             true
                         }
-                    } else {
-                        disabled()
                     }
                 }
             },
@@ -829,8 +901,8 @@ fun SectionButton(
             CategoryButton(
                 ImageVector.vectorResource(icon),
                 text,
-                contentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 1f else DISABLED_ALPHA),
-                onClick = { if (enabled) onClick() },
+                contentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = if (grey.usable) 1f else DISABLED_ALPHA),
+                onClick = { grey.why?.let(say) ?: onClick() },
             )
         }
     }

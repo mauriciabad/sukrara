@@ -70,6 +70,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.mauri.sukrara.core.designsystem.R
+import app.mauri.sukrara.designsystem.rows.Greyable
+import app.mauri.sukrara.designsystem.rows.Greyed
 import kotlinx.coroutines.flow.first
 import kotlin.math.roundToInt
 
@@ -319,6 +321,7 @@ fun SheetActions(
     onConfirm: () -> Unit,
     modifier: Modifier = Modifier,
     confirmEnabled: Boolean = true,
+    confirmGreyed: Greyed? = null,
     dismiss: String? = null,
     onDismiss: () -> Unit = {},
 ) {
@@ -326,7 +329,11 @@ fun SheetActions(
     Row(modifier.fillMaxWidth().padding(top = 4.dp).height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         val size = Modifier.weight(1f).fillMaxHeight().heightIn(min = 56.dp)
         if (dismiss != null) FilledTonalButton(onDismiss, size, contentPadding = padding) { SheetWord(dismiss) }
-        Button(onConfirm, size.testTag("sheet-confirm"), enabled = confirmEnabled, contentPadding = padding) { SheetWord(confirm) }
+        Greyable(confirmGreyed, size) { usable ->
+            Button(onConfirm, Modifier.testTag("sheet-confirm"), enabled = usable && confirmEnabled, contentPadding = padding) {
+                SheetWord(confirm)
+            }
+        }
     }
 }
 
@@ -353,7 +360,8 @@ fun SheetActions(
 
 /**
  * A button of the treatment sheet's own row (above): an icon and a word. [primary] = the filled
- * confirming button; [destructive] = a text button in the error colour (*Delete*); else a text button.
+ * confirming button; [destructive] = a text button in the error colour (*Delete*); else a text button. [greyed]: why it
+ * can't be pressed yet.
  */
 @Composable
 fun SheetButton(
@@ -363,28 +371,29 @@ fun SheetButton(
     modifier: Modifier = Modifier,
     primary: Boolean = false,
     destructive: Boolean = false,
-    enabled: Boolean = true,
+    greyed: Greyed? = null,
 ) {
     val label: @Composable RowScope.() -> Unit = {
         Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
         Spacer(Modifier.width(ButtonDefaults.IconSpacing))
         Text(text, maxLines = 1)
     }
-    if (primary) {
-        Button(onClick, modifier, enabled = enabled, contentPadding = ButtonDefaults.ButtonWithIconContentPadding, content = label)
-    } else {
-        TextButton(
-            onClick,
-            modifier,
-            enabled = enabled,
-            colors =
-                if (destructive) {
-                    ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
-                } else {
-                    ButtonDefaults.textButtonColors()
-                },
-            contentPadding = ButtonDefaults.TextButtonWithIconContentPadding,
-            content = label,
-        )
+    Greyable(greyed, modifier) { usable ->
+        if (primary) {
+            Button(onClick, enabled = usable, contentPadding = ButtonDefaults.ButtonWithIconContentPadding, content = label)
+        } else {
+            TextButton(
+                onClick,
+                enabled = usable,
+                colors =
+                    if (destructive) {
+                        ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                    } else {
+                        ButtonDefaults.textButtonColors()
+                    },
+                contentPadding = ButtonDefaults.TextButtonWithIconContentPadding,
+                content = label,
+            )
+        }
     }
 }

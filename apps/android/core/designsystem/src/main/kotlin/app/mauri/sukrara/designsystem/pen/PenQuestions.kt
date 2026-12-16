@@ -50,6 +50,7 @@ import app.mauri.sukrara.designsystem.haptics.rememberHaptics
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.motion.Motion
 import app.mauri.sukrara.designsystem.motion.Reveal
+import app.mauri.sukrara.designsystem.rows.greyedUnless
 import app.mauri.sukrara.designsystem.sheet.SheetActions
 import app.mauri.sukrara.designsystem.sheet.SukraraSheet
 
@@ -243,7 +244,7 @@ fun PenSameSheet(
                     onAnswer(PenAnswer.Same(pick?.takeIf { it.isNotEmpty() }))
                     onDismiss()
                 },
-                confirmEnabled = pick != null,
+                confirmGreyed = greyedUnless(pick != null, stringResource(R.string.ds_pick_one)),
                 dismiss = stringResource(R.string.ds_cancel),
                 onDismiss = onDismiss,
             )

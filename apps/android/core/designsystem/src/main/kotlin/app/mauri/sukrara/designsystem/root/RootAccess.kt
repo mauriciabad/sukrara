@@ -21,6 +21,7 @@ import app.mauri.sukrara.designsystem.banner.NoticeCard
 import app.mauri.sukrara.designsystem.banner.NoticeTone
 import app.mauri.sukrara.designsystem.errors.Trouble
 import app.mauri.sukrara.designsystem.errors.UserErrors
+import app.mauri.sukrara.designsystem.rows.greyedWhile
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -180,7 +181,7 @@ fun AccessStepBanner(
             },
         action =
             shown.third?.let { (label, onClick) ->
-                NoticeAction(stringResource(if (busy) R.string.ds_access_restarting else label), onClick, enabled = !busy)
+                NoticeAction(stringResource(if (busy) R.string.ds_access_restarting else label), onClick, greyedWhile(busy))
             },
         // waiting on the root manager (its prompt, up to 30 s): something visibly running
         below = { if (asking) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 12.dp)) },

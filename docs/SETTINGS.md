@@ -21,6 +21,35 @@ problem lasts, a suggestion until it's answered.
 - **Good:** *No recent treatment*, greyed: "Needs the last treatment on".
 - **Bad:** without NFC, *Insulin pens* isn't in Settings at all, so nobody learns it exists.
 
+**Nothing is greyed without its reason** (the owner, 2026-12-16), also a *Save* that can't be pressed yet. The reason is
+written once, and a tap on any greyed thing says it:
+
+| Greyed | The reason is written |
+|---|---|
+| One row, for a reason of its own | On the row, under the description, not dimmed |
+| A whole group | Once, under the group's title |
+| All below a main switch, a parent or *Choose pump* | Nowhere: the row above is the reason |
+| A main switch | Under it |
+| A button | Under the field that is wrong, if one is; else only on the tap |
+
+- Two reasons: the outer one, never both. The description and the stored value stay.
+- **A tap** on a row that leads to a page opens it. On anything else it says the reason: Android, a snackbar (a toast over a
+  dialog or sheet, which would hide it); Mac, a small popover, and the help tag on hover. When it is fixed on another page,
+  one button goes there (*Choose pump*); it never changes a setting itself.
+- **Words:** what it needs, one line, no full stop, no "unavailable": *Needs an insulin pump*, *Only on an Android phone*,
+  *Type a name*, *Nothing to reset*.
+- **TalkBack and VoiceOver** read it on every greyed thing, also where it isn't written.
+- **Code:** Android rows have no `enabled`: `greyed = greyedUnless(on, "Needs …")`, `SettingsGroup(greyed = …)` (written once)
+  or `greyedAbove = …` (the switch above), `GreyedBelow(…) { }` for a whole part, `Greyable(…) { usable -> Button(enabled = usable) }`
+  for the rest (`rows/Greyed.kt`). Mac: `.greyed(.unless(on, "Needs …"))`, never `.disabled` (`Greyed.swift`). *(check `greyed`)*
+
+Android's own Settings write the reason in the summary
+(["Unavailable because NFC is turned off"](https://android.googlesource.com/platform/packages/apps/Settings/+/refs/heads/main/res/values/strings.xml))
+and answer a tap only on a row
+[an administrator greyed](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/main/packages/SettingsLib/src/com/android/settingslib/RestrictedPreferenceHelper.java);
+here every greyed thing does. A snackbar and not a toast, because it can
+[carry the way to the fix](https://developer.android.com/guide/topics/ui/notifiers/toasts).
+
 ## 3. Previews are real
 
 A preview is drawn by the code that draws the real thing (`GlucoseCard`, `PumpPreview`, the widget, the status bar
@@ -88,7 +117,8 @@ Someone who didn't draw the page checks its pictures, in English and Spanish, li
 list it opens. Each *no* is fixed first.
 
 1. Does each item say what it is? Does anything confuse read alone?
-2. Is everything there, greyed with its reason, without a pump, pens, NFC, root, a sensor, and as a follower?
+2. Is everything there, greyed, without a pump, pens, NFC, root, a sensor, and as a follower? Does each greyed thing say
+   why, once on the page and again when tapped?
 3. Is each preview the real renderer, with example and own data?
 4. Main switch for the page or group, parents above their choices, *Recommended* still visible?
 5. No dialog from a dialog, no fixed number in a text, the same title on the row and its page?

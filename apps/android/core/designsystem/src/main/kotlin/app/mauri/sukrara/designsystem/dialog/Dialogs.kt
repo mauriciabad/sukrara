@@ -48,6 +48,10 @@ import androidx.compose.ui.unit.dp
 import app.mauri.sukrara.core.designsystem.R
 import app.mauri.sukrara.designsystem.field.SukraraTextField
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
+import app.mauri.sukrara.designsystem.rows.Greyable
+import app.mauri.sukrara.designsystem.rows.Greyed
+import app.mauri.sukrara.designsystem.rows.greyedUnless
+import app.mauri.sukrara.designsystem.rows.saysWhy
 import app.mauri.sukrara.settings.NumberSpec
 import com.android.settingslib.spa.framework.theme.SettingsDimension
 import com.android.settingslib.spa.framework.theme.SettingsOpacity.alphaForEnabled
@@ -68,7 +72,8 @@ data class Choice<T>(
     val label: String,
     val value: T,
     val sub: String? = null,
-    val enabled: Boolean = true,
+    /** Why it can't be picked now, under [sub]. */
+    val greyed: Greyed? = null,
     val trailing: (@Composable () -> Unit)? = null,
 )
 
@@ -100,7 +105,7 @@ fun <T> ChoiceDialog(
                 Box(Modifier.padding(SettingsDimension.dialogItemPadding)) { SettingsBody(message) }
             }
             for (o in options) {
-                DialogRadio(o.label, o.sub, o.value == selected, o.enabled, trailing = o.trailing) {
+                DialogRadio(o.label, o.sub, o.value == selected, greyed = o.greyed, trailing = o.trailing) {
                     haptics.confirm()
                     onChoose(o.value)
                     onClose()
@@ -122,15 +127,17 @@ fun DialogRadio(
     text: String,
     sub: String?,
     selected: Boolean,
-    enabled: Boolean,
     modifier: Modifier = Modifier,
+    greyed: Greyed? = null,
     trailing: (@Composable () -> Unit)? = null,
     onClick: () -> Unit,
 ) {
+    val enabled = greyed == null
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Row(
             Modifier
                 .weight(1f)
+                .saysWhy(greyed)
                 .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
                 // a trailing control (48 dp) takes the place of the row's vertical padding, so rows with and without
                 // one are as tall
@@ -144,9 +151,11 @@ fun DialogRadio(
         ) {
             RadioButton(selected = selected, onClick = null, enabled = enabled)
             Spacer(Modifier.width(SettingsDimension.itemPaddingEnd))
-            Column(Modifier.weight(1f).alphaForEnabled(enabled)) {
+            Column(Modifier.weight(1f)) {
+                // SPA greys the item's own text
                 SettingsDialogItem(text = text, enabled = enabled)
-                if (!sub.isNullOrEmpty()) SettingsBody(body = sub)
+                if (!sub.isNullOrEmpty()) Box(Modifier.alphaForEnabled(enabled)) { SettingsBody(body = sub) }
+                greyed?.let { SettingsBody(it.reason) }
             }
         }
         trailing?.let { Box(Modifier.padding(end = SettingsDimension.paddingSmall)) { it() } }
@@ -157,7 +166,7 @@ fun DialogRadio(
  * SPA SettingsAlertDialog's expressive buttons at the dialog's end: the outlined dismiss, then the filled confirm.
  * [other]: a third action before them as a text button (*Test*, *Remove*), in the error colour when [otherDanger]; the
  * buttons wrap at a large font. [onConfirm] is last, so a trailing lambda is the confirm (a typed number's OK once
- * went to [onOther] and saved nothing, 2026-11-12).
+ * went to [onOther] and saved nothing, 2026-11-12). [confirmGreyed], [otherGreyed]: why one can't be pressed yet.
  */
 @Composable
 fun DialogButtons(
@@ -165,11 +174,13 @@ fun DialogButtons(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     confirm: String? = null,
-    confirmEnabled: Boolean = true,
+    confirmGreyed: Greyed? = null,
     other: String? = null,
-    otherEnabled: Boolean = true,
+    otherGreyed: Greyed? = null,
     otherDanger: Boolean = false,
     onOther: () -> Unit = {},
+    /** [confirmGreyed] without a reason: only the reminder and sensor start dialogs #315 is replacing (tools/check). */
+    confirmEnabled: Boolean = true,
     onConfirm: () -> Unit = {},
 ) {
     FlowRow(
@@ -178,12 +189,16 @@ fun DialogButtons(
         verticalArrangement = Arrangement.spacedBy(SettingsSpace.extraSmall4),
     ) {
         if (other != null) {
-            TextButton(onClick = onOther, enabled = otherEnabled) {
-                Text(other, color = if (otherDanger) MaterialTheme.colorScheme.error else Color.Unspecified)
+            Greyable(otherGreyed) { usable ->
+                TextButton(onClick = onOther, enabled = usable) {
+                    Text(other, color = if (otherDanger && usable) MaterialTheme.colorScheme.error else Color.Unspecified)
+                }
             }
         }
         OutlinedButton(onClick = onDismiss) { Text(dismiss) }
-        if (confirm != null) Button(onClick = onConfirm, enabled = confirmEnabled) { Text(confirm) }
+        if (confirm != null) {
+            Greyable(confirmGreyed) { usable -> Button(onClick = onConfirm, enabled = usable && confirmEnabled) { Text(confirm) } }
+        }
     }
 }
 
@@ -245,14 +260,14 @@ fun NumberDialog(
     SettingsDialog(title = title, onDismissRequest = onClose) {
         Column(Modifier.selectableGroup().verticalScroll(rememberScrollState())) {
             for (p in shown.options) {
-                DialogRadio(label(p), sub(p), !custom && shown.same(p, selected), true) {
+                DialogRadio(label(p), sub(p), !custom && shown.same(p, selected)) {
                     haptics.confirm()
                     onChoose(p)
                     onClose()
                 }
             }
             if (shown.options.isNotEmpty()) {
-                DialogRadio(stringResource(R.string.ds_custom), null, custom, true) { custom = true }
+                DialogRadio(stringResource(R.string.ds_custom), null, custom) { custom = true }
             }
             if (custom) {
                 val focus = remember { FocusRequester() }
@@ -286,7 +301,11 @@ fun NumberDialog(
                 dismiss = stringResource(R.string.ds_cancel),
                 onDismiss = onClose,
                 confirm = if (custom) stringResource(R.string.ds_ok) else null,
-                confirmEnabled = check is NumberInput.Check.Ok,
+                confirmGreyed =
+                    greyedUnless(
+                        check is NumberInput.Check.Ok,
+                        (check as? NumberInput.Check.Rejected)?.message ?: rangeText,
+                    ),
                 onConfirm = ::save,
             )
         }

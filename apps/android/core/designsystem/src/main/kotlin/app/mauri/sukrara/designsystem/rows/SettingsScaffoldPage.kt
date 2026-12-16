@@ -23,9 +23,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalView
 import app.mauri.sukrara.designsystem.banner.LocalNoticeContainer
 import com.android.settingslib.spa.framework.compose.LocalNavController
 import com.android.settingslib.spa.framework.compose.NavControllerWrapper
@@ -49,7 +51,8 @@ fun SettingsChrome(content: @Composable () -> Unit) =
  * it) expanded on open and collapsing into the top bar as the page scrolls, the expressive round back button
  * ([onBack]), the page in surfaceContainer. [content] scrolls in a column laid out like SPA's RegularScaffold: SPA's
  * widgets bring their own 16 dp side margin, other content adds it. [scroll] false: the content scrolls itself (a page
- * from another feature) and fills the space below the bar. [snackbar]: shown above the navigation bar.
+ * from another feature) and fills the space below the bar. [snackbar]: the page's own messages, above the navigation bar;
+ * why something is greyed ([Greyed]) shows in it too.
  */
 @Composable
 fun SettingsScaffoldPage(
@@ -77,7 +80,11 @@ fun SettingsScaffoldPage(
                     override fun isHighLightItem(highlightItemKey: String): Boolean = SettingsHighlight.take(highlightItemKey)
                 }
             }
-        CompositionLocalProvider(LocalNavController provides nav) {
+        val host = snackbar ?: remember { SnackbarHostState() }
+        val view = LocalView.current
+        val scope = rememberCoroutineScope()
+        val reasons = remember(host, view, scope) { GreyedSnackbar(host, view, scope) }
+        CompositionLocalProvider(LocalNavController provides nav, LocalGreyedSnackbar provides reasons) {
             Box(modifier.fillMaxSize()) {
                 SettingsScaffold(title) { padding ->
                     if (scroll) {
@@ -91,9 +98,7 @@ fun SettingsScaffoldPage(
                         Column(Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize(), content = content)
                     }
                 }
-                snackbar?.let {
-                    SnackbarHost(it, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing))
-                }
+                SnackbarHost(host, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing))
             }
         }
     }

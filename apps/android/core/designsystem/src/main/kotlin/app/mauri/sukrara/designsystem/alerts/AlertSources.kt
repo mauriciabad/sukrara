@@ -23,6 +23,7 @@ import app.mauri.sukrara.core.model.MoveRules
 import app.mauri.sukrara.designsystem.rows.ActionRow
 import app.mauri.sukrara.designsystem.rows.CheckboxRow
 import app.mauri.sukrara.designsystem.rows.FooterText
+import app.mauri.sukrara.designsystem.rows.Greyed
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -116,12 +117,13 @@ fun AlertSourcesChoice(
     onOpenApp: (PumpApp) -> Unit = {},
     /** The group's title; null where the page's own title already asks it (setup's step). */
     title: String? = stringResource(R.string.ds_rings_where),
+    greyed: Greyed? = null,
 ) {
     val answered = rings.isNotEmpty()
 
     fun toggle(r: AlertRinger) = { on: Boolean -> onToggle(r, on) }
     Column(modifier.animateContentSize().testTag(ALERT_SOURCES_TAG)) {
-        SettingsGroup(title = title) {
+        SettingsGroup(title = title, greyed = greyed) {
             CheckboxRow(
                 stringResource(R.string.ds_rings_pump),
                 AlertRinger.PUMP in rings,

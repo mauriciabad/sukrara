@@ -5,6 +5,13 @@
 <resources>
     <string name="ds_ok">OK</string>
     <string name="ds_in_use">In use</string>
+    <!-- why something is greyed (docs/SETTINGS.md §2): the state of a greyed row that still opens, then reasons -->
+    <string name="ds_not_available">Not available</string>
+    <string name="ds_working">One moment…</string>
+    <string name="ds_from_their_phone">Comes from their phone</string>
+    <string name="ds_needs_switch">Needs the switch above on</string>
+    <string name="ds_pick_one">Pick one first</string>
+    <string name="ds_needs_sign_in">Type your email and password</string>
     <string name="ds_cancel">Cancel</string>
     <string name="ds_save">Save</string>
     <string name="ds_read_other_title">Read %1$s\'s glucose?</string>
@@ -69,6 +76,9 @@
     <string name="ds_unlocked_no_alert">No alert is on, so there is nothing to test.</string>
     <string name="ds_unlocked_mode_on">Do Not Disturb is on: turn it off for the test, so any silence is the phone\'s and not the mode\'s.</string>
     <string name="ds_unlocked_silent">The phone is on vibrate or silent, or the alert volume is off: turn the sound up for the test.</string>
+    <string name="ds_unlocked_why_no_alert">No alert is on</string>
+    <string name="ds_unlocked_why_mode_on">Do Not Disturb is on</string>
+    <string name="ds_unlocked_why_silent">The phone makes no sound now</string>
     <string name="ds_req_bluetooth">Bluetooth</string>
     <string name="ds_req_bluetooth_why">The sensor sends readings over Bluetooth.</string>
 
