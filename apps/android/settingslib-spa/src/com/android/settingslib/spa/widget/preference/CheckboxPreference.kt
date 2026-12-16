@@ -114,7 +114,9 @@ internal fun InternalCheckboxPreference(
     val indication = LocalIndication.current
     val onChangeWithLog = wrapOnSwitchWithLog(onCheckedChange)
     val interactionSource = remember { MutableInteractionSource() }
-    val modifier = remember(checked, changeable) {
+    // Sukrara: not remembered (AOSP keeps it for the same checked and changeable, so a row tapped later ran the
+    // onCheckedChange of an older composition: another option's, or one that undid the ticks made since)
+    val modifier =
         if (checked != null && onChangeWithLog != null) {
             Modifier.toggleable(
                 value = checked,
@@ -125,7 +127,6 @@ internal fun InternalCheckboxPreference(
                 onValueChange = onChangeWithLog,
             )
         } else Modifier
-    }
     BasePreference(
         title = title,
         summary = summary,

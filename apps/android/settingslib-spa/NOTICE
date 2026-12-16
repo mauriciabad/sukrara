@@ -37,6 +37,8 @@ Changes against the AOSP sources (each is also marked "Sukrara:" in the code whe
   first frame drawn full width).
 - widget/preference/StatusBannerPreference.kt: the card has the colour of the row inside it
   (surfaceBright); with the card's default surface, a dark theme showed the row as a lighter rectangle.
+- widget/preference/CheckboxPreference.kt: the click is not remembered: a row whose option changed, or
+  whose neighbour was ticked, kept the older click (the same as SwitchPreference, which never was).
 
    =========================================================================
    ==  NOTICE file corresponding to the section 4 d of                    ==
