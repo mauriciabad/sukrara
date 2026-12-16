@@ -16,7 +16,7 @@ Sukrara shows your continuous glucose monitor (CGM) readings live on your **Andr
 bar, home screen widgets, lock screen and notifications, so you rarely need to open the app, and on your **Garmin
 watch**: watch faces (Sukrara Aura so far, and any Connect IQ face can read Sukrara's glucose), a watch app you log from and a data field for workouts. It reads a **FreeStyle Libre 3** straight from the sensor, [other
 sensors](#compatible-cgm-sensors) directly or through Juggluco, and shows your **insulin pump**
-beside it: a MiniMed 780G, a Medtrum, or any pump AAPS, Loop or Trio runs ([which pumps](#insulin-pumps)). It only
+beside it: a MiniMed 780G or any pump AAPS, Loop or Trio runs ([which pumps](#insulin-pumps)). It only
 reads the pump, never controls it. It alerts you when glucose goes low or high or stops
 arriving, with minimal alarm fatigue thanks to smart features and discreet sound packs, and lets you log insulin and
 carbs in seconds. The people who look after you see your glucose live on their Android phone or in their **Mac menu
