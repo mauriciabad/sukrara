@@ -18,14 +18,14 @@ enum class AlertRequirement(
     /**
      * An alert's own notification couldn't be built or posted (a `Show` step in [AlertReadiness.failedSteps]): the
      * alert runtime showed it plain on its channel instead, or as a *Monitoring problems* notice. Goes when an alert of
-     * that group shows normally again (the runtime tries with every reading). Its way out is *Copy report*.
+     * that group shows normally again (the runtime tries with every reading). Its way out is *Report problem*.
      */
     AlertShown(inSetup = false),
 
     /**
      * The alert runtime's last attempt to update or remove an alert notification, arm the alert check, tell the
      * followers or save the alert state failed ([AlertReadiness.failedSteps]); goes when that step next works. Its way
-     * out is *Copy report*.
+     * out is *Report problem*.
      */
     AlertDelivery(inSetup = false),
     Notifications,
@@ -99,7 +99,7 @@ data class DndStatus(
 /**
  * The checklist's current answers: every requirement in [AlertRequirement] order with whether it is met, the alert
  * runtime's steps that failed on their last attempt (the step and the exception's class, like `Show:level
- * NotFoundException`, never values: *Copy report*) and
+ * NotFoundException`, never values: *Report problem*) and
  * the person's answer about the sound while unlocked ([unlockedSound], and whether its test can run now: [soundTest]) and
  * where Sukrara stands with Do Not Disturb ([dnd]).
  */
@@ -122,20 +122,6 @@ data class AlertReadiness(
 
     /** The first problem in checklist order (the one the row names), or null when alerts can ring. */
     val firstProblem: AlertRequirement? get() = AlertRequirement.entries.firstOrNull { it in missing }
-
-    /**
-     * The plain-text report *Copy report* puts on the clipboard for a bug report: what failed and what is missing, the
-     * app's [version] and the Android [sdk]; no reading, name or key.
-     */
-    fun report(
-        version: String,
-        sdk: Int,
-    ): String =
-        listOf(
-            "Sukrara $version · Android API $sdk",
-            "Alert steps failed: ${failedSteps.sorted().joinToString().ifEmpty { "none" }}",
-            "Alert checklist missing: ${AlertRequirement.entries.filter { it in missing }.joinToString().ifEmpty { "none" }}",
-        ).joinToString("\n")
 
     companion object {
         val Ready = AlertReadiness()

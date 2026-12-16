@@ -532,6 +532,11 @@ sealed interface HomeAction {
     /** Settings › What the symbols mean (the guide tip's *Show symbols*, #303). */
     data object OpenGuide : HomeAction
 
+    /** *Report a problem* (#312): a failed alert step, and Sukrara's last crash. */
+    data object ReportProblem : HomeAction
+
+    data object ReportCrash : HomeAction
+
     data object OpenBackup : HomeAction
 
     /** "How you appear" (the wearer's profile row). */

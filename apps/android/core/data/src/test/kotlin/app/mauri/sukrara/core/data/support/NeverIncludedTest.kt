@@ -9,6 +9,7 @@ import androidx.test.core.app.ApplicationProvider
 import app.mauri.sukrara.core.data.diag.CrashRecord
 import app.mauri.sukrara.core.data.diag.DiagLog
 import app.mauri.sukrara.core.model.support.Redact
+import app.mauri.sukrara.core.model.support.ReportText
 import app.mauri.sukrara.core.testing.FakeClock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -23,11 +24,12 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.io.File
 import java.io.IOException
+import java.time.Duration
 import java.time.Instant
 
 /**
- * Never in the diagnostic log or the crash record: glucose values, insulin amounts, names, serial numbers or passwords
- * (#330), whatever went through them. The lines here are the worst a
+ * *Never included: glucose values, insulin amounts, names, serial numbers or passwords* (#312): what a report's file
+ * holds after everything that could carry one went through the log and the crash record. The lines here are the worst a
  * caller could write by mistake; the real ones are checked in every module's tests (`SentLog`).
  */
 @RunWith(RobolectricTestRunner::class)
@@ -118,20 +120,31 @@ class NeverIncludedTest {
         }
 
     @Test
-    fun `nothing private is in the log`() {
-        val text = logged()
-        assertEquals(lines.size, text.lines().count { it.isNotBlank() })
-        check(text)
+    fun `nothing private is in the log, nor in the part of it a report takes`() {
+        check(logged())
+        val sent = RecentActivity.read(context, null)
+        assertEquals(lines.size, sent.size)
+        check(sent.joinToString("\n"))
     }
 
     /** The log up to 0.25.0 was written for this phone only. */
     @Test
-    fun `an earlier version's log is deleted`() {
+    fun `an earlier version's log never goes`() {
         dir.mkdirs()
         val old = listOf(File(dir, "diag.log"), File(dir, "diag.log.1"))
         old.forEach { it.writeText("2026-12-16T02:00:00Z pens pen ABCDEF123: dose 4.5 u\n") }
-        check(logged())
+        assertEquals(emptyList<String>(), RecentActivity.read(context, null))
+        logged()
         old.forEach { assertFalse(it.exists()) }
+    }
+
+    /** A line some way around [DiagLog] wrote (another process, a later fault) still passes the filter when it is read. */
+    @Test
+    fun `what is read for a report is filtered again`() {
+        Redact.known = setOf("Núria Puig", "Núria", "Marta")
+        dir.mkdirs()
+        File(dir, "activity.log").writeText(lines.joinToString("") { "2026-12-16T02:00:00Z test $it\n" })
+        check(RecentActivity.read(context, null).joinToString("\n"))
     }
 
     @Test
@@ -141,9 +154,41 @@ class NeverIncludedTest {
         val worst = lines.joinToString(" ")
         CrashRecord.write(record, IllegalStateException(worst, IOException(worst)), clock.now(), "app: x")
         CrashRecord.write(record, SQLiteFullException("database or disk is full (code 13 SQLITE_FULL) $worst"), clock.now(), "app: x")
-        val text = CrashRecord.read(context)
+        val text = ReportText.file(listOf("Last crash" to CrashRecord.read(context)))
         // where in the code it was has line numbers, whatever they are
         check(text.lines().filterNot { it.startsWith("  at ") }.joinToString("\n"))
         assertTrue("what helps is there", "SQLiteFullException" in text && "NeverIncludedTest" in text)
+    }
+
+    @Test
+    fun `only the hours asked for go`() {
+        runBlocking {
+            val log = DiagLog(dir, clock, Dispatchers.IO, CoroutineScope(SupervisorJob() + Dispatchers.IO))
+            log.log("test", "old")
+            // a line has the time it was logged, not written
+            log.snapshot()
+            clock.advance(Duration.ofDays(3))
+            log.log("test", "new")
+            log.snapshot()
+        }
+        assertEquals(1, RecentActivity.read(context, clock.now().minusSeconds(86_400)).size)
+        assertEquals(2, RecentActivity.read(context, null).size)
+    }
+
+    @Test
+    fun `without About this phone the crash doesn't say the phone either`() {
+        val record =
+            listOf(
+                "crash",
+                "at: 2026-12-16T02:12:00Z",
+                "app: 0.24.0",
+                "phone: samsung SM-S938B, Android 36",
+                "storage free: 12 MB",
+                "x.Error",
+                "  at a.b:1",
+            ).joinToString("\n")
+        assertEquals(record, ReportText.crash(record, about = true))
+        assertFalse("samsung" in ReportText.crash(record, about = false))
+        assertFalse("0.24.0" in ReportText.crash(record, about = false))
     }
 }

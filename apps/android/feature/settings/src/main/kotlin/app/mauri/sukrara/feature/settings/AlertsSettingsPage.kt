@@ -218,7 +218,7 @@ fun AlertsSettingsContent(
                         s.highCheck,
                         { on -> actions.edit { it.copy(highCheck = on) } },
                         summary = stringResource(R.string.st_high_check_summary),
-                        icon = DsR.drawable.ds_ic_fact_check,
+                        icon = DsR.drawable.ds_ic_hourglass_top,
                     )
                 }
             }

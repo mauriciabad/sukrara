@@ -204,6 +204,8 @@
     <string name="monitor_lost_title">Sukrara isn\'t monitoring</string>
     <string name="monitor_lost_text">Its settings were damaged, so it no longer knows whose glucose to read. No alerts will ring until you set it up again.</string>
     <string name="monitor_lost_action">Set up again</string>
+    <!-- Sukrara crashes again and again (posted by the crash itself); the page says what to do -->
+    <string name="monitor_keeps_stopping_text">It keeps stopping: no readings, and no alerts will ring. Tap to see what to do.</string>
     <string name="monitor_stopped_title">Monitoring stopped</string>
     <string name="monitor_stopped_text">No glucose readings or alerts until it runs again. Tap to resume.</string>
     <string name="monitor_action_resume">Resume</string>

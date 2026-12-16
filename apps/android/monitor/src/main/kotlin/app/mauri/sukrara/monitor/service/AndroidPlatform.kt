@@ -5,6 +5,7 @@ package app.mauri.sukrara.monitor.service
 
 import android.app.AlarmManager
 import android.app.Notification
+import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.ServiceStartNotAllowedException
 import android.bluetooth.BluetoothAdapter
@@ -67,6 +68,33 @@ class AndroidStoppedNotice(
         val open = PendingIntent.getActivity(context, 0, AppActivities.launch(context), PendingIntent.FLAG_IMMUTABLE)
         post(R.string.monitor_lost_title, R.string.monitor_lost_text, R.string.monitor_lost_action, open)
     }
+
+    /**
+     * *Sukrara isn't monitoring*: it crashes again and again ([page] = what to do about it). Posted by the crashing
+     * process itself, so without [SoundGap]'s or any other part of the app.
+     */
+    fun keepsStopping(page: Intent) {
+        val open = PendingIntent.getActivity(context, 1, page, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val text = context.getString(R.string.monitor_keeps_stopping_text)
+        context.getSystemService(NotificationManager::class.java).notify(
+            NotificationIds.KEEPS_STOPPING,
+            Notification
+                .Builder(context, Channels.STATUS)
+                .setSmallIcon(R.drawable.monitor_ic_no_readings)
+                .setContentTitle(context.getString(R.string.monitor_lost_title))
+                .setContentText(text)
+                .setStyle(Notification.BigTextStyle().bigText(text))
+                .setCategory(Notification.CATEGORY_ERROR)
+                .setContentIntent(open)
+                // once, not at every try in the background
+                .setOnlyAlertOnce(true)
+                // as the other notices here: never bundled with the glucose notification
+                .setGroup(GROUP.key)
+                .build(),
+        )
+    }
+
+    fun cancelKeepsStopping() = NotificationGroups.cancel(context, NotificationIds.KEEPS_STOPPING, GROUP)
 
     private fun post(
         title: Int,

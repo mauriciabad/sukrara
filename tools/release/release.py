@@ -134,7 +134,24 @@ GARMIN_MUST_SAY = {"en": ["not a medical device", "Android", "Garmin Connect", "
 # run in preconditions; a problem stops the release. An order between apps (#262: a watch payload change publishes the
 # phone only once Connect IQ approved the watch apps) is two runs, the watch apps' first; a check here can refuse the
 # second until the first is live.
-RELEASE_CHECKS = [release_check.problems]  # tools/formats/release_check.py: every speaker at once, the watch apps first
+def support_problems(root, releases):
+    """#312: an app whose tree holds Help and feedback isn't released until mail to the address was seen to arrive
+    and the mail service the privacy page names is confirmed (tools/release/support.json); a tree without it is released as ever."""
+    path = os.path.join(root, "tools/release/support.json")
+    if not os.path.exists(path):
+        return []
+    with open(path, encoding="utf-8") as f:
+        support = json.load(f)
+    offering = [app for app, file in sorted(support["offeredIn"].items())
+                if app in releases and os.path.exists(os.path.join(root, file))]
+    why = {"mailArrives": "nobody has seen a mail to %s arrive" % support["email"],
+           "mailServiceConfirmed": "the privacy page's mail service isn't confirmed by the owner"}
+    return ["support (%s): %s (tools/release/support.json %s)" % (", ".join(offering), why[k], k)
+            for k in why if offering and support.get(k) is not True]
+
+
+RELEASE_CHECKS = [release_check.problems,  # tools/formats/release_check.py: every speaker at once, the watch apps first
+                  support_problems]
 
 
 # --- pure parts (tools/release/test_release.py) ----------------------------------------------------------------------

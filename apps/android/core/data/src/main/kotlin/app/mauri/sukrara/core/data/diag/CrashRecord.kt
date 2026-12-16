@@ -44,6 +44,9 @@ object CrashRecord {
     private const val SURVIVED = "survived.txt"
     private const val EXITS = "exits.txt"
 
+    /** The last crash and the first start after it. */
+    private const val BACK = "back.txt"
+
     /** A stack longer than this many lines is cut (the cause's own lines come first). */
     private const val LINES = 60
     private const val EXITS_KEPT = 8
@@ -66,12 +69,16 @@ object CrashRecord {
      * now on a crash is recorded, then Android's own handling goes on (its dialog, the restart), and a coroutine that
      * fails with nobody to catch it ends alone, noted, without taking the process down ([isCrash]); [outlived] is
      * told, with whether it was on the main thread: a screen it drew or read for must not stay up. Never throws.
+     *
+     * [ended]: what the app does once a crash is recorded; true = it ended the process itself, false (or failing) =
+     * Android's own handling goes on.
      */
     @Suppress("TooGenericExceptionCaught")
     fun install(
         context: Context,
         app: String,
         outlived: (onMain: Boolean) -> Unit = {},
+        ended: () -> Boolean = { false },
     ) {
         try {
             val dir = dir(context)
@@ -81,7 +88,7 @@ object CrashRecord {
             Thread.setDefaultUncaughtExceptionHandler { thread, e ->
                 if (isCrash(Thread.currentThread().stackTrace)) {
                     crashed(thread, e)
-                    android?.uncaughtException(thread, e)
+                    if (!attempt(ended)) android?.uncaughtException(thread, e)
                 } else {
                     val onMain = Looper.getMainLooper().isCurrentThread
                     Survived.report(if (onMain) "main thread" else "background", e)
@@ -93,6 +100,14 @@ object CrashRecord {
         }
     }
 
+    @Suppress("TooGenericExceptionCaught")
+    private fun attempt(block: () -> Boolean): Boolean =
+        try {
+            block()
+        } catch (_: Throwable) {
+            false
+        }
+
     /**
      * Whether the uncaught handler was called for a thread that is ending: Android's runtime calls it through
      * `Thread.dispatchUncaughtException`. The coroutines library calls it itself for a coroutine nobody catches: its
@@ -101,7 +116,7 @@ object CrashRecord {
     internal fun isCrash(caller: Array<StackTraceElement>): Boolean =
         caller.any { it.className == "java.lang.Thread" && it.methodName == "dispatchUncaughtException" }
 
-    /** Once started, off the main thread: makes the crash files, writes [EXITS]. */
+    /** Once started, off the main thread: makes the crash files, writes [BACK] and [EXITS]. */
     @Suppress("TooGenericExceptionCaught")
     fun started(context: Context) {
         try {
@@ -120,6 +135,11 @@ object CrashRecord {
                         )
                     }
                 }
+            }
+            val crash = lastCrash(context)
+            if (crash != null && backSince(context, crash) == null) {
+                val start = Instant.now().minusMillis(SystemClock.elapsedRealtime() - Process.getStartElapsedRealtime())
+                File(dir, BACK).writeText("$crash $start")
             }
             exits(context, dir)
         } catch (e: Throwable) {
@@ -140,6 +160,30 @@ object CrashRecord {
     /** When the newest recorded crash was; null = none. */
     fun lastCrash(context: Context): Instant? =
         dir(context).let { d -> (0 until CRASHES).mapNotNull { i -> entry(file(d, i))?.let(::atOf) }.maxOrNull() }
+
+    /** When Sukrara first started after [crash] (the last one); null = it hasn't, or it isn't known. */
+    fun backSince(
+        context: Context,
+        crash: Instant,
+    ): Instant? =
+        entry(File(dir(context), BACK))
+            ?.split(' ')
+            ?.takeIf { it.first() == crash.toString() }
+            ?.let { runCatching { Instant.parse(it[1]) }.getOrNull() }
+
+    /** What kind of crash the newest was: its error and where, the same for the same fault; null = none. */
+    fun lastKind(context: Context): String? =
+        dir(context).let { d ->
+            (0 until CRASHES)
+                .mapNotNull { i -> entry(file(d, i)) }
+                .maxByOrNull(::atOf)
+                ?.lines()
+                ?.let { lines ->
+                    val error = lines.indexOfFirst { it.startsWith("  at ") } - 1
+                    lines.getOrNull(error)?.substringBefore(':')?.plus(lines.getOrNull(error + 1).orEmpty())
+                }?.hashCode()
+                ?.toString(16)
+        }
 
     private fun file(
         dir: File,

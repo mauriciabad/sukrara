@@ -85,7 +85,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.mauri.sukrara.alerts.MuteLine
 import app.mauri.sukrara.core.model.AlertQuietSide
-import app.mauri.sukrara.core.model.AlertReadiness
 import app.mauri.sukrara.core.model.AlertRequirement
 import app.mauri.sukrara.core.model.BlockedFeature
 import app.mauri.sukrara.core.model.DndStatus
@@ -130,7 +129,6 @@ import app.mauri.sukrara.designsystem.motion.Swap
 import app.mauri.sukrara.designsystem.pen.PenEntrySheet
 import app.mauri.sukrara.designsystem.pen.PenQuestionCard
 import app.mauri.sukrara.designsystem.rows.rememberAllowFeature
-import app.mauri.sukrara.designsystem.rows.rememberCopyAlertReport
 import app.mauri.sukrara.designsystem.rows.showUndo
 import app.mauri.sukrara.designsystem.rows.textRes
 import app.mauri.sukrara.designsystem.rows.titleRes
@@ -1485,15 +1483,14 @@ private fun banner(
             val problem = state.firstProblem ?: return null
             // a failed alert step has no Android screen to open: its way out is the report (it goes when the step works)
             val delivery = problem == AlertRequirement.AlertShown || problem == AlertRequirement.AlertDelivery
-            val copyReport = rememberCopyAlertReport(state.readiness ?: AlertReadiness(setOf(problem)))
             Banner(
                 kind.name,
                 DsR.drawable.ds_ic_warning,
                 stringResource(R.string.banner_alerts_title),
                 requirementText(problem),
-                stringResource(if (delivery) DsR.string.ds_copy_report else R.string.banner_alerts_action),
+                stringResource(if (delivery) DsR.string.ds_report_problem_action else R.string.banner_alerts_action),
                 when (problem) {
-                    AlertRequirement.AlertShown, AlertRequirement.AlertDelivery -> copyReport
+                    AlertRequirement.AlertShown, AlertRequirement.AlertDelivery -> open(HomeAction.ReportProblem)
 
                     // the person answers it on the reliability page (Android hides the setting from apps)
                     AlertRequirement.SoundWhenUnlocked -> open(HomeAction.OpenAlertReliability)
@@ -1722,6 +1719,23 @@ private fun banner(
         }
 
         // #303: the card guide, a day after the install; *Show symbols* opens it and the tip goes for good
+        BannerKind.StoppedOnce -> {
+            val crash = state.crash ?: return null
+            Banner(
+                kind.name,
+                DsR.drawable.ds_ic_bug_report,
+                stringResource(R.string.banner_crash_title, ClockText.time(crash.at.epochSecond)),
+                stringResource(R.string.banner_crash_text, ClockText.time(crash.since.epochSecond)),
+                stringResource(DsR.string.ds_report_problem_action),
+                {
+                    callbacks.onDismiss(kind)
+                    callbacks.onAction(HomeAction.ReportCrash)
+                },
+                dismiss,
+                severity,
+            )
+        }
+
         BannerKind.LearnTheCard -> {
             Banner(
                 kind.name,

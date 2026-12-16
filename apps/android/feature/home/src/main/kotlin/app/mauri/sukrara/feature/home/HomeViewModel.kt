@@ -37,6 +37,7 @@ import app.mauri.sukrara.core.model.storage.TreatmentsRepository
 import app.mauri.sukrara.feature.home.banners.BannerKind
 import app.mauri.sukrara.feature.home.banners.BannerMemory
 import app.mauri.sukrara.feature.home.banners.BlockedTaps
+import app.mauri.sukrara.feature.home.banners.CrashNews
 import app.mauri.sukrara.feature.home.banners.GarminTip
 import app.mauri.sukrara.feature.home.banners.GarminUpdateTip
 import app.mauri.sukrara.feature.home.banners.HistoryPlace
@@ -260,7 +261,7 @@ data class HomeUiState(
     val sensorApp: SensorApp? = null,
     val banner: BannerKind?,
     val firstProblem: AlertRequirement?,
-    /** The whole alert checklist (its failed steps for *Copy report*); null until it is known. */
+    /** The whole alert checklist (its failed steps); null until it is known. */
     val readiness: AlertReadiness? = null,
     val nextSetupStep: String?,
     val dataProblems: List<DataProblem>,
@@ -314,6 +315,8 @@ data class HomeUiState(
     val blockedTaps: BlockedTaps = BlockedTaps(),
     /** The blocked feature the banner names ([BannerKind.FeatureBlocked]). */
     val blockedFeature: BlockedFeature? = null,
+    /** The crash home's card is about ([BannerKind.StoppedOnce]). */
+    val crash: CrashNews? = null,
     /** What keeps Sukrara from saving now (the not-saving banner's words). */
     val unsaved: StorageTrouble? = null,
     /** Since when LibreView lacks the glucose ([BannerKind.ClinicUploadBehind]). */
@@ -445,6 +448,7 @@ class HomeViewModel(
                 widgetPinnable = env.widgetPinnable,
                 blockedTaps = env.tapsBlocked,
                 blockedFeature = env.blockedShown(memory),
+                crash = env.crash,
                 unsaved = env.unsaved,
                 clinicBehind = env.clinicBehind,
                 libreAppStopped = env.libreAppStopped,
@@ -552,6 +556,12 @@ class HomeViewModel(
         if (kind == BannerKind.RestartSystemUi) {
             val key = deps.environment.value.restartKey ?: return
             viewModelScope.launch { deps.bannerMemory.update { it.dismissKey(key, deps.clock.now()) } }
+            return
+        }
+        // each kind of crash on its own, for good: another one is news again
+        if (kind == BannerKind.StoppedOnce) {
+            val key = deps.environment.value.crashKey ?: return
+            viewModelScope.launch { deps.bannerMemory.update { it.dismissKeys(listOf(key), deps.clock.now()) } }
             return
         }
         if (kind == BannerKind.LibreAppStopped) {

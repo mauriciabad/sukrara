@@ -22,7 +22,7 @@ sealed interface AppBuild {
     ) : AppBuild
 
     /**
-     * The version for reports and issues (Copy report, sensor feedback, the import's issue): "0.14.5" for a release,
+     * The version for reports and issues (Report a problem, sensor feedback, the import's issue): "0.14.5" for a release,
      * "0.14.5 development build +23 d744fd74 2026-11-14" otherwise (whatever is known).
      */
     fun report(version: String): String =

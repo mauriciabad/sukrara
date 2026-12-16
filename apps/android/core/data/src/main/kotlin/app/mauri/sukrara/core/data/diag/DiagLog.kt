@@ -62,7 +62,7 @@ class DiagLog(
         scope.launch(writer) { append(line) }
     }
 
-    /** Both files, oldest first, and the lines still waiting for the unlock. */
+    /** Both files, oldest first (a report takes its part: [RecentActivity]), and the lines still waiting for the unlock. */
     suspend fun snapshot(): String =
         withContext(writer) {
             val files = if (writable()) files(dir).joinToString("") { it.readText() } else ""

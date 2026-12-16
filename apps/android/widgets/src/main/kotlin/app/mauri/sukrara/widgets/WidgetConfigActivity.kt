@@ -37,6 +37,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.lifecycle.lifecycleScope
+import app.mauri.sukrara.core.model.support.ReportPlace
 import app.mauri.sukrara.designsystem.dialog.Choice
 import app.mauri.sukrara.designsystem.dialog.NumberDialog
 import app.mauri.sukrara.designsystem.dialog.NumberInput
@@ -47,6 +48,7 @@ import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import app.mauri.sukrara.designsystem.rows.SettingsScaffoldPage
 import app.mauri.sukrara.designsystem.rows.ValueRow
 import app.mauri.sukrara.designsystem.rows.onOffText
+import app.mauri.sukrara.designsystem.support.ReportProblemGroup
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
 import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.graph.GraphPlace
@@ -208,6 +210,7 @@ internal fun WidgetSettingsScreen(
             }
             ValueRow(stringResource(R.string.widget_config_sensor), o.sensorTime?.let { onOffText(it) } ?: same, { open = "sensor" })
         }
+        ReportProblemGroup(ReportPlace.Widget)
         Row(
             Modifier.fillMaxWidth().padding(16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp, androidx.compose.ui.Alignment.End),

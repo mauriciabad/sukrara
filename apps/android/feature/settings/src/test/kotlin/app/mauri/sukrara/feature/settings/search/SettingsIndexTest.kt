@@ -119,6 +119,8 @@ import app.mauri.sukrara.feature.settings.graph.PumpStatusContent
 import app.mauri.sukrara.feature.settings.graph.ScaleContent
 import app.mauri.sukrara.feature.settings.graph.TimeShownContent
 import app.mauri.sukrara.feature.settings.graph.TirRingsContent
+import app.mauri.sukrara.feature.settings.help.HelpActions
+import app.mauri.sukrara.feature.settings.help.HelpContent
 import app.mauri.sukrara.feature.settings.lock.LockScreenContent
 import app.mauri.sukrara.feature.settings.lock.LockWidgetUi
 import app.mauri.sukrara.feature.settings.pens.PenDetectionContent
@@ -541,6 +543,9 @@ class SettingsIndexTest {
                     UpdateState.UpToDate,
                     AboutUpdates({}, {}, {}, {}, automaticChecks = true, automaticInstall = false, {}, {}),
                 ) {}
+            },
+            Scene("help", SearchTarget.Page(SettingsRoute.Help)) {
+                HelpContent(null, null, HelpActions({}, {}, {}, {}), java.time.Instant.EPOCH) {}
             },
             Scene("card guide", SearchTarget.Page(SettingsRoute.Guide)) {
                 app.mauri.sukrara.feature.settings.guide

@@ -11,6 +11,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import app.mauri.sukrara.core.model.pump.PumpSourceInfo
+import app.mauri.sukrara.core.model.support.ReportPlace
 import app.mauri.sukrara.designsystem.dialog.Choice
 import app.mauri.sukrara.designsystem.dialog.NumberDialog
 import app.mauri.sukrara.designsystem.dialog.NumberInput
@@ -24,6 +25,7 @@ import app.mauri.sukrara.designsystem.rows.SettingsIntro
 import app.mauri.sukrara.designsystem.rows.SwitchRow
 import app.mauri.sukrara.designsystem.rows.ValueRow
 import app.mauri.sukrara.designsystem.rows.onOffText
+import app.mauri.sukrara.designsystem.support.ReportProblemGroup
 import app.mauri.sukrara.feature.settings.R
 import app.mauri.sukrara.feature.settings.SettingsPage
 import app.mauri.sukrara.feature.settings.numberLabeler
@@ -191,6 +193,7 @@ fun WatchSettingsContent(
                 )
             }
         }
+        ReportProblemGroup(ReportPlace.Watch)
         FooterText(stringResource(R.string.st_watch_footer))
     }
     val close = { dialog = null }

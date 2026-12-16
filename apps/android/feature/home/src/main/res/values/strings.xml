@@ -402,6 +402,9 @@
     <string name="pump_source_tandem" translatable="false">Tandem Source</string>
     <string name="pump_parts">Parts</string>
     <string name="pump_settings">Insulin pump settings</string>
+    <!-- Sukrara crashed and works again (#312) -->
+    <string name="banner_crash_title">Sukrara stopped at %1$s</string>
+    <string name="banner_crash_text">It has worked again since %1$s. A report helps to fix it.</string>
     <!-- the tip of What the symbols mean (#303) -->
     <string name="banner_guide_title">What the symbols mean</string>
     <string name="banner_guide_text">Everything on your glucose card and graph, with an example of each.</string>

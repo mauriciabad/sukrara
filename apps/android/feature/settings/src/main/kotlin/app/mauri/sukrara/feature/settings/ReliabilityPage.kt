@@ -15,6 +15,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
@@ -35,8 +36,8 @@ import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import app.mauri.sukrara.designsystem.rows.UnlockedSoundAnswer
 import app.mauri.sukrara.designsystem.rows.iconRes
 import app.mauri.sukrara.designsystem.rows.nameRes
-import app.mauri.sukrara.designsystem.rows.rememberCopyAlertReport
 import app.mauri.sukrara.designsystem.rows.whyRes
+import app.mauri.sukrara.designsystem.support.reportProblem
 import app.mauri.sukrara.feature.settings.search.Section
 import com.android.settingslib.spa.widget.preference.StatusBannerLevel
 import com.android.settingslib.spa.widget.preference.StatusBannerPreference
@@ -70,7 +71,7 @@ internal fun ReliabilityContent(
 ) {
     SettingsPage(stringResource(R.string.st_reliability_title), onBack) {
         if (readiness.ready) ReadyBanner()
-        val copyReport = rememberCopyAlertReport(readiness)
+        val context = LocalContext.current
         SettingsGroup {
             // a failed alert step is a state of the moment, not a setting: listed only while it lasts
             for (requirement in AlertRequirement.entries.filter { it.inSetup || it in readiness.missing }) {
@@ -112,11 +113,11 @@ internal fun ReliabilityContent(
                     requirement == AlertRequirement.AlertShown || requirement == AlertRequirement.AlertDelivery -> {
                         ActionRow(
                             title,
-                            copyReport,
+                            { context.reportProblem() },
                             summary = stringResource(R.string.st_req_failed) + " · " + why,
                             icon = requirement.iconRes(),
                             warning = true,
-                            onClickLabel = stringResource(DsR.string.ds_copy_report),
+                            onClickLabel = stringResource(DsR.string.ds_report_problem_action),
                         )
                     }
 

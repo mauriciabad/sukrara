@@ -7,6 +7,7 @@ import app.mauri.sukrara.core.model.AlertHold
 import app.mauri.sukrara.core.model.AppUpdates
 import app.mauri.sukrara.core.model.NavTargets
 import app.mauri.sukrara.feature.settings.Distribution
+import app.mauri.sukrara.feature.settings.ProjectLinks
 import app.mauri.sukrara.monitor.notify.Channels
 import app.mauri.sukrara.monitor.notify.NotificationGroups
 import app.mauri.sukrara.monitor.notify.NotificationIds
@@ -25,6 +26,9 @@ import kotlinx.coroutines.launch
  */
 internal object Store {
     val distribution = Distribution.GitHub
+
+    /** Where a newer Sukrara is, for the page that opens when this one can't (no updater runs there). */
+    const val UPDATES_URL = "${ProjectLinks.RELEASES_URL}/latest"
 
     /** The updater ([AppGraph.updates] keeps THE one; construction does no I/O, [start] runs it). */
     fun updates(graph: AppGraph): AppUpdates? = UpdateModule(graph.app, ports(graph))

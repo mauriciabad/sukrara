@@ -26,6 +26,7 @@ import app.mauri.sukrara.designsystem.rows.NavigationRow
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import app.mauri.sukrara.designsystem.rows.SwitchRow
 import app.mauri.sukrara.designsystem.rows.greyedUnless
+import app.mauri.sukrara.designsystem.support.reportProblem
 import app.mauri.sukrara.designsystem.version.AppBuildInfo
 import app.mauri.sukrara.core.designsystem.R as DsR
 
@@ -41,7 +42,7 @@ const val PRIVACY_URL = "$SITE_URL/privacy"
  */
 const val VERSIONS_URL = "$SITE_URL/android/#versions"
 
-/** The project on GitHub: About's *Source code*, *Report a problem* and the releases page. */
+/** The project on GitHub: About's *Source code*, the ideas (its issues) and the releases page. */
 object ProjectLinks {
     const val REPO_URL = "https://github.com/mauriciabad/sukrara"
     const val RELEASES_URL = "$REPO_URL/releases"
@@ -169,9 +170,9 @@ fun AboutContent(
             }
         }
         SettingsGroup {
-            NavigationRow(stringResource(R.string.st_report_problem), {
-                context.openUrl(ProjectLinks.ISSUES_URL)
-            }, summary = stringResource(R.string.st_report_problem_summary), icon = DsR.drawable.ds_ic_bug_report)
+            NavigationRow(stringResource(DsR.string.ds_report_problem), {
+                context.reportProblem()
+            }, summary = stringResource(R.string.st_help_report_summary), icon = DsR.drawable.ds_ic_bug_report)
             NavigationRow(stringResource(R.string.st_source_code), {
                 context.openUrl(ProjectLinks.REPO_URL)
             }, summary = stringResource(R.string.st_license), icon = DsR.drawable.ds_ic_code)

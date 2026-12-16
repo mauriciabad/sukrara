@@ -3,8 +3,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.feature.home
 
-import android.content.ClipboardManager
-import android.content.Context
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,6 +44,7 @@ import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
 import app.mauri.sukrara.feature.home.Samples.NOW
 import app.mauri.sukrara.feature.home.banners.BannerKind
+import app.mauri.sukrara.feature.home.banners.CrashNews
 import app.mauri.sukrara.feature.home.banners.GarminUpdateTip
 import app.mauri.sukrara.feature.home.banners.HistoryPlace
 import app.mauri.sukrara.feature.home.banners.SharingUpdateTip
@@ -53,6 +52,7 @@ import app.mauri.sukrara.graph.CardSurface
 import app.mauri.sukrara.graph.RoundedFont
 import app.mauri.sukrara.protocol.event.Avatar
 import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -189,6 +189,10 @@ class HomeGallery {
             "follower-internet" to ui(follower).copy(followPath = LinkPath.Internet),
             "follower-offline" to ui(follower).copy(followPath = LinkPath.Offline),
             "clinic-banner" to ui(Samples.wearer(), banner = BannerKind.ShareWithClinic),
+            // it crashed and works again (#312)
+            "crash-banner" to
+                ui(Samples.wearer(), banner = BannerKind.StoppedOnce)
+                    .copy(crash = CrashNews(NOW.minusSeconds(480), NOW.minusSeconds(420), "a1")),
             "guide-banner" to ui(Samples.wearer(), banner = BannerKind.LearnTheCard),
             "updates-banner" to ui(Samples.wearer(), banner = BannerKind.TurnOnUpdates),
             // a watch app of another payload version: the update notice (the Garmin page's own); "Sukrara" is the watch app
@@ -340,8 +344,9 @@ class HomeGallery {
         check(asked == listOf(HomeAlertAction.MuteAll(null))) { "$asked" }
     }
 
-    /** A failed alert step (the runtime's `failedSteps`, through the checklist) is a safety banner whose action copies the report. */
-    @Test fun aFailedAlertStepShowsTheBannerWithCopyReport() {
+    /** A failed alert step (the runtime's `failedSteps`, through the checklist) is a safety banner whose action opens the report. */
+    @Test fun aFailedAlertStepShowsTheBannerWithReportProblem() {
+        val asked = mutableListOf<HomeAction>()
         val readiness = AlertReadiness(setOf(AlertRequirement.AlertDelivery), failedSteps = setOf("Notify:level"))
         compose.setContent {
             SukraraTheme(dark = false, dynamic = false) {
@@ -350,23 +355,15 @@ class HomeGallery {
                         Samples.wearer(),
                         banner = BannerKind.AlertsUnreliable,
                     ).copy(firstProblem = readiness.firstProblem, readiness = readiness),
-                    HomeCallbacks(onFix = { error("a failed step has no Android screen: $it") }),
+                    HomeCallbacks(onFix = { error("a failed step has no Android screen: $it") }, onAction = { asked += it }),
                 )
             }
         }
         compose.onNodeWithText("Android refused an alert step. Sukrara tries again with every reading.").assertExists()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/home-alert-step-failed-light-font1x.png")
-        compose.onNodeWithText("Copy report").performClick()
+        compose.onNodeWithText("Report problem").performClick()
         compose.waitForIdle()
-        val ctx = ApplicationProvider.getApplicationContext<Context>()
-        val copied =
-            ctx
-                .getSystemService(ClipboardManager::class.java)
-                .primaryClip
-                ?.getItemAt(0)
-                ?.text
-                .toString()
-        check("Alert steps failed: Notify:level" in copied && "AlertDelivery" in copied) { copied }
+        assertEquals(listOf<HomeAction>(HomeAction.ReportProblem), asked)
     }
 
     /**
@@ -402,7 +399,8 @@ class HomeGallery {
     }
 
     /** An alert whose own notification couldn't be shown (it went out plain) is the banner's first line, with Copy report. */
-    @Test fun anAlertThatCouldntBeShownShowsTheBannerWithCopyReport() {
+    @Test fun anAlertThatCouldntBeShownShowsTheBannerWithReportProblem() {
+        val asked = mutableListOf<HomeAction>()
         val readiness = AlertReadiness(setOf(AlertRequirement.AlertShown), failedSteps = setOf("Show:level NotFoundException"))
         compose.setContent {
             SukraraTheme(dark = false, dynamic = false) {
@@ -411,23 +409,15 @@ class HomeGallery {
                         Samples.wearer(),
                         banner = BannerKind.AlertsUnreliable,
                     ).copy(firstProblem = readiness.firstProblem, readiness = readiness),
-                    HomeCallbacks(onFix = { error("an alert that wasn't shown has no Android screen: $it") }),
+                    HomeCallbacks(onFix = { error("an alert that wasn't shown has no Android screen: $it") }, onAction = { asked += it }),
                 )
             }
         }
         compose.onNodeWithText("An alert couldn't be shown, so Sukrara showed it plain. It tries the full alert again.").assertExists()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/home-alert-not-shown-light-font1x.png")
-        compose.onNodeWithText("Copy report").performClick()
+        compose.onNodeWithText("Report problem").performClick()
         compose.waitForIdle()
-        val copied =
-            ApplicationProvider
-                .getApplicationContext<Context>()
-                .getSystemService(ClipboardManager::class.java)
-                .primaryClip
-                ?.getItemAt(0)
-                ?.text
-                .toString()
-        check("Alert steps failed: Show:level NotFoundException" in copied && "AlertShown" in copied) { copied }
+        assertEquals(listOf<HomeAction>(HomeAction.ReportProblem), asked)
     }
 
     @Test fun dataProblemScreen() {

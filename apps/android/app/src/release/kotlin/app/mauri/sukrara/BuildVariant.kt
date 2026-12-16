@@ -13,6 +13,10 @@ import app.mauri.sukrara.integrations.garmin.ConnectIqPort
  * update-server choice).
  */
 internal object BuildVariant {
+    /** Nothing makes a release fail on purpose. */
+    @Suppress("UNUSED_PARAMETER")
+    fun plantedFault(context: Context) = Unit
+
     /** Sukrara Aura always reaches the watch through Garmin Connect. */
     @Suppress("UNUSED_PARAMETER")
     fun connectIq(

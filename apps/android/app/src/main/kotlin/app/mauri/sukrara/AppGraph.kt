@@ -107,6 +107,7 @@ import app.mauri.sukrara.graph.ClockText
 import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.graph.GraphSettings
 import app.mauri.sukrara.graph.PumpCard
+import app.mauri.sukrara.help.SupportKeeper
 import app.mauri.sukrara.integrations.CurrentSensor
 import app.mauri.sukrara.integrations.IntegrationsModule
 import app.mauri.sukrara.integrations.aaps.AapsFeed
@@ -1828,6 +1829,8 @@ class AppGraph(
                 }.distinctUntilChanged()
             },
             readMiniMedMobile = { readMiniMedNotification(true) },
+            // the crash card: it stopped and works again (#312)
+            crash = { SupportKeeper.crashNews(app) },
             // the guide tip waits a day after the first install (#303)
             installedAt = {
                 runCatching { Instant.ofEpochMilli(app.packageManager.getPackageInfo(app.packageName, 0).firstInstallTime) }
@@ -2288,6 +2291,7 @@ class AppGraph(
             sourceLost()
             step("root") { monitor.readyUnlocked() }
             step("known names") { KnownNames(this@AppGraph).start() }
+            step("support") { SupportKeeper(this@AppGraph).start() }
             must("widgets") { widgets.start() }
             must("sign-ins") { integrations.load(scope) }
             step("integrations") { integrations.start(scope) }

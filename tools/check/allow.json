@@ -377,6 +377,7 @@
     "package:com.google.android.wearable.app": "Settings › Alerts suggests Alerts on my watch when the Wear OS app is on the phone (docs/36; :feature:settings)",
     "package:com.google.android.apps.wear.companion": "Settings › Alerts suggests Alerts on my watch when the Pixel Watch app is on the phone (docs/36; :feature:settings)",
     "package:com.samsung.android.app.watchmanager": "Settings › Alerts suggests Alerts on my watch when Galaxy Wearable is on the phone (docs/36; :feature:settings)",
+    "intent:android.intent.action.SENDTO": "Help and feedback: whether an app on this phone writes emails, else the page offers another app and the address (:app manifest, :feature:settings ReportMail)",
     "intent:com.eveningoutpost.dexdrip.BgEstimate": "glucose broadcasts: the apps that receive this format, listed for the person to allow (:integrations Broadcaster)",
     "intent:com.librelink.app.ThirdPartyIntegration.GLUCOSE_READING": "glucose broadcasts: the apps that receive this format, listed for the person to allow (:integrations Broadcaster)",
     "intent:com.librelink.app.ThirdPartyIntegration.SENSOR_ACTIVATE": "glucose broadcasts: the apps that receive this format, listed for the person to allow (:integrations Broadcaster)",

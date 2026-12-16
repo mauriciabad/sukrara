@@ -60,6 +60,7 @@ object DebugFakes {
             PREFIX + "PEN_JUGGLUCO" to ::penJuggluco,
             PREFIX + "ALERTS" to ::alerts,
             PREFIX + "RELAYS" to ::relays,
+            PREFIX + "FAULT" to DebugFault::set,
             PREFIX + "UPDATES" to ::updates,
             PREFIX + "GARMIN_SIM" to ::garminSim,
             PREFIX + "GARMIN_FAKE" to ::garminFake,

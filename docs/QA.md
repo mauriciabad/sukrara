@@ -22,7 +22,7 @@ screenshot goldens: fingerprints in each module's `goldens/`, re-recorded by `gh
   curve, a high that stays for Q34's unexplained-high checklist), `ALERTS [--es kinds low,falling_fast] [--el gapMs 0] [--ez reminder
   true]` (made-up alerts through the real notifier, outside the alert rules), `PEN_READ …`, `PEN_TAGS --ez blocked
   true|false` and `PEN_JUGGLUCO --ez installed true|false` (docs/FEATURES.md "Sensor reminders and countdowns",
-  "Insulin pens"), `RELAYS --es urls ws://10.0.2.2:7447|public|off` (where the debug build's relays go; nothing chosen
+  "Insulin pens"), `FAULT --es at start|later|native|none [--ei times 1]` (Q36), `RELAYS --es urls ws://10.0.2.2:7447|public|off` (where the debug build's relays go; nothing chosen
   = no relay: Q22), `UPDATES --es server http://10.0.2.2:8765/|off [--es cert <sha256>]` (the updater reads a local
   test release and trusts the debug key: Q25), `GARMIN_SIM --ez on true|false` (Sukrara Aura's push goes to the
   Connect IQ simulator instead of Garmin Connect: Q27), `GARMIN_FAKE --es apps aura,app,field|none|off` (a
@@ -1792,7 +1792,7 @@ adb (a sideloaded APK: Developer options stay off, MiniMed's blocker can't fire)
       command is in its README › *Pump alerts*): the header *Flow stuck* → an occlusion on the card (the `PUMP` dump,
       the chart's alarm icon) and a follower's *Insulin flow blocked* rings once; cancelling that post clears it.
       *Sensor low 65 mg/dL* → no alarm. *Something new* as a second post → a generic pump alarm (no icon, no ring), and
-      *Copy report* holds one line `minimed post not recognised (alert NotRecognised)` with the channel id, the title
+      a report's *Recent activity* holds one line `minimed post not recognised (alert NotRecognised)` with the channel id, the title
       and the layout's texts, every digit as `#`; posting it again adds no line. *Flujo atascado* (the fake's Spanish
       title) reads the same: the titles load in every language.
 - [ ] Spanish, dark theme, the largest font: no text cut on the checklist and the rows.
@@ -1801,7 +1801,7 @@ adb (a sideloaded APK: Developer options stay off, MiniMed's blocker can't fire)
       `dumpsys deviceidle force-idle` (with and without `deviceidle whitelist +app.mauri.sukrara`): `display/message`
       still comes every 5 min, about 15 s after each MiniMed fake reading. A post with the same glucose and
       the fake's `mark square` → a call 15 s later (and one more about 75 s after the post while the answer is older than it),
-      and `minimed shows:` in *Copy report*. CareLink `down=1` for 10 min with readings going on: active insulin and its graph follow the
+      and `minimed shows:` in a report's *Recent activity*. CareLink `down=1` for 10 min with readings going on: active insulin and its graph follow the
       posts (`--es iob`), no rate and no mode beside it, never struck; `pump=suspend` before `down=1`: struck with the pause's age.
 - [ ] Any internet source on a phone that really sleeps (#315; docs/44 "On a sleeping phone"): a rooted emulator, the source signed
       in to its fake at `10.0.2.2` (a suspended guest drops adb and `adb reverse`), then on the device: screen off,
@@ -2158,7 +2158,7 @@ CareLink (`tools/carelink-probe/fake.py`) or a fake Nightscout site serving the 
       diagnostic line (digits masked); `glucose` and `info`: nothing on the card. `--es lang es`: the Spanish
       stand-in words read the same. *Choose pump* › *No pump*: the pump leaves the card, *Undo* brings it back (MiniMed's reading, if any, keeps the
       listener). TalkBack reads the status line once as it changes. `unknown` again adds no line. On a tester's
-      phone: *Copy report* carries any `omnipod5 post not read whole` line; compare it with reader.json.
+      phone: a report's *Recent activity* carries any `omnipod5 post not read whole` line; compare it with reader.json.
 - [ ] The unexplained-high checklist (L3, contracts/alerts/SPEC.md §9; timelines `contracts/alerts/scenarios/prompts.txt`)
       on the emulator with the debug pump: a pump chosen in Source, a set logged 3 days ago (Pump page › *Pick a
       time…*), `SYNTHETIC --ei level 280` (a high that stays), *Add treatment* › rapid insulin 90 min ago: within a
@@ -2187,7 +2187,7 @@ The guide (#303, docs/FEATURES.md "What the symbols mean (both apps)"); THE cont
 already: `GuideContractTest` / `GuideShotsTest` (`:core:graph`: every picture, light / dark, en / es), `GuideStringsTest`,
 `GuidePageGoldenTest` (`:feature:settings`), the tip's rule in `HomeViewModelTest`, the Mac's `GuideContractTests`.
 
-- [ ] Android: Settings › *What the symbols mean* (the row above *About*, and search "guide", "legend", "icons") opens the page:
+- [ ] Android: Settings › *Help and feedback* › *What the symbols mean* (and search "guide", "legend", "icons") opens the page:
       the intro, *How to read it* first, every picture sharp at its size and none cut; light and dark (each picture
       follows the theme); a 2× font wraps the sentences and keeps the pictures whole; TalkBack reads each item as its
       sentence and each section title as a heading. With a pump (debug build, `PUMP --es state
@@ -2235,3 +2235,32 @@ sukrara.mauri.app (`website/`, [`website/README.md`](../website/README.md)). Aut
 - [ ] After a deploy: `/.well-known/assetlinks.json` and `/.well-known/apple-app-site-association` answer 200 with
       the files, `/appcast.xml` is the feed, an invite link opens the app on a phone with Sukrara, and a page's link
       pasted in a chat app shows its own preview.
+
+## Q36 Help and feedback (Android)
+
+docs/FEATURES.md "Help and feedback (Android)". On an emulator, never on the owner's phone: the `FAULT` command makes the
+debug build crash at every start until `FAULT --es at none` (sent while it crashes too: the receiver runs before the fault
+only if the process is up, so `adb shell run-as app.mauri.sukrara rm /data/user_de/0/app.mauri.sukrara/files/debug-fault`
+always works).
+
+- [ ] Report: write, add a screenshot, cover a name, open each part, switch one off, *Send by email*: the address, subject,
+      words and files are in the email app, the part switched off isn't, and the covered name is nowhere in the picture.
+      Come back: *Check that it was sent*. *Open again*, then *Done*: `files/support/` holds no file but `facts.json`.
+- [ ] Share a screenshot to Sukrara from Android's screenshot preview: the cover page, then the report.
+- [ ] Type 15 lines with the keyboard open, then go up with the cursor: the line always shows, below the title bar and above
+      the keyboard, also on a small phone with 200 % text (`wm size 720x1280`, `wm density 320`, `font_scale 2.0`). Open a
+      part and go back: the report is where it was scrolled.
+- [ ] Leave halfway, kill the app: the row says the draft's time; open it, bin, *Undo*, bin again.
+- [ ] Without an email app (a fresh emulator): the note, *Other app*, *Copy address*.
+- [ ] One crash: `FAULT --es at start --ei times 1`, open Sukrara: Android's dialog, Sukrara opens the next time with the card
+      under the graph; × then *Undo*; *Report problem* has *Last crash* on.
+- [ ] A loop: `FAULT --es at start`. Open Sukrara twice: the page. *Try again*: the page again. Lock the phone: the notification
+      after the third crash, once, and starts going on (`adb logcat -s Sukrara.start`: after 1, 2, 4, then every 8 minutes).
+      `FAULT --es at none`: within the next try the glucose notification is back without touching the phone, and the notice
+      is gone 90 s later. From the page with the fault gone, *Try again* opens home.
+- [ ] The loop, then install the same build again (`adb install -r`): Sukrara is back by itself.
+- [ ] The loop, then restart the phone and leave it locked: no crash dialog over the lock screen; after the unlock, as above.
+- [ ] The phone full (`fallocate`) with the loop: *Your phone's storage is full*, *Free up space*; a report still goes out.
+- [ ] With the app broken: touch and hold the icon › *Help and feedback* and App info › *Additional settings in the app* open the
+      page, and the email app can open the attached files.
+- [ ] TalkBack (the cover page says what *Done* does), the largest font, Spanish, light and dark, *Remove animations*.

@@ -60,6 +60,20 @@ class CrashRecordTest {
         assertNotNull(CrashRecord.lastCrash(context))
     }
 
+    /** Home says since when it works again: not since the phone was last restarted, hours later. */
+    @Test
+    fun `the first start after a crash is remembered, whatever starts come later`() {
+        install()
+        thread { error("x") }.join()
+        val crash = checkNotNull(CrashRecord.lastCrash(context))
+        assertNull(CrashRecord.backSince(context, crash))
+        CrashRecord.started(context)
+        val since = checkNotNull(CrashRecord.backSince(context, crash))
+        Thread.sleep(5)
+        CrashRecord.started(context)
+        assertEquals(since, CrashRecord.backSince(context, crash))
+    }
+
     @Test
     fun `a coroutine nobody catches ends alone and is noted`() {
         val killed = install()

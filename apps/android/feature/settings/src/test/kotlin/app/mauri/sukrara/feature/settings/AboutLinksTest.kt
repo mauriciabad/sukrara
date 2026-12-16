@@ -151,9 +151,8 @@ class AboutLinksTest {
     }
 
     @Test
-    fun `the other rows open the issues, the source and the privacy policy`() {
+    fun `the other rows open the source and the privacy policy`() {
         show()
-        assertEquals(ProjectLinks.ISSUES_URL, open(R.string.st_report_problem))
         assertEquals(ProjectLinks.REPO_URL, open(R.string.st_source_code))
         assertEquals("https://sukrara.mauri.app/privacy", open(R.string.st_privacy))
     }

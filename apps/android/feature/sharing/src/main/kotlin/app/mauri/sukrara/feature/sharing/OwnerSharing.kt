@@ -68,7 +68,7 @@ interface OwnerSharing {
      */
     suspend fun saveToPasswordManager(save: suspend (id: String, secret: String) -> Boolean): Boolean
 
-    /** A line for the diagnostic log ("Copy report"): events and states only, never a key, a code or a password. */
+    /** A line for the diagnostic log (a report's *Recent activity*): events and states only, never a key, a code or a password. */
     fun log(line: String) = Unit
 
     /**

@@ -52,6 +52,13 @@ enum class BannerKind(val safety: Boolean) {
     DataProblem(safety = true),
 
     /**
+     * Sukrara crashed and works again ([HomeEnvironment.crash], #312): there were minutes without readings or alerts, and
+     * a report helps to mend it. Once per kind of crash: closing it or *Report problem* ends it for that kind (the crash
+     * can still be reported from Help and feedback). Below every safety notice, above the rest: it is news of today.
+     */
+    StoppedOnce(safety = false),
+
+    /**
      * Pen reading is On and/or *Open Sukrara when you scan a sensor* is on, but Android blocks Sukrara's tag intents:
      * every such tap does nothing. One banner names what is blocked ([BlockedTaps]). *Allow* opens Android's screen,
      * *Turn off* turns the blocked features off; it goes by itself once allowed (checked on every resume).
@@ -218,9 +225,14 @@ data class HomeEnvironment(
     val alertSourcesAsk: Boolean = false,
     /** What keeps Sukrara from saving on this phone now; null = everything is saved. */
     val unsaved: StorageTrouble? = null,
+    /** The last crash, if it was lately and Sukrara works again; null = none. */
+    val crash: CrashNews? = null,
     /** When Sukrara was first installed on this phone (the guide tip waits [GUIDE_AFTER]); null = not known. */
     val installedAt: Instant? = null,
 ) {
+    /** What a closed crash card is remembered under: that kind of crash. */
+    val crashKey: String? get() = crash?.let { "${BannerKind.StoppedOnce.name}:${it.kind}" }
+
     /** The Garmin tip while one of the apps found isn't closed ([GarminTip.keys]). */
     fun garminShown(memory: BannerMemory): GarminTip? = garminOff?.takeIf { t -> t.keys.any { !memory.dismissedKey(it) } }
 
@@ -241,6 +253,13 @@ data class HomeEnvironment(
         fun blockedKey(feature: BlockedFeature): String = "${BannerKind.FeatureBlocked.name}:${feature.name}"
     }
 }
+
+/** The last crash for home's card: when it was, since when Sukrara works again, and its [kind] (the same fault twice). */
+data class CrashNews(
+    val at: Instant,
+    val since: Instant,
+    val kind: String,
+)
 
 /**
  * Where your glucose's history is kept for the source in use, what home's [BannerKind.BringBackHistory] brings back from
@@ -342,9 +361,13 @@ data class BannerMemory(
 
     /**
      * How many tips are closed for good (Settings › *Show closed tips*): kinds this build still has, not Finish
-     * setup's "Later" (it comes back by itself).
+     * setup's "Later" (it comes back by itself) nor a crash (news, not a tip).
      */
-    val closed: Int get() = BannerKind.entries.count { k -> k != BannerKind.FinishSetup && dismissedAtMs.keys.any { it.isKey(k) } }
+    val closed: Int
+        get() =
+            BannerKind.entries.count { k ->
+                k != BannerKind.FinishSetup && k != BannerKind.StoppedOnce && dismissedAtMs.keys.any { it.isKey(k) }
+            }
 
     /** [kind]'s own key, or one of its keyed variants ("RestartSystemUi:Restart:42"). */
     private fun String.isKey(kind: BannerKind) = this == kind.name || startsWith(kind.name + ":")
@@ -353,12 +376,14 @@ data class BannerMemory(
      * Settings › *Show closed tips*: every closed tip can show again (each still only when it applies); Finish setup's
      * "Later" keeps its day.
      */
-    fun restoreAll(): BannerMemory = BannerMemory(dismissedAtMs.filterKeys { it == BannerKind.FinishSetup.name })
+    fun restoreAll(): BannerMemory =
+        BannerMemory(dismissedAtMs.filterKeys { it == BannerKind.FinishSetup.name || it.isKey(BannerKind.StoppedOnce) })
 }
 
 /** Banners whose closing (if any) is remembered by their own key, never by the kind ([HomeEnvironment]). */
 private val KEYED =
     setOf(
+        BannerKind.StoppedOnce,
         BannerKind.TapsBlocked,
         BannerKind.FeatureBlocked,
         BannerKind.LibreAppStopped,
@@ -433,6 +458,10 @@ object HomeBanners {
 
                     BannerKind.DataProblem -> {
                         dataProblems > 0
+                    }
+
+                    BannerKind.StoppedOnce -> {
+                        env.crashKey?.let { !memory.dismissedKey(it) } == true
                     }
 
                     BannerKind.TapsBlocked -> {

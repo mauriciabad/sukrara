@@ -77,13 +77,11 @@ class ReadinessFactsTest {
         for ((facts, item) in cases) assertEquals(facts.toString(), setOf(item), facts.readiness().missing)
     }
 
-    @Test fun aFailedAlertStepIsTheChecklistsFirstProblemWithItsReport() {
+    @Test fun aFailedAlertStepIsTheChecklistsFirstProblemWithItsSteps() {
         val r = allGood.copy(failedSteps = setOf("Notify:level", "Alarm"), notificationsEnabled = false).readiness()
         assertEquals(AlertRequirement.AlertDelivery, r.firstProblem)
         assertEquals(setOf(AlertRequirement.AlertDelivery, AlertRequirement.Notifications), r.missing)
-        val report = r.report("1.2.3", 37)
-        assertTrue(report, report.contains("Alarm, Notify:level") && report.contains("AlertDelivery, Notifications"))
-        assertTrue(report, report.contains("Sukrara 1.2.3 · Android API 37"))
+        assertEquals(setOf("Notify:level", "Alarm"), r.failedSteps)
     }
 
     /** An alert that couldn't be shown (shown plain or as a problem notice instead) is its own item, before every other. */
@@ -94,9 +92,7 @@ class ReadinessFactsTest {
                 .readiness()
         assertEquals(AlertRequirement.AlertShown, r.firstProblem)
         assertEquals(setOf(AlertRequirement.AlertShown, AlertRequirement.AlertDelivery), r.missing)
-        val report = r.report("1.2.3", 37)
-        assertTrue(report, report.contains("Alarm SecurityException, Plain:level SecurityException, Show:level NotFoundException"))
-        assertTrue(report, report.contains("AlertShown, AlertDelivery"))
+        assertEquals("what a report says of it", 3, r.failedSteps.size)
     }
 
     @Test fun aShownAlertThatCouldntBeUpdatedIsADeliveryProblemOnly() =

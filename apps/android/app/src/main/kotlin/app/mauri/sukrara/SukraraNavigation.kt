@@ -60,6 +60,7 @@ import app.mauri.sukrara.designsystem.rows.NavigationRow
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import app.mauri.sukrara.designsystem.rows.groupsBackground
 import app.mauri.sukrara.designsystem.source.sourceSummary
+import app.mauri.sukrara.designsystem.support.reportProblem
 import app.mauri.sukrara.feature.home.DataProblemScreen
 import app.mauri.sukrara.feature.home.HomeAction
 import app.mauri.sukrara.feature.home.HomeScreen
@@ -465,6 +466,10 @@ data class SettingsKey(
                 SettingsRoute.AlertSources
             }
 
+            "help" -> {
+                SettingsRoute.Help
+            }
+
             "guide" -> {
                 SettingsRoute.Guide
             }
@@ -522,6 +527,7 @@ data class SettingsKey(
                 is SettingsRoute.OneSet -> SettingsKey("oneset", route.id)
                 SettingsRoute.CustomSet -> SettingsKey("customset")
                 SettingsRoute.Guide -> SettingsKey("guide")
+                SettingsRoute.Help -> SettingsKey("help")
             }
     }
 }
@@ -631,6 +637,9 @@ fun SukraraNavigation(
     onHealthConnectShow: () -> Unit = {},
     openAbout: Boolean = false,
     onAboutShow: () -> Unit = {},
+    /** The icon's shortcut (*Help and feedback*) or App info's link (Settings): that page, until it is open. */
+    openSettings: SettingsRoute? = null,
+    onSettingsShow: () -> Unit = {},
     openPump: Boolean = false,
     onPumpShow: () -> Unit = {},
     openSet: Boolean = false,
@@ -657,6 +666,13 @@ fun SukraraNavigation(
         val about = SettingsKey("about")
         if (backStack.last() != about) backStack.add(about)
         aboutShown()
+    }
+    // the icon's Help and feedback, App info's Additional settings in the app (#312): on top of what is open
+    val settingsShown by rememberUpdatedState(onSettingsShow)
+    LaunchedEffect(openSettings) {
+        val page = SettingsKey.of(openSettings ?: return@LaunchedEffect)
+        if (backStack.last() != page) backStack.add(page)
+        settingsShown()
     }
     // the set's reminder and the reservoir prompt (their tap): Settings › Infusion set on top of what is open
     val setShown by rememberUpdatedState(onSetShow)
@@ -1575,6 +1591,15 @@ private fun route(
         // the guide tip (#303): Settings › What the symbols mean, Back returns home
         HomeAction.OpenGuide -> {
             backStack.push(SettingsKey.of(SettingsRoute.Guide))
+        }
+
+        // #312: a failed alert step, the last crash
+        HomeAction.ReportProblem -> {
+            context.reportProblem()
+        }
+
+        HomeAction.ReportCrash -> {
+            context.reportProblem(crash = true)
         }
 
         HomeAction.OpenAlertSettings -> {

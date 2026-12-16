@@ -6,6 +6,7 @@ package app.mauri.sukrara
 import android.content.Context
 import app.mauri.sukrara.core.model.ReadingSource
 import app.mauri.sukrara.debug.DebugFakes
+import app.mauri.sukrara.debug.DebugFault
 import app.mauri.sukrara.debug.DebugRelays
 import app.mauri.sukrara.debug.FakeGarminConnect
 import app.mauri.sukrara.debug.SimulatorConnectIq
@@ -20,6 +21,9 @@ import kotlinx.coroutines.withContext
  * (release: never; the real sensor, the public relays, the GitHub releases and the release key, Abbott's hosts).
  */
 internal object BuildVariant {
+    /** The `FAULT` command's fault in the app's start (#312: the page that opens when Sukrara can't). */
+    fun plantedFault(context: Context) = DebugFault.run(context)
+
     /** What the `RELAYS` command saved (null = nothing: `LaunchPlan` connects to no relay). */
     fun relayChoice(context: Context): String? = DebugRelays.choice(context)
 

@@ -19,6 +19,7 @@ import app.mauri.sukrara.core.testing.InMemoryStateStore
 import app.mauri.sukrara.core.testing.InMemoryTreatmentsRepository
 import app.mauri.sukrara.feature.home.banners.BannerKind
 import app.mauri.sukrara.feature.home.banners.BannerMemory
+import app.mauri.sukrara.feature.home.banners.CrashNews
 import app.mauri.sukrara.feature.home.banners.GarminTip
 import app.mauri.sukrara.feature.home.banners.GarminUpdateTip
 import app.mauri.sukrara.feature.home.banners.HomeBanners
@@ -658,6 +659,28 @@ class HomeViewModelTest {
         assertEquals(BannerKind.NotBackedUp, HomeBanners.pick(null, env, false, 0, closed, day))
         assertEquals(1, closed.closed)
         assertEquals(BannerKind.LearnTheCard, HomeBanners.pick(null, env, false, 0, closed.restoreAll(), day))
+    }
+
+    @Test fun `a crash is said once per kind, below every safety notice (#312)`() {
+        val at = Instant.parse("2026-12-16T02:12:00Z")
+        val now = at.plus(Duration.ofHours(5))
+        val env = HomeEnvironment(crash = CrashNews(at, at.plusSeconds(60), "a1"), backedUp = false)
+        val memory = BannerMemory()
+        assertEquals(BannerKind.StoppedOnce, HomeBanners.pick(null, env, false, 0, memory, now))
+        assertEquals(BannerKind.MonitoringStopped, HomeBanners.pick(null, env, true, 0, memory, now))
+        assertEquals(BannerKind.DataProblem, HomeBanners.pick(null, env, false, 1, memory, now))
+        // closed, or reported: the same fault again says nothing, another one does
+        val closed = memory.dismissKeys(listOf(env.crashKey!!), now)
+        assertEquals(BannerKind.NotBackedUp, HomeBanners.pick(null, env, false, 0, closed, now))
+        val again = env.copy(crash = CrashNews(now, now.plusSeconds(60), "a1"))
+        assertEquals(BannerKind.NotBackedUp, HomeBanners.pick(null, again, false, 0, closed, now))
+        val other = env.copy(crash = CrashNews(now, now.plusSeconds(60), "b2"))
+        assertEquals(BannerKind.StoppedOnce, HomeBanners.pick(null, other, false, 0, closed, now))
+        // not a tip: Show closed tips neither counts it nor brings it back
+        assertEquals(0, closed.closed)
+        assertEquals(BannerKind.NotBackedUp, HomeBanners.pick(null, env, false, 0, closed.restoreAll(), now))
+        // Undo on the snackbar does
+        assertEquals(BannerKind.StoppedOnce, HomeBanners.pick(null, env, false, 0, closed.restore(BannerKind.StoppedOnce), now))
     }
 
     @Test fun `the Garmin tip sits below the safety banners and the updates tip, above the other tips`() {

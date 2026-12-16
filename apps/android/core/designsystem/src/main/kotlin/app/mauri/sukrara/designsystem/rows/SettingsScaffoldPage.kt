@@ -3,14 +3,20 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.designsystem.rows
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -27,12 +33,16 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import app.mauri.sukrara.designsystem.banner.LocalNoticeContainer
 import com.android.settingslib.spa.framework.compose.LocalNavController
 import com.android.settingslib.spa.framework.compose.NavControllerWrapper
 import com.android.settingslib.spa.framework.theme.SettingsTheme
 import com.android.settingslib.spa.widget.scaffold.SettingsScaffold
+import kotlin.math.abs
 
 /**
  * The look of every settings page and its dialogs: SPA's SettingsTheme (the device's dynamic colours, the Settings
@@ -52,7 +62,8 @@ fun SettingsChrome(content: @Composable () -> Unit) =
  * ([onBack]), the page in surfaceContainer. [content] scrolls in a column laid out like SPA's RegularScaffold: SPA's
  * widgets bring their own 16 dp side margin, other content adds it. [scroll] false: the content scrolls itself (a page
  * from another feature) and fills the space below the bar. [snackbar]: the page's own messages, above the navigation bar;
- * why something is greyed ([Greyed]) shows in it too.
+ * why something is greyed ([Greyed]) shows in it too. [actions]: icon buttons at the top bar's end (delete a
+ * draft).
  */
 @Composable
 fun SettingsScaffoldPage(
@@ -61,6 +72,7 @@ fun SettingsScaffoldPage(
     modifier: Modifier = Modifier,
     scroll: Boolean = true,
     snackbar: SnackbarHostState? = null,
+    actions: @Composable RowScope.() -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
     SettingsChrome {
@@ -86,12 +98,16 @@ fun SettingsScaffoldPage(
         val reasons = remember(host, view, scope) { GreyedSnackbar(host, view, scope) }
         CompositionLocalProvider(LocalNavController provides nav, LocalGreyedSnackbar provides reasons) {
             Box(modifier.fillMaxSize()) {
-                SettingsScaffold(title) { padding ->
+                SettingsScaffold(title, actions = actions) { padding ->
                     if (scroll) {
-                        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                            Spacer(Modifier.height(padding.calculateTopPadding()))
-                            content()
-                            Spacer(Modifier.height(padding.calculateBottomPadding()))
+                        // it ends above the keyboard: what is written in is scrolled into what can be seen
+                        val keyboard = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
+                        BelowBar(padding.calculateTopPadding()) { inside ->
+                            Column(Modifier.fillMaxSize().padding(bottom = keyboard).verticalScroll(rememberScrollState())) {
+                                Spacer(Modifier.height(padding.calculateTopPadding()))
+                                inside { content() }
+                                Spacer(Modifier.height((padding.calculateBottomPadding() - keyboard).coerceAtLeast(0.dp)))
+                            }
                         }
                     } else {
                         // the bar and the system bars are already padded: the page's own inset padding adds nothing twice
@@ -101,6 +117,48 @@ fun SettingsScaffoldPage(
                 SnackbarHost(host, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing))
             }
         }
+    }
+}
+
+/**
+ * What a page scrolls into view (the line being written, a row the search found) comes below the top bar, not behind it:
+ * the page scrolls under a bar [bar] tall. What is in the page ([content]'s block) scrolls on its own terms.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun BelowBar(
+    bar: Dp,
+    content: @Composable (inside: @Composable (@Composable () -> Unit) -> Unit) -> Unit,
+) {
+    val height by rememberUpdatedState(with(LocalDensity.current) { bar.toPx() })
+    val own = LocalBringIntoViewSpec.current
+    val spec =
+        remember {
+            object : BringIntoViewSpec {
+                override fun calculateScrollDistance(
+                    offset: Float,
+                    size: Float,
+                    containerSize: Float,
+                ): Float = scrollInto(offset - height, size, containerSize - height)
+            }
+        }
+    CompositionLocalProvider(LocalBringIntoViewSpec provides spec) {
+        content { inside -> CompositionLocalProvider(LocalBringIntoViewSpec provides own) { inside() } }
+    }
+}
+
+/** How far to scroll so that [size] at [offset] shows whole in [room], by the shorter way; 0 = it shows, or never fits. */
+internal fun scrollInto(
+    offset: Float,
+    size: Float,
+    room: Float,
+): Float {
+    val over = offset + size - room
+    return when {
+        offset >= 0 && over <= 0 -> 0f
+        offset < 0 && over > 0 -> 0f
+        abs(offset) < abs(over) -> offset
+        else -> over
     }
 }
 

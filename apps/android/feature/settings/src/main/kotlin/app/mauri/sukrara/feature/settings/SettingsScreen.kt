@@ -15,7 +15,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -23,10 +25,14 @@ import app.mauri.sukrara.alerts.AlertKind
 import app.mauri.sukrara.alerts.AlertSettings
 import app.mauri.sukrara.core.data.readings.TrendReadings
 import app.mauri.sukrara.core.data.settings.UpdateSettings
+import app.mauri.sukrara.core.data.support.ReportFiles
 import app.mauri.sukrara.core.model.AlertUiState
 import app.mauri.sukrara.core.model.SensorLook
 import app.mauri.sukrara.core.model.UpdateState
+import app.mauri.sukrara.core.model.support.ReportKind
 import app.mauri.sukrara.designsystem.rows.SettingsChrome
+import app.mauri.sukrara.designsystem.support.reportProblem
+import app.mauri.sukrara.designsystem.support.suggestIdea
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
 import app.mauri.sukrara.feature.settings.advanced.AdvancedScreen
 import app.mauri.sukrara.feature.settings.advanced.ImportExportScreen
@@ -54,6 +60,9 @@ import app.mauri.sukrara.feature.settings.graph.ScaleContent
 import app.mauri.sukrara.feature.settings.graph.ShapeData
 import app.mauri.sukrara.feature.settings.graph.TimeShownContent
 import app.mauri.sukrara.feature.settings.graph.TirRingsContent
+import app.mauri.sukrara.feature.settings.help.DraftRow
+import app.mauri.sukrara.feature.settings.help.HelpActions
+import app.mauri.sukrara.feature.settings.help.HelpContent
 import app.mauri.sukrara.feature.settings.lock.LockScreenContent
 import app.mauri.sukrara.feature.settings.lock.LockScreenViewModel
 import app.mauri.sukrara.feature.settings.pens.DosesReadPage
@@ -77,6 +86,7 @@ import app.mauri.sukrara.feature.settings.statusbar.openLiveUpdateSettings
 import app.mauri.sukrara.graph.GraphPart
 import app.mauri.sukrara.graph.PumpCard
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
@@ -87,6 +97,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.Instant
 import java.time.LocalDate
 
 /** The settings pages (the app's Nav3 entries map one key to each). */
@@ -202,7 +213,10 @@ sealed interface SettingsRoute {
 
     data object About : SettingsRoute
 
-    /** Settings › What the symbols mean (#303): what every mark on the card and the graph means; also home's guide tip. */
+    /** Settings › Help and feedback (#312): report a problem, suggest an idea, alert reliability, the card guide. */
+    data object Help : SettingsRoute
+
+    /** Settings › Help and feedback › What the symbols mean (#303): what every mark on the card and the graph means; also home's guide tip. */
     data object Guide : SettingsRoute
 
     /** The threshold review (also the setup's "Review alert thresholds" step). */
@@ -728,6 +742,38 @@ private fun SettingsPages(
                     openChoosePump = openChoosePump,
                 )
             }
+        }
+
+        SettingsRoute.Help -> {
+            val context = LocalContext.current
+            val files = remember { ReportFiles(context) }
+            // the drafts are another process's files (the report's pages): read again each time this page is back
+            var drafts by remember { mutableStateOf(emptyMap<ReportKind, DraftRow>()) }
+            LifecycleResumeEffect(files) {
+                val reading =
+                    lifecycleScope.launch {
+                        drafts =
+                            withContext(Dispatchers.IO) {
+                                ReportKind.entries
+                                    .mapNotNull { k ->
+                                        files.draft(k)?.let { k to DraftRow(Instant.ofEpochSecond(it.at), it.handed) }
+                                    }.toMap()
+                            }
+                    }
+                onPauseOrDispose { reading.cancel() }
+            }
+            HelpContent(
+                drafts[ReportKind.Problem],
+                drafts[ReportKind.Idea],
+                HelpActions(
+                    report = { context.reportProblem() },
+                    idea = context::suggestIdea,
+                    reliability = { navigate(SettingsRoute.Reliability) },
+                    guide = { navigate(SettingsRoute.Guide) },
+                ),
+                clock.now(),
+                onBack = onBack,
+            )
         }
 
         SettingsRoute.Guide -> {

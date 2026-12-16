@@ -43,7 +43,8 @@
     <string name="ds_req_delivery_why">Android refused the last try to update or remove an alert, set the next alert check, tell your followers or save the alerts. Sukrara tries again with every reading; the report says which step failed.</string>
     <string name="ds_req_shown">An alert couldn\'t be shown</string>
     <string name="ds_req_shown_why">Its notification couldn\'t be built or posted, so Sukrara showed a plain one on the alert\'s channel instead (or a Monitoring problems notice) and tries the full alert again. The report says which step failed.</string>
-    <string name="ds_copy_report">Copy report</string>
+    <string name="ds_report_problem">Report a problem</string>
+    <string name="ds_report_problem_action">Report problem</string>
     <string name="ds_req_notifications">Notifications</string>
     <string name="ds_req_notifications_why">Without them no alert can show or sound.</string>
     <string name="ds_req_full_screen">Full-screen alerts</string>

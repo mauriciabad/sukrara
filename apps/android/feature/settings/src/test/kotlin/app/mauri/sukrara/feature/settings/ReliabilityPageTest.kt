@@ -112,31 +112,31 @@ class ReliabilityPageTest {
     }
 
     @Test
-    fun `a failed alert step is listed while it lasts, its row copies the report instead of fixing`() {
+    fun `a failed alert step is listed while it lasts, its row opens the report instead of fixing`() {
         readiness = AlertReadiness(setOf(AlertRequirement.AlertDelivery), failedSteps = setOf("Alarm"))
         show()
         compose.onNodeWithText(name(AlertRequirement.AlertDelivery)).performScrollTo().assertIsDisplayed()
         assertEquals(1, count(R.string.st_req_failed))
         assertEquals(
-            context.getString(app.mauri.sukrara.core.designsystem.R.string.ds_copy_report),
+            context.getString(app.mauri.sukrara.core.designsystem.R.string.ds_report_problem_action),
             clickLabel(AlertRequirement.AlertDelivery),
         )
         assertTrue(fixed.isEmpty())
     }
 
     @Test
-    fun `an alert that couldn't be shown says so first, and its row copies the report`() {
+    fun `an alert that couldn't be shown says so first, and its row opens the report`() {
         readiness = AlertReadiness(setOf(AlertRequirement.AlertShown), failedSteps = setOf("Show:level NotFoundException"))
         show()
         compose.onNodeWithText(context.getString(R.string.st_reliability_ready)).assertDoesNotExist()
         compose.onNodeWithText("An alert couldn't be shown").performScrollTo().assertIsDisplayed()
         assertEquals(1, count(R.string.st_req_failed))
         assertEquals(
-            context.getString(app.mauri.sukrara.core.designsystem.R.string.ds_copy_report),
+            context.getString(app.mauri.sukrara.core.designsystem.R.string.ds_report_problem_action),
             clickLabel(AlertRequirement.AlertShown),
         )
         compose.onNode(hasText(name(AlertRequirement.AlertShown)) and hasClickAction()).performClick()
-        assertTrue("copies the report, nothing to fix", fixed.isEmpty())
+        assertTrue("opens the report, nothing to fix", fixed.isEmpty())
     }
 }
 

@@ -110,6 +110,7 @@ class ChannelsTest {
             listOf(
                 NotificationIds.GLUCOSE,
                 NotificationIds.MONITORING_STOPPED,
+                NotificationIds.KEEPS_STOPPING,
                 NotificationIds.SENSOR,
                 NotificationIds.SENSOR_COUNTDOWN,
                 NotificationIds.PEN_RESULTS,

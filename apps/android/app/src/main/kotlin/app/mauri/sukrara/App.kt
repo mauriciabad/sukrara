@@ -16,6 +16,8 @@ import app.mauri.sukrara.core.model.Survived
 import app.mauri.sukrara.feature.treatments.TreatmentsHost
 import app.mauri.sukrara.feature.treatments.TreatmentsModule
 import app.mauri.sukrara.graph.RoundedFont
+import app.mauri.sukrara.help.HelpProcess
+import app.mauri.sukrara.help.StartGuard
 import app.mauri.sukrara.monitor.AlertsHost
 import app.mauri.sukrara.monitor.MonitorHost
 import app.mauri.sukrara.monitor.MonitorModule
@@ -29,8 +31,10 @@ import app.mauri.sukrara.share.follower.LeaveSender
 import app.mauri.sukrara.share.owner.requests.ShareOwnerHost
 import app.mauri.sukrara.widgets.WidgetsHost
 import app.mauri.sukrara.widgets.WidgetsModule
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.time.Duration.Companion.seconds
 import android.content.res.Configuration as ResConfiguration
 
 /**
@@ -72,9 +76,15 @@ class App :
     /** Before anything else of the process, the providers included: what stops it is recorded, what can go on does. */
     override fun attachBaseContext(base: Context) {
         super.attachBaseContext(base)
+        // the help pages' own process: its crashes aren't Sukrara's, and nothing of Sukrara runs there
+        if (HelpProcess.here) return
         val screens = OpenScreens(this)
         registerActivityLifecycleCallbacks(screens)
-        CrashRecord.install(this, "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) ${BuildConfig.BUILD_TYPE}", screens::failed)
+        CrashRecord.install(
+            this,
+            "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) ${BuildConfig.BUILD_TYPE}",
+            screens::failed,
+        ) { StartGuard.crashed(this) }
     }
 
     /**
@@ -108,13 +118,20 @@ class App :
         part("clock") { PhoneClock.follow(this) }
         // the cards' rounded face (the value, the rings) on every surface, the app's panel included
         part("font") { RoundedFont.init(this) }
+        if (HelpProcess.here) return
+        part("start guard") { StartGuard.watch(this) }
+        BuildVariant.plantedFault(this)
         locales = resources.configuration.locales
         night = resources.configuration.isNight
         graph
         // the GitHub version's updater (#188; none in the Google Play build): built now so its worker and receiver find
         // it in this process; it reads its settings only after the unlock
         part("updates") { Store.start(graph) }
-        graph.scope.launch(graph.dispatchers.io) { CrashRecord.started(this@App) }
+        graph.scope.launch(graph.dispatchers.io) {
+            CrashRecord.started(this@App)
+            delay(WORKS)
+            StartGuard.works(this@App)
+        }
         if (!userUnlocked) afterUnlock()
     }
 
@@ -195,5 +212,11 @@ class App :
 
     override val pens: PensModule get() = graph.pens
 }
+
+/**
+ * Up this long without a crash, Sukrara works again ([StartGuard.works]). Longer than the minute within which Android
+ * counts two crashes as one too many: until then a crash must still count.
+ */
+private val WORKS = 90.seconds
 
 val Context.graph: AppGraph get() = (applicationContext as App).graph

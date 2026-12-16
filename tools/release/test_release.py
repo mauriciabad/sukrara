@@ -759,6 +759,42 @@ class GarminTest(unittest.TestCase):
             shutil.rmtree(root)
 
 
+class SupportTest(unittest.TestCase):
+    """#312: no release sends people's reports to an address that may not exist."""
+
+    def root(self, offered=True, **answers):
+        root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, root)
+        os.makedirs(os.path.join(root, "tools/release"))
+        with open(os.path.join(root, "tools/release/support.json"), "w") as f:
+            json.dump(dict({"email": "a@b.example", "offeredIn": {"android": "Contact.kt"}}, **answers), f)
+        if offered:
+            open(os.path.join(root, "Contact.kt"), "w").close()
+        return root
+
+    def test_an_app_that_offers_it_waits_for_both_answers(self):
+        root = self.root(mailArrives=False, mailServiceConfirmed=True)
+        self.assertEqual(1, len(release.support_problems(root, {"android": "1.0.0"})))
+        self.assertIn("a@b.example", release.support_problems(root, {"android": "1.0.0", "mac": "1.0.0"})[0])
+        self.assertEqual(2, len(release.support_problems(self.root(), {"android": "1.0.0"})))
+        both = self.root(mailArrives=True, mailServiceConfirmed=True)
+        self.assertEqual([], release.support_problems(both, {"android": "1.0.0"}))
+
+    def test_it_stops_no_release_without_the_feature(self):
+        self.assertEqual([], release.support_problems(self.root(), {"mac": "1.0.0"}))
+        self.assertEqual([], release.support_problems(self.root(offered=False), {"android": "1.0.0"}))
+        empty = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, empty)
+        self.assertEqual([], release.support_problems(empty, {"android": "1.0.0"}))
+
+    def test_the_repo_names_one_address_everywhere(self):
+        with open(os.path.join(release.ROOT, "tools/release/support.json"), encoding="utf-8") as f:
+            support = json.load(f)
+        for page in ["website/src/content/docs/privacy.md", "website/src/content/docs/es/privacy.md", *support["offeredIn"].values()]:
+            with open(os.path.join(release.ROOT, page), encoding="utf-8") as f:
+                self.assertIn(support["email"], f.read(), page)
+
+
 class StepsTest(unittest.TestCase):
     """Each step only for the apps released: the commands a dry run of every step would run."""
 

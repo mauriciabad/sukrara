@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sukrara — https://github.com/mauriciabad/sukrara
+     Copyright (C) 2026 Maurici Abad
+     SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Touch and hold the icon (#312): in the manifest, so it is there before Sukrara ever ran and when it can't. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_help"
+        android:shortcutId="help"
+        android:shortcutShortLabel="@string/st_help_title">
+        <intent
+            android:action="app.mauri.sukrara.action.HELP"
+            android:targetClass="app.mauri.sukrara.help.HelpActivity"
+            android:targetPackage="app.mauri.sukrara" />
+    </shortcut>
+</shortcuts>

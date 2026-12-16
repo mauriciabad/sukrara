@@ -24,6 +24,8 @@ dependencies {
     implementation(project(":core:graph"))
     // the settings file pickers (Settings › Advanced); Back clears the settings search
     implementation(libs.androidx.activity.compose)
+    // the report's files for the email app (FileProvider)
+    implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.kotlinx.serialization.json)

@@ -22,6 +22,14 @@
         android:name="android.permission.USE_FINGERPRINT"
         tools:node="remove" />
 
+    <!-- Help and feedback sends by email: whether an app here writes emails -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.SENDTO" />
+            <data android:scheme="mailto" />
+        </intent>
+    </queries>
+
     <!-- Secrets (identity, sensor pairing) and health data never leave the phone: no backup, no device transfer. -->
     <application
         android:name=".App"
@@ -57,6 +65,10 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- touch and hold the icon: Help and feedback, also when Sukrara can't open -->
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
             <!-- sukrara:join#…: the invite page's "Open in Sukrara" button where App Links aren't verified -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
@@ -136,6 +148,51 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+        <!-- Help and feedback (#312) in a process of its own: the report, the idea, and Sukrara can't open. It opens whatever
+             fails in the app, because App starts nothing of Sukrara there (HelpProcess). Not exported: the two aliases
+             below are all another app may ask of it. -->
+        <activity
+            android:name=".help.HelpActivity"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:process=":help"
+            android:taskAffinity="${applicationId}.help"
+            android:windowSoftInputMode="adjustResize" />
+        <!-- a screenshot shared to Sukrara: covered, then the report -->
+        <activity-alias
+            android:name=".help.SharePicture"
+            android:exported="true"
+            android:label="@string/ds_report_problem"
+            android:targetActivity=".help.HelpActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+        </activity-alias>
+        <!-- Android's App info, "Additional settings in the app", one tap from "Sukrara keeps stopping": the crash page
+             then, else Sukrara's Settings -->
+        <activity-alias
+            android:name=".help.AppInfoSettings"
+            android:exported="true"
+            android:targetActivity=".help.HelpActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.APPLICATION_PREFERENCES" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity-alias>
+        <!-- the files of the report being sent, read by the app the person sends it with; in the help process, so opening
+             one never starts Sukrara -->
+        <provider
+            android:name=".feature.settings.help.ReportFilesProvider"
+            android:authorities="${applicationId}.report"
+            android:exported="false"
+            android:grantUriPermissions="true"
+            android:process=":help">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/report_files" />
+        </provider>
         <!-- Health Connect grants health permissions only to apps that show their privacy rationale -->
         <activity-alias
             android:name=".HealthPermissionsRationale"

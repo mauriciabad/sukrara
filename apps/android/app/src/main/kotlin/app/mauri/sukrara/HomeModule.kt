@@ -47,6 +47,7 @@ import app.mauri.sukrara.feature.home.SensorApp
 import app.mauri.sukrara.feature.home.UploadMarks
 import app.mauri.sukrara.feature.home.banners.BannerMemory
 import app.mauri.sukrara.feature.home.banners.BlockedTaps
+import app.mauri.sukrara.feature.home.banners.CrashNews
 import app.mauri.sukrara.feature.home.banners.GarminTip
 import app.mauri.sukrara.feature.home.banners.GarminUpdateTip
 import app.mauri.sukrara.feature.home.banners.HistoryPlace
@@ -57,6 +58,7 @@ import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.graph.stats.GlucosePoint
 import app.mauri.sukrara.share.owner.OwnerShareState
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -145,6 +147,8 @@ class HomeModule(
     private val alertSourcesAsk: () -> Flow<Boolean> = { flowOf(false) },
     /** When Sukrara was first installed on this phone (the guide tip, #303); null = not known. */
     private val installedAt: () -> Instant? = { null },
+    /** The last crash when it is news (home's crash card, #312), checked on every resume; null = none. */
+    private val crash: () -> CrashNews? = { null },
     /** Where your glucose's history can be brought back from for the source in use (home's history tip), else null. */
     private val historyPlace: () -> Flow<HistoryPlace?> = { flowOf(null) },
     /** *Bring back* on that tip: CareLink's import or the Nightscout source's read-back starts (LibreView: nothing to start). */
@@ -325,6 +329,7 @@ class HomeModule(
         loopApp.value = loopAppInstalled()
         resumes.value += 1
         if (env.value.moveOffered) scope.launch { checkMoveEvidence() }
+        scope.launch(Dispatchers.IO) { runCatching(crash).getOrNull().let { c -> env.update { it.copy(crash = c) } } }
         scope.launch { runCatching { tapsBlocked() }.getOrNull()?.let { b -> env.update { it.copy(tapsBlocked = b) } } }
     }
 

@@ -106,7 +106,7 @@ enum class Section(
     val color: Category,
 ) {
     Alerts(DsR.drawable.ds_ic_notifications, Category.Red),
-    Reliability(DsR.drawable.ds_ic_check_circle, Category.Red),
+    Reliability(DsR.drawable.ds_ic_fact_check, Category.Red),
     Source(DsR.drawable.ds_ic_input, Category.Green),
     SettingsFrom(DsR.drawable.ds_ic_tune, Category.Blue),
     Readings(DsR.drawable.ds_ic_water_drop, Category.Purple),
@@ -125,7 +125,8 @@ enum class Section(
     Backup(DsR.drawable.ds_ic_backup, Category.Green),
     ImportExport(DsR.drawable.ds_ic_file_export, Category.Yellow),
     Advanced(DsR.drawable.ds_ic_code, Category.Grey),
-    Guide(DsR.drawable.ds_ic_help, Category.Teal),
+    Guide(DsR.drawable.ds_ic_help, Category.Purple),
+    Help(DsR.drawable.ds_ic_help, Category.Purple),
     About(DsR.drawable.ds_ic_info, Category.Grey),
     ;
 
@@ -161,7 +162,7 @@ enum class Section(
                         SettingsRoute.ImportExport -> ImportExport
                         SettingsRoute.Advanced -> Advanced
                         SettingsRoute.About -> About
-                        SettingsRoute.Guide -> Guide
+                        SettingsRoute.Help -> Help
                         else -> Alerts
                     }
                 }
@@ -218,6 +219,7 @@ object SettingsIndex {
             SettingsRoute.SensorEnd -> R.string.st_sensorend_title
             SettingsRoute.About -> R.string.st_about_title
             SettingsRoute.Guide -> R.string.st_guide_title
+            SettingsRoute.Help -> R.string.st_help_title
             SettingsRoute.ThresholdReview -> R.string.st_review_title
             SettingsRoute.Advanced -> R.string.st_adv_title
             SettingsRoute.Log -> R.string.st_adv_log
@@ -274,6 +276,10 @@ object SettingsIndex {
 
             SettingsRoute.Log -> {
                 SettingsRoute.Advanced
+            }
+
+            SettingsRoute.Guide -> {
+                SettingsRoute.Help
             }
 
             SettingsRoute.PenDetection, is SettingsRoute.Pen -> {
@@ -527,10 +533,10 @@ object SettingsIndex {
             add(overview(R.string.st_adv_title, R.string.st_adv_overview_summary, SearchTarget.Page(SettingsRoute.Advanced)))
             add(
                 overview(
-                    R.string.st_guide_title,
-                    R.string.st_guide_summary,
-                    SearchTarget.Page(SettingsRoute.Guide),
-                    keywords = R.string.st_guide_keywords,
+                    R.string.st_help_title,
+                    R.string.st_help_summary,
+                    SearchTarget.Page(SettingsRoute.Help),
+                    keywords = R.string.st_help_keywords,
                 ),
             )
             add(overview(R.string.st_about_title, null, SearchTarget.Page(SettingsRoute.About)))
@@ -1296,6 +1302,27 @@ object SettingsIndex {
             link(sensorEnd, R.string.st_sensor, SearchTarget.Other(OtherPage.Sensor), R.string.st_sensor_summary)
             link(sensorEnd, R.string.st_night_title, SearchTarget.Page(SettingsRoute.NightAlerts))
 
+            val help = SettingsRoute.Help
+            rows(
+                help,
+                null,
+                DsR.string.ds_report_problem to R.string.st_help_report_summary,
+                R.string.st_help_idea to R.string.st_help_idea_summary,
+            )
+            // the same page as the overview's Alert reliability
+            add(
+                SearchEntry(
+                    R.string.st_reliability_title,
+                    SearchTarget.Page(help),
+                    trail(help),
+                    SearchTarget.Page(SettingsRoute.Reliability),
+                    R.string.st_help_reliability_summary,
+                    highlight = null,
+                ),
+            )
+            pageRow(SettingsRoute.Guide, null, R.string.st_guide_summary, keywords = R.string.st_guide_keywords)
+            rows(help, null, R.string.st_help_not_medical to null)
+
             val about = SettingsRoute.About
             rows(about, null, R.string.st_about_version to null)
             // the GitHub version's updater (#188): its answer's way out and its two switches
@@ -1326,7 +1353,7 @@ object SettingsIndex {
             rows(
                 about,
                 null,
-                R.string.st_report_problem to R.string.st_report_problem_summary,
+                DsR.string.ds_report_problem to R.string.st_help_report_summary,
                 R.string.st_source_code to R.string.st_license,
                 R.string.st_privacy to R.string.st_privacy_summary,
                 R.string.st_not_medical to null,

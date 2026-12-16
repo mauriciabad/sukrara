@@ -53,6 +53,10 @@ class ManifestTest {
             // AAPS's pump broadcast: AAPS sends it by package and holds no permission to ask; taken only while AAPS is
             // installed, its typed pump extras range-checked, it only draws the pump (docs/54 I3)
             "app.mauri.sukrara.integrations.aaps.AapsReceiver",
+            // Help and feedback (#312): a picture shared to Sukrara, and App info's link (HelpActivity takes nothing else
+            // from another app)
+            "app.mauri.sukrara.help.SharePicture",
+            "app.mauri.sukrara.help.AppInfoSettings",
         )
 
     @Test
@@ -103,6 +107,18 @@ class ManifestTest {
 
     private fun Element.childElements(tag: String) =
         getElementsByTagName(tag).let { list -> (0 until list.length).map { list.item(it) as Element } }
+
+    /**
+     * What must open when Sukrara can't (#312) runs in its own process, the files it hands over included: opening one must
+     * never start the broken app. Nothing else of Sukrara runs there, and no other app opens the pages themselves.
+     */
+    @Test
+    fun `the help pages and their files have a process of their own, and nothing else is in it`() {
+        val help = setOf("app.mauri.sukrara.help.HelpActivity", "app.mauri.sukrara.feature.settings.help.ReportFilesProvider")
+        assertEquals(help, components.filter { it.attr("process") == ":help" }.map { it.attr("name") }.toSet())
+        for (name in help) assertEquals("$name is private", "false", named(name).attr("exported"))
+        assertEquals(setOf("", ":help"), components.map { it.attr("process") }.toSet())
+    }
 
     @Test
     fun `only System UI can say hello to the root status bar`() {
@@ -277,6 +293,7 @@ class ManifestTest {
                             "intent:" +
                                 (0 until e.childNodes.length)
                                     .mapNotNull { e.childNodes.item(it) as? Element }
+                                    .filter { it.tagName == "action" }
                                     .joinToString(",") { it.attr("name") }
                         }
 

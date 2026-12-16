@@ -16,6 +16,9 @@ import app.mauri.sukrara.feature.settings.Distribution
 internal object Store {
     val distribution = Distribution.GooglePlay
 
+    /** Sukrara's listing, for the page that opens when Sukrara can't. */
+    const val UPDATES_URL = "market://details?id=app.mauri.sukrara"
+
     @Suppress("UNUSED_PARAMETER", "FunctionOnlyReturningConstant")
     fun updates(graph: AppGraph): AppUpdates? = null
 

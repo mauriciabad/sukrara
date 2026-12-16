@@ -299,6 +299,9 @@ object NotificationIds {
     /** "Monitoring stopped — tap to resume". */
     const val MONITORING_STOPPED = 2
 
+    /** "Sukrara isn't monitoring": it crashes again and again (the app's StartGuard). */
+    const val KEEPS_STOPPING = 4
+
     /** Before the first unlock after a restart: "Unlock to resume monitoring", ringing as *No data* (lockedboot). */
     const val LOCKED_BOOT = 3
     const val SENSOR = 10

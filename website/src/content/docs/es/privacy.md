@@ -11,7 +11,8 @@ Connect IQ o de GitHub) y esta web. Última modificación: 2026-12-16; cada camb
 glucosa, tus tratamientos y tus ajustes se quedan en tu móvil. Algo sale del móvil solo cuando activas una función que
 lo envía, y solo adonde indica esa función: las personas con las que compartes (con cifrado de extremo a extremo, así
 que nadie por el camino puede leerlo) o un servicio en el que inicias sesión tú (LibreView, Tidepool, CareLink, tu sitio
-de Nightscout). El desarrollador nunca recibe nada de ello.
+de Nightscout). El desarrollador no recibe nada de ello, solo
+[un informe o una idea que envíes](#reports).
 
 Sukrara lo desarrolla Maurici Abad (España) como software libre
 ([código fuente](https://github.com/mauriciabad/sukrara), GPL-3.0-or-later). Preguntas o solicitudes:
@@ -49,9 +50,13 @@ Sukrara lo desarrolla Maurici Abad (España) como software libre
   de informes de CareLink con el inicio de sesión de CareLink que ya tienes (tu id de paciente, los días pedidos, la
   hora de tu móvil) y lee la exportación que hace de la misma forma; solo se guarda hasta dónde llegó la importación
   (los días hechos, los recuentos) hasta que termina.
-- **Un registro de diagnóstico** que nunca sale del móvil salvo que lo copies tú (*Copiar informe*).
+- **Un registro de diagnóstico** de lo que ha hecho Sukrara (llegó una lectura, sonó una alerta), nunca qué decía una
+  lectura. No sale del móvil salvo que lo envíes en un informe.
+- **Un informe que estás escribiendo** y las imágenes que le has añadido, ya tapadas, hasta que lo envíes y toques *Listo*
+  o lo elimines.
 - **Qué detuvo Sukrara** las últimas veces, si alguna vez se cerró por un error: en qué parte del código, la hora, la versión
-  de la app, el modelo del móvil y su espacio libre. Nunca un valor de glucosa ni un nombre. Nunca sale del móvil.
+  de la app, el modelo del móvil y su espacio libre. Nunca un valor de glucosa ni un nombre. No sale del móvil salvo que lo
+  envíes en un informe.
 
 Solo Sukrara puede leer su almacenamiento. La copia de seguridad de Android y la transferencia entre dispositivos están
 desactivadas para Sukrara, así que nada de ello va a una copia de seguridad de Google. Desinstalar Sukrara, o *Borrar
@@ -79,7 +84,8 @@ almacenamiento* en los ajustes de Android para Sukrara, lo borra todo.
 | **Fin del sensor en tu calendario** (Ajustes › Fin del sensor) | Un evento cuando termina el sensor, con su número. Por defecto, en el calendario propio de Sukrara en el móvil; si eliges el calendario de una de tus cuentas, esa cuenta lo sincroniza. | Tu calendario |
 | **Copia de seguridad** (Ajustes › Copia de seguridad) | Tu clave para compartir, guardada como contraseña en el gestor de contraseñas que elijas, o mostrada como un código de recuperación protegido con tu propia contraseña. | Tu gestor de contraseñas |
 | **Exportar datos** (Ajustes › Exportar datos) | Un archivo CSV de lecturas y tratamientos, guardado o compartido donde elijas. | Donde elijas |
-| **Informar de un problema**, *Enviar comentarios* | Abre GitHub en tu navegador; *Enviar comentarios* sobre un sensor no probado rellena el modelo de tu móvil, las versiones de Android y de Sukrara y el tipo de sensor. No se envía nada salvo que lo envíes allí. *Enviar informe*, cuando Sukrara no puede leer una versión de MiniMed Mobile, abre el menú de compartir con las versiones de Sukrara y de MiniMed Mobile y los nombres de las comprobaciones que fallaron, nunca una lectura. | GitHub, si lo envías; donde compartas el informe |
+| **Informar de un problema**, *Proponer una idea* (Ajustes › Ayuda y comentarios) | Tus palabras, las partes que dejes activadas y las imágenes que añadas, en tu propio correo o en otra app que elijas: [Informes que envías](#reports). | El desarrollador, o donde lo compartas |
+| *Enviar comentarios* | Abre GitHub en tu navegador; *Enviar comentarios* sobre un sensor no probado rellena el modelo de tu móvil, las versiones de Android y de Sukrara y el tipo de sensor. No se envía nada salvo que lo envíes allí. *Enviar informe*, cuando Sukrara no puede leer una versión de MiniMed Mobile, abre el menú de compartir con las versiones de Sukrara y de MiniMed Mobile y los nombres de las comprobaciones que fallaron, nunca una lectura. | GitHub, si lo envías; donde compartas el informe |
 
 Todo esto está desactivado hasta que lo actives, salvo la propia función de compartir: en cuanto la configuras se usan
 los relays, y también el Bluetooth en cuanto alguien te sigue, porque así es como funciona compartir (Ajustes ›
@@ -93,6 +99,25 @@ acceso a notificaciones solo se pide para MiniMed Mobile como fuente y para Omni
 **Solo en la versión de GitHub** (no en la de Google Play): Sukrara pide a GitHub la lista de versiones de Sukrara una
 vez al día (Ajustes › Acerca de › Actualizaciones, activado por defecto) y al abrir Acerca de, y descarga una
 actualización de GitHub cuando la instalas; GitHub ve tu dirección IP, no se envía nada más.
+
+<span id="reports"></span>
+
+## Informes que envías
+
+Un informe o una idea viaja en tu propio correo o en otra app que elijas. Sukrara nunca envía nada por su cuenta.
+
+- **Qué.** Tus palabras, las partes que dejes activadas, las imágenes que añadas y tu dirección de correo. La app te lo enseña
+  todo antes de enviarlo. Las partes nunca llevan un valor de glucosa, una cantidad de insulina, un nombre, un número de serie ni
+  una contraseña; una imagen muestra todo lo que no tapes. Aun así, un informe dice algo de tu salud, aunque solo sea que usas un
+  sensor de glucosa.
+- **Para qué.** Para arreglar el problema y responderte. Lo aceptas al enviarlo. Si cambias de idea, escribe a
+  **sukrara-support@a.mauri.app** y se elimina.
+- **Quién lo lee.** Maurici Abad, el desarrollador de Sukrara. Herramientas de IA ayudan a leer los informes: Claude, de
+  Anthropic. El correo a esa dirección pasa por Proton, el servicio de correo del desarrollador.
+- **Cuánto tiempo.** Los archivos, 30 días después de cerrar el caso. Todo, 90 días después del último mensaje.
+- **Tus derechos.** Pide verlo, corregirlo o eliminarlo en la misma dirección. También puedes reclamar ante la Agencia Española de
+  Protección de Datos ([AEPD](https://www.aepd.es/)).
+- **Menores de 14 años.** Pide a tu padre, tu madre o tu tutor que lo envíe.
 
 ## Las personas que te siguen
 
@@ -143,12 +168,13 @@ del campo lo desactiva).
   bórralo allí.
 - **Gestor de contraseñas, calendario, Health Connect, archivos exportados:** son tuyos; bórralos allí.
 
-El desarrollador no guarda ninguno de tus datos, así que por nuestra parte no hay nada que borrar. Escribe a la
+El desarrollador solo guarda lo que le envías en un informe o una idea ([cuánto tiempo](#reports)); del resto, por nuestra
+parte no hay nada que borrar. Escribe a la
 dirección de arriba si tienes alguna pregunta.
 
 ## Menores
 
-Sukrara no recoge nada de nadie, menores incluidos. El padre o la madre que configura Sukrara en el móvil de un menor
+Sukrara no recoge nada de nadie por su cuenta, menores incluidos. El padre o la madre que configura Sukrara en el móvil de un menor
 decide cuáles de las funciones anteriores están activadas.
 
 ## Esta web

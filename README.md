@@ -260,8 +260,12 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   Or the number of arrows like a MiniMed pump (one to three straight arrows by speed, none when steady), or 45° steps
   like a FreeStyle Libre.
 - What the symbols mean: everything on the card and the graph, one example each drawn by the app itself, with one sentence
-  (Settings › What the symbols mean on Android, Help › What the Symbols Mean on the Mac, and on the website). New people are offered it on
+  (Settings › Help and feedback › What the symbols mean on Android, Help › What the Symbols Mean on the Mac, and on the website). New people are offered it on
   home a day after installing.
+- Help and feedback on Android: report a problem or suggest an idea by email, with what Sukrara did lately and the pictures
+  you add (cover what you don't want to share). You see all of it before it goes, and it never holds a glucose value,
+  an amount of insulin, a name or a serial number. If Sukrara ever can't open, a page says so, says not to rely on it,
+  and keeps trying in the background.
 - [Planned]: Android Auto, Home Assistant, Pebble...
 
 ### Data analysis and reports

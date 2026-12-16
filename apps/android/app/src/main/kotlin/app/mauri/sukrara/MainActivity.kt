@@ -23,8 +23,10 @@ import app.mauri.sukrara.core.model.GlucoseUnit
 import app.mauri.sukrara.core.model.NavTargets
 import app.mauri.sukrara.designsystem.dialog.LocalGlucoseUnit
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
+import app.mauri.sukrara.feature.settings.SettingsRoute
 import app.mauri.sukrara.graph.ClockText
 import app.mauri.sukrara.graph.LocalMySets
+import app.mauri.sukrara.help.HelpActivity
 import app.mauri.sukrara.integrations.history.OpenedFile
 import app.mauri.sukrara.monitor.service.StartReason
 import app.mauri.sukrara.sensor.pairing.PairingLoad
@@ -54,6 +56,9 @@ class MainActivity : ComponentActivity() {
     private var openPump by mutableStateOf(false)
     private var openSet by mutableStateOf(false)
 
+    /** Settings or Help and feedback, asked for from outside (the icon's shortcut, App info), until it is open. */
+    private var openSettings by mutableStateOf<SettingsRoute?>(null)
+
     /** A CSV opened with Sukrara ([OpenedFile]: checked, never its extras), until the navigation has handed it over. */
     private var openFile by mutableStateOf<Uri?>(null)
 
@@ -70,6 +75,7 @@ class MainActivity : ComponentActivity() {
             openAbout = intent?.action == NavTargets.ACTION_ABOUT_PAGE
             openPump = intent?.action == NavTargets.ACTION_PUMP_PAGE
             openSet = intent?.action == NavTargets.ACTION_INFUSION_SET
+            openSettings = settingsPage(intent)
             openFile = OpenedFile.of(this, intent)
             updateSukrara(intent)
         }
@@ -97,6 +103,8 @@ class MainActivity : ComponentActivity() {
                         onHealthConnectShow = { openHealth = false },
                         openAbout = openAbout,
                         onAboutShow = { openAbout = false },
+                        openSettings = openSettings,
+                        onSettingsShow = { openSettings = null },
                         openPump = openPump,
                         onPumpShow = { openPump = false },
                         openSet = openSet,
@@ -119,6 +127,7 @@ class MainActivity : ComponentActivity() {
         if (intent.action == NavTargets.ACTION_ABOUT_PAGE) openAbout = true
         if (intent.action == NavTargets.ACTION_PUMP_PAGE) openPump = true
         if (intent.action == NavTargets.ACTION_INFUSION_SET) openSet = true
+        settingsPage(intent)?.let { openSettings = it }
         OpenedFile.of(this, intent)?.let { openFile = it }
         updateSukrara(intent)
     }
@@ -198,6 +207,14 @@ private fun penPage(i: Intent?): PenTarget? =
         ?.getStringExtra(NavTargets.EXTRA_PEN_SERIAL)
         ?.takeIf { it.isNotBlank() }
         ?.let { PenTarget(it, i.getBooleanExtra(NavTargets.EXTRA_PEN_REVIEW, false)) }
+
+/** The icon's shortcut (*Help and feedback*) and App info's *Additional settings in the app* ([HelpActivity] sends them on). */
+private fun settingsPage(i: Intent?): SettingsRoute? =
+    when (i?.action) {
+        NavTargets.ACTION_HELP -> SettingsRoute.Help
+        NavTargets.ACTION_SETTINGS -> SettingsRoute.Overview
+        else -> null
+    }
 
 /** Health Connect's link to this app's privacy rationale (the manifest's `.HealthPermissionsRationale` alias). */
 private fun healthRationale(i: Intent?): Boolean =

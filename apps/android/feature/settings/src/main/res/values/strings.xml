@@ -288,8 +288,6 @@
     <string name="st_device_mac_summary">Glucose and alerts in the Mac menu bar · opens its page on the website</string>
     <string name="st_device_garmin">Sukrara for Garmin</string>
     <string name="st_device_garmin_summary">Watch faces, a watch app and a data field · opens its page on the website</string>
-    <string name="st_report_problem">Report a problem</string>
-    <string name="st_report_problem_summary">Opens the project\'s issues on GitHub</string>
     <string name="st_source_code">Source code</string>
     <string name="st_license">Free software, GPL-3.0-or-later</string>
     <string name="st_privacy">Privacy policy</string>
@@ -1599,4 +1597,135 @@
     <string name="st_source_source_keywords">where it comes from, sensor, app, account, Libre, Dexcom, Juggluco, LibreLinkUp, Nightscout, CareLink</string>
     <string name="st_source_whose_keywords">EasyView, Omnipod 5, AAPS, not on the card, someone else\'s pump</string>
     <string name="st_connect_aaps_missing">AAPS isn\'t on this phone</string>
+
+    <!-- Settings › Help and feedback (#312): its row, its page, the icon's shortcut -->
+    <string name="st_help_title">Help and feedback</string>
+    <string name="st_help_summary">Report a problem, ideas, symbols</string>
+    <string name="st_help_keywords">support contact email bug crash error suggestion</string>
+    <string name="st_help_report_summary">Something doesn\'t work, or you have a question</string>
+    <!-- %1$s = "today at 3:20", "yesterday at 3:20" or "12 Dec" -->
+    <string name="st_help_draft">Draft from %1$s</string>
+    <!-- also the row of a report handed to the email app and not closed yet -->
+    <string name="st_help_sent">Check that it was sent</string>
+    <string name="st_help_today">today at %1$s</string>
+    <string name="st_help_yesterday">yesterday at %1$s</string>
+    <string name="st_help_today_start">Today at %1$s</string>
+    <string name="st_help_yesterday_start">Yesterday at %1$s</string>
+    <string name="st_help_idea">Suggest an idea</string>
+    <string name="st_help_idea_summary">What would make Sukrara better for you</string>
+    <string name="st_help_reliability_summary">What alerts need to ring on this phone</string>
+    <string name="st_help_not_medical">Not for emergencies or medical questions: call your doctor or the emergency services.</string>
+    <string name="st_help_draft_deleted">Draft deleted</string>
+    <string name="st_help_undo">Undo</string>
+    <!-- The report's page -->
+    <string name="st_rep_what">What happened</string>
+    <string name="st_rep_what_hint">What you saw, and what you expected</string>
+    <string name="st_rep_where">Where</string>
+    <string name="st_rep_where_app">App</string>
+    <string name="st_rep_where_widget">Widget</string>
+    <string name="st_rep_where_notification">Notification</string>
+    <string name="st_rep_where_watch">Watch</string>
+    <string name="st_rep_parts">What goes with it</string>
+    <string name="st_rep_picture">Picture</string>
+    <string name="st_rep_picture_summary">You can cover private parts</string>
+    <!-- TalkBack: the + of the Picture row -->
+    <string name="st_rep_picture_add">Add picture</string>
+    <!-- also the attached file's name -->
+    <string name="st_rep_picture_n">Picture %1$d</string>
+    <!-- TalkBack -->
+    <string name="st_rep_picture_cover">Cover private parts of picture %1$d</string>
+    <!-- TalkBack -->
+    <string name="st_rep_picture_remove">Remove picture %1$d</string>
+    <string name="st_rep_picture_failed">This picture can\'t be read</string>
+    <string name="st_rep_picture_most">At most %1$d pictures</string>
+    <string name="st_rep_about">About this phone</string>
+    <string name="st_rep_about_send">Send these details</string>
+    <string name="st_rep_about_phone">Phone</string>
+    <string name="st_rep_about_source">Source</string>
+    <string name="st_rep_about_pump">Insulin pump</string>
+    <string name="st_rep_about_watch">Watch</string>
+    <string name="st_rep_about_alerts">Alerts</string>
+    <string name="st_rep_about_none">Not set up</string>
+    <string name="st_rep_follower">follower</string>
+    <string name="st_rep_alerts_on">On</string>
+    <string name="st_rep_alerts_off">Off</string>
+    <string name="st_rep_alerts_missing">%1$s: missing</string>
+    <string name="st_rep_activity">Recent activity</string>
+    <string name="st_rep_activity_send">Send recent activity</string>
+    <string name="st_rep_activity_day">What Sukrara did in the last 24 hours</string>
+    <string name="st_rep_activity_two">What Sukrara did in the last 2 days</string>
+    <string name="st_rep_activity_all">Everything Sukrara still has noted</string>
+    <string name="st_rep_span_day">24 hours</string>
+    <string name="st_rep_span_two">2 days</string>
+    <string name="st_rep_span_all">All</string>
+    <string name="st_rep_activity_text">What Sukrara did, minute by minute, as it will be sent.</string>
+    <string name="st_rep_activity_empty">Nothing noted in this time.</string>
+    <string name="st_rep_crash">Last crash</string>
+    <string name="st_rep_crash_send">Send the last crash</string>
+    <string name="st_rep_crash_text">Where Sukrara stopped and why, as it will be sent.</string>
+    <string name="st_rep_never">Never included: glucose values, insulin amounts, names, serial numbers or passwords. A picture shows whatever you don\'t cover.</string>
+    <!-- Consent: what it says decides what may be done with a report. Change it only together with the privacy page -->
+    <string name="st_rep_consent">A report says something about your health, if only that you use a glucose sensor. By sending it, you agree that Sukrara\'s developer uses it, with the help of AI tools, to fix the problem and answer you.</string>
+    <string name="st_rep_consent_follower">A report says something about your health or that of the person you follow. By sending it, you agree that Sukrara\'s developer uses it, with the help of AI tools, to fix the problem and answer you.</string>
+    <string name="st_rep_consent_idea">Writing from a glucose app says something about your health. By sending it, you agree that Sukrara\'s developer uses it, with the help of AI tools, to study your idea and answer you.</string>
+    <string name="st_rep_handled">How reports are handled</string>
+    <!-- %1$s = the support address -->
+    <string name="st_rep_to">To %1$s</string>
+    <string name="st_rep_email">Send by email</string>
+    <string name="st_rep_email_none">Needs an email app</string>
+    <string name="st_rep_other">Other app</string>
+    <!-- the title of Android's share sheet -->
+    <string name="st_rep_share_title">Send report</string>
+    <string name="st_rep_no_email">No email app on this phone. Use another app, or write to the address above.</string>
+    <string name="st_rep_copy_address">Copy address</string>
+    <string name="st_rep_check_text">Sukrara opened your email app but can\'t see what happens there. The answer comes to your email, usually within a few days.</string>
+    <!-- after Other app -->
+    <string name="st_rep_check_other">Sukrara opened the app you chose but can\'t see what happens there. For an answer, say in the message how to reach you.</string>
+    <string name="st_rep_done">Done</string>
+    <string name="st_rep_again">Open again</string>
+    <string name="st_rep_done_note">Done deletes the draft from this phone.</string>
+    <!-- TalkBack: the bin -->
+    <string name="st_rep_delete">Delete draft</string>
+    <!-- %1$s = the followed person's name -->
+    <string name="st_rep_following">Readings come from %1$s\'s phone. If they\'re wrong there too, send a report from that phone as well.</string>
+    <string name="st_rep_following_unnamed">Readings come from the phone of the person you follow. If they\'re wrong there too, send a report from that phone as well.</string>
+    <!-- %1$s = the version -->
+    <string name="st_rep_subject_problem">Sukrara: problem · %1$s</string>
+    <string name="st_rep_subject_idea">Sukrara: idea · %1$s</string>
+    <!-- the attached text file's name -->
+    <string name="st_rep_file">Sukrara report</string>
+    <!-- Suggest an idea -->
+    <string name="st_idea_what">Your idea</string>
+    <string name="st_idea_hint">What you\'d like to do, and when you\'d use it</string>
+    <string name="st_idea_version">Version</string>
+    <!-- %1$s = "Sukrara 0.24.0" -->
+    <string name="st_idea_version_android">%1$s, Android</string>
+    <string name="st_idea_github">Ideas on GitHub</string>
+    <string name="st_idea_github_summary">Public, and you need an account</string>
+    <!-- Covering a picture -->
+    <string name="st_cover_title">Cover private parts</string>
+    <string name="st_cover_hint">Drag over what you don\'t want to share. What\'s under a box is removed from the picture.</string>
+    <!-- instead of the hint while TalkBack is on -->
+    <string name="st_cover_spoken">Boxes can\'t be drawn with TalkBack. Done adds the whole picture, Close leaves it out.</string>
+    <string name="st_cover_close">Close</string>
+    <!-- TalkBack -->
+    <string name="st_cover_picture">The picture, with %1$d boxes</string>
+    <string name="st_cover_undo">Undo</string>
+    <string name="st_cover_undo_none">Nothing to undo</string>
+    <string name="st_cover_delete">Delete box</string>
+    <string name="st_cover_delete_none">Tap a box first</string>
+    <!-- The page that opens when the app can't -->
+    <string name="st_crash_title">Sukrara can\'t open</string>
+    <string name="st_crash_rely">Don\'t rely on Sukrara for readings or alerts</string>
+    <string name="st_crash_rely_text">Until it opens, check your glucose with a meter or your sensor\'s own app.</string>
+    <string name="st_crash_rely_follower">Until it opens, ask the person you follow, or someone with them.</string>
+    <string name="st_crash_full">Your phone\'s storage is full</string>
+    <string name="st_crash_full_text">Sukrara needs some space to open.</string>
+    <string name="st_crash_free">Free up space</string>
+    <string name="st_crash_try">Try again</string>
+    <string name="st_crash_restart">Restart your phone</string>
+    <string name="st_crash_restart_summary">It sometimes fixes this</string>
+    <string name="st_crash_update">Check for an update</string>
+    <string name="st_crash_update_summary">It may already be fixed</string>
+    <string name="st_crash_keep">Keep Sukrara installed. Uninstalling it or clearing its storage deletes your history, and what shows why it stopped.</string>
 </resources>

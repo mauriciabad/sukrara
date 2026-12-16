@@ -11,6 +11,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import app.mauri.sukrara.core.designsystem.R as DsR
 
 /**
  * A row shown on more than one kind of page says what it does on each (the owner, 2026-11-15: Graph's *Sensor time
@@ -48,6 +49,10 @@ class SameWordsTest {
             }
         }
 
+    /** The same door on two pages, opening the same page (docs/SETTINGS.md §5), with why it is on both. */
+    private val sameDoor: Map<Int, String> =
+        mapOf(DsR.string.ds_report_problem to "Help and feedback has it, and About is where people look for it first")
+
     /** The page's kind: the route without its argument (one alert's page and another's are one kind). */
     private fun kind(on: SearchTarget): Any =
         when (on) {
@@ -67,7 +72,7 @@ class SameWordsTest {
             }
         val problems = mutableListOf<String>()
         for ((title, places) in rows.groupBy { it.title }) {
-            if (title in differentSettings) continue
+            if (title in differentSettings || title in sameDoor) continue
             for ((i, a) in places.withIndex()) {
                 for (b in places.drop(i + 1)) {
                     if (kind(a.on) == kind(b.on) || a.group != b.group) continue
@@ -79,13 +84,13 @@ class SameWordsTest {
         }
         assertTrue(problems.distinct().joinToString("\n"), problems.isEmpty())
         val stale =
-            differentSettings.keys.filter { t ->
+            (differentSettings.keys + sameDoor.keys).filter { t ->
                 rows
                     .filter { it.title == t }
                     .map { kind(it.on) }
                     .distinct()
                     .size < 2
             }
-        assertTrue("differentSettings lists titles no longer on two kinds of page: ${stale.map(::string)}", stale.isEmpty())
+        assertTrue("differentSettings or sameDoor lists titles no longer on two kinds of page: ${stale.map(::string)}", stale.isEmpty())
     }
 }

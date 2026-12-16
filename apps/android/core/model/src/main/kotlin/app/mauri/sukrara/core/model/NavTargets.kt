@@ -57,6 +57,23 @@ object NavTargets {
     /** Boolean extra of [ACTION_PEN_PAGE]: that pen's last big read in *Doses read* (*Review*, *Undo this read*). */
     const val EXTRA_PEN_REVIEW = "app.mauri.sukrara.extra.PEN_REVIEW"
 
+    /**
+     * *Report a problem* / *Suggest an idea* (#312): pages of [HELP_ACTIVITY] (not exported, in its own process), so they
+     * open from anywhere and whatever fails in the app. [EXTRA_REPORT_PLACE]: a `ReportPlace`'s name, where the person
+     * came from.
+     */
+    const val ACTION_REPORT = "app.mauri.sukrara.action.REPORT"
+    const val ACTION_IDEA = "app.mauri.sukrara.action.IDEA"
+    const val HELP_ACTIVITY = "app.mauri.sukrara.help.HelpActivity"
+    const val EXTRA_REPORT_PLACE = "app.mauri.sukrara.extra.REPORT_PLACE"
+
+    /** Boolean extra of [ACTION_REPORT]: about the last crash. */
+    const val EXTRA_REPORT_CRASH = "app.mauri.sukrara.extra.REPORT_CRASH"
+
+    /** Settings, and Settings › Help and feedback (App info's link, the icon's shortcut), on top of what is open. */
+    const val ACTION_SETTINGS = "app.mauri.sukrara.action.SETTINGS"
+    const val ACTION_HELP = "app.mauri.sukrara.action.HELP"
+
     /** Settings › About (the update notification's tap, #188): MainActivity opens it on top of what is open. */
     const val ACTION_ABOUT_PAGE = "app.mauri.sukrara.action.ABOUT_PAGE"
 

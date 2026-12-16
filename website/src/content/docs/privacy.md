@@ -10,8 +10,8 @@ the Connect IQ store or GitHub) and this website. Last changed 2026-12-16; every
 **In short:** Sukrara has no account, no server of its own, no analytics, no ads and no crash reporting. Your glucose,
 treatments and settings stay on your phone. Something leaves the phone only when you turn on a feature that sends it,
 and only to where that feature says: the people you share with (end-to-end encrypted, so no one in between can read
-it), or a service you sign in to yourself (LibreView, Tidepool, CareLink, your Nightscout site). The developer never
-receives any of it.
+it), or a service you sign in to yourself (LibreView, Tidepool, CareLink, your Nightscout site). The developer
+receives none of it, only [a report or an idea you send](#reports).
 
 Sukrara is made by Maurici Abad (Spain) as free software
 ([source code](https://github.com/mauriciabad/sukrara), GPL-3.0-or-later). Questions or requests:
@@ -45,9 +45,12 @@ Sukrara is made by Maurici Abad (Spain) as free software
   serial numbers) isn't read. Downloading your last 90 days from CareLink asks CareLink's report service with the
   CareLink sign-in you already have (your patient id, the days asked, the time on your phone) and reads the export it
   makes the same way; only where the import got to (the days done, the counts) is kept until it finishes.
-- **A diagnostic log** that never leaves the phone unless you copy it yourself (*Copy report*).
+- **A diagnostic log** of what Sukrara did (a reading came, an alert rang), never what a reading said. It never leaves the
+  phone unless you send it in a report.
+- **A report you are writing** and the pictures you added to it, already covered, until you send it and tap *Done* or
+  delete it.
 - **What stopped Sukrara** the last times, if it ever crashed: where in the code, the time, the app's version, the phone's
-  model and its free space. Never a glucose value or a name. It never leaves the phone.
+  model and its free space. Never a glucose value or a name. It never leaves the phone unless you send it in a report.
 
 Only Sukrara can read its storage. Android backup and device-to-device transfer are turned off for Sukrara, so none of
 it goes to a Google backup. Uninstalling Sukrara, or *Clear storage* in Android's settings for Sukrara, deletes all of
@@ -75,7 +78,8 @@ it.
 | **Sensor end in your calendar** (Settings › Sensor end) | An event when the sensor ends, with its number. In Sukrara's own calendar on the phone by default; if you pick one of your accounts' calendars, that account syncs it. | Your calendar |
 | **Backup** (Settings › Backup) | Your sharing key, saved as a password in the password manager you choose, or shown as a recovery code protected by your own password. | Your password manager |
 | **Export data** (Settings › Export data) | A CSV file of readings and treatments, saved or shared where you choose. | Where you choose |
-| **Report a problem**, *Send feedback* | Opens GitHub in your browser; *Send feedback* about an untested sensor fills in your phone model, Android and Sukrara versions and the sensor type. Nothing is sent unless you submit it there. *Send report*, when Sukrara can't read a MiniMed Mobile version, opens the share sheet with Sukrara's and MiniMed Mobile's versions and the names of the checks that failed, never a reading. | GitHub, if you submit it; where you share the report |
+| **Report a problem**, *Suggest an idea* (Settings › Help and feedback) | Your words, the parts you left on and the pictures you added, in your own email or another app you pick: [Reports you send](#reports). | The developer, or where you share it |
+| *Send feedback* | Opens GitHub in your browser; *Send feedback* about an untested sensor fills in your phone model, Android and Sukrara versions and the sensor type. Nothing is sent unless you submit it there. *Send report*, when Sukrara can't read a MiniMed Mobile version, opens the share sheet with Sukrara's and MiniMed Mobile's versions and the names of the checks that failed, never a reading. | GitHub, if you submit it; where you share the report |
 
 All of these are off until you turn them on, except sharing itself: once you set up sharing the relays are used, and
 Bluetooth too once someone follows you, because that is how sharing works (Settings › Sharing › *Over the internet*
@@ -89,6 +93,24 @@ MiniMed Mobile as the source and for Omnipod 5, for the notifications above.
 **Only in the GitHub build** (not the Google Play build): Sukrara asks GitHub for the list of Sukrara releases once a
 day (Settings › About › Updates, on by default) and when About opens, and downloads an update from GitHub when you
 install it; GitHub sees your IP address, nothing else is sent.
+
+<span id="reports"></span>
+
+## Reports you send
+
+A report or an idea travels in your own email, or in another app you pick. Sukrara never sends one by itself.
+
+- **What.** Your words, the parts you left on, the pictures you added and your email address. The app shows all of it before
+  you send it. The parts never hold a glucose value, an amount of insulin, a name, a serial number or a password; a picture
+  shows whatever you don't cover. A report still says something about your health, if only that you use a glucose sensor.
+- **Why.** To fix the problem and answer you. You agree by sending it. If you change your mind, write to
+  **sukrara-support@a.mauri.app** and it is deleted.
+- **Who reads it.** Maurici Abad, Sukrara's developer. AI tools help to read reports: Claude, made by Anthropic. Mail to that
+  address travels through Proton, the developer's mail service.
+- **How long.** Files, 30 days after the case is closed. Everything, 90 days after the last message.
+- **Your rights.** Ask to see, correct or delete it at the same address. You can also complain to the Spanish data protection
+  agency ([AEPD](https://www.aepd.es/en)).
+- **Under 14.** Ask a parent or guardian to send it.
 
 ## The people who follow you
 
@@ -138,12 +160,12 @@ off).
   that service.
 - **Password manager, calendar, Health Connect, exported files:** they are yours; delete them there.
 
-The developer holds none of your data, so there is nothing to delete on our side. Write to the address above if you
-have a question.
+The developer holds only what you send in a report or an idea ([how long](#reports)); of everything else there is nothing to
+delete on our side. Write to the address above if you have a question.
 
 ## Children
 
-Sukrara collects nothing from anyone, children included. A parent who sets Sukrara up on a child's phone decides which
+Sukrara collects nothing by itself from anyone, children included. A parent who sets Sukrara up on a child's phone decides which
 of the features above are on.
 
 ## This website

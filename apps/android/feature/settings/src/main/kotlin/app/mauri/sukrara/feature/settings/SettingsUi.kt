@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -62,8 +63,9 @@ fun SettingsPage(
     modifier: Modifier = Modifier,
     scroll: Boolean = true,
     snackbar: SnackbarHostState? = null,
+    actions: @Composable RowScope.() -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
-) = SettingsScaffoldPage(title, onBack, modifier, scroll, snackbar, content)
+) = SettingsScaffoldPage(title, onBack, modifier, scroll, snackbar, actions, content)
 
 /**
  * A persistent state with its exits (Mute all, a side muted, Remind less, the sensor stopped): the shared [NoticeCard]

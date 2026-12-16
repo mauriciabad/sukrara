@@ -656,6 +656,15 @@ Links at the foot of a page to other pages about the same thing.
 A card that suggests something and can be closed for good.
 _Avoid_: banner, hint · aviso, banner
 
+**Help and feedback** · Ayuda y comentarios:
+The page of *Settings* for telling the developer something, with *Alert reliability* and *What the symbols mean*.
+_Avoid_: support, contact · soporte, contacto
+
+**Report a problem** · Informar de un problema, **Suggest an idea** · Proponer una idea:
+What a person can send from it. On a button, *Report problem* · *Informar del problema*. What is sent is a *report* ·
+*informe*, or an *idea*.
+_Avoid_: bug report, ticket, feature request · incidencia, sugerencia
+
 ## What buttons do
 
 When a button needs its verb in words, its icon or both is in [docs/SETTINGS.md](docs/SETTINGS.md) §7.
