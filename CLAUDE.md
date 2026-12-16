@@ -49,6 +49,8 @@ sections your change touches.
 - **One word per thing:** every user-visible text, the website, the store texts and the docs use the words of
   [`GLOSSARY.md`](GLOSSARY.md) (English · Spanish), never one it says to avoid. A new or changed term goes there first.
   *(not checked)*
+- **Settings pages** follow [`docs/SETTINGS.md`](docs/SETTINGS.md): items described, previewed and greyed, never hidden;
+  someone who didn't draw a page runs its checklist before the owner sees it. *(not checked: needs judgement)*
 - **Strings:** every user-visible Android text in the owning module's `res/values/strings.xml` and
   `res/values-es/strings.xml` (docs/DEVELOPMENT.md "Strings"). *(check `strings`: new hardcoded `Text("…")` etc.,
   each module's en/es keys; `StringsParityTest`)*

@@ -1,0 +1,93 @@
+# Settings rules
+
+How every settings page must be: Android, Mac, setup steps, a widget's own settings, and the dialogs they open. The
+owner has corrected each of these more than once. Read this before drawing or changing one; where a page belongs is in
+[35](35-settings-organisation.md), a place's own value in [38](38-place-overrides.md).
+
+## 1. Settings teach the app
+
+Many people learn what Sukrara does by looking through its settings, at their own pace. So every item has a short
+description that says what the thing is, not only its value, and a picture where it changes something visible.
+
+- **Good:** *Like an alarm*: "Rings at alarm volume and opens over the lock screen".
+- **Bad:** *Time counted*: "30 min". Counted for what?
+
+## 2. Nothing is hidden
+
+What can't be used now stays in its place, greyed, and says what it needs and where to get it: no pump, no pen, no NFC,
+no root, following someone, another setting off. Its page still opens. Only passing things come and go: a fix while its
+problem lasts, a suggestion until it's answered.
+
+- **Good:** *No recent treatment*, greyed: "Needs the last treatment on".
+- **Bad:** without NFC, *Insulin pens* isn't in Settings at all, so nobody learns it exists.
+
+## 3. Previews are real
+
+A preview is drawn by the code that draws the real thing (`GlucoseCard`, `PumpPreview`, the widget, the status bar
+text), never by a lookalike. A card shows **example data**, marked as an example and chosen so every option is seen, and
+one tap shows **the person's own**. One shared component does this everywhere. Choices of a look each show their look.
+
+- **Good:** *Arrow style*: each choice turns its own arrow, drawn by the renderer.
+- **Bad:** *Status bar & notification*: a sketched phone whose chip has another colour and arrow than the real one.
+
+## 4. Switches
+
+- **A page's or a group's on / off** is the main switch: `MainSwitchRow`, first; on the Mac, the section's first toggle.
+  Off, the rest is greyed, never gone. A switch with one row under it stays a plain `SwitchRow`.
+- ***Same as your pump*, *Automatic*** are parents, not one more choice: a main switch above the choices. On, the
+  choices are greyed, the one in use stays ticked and *Recommended* still shows. Off, they start from that one.
+  A place's single value keeps *Same as the app* as its first choice ([38](38-place-overrides.md)).
+- **Good:** *Second metric*: main switch on top; off, its choices are greyed with the tick in place.
+- **Bad:** *As on the pump*, listed as a fourth arrow style, and only when there is a pump.
+
+## 5. One page per thing, several doors
+
+A setting lives on one page; other pages have a row that opens it, with the page's own title. A dialog or a sheet shows
+its inputs directly and never opens another one. A number in a text that nobody can change is a missing setting, unless
+it is a fact of someone else's ("CareLink keeps 90 days").
+
+- **Good:** *Nightscout site*: address, token and *Test* in one dialog.
+- **Bad:** *New reminder*: its day and its time each open one more dialog. *Last treatment*: "shows for 4 h".
+
+## 6. Icons
+
+A service, an app or a device has its brand icon (`ServiceIcon`, `SourceIcon`); a thing on the card has the card's own
+icon; nothing has an unrelated one, better none. One thing has one icon on every page, and no icon repeats on a page.
+
+- **Good:** *Share with apps*: LibreView, Tidepool and Nightscout, each with its own.
+- **Bad:** *Medtrum EasyView* has a cloud. The sensor has a sensor, some sliders and a calendar, depending on the page.
+
+## 7. Words
+
+[`GLOSSARY.md`](../GLOSSARY.md) has the nouns and the verbs. A button says what the tap will do: verb first, one to three
+words, no *now*, no past tense. A title is a name, not a question. No label that needs its neighbour to make sense
+(*Full at*, *Both*).
+
+**An icon that says the verb isn't repeated in words:** *+ Reminder*, not *+ Add reminder*; an open icon and *Garmin
+Connect*, not *Open Garmin Connect*. The noun always stays. The verb stays too when:
+
+- there is no icon beside it (a dialog's button, most Mac buttons);
+- the verb is all there is to say (*Share*, *Save*): then the icon can go;
+- it removes or ends something (*Forget*, *Delete*, *Sign out*);
+- the screen is still empty and this is its first step;
+- TalkBack or VoiceOver reads it: the spoken label is always the whole action, *Add reminder*.
+
+This is the owner's choice (2026-12-16); the platforms are split. Apple
+[prefers a known symbol to text](https://developer.apple.com/design/human-interface-guidelines/toolbars) and wants no
+*Back* or *Close* in words; Android's own Settings writes
+[*Add network*](https://android.googlesource.com/platform/packages/apps/Settings/+/refs/heads/main/src/com/android/settings/wifi/AddWifiNetworkPreference.java)
+beside a +. Few icons are [understood without a word](https://www.nngroup.com/articles/icon-usability/), hence the noun.
+
+## 8. Before the owner sees it
+
+Someone who didn't draw the page checks its pictures, in English and Spanish, light and dark, and every page, dialog and
+list it opens. Each *no* is fixed first.
+
+1. Does each item say what it is? Does anything confuse read alone?
+2. Is everything there, greyed with its reason, without a pump, pens, NFC, root, a sensor, and as a follower?
+3. Is each preview the real renderer, with example and own data?
+4. Main switch for the page or group, parents above their choices, *Recommended* still visible?
+5. No dialog from a dialog, no fixed number in a text, the same title on the row and its page?
+6. Brand icons, the card's icons, one per thing, none unrelated?
+7. Glossary words, button rules, no verb the icon already says, in both languages?
+8. Only shared components, and today's Material 3 / macOS inputs?

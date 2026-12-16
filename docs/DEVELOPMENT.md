@@ -361,6 +361,9 @@ where it is: its own title, or a group / section header (or a footer) that says 
 fails on a control label written in two settings / setup files without an `allow.json` `reused_ok` entry. Row icons
 tell rows apart: none repeats on a page, a list of one kind of thing has none (`SettingsIndexTest`, the galleries).
 
+How a settings page must be (descriptions, greyed rows, previews, switches, icons, button words) is in
+[SETTINGS.md](SETTINGS.md), with the checklist to run before showing one.
+
 ## Pictures (docs and website)
 
 Report and docs pictures go in `docs/img/<report or topic>/`, the website's own in `website/src/assets/`, as **WebP**
