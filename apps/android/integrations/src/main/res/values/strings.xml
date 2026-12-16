@@ -101,6 +101,8 @@
     <string name="in_garmin_off">Off</string>
     <string name="in_garmin_no_gcm">Needs Garmin Connect on this phone</string>
     <string name="in_garmin_not_answering">Garmin Connect isn\'t answering · open it</string>
+    <string name="in_garmin_no_bluetooth">Garmin Connect can\'t use Bluetooth · allow Nearby devices for it</string>
+    <string name="in_garmin_gcm_info">App info</string>
     <string name="in_garmin_no_watch_status">No watch in Garmin Connect</string>
     <string name="in_garmin_not_installed">No Sukrara app on your watch</string>
     <string name="in_garmin_away">%1$s isn\'t connected</string>

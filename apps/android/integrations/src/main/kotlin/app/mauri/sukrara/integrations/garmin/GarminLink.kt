@@ -277,6 +277,8 @@ data class GarminLinkState(
     val garminConnect: Boolean = false,
     /** Garmin Connect's Connect IQ service answered the last time it was asked; null = not asked yet. */
     val answering: Boolean? = null,
+    /** Garmin Connect may use Bluetooth ([ConnectIqPort.bluetoothAllowed]); false = no watch can connect to it. */
+    val bluetooth: Boolean = true,
     val watches: List<GarminWatch> = emptyList(),
     val fetched: Instant? = null,
     /** Another app holds the fetch port. */
@@ -358,6 +360,8 @@ class GarminLink(
     private val pump: Flow<PumpState> = flowOf(PumpState()),
     /** The card's words in the phone's language, for the pump's state (null = none: no pump on the watch). */
     private val words: () -> CardWords? = { null },
+    /** Which of Sukrara's apps each watch had, kept over a restart; null = not kept. */
+    private val memory: WatchSettingsStore? = null,
 ) {
     private val _state = MutableStateFlow(GarminLinkState())
     val state: StateFlow<GarminLinkState> = _state.asStateFlow()
@@ -426,7 +430,8 @@ class GarminLink(
         scope.launch {
             while (true) {
                 val gcm = port.installed()
-                _state.update { it.copy(garminConnect = gcm) }
+                val bluetooth = port.bluetoothAllowed()
+                _state.update { it.copy(garminConnect = gcm, bluetooth = bluetooth) }
                 delay(CHECK_MS)
             }
         }
@@ -611,77 +616,75 @@ class GarminLink(
         val secret = p[WatchProfile.App]?.let { key?.get()?.let(WatchKey::hex) }
         while (true) {
             val devices = port.devices()
-            _state.update { it.copy(garminConnect = port.installed(), answering = devices != null) }
+            recall()
+            found(devices)
             if (devices == null) return
             val forced = force
             val sent = clock.now().epochSecond.toInt()
             var retry = false
             var untilProbe: Long? = null
-            val watches =
-                devices.map { d ->
-                    val before = _state.value.watches.firstOrNull { it.id == d.id }
-                    val links = LinkedHashMap(before?.links.orEmpty())
-                    for (app in order(p, d.id, links)) {
-                        // the app with this watch's own display settings (SPEC §11)
-                        val payload = p.of(app.profile, d.id) ?: continue
-                        for (id in app.ids) {
-                            var l = links[id] ?: AppLink()
-                            val installed = installed(d, id, before, l)
-                            l = l.copy(installed = installed)
-                            // an app Garmin Connect hasn't said is there gets its public id only
-                            val target = installed == true || (installed == null && id == app.id)
-                            val now = clock.now()
-                            val probe = l.failed?.plus(PROBE)?.takeIf { l.stuck(now) && !forced && now < it }
-                            if (!d.connected || !target || (d.id to id) in done) {
-                                // nothing to send
-                            } else if (probe != null) {
-                                // stuck: the next try comes with the probe
-                                val ms = Duration.between(now, probe).toMillis()
-                                untilProbe = minOf(untilProbe ?: ms, ms)
-                            } else {
-                                var out = payload + ("sent" to sent)
-                                if (app.logs && secret != null) out = out + ("key" to secret)
-                                // which watch this is: its fetch sends it back (`&w=`) for its own values
-                                if (app.profile == WatchProfile.App) out = out + ("w" to d.id.toString())
-                                val result = port.send(d, id, MonkeyC.encode(out))
-                                val readingAt = (payload["g"] as? Map<*, *>)?.get("t")
-                                trace("push ${app.key}${if (id == app.beta) " beta" else ""} sent $sent reading $readingAt: $result")
-                                val at = clock.now()
-                                l =
-                                    when (result) {
-                                        IqSend.Delivered -> {
-                                            done += d.id to id
-                                            val reading = (readingAt as? Int)?.let { Instant.ofEpochSecond(it.toLong()) }
-                                            l.copy(
-                                                delivered = at,
-                                                failed = null,
-                                                noAnswer = false,
-                                                installed = true,
-                                                reading = reading,
-                                                failingSince = null,
-                                                deliveries = (l.deliveries + Delivery(at, reading)).takeLast(AppLink.KEPT),
-                                                ring = payload["ring"],
-                                            )
-                                        }
-
-                                        is IqSend.Failed -> {
-                                            retry = true
-                                            l.copy(failed = at, failingSince = l.failingSince ?: at)
-                                        }
-
-                                        IqSend.NoAnswer -> {
-                                            retry = true
-                                            l.copy(failed = at, noAnswer = true, failingSince = l.failingSince ?: at)
-                                        }
+            for (d in devices) {
+                val links = LinkedHashMap(links(d.id))
+                for (app in order(p, d.id, links)) {
+                    // the app with this watch's own display settings (SPEC §11)
+                    val payload = p.of(app.profile, d.id) ?: continue
+                    for (id in app.ids) {
+                        var l = links[id] ?: AppLink()
+                        val installed = installed(d, id, l)
+                        l = l.copy(installed = installed)
+                        // an app Garmin Connect hasn't said is there gets its public id only
+                        val target = installed == true || (installed == null && id == app.id)
+                        val now = clock.now()
+                        val probe = l.failed?.plus(PROBE)?.takeIf { l.stuck(now) && !forced && now < it }
+                        if (!d.connected || !target || (d.id to id) in done) {
+                            // nothing to send
+                        } else if (probe != null) {
+                            // stuck: the next try comes with the probe
+                            val ms = Duration.between(now, probe).toMillis()
+                            untilProbe = minOf(untilProbe ?: ms, ms)
+                        } else {
+                            var out = payload + ("sent" to sent)
+                            if (app.logs && secret != null) out = out + ("key" to secret)
+                            // which watch this is: its fetch sends it back (`&w=`) for its own values
+                            if (app.profile == WatchProfile.App) out = out + ("w" to d.id.toString())
+                            val result = port.send(d, id, MonkeyC.encode(out))
+                            val readingAt = (payload["g"] as? Map<*, *>)?.get("t")
+                            trace("push ${app.key}${if (id == app.beta) " beta" else ""} sent $sent reading $readingAt: $result")
+                            val at = clock.now()
+                            l =
+                                when (result) {
+                                    IqSend.Delivered -> {
+                                        done += d.id to id
+                                        val reading = (readingAt as? Int)?.let { Instant.ofEpochSecond(it.toLong()) }
+                                        l.copy(
+                                            delivered = at,
+                                            failed = null,
+                                            noAnswer = false,
+                                            installed = true,
+                                            reading = reading,
+                                            failingSince = null,
+                                            deliveries = (l.deliveries + Delivery(at, reading)).takeLast(AppLink.KEPT),
+                                            ring = payload["ring"],
+                                        )
                                     }
-                            }
-                            links[id] = l
+
+                                    is IqSend.Failed -> {
+                                        retry = true
+                                        l.copy(failed = at, failingSince = l.failingSince ?: at)
+                                    }
+
+                                    IqSend.NoAnswer -> {
+                                        retry = true
+                                        l.copy(failed = at, noAnswer = true, failingSince = l.failingSince ?: at)
+                                    }
+                                }
                         }
+                        links[id] = l
+                        learned(d, id, l)
                     }
-                    GarminWatch.of(d.id, d.name, d.connected, links)
                 }
+            }
             if (forced) force = false
-            _state.update { it.copy(watches = watches) }
             // a failed send backs off; a stuck app waits for its probe
             delay(listOfNotNull(wait.takeIf { retry }, untilProbe).minOrNull() ?: return)
             if (retry) wait = (wait * 2).coerceAtMost(RETRY_MAX_MS)
@@ -719,30 +722,88 @@ class GarminLink(
         _state.update { it.copy(garminConnect = gcm) }
         if (!gcm) return
         val devices = port.devices()
-        _state.update { it.copy(answering = devices != null) }
-        if (devices == null) return
-        val watches =
-            devices.map { d ->
-                val before = _state.value.watches.firstOrNull { it.id == d.id }
-                val links = LinkedHashMap(before?.links.orEmpty())
-                for (id in GarminApp.entries.flatMap { it.ids }) {
-                    val l = links[id] ?: AppLink()
-                    links[id] = l.copy(installed = installed(d, id, before, l))
-                }
-                GarminWatch.of(d.id, d.name, d.connected, links)
+        recall()
+        found(devices)
+        for (d in devices.orEmpty()) {
+            for ((id, l) in links(d.id)) learned(d, id, l.copy(installed = installed(d, id, l)))
+        }
+    }
+
+    /**
+     * What Garmin Connect answered to "which watches", said at once, each with what is known of its apps: asking it about
+     * them takes up to 20 s an app, and a new reading starts the round again before its end (#315: the page said *No
+     * watch* for as long as Garmin Connect didn't answer those questions, and the fetch stayed closed). null = no answer.
+     */
+    private fun found(devices: List<IqDevice>?) {
+        val before = _state.value.watches.associateBy { it.id }
+        // a watch that (re)connects is asked again about every app
+        for (d in devices.orEmpty()) if (d.connected && before[d.id]?.connected != true) checked.keys.removeAll { it.first == d.id }
+        if (devices != null && (_state.value.answering != true || devices.map { it.id }.toSet() != before.keys)) {
+            trace("Garmin Connect knows ${devices.size} watches, ${devices.count { it.connected }} connected")
+        }
+        _state.update { s ->
+            s.copy(
+                garminConnect = port.installed(),
+                answering = devices != null,
+                watches = devices?.map { GarminWatch.of(it.id, it.name, it.connected, links(it.id)) } ?: s.watches,
+            )
+        }
+    }
+
+    /** Every app id's link on watch [watch]: as known, or unknown (never left out: a watch has none only once all are asked). */
+    private fun links(watch: Long): Map<String, AppLink> {
+        val known =
+            _state.value.watches
+                .firstOrNull { it.id == watch }
+                ?.links
+                .orEmpty()
+        val had = remembered?.get(watch).orEmpty()
+        return GarminApp.entries.flatMap { it.ids }.associateWith { known[it] ?: AppLink(installed = true.takeIf { _ -> it in had }) }
+    }
+
+    /** The app ids each watch is known to have, as kept ([memory]); null = not read yet. */
+    @Volatile private var remembered: Map<Long, Set<String>>? = null
+
+    private suspend fun recall() {
+        if (remembered == null) remembered = runCatching { memory?.apps() }.getOrNull().orEmpty()
+    }
+
+    /** Keeps what was just learned about app id [app] on [d], so a round cut short by a new reading loses nothing. */
+    private suspend fun learned(
+        d: IqDevice,
+        app: String,
+        link: AppLink,
+    ) {
+        _state.update { s ->
+            s.copy(
+                watches =
+                    s.watches.map { w ->
+                        if (w.id == d.id) GarminWatch.of(w.id, w.name, w.connected, w.links + (app to link)) else w
+                    },
+            )
+        }
+        val had = remembered?.get(d.id).orEmpty()
+        val has =
+            if (link.installed == true) {
+                had + app
+            } else if (link.installed == false) {
+                had - app
+            } else {
+                had
             }
-        _state.update { it.copy(watches = watches) }
+        if (has == had) return
+        memory?.setApps(d.id, has)
+        remembered = remembered.orEmpty() + (d.id to has)
     }
 
     /** Whether app id [app] is on [d], asked again every [RECHECK_MS] or when the watch reconnects; null = unknown. */
     private suspend fun installed(
         d: IqDevice,
         app: String,
-        before: GarminWatch?,
         link: AppLink,
     ): Boolean? {
         val last = checked[d.id to app]
-        val fresh = last != null && before?.connected == true && clock.now() < last + Duration.ofMillis(RECHECK_MS)
+        val fresh = last != null && clock.now() < last + Duration.ofMillis(RECHECK_MS)
         if (fresh || !d.connected) return link.installed
         val v = port.appVersion(d, app)
         checked[d.id to app] = clock.now()

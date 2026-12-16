@@ -15,6 +15,7 @@ import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.TreatmentOrigin
 import app.mauri.sukrara.core.model.TreatmentQuiet
+import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.core.model.storage.TreatmentRecord
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemoryReadingsRepository
@@ -30,6 +31,7 @@ import app.mauri.sukrara.graph.muteRuleOf
 import app.mauri.sukrara.integrations.localserver.HttpAnswer
 import app.mauri.sukrara.integrations.localserver.HttpRequest
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -75,11 +77,16 @@ class GarminLinkTest {
         /** How many app-info questions Garmin Connect was asked. */
         var asked = 0
 
+        /** How long Garmin Connect takes over an app-info question, and over a message. */
+        var infoMs = 0L
+        var sendMs = 0L
+
         override suspend fun appVersion(
             device: IqDevice,
             app: String,
         ): Int? {
             asked++
+            delay(infoMs)
             return if (face && app in apps) version else null
         }
 
@@ -90,6 +97,7 @@ class GarminLinkTest {
         ): IqSend {
             sent += MonkeyCDecode.decode(message) as Map<*, *>
             sentTo += app
+            delay(sendMs)
             return answersFor[app]?.removeFirstOrNull() ?: answers.removeFirstOrNull() ?: otherwise
         }
     }
@@ -115,6 +123,7 @@ class GarminLinkTest {
         treatments: InMemoryTreatmentsRepository = InMemoryTreatmentsRepository(),
         key: WatchKey? = null,
         own: Map<Long, WatchDisplay> = emptyMap(),
+        memory: WatchSettingsStore? = null,
     ): GarminLink {
         val d = StandardTestDispatcher(testScheduler)
         return GarminLink(
@@ -129,6 +138,7 @@ class GarminLinkTest {
             fetchPort = 0,
             key = key,
             watchDisplays = flowOf(own),
+            memory = memory,
         ).also { it.start(backgroundScope) }
     }
 
@@ -665,6 +675,100 @@ class GarminLinkTest {
             advanceTimeBy(15_001)
             assertEquals(2, port.sent.size)
             assertTrue(link.state.value.fetchOpen)
+            link.stop()
+        }
+
+    @Test
+    fun aGarminConnectThatDoesntSayWhichAppsItHasNeverHidesTheWatch() =
+        runTest {
+            // #315: just started (an update), every app question runs into its 20 s, so a round of questions and sends
+            // lasts longer than the minute to the next reading, which starts it again
+            val port =
+                FakePort().apply {
+                    version = ConnectIqPort.NO_ANSWER
+                    apps = GarminApp.entries.map { it.id }.toMutableSet()
+                    infoMs = 20_000
+                    sendMs = 3_000
+                }
+            val glucose = MutableStateFlow(state(-30L to 112))
+            val link = link(port, glucose)
+            settle()
+            assertEquals(
+                "while it is still being asked",
+                listOf("Descent Mk3i 43mm"),
+                link.state.value.watches
+                    .map { it.name },
+            )
+            assertEquals(GarminStatus.Waiting, GarminStatus.of(link.state.value, clock.now()))
+            for (i in 1..5) {
+                advanceTimeBy(60_000)
+                clock.advance(Duration.ofMinutes(1))
+                glucose.value = state(-30L to 112 + i)
+                runCurrent()
+            }
+            settle()
+            val w =
+                link.state.value.watches
+                    .single()
+            assertTrue("what arrived is kept", w.delivered != null)
+            assertTrue("every app gets its turn", port.sentTo.containsAll(GarminApp.entries.map { it.id }))
+            assertTrue("so the apps can fetch, and say their version", link.state.value.fetchOpen)
+            link.stop()
+        }
+
+    private class Kept : StateStore<GarminWatches> {
+        override val data = MutableStateFlow(GarminWatches())
+
+        override suspend fun update(transform: (GarminWatches) -> GarminWatches) {
+            data.value = transform(data.value)
+        }
+    }
+
+    @Test
+    fun aRestartWithGarminConnectSilentKeepsTheWatchsFetchOpen() =
+        runTest {
+            // #315: an update restarts Sukrara while Garmin Connect confirms nothing; the apps still fetch every 5 min
+            val kept = Kept()
+            val before = link(FakePort(), MutableStateFlow(state(-30L to 112)), memory = WatchSettingsStore(kept))
+            settle()
+            before.stop()
+            assertEquals(mapOf(7L to setOf(GarminApp.Aura.id)), kept.data.value.apps)
+            val silent =
+                FakePort().apply {
+                    version = ConnectIqPort.NO_ANSWER
+                    otherwise = IqSend.NoAnswer
+                }
+            val after = link(silent, MutableStateFlow(state(-30L to 112)), memory = WatchSettingsStore(kept))
+            settle()
+            assertTrue(after.state.value.fetchOpen)
+            after.stop()
+            // Garmin Connect says it is gone: forgotten, and nothing listens
+            val gone = link(FakePort().apply { face = false }, MutableStateFlow(state(-30L to 112)), memory = WatchSettingsStore(kept))
+            settle()
+            assertFalse(gone.state.value.fetchOpen)
+            assertEquals(emptyMap<Long, Set<String>>(), kept.data.value.apps)
+            gone.stop()
+        }
+
+    @Test
+    fun aWatchIsntCalledEmptyBeforeEveryAppIsAsked() =
+        runTest {
+            val port =
+                FakePort().apply {
+                    apps = mutableSetOf(GarminApp.Field.id)
+                    infoMs = 5_000
+                }
+            val link = link(port, MutableStateFlow(state(-30L to 112)))
+            settle()
+            advanceTimeBy(12_000)
+            // the face is known not to be there, the rest isn't known yet
+            assertNull(
+                link.state.value.watches
+                    .single()
+                    .installed,
+            )
+            advanceTimeBy(30_000)
+            assertEquals(listOf(GarminApp.Field), link.state.value.found)
             link.stop()
         }
 

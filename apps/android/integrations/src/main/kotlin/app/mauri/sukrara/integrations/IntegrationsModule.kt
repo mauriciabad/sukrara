@@ -537,6 +537,7 @@ class IntegrationsModule(
             key = WatchKey(secure),
             alerts = alertControls,
             watchDisplays = watchSettings?.displays ?: flowOf(emptyMap()),
+            memory = watchSettings,
             pump =
                 pump.onStart {
                     emit(

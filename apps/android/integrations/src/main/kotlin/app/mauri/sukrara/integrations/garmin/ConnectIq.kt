@@ -3,12 +3,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.integrations.garmin
 
+import android.Manifest
 import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.ServiceConnection
+import android.content.pm.PackageInfo
+import android.content.pm.PackageManager
 import android.os.IBinder
 import android.os.Parcel
 import kotlinx.coroutines.CompletableDeferred
@@ -67,6 +70,9 @@ interface ConnectIqPort {
     /** Garmin Connect is installed (it is the only way to the watch). */
     fun installed(): Boolean
 
+    /** Garmin Connect may use Bluetooth: Android's *Nearby devices* permission, without which no watch connects to it. */
+    fun bluetoothAllowed(): Boolean = true
+
     /** The watches Garmin Connect knows; null = Garmin Connect couldn't be reached. */
     suspend fun devices(): List<IqDevice>?
 
@@ -124,6 +130,14 @@ class ConnectIq(
 
     override fun installed(): Boolean =
         runCatching { app.packageManager.getPackageInfo(GCM, 0) }.isSuccess
+
+    override fun bluetoothAllowed(): Boolean {
+        val info = runCatching { app.packageManager.getPackageInfo(GCM, PackageManager.GET_PERMISSIONS) }.getOrNull() ?: return true
+        val at = info.requestedPermissions?.indexOf(Manifest.permission.BLUETOOTH_CONNECT) ?: -1
+        // not asked for = not needed (or Android didn't say): only a refusal counts
+        if (at < 0) return true
+        return (info.requestedPermissionsFlags?.getOrNull(at) ?: return true) and PackageInfo.REQUESTED_PERMISSION_GRANTED != 0
+    }
 
     private val connection =
         object : ServiceConnection {

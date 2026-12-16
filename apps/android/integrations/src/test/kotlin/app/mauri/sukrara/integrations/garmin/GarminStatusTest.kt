@@ -31,6 +31,10 @@ class GarminStatusTest {
         assertEquals(GarminStatus.Off, of(base.copy(on = false)))
         assertEquals(GarminStatus.NoGarminConnect, of(base.copy(garminConnect = false)))
         assertEquals(GarminStatus.NotAnswering, of(base.copy(answering = false)))
+        // Garmin Connect without its Nearby devices permission: said only while nothing is connected
+        assertEquals(GarminStatus.NoBluetooth, of(base.copy(bluetooth = false)))
+        assertEquals(GarminStatus.NoBluetooth, of(base.copy(bluetooth = false, watches = listOf(watch.copy(connected = false)))))
+        assertEquals(GarminStatus.Waiting, of(base.copy(bluetooth = false, watches = listOf(watch))))
         assertEquals(GarminStatus.NoWatch, of(base))
         assertEquals(GarminStatus.NotInstalled, of(base.copy(watches = listOf(watch.copy(installed = false)))))
         assertEquals(GarminStatus.Waiting, of(base.copy(watches = listOf(watch))))

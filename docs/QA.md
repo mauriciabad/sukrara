@@ -1295,6 +1295,9 @@ watch; the watch shows the real value: check it against the phone, never photogr
       the time matching the phone's newest reading; the page's watch line says the same, with Garmin Connect's name for
       the watch;
       the face's value and arrow match the phone's card within seconds of the phone's notification changing.
+- [ ] Force-stop and reopen Sukrara with the watch near: the page names the watch within seconds, never *No watch*
+      (#315). Garmin Connect's *Nearby devices* permission off: "Garmin Connect can't use Bluetooth …" and *App info*
+      opens its page; allowed again, the line goes within a minute or two.
 - [ ] Walk away with the phone (or Bluetooth off on the phone): the row says "<watch> isn't connected"; the face goes
       late → struck → *No reading since* and Garmin's *No phone*; the page's line "Not connected · has the <time>
       reading"; back in reach, the face is current within a minute

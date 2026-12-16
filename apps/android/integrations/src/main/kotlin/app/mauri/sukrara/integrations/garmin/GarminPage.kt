@@ -6,6 +6,7 @@ package app.mauri.sukrara.integrations.garmin
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.provider.Settings
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
@@ -157,7 +158,7 @@ internal fun missed(
 
 /**
  * The Garmin link in one line, in the order a person needs it (the row on Share with apps): off; no Garmin Connect;
- * Garmin Connect not answering; no watch in it; the face on no watch; the watch away; a watch has a reading; messages
+ * Garmin Connect not answering; Garmin Connect not allowed to use Bluetooth; no watch in it; the face on no watch; the watch away; a watch has a reading; messages
  * lost but the face fetching every 5 min; messages lost and nothing fetched; waiting for the first one.
  */
 sealed interface GarminStatus {
@@ -166,6 +167,9 @@ sealed interface GarminStatus {
     data object NoGarminConnect : GarminStatus
 
     data object NotAnswering : GarminStatus
+
+    /** Garmin Connect may not use Bluetooth (its *Nearby devices* permission is off), so no watch is connected. */
+    data object NoBluetooth : GarminStatus
 
     data object NoWatch : GarminStatus
 
@@ -220,6 +224,10 @@ sealed interface GarminStatus {
 
                 s.answering == false && fetched == null -> {
                     NotAnswering
+                }
+
+                !s.bluetooth && fetched == null && s.watches.none { it.connected } -> {
+                    NoBluetooth
                 }
 
                 s.answering == true && s.watches.isEmpty() -> {
@@ -459,6 +467,10 @@ class GarminViewModel(
         return start(i)
     }
 
+    /** Garmin Connect's *App info*: its permissions. */
+    fun openGarminConnectInfo(): Boolean =
+        start(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", ConnectIq.GCM, null)))
+
     /** Garmin Connect's page in the phone's app store. */
     fun getGarminConnect(): Boolean = start(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=${ConnectIq.GCM}")))
 
@@ -478,6 +490,8 @@ class GarminActions(
     val sendNow: () -> Unit = {},
     val openGarminConnect: () -> Unit = {},
     val getGarminConnect: () -> Unit = {},
+    /** Garmin Connect's *App info* in Android's settings, where its permissions are. */
+    val openGarminConnectInfo: () -> Unit = {},
     val openXdrip: () -> Unit = {},
     /** A watch's *Sukrara* settings (its id and name). */
     val openWatch: (Long, String) -> Unit = { _, _ -> },
@@ -505,6 +519,7 @@ fun GarminPage(
             viewModel::sendNow,
             { viewModel.openGarminConnect() },
             { viewModel.getGarminConnect() },
+            { viewModel.openGarminConnectInfo() },
             openXdrip,
             openWatch,
             { viewModel.openStore(it) },
@@ -557,6 +572,7 @@ fun GarminContent(
                 GarminStatus.Off -> stringResource(R.string.in_garmin_off_note)
                 GarminStatus.NoGarminConnect -> stringResource(R.string.in_garmin_no_gcm)
                 GarminStatus.NotAnswering -> stringResource(R.string.in_garmin_not_answering)
+                GarminStatus.NoBluetooth -> stringResource(R.string.in_garmin_no_bluetooth)
                 else -> null
             },
     )
@@ -567,11 +583,19 @@ fun GarminContent(
             ActionButtonsRow(
                 listOf(
                     RowButton(stringResource(R.string.in_garmin_send_now), DsR.drawable.ds_ic_send, onClick = actions.sendNow),
-                    RowButton(
-                        stringResource(R.string.in_garmin_open_gcm),
-                        DsR.drawable.ds_ic_open_in_new,
-                        onClick = actions.openGarminConnect,
-                    ),
+                    if (status == GarminStatus.NoBluetooth) {
+                        RowButton(
+                            stringResource(R.string.in_garmin_gcm_info),
+                            DsR.drawable.ds_ic_open_in_new,
+                            onClick = actions.openGarminConnectInfo,
+                        )
+                    } else {
+                        RowButton(
+                            stringResource(R.string.in_garmin_open_gcm),
+                            DsR.drawable.ds_ic_open_in_new,
+                            onClick = actions.openGarminConnect,
+                        )
+                    },
                 ),
             )
             // the watch app rings each alert itself, and Garmin Connect may forward the phone's too (SPEC §13 decided
@@ -901,6 +925,10 @@ fun garminStatusText(
             stringResource(R.string.in_garmin_not_answering)
         }
 
+        GarminStatus.NoBluetooth -> {
+            stringResource(R.string.in_garmin_no_bluetooth)
+        }
+
         GarminStatus.NoWatch -> {
             stringResource(R.string.in_garmin_no_watch_status)
         }
@@ -953,4 +981,6 @@ fun updateText(
 
 /** Whether the Garmin row's line is a problem the person fixes outside the app (drawn in the error colour). */
 fun GarminStatus.isProblem() =
-    this is GarminStatus.NotAnswering || this is GarminStatus.Failing || this == GarminStatus.NotInstalled || this is GarminStatus.Outdated
+    this is GarminStatus.NotAnswering || this == GarminStatus.NoBluetooth || this is GarminStatus.Failing ||
+        this == GarminStatus.NotInstalled ||
+        this is GarminStatus.Outdated

@@ -100,6 +100,8 @@
     <string name="in_garmin_off">Desactivado</string>
     <string name="in_garmin_no_gcm">Necesita Garmin Connect en este móvil</string>
     <string name="in_garmin_not_answering">Garmin Connect no responde · ábrelo</string>
+    <string name="in_garmin_no_bluetooth">Garmin Connect no puede usar el Bluetooth · permítele Dispositivos cercanos</string>
+    <string name="in_garmin_gcm_info">Información de la app</string>
     <string name="in_garmin_no_watch_status">Ningún reloj en Garmin Connect</string>
     <string name="in_garmin_not_installed">Ninguna app de Sukrara en tu reloj</string>
     <string name="in_garmin_away">%1$s no está conectado</string>

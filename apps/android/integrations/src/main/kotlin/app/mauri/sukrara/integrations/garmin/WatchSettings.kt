@@ -11,6 +11,7 @@ import app.mauri.sukrara.graph.WatchDisplay
 import app.mauri.sukrara.graph.stats.TirRange
 import app.mauri.sukrara.settings.SettingsSpec
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -74,12 +75,15 @@ data class WatchOverrides(
 
 /**
  * Every watch's own values by Garmin Connect's id for it (the typed state file `watches`), and its name when they were
- * set ([names]: the page lists a watch Garmin Connect no longer knows by it, so its values can be let go).
+ * set ([names]: the page lists a watch Garmin Connect no longer knows by it, so its values can be let go); and which of
+ * Sukrara's Connect IQ app ids each watch was last known to have ([apps]), so a restart with Garmin Connect not
+ * answering doesn't leave them without their fetch (#315).
  */
 @Serializable
 data class GarminWatches(
     val byId: Map<Long, WatchOverrides> = emptyMap(),
     val names: Map<Long, String> = emptyMap(),
+    val apps: Map<Long, Set<String>> = emptyMap(),
 )
 
 /** Reads and writes [GarminWatches]; a watch whose values all follow the app has no entry. */
@@ -92,6 +96,14 @@ class WatchSettingsStore(
 
     /** The name each watch with its own values had when they were set. */
     val names: Flow<Map<Long, String>> = store.data.map { w -> w.names.filterKeys { it in w.byId } }
+
+    /** The app ids each watch was last known to have. */
+    suspend fun apps(): Map<Long, Set<String>> = store.data.first().apps
+
+    suspend fun setApps(
+        watch: Long,
+        ids: Set<String>,
+    ) = store.update { w -> w.copy(apps = if (ids.isEmpty()) w.apps - watch else w.apps + (watch to ids)) }
 
     /** [watch]'s own values ([name]: Garmin Connect's name for it); all Same as the app removes its entry. */
     suspend fun set(

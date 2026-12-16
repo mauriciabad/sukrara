@@ -4298,6 +4298,11 @@ ages by itself from its own time with the phone away.
   SukraraFace barrel `apps/garmin/sdk`, the code Sukrara's own apps read the payload with, its JSON Schema
   `sukrara.mauri.app/schemas/watch-payload.json` and the sample face `apps/garmin/sample`); a face fetch counts on the page only with Sukrara's
   report (`r`), so another face's never shows as Aura in use. A watch Garmin Connect doesn't answer about still gets pushes.
+  **What is learned is kept at once** (#315): a watch is listed as soon as Garmin Connect names it, and each app's
+  answer or delivery counts when it comes, so a new reading that starts the round again (Garmin Connect may take 20 s
+  over each question) never loses the watch, leaves an app without its turn, or keeps the fetch closed. Which apps each
+  watch has is kept over a restart (typed state file `watches`), until Garmin Connect says one is gone: after an update
+  with Garmin Connect's messaging silent, the apps still fetch every 5 min.
   Sukrara talks to Garmin Connect itself (`garmin/ConnectIq`, `MonkeyC`: no Garmin library, so the APK stays free
   software). One message per change: a reading that changes the payload in steps (the hub, then today's readings) is
   sent once it settles (3 s). Each watch remembers the time of the reading its last delivered message carried. Tests:
@@ -4321,17 +4326,20 @@ ages by itself from its own time with the phone away.
   reading"; the watch's name is Garmin Connect's, never a fixed model), in the error colour when something outside the
   app stops it. It opens the **Garmin** page (`garmin/GarminPage`), built like a stock device page:
   - the main switch *Send to Sukrara on your watch* (SPA MainSwitchPreference), with a note under it only when the
-    whole link is stopped (off, no Garmin Connect, Garmin Connect not answering);
+    whole link is stopped (off, no Garmin Connect, Garmin Connect not answering, or "Garmin Connect can't use Bluetooth ·
+    allow Nearby devices for it": its permission is off and no watch is connected);
   - the actions as stock action buttons (SPA ActionButtons, App info's and Bluetooth device details' pattern, the
     designsystem's `ActionButtonsRow`): *Send now* (sends the current payload to every watch again, a confirming
-    haptic) and *Open Garmin Connect*; without Garmin Connect, *Get Garmin Connect* (its store page);
+    haptic) and *Open Garmin Connect* (*App info*, Garmin Connect's permissions, while it can't use Bluetooth); without
+    Garmin Connect, *Get Garmin Connect* (its store page);
   - *Watches*: every watch Garmin Connect knows, by its own name, one line each, one time on it, a clock time to
     compare with the phone's: "Connected · has the 14:21 reading", "Not connected · has the 13:52 reading",
     "Connected · no Sukrara app on it", "… · the watch face isn't taking new readings · restart the watch",
     "… · messages stopped getting through · restart the watch" (stuck),
     "… · Garmin Connect loses messages, so it updates every 5 minutes",
     "… · Garmin Connect doesn't confirm messages, trying again", "… · the last message didn't arrive, trying again",
-    "Connected · waiting for a reading"; "No watch · Pair your watch in Garmin Connect" when it knows none. A list of
+    "Connected · waiting for a reading"; "No watch · Pair your watch in Garmin Connect" only when it says
+    it knows none. A list of
     things of one kind: no icons;
   - *Sukrara on your watch*: *Sukrara watch app* "Glance and complications · asked this phone at 14:23" / "… · hasn't
     asked this phone lately (it asks every 5 minutes)" / "… · not installed" (it opens the watch's settings);
