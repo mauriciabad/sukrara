@@ -37,8 +37,11 @@ class SavedAndDraftTest {
     @Test fun theEntriesInWords() {
         val res = ApplicationProvider.getApplicationContext<TestTreatmentsApp>().resources
         val entries = TreatmentForm.entries("4.5", "", "30", "Pasta")!!
-        assertEquals("4.5u rapid insulin · 30g carbs · Pasta", EntryWords.of(res, entries))
-        assertEquals("12u long insulin · after dinner", EntryWords.one(res, NewEntry(TreatmentKind.LongInsulin, 12.0, "after dinner")))
+        assertEquals("4.5u rapid insulin · 30g carbs · Pasta", EntryWords.of(res, entries, emptyList()))
+        assertEquals(
+            "12u long insulin · after dinner",
+            EntryWords.one(res, NewEntry(TreatmentKind.LongInsulin, 12.0, "after dinner"), emptyList()),
+        )
     }
 
     @Test fun undoOnTheSnackbarTakesTheSaveBack() {

@@ -51,7 +51,8 @@ class AndroidSetCarePresenter(
                 left == 0 -> ctx.getString(if (pod) R.string.pod_reminder_today else R.string.set_reminder_today)
                 else -> r.getQuantityString(if (pod) R.plurals.pod_reminder_late else R.plurals.set_reminder_late, -left, -left)
             }
-        val text = ctx.getString(R.string.set_reminder_text, name ?: SetText.name(r, type), ClockText.dayTime(start))
+        // a custom set's name came with it
+        val text = ctx.getString(R.string.set_reminder_text, name ?: SetText.name(r, type, emptyList()), ClockText.dayTime(start))
         val b =
             builder()
                 .setContentTitle(title)
@@ -66,6 +67,7 @@ class AndroidSetCarePresenter(
     }
 
     override fun askSet() {
+        // a custom set's name came with it
         val text = ctx.getString(R.string.set_no_days_text)
         val b =
             builder()

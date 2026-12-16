@@ -66,7 +66,7 @@ internal fun SetPictures(
     ids: List<String>,
     size: Dp,
     step: Dp,
-    mine: List<MySet> = emptyList(),
+    mine: List<MySet>,
 ) = Box(Modifier.size(size + step * (ids.size - 1), size)) {
     ids.forEachIndexed { i, id -> SetPicture(id, size, mine, Modifier.padding(start = step * i)) }
 }
@@ -81,7 +81,7 @@ internal fun NoSetsYet(
     horizontalAlignment = Alignment.CenterHorizontally,
     verticalArrangement = Arrangement.spacedBy(8.dp),
 ) {
-    SetPictures(TOGETHER, 88.dp, 62.dp)
+    SetPictures(TOGETHER, 88.dp, 62.dp, emptyList())
     Text(stringResource(R.string.st_set_empty), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
     Text(
         stringResource(R.string.st_set_empty_why),

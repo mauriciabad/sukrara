@@ -656,7 +656,7 @@ public struct TreatmentsView: View {
 
     /// "4.5u rapid insulin", "30g carbs", the note's text; a pump bolus as `bolus` reads ("2.1 of 4u rapid insulin",
     /// "3u now + 3u over 2h").
-    static func title(_ t: Treatment, bolus: BolusText? = nil, mine: [MySet] = []) -> String {
+    static func title(_ t: Treatment, bolus: BolusText? = nil, mine: [MySet]) -> String {
         let a = amount(t.a)
         switch t.k {
         case .rapid:

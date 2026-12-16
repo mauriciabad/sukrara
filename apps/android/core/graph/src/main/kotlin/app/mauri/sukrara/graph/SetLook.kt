@@ -50,15 +50,15 @@ object SetLook {
     /** A set's drawing by its [id], a custom one's from [mine]. */
     fun of(
         id: String?,
-        mine: List<MySet> = emptyList(),
+        mine: List<MySet>,
     ): String? = PumpSets.set(id)?.look ?: mine.firstOrNull { it.id == id }?.look
 }
 
-/** The set [id]'s picture: its drawing, or the card's own set mark for one this phone can't name. */
+/** The set [id]'s picture: its drawing (a custom one's from [mine]), or the card's own set mark for one this phone can't name. */
 @Composable
 fun setPainter(
     id: String?,
-    mine: List<MySet> = LocalMySets.current,
+    mine: List<MySet>,
 ): Painter = SetLook.drawable(SetLook.of(id, mine))?.let { painterResource(it) } ?: rememberSetMark()
 
 @Composable

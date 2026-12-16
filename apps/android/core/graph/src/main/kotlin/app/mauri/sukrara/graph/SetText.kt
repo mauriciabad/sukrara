@@ -14,13 +14,17 @@ import app.mauri.sukrara.core.model.pump.SetKind
 /** *My infusion sets* for the words below a screen: only her own list knows a custom set's name and look. */
 val LocalMySets = staticCompositionLocalOf<List<MySet>> { emptyList() }
 
-/** The set's words (docs/50 "The infusion set"): its name, what kind it is, and a *Set changed* entry's "Extended, 7 days". */
+/**
+ * The set's words (docs/50 "The infusion set"): its name, what kind it is, and a *Set changed* entry's "Extended, 7 days".
+ * `mine` = *My infusion sets*, always asked for: only her own list knows a custom set's name, and a call without it would
+ * call hers *Infusion set*.
+ */
 object SetText {
     /** A set's name: the one on the box, a custom one's from [mine]; an id this phone doesn't know: *Infusion set*. */
     fun name(
         res: Resources,
         id: String?,
-        mine: List<MySet> = emptyList(),
+        mine: List<MySet>,
     ): String = known(id, mine) ?: res.getString(R.string.pump_infusion_set)
 
     private fun known(
@@ -33,7 +37,7 @@ object SetText {
         res: Resources,
         id: String?,
         days: Int?,
-        mine: List<MySet> = emptyList(),
+        mine: List<MySet>,
     ): String {
         val name = name(res, id, mine)
         return if (days == null) name else res.getQuantityString(R.plurals.pump_set_named, days, name, days)
@@ -60,7 +64,7 @@ object SetText {
     fun entry(
         res: Resources,
         site: SiteSet?,
-        mine: List<MySet> = emptyList(),
+        mine: List<MySet>,
     ): String {
         val days = site?.days
         val what = if (known(site?.type, mine) != null) named(res, site?.type, days, mine) else days?.let { days(res, it) }

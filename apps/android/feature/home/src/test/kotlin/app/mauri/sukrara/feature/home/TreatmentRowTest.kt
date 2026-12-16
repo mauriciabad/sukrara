@@ -4,6 +4,7 @@
 package app.mauri.sukrara.feature.home
 
 import android.content.Context
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -24,10 +25,13 @@ import androidx.test.core.app.ApplicationProvider
 import app.mauri.sukrara.core.model.GlucoseUnit
 import app.mauri.sukrara.core.model.PenDoseInfo
 import app.mauri.sukrara.core.model.PenEntryInfo
+import app.mauri.sukrara.core.model.SiteSet
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
+import app.mauri.sukrara.core.model.pump.MySet
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
 import app.mauri.sukrara.feature.home.Samples.NOW
+import app.mauri.sukrara.graph.LocalMySets
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -59,6 +63,8 @@ class TreatmentRowTest {
     private fun show(
         readOnly: Set<String> = emptySet(),
         fromPen: Set<String> = emptySet(),
+        treatments: List<Treatment> = listOf(rapid, carbs),
+        sets: List<MySet> = emptyList(),
     ) {
         val glucose = Samples.wearer()
         val look = homeLook(glucose, NOW, GlucoseUnit.MGDL)
@@ -72,14 +78,16 @@ class TreatmentRowTest {
                 firstProblem = null,
                 nextSetupStep = null,
                 dataProblems = emptyList(),
-                treatments = listOf(rapid, carbs),
+                treatments = treatments,
                 undo = null,
                 readOnly = readOnly,
                 fromPen = fromPen,
             )
         compose.setContent {
             SukraraTheme(dark = false, dynamic = false) {
-                HomeContent(state, HomeCallbacks(onAction = { asked += it }, onDelete = { deleted += it }))
+                CompositionLocalProvider(LocalMySets provides sets) {
+                    HomeContent(state, HomeCallbacks(onAction = { asked += it }, onDelete = { deleted += it }))
+                }
             }
         }
     }
@@ -90,6 +98,13 @@ class TreatmentRowTest {
         row(label).fetchSemanticsNode().config.getOrNull(SemanticsActions.CustomActions)?.firstOrNull {
             it.label == context.getString(DsR.string.ds_delete)
         }
+
+    /** Her own name for it, from *My infusion sets* (the rest of the app: `CustomSetEverywhereTest`). */
+    @Test fun `a custom set is called by its name`() {
+        val change = Samples.treatment("s", TreatmentKind.SiteChange, 0.0, 40).copy(site = SiteSet("own-1a2b3c4d", 4))
+        show(treatments = listOf(change), sets = listOf(MySet("own-1a2b3c4d", 4, "The blue one", "grip")))
+        row("Set changed · The blue one, 4 days").assertExists()
+    }
 
     @Test fun `TalkBack's Delete action deletes the entry, and there is no Delete button`() {
         show()

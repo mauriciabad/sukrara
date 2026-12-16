@@ -12,7 +12,7 @@ import SwiftUI
 /// swipe reach them without it.
 struct TreatmentRow: View {
     /// *My infusion sets*: a custom set's name.
-    var mine: [MySet] = []
+    let mine: [MySet]
     let row: TreatmentsModel.Row
     let now: Date
     let loggedBy: String

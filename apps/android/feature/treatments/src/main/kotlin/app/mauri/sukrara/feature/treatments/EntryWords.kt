@@ -20,14 +20,14 @@ object EntryWords {
     fun of(
         res: Resources,
         entries: List<NewEntry>,
-        mine: List<MySet> = emptyList(),
+        mine: List<MySet>,
     ): String = entries.joinToString(" · ") { one(res, it, mine) }
 
     fun one(
         res: Resources,
         e: NewEntry,
         /** *My infusion sets*: a custom set's name. */
-        mine: List<MySet> = emptyList(),
+        mine: List<MySet>,
     ): String {
         val amount =
             TreatmentMarks.amount(

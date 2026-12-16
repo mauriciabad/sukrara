@@ -486,7 +486,7 @@ class QuickTreatmentActivity : ComponentActivity() {
             finish()
             return
         }
-        val words = EntryWords.one(resources, NewEntry(t.kind, t.amount, t.note))
+        val words = EntryWords.one(resources, NewEntry(t.kind, t.amount, t.note, site = t.site), mine())
         leave(Confirmation(getString(R.string.treatment_deleted_snack, words), deleted, long = true))
     }
 

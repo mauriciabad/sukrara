@@ -359,7 +359,7 @@ func scratchSettings(wearer: WearerSettings? = nil) -> SettingsModel {
         #expect(ids == ["pile-u", "run-\(n - 90 * 60)", "meal", "run-\(n - 130 * 60)"])
         let bolus = TreatmentsModel.bolus(meal, pump)
         #expect(bolus == BolusText(.short, 2.1, of: 4))
-        #expect(TreatmentsView.title(meal, bolus: bolus) == "2.1 of 4u rapid insulin")
+        #expect(TreatmentsView.title(meal, bolus: bolus, mine: []) == "2.1 of 4u rapid insulin")
     }
 }
 

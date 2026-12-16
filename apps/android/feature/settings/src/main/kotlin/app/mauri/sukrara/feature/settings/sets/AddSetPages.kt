@@ -103,7 +103,7 @@ fun SetChoices(
             stringResource(R.string.st_set_brands),
             actions.openBrands,
             summary = brands.take(BRANDS_NAMED).joinToString(", ") + "…",
-            leading = { SetPictures(OTHERS, 38.dp, 18.dp) },
+            leading = { SetPictures(OTHERS, 38.dp, 18.dp, emptyList()) },
         )
         CustomRows(mine, actions)
     }

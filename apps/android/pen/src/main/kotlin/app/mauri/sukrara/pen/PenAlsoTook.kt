@@ -74,7 +74,8 @@ class PenAlsoTook(
             and: (List<String>) -> String,
         ): String =
             if (entries.size == 1) {
-                EntryWords.one(res, entries[0])
+                // never a set change: no set to name
+                EntryWords.one(res, entries[0], emptyList())
             } else {
                 and(
                     entries.mapNotNull {
