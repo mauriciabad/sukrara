@@ -788,12 +788,13 @@ public enum CareLink {
         var keptPins = pins.filter { $0.value >= lastUpload - pinKeep }
         keptPins.merge(newPins) { _, new in new }
         var anchors = clocks.anchors.filter { $0.last >= lastUpload - pinKeep }
-        if blank {
-            // an old status says nothing of the clock now
-        } else if let a = anchors.last, a.offset == offset {
-            anchors[anchors.count - 1] = CareLinkAnchor(offset: offset, last: max(a.last, lastUpload))
-        } else {
-            anchors.append(CareLinkAnchor(offset: offset, last: lastUpload))
+        // else nothing said what the clock is now
+        if let told = upload.told {
+            if let a = anchors.last, a.offset == offset {
+                anchors[anchors.count - 1] = CareLinkAnchor(offset: offset, last: max(a.last, told))
+            } else {
+                anchors.append(CareLinkAnchor(offset: offset, last: told))
+            }
         }
         let state: CareLinkSensorState? = text(p["sensorState"]).flatMap { s in
             // beyond what it can measure, the sensor reads

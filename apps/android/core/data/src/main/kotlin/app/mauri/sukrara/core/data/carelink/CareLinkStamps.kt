@@ -71,7 +71,16 @@ internal object CareLinkStamps {
         val pumpS: Double?,
         /** The server time that status came in (`lastMedicalDeviceDataUpdateServerTime`), null = the upload's. */
         val heardS: Double?,
-    )
+    ) {
+        /** When it was said what the pump's clock is now: by a reading, or (no sensor) a status's own server time; null = it wasn't. */
+        val toldS: Long?
+            get() =
+                when {
+                    lastT != null -> serverS.toLong()
+                    pumpS != null && heardS != null -> minOf(heardS, serverS).toLong()
+                    else -> null
+                }
+    }
 
     /** The pump's clock in an answer: what turns its stamps into UTC, another it may be on, and what to keep of it. */
     class ClockNow(
@@ -100,25 +109,23 @@ internal object CareLinkStamps {
         val heard = u.heardS
         val lastT = u.lastT
         var pump = u.pumpS
-        if (lastT == null) {
-            // blank: an old status, nothing new
-            if (last != null) return ClockNow(last, late = clocks.late)
-            return ClockNow(if (pump != null && heard != null) snap(heard - pump) else phone)
-        }
+        // blank, and no status of its own time: nothing new
+        if (u.toldS == null) return if (last != null) ClockNow(last, late = clocks.late) else ClockNow(phone)
         // not the clock its readings are on
-        if (pump != null && pump - lastT !in -TOP_S.toDouble()..DAY_S.toDouble()) pump = null
-        if (pump == null) {
+        if (lastT != null && pump != null && pump - lastT !in -TOP_S.toDouble()..DAY_S.toDouble()) pump = null
+        if (lastT != null && pump == null) {
             // only the phone's zone to go by; a newest reading in the future tells it is another one's
             val fits = listOfNotNull(last, phone).firstOrNull { server - lastT - it in -CLOCK_SLACK_S.toDouble()..SINCE_SLACK_S.toDouble() }
             return ClockNow(fits ?: if (lastT + phone <= server) phone else snap(server - lastT))
         }
-        val most = minOf((heard ?: server) - pump, server - lastT)
+        val said = (heard ?: server) - pump!!
+        val most = if (lastT == null) said else minOf(said, server - lastT)
         if (last == null) return ClockNow(snap(most))
         if (abs(most - last) <= CLOCK_SLACK_S) return ClockNow(last)
         if (most < last) return ClockNow(snap(most))
         val upload = server.toLong()
         if (most - last >= ZONE_STEP_S - CLOCK_SLACK_S || upload - clocks.anchors.last().lastS > OLD_S) return ClockNow(snap(most))
-        if (newestPin != null && lastPin != newestPin && lastT + last <= newestPin + SLOT_S) return ClockNow(snap(most))
+        if (lastT != null && newestPin != null && lastPin != newestPin && lastT + last <= newestPin + SLOT_S) return ClockNow(snap(most))
         val late = clocks.late
         if (late != null && upload - late.uploadS < LATE_AGAIN_S) return ClockNow(last, snap(most), late)
         if (late != null && abs(most - late.offsetS) <= CLOCK_SLACK_S) return ClockNow(snap(minOf(most, late.offsetS.toDouble())))
@@ -210,12 +217,15 @@ internal object CareLinkStamps {
         var tail = rows.drop(left + 1)
         var top = upload
         if (newest != null) {
-            top = newest.t0 + now
             // what the list has after the newest is on an earlier clock
-            if (tail.none { it === newest }) tail = emptyList()
+            top = newest.t0 + now
+            tail = tail.take(tail.indexOfFirst { it === newest } + 1)
         }
-        // what is new among readings placed before: in the hole between its neighbours, else on the clock now
-        for (i in 0 until rows.size - tail.size) {
+        // where there was no reading, nothing to place
+        if (left >= 0) tail = tail.filter { it.mgdl != null }
+        if (tail.isNotEmpty()) cut = placeTail(tail, rows.getOrNull(left), newest, now, upload, cut, taken, ::take, ::free)
+        // what else is new among readings placed before: in the hole between its neighbours, else on the clock now
+        for (i in rows.indices) {
             val r = rows[i]
             if (r.t != null || r.mgdl == null || r === newest) continue
             val before = (i - 1 downTo 0).firstOrNull { rows[it].t != null }?.let { rows[it] }
@@ -226,7 +236,6 @@ internal object CareLinkStamps {
                     .firstOrNull { it <= top && free(it) }
             if (t != null && t > cut) take(r, t, false)
         }
-        if (tail.isNotEmpty()) cut = placeTail(tail, rows.getOrNull(left), newest, now, upload, cut, taken, ::take, ::free)
         if (newest != null) {
             if (newest.t == null) newest.t = newest.t0 + now
             val t = newest.t!!

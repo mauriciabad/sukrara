@@ -554,6 +554,13 @@ def snap(x):
     return step if abs(x - step) <= CLOCK_SLACK_S else nearest(x, 60)
 
 
+def pump_clock(p):
+    """The pump's own clock at its last status (s): medicalDeviceTime, ms of its local time read as UTC; else
+    activeInsulin.datetime."""
+    mdt = whole(p.get("medicalDeviceTime"))
+    return mdt / 1000 if mdt else naive((p.get("activeInsulin") or {}).get("datetime"))
+
+
 def clock_now(p, server, conduit, last_t, anchors, late, newest_pin, last_pin):
     """What turns the pump's stamps into UTC now (s), and 'late' to keep. The pump's own clock at its last status
     (medicalDeviceTime, ms of its local time read as UTC; else activeInsulin.datetime) against the server time that
@@ -564,14 +571,11 @@ def clock_now(p, server, conduit, last_t, anchors, late, newest_pin, last_pin):
     no place after the last one on the old clock; else when the next upload says the same."""
     phone = snap(server - conduit)
     last = anchors[-1][0] if anchors else None
-    mdt = whole(p.get("medicalDeviceTime"))
-    pump = mdt / 1000 if mdt else naive((p.get("activeInsulin") or {}).get("datetime"))
+    pump = pump_clock(p)
     heard = whole(p.get("lastMedicalDeviceDataUpdateServerTime"))
-    if last_t is None:  # blank: an old status, nothing new
-        if last is not None:
-            return last, None, late
-        return (snap(heard / 1000 - pump) if pump is not None and heard else phone), None, None
-    if pump is not None and not -TOP_S <= pump - last_t <= DAY_S:
+    if last_t is None and (pump is None or not heard):  # blank, and no status of its own time: nothing new
+        return (phone, None, None) if last is None else (last, None, late)
+    if last_t is not None and pump is not None and not -TOP_S <= pump - last_t <= DAY_S:
         pump = None  # not the clock its readings are on
     if pump is None:
         # only the phone's zone to go by; a newest reading in the future tells it is another one's
@@ -579,7 +583,9 @@ def clock_now(p, server, conduit, last_t, anchors, late, newest_pin, last_pin):
             if -CLOCK_SLACK_S <= server - last_t - o <= SINCE_SLACK_S:
                 return o, None, None
         return (phone if last_t + phone <= server else snap(server - last_t)), None, None
-    most = min((heard or server * 1000) / 1000 - pump, server - last_t)
+    most = (heard or server * 1000) / 1000 - pump
+    if last_t is not None:
+        most = min(most, server - last_t)
     if last is None:
         return snap(most), None, None
     if abs(most - last) <= CLOCK_SLACK_S:
@@ -589,7 +595,7 @@ def clock_now(p, server, conduit, last_t, anchors, late, newest_pin, last_pin):
     upload = int(server)
     if most - last >= ZONE_STEP_S - CLOCK_SLACK_S or upload - anchors[-1][1] > OLD_S:
         return snap(most), None, None
-    if newest_pin is not None and last_pin != newest_pin and last_t + last <= newest_pin + SLOT_S:
+    if last_t is not None and newest_pin is not None and last_pin != newest_pin and last_t + last <= newest_pin + SLOT_S:
         return snap(most), None, None
     if late and abs(most - late[0]) <= CLOCK_SLACK_S and upload - late[1] >= LATE_AGAIN_S:
         return snap(min(most, late[0])), None, None
@@ -648,20 +654,11 @@ def place_sgs(rows, newest, pins, offsets, near, steady, upload, cut):
     tail = rows[left + 1:]
     top = upload
     if newest is not None:
+        # what the list has after the newest is on an earlier clock
         top = newest.t0 + now
-        if newest not in tail:
-            tail = []  # what the list has after the newest is on an earlier clock
-    # what is new among readings placed before: in the hole between its neighbours, else on the clock now
-    for i, r in enumerate(rows[:len(rows) - len(tail)]):
-        if r.t is not None or r.mgdl is None or r is newest:
-            continue
-        by = [x for x in [next((x for x in reversed(rows[:i]) if x.t is not None), None),
-                          next((x for x in rows[i + 1:] if x.t is not None), None)] if x]
-        for o in [x.t - x.t0 for x in by] + offsets:
-            if r.t0 + o <= top and free(r.t0 + o):
-                if r.t0 + o > cut:
-                    take(r, r.t0 + o, False)
-                break
+        tail = tail[:tail.index(newest) + 1] if newest in tail else []
+    if left >= 0:
+        tail = [r for r in tail if r.mgdl is not None]  # where there was no reading, nothing to place
     if tail:
         steps = [b.t0 - a.t0 for a, b in zip(rows[left:] if left >= 0 else tail, tail if left >= 0 else tail[1:])]
         short = [i for i, s in enumerate(steps) if s < SLOT_S]
@@ -709,6 +706,17 @@ def place_sgs(rows, newest, pins, offsets, near, steady, upload, cut):
                     r.t = t
                     if r.mgdl is not None:
                         taken.add(t)
+    # what else is new among readings placed before: in the hole between its neighbours, else on the clock now
+    for i, r in enumerate(rows):
+        if r.t is not None or r.mgdl is None or r is newest:
+            continue
+        by = [x for x in [next((x for x in reversed(rows[:i]) if x.t is not None), None),
+                          next((x for x in rows[i + 1:] if x.t is not None), None)] if x]
+        for o in [x.t - x.t0 for x in by] + offsets:
+            if r.t0 + o <= top and free(r.t0 + o):
+                if r.t0 + o > cut:
+                    take(r, r.t0 + o, False)
+                break
     if newest is not None:
         most = max((t for t in list(taken) + list(sg.values()) if t != newest.t), default=None)
         if newest.t is None:
@@ -807,6 +815,9 @@ def parse(payload, prev_sensor=None, clocks=None):
                                       max((t for k, t in pins.items() if k.startswith("SG|")), default=None),
                                       pins.get(last_key))
     zone = offset - snap(server / 1000 - conduit)
+    heard = whole(p.get("lastMedicalDeviceDataUpdateServerTime"))
+    # when it was said what the clock is now; None = nothing said it
+    told = last_upload if not blank else min(heard // 1000, last_upload) if heard and pump_clock(p) is not None else None
     # a stamp not seen before: on the clock now, else on an earlier one (written before a clock change, first seen
     # after it), tried newest first
     offsets = [offset] + ([other] if other is not None else [])
@@ -949,12 +960,12 @@ def parse(payload, prev_sensor=None, clocks=None):
     kept_pins = {k: v for k, v in pins.items() if v >= last_upload - PIN_KEEP_S}
     kept_pins.update(new_pins)
     kept_anchors = [a for a in anchors if a[1] >= last_upload - PIN_KEEP_S]
-    if blank:
-        pass  # an old status says nothing of the clock now
+    if told is None:
+        pass
     elif kept_anchors and kept_anchors[-1][0] == offset:
-        kept_anchors[-1] = [offset, max(kept_anchors[-1][1], last_upload)]
+        kept_anchors[-1] = [offset, max(kept_anchors[-1][1], told)]
     else:
-        kept_anchors.append([offset, last_upload])
+        kept_anchors.append([offset, told])
     kept_anchors = kept_anchors[-ANCHORS_MAX:]
     state = SENSOR.get(p.get("sensorState"), "message") if p.get("sensorState") else None
     if limit_of(p.get("sensorState")) is not None:

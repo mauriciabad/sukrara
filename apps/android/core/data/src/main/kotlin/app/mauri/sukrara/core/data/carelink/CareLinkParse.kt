@@ -816,12 +816,13 @@ object CareLinkParse {
         val sortedTreatments = treatments.values.sortedWith(compareBy({ it.t }, { it.kind.name.lowercase() }))
         val keptPins = pins.filterValues { it >= lastUpload - PIN_KEEP_S } + newPins
         val anchors = clocks.anchors.filter { it.lastS >= lastUpload - PIN_KEEP_S }.toMutableList()
-        if (blank) {
-            // an old status says nothing of the clock now
+        val told = upload.toldS
+        if (told == null) {
+            // nothing said what the clock is now
         } else if (anchors.lastOrNull()?.offsetS == offset) {
-            anchors[anchors.size - 1] = CareLinkAnchor(offset, maxOf(anchors.last().lastS, lastUpload))
+            anchors[anchors.size - 1] = CareLinkAnchor(offset, maxOf(anchors.last().lastS, told))
         } else {
-            anchors += CareLinkAnchor(offset, lastUpload)
+            anchors += CareLinkAnchor(offset, told)
         }
         val state =
             p.text("sensorState")?.takeIf { it.isNotEmpty() }?.let { s ->

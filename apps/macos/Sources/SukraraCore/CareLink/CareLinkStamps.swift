@@ -52,6 +52,14 @@ enum CareLinkStamps {
         var pump: Double?
         /// The server time that status came in (`lastMedicalDeviceDataUpdateServerTime`), nil = the upload's.
         var heard: Double?
+
+        /// When it was said what the pump's clock is now: by a reading, or (no sensor) by a status with its own server
+        /// time; nil = nothing said it.
+        var told: Int? {
+            if lastT != nil { return Int(server) }
+            guard pump != nil, let heard else { return nil }
+            return Int(min(heard, server))
+        }
     }
 
     /// The pump's clock in an answer: what turns its stamps into UTC, another it may be on, and what to keep of it.
@@ -70,23 +78,28 @@ enum CareLinkStamps {
     static func clockNow(_ u: Upload, _ clocks: CareLinkClocks, newestPin: Int?, lastPin: Int?) -> ClockNow {
         let phone = snap(u.server - Double(u.conduit))
         let last = clocks.anchors.last?.offset
-        guard let t = u.lastT else {
-            // blank: an old status, nothing new
-            if let last { return ClockNow(offset: last, late: clocks.late) }
-            if let pump = u.pump, let heard = u.heard { return ClockNow(offset: snap(heard - pump)) }
-            return ClockNow(offset: phone)
+        guard u.told != nil else {
+            // blank, and no status of its own time: nothing new
+            return last.map { ClockNow(offset: $0, late: clocks.late) } ?? ClockNow(offset: phone)
         }
-        let age = u.server - Double(t)
-        // else it is not the clock its readings are on
-        guard let pump = u.pump, (-Double(top)...Double(day)).contains(pump - Double(t)) else {
-            // only the phone's zone to go by; a newest reading in the future tells it is another one's
-            for o in [last, phone].compactMap({ $0 })
-            where (-Double(clockSlack)...Double(CareLink.sinceSlack)).contains(age - Double(o)) {
-                return ClockNow(offset: o)
+        let most: Double
+        if let t = u.lastT {
+            let age = u.server - Double(t)
+            // else it is not the clock its readings are on
+            guard let pump = u.pump, (-Double(top)...Double(day)).contains(pump - Double(t)) else {
+                // only the phone's zone to go by; a newest reading in the future tells it is another one's
+                for o in [last, phone].compactMap({ $0 })
+                where (-Double(clockSlack)...Double(CareLink.sinceSlack)).contains(age - Double(o)) {
+                    return ClockNow(offset: o)
+                }
+                return ClockNow(offset: Double(t + phone) <= u.server ? phone : snap(age))
             }
-            return ClockNow(offset: Double(t + phone) <= u.server ? phone : snap(age))
+            most = min((u.heard ?? u.server) - pump, age)
+        } else if let pump = u.pump, let heard = u.heard {
+            most = heard - pump
+        } else {
+            return ClockNow(offset: last ?? phone)
         }
-        let most = min((u.heard ?? u.server) - pump, age)
         guard let anchor = clocks.anchors.last, let last else { return ClockNow(offset: snap(most)) }
         if abs(most - Double(last)) <= Double(clockSlack) { return ClockNow(offset: last) }
         if most < Double(last) { return ClockNow(offset: snap(most)) }
@@ -94,7 +107,9 @@ enum CareLinkStamps {
         if most - Double(last) >= Double(zoneStep - clockSlack) || upload - anchor.last > old {
             return ClockNow(offset: snap(most))
         }
-        if let newestPin, lastPin != newestPin, t + last <= newestPin + slot { return ClockNow(offset: snap(most)) }
+        if let t = u.lastT, let newestPin, lastPin != newestPin, t + last <= newestPin + slot {
+            return ClockNow(offset: snap(most))
+        }
         if let late = clocks.late {
             if upload - late.upload < lateAgain { return ClockNow(offset: last, other: snap(most), late: late) }
             if abs(most - Double(late.offset)) <= Double(clockSlack) {
@@ -173,22 +188,24 @@ enum CareLinkStamps {
         var tail = Array(rows[(left.map { $0 + 1 } ?? 0)...])
         var latest = upload
         if let newest {
-            latest = newest.t0 + now
             // what the list has after the newest is on an earlier clock
-            if !tail.contains(where: { $0 === newest }) { tail = [] }
+            latest = newest.t0 + now
+            tail = tail.firstIndex { $0 === newest }.map { Array(tail[...$0]) } ?? []
         }
-        // what is new among readings placed before: in the hole between its neighbours, else on the clock now
-        for i in 0..<(rows.count - tail.count) {
+        // where there was no reading, nothing to place
+        if left != nil { tail = tail.filter { $0.mgdl != nil } }
+        if !tail.isEmpty {
+            cut = placeTail(tail, after: left.map { rows[$0] }, newest, now, upload, cut, free) {
+                take($0, $1, was: false)
+            }
+        }
+        // what else is new among readings placed before: in the hole between its neighbours, else on the clock now
+        for i in rows.indices {
             let r = rows[i]
             if r.t != nil || r.mgdl == nil || r === newest { continue }
             let by = [rows[..<i].last { $0.t != nil }, rows[(i + 1)...].first { $0.t != nil }].compactMap { $0 }
             let at = (by.map { $0.t! - $0.t0 } + offsets).map { r.t0 + $0 }.first { $0 <= latest && free($0) }
             if let at, at > cut { take(r, at, was: false) }
-        }
-        if !tail.isEmpty {
-            cut = placeTail(tail, after: left.map { rows[$0] }, newest, now, upload, cut, free) {
-                take($0, $1, was: false)
-            }
         }
         if let newest {
             let t = newest.t ?? newest.t0 + now

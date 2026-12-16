@@ -186,6 +186,10 @@ def worlds(full):
             seed=9, lead=30, changes=((DAY0 + 33 * H + 600, H - 20),), phone=((0, H), (DAY0 + 25 * H, 2 * H)), stamps=stamps)
         yield f"winter time: the phone at 01:00, the pump by hand at 09:10, {stamps}", dict(
             seed=9, lead=30, changes=((DAY0 + 33 * H + 600, -H - 20),), phone=((0, H), (DAY0 + 25 * H, 0)), stamps=stamps)
+        for x in (-9 * H, -6 * H, -3 * H, -H, -420, 420, 900, H, 3 * H, 6 * H, 9 * H) if full else (-6 * H, H):
+            yield f"clock {x:+} while there is no sensor, {stamps}", dict(
+                seed=11, changes=((noon, x),), phone=((0, H), (noon - H, H + (x if abs(x) >= H else 0))), stamps=stamps,
+                gaps=((noon - 4000, noon + 7000),))
         for x in steps if full else steps[::5]:
             yield f"clock {x:+} at noon, signed in 3 h later, {stamps}", dict(
                 seed=10, changes=((noon, x),), stamps=stamps, first=15 * H)
@@ -274,6 +278,11 @@ CONTRACT = [  # what both apps must agree on, poll by poll
         SHORT, seed=12, lead=45, changes=((DAY0 + 5 * H, H - 20),), phone=((0, H), (DAY0 + 2 * H, 2 * H)))),
     ("signed in 2 h after the pump was set an hour back", dict(
         SHORT, seed=13, changes=((DAY0 + 2 * H, -H),), first=4 * H)),
+    ("set an hour forward while there is no sensor, CareLink writes every stamp again", dict(
+        SHORT, seed=14, changes=((DAY0 + 10000, H),), stamps="rewritten", gaps=((DAY0 + 2 * H, DAY0 + 4 * H),))),
+    ("a flight west: the phone, then the pump by hand, 6 h back while there is no sensor, CareLink lists the stamps in "
+     "their order", dict(SHORT, seed=15, changes=((DAY0 + 10000, -6 * H),), phone=((0, H), (DAY0 + 4000, -5 * H)),
+                         stamps="sorted", gaps=((DAY0 + 2 * H, DAY0 + 4 * H),))),
     ("everything at once", dict(mixed(4), **SHORT)),
 ]
 

@@ -520,9 +520,10 @@ exactly 08:07 and 09:07, and 63 readings an hour off when the stamps aren't rewr
   clock is known.
 - **The pump's own clock now**: its last status (`medicalDeviceTime`, else `activeInsulin.datetime`) against that
   status's server time, never later than `lastSG` allows; a whole quarter hour from UTC when within 90 s of one, else
-  its own minutes, ahead or behind. The last answer's stays while it is within 90 s. Further ahead counts at once (a
-  delay only makes a pump look behind). Further behind counts at once from a quarter hour on, after an hour without an
-  answer, or when the newest reading has no place on the old clock; else when the next upload says it too.
+  its own minutes, ahead or behind. An answer without a reading (no sensor) says it too, by a status with its own
+  server time. The last answer's stays while it is within 90 s. Further ahead counts at once (a delay only makes a pump
+  look behind). Further behind counts at once from a quarter hour on, after an hour without an answer, or when the
+  newest reading has no place on the old clock; else when the next upload says it too.
 - **Entries** go on the clock of the readings around them, else on the clock now or an earlier answer's, the first that
   puts them after the last answer and at most 2 min past the upload. One nothing explains happened before the upload: it
   is put there. **No dose is ever left out.**
@@ -559,14 +560,15 @@ the quarter hour up to 180 s and took its own minutes beyond, with 90 s of patie
 ahead then jumped 3 to 4 minutes from one answer to the next; each jump put two readings on one slot, which read as two
 clocks, and everything new up to 5 minutes past the upload was left out for good: 4 to 9 of 23 boluses a day.
 
-`contracts/sources/carelink/simulate.py` runs two days of a made-up pump (a reading every 5 minutes, boluses, some twice
-the same 3 minutes apart) through the rules, as a phone that reads CareLink alone: clocks from 15 min behind to 15 ahead,
-polls missed, read once an hour, statuses late by up to 10 min, the phone offline for hours, no sensor, seconds dropped,
-the clock corrected by 1 min to an hour, summer and winter time, stamps kept, written again or sorted, a sign-in after
-the change, and mixes of all. It checks that every reading and bolus is there once and that the newest reading is the
-pump's. `--full` runs it in steps of 10 s, `--old FILE` an earlier version beside it, `--from FILE` an update on the way.
+`contracts/sources/carelink/simulate.py` runs two days of a made-up pump (a reading every 5 minutes, boluses, some
+twice the same 3 minutes apart) through the rules, as a phone that reads CareLink alone: clocks from 15 min behind to
+15 ahead, polls missed, read once an hour, statuses late by up to 10 min, the phone offline for hours, no sensor,
+seconds dropped, the clock corrected by 1 min to an hour, or by hours on a flight while there is no sensor, summer and
+winter time, stamps kept, written again or sorted, a sign-in after the change, and mixes of all. It checks that every
+reading and bolus is there once and that the newest reading is the pump's. `--full` runs it in steps of 10 s, `--old
+FILE` an earlier version beside it, `--from FILE` an update on the way.
 
-| 184 pumps, 2 days each (2026-12-16) | readings lost | answers whose newest was wrong | boluses lost | there twice |
+| 190 pumps, 2 days each (2026-12-16) | readings lost | answers whose newest was wrong | boluses lost | there twice |
 |---|---|---|---|---|
 | 0.24.0 | 29,732 | 16,563 | 1,645 | 2 readings, 167 boluses |
 | the first fix (never released) | 3,225 | 2,507 | 178 | 2 readings, 183 boluses |
