@@ -4,10 +4,19 @@
 package app.mauri.sukrara.feature.settings.sensor
 
 import android.text.format.DateFormat
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.mauri.sukrara.designsystem.form.Moment
 import app.mauri.sukrara.designsystem.form.MomentPicker
@@ -59,10 +68,11 @@ object StartPick {
 /**
  * *Log sensor start*, or *Edit sensor start* for the one the person set ([current]; #315): *Now* or a day and a time, and
  * when the sensor ends then. A start that gives a sensor that has ended already can't be saved (it would keep *No data*
- * quiet). *Save* on *Now* is [clock]'s time at the tap.
+ * quiet). *Save* on *Now* is [clock]'s time at the tap. [worn]: the sensor it is about, its drawing and name.
  */
 @Composable
 internal fun SensorStartSheet(
+    worn: WornSensor,
     current: Instant?,
     wearMin: Int,
     now: Instant,
@@ -98,6 +108,14 @@ internal fun SensorStartSheet(
         )
         // the calendar takes the room of what follows until a day is picked
         if (!moment.calendar) {
+            Row(
+                Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.testTag("start-sensor"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                LookImage(worn.look.drawable, 64.dp)
+                Text(worn.name ?: stringResource(R.string.st_sensor_yours), style = MaterialTheme.typography.titleMedium)
+            }
             ResultLine(
                 (check as? StartPick.Check.Ok)?.let {
                     ResultText.ends(res, it.end, ClockText.time(it.end.epochSecond, zone = zone), now, zone)

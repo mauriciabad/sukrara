@@ -8,6 +8,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import app.mauri.sukrara.core.model.SensorReminder
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
 import app.mauri.sukrara.feature.settings.sensor.SensorStartSheet
+import app.mauri.sukrara.feature.settings.sensor.WornSensor
 import app.mauri.sukrara.graph.ClockText
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziOptions
@@ -68,6 +69,14 @@ class SensorSheetsGoldenTest {
 
     @Test fun startDark() =
         shot("sensor-start-dark", dark = true) {
-            SensorStartSheet(now.minusSeconds(2 * 86_400 + 35_280), 15 * 1440, now, ZoneOffset.UTC, onClose = {}, onDelete = {}) {}
+            SensorStartSheet(
+                WornSensor(),
+                now.minusSeconds(2 * 86_400 + 35_280),
+                15 * 1440,
+                now,
+                ZoneOffset.UTC,
+                onClose = {},
+                onDelete = {},
+            ) {}
         }
 }

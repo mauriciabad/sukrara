@@ -24,6 +24,7 @@ import app.mauri.sukrara.alerts.AlertSettings
 import app.mauri.sukrara.core.data.readings.TrendReadings
 import app.mauri.sukrara.core.data.settings.UpdateSettings
 import app.mauri.sukrara.core.model.AlertUiState
+import app.mauri.sukrara.core.model.SensorLook
 import app.mauri.sukrara.core.model.UpdateState
 import app.mauri.sukrara.designsystem.rows.SettingsChrome
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
@@ -778,6 +779,7 @@ private fun SettingsPages(
             val prefs by vm.prefs.collectAsStateWithLifecycle()
             val calendar by deps.sensorCalendar.state.collectAsStateWithLifecycle(null)
             val from by deps.settingsFrom.state.collectAsStateWithLifecycle(null)
+            val look by deps.sensorLook.collectAsStateWithLifecycle(SensorLook.Other)
             prefs?.let {
                 SensorEndContent(
                     it,
@@ -792,6 +794,7 @@ private fun SettingsPages(
                         openNight = { navigate(SettingsRoute.NightAlerts) },
                     ),
                     onBack,
+                    look = look,
                     calendar = calendar?.let { c -> c to deps.sensorCalendar },
                     countdownReadOnly = from.readOnly,
                     countdownNote = { SettingsFromNote(from, { navigate(SettingsRoute.SettingsFrom) }) },

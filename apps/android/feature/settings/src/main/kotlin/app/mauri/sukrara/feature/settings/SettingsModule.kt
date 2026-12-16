@@ -11,6 +11,7 @@ import app.mauri.sukrara.core.model.AppUpdates
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.FeatureChecksSource
 import app.mauri.sukrara.core.model.Reading
+import app.mauri.sukrara.core.model.SensorLook
 import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SystemAccessPort
 import app.mauri.sukrara.core.model.storage.SettingsRepository
@@ -67,6 +68,8 @@ class SettingsModule(
     overviewSharing: Flow<OverviewSharing> = flowOf(OverviewSharing()),
     settingsFrom: SettingsFromPort = SettingsFromPort.None,
     sensorCalendar: () -> SensorCalendarPort = { SensorCalendarPort.None },
+    /** The worn sensor's drawing ([SettingsDeps.sensorLook]). */
+    sensorLook: Flow<SensorLook> = flowOf(SensorLook.Other),
     /** The features Android blocks ([SettingsDeps.featureChecks]); a function: it reads the role's modules. */
     featureChecks: () -> FeatureChecksSource = { FeatureChecksSource.None },
     /** Other features' rows the settings search finds ([SettingsDeps.moreSearch]). */
@@ -149,6 +152,7 @@ class SettingsModule(
             override val settingsFrom = settingsFrom
             override val moreSearch = moreSearch
             override val sensorCalendar by lazy { sensorCalendar() }
+            override val sensorLook = sensorLook
             override val source = source
             override val sourceName = sourceName
             override val pumpOffered = pumpOffered

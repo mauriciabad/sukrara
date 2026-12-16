@@ -272,7 +272,7 @@ fun NewSensorContent(
         Swap(Paged(step), Modifier.weight(1f).fillMaxWidth()) { shown ->
             // the page on its way out keeps its own step; the current one follows every change
             val page = if (shown == Paged(step)) step else shown.step
-            StepPage(page, now, antenna, tipsOpen, onChoose, onIdChange, onOpenAppInfo, onAction) {
+            StepPage(page, now, chosen, antenna, tipsOpen, onChoose, onIdChange, onOpenAppInfo, onAction) {
                 if (page == NewSensorStep.Ready) firstReading?.let { FirstReadingCard(it, now, graphConfig) }
             }
         }
@@ -308,6 +308,7 @@ private fun NewSensorStep.pageKey(): Any =
 private fun StepPage(
     step: NewSensorStep,
     now: Instant,
+    chosen: SensorProfile?,
     antenna: Offset,
     tipsOpen: Boolean,
     onChoose: (SensorProfile) -> Unit,
@@ -323,7 +324,7 @@ private fun StepPage(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Hero(step, now, antenna)
+        Hero(step, now, chosen, antenna)
         Text(
             stringResource(page.title, arg),
             // TalkBack reads each new step's title as it appears
@@ -402,9 +403,9 @@ private fun StepPage(
     }
 }
 
-/** The drawing over a step's title: the phone on the sensor, the read, the warm-up ring, the ready check. */
+/** The drawing over a step's title: the phone on the sensor, the read, the warm-up ring, the sensor that is ready. */
 @Composable
-private fun Hero(step: NewSensorStep, now: Instant, antenna: Offset) {
+private fun Hero(step: NewSensorStep, now: Instant, chosen: SensorProfile?, antenna: Offset) {
     when {
         step == NewSensorStep.WaitingForTap ||
             (step is NewSensorStep.NfcFailed && step.cause == NfcFailure.MovedTooSoon) -> ScanArt(antenna)
@@ -413,7 +414,7 @@ private fun Hero(step: NewSensorStep, now: Instant, antenna: Offset) {
 
         step is NewSensorStep.WarmingUp -> WarmUpArt(warmUpDone(step.readyAt, now)) { Countdown(step.readyAt, now) }
 
-        step == NewSensorStep.Ready -> ReadyArt()
+        step == NewSensorStep.Ready -> ReadyArt(chosen?.let { SensorCatalog.lookOf(it.id) })
     }
 }
 

@@ -214,6 +214,7 @@ fun SensorSettingsContent(
         if (life != null && editingStart && life.canSetStart) {
             val set = remember { life.start.takeIf { life.manual } }
             SensorStartSheet(
+                state.worn,
                 current = set,
                 wearMin = life.wearMin,
                 now = now,

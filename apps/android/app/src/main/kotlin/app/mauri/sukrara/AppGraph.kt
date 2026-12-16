@@ -870,6 +870,7 @@ class AppGraph(
             setupExtras = setup.extrasLeft.map { left -> left.takeIf { it.isNotEmpty() }?.summary(app) },
             restoreClosedTips = { scope.launch { home.bannerMemory.update { it.restoreAll() } } },
             sensorCalendar = { sensorCalendar },
+            sensorLook = flow { emitAll(sensorSettings.state) }.map { it.worn.look }.distinctUntilChanged(),
             // Share with apps' rows, which the settings search finds too (their strings are :integrations')
             moreSearch = AppsSearch.entries,
             source = spec,

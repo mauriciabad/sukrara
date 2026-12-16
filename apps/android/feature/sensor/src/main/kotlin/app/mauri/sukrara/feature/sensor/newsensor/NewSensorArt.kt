@@ -53,8 +53,11 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.mauri.sukrara.core.model.SensorLook
+import app.mauri.sukrara.designsystem.looks.drawable
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.nfc.phoneBack
+import app.mauri.sukrara.designsystem.rows.LookImage
 import app.mauri.sukrara.designsystem.rows.groupCard
 import app.mauri.sukrara.feature.sensor.R
 import app.mauri.sukrara.core.designsystem.R as DsR
@@ -155,10 +158,24 @@ internal fun CheckBadge(size: Dp, background: Color = MaterialTheme.colorScheme.
     }
 }
 
-/** The ready step's hero: a big check. */
+/** The ready step's hero: the sensor that was started ([look]) with a check at its edge; not known which: a big check. */
 @Composable
-internal fun ReadyArt() {
-    Box(Modifier.height(HeroHeight * 0.6f), contentAlignment = Alignment.Center) { CheckBadge(112.dp) }
+internal fun ReadyArt(look: SensorLook?) {
+    Box(Modifier.height(HeroHeight * 0.6f), contentAlignment = Alignment.Center) {
+        if (look == null) {
+            CheckBadge(112.dp)
+        } else {
+            LookImage(look.drawable, 132.dp)
+            // a rim of the page's ground keeps the check off the drawing
+            Box(
+                Modifier
+                    .align(Alignment.BottomEnd)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surface)
+                    .padding(4.dp),
+            ) { CheckBadge(40.dp) }
+        }
+    }
 }
 
 /** Sensor · Scan (Set up) · Pair · Readings: reached stages filled, the current label in the primary colour. */

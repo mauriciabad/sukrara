@@ -15,17 +15,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.mauri.sukrara.core.data.settings.SurfaceSettings
 import app.mauri.sukrara.core.model.SensorEndConfig
+import app.mauri.sukrara.core.model.SensorLook
 import app.mauri.sukrara.core.model.SensorReminder
 import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.designsystem.dialog.NumberDialog
 import app.mauri.sukrara.designsystem.dialog.NumberInput
+import app.mauri.sukrara.designsystem.looks.drawable
 import app.mauri.sukrara.designsystem.rows.FooterText
 import app.mauri.sukrara.designsystem.rows.InfoRow
+import app.mauri.sukrara.designsystem.rows.LookImage
 import app.mauri.sukrara.designsystem.rows.SectionButton
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import app.mauri.sukrara.designsystem.rows.SwitchRow
@@ -187,6 +191,8 @@ fun SensorEndContent(
     actions: SensorEndActions,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    /** The drawing of the sensor it is about; the plain one when nobody says which. */
+    look: SensorLook = SensorLook.Other,
     calendar: Pair<SensorCalendarState, SensorCalendarPort>? = null,
     countdownReadOnly: Boolean = false,
     countdownNote: @Composable () -> Unit = {},
@@ -205,7 +211,9 @@ fun SensorEndContent(
             InfoRow(
                 stringResource(R.string.st_sensorend_current),
                 summary = currentSensor(prefs.sensor, now),
-                icon = DsR.drawable.ds_ic_dia_sensor,
+                // no sensor, nothing to draw
+                icon = DsR.drawable.ds_ic_dia_sensor.takeIf { prefs.sensor == SensorState.None },
+                leading = if (prefs.sensor == SensorState.None) null else ({ LookImage(look.drawable, 56.dp) }),
             )
         }
         SettingsGroup(title = stringResource(R.string.st_sensorend_reminders)) {

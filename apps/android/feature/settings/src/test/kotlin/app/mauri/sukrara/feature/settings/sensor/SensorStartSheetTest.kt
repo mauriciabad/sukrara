@@ -49,6 +49,7 @@ class SensorStartSheetTest {
     ) = compose.setContent {
         SukraraTheme(dark = false, dynamic = false) {
             SensorStartSheet(
+                WornSensor.picked("dexcom-g7", canChoose = true),
                 current,
                 wearMin,
                 now,
