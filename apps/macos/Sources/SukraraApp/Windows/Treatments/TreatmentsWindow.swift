@@ -329,22 +329,29 @@ public struct AddTreatmentView: View {
         finish(entries)
     }
 
-    /// The chip: "Now", "15 min ago", "Today 14:05", "Yesterday 23:10".
+    /// The chip: "Now", "15 min ago", "Today 14:05", "Yesterday 23:10", "Monday 26 Oct 14:05".
     static func whenLabel(_ when: TreatmentForm.When, now: Date) -> String {
         switch when {
         case .now: return L10n.t("Now")
         case .ago(let m): return L10n.t("\(Durations.text(m)) ago")
         case .at(let t):
             let d = Date(timeIntervalSince1970: TimeInterval(t))
-            return Calendar.current.isDate(d, inSameDayAs: now)
-                ? L10n.t("Today \(Clock.time(d))") : L10n.t("Yesterday \(Clock.time(d))")
+            let cal = Calendar.current
+            if cal.isDate(d, inSameDayAs: now) { return L10n.t("Today \(Clock.time(d))") }
+            if let y = cal.date(byAdding: .day, value: -1, to: now), cal.isDate(d, inSameDayAs: y) {
+                return L10n.t("Yesterday \(Clock.time(d))")
+            }
+            return TreatmentsView.dayTitle(d, now: now) + " " + Clock.time(d)
         }
     }
 }
 
-/// *When?*: a clock time (later than now = yesterday) or minutes ago with 5 / 15 / 30 / 60 presets; Now, Cancel, OK.
+/// *When?*: a clock time (later than now = yesterday) or minutes ago with 5 / 15 / 30 / 60 presets; Now, Cancel, OK (with
+/// nothing changed: `when` as it was).
 struct WhenPicker: View {
     let when: TreatmentForm.When
+    /// The edited entry's own time: a picked clock time stays on its day (nil: a new entry, today's or yesterday's).
+    var own: Int64?
     /// The choice, or nil for Cancel.
     let done: (TreatmentForm.When?) -> Void
     @State private var date = Date()
@@ -358,9 +365,10 @@ struct WhenPicker: View {
 
     /// What OK takes: the typed minutes ago, or the picked clock time (nil: the minutes aren't a valid number).
     private var choice: TreatmentForm.When? {
+        if opened == Shown(date, relative, minutes) { return when }
         if relative { return typed }
         let c = Calendar.current.dateComponents([.hour, .minute], from: date)
-        return .fromPicker(hour: c.hour ?? 0, minute: c.minute ?? 0, now: Date())
+        return .fromPicker(hour: c.hour ?? 0, minute: c.minute ?? 0, now: Date(), own: own)
     }
 
     private func finish(_ picked: TreatmentForm.When?) {

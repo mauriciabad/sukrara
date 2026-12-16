@@ -10,6 +10,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.double
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
@@ -20,6 +21,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 import java.time.Duration
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
@@ -100,6 +102,27 @@ class TreatmentFormTest {
             val at = TreatmentForm.pickTime(now, zone, LocalTime.parse(case.str("pick")))
             val want = case.getValue("ago_s").let { if (it is JsonNull) null else it.jsonPrimitive.longOrNull }
             assertEquals(case.toString(), want, at?.let { Duration.between(it, now).seconds })
+        }
+    }
+
+    /** An entry that has a time keeps its day. */
+    @Test fun pickedTimesOfAnEntry() {
+        for (case in fixture.getValue("own_times").jsonArray.map { it.jsonObject }) {
+            val at =
+                TreatmentForm.pickTime(
+                    Instant.parse(case.str("now")),
+                    ZoneId.of(case.str("zone")),
+                    LocalTime.parse(case.str("pick")),
+                    Instant.parse(case.str("own")),
+                )
+            assertEquals(
+                case.str("name"),
+                case
+                    .getValue("at")
+                    .jsonPrimitive.contentOrNull
+                    ?.let(Instant::parse),
+                at,
+            )
         }
     }
 }

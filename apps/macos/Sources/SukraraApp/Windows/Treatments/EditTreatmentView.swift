@@ -23,6 +23,8 @@ struct EditTreatmentView: View {
     @State private var setType: String?
     /// nil = the entry's own time.
     @State private var when: TreatmentForm.When?
+    /// Moved to *Now* or *Minutes ago*: from then on a picked time is today's or yesterday's, like a new entry's.
+    @State private var moved = false
     @State private var pickTime = false
     @FocusState private var focused: Treatment.Kind?
 
@@ -53,15 +55,6 @@ struct EditTreatmentView: View {
         return (a, t.n)
     }
 
-    /// OK on the picker with the entry's own clock time: no change (the picker only offers the last day, so an older
-    /// entry would otherwise move to today or yesterday).
-    static func isOwnTime(_ picked: TreatmentForm.When, of t: Treatment, calendar: Calendar = .current) -> Bool {
-        guard case .at(let p) = picked else { return false }
-        let parts: Set<Calendar.Component> = [.hour, .minute]
-        return calendar.dateComponents(parts, from: Date(timeIntervalSince1970: TimeInterval(p)))
-            == calendar.dateComponents(parts, from: Date(timeIntervalSince1970: TimeInterval(t.t)))
-    }
-
     private var at: Int64 { when?.resolve(now: Int64(now().timeIntervalSince1970)) ?? treatment.t }
 
     /// The set change's new type and length (nil = unchanged).
@@ -85,16 +78,7 @@ struct EditTreatmentView: View {
     }
 
     /// The chip: the entry's day and time ("Today 14:05", "Monday 26 Oct 14:05") until another time is picked.
-    private var whenLabel: String {
-        if let when { return AddTreatmentView.whenLabel(when, now: now()) }
-        let d = Date(timeIntervalSince1970: TimeInterval(treatment.t))
-        let cal = Calendar.current
-        if cal.isDate(d, inSameDayAs: now()) { return L10n.t("Today \(Clock.time(d))") }
-        if let y = cal.date(byAdding: .day, value: -1, to: now()), cal.isDate(d, inSameDayAs: y) {
-            return L10n.t("Yesterday \(Clock.time(d))")
-        }
-        return d.formatted(.dateTime.weekday(.wide).day().month(.abbreviated)) + " " + Clock.time(d)
-    }
+    private var whenLabel: String { AddTreatmentView.whenLabel(when ?? .at(treatment.t), now: now()) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -111,8 +95,8 @@ struct EditTreatmentView: View {
                 .help(L10n.t("When it happened"))
                 .accessibilityLabel(L10n.t("When: \(whenLabel)"))
                 .popover(isPresented: $pickTime, arrowEdge: .bottom) {
-                    WhenPicker(when: when ?? .at(treatment.t)) { picked in
-                        if let picked { when = Self.isOwnTime(picked, of: treatment) ? nil : picked }
+                    WhenPicker(when: when ?? .at(treatment.t), own: moved ? nil : treatment.t) { picked in
+                        if let picked { pick(picked) }
                         pickTime = false
                     }
                 }
@@ -144,6 +128,15 @@ struct EditTreatmentView: View {
         .frame(width: 360)
         .fixedSize(horizontal: false, vertical: true)
         .onAppear { focused = treatment.k == .site ? .note : treatment.k }
+    }
+
+    private func pick(_ picked: TreatmentForm.When) {
+        if case .at(let t) = picked {
+            when = t == treatment.t ? nil : picked
+        } else {
+            when = picked
+            moved = true
+        }
     }
 
     private func commit() {

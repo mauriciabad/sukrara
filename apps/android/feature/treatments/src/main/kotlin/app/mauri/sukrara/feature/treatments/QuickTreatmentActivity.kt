@@ -578,6 +578,7 @@ class QuickTreatmentActivity : ComponentActivity() {
         PenFills.setField(f.kind, form, text)
         form.at = Instant.ofEpochSecond(f.t).takeIf { Duration.between(it, module.clock.now()) >= Duration.ofMinutes(1) }
         form.ago = null
+        form.own = form.at
         penLine = PenLine.Filled(f, text)
     }
 
@@ -605,6 +606,7 @@ class QuickTreatmentActivity : ComponentActivity() {
             if (runCatching { pen.undo() }.getOrDefault(false)) {
                 if (PenFills.fieldText(l, form) == l.text) PenFills.setField(l.fill.kind, form, "")
                 if (form.at?.epochSecond == l.fill.t) form.at = null
+                form.own = null
                 window.decorView.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
                 penLine = PenLine.Said(getString(R.string.treatment_pen_undone))
             } else {

@@ -13,6 +13,7 @@ import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.TreatmentOrigin
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
+import app.mauri.sukrara.graph.ClockText
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -22,6 +23,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.time.Instant
+import java.time.LocalTime
 import java.time.ZoneOffset
 
 /** The treatment dialog editing one entry (#75), and *Already logged by your pen?*. */
@@ -66,6 +68,40 @@ class EditDialogTest {
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/treatment-edit-carbs-light.png")
         compose.onNodeWithTag("treatment-save").performClick()
         assertEquals(listOf(NewEntry(TreatmentKind.Carbs, 30.0, "toast")) to t.at, saved.single())
+    }
+
+    /** An entry from days ago: its real day on the chip, *When?* › *OK* changes nothing, a new clock time stays on its day. */
+    @Test fun anOldEntryKeepsItsDay() {
+        val at = Instant.parse("2026-06-10T12:05:37Z")
+        val t = Treatment("a", TreatmentKind.RapidInsulin, 4.0, at, "", at, origin = TreatmentOrigin.Phone)
+        val form = TreatmentFormState.editing(t, java.util.Locale.US)
+        val saved = mutableListOf<Instant?>()
+        compose.setContent {
+            SukraraTheme(dark = false, dynamic = false) {
+                TreatmentDialogContent(
+                    form = form,
+                    focus = TreatmentKind.RapidInsulin,
+                    zone = ZoneOffset.UTC,
+                    now = { now },
+                    onSave = { _, time -> saved += time },
+                    onCancel = {},
+                )
+            }
+        }
+        val old = ClockText.dayTime(at.epochSecond, zone = ZoneOffset.UTC)
+        compose.onNodeWithText(old).performClick()
+        compose.onNodeWithText("OK").performClick()
+        compose.onNodeWithText(old).assertExists()
+        compose.onNodeWithTag("treatment-save").performClick()
+        assertEquals(listOf<Instant?>(at), saved)
+
+        form.pickTime(now, ZoneOffset.UTC, LocalTime.of(9, 0))
+        assertEquals(Instant.parse("2026-06-10T09:00:00Z"), form.at)
+        // *Minutes ago* moves it to today on purpose; from there a picked time is today's
+        form.pickAgo(5)
+        assertEquals(now.minusSeconds(300), form.whenAt(now))
+        form.pickTime(now, ZoneOffset.UTC, LocalTime.of(9, 0))
+        assertEquals(Instant.parse("2026-06-15T09:00:00Z"), form.at)
     }
 
     @Test fun aNoteHasNoAmount() {

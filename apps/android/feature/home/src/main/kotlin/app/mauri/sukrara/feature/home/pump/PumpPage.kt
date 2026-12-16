@@ -496,9 +496,9 @@ private fun PickTime(
         confirmButton = {
             Button(onClick = {
                 val day = now.atZone(zone).toLocalDate()
-                var at = day.atTime(LocalTime.of(picker.hour, picker.minute)).atZone(zone).toInstant()
-                if (at.isAfter(now)) at = at.minusSeconds(86_400)
-                onPick(at)
+                val at = day.atTime(LocalTime.of(picker.hour, picker.minute)).atZone(zone)
+                // a calendar day back, not 24 h: the clock time stays the picked one over a clock change
+                onPick((if (at.toInstant().isAfter(now)) at.minusDays(1) else at).toInstant())
                 onDone()
             }) { Text(stringResource(R.string.pump_ok)) }
         },

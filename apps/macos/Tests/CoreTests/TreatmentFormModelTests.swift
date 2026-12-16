@@ -76,6 +76,23 @@ import Testing
         }
     }
 
+    /// An entry that has a time keeps its day.
+    @Test func timePickerOfAnEntry() throws {
+        func epoch(_ s: String) throws -> Int64 {
+            Int64(try Date(s, strategy: .iso8601).timeIntervalSince1970)
+        }
+        for c in Self.list("own_times") {
+            var cal = Calendar(identifier: .gregorian)
+            cal.timeZone = try #require(TimeZone(identifier: c["zone"] as! String))
+            let pick = (c["pick"] as! String).split(separator: ":").map { Int($0)! }
+            let t = TreatmentForm.pick(
+                hour: pick[0], minute: pick[1],
+                now: Date(timeIntervalSince1970: TimeInterval(try epoch(c["now"] as! String))),
+                own: try epoch(c["own"] as! String), calendar: cal)
+            #expect(try t == (c["at"] as? String).map(epoch), "\(c["name"]!)")
+        }
+    }
+
     @Test func savedEntriesAreTheMacs() {
         let ts = TreatmentForm.Fields(rapid: "4", carbs: "30").treatments(at: 100, u: 100_000)
         #expect(ts.map(\.k) == [.rapid, .carbs])

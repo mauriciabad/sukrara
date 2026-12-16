@@ -155,13 +155,23 @@ object TreatmentForm {
 
     /**
      * The picked [time] today in [zone], or yesterday when that is later than [now] (entries are logged after the
-     * fact, never ahead); null = within the current minute, i.e. now.
+     * fact, never ahead); null = within the current minute, i.e. now. An entry that has a time already ([own]) keeps
+     * its day as [zone] shows it, and its exact time on its own minute; only when that is later than [now] the rule
+     * above applies.
      */
     fun pickTime(
         now: Instant,
         zone: ZoneId,
         time: LocalTime,
+        own: Instant? = null,
     ): Instant? {
+        if (own != null) {
+            val mine = own.atZone(zone)
+            // `with` keeps the entry's offset in the hour a clock change repeats
+            val kept = mine.with(time.truncatedTo(ChronoUnit.MINUTES))
+            val at = if (kept.isEqual(mine.truncatedTo(ChronoUnit.MINUTES))) own else kept.toInstant()
+            if (!at.isAfter(now)) return at.takeIf { it == own || Duration.between(it, now) >= Duration.ofMinutes(1) }
+        }
         val today = now.atZone(zone).truncatedTo(ChronoUnit.DAYS).with(time.truncatedTo(ChronoUnit.MINUTES))
         val pick = if (today.toInstant().isAfter(now)) today.minusDays(1) else today
         return pick.toInstant().takeIf { Duration.between(it, now) >= Duration.ofMinutes(1) }

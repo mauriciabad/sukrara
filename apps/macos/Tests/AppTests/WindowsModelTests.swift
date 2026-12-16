@@ -294,6 +294,15 @@ func scratchSettings(wearer: WearerSettings? = nil) -> SettingsModel {
         #expect(later == .at(Int64(now.timeIntervalSince1970) - Int64(c.second(now, cal)) - 23 * 3600))
         #expect(AddTreatmentView.whenLabel(.ago(15), now: now) == "15 min ago")
         #expect(AddTreatmentView.whenLabel(.now, now: now) == "Now")
+        let cur = Calendar.current
+        func label(daysAgo d: Int) -> String {
+            AddTreatmentView.whenLabel(
+                .at(Int64(cur.date(byAdding: .day, value: -d, to: now)!.timeIntervalSince1970)), now: now)
+        }
+        #expect(label(daysAgo: 0).hasPrefix("Today ") && label(daysAgo: 1).hasPrefix("Yesterday "))
+        // an older day is named as the window's headers name it
+        let old = cur.date(byAdding: .day, value: -5, to: now)!
+        #expect(label(daysAgo: 5) == TreatmentsView.dayTitle(old, now: now) + " " + Clock.time(old))
     }
 
     @Test func quietLineSaysWhatTheEntriesQuiet() {
@@ -665,13 +674,6 @@ final class RecordingSender: TreatmentActions {
         let note = Treatment(id: "n", k: .note, a: 0, t: 1000, n: "Walk", u: 1, o: .mac)
         #expect(EditTreatmentView.edited(note, text: "  Run ")! == (0, "Run"))
         #expect(EditTreatmentView.edited(note, text: " ") == nil)
-        var utc = Calendar(identifier: .gregorian)
-        utc.timeZone = TimeZone(identifier: "UTC")!
-        // the picker's OK on the entry's own clock time (three days later) keeps the entry's day
-        let old = Treatment(id: "o", k: .rapid, a: 2, t: 1_800_000_000, u: 1, o: .mac)
-        #expect(EditTreatmentView.isOwnTime(.at(1_800_000_000 + 3 * 86400), of: old, calendar: utc))
-        #expect(!EditTreatmentView.isOwnTime(.at(1_800_000_000 + 60), of: old, calendar: utc))
-        #expect(!EditTreatmentView.isOwnTime(.now, of: old, calendar: utc))
     }
 
     @Test func thePhonesEntriesCantBeChanged() async {

@@ -894,6 +894,9 @@ Every app change (CLAUDE.md *Complete flows*; user, 2026-10-21: "There's no way 
       report's *1d* … *90d* use the same short lengths. The sheet with the keyboard: opening, both come up together;
       drag the sheet down slowly: the keyboard follows under the finger and leaves with it, a short drag springs back
       with the keyboard; again with Remove animations on. `screenrecord` the two and step the frames.
+- [ ] Edit an old treatment (both apps: Android *See all*, the Mac's Treatments window; one from days ago, one from
+      yesterday): the *When* chip names its real day; *When?* › *OK* untouched leaves *Save* with nothing moved; another
+      clock time stays on that day in the list after *Save*, also one later than now; *Minutes ago* moves it to today.
 
 ## Q21 Insulin pens
 

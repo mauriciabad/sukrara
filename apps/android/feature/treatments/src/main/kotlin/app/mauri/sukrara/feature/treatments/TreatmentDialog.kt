@@ -141,6 +141,7 @@ class TreatmentFormState(
     siteType: String? = null,
     /** An edited *Set changed* entry's length as recorded (kept while its type stays). */
     private val siteDays: Int? = null,
+    own: Instant? = null,
 ) {
     internal val rapidText = TextFieldState(rapid)
     internal val longText = TextFieldState(long)
@@ -160,6 +161,12 @@ class TreatmentFormState(
         get() = noteText.text.toString()
         set(value) = noteText.put(value)
     var at by mutableStateOf(at)
+
+    /**
+     * The time the entry came with (the stored one's, a pen's injection): a picked clock time stays on its day. Null =
+     * a new entry, or moved to *Now* / *Minutes ago* since: a picked time is today's or yesterday's.
+     */
+    var own by mutableStateOf(own)
 
     /** *Set changed* is on (adding), and its type (null = what [sets] picks). */
     var site by mutableStateOf(site)
@@ -189,6 +196,24 @@ class TreatmentFormState(
 
     /** When the entries happen if saved at [now]: minutes ago, the picked time, or null = now. */
     fun whenAt(now: Instant): Instant? = ago?.let { TreatmentForm.agoTime(now, it) } ?: at
+
+    /** *When?*'s clock time ([TreatmentForm.pickTime]). */
+    fun pickTime(
+        now: Instant,
+        zone: ZoneId,
+        time: LocalTime,
+    ) {
+        at = TreatmentForm.pickTime(now, zone, time, own)
+        ago = null
+        if (at == null) own = null
+    }
+
+    /** *When?*'s *Minutes ago*; null = *Now*. */
+    fun pickAgo(minutes: Int?) {
+        ago = minutes
+        at = null
+        own = null
+    }
 
     /** null = an amount is invalid. */
     val entries: List<NewEntry>?
@@ -221,6 +246,7 @@ class TreatmentFormState(
         note = other.note
         at = other.at
         ago = other.ago
+        own = other.own
         site = other.site
         siteType = other.siteType
     }
@@ -240,6 +266,7 @@ class TreatmentFormState(
                         it.site,
                         it.siteType,
                         it.siteDays,
+                        it.own?.toEpochMilli(),
                     )
                 },
                 restore = {
@@ -254,6 +281,7 @@ class TreatmentFormState(
                         it[7] as Boolean,
                         it[8] as String?,
                         it[9] as Int?,
+                        (it[10] as Long?)?.let(Instant::ofEpochMilli),
                     )
                 },
             )
@@ -274,6 +302,7 @@ class TreatmentFormState(
                 site = t.kind == TreatmentKind.SiteChange,
                 siteType = t.site?.type,
                 siteDays = t.site?.days,
+                own = t.at,
             )
         }
     }
@@ -287,7 +316,7 @@ private fun TextFieldState.put(value: String) {
 /** The form, kept through a rotation; [at] = *When* to start with (a pen read's injection), else now. */
 @Composable
 fun rememberTreatmentFormState(at: Instant? = null): TreatmentFormState =
-    rememberSaveable(saver = TreatmentFormState.Saver) { TreatmentFormState(at = at) }
+    rememberSaveable(saver = TreatmentFormState.Saver) { TreatmentFormState(at = at, own = at) }
 
 /** The edit form for [t], kept across a configuration change. */
 @Composable
@@ -742,7 +771,8 @@ private val NoteInput =
 
 /**
  * When the entries happen, at the end of the title line (the PoC's place and look: an M3 assist chip): *Now*,
- * *16 min ago*, *Today 14:05* or *Yesterday 23:40*; its words cross-fade when they change. A tap opens *When?*.
+ * *16 min ago*, *Today 14:05*, *Yesterday 23:40* or *12 Oct 14:05*; its words cross-fade when they change. A tap opens
+ * *When?*.
  */
 @Composable
 private fun WhenChip(
@@ -760,7 +790,7 @@ private fun WhenChip(
     )
 }
 
-/** The *When* chip's words: "Now", "16 min ago", "Today 14:05" or "Yesterday 23:40". */
+/** The *When* chip's words: "Now", "16 min ago", "Today 14:05", "Yesterday 23:40" or "12 Oct 14:05". */
 @Composable
 private fun whenLabel(
     form: TreatmentFormState,
@@ -783,8 +813,12 @@ private fun whenLabel(
             stringResource(R.string.treatment_today, ClockText.time(at.epochSecond, zone = zone))
         }
 
-        else -> {
+        at.atZone(zone).toLocalDate() == now.atZone(zone).toLocalDate().minusDays(1) -> {
             stringResource(R.string.treatment_yesterday, ClockText.time(at.epochSecond, zone = zone))
+        }
+
+        else -> {
+            ClockText.dayTime(at.epochSecond, zone = zone)
         }
     }
 }
@@ -1027,11 +1061,11 @@ internal fun DialogScrim() {
 internal const val DIALOG_DIM = 0.32f
 
 /**
- * When it happened: a segmented button switches between the time picker (a time later than now means yesterday,
- * [TreatmentForm.pickTime]) and *Minutes ago*: THE length wheel (minutes and hours in one scroll,
- * [TreatmentForm.AGO_WHEEL], under a day; resolved when saving) with the one-tap lengths as compact chips under it
- * (a tap scrolls the wheel there). *Now* resets it; Cancel and back keep what was set. Over the lock screen Cancel
- * carries the countdown ring (the countdown keeps running behind the picker).
+ * When it happened: a segmented button switches between the time picker (a time later than now means yesterday, an
+ * entry's own day stays: [TreatmentForm.pickTime]) and *Minutes ago*: THE length wheel (minutes and hours in one
+ * scroll, [TreatmentForm.AGO_WHEEL], under a day; resolved when saving) with the one-tap lengths as compact chips
+ * under it (a tap scrolls the wheel there). *Now* resets it; Cancel, back and OK with nothing changed keep what was
+ * set. Over the lock screen Cancel carries the countdown ring (the countdown keeps running behind the picker).
  */
 @Composable
 private fun WhenDialog(
@@ -1041,12 +1075,11 @@ private fun WhenDialog(
     lock: LockInfo?,
     onDone: () -> Unit,
 ) {
-    val initial = (form.at ?: now()).atZone(zone).toLocalTime()
+    val initial = remember { (form.at ?: now()).atZone(zone).toLocalTime() }
     val state = rememberTimePickerState(initial.hour, initial.minute, ClockText.hour24)
     var relative by rememberSaveable { mutableStateOf(form.ago != null) }
-    var minutes by rememberSaveable {
-        mutableIntStateOf(TreatmentForm.AGO_WHEEL[nearestIndex(TreatmentForm.AGO_WHEEL, form.ago ?: TreatmentForm.AGO_START)])
-    }
+    val initialMinutes = remember { TreatmentForm.AGO_WHEEL[nearestIndex(TreatmentForm.AGO_WHEEL, form.ago ?: TreatmentForm.AGO_START)] }
+    var minutes by rememberSaveable { mutableIntStateOf(initialMinutes) }
     val words = CardWords.of(LocalContext.current.resources).durations
     val haptics = rememberHaptics()
     AlertDialog(
@@ -1096,12 +1129,11 @@ private fun WhenDialog(
         confirmButton = {
             Button(
                 onClick = {
-                    if (relative) {
-                        form.ago = minutes
-                        form.at = null
-                    } else {
-                        form.at = TreatmentForm.pickTime(now(), zone, LocalTime.of(state.hour, state.minute))
-                        form.ago = null
+                    val changed =
+                        relative != (form.ago != null) ||
+                            if (relative) minutes != initialMinutes else state.hour != initial.hour || state.minute != initial.minute
+                    if (changed) {
+                        if (relative) form.pickAgo(minutes) else form.pickTime(now(), zone, LocalTime.of(state.hour, state.minute))
                     }
                     onDone()
                 },
@@ -1110,8 +1142,7 @@ private fun WhenDialog(
         dismissButton = {
             Row {
                 TextButton(onClick = {
-                    form.at = null
-                    form.ago = null
+                    form.pickAgo(null)
                     onDone()
                 }) { Text(stringResource(R.string.treatment_now)) }
                 // over the lock screen the countdown keeps running behind the picker: its ring stays in sight here

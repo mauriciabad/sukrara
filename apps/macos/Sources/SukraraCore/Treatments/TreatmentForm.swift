@@ -80,8 +80,10 @@ public enum TreatmentForm {
             }
         }
 
-        public static func fromPicker(hour: Int, minute: Int, now: Date, calendar: Calendar = .current) -> When {
-            pick(hour: hour, minute: minute, now: now, calendar: calendar).map { .at($0) } ?? .now
+        public static func fromPicker(
+            hour: Int, minute: Int, now: Date, own: Int64? = nil, calendar: Calendar = .current
+        ) -> When {
+            pick(hour: hour, minute: minute, now: now, own: own, calendar: calendar).map { .at($0) } ?? .now
         }
     }
 
@@ -89,11 +91,35 @@ public enum TreatmentForm {
     public static let agoPresets = [5, 15, 30, 60]
 
     /// The picked hour:minute today, or yesterday when that is later than `now` (entries are logged after the fact,
-    /// never ahead); nil = within the current minute, i.e. now. Epoch seconds.
-    public static func pick(hour: Int, minute: Int, now: Date, calendar: Calendar = .current) -> Int64? {
+    /// never ahead); nil = within the current minute, i.e. now. Epoch seconds. An entry that has a time already (`own`)
+    /// keeps its day as `calendar` shows it, and its exact time on its own minute; only when that is later than `now`
+    /// the rule above applies.
+    public static func pick(
+        hour: Int, minute: Int, now: Date, own: Int64? = nil, calendar: Calendar = .current
+    ) -> Int64? {
+        if let own, let kept = onDay(of: own, hour: hour, minute: minute, calendar: calendar),
+            TimeInterval(kept) <= now.timeIntervalSince1970
+        {
+            return kept != own && now.timeIntervalSince1970 - TimeInterval(kept) < 60 ? nil : kept
+        }
         guard var p = calendar.date(bySettingHour: hour, minute: minute, second: 0, of: now) else { return nil }
         if p > now, let y = calendar.date(byAdding: .day, value: -1, to: p) { p = y }
         return now.timeIntervalSince(p) < 60 ? nil : Int64(p.timeIntervalSince1970)
+    }
+
+    /// hour:minute on `own`'s day; `own` itself on its own minute.
+    private static func onDay(of own: Int64, hour: Int, minute: Int, calendar: Calendar) -> Int64? {
+        let d = Date(timeIntervalSince1970: TimeInterval(own))
+        var c = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: d)
+        if c.hour == hour, c.minute == minute { return own }
+        c.hour = hour
+        c.minute = minute
+        guard let p = calendar.date(from: c) else { return nil }
+        // in the hour a clock change repeats, the one at the entry's offset
+        let zone = calendar.timeZone
+        let other = p.addingTimeInterval(TimeInterval(zone.secondsFromGMT(for: p) - zone.secondsFromGMT(for: d)))
+        let same = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: other) == c
+        return Int64((same ? other : p).timeIntervalSince1970)
     }
 
     /// The four fields as typed.
