@@ -142,7 +142,7 @@ enum PumpSlots {
     }
 
     /// More insulin's amber (round 17: the golden end, kept apart from high glucose's orange amber).
-    static func boost(dark: Bool) -> PumpRgb { PumpRgb(hex: dark ? 0xFFD045 : 0xB38600) }
+    static func boost(dark: Bool) -> PumpRgb { PumpBands.more(dark) }
     /// Sleep's indigo.
     static func sleep(dark: Bool) -> PumpRgb { PumpRgb(hex: dark ? 0x9FA8DA : 0x3949AB) }
 

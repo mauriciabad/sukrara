@@ -253,7 +253,12 @@ public enum Guide {
         -> Void
     {
         { st, c in
-            var g = c.graphStyle(hours: hours)
+            // the guide shows what the graph can say, also what her settings leave out
+            var all = c
+            (all.iobGraph, all.pumpLine, all.setTime, all.reservoir, all.battery) = (true, true, true, true, true)
+            all.pump.line = PumpLook.lineDefaults.union([.holding])
+            all.pump.bands = PumpBands.defaults
+            var g = all.graphStyle(hours: hours)
             g.side = side
             g.marks = PumpLook.marks(g.marks, pump: pump)
             st.graph = g

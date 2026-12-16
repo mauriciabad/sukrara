@@ -112,15 +112,17 @@ struct GraphStyle {
     var unit: GlucoseUnit = .mgdl
     /// The language the chart's words are drawn in (the labels' times, the Now pill).
     var words: CardWords = .en
-    /// A pump card's floor line draws insulin flowing normally too (`pump.flow`, off by default).
-    var pumpFlow = false
-    /// The pump states whose band a pump card's chart draws (`pump.bands`; docs/50's defaults: sleep and holding off).
-    /// Android `GraphStyle.pumpBands`.
+    /// A pump card's active insulin graph under the plot (`graph.iob`).
+    var pumpArea = true
+    /// The statuses on its pump status line (`pump.line`, `pump.lineKinds`); empty = no line.
+    var pumpLine = PumpLook.lineDefaults
+    /// Those that also shade the plot, while they are on the line (`pump.bands`). Android `GraphStyle.pumpBands`.
     var pumpBands = PumpBands.defaults
-    /// The floor line's states that show their icon (`pump.lineIcons` + `pump.lineIconKinds`; empty = none).
-    var pumpIcons = PumpLook.icons
-    /// What the insulin and battery badges say (`pump.badgeFormat`).
-    var pumpBadges = BadgeFormat.both
+    /// The parts whose time left stands beside the graph (`graph.setTime`, `graph.reservoir`, `graph.battery`).
+    var pumpParts: Set<PartKind> = [.site, .insulin, .battery, .controller]
+    /// What the reservoir's and the battery's say (`pump.reservoirFormat`, `pump.batteryFormat`).
+    var pumpReservoir = BadgeFormat.both
+    var pumpBattery = BadgeFormat.both
 }
 
 /// Which parts of each kind's marks the chart draws (Settings › Graph › Treatments on the graph; schema `graph.marks`,
@@ -407,8 +409,8 @@ struct CardStyle {
     var pump: PumpCard? = nil
     /// The shape's body (`pump.shape`, Settings › Pump › Shape).
     var pumpShape: PumpShapeKind = .drop
-    /// *Full at*: a fixed rate (u/h), nil = twice her usual (`PumpUsual.full`).
-    var pumpFullFixed: Double? = nil
+    /// *Scale*: what the shape's darkest colour and longest tip mean (`pump.scaleAuto`).
+    var pumpScale = PumpScale()
     /// Her names for the modes (`pump.modeNames`): a slot shows hers instead of her system's word.
     var pumpModeNames: [OverrideKind: String] = [:]
     /// The panel's pump motion while it runs (`CardMotion`, paint only); nil = drawn still (every other surface,
@@ -459,6 +461,9 @@ public struct GraphConfig: Codable, Equatable, Sendable {
     public var countdownHours = SensorLife.defaultCountdownHours
     /// The sensor's time left on this place's cards (`sensorTime`; the widgets' own: `widgetSensorTime`).
     public var sensorTime = true
+    /// The graph's other parts on this place's cards, each with its switch (`graph.iob`, `pump.line`, `graph.setTime`,
+    /// `graph.reservoir`, `graph.battery`).
+    public var iobGraph = true, pumpLine = true, setTime = true, reservoir = true, battery = true
     /// Per treatment kind: the point, the mute line, the amount and the time label on the chart (carbs: the point only).
     public var marks = MarkShow.defaults
     /// The *Trend arrow* setting (`glucose.trend`, mirrored): where every arrow takes the trend from (contracts/trend).
@@ -471,7 +476,7 @@ public struct GraphConfig: Codable, Equatable, Sendable {
     public var pumpArrows = false
     /// The look every surface draws: the arrow style with *As on the pump* worked out (`ArrowStyle.drawn`).
     public var drawnArrows: ArrowStyle { arrows.drawn(pump: pumpArrows) }
-    /// Settings › Pump (schema section `pump`): the shape, the rate, the badges, the mode names, the chart's marks.
+    /// The pump's settings (`pump.*`): the shape, the rate and its scale, the time left's formats, the mode names, the line.
     public var pump = PumpLook()
 
     /// The three metrics by rank: the person's, else the defaults with or without a pump that sends active insulin.
@@ -493,7 +498,7 @@ public struct GraphConfig: Codable, Equatable, Sendable {
             smaller: metricsSmaller, mainLeft: mainLeft, temporaryBefore: temporaryBefore, pumpStatuses: pump.statuses,
             countdownHours: countdownHours, sensorTime: sensorTime, bands: bands)
         st.pumpShape = pump.shape
-        st.pumpFullFixed = pump.fullFixed
+        st.pumpScale = pump.scale
         st.pumpModeNames = pump.modeNames
         return st
     }
@@ -508,10 +513,15 @@ public struct GraphConfig: Codable, Equatable, Sendable {
     public static let pumpSlots = [RingSpec.insulin] + defaultSlots.prefix(2)
 
     func graphStyle(hours h: Int? = nil) -> GraphStyle {
-        GraphStyle(
+        // the controller phone shows only when low: with the battery it belongs to
+        let parts: [(Bool, Set<PartKind>)] = [
+            (setTime, [.site]), (reservoir, [.insulin]), (battery, [.battery, .controller]),
+        ]
+        return GraphStyle(
             window: TimeInterval((h ?? hours) * 3600), bands: bands, side: side, crown: columnCrown, lines: lines,
-            gridHours: gridHours,
-            marks: marks, pumpFlow: pump.flow, pumpBands: pump.bands, pumpIcons: pump.icons, pumpBadges: pump.badges)
+            gridHours: gridHours, marks: marks, pumpArea: iobGraph, pumpLine: pumpLine ? pump.line : [],
+            pumpBands: pump.bands, pumpParts: parts.reduce(into: []) { if $1.0 { $0.formUnion($1.1) } },
+            pumpReservoir: pump.reservoir, pumpBattery: pump.battery)
     }
     public init() {}
 }

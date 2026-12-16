@@ -486,19 +486,27 @@ enum PumpWords {
         }
     }
 
-    /// A text's width and cap height in em; every digit as wide as a 0, so a size never moves with the digits.
+    /// A text's width, its cap height and what hangs under its baseline (a decimal comma), in em; every digit as wide as
+    /// a 0, so a size never moves with the digits.
     struct Text {
-        var width, cap: CGFloat
-        init(width: CGFloat, cap: CGFloat) {
+        var width, cap, descent: CGFloat
+        init(width: CGFloat, cap: CGFloat, descent: CGFloat = 0) {
             self.width = width
             self.cap = cap
+            self.descent = descent
         }
         init(_ s: String, _ weight: NSFont.Weight) {
             let f = Ink.font(100, weight)
             width = Ink.width(String(s.map { $0.isNumber ? "0" : $0 }), f) / 100 - 0.06
             cap = CTFontGetCapHeight(f) / 100
+            // a digit's own overshoot doesn't count
+            descent = max(0, -Ink.bounds(s, f).minY - overshoot) / 100
         }
     }
+    /// The line under the number keeps this far (of the radius) from the number's decimal comma.
+    private static let clear: CGFloat = 0.05
+    /// How far a round digit hangs under its baseline at 100 pt: not a comma.
+    private static let overshoot: CGFloat = 2
     struct Line { var text: Text, target, floor: CGFloat, drop: Bool }
     /// The sizes (the line's 0: none), and the baselines and the icon's centre from the circle's centre (y-down).
     struct Fit: Equatable { var number, baseline, under, underBaseline, icon: CGFloat }
@@ -528,7 +536,7 @@ enum PumpWords {
             guard row(n * number.width / 2, n * number.cap) else { return nil }
             let base = y
             if u > 0, let under {
-                y += gap
+                y += max(gap, n * number.descent + clear * R)
                 guard row(u * under.text.width / 2, u * under.text.cap) else { return nil }
             }
             guard lo <= hi else { return nil }

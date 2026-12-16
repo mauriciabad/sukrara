@@ -342,7 +342,7 @@ public enum PumpFloor {
     /// plot, a pause or stop at least 2.5 dp wide, each icon at its start or pushed right past the one before (never
     /// past its own end); a segment cut by the window's start shows its icon there. `flow` = insulin flowing drawn.
     static func layout(
-        _ segs: [FloorSegment], from: Int64, end: Int64, left: CGFloat, right: CGFloat, d: CGFloat, flow: Bool
+        _ segs: [FloorSegment], from: Int64, end: Int64, left: CGFloat, right: CGFloat, d: CGFloat
     ) -> [Drawn] {
         let span = CGFloat(max(1, end - from))
         func x(_ t: Int64) -> CGFloat { left + CGFloat(t - from) / span * (right - left) }
@@ -351,7 +351,7 @@ public enum PumpFloor {
         var out: [Drawn] = []
         for s in segs {
             guard s.end > from, s.start < end else { continue }
-            if s.kind == .flowing && !flow { continue }
+            if s.kind == .flowing { continue }
             guard x(s.end) > left + 0.5 * d else { continue }
             var a = max(left, x(s.start)), b = min(right, x(s.end))
             if s.kind == .paused || s.kind == .stopped, b - a < 2.5 * d {
@@ -360,7 +360,7 @@ public enum PumpFloor {
                 b = min(right, m + 1.25 * d)
             }
             var iconX: CGFloat?
-            if s.kind != .flowing, s.icon || s.start < from {
+            if s.icon || s.start < from {
                 var gx = a - gh * 0.1
                 if gx < lastEnd + 1 * d { gx = lastEnd + 1 * d }
                 if gx < b {

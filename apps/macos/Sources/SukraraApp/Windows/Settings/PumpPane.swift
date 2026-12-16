@@ -15,6 +15,7 @@ import SwiftUI
 struct PumpPane: View {
     @Bindable var model: SettingsModel
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.displayScale) private var scale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -24,8 +25,8 @@ struct PumpPane: View {
     private var params: PumpParams { model.pumpParams() }
     private var linked: Bool { state.source != nil }
     private var usual: Double? { state.now(now, params: params)?.usual }
-    private var shownUsual: Double { usual ?? PumpPreview.typicalUsual }
-    /// Her shape now, else the tiles' moment (2u active, her usual going in).
+    private var shownUsual: Double { usual ?? PumpPreview.exampleRate }
+    /// Her shape now, else the settings' example (6.2u active, her usual going in).
     private var preview: PumpCard {
         if var c = PumpCard.of(state, now: now, params: params) {
             // its active insulin and rate, no state over it
@@ -35,7 +36,7 @@ struct PumpPane: View {
             c.chart = nil
             return c
         }
-        return PumpPreview.card(now: now, iob: PumpPreview.tileIob, rate: shownUsual, usual: shownUsual)
+        return PumpPreview.card(now: now, iob: PumpPreview.exampleIob, rate: shownUsual, usual: shownUsual)
     }
     private var ro: Bool { !model.editable }
     private var dark: Bool { scheme == .dark }
@@ -62,8 +63,8 @@ struct PumpPane: View {
                 SettingsFromSection(model: model)
                 activeSection
                 howToRead
-                fullSection
-                badgesSection
+                scaleSections
+                timeLeftSection
                 modesSection
                 graphSection
                 Section {
@@ -79,12 +80,12 @@ struct PumpPane: View {
 
     // MARK: pictures
 
-    private func shape(_ card: PumpCard, _ kind: PumpShapeKind, full: Double?, side: CGFloat) -> some View {
+    private func shape(_ card: PumpCard, _ kind: PumpShapeKind, side: CGFloat) -> some View {
         let ground =
             NSColor.controlBackgroundColor.usingColorSpace(.sRGB)?.cgColor ?? CGColor(gray: dark ? 0.15 : 1, alpha: 1)
         return Group {
             if let img = PumpPreview.image(
-                card, kind: kind, fullFixed: full, now: now, words: words, side: side, scale: scale, ground: ground,
+                card, kind: kind, look: look.scale, now: now, words: words, side: side, scale: scale, ground: ground,
                 dark: dark)
             {
                 Image(decorative: img, scale: scale)
@@ -96,13 +97,18 @@ struct PumpPane: View {
         .accessibilityHidden(true)
     }
 
-    private func floorIcon(_ kind: FloorKind) -> some View {
-        Group {
-            if let img = PumpPreview.floorIcon(kind, side: 16, scale: scale, dark: dark) {
+    /// A status's picture on the line, as Android's rows show it (`PumpPreview.tile`).
+    private func tile(_ kind: FloorKind, shade: Bool) -> some View {
+        let ground =
+            NSColor.controlBackgroundColor.usingColorSpace(.sRGB)?.cgColor ?? CGColor(gray: dark ? 0.15 : 1, alpha: 1)
+        return Group {
+            if let img = PumpPreview.tile(
+                kind, shade: shade, side: 28, scale: scale, ground: ground, dark: dark, contrast: contrast == .increased
+            ) {
                 Image(decorative: img, scale: scale)
             }
         }
-        .frame(width: 16, height: 16)
+        .frame(width: 28, height: 28)
         .accessibilityHidden(true)
     }
 
@@ -132,7 +138,7 @@ struct PumpPane: View {
                 }
             }
             NumberSettingRow(
-                label: L10n.t("Time counted"), format: SettingsSpec.rateWindow,
+                label: L10n.t("Time averaged"), format: SettingsSpec.rateWindow,
                 value: Binding(
                     get: { Double(look.windowMin) },
                     set: { v in model.updatePump { $0.windowMin = Int(v.rounded()) } }),
@@ -149,7 +155,7 @@ struct PumpPane: View {
             NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .default)
         } label: {
             VStack(spacing: 6) {
-                shape(preview, k, full: look.fullFixed, side: 72)
+                shape(preview, k, side: 72)
                 HStack(spacing: 6) {
                     Image(systemName: on ? "largecircle.fill.circle" : "circle")
                         .foregroundStyle(on ? Color.accentColor : .secondary)
@@ -173,145 +179,123 @@ struct PumpPane: View {
         return state.source?.algorithm == .phone ? L10n.t("SMBs counted in the rate") : L10n.t("Counted in the rate")
     }
 
+    /// *How to read it*: the chosen shape across active insulin (the colour, up to the darkest) and down the insulin rate
+    /// (the tip or the waves: none, her average, the longest).
     private var howToRead: some View {
-        Section {
+        let typical = state.now(now, params: params)?.peak ?? PumpPreview.examplePeak
+        let columns = PumpPreview.columns(look.scale.colour(typical))
+        let rates = [0, shownUsual, look.scale.tip(shownUsual) ?? 2 * shownUsual].sorted()
+        return Section {
             Grid(alignment: .center, horizontalSpacing: 4, verticalSpacing: 4) {
                 GridRow {
-                    Text(L10n.t("Pump giving now")).font(.caption.weight(.semibold))
-                    ForEach(PumpPreview.columns, id: \.self) { v in
-                        Text(v == 0 ? "0" : "\(v.formatted())u").font(.caption).foregroundStyle(.secondary)
+                    Text(L10n.t("Insulin rate")).font(.caption.weight(.semibold))
+                    ForEach(columns, id: \.self) { v in
+                        Text(PumpAmount.units(v, locale: .current)).font(.caption).foregroundStyle(.secondary)
                     }
                 }
-                ForEach(PumpPreview.rows.indices, id: \.self) { r in
+                ForEach(rates, id: \.self) { r in
                     GridRow {
-                        Text(rowName(r)).font(.caption).foregroundStyle(.secondary)
-                            .gridColumnAlignment(.leading)
-                        ForEach(PumpPreview.columns.indices, id: \.self) { c in
-                            shape(
-                                PumpPreview.cell(now: now, row: r, col: c, usual: shownUsual), look.shape, full: nil,
-                                side: 54)
+                        Text(rate(r)).font(.caption).foregroundStyle(.secondary).gridColumnAlignment(.leading)
+                        ForEach(columns, id: \.self) { v in
+                            shape(shapeCard(v, r, typical), look.shape, side: 54)
                         }
                     }
-                }
-            }
-            HStack {
-                ForEach(PumpPreview.Other.allCases, id: \.self) { o in
-                    VStack(spacing: 2) {
-                        shape(PumpPreview.other(now: now, o, usual: shownUsual), look.shape, full: nil, side: 46)
-                        Text(otherName(o)).font(.caption).foregroundStyle(.secondary)
-                    }
-                    .frame(maxWidth: .infinity)
                 }
             }
         } header: {
             Text(L10n.t("How to read it"))
         } footer: {
             Text(
-                L10n.t(
-                    "Active insulin grows to the right. The number is your active insulin; under it, smaller: what the pump is giving per hour."
-                )
+                L10n.t("The more active insulin, the darker it is. The higher the insulin rate, the more it sharpens.")
             )
             .formFooter()
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(
-            L10n.t(
-                "How to read it: the fill darkens as active insulin grows; the point grows as the pump gives more. Paused and stopped are octagons; no data is a dashed outline."
-            ))
+            L10n.t("The more active insulin, the darker it is. The higher the insulin rate, the more it sharpens."))
     }
 
-    private func rowName(_ r: Int) -> String {
-        [L10n.t("None"), L10n.t("Low"), L10n.t("Usual"), L10n.t("A lot")][r]
+    private func shapeCard(_ iob: Double, _ rate: Double, _ typical: Double) -> PumpCard {
+        var c = PumpPreview.card(now: now, iob: iob, rate: rate, usual: shownUsual)
+        c.peak = typical
+        return c
     }
 
-    private func otherName(_ o: PumpPreview.Other) -> String {
-        switch o {
-        case .bolus: L10n.t("Bolus")
-        case .paused: L10n.t("Paused")
-        case .stopped: L10n.t("Stopped")
-        case .noData: L10n.t("No data")
-        }
-    }
+    private func rate(_ v: Double) -> String { "\(v.formatted(.number.precision(.fractionLength(0...2))))u/h" }
 
-    private func rate(_ v: Double) -> String { "\(String(format: "%.2f", v)) u/h" }
-
-    private var fullSection: some View {
-        Section {
-            if ro {
-                LabeledContent(L10n.t("Full at")) {
-                    ReadOnlyValue(
-                        value: look.fullFixed.map(rate) ?? L10n.t("Twice your usual"), source: model.mirrorSource)
-                }
-            } else {
-                Picker(
-                    L10n.t("Full at"),
-                    selection: Binding(
-                        get: { look.fullFixed != nil },
-                        set: { fixed in
-                            model.updatePump {
-                                // a fixed rate starts at twice her usual (the rate the shape fills at now)
-                                $0.fullFixed =
-                                    fixed ? SettingsSpec.rateFixed.coerce(2 * shownUsual) : nil
-                            }
+    /// *Scale*: Automatic, or the two highest values she makes herself (contracts/pump/README.md "The scale").
+    private var scaleSections: some View {
+        Group {
+            Section {
+                Toggle(
+                    L10n.t("Automatic"),
+                    isOn: Binding(
+                        get: { look.scale.auto },
+                        set: { on in
+                            // on puts the six back to the automatic ones, which is where off starts
+                            model.updatePump { $0.scale = PumpScale(auto: on) }
                         })
-                ) {
-                    HStack {
-                        shape(preview, look.shape, full: nil, side: 32)
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(L10n.t("Twice your usual"))
-                            Text(usual.map { rate(2 * $0) } ?? L10n.t("Needs a day of pump data"))
-                                .font(.callout).foregroundStyle(.secondary)
-                        }
-                    }
-                    .tag(false)
-                    HStack {
-                        shape(preview, look.shape, full: look.fullFixed ?? SettingsSpec.rateFixed.default, side: 32)
-                        Text(L10n.t("A fixed rate"))
-                    }
-                    .tag(true)
+                )
+                .greyed(.theirs(ro))
+            } header: {
+                Text(L10n.t("Scale"))
+            } footer: {
+                Text(L10n.t("Adapts to your last 7 days.")).formFooter()
+            }
+            if !look.scale.auto {
+                Section(L10n.t("Darkest colour")) {
+                    number(L10n.t("Multiplier"), SettingsSpec.colourTimes, \.colourTimes)
+                    number(L10n.t("Days counted"), SettingsSpec.scaleDays, days(\.colourDays))
+                    number(L10n.t("Extra"), SettingsSpec.colourExtra, \.colourExtra)
                 }
-                .pickerStyle(.radioGroup)
-                if look.fullFixed != nil {
-                    NumberSettingRow(
-                        label: L10n.t("Fixed rate"), format: SettingsSpec.rateFixed,
-                        value: Binding(
-                            get: { look.fullFixed ?? SettingsSpec.rateFixed.default },
-                            set: { v in model.updatePump { $0.fullFixed = v } }))
+                Section(look.shape == .drop ? L10n.t("Longest tip") : L10n.t("Deepest waves")) {
+                    number(L10n.t("Multiplier"), SettingsSpec.tipTimes, \.tipTimes)
+                    number(L10n.t("Days counted"), SettingsSpec.scaleDays, days(\.tipDays))
+                    number(L10n.t("Extra"), SettingsSpec.tipExtra, \.tipExtra)
                 }
             }
-        } header: {
-            Text(L10n.t("Full at"))
-        } footer: {
-            Text(
-                "\(usual.map { L10n.t("Your usual: \(rate($0))") } ?? L10n.t("Your usual: not known yet")) · \(state.maxBasal.map { L10n.t("The pump's maximum: \(rate($0))") } ?? L10n.t("The pump's maximum: the source doesn't send it"))"
-            )
-            .formFooter()
         }
     }
 
-    private var badgesSection: some View {
-        Section {
-            if ro {
-                LabeledContent(L10n.t("Insulin and battery show")) {
-                    ReadOnlyValue(value: badgeName(look.badges), source: model.mirrorSource)
-                }
-            } else {
-                Picker(
-                    L10n.t("Insulin and battery show"),
-                    selection: Binding(get: { look.badges }, set: { v in model.updatePump { $0.badges = v } })
-                ) {
-                    ForEach(BadgeFormat.allCases, id: \.self) { f in
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(badgeName(f))
-                            Text(badgeExample(f)).font(.callout).foregroundStyle(.secondary)
-                        }
-                        .tag(f)
-                    }
-                }
-                .pickerStyle(.radioGroup)
+    private func number(_ label: String, _ format: NumberSpec, _ part: WritableKeyPath<PumpScale, Double>) -> some View
+    {
+        number(
+            label, format,
+            Binding(get: { look.scale[keyPath: part] }, set: { v in model.updatePump { $0.scale[keyPath: part] = v } }))
+    }
+
+    private func number(_ label: String, _ format: NumberSpec, _ value: Binding<Double>) -> some View {
+        NumberSettingRow(label: label, format: format, value: value, readOnly: ro, source: model.mirrorSource)
+    }
+
+    private func days(_ part: WritableKeyPath<PumpScale, Int>) -> Binding<Double> {
+        Binding(
+            get: { Double(look.scale[keyPath: part]) },
+            set: { v in model.updatePump { $0.scale[keyPath: part] = Int(v.rounded()) } })
+    }
+
+    /// What the reservoir's and the battery's time left say beside the graph.
+    private var timeLeftSection: some View {
+        Section(L10n.t("Time left")) {
+            formatPicker(L10n.t("Reservoir"), \.reservoir)
+            formatPicker(L10n.t("Pump battery"), \.battery)
+        }
+    }
+
+    @ViewBuilder private func formatPicker(_ label: String, _ part: WritableKeyPath<PumpLook, BadgeFormat>) -> some View
+    {
+        if ro {
+            LabeledContent(label) {
+                ReadOnlyValue(value: badgeName(look[keyPath: part]), source: model.mirrorSource)
             }
-        } header: {
-            Text(L10n.t("Badges"))
+        } else {
+            Picker(
+                label,
+                selection: Binding(
+                    get: { look[keyPath: part] }, set: { v in model.updatePump { $0[keyPath: part] = v } })
+            ) {
+                ForEach(BadgeFormat.allCases, id: \.self) { Text(badgeName($0)).tag($0) }
+            }
         }
     }
 
@@ -321,16 +305,6 @@ struct PumpPane: View {
         case .units: L10n.t("Amount")
         case .time: L10n.t("Time left")
         case .timeFirst: L10n.t("Time first")
-        }
-    }
-
-    /// What an insulin badge says with `f`: the choice's own picture in words.
-    private func badgeExample(_ f: BadgeFormat) -> String {
-        switch f {
-        case .both: "112u · 2d"
-        case .units: "112u"
-        case .time: "2d"
-        case .timeFirst: "2d · 112u"
         }
     }
 
@@ -368,12 +342,12 @@ struct PumpPane: View {
         }
     }
 
-    private func stateName(_ k: FloorKind, band: Bool = false) -> String {
+    private func stateName(_ k: FloorKind) -> String {
         switch k {
-        case .holding: L10n.t("Pump holding insulin back")
-        case .paused: band ? L10n.t("Paused or stopped") : L10n.t("Paused")
-        case .stopped: L10n.t("Pump stopped")
-        case .limited: L10n.t("Automation limited")
+        case .holding: L10n.t("Basal at 0")
+        case .paused: L10n.t("Insulin suspended")
+        case .stopped: L10n.t("Insulin stopped")
+        case .limited: L10n.t("Auto mode limited")
         case .manual: L10n.t("Manual mode")
         case .less: L10n.t("Less insulin")
         case .more: L10n.t("More insulin")
@@ -382,23 +356,37 @@ struct PumpPane: View {
         }
     }
 
+    /// `set` with `k` in it or not.
+    private func has(_ k: FloorKind, _ part: WritableKeyPath<PumpLook, Set<FloorKind>>) -> Binding<Bool> {
+        Binding(
+            get: { look[keyPath: part].contains(k) },
+            set: { on in
+                model.updatePump {
+                    if on { $0[keyPath: part].insert(k) } else { $0[keyPath: part].remove(k) }
+                }
+            })
+    }
+
     private var graphSection: some View {
         Group {
             Section {
                 Toggle(
-                    L10n.t("Show icons"),
-                    isOn: Binding(get: { model.pumpIconsOn }, set: { model.setPumpIcons($0) })
+                    L10n.t("Active insulin graph"),
+                    isOn: Binding(get: { model.graph.iobGraph }, set: { on in model.updateGraph { $0.iobGraph = on } })
                 )
                 .greyed(.theirs(ro))
-                if model.pumpIconsOn {
-                    ForEach(PumpLook.iconOptions, id: \.self) { k in
-                        Toggle(
-                            isOn: Binding(get: { model.pumpIconKinds.contains(k) }, set: { model.setPumpIcon(k, $0) })
-                        ) {
+                Toggle(
+                    L10n.t("Pump status line"),
+                    isOn: Binding(get: { model.graph.pumpLine }, set: { on in model.updateGraph { $0.pumpLine = on } })
+                )
+                .greyed(.theirs(ro))
+                if model.graph.pumpLine {
+                    ForEach(PumpLook.lineOptions, id: \.self) { k in
+                        Toggle(isOn: has(k, \.line)) {
                             Label {
                                 Text(stateName(k))
                             } icon: {
-                                floorIcon(k)
+                                tile(k, shade: look.bands.contains(k))
                             }
                         }
                         .greyed(.theirs(ro))
@@ -406,47 +394,16 @@ struct PumpPane: View {
                     }
                 }
             } header: {
-                Text(L10n.t("States on the line"))
-            } footer: {
-                Text(
-                    L10n.t(
-                        "The line under the graph marks only what isn't normal; its segments stay with the icons off."
-                    )
-                )
-                .formFooter()
+                Text(L10n.t("Under the graph"))
             }
-            Section {
-                ForEach(PumpLook.bandOptions, id: \.self) { k in
-                    Toggle(
-                        isOn: Binding(
-                            get: { look.bands.contains(k) },
-                            set: { on in
-                                model.updatePump {
-                                    $0.bands = PumpLook.bands(
-                                        PumpLook.bandsText(on ? $0.bands.union([k]) : $0.bands.subtracting([k])))
-                                }
-                            })
-                    ) {
-                        Label {
-                            Text(stateName(k, band: true))
-                        } icon: {
-                            floorIcon(k)
-                        }
+            if model.graph.pumpLine {
+                Section(L10n.t("Shading on the graph")) {
+                    ForEach(PumpLook.bandOptions.filter(look.line.contains), id: \.self) { k in
+                        Toggle(stateName(k), isOn: has(k, \.bands)).greyed(.theirs(ro))
                     }
-                    .greyed(.theirs(ro))
                 }
-            } header: {
-                Text(L10n.t("Bands on the graph"))
-            } footer: {
-                Text(L10n.t("A band tints the graph's ranges while its state lasts; the readings stay as they are."))
-                    .formFooter()
             }
             Section {
-                Toggle(isOn: Binding(get: { look.flow }, set: { v in model.updatePump { $0.flow = v } })) {
-                    Text(L10n.t("Insulin flowing"))
-                    Text(L10n.t("A line while insulin goes in normally"))
-                }
-                .greyed(.theirs(ro))
                 Toggle(isOn: $model.muteLines) {
                     Text(L10n.t("Mute lines"))
                     Text(L10n.t("How long a dose quiets high alerts"))

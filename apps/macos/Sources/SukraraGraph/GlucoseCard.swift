@@ -352,7 +352,7 @@ public enum GlucoseCard {
         ground: PumpRgb
     ) -> SlotItem? {
         var p = card
-        let full = PumpUsual.full(usual: p.usual, fixed: st.pumpFullFixed)
+        let full = st.pumpScale.tip(p.usual)
         // the panel's motion: the number counts from the one before, the fill and the point ease with it
         if let m = st.motion, let f = m.from {
             p.iob = m.mix(f.iob, p.iob)
@@ -360,7 +360,7 @@ public enum GlucoseCard {
         }
         guard let face = PumpFace.of(p, kind: st.pumpShape, now: Int64(now), full: full, shown: shown, words: st.words)
         else { return nil }
-        return .pump(face, PumpInks.of(face, peak: p.peak, ground: ground, pal), p)
+        return .pump(face, PumpInks.of(face, peak: st.pumpScale.peak(p.peak), ground: ground, pal), p)
     }
 
     /// What the shape's colours are blended over: the surface's own ground, else the palette's card (opaque).

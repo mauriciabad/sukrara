@@ -12,6 +12,14 @@ public enum GraphPlace: String, CaseIterable, Sendable {
     var hours: MacSettings.Number { MacSettings.widgetHours }
     var sensorTime: SettingSpec<String> { MacSettings.widgetSensorTime }
     var metrics: SettingSpec<String> { MacSettings.widgetMetricsCount }
+    /// The other parts of the graph a place can have its own of, with where each is in the card's settings.
+    static var parts: [(SettingSpec<String>, WritableKeyPath<GraphConfig, Bool>)] {
+        [
+            (MacSettings.widgetIobGraph, \.iobGraph), (MacSettings.widgetPumpLine, \.pumpLine),
+            (MacSettings.widgetSetTime, \.setTime), (MacSettings.widgetReservoir, \.reservoir),
+            (MacSettings.widgetBattery, \.battery),
+        ]
+    }
 }
 
 /// Where the mirrored card settings come from now (Settings from): this Mac's own values (Custom), Sukrara's defaults
@@ -62,12 +70,20 @@ extension GraphConfig {
             extremelyHigh: n(MacSettings.bandExtremelyHigh))
         c.hours = n(MacSettings.graphHours)
         c.sensorTime = store.value(MacSettings.sensorTime)
+        c.iobGraph = src.bool("graph.iob", MacSettings.iobGraph)
+        c.pumpLine = src.bool("pump.line", MacSettings.pumpLine)
+        c.setTime = store.value(MacSettings.setTime)
+        c.reservoir = store.value(MacSettings.reservoir)
+        c.battery = store.value(MacSettings.battery)
         c.metricsShown = Int(src.string("graph.metricsCount", MacSettings.metricsCount)) ?? c.metricsShown
         if let place {
             if let own = Int(store.value(place.metrics)) { c.metricsShown = own }
             let own = store.number(place.hours)
             if own > 0 { c.hours = Int(own) }
             if let on = PlaceOverride(stored: store.value(place.sensorTime)).own { c.sensorTime = on }
+            for (spec, part) in GraphPlace.parts {
+                if let on = PlaceOverride(stored: store.value(spec)).own { c[keyPath: part] = on }
+            }
         }
         c.slots = parseSlots(src.string("graph.slots", MacSettings.slots))
         c.metricsSmaller = store.value(MacSettings.metricsFit) == "smaller"
@@ -101,15 +117,16 @@ extension PumpLook {
         l.shape = PumpShapeKind(rawValue: src.store.value(MacSettings.pumpShape)) ?? .drop
         l.corrections = src.bool("pump.rateCorrections", MacSettings.pumpCorrections)
         l.windowMin = Int(src.number(MacSettings.pumpWindow).rounded())
-        l.fullFixed =
-            src.string("pump.rateFull", MacSettings.pumpFull) == "fixed" ? src.number(MacSettings.pumpFixed) : nil
-        l.badges = BadgeFormat(stored: src.string("pump.badgeFormat", MacSettings.pumpBadges))
+        l.scale = PumpScale(
+            auto: src.bool("pump.scaleAuto", MacSettings.pumpScaleAuto),
+            colourTimes: src.number(MacSettings.colourTimes), colourDays: Int(src.number(MacSettings.colourDays)),
+            colourExtra: src.number(MacSettings.colourExtra), tipTimes: src.number(MacSettings.tipTimes),
+            tipDays: Int(src.number(MacSettings.tipDays)), tipExtra: src.number(MacSettings.tipExtra))
+        l.reservoir = BadgeFormat(stored: src.string("pump.reservoirFormat", MacSettings.reservoirFormat))
+        l.battery = BadgeFormat(stored: src.string("pump.batteryFormat", MacSettings.batteryFormat))
         l.modeNames = PumpLook.modeNames(src.string("pump.modeNames", MacSettings.pumpModeNames))
-        l.icons =
-            src.bool("pump.lineIcons", MacSettings.pumpIcons)
-            ? PumpLook.kinds(src.string("pump.lineIconKinds", MacSettings.pumpIconKinds)) : []
-        l.bands = PumpLook.bands(src.string("pump.bands", MacSettings.pumpBands))
-        l.flow = src.bool("pump.flow", MacSettings.pumpFlow)
+        l.line = PumpLook.kinds(src.string("pump.lineKinds", MacSettings.pumpLineKinds))
+        l.bands = PumpLook.kinds(src.string("pump.bands", MacSettings.pumpBands))
         l.statuses = PumpLook.statuses(src.string("pump.statusMetrics", MacSettings.pumpStatus))
         return l
     }

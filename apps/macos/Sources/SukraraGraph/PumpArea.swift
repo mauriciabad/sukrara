@@ -17,10 +17,26 @@ enum PumpArea {
     /// The gap between the plot and the area's band, and the band's height (dp).
     static let gapDp: CGFloat = 3
     static let areaDp: CGFloat = 24
-    /// The floor line's centre under the plot's bottom (dp).
+    /// The floor line's centre under the plot's bottom, with the area over it (dp).
     static let floorDp: CGFloat = 29
-    /// Everything the band takes under the plot (dp): the gap, the area, the floor line's lower half.
-    static let stripDp: CGFloat = floorDp + PumpFloor.thickDp / 2
+
+    /// What stands under the plot: the active insulin graph (`area`), the pump status line (`line`), or both.
+    struct Strip: Equatable {
+        var area = true, line = true
+        var any: Bool { area || line }
+        /// The line's centre under the plot's bottom (dp): under the area, else with room for its icons alone.
+        var floorDp: CGFloat {
+            area ? PumpArea.floorDp : PumpArea.gapDp + PumpFloor.iconDp + 1 + PumpFloor.thickDp / 2
+        }
+        /// Everything it takes under the plot (dp).
+        var dp: CGFloat {
+            line ? floorDp + PumpFloor.thickDp / 2 : area ? PumpArea.gapDp + PumpArea.areaDp + 1 : 0
+        }
+        /// How far the plot's shading goes down into it (dp): to the line.
+        var shadeDp: CGFloat {
+            area ? PumpArea.gapDp + PumpArea.areaDp : floorDp - PumpFloor.thickDp / 2 - 1
+        }
+    }
     /// The area's scale reaches at least this (units), so a quiet day stays low.
     static let minScaleU = 3.0
     /// Points further apart than this (s) leave a gap (or the source's own stale step, when longer).
@@ -30,8 +46,8 @@ enum PumpArea {
 
     /// Whether the band fits a chart `areaH` pt tall (`d` pt per dp, `t` pt per dp of text): decided from the surface's
     /// size alone (as if the marker lane and the hour row were there), so it never comes and goes with the data.
-    static func fits(_ areaH: CGFloat, d: CGFloat, t: CGFloat) -> Bool {
-        areaH - 3 * d - GlucoseGraph.textRow * t - 12 * d - stripDp * d >= minPlotDp * d
+    static func fits(_ areaH: CGFloat, d: CGFloat, t: CGFloat, under: Strip = Strip()) -> Bool {
+        areaH - 3 * d - GlucoseGraph.textRow * t - 12 * d - under.dp * d >= minPlotDp * d
     }
 
     // the states' colours (docs/50: violet less insulin, amber more, indigo sleep): the bands'
@@ -50,12 +66,45 @@ enum PumpArea {
     /// Draws the band under the plot ending at `plotBottom`, over `left`…`right` for the window `from`…`end`: the area
     /// from `card`'s stored series, the band's floor, the floor line, its icons, the extended stretches, and the value at
     /// `valuesX` (pushed under the values column's lowest label, `axisBottom`, never under the band). `dentX` = where
-    /// the badge stack's dent ends (`PumpDent.bandX`): the area starts there, fading in over `PumpDent.fadeDp`.
+    /// the badge stack's dent ends (`PumpDent.bandX`): the area starts there, fading in over `PumpDent.fadeDp`. `under` =
+    /// which of the two her settings show here; `line` = the statuses on the line.
     static func draw(
         _ ctx: CGContext, card: PumpCard, chart: PumpChart, from: Int64, end: Int64, left: CGFloat, right: CGFloat,
         plotBottom: CGFloat, valuesX: CGFloat, areaRight: CGFloat, axisBottom: CGFloat?, _ pal: GraphPalette,
-        ground: PumpRgb, d: CGFloat, t: CGFloat, flow: Bool, icons: Set<FloorKind> = PumpLook.icons, words: CardWords,
-        rec: CardLayout, dentX: CGFloat? = nil
+        ground: PumpRgb, d: CGFloat, t: CGFloat, under: Strip = Strip(), line: Set<FloorKind> = PumpLook.lineDefaults,
+        words: CardWords, rec: CardLayout, dentX: CGFloat? = nil
+    ) {
+        if under.area {
+            drawArea(
+                ctx, card: card, chart: chart, from: from, end: end, left: left, right: right, plotBottom: plotBottom,
+                pal, ground: ground, d: d, rec: rec, dentX: dentX)
+        }
+        if under.line {
+            let ly = plotBottom + under.floorDp * d
+            let drawn = PumpFloor.layout(
+                chart.floor.filter { line.contains($0.kind) }, from: from, end: end, left: left, right: right, d: d)
+            drawSegments(ctx, drawn, ly: ly, pal, ground: ground, d: d)
+            drawStretches(
+                ctx, PumpFloor.stretches(chart.extended, from: from, end: end, left: left, right: right, d: d), ly: ly,
+                insulin: PumpRgb(TreatmentMarks.color("rapid", dark: pal.dark)), ground: ground, d: d)
+            drawIcons(ctx, drawn, ly: ly, pal, d: d, words: words)
+            if !drawn.isEmpty {
+                rec.add(
+                    "chart.pump.floor", nil,
+                    drawn.map { $0.kind.rawValue + ($0.iconX != nil ? "*" : "") }.joined(separator: " "))
+            }
+        }
+        if under.area {
+            drawValue(
+                ctx, card: card, end: end, plotBottom: plotBottom, valuesX: valuesX, areaRight: areaRight,
+                axisBottom: axisBottom, pal, d: d, t: t, words: words, rec: rec)
+        }
+    }
+
+    /// The active insulin graph: the area from the pump's own numbers and its floor.
+    private static func drawArea(
+        _ ctx: CGContext, card: PumpCard, chart: PumpChart, from: Int64, end: Int64, left: CGFloat, right: CGFloat,
+        plotBottom: CGFloat, _ pal: GraphPalette, ground: PumpRgb, d: CGFloat, rec: CardLayout, dentX: CGFloat?
     ) {
         let dark = pal.dark
         let insulin = PumpRgb(TreatmentMarks.color("rapid", dark: dark))
@@ -133,20 +182,15 @@ enum PumpArea {
         rec.add(
             "chart.pump.band", CGRect(x: left, y: bandTop, width: right - left, height: areaDp * d),
             "\(runs.count) runs")
-        // the floor line
-        let ly = plotBottom + floorDp * d
-        let drawn = PumpFloor.layout(chart.floor, from: from, end: end, left: left, right: right, d: d, flow: flow)
-        drawSegments(ctx, drawn, ly: ly, pal, ground: ground, insulin: insulin, d: d)
-        drawStretches(
-            ctx, PumpFloor.stretches(chart.extended, from: from, end: end, left: left, right: right, d: d), ly: ly,
-            insulin: insulin, ground: ground, d: d)
-        drawIcons(ctx, drawn, ly: ly, pal, d: d, words: words, icons: icons)
-        if !drawn.isEmpty {
-            rec.add(
-                "chart.pump.floor", nil,
-                drawn.map { $0.kind.rawValue + ($0.iconX != nil ? "*" : "") }.joined(separator: " "))
-        }
-        // the value: the shape's number at the window's end (none past a gap), in the values column at the band's level
+    }
+
+    /// The area's value: the shape's number at the window's end (none past a gap), in the values column at its level.
+    private static func drawValue(
+        _ ctx: CGContext, card: PumpCard, end: Int64, plotBottom: CGFloat, valuesX: CGFloat, areaRight: CGFloat,
+        axisBottom: CGFloat?, _ pal: GraphPalette, d: CGFloat, t: CGFloat, words: CardWords, rec: CardLayout
+    ) {
+        let insulin = PumpRgb(TreatmentMarks.color("rapid", dark: pal.dark))
+        let bandTop = plotBottom + gapDp * d, bandBot = bandTop + areaDp * d
         guard let v = valueAt(card, end) else { return }
         let text = PumpAmount.units(v, locale: words.locale)
         var size = 10 * t
@@ -161,26 +205,22 @@ enum PumpArea {
             "chart.pump.value", CGRect(x: valuesX, y: base - capH, width: Ink.width(text, font), height: capH), text)
     }
 
-    private static func drawSegments(
-        _ ctx: CGContext, _ drawn: [PumpFloor.Drawn], ly: CGFloat, _ pal: GraphPalette, ground g: PumpRgb,
-        insulin: PumpRgb, d: CGFloat
+    /// Each segment on the line at `ly`: limited dotted, holding an outline, the others a solid capsule (`colour`).
+    static func drawSegments(
+        _ ctx: CGContext, _ drawn: [PumpFloor.Drawn], ly: CGFloat, _ pal: GraphPalette, ground g: PumpRgb, d: CGFloat
     ) {
         let tt = PumpFloor.thickDp * d
-        let soft = PumpRgb(pal.inkSoft), dark = pal.dark
         for s in drawn {
             let a = s.a + 0.6 * d, b = s.b - 0.6 * d
             guard b > a else { continue }
             ctx.saveGState()
             switch s.kind {
-            case .flowing:
-                ctx.setFillColor(PumpTone.over(insulin, dark ? 0.55 : 0.45, g).cg)
-                ctx.fill(CGRect(x: s.a, y: ly - 0.75 * d, width: s.b - s.a, height: 1.5 * d))
             case .limited:
                 // round dots in the soft ink: the pump runs on its fallback
-                ctx.setStrokeColor(soft.cg)
+                ctx.setStrokeColor(colour(s.kind, pal, g).cg)
                 ctx.setLineWidth(tt)
                 ctx.setLineCap(.round)
-                ctx.setLineDash(phase: 0, lengths: [0.01, 3.2 * d])
+                ctx.setLineDash(phase: 0, lengths: [0.01, dotsDp * d])
                 ctx.strokeLineSegments(between: [
                     CGPoint(x: a + tt / 2, y: ly), CGPoint(x: max(a + tt / 2, b - tt / 2), y: ly),
                 ])
@@ -188,13 +228,13 @@ enum PumpArea {
                 // the pause's capsule as an outline: nothing went in, and the pump chose it
                 let w = 0.9 * d
                 let r = CGRect(x: a + w / 2, y: ly - tt / 2 + w / 2, width: max(0, b - a - w), height: tt - w)
-                ctx.setStrokeColor(PumpTone.over(soft, dark ? 0.6 : 0.5, g).cg)
+                ctx.setStrokeColor(colour(s.kind, pal, g).cg)
                 ctx.setLineWidth(w)
                 ctx.addPath(
                     CGPath(roundedRect: r, cornerWidth: r.height / 2, cornerHeight: r.height / 2, transform: nil))
                 ctx.strokePath()
             default:
-                ctx.setFillColor(segmentColor(s.kind, pal, g).cg)
+                ctx.setFillColor(colour(s.kind, pal, g).cg)
                 let r = CGRect(x: a, y: ly - tt / 2, width: b - a, height: tt)
                 ctx.addPath(
                     CGPath(roundedRect: r, cornerWidth: min(tt / 2, r.width / 2), cornerHeight: tt / 2, transform: nil))
@@ -204,15 +244,19 @@ enum PumpArea {
         }
     }
 
-    /// A filled segment's colour, opaque over the ground.
-    private static func segmentColor(_ k: FloorKind, _ pal: GraphPalette, _ g: PumpRgb) -> PumpRgb {
+    /// The distance between a limited segment's round dots (dp).
+    static let dotsDp: CGFloat = 4.8
+
+    /// A segment's colour, opaque over the ground `g` (contracts/graph/pump/bands.json `line`): 3:1 on the card's at least.
+    static func colour(_ k: FloorKind, _ pal: GraphPalette, _ g: PumpRgb) -> PumpRgb {
         let dark = pal.dark, soft = PumpRgb(pal.inkSoft)
         switch k {
         case .stopped: return PumpRgb(pal.low)
-        case .paused: return PumpTone.over(soft, dark ? 0.6 : 0.5, g)
-        case .manual: return PumpTone.over(soft, dark ? 0.9 : 0.8, g)
+        case .paused, .holding: return PumpTone.over(soft, dark ? 0.7 : 0.8, g)
+        // a person sets the basal: the ink, far from the suspended grey
+        case .manual: return PumpTone.over(PumpRgb(pal.ink), 0.75, g)
         case .less: return PumpTone.over(less(dark), dark ? 0.9 : 0.8, g)
-        case .more: return PumpTone.over(more(dark), dark ? 0.9 : 0.8, g)
+        case .more: return PumpTone.over(more(dark), 0.9, g)
         case .sleep: return PumpTone.over(sleep(dark), dark ? 0.8 : 0.7, g)
         default: return soft
         }
@@ -250,16 +294,14 @@ enum PumpArea {
 
     /// Each segment's icon over its start, its ink centred in its box; a manual temp's % after the hand.
     private static func drawIcons(
-        _ ctx: CGContext, _ drawn: [PumpFloor.Drawn], ly: CGFloat, _ pal: GraphPalette, d: CGFloat, words: CardWords,
-        icons: Set<FloorKind>
+        _ ctx: CGContext, _ drawn: [PumpFloor.Drawn], ly: CGFloat, _ pal: GraphPalette, d: CGFloat, words: CardWords
     ) {
         let tt = PumpFloor.thickDp * d, gh = PumpFloor.iconDp * d
         let top = ly - tt / 2 - gh - 1 * d
         let soft = PumpRgb(pal.inkSoft).cg
         var lastEnd = -CGFloat.infinity
         for s in drawn {
-            // her settings choose which states show their icon (the segment and a manual temp's % stay)
-            if let gx = s.iconX, icons.contains(s.kind) {
+            if let gx = s.iconX {
                 floorIcon(ctx, s.kind, box: CGRect(x: gx, y: top, width: gh, height: gh), pal, d: d)
                 lastEnd = gx + gh
             }
@@ -280,7 +322,7 @@ enum PumpArea {
     }
 
     /// `k`'s Material icon, its ink fitted to `size` and centred in `box`.
-    /// `kind`'s floor-line icon in `box` (its height = the icon's), as the line draws it; Settings › Pump's rows too.
+    /// `kind`'s floor-line icon in `box` (its height = the icon's), as the line draws it; its tile in Settings too.
     static func floorIcon(_ ctx: CGContext, _ kind: FloorKind, box: CGRect, _ pal: GraphPalette, d: CGFloat) {
         let gh = box.height, dark = pal.dark, soft = PumpRgb(pal.inkSoft).cg
         switch kind {
@@ -371,7 +413,8 @@ enum PumpArea {
     /// What VoiceOver says of the band at `now`: "Active insulin 5.9 units, pump holding insulin back" (the series'
     /// value where it isn't past a gap, then the floor line's state now and an extended bolus going in); nil = nothing.
     static func spoken(
-        _ card: PumpCard, now: Int64, window: Int64 = 3 * 3600, words w: CardWords, active said: Bool = true
+        _ card: PumpCard, now: Int64, window: Int64 = 3 * 3600, words w: CardWords, active said: Bool = true,
+        line: Set<FloorKind> = PumpLook.lineDefaults
     ) -> String? {
         guard let chart = card.chart else { return nil }
         let f = w.floor
@@ -381,9 +424,11 @@ enum PumpArea {
         }
         // with the shape said (`said` false), the header already said the state now (its slot, or the shape alone, or
         // its age): only holding adds to it (the shape says 0 units per hour, not why)
-        let seg = chart.floor.last { $0.start <= now && $0.end >= now && $0.kind != .flowing }
+        let seg = chart.floor.last { $0.start <= now && $0.end >= now && line.contains($0.kind) }
             .flatMap { said || $0.kind == .holding ? f.state($0.kind) : nil }
-        let ext = said && chart.extended.contains { $0.running && $0.start <= now && $0.end > now } ? f.extended : nil
+        let ext =
+            said && !line.isEmpty && chart.extended.contains { $0.running && $0.start <= now && $0.end > now }
+            ? f.extended : nil
         // the treatment row's pump marks in the window: the newest unconfirmed bolus, the most serious alarm icon
         let m = w.marks
         let unsure = chart.entries.last { $0.look == .unconfirmed && $0.t > now - window && $0.t <= now }.map { e in
@@ -419,11 +464,11 @@ struct FloorWords: Sendable {
 
     static let en = FloorWords(
         percent: { "\($0)%" }, active: { "Active insulin \($0)" }, holding: "pump holding insulin back",
-        paused: "insulin paused", stopped: "insulin stopped", limited: "automation limited", manual: "manual mode",
+        paused: "insulin suspended", stopped: "insulin stopped", limited: "automation limited", manual: "manual mode",
         more: "more insulin", less: "less insulin", sleep: "sleep mode", extended: "extended bolus going in")
     static let es = FloorWords(
         percent: { "\($0) %" }, active: { "Insulina activa \($0)" }, holding: "la bomba retiene la insulina",
-        paused: "insulina en pausa", stopped: "insulina parada", limited: "automatización limitada",
+        paused: "insulina suspendida", stopped: "insulina parada", limited: "automatización limitada",
         manual: "modo manual",
         more: "más insulina", less: "menos insulina", sleep: "modo sueño", extended: "bolo extendido en curso")
 }

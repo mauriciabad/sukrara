@@ -164,17 +164,19 @@ public struct CardWords: Sendable {
             appIts: "its app", replaceOnPump: "Replace on your pump", sensorEndedOnPump: "Ended · Replace on your pump",
             pumpStopped: "stopped", pumpNoData: "no data", pumpOf: { "of \($0)" }, pumpAgo: { "\($0) ago" },
             pump: PumpDrawn(
-                paused: "paused", limited: "limited", manual: "manual", extended: "extended",
+                paused: "suspended", limited: "limited", manual: "manual", extended: "extended",
                 modes: [
                     "boost": "Boost", "premeal": "Pre-Meal", "temptarget": "Temp Target", "activity": "Activity",
                     "exercise": "Exercise", "easeoff": "Ease-off", "sleep": "Sleep",
+                    "more": "More insulin", "less": "Less insulin",
                 ],
                 deliveryStopped: "Delivery stopped", flowBlocked: "Insulin flow blocked",
                 insulinStopped: "Insulin stopped",
                 stoppedShort: "Stopped", blockedShort: "Blocked", enterBg: "Enter BG", enterBgShort: "BG",
                 limitedPill: "Automation limited", limitedShort: "Limited")),
         pump: PumpSpoken(
-            stopped: "Insulin stopped by the pump", pauseOver: "Pause over, insulin stopped", paused: "Insulin paused",
+            stopped: "Insulin stopped by the pump", pauseOver: "Suspension over, insulin stopped",
+            paused: "Insulin suspended",
             extended: "Extended bolus", limited: "Automation limited", manual: "Manual mode", more: "More insulin",
             less: "Less insulin", sleep: "Sleep", bolus: { "Bolus going in, \($0) of \($1)" },
             bolusShare: { "Bolus going in, \($0)" },
@@ -231,10 +233,11 @@ public struct CardWords: Sendable {
             sensorEndedOnPump: "Terminado · Cambiar en tu bomba", pumpStopped: "parada", pumpNoData: "sin datos",
             pumpOf: { "de \($0)" }, pumpAgo: { "hace \($0)" },
             pump: PumpDrawn(
-                paused: "en pausa", limited: "limitada", manual: "manual", extended: "extendido",
+                paused: "suspendida", limited: "limitada", manual: "manual", extended: "extendido",
                 modes: [
                     "boost": "Boost", "premeal": "Precomida", "temptarget": "Obj. temporal", "activity": "Actividad",
                     "exercise": "Ejercicio", "easeoff": "Ease-off", "sleep": "Sueño",
+                    "more": "Más insulina", "less": "Menos insulina",
                 ],
                 deliveryStopped: "Infusión detenida", flowBlocked: "Flujo de insulina bloqueado",
                 insulinStopped: "Insulina detenida", stoppedShort: "Detenida", blockedShort: "Bloqueado",
@@ -242,7 +245,7 @@ public struct CardWords: Sendable {
                 limitedShort: "Limitada")),
         pump: PumpSpoken(
             stopped: "Insulina detenida por la bomba", pauseOver: "Pausa terminada, insulina detenida",
-            paused: "Insulina en pausa", extended: "Bolo extendido", limited: "Automatización limitada",
+            paused: "Insulina suspendida", extended: "Bolo extendido", limited: "Automatización limitada",
             manual: "Modo manual", more: "Más insulina", less: "Menos insulina", sleep: "Sueño",
             bolus: { "Bolo en curso, \($0) de \($1)" }, bolusShare: { "Bolo en curso, \($0)" },
             toCome: { "\($0) por llegar" },
@@ -475,14 +478,17 @@ enum A11y {
         }
         // the pump's parts where the chart's hour row shows their stack: one sentence per badge, after the sensor's
         let parts =
-            style.graph?.axisLabels == true
-            ? data.pump.map { PumpBadges.items($0.parts, words: w).map(\.spoken) } ?? [] : []
+            style.graph.flatMap { g in
+                g.axisLabels ? data.pump.map { PumpBadges.items($0.parts, words: w, g).map(\.spoken) } : nil
+            } ?? []
         let chart = style.graph.map { chart(data, $0, words: w) }
         // the chart's pump words after its summary; its active insulin only when no shape said it already
         let shape = slots.contains { if case .pump = $0 { true } else { false } }
         let pump = style.graph.flatMap { g in
             data.pump.flatMap {
-                PumpArea.spoken($0, now: Int64(now), window: Int64(g.window), words: w, active: !shape)
+                PumpArea.spoken(
+                    $0, now: Int64(now), window: Int64(g.window), words: w, active: !shape && g.pumpArea,
+                    line: g.pumpLine)
             }
         }
         return sentences(
@@ -714,7 +720,7 @@ extension CardWords.Drawn {
     var pumpExtended: String { pump.extended }
 
     /// A mode's word: the `name` her system sends, in this language when it is one of the systems' known words ("Temp
-    /// Target" → "Obj. temporal"), her own names as they are; without one the kind's usual word (Boost, Exercise, Sleep)
+    /// Target" → "Obj. temporal"), her own names as they are; without one what the kind does (More insulin, Less insulin, Sleep)
     /// (Android `CardWords.pumpMode`).
     func pumpMode(_ name: String?, _ kind: OverrideKind) -> String {
         if let name {
@@ -723,6 +729,6 @@ extension CardWords.Drawn {
             if let w = pump.modes[key] { return w }
             if !name.trimmingCharacters(in: .whitespaces).isEmpty { return name }
         }
-        return pump.modes[kind == .more ? "boost" : kind == .sleep ? "sleep" : "exercise"]!
+        return pump.modes[kind == .more ? "more" : kind == .sleep ? "sleep" : "less"]!
     }
 }

@@ -22,6 +22,10 @@ enum Ink {
     static func width(_ s: String, _ font: CTFont) -> CGFloat {
         CGFloat(CTLineGetTypographicBounds(line(s, font, GraphPalette.hex(0)), nil, nil, nil))
     }
+    /// The box of `s`'s ink, from its baseline (y up): a decimal comma reaches under 0.
+    static func bounds(_ s: String, _ font: CTFont) -> CGRect {
+        CTLineGetBoundsWithOptions(line(s, font, GraphPalette.hex(0)), .useGlyphPathBounds)
+    }
     /// The outline of `s` (`width` wide, round joins) in the context's blend mode: a label's halo (drawn with
     /// `.destinationOut` to erase what is under the label).
     static func halo(_ ctx: CGContext, _ s: String, x: CGFloat, y: CGFloat, _ font: CTFont, width: CGFloat) {

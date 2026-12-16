@@ -79,11 +79,13 @@ enum PumpTone {
         return s > -0.1 ? 0 : (s + 0.027) * 100
     }
 
-    /// 0…1 on the log curve: ln(1 + v/a) ÷ ln(1 + top/a), a = her typical peak ÷ 10, top = 2.5 × it (peak ≥ 2u).
+    /// 0…1 on the log curve: ln(1 + v/a) ÷ ln(1 + top/a), a = the peak ÷ 10, top = 2.5 × it (`PumpScale.peak`).
     static func strength(_ v: Double, peak: Double) -> Double {
-        let p = max(PumpPeak.atLeast, peak), a = p / 10, top = p * 2.5
+        let p = max(leastPeak, peak), a = p / 10, top = p * 2.5
         return min(1, max(0, log(1 + max(0, v) / a) / log(1 + top / a)))
     }
+    /// The lowest scale's (`PumpScale.colourLeast` ÷ 2.5).
+    private static let leastPeak = 0.2
     /// The low fill's border: 1 at 0u, gone from 0.45u, 1 − smoothstep between.
     static func borderWeight(_ v: Double) -> Double {
         let x = min(1, max(0, v / 0.45))

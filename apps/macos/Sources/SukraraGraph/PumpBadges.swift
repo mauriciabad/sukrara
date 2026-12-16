@@ -70,7 +70,9 @@ enum PumpBadges {
     }
 
     /// Every part with something to show, bottom up (site, insulin, battery, the controller phone only when low).
-    static func items(_ parts: [PumpCard.Part], words w: CardWords, format: BadgeFormat = .both) -> [Item] {
+    static func items(
+        _ parts: [PumpCard.Part], words w: CardWords, reservoir: BadgeFormat = .both, battery: BadgeFormat = .both
+    ) -> [Item] {
         let pw = w.parts
         let dw = w.drawn.durations
         var out: [Item] = []
@@ -92,7 +94,7 @@ enum PumpBadges {
                 let time =
                     (p.units ?? 1) > 0 && (p.units != nil || p.atLeast == nil)
                     ? p.leftS.map { Durations.whole(Int($0 / 60), dw) } : nil
-                let text = format.text(amount, time)
+                let text = reservoir.text(amount, time)
                 guard !text.isEmpty else { continue }
                 let fill =
                     p.leftS.map { min(1, Double($0) / Double(fullS)) } ?? p.units.map { min(1, $0 / 200) } ?? 0.5
@@ -108,11 +110,18 @@ enum PumpBadges {
                 out.append(
                     Item(
                         kind: kind, icon: kind == .battery ? .battery : .phone,
-                        text: format.text(level, time), level: lv,
+                        text: battery.text(level, time), level: lv,
                         fill: min(1, max(0, pct / 100)), charging: p.charging, spoken: pw.battery(p, w)))
             }
         }
         return out
+    }
+
+    /// Every part `st` shows with something to say.
+    static func items(_ parts: [PumpCard.Part], words w: CardWords, _ st: GraphStyle) -> [Item] {
+        items(
+            parts.filter { st.pumpParts.contains($0.kind) }, words: w, reservoir: st.pumpReservoir,
+            battery: st.pumpBattery)
     }
 
     /// The rows the stack keeps where `room` fit (bottom up): every item while they fit, else the most urgent (ties:

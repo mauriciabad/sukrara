@@ -266,28 +266,6 @@ public final class SettingsModel {
         set { store.set(newValue, for: MacSettings.menubarPumpIob); revision += 1 }
     }
 
-    /// *Show icons* and each state's own switch as shown (the source's outside Custom), kept while the icons are off.
-    public var pumpIconsOn: Bool {
-        _ = revision
-        return GraphSource(store: store, wearer: wearer).bool("pump.lineIcons", MacSettings.pumpIcons)
-    }
-    public var pumpIconKinds: Set<FloorKind> {
-        _ = revision
-        return PumpLook.kinds(
-            GraphSource(store: store, wearer: wearer).string("pump.lineIconKinds", MacSettings.pumpIconKinds))
-    }
-    public func setPumpIcons(_ on: Bool) {
-        guard editable else { return }
-        store.set(on, for: MacSettings.pumpIcons)
-        revision += 1
-    }
-    public func setPumpIcon(_ kind: FloorKind, _ on: Bool) {
-        guard editable else { return }
-        let kinds = on ? pumpIconKinds.union([kind]) : pumpIconKinds.subtracting([kind])
-        store.set(PumpLook.kindsText(kinds), for: MacSettings.pumpIconKinds)
-        revision += 1
-    }
-
     /// Changes Settings › Pump's mirrored rows (Custom only), like the card's other settings.
     public func updatePump(_ change: (inout PumpLook) -> Void) { updateGraph { change(&$0.pump) } }
 
@@ -393,8 +371,15 @@ public final class SettingsModel {
 
     public var rangesChanged: Bool { graph.bands != GraphConfig().bands }
     public func resetRanges() { updateGraph { $0.bands = GraphConfig().bands } }
-    public var marksChanged: Bool { graph.marks != MarkShow.defaults }
-    public func resetMarks() { updateGraph { $0.marks = .defaults } }
+    /// The treatments' marks as Sukrara starts them: a pump user's without their mute lines (`PumpLook.marks`).
+    private var startMarks: MarkShow {
+        PumpLook.marks(.defaults, pump: pumpUser || pumpState().source != nil)
+    }
+    public var marksChanged: Bool { graph.marks != startMarks }
+    public func resetMarks() {
+        let marks = startMarks
+        updateGraph { $0.marks = marks }
+    }
     public var ringOrderChanged: Bool { graph.ringOrder != DEFAULT_RING_ORDER }
     public func resetRingOrder() { updateGraph { $0.ringOrder = DEFAULT_RING_ORDER } }
     /// Any setting of the Metrics pane differs from the defaults.
@@ -427,36 +412,45 @@ public final class SettingsModel {
     }
     /// `g` with what the Graph pane shows at its defaults; what the other panes show (ranges and trend arrow, metrics
     /// and last treatment, pump) stays. Android `GraphSection.All`.
-    private static func graphPaneReset(_ g: GraphConfig) -> GraphConfig {
+    private func graphPaneReset(_ g: GraphConfig) -> GraphConfig {
         let d = GraphConfig()
         var g = g
         g.hours = d.hours
         g.side = d.side
         g.columnCrown = d.columnCrown
         g.gridHours = d.gridHours
-        g.marks = d.marks
+        g.marks = startMarks
+        (g.iobGraph, g.pumpLine, g.setTime, g.reservoir, g.battery) = (true, true, true, true, true)
+        g.pump.line = d.pump.line
+        g.pump.bands = d.pump.bands
+        g.pump.reservoir = d.pump.reservoir
+        g.pump.battery = d.pump.battery
         g.lines = d.lines
         g.countdownHours = d.countdownHours
         return g
     }
     /// Any setting of the Graph pane differs from the defaults (the places' own ones included).
     public var graphChanged: Bool {
-        graph != Self.graphPaneReset(graph) || !sensorTime
+        graph != graphPaneReset(graph) || !sensorTime
             || GraphPlace.allCases.contains {
                 placeHours($0) != $0.hours.format.default || sensorPlace($0) != nil
-            }
+            } || GraphPlace.parts.contains { PlaceOverride(stored: store.value($0.0)).own != nil }
     }
 
     /// "Reset All Graph Settings…" (after the confirmation): what the Graph pane shows back to its defaults, the
     /// places' own time shown and sensor time left included; the other panes' settings stay.
     public func resetGraph() {
         guard editable else { return }
-        updateGraph { $0 = Self.graphPaneReset($0) }
+        let reset = graphPaneReset(graph)
+        updateGraph { $0 = reset }
         for p in GraphPlace.allCases {
             store.set(p.hours.format.default, for: p.hours.spec)
             store.set(PlaceOverride.same.rawValue, for: p.sensorTime)
         }
-        store.set(true, for: MacSettings.sensorTime)
+        for (spec, _) in GraphPlace.parts { store.set(PlaceOverride.same.rawValue, for: spec) }
+        for spec in [MacSettings.sensorTime, MacSettings.setTime, MacSettings.reservoir, MacSettings.battery] {
+            store.set(true, for: spec)
+        }
         revision += 1
     }
 
@@ -492,15 +486,20 @@ public final class SettingsModel {
         let p = g.pump
         store.set(p.corrections, for: MacSettings.pumpCorrections)
         store.setNumber(Double(p.windowMin), for: MacSettings.pumpWindow)
-        store.set(p.fullFixed == nil ? "usual" : "fixed", for: MacSettings.pumpFull)
-        if let f = p.fullFixed { store.setNumber(f, for: MacSettings.pumpFixed) }
-        store.set(p.badges.rawValue, for: MacSettings.pumpBadges)
+        store.set(p.scale.auto, for: MacSettings.pumpScaleAuto)
+        let scale: [(MacSettings.Number, Double)] = [
+            (MacSettings.colourTimes, p.scale.colourTimes), (MacSettings.colourDays, Double(p.scale.colourDays)),
+            (MacSettings.colourExtra, p.scale.colourExtra), (MacSettings.tipTimes, p.scale.tipTimes),
+            (MacSettings.tipDays, Double(p.scale.tipDays)), (MacSettings.tipExtra, p.scale.tipExtra),
+        ]
+        for (n, v) in scale { store.setNumber(v, for: n) }
+        store.set(p.reservoir.rawValue, for: MacSettings.reservoirFormat)
+        store.set(p.battery.rawValue, for: MacSettings.batteryFormat)
         store.set(PumpLook.modeNamesText(p.modeNames), for: MacSettings.pumpModeNames)
-        // icons off keeps each state's choice for when they're on again
-        store.set(!p.icons.isEmpty, for: MacSettings.pumpIcons)
-        if !p.icons.isEmpty { store.set(PumpLook.kindsText(p.icons), for: MacSettings.pumpIconKinds) }
+        store.set(g.iobGraph, for: MacSettings.iobGraph)
+        store.set(g.pumpLine, for: MacSettings.pumpLine)
+        store.set(PumpLook.kindsText(p.line), for: MacSettings.pumpLineKinds)
         store.set(PumpLook.bandsText(p.bands), for: MacSettings.pumpBands)
-        store.set(p.flow, for: MacSettings.pumpFlow)
         store.set(PumpLook.statusesText(p.statuses), for: MacSettings.pumpStatus)
         revision += 1
     }

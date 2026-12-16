@@ -328,8 +328,8 @@ public struct PumpParams: Hashable, Sendable {
     public var windowMin = 30
     /// Automatic boluses count in the rate and her usual.
     public var corrections = true
-    /// *Full at* fixed (u/h), nil = twice her usual.
-    public var fixedFull: Double?
+    /// The shape's scale, with the days her usual and her typical peak count.
+    public var scale: PumpScale
     /// When a day starts, minutes after midnight (`alerts.night.to`).
     public var dayStartMin = 420
     public var zone = TimeZone.current
@@ -337,13 +337,13 @@ public struct PumpParams: Hashable, Sendable {
     public var sets = SetConfig()
 
     public init(
-        windowMin: Int = 30, corrections: Bool = true, fixedFull: Double? = nil, dayStartMin: Int = 420,
+        windowMin: Int = 30, corrections: Bool = true, scale: PumpScale = PumpScale(), dayStartMin: Int = 420,
         zone: TimeZone = .current, sets: SetConfig = SetConfig()
     ) {
         self.sets = sets
         self.windowMin = windowMin
         self.corrections = corrections
-        self.fixedFull = fixedFull
+        self.scale = scale
         self.dayStartMin = dayStartMin
         self.zone = zone
     }
@@ -413,14 +413,21 @@ public struct PumpState: Hashable, Sendable {
     public func now(_ now: Int64, params: PumpParams = PumpParams(), treatment: PumpOverride? = nil) -> PumpNow? {
         guard let src = source, let st = status else { return nil }
         // a follower's `sukrara` source carries the wearer's usual and peak: a week it may not have (cases/hub.json `said`)
-        let usual = st.usual ?? PumpUsual.uh(now, slots: slots, intervals: intervals, corrections: params.corrections)
+        let usual =
+            st.usual
+            ?? PumpUsual.uh(
+                now, slots: slots, intervals: intervals, corrections: params.corrections,
+                days: params.scale.used.tipDays)
         return PumpNow(
             link: PumpFresh.link(now, t: st.t, info: src),
             ageS: now - st.t,
             rate: rate(now, st, src, params),
             usual: usual,
-            full: PumpUsual.full(usual: usual, fixed: params.fixedFull),
-            peak: st.peak ?? PumpPeak.typical(iob, now: now, dayStartMin: params.dayStartMin, zone: params.zone),
+            full: params.scale.tip(usual),
+            peak: st.peak
+                ?? PumpPeak.typical(
+                    iob, now: now, dayStartMin: params.dayStartMin, zone: params.zone,
+                    days: params.scale.used.colourDays),
             overrides: PumpOverrides.active(now, status: st, modes: modes, treatment: treatment),
             modes: modes.filter { $0.start <= now && ($0.end.map { $0 > now } ?? true) },
             bolus: st.bolus,

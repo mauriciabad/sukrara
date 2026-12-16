@@ -15925,70 +15925,6 @@
         }
       }
     },
-    "A band tints the graph's ranges while its state lasts; the readings stay as they are." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A band tints the graph's ranges while its state lasts; the readings stay as they are."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Una banda colorea los rangos del gráfico mientras dura su estado; las lecturas no cambian."
-          }
-        }
-      }
-    },
-    "A fixed rate" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A fixed rate"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Un ritmo fijo"
-          }
-        }
-      }
-    },
-    "A line while insulin goes in normally" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A line while insulin goes in normally"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Una línea mientras la insulina entra con normalidad"
-          }
-        }
-      }
-    },
-    "A lot" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A lot"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mucha"
-          }
-        }
-      }
-    },
     "Active insulin" : {
       "localizations" : {
         "en" : {
@@ -16001,22 +15937,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Insulina activa"
-          }
-        }
-      }
-    },
-    "Active insulin grows to the right. The number is your active insulin; under it, smaller: what the pump is giving per hour." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Active insulin grows to the right. The number is your active insulin; under it, smaller: what the pump is giving per hour."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La insulina activa crece hacia la derecha. El número es tu insulina activa; debajo, más pequeño: lo que la bomba da por hora."
           }
         }
       }
@@ -16069,38 +15989,6 @@
         }
       }
     },
-    "Badges" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Badges"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Insignias"
-          }
-        }
-      }
-    },
-    "Bands on the graph" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bands on the graph"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bandas en el gráfico"
-          }
-        }
-      }
-    },
     "Basal only" : {
       "localizations" : {
         "en" : {
@@ -16129,22 +16017,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Junto a la glucosa: 124 2,4u"
-          }
-        }
-      }
-    },
-    "Bolus" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bolus"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bolo"
           }
         }
       }
@@ -16197,38 +16069,6 @@
         }
       }
     },
-    "Fixed rate" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fixed rate"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ritmo fijo"
-          }
-        }
-      }
-    },
-    "Full at" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Full at"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lleno a"
-          }
-        }
-      }
-    },
     "How long a dose quiets high alerts" : {
       "localizations" : {
         "en" : {
@@ -16261,22 +16101,6 @@
         }
       }
     },
-    "How to read it: the fill darkens as active insulin grows; the point grows as the pump gives more. Paused and stopped are octagons; no data is a dashed outline." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "How to read it: the fill darkens as active insulin grows; the point grows as the pump gives more. Paused and stopped are octagons; no data is a dashed outline."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cómo leerla: el relleno se oscurece con más insulina activa; la punta crece cuando la bomba da más. En pausa y parada son octógonos; sin datos, un contorno discontinuo."
-          }
-        }
-      }
-    },
     "I use an insulin pump" : {
       "localizations" : {
         "en" : {
@@ -16289,38 +16113,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Uso una bomba de insulina"
-          }
-        }
-      }
-    },
-    "Insulin and battery show" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Insulin and battery show"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La insulina y la batería muestran"
-          }
-        }
-      }
-    },
-    "Insulin flowing" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Insulin flowing"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Insulina fluyendo"
           }
         }
       }
@@ -16405,22 +16197,6 @@
         }
       }
     },
-    "Needs a day of pump data" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Needs a day of pump data"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Necesita un día de datos de la bomba"
-          }
-        }
-      }
-    },
     "No" : {
       "localizations" : {
         "en" : {
@@ -16469,38 +16245,6 @@
         }
       }
     },
-    "Paused" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Paused"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "En pausa"
-          }
-        }
-      }
-    },
-    "Paused or stopped" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Paused or stopped"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "En pausa o parada"
-          }
-        }
-      }
-    },
     "Pump" : {
       "localizations" : {
         "en" : {
@@ -16517,54 +16261,6 @@
         }
       }
     },
-    "Pump holding insulin back" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pump holding insulin back"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La bomba retiene insulina"
-          }
-        }
-      }
-    },
-    "Pump stopped" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pump stopped"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bomba parada"
-          }
-        }
-      }
-    },
-    "Show icons" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Show icons"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mostrar iconos"
-          }
-        }
-      }
-    },
     "Sleep" : {
       "localizations" : {
         "en" : {
@@ -16577,22 +16273,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sueño"
-          }
-        }
-      }
-    },
-    "States on the line" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "States on the line"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Estados en la línea"
           }
         }
       }
@@ -16645,70 +16325,6 @@
         }
       }
     },
-    "The line under the graph marks only what isn't normal; its segments stay with the icons off." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The line under the graph marks only what isn't normal; its segments stay with the icons off."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La línea bajo el gráfico marca solo lo que no es normal; sus segmentos se quedan sin los iconos."
-          }
-        }
-      }
-    },
-    "The pump's maximum: %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The pump's maximum: %@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Máximo de la bomba: %@"
-          }
-        }
-      }
-    },
-    "The pump's maximum: the source doesn't send it" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The pump's maximum: the source doesn't send it"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Máximo de la bomba: la fuente no lo envía"
-          }
-        }
-      }
-    },
-    "Time counted" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Time counted"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tiempo contado"
-          }
-        }
-      }
-    },
     "Time first" : {
       "localizations" : {
         "en" : {
@@ -16737,38 +16353,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tiempo restante"
-          }
-        }
-      }
-    },
-    "Twice your usual" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Twice your usual"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El doble de lo habitual"
-          }
-        }
-      }
-    },
-    "Usual" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Usual"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Habitual"
           }
         }
       }
@@ -16805,38 +16389,6 @@
         }
       }
     },
-    "Your usual: %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your usual: %@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tu habitual: %@"
-          }
-        }
-      }
-    },
-    "Your usual: not known yet" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your usual: not known yet"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tu habitual: aún no se sabe"
-          }
-        }
-      }
-    },
     "Empty: your pump's word. A name shows instead of it when the mode has no value." : {
       "localizations" : {
         "en" : {
@@ -16849,22 +16401,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vacío: la palabra de tu bomba. Un nombre se muestra en su lugar cuando el modo no tiene valor."
-          }
-        }
-      }
-    },
-    "Pump giving now" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pump giving now"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La bomba da ahora"
           }
         }
       }
@@ -19633,6 +19169,326 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La insulina activa es siempre la de ahora"
+          }
+        }
+      }
+    },
+    "Time averaged" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Time averaged"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiempo de la media"
+          }
+        }
+      }
+    },
+    "Insulin rate" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Insulin rate"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tasa de insulina"
+          }
+        }
+      }
+    },
+    "The more active insulin, the darker it is. The higher the insulin rate, the more it sharpens." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The more active insulin, the darker it is. The higher the insulin rate, the more it sharpens."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuanta más insulina activa, más oscura. Cuanto más alta la tasa de insulina, más se afila."
+          }
+        }
+      }
+    },
+    "Automatic" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatic"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automática"
+          }
+        }
+      }
+    },
+    "Scale" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scale"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escala"
+          }
+        }
+      }
+    },
+    "Adapts to your last 7 days." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adapts to your last 7 days."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se adapta a tus últimos 7 días."
+          }
+        }
+      }
+    },
+    "Darkest colour" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Darkest colour"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Color más oscuro"
+          }
+        }
+      }
+    },
+    "Multiplier" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Multiplier"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Multiplicador"
+          }
+        }
+      }
+    },
+    "Days counted" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Days counted"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Días que cuenta"
+          }
+        }
+      }
+    },
+    "Extra" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extra"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extra"
+          }
+        }
+      }
+    },
+    "Longest tip" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Longest tip"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Punta más larga"
+          }
+        }
+      }
+    },
+    "Deepest waves" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deepest waves"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ondas más hondas"
+          }
+        }
+      }
+    },
+    "Reservoir" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reservoir"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reservorio"
+          }
+        }
+      }
+    },
+    "Basal at 0" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Basal at 0"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Basal a 0"
+          }
+        }
+      }
+    },
+    "Insulin suspended" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Insulin suspended"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Insulina suspendida"
+          }
+        }
+      }
+    },
+    "Auto mode limited" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auto mode limited"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modo automático limitado"
+          }
+        }
+      }
+    },
+    "Active insulin graph" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Active insulin graph"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gráfica de insulina activa"
+          }
+        }
+      }
+    },
+    "Pump status line" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pump status line"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Línea de estado"
+          }
+        }
+      }
+    },
+    "Under the graph" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Under the graph"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bajo la gráfica"
+          }
+        }
+      }
+    },
+    "Shading on the graph" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shading on the graph"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sombreado en la gráfica"
           }
         }
       }

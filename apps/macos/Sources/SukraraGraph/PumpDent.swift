@@ -38,10 +38,11 @@ struct PumpDent: Equatable {
     static let fadeDp: CGFloat = 10
 
     /// The dent of a chart whose area ends at `maxY` (its left edge `minX`), with `lane1` of second label lane, the
-    /// active-insulin band or not, and the sensor badge's `sensor` label (nil = no badge in the hour row). `d` = pt per
+    /// pump's strip `under` the plot (nil = none), and the sensor badge's `sensor` label (nil = no badge in the hour row). `d` = pt per
     /// dp, `ts` = the chart's text scale.
     static func of(
-        _ items: [PumpBadges.Item], minX: CGFloat, maxY: CGFloat, lane1: CGFloat, band: Bool, sensor: String?,
+        _ items: [PumpBadges.Item], minX: CGFloat, maxY: CGFloat, lane1: CGFloat, under: PumpArea.Strip?,
+        sensor: String?,
         d: CGFloat, ts: CGFloat = 1
     ) -> PumpDent {
         let t = d * ts
@@ -49,7 +50,7 @@ struct PumpDent: Equatable {
         let sensorY = GlucoseGraph.sensorTop(maxY, lane1: lane1, d: d, textScale: ts)
         let bottom = maxY - GlucoseGraph.textRow * t - lane1
         let laneTop = bottom - 12 * d
-        let strip = band ? PumpArea.stripDp * d : 0
+        let strip = (under?.dp ?? 0) * d
         let plotBottom = laneTop - strip
         let above = max(0, Int(((sensorY - (plotBottom + 2 * d) + 0.5 * d) / pitch).rounded(.down)))
         let hasSensor = sensor != nil

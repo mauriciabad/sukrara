@@ -19,8 +19,8 @@ import Foundation
 public enum PumpBands {
     /// Highest first: where states overlap, the first switched on shows.
     public static let rank: [FloorKind] = [.stopped, .paused, .limited, .manual, .more, .less, .sleep, .holding]
-    /// The bands drawn until S1 makes them settings (docs/50: sleep and holding off).
-    public static let defaults: Set<FloorKind> = [.less, .more, .paused, .stopped, .limited, .manual]
+    /// The statuses that shade the graph as Sukrara starts (docs/50: all but sleep), each only on the line.
+    public static let defaults = Set(FloorKind.allCases).subtracting([.flowing, .sleep])
 
     // MARK: which band shows
 
@@ -112,19 +112,19 @@ public enum PumpBands {
     }
 
     static func less(_ dark: Bool) -> PumpRgb { PumpRgb(TreatmentMarks.color("long", dark: dark)) }
-    static func more(_ dark: Bool) -> PumpRgb { PumpRgb(hex: dark ? 0xFFD045 : 0xB38600) }
+    static func more(_ dark: Bool) -> PumpRgb { PumpRgb(hex: dark ? 0xFFD045 : 0x9A7300) }
     static func sleep(_ dark: Bool) -> PumpRgb { PumpRgb(hex: dark ? 0x9FA8DA : 0x3949AB) }
     private static let grey = PumpRgb(hex: 0x808080)
 
     /// A range area's colour inside a band and its opacity's factor (nil = unchanged): the hue of less / more insulin
-    /// (amber hue only: no saturation pass, round 17), the colour gone for a pause (most of its strength too), 60 % of it
-    /// gone for the pump holding (half the pause's fade).
+    /// (amber hue only: no saturation pass, round 17), the colour gone for a pause (most of its strength too), 80 % of it
+    /// and half its strength gone for the pump holding.
     static func look(_ k: FloorKind, row: PumpRgb, dark: Bool) -> (PumpRgb, Double)? {
         switch k {
         case .less: (hue(row, less(dark), 0.9), 1)
         case .more: (hue(row, more(dark), 0.9), 1)
         case .paused, .stopped: (saturation(row, grey, 1), 0.3)
-        case .holding: (saturation(row, grey, 0.6), 0.65)
+        case .holding: (saturation(row, grey, 0.8), 0.45)
         default: nil
         }
     }
@@ -133,7 +133,7 @@ public enum PumpBands {
     static func gridFactor(_ k: FloorKind) -> CGFloat {
         switch k {
         case .paused, .stopped: 0.3
-        case .holding: 0.65
+        case .holding: 0.45
         default: 1
         }
     }
@@ -175,7 +175,8 @@ public enum PumpBands {
 
     /// Over the range areas and the grid (before the readings): each band's own marks from the plot's `top` to `floor`
     /// (the area's band's floor where it's drawn): the faint tint outside the range areas (less / more), the hatching
-    /// (a pause, a stop), the dot screen (limited, manual), sleep's tint. `knockout` (a tinted widget): a plain tint for
+    /// (a pause, a stop; every other line while the pump holds), the dot screen (limited), an even veil (manual: a
+    /// person sets the basal, nothing missing), sleep's tint (contracts/graph/pump/bands.json `marks`). `knockout` (a tinted widget): a plain tint for
     /// the hue bands, whose colour a mask drops; every mark at half strength there, as the range areas.
     static func drawOver(
         _ ctx: CGContext, _ bands: [Drawn], rows: [Row], left: CGFloat, top: CGFloat, floor: CGFloat,
@@ -200,13 +201,18 @@ public enum PumpBands {
                     ctx.fill(r)
                 }
             case .sleep:
-                ctx.setFillColor(sleep(dark).cg.a((dark ? 0.10 : 0.05) * k))
+                ctx.setFillColor(sleep(dark).cg.a((dark ? 0.20 : 0.12) * k))
                 ctx.fill(r)
-            case .limited, .manual:
+            case .limited:
                 dotScreen(ctx, r, rows: rows, left: left, pal, d: d, k: k)
+            case .manual:
+                ctx.setFillColor(dark ? CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 0.09 * k) : pal.ink.a(0.07 * k))
+                ctx.fill(r)
             case .paused, .stopped:
                 hatch(ctx, r, rows: rows, alarm: band.kind == .stopped, left: left, pal, d: d, k: k)
-            default: break
+            case .holding:
+                hatch(ctx, r, rows: rows, alarm: false, left: left, pal, d: d, k: k, every: 2)
+            case .flowing: break
             }
             ctx.restoreGState()
         }
@@ -220,13 +226,14 @@ public enum PumpBands {
     }
 
     /// Faint 45° lines, 5 dp apart from the plot's left (neighbouring bands line up), each stretch in the colour of
-    /// the range area it crosses (soft ink outside them); all red when the pump stopped (`alarm`).
+    /// the range area it crosses (soft ink outside them); all red when the pump stopped (`alarm`); `every` = 2 draws every
+    /// other line.
     private static func hatch(
         _ ctx: CGContext, _ r: CGRect, rows: [Row], alarm: Bool, left: CGFloat, _ pal: GraphPalette, d: CGFloat,
-        k: CGFloat
+        k: CGFloat, every: CGFloat = 1
     ) {
         let dark = pal.dark
-        let step = 5 * d
+        let step = 5 * d * every
         ctx.setLineWidth(0.8 * d)
         func lines(_ c: CGColor) {
             ctx.setStrokeColor(c)

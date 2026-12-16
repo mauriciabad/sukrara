@@ -58,10 +58,12 @@ enum GlucoseGraph {
         // meaningless crowds (the user, 2026-10-21); points and mute lines follow the settings as always.
         // (a pump user's mute lines are off by her settings: the pump defaults take them off, `PumpLook.marks`)
         let show = st.window > Self.labelsMaxS ? st.marks.withoutLabels() : st.marks
-        // the pump's band under the plot, where the plot keeps PumpArea.minPlotDp beside it (decided from the size)
+        // the pump's strip under the plot (the active insulin graph, the status line, what her settings show of them),
+        // where the plot keeps PumpArea.minPlotDp beside it (decided from the size)
         let pumpChart = pump?.chart
-        let band = pumpChart != nil && PumpArea.fits(area.height, d: d, t: t)
-        let strip = band ? PumpArea.stripDp * d : 0
+        let under = PumpArea.Strip(area: st.pumpArea, line: !st.pumpLine.isEmpty)
+        let band = pumpChart != nil && under.any && PumpArea.fits(area.height, d: d, t: t, under: under)
+        let strip = band ? under.dp * d : 0
         // the pump's own entries among the treatments (an unconfirmed bolus, an announced meal: PumpMarks), each with
         // its look; never a mute line (they quiet no alert)
         let (rowMarks, looks) = pumpChart.map { PumpMarks.marks(marks, entries: $0.entries) } ?? (marks, [:])
@@ -77,7 +79,7 @@ enum GlucoseGraph {
         // the pump's parts stacked on the sensor badge, and the dent they take from the bottom part (`PumpDent`): a
         // pump card with badges keeps its marker lane, so the stack's room comes from the chart's size alone
         let partItems =
-            labels ? pump.map { PumpBadges.items($0.parts, words: st.words, format: st.pumpBadges) } ?? [] : []
+            labels ? pump.map { PumpBadges.items($0.parts, words: st.words, st) } ?? [] : []
         // the pump's alarms with an icon in the window: the treatment row is there for them too
         let alarms = (pumpChart?.alarms ?? []).filter { TimeInterval($0.t) >= from && TimeInterval($0.t) <= end }
         let lane =
@@ -86,7 +88,8 @@ enum GlucoseGraph {
         let dent: PumpDent? =
             pump != nil && labels
             ? PumpDent.of(
-                partItems, minX: area.minX, maxY: area.maxY, lane1: 0, band: band, sensor: sensor?.label, d: d, ts: ts)
+                partItems, minX: area.minX, maxY: area.maxY, lane1: 0, under: band ? under : nil, sensor: sensor?.label,
+                d: d, ts: ts)
             : nil
         // The y range of the window (`yRange`); a scrolling surface animates it towards that and passes the current one.
         let own = yRange(pts, bands: b)
@@ -202,7 +205,8 @@ enum GlucoseGraph {
         let modeBands =
             pumpChart.map { c in
                 PumpBands.layout(
-                    PumpBands.resolve(c.states, on: st.pumpBands), from: Int64(from), end: Int64(end), left: left,
+                    PumpBands.resolve(c.states, on: st.pumpBands.intersection(st.pumpLine)), from: Int64(from),
+                    end: Int64(end), left: left,
                     right: right, d: d
                 ) { v in
                     let p = ctx.convertToDeviceSpace(CGPoint(x: v, y: 0))
@@ -241,7 +245,7 @@ enum GlucoseGraph {
             if gx > left + sideW * 0.6 {
                 if st.gridHours > 0 {
                     // through the pump's area band too; a pause's band fades it
-                    let gb = plotBottom + (band ? (PumpArea.gapDp + PumpArea.areaDp) * d : 0)
+                    let gb = plotBottom + (band ? under.shadeDp * d : 0)
                     let fade = PumpBands.gridFactor(at: gx, modeBands)
                     if fade < 1 { ctx.setStrokeColor(pal.grid.a(pal.decor * fade)) }
                     ctx.strokeLineSegments(between: [CGPoint(x: gx, y: top), CGPoint(x: gx, y: gb)])
@@ -296,7 +300,7 @@ enum GlucoseGraph {
 
         PumpBands.drawOver(
             ctx, modeBands, rows: rangeRows, left: left, top: top,
-            floor: plotBottom + (band ? (PumpArea.gapDp + PumpArea.areaDp) * d : 0), pal, d: d)
+            floor: plotBottom + (band ? under.shadeDp * d : 0), pal, d: d)
 
         // Everything the distribution cuts goes into one layer: the dashed level lines and the glucose line.
         ctx.beginTransparencyLayer(in: area, auxiliaryInfo: nil)
@@ -437,8 +441,8 @@ enum GlucoseGraph {
             PumpArea.draw(
                 ctx, card: pump, chart: pumpChart, from: Int64(from), end: Int64(end), left: left, right: right,
                 plotBottom: plotBottom, valuesX: right + Self.sideGap * d, areaRight: area.maxX,
-                axisBottom: values.map { $0.1 + 10 * t / 3 }.max(), pal, ground: ground, d: d, t: t, flow: st.pumpFlow,
-                icons: st.pumpIcons, words: st.words, rec: rec, dentX: dent?.bandX)
+                axisBottom: values.map { $0.1 + 10 * t / 3 }.max(), pal, ground: ground, d: d, t: t, under: under,
+                line: st.pumpLine, words: st.words, rec: rec, dentX: dent?.bandX)
         } else if pumpChart != nil {
             rec.add("chart.pump.band", nil, "(no room)")
         }

@@ -61,6 +61,19 @@ public enum MacSettings {
     /// The widgets' own sensor time left (`PlaceOverride`: same / on / off): always this Mac's.
     public static let widgetSensorTime = SettingSpec(
         key: SettingsSpec.Keys.placeSensorTimeWidget, defaultValue: PlaceOverride.same.rawValue)
+    /// The time left beside the graph: the set's, the reservoir's, the battery's; and the widgets' own of each part of the
+    /// graph, as the sensor's (this Mac's, never mirrored).
+    public static let setTime = SettingSpec(key: SettingsSpec.Keys.setTime, defaultValue: true)
+    public static let reservoir = SettingSpec(key: SettingsSpec.Keys.reservoir, defaultValue: true)
+    public static let battery = SettingSpec(key: SettingsSpec.Keys.battery, defaultValue: true)
+    public static let widgetSetTime = place(SettingsSpec.Keys.placeSetTimeWidget)
+    public static let widgetReservoir = place(SettingsSpec.Keys.placeReservoirWidget)
+    public static let widgetBattery = place(SettingsSpec.Keys.placeBatteryWidget)
+    public static let widgetIobGraph = place(SettingsSpec.Keys.placeIobWidget)
+    public static let widgetPumpLine = place(SettingsSpec.Keys.placePumpLineWidget)
+    private static func place(_ key: String) -> SettingSpec<String> {
+        SettingSpec(key: key, defaultValue: PlaceOverride.same.rawValue)
+    }
     /// The Settings window's last pane (a view state).
     public static let settingsPane = SettingSpec(key: SettingsSpec.Keys.settingsPane, defaultValue: "general")
     /// The Glucose Report window's period in days (1, 7, 14, 30), remembered between openings.
@@ -79,33 +92,25 @@ public enum MacSettings {
     public static let pumpShape = SettingSpec(key: SettingsSpec.Keys.pumpShape, defaultValue: "drop")
     /// *Automatic corrections* counted in the rate.
     public static let pumpCorrections = SettingSpec(key: SettingsSpec.Keys.pumpCorrections, defaultValue: true)
-    /// *Time counted*, minutes.
+    /// *Time averaged*, minutes.
     public static let pumpWindow = number("pump.rateWindow", SettingsSpec.Keys.pumpWindow, SettingsSpec.rateWindow)
-    /// *Full at*: `usual` (twice her usual) or `fixed` (`pumpFixed`), options `pumpFull`.
-    public static let pumpFull = SettingSpec(key: SettingsSpec.Keys.pumpFull, defaultValue: "usual")
-    public static let pumpFixed = number("pump.rateFixed", SettingsSpec.Keys.pumpFixed, SettingsSpec.rateFixed)
-    /// What the insulin and battery badges say (options `pumpBadges`).
-    public static let pumpBadges = SettingSpec(key: SettingsSpec.Keys.pumpBadges, defaultValue: "both")
     /// Her names for the modes, JSON `{"less":"Gym"}` ("" = the systems' words).
     public static let pumpModeNames = SettingSpec(key: SettingsSpec.Keys.pumpModeNames, defaultValue: "")
-    /// The floor line's icons, and the states whose icon shows (options `pumpIcon`, comma-separated).
-    public static let pumpIcons = SettingSpec(key: SettingsSpec.Keys.pumpIcons, defaultValue: true)
-    public static let pumpIconKinds = SettingSpec(
-        key: SettingsSpec.Keys.pumpIconKinds, defaultValue: "holding,paused,stopped,limited,manual,less,more,sleep")
-    /// The chart's bands per state (options `pumpBand`, comma-separated).
+    /// The statuses that also shade the graph while they're on the line (options `pumpBand`, comma-separated).
     public static let pumpBands = SettingSpec(
-        key: SettingsSpec.Keys.pumpBands, defaultValue: "less,more,paused,limited,manual")
-    /// Insulin flowing as a line.
-    public static let pumpFlow = SettingSpec(key: SettingsSpec.Keys.pumpFlow, defaultValue: false)
-    // The mirrored rows sharing format 5 carries for #315's next steps (the graph's and the trend arrow's pages): known
-    // here already, so the phones and the Mac exchange one version; each step makes its own rows do something.
+        key: SettingsSpec.Keys.pumpBands, defaultValue: "less,more,paused,limited,manual,holding")
+    /// The mirrored row sharing format 5 carries for #315's next step (the trend arrow's page): known here already, so the
+    /// phones and the Mac exchange one version.
     public static let trendSame = SettingSpec(key: SettingsSpec.Keys.trendSame, defaultValue: "auto")
+    // What shows under the graph: the active insulin graph, the pump status line and its statuses (options `pumpLine`).
     public static let iobGraph = SettingSpec(key: SettingsSpec.Keys.iob, defaultValue: true)
     public static let pumpLine = SettingSpec(key: SettingsSpec.Keys.pumpLine, defaultValue: true)
     public static let pumpLineKinds = SettingSpec(
         key: SettingsSpec.Keys.pumpLineKinds, defaultValue: "paused,limited,manual,less,more,sleep")
+    /// What the reservoir's and the battery's time left say (options `pumpBadges`).
     public static let reservoirFormat = SettingSpec(key: SettingsSpec.Keys.reservoirFormat, defaultValue: "both")
     public static let batteryFormat = SettingSpec(key: SettingsSpec.Keys.batteryFormat, defaultValue: "both")
+    /// The shape's scale: Automatic, then its six values (`PumpScale`).
     public static let pumpScaleAuto = SettingSpec(key: SettingsSpec.Keys.pumpScaleAuto, defaultValue: true)
     public static let colourTimes = number(
         "pump.colourTimes", SettingsSpec.Keys.colourTimes, SettingsSpec.colourTimes)
