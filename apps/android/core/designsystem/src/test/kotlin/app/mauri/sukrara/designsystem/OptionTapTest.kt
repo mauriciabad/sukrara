@@ -13,6 +13,10 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
+import app.mauri.sukrara.designsystem.form.ButtonChoice
+import app.mauri.sukrara.designsystem.form.ChoiceButtons
+import app.mauri.sukrara.designsystem.form.SetCard
+import app.mauri.sukrara.designsystem.form.SetCards
 import app.mauri.sukrara.designsystem.rows.ActionRow
 import app.mauri.sukrara.designsystem.rows.CheckboxRow
 import app.mauri.sukrara.designsystem.rows.ChoiceRow
@@ -84,6 +88,10 @@ class OptionTapTest {
     @Test fun action() = reachesItsOwn { o, tap -> ActionRow(o, onClick = tap) }
 
     @Test fun value() = reachesItsOwn { o, tap -> ValueRow(o, value = "1", onClick = tap) }
+
+    @Test fun formButton() = reachesItsOwn { o, tap -> ChoiceButtons(listOf(ButtonChoice(listOf(o))), chosen = -1, onPick = { tap() }) }
+
+    @Test fun setCard() = reachesItsOwn { o, tap -> SetCards(listOf(SetCard("set", null, o, null)), null, { tap() }, label = null) }
 
     /** The confirmation is the row's own too. */
     @Test

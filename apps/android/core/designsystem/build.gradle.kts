@@ -6,6 +6,8 @@
 plugins {
     id("sukrara.android.library")
     id("sukrara.android.compose")
+    // the form parts' goldens (form/FormPartsGoldenTest, #315)
+    id("sukrara.screenshots.goldens")
     id("sukrara.contracts")
 }
 

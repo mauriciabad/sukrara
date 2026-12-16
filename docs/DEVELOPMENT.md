@@ -319,7 +319,7 @@ hash in `tools/ci/garmin.lock`, with the SDK's new version and sha256 when the S
 ## Screenshot goldens (Android)
 
 The modules with `sukrara.screenshots.goldens` (`:core:graph`, `:widgets`, `:monitor`, `:pen`, and in
-`:feature:sharing` / `:feature:treatments` / `:feature:home` the `*GoldenTest` classes) capture their goldens with
+`:core:designsystem` / `:feature:sharing` / `:feature:treatments` / `:feature:home` the `*GoldenTest` classes) capture their goldens with
 `RoborazziOptions(taskType = Record)` into `build/goldens/<name>.png` on every test run. Git keeps no picture (#11,
 #254): `<module>/goldens/<name>.txt` holds the machine that recorded it, a SHA-256 of its pixels and the mean colour
 of every 8 × 8 px cell (`GoldenFingerprint` in build-logic). `verifyGoldens` (in `check`) compares: on the recording

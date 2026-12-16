@@ -1,0 +1,64 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+package app.mauri.sukrara.designsystem.form
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.shape.CornerBasedShape
+import androidx.compose.foundation.shape.CornerSize
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+
+/**
+ * How a form's part looks ([MomentPicker], [SetCards]): its colours, corners and outline (null = none), as it is and
+ * when chosen. [PartStyles] has the app's; a form whose other inputs look different passes a copy.
+ */
+@Immutable
+data class PartStyle(
+    val container: Color,
+    val content: Color,
+    val selected: Color,
+    val onSelected: Color,
+    val shape: CornerBasedShape,
+    val selectedShape: CornerBasedShape = shape,
+    val outline: BorderStroke? = null,
+    val selectedOutline: BorderStroke? = outline,
+)
+
+object PartStyles {
+    /** The day buttons: M3's connected buttons, round ends, the chosen one a pill. */
+    val days: PartStyle
+        @Composable @ReadOnlyComposable
+        get() =
+            MaterialTheme.colorScheme.run {
+                PartStyle(surfaceBright, onSurface, primary, onPrimary, RoundedCornerShape(CornerSize(percent = 50)))
+            }
+
+    /** The time's fields ([PartStyle.selected] = the chosen half of a 12-hour day). */
+    val time: PartStyle
+        @Composable @ReadOnlyComposable
+        get() =
+            MaterialTheme.colorScheme.run {
+                PartStyle(surfaceContainerLowest, onSurface, tertiaryContainer, onTertiaryContainer, RoundedCornerShape(16.dp))
+            }
+
+    /** The cards of the infusion sets: the chosen one filled and rounder. */
+    val cards: PartStyle
+        @Composable @ReadOnlyComposable
+        get() =
+            MaterialTheme.colorScheme.run {
+                PartStyle(
+                    surfaceBright,
+                    onSurface,
+                    secondaryContainer,
+                    onSecondaryContainer,
+                    RoundedCornerShape(16.dp),
+                    RoundedCornerShape(28.dp),
+                )
+            }
+}

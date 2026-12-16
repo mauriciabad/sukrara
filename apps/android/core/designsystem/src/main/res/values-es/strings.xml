@@ -444,4 +444,19 @@
     <string name="ds_no_page">Este teléfono no puede abrir esa pantalla</string>
     <!-- TalkBack only: a text field whose content is wrong; the text under it says why -->
     <string name="ds_field_error">No es válido</string>
+    <!-- a form's moment (MomentPicker): its day buttons, the calendar's button for TalkBack, the time's fields, the error -->
+    <string name="ds_moment_now">Ahora</string>
+    <string name="ds_moment_today">Hoy</string>
+    <string name="ds_moment_yesterday">Ayer</string>
+    <string name="ds_moment_other_day">Otro día</string>
+    <string name="ds_moment_calendar">Calendario</string>
+    <string name="ds_moment_future">No puede ser en el futuro</string>
+    <string name="ds_time">Hora</string>
+    <string name="ds_hour">Horas</string>
+    <string name="ds_minute">Minutos</string>
+    <!-- a form's infusion set (SetCards) and what it means (ResultLine): %1$s a day, "mar 22 dic" -->
+    <string name="ds_infusion_set">Equipo de infusión</string>
+    <string name="ds_infusion_set_add">Añadir equipo de infusión</string>
+    <string name="ds_infusion_set_why">Para saber cuándo toca el próximo cambio</string>
+    <string name="ds_next_change">Próximo cambio: %1$s</string>
 </resources>

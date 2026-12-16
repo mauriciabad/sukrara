@@ -458,4 +458,19 @@
     <string name="ds_no_page">This phone can’t open that screen</string>
     <!-- TalkBack only: a text field whose content is wrong; the text under it says why -->
     <string name="ds_field_error">Not valid</string>
+    <!-- a form's moment (MomentPicker): its day buttons, the calendar's button for TalkBack, the time's fields, the error -->
+    <string name="ds_moment_now">Now</string>
+    <string name="ds_moment_today">Today</string>
+    <string name="ds_moment_yesterday">Yesterday</string>
+    <string name="ds_moment_other_day">Other day</string>
+    <string name="ds_moment_calendar">Calendar</string>
+    <string name="ds_moment_future">Can\'t be in the future</string>
+    <string name="ds_time">Time</string>
+    <string name="ds_hour">Hour</string>
+    <string name="ds_minute">Minute</string>
+    <!-- a form's infusion set (SetCards) and what it means (ResultLine): %1$s a day, "Tue 22 Dec" -->
+    <string name="ds_infusion_set">Infusion set</string>
+    <string name="ds_infusion_set_add">Add infusion set</string>
+    <string name="ds_infusion_set_why">So you know when the next change is due</string>
+    <string name="ds_next_change">Next change: %1$s</string>
 </resources>
