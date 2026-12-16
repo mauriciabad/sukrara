@@ -19,11 +19,13 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import kotlin.math.min
 
 /**
- * *Arrow style › Stacked arrows* (#295, contracts/trend `bands.json` `stack`; Mac: GraphTests StackedArrowsTests): the
- * band's count and the geometry, and that the drawn arrows stay apart and inside their box on the smallest surfaces
- * that draw them (the status bar's icon, the Live Update chip, the hook's text arrow): three arrows, three shapes.
+ * *Arrow style › Number of arrows* (#295, #315, contracts/trend `bands.json` `stack`; Mac: GraphTests
+ * StackedArrowsTests): the band's count and the geometry, that a count stays countable and inside its box on the smallest
+ * surfaces that draw it (the status bar's icon, the Live Update chip, the hook's text arrow): three arrows, three shafts;
+ * and that their heads join in one shape.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
@@ -41,22 +43,25 @@ class StackedArrowsTest {
         assertEquals("arrow double", TrendAngle.layoutInfo(3, ArrowStyle.TURNING))
     }
 
-    @Test fun `the geometry and the pitch are the contract's`() {
+    @Test fun `the geometry is the contract's`() {
         val g = doc["stack"]!!.jsonObject
-        assertEquals(g["length"].double()!!, ValueGlyphs.STACK_LENGTH.toDouble(), 1e-6)
-        assertEquals(g["headWidth"].double()!!, ValueGlyphs.STACK_HEAD_WIDTH.toDouble(), 1e-6)
-        assertEquals(g["headLength"].double()!!, ValueGlyphs.STACK_HEAD_LENGTH.toDouble(), 1e-6)
-        assertEquals(g["notch"].double()!!, ValueGlyphs.STACK_NOTCH.toDouble(), 1e-6)
-        assertEquals(g["shaft"].double()!!, ValueGlyphs.STACK_SHAFT.toDouble(), 1e-6)
-        assertEquals(g["pitch"].double()!!, ValueGlyphs.STACK_PITCH.toDouble(), 1e-6)
-        assertEquals(g["pitchMax"].double()!!, ValueGlyphs.STACK_PITCH_MAX.toDouble(), 1e-6)
+        assertEquals(g["length"].double()!!, ArrowStack.LENGTH.toDouble(), 1e-6)
+        assertEquals(g["headWidth"].double()!!, ArrowStack.HEAD_WIDTH.toDouble(), 1e-6)
+        assertEquals(g["headLength"].double()!!, ArrowStack.HEAD_LENGTH.toDouble(), 1e-6)
+        assertEquals(g["notch"].double()!!, ArrowStack.NOTCH.toDouble(), 1e-6)
+        assertEquals(g["shaft"].double()!!, ArrowStack.SHAFT.toDouble(), 1e-6)
+        assertEquals(g["pitch"].double()!!, ArrowStack.PITCH.toDouble(), 1e-6)
+        assertEquals(g["narrowLength"].double()!!, ArrowStack.NARROW_LENGTH.toDouble(), 1e-6)
+        assertEquals(g["narrowShaft"].double()!!, ArrowStack.NARROW_SHAFT.toDouble(), 1e-6)
         (doc["stackFits"] as JsonArray).map { it.jsonObject }.forEach { f: JsonObject ->
-            val w = f["w"].double()!!.toFloat()
-            val h = f["h"].double()!!.toFloat()
-            assertEquals("$w x $h", f["pitch"].double()!!, ValueGlyphs.stackPitch(w, h).toDouble(), 1e-4)
+            fun v(k: String) = f[k].double()!!.toFloat()
+            val p = ArrowStack.plan(v("n"), v("size"), v("room"))
+            assertEquals("$f head", v("head"), p.head, 1e-4f)
+            assertEquals("$f pitch", v("pitch"), p.pitch, 1e-4f)
+            assertEquals("$f headLength", v("headLength"), p.headLength, 1e-4f)
+            assertEquals("$f shaft", v("shaft"), p.shaft, 1e-4f)
+            assertEquals("$f width", v("width"), p.width, 1e-4f)
         }
-        // three fit a square box: the outer heads reach its edges, no further
-        assertEquals(1f, 2 * ValueGlyphs.stackPitch(1f, 1f) + ValueGlyphs.STACK_HEAD_WIDTH, 1e-5f)
     }
 
     /** The separate shapes along x (runs of columns with ink) and whether any ink is outside [box] (px, centred). */
@@ -85,12 +90,20 @@ class StackedArrowsTest {
         return runs to outside
     }
 
-    @Test fun `the chip's and the hook's square draw n arrows apart and inside`() {
+    /** The shafts of [n] arrows [up] in [b]: the shapes in the half of the arrows' length away from their tips. */
+    private fun shafts(
+        b: Bitmap,
+        up: Boolean,
+    ): Int = shapes(Bitmap.createBitmap(b, 0, (b.height * if (up) 0.6f else 0.1f).toInt(), b.width, (b.height * 0.3f).toInt())).first
+
+    @Test fun `the chip's and the hook's square draw n arrows together and inside`() {
         // the Live Update chip / notification icon (24 dp at 2.625 and 3.5 px per dp), the hook's ~13 sp arrow
         for (size in listOf(36, 63, 84)) {
             for (band in -3..3) {
-                val (runs, outside) = shapes(ValueGlyphs.trendIcon(2.0, band, ArrowStyle.STACKED, size))
-                assertEquals("$size px, band $band", kotlin.math.abs(band), runs)
+                val icon = ValueGlyphs.trendIcon(2.0, band, ArrowStyle.STACKED, size)
+                val (runs, outside) = shapes(icon)
+                assertEquals("$size px, band $band", kotlin.math.abs(band), shafts(icon, band > 0))
+                assertEquals("$size px, band $band: one shape", min(1, kotlin.math.abs(band)), runs)
                 assertTrue("$size px, band $band: drawn outside", !outside)
             }
         }
@@ -103,7 +116,7 @@ class StackedArrowsTest {
                 val icon = ValueGlyphs.icon(look.copy(band = band), ArrowStyle.STACKED, size)
                 // the strip under the number: its bottom third
                 val strip = Bitmap.createBitmap(icon, 0, (size * 0.66f).toInt(), size, size - (size * 0.66f).toInt())
-                assertEquals("$size px, band $band", kotlin.math.abs(band), shapes(strip).first)
+                assertEquals("$size px, band $band", kotlin.math.abs(band), shafts(strip, band > 0))
             }
         }
         // steady: no arrow under the number

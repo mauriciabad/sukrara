@@ -4,10 +4,10 @@
     "every text place writes, whether it is drawn doubled, the words TalkBack / VoiceOver say (en, es) and the",
     "Nightscout direction the upload and the local endpoints send; 'plain' = a rate's band with nothing before it;",
     "'angles' = the drawn arrow's rotation (degrees, y-down: negative = up), continuous; 'stack' = per band the",
-    "stacked arrows (Arrow style › Stacked arrows, #295: how many, + up / − down, 0 = none) and their geometry in",
-    "units of the mark box's height (each arrow's length, head width and length, notch of the head, shaft; the pitch",
-    "between arrows: in a w × h box min(pitchMax × h, (w − headWidth × h) / 2), 'stackFits': three fit a square at",
-    "0.35); 'step' = per band the angle of Arrow style › Arrow in steps (degrees, y-down: 0 / ±45 / ±90, doubled",
+    "stacked arrows (Arrow style › Number of arrows, #295: how many, + up / − down, 0 = none) and their geometry in",
+    "units of the arrow's size (README.md 'Arrow style'); 'stackFits' = n arrows of a size in a room: the head's",
+    "width and length, the pitch, the shaft and the group's width; 'step' = per band the angle of Arrow style ›",
+    "45° steps (degrees, y-down: 0 / ±45 / ±90, doubled",
     "at ±3 like the turning arrow); 'sequences' = rates at",
     "readings [epoch s, rate or null] and the band shown at each (hysteresis 0.2; band ±3 only once the rate was",
     "at least 3 for 2 min). Written by python3 tools/trend/cases.py; run by both apps' TrendRate and arrow tests."
@@ -58,13 +58,18 @@
     {"rate": -3.0, "deg": 90.0},
     {"rate": -4.0, "deg": 90.0}
   ],
-  "stack": {"length": 0.92, "headWidth": 0.3, "headLength": 0.36, "notch": 0.72, "shaft": 0.1, "pitch": 0.35, "pitchMax": 0.42},
+  "stack": {"length": 0.88, "headWidth": 0.6, "headLength": 0.4, "notch": 0.75, "shaft": 0.14, "pitch": 0.76, "narrowLength": 0.11, "narrowShaft": 0.04},
   "stackFits": [
-    {"w": 1.0, "h": 1.0, "pitch": 0.35},
-    {"w": 22.0, "h": 22.0, "pitch": 7.7},
-    {"w": 15.0, "h": 15.0, "pitch": 5.25},
-    {"w": 3.0, "h": 1.0, "pitch": 0.42},
-    {"w": 0.5, "h": 1.0, "pitch": 0.1}
+    {"n": 1, "size": 1.0, "room": 9.0, "head": 0.6, "pitch": 0.456, "headLength": 0.4, "shaft": 0.14, "width": 0.6},
+    {"n": 2, "size": 1.0, "room": 9.0, "head": 0.6, "pitch": 0.456, "headLength": 0.4, "shaft": 0.14, "width": 1.056},
+    {"n": 3, "size": 1.0, "room": 9.0, "head": 0.6, "pitch": 0.456, "headLength": 0.4, "shaft": 0.14, "width": 1.512},
+    {"n": 2, "size": 1.05, "room": 1.0, "head": 0.568182, "pitch": 0.431818, "headLength": 0.408667, "shaft": 0.142879, "width": 1.0},
+    {"n": 3, "size": 1.05, "room": 1.0, "head": 0.396825, "pitch": 0.301587, "headLength": 0.377251, "shaft": 0.131455, "width": 1.0},
+    {"n": 3, "size": 15.0, "room": 15.0, "head": 5.952381, "pitch": 4.52381, "headLength": 5.44127, "shaft": 1.896825, "width": 15.0},
+    {"n": 3, "size": 13.0, "room": 13.0, "head": 5.15873, "pitch": 3.920635, "headLength": 4.715767, "shaft": 1.643915, "width": 13.0},
+    {"n": 2, "size": 22.0, "room": 22.0, "head": 12.5, "pitch": 9.5, "headLength": 8.671667, "shaft": 3.033333, "width": 22.0},
+    {"n": 3, "size": 1.15, "room": 2.65, "head": 0.69, "pitch": 0.5244, "headLength": 0.46, "shaft": 0.161, "width": 1.7388},
+    {"n": 1, "size": 1.0, "room": 0.5, "head": 0.5, "pitch": 0.38, "headLength": 0.381667, "shaft": 0.133333, "width": 0.5}
   ],
   "sequences": [
     {"name": "hysteresis", "about": "a band is left only 0.2 past its edge; the doubled arrow needs the rate at 3 for 2 min", "points": [[1800000000, 0.0], [1800000060, 0.9], [1800000120, 1.0], [1800000180, 1.1], [1800000240, 1.25], [1800000300, 1.1], [1800000360, 0.85], [1800000420, 0.75], [1800000480, -0.95], [1800000540, -1.0], [1800000600, -1.25], [1800000660, -0.95], [1800000720, -0.7], [1800000780, 2.1], [1800000840, 2.25], [1800000900, 3.1], [1800000960, 3.25], [1800001020, 2.9], [1800001080, 2.7], [1800001140, -3.3], [1800001200, 0.0]], "bands": [0, 0, 0, 0, 1, 1, 1, 0, 0, 0, -1, -1, 0, 1, 2, 2, 2, 2, 2, -2, 0]},

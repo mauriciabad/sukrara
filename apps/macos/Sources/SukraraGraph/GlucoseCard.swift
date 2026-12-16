@@ -588,12 +588,19 @@ public enum GlucoseCard {
         let x = box.minX + Ink.width(s, num) + numSize * 0.08
         let arrowSize = numSize * arrowFactor
         if face.trend == .arrow, let rate = face.rate, let band = face.band {
+            // stacked arrows take the room there is right of the number (a pill beside it: their square), as wide as they
+            // are; the number never gives way to them
+            let beside = mode == .beside || mode == .besideSmaller
+            let room = beside ? arrowSize : max(arrowSize, box.maxX - x)
+            let count = arrows == .stacked ? abs(TrendAngle.stack(band: band)) : 0
+            let width =
+                count > 0 ? ArrowStack.plan(CGFloat(count), size: arrowSize * arrowInBox, room: room).width : arrowSize
             ctx.saveGState()
-            ctx.translateBy(x: x + arrowSize / 2, y: numBox.midY)
-            drawTrend(ctx, rate: rate, band: band, style: arrows, box: arrowSize, color: color)
+            ctx.translateBy(x: x + width / 2, y: numBox.midY)
+            drawTrend(ctx, rate: rate, band: band, style: arrows, box: arrowSize, color: color, room: room)
             ctx.restoreGState()
             rec.add(
-                "value.trend", CGRect(x: x, y: numBox.midY - arrowSize / 2, width: arrowSize, height: arrowSize),
+                "value.trend", CGRect(x: x, y: numBox.midY - arrowSize / 2, width: width, height: arrowSize),
                 TrendAngle.layoutInfo(band: band, arrows))
         } else {
             // no trend (no rate, or the value is struck through): the hollow ring in the arrow's place
@@ -874,62 +881,25 @@ public enum GlucoseCard {
 
     /// THE drawn trend of `rate` and `band` in `style`, centred at the origin in a `box` square (the card's mark box):
     /// Sukrara's arrow turned to `TrendAngle.deg` (in steps: to the band's angle; doubled at ±3), or the band's stacked
-    /// arrows side by side.
+    /// arrows side by side, centred in the `room` they may take (nil = the square).
     static func drawTrend(
-        _ ctx: CGContext, rate: Double, band: Int, style: ArrowStyle, box: CGFloat, color: CGColor
+        _ ctx: CGContext, rate: Double, band: Int, style: ArrowStyle, box: CGFloat, color: CGColor,
+        room: CGFloat? = nil
     ) {
         switch style {
         case .turning, .stepped, .pump:
             ctx.saveGState()
             ctx.rotate(by: CGFloat(TrendAngle.markDeg(rate: rate, band: band, style)) * .pi / 180)
-            drawArrow(ctx, scale: box * 1.05, color: color, double: TrendAngle.isDouble(band: band))
+            drawArrow(ctx, scale: box * arrowInBox, color: color, double: TrendAngle.isDouble(band: band))
             ctx.restoreGState()
         case .stacked:
-            drawStacked(ctx, count: Double(TrendAngle.stack(band: band)), width: box, height: box, color: color)
+            ArrowStack.draw(
+                ctx, count: TrendAngle.stack(band: band), size: box * arrowInBox, room: room ?? box, color: color)
         }
     }
 
-    /// The stacked arrows' geometry in units of their box's height (contracts/trend `bands.json` `stack`; Android
-    /// ValueGlyphs.STACK_*): each arrow's length, head width and length, the head's notch (of its length), the shaft's
-    /// width, the pitch between arrows in a square box and at most in a wider one.
-    static let stackLength: CGFloat = 0.92, stackHeadWidth: CGFloat = 0.30, stackHeadLength: CGFloat = 0.36,
-        stackNotch: CGFloat = 0.72, stackShaft: CGFloat = 0.10, stackPitch: CGFloat = 0.35,
-        stackPitchMax: CGFloat = 0.42
-
-    /// The pitch between stacked arrows in a `width` × `height` box: as far apart as three fit, at most `stackPitchMax`.
-    static func stackPitch(width: CGFloat, height: CGFloat) -> CGFloat {
-        min(stackPitchMax * height, max(0, (width - stackHeadWidth * height) / 2))
-    }
-
-    /// Up to three straight arrows side by side, centred at the origin in a `width` × `height` box (y-down): `count`
-    /// of them (signed: + up, − down; a fraction grows the last one, for motion), none at 0.
-    static func drawStacked(_ ctx: CGContext, count: Double, width: CGFloat, height h: CGFloat, color: CGColor) {
-        let n = min(3, abs(count))
-        guard n > 0.01 else { return }
-        let pitch = stackPitch(width: width, height: h)
-        let span = (max(n, 1) - 1) * pitch
-        let l = stackLength * h, hw = stackHeadWidth * h / 2, hl = stackHeadLength * h, sw = stackShaft * h / 2
-        let tip = -l / 2, notch = tip + hl * stackNotch, base = tip + hl
-        ctx.setFillColor(color)
-        for i in 0..<Int(n.rounded(.up)) {
-            let k = CGFloat(min(1, n - Double(i)))
-            ctx.saveGState()
-            ctx.translateBy(x: -span / 2 + CGFloat(i) * pitch, y: 0)
-            ctx.scaleBy(x: k, y: count < 0 ? -k : k)
-            let p = CGMutablePath()
-            p.move(to: CGPoint(x: 0, y: tip))
-            p.addLine(to: CGPoint(x: hw, y: base))
-            p.addLine(to: CGPoint(x: sw, y: notch))
-            p.addLine(to: CGPoint(x: sw, y: l / 2))
-            p.addLine(to: CGPoint(x: -sw, y: l / 2))
-            p.addLine(to: CGPoint(x: -sw, y: notch))
-            p.addLine(to: CGPoint(x: -hw, y: base))
-            p.closeSubpath()
-            ctx.addPath(p)
-            ctx.fillPath()
-            ctx.restoreGState()
-        }
-    }
+    /// The card's arrow's size over its mark box (Android ValueGlyphs.ARROW_IN_BOX).
+    static let arrowInBox: CGFloat = 1.05
 
     /// Same geometry as GlucoseNotification.drawArrow / the menubar TrendArrow: unit arrow pointing +x.
     static func drawArrow(_ ctx: CGContext, scale s: CGFloat, color: CGColor, double: Bool) {

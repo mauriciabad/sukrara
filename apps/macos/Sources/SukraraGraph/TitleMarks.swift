@@ -19,8 +19,8 @@ extension GlucoseCard {
 
     /// The trend mark as a picture for text places that can show one (the menu bar): THE card's arrow in `arrows`'
     /// style (`drawTrend`: turned to `TrendAngle.markDeg` of `rate` / `band` and doubled with `band` ±3, or the
-    /// band's stacked arrows, none when steady), or the "no trend" ring for `rate` nil. `size` points square (three stacked arrows
-    /// fit it at `stackPitch`), `scale` pixels per point, drawn in `color`.
+    /// band's stacked arrows, none when steady), or the "no trend" ring for `rate` nil. `size` points square (stacked
+    /// arrows wider than it narrow their heads: `ArrowStack`), `scale` pixels per point, drawn in `color`.
     public static func trendImage(
         rate: Double?, band: Int?, arrows: ArrowStyle, size: CGFloat, scale: CGFloat = 2, color: CGColor
     ) -> CGImage? {
@@ -43,7 +43,7 @@ extension GlucoseCard {
                 drawArrow(ctx, scale: size, color: color, double: band.map { TrendAngle.isDouble(band: $0) } ?? false)
             case .stacked:
                 let n = TrendAngle.stack(band: band ?? TrendRate.plainBand(rate))
-                drawStacked(ctx, count: Double(n), width: size, height: size, color: color)
+                ArrowStack.draw(ctx, count: n, size: size, room: size, color: color)
             }
         } else {
             let r = TrendMark.ringRadius(size)

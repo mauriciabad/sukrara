@@ -8,6 +8,7 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
 import app.mauri.sukrara.graph.stats.Bands
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
@@ -470,8 +471,16 @@ internal class ValueFace(
         val rate = r.rate
         val band = r.band
         if (face.trend == TrendMark.ARROW && rate != null && band != null) {
+            // stacked arrows take the room there is right of the number (a pill beside it: their square), as wide as they
+            // are; the number never gives way to them
+            val beside = mode == PillMode.BESIDE || mode == PillMode.BESIDE_SMALLER
+            val room = if (beside) arrowSize else max(arrowSize, box.right - x)
+            val count = if (rec.style.arrows == ArrowStyle.STACKED) abs(motion?.stack ?: TrendAngle.stack(band).toFloat()) else 0f
+            if (count > 0.01f) {
+                markBox.right = x + ArrowStack.plan(count, arrowSize * ValueGlyphs.ARROW_IN_BOX, room).width
+            }
             cv.save()
-            cv.translate(x + arrowSize / 2, cy)
+            cv.translate(markBox.centerX(), cy)
             ValueGlyphs.mark(
                 cv,
                 rate,
@@ -481,6 +490,7 @@ internal class ValueFace(
                 Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     this.color = color
                 },
+                room = room,
                 deg = motion?.arrowDeg,
                 stack = motion?.stack,
             )

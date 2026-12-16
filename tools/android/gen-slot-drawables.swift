@@ -159,20 +159,28 @@ func ring(_ alpha: String?) -> String {
 }
 write("sb_t_none", ring(nil))
 write("sb_t_none_s", ring(staleAlpha))
-// Stacked arrows (*Arrow style › Stacked arrows*, #295): 1–3 straight arrows per band, up or down (steady: no icon), the
-// renderer's geometry (ValueGlyphs.STACK_*, contracts/trend bands.json 'stack') in the icon's height, at the widest pitch:
-// a slot icon is as wide as it needs. sb_t_s<n>_up / sb_t_s<n>_down.
-let sLen = 0.92 * a, sHead = 0.30 * a, sHeadLen = 0.36 * a, sNotch = 0.72, sShaft = 0.10 * a, sPitch = 0.42 * a
+// Stacked arrows (*Arrow style › Number of arrows*, #295, #315): 1–3 straight arrows per band, up or down (steady: no
+// icon), the renderer's geometry (ArrowStack, contracts/trend bands.json 'stack') at the other trend icons' size: always
+// full-size and their tips touching, a slot icon is as wide as it needs. sb_t_s<n>_up / sb_t_s<n>_down.
+let sLen = 0.88 * k, sHead = 0.60 * k, sHeadLen = 0.40 * k, sNotch = 0.75, sShaft = 0.14 * k, sPitch = 0.76 * sHead
 func stacked(_ n: Int, up: Bool) -> String {
-    let tip = cy - sLen / 2, notch = tip + sHeadLen * sNotch, base = tip + sHeadLen
-    func y(_ v: Double) -> Double { up ? v : 2 * cy - v }
-    let paths = (0..<n).map { i -> String in
-        let x = sHead / 2 + Double(i) * sPitch
-        let pts = [(x, tip), (x + sHead / 2, base), (x + sShaft / 2, notch), (x + sShaft / 2, cy + sLen / 2),
-                   (x - sShaft / 2, cy + sLen / 2), (x - sShaft / 2, notch), (x - sHead / 2, base)]
-        return "M" + pts.map { "\(fmt($0.0)),\(fmt(y($0.1)))" }.joined(separator: "L") + "Z"
+    let tip = cy - sLen / 2, barb = tip + sHeadLen, inner = tip + sHeadLen * sNotch, end = cy + sLen / 2
+    let hw = sHead / 2, half = sPitch / 2, sw = sShaft / 2
+    func upper(_ dx: Double) -> Double { tip + (barb - tip) * dx / hw }
+    func lower(_ dx: Double) -> Double { inner + (barb - inner) * dx / hw }
+    let xs = (0..<n).map { hw + Double($0) * sPitch }
+    var pts = [(0.0, barb)]
+    for (i, x) in xs.enumerated() {
+        if i > 0 { pts.append((x - half, upper(half))) }
+        pts.append((x, tip))
     }
-    return vector(width: Double(n - 1) * sPitch + sHead + outer, paths: paths)
+    pts.append((xs[n - 1] + hw, barb))
+    for (i, x) in xs.enumerated().reversed() {
+        pts += [(x + sw, lower(sw)), (x + sw, end), (x - sw, end), (x - sw, lower(sw))]
+        if i > 0 { pts.append((x - half, lower(half))) }
+    }
+    let d = "M" + pts.map { "\(fmt($0.0)),\(fmt(up ? $0.1 : 2 * cy - $0.1))" }.joined(separator: "L") + "Z"
+    return vector(width: Double(n - 1) * sPitch + sHead + outer, paths: [d])
 }
 for n in 1...3 {
     write("sb_t_s\(n)_up", stacked(n, up: true))

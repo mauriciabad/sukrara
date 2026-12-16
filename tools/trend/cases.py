@@ -364,10 +364,24 @@ ARROWS = [
 ]
 
 
-# Arrow style 'stacked' (#295, schema graph.arrowStyle): the band's straight arrows side by side, the geometry in units
-# of the mark box's height (Android ValueGlyphs.STACK_*, the Mac's GlucoseCard.stack*): three fit a square box.
-STACK = {"length": 0.92, "headWidth": 0.30, "headLength": 0.36, "notch": 0.72, "shaft": 0.10, "pitch": 0.35,
-         "pitchMax": 0.42}
+# Arrow style 'stacked' (#295, schema graph.arrowStyle; the owner's pick of 2026-12-16, #315: "always close"): the band's
+# straight arrows side by side, each Sukrara's own arrow at its size, always as close as their tips touch. In units of the
+# arrow's size (Android ValueGlyphs.STACK_*, the Mac's ArrowStack): its length, head width and length, the head's notch
+# (share of its length), the shaft. `pitch`: from arrow to arrow, as a share of the head's width. In a room narrower than
+# the group the heads narrow to fill it (never the length): per 1 the head loses, its length loses `narrowLength` and the
+# shaft `narrowShaft`.
+STACK = {"length": 0.88, "headWidth": 0.60, "headLength": 0.40, "notch": 0.75, "shaft": 0.14, "pitch": 0.76,
+         "narrowLength": 0.11, "narrowShaft": 0.04}
+
+
+def stack_plan(n, size, room):
+    """n arrows of `size` in a `room`: the head's width and length, the pitch, the shaft and the group's width."""
+    full, k = STACK["headWidth"] * size, 1 + (n - 1) * STACK["pitch"]
+    head = min(full, max(0.0, room) / k)
+    lost = 1 - head / full
+    return {"head": round(head, 6), "pitch": round(STACK["pitch"] * head, 6),
+            "headLength": round((STACK["headLength"] - STACK["narrowLength"] * lost) * size, 6),
+            "shaft": round((STACK["shaft"] - STACK["narrowShaft"] * lost) * size, 6), "width": round(head * k, 6)}
 
 
 # Arrow style 'stepped' (the owner: "the 45deg increments instead of continuous angle"): Sukrara's arrow at its band's
@@ -403,9 +417,10 @@ def band_doc():
     seq("doubled at once from a 5-min sensor's second reading", "2 min reach back to the reading 5 min before",
         [-3.5, -3.5, -3.5], step=300)
     seq("a gap restarts", "a step over 12.5 min: no band before, and the hold starts over", [1.1, 0.9, 0.9], step=800)
-    # the pitch in a box w wide, h tall: as far apart as three fit, at most pitchMax (a status icon's wide strip)
-    fits = [{"w": w, "h": h, "pitch": round(min(STACK["pitchMax"] * h, max(0.0, (w - STACK["headWidth"] * h) / 2)), 6)}
-            for w, h in [(1.0, 1.0), (22.0, 22.0), (15.0, 15.0), (3.0, 1.0), (0.5, 1.0)]]
+    # a room with space to spare, the mark's square, a wide strip, a room too narrow even for one
+    fits = [{"n": n, "size": size, "room": room, **stack_plan(n, size, room)}
+            for n, size, room in [(1, 1.0, 9.0), (2, 1.0, 9.0), (3, 1.0, 9.0), (2, 1.05, 1.0), (3, 1.05, 1.0),
+                                  (3, 15.0, 15.0), (3, 13.0, 13.0), (2, 22.0, 22.0), (3, 1.15, 2.65), (1, 1.0, 0.5)]]
     return {"arrows": arrows, "plain": plain, "angles": angles, "stack": STACK, "stackFits": fits, "sequences": seqs}
 
 
@@ -566,10 +581,10 @@ def main():
         "every text place writes, whether it is drawn doubled, the words TalkBack / VoiceOver say (en, es) and the",
         "Nightscout direction the upload and the local endpoints send; 'plain' = a rate's band with nothing before it;",
         "'angles' = the drawn arrow's rotation (degrees, y-down: negative = up), continuous; 'stack' = per band the",
-        "stacked arrows (Arrow style › Stacked arrows, #295: how many, + up / − down, 0 = none) and their geometry in",
-        "units of the mark box's height (each arrow's length, head width and length, notch of the head, shaft; the pitch",
-        "between arrows: in a w × h box min(pitchMax × h, (w − headWidth × h) / 2), 'stackFits': three fit a square at",
-        "0.35); 'step' = per band the angle of Arrow style › Arrow in steps (degrees, y-down: 0 / ±45 / ±90, doubled",
+        "stacked arrows (Arrow style › Number of arrows, #295: how many, + up / − down, 0 = none) and their geometry in",
+        "units of the arrow's size (README.md 'Arrow style'); 'stackFits' = n arrows of a size in a room: the head's",
+        "width and length, the pitch, the shaft and the group's width; 'step' = per band the angle of Arrow style ›",
+        "45° steps (degrees, y-down: 0 / ±45 / ±90, doubled",
         "at ±3 like the turning arrow); 'sequences' = rates at",
         "readings [epoch s, rate or null] and the band shown at each (hysteresis 0.2; band ±3 only once the rate was",
         "at least 3 for 2 min). Written by python3 tools/trend/cases.py; run by both apps' TrendRate and arrow tests.",

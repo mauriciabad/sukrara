@@ -732,6 +732,9 @@ afterwards). Never a hosted site, never the user's phone.
   synthetic source rising and falling, the home card's arrow turns smoothly between readings (not in 45° steps), the
   glucose notification's title arrow, the alert text and the status bar agree with it.
 - *From the sensor*: every arrow goes back to the sensor's own rate at once; *Balanced* again: back.
+- *Arrow style › Number of arrows* with the source rising and falling fast: one, two and three arrows as big as *Precise
+  angle*'s, tips touching, on the home card (three beside two slots: narrower tips, same length, the number doesn't
+  shrink), the widgets, the notification, the status bar icon and the Mac's menu bar.
 - A follower mirroring the wearer: the page is read-only with the *Settings from* note; the wearer's change reaches it.
 - TalkBack / VoiceOver: the preview reads as one sentence (value, trend word, where it came from); the choices as radio
   buttons with their lines.

@@ -2498,7 +2498,7 @@ about 7 min and reads a third of how fast glucose moves: on 2026-11-14 it said �
   beside it. **Doubled** (⇈ / ⇊, "rising / falling very fast") only once the rate was at least 3 at every reading of
   the last 2 min (3 readings of a 1-min sensor), left with the 0.2: on the owner's readings that takes a third of the doubled
   arrows away (11.4 → 7.5 a day, half of those with no fast move behind them), for 2 min more delay. Places that can't
-  turn an arrow draw the band (root status bar icons). *Arrow style › Stacked arrows* and *Arrow in steps* draw the band
+  turn an arrow draw the band (root status bar icons). *Arrow style › Number of arrows* and *45° steps* draw the band
   instead (below).
 - **Every place shows the same arrow**: the card on every surface (app panel, widgets, notification card, lock screen,
   sensor ready; Mac dropdown and widgets), the glucose notification's title, chip and icon, an alert's text, the root
@@ -2521,14 +2521,19 @@ about 7 min and reads a third of how fast glucose moves: on 2026-11-14 it said �
   turning arrow's spring on the home card and the previews, none with reduced motion; the root status bar's per-band
   icons are already these angles). Only the look, for every source and every *Trend arrow* choice: the text arrows,
   spoken words, alert titles and Nightscout direction stay the band's. Drawn by the renderer (`ValueGlyphs.mark` /
-  `GlucoseCard.drawTrend`, the geometry in `contracts/trend/bands.json` `stack` / `step`) in the turning arrow's own mark box on
-  every surface, so nothing else moves: the card everywhere (app panel, widgets, notification card, lock screen,
+  `GlucoseCard.drawTrend`, the geometry in `contracts/trend/bands.json` `stack` / `step`) on every surface: the card
+  everywhere (app panel, widgets, notification card, lock screen,
   sensor ready; Mac dropdown and widgets), the glucose notification's small icon and Live Update chip, the System UI
   text's arrow, the root status bar's icon (`sb_t_s1_up` … `sb_t_s3_down`; the trend icon goes away when steady), the
-  treatment rows' glucose then, the Mac menu bar and the Trend arrow page's preview. Three arrows fit every box: side by
-  side 0.35 of its height apart in a square (the card, chip, menu bar's 15 pt mark, the hook's text arrow), up to 0.42
-  apart where the box is wider (the status icon's strip under the number; the root icon is as wide as it needs);
-  `StackedArrowsTest` / `StackedArrowsTests` count three separate shapes at the smallest sizes; `SteppedArrowTest` /
+  treatment rows' glucose then, the Mac menu bar and the Trend arrow page's preview. **Number of arrows draws Sukrara's
+  own arrow** (#315; the owner: the old tips were "too small and slim, please make them look more like the other style
+  arrows"; picked from three on the real cards: *always close*): the same head and shaft as *Precise angle* at the same
+  size, side by side with their tips touching, in one outline (`ArrowStack` on both apps). On a card the group is as wide
+  as it is, in the room right of the number, and the number never shrinks for it; where there is no room for the whole
+  group (three arrows on the phone's card beside two slots) or the mark is a fixed square (the chip, the menu bar's 15 pt
+  mark, so the bar never shifts, the System UI text, the treatment rows) the heads narrow and the arrows keep their length.
+  The root status bar's icons are as wide as they need.
+  `StackedArrowsTest` / `StackedArrowsTests` count three shafts under one joined shape at the smallest sizes; `SteppedArrowTest` /
   `SteppedArrowTests` check the arrow in steps is the turning one at the band's angle (layout scene `stepped`, goldens
   `card-stepped-*` / `glyphs-stepped`, `sukrara-snap` card states `stepped-*` and shell `menubar-stepped`). On the home card the
   arrows grow in and shrink away one by one with the turning arrow's spring (none with reduced motion). Android:

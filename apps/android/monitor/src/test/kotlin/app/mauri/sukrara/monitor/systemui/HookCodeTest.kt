@@ -34,6 +34,7 @@ class HookCodeTest {
             "$graph/Freshness.kt",
             "$graph/GlucoseCard.kt",
             "$graph/ValueGlyphs.kt",
+            "$graph/ArrowStack.kt",
             "$graph/CardStyle.kt",
             "$graph/CardModel.kt",
             "$graph/SensorBadge.kt",

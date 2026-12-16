@@ -54,10 +54,15 @@ Followers get the setting mirrored as it is and each works out `PumpArrows` from
   animated with a ~300 ms spring between readings (none with reduced motion). Places that can't rotate draw the band.
 - **Arrow style** (schema `graph.arrowStyle`, #295): only the look. *As on the pump* (`pump`, the default, #289) is
   the pump's own look, *Stacked arrows*, while the readings are a pump's (`PumpArrows`), else *Sukrara's arrow*; without
-  a pump it isn't offered and shows as Sukrara's arrow. *Sukrara's arrow* (`turning`) is the drawn angle above; *Stacked arrows* (`stacked`, MiniMed's look) draws the band as straight arrows side by side
-  (`bands.json` `stack`: how many, + up / − down, none at 0), each `length` 0.92 of the mark box's height with a
-  notched head, `pitch` 0.35 of the height apart in a square box (three fill it) and up to `pitchMax` 0.42 in a wider
-  one (`stackFits`). *Arrow in steps* (`stepped`, the Libre's look) draws Sukrara's arrow at its band's angle
+  a pump it isn't offered and shows as Sukrara's arrow. *Sukrara's arrow* (`turning`) is the drawn angle above; *Stacked
+  arrows* (`stacked`, shown as *Number of arrows*, MiniMed's look) draws the band as straight arrows side by side
+  (`bands.json` `stack`: how many, + up / − down, none at 0), each Sukrara's own arrow at its size and always as close as
+  their tips touch (#315, the owner's pick). Lengths in units of the arrow's size: `length` 0.88, the head `headWidth`
+  0.60 wide and `headLength` 0.40 long with a notch at `notch` 0.75 of it, `shaft` 0.14; `pitch` 0.76 of the head's width
+  from arrow to arrow; neighbouring heads meet in the middle between them (one outline, nothing drawn twice). In a room
+  narrower than the group the heads narrow to fill it and the arrows keep their length: with `lost` the share of its
+  width a head lost, its length is `headLength − narrowLength × lost` and the shaft `shaft − narrowShaft × lost`
+  (`stackFits`). *Arrow in steps* (`stepped`, the Libre's look) draws Sukrara's arrow at its band's angle
   (`bands.json` `step`: 0 / ±45 / ±90°, doubled at ±3 like the turning arrow, so "very fast" stays in the picture),
   turning only when the band changes. The text arrows, words and directions don't change.
 - **Fast alerts** (`held`): the rate past the threshold at every reading of the last 5 min, the one nearest zero
