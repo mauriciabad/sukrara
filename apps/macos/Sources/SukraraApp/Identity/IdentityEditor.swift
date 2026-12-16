@@ -129,7 +129,7 @@ struct IdentitySheet: View {
             IdentityEditor(draft: draft)
             Text(L10n.t("The person you follow sees the change as soon as it reaches them."))
                 .font(.callout).foregroundStyle(.secondary)
-            DialogButtons(L10n.t("Save"), enabled: draft.canSave, cancel: onCancel) {
+            DialogButtons(L10n.t("Save"), greyed: .unless(draft.canSave, L10n.t("Type a name")), cancel: onCancel) {
                 onSave(draft.name, draft.avatar)
             }
         }

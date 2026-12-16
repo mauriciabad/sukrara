@@ -382,10 +382,14 @@ public struct SetupView: View {
                 if step != .phone && step != .source && (step != .pump || model.settings.pumpUser) {
                     Button(primaryTitle(step)) { Task { await primary(step) } }
                         .keyboardShortcut(step == .follow && !followDone ? nil : .defaultAction)
-                        .disabled(
-                            (step == .follow && !followDone) || (step == .openAtLogin && model.loginItem == nil)
-                                || (step == .alerts && !model.thresholdsInOrder)
-                        )
+                        .greyed(
+                            .unless(step != .follow || followDone, L10n.t("Connect first"))
+                                ?? .unless(
+                                    step != .openAtLogin || model.loginItem != nil,
+                                    L10n.t("Not available in this run (development or test build)."))
+                                ?? .unless(
+                                    step != .alerts || model.thresholdsInOrder,
+                                    L10n.t("Put the values above in order")))
                 }
             }
         }

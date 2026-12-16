@@ -61,7 +61,7 @@ struct GeneralPane: View {
                             .enabled)
                         if let updates {
                             Button(L10n.t("Check for Updates…"), action: updates.checkNow)
-                                .disabled(!updates.canCheck)
+                                .greyed(.unless(updates.canCheck, L10n.t("Looking for an update now")))
                         }
                     }
                 }
@@ -118,7 +118,7 @@ struct UpdateRows: View {
             Text(L10n.t("Download and install updates automatically"))
             Text(L10n.t("Installed when Sukrara quits or the Mac restarts. When off, Sukrara asks first."))
         }
-        .disabled(!updates.automaticChecks)
+        .greyed(.bySwitch(updates.automaticChecks), reason: .under)
         Text(Self.lastCheck(updates.lastCheck)).font(.callout).foregroundStyle(.secondary)
     }
 
@@ -146,7 +146,7 @@ struct SettingsFromPicker: View {
             HStack {
                 Spacer()
                 Button(L10n.t("Copy Their Settings…")) { model.confirmingCopy = true }
-                    .disabled(model.wearer == nil)
+                    .greyed(.unless(model.wearer != nil, L10n.t("Their phone hasn't sent them yet")))
                     .confirmationDialog(
                         L10n.t("Copy \(Self.who(model))'s settings?"), isPresented: $model.confirmingCopy
                     ) {
@@ -200,9 +200,9 @@ struct OpenAtLoginRows: View {
                 Button(L10n.t("Open Login Items…"), action: loginItem.openSettings)
             }
         } else {
-            Toggle(L10n.t("Open at login"), isOn: .constant(false)).disabled(true)
-            Text(L10n.t("Not available in this run (development or test build)."))
-                .foregroundStyle(.secondary)
+            Toggle(L10n.t("Open at login"), isOn: .constant(false))
+                .greyed(
+                    Greyed(reason: L10n.t("Not available in this run (development or test build).")), reason: .under)
         }
     }
 

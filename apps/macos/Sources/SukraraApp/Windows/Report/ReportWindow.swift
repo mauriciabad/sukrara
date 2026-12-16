@@ -184,8 +184,7 @@ struct ReportView: View {
             HStack {
                 Spacer()
                 Button(L10n.t("Export CSV…")) { ReportExport.run(model) }
-                    .disabled(!model.hasReadings)
-                    .help(model.hasReadings ? "" : L10n.t("No readings to export yet."))
+                    .greyed(.unless(model.hasReadings, L10n.t("No readings to export yet.")))
             }
         }
         .padding(20)

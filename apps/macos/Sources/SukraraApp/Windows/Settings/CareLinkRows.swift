@@ -334,8 +334,10 @@ struct CareLinkStatusRow: View {
                 switch status.action {
                 case .signIn: Button(L10n.t("Sign In Again"), action: model.signInAgain)
                 case .tryAgain: Button(L10n.t("Try Again"), action: model.retry)
-                case .recheck: Button(L10n.t("Try Again")) { Task { await model.recheck() } }.disabled(model.busy)
-                case .pickAgain: Button(L10n.t("Pick Again")) { Task { await model.recheck() } }.disabled(model.busy)
+                case .recheck:
+                    Button(L10n.t("Try Again")) { Task { await model.recheck() } }.greyed(.during(model.busy))
+                case .pickAgain:
+                    Button(L10n.t("Pick Again")) { Task { await model.recheck() } }.greyed(.during(model.busy))
                 case nil: EmptyView()
                 }
             }
@@ -373,7 +375,7 @@ struct CareLinkSignInRows: View {
                         Task { await model.signIn() }
                     }
                     .keyboardShortcut(.defaultAction)
-                    .disabled(model.busy)
+                    .greyed(.during(model.busy))
                     if model.busy { ProgressView().controlSize(.small) }
                     if model.changing && !model.snapshot().username.isEmpty && !model.snapshot().signInAgain {
                         Button(L10n.t("Keep This Account")) {
@@ -502,7 +504,7 @@ struct CareLinkRows: View {
                         Button(model.busy ? L10n.t("Trying…") : L10n.t("Try Again")) {
                             Task { await model.recheck() }
                         }
-                        .disabled(model.busy)
+                        .greyed(.during(model.busy))
                     }
                 } else {
                     CareLinkStatusRow(model: model)
@@ -647,7 +649,7 @@ struct CareLinkConnect: View {
             Button(L10n.t("Change Account"), action: model.signInAgain)
             Button(L10n.t("Choose")) { if let p = model.picked { model.choose(p) } }
                 .keyboardShortcut(.defaultAction)
-                .disabled(model.picked == nil)
+                .greyed(.unless(model.picked != nil, L10n.t("Pick one first")))
         }
     }
 
@@ -657,7 +659,7 @@ struct CareLinkConnect: View {
                 Button(model.busy ? L10n.t("Trying…") : L10n.t("Try Again")) {
                     Task { await model.recheck() }
                 }
-                .disabled(model.busy)
+                .greyed(.during(model.busy))
                 Button(L10n.t("Change Account"), action: model.signInAgain)
             }
         }

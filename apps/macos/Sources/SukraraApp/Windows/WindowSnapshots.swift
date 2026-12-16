@@ -411,8 +411,16 @@
                             ).settingsWindow(m, width: 600, height: 360))
                     ))
             }
+            // what is greyed says why (docs/SETTINGS.md §2): the last treatment off, the night alerts off, the value as text
+            let greyed = SettingsModel(store: scratch(), follow: following, version: "0.12.0")
+            greyed.settingsFrom = .custom
+            greyed.updateGraph { $0.lastOn = false }
+            greyed.menubarStyle.value = .text
             for (name, pane, model, height) in [
-                ("settings-readings", SettingsModel.Pane.readings, own, 1300.0),
+                ("settings-metrics-greyed", SettingsModel.Pane.metrics, greyed, 1340.0),
+                ("settings-alerts-greyed", .alerts, greyed, 2380),
+                ("settings-general-greyed", .general, greyed, 780),
+                ("settings-readings", .readings, own, 1300),
                 ("settings-readings-wearer", .readings, fromWearer, 1200),
                 ("settings-graph", .graph, own, 1280),
                 ("settings-graph-wearer", .graph, fromWearer, 860),

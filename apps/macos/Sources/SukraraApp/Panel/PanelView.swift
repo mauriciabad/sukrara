@@ -666,9 +666,7 @@ private struct ActionRows: View {
                     title: L10n.t("Add Treatment…"), symbol: "plus.circle", shortcut: add == .available ? "↩" : nil)
             }
             .keyboardShortcut(add == .available && returnAdds ? .defaultAction : nil)
-            .disabled(add != .available)
-            .help(add.reason ?? "")
-            .accessibilityHint(add.reason ?? "")
+            .greyed(add.reason.map { Greyed(reason: $0) }, reason: .written)
             if let reason = add.reason {
                 Text(reason)
                     .font(.caption)
@@ -680,8 +678,8 @@ private struct ActionRows: View {
                 Button(action: links.setChangedNow) {
                     PanelRowLabel(title: L10n.t("Set Changed Now"), symbol: "bandage", shortcut: nil)
                 }
-                .disabled(add != .available)
-                .help(add.reason ?? L10n.t("Logs a set change now: Undo and Change on the Pump page"))
+                .help(L10n.t("Logs a set change now: Undo and Change on the Pump page"))
+                .greyed(add.reason.map { Greyed(reason: $0) }, reason: .written)
             }
             Button(action: links.openTreatments) {
                 PanelRowLabel(title: L10n.t("Treatments…"), symbol: "list.bullet", shortcut: nil)
@@ -881,7 +879,7 @@ struct PathBadge: View {
         .foregroundStyle(path == .offline ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary))
         Button(action: { open?() }, label: { label })
             .buttonStyle(.plain)
-            .disabled(open == nil)
+            .allowsHitTesting(open != nil)
             .fixedSize()
             .help(help)
             .accessibilityLabel(help)
@@ -998,7 +996,9 @@ private struct CustomMuteAll: View {
                 .accessibilityHint(note)
             }
             Text(note).font(.caption).foregroundStyle(invalid ? Color.red : Color.secondary)
-            DialogButtons(L10n.t("Mute"), enabled: !text.isEmpty, cancel: done, confirm: commit)
+            DialogButtons(
+                L10n.t("Mute"), greyed: .unless(!text.isEmpty, L10n.t("Type for how long")), cancel: done,
+                confirm: commit)
         }
         .onAppear { focused = true }
     }

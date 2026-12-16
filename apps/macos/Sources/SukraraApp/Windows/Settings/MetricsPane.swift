@@ -135,7 +135,7 @@ struct MetricsPane: View {
                         detailsLabel: L10n.t("Last treatment details")
                     ) { editingLast = true }
                     // shown in the last treatment's place: nothing to show while that place is off
-                    metricRow(.noRecent).disabled(!g.lastOn)
+                    metricRow(.noRecent, greyed: .unless(g.lastOn, L10n.t("Needs the last treatment on")))
                 }
                 Section {
                     HStack {
@@ -161,7 +161,8 @@ struct MetricsPane: View {
                     RingOrderList(order: g.ringOrder) { o in model.updateGraph { $0.ringOrder = o } }
                     HStack {
                         Spacer()
-                        Button(L10n.t("Reset Order")) { model.resetRingOrder() }.disabled(!model.ringOrderChanged)
+                        Button(L10n.t("Reset Order")) { model.resetRingOrder() }.greyed(
+                            .unless(model.ringOrderChanged, L10n.t("Nothing to reset")))
                     }
                 } header: {
                     Text(L10n.t("Colour order"))
@@ -177,7 +178,7 @@ struct MetricsPane: View {
                     HStack {
                         Spacer()
                         Button(L10n.t("Reset Metrics…"), role: .destructive) { confirmingReset = true }
-                            .disabled(!model.metricsChanged)
+                            .greyed(.unless(model.metricsChanged, L10n.t("Nothing to reset")))
                     }
                 } footer: {
                     Text(
@@ -208,12 +209,11 @@ struct MetricsPane: View {
     }
 
     /// A metric: its switch, what it shows and its period ("Time in range · 1 d") or Off, and Details….
-    private func metricRow(_ slot: MetricSlot) -> some View {
+    private func metricRow(_ slot: MetricSlot, greyed: Greyed? = nil) -> some View {
         let r = slot.spec(g)
         return ToggleDetailsRow(
             title: slot.title,
-            summary: slot == .noRecent && !g.lastOn
-                ? L10n.t("Needs the last treatment on") : summary(r),
+            summary: summary(r),
             isOn: Binding(
                 get: { r.on },
                 set: { on in
@@ -223,6 +223,7 @@ struct MetricsPane: View {
                         slot.set(x, in: &$0)
                     }
                 }),
+            greyed: greyed,
             detailsLabel: L10n.t("\(slot.title) details")
         ) { editing = slot }
     }
@@ -300,12 +301,14 @@ struct MetricDetails: View {
 
     var body: some View {
         let r = slot.spec(model.graph)
-        let placeOff = slot == .noRecent && !model.graph.lastOn
+        let placeOff = Greyed.unless(
+            slot != .noRecent || model.graph.lastOn, L10n.t("Needs the last treatment on"))
+        let off = placeOff ?? .bySwitch(r.on)
         VStack(spacing: 0) {
             Form {
                 Section {
                     Toggle(slot.show, isOn: Binding(get: { r.on }, set: { v in update { $0.on = v } }))
-                        .disabled(placeOff)
+                        .greyed(placeOff)
                     // the chosen kind's line (what it is, its goal) under the choices, in the same row
                     VStack(alignment: .leading, spacing: 6) {
                         Picker(
@@ -320,21 +323,21 @@ struct MetricDetails: View {
                             .contentTransition(.opacity)
                             .animation(.snappy, value: r.kind)
                     }
-                    .disabled(!r.on || placeOff)
+                    .greyed(off)
                     NumberSettingRow(
                         label: L10n.t("Period"), format: GraphConfig.windowSpec(r.kind),
                         value: Binding(get: { r.window }, set: { v in update { $0.window = v } })
                     )
-                    .disabled(!r.on || placeOff)
+                    .greyed(off)
                     if slot.dims {
                         Toggle(isOn: Binding(get: { r.faded }, set: { v in update { $0.faded = v } })) {
                             Text(L10n.t("Dimmed"))
                             Text(L10n.t("Lighter than the main metric"))
                         }
-                        .disabled(!r.on || placeOff)
+                        .greyed(off)
                     }
                 } footer: {
-                    Text(placeOff ? L10n.t("Needs the last treatment on") : slot.footer).formFooter()
+                    Text(placeOff?.reason ?? slot.footer).formFooter()
                 }
             }
             .formStyle(.grouped)
@@ -374,7 +377,7 @@ struct LastTreatmentDetails: View {
                         Text(MetricsPane.whereName(.end)).tag(LastPlace.end)
                     }
                     .pickerStyle(.radioGroup)
-                    .disabled(!g.lastOn)
+                    .greyed(.bySwitch(g.lastOn))
                 } footer: {
                     Text(
                         L10n.t(

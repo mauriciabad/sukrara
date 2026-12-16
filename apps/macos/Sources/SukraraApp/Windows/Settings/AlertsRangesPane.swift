@@ -170,6 +170,7 @@ struct AlertsRangesPane: View {
     /// *Their Pump* (SPEC §8): one switch per kind of the wearer's pump alarms, titled by its notification's headline;
     /// the first three (insulin isn't going in) are on by default.
     @ViewBuilder private var theirPumpSection: some View {
+        let off = Greyed.unless(model.alerts.settings.on, L10n.t("Needs alerts on"))
         Section {
             ForEach(PumpAlertKind.allCases, id: \.self) { kind in
                 Toggle(isOn: pumpBinding(kind)) {
@@ -178,10 +179,11 @@ struct AlertsRangesPane: View {
                         Text(L10n.t("Also an empty battery, an expired pod or a set that came off"))
                     }
                 }
-                .disabled(!model.alerts.settings.on)
+                .greyed(off)
             }
         } header: {
             Text(L10n.t("Their Pump"))
+            GreyedNote(why: off)
         } footer: {
             Text(
                 L10n.t(
@@ -234,17 +236,18 @@ struct AlertsRangesPane: View {
             nightTime(L10n.t("Starts"), \.from, readOnly: readOnly)
             nightTime(L10n.t("Ends"), \.to, readOnly: readOnly)
             ForEach(AlertKind.allCases, id: \.self) { kind in
+                // Details… opens also while the night alerts are off: what is there, greyed too
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(Self.kindName(kind))
                         Text(Self.nightSummary(kind, n, unit: model.unit)).font(.callout).foregroundStyle(.secondary)
                     }
+                    .greyedText(.bySwitch(n.on))
                     Spacer()
                     Button(L10n.t("Details…")) { editingNight = kind }
                         .controlSize(.small)
                         .accessibilityLabel(L10n.t("\(Self.kindName(kind)) alert at night"))
                 }
-                .disabled(!n.on)
             }
         } header: {
             Text(L10n.t("Night alerts"))
@@ -270,7 +273,7 @@ struct AlertsRangesPane: View {
                 model.alerts.update { $0.night[keyPath: path] = (c.hour ?? 0) * 60 + (c.minute ?? 0) }
             })
         return DatePicker(label, selection: binding, displayedComponents: .hourAndMinute)
-            .disabled(readOnly || !model.shownAlerts.night.on)
+            .greyed(.bySwitch(model.shownAlerts.night.on) ?? .theirs(readOnly))
     }
 
     /// "Always on · up to 55 mg/dL · every 5 min", "Off" (one alert's night rule).
@@ -376,16 +379,22 @@ struct ToggleDetailsRow: View {
     let summary: String
     @Binding var isOn: Bool
     var readOnlySource: String? = nil
+    /// Why the switch can't be used, under the summary. *Details…* still opens: people see what is there.
+    var greyed: Greyed? = nil
     let detailsLabel: String
     let details: () -> Void
 
     var body: some View {
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                Text(summary).font(.callout).foregroundStyle(.secondary)
-                    .contentTransition(.numericText())
-                    .animation(.snappy, value: summary)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                    Text(summary).font(.callout).foregroundStyle(.secondary)
+                        .contentTransition(.numericText())
+                        .animation(.snappy, value: summary)
+                }
+                .greyedText(greyed)
+                GreyedNote(why: greyed)
             }
             Spacer()
             Button(L10n.t("Details…"), action: details)
@@ -394,7 +403,7 @@ struct ToggleDetailsRow: View {
             if let readOnlySource {
                 ReadOnlyValue(value: ReadOnlyValue.onOff(isOn), source: readOnlySource, name: title)
             } else {
-                Toggle(title, isOn: $isOn).labelsHidden().toggleStyle(.switch)
+                Toggle(title, isOn: $isOn).labelsHidden().toggleStyle(.switch).greyed(greyed)
             }
         }
         .accessibilityElement(children: .contain)
@@ -506,7 +515,7 @@ struct QuietDetails: View {
                                 set: { v in model.alerts.update { $0[keyPath: which.path].min = v } }),
                             readOnly: readOnly
                         )
-                        .disabled(!rule.on && !readOnly)
+                        .greyed(readOnly ? nil : .bySwitch(rule.on))
                     }
                 } footer: {
                     Text(which.explanation).formFooter()
@@ -671,6 +680,7 @@ private struct NightDetails: View {
     var body: some View {
         let shown = model.shownAlerts.night[kind]
         let name = AlertsRangesPane.kindName(kind)
+        let off = Greyed.unless(model.shownAlerts.night.on, L10n.t("Needs night alerts on"))
         VStack(spacing: 0) {
             Form {
                 Section {
@@ -682,7 +692,9 @@ private struct NightDetails: View {
                         Toggle(
                             L10n.t("\(name) alert at night"),
                             isOn: Binding(
-                                get: { shown.on }, set: { v in model.alerts.update { $0.night[kind].on = v } }))
+                                get: { shown.on }, set: { v in model.alerts.update { $0.night[kind].on = v } })
+                        )
+                        .greyed(off)
                     }
                     let id = "alerts.night.threshold.\(kind.rawValue)"
                     if let number = SettingsSpec.settings.first(where: { $0.id == id })?.number,
@@ -700,21 +712,27 @@ private struct NightDetails: View {
                                     RangeSpans.ofAlert(kind) { k in
                                         k == kind ? AlertRule(on: true, threshold: v, repeatMin: 0) : night[k]
                                     }, unit: model.unit)
-                            })
+                            }
+                        )
+                        .greyed(off)
                     }
                     NumberSettingRow(
                         label: L10n.t("Repeat"), format: SettingsSpec.alertRepeat,
                         value: Binding(
                             get: { Double(shown.repeatMin) },
                             set: { v in model.alerts.update { $0.night[kind].repeatMin = Int(v) } }),
-                        readOnly: readOnly)
+                        readOnly: readOnly
+                    )
+                    .greyed(off)
                     Toggle(
                         L10n.t("Like an alarm"),
                         isOn: Binding(
                             get: { model.alerts.settings.night[kind].alarm },
-                            set: { v in model.alerts.update { $0.night[kind].alarm = v } }))
+                            set: { v in model.alerts.update { $0.night[kind].alarm = v } })
+                    )
+                    .greyed(off)
                 } footer: {
-                    Text(L10n.t("Applies only between the night alerts' start and end."))
+                    Text(off?.reason ?? L10n.t("Applies only between the night alerts' start and end."))
                         .formFooter()
                 }
             }
@@ -830,9 +848,9 @@ struct PreviewButton: View {
             Image(systemName: "play.fill")
         }
         .buttonStyle(.borderless)
-        .disabled(pack == "none")
         .help(L10n.t("Play"))
         .accessibilityLabel(L10n.t("Play \(AlertsRangesPane.packName(pack))"))
+        .greyed(.unless(pack != "none", L10n.t("No sound is chosen")))
     }
 
     static func play(_ pack: String, _ kind: AlertKind) {

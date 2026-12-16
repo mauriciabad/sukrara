@@ -389,7 +389,7 @@ struct PumpPane: View {
                     L10n.t("Show icons"),
                     isOn: Binding(get: { model.pumpIconsOn }, set: { model.setPumpIcons($0) })
                 )
-                .disabled(ro)
+                .greyed(.theirs(ro))
                 if model.pumpIconsOn {
                     ForEach(PumpLook.iconOptions, id: \.self) { k in
                         Toggle(
@@ -401,7 +401,7 @@ struct PumpPane: View {
                                 floorIcon(k)
                             }
                         }
-                        .disabled(ro)
+                        .greyed(.theirs(ro))
                         .padding(.leading, 12)
                     }
                 }
@@ -433,7 +433,7 @@ struct PumpPane: View {
                             floorIcon(k)
                         }
                     }
-                    .disabled(ro)
+                    .greyed(.theirs(ro))
                 }
             } header: {
                 Text(L10n.t("Bands on the graph"))
@@ -446,12 +446,12 @@ struct PumpPane: View {
                     Text(L10n.t("Insulin flowing"))
                     Text(L10n.t("A line while insulin goes in normally"))
                 }
-                .disabled(ro)
+                .greyed(.theirs(ro))
                 Toggle(isOn: $model.muteLines) {
                     Text(L10n.t("Mute lines"))
                     Text(L10n.t("How long a dose quiets high alerts"))
                 }
-                .disabled(ro)
+                .greyed(.theirs(ro))
             }
         }
     }

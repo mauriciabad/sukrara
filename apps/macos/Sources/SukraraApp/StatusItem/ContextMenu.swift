@@ -49,7 +49,9 @@ final class ContextMenu: NSObject {
         menu.addItem(item(L10n.t("Settings…"), #selector(settings), key: ",", enabled: openSettings != nil))
         if hasUpdater {
             menu.addItem(
-                item(L10n.t("Check for Updates…"), #selector(checkForUpdates), enabled: updates?.canCheck == true))
+                item(
+                    L10n.t("Check for Updates…"), #selector(checkForUpdates), enabled: updates?.canCheck == true,
+                    why: L10n.t("Looking for an update now")))
         }
         menu.addItem(.separator())
         menu.addItem(
@@ -58,10 +60,14 @@ final class ContextMenu: NSObject {
         return menu
     }
 
-    private func item(_ title: String, _ action: Selector, key: String = "", enabled: Bool) -> NSMenuItem {
+    private func item(_ title: String, _ action: Selector, key: String = "", enabled: Bool, why: String? = nil)
+        -> NSMenuItem
+    {
         let item = NSMenuItem(title: title, action: enabled ? action : nil, keyEquivalent: key)
         item.target = self
         item.isEnabled = enabled
+        // a menu says why in the item's help tag (a window nobody wired has no reason: never for a person)
+        item.toolTip = enabled ? nil : why
         return item
     }
 

@@ -105,7 +105,7 @@ struct GraphPane: View {
                         Button(L10n.t("Reset All Graph Settings…"), role: .destructive) {
                             model.confirmingResetAll = true
                         }
-                        .disabled(!model.graphChanged)
+                        .greyed(.unless(model.graphChanged, L10n.t("Nothing to reset")))
                     }
                 }
             }
@@ -183,7 +183,8 @@ struct GraphPane: View {
             }
             HStack {
                 Spacer()
-                Button(L10n.t("Reset Treatments")) { model.resetMarks() }.disabled(!model.marksChanged)
+                Button(L10n.t("Reset Treatments")) { model.resetMarks() }.greyed(
+                    .unless(model.marksChanged, L10n.t("Nothing to reset")))
             }
         } header: {
             Text(L10n.t("Treatments on the graph"))
@@ -301,7 +302,8 @@ private struct AddLineRow: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
             NumberSettingRow(label: L10n.t("Add a line at"), format: SettingsSpec.line, value: $value)
-            Button(L10n.t("Add")) { add(value) }.disabled(existing.contains(Int(value)))
+            Button(L10n.t("Add")) { add(value) }
+                .greyed(.unless(!existing.contains(Int(value)), L10n.t("That line is there already")))
         }
     }
 }

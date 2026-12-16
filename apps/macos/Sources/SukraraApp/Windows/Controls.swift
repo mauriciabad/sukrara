@@ -115,10 +115,12 @@ extension NumberField where Focus == Bool {
 /// colour), at the regular size: style, not size, marks the preferred choice. `returnConfirms` false: an action that a
 /// reflex Return must not take (Follow someone) stays a plain button. Without `cancel` the row has only its action
 /// (Done on a settings sheet), and Escape does it too; without `action`, only Cancel. `destructive`: the action deletes
-/// or ends something (Stop Following): in red, and never the default button.
+/// or ends something (Stop Following): in red, and never the default button. `greyed`: why it can't be pressed yet.
 struct DialogButtons<Leading: View>: View {
     let action: String?
+    /// `greyed` without a reason: only the sensor start, which #315 is replacing (tools/check).
     var enabled = true
+    var greyed: Greyed? = nil
     var returnConfirms = true
     var destructive = false
     let cancel: (() -> Void)?
@@ -135,6 +137,7 @@ struct DialogButtons<Leading: View>: View {
             if let action {
                 Button(action, role: destructive ? .destructive : nil, action: confirm)
                     .keyboardShortcut(returnConfirms && !destructive ? .defaultAction : nil)
+                    .greyed(greyed)
                     .disabled(!enabled)
             }
         }
@@ -151,22 +154,23 @@ struct DialogButtons<Leading: View>: View {
 
 extension DialogButtons where Leading == EmptyView {
     init(
-        _ action: String?, enabled: Bool = true, returnConfirms: Bool = true, destructive: Bool = false,
-        cancel: (() -> Void)?, confirm: @escaping () -> Void
+        _ action: String?, enabled: Bool = true, greyed: Greyed? = nil, returnConfirms: Bool = true,
+        destructive: Bool = false, cancel: (() -> Void)?, confirm: @escaping () -> Void
     ) {
         self.init(
-            action: action, enabled: enabled, returnConfirms: returnConfirms, destructive: destructive, cancel: cancel,
+            action: action, enabled: enabled, greyed: greyed, returnConfirms: returnConfirms, destructive: destructive,
+            cancel: cancel,
             confirm: confirm, leading: { EmptyView() })
     }
 }
 
 extension DialogButtons {
     init(
-        _ action: String?, enabled: Bool = true, returnConfirms: Bool = true, cancel: (() -> Void)?,
+        _ action: String?, greyed: Greyed? = nil, returnConfirms: Bool = true, cancel: (() -> Void)?,
         confirm: @escaping () -> Void, @ViewBuilder leading: @escaping () -> Leading
     ) {
         self.init(
-            action: action, enabled: enabled, returnConfirms: returnConfirms, cancel: cancel, confirm: confirm,
+            action: action, greyed: greyed, returnConfirms: returnConfirms, cancel: cancel, confirm: confirm,
             leading: leading)
     }
 }

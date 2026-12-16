@@ -52,7 +52,7 @@ struct ReadingsPane: View {
                     Button(L10n.t("Reset Ranges")) {
                         withAnimation(.snappy) { model.resetRanges() }
                     }
-                    .disabled(!model.rangesChanged)
+                    .greyed(.unless(model.rangesChanged, L10n.t("Nothing to reset")))
                 }
             }
         } header: {

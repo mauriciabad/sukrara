@@ -194,7 +194,7 @@ public struct AddTreatmentView: View {
                 Text(L10n.t("Insulin up to 100u, carbs up to 500g."))
                     .font(.callout).foregroundStyle(.red)
             }
-            DialogButtons(L10n.t("Save"), enabled: canSave, cancel: cancel, confirm: commit)
+            DialogButtons(L10n.t("Save"), greyed: .unless(canSave, saveNeeds), cancel: cancel, confirm: commit)
         }
         .padding(20)
         .frame(width: 440)
@@ -272,6 +272,11 @@ public struct AddTreatmentView: View {
     }
 
     /// Something to save: an amount or a note, or *Set changed* (with no invalid amount).
+    /// Why Save can't be pressed: nothing typed, or an amount over its limit (the line under the fields says which).
+    private var saveNeeds: String {
+        fields.hasInvalidAmount ? L10n.t("The amount is over the limit") : L10n.t("Type an amount")
+    }
+
     private var canSave: Bool { fields.canSave || (siteOn && setOffer != nil && !fields.hasInvalidAmount) }
 
     /// *Set changed*: a switch, and with two or more sets the one it records (the one she used last, until she picks another).
@@ -406,7 +411,8 @@ struct WhenPicker: View {
                     .labelsHidden()
             }
             DialogButtons(
-                L10n.t("OK"), enabled: choice != nil, cancel: { finish(nil) }, confirm: { choice.map(finish) }
+                L10n.t("OK"), greyed: .unless(choice != nil, L10n.t("Pick a time that has passed")),
+                cancel: { finish(nil) }, confirm: { choice.map(finish) }
             ) {
                 Button(L10n.t("Now")) { finish(.now) }
             }
@@ -541,10 +547,8 @@ public struct TreatmentsView: View {
         }
         .toolbar {
             Button(action: add) { Label(L10n.t("Add treatment"), systemImage: "plus") }
-                .disabled(!model.canWrite)
-                .help(
-                    model.canWrite
-                        ? L10n.t("Add treatment") : L10n.t("They haven't allowed this Mac to add treatments"))
+                .help(L10n.t("Add treatment"))
+                .greyed(.unless(model.canWrite, L10n.t("They haven't allowed this Mac to add treatments")))
         }
         .frame(minWidth: 460, minHeight: 380)
     }

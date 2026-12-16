@@ -126,7 +126,11 @@ struct EditTreatmentView: View {
             if invalid {
                 Text(L10n.t("Insulin up to 100u, carbs up to 500g.")).font(.callout).foregroundStyle(.red)
             }
-            DialogButtons(L10n.t("Save"), enabled: result != nil, cancel: cancel, confirm: commit)
+            DialogButtons(
+                L10n.t("Save"),
+                greyed: .unless(
+                    result != nil, invalid ? L10n.t("The amount is over the limit") : L10n.t("Type an amount")),
+                cancel: cancel, confirm: commit)
         }
         .padding(20)
         .frame(width: 360)

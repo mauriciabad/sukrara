@@ -280,7 +280,7 @@ struct LeaveLinkSheet: View {
             }
             // destructive: never the default button (HIG "Alerts", "Sheets"); Escape cancels
             DialogButtons(
-                L10n.t("Stop Following"), enabled: !model.leaving, destructive: true, cancel: { model.cancel() },
+                L10n.t("Stop Following"), greyed: .during(model.leaving), destructive: true, cancel: { model.cancel() },
                 confirm: { Task { await model.confirm() } })
         }
         .padding(20)

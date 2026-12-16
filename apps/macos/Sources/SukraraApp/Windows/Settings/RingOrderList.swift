@@ -45,9 +45,10 @@ struct RingOrderList: View {
                     Spacer()
                 }
                 .contextMenu {
-                    Button(L10n.t("Move Up")) { set(RingOrder.step(order, i, by: -1)) }.disabled(i == 0)
+                    Button(L10n.t("Move Up")) { set(RingOrder.step(order, i, by: -1)) }
+                        .greyed(.unless(i > 0, L10n.t("It is the first one")))
                     Button(L10n.t("Move Down")) { set(RingOrder.step(order, i, by: 1)) }
-                        .disabled(i == order.count - 1)
+                        .greyed(.unless(i < order.count - 1, L10n.t("It is the last one")))
                 }
                 .accessibilityElement(children: .combine)
                 .accessibilityValue(L10n.t("\(String(i + 1)) of \(String(order.count))"))

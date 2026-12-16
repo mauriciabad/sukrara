@@ -97,7 +97,9 @@ struct FollowStep: View {
                 .onSubmit { Task { await follow.lookUp() } }
             Button(L10n.t("Continue")) { Task { await follow.lookUp() } }
                 .keyboardShortcut(follow.linkText.isEmpty ? nil : .defaultAction)
-                .disabled(follow.linkText.isEmpty || follow.status == .joining)
+                .greyed(
+                    .during(follow.status == .joining)
+                        ?? .unless(!follow.linkText.isEmpty, L10n.t("Paste the invite link")))
         }
         HStack {
             Button {
@@ -105,8 +107,8 @@ struct FollowStep: View {
             } label: {
                 Label(L10n.t("Scan QR Code…"), systemImage: "qrcode.viewfinder")
             }
-            .disabled(!follow.canFollow)
             .help(L10n.t("Read the invite QR code on their phone with this Mac's camera"))
+            .greyed(.unless(follow.canFollow, L10n.t("You already follow someone")))
             Button(L10n.t("Import a QR code image…")) { importing = true }
         }
         if follow.canFollow, follow.nearby == nil { MacNameField(follow: follow) }

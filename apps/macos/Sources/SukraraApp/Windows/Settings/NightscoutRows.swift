@@ -450,7 +450,11 @@ struct NightscoutConnect: View {
         // Return connects until the site answers; then it is the step's Continue
         Button(L10n.t("Connect"), action: model.connect)
             .keyboardShortcut(model.snapshot().monitoring ? nil : .defaultAction)
-            .disabled(model.siteDraft.trimmingCharacters(in: .whitespaces).isEmpty || stage == .connecting)
+            .greyed(
+                .during(stage == .connecting)
+                    ?? .unless(
+                        !model.siteDraft.trimmingCharacters(in: .whitespaces).isEmpty,
+                        L10n.t("Type the address")))
     }
 
     @ViewBuilder private func progress(_ stage: Stage) -> some View {

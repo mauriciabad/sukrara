@@ -160,7 +160,9 @@ struct EasyViewSection: View {
             LabeledContent {
                 if s.email.isEmpty {
                     Button(L10n.t("Sign In")) { model.open() }
-                        .disabled(!model.available())
+                        .greyed(
+                            .unless(model.available(), L10n.t("Not available in this run (development or test build)."))
+                        )
                 } else {
                     Text(s.email).foregroundStyle(.secondary)
                 }
@@ -272,8 +274,11 @@ struct EasyViewSignIn: View {
             }
             DialogButtons(
                 L10n.t("Sign In"),
-                enabled: !model.busy && !model.passwordDraft.isEmpty
-                    && !model.emailDraft.trimmingCharacters(in: .whitespaces).isEmpty,
+                greyed: .during(model.busy)
+                    ?? .unless(
+                        !model.passwordDraft.isEmpty
+                            && !model.emailDraft.trimmingCharacters(in: .whitespaces).isEmpty,
+                        L10n.t("Type your email and password")),
                 cancel: { model.signingIn = false }
             ) { Task { await model.connect() } }
         }

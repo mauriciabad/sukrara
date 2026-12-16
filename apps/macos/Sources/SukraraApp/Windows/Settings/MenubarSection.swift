@@ -35,7 +35,7 @@ struct MenubarSection: View {
                 }
             }
             .pickerStyle(.radioGroup)
-            .disabled(style.value == .text)
+            .greyed(.unless(style.value != .text, L10n.t("Only a pill has corners")), reason: .under)
             Toggle(isOn: $model.menubarStyle.color) {
                 Text(L10n.t("Colour by range"))
                 Text(L10n.t("Off: the menu bar's colour, like its other icons."))

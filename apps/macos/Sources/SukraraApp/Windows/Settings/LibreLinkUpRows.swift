@@ -339,8 +339,10 @@ struct LibreLinkUpStatusRow: View {
                 switch status.action {
                 case .signIn: Button(L10n.t("Sign In Again"), action: model.signInAgain)
                 case .tryAgain: Button(L10n.t("Try Again"), action: model.retry)
-                case .recheck: Button(L10n.t("Try Again")) { Task { await model.recheck() } }.disabled(model.busy)
-                case .pickAgain: Button(L10n.t("Pick Again")) { Task { await model.recheck() } }.disabled(model.busy)
+                case .recheck:
+                    Button(L10n.t("Try Again")) { Task { await model.recheck() } }.greyed(.during(model.busy))
+                case .pickAgain:
+                    Button(L10n.t("Pick Again")) { Task { await model.recheck() } }.greyed(.during(model.busy))
                 case nil: EmptyView()
                 }
             }
@@ -386,9 +388,12 @@ struct LibreLinkUpForm: View {
                 // Return signs in while the form shows (the step's Continue waits for the first answer)
                 Button(model.busy ? L10n.t("Signing In…") : L10n.t("Sign In")) { Task { await model.connect() } }
                     .keyboardShortcut(.defaultAction)
-                    .disabled(
-                        model.busy || model.passwordDraft.isEmpty
-                            || model.emailDraft.trimmingCharacters(in: .whitespaces).isEmpty)
+                    .greyed(
+                        .during(model.busy)
+                            ?? .unless(
+                                !model.passwordDraft.isEmpty
+                                    && !model.emailDraft.trimmingCharacters(in: .whitespaces).isEmpty,
+                                L10n.t("Type your email and password")))
                 if model.busy { ProgressView().controlSize(.small) }
                 if model.changing && !model.snapshot().email.isEmpty && !model.snapshot().signInAgain {
                     Button(L10n.t("Keep This Account")) {
@@ -507,7 +512,7 @@ struct LibreLinkUpRows: View {
                         Button(model.busy ? L10n.t("Trying…") : L10n.t("Try Again")) {
                             Task { await model.recheck() }
                         }
-                        .disabled(model.busy)
+                        .greyed(.during(model.busy))
                     }
                 }
                 LabeledContent {
@@ -654,7 +659,7 @@ struct LibreLinkUpConnect: View {
             Button(L10n.t("Change Account")) { model.changing = true }
             Button(L10n.t("Choose")) { if let p = model.picked { model.choose(p) } }
                 .keyboardShortcut(.defaultAction)
-                .disabled(model.picked == nil)
+                .greyed(.unless(model.picked != nil, L10n.t("Pick one first")))
         }
     }
 
@@ -672,7 +677,7 @@ struct LibreLinkUpConnect: View {
                 Button(model.busy ? L10n.t("Trying…") : gone ? L10n.t("Pick Again") : L10n.t("Try Again")) {
                     Task { await model.recheck() }
                 }
-                .disabled(model.busy)
+                .greyed(.during(model.busy))
                 Button(L10n.t("Change Account")) { model.changing = true }
             }
         }
