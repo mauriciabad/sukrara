@@ -9,11 +9,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -21,6 +20,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -40,17 +40,15 @@ import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.designsystem.dialog.NumberDialog
 import app.mauri.sukrara.designsystem.dialog.NumberInput
-import app.mauri.sukrara.designsystem.icons.Service
-import app.mauri.sukrara.designsystem.icons.ServiceIcon
 import app.mauri.sukrara.designsystem.openPage
 import app.mauri.sukrara.designsystem.rows.DangerRow
 import app.mauri.sukrara.designsystem.rows.FooterText
 import app.mauri.sukrara.designsystem.rows.InfoRow
 import app.mauri.sukrara.designsystem.rows.NavigationRow
-import app.mauri.sukrara.designsystem.rows.RadioRow
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import app.mauri.sukrara.designsystem.rows.SplitSwitchRow
 import app.mauri.sukrara.designsystem.rows.SwitchRow
+import app.mauri.sukrara.designsystem.rows.showUndo
 import app.mauri.sukrara.designsystem.source.titleRes
 import app.mauri.sukrara.feature.settings.BlockedTapsKind
 import app.mauri.sukrara.feature.settings.ConfirmDialog
@@ -65,6 +63,7 @@ import app.mauri.sukrara.feature.settings.search.Section
 import app.mauri.sukrara.graph.CardWords
 import app.mauri.sukrara.graph.ClockText
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
@@ -116,7 +115,8 @@ fun SensorSettingsScreen(
     }
     val now by produceState(clock.now()) {
         while (true) {
-            delay(60_000)
+            // as each minute begins: it can be picked for the start at once, not "in the future"
+            delay(60_000 - value.toEpochMilli().mod(60_000L))
             value = clock.now()
         }
     }
@@ -157,7 +157,11 @@ fun SensorSettingsContent(
     actions: SensorSettingsActions,
     onBack: () -> Unit,
 ) {
-    SettingsPage(stringResource(R.string.st_sensor), onBack) {
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val deleted = stringResource(R.string.st_sensor_start_deleted)
+    val undo = stringResource(DsR.string.ds_undo)
+    SettingsPage(stringResource(R.string.st_sensor), onBack, snackbar = snackbar) {
         if (state == null) return@SettingsPage
         var confirming by rememberSaveable { mutableStateOf<SourceChoice?>(null) }
         var editingSecret by rememberSaveable { mutableStateOf(false) }
@@ -185,13 +189,20 @@ fun SensorSettingsContent(
         // nor for a pump's sensor (never sent to LibreView, docs/51 D10)
         if (!nightscout && !state.pump) AccountGroup(state.account, actions)
         if (life != null && editingStart && life.canSetStart) {
-            SensorStartDialog(
-                current = life.start.takeIf { life.manual },
+            val set = remember { life.start.takeIf { life.manual } }
+            SensorStartSheet(
+                current = set,
                 wearMin = life.wearMin,
                 now = now,
                 zone = zone,
                 onClose = { editingStart = false },
-                onRemove = { actions.setStart(null) }.takeIf { life.manual },
+                onDelete =
+                    set?.let {
+                        {
+                            actions.setStart(null)
+                            scope.launch { if (snackbar.showUndo(deleted, undo)) actions.setStart(it) }
+                        }
+                    },
             ) { actions.setStart(it) }
         }
         if (life != null && editingWear) {
@@ -442,7 +453,7 @@ private fun OnlineNotice(
 
 /**
  * The sensor's life where the source doesn't say all of it (docs/44 decision 10): *Started* (from the source, or set
- * by you; a row that opens the start dialog where you may set it), *Lasts* (the source's wear length: THE number
+ * by you; a row that opens the start's sheet where you may set it), *Lasts* (the source's wear length: THE number
  * input) and *Ends*.
  */
 @Composable

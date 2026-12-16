@@ -466,24 +466,17 @@
         <item quantity="one">%d day before</item>
         <item quantity="other">%d days before</item>
     </plurals>
-    <string name="st_sensorend_add">Add reminder</string>
-    <string name="st_sensorend_reminder_new">New reminder</string>
-    <string name="st_sensorend_reminder_edit">Reminder</string>
-    <string name="st_sensorend_kind_day">On a day, at a time</string>
-    <string name="st_sensorend_kind_hours">Hours before the end</string>
-    <string name="st_sensorend_day">Day</string>
+    <string name="st_sensorend_days">Days before</string>
+    <!-- after the number of a wheel: "12 | hours before the end" -->
+    <plurals name="st_sensorend_hours_after">
+        <item quantity="one">hour before the end</item>
+        <item quantity="other">hours before the end</item>
+    </plurals>
     <string name="st_sensorend_hours">Hours before</string>
     <!-- The reminder dialog, for this sensor; %1$s = "Sun 18:13" -->
-    <string name="st_sensorend_fate_comes">For this sensor: %1$s</string>
     <string name="st_sensorend_fate_passed">Already past for this sensor: from the next one</string>
     <!-- %1$s = "Sun 18:13", inside the end countdown's hours: the countdown is the one notice then -->
     <string name="st_sensorend_fate_countdown">%1$s, during the end countdown: the countdown says it then</string>
-    <string name="st_sensorend_fate_duplicate">You have this reminder already</string>
-    <string name="st_sensorend_time">Time</string>
-    <string name="st_sensorend_remove">Remove</string>
-    <string name="st_sensorend_save">Save</string>
-    <string name="st_sensorend_ok">OK</string>
-    <string name="st_sensorend_cancel">Cancel</string>
     <string name="st_sensorend_unlock">Remind at first unlock</string>
     <string name="st_sensorend_unlock_summary">Morning and evening reminders come when you unlock, if that\'s earlier</string>
     <string name="st_sensorend_night">Night</string>
@@ -1089,15 +1082,11 @@
     <string name="st_sensor_lasts_14_libre">FreeStyle Libre 3 or Libre 2</string>
     <string name="st_sensor_lasts_15_libre">Libre 3 Plus or Libre 2 Plus</string>
     <string name="st_sensor_life_footer">%1$s doesn\'t say how long a sensor lasts. Too short a length ends it early, and then a gap in readings doesn\'t ring.</string>
-    <string name="st_sensor_start_title">When did this sensor start?</string>
-    <string name="st_sensor_start_time">Time</string>
-    <string name="st_sensor_start_today">Today</string>
-    <string name="st_sensor_start_yesterday">Yesterday</string>
-    <string name="st_sensor_start_future">Later than now</string>
+    <string name="st_sensor_start_log">Log sensor start</string>
+    <string name="st_sensor_start_edit">Edit sensor start</string>
+    <string name="st_sensor_start_delete">Delete sensor start</string>
+    <string name="st_sensor_start_deleted">Sensor start deleted</string>
     <string name="st_sensor_start_ended">A sensor started then ended on %1$s</string>
-    <string name="st_sensor_start_ends">Ends %1$s</string>
-    <string name="st_sensor_start_save">Save</string>
-    <string name="st_sensor_start_remove">Remove</string>
     <plurals name="st_sensor_days">
         <item quantity="one">%d day</item>
         <item quantity="other">%d days</item>

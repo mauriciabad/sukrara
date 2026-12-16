@@ -10,8 +10,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -855,7 +856,7 @@ class SettingsGallery {
             }
         }
         taps.forEachIndexed { i, t ->
-            val node = compose.onAllNodesWithText(t).onLast()
+            val node = compose.onAllNodes(hasText(t) or hasContentDescription(t)).onLast()
             if (i == 0) node.performScrollTo()
             node.performClick()
             compose.waitForIdle()
@@ -863,15 +864,15 @@ class SettingsGallery {
         captureScreenRoboImage("build/outputs/roborazzi/settings-sensorend-reminder-$name-${if (dark) "dark" else "light"}-font1x.png")
     }
 
-    // #226: the reminder dialog's states, light and dark: a day reminder (when it comes for this sensor), a new one by
-    // hours, one inside the end countdown, a repeat of one in the list (Save off), and the days' number input
+    // #226: the reminder sheet's states, light and dark: a day reminder (when it comes for this sensor), a new one by
+    // hours, one inside the end countdown, a repeat of one in the list (Save off)
     @Test fun reminderDaysLight() = reminderDialog("days", false, "3 days before")
 
     @Test fun reminderDaysDark() = reminderDialog("days", true, "3 days before")
 
-    @Test fun reminderHoursLight() = reminderDialog("hours-new", false, "Add reminder", "Hours before the end")
+    @Test fun reminderHoursLight() = reminderDialog("hours-new", false, "Add reminder", "Hours before")
 
-    @Test fun reminderHoursDark() = reminderDialog("hours-new", true, "Add reminder", "Hours before the end")
+    @Test fun reminderHoursDark() = reminderDialog("hours-new", true, "Add reminder", "Hours before")
 
     @Test fun reminderCountdownLight() = reminderDialog("countdown", false, "3 hours before the end")
 
@@ -880,10 +881,6 @@ class SettingsGallery {
     @Test fun reminderDuplicateLight() = reminderDialog("duplicate", false, "Add reminder")
 
     @Test fun reminderDuplicateDark() = reminderDialog("duplicate", true, "Add reminder")
-
-    @Test fun reminderDaysInputLight() = reminderDialog("days-input", false, "3 days before", "Day")
-
-    @Test fun reminderDaysInputDark() = reminderDialog("days-input", true, "3 days before", "Day")
 
     @Composable
     private fun sensorSite() = SensorSettingsContent(sensorSiteManual, now, zone, SensorSettingsActions()) {}

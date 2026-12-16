@@ -960,7 +960,7 @@ Added:
   (an old start coming back would say *Sensor ended* and keep no data quiet).
 - **Android**: the sources apply the rule (`NsSensorLife.effective`; a change applies at once); Settings › Sensor
   shows an online source's sensor from THE sensor state (it showed the sensor module's: *The sensor, read by this
-  phone* for a Nightscout site), with *Started*, *Lasts*, *Ends*, the start dialog and the notices; LibreLinkUp's
+  phone* for a Nightscout site), with *Started*, *Lasts*, *Ends*, the start's sheet and the notices; LibreLinkUp's
   Source row *Sensor · Started … · lasts 15 days · serial* opens it; home's *Sensor ended* for a site's sensor and the
   *Sensor ended* notification's *Replace sensor* (and the ended widget's tap) open it while the source is online (they
   opened the new-sensor flow, decision 10's deferred "words and action" of the polish round).

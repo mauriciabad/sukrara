@@ -455,22 +455,16 @@
         <item quantity="many">%d días antes</item>
         <item quantity="other">%d días antes</item>
     </plurals>
-    <string name="st_sensorend_add">Añadir recordatorio</string>
-    <string name="st_sensorend_reminder_new">Nuevo recordatorio</string>
-    <string name="st_sensorend_reminder_edit">Recordatorio</string>
-    <string name="st_sensorend_kind_day">Un día, a una hora</string>
-    <string name="st_sensorend_kind_hours">Horas antes del final</string>
-    <string name="st_sensorend_day">Día</string>
+    <string name="st_sensorend_days">Días antes</string>
+    <!-- after the number of a wheel: "12 | hours before the end" -->
+    <plurals name="st_sensorend_hours_after">
+        <item quantity="one">hora antes del final</item>
+        <item quantity="many">horas antes del final</item>
+        <item quantity="other">horas antes del final</item>
+    </plurals>
     <string name="st_sensorend_hours">Horas antes</string>
-    <string name="st_sensorend_fate_comes">Para este sensor: %1$s</string>
     <string name="st_sensorend_fate_passed">Ya pasó para este sensor: desde el próximo</string>
     <string name="st_sensorend_fate_countdown">%1$s, durante la cuenta atrás del final: la cuenta atrás lo dice entonces</string>
-    <string name="st_sensorend_fate_duplicate">Ya tienes este recordatorio</string>
-    <string name="st_sensorend_time">Hora</string>
-    <string name="st_sensorend_remove">Quitar</string>
-    <string name="st_sensorend_save">Guardar</string>
-    <string name="st_sensorend_ok">Aceptar</string>
-    <string name="st_sensorend_cancel">Cancelar</string>
     <string name="st_sensorend_unlock">Recordar al desbloquear</string>
     <string name="st_sensorend_unlock_summary">Los recordatorios de la mañana y de la tarde llegan al desbloquear, si es antes</string>
     <string name="st_sensorend_night">Noche</string>
@@ -1081,15 +1075,11 @@
     <string name="st_sensor_lasts_14_libre">FreeStyle Libre 3 o Libre 2</string>
     <string name="st_sensor_lasts_15_libre">Libre 3 Plus o Libre 2 Plus</string>
     <string name="st_sensor_life_footer">%1$s no dice cuánto dura un sensor. Una duración demasiado corta lo termina antes, y entonces una falta de lecturas no suena.</string>
-    <string name="st_sensor_start_title">¿Cuándo empezó este sensor?</string>
-    <string name="st_sensor_start_time">Hora</string>
-    <string name="st_sensor_start_today">Hoy</string>
-    <string name="st_sensor_start_yesterday">Ayer</string>
-    <string name="st_sensor_start_future">Más tarde que ahora</string>
+    <string name="st_sensor_start_log">Registrar inicio del sensor</string>
+    <string name="st_sensor_start_edit">Editar inicio del sensor</string>
+    <string name="st_sensor_start_delete">Eliminar inicio del sensor</string>
+    <string name="st_sensor_start_deleted">Inicio del sensor eliminado</string>
     <string name="st_sensor_start_ended">Un sensor que empezó entonces terminó el %1$s</string>
-    <string name="st_sensor_start_ends">Termina: %1$s</string>
-    <string name="st_sensor_start_save">Guardar</string>
-    <string name="st_sensor_start_remove">Quitar</string>
     <plurals name="st_sensor_days">
         <item quantity="one">%d día</item>
         <item quantity="many">%d días</item>

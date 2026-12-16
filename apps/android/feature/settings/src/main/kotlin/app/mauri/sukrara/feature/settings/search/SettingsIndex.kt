@@ -1048,7 +1048,7 @@ object SettingsIndex {
 
             val sensorEnd = SettingsRoute.SensorEnd
             rows(sensorEnd, null, R.string.st_sensorend_current to null)
-            rows(sensorEnd, R.string.st_sensorend_reminders, R.string.st_sensorend_reminders to null, R.string.st_sensorend_add to null)
+            rows(sensorEnd, R.string.st_sensorend_reminders, R.string.st_sensorend_reminders to null, DsR.string.ds_reminder_add to null)
             rows(sensorEnd, null, R.string.st_sensorend_unlock to R.string.st_sensorend_unlock_summary)
             // THE night (docs/35 §7): the same time range as Night alerts, edited here too
             rows(

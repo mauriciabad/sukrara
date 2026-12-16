@@ -556,7 +556,7 @@ over nothing:
 - [ ] `SYNTHETIC --ez on true --ei warmupMin 20` → the warm-up countdown (bar filling, chip timer); at its end the
       first reading → "Sensor ready".
 - [ ] Swipe the countdown away: it doesn't come back for that sensor (also after the app restarts).
-- [ ] Settings → Sensor end: add / edit / remove a reminder (dialog: days radio, time picker), countdown hours,
+- [ ] Settings → Sensor end: add / edit / delete a reminder (the sheet: *Days before* with − and + and the time, *Hours before* with one wheel and its keyboard; the bin, then *Undo*), countdown hours,
       both switches; the card's countdown ring follows the hours. Spanish texts.
 - [ ] Follower role: none of these notifications.
 
@@ -1553,8 +1553,8 @@ docs/44 Person × Source; FEATURES.md *Source*. Emulator / a dev Mac with synthe
       readings stored; *Add Treatment* during a read-back lets it go on (never *Stopped*); the panel's metrics and the
       Glucose Report include the days read back once it ends.
 - [ ] Sensor start and length (decision 10): a site without a *Sensor Start* → Settings › Sensor says *Start not known*
-  with *Set start*; the dialog refuses a time later than now and a start whose length is over; *Save* → warming up /
-  running, the reminders follow; a *Sensor Start* posted on the site later replaces it; *Remove* → not known again;
+  with *Set start*; the sheet refuses a time later than now and a start whose length is over; *Save* → warming up /
+  running, the reminders follow; a *Sensor Start* posted on the site later replaces it; the bin → not known again, *Undo* → back;
   switching the source and back → gone. LibreLinkUp: *Lasts* 14 → the card's time left and the end move a day at once;
   Mac: the same in Settings › Source › *Sensor*. *Sensor ended* notification's *Replace sensor* with an online source
   opens Settings › Sensor.

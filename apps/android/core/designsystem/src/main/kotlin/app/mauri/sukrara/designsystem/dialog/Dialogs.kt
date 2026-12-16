@@ -3,7 +3,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.designsystem.dialog
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -295,7 +294,7 @@ fun NumberDialog(
 }
 
 /**
- * The M3 time picker in a dialog: a reminder's time (the sensor's and the set's), bedtime, wake-up, the night alerts'
+ * The M3 time picker in a dialog: bedtime, wake-up, the night alerts'
  * hours. [minute] of the day in, the picked one out; [is24Hour] = the phone's setting (`ClockText.hour24`).
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -320,23 +319,4 @@ fun TimeDialog(
         },
         dismissButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.ds_cancel)) } },
     )
-}
-
-/** A dialog row with its value under it that opens a picker (a reminder's day, hours, time). */
-@Composable
-fun DialogValue(
-    title: String,
-    value: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier
-            .fillMaxWidth()
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(SettingsDimension.dialogItemPadding),
-    ) {
-        SettingsDialogItem(title)
-        SettingsBody(value)
-    }
 }
