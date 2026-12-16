@@ -4,6 +4,8 @@
 package app.mauri.sukrara.sensor.ble
 
 import app.mauri.sukrara.core.model.Reading
+import app.mauri.sukrara.core.model.wake.Wakes
+import app.mauri.sukrara.core.testing.SleepingPhone
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -140,12 +142,15 @@ class GattLinkTest {
         override fun onHistory(readings: List<Reading>) = Unit
     }
 
-    private inner class Rig(val test: TestScope) {
+    private inner class Rig(
+        val test: TestScope,
+        wakes: Wakes = Wakes.none { 0 },
+    ) {
         val connector = FakeConnector()
         val driver = FakeDriver()
         val statuses = Statuses()
         val scope = CoroutineScope(StandardTestDispatcher(test.testScheduler))
-        val link = GattLink(connector, "AA:BB:CC:DD:EE:FF", driver, statuses, scope)
+        val link = GattLink(connector, "AA:BB:CC:DD:EE:FF", driver, statuses, scope, wakes = wakes)
 
         fun connectAndDiscover() {
             val gen = connector.current.generation
@@ -155,6 +160,37 @@ class GattLinkTest {
             test.runCurrent()
         }
     }
+
+    /** The phone falls asleep before the backoff is over (the CPU runs only while something holds it). */
+    @Test
+    fun aReconnectionWakesTheSleepingPhoneLessAndLessOften() =
+        runTest {
+            val phone = SleepingPhone(this)
+            val r = Rig(this, phone.wakes)
+            r.link.start()
+            runCurrent()
+            r.connectAndDiscover()
+            r.connector.emit(GattEvent.ConnectionChanged(1, connected = false, status = 8))
+            runCurrent()
+            r.connector.take()
+            phone.sleep(60)
+            assertEquals(1, r.connector.take().count { it.startsWith("connect") })
+            assertEquals("woken for it, then it is the chip's to wait for", listOf(5L), phone.rings)
+
+            // every connection fails at once, all night
+            val from = phone.rings.size
+            repeat(400) {
+                val gen = r.connector.current.generation
+                r.connector.emit(GattEvent.ConnectionChanged(gen, connected = false, status = 133))
+                runCurrent()
+                phone.sleep(60)
+            }
+            val lastHour = phone.rings.drop(from).filter { it > phone.nowS - 3600 }
+            assertTrue("$lastHour", lastHour.size <= 4)
+            r.link.close()
+            phone.sleep(3600)
+            assertTrue("closed: nothing wakes the phone", phone.rings.none { it > phone.nowS - 3500 })
+        }
 
     @Test
     fun aReadCompletesWithItsValueAndTheQueueGoesOn() =

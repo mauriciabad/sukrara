@@ -4,6 +4,8 @@
 package app.mauri.sukrara.sensor.ble
 
 import app.mauri.sukrara.core.model.Survived
+import app.mauri.sukrara.core.model.wake.SleepPoll
+import app.mauri.sukrara.core.model.wake.Wakes
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -21,6 +23,8 @@ import java.util.UUID
  *   a bond waits [bondTimeoutMs] (the person types a PIN) and then counts as not bonded;
  * - a dropped link is closed at once and a NEW connection is made after a backoff (1 s, doubling to 30 s, reset when
  *   the sensor sends data) — never `connect()` on a stale `BluetoothGatt`;
+ * - a phone that fell asleep in the backoff is woken for it, less and less often while connections keep failing
+ *   ([asleepMs]); once made, the connection (autoConnect) is the Bluetooth chip's to wait for, at no cost;
  * - Bluetooth off → everything closed, [LinkStatus.WaitingForBluetooth], no retries (Bluetooth on: the source starts a
  *   new link and driver);
  * - callbacks of a closed connection (late or duplicated by the stack) are ignored by their generation;
@@ -39,12 +43,23 @@ internal class GattLink(
     private val opTimeoutMs: Long = OP_TIMEOUT_MS,
     private val bondTimeoutMs: Long = BOND_TIMEOUT_MS,
     private val log: (String) -> Unit = {},
+    /** Wakes a sleeping phone for the reconnection: the backoff's delay stops with the CPU, and nothing else would wake it. */
+    wakes: Wakes = Wakes.none { System.nanoTime() / 1_000_000 },
 ) : BleLink {
     companion object {
         const val OP_TIMEOUT_MS = 10_000L
         const val BOND_TIMEOUT_MS = 120_000L
         const val FIRST_BACKOFF_MS = 1_000L
         const val MAX_BACKOFF_MS = 30_000L
+
+        /** How long a sleeping phone may leave the [tries]th reconnection in a row: the sensor's next reading isn't missed, then rarely. */
+        internal fun asleepMs(tries: Int): Long =
+            when {
+                tries <= 3 -> 5_000L
+                tries <= 6 -> 60_000L
+                tries <= 12 -> SleepPoll.EVERY_S * 1000
+                else -> SleepPoll.RARE_S * 1000
+            }
     }
 
     private sealed interface Op {
@@ -76,6 +91,18 @@ internal class GattLink(
     private var bluetoothOff = false
     private var backoffMs = FIRST_BACKOFF_MS
     private var reconnect: Job? = null
+
+    /** The reconnections since the sensor last sent anything. */
+    private var tries = 0
+    private val asleep =
+        wakes.slot {
+            scope
+                .launch {
+                    val waiting = reconnect?.takeIf { it.isActive } ?: return@launch
+                    waiting.cancel()
+                    orReconnect("connect") { reconnectNow() }
+                }.join()
+        }
     private var timeout: Job? = null
     private val ops = ArrayDeque<Op>()
     private var opRunning = false
@@ -93,6 +120,7 @@ internal class GattLink(
         if (closed) return
         bluetoothOff = true
         reconnect?.cancel()
+        asleep.cancel()
         drop(reconnectAfter = false)
         events.onStatus(LinkStatus.WaitingForBluetooth)
     }
@@ -120,6 +148,7 @@ internal class GattLink(
         if (closed) return
         closed = true
         reconnect?.cancel()
+        asleep.cancel()
         teardown()
         driver.onClosed()
         timers.values.forEach { it.cancel() }
@@ -166,8 +195,15 @@ internal class GattLink(
         reconnect =
             scope.launch {
                 delay(wait)
-                orReconnect("connect") { connectNow() }
+                orReconnect("connect") { reconnectNow() }
             }
+        asleep.plan(wait, asleepMs(++tries))
+    }
+
+    private fun reconnectNow() {
+        asleep.cancel()
+        reconnect = null
+        connectNow()
     }
 
     /** Close the current connection now; reconnect with a new one after the backoff unless closing / Bluetooth off. */
@@ -220,6 +256,7 @@ internal class GattLink(
             }
 
             is GattEvent.Notification -> {
+                tries = 0
                 backoffMs = FIRST_BACKOFF_MS // the sensor is talking: the next drop retries quickly again
                 driver.onNotification(e.characteristic, e.value)
             }
@@ -230,6 +267,7 @@ internal class GattLink(
                 if (e.status != 0) return driver.onLinkFailed("read of ${e.characteristic} failed: ${e.status}")
                 opRunning = false
                 running = null
+                tries = 0
                 backoffMs = FIRST_BACKOFF_MS
                 driver.onRead(e.characteristic, e.value)
                 pumpOps()

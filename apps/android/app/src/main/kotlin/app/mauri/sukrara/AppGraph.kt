@@ -551,6 +551,7 @@ class AppGraph(
             jugglucoWearMin = { jugglucoWear.value },
             // a lost memory reads Juggluco's history once more (what is stored already isn't added twice)
             jugglucoHistory = data.typedStore("juggluco-history", FillMemory.serializer(), FillMemory(), whenCorrupt = FillMemory()),
+            wakes = wakes,
         )
     }
 

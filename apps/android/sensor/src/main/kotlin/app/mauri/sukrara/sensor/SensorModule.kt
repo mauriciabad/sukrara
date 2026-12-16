@@ -11,6 +11,7 @@ import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.DispatcherProvider
 import app.mauri.sukrara.core.model.storage.SecureStore
 import app.mauri.sukrara.core.model.storage.StateStore
+import app.mauri.sukrara.core.model.wake.Wakes
 import app.mauri.sukrara.sensor.ble.AndroidGatt
 import app.mauri.sukrara.sensor.ble.AndroidLinkProbe
 import app.mauri.sukrara.sensor.ble.AndroidScanner
@@ -57,6 +58,8 @@ class SensorModule(
     jugglucoWearMin: () -> Int = { 0 },
     /** The read-back of Juggluco's history's memory (typed state file `juggluco-history`, [JugglucoHistory]). */
     jugglucoHistory: StateStore<FillMemory>,
+    /** THE wake-ups: a sensor gone quiet in the phone's sleep is reconnected. */
+    wakes: Wakes,
 ) {
     companion object {
         private const val TAG = "Sukrara.sensor"
@@ -91,6 +94,7 @@ class SensorModule(
             probe = probe,
             readerApp = { activeReaderApp(app.packageManager) },
             jugglucoHistory = JugglucoHistory(jugglucoHistory, clock, log = log),
+            wakes = wakes,
         )
 
     val libreView =

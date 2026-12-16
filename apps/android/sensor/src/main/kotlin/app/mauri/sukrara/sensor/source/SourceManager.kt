@@ -11,6 +11,9 @@ import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SourceStatus
 import app.mauri.sukrara.core.model.Survived
 import app.mauri.sukrara.core.model.keep
+import app.mauri.sukrara.core.model.wake.SleepPoll
+import app.mauri.sukrara.core.model.wake.WakeTimer
+import app.mauri.sukrara.core.model.wake.Wakes
 import app.mauri.sukrara.sensor.SensorInfo
 import app.mauri.sukrara.sensor.SensorLife
 import app.mauri.sukrara.sensor.SensorProfile
@@ -61,6 +64,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
+import java.time.Duration
 import java.time.Instant
 
 /**
@@ -92,6 +96,8 @@ class SourceManager internal constructor(
     private val readerApp: () -> String? = { null },
     /** Everything Juggluco holds, brought back once by itself while Juggluco is the source (null: never; tests). */
     val jugglucoHistory: JugglucoHistory? = null,
+    /** Wakes a sleeping phone for what brings a sensor gone quiet back: its reconnection, the [watchdog]. */
+    private val wakes: Wakes = Wakes.none { clock.now().toEpochMilli() },
 ) : ReadingSource {
     companion object {
         /** No reading for this long on a running (not warming, not ended) sensor → restart the link. */
@@ -144,6 +150,9 @@ class SourceManager internal constructor(
         }
     private var latestReading: Instant? = null
     private var link: GattLink? = null
+
+    /** The [watchdog]'s restarts since the last reading. */
+    private var restartsInARow = 0
     private var started: Job? = null
 
     /** The newest live life count per sensor serial: a restarted driver never reports it again as a new reading. */
@@ -341,7 +350,11 @@ class SourceManager internal constructor(
             events.address = address
             val startedAt = clock.now()
             launch { watchdog(startedAt) }
-            if (!pairing.profile.holdsSession) return@coroutineScope runLink(GattLink(connector, address, driver, events, this, log = log))
+            if (!pairing.profile.holdsSession) {
+                return@coroutineScope runLink(
+                    GattLink(connector, address, driver, events, this, log = log, wakes = wakes),
+                )
+            }
             val watch = twoAppsOf(pairing)
             events.watch = watch
             var probeNow = probeAtStart && readerApp()?.also { log("two apps: monitoring starts while $it may run: probing first") } != null
@@ -351,7 +364,7 @@ class SourceManager internal constructor(
                 if (watch.yielding || (probeNow && probeHeld(address, watch))) yieldUntilFree(address, watch)
                 val trigger = CompletableDeferred<Unit>()
                 events.onTrigger = { trigger.complete(Unit) }
-                val l = GattLink(connector, address, next, events, this, log = log)
+                val l = GattLink(connector, address, next, events, this, log = log, wakes = wakes)
                 link = l
                 try {
                     l.start()
@@ -503,8 +516,24 @@ class SourceManager internal constructor(
 
     /** Restarts the link when a running sensor has sent nothing for [WATCHDOG_MS] (a stuck stack, a silent link). */
     private suspend fun watchdog(startedAt: Instant) {
+        val timer = wakes.timer()
+        timer.running { watch(startedAt, timer) }
+    }
+
+    /**
+     * A look every minute awake. A sleeping phone is woken for one only when a reading is [WATCHDOG_MS] overdue, which every
+     * reading puts off: none while the sensor sends, and no more often than the health check once restarts don't help.
+     */
+    private suspend fun watch(
+        startedAt: Instant,
+        timer: WakeTimer,
+    ) {
         while (true) {
-            delay(WATCHDOG_TICK_MS)
+            val quiet = Duration.between(listOfNotNull(latestReading, startedAt, backOnLink).max(), clock.now()).toMillis()
+            val left = (WATCHDOG_MS - quiet) / 1000 + 1
+            // past it and still here: a warm-up, Bluetooth off, another app on the sensor
+            val asleep = if (left > 0 && restartsInARow < 2) maxOf(left, WATCHDOG_TICK_MS / 1000) else SleepPoll.RARE_S
+            timer.await(WATCHDOG_TICK_MS / 1000, asleep)
             refreshSensor()
             // off the link on purpose (another app holds it, or the probe is looking): nothing to restart now
             if (probing || twoApps?.second?.yielding == true) continue
@@ -517,6 +546,7 @@ class SourceManager internal constructor(
             val quietSince = maxOf(latestReading ?: startedAt, startedAt, backOnLink ?: startedAt)
             if (now.toEpochMilli() - quietSince.toEpochMilli() >= WATCHDOG_MS) {
                 log("watchdog: no reading for ${WATCHDOG_MS / 60_000} min, restarting the link")
+                restartsInARow++
                 return retry()
             }
         }
@@ -723,7 +753,10 @@ class SourceManager internal constructor(
         if (readings.isEmpty()) return
         readingsOut.trySend(readings)
         val newest = readings.maxOf { it.t }
-        if (latestReading == null || newest > latestReading) latestReading = newest
+        if (latestReading == null || newest > latestReading) {
+            latestReading = newest
+            restartsInARow = 0
+        }
         if (live) _status.value = SourceStatus.Live(newest)
         refreshSensor()
     }
