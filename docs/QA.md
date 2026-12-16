@@ -478,6 +478,9 @@ a tap on it opens its dialog.
       restart, and the readings since then are in the history.
 - [ ] A damaged history: force stop, write random bytes over some pages in the middle of `databases/sukrara.db` (its `-wal`
       deleted), open: *Some saved data was damaged* → Review says how many entries came back; the older days are there.
+- [ ] The same, then Settings › Source → someone else's right after opening: nothing of the first person comes back, also after a
+      restart; `databases/` has no `.corrupt-` file.
+- [ ] Stop the service (`am stopservice`, root) with Sukrara in the background, open it from Recents: the service runs at once.
 - [ ] Damaged settings, state files (`files/state/`, `datastore/`), `pump.db`, `no_backup/androidx.work.workdb` and Glance's
       `files/datastore/GlanceAppWidgetManager-*`, one at a time, then with the phone full too.
 - [ ] Both `source.json` and `source-backup.json` damaged (device-protected `files/state/`), MiniMed or Nightscout the source, the

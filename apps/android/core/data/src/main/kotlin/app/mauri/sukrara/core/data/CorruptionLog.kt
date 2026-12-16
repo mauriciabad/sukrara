@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.core.data
 
+import app.mauri.sukrara.core.data.db.DamagedDatabase
 import app.mauri.sukrara.core.data.files.FileStore
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -84,7 +85,7 @@ class CorruptionLog {
     fun rescan(roots: List<QuarantineRoot>) {
         roots
             .filter { it.dir.isDirectory }
-            .flatMap { root -> root.dir.walkTopDown().filter { it.isFile && QUARANTINE_MARK in it.name && SIDE.none(it.name::endsWith) } }
+            .flatMap { root -> root.dir.walkTopDown().filter { it.isFile && QUARANTINE_MARK in it.name && !isSide(it.name) } }
             .distinctBy { it.canonicalPath }
             .forEach { copy ->
                 val kind =
@@ -102,6 +103,7 @@ class CorruptionLog {
                 val at =
                     copy.name
                         .substringAfter(QUARANTINE_MARK)
+                        .removeSuffix(OWED)
                         .toLongOrNull()
                         ?.let(Instant::ofEpochMilli) ?: Instant.EPOCH
                 report(CorruptFile(kind, store, copy, at, "found at start"))
@@ -118,14 +120,25 @@ class CorruptionLog {
         found.update { it - file }
     }
 
+    /** The kept [copy] was deleted with the person's data it held: there is nothing left to report. */
+    fun gone(copy: File) = found.update { all -> all.filter { it.quarantinedTo != copy } }
+
     internal companion object {
         private const val QUARANTINE_MARK = FileStore.QUARANTINE_MARK
-        private const val SEEN_MARK = ".seen-"
+        const val SEEN_MARK = ".seen-"
+
+        /** Ends the name of a damaged database's copy whose rows go back into the new one ([DamagedDatabase]). */
+        const val OWED = "-owed"
 
         /** Beside a damaged database's copy: its readable rows are back (its content: how many). */
         const val DONE = "-done"
 
-        /** SQLite's files beside a database: kept and named with it, never a problem of their own. */
-        private val SIDE = listOf("-wal", "-shm", "-journal", DONE)
+        /** Beside it: the pump sources whose rows must not come back, one a line. */
+        const val WITHOUT = "-without"
+
+        /** What is kept beside a database's copy (SQLite's files, [DONE], [WITHOUT]): named with it, no problem of its own. */
+        val SIDE = listOf("-wal", "-shm", "-journal", DONE, WITHOUT)
+
+        fun isSide(name: String) = SIDE.any(name::endsWith)
     }
 }

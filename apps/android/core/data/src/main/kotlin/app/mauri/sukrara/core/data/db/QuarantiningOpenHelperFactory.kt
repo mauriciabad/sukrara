@@ -12,11 +12,12 @@ import java.io.File
 
 /**
  * SQLite's default reaction to a damaged database is to delete it (the whole history and unsent treatments, silently).
- * This factory first has the damaged file (and its WAL) moved aside by [onCorrupt], which reports it, then lets the
- * default handling continue so the app keeps working with a fresh database.
+ * This factory has the damaged file moved aside by [onCorrupt], which reports it, and only closes the damaged database: the
+ * file at its path may be a new one by then (several readers can run into the same damage). [onCorrupt] says false when
+ * the file couldn't be moved: then the default deletes it, so the app keeps working with a fresh database.
  */
 class QuarantiningOpenHelperFactory(
-    private val onCorrupt: (File) -> Unit,
+    private val onCorrupt: (File) -> Boolean,
     private val delegate: SupportSQLiteOpenHelper.Factory = FrameworkSQLiteOpenHelperFactory(),
 ) : SupportSQLiteOpenHelper.Factory {
     override fun create(configuration: SupportSQLiteOpenHelper.Configuration): SupportSQLiteOpenHelper {
@@ -42,8 +43,11 @@ class QuarantiningOpenHelperFactory(
                 override fun onOpen(db: SupportSQLiteDatabase) = callback.onOpen(db)
 
                 override fun onCorruption(db: SupportSQLiteDatabase) {
-                    db.path?.let { onCorrupt(File(it)) }
-                    callback.onCorruption(db)
+                    if (db.path?.let { onCorrupt(File(it)) } == true) {
+                        runCatching { if (db.isOpen) db.close() }
+                    } else {
+                        callback.onCorruption(db)
+                    }
                 }
             }
         return Patient(

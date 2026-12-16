@@ -40,10 +40,12 @@ import java.time.Instant
  */
 class RoomReadingsRepository(
     private val live: LiveDao<ReadingDao>,
+    /** What was set aside of this database: it goes with a person's readings ([DamagedDatabase.emptied]). */
+    private val damaged: DamagedDatabase<*>? = null,
     private val fence: suspend () -> Instant? = { null },
 ) : ReadingsRepository {
     /** On one database for good. */
-    constructor(dao: ReadingDao, fence: suspend () -> Instant? = { null }) : this(LiveDao.of(dao), fence)
+    constructor(dao: ReadingDao, fence: suspend () -> Instant? = { null }) : this(LiveDao.of(dao), null, fence)
 
     private val dao get() = live.now
 
@@ -69,7 +71,7 @@ class RoomReadingsRepository(
         return dao.spanIn(a, b).toSpan().copy(slots = dao.slotsIn(a, b))
     }
 
-    override suspend fun deleteAll(): Int = dao.deleteAll()
+    override suspend fun deleteAll(): Int = damaged.emptying { dao.deleteAll() }
 
     override suspend fun upsert(readings: List<Reading>) {
         if (readings.isEmpty()) return
@@ -82,7 +84,11 @@ class RoomReadingsRepository(
     }
 }
 
-class RoomTreatmentsRepository(private val live: LiveDao<TreatmentDao>) : TreatmentsRepository {
+class RoomTreatmentsRepository(
+    private val live: LiveDao<TreatmentDao>,
+    /** As [RoomReadingsRepository]'s. */
+    private val damaged: DamagedDatabase<*>? = null,
+) : TreatmentsRepository {
     /** On one database for good. */
     constructor(dao: TreatmentDao) : this(LiveDao.of(dao))
 
@@ -120,7 +126,7 @@ class RoomTreatmentsRepository(private val live: LiveDao<TreatmentDao>) : Treatm
         to: Instant,
     ): List<TreatmentRecord> = dao.records(from.toEpochMilli(), to.toEpochMilli()).mapNotNull { it.toRecord() }
 
-    override suspend fun deleteAll() = dao.deleteAll()
+    override suspend fun deleteAll() = damaged.emptying { dao.deleteAll() }
 }
 
 /**

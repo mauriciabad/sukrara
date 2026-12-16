@@ -2976,7 +2976,8 @@ Home's banner *Your phone's storage is full* (*Sukrara can't save new readings. 
 lost if the phone restarts.*) → *Free up space* (Android's own page); *Sukrara can't save on this phone* when there is space
 but storage refuses. It ranks right after *Monitoring stopped*, can't be dismissed, and goes by itself within half a minute
 of there being room: what waited (readings, settings, the alerts' state) is saved then. A treatment the
-phone can't store is kept as the dialog's draft: *Treatment not saved* offers it again. The history and older days may
+phone can't store is kept as the dialog's draft: *Treatment not saved* offers it again (only what isn't stored: of insulin
+and carbs saved together, one may be). The history and older days may
 be missing from the card meanwhile.
 *States and exits*: *saving* → storage full → *not saving* (the banner) → free space → *saving* (by itself). Restarted
 while not saving: the readings since it began are gone from this phone (the source's own backfill brings back what it has).
@@ -2991,7 +2992,9 @@ the app went quiet: no notification, and setup from its first page without a wor
 
 **Work that keeps failing** (Android, #315): what readings, alerts and followers depend on starts over by itself after any
 failure; when that doesn't mend it (3 times in a row), the alert checklist's *Alert delivery* is missing: home's *Alerts may
-not ring* with *Copy report*, until it has worked for a minute. docs/ARCHITECTURE.md "Nothing stored ends the process" lists
+not ring* with *Copy report*, until it has worked for a minute. A page that fails never stays up with an old value: it
+starts over with what is true now, or closes with *That page failed, so Sukrara closed it. Readings and alerts go on.*
+(open Sukrara again). Opening Sukrara always starts monitoring again if it had stopped. docs/ARCHITECTURE.md "Nothing stored ends the process" lists
 each piece of work, and what the person sees while it fails.
 
 **What stopped Sukrara** (Android, #315, `CrashRecord`): the last 3 crashes, failures survived in the background and
@@ -3003,7 +3006,8 @@ uninstall deletes them.
 the person: settings → *Your settings were reset to the defaults. Check your alert levels and mutes.* with *Open alert
 settings* (opens Settings › Alerts); readings / treatments may be
 missing, or, once the damaged history gave back what could still be read (#315, it does so by itself in seconds),
-*Sukrara brought back the 25,400 entries it could still read. A few may be missing.*; a key or sign-in may need redoing; other saved data started again (the store's kind is typed in `:core:data`,
+*Sukrara brought back the 25,400 entries it could still read. A few may be missing.* (only to the same person: after a
+change of whose glucose nothing of the one before comes back, and the damaged file goes with their data); a key or sign-in may need redoing; other saved data started again (the store's kind is typed in `:core:data`,
 kept copies found at the next start keep it). *Copy report* (store kind and name, the error's class name and the kept
 file's name; never an error message, which can quote the damaged readings or keys), *Got it* (acknowledges it; the banner leaves when none is left), Back. No exception or
 file names on screen.

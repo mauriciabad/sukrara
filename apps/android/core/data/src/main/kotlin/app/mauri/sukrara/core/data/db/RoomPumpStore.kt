@@ -44,6 +44,8 @@ import app.mauri.sukrara.core.model.pump.SuspendWhy
  */
 class RoomPumpStore(
     private val live: LiveDao<PumpDao>,
+    /** What was set aside of this database: an earlier person's pump never comes back from it ([DamagedDatabase]). */
+    private val damaged: DamagedDatabase<*>? = null,
 ) : PumpStore {
     /** On one database for good. */
     constructor(dao: PumpDao) : this(LiveDao.of(dao))
@@ -108,9 +110,11 @@ class RoomPumpStore(
 
     override suspend fun rows(id: String): PumpUpdate? = dao.rows(id)?.toUpdate()
 
-    override suspend fun deleteAll() = dao.deleteAll()
+    override suspend fun deleteAll() = damaged.emptying { dao.deleteAll() }
 
-    override suspend fun delete(id: String) = dao.deleteSource(id)
+    override suspend fun delete(id: String) {
+        if (damaged == null) dao.deleteSource(id) else damaged.without(id) { dao.deleteSource(id) }
+    }
 
     private companion object {
         fun entity(

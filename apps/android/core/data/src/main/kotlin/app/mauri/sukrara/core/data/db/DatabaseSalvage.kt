@@ -24,11 +24,16 @@ internal object DatabaseSalvage {
     private const val MOST_STEP = 1L shl 24
     private const val ROWID = "salvage_rowid"
 
-    /** Every row of [damaged]'s [tables] that can still be read into [into]; how many were added. [damaged] stays. */
+    /**
+     * Every row of [damaged]'s [tables] that can still be read into [into]; how many were added. [damaged] stays.
+     * [without] is asked in each transaction: the sources whose rows are left out, null = none is wanted any more (a
+     * delete that marks first and then deletes never leaves a row behind).
+     */
     fun into(
         damaged: File,
         into: SupportSQLiteDatabase,
         tables: List<String>,
+        without: () -> Set<String>?,
     ): Int {
         // its own handler: Android's default one deletes a damaged file, and this is the only copy
         val params =
@@ -38,13 +43,14 @@ internal object DatabaseSalvage {
                 .setErrorHandler { }
                 .build()
         val old = runCatching { SQLiteDatabase.openDatabase(damaged, params) }.getOrNull() ?: return 0
-        return old.use { tables.sumOf { table -> copy(it, into, table) } }
+        return old.use { tables.sumOf { table -> copy(it, into, table, without) } }
     }
 
     private fun copy(
         old: SQLiteDatabase,
         into: SupportSQLiteDatabase,
         table: String,
+        without: () -> Set<String>?,
     ): Int {
         val last = read { old.rawQuery("SELECT max(rowid) FROM `$table`", null).use { if (it.moveToFirst()) it.getLong(0) else 0L } }
         // the end can't be read either: as far as rows keep coming
@@ -71,7 +77,7 @@ internal object DatabaseSalvage {
                 }
 
                 else -> {
-                    added += store(into, table, rows.map { it.second })
+                    added += store(into, table, rows.map { it.second }, without) ?: return added
                     at = rows.last().first
                     step = STEP
                     size = minOf(size * 2, BATCH)
@@ -96,10 +102,16 @@ internal object DatabaseSalvage {
         into: SupportSQLiteDatabase,
         table: String,
         rows: List<ContentValues>,
-    ): Int {
+        without: () -> Set<String>?,
+    ): Int? {
         into.beginTransaction()
         try {
-            val added = rows.count { into.insert(table, SQLiteDatabase.CONFLICT_IGNORE, it) >= 0 }
+            val left = without() ?: return null
+            val added =
+                rows.filter { left.isEmpty() || it.getAsString("source") !in left }.count {
+                    into.insert(table, SQLiteDatabase.CONFLICT_IGNORE, it) >=
+                        0
+                }
             into.setTransactionSuccessful()
             return added
         } finally {

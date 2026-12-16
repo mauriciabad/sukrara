@@ -280,7 +280,7 @@ class StorageFailureTest {
                 d.database.close()
             }
             // as an earlier run left it: set aside, nothing brought back yet
-            val kept = File(file.path + ".corrupt-1")
+            val kept = File(file.path + ".corrupt-1-owed")
             assertTrue(file.renameTo(kept))
             val data = data()
             try {

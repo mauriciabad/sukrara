@@ -7,7 +7,7 @@ import android.content.Context
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
-import app.mauri.sukrara.core.data.db.DatabaseSalvage
+import app.mauri.sukrara.core.data.db.DamagedDatabase
 import app.mauri.sukrara.core.data.db.LiveDatabase
 import app.mauri.sukrara.core.data.db.PumpDatabase
 import app.mauri.sukrara.core.data.db.QuarantiningOpenHelperFactory
@@ -190,7 +190,7 @@ class DataModule(
         requireUnlocked("the database")
         return Room
             .databaseBuilder(context, SukraraDatabase::class.java, SukraraDatabase.FILE)
-            .openHelperFactory(QuarantiningOpenHelperFactory(::historyDamaged))
+            .openHelperFactory(damagedHistory.opener())
             // no migrations: another version, older or newer, is dropped (every table) and created afresh. This one call
             // covers downgrades too (fallbackToDestructiveMigrationOnDowngrade would require migrations on upgrades again)
             .fallbackToDestructiveMigration(dropAllTables = true)
@@ -217,7 +217,7 @@ class DataModule(
         requireUnlocked("the pump database")
         return Room
             .databaseBuilder(context, PumpDatabase::class.java, PumpDatabase.FILE)
-            .openHelperFactory(QuarantiningOpenHelperFactory(::pumpDamaged))
+            .openHelperFactory(damagedPump.opener())
             .fallbackToDestructiveMigration(dropAllTables = true)
             .addCallback(
                 object : RoomDatabase.Callback() {
@@ -230,13 +230,13 @@ class DataModule(
     }
 
     /** THE pump stores: the pump hub stores every update here and replays it at start; a person change empties them. */
-    val pumpStore: PumpStore by lazy { RoomPumpStore(pumpHistory.dao { it.pump() }) }
+    val pumpStore: PumpStore by lazy { RoomPumpStore(pumpHistory.dao { it.pump() }, damagedPump) }
 
     /**
      * Every stored reading: the current person's (a person change deletes them). What the hub, the history, the report,
      * the export and the uploads read.
      */
-    val readings: ReadingsRepository by lazy { RoomReadingsRepository(history.dao { it.readings() }) { fence() } }
+    val readings: ReadingsRepository by lazy { RoomReadingsRepository(history.dao { it.readings() }, damagedHistory) { fence() } }
 
     /**
      * The kept history's fence every store of [readings] respects (`ReadingRank.plan`); the app points it at its
@@ -245,7 +245,7 @@ class DataModule(
     @Volatile
     var fence: suspend () -> java.time.Instant? = { null }
 
-    val treatments: TreatmentsRepository by lazy { RoomTreatmentsRepository(history.dao { it.treatments() }) }
+    val treatments: TreatmentsRepository by lazy { RoomTreatmentsRepository(history.dao { it.treatments() }, damagedHistory) }
 
     /**
      * Emits at once and after every change of the stored treatments, reading none of them: a trigger for whoever reads
@@ -363,7 +363,8 @@ class DataModule(
                 } + QuarantineRoot(context.getDatabasePath(SukraraDatabase.FILE).parentFile!!, StoreKind.Database),
             )
             // before the databases open: one found damaged now is brought back by itself
-            attempt("damaged history") { bringBackRest() }
+            attempt("damaged history") { damagedHistory.goOn() }
+            attempt("damaged pump database") { damagedPump.goOn() }
             // each on its own: a history that can't be opened now never keeps the pump's from opening, nor the reverse
             attempt("history") { database.openHelper.writableDatabase }
             attempt("sharing ledger") { prune() }
@@ -384,70 +385,23 @@ class DataModule(
         }
     }
 
-    private fun historyDamaged(db: File) = setAside(db, history, HISTORY_TABLES) { database.openHelper.writableDatabase }
-
-    private fun pumpDamaged(db: File) = setAside(db, pumpHistory, PUMP_TABLES) { pumpDatabase.openHelper.writableDatabase }
-
     private val broughtBack = MutableSharedFlow<Unit>(replay = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
-    /** The history got rows back from a damaged database ([DatabaseSalvage]): who holds stored days reads them again. */
+    /** The history got rows back from a damaged database ([DamagedDatabase]): who holds stored days reads them again. */
     val historyBroughtBack: Flow<Unit> = broughtBack
 
-    /**
-     * SQLite found the database damaged and is about to delete it: its file (and its WAL, which holds the newest rows) is
-     * moved aside first, which needs no space, and reported. Then [live] opens a new one and every row of [tables] that
-     * can still be read comes back into it ([DatabaseSalvage]); the damaged file stays.
-     */
-    private fun setAside(
-        db: File,
-        live: LiveDatabase<*>,
-        tables: List<String>,
-        into: () -> SupportSQLiteDatabase,
-    ) {
-        val now = clock.now()
-        val kept = FileStore.quarantineTarget(db, now.toEpochMilli())
-        val moved = db.renameTo(kept)
-        if (moved) File(db.path + "-wal").renameTo(File(kept.path + "-wal"))
-        corruption.report(CorruptFile(StoreKind.Database, db.name, kept.takeIf { moved }, now, "sqlite corruption"))
-        live.replaced()
-        if (moved) bringBack(kept, db.name, tables, into)
-    }
-
-    /**
-     * Brings back what [kept] still holds, until it is done: a full phone can't take the rows now, and a restart in between
-     * goes on with it ([ready]). A row already there isn't added twice; [DONE] beside [kept] says it is finished.
-     */
-    private fun bringBack(
-        kept: File,
+    private fun <T : RoomDatabase> damaged(
+        live: LiveDatabase<T>,
         name: String,
         tables: List<String>,
-        into: () -> SupportSQLiteDatabase,
-    ) {
-        scope.keep("salvage of $name") {
-            // once the reader that found the damage let go of the old file
-            delay(SALVAGE_AFTER_MS)
-            val rows = DatabaseSalvage.into(kept, into(), tables)
-            corruption.broughtBack(kept, rows)
-            diagLog.log("database", "$name was damaged: $rows rows brought back")
-            broughtBack.tryEmit(Unit)
-            runCatching { File(kept.path + CorruptionLog.DONE).writeText("$rows") }
-        }
+    ) = DamagedDatabase(live, { context.getDatabasePath(name) }, tables, corruption, clock, scope) { rows ->
+        diagLog.log("database", "$name was damaged: $rows rows brought back")
+        broughtBack.tryEmit(Unit)
     }
 
-    /** The damaged databases of earlier runs whose rows aren't back yet. */
-    private fun bringBackRest() {
-        for (f in corruption.files.value.filter { it.kind == StoreKind.Database }) {
-            val kept = f.quarantinedTo ?: continue
-            val done = File(kept.path + CorruptionLog.DONE)
-            if (done.exists()) {
-                done.readText().toIntOrNull()?.let { corruption.broughtBack(kept, it) }
-            } else if (f.store == SukraraDatabase.FILE) {
-                bringBack(kept, f.store, HISTORY_TABLES) { database.openHelper.writableDatabase }
-            } else {
-                bringBack(kept, f.store, PUMP_TABLES) { pumpDatabase.openHelper.writableDatabase }
-            }
-        }
-    }
+    private val damagedHistory: DamagedDatabase<SukraraDatabase> by lazy { damaged(history, SukraraDatabase.FILE, HISTORY_TABLES) }
+
+    private val damagedPump: DamagedDatabase<PumpDatabase> by lazy { damaged(pumpHistory, PumpDatabase.FILE, PUMP_TABLES) }
 
     /** Deletes the sharing ledger's entries older than [retention]; pending outbox entries are never deleted. */
     suspend fun prune() {
@@ -463,7 +417,6 @@ class DataModule(
         val HISTORY_TABLES = listOf("readings", "treatments", "pen_ledger", "seen_wraps", "outbox", "rejects")
         val PUMP_TABLES =
             listOf("pump_status", "iob", "auto_dose", "delivery", "mode", "pump_part", "pump_alarm", "pump_bolus")
-        const val SALVAGE_AFTER_MS = 500L
         val SOURCE_FILES = setOf("source.json", "source-backup.json")
     }
 }
