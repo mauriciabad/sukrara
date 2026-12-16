@@ -351,9 +351,9 @@ machine (CI's `linux-amd64`) pixel by pixel through the hash, elsewhere by the c
 
 Every user-visible text goes in the owning module's `src/main/res/values/strings.xml` and the same key in
 `values-es/strings.xml` (snake_case keys grouped by screen, a `<!-- what it is [CHAR LIMIT=…] -->` comment, `%1$s`
-positional arguments, `<plurals>` for counts, `translatable="false"` for brand names and units; Spanish terms:
-hidratos, insulina rápida / lenta, tiempo en rango). Compose reads `stringResource`; `StringsParityTest` and the
-`strings` check fail on a missing key.
+positional arguments, `<plurals>` for counts, `translatable="false"` for brand names and units; the words, in both
+languages, are [GLOSSARY.md](../GLOSSARY.md)'s; the pump strings written before it change with #315). Compose reads
+`stringResource`; `StringsParityTest` and the `strings` check fail on a missing key.
 
 A setting shown in a second place (another page, setup, a widget's settings, the other app's pane) gets words for
 where it is: its own title, or a group / section header (or a footer) that says what it is there. Android

@@ -46,6 +46,9 @@ sections your change touches.
   spotlessApply` fixes), Swift through `swift format` (`apps/macos/.swift-format`; `swift format --in-place
   --recursive Sources Tests`). Generated `SettingsSpec` files are left as the generator writes them.
   *(Spotless in `./gradlew check`; check `format`: changed Swift files; CI mac job; `run.sh --format` for both)*
+- **One word per thing:** every user-visible text, the website, the store texts and the docs use the words of
+  [`GLOSSARY.md`](GLOSSARY.md) (English · Spanish), never one it says to avoid. A new or changed term goes there first.
+  *(not checked)*
 - **Strings:** every user-visible Android text in the owning module's `res/values/strings.xml` and
   `res/values-es/strings.xml` (docs/DEVELOPMENT.md "Strings"). *(check `strings`: new hardcoded `Text("…")` etc.,
   each module's en/es keys; `StringsParityTest`)*
