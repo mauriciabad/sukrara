@@ -20,6 +20,7 @@ import app.mauri.sukrara.core.testing.InMemorySecureStore
 import app.mauri.sukrara.core.testing.InMemorySettingsRepository
 import app.mauri.sukrara.core.testing.InMemoryStateStore
 import app.mauri.sukrara.core.testing.InMemoryTreatmentsRepository
+import app.mauri.sukrara.core.testing.importRecords
 import app.mauri.sukrara.integrations.upload.UploadStatus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -371,7 +372,7 @@ class NightscoutUploaderTest {
             readings.upsert(listOf(reading(5)))
             InMemoryHistoryImport(readings, treatments).apply {
                 importReadings(listOf(Reading(now - Duration.ofMinutes(30), 140, null, ImportSource.File.readings)))
-                importTreatments(listOf(record("imported", at = now - Duration.ofMinutes(40)).copy(importedFrom = ImportSource.File)))
+                importRecords(listOf(record("imported", at = now - Duration.ofMinutes(40)).copy(importedFrom = ImportSource.File)))
             }
             treatments.upsertIfNewer(record("own"))
             setUpSite()

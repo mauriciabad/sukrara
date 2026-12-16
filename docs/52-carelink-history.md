@@ -774,6 +774,68 @@ fake's `/web/` download (cold, and warm into the open page over the LibreView st
 | A trampoline activity that hands the file to MainActivity | a grant passed on to our own activity or a transparent wait for slow providers; MainActivity reads it while it holds the grant |
 | Back from Import history straight to Files (when Files started Sukrara in its task) | it would end the activity instead of the back stack's own Back; home (with the imported days) then Files is two steps |
 
+## Duplicates (#315, 2026-12-16)
+
+*The owner, about the friend's phone (0.24.0): "She has duplicated data, with time offset. Probably after import
+history … We should prevent data becoming invalid, in this case duplicated."*
+
+**How it was looked at.** `PumpWorld` (test code): one made-up 780G for three days, told by every route through the
+app's own readers: MiniMed Mobile's posts (phone clock), CareLink's live answers (pump clock, readings' seconds
+dropped, as two public answers show [45] [46]) and CareLink's reports (pump clock, 4 hours behind). What Sukrara holds
+must be exactly what happened. 0.24.0's rules failed it in these ways:
+
+| # | Cause | What she sees | On 0.24.0 |
+|---|---|---|---|
+| C1 | **The pump's clock is minutes off.** It is set by hand and drifts; the live channel puts its stamps right only to the quarter hour. Readings matched within 2 minutes only | two glucose lines 2 to 3 minutes apart | pump 3 min fast: 1361 pairs of neighbours under 200 s apart, where a 5-minute sensor has none |
+| C2 | **The import found another clock than the live channel.** It lined the report up with the notification (true time) while the live boluses were on the pump's | every bolus and meal of the last day twice, as far apart as the pump is off (over 5 min) | pump 7 min fast: 13 boluses for 8 |
+| C3 | **A few equal values far away taken for a match** (3 were enough), when little was stored after a fresh sign-in | everything hours off | found while fixing, with the same matcher: 14 h, a fresh sign-in 5 h after the clock was set |
+| C4 | **The phone's zone as the guess**, and nothing ever put a wrong guess right: entries keep their id, readings sit on the slots | boluses an hour apart once the live ones come ([51 Clocks](51-minimed-source.md#clocks-travel-and-a-pump-clock-set-by-hand) had noted her 0.22.0 import as probably an hour late) | importing again changed nothing |
+| C5 | **A bolus over a window's midnight**: the newer report has only its delivered row | once at each time, up to 19 min apart | 9 boluses for 8 |
+| C6 | **The channel's state lost** (a file gone): the same stamps rounded to another minute | the last day's readings and boluses twice, a minute apart | read in the code, not run on it: ids by time, one source never merged with itself |
+| C7 | **The opposite: two equal boluses within 5 minutes were one** | a dose missing | 7 boluses for 8, in every import |
+
+Which of them her phone has can't be told from here: C2 and C4 fit "after import history" and "with time offset" best.
+
+A public 780G export [47] shows why time alone can't pair a bolus: its delivered row is written 1 to 19 minutes after
+the programmed one (0.7u: 6 min; 5.1u: 18 min 45 s), and the wizard's row up to 3 min before it.
+
+**The rule** (`HistoryImport`, `ReadingRank`, `CareLinkCsv.anchor`, `CareLinkTreatments`):
+
+1. **The pump's clock from its own stamps.** The live channel remembers where it put each stamp of the last 26 hours
+   (docs/51 pins); the report has the same stamps from the same pump. They match as they are, so the import always
+   agrees with the live channel, whatever that clock is worth. An older window takes them from the newer one (they
+   share a day). Then CareLink's stored readings, the channel's clock, other readings (6 equal values, and 70 % of the
+   readings with a stored one beside them). The phone's zone only when nothing contradicts it; else left out, and said.
+2. **Entries one to one.** Same kind and amount, near in time (2 min; a pump's 5 min around programmed … delivered),
+   the pairing that matches the most, then the nearest. One device's two entries are two events, so a second dose
+   can't be taken for the first one's copy. An id says which is which first.
+3. **Readings by slot.** [dedup.json](../contracts/sources/dedup.json): a MiniMed pump's two within half a slot are
+   one; between two better ones 5.5 min apart nothing is missing.
+4. **The report corrects** (only on a clock known by 1): its own entry at another time moves, a pump entry it lists
+   nowhere near but elsewhere goes, readings it doesn't confirm go. The live answer does it for what it covers.
+
+| Compared | Why not |
+|---|---|
+| A wider window (10 or 20 min) for the same amount | swallows real doses: two corrections of 0.5u a few minutes apart are common. One to one makes the window safe, and it still can't bridge an hour |
+| The nearest pair first (greedy) | with every copy late by the same 2 min, pairs the wrong ones and leaves one over; the best pairing over the stretch doesn't (property test) |
+| *Bolus Number* as the id | the live answer doesn't carry it |
+| Only a better clock, no correction | leaves what is doubled already, and the next unknown case |
+| Never guessing the zone | a file import without CareLink would never work; it is safe when nothing is there to double |
+| Showing doubles once, storing both | active insulin, alerts, uploads and followers read the store |
+
+**What is there already.** No migration. The last 24 hours put themselves right at the first CareLink read after the
+update. For the rest: **Import history › CareLink, once**; the card says how many it corrected. Entries already sent
+to a Nightscout site or Health Connect, and readings a follower's phone holds, aren't reached by it.
+
+**Other routes checked**: LibreView's file had the same fault after a trip (ids and times by the phone's zone of the
+day of the import): fixed by `FileClock` and ids from the time as written. Tandem Source's ids likewise. Two equal doses
+on one minute of one LibreView device were one: now two. A Nightscout site pulled again what an import had brought, and
+got imported entries pushed to it: fixed. Tidepool and Nightscout send UTC. The Mac imports nothing; its CareLink store
+got rule 3 (C6).
+
+**Left**: the live channel's stamps stay as far off as the pump's clock is, up to 7.5 min (its own matter, docs/51); a
+wrong import older than CareLink's 90 days.
+
 ## Sources
 
 1. lumose, CareLink CSV parser tests (780G header v15, `Bolus Source`, `;` + decimal comma, mmol/L): [test_carelink_csv.py](https://github.com/lumose-health/lumose/blob/HEAD/apps/api/tests/test_carelink_csv.py)
@@ -820,3 +882,6 @@ fake's `/web/` download (cold, and warm into the open page over the LibreView st
 42. Chromium, `XMLHttpRequest::InitSend`: a synchronous request on a page whose permissions policy disables `sync-xhr` fails with a network error: [xml_http_request.cc L747–767](https://chromium.googlesource.com/chromium/src/+/ccc90f35ca5456ce5a34f491f8630e920b75bc39/third_party/blink/renderer/core/xmlhttprequest/xml_http_request.cc#747)
 43. androidx.webkit `WebViewCompat.addWebMessageListener` and `addDocumentStartJavaScript` (both inject into every matching frame from document creation): [WebViewCompat](https://developer.android.com/reference/androidx/webkit/WebViewCompat); `onCreateWindow`: [WebChromeClient](https://developer.android.com/reference/android/webkit/WebChromeClient#onCreateWindow(android.webkit.WebView,%20boolean,%20boolean,%20android.os.Message)); `shouldInterceptRequest` answers a request (no response to watch): [WebViewClient](https://developer.android.com/reference/android/webkit/WebViewClient#shouldInterceptRequest(android.webkit.WebView,%20android.webkit.WebResourceRequest))
 44. `WebView.evaluateJavascript` hands back the script's value (a Promise isn't awaited): [WebView](https://developer.android.com/reference/android/webkit/WebView#evaluateJavascript(java.lang.String,%20android.webkit.ValueCallback%3Cjava.lang.String%3E))
+45. paul1956/CareLink, a public display/message answer (readings' stamps end in :00 or :01, a bolus and its meal share theirs, the pump 32 s ahead): [SampleUserV2Data.json](https://github.com/paul1956/CareLink/blob/c042fa7aac11607ac8e464d12722dfb8204f0934/src/CareLink/SampleUserV2Data.json)
+46. carelink-python-client, another: [data-20250823_194941.json](https://github.com/CvetomirKuzmanov/carelink-python-client/blob/610aece4b0778943c00e7e23b63f03e41ad29ef7/data-20250823_194941.json)
+47. aidR, an R package's example export of a 780G (one day, published by its authors): [carelink_example.csv](https://github.com/madleina/aidR/blob/HEAD/inst/extdata/carelink_example.csv)

@@ -23,6 +23,7 @@ import app.mauri.sukrara.core.model.pump.PumpSourceInfo
 import app.mauri.sukrara.core.model.pump.PumpSourcing
 import app.mauri.sukrara.core.model.pump.PumpUpdate
 import app.mauri.sukrara.core.model.storage.HistoryImport
+import app.mauri.sukrara.core.model.storage.ImportEntry
 import app.mauri.sukrara.core.model.storage.SecretUnreadableException
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.core.model.storage.TreatmentRecord
@@ -784,6 +785,29 @@ class NightscoutSource(
         pumpUpdates.tryEmit(read.update)
     }
 
+    /**
+     * The site's entries in [fresh] (new here) that this phone has from another way already, by their ids: brought back by
+     * Import history, from the pump, or kept from a Sukrara link. One entry each, by THE import path's rule
+     * ([HistoryImport.pairs]: one to one, so two equal doses stay two).
+     */
+    private suspend fun alreadyHere(
+        fresh: List<SyncEntry>,
+        from: Instant,
+        to: Instant,
+    ): Set<String> {
+        if (fresh.isEmpty()) return emptySet()
+        val reach = Duration.ofSeconds(HistoryImport.SAME_TREATMENT_S + 1)
+        val others = treatments.records(from - reach, to + reach).filter { it.imported || it.fromPump || it.fromLink }
+        if (others.isEmpty()) return emptySet()
+        val entries =
+            fresh.map { e ->
+                ImportEntry(
+                    TreatmentRecord(Treatment(e.id, e.kind, e.amount, e.at, e.note, modifiedAt = e.at, origin = TreatmentOrigin.Phone)),
+                )
+            }
+        return HistoryImport.pairs(others, entries).keys.mapTo(HashSet()) { it.treatment.id }
+    }
+
     private suspend fun syncTreatments(
         client: NsClient,
         st: NsSourceState,
@@ -794,8 +818,9 @@ class NightscoutSource(
         val to = now.plus(AHEAD)
         // a full read only: a capped answer could make an entry look deleted there
         if (site.size >= TREATMENTS_MAX) return
+        // imported history never goes up: the site may have it already, and a second copy would count twice
         val local =
-            treatments.changedSince(from.minus(LOCAL_SLACK)).filterNot { it.fromLink }.map { it.treatment }.filter {
+            treatments.changedSince(from.minus(LOCAL_SLACK)).filterNot { it.fromLink || it.imported }.map { it.treatment }.filter {
                 !it.at.isBefore(from) &&
                     !it.at.isAfter(to)
             }
@@ -805,7 +830,9 @@ class NightscoutSource(
         var readOnly = st.readOnly
         val stamp = clock.now()
         val own = local.filter { it.id !in st.ledger.pulled }.mapTo(HashSet()) { it.id }
+        val here = alreadyHere(plan.upsert.filter { e -> e.id !in own && local.none { it.id == e.id } }, from, to)
         for (e in plan.upsert) {
+            if (e.id in here) continue
             val pulled = e.id !in own
             val stored =
                 Treatment(e.id, e.kind, e.amount, e.at, e.note, modifiedAt = stamp, deleted = false, origin = TreatmentOrigin.Phone)

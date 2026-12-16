@@ -461,6 +461,7 @@ class IntegrationsModule(
             clock,
             log,
             gone = careLinkChannel.gone,
+            answers = careLinkChannel.answers,
         )
 
     val libreView =
@@ -595,6 +596,11 @@ class IntegrationsModule(
                     .first()
                     .clocks.anchors
                     .map { CareLinkCsv.LiveClock(-it.offsetS, it.lastS) }
+            },
+            livePins = {
+                careLinkState.data
+                    .first()
+                    .clocks.pins
             },
         )
 

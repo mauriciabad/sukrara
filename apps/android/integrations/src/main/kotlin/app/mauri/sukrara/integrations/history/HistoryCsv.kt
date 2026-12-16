@@ -9,7 +9,9 @@ import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.TreatmentOrigin
 import app.mauri.sukrara.core.model.storage.HistoryImport
+import app.mauri.sukrara.core.model.storage.ImportEntry
 import app.mauri.sukrara.core.model.storage.ImportSource
+import app.mauri.sukrara.core.model.storage.PumpReport
 import app.mauri.sukrara.core.model.storage.TreatmentRecord
 import java.io.Reader
 import java.io.StringReader
@@ -27,11 +29,15 @@ data class FileHistory(
      */
     val source: ImportSource,
     val readings: List<Reading>,
-    val treatments: List<TreatmentRecord>,
+    val treatments: List<ImportEntry>,
     /** Rows that are nothing Sukrara keeps (finger-stick and ketone checks, food in servings, non-numeric amounts). */
     val skipped: Int,
     /** CareLink's: automatic insulin and pump events (basal, suspends, alerts…), which Sukrara doesn't keep. */
     val pumpEvents: Int = 0,
+    /** CareLink's, its clock known: what the report covers ([PumpReport]); null: it corrects nothing. */
+    val report: PumpReport? = null,
+    /** CareLink's readings and entries left out: their pump's clock couldn't be told. */
+    val noClock: Int = 0,
 )
 
 /** Why a file can't be imported. */
@@ -60,8 +66,8 @@ sealed interface FileProblem {
  *   note row on the same minute as a dose of the same device is that dose's note ([mergeNotes]).
  *   Strip glucose (finger-stick), ketones, food in servings and non-numeric amounts are counted as skipped: Sukrara
  *   has no record for them. A pen's priming column isn't read (the pen rebuilds its own record at its next read).
- * - Entries get stable ids from what the file says (kind, time, amount, note), so the same file imported again matches
- *   by id; `Entered By` (phone / mac / follower) is kept as the entry's origin.
+ * - Entries get stable ids from what the file says (device, kind, time as written, amount, note), so the same file
+ *   imported again matches by id, in another time zone too; two equal doses of one minute are two (a split injection); `Entered By` (phone / mac / follower) is kept as the entry's origin.
  */
 object HistoryCsv {
     private const val MGDL_PER_MMOL = 18.0182
@@ -174,7 +180,7 @@ object HistoryCsv {
     /** What [Rows.next] read: readings, entries (each with its device and minute, for [mergeNotes]) and rows skipped. */
     internal class Part {
         val readings = ArrayList<Reading>()
-        val treatments = ArrayList<TreatmentRecord>()
+        val treatments = ArrayList<ImportEntry>()
         val places = ArrayList<String>()
         var skipped = 0
     }
@@ -191,6 +197,9 @@ object HistoryCsv {
     ) {
         private val records = Records(reader)
         private val previous = HashMap<String, Instant>()
+
+        /** How often each entry's words came up: the second equal dose of one minute is a second dose, not the first again. */
+        private val times = HashMap<String, Int>()
         private var started = false
 
         /** Characters read so far. */
@@ -254,26 +263,54 @@ object HistoryCsv {
                     val long = number(row[12])
                     val made =
                         listOfNotNull(
-                            rapid?.takeIf { it > 0 }?.let { entry(source, TreatmentKind.RapidInsulin, it, at, row) },
-                            long?.takeIf { it > 0 }?.let { entry(source, TreatmentKind.LongInsulin, it, at, row) },
+                            rapid?.takeIf { it > 0 }?.let { entry(TreatmentKind.RapidInsulin, it, at, row) },
+                            long?.takeIf { it > 0 }?.let { entry(TreatmentKind.LongInsulin, it, at, row) },
                         )
                     if (made.isEmpty()) into.skipped++ else treatments += made
                 }
 
                 5 -> {
                     val grams = number(row[9])?.takeIf { it > 0 }
-                    if (grams == null) into.skipped++ else treatments += entry(source, TreatmentKind.Carbs, grams, at, row)
+                    if (grams == null) into.skipped++ else treatments += entry(TreatmentKind.Carbs, grams, at, row)
                 }
 
                 6 -> {
-                    if (note(row).isBlank()) into.skipped++ else treatments += entry(source, TreatmentKind.Note, 0.0, at, row)
+                    if (note(row).isBlank()) into.skipped++ else treatments += entry(TreatmentKind.Note, 0.0, at, row)
                 }
 
                 else -> {
                     into.skipped++
                 }
             }
-            repeat(treatments.size - before) { into.places += "${row[0].trim()}|${row[1].trim()}|${at.epochSecond / 60}" }
+            repeat(treatments.size - before) { into.places += "${device(row)}|${at.epochSecond / 60}" }
+        }
+
+        private fun device(row: List<String>) = "${row[0].trim()}|${row[1].trim()}"
+
+        private fun entry(
+            kind: TreatmentKind,
+            amount: Double,
+            at: Instant,
+            row: List<String>,
+        ): ImportEntry {
+            val source = layout.source
+            val note = note(row)
+            val rounded = if (kind == TreatmentKind.Carbs) Math.round(amount).toDouble() else Math.round(amount * 1000) / 1000.0
+            val origin =
+                when (row.getOrNull(21)?.trim()) {
+                    "mac" -> TreatmentOrigin.Mac
+                    "follower" -> TreatmentOrigin.Follower
+                    else -> TreatmentOrigin.Phone
+                }
+            // the time as the file writes it: the same file read in another time zone gives the same entries
+            val time = row.getOrNull(19)?.trim()?.takeIf { iso(row) != null } ?: row[2].trim()
+            val words = "${device(row)}|${kind.name}|$time|$rounded|$note"
+            val nth = times.merge(words, 1, Int::plus)!!
+            val id = HistoryImport.treatmentId(source, if (nth == 1) words else "$words|$nth")
+            return ImportEntry(
+                TreatmentRecord(Treatment(id, kind, rounded, at, note, at, false, origin), importedFrom = source),
+                device = device(row),
+            )
         }
     }
 
@@ -344,9 +381,9 @@ object HistoryCsv {
      * note of its own); a note row repeating a dose's own note goes.
      */
     internal fun mergeNotes(
-        treatments: List<TreatmentRecord>,
+        treatments: List<ImportEntry>,
         places: List<String>,
-    ): List<TreatmentRecord> {
+    ): List<ImportEntry> {
         val out = treatments.toMutableList()
         val gone = HashSet<Int>()
         val doses =
@@ -360,7 +397,10 @@ object HistoryCsv {
                 doses.firstOrNull { places[it] == places[i] && out[it].treatment.note.let { n -> n.isEmpty() || n == note.note } }
                     ?: continue
             val dose = out[j]
-            if (dose.treatment.note.isEmpty()) out[j] = dose.copy(treatment = dose.treatment.copy(note = note.note))
+            if (dose.treatment.note.isEmpty()) {
+                out[j] =
+                    dose.copy(record = dose.record.copy(treatment = dose.treatment.copy(note = note.note)))
+            }
             gone += i
         }
         return out.filterIndexed { i, _ -> i !in gone }
@@ -420,25 +460,6 @@ object HistoryCsv {
     private fun note(row: List<String>): String {
         val n = row[13]
         return (if (n.length > 1 && n[0] == '\'' && n[1] in "=+-@\t\r") n.substring(1) else n).trim()
-    }
-
-    private fun entry(
-        source: ImportSource,
-        kind: TreatmentKind,
-        amount: Double,
-        at: Instant,
-        row: List<String>,
-    ): TreatmentRecord {
-        val note = note(row)
-        val rounded = if (kind == TreatmentKind.Carbs) Math.round(amount).toDouble() else Math.round(amount * 1000) / 1000.0
-        val origin =
-            when (row.getOrNull(21)?.trim()) {
-                "mac" -> TreatmentOrigin.Mac
-                "follower" -> TreatmentOrigin.Follower
-                else -> TreatmentOrigin.Phone
-            }
-        val id = HistoryImport.treatmentId(source, "${kind.name}|${at.epochSecond}|$rounded|$note")
-        return TreatmentRecord(Treatment(id, kind, rounded, at, note, at, false, origin), importedFrom = source)
     }
 
     /** What the cells may be separated by: LibreView's comma, then what spreadsheets save (semicolon, tab). */

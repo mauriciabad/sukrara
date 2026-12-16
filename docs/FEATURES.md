@@ -3318,6 +3318,22 @@ an empty one, docs/ARCHITECTURE.md). The history comes back from where it alread
   the wearer's, shared from the wearer's phone (the page says so; setup doesn't offer it). Before setup the page says
   "Set up Sukrara first: it imports history only for your own glucose." The Mac follows, so it has
   no import either.
+- **Never twice, never one too few** (#315, docs/52 "Duplicates"; `HistoryImport`, property tests and
+  `CareLinkRoutesTest`, one made-up pump through the notification, CareLink's live answers and its reports at once):
+  each reading once ([one reading per measurement](#readings-and-backfill), and none where two stored ones leave
+  no gap). Entries are paired **one to one** with the stored ones: the same kind and amount within 2 minutes, for a
+  pump's bolus within 5 minutes of any time from programmed to delivered. Two equal doses minutes apart are two in every
+  source, so they only pair with two here; two devices' uploads of one dose are one. A deleted entry stays deleted.
+  Files written on a trip: LibreView's has the Libre phone's wall clock and no zone, so each day is lined up with the
+  readings here and moved by whole quarter hours, its doses with it; the same file read again in another time zone adds
+  nothing. A Nightscout site's entries that came another way already aren't pulled again, and imported ones never go up
+  to it.
+- **An import puts an earlier one right** (CareLink, when it knows the pump's clock): the report lists everything the
+  pump did, so one of its entries stored at another time moves, a copy of one at a time it lists none goes, and
+  CareLink's readings it doesn't confirm make room for its own ("N corrected: at the wrong time, or twice"). Never
+  her own entries, never a dose the report can't speak for (outside its days, its first and last half hour, a bolus
+  source it can't tell). The live channel does the same for the last 24 hours at its first read. **To clean a history
+  with doubles: Import history › CareLink, once.** Older than CareLink's 90 days stays as it is.
 - **What comes back** (the owner, 2026-12-14: "Everything everywhere", #302): everything a file (LibreView's, a
   Sukrara export, CareLink's) and Tidepool hold, and CareLink online's last 90 days (all its report API keeps: its row
   and tip say so); the phone keeps all of it with no time limit; readings up to 15 minutes ago (newer ones are the
@@ -3437,10 +3453,12 @@ an empty one, docs/ARCHITECTURE.md). The history comes back from where it alread
   own; its `New Device Time` rows move every row before them onto its newest clock (in the hour a change back writes
   twice, the row's place in its newest-first section says which pass; readings the new clock wrote for the minutes just
   before a change, a batch written after it, follow its rows a reading's step apart and stay), then that clock's offset is the whole minutes
-  most of its last day's readings agree on with the same value stored within a minute (CareLink's or the notification's
-  readings: the same measurement lines up exactly), else the pump clock the live CareLink channel saw at its newest row
-  (within its last 26 h), else the phone's zone there (a pump an hour off the phone's zone would otherwise put every
-  bolus and meal an hour off its live copy, a second time). Several files at once
+  most of its last day's readings agree on with the same value stored within a minute. Told by, in order (#315): the
+  stamps the live CareLink channel placed (the same pump wrote them, so they match as they are), CareLink's readings
+  here, the pump clock that channel saw at its newest row (within its last 26 h), any other readings here (at least 6
+  equal values, and most of those with a stored one beside them). With none of these the phone's zone is a guess: taken
+  when no stored reading contradicts it, else that pump is left out ("N left out: Sukrara can't tell the pump's clock
+  yet, and guessing could show them twice. Import again in a few hours."). Several files at once
   (the picker's multiple choice) are one import and one tally; one file that isn't a glucose file refuses them all,
   before anything is added. The file is read in memory; the log says counts only. Setup's *Bring your history back*
   for MiniMed with your own CareLink signed in is *Your history is coming back* ("Your last 90 days come back from

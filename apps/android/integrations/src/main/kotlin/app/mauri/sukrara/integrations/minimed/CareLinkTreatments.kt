@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.integrations.minimed
 
+import app.mauri.sukrara.core.data.carelink.CareLinkDisplay
 import app.mauri.sukrara.core.data.carelink.CareLinkTreatment
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.Treatment
@@ -10,6 +11,8 @@ import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.TreatmentOrigin
 import app.mauri.sukrara.core.model.keep
 import app.mauri.sukrara.core.model.storage.HistoryImport
+import app.mauri.sukrara.core.model.storage.ImportEntry
+import app.mauri.sukrara.core.model.storage.PumpReport
 import app.mauri.sukrara.core.model.storage.TreatmentRecord
 import app.mauri.sukrara.core.model.storage.TreatmentsRepository
 import kotlinx.coroutines.CoroutineScope
@@ -22,6 +25,31 @@ import java.time.Duration
 import java.time.Instant
 
 /**
+ * What one CareLink answer says of the time it covers in full (epoch s): her boluses and meals there ([entries], as kept)
+ * and the doses that are no entry ([others]: a type CareLink doesn't say she gave).
+ */
+data class CareLinkAnswer(
+    val covers: LongRange,
+    val entries: List<CareLinkTreatment>,
+    val others: List<CareLinkTreatment> = emptyList(),
+) {
+    companion object {
+        /** [d]'s, its entries as [kept] has them; null when it speaks for no span. */
+        fun of(
+            d: CareLinkDisplay,
+            kept: Collection<CareLinkTreatment>,
+        ): CareLinkAnswer? {
+            val covers = d.covers ?: return null
+            val others =
+                d.boluses.filter { it.treatment == null }.map {
+                    CareLinkTreatment(it.record, it.t, CareLinkTreatment.Kind.Rapid, it.delivered ?: it.programmed ?: 0.0)
+                }
+            return CareLinkAnswer(covers, kept.filter { it.t in covers }, others)
+        }
+    }
+}
+
+/**
  * The pump's manual boluses and meals from CareLink in THE treatments log (docs/51 D4, contracts/sources/outputs.json
  * `carelink-treatments`): each one as a read-only entry ([TreatmentRecord.fromPump]: *From your pump*, never edited,
  * swiped or sent back), by CareLink's id, so a re-read never doubles it; one CareLink no longer lists (its stamp rewritten
@@ -30,9 +58,12 @@ import java.time.Instant
  * versions, as any delete, so followers drop them too); on again brings back what CareLink still has and every imported
  * pump entry the switch hid (docs/52 D9).
  *
- * Imported first, live later (docs/52 D8): a live entry that is the same as an imported pump entry
- * ([HistoryImport.samePumpEntry]) replaces it: the imported copy is deleted (and is no pump entry any more, so the switch
- * never brings it back), the live one stored. Live first, imported later: the import path drops the copy.
+ * One bolus, one entry (docs/52 "Duplicates", #315): a live entry replaces the stored copy of it, paired one to one
+ * ([HistoryImport.pairs]): an imported one, or one an earlier run of the channel stored under another id (its state lost,
+ * the same stamps placed anew). An answer also speaks for all it covers ([mirror]): an imported copy of one of its
+ * boluses at a time it lists none (an import placed by the phone's zone, the pump set to another) goes. A copy that went
+ * is no pump entry any more, so neither the switch nor the next start brings it back. Live first, imported later: the
+ * import path drops the copy.
  */
 class CareLinkTreatments(
     /** What each CareLink answer brought new or changed. */
@@ -46,6 +77,8 @@ class CareLinkTreatments(
     private val log: (String) -> Unit = {},
     /** The ids CareLink's answers no longer list (a stamp rewritten after the pump's clock was set, docs/51 "Clocks"). */
     private val gone: Flow<List<String>> = emptyFlow(),
+    /** What each answer covers in full ([mirror]). */
+    private val answers: Flow<CareLinkAnswer> = emptyFlow(),
 ) {
     fun start(scope: CoroutineScope) {
         scope.keep("carelink entries") {
@@ -73,6 +106,9 @@ class CareLinkTreatments(
         scope.keep("carelink entries") {
             gone.collect { ids -> remove(ids) }
         }
+        scope.keep("carelink entries") {
+            answers.collect { a -> if (on.first() == true) mirror(a) }
+        }
     }
 
     /**
@@ -93,31 +129,60 @@ class CareLinkTreatments(
 
     /** Stores [list]: a new entry, or one whose dose changed (a bolus still running, then stopped), or one hidden. */
     suspend fun store(list: List<CareLinkTreatment>) {
+        val versions = ArrayList<TreatmentRecord>()
         for (c in list) {
             val stored = treatments.get(c.id)
+            // the person's, or a copy a rule removed
             if (stored != null && !stored.fromPump) continue
-            if (stored == null) replaceImported(c)
             val t = stored?.treatment
             if (t != null && !t.deleted && t.amount == c.amount && t.at.epochSecond == c.t) continue
             // the first version carries the pump's own time (a re-read is the same version everywhere); a change is newer
             val modifiedAt = t?.let { maxOf(clock.now(), it.modifiedAt.plusMillis(1)) } ?: Instant.ofEpochSecond(c.t)
-            treatments.upsertIfNewer(record(c, modifiedAt))
+            versions += record(c, modifiedAt)
         }
+        if (versions.isNotEmpty()) replaceCopies(versions, kept.first().keys + list.map { it.id })
+        versions.forEach { treatments.upsertIfNewer(it) }
         if (list.isNotEmpty()) log("carelink: ${list.size} pump entries")
     }
 
-    /** D8: deletes the imported pump entries [c] is the same as (no longer a pump entry: the switch leaves it deleted). */
-    private suspend fun replaceImported(c: CareLinkTreatment) {
-        val live = record(c, Instant.ofEpochSecond(c.t))
-        val at = live.treatment.at
-        val reach = Duration.ofSeconds(HistoryImport.SAME_PUMP_ENTRY_S)
-        for (t in treatments.between(at - reach, at + reach + Duration.ofSeconds(1)).first()) {
-            val r = treatments.get(t.id) ?: continue
-            if (!r.imported || !HistoryImport.samePumpEntry(r, live)) continue
-            val gone = r.treatment.copy(deleted = true, modifiedAt = maxOf(clock.now(), r.treatment.modifiedAt.plusMillis(1)))
-            treatments.upsertIfNewer(r.copy(treatment = gone, via = null))
-            log("carelink: an imported pump entry replaced by CareLink's")
-        }
+    /** Removes the stored copies of [live] (the channel's entries): pump entries that aren't one of the channel's [own]. */
+    private suspend fun replaceCopies(
+        live: List<TreatmentRecord>,
+        own: Set<String>,
+    ) {
+        val reach = Duration.ofSeconds(HistoryImport.SAME_PUMP_ENTRY_S + 1)
+        val stored =
+            treatments
+                .records(live.minOf { it.treatment.at } - reach, live.maxOf { it.treatment.at } + reach)
+                .filter { it.fromPump && it.treatment.id !in own }
+        if (stored.isEmpty()) return
+        val copies = HistoryImport.pairs(stored, live.map { ImportEntry(it) }).values
+        copies.forEach { drop(it) }
+        if (copies.isNotEmpty()) log("carelink: ${copies.size} stored copies replaced by CareLink's")
+    }
+
+    /**
+     * Removes the stored pump entries [a] covers that are none of its boluses and meals but copies of one on another
+     * clock ([HistoryImport.copies]): an import's, or one the channel stored before under an id it no longer has.
+     */
+    suspend fun mirror(a: CareLinkAnswer) {
+        val from = Instant.ofEpochSecond(a.covers.first)
+        val to = Instant.ofEpochSecond(a.covers.last)
+        val own = a.entries.mapTo(HashSet()) { it.id }
+        val stored = treatments.records(from, to).filter { it.fromPump && it.treatment.id !in own }
+        if (stored.isEmpty()) return
+        val batch = a.entries.map { ImportEntry(record(it, clock.now())) }
+        val paired = HistoryImport.pairs(stored, batch).values.toSet()
+        val others = a.others.map { ImportEntry(record(it, clock.now())) }
+        val copies = HistoryImport.copies(stored.filter { it !in paired }, batch, PumpReport(listOf(from to to), others))
+        copies.forEach { drop(it) }
+        if (copies.isNotEmpty()) log("carelink: ${copies.size} copies on another clock removed")
+    }
+
+    /** Deletes [r] as a copy: no longer a pump entry, so the switch and the next start leave it deleted. */
+    private suspend fun drop(r: TreatmentRecord) {
+        val gone = r.treatment.copy(deleted = true, modifiedAt = maxOf(clock.now(), r.treatment.modifiedAt.plusMillis(1)))
+        treatments.upsertIfNewer(r.copy(treatment = gone, via = null))
     }
 
     /** D9: *Boluses and meals from the pump* on again brings back the imported pump entries the switch hid. */

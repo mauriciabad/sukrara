@@ -12,8 +12,11 @@ import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.TreatmentOrigin
 import app.mauri.sukrara.core.model.storage.HistoryImport
 import app.mauri.sukrara.core.model.storage.HistoryImportStore
+import app.mauri.sukrara.core.model.storage.ImportCount
+import app.mauri.sukrara.core.model.storage.ImportEntry
 import app.mauri.sukrara.core.model.storage.ImportSource
 import app.mauri.sukrara.core.model.storage.PenLedgerRepository
+import app.mauri.sukrara.core.model.storage.PumpReport
 import app.mauri.sukrara.core.model.storage.ReadingsRepository
 import app.mauri.sukrara.core.model.storage.StoredSpan
 import app.mauri.sukrara.core.model.storage.TreatmentDelivery
@@ -127,6 +130,8 @@ class RoomTreatmentsRepository(private val live: LiveDao<TreatmentDao>) : Treatm
 class RoomHistoryImport(
     private val liveReadings: LiveDao<ReadingDao>,
     private val liveTreatments: LiveDao<TreatmentDao>,
+    /** When a corrected entry's new version was made. */
+    private val now: () -> Instant = Instant::now,
 ) : HistoryImportStore {
     /** On one database for good. */
     constructor(readings: ReadingDao, treatments: TreatmentDao) : this(LiveDao.of(readings), LiveDao.of(treatments))
@@ -134,23 +139,31 @@ class RoomHistoryImport(
     private val readings get() = liveReadings.now
     private val treatments get() = liveTreatments.now
 
-    override suspend fun importReadings(batch: List<Reading>): Int {
-        if (batch.isEmpty()) return 0
-        val tolerance = HistoryImport.SAME_READING.toMillis()
-        val from = batch.minOf { it.t.toEpochMilli() } - tolerance
-        val to = batch.maxOf { it.t.toEpochMilli() } + tolerance
+    override suspend fun importReadings(
+        batch: List<Reading>,
+        report: Boolean,
+    ): ImportCount {
+        if (batch.isEmpty()) return ImportCount(0)
+        val reach = ReadingRank.REACH.toMillis()
+        val from = batch.minOf { it.t.toEpochMilli() } - reach
+        val to = batch.maxOf { it.t.toEpochMilli() } + reach
         return readings.importAround(from, to) { stored ->
-            HistoryImport.readings(stored.map { it.toReading() }, batch).map { it.toEntity() }
+            val plan = HistoryImport.readings(stored.map { it.toReading() }, batch, report)
+            plan.add.map { it.toEntity() } to plan.remove.map { it.toEntity() }
         }
     }
 
-    override suspend fun importTreatments(batch: List<TreatmentRecord>): Int {
-        if (batch.isEmpty()) return 0
-        val tolerance = HistoryImport.reach(batch) * 1000
-        val from = batch.minOf { it.treatment.at.toEpochMilli() } - tolerance
-        val to = batch.maxOf { it.treatment.at.toEpochMilli() } + tolerance
+    override suspend fun importTreatments(
+        batch: List<ImportEntry>,
+        report: PumpReport?,
+    ): ImportCount {
+        if (batch.isEmpty()) return ImportCount(0)
+        val reach = HistoryImport.reach(batch) * 1000
+        val from = batch.minOf { it.treatment.at.toEpochMilli() } - reach
+        val to = batch.maxOf { (it.until ?: it.treatment.at).toEpochMilli() } + reach
         return treatments.importAround(from, to, batch.map { it.treatment.id }) { stored ->
-            HistoryImport.treatments(stored.mapNotNull { it.toRecord() }, batch).map { it.toEntity() }
+            val plan = HistoryImport.treatments(stored.mapNotNull { it.toRecord() }, batch, report, now())
+            plan.add.map { it.toEntity() } to plan.change.map { it.toEntity() }
         }
     }
 

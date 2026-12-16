@@ -84,6 +84,8 @@ data class CareLinkImportProgress(
     val done: Int = 0,
     /** Epoch s: the oldest reading or entry the newer windows stored; an older window keeps only what is before it. */
     val boundary: Long = 0,
+    /** The last window stored was on a clock known for sure: its readings tell the next one's after a *Continue*. */
+    val sure: Boolean = false,
     val tally: ImportTally = ImportTally(),
     /** Epoch s of the last save. */
     val at: Long = 0,

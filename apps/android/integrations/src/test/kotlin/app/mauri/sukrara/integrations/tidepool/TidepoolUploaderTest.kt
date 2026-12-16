@@ -18,6 +18,7 @@ import app.mauri.sukrara.core.testing.InMemorySecureStore
 import app.mauri.sukrara.core.testing.InMemorySettingsRepository
 import app.mauri.sukrara.core.testing.InMemoryStateStore
 import app.mauri.sukrara.core.testing.InMemoryTreatmentsRepository
+import app.mauri.sukrara.core.testing.importRecords
 import app.mauri.sukrara.integrations.upload.UploadStatus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -277,7 +278,7 @@ class TidepoolUploaderTest {
             readings.upsert(listOf(Reading(now - Duration.ofMinutes(4), 120, null, SourceId.Libre3)))
             InMemoryHistoryImport(readings, treatments).apply {
                 importReadings(listOf(Reading(now - Duration.ofMinutes(30), 140, null, ImportSource.Tidepool.readings)))
-                importTreatments(listOf(entry("imp", TreatmentKind.Carbs, 30.0, 40).copy(importedFrom = ImportSource.LibreView)))
+                importRecords(listOf(entry("imp", TreatmentKind.Carbs, 30.0, 40).copy(importedFrom = ImportSource.LibreView)))
             }
             treatments.upsertIfNewer(entry("own", TreatmentKind.Carbs, 20.0, 20))
             uploader.cycle()

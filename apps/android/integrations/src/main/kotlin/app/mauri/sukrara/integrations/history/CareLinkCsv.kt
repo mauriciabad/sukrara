@@ -5,12 +5,16 @@ package app.mauri.sukrara.integrations.history
 
 import app.mauri.sukrara.core.model.GlucoseRange
 import app.mauri.sukrara.core.model.Reading
+import app.mauri.sukrara.core.model.ReadingRank
+import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.TreatmentOrigin
 import app.mauri.sukrara.core.model.pump.AutomaticDose
 import app.mauri.sukrara.core.model.storage.HistoryImport
+import app.mauri.sukrara.core.model.storage.ImportEntry
 import app.mauri.sukrara.core.model.storage.ImportSource
+import app.mauri.sukrara.core.model.storage.PumpReport
 import app.mauri.sukrara.core.model.storage.TreatmentRecord
 import java.time.Instant
 import java.time.LocalDate
@@ -18,6 +22,8 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZoneOffset
+import java.util.TreeMap
+import java.util.TreeSet
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -34,7 +40,8 @@ import kotlin.math.roundToInt
  *   export). Rows in any order.
  * - Times are pump-local (the 780G's clock, set by hand). Each device ([Device], by serial) is placed on its own: its
  *   `New Device Time` rows move every row before them onto its newest clock ([walk]), then [anchor] finds that clock's
- *   offset from UTC, and [place] turns the rows into readings and entries.
+ *   offset from UTC, and [place] turns the rows into readings and entries. The pump's own stamps tell best: the live
+ *   CareLink channel placed the same ones ([pinned]), so an import always agrees with it (docs/52 "Duplicates", #315).
  * - Read in memory only; nothing here keeps or logs a value, a name or a serial (a serial goes into an entry's id only
  *   as part of a hash).
  */
@@ -50,8 +57,23 @@ object CareLinkCsv {
     /** At least this many of a device's last day's readings must agree on an offset with stored ones. */
     private const val MIN_MATCHES = 3
 
+    /** And this many when only the values tell: a handful agree by chance hours away. */
+    private const val MIN_LINED = 6
+
+    /** At least this many readings at the same times before they can contradict a clock. */
+    private const val MIN_COMPARED = 6
+
     /** One reading below the last: the 780G writes one every 5 minutes (and some slack). */
     private const val READING_STEP_S = 330L
+
+    /** The live answers drop a reading's seconds: the same stamp, this close (s). */
+    private const val SAME_STAMP_S = 60L
+
+    /** Rows further apart than this (s) are days CareLink got no upload for: the report doesn't speak for them. */
+    private const val COVER_GAP_S = 3 * 3600L
+
+    /** A bolus of the report's first minutes (s) may have started the day before, in the rows it doesn't have. */
+    private const val CUT_S = 30 * 60L
 
     /** A pump's clock is never further than this from UTC. */
     private const val MAX_OFFSET_S = 15 * 3600L
@@ -73,6 +95,8 @@ object CareLinkCsv {
     data class LocalReading(
         val local: Long,
         val mgdl: Int,
+        /** As the pump wrote it, before [walk] moved it onto its newest clock. */
+        val raw: Long = local,
     )
 
     data class LocalEntry(
@@ -81,6 +105,17 @@ object CareLinkCsv {
         val local: Long,
         /** What the entry's id is made from: kind, serial and the pump's own time text. */
         val key: String,
+        /** When the pump wrote the bolus as delivered (its last row). */
+        val until: Long = local,
+        val raw: Long = local,
+        /** Only its delivered row, in the report's first minutes: it started before them. */
+        val cut: Boolean = false,
+    )
+
+    /** A clock's offset (pump-local − UTC, s); [sure]: something else says so too, not only the phone's zone. */
+    data class Anchor(
+        val offsetS: Long,
+        val sure: Boolean,
     )
 
     /** One pump (by its serial): what it wrote, on its newest clock. */
@@ -90,6 +125,10 @@ object CareLinkCsv {
         val entries: List<LocalEntry>,
         /** Its newest row's time (the export's end for this device). */
         val newest: Long,
+        /** Doses and meals it lists that are no entry (automatic, an unknown source, a meal not bolused). */
+        val others: List<LocalEntry> = emptyList(),
+        /** Where it lists everything the pump did: its rows without a long hole, from its first pump row to its last. */
+        val covers: List<LongRange> = emptyList(),
     ) {
         override fun toString() = "Device(${readings.size} readings, ${entries.size} entries)"
     }
@@ -278,6 +317,8 @@ object CareLinkCsv {
             walk(mine)
             val readings = ArrayList<LocalReading>()
             val entries = ArrayList<LocalEntry>()
+            val others = ArrayList<LocalEntry>()
+            var exchanges = false
             val bolusRows = ArrayList<Row>()
             for (r in mine) {
                 val sensor = r.kind == Kind.Sensor || (r.kind == Kind.Unknown && r.cell(r.cols.glucose).isNotEmpty())
@@ -288,7 +329,7 @@ object CareLinkCsv {
 
                     sensor -> {
                         val mgdl = glucose(r.cell(r.cols.glucose), r.cols.mmol)
-                        if (mgdl == null) skipped++ else readings += LocalReading(r.at, mgdl)
+                        if (mgdl == null) skipped++ else readings += LocalReading(r.at, mgdl, r.local)
                     }
 
                     r.cell(r.cols.number).isNotEmpty() || r.cell(r.cols.selected).isNotEmpty() || r.cell(r.cols.delivered).isNotEmpty() -> {
@@ -300,9 +341,14 @@ object CareLinkCsv {
                         if (r.cols.carbsInGrams && r.cell(r.cols.wizard).equals("Delivered", ignoreCase = true) && grams != null &&
                             grams > 0
                         ) {
-                            entries += LocalEntry(TreatmentKind.Carbs, Math.round(grams).toDouble(), r.at, "carbs:$s:${r.stamp}")
+                            entries +=
+                                LocalEntry(TreatmentKind.Carbs, Math.round(grams).toDouble(), r.at, "carbs:$s:${r.stamp}", raw = r.local)
                         } else {
                             pumpEvents++
+                            if (grams != null && grams > 0) {
+                                exchanges = exchanges || !r.cols.carbsInGrams
+                                others += LocalEntry(TreatmentKind.Carbs, Math.round(grams).toDouble(), r.at, "")
+                            }
                         }
                     }
 
@@ -318,19 +364,52 @@ object CareLinkCsv {
                         .groupBy { it.cell(it.cols.bolusType) }
                         .values
                         .sumOf { part -> part.mapNotNull { number(it.cell(it.cols.delivered)) }.maxOrNull() ?: 0.0 }
+                val start = bolus.minBy { it.at }
+                val entry =
+                    LocalEntry(
+                        TreatmentKind.RapidInsulin,
+                        Math.round(delivered * 1000) / 1000.0,
+                        start.at,
+                        "bolus:$s:${start.stamp}",
+                        until = bolus.maxOf { it.at },
+                        raw = start.local,
+                        cut =
+                            bolus.all { it.cell(it.cols.delivered).isNotEmpty() } &&
+                                start.local - Math.floorDiv(mine.minOf { it.local }, 86_400L) * 86_400 < CUT_S,
+                    )
                 if (sources.isEmpty() || sources.any(AutomaticDose::careLinkCsv) || delivered <= 0) {
                     pumpEvents += bolus.size
-                    continue
+                    if (delivered > 0) others += entry
+                } else {
+                    entries += entry
                 }
-                val start = bolus.minBy { it.at }
-                entries +=
-                    LocalEntry(TreatmentKind.RapidInsulin, Math.round(delivered * 1000) / 1000.0, start.at, "bolus:$s:${start.stamp}")
             }
             if (readings.isNotEmpty() || entries.isNotEmpty()) {
-                devices += Device(s, readings.sortedBy { it.local }, entries.sortedBy { it.local }, mine.maxOf { it.at })
+                devices +=
+                    Device(
+                        s,
+                        readings.sortedBy { it.local },
+                        entries.sortedBy { it.local },
+                        mine.maxOf { it.at },
+                        others,
+                        // meals in exchanges can't be told from grams: nothing is corrected by such a report
+                        if (exchanges) emptyList() else covers(mine),
+                    )
             }
         }
         return Result.Ok(Parsed(devices, pumpEvents, skipped))
+    }
+
+    private fun covers(rows: List<Row>): List<LongRange> {
+        val pump = rows.filter { it.kind == Kind.Pump }.map { it.at }
+        if (pump.isEmpty()) return emptyList()
+        val span = pump.min()..pump.max()
+        val out = ArrayList<LongRange>()
+        for (t in rows.filter { it.kind != Kind.Aggregated && it.at in span }.map { it.at }.sorted()) {
+            val last = out.lastOrNull()
+            if (last != null && t - last.last <= COVER_GAP_S) out[out.size - 1] = last.first..t else out += t..t
+        }
+        return out
     }
 
     /** The bolus rows as boluses: one Bolus Number within [SAME_BOLUS_S]; a row without a number is one of its own. */
@@ -442,18 +521,102 @@ object CareLinkCsv {
     }
 
     /**
-     * The device's clock offset from UTC (s, pump-local − UTC): the whole minutes most of its last day's readings agree on
-     * with the same value already stored ([stored], any source, within a minute either side), when at least
-     * [MIN_MATCHES] do and no other offset comes close; else the live channel's pump clock that held at the device's
-     * newest row ([live], docs/52 D7 (2)); else [zone]'s offset at that row. The phone's zone is the last guess: a pump
-     * set by hand an hour off it would place every bolus an hour off its live copy, a second time.
+     * The device's clock offset from UTC, by what tells it best: the live CareLink channel's own placing of the same
+     * stamps ([pins], [pinned]); its readings stored here ([lined]); its pump clock that held at the device's newest row
+     * ([live], docs/52 D7 (2)); the readings [stored] from any other source, else an earlier import's. With none of them,
+     * [zone]'s offset at that row: a guess ([Anchor.sure] false), since a pump is set by hand. One that shares the live
+     * channel's clock never stands beside its entries a second time, whatever the pump's clock is worth.
      */
     fun anchor(
         device: Device,
         stored: List<Reading>,
         zone: ZoneId,
         live: List<LiveClock> = emptyList(),
-    ): Long = lined(device, stored, zone) ?: liveOffset(device, live) ?: zoneOffset(device, zone)
+        pins: Map<String, Long> = emptyMap(),
+        /** The imported readings stored here were placed on a clock known for sure. */
+        importedSure: Boolean = false,
+    ): Anchor {
+        val mine = ImportSource.CareLink.readings
+        val known =
+            pinned(device, pins)
+                ?: lined(device, stored.filter { it.source == SourceId.CareLink }, zone)
+                ?: liveOffset(device, live)
+                ?: lined(device, stored.filter { it.source != mine }, zone)
+        if (known != null) return Anchor(known, sure = true)
+        val imported = lined(device, stored.filter { it.source == mine }, zone)
+        return Anchor(imported ?: zoneOffset(device, zone), sure = imported != null && importedSure)
+    }
+
+    /**
+     * The offset by the stamps the live channel placed ([pins]: `SG|<naive s>|<mg/dL>` and `<type>|<naive s>|<amount ×
+     * 1000>` → epoch s, `CareLinkClocks.pins`): the same pump wrote the same stamps, so they match as they are, whatever
+     * clock it was on. The rows written since its last clock change speak first. Null: too few match, or they disagree.
+     */
+    fun pinned(
+        device: Device,
+        pins: Map<String, Long>,
+    ): Long? {
+        if (pins.isEmpty()) return null
+        val byValue = HashMap<String, ArrayList<Pair<Long, Long>>>()
+        for ((k, t) in pins) {
+            val f = k.split("|")
+            val naive = f.getOrNull(1)?.toLongOrNull() ?: continue
+            byValue.getOrPut("${f[0]}|${f.getOrNull(2)}") { ArrayList() } += naive to t
+        }
+        val rows =
+            device.readings.map { Triple("SG|${it.mgdl}", it.raw, it.local) } +
+                device.entries.map {
+                    val type = if (it.kind == TreatmentKind.Carbs) "MEAL" else "INSULIN"
+                    Triple("$type|${Math.round(it.amount * 1000)}", it.raw, it.local)
+                }
+
+        fun offset(of: List<Triple<String, Long, Long>>): Long? {
+            val votes = HashMap<Long, Int>()
+            for ((key, raw, local) in of) {
+                val (naive, t) = byValue[key]?.minByOrNull { abs(it.first - raw) } ?: continue
+                // the same stamp: the row's time is the pin's, give or take the seconds the live answer dropped
+                if (abs(naive - raw) <= SAME_STAMP_S) votes.merge(local - raw + naive - t, 1, Int::plus)
+            }
+            val best = votes.maxByOrNull { it.value } ?: return null
+            val other = votes.filterKeys { it != best.key }.values.maxOrNull() ?: 0
+            return best.key.takeIf { best.value >= MIN_MATCHES && best.value >= 2 * other }
+        }
+        return offset(rows.filter { it.second == it.third }) ?: offset(rows)
+    }
+
+    /** What [device]'s rows say of their own stamps once placed at [offsetS], as [pinned] reads it (an older window's pins). */
+    fun pins(
+        device: Device,
+        offsetS: Long,
+    ): Map<String, Long> =
+        device.readings.associate { "SG|${it.raw}|${it.mgdl}" to it.local - offsetS } +
+            device.entries.associate {
+                val type = if (it.kind == TreatmentKind.Carbs) "MEAL" else "INSULIN"
+                "$type|${it.raw}|${Math.round(it.amount * 1000)}" to it.local - offsetS
+            }
+
+    /**
+     * Whether [device]'s readings placed at [offsetS] go with the ones [stored] at the same times: false when enough of
+     * them are there to compare and most say another glucose, so the clock is wrong (it isn't the phone's zone after all).
+     */
+    fun agrees(
+        device: Device,
+        offsetS: Long,
+        stored: List<Reading>,
+    ): Boolean {
+        val at = TreeMap<Long, Int>()
+        stored.forEach { at[it.t.epochSecond] = it.mgdl }
+        var near = 0
+        var alike = 0
+        for (r in device.readings) {
+            val t = r.local - offsetS
+            val k = listOfNotNull(at.floorKey(t), at.ceilingKey(t)).minByOrNull { abs(it - t) } ?: continue
+            if (abs(k - t) > ReadingRank.SLOT.seconds) continue
+            near++
+            if (abs(at.getValue(k) - r.mgdl) <= maxOf(15, r.mgdl * 15 / 100)) alike++
+        }
+        return near < MIN_COMPARED || alike * 10 >= near * 6
+    }
 
     /** The [live] pump clock (pump-local − UTC, s) that held at the device's newest row; null when none reaches it. */
     fun liveOffset(
@@ -504,36 +667,62 @@ object CareLinkCsv {
         fun score(m: Long) = (minutes[m - 1] ?: 0) + (minutes[m] ?: 0) + (minutes[m + 1] ?: 0)
         val best = minutes.keys.maxWith(compareBy<Long>({ score(it) }, { minutes[it] ?: 0 }, { -abs(it * 60 - fallback) }))
         val runnerUp = minutes.keys.filter { abs(it - best) > 2 }.maxOfOrNull { score(it) } ?: 0
-        if (score(best) < MIN_MATCHES || score(best) < 2 * runnerUp) return null
-        val exact = listOf(best - 1, best, best + 1).maxWith(compareBy({ minutes[it] ?: 0 }, { -abs(it - best) }))
-        return exact * 60
+        if (score(best) < MIN_LINED || score(best) < 2 * runnerUp) return null
+        val exact = listOf(best - 1, best, best + 1).maxWith(compareBy({ minutes[it] ?: 0 }, { -abs(it - best) })) * 60
+        // a few equal values far away are chance: on the right clock nearly every reading with a stored one beside it is it
+        val at = TreeSet(stored.map { it.t.epochSecond })
+        val beside =
+            day.count { r ->
+                val t = r.local - exact
+                listOfNotNull(at.floor(t), at.ceiling(t)).any { abs(it - t) <= SAME_STAMP_S + 30 }
+            }
+        return exact.takeIf { score(best) * 10 >= beside * 7 }
     }
 
     /**
      * [parsed] placed with each device's [offsets] (pump-local − UTC, s; a device without one is left out): its readings and its
-     * entries, read-only pump entries (*From your pump*) that are imported (never uploaded).
+     * entries, read-only pump entries (*From your pump*) that are imported (never uploaded). [sure]: those clocks are known,
+     * so the report corrects what is stored from the pump ([FileHistory.report]).
      */
     fun place(
         parsed: Parsed,
         offsets: Map<String, Long>,
+        sure: Boolean = false,
     ): FileHistory {
         val source = ImportSource.CareLink
         val readings = ArrayList<Reading>()
-        val treatments = ArrayList<TreatmentRecord>()
+        val treatments = ArrayList<ImportEntry>()
+        val others = ArrayList<ImportEntry>()
+        val covers = ArrayList<Pair<Instant, Instant>>()
         for (d in parsed.devices) {
             // a pump whose clock couldn't be told is left out, never guessed (docs/51 "Clocks")
             val offset = offsets[d.serial] ?: continue
-            d.readings.mapTo(readings) { Reading(Instant.ofEpochSecond(it.local - offset), it.mgdl, null, source.readings) }
-            d.entries.mapTo(treatments) { e ->
+
+            fun entry(e: LocalEntry): ImportEntry {
                 val at = Instant.ofEpochSecond(e.local - offset)
-                TreatmentRecord(
-                    Treatment(HistoryImport.treatmentId(source, e.key), e.kind, e.amount, at, "", at, false, TreatmentOrigin.Phone),
-                    via = TreatmentRecord.FROM_CARELINK,
-                    importedFrom = source,
+                return ImportEntry(
+                    TreatmentRecord(
+                        Treatment(HistoryImport.treatmentId(source, e.key), e.kind, e.amount, at, "", at, false, TreatmentOrigin.Phone),
+                        via = TreatmentRecord.FROM_CARELINK,
+                        importedFrom = source,
+                    ),
+                    until = Instant.ofEpochSecond(e.until - offset),
+                    cut = e.cut,
                 )
             }
+            d.readings.mapTo(readings) { Reading(Instant.ofEpochSecond(it.local - offset), it.mgdl, null, source.readings) }
+            d.entries.mapTo(treatments, ::entry)
+            d.others.mapTo(others, ::entry)
+            d.covers.mapTo(covers) { Instant.ofEpochSecond(it.first - offset) to Instant.ofEpochSecond(it.last - offset) }
         }
-        return FileHistory(source, readings, treatments, parsed.skipped, parsed.pumpEvents)
+        return FileHistory(
+            source,
+            readings,
+            treatments,
+            parsed.skipped,
+            parsed.pumpEvents,
+            if (sure) PumpReport(covers, others) else null,
+        )
     }
 
     /** A date (`YYYY/MM/DD`, `YYYY-MM-DD`) and time (`H:MM[:SS]`) as epoch s read as UTC; null when it isn't one. */

@@ -52,7 +52,7 @@ class CareLinkCsvTest {
                     val l = it.jsonArray
                     CareLinkCsv.LiveClock(l[0].jsonPrimitive.long, l[1].jsonPrimitive.long)
                 }
-            val offsets = parsed.devices.associate { it.serial to CareLinkCsv.anchor(it, stored, zone, live) }
+            val offsets = parsed.devices.associate { it.serial to CareLinkCsv.anchor(it, stored, zone, live).offsetS }
             val expectOffsets = expect["offsets"]!!.jsonObject.mapValues { it.value.jsonPrimitive.long }
             assertEquals("$name: offsets", expectOffsets, offsets)
             val history = CareLinkCsv.place(parsed, offsets)

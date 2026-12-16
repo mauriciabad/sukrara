@@ -469,6 +469,15 @@
         <item quantity="one">%d was already here</item>
         <item quantity="other">%d were already here</item>
     </plurals>
+    <!-- Stored readings and entries a pump's report put right: an earlier import had them at another time, or twice -->
+    <plurals name="in_import_corrected">
+        <item quantity="one">%d corrected: at the wrong time, or twice</item>
+        <item quantity="other">%d corrected: at the wrong time, or twice</item>
+    </plurals>
+    <plurals name="in_import_no_clock">
+        <item quantity="one">%d left out: Sukrara can\'t tell the pump\'s clock yet, and guessing could show it twice. Import again in a few hours.</item>
+        <item quantity="other">%d left out: Sukrara can\'t tell the pump\'s clock yet, and guessing could show them twice. Import again in a few hours.</item>
+    </plurals>
     <plurals name="in_import_too_new">
         <item quantity="one">%d from the last 15 minutes or later left out</item>
         <item quantity="other">%d from the last 15 minutes or later left out</item>

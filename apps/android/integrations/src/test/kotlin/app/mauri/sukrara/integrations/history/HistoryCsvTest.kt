@@ -113,7 +113,7 @@ class HistoryCsvTest {
                     t.note,
                 )
                 assertEquals(name, origin(w), t.origin)
-                assertEquals(name, ImportSource.File, r.importedFrom)
+                assertEquals(name, ImportSource.File, r.record.importedFrom)
             }
         }
     }
@@ -153,10 +153,22 @@ class HistoryCsvTest {
             ),
             entries,
         )
-        // the same entry from two devices has one id: the import keeps one
-        assertEquals(h.treatments[0].treatment.id, h.treatments[1].treatment.id)
+        // the same entry from two devices: the import keeps one ([HistoryImport.treatments])
+        assertTrue(h.treatments[0].device != h.treatments[1].device)
         // a finger-stick and food in servings: nothing Sukrara keeps
         assertEquals(2, h.skipped)
+    }
+
+    @Test
+    fun `two equal doses of one minute are two entries, the same ones whatever time zone the file is read in`() {
+        val text = resource("libreview-us.csv")
+        val dose = text.lines().first { ",4,,,,4.5," in it && "00000000000a" in it }.replace("lunch", "")
+        val split = "$text\r\n$dose\r\n$dose\r\n"
+
+        fun ids(zone: String) = ok(HistoryCsv.parse(split, ZoneId.of(zone))).treatments.map { it.treatment.id }
+        val here = ids("America/New_York")
+        assertEquals(here.size, here.toSet().size)
+        assertEquals(here, ids("Europe/Madrid"))
     }
 
     @Test

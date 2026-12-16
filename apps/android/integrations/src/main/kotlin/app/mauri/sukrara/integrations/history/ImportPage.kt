@@ -920,6 +920,8 @@ private fun TallyLines(
             online?.since?.let { stringResource(R.string.in_import_carelink_since, fmt.format(it)) },
             addedText(t),
             if (t.alreadyHere > 0) pluralStringResource(R.plurals.in_import_already, t.alreadyHere, t.alreadyHere) else null,
+            if (t.corrected > 0) pluralStringResource(R.plurals.in_import_corrected, t.corrected, t.corrected) else null,
+            if (t.noClock > 0) pluralStringResource(R.plurals.in_import_no_clock, t.noClock, t.noClock) else null,
             if (t.tooNew > 0) pluralStringResource(R.plurals.in_import_too_new, t.tooNew, t.tooNew) else null,
             if (t.skipped > 0) pluralStringResource(R.plurals.in_import_skipped, t.skipped, t.skipped) else null,
             if (t.pumpOff > 0) pluralStringResource(R.plurals.in_import_pump_off, t.pumpOff, t.pumpOff) else null,

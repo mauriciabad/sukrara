@@ -12,6 +12,9 @@ import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.storage.GLUCOSE_SLOT_S
 import app.mauri.sukrara.core.model.storage.HistoryImport
 import app.mauri.sukrara.core.model.storage.HistoryImportStore
+import app.mauri.sukrara.core.model.storage.ImportCount
+import app.mauri.sukrara.core.model.storage.ImportEntry
+import app.mauri.sukrara.core.model.storage.PumpReport
 import app.mauri.sukrara.core.model.storage.ReadingsRepository
 import app.mauri.sukrara.core.model.storage.SecureStore
 import app.mauri.sukrara.core.model.storage.SettingSpec
@@ -132,6 +135,9 @@ class InMemoryReadingsRepository : ReadingsRepository {
     /** Adds [new] as they are (the import fake, after [HistoryImport.readings] chose them). */
     fun addImported(new: List<Reading>) = readings.update { current -> (current + new).sortedBy { it.t } }
 
+    /** Removes [old] (the import fake: a pump's report corrected them). */
+    fun removeImported(old: List<Reading>) = readings.update { current -> current - old.toSet() }
+
     override suspend fun spanOf(sources: Set<SourceId>): StoredSpan =
         readings.value
             .filter { it.source in sources }
@@ -221,15 +227,32 @@ class InMemoryTreatmentsRepository : TreatmentsRepository {
 class InMemoryHistoryImport(
     private val readings: InMemoryReadingsRepository,
     private val treatments: InMemoryTreatmentsRepository,
+    private val now: () -> Instant = { Instant.EPOCH },
 ) : HistoryImportStore {
-    override suspend fun importReadings(batch: List<Reading>): Int =
-        HistoryImport.readings(readings.all, batch).also(readings::addImported).size
+    override suspend fun importReadings(
+        batch: List<Reading>,
+        report: Boolean,
+    ): ImportCount {
+        val plan = HistoryImport.readings(readings.all, batch, report)
+        readings.removeImported(plan.remove)
+        readings.addImported(plan.add)
+        return ImportCount(plan.add.size, plan.remove.size)
+    }
 
-    override suspend fun importTreatments(batch: List<TreatmentRecord>): Int =
-        HistoryImport.treatments(treatments.all, batch).also(treatments::addImported).size
+    override suspend fun importTreatments(
+        batch: List<ImportEntry>,
+        report: PumpReport?,
+    ): ImportCount {
+        val plan = HistoryImport.treatments(treatments.all, batch, report, now())
+        treatments.addImported(plan.add + plan.change)
+        return ImportCount(plan.add.size, plan.change.size)
+    }
 
     override suspend fun storedReadings(
         from: Instant,
         to: Instant,
     ): List<Reading> = readings.all.filter { it.t >= from && it.t < to }
 }
+
+/** Imports [batch] as one device's entries (tests that build records). */
+suspend fun HistoryImportStore.importRecords(batch: List<TreatmentRecord>): Int = importTreatments(batch.map { ImportEntry(it) }).added

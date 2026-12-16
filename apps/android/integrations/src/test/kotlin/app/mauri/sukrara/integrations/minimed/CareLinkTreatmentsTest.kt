@@ -119,6 +119,67 @@ class CareLinkTreatmentsTest {
         }
 
     @Test
+    fun `the channel's state lost - the same bolus under a new id replaces the stored one (issue 315)`() =
+        runTest {
+            val repo = InMemoryTreatmentsRepository()
+            val kept = MutableStateFlow(mapOf(bolus.id to bolus))
+            val t = CareLinkTreatments(emptyFlow(), kept, MutableStateFlow(true), repo, FakeClock(Instant.parse("2026-01-15T12:00:00Z")))
+            t.store(listOf(bolus))
+            // read again with nothing remembered, its clock placed a minute off: another id
+            val again = bolus.copy(id = "b2", t = t0 + 60)
+            kept.value = mapOf(again.id to again)
+            t.store(listOf(again))
+            assertEquals(listOf("b2"), repo.all.filter { !it.treatment.deleted }.map { it.treatment.id })
+            // the one that went never comes back, whatever lists it
+            t.store(listOf(bolus))
+            assertTrue(repo.get("b1")!!.treatment.deleted)
+        }
+
+    @Test
+    fun `one live bolus takes one imported copy, an equal one minutes later stays (issue 315)`() =
+        runTest {
+            val repo = InMemoryTreatmentsRepository()
+            repo.upsertIfNewer(imported("imp-1", TreatmentKind.RapidInsulin, 2.1, Instant.ofEpochSecond(t0)))
+            repo.upsertIfNewer(imported("imp-2", TreatmentKind.RapidInsulin, 2.1, Instant.ofEpochSecond(t0 + 240)))
+            val t = CareLinkTreatments(emptyFlow(), MutableStateFlow(emptyMap()), MutableStateFlow(true), repo, FakeClock())
+            t.store(listOf(bolus))
+            assertTrue(repo.get("imp-1")!!.treatment.deleted)
+            assertFalse(repo.get("imp-2")!!.treatment.deleted)
+        }
+
+    @Test
+    fun `an answer removes an imported copy on another clock, and only that (issue 315)`() =
+        runTest {
+            val repo = InMemoryTreatmentsRepository()
+            val t = CareLinkTreatments(emptyFlow(), MutableStateFlow(emptyMap()), MutableStateFlow(true), repo, FakeClock())
+            val hour = 3600L
+
+            suspend fun import(
+                id: String,
+                amount: Double,
+                at: Long,
+            ) = repo.upsertIfNewer(imported(id, TreatmentKind.RapidInsulin, amount, Instant.ofEpochSecond(at)))
+            t.store(listOf(bolus))
+            import("hour-late", 2.1, t0 + hour)
+            // an amount the answer lists nowhere, one it lists as a dose it can't tell, one before what it covers
+            import("odd", 3.0, t0 + hour)
+            import("unsure", 2.1, t0 + 3 * hour)
+            import("before", 2.1, t0 - 30 * hour)
+            val unsure = CareLinkTreatment("x", t0 + 3 * hour + 30, CareLinkTreatment.Kind.Rapid, 2.1)
+            // the channel's own from before its state was lost, two hours off
+            t.store(listOf(bolus.copy(id = "lost", t = t0 - 2 * hour)))
+            t.mirror(CareLinkAnswer(t0 - 12 * hour..t0 + 10 * hour, listOf(bolus), listOf(unsure)))
+            assertEquals(
+                setOf("b1", "odd", "unsure", "before"),
+                repo.all
+                    .filter { !it.treatment.deleted }
+                    .map { it.treatment.id }
+                    .toSet(),
+            )
+            assertFalse(repo.get("hour-late")!!.fromPump)
+        }
+
+    @Test
     fun `an imported entry of another amount or far away stays`() =
         runTest {
             val repo = InMemoryTreatmentsRepository()

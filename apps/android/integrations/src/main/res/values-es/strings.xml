@@ -461,6 +461,14 @@
         <item quantity="one">%d ya estaba aquí</item>
         <item quantity="other">%d ya estaban aquí</item>
     </plurals>
+    <plurals name="in_import_corrected">
+        <item quantity="one">%d corregido: estaba a otra hora, o repetido</item>
+        <item quantity="other">%d corregidos: estaban a otra hora, o repetidos</item>
+    </plurals>
+    <plurals name="in_import_no_clock">
+        <item quantity="one">%d sin añadir: Sukrara aún no puede saber la hora de la bomba, y adivinarla podría repetirlo. Vuelve a importar en unas horas.</item>
+        <item quantity="other">%d sin añadir: Sukrara aún no puede saber la hora de la bomba, y adivinarla podría repetirlos. Vuelve a importar en unas horas.</item>
+    </plurals>
     <plurals name="in_import_too_new">
         <item quantity="one">%d de los últimos 15 minutos o posterior se queda fuera</item>
         <item quantity="other">%d de los últimos 15 minutos o posteriores se quedan fuera</item>

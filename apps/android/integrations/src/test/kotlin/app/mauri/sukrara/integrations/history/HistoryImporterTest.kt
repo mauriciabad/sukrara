@@ -24,6 +24,7 @@ import app.mauri.sukrara.core.testing.InMemorySecureStore
 import app.mauri.sukrara.core.testing.InMemorySettingsRepository
 import app.mauri.sukrara.core.testing.InMemoryStateStore
 import app.mauri.sukrara.core.testing.InMemoryTreatmentsRepository
+import app.mauri.sukrara.core.testing.importRecords
 import app.mauri.sukrara.integrations.tidepool.TidepoolUploader
 import app.mauri.sukrara.integrations.tidepool.TpSignIn
 import app.mauri.sukrara.integrations.tidepool.TpState
@@ -195,6 +196,61 @@ class HistoryImporterTest {
             assertTrue(treatments.all.all { it.importedFrom == ImportSource.LibreView })
         }
 
+    /** [days] of a Libre's file in the US layout, on the wall clock of [zone]: a reading every 5 minutes, two doses a day. */
+    private fun libreFile(
+        days: Int,
+        zone: ZoneId,
+    ): String {
+        val fmt =
+            java.time.format.DateTimeFormatter
+                .ofPattern("MM-dd-yyyy hh:mm a", java.util.Locale.US)
+        val device = "FreeStyle Libre 3,00000000-0000-0000-0000-00000000000a"
+        return buildString {
+            append(resource("libreview-us.csv").lineSequence().take(2).joinToString("\r\n", postfix = "\r\n"))
+            for ((t, v) in libre(days)) append("$device,${fmt.format(t.atZone(zone))},0,$v,,,,,,,,,,,,,,\r\n")
+            for (t in doses(days)) append("$device,${fmt.format(t.atZone(zone))},4,,,,3.0,,,,,,,,,,\r\n")
+        }
+    }
+
+    private fun libre(days: Int) =
+        (0 until days * 288).map { now - Duration.ofMinutes(5L * it + 20) to PumpWorld.glucose(it * 300L) }.sortedBy { it.first }
+
+    private fun doses(days: Int) = (0 until days * 2).map { now - Duration.ofMinutes(720L * it + 90) }
+
+    @Test
+    fun `a file written on a trip lines up with the sensor's readings - no dose beside Sukrara's own (issue 315)`() =
+        runBlocking {
+            // three days in New York, the Libre phone and Sukrara's on the same readings; Sukrara logged the doses
+            readings.upsert(libre(3).map { (t, v) -> Reading(t.plusSeconds(20), v, null, SourceId.Libre3) })
+            doses(3).forEachIndexed { i, t ->
+                treatments.upsertIfNewer(
+                    TreatmentRecord(Treatment("own$i", TreatmentKind.RapidInsulin, 3.0, t, "", t, false, TreatmentOrigin.Phone)),
+                )
+            }
+            val file = libreFile(3, ZoneId.of("America/New_York"))
+            // back home in Madrid: the file's clock is six hours behind this phone's
+            val home = FakeClock(now, ZoneId.of("Europe/Madrid"))
+            val importer = HistoryImporter(store, { null }, home, Dispatchers.Unconfined, pause = {})
+            importer.importFile(file)
+            assertEquals(0, (importer.state.value as ImportState.Done).tally.added)
+            assertEquals(6, treatments.all.size)
+            assertEquals(3 * 288, all().size)
+        }
+
+    @Test
+    fun `the same file imported at home and on a trip adds nothing the second time (issue 315)`() =
+        runBlocking {
+            val file = libreFile(2, clock.zone)
+            importer().importFile(file)
+            val stored = treatments.all.toSet() to all()
+            assertEquals(4, stored.first.size)
+            clock.zone = ZoneId.of("Europe/Madrid")
+            val again = importer()
+            again.importFile(file)
+            assertEquals(stored.first, treatments.all.toSet())
+            assertEquals(stored.second, all())
+        }
+
     /**
      * #302: LibreView's whole file comes in, years of it, from its spool (a record at a time, never held whole): every
      * reading stored a week per transaction, the newest 15 minutes left to the sensor, the spool deleted after, the
@@ -322,7 +378,7 @@ class HistoryImporterTest {
                     Reading(evening + Duration.ofMinutes(5).plusSeconds(40), 138, null, ImportSource.File.readings),
                 ),
             )
-            store.importTreatments(
+            store.importRecords(
                 listOf(
                     TreatmentRecord(
                         Treatment(

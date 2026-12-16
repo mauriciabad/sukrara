@@ -5,11 +5,14 @@ package app.mauri.sukrara.core.model.storage
 
 import app.mauri.sukrara.core.model.GlucoseRange
 import app.mauri.sukrara.core.model.Reading
+import app.mauri.sukrara.core.model.ReadingRank
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
 import java.time.Duration
 import java.time.Instant
+import java.util.IdentityHashMap
+import java.util.TreeMap
 import java.util.TreeSet
 import java.util.UUID
 import kotlin.math.abs
@@ -53,37 +56,101 @@ enum class ImportSource(
 }
 
 /**
- * THE import path's rules, shared by every importer (LibreView, Tidepool, a file) and pure so they can be property
- * tested. Nothing is ever counted twice, and an import run twice changes nothing:
+ * An entry an import brings ([record]) with what tells two doses of the same amount apart: the device that wrote it and
+ * how long the bolus ran.
+ */
+data class ImportEntry(
+    val record: TreatmentRecord,
+    /**
+     * When a pump wrote the bolus as delivered; null = [TreatmentRecord.treatment]'s `at` alone. Its copy from another
+     * route may carry any time in between: a MiniMed 780G's report writes that row up to 19 minutes after the bolus was
+     * programmed (docs/52 "Duplicates").
+     */
+    val until: Instant? = null,
+    /** The device or upload it came from ("" = the import is one device): two entries of one device are two events. */
+    val device: String = "",
+    /** The report's first minutes hold only its end: it began before them, and the report before has it whole. */
+    val cut: Boolean = false,
+) {
+    val treatment: Treatment get() = record.treatment
+    val fromPump: Boolean get() = record.fromPump
+    val imported: Boolean get() = record.imported
+}
+
+/**
+ * What a pump's own report (CareLink's) says of the time it covers: there it lists everything the pump did, so it may
+ * correct what is stored from that pump ([HistoryImport.treatments], [HistoryImport.readings]). Only for a report whose
+ * clock is known for sure.
+ */
+data class PumpReport(
+    /** The spans it lists in full (its first to its last pump row, per pump). */
+    val covers: List<Pair<Instant, Instant>>,
+    /** Doses and meals it lists that are no entry here (an unknown bolus source, a meal without its bolus). */
+    val others: List<ImportEntry> = emptyList(),
+)
+
+/** What a batch did to the stores: how many [added], and how many stored ones [corrected] (moved, or a copy removed). */
+data class ImportCount(
+    val added: Int,
+    val corrected: Int = 0,
+)
+
+/** The readings to add and the stored ones to remove. */
+data class ReadingImport(
+    val add: List<Reading>,
+    val remove: List<Reading> = emptyList(),
+)
+
+/** The entries to add and the new versions of stored ones (moved to their right time, or deleted as a copy). */
+data class EntryImport(
+    val add: List<TreatmentRecord>,
+    val change: List<TreatmentRecord> = emptyList(),
+)
+
+/**
+ * THE import path's rules, shared by every importer (LibreView, Tidepool, CareLink, Tandem Source, a file) and pure so
+ * they can be property tested. Nothing is ever counted twice, no real dose is swallowed, and an import run twice changes
+ * nothing:
  *
- * - **Readings**: one measurement is one reading. An imported reading closer than [SAME_READING] (either way) to a
- *   stored one, whatever its source, or to one kept earlier in the same import, is the same measurement and is
- *   dropped: what is stored wins (first import wins), and the phone's own sensor wins over every import (its readings
- *   remove the imported ones within [SAME_READING] when they arrive later: `ReadingsRepository.upsert`). Several
- *   devices that uploaded the same reading (LibreView lists each) keep one.
+ * - **Readings**: one measurement is one reading. An imported reading within [SAME_READING] (either way) of a stored one,
+ *   whatever its source, or of one kept earlier in the same import, is the same measurement and is dropped (a MiniMed
+ *   pump's within half its 5-minute step: [ReadingRank.same]): what is stored wins, and the phone's own sensor wins over
+ *   every import (`ReadingsRepository.upsert`). Between two stored readings at most [ReadingRank.GAP] apart there is
+ *   nothing to fill, so a copy on another clock never draws a second line.
  * - **Entries**: an entry whose id is stored is that entry (an origin id, e.g. a Sukrara entry sent to Tidepool and read
- *   back, keeps its id). Otherwise it is the same as a stored (tombstones included: a deleted entry stays deleted) or
- *   already imported entry of the same kind within [SAME_TREATMENT_S] with the same amount (insulin within
- *   [INSULIN_UNITS], carbs within [CARB_GRAMS]: a file rounds them) or the same note text: the Nightscout linking rule
- *   (`NsDocs.sameTreatment`) with the file's rounding. Two pump entries ([TreatmentRecord.fromPump]: CareLink's live
- *   channel and its imported export) are the same within [SAME_PUMP_ENTRY_S] ([samePumpEntry]): one says when the bolus
- *   was programmed, the other may say when it ended.
+ *   back, keeps its id). The others are paired with the stored ones, **one to one** ([pairs]): the same kind and amount
+ *   (insulin within [INSULIN_UNITS], carbs within [CARB_GRAMS]: a file rounds them) or the same note text, within
+ *   [SAME_TREATMENT_S], or [SAME_PUMP_ENTRY_S] around the whole bolus for two pump entries. Two equal doses minutes apart
+ *   are two entries of one device, so they only ever pair with two stored ones: a second dose is never taken for the first
+ *   one's copy. A deleted entry stays deleted, except a pump's: nobody deletes those by hand.
+ * - **A pump's report** whose clock is known ([PumpReport]) also corrects what is stored from that pump: an entry of its
+ *   own stored at another time moves, a copy of one of its doses at a time it lists none goes, and readings it doesn't
+ *   confirm make room for its own. That is how importing again cleans what an earlier import placed on a wrong clock.
  */
 object HistoryImport {
     /** Two readings this close (either way) are the same measurement. */
-    val SAME_READING: Duration = Duration.ofMinutes(2)
+    val SAME_READING: Duration = ReadingRank.WINDOW
 
     /** How far apart (s) two entries may be and still be the same one (as Nightscout linking). */
     const val SAME_TREATMENT_S = 120L
 
     /**
-     * How far apart (s) two pump entries may be and still be the same bolus or meal: a bolus takes up to a few minutes
-     * from programmed to delivered (docs/52 D8).
+     * How far apart (s) two pump entries may be and still be the same bolus or meal: the wizard's row can be minutes
+     * before the bolus, and one route may say when it was programmed, the other when it ended (docs/52 D8).
      */
     const val SAME_PUMP_ENTRY_S = 300L
 
+    /** A copy of a dose on another clock is looked for this far from it: any time zone, and a date line. */
+    val COPY_REACH: Duration = Duration.ofHours(26)
+
+    /** A report's first and last minutes may cut a bolus in two: nothing is corrected there. */
+    val REPORT_EDGE: Duration = Duration.ofMinutes(30)
+
+    /** A pump's readings further apart than this are a gap its report says nothing about. */
+    private val REPORT_STEP: Duration = Duration.ofMinutes(11)
+
     /** How far around a batch's entries the stored ones are compared (s). */
-    fun reach(batch: List<TreatmentRecord>): Long = if (batch.any { it.fromPump }) SAME_PUMP_ENTRY_S else SAME_TREATMENT_S
+    fun reach(batch: List<ImportEntry>): Long = if (batch.any { it.fromPump }) COPY_REACH.seconds else SAME_TREATMENT_S
 
     /** Insulin amounts this close are the same (a file writes tenths of a unit). */
     const val INSULIN_UNITS = 0.05
@@ -105,75 +172,300 @@ object HistoryImport {
     val NEWEST_AGE: Duration = Duration.ofMinutes(15)
 
     /**
-     * The readings of [incoming] to store next to [stored] (every stored reading around their times, any source): LO /
-     * HI normalised, implausible values dropped, each one more than [SAME_READING] away from every stored reading and
-     * every one kept before it. Oldest first.
+     * What to do with the readings of [incoming] next to [stored] (every stored reading around their times, any source):
+     * LO / HI normalised, implausible values dropped, each one no stored reading's and no earlier kept one's copy, and in
+     * a gap. [report]: they are a pump's own report on a clock known for sure, so CareLink's stored readings between them
+     * are put right first: one that none of them confirms goes, and so does one the rank rule wouldn't store today (a
+     * second copy of a slot). Oldest first.
      */
     fun readings(
         stored: List<Reading>,
         incoming: List<Reading>,
-    ): List<Reading> {
-        val tolerance = SAME_READING.toMillis()
-        val taken = TreeSet<Long>()
-        stored.forEach { taken += it.t.toEpochMilli() }
+        report: Boolean = false,
+    ): ReadingImport {
+        val batch =
+            incoming.mapNotNull(GlucoseRange::normalise).sortedWith(compareBy({ it.t }, { it.source.id }, { it.mgdl }))
+        val remove = if (report) wrong(stored, batch) else emptyList()
+        val gone = remove.toSet()
+        val kept = stored.filter { it !in gone }
+        val times = TreeSet(kept.map { it.t.toEpochMilli() })
+        val taken = TreeMap<Long, ArrayList<Reading>>()
+        kept.forEach { taken.getOrPut(it.t.toEpochMilli()) { ArrayList(1) } += it }
         val out = ArrayList<Reading>()
-        for (r in incoming.mapNotNull(GlucoseRange::normalise).sortedWith(compareBy({ it.t }, { it.source.id }, { it.mgdl }))) {
+        for (r in batch) {
             val t = r.t.toEpochMilli()
-            val near = taken.ceiling(t - tolerance)
-            if (near != null && near <= t + tolerance) continue
-            taken += t
+            val around = taken.subMap(t - ReadingRank.SLOT.toMillis(), true, t + ReadingRank.SLOT.toMillis(), true).values
+            if (around.any { at -> at.any { abs(it.t.toEpochMilli() - t) <= SAME_READING.toMillis() || ReadingRank.same(it, r) } }) continue
+            val before = times.floor(t)
+            val after = times.ceiling(t)
+            if (before != null && after != null && after - before <= ReadingRank.GAP.toMillis()) continue
+            taken.getOrPut(t) { ArrayList(1) } += r
             out += r
         }
-        return out
+        return ReadingImport(out, remove)
     }
 
     /**
-     * The entries of [incoming] to store next to [stored] (every stored entry around their times and every stored one
-     * with one of their ids, tombstones included): not stored by id, and not the same as a stored or earlier kept
-     * entry ([same]). Oldest first.
+     * CareLink's stored readings inside [report]'s own stretches that shouldn't be there: those none of its readings says
+     * (another clock's), and second copies ([ReadingRank.plan] over all that is stored).
+     */
+    private fun wrong(
+        stored: List<Reading>,
+        report: List<Reading>,
+    ): List<Reading> {
+        val said = TreeMap<Long, Reading>()
+        report.forEach { said[it.t.toEpochMilli()] = it }
+        val (pump, others) = stored.partition { it.source == SourceId.CareLink || it.source == ImportSource.CareLink.readings }
+        val (inside, outside) =
+            pump.partition { r ->
+                val before = said.floorKey(r.t.toEpochMilli())
+                val after = said.ceilingKey(r.t.toEpochMilli())
+                before != null && after != null && after - before <= REPORT_STEP.toMillis()
+            }
+        val confirmed =
+            inside.filter { r ->
+                val t = r.t.toEpochMilli()
+                val near = said.subMap(t - ReadingRank.SLOT.toMillis(), true, t + ReadingRank.SLOT.toMillis(), true).values
+                near.any { abs(it.mgdl - r.mgdl) <= 1 }
+            }
+        val kept = ReadingRank.plan(others + outside, confirmed).upsert.toSet()
+        return inside.filter { it !in kept }
+    }
+
+    /**
+     * What to do with the entries of [incoming] next to [stored] (every stored entry around their times, [reach], and
+     * every one with one of their ids, tombstones included): see the rules above. [report]: what the pump's own report
+     * covers, when its clock is known for sure. A new version of a stored entry carries [now] as its change. Oldest first.
      */
     fun treatments(
         stored: List<TreatmentRecord>,
-        incoming: List<TreatmentRecord>,
-    ): List<TreatmentRecord> {
-        val ids = stored.mapTo(HashSet()) { it.treatment.id }
-        val pool = ArrayList(stored)
-        val out = ArrayList<TreatmentRecord>()
-        for (r in incoming.sortedWith(compareBy({ it.treatment.at }, { it.treatment.id }))) {
+        incoming: List<ImportEntry>,
+        report: PumpReport? = null,
+        now: Instant = Instant.EPOCH,
+    ): EntryImport {
+        val byId = stored.associateBy { it.treatment.id }
+        val batch = incoming.sortedWith(ORDER).distinctBy { it.treatment.id }
+        // the stored entries one of these is (by its id or as its copy)
+        val known = HashSet<String>()
+        val add = ArrayList<TreatmentRecord>()
+        val change = LinkedHashMap<String, TreatmentRecord>()
+
+        fun version(
+            r: TreatmentRecord,
+            t: Treatment,
+        ) = r.copy(treatment = t.copy(modifiedAt = maxOf(now, r.treatment.modifiedAt.plusMillis(1))))
+
+        // a pump entry is read-only: its tombstone is a rule's (a copy that went, the switch), never the person's word
+        fun blocks(r: TreatmentRecord) = !r.treatment.deleted || !(r.fromPump || r.importedFrom == ImportSource.CareLink)
+
+        for ((_, device) in batch.groupBy { it.device }.toSortedMap()) {
+            // each device's entries on their own: two devices may both have a copy of one stored entry, one device never two
+            val taken = HashSet<String>()
+            val free = ArrayList<ImportEntry>()
+            for (e in device) {
+                val own = byId[e.treatment.id]
+                when {
+                    own == null -> {
+                        free += e
+                    }
+
+                    // the report knows better when it was, or brings back what a rule removed
+                    report != null && (!blocks(own) || (!own.treatment.deleted && apart(own.treatment.at, e.treatment.at) > 2)) -> {
+                        taken += e.treatment.id
+                        free += e
+                    }
+
+                    else -> {
+                        taken += e.treatment.id
+                    }
+                }
+            }
+            val pool = stored.filter { it.treatment.id !in taken && blocks(it) } + add
+            val pairs = pairs(pool, free)
+            for (e in free) {
+                val copy = pairs[e]
+                val own = byId[e.treatment.id]
+                if (copy != null) taken += copy.treatment.id
+                when {
+                    own == null && copy == null -> {
+                        add += e.record
+                    }
+
+                    own == null -> {}
+
+                    // stored under its own id at another time, and its right one is here already: one of them goes
+                    copy != null -> {
+                        if (!own.treatment.deleted) {
+                            change[own.treatment.id] =
+                                version(own, own.treatment.copy(deleted = true)).copy(via = null)
+                        }
+                    }
+
+                    else -> {
+                        change[own.treatment.id] = version(own, e.treatment.copy(note = own.treatment.note)).copy(via = e.record.via)
+                    }
+                }
+            }
+            known += taken
+        }
+        if (report != null) {
+            for (r in copies(stored.filter { it.treatment.id !in known && it.fromPump && !it.treatment.deleted }, batch, report)) {
+                change[r.treatment.id] = version(r, r.treatment.copy(deleted = true)).copy(via = null)
+            }
+        }
+        return EntryImport(add.sortedWith(compareBy({ it.treatment.at }, { it.treatment.id })), change.values.toList())
+    }
+
+    /**
+     * The stored pump entries [left] (paired with none of the report's) that are copies of a dose or meal it lists, on
+     * another clock: inside what it covers, where it lists nothing of that amount, with that amount within [COPY_REACH].
+     */
+    fun copies(
+        left: List<TreatmentRecord>,
+        batch: List<ImportEntry>,
+        report: PumpReport,
+    ): List<TreatmentRecord> =
+        left.filter { r ->
             val t = r.treatment
-            if (t.id in ids || pool.any { same(it.treatment, t) || samePumpEntry(it, r) }) continue
-            ids += t.id
-            pool += r
-            out += r
+            report.covers.any { (a, b) -> t.at > a + REPORT_EDGE && t.at < b - REPORT_EDGE } &&
+                report.others.none { alike(t, it.treatment) && apart(t.at, it) <= SAME_PUMP_ENTRY_S } &&
+                batch.any { alike(t, it.treatment) && apart(t.at, it) <= COPY_REACH.seconds }
+        }
+
+    /**
+     * Which of [stored] each of [incoming] (one device's) is a copy of, one to one: of every way to pair them in their
+     * order in time, the one that pairs the most, then the nearest. Never one for two.
+     */
+    fun pairs(
+        stored: List<TreatmentRecord>,
+        incoming: List<ImportEntry>,
+    ): Map<ImportEntry, TreatmentRecord> {
+        val out = IdentityHashMap<ImportEntry, TreatmentRecord>()
+        val mine = incoming.groupBy { it.treatment.kind }
+        for ((kind, theirs) in stored.groupBy { it.treatment.kind }) {
+            val es = mine[kind]?.sortedWith(ORDER) ?: continue
+            val rs = theirs.sortedWith(compareBy({ it.treatment.at }, { it.treatment.id }))
+            // stretches with nothing near on either side are paired on their own
+            var from = 0
+            var r0 = 0
+            while (from < es.size) {
+                var to = from + 1
+                var end = maxOf(es[from].treatment.at, es[from].until ?: Instant.MIN)
+                while (to < es.size && es[to].treatment.at <= end.plusSeconds(2 * SAME_PUMP_ENTRY_S)) {
+                    end = maxOf(end, es[to].treatment.at, es[to].until ?: Instant.MIN)
+                    to++
+                }
+                val first = es[from].treatment.at.minusSeconds(SAME_PUMP_ENTRY_S)
+                while (r0 < rs.size && rs[r0].treatment.at < first) r0++
+                var r1 = r0
+                while (r1 < rs.size && rs[r1].treatment.at <= end.plusSeconds(SAME_PUMP_ENTRY_S)) r1++
+                pair(rs.subList(r0, r1), es.subList(from, to), out)
+                from = to
+            }
         }
         return out
     }
 
-    /** [a] and [b] are one pump entry: both from the pump, the same kind and amount within [SAME_PUMP_ENTRY_S]. */
-    fun samePumpEntry(
-        a: TreatmentRecord,
-        b: TreatmentRecord,
-    ): Boolean {
-        if (!a.fromPump || !b.fromPump) return false
-        val x = a.treatment
-        val y = b.treatment
-        if (abs(x.at.epochSecond - y.at.epochSecond) > SAME_PUMP_ENTRY_S) return false
-        return same(x.copy(at = y.at), y)
+    private fun pair(
+        rs: List<TreatmentRecord>,
+        es: List<ImportEntry>,
+        out: MutableMap<ImportEntry, TreatmentRecord>,
+    ) {
+        if (rs.isEmpty() || es.isEmpty()) return
+        // best[i][j]: of the first i stored and j incoming, how many pair and how far apart they are in all
+        val count = Array(rs.size + 1) { IntArray(es.size + 1) }
+        val cost = Array(rs.size + 1) { LongArray(es.size + 1) }
+
+        fun better(
+            c: Int,
+            d: Long,
+            i: Int,
+            j: Int,
+        ) = c > count[i][j] || (c == count[i][j] && d < cost[i][j])
+        for (i in 1..rs.size) {
+            for (j in 1..es.size) {
+                count[i][j] = count[i - 1][j]
+                cost[i][j] = cost[i - 1][j]
+                if (better(count[i][j - 1], cost[i][j - 1], i, j)) {
+                    count[i][j] = count[i][j - 1]
+                    cost[i][j] = cost[i][j - 1]
+                }
+                val d = copyDistance(rs[i - 1], es[j - 1]) ?: continue
+                if (better(count[i - 1][j - 1] + 1, cost[i - 1][j - 1] + d, i, j)) {
+                    count[i][j] = count[i - 1][j - 1] + 1
+                    cost[i][j] = cost[i - 1][j - 1] + d
+                }
+            }
+        }
+        var i = rs.size
+        var j = es.size
+        while (i > 0 && j > 0) {
+            when {
+                count[i][j] == count[i - 1][j] && cost[i][j] == cost[i - 1][j] -> {
+                    i--
+                }
+
+                count[i][j] == count[i][j - 1] && cost[i][j] == cost[i][j - 1] -> {
+                    j--
+                }
+
+                else -> {
+                    out[es[j - 1]] = rs[i - 1]
+                    i--
+                    j--
+                }
+            }
+        }
     }
+
+    /** How far apart (s) [r] and [e] are when one may be the other's copy; null: they aren't. */
+    private fun copyDistance(
+        r: TreatmentRecord,
+        e: ImportEntry,
+    ): Long? {
+        if (!alike(r.treatment, e.treatment)) return null
+        val d = apart(r.treatment.at, e)
+        return d.takeIf { it <= if (r.fromPump && e.fromPump) SAME_PUMP_ENTRY_S else SAME_TREATMENT_S }
+    }
+
+    /** From [t] to [e], which lasts from its time until [ImportEntry.until] (s; 0 inside). */
+    private fun apart(
+        t: Instant,
+        e: ImportEntry,
+    ): Long {
+        val until = e.until ?: e.treatment.at
+        return when {
+            t < e.treatment.at -> apart(t, e.treatment.at)
+            t > until -> apart(t, until)
+            else -> 0
+        }
+    }
+
+    private fun apart(
+        a: Instant,
+        b: Instant,
+    ): Long = abs(a.epochSecond - b.epochSecond)
+
+    private val ORDER = compareBy<ImportEntry>({ it.treatment.at }, { it.treatment.id })
 
     /** [a] and [b] are one entry: the same kind within [SAME_TREATMENT_S], the same amount or note. */
     fun same(
         a: Treatment,
         b: Treatment,
-    ): Boolean {
-        if (a.kind != b.kind || abs(a.at.epochSecond - b.at.epochSecond) > SAME_TREATMENT_S) return false
-        return when (a.kind) {
-            TreatmentKind.RapidInsulin, TreatmentKind.LongInsulin -> abs(a.amount - b.amount) <= INSULIN_UNITS + 1e-9
-            TreatmentKind.Carbs -> abs(a.amount - b.amount) <= CARB_GRAMS + 1e-9
-            TreatmentKind.Note -> a.note.trim() == b.note.trim()
-            TreatmentKind.SiteChange -> true
-        }
-    }
+    ): Boolean = apart(a.at, b.at) <= SAME_TREATMENT_S && alike(a, b)
+
+    /** The same kind and amount (a file's rounding), or the same note. */
+    private fun alike(
+        a: Treatment,
+        b: Treatment,
+    ): Boolean =
+        a.kind == b.kind &&
+            when (a.kind) {
+                TreatmentKind.RapidInsulin, TreatmentKind.LongInsulin -> abs(a.amount - b.amount) <= INSULIN_UNITS + 1e-9
+                TreatmentKind.Carbs -> abs(a.amount - b.amount) <= CARB_GRAMS + 1e-9
+                TreatmentKind.Note -> a.note.trim() == b.note.trim()
+                TreatmentKind.SiteChange -> true
+            }
 
     /**
      * A stable id for an imported entry from its origin [key] (the service's own id, or what the file says about it): the
@@ -191,11 +483,23 @@ object HistoryImport {
  * what is missing).
  */
 interface HistoryImportStore {
-    /** Stores [HistoryImport.readings] of [batch] against everything stored around it; returns how many were added. */
-    suspend fun importReadings(batch: List<Reading>): Int
+    /**
+     * Stores [HistoryImport.readings] of [batch] against everything stored around it ([report]: a pump's own report on a
+     * clock known for sure, which corrects that pump's stored readings); returns how many were added and corrected.
+     */
+    suspend fun importReadings(
+        batch: List<Reading>,
+        report: Boolean = false,
+    ): ImportCount
 
-    /** Stores [HistoryImport.treatments] of [batch] against everything stored around it; returns how many were added. */
-    suspend fun importTreatments(batch: List<TreatmentRecord>): Int
+    /**
+     * Stores [HistoryImport.treatments] of [batch] against everything stored around it ([report] likewise); returns how
+     * many were added and corrected.
+     */
+    suspend fun importTreatments(
+        batch: List<ImportEntry>,
+        report: PumpReport? = null,
+    ): ImportCount
 
     /** The readings stored in [from, to), any source (what a CareLink export's clock is lined up with: docs/52 D7). */
     suspend fun storedReadings(

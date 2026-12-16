@@ -30,6 +30,7 @@ import app.mauri.sukrara.core.model.pump.PumpSourceInfo
 import app.mauri.sukrara.core.model.pump.PumpUpdate
 import app.mauri.sukrara.core.model.pump.SuspendWhy
 import app.mauri.sukrara.core.model.storage.HistoryImport
+import app.mauri.sukrara.core.model.storage.ImportEntry
 import app.mauri.sukrara.core.model.storage.ImportSource
 import app.mauri.sukrara.core.model.storage.TreatmentRecord
 import kotlinx.serialization.json.JsonArray
@@ -101,7 +102,7 @@ object TidepoolHistory {
             Reading(t, mgdl.roundToInt(), rate, ImportSource.Tidepool.readings)
         }
 
-    fun treatments(data: JsonArray): List<TreatmentRecord> =
+    fun treatments(data: JsonArray): List<ImportEntry> =
         data.flatMap { e ->
             val d = e as? JsonObject ?: return@flatMap emptyList()
             val t = d.time() ?: return@flatMap emptyList()
@@ -146,16 +147,18 @@ object TidepoolHistory {
         }
 
     /** Tidepool notes (`GET /message/notes`): each top-level note with text becomes a note entry. */
-    fun notes(messages: JsonArray): List<TreatmentRecord> =
+    fun notes(messages: JsonArray): List<ImportEntry> =
         messages.mapNotNull { e ->
             val m = e as? JsonObject ?: return@mapNotNull null
             if (!m.text("parentmessage").isNullOrEmpty()) return@mapNotNull null
             val text = m.text("messagetext")?.trim()?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
             val at = m.text("timestamp")?.let(::instant) ?: return@mapNotNull null
             val id = HistoryImport.treatmentId(ImportSource.Tidepool, "note:" + (m.text("id") ?: m.text("guid") ?: "$at|$text"))
-            TreatmentRecord(
-                Treatment(id, TreatmentKind.Note, 0.0, at, text, at, false, TreatmentOrigin.Phone),
-                importedFrom = ImportSource.Tidepool,
+            ImportEntry(
+                TreatmentRecord(
+                    Treatment(id, TreatmentKind.Note, 0.0, at, text, at, false, TreatmentOrigin.Phone),
+                    importedFrom = ImportSource.Tidepool,
+                ),
             )
         }
 
@@ -165,7 +168,7 @@ object TidepoolHistory {
         amount: Double,
         at: Instant,
         key: String = kind.name,
-    ): TreatmentRecord {
+    ): ImportEntry {
         val id = id(d, at, amount, key)
         val note =
             (d["notes"] as? JsonArray)
@@ -174,9 +177,13 @@ object TidepoolHistory {
                 ?.trim()
                 .orEmpty()
         val rounded = if (kind == TreatmentKind.Carbs) Math.round(amount * 10) / 10.0 else Math.round(amount * 1000) / 1000.0
-        return TreatmentRecord(
-            Treatment(id, kind, rounded, at, note, at, false, TreatmentOrigin.Phone),
-            importedFrom = ImportSource.Tidepool,
+        return ImportEntry(
+            TreatmentRecord(
+                Treatment(id, kind, rounded, at, note, at, false, TreatmentOrigin.Phone),
+                importedFrom = ImportSource.Tidepool,
+            ),
+            // the uploading device: the same dose from two of them is one entry, two from one are two
+            device = d.text("deviceId").orEmpty(),
         )
     }
 

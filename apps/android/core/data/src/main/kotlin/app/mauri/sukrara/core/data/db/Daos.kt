@@ -10,6 +10,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Upsert
+import app.mauri.sukrara.core.model.storage.ImportCount
 import app.mauri.sukrara.core.model.supersedes
 import kotlinx.coroutines.flow.Flow
 
@@ -73,16 +74,20 @@ interface ReadingDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertNew(readings: List<ReadingEntity>)
 
-    /** The import path: [plan] chooses, from what is stored in [from, to], what of the batch to add; one transaction. */
+    /**
+     * The import path: [plan] chooses, from what is stored in [from, to], what of the batch to add and which stored
+     * readings it corrects (removed first); one transaction.
+     */
     @Transaction
     suspend fun importAround(
         from: Long,
         to: Long,
-        plan: (stored: List<ReadingEntity>) -> List<ReadingEntity>,
-    ): Int {
-        val add = plan(around(from, to))
+        plan: (stored: List<ReadingEntity>) -> Pair<List<ReadingEntity>, List<ReadingEntity>>,
+    ): ImportCount {
+        val (add, remove) = plan(around(from, to))
+        if (remove.isNotEmpty()) delete(remove)
         if (add.isNotEmpty()) insertNew(add)
-        return add.size
+        return ImportCount(add.size, remove.size)
     }
 
     /** How many readings from [sources], their first and last time. */
@@ -194,20 +199,21 @@ interface TreatmentDao {
     suspend fun insertNew(treatments: List<TreatmentEntity>)
 
     /**
-     * The import path: [plan] chooses, from what is stored in [from, to] and under [ids], what of the batch to add; one
-     * transaction.
+     * The import path: [plan] chooses, from what is stored in [from, to] and under [ids], what of the batch to add and
+     * the new versions of stored entries it corrects; one transaction.
      */
     @Transaction
     suspend fun importAround(
         from: Long,
         to: Long,
         ids: List<String>,
-        plan: (stored: List<TreatmentEntity>) -> List<TreatmentEntity>,
-    ): Int {
+        plan: (stored: List<TreatmentEntity>) -> Pair<List<TreatmentEntity>, List<TreatmentEntity>>,
+    ): ImportCount {
         val stored = (around(from, to) + ids.distinct().chunked(SQL_VARIABLES).flatMap { byIds(it) }).distinctBy { it.id }
-        val add = plan(stored)
+        val (add, change) = plan(stored)
         if (add.isNotEmpty()) insertNew(add)
-        return add.size
+        for (c in change) upsert(c)
+        return ImportCount(add.size, change.size)
     }
 
     /** The contract's merge ([supersedes]): stores [treatment] only if it is newer by `(u, o)` than the stored version. */

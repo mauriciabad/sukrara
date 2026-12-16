@@ -30,6 +30,7 @@ import app.mauri.sukrara.core.model.pump.PumpSourceInfo
 import app.mauri.sukrara.core.model.pump.PumpUpdate
 import app.mauri.sukrara.core.model.pump.SuspendWhy
 import app.mauri.sukrara.core.model.storage.HistoryImport
+import app.mauri.sukrara.core.model.storage.ImportEntry
 import app.mauri.sukrara.core.model.storage.ImportSource
 import app.mauri.sukrara.core.model.storage.TreatmentRecord
 import kotlinx.serialization.json.JsonArray
@@ -158,6 +159,8 @@ object TandemHistory {
         val t: Long,
         val day: LocalDate,
         val p: Map<String, JsonElement>,
+        /** The pump's wall clock as it wrote it (read as UTC): the same event has the same one in every time zone. */
+        val wall: Long,
     ) {
         fun int(k: String): Int? = (p[k] as? JsonPrimitive)?.let { it.contentOrNull?.toDoubleOrNull()?.toInt() }
 
@@ -167,7 +170,7 @@ object TandemHistory {
     /** What one window of the log gives. */
     data class Parsed(
         val readings: List<Reading>,
-        val treatments: List<TreatmentRecord>,
+        val treatments: List<ImportEntry>,
         val pump: PumpUpdate,
     ) {
         val pumpRows: Int
@@ -186,7 +189,7 @@ object TandemHistory {
                 val local = (o["pumpDateTime"] as? JsonPrimitive)?.contentOrNull?.let(::local) ?: return@mapNotNull null
                 val seq = (o["sequenceNumber"] as? JsonPrimitive)?.contentOrNull?.toLongOrNull() ?: 0L
                 val props = (o["eventProperties"] as? JsonObject).orEmpty().mapKeys { norm(it.key) }
-                Event(code, seq, local.atZone(zone).toEpochSecond(), local.toLocalDate(), props)
+                Event(code, seq, local.atZone(zone).toEpochSecond(), local.toLocalDate(), props, local.toEpochSecond(ZoneOffset.UTC))
             }.sortedWith(compareBy({ it.t }, { it.seq }))
 
     /**
@@ -202,7 +205,7 @@ object TandemHistory {
         val kept = { day: LocalDate -> keep == null || day in keep }
         val last = es.lastOrNull()?.t
         val readings = ArrayList<Reading>()
-        val treatments = ArrayList<TreatmentRecord>()
+        val treatments = ArrayList<ImportEntry>()
         val intervals = ArrayList<DeliveryInterval>()
         val doses = ArrayList<AutoDose>()
         val boluses = ArrayList<PumpBolusDetail>()
@@ -250,7 +253,7 @@ object TandemHistory {
                 continue
             }
             val at = Instant.ofEpochSecond(t)
-            val key = "$t:$id"
+            val key = "${first.wall}:$id"
             val treatment = entry("bolus:$key", TreatmentKind.RapidInsulin, delivered, at)
             treatments += treatment
             group
@@ -461,10 +464,12 @@ object TandemHistory {
         kind: TreatmentKind,
         amount: Double,
         at: Instant,
-    ): TreatmentRecord =
-        TreatmentRecord(
-            Treatment(HistoryImport.treatmentId(ImportSource.Tandem, key), kind, amount, at, "", at, false, TreatmentOrigin.Phone),
-            importedFrom = ImportSource.Tandem,
+    ): ImportEntry =
+        ImportEntry(
+            TreatmentRecord(
+                Treatment(HistoryImport.treatmentId(ImportSource.Tandem, key), kind, amount, at, "", at, false, TreatmentOrigin.Phone),
+                importedFrom = ImportSource.Tandem,
+            ),
         )
 
     private fun round(u: Double) = Math.round(u * 1000) / 1000.0

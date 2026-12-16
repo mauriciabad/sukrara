@@ -8,13 +8,14 @@ import app.mauri.sukrara.core.data.history.FillStatus
 import app.mauri.sukrara.core.data.history.HistoryFill
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.Reading
+import app.mauri.sukrara.core.model.ReadingRank
 import app.mauri.sukrara.core.model.pump.PumpSourceInfo
 import app.mauri.sukrara.core.model.pump.PumpUpdate
 import app.mauri.sukrara.core.model.storage.HistoryImport
 import app.mauri.sukrara.core.model.storage.HistoryImportStore
+import app.mauri.sukrara.core.model.storage.ImportEntry
 import app.mauri.sukrara.core.model.storage.ImportSource
 import app.mauri.sukrara.core.model.storage.StateStore
-import app.mauri.sukrara.core.model.storage.TreatmentRecord
 import app.mauri.sukrara.designsystem.errors.Trouble
 import app.mauri.sukrara.designsystem.errors.UserErrors
 import app.mauri.sukrara.integrations.tidepool.TidepoolClient
@@ -57,6 +58,10 @@ data class ImportTally(
     val pumpEvents: Int = 0,
     /** CareLink's boluses and meals left out because *Boluses and meals from the pump* is off (docs/52 D9). */
     val pumpOff: Int = 0,
+    /** Stored ones this import put right: moved to their time, or removed as a copy of one (#315). */
+    val corrected: Int = 0,
+    /** CareLink's readings and entries left out because their pump's clock couldn't be told: guessing would double them. */
+    val noClock: Int = 0,
 ) {
     val added: Int get() = readings + entries
 }
@@ -185,6 +190,11 @@ class HistoryImporter(
      * readings stored can't line it up (docs/52 D7 (2)).
      */
     private val liveClocks: suspend () -> List<CareLinkCsv.LiveClock> = { emptyList() },
+    /**
+     * Where the live CareLink channel placed the pump's stamps of its last day (its state's `clocks.pins`): the report has
+     * the same stamps, so they tell its clock exactly (docs/52 "Duplicates").
+     */
+    private val livePins: suspend () -> Map<String, Long> = { emptyMap() },
     /** The last import's outcome (typed state file `history-import-last`): Import history shows it after its card. */
     private val last: StateStore<LastImport> = InMemoryLastImport(),
     /**
@@ -398,7 +408,7 @@ class HistoryImporter(
             mutableState.value = ImportState.Running(source, (at / 1024).toInt(), maxOf(1, (steps / 1024).toInt()), tally)
         }
         // the first pass of every file: refused, nothing is added
-        val careLink = ArrayList<FileHistory>()
+        val exports = ArrayList<CareLinkCsv.Parsed>()
         val layouts = ArrayList<Pair<ImportText, HistoryCsv.Layout>>()
         for ((i, f) in files.withIndex()) {
             val file = f!!
@@ -407,9 +417,9 @@ class HistoryImporter(
                     if (file.chars > MAX_WHOLE) {
                         Read.Refused(ImportSource.CareLink, ImportFailure.NotGlucoseData)
                     } else {
-                        when (val read = read(withContext(io) { file.reader().use { it.readText() } })) {
-                            is Read.Refused -> read
-                            is Read.Ok -> null.also { careLink += read.history }
+                        when (val read = withContext(io) { CareLinkCsv.parse(file.reader().use { it.readText() }) }) {
+                            is CareLinkCsv.Result.Refused -> Read.Refused(ImportSource.CareLink, failure(read.why))
+                            is CareLinkCsv.Result.Ok -> null.also { exports += read.parsed }
                         }
                     }.also { done += file.chars }
                 } else {
@@ -433,31 +443,30 @@ class HistoryImporter(
                 return fail(refused.source, refused.why, ImportTally())
             }
         }
+        // the newest first: the live channel knows its clock, and each older one shares days with the one before
+        window = Window()
+        val careLink = exports.sortedByDescending { e -> e.devices.maxOfOrNull { it.newest } ?: 0 }.flatMap { placed(it) }
         source = (careLink.map { it.source } + layouts.map { it.second.source }).distinct().singleOrNull() ?: ImportSource.File
-        var treatments = careLink.flatMap { it.treatments }
-        var pumpOff = 0
-        if (treatments.any { it.fromPump } && !pumpEntries()) {
-            pumpOff = treatments.count { it.fromPump }
-            treatments = treatments.filterNot { it.fromPump }
-        }
+        val (reports, pumpOff) = switched(careLink)
         val sink =
             Sink(
                 ImportTally(
                     pumpEvents = careLink.filter { it.source == ImportSource.CareLink }.sumOf { it.skipped + it.pumpEvents },
                     skipped = careLink.filter { it.source != ImportSource.CareLink }.sumOf { it.skipped },
                     pumpOff = pumpOff,
+                    noClock = careLink.sumOf { it.noClock },
                 ),
             )
-        sink.entries(treatments)
         // the entries of the file being read (a note joins its dose, anywhere in it: at its end, or at *Stop*)
-        val read = ArrayList<TreatmentRecord>()
+        val read = ArrayList<ImportEntry>()
         val places = ArrayList<String>()
         runSteps(source, { sink.tally }) {
             try {
-                for (h in careLink) sink.readings(h.readings)
+                for (h in reports) sink.tally = store(sink.tally, h, Instant.MIN)
                 show(done, sink.tally)
                 for ((file, layout) in layouts) {
                     val from = done
+                    val placed = if (layout.order == null) null else FileClock(store::storedReadings)
                     file.reader().use { r ->
                         val rows = HistoryCsv.Rows(r, layout, clock.zone)
                         while (true) {
@@ -466,13 +475,13 @@ class HistoryImporter(
                             read += part.treatments
                             places += part.places
                             sink.tally = sink.tally.copy(skipped = sink.tally.skipped + part.skipped)
-                            sink.readings(part.readings)
+                            sink.readings(placed?.place(part.readings) ?: part.readings)
                             show(from + rows.chars, sink.tally)
                             if (!more) break
                         }
                     }
                     done += file.chars
-                    sink.entries(HistoryCsv.mergeNotes(read, places))
+                    sink.entries(HistoryCsv.mergeNotes(read, places).let { placed?.entries(it) ?: it })
                     read.clear()
                     places.clear()
                 }
@@ -523,7 +532,7 @@ class HistoryImporter(
         suspend fun flush() {
             while (true) {
                 val rs = weeks.firstEntry()?.value ?: break
-                val added = store.importReadings(rs)
+                val added = store.importReadings(rs).added
                 // gone once stored: a *Stop* in between stores only the weeks left
                 weeks.pollFirstEntry()
                 waiting -= rs.size
@@ -531,29 +540,35 @@ class HistoryImporter(
             }
         }
 
-        private val entryWeeks = java.util.TreeMap<Long, ArrayList<TreatmentRecord>>()
+        private val entries = ArrayList<ImportEntry>()
 
-        fun entries(ts: List<TreatmentRecord>) {
+        /** Entries stored before near a batch's ends: told again with the next, so an equal dose beside one is its own. */
+        private var edge = emptyList<ImportEntry>()
+
+        fun entries(ts: List<ImportEntry>) {
             for (t in ts) {
-                if (t.treatment.at >= now) {
-                    tally = tally.copy(tooNew = tally.tooNew + 1)
-                } else {
-                    entryWeeks.getOrPut(week(t.treatment.at)) { ArrayList() } += t
-                }
+                if (t.treatment.at >= now) tally = tally.copy(tooNew = tally.tooNew + 1) else entries += t
             }
         }
 
+        /** Stores the entries waiting, at most [ENTRIES_AT_ONCE] or so per transaction, never cut between two close ones. */
         suspend fun storeEntries() {
-            while (true) {
-                val ts = entryWeeks.firstEntry()?.value ?: break
-                val added = store.importTreatments(ts)
-                entryWeeks.pollFirstEntry()
+            entries.sortBy { it.treatment.at }
+            while (entries.isNotEmpty()) {
+                var n = minOf(ENTRIES_AT_ONCE, entries.size)
+                while (n < entries.size && entries[n].treatment.at <= entries[n - 1].treatment.at + CLOSE) n++
+                val ts = entries.subList(0, n).toList()
+                val added = store.importTreatments(ts + edge).added
+                entries.subList(0, n).clear()
+                val first = ts.first().treatment.at + CLOSE
+                val last = ts.last().treatment.at - CLOSE
+                edge = (ts + edge).filter { it.treatment.at <= first || it.treatment.at >= last }.takeLast(ENTRIES_AT_ONCE)
                 tally = tally.copy(entries = tally.entries + added, alreadyHere = tally.alreadyHere + ts.size - added)
             }
         }
 
         /** Stores [ts] now (Tidepool: a window at a time). */
-        suspend fun treatments(ts: List<TreatmentRecord>) {
+        suspend fun treatments(ts: List<ImportEntry>) {
             entries(ts)
             storeEntries()
         }
@@ -562,8 +577,9 @@ class HistoryImporter(
     }
 
     private sealed interface Read {
+        /** CareLink's: what is on a clock known for sure, then what was placed by the phone's zone ([FileHistory.report]). */
         data class Ok(
-            val history: FileHistory,
+            val histories: List<FileHistory>,
         ) : Read
 
         data class Refused(
@@ -572,19 +588,12 @@ class HistoryImporter(
         ) : Read
     }
 
-    /** One file: CareLink's export (each pump anchored: [CareLinkCsv.anchor]), else LibreView's layout. */
-    private suspend fun read(text: String): Read {
-        if (CareLinkCsv.isCareLink(text)) {
-            return when (val parsed = withContext(io) { CareLinkCsv.parse(text) }) {
-                is CareLinkCsv.Result.Refused -> Read.Refused(ImportSource.CareLink, failure(parsed.why))
-                is CareLinkCsv.Result.Ok -> Read.Ok(CareLinkCsv.place(parsed.parsed, anchors(parsed.parsed)))
-            }
+    /** One CareLink report's text, each pump on its clock ([placed]). */
+    private suspend fun read(text: String): Read =
+        when (val parsed = withContext(io) { CareLinkCsv.parse(text) }) {
+            is CareLinkCsv.Result.Refused -> Read.Refused(ImportSource.CareLink, failure(parsed.why))
+            is CareLinkCsv.Result.Ok -> Read.Ok(placed(parsed.parsed))
         }
-        return when (val parsed = withContext(io) { HistoryCsv.parse(text, clock.zone, clock.now()) }) {
-            is HistoryCsv.Result.Refused -> Read.Refused(ImportSource.File, failure(parsed.why))
-            is HistoryCsv.Result.Ok -> Read.Ok(parsed.history)
-        }
-    }
 
     private fun failure(problem: FileProblem): ImportFailure =
         when (problem) {
@@ -595,25 +604,75 @@ class HistoryImporter(
     /** The last read had a pump whose clock couldn't be told: left out, its days not settled. */
     private var unplaced = false
 
+    /** The newer window's stamps and where they went (an older window shares a day with it): its clock, exactly. */
+    private class Window(
+        /** Placed on clocks known for sure. */
+        val pins: Map<String, Long> = emptyMap(),
+        /** Placed by the phone's zone: the older window goes the same way, as a guess. */
+        val guesses: Map<String, Long> = emptyMap(),
+        /** An earlier run stored the newer windows on clocks it knew (*Continue*): their readings here tell this one's. */
+        val stored: Boolean = false,
+    )
+
+    private var window = Window()
+
     /**
-     * Each pump's clock offset (docs/52 D7): by the readings stored around its last day, else the live channel's pump
-     * clock, else the phone's zone; after a recent pump clock change (the live channel left a span out) by the stored
-     * readings only, else the pump is left out.
+     * Each pump of an export on its clock ([CareLinkCsv.anchor], docs/52 D7): by the stamps the live channel placed, its
+     * readings here, its pump clock, else other readings stored; after a recent pump clock change (the live channel left a
+     * span out) by stamps and readings only. With none of those the phone's zone is a guess: taken only when no stored
+     * reading says otherwise, and it never corrects anything. Else the pump is left out (counted), never doubled.
      */
-    private suspend fun anchors(parsed: CareLinkCsv.Parsed): Map<String, Long> {
+    private suspend fun placed(parsed: CareLinkCsv.Parsed): List<FileHistory> {
         val doubt = leftOut()?.let { it > clock.now() - CLOCK_DOUBT } == true
         val live = if (doubt) emptyList() else liveClocks()
-        return parsed.devices
-            .mapNotNull { d ->
-                val newest = Instant.ofEpochSecond(d.newest)
-                val stored = store.storedReadings(newest - ANCHOR_REACH - Duration.ofDays(1), newest + ANCHOR_REACH)
-                val offset = if (doubt) CareLinkCsv.lined(d, stored, clock.zone) else CareLinkCsv.anchor(d, stored, clock.zone, live)
-                if (offset == null) {
-                    unplaced = true
-                    log("import carelink: a pump's clock can't be told yet (a clock change): left out")
+        val pins = livePins() + window.pins
+        val sure = HashMap<String, Long>()
+        val guessed = HashMap<String, Long>()
+        var noClock = 0
+        val next = HashMap<String, Long>()
+        val nextGuesses = HashMap<String, Long>()
+        for (d in parsed.devices) {
+            val newest = Instant.ofEpochSecond(d.newest)
+            val stored = store.storedReadings(newest - ANCHOR_REACH - Duration.ofDays(1), newest + ANCHOR_REACH)
+            val a =
+                CareLinkCsv.anchor(d, stored, clock.zone, live, pins, window.stored).let { a ->
+                    if (a.sure) a else CareLinkCsv.pinned(d, window.guesses)?.let { a.copy(offsetS = it) } ?: a
                 }
-                offset?.let { d.serial to it }
-            }.toMap()
+            val here =
+                if (a.sure) {
+                    emptyList()
+                } else {
+                    val from = Instant.ofEpochSecond((d.readings.firstOrNull()?.local ?: d.newest) - a.offsetS)
+                    store.storedReadings(from - ReadingRank.SLOT, newest - Duration.ofSeconds(a.offsetS) + ReadingRank.SLOT)
+                }
+            if (a.sure) {
+                sure[d.serial] = a.offsetS
+            } else if (!doubt && CareLinkCsv.agrees(d, a.offsetS, here)) {
+                guessed[d.serial] = a.offsetS
+            } else {
+                unplaced = true
+                noClock += d.readings.size + d.entries.size
+                log("import carelink: a pump's clock can't be told: left out")
+                continue
+            }
+            (if (a.sure) next else nextGuesses) += CareLinkCsv.pins(d, a.offsetS)
+        }
+        window = Window(next, nextGuesses)
+        return listOfNotNull(
+            CareLinkCsv.place(parsed, sure, sure = true).copy(noClock = noClock),
+            if (guessed.isEmpty()) null else CareLinkCsv.place(parsed, guessed).copy(skipped = 0, pumpEvents = 0),
+        )
+    }
+
+    /** [histories] without their pump entries while *Boluses and meals from the pump* is off, and how many those were. */
+    private suspend fun switched(
+        histories: List<FileHistory>,
+        /** Only those before it are counted (the newer window counted the rest). */
+        before: Instant = Instant.MAX,
+    ): Pair<List<FileHistory>, Int> {
+        val n = histories.sumOf { h -> h.treatments.count { it.fromPump && it.treatment.at < before } }
+        if (pumpEntries()) return histories to 0
+        return histories.map { h -> h.copy(treatments = h.treatments.filterNot { it.fromPump }) } to n
     }
 
     /**
@@ -782,6 +841,7 @@ class HistoryImporter(
             }
         }
         var anyUnplaced = false
+        window = Window(stored = p.done > 0 && p.sure)
         try {
             runSteps(source, { tally }, { p.progress() }) {
                 val patient = online.begin()
@@ -819,11 +879,11 @@ class HistoryImporter(
                     show(i, windows.size, p.progress()?.copy(window = w))
                     val text = online.window(patient, w)
                     unplaced = false
-                    val history =
+                    val histories =
                         when {
                             // days without data: the header block alone
                             emptyReport(text) -> {
-                                FileHistory(source, emptyList(), emptyList(), 0)
+                                emptyList()
                             }
 
                             // anything else that isn't CareLink's export: the API changed
@@ -833,35 +893,36 @@ class HistoryImporter(
 
                             else -> {
                                 when (val r = read(text)) {
-                                    is Read.Ok -> r.history
+                                    is Read.Ok -> r.histories
                                     is Read.Refused -> throw CareLinkStop(r.why as? ImportFailure.UnknownDates ?: ImportFailure.Refused)
                                 }
                             }
                         }
                     val before = p.boundary.takeIf { it > 0 }
-                    val readings = history.readings.filter { before == null || it.t.epochSecond < before }
-                    var treatments = history.treatments.filter { before == null || it.treatment.at.epochSecond < before }
-                    var pumpOff = 0
-                    if (treatments.any { it.fromPump } && !pumpEntries()) {
-                        pumpOff = treatments.count { it.fromPump }
-                        treatments = treatments.filterNot { it.fromPump }
-                    }
+                    val (on, pumpOff) = switched(histories, before?.let(Instant::ofEpochSecond) ?: Instant.MAX)
                     val now = clock.now()
+                    for (h in on) {
+                        // a bolus that began before this window: the older one has it whole
+                        val whole = if (i == windows.lastIndex) h else h.copy(treatments = h.treatments.filterNot { it.cut })
+                        // the day it shares with the newer window is stored again (never twice), and counted once
+                        tally = store(tally, whole, now - HistoryImport.RECENT, before?.let(Instant::ofEpochSecond))
+                    }
                     tally =
-                        store(tally, (now - HistoryImport.RECENT) to now, readings, treatments).let {
-                            it.copy(
-                                tooNew = it.tooNew + outside(readings, treatments),
-                                pumpEvents = it.pumpEvents + history.skipped + history.pumpEvents,
-                                pumpOff = it.pumpOff + pumpOff,
-                            )
-                        }
+                        tally.copy(
+                            pumpEvents = tally.pumpEvents + histories.sumOf { it.skipped + it.pumpEvents },
+                            pumpOff = tally.pumpOff + pumpOff,
+                            noClock = tally.noClock + histories.sumOf { it.noClock },
+                        )
                     val oldest =
-                        (history.readings.map { it.t.epochSecond } + history.treatments.map { it.treatment.at.epochSecond }).minOrNull()
+                        histories
+                            .flatMap { h -> h.readings.map { it.t.epochSecond } + h.treatments.map { it.treatment.at.epochSecond } }
+                            .minOrNull()
                     val boundary = listOfNotNull(before, oldest).minOrNull() ?: 0L
                     p =
                         p.copy(
                             done = i + 1,
                             boundary = boundary,
+                            sure = if (histories.isEmpty()) p.sure else histories.all { it.report != null },
                             tally = tally,
                             at = now.epochSecond,
                             // a pump left out (its clock not told yet): its days stay missing, asked again later
@@ -976,40 +1037,45 @@ class HistoryImporter(
     }
 
     /**
-     * Stores the part of a CareLink window's [readings] and [treatments] in [week] (CareLink's 90 days; readings only up
-     * to [HistoryImport.NEWEST_AGE] ago).
+     * Stores a CareLink report's readings and entries from [from] on (readings only up to [HistoryImport.NEWEST_AGE] ago),
+     * one transaction each; with its clock known it corrects what is stored from the pump ([FileHistory.report]). Counted:
+     * those before [before] (the newer window counted the rest), and the ones outside.
      */
     private suspend fun store(
         tally: ImportTally,
-        week: Pair<Instant, Instant>,
-        readings: List<Reading>,
-        treatments: List<TreatmentRecord>,
+        h: FileHistory,
+        from: Instant,
+        before: Instant? = null,
     ): ImportTally {
-        val newest = clock.now() - HistoryImport.NEWEST_AGE
-        val rs = readings.filter { it.t >= week.first && it.t < week.second && it.t <= newest }
-        val ts = treatments.filter { it.treatment.at >= week.first && it.treatment.at < week.second }
-        val r = store.importReadings(rs)
-        val t = store.importTreatments(ts)
-        return tally.copy(
-            readings = tally.readings + r,
-            entries = tally.entries + t,
-            alreadyHere = tally.alreadyHere + (rs.size - r) + (ts.size - t),
-        )
-    }
-
-    /** How many of a CareLink window's readings and entries fall outside its 90 days (older, in the future, or too fresh). */
-    private fun outside(
-        readings: List<Reading>,
-        treatments: List<TreatmentRecord>,
-    ): Int {
         val now = clock.now()
-        val from = now - HistoryImport.RECENT
         val newest = now - HistoryImport.NEWEST_AGE
-        return readings.count { it.t < from || it.t > newest } + treatments.count { it.treatment.at < from || it.treatment.at >= now }
+        val rs = h.readings.filter { it.t >= from && it.t <= newest }
+        val ts = h.treatments.filter { it.treatment.at >= from && it.treatment.at < now }
+        val r = store.importReadings(rs, report = h.report != null)
+        val t = store.importTreatments(ts, h.report)
+
+        fun mine(at: Instant) = before == null || at < before
+        val here = rs.count { mine(it.t) } - r.added + ts.count { mine(it.treatment.at) } - t.added
+        val outside =
+            h.readings.count { mine(it.t) && (it.t < from || it.t > newest) } +
+                h.treatments.count { mine(it.treatment.at) && (it.treatment.at < from || it.treatment.at >= now) }
+        return tally.copy(
+            readings = tally.readings + r.added,
+            entries = tally.entries + t.added,
+            alreadyHere = tally.alreadyHere + maxOf(0, here),
+            tooNew = tally.tooNew + outside,
+            corrected = tally.corrected + r.corrected + t.corrected,
+        )
     }
 
     companion object {
         val WEEK: Duration = Duration.ofDays(7)
+
+        /** Entries stored in one transaction, about. */
+        const val ENTRIES_AT_ONCE = 500
+
+        /** Entries this close are always stored together: which is whose copy is told by all of them. */
+        val CLOSE: Duration = Duration.ofMinutes(15)
 
         /** Readings an import holds before it stores them (a week per transaction): about 70 days of 5-minute ones. */
         const val FLUSH_READINGS = 20_000

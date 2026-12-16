@@ -1126,6 +1126,11 @@ Synthetic data only: a throwaway Tidepool account and files written from the emu
 - [ ] *Choose a file* with an export from Export data › Everything on this phone (and one from the earlier app's
       Export data › All time): the card shows progress and the counts; the graph and the report have the history;
       choosing the same file again adds 0 ("… were already here").
+- [ ] Doubles (#315; emulator, `tools/carelink-probe/fake.py` with the MiniMed source signed in to it): *CareLink* ›
+      download: the live day's boluses and meals are there once (treatments list and graph). Put doubles in (`--tz`
+      one hour off, *Data export (CSV)* by *Choose a file* before signing in, then the right `tz` and sign in): the last
+      day is once again after the first read; download from CareLink: "N corrected: at the wrong time, or twice", every
+      bolus once; again: 0 added, no correction. Two equal boluses 4 minutes apart stay two.
 - [ ] A LibreView-layout file in mmol/L with day-first dates (`integrations/src/test/resources/history/`): the values
       read in mg/dL as expected; a random CSV says "This isn't a glucose file…".
 - [ ] Issue #176: `libreview-us-12h.csv` and `libreview-es-12h.csv` (one-digit 12-hour times, `p. m.`) import with the

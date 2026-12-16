@@ -78,7 +78,7 @@ class TandemHistoryTest {
                 },
                 p.treatments.map { Triple(it.treatment.kind.name, it.treatment.amount, it.treatment.at.epochSecond) },
             )
-            assertTrue(name, p.treatments.all { it.importedFrom == ImportSource.Tandem })
+            assertTrue(name, p.treatments.all { it.record.importedFrom == ImportSource.Tandem })
             assertEquals(
                 name,
                 e.list("doses").map {

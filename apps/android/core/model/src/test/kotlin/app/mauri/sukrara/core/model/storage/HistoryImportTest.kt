@@ -51,7 +51,11 @@ class HistoryImportTest {
                         60,
                     )
             ).map { reading(r.nextInt(6 * 3600).toLong(), 60 + r.nextInt(250), ImportSource.Tidepool.readings) }
-        return HistoryImport.readings(out, earlier).plus(out).distinctBy { it.t to it.source }
+        return HistoryImport
+            .readings(out, earlier)
+            .add
+            .plus(out)
+            .distinctBy { it.t to it.source }
     }
 
     /** A random batch from one service: 5- or 15-minute history, scans, the same reading from a second device, LO / HI. */
@@ -71,24 +75,38 @@ class HistoryImportTest {
     private fun near(
         a: Reading,
         b: Reading,
-    ) = abs(a.t.toEpochMilli() - b.t.toEpochMilli()) <= tol
+    ) = abs(a.t.toEpochMilli() - b.t.toEpochMilli()) <= tol || ReadingRank.same(a, b)
+
+    /** Two readings of [of] at most [ReadingRank.GAP] apart around [r]: nothing to fill there. */
+    private fun between(
+        r: Reading,
+        of: List<Reading>,
+    ): Boolean {
+        val before = of.filter { it.t <= r.t }.maxOfOrNull { it.t } ?: return false
+        val after = of.filter { it.t >= r.t }.minOfOrNull { it.t } ?: return false
+        return Duration.between(before, after) <= ReadingRank.GAP
+    }
 
     @Test fun `readings - never two within two minutes, nothing stored lost, everything represented, idempotent`() {
         repeat(500) { seed ->
             val r = Random(seed.toLong())
             val stored = storedReadings(r)
             val incoming = incomingReadings(r)
-            val added = HistoryImport.readings(stored, incoming)
+            val added = HistoryImport.readings(stored, incoming).add
             val result = stored + added
             for (a in added) {
                 assertTrue("seed $seed: $a duplicates", result.none { it !== a && near(it, a) })
                 assertTrue("seed $seed: an imported reading is stored as its source", a.source in SourceId.Imported)
             }
             for (i in incoming.mapNotNull(GlucoseRange::normalise)) {
-                assertTrue("seed $seed: $i not represented", result.any { near(it, i) })
+                assertTrue("seed $seed: $i not represented", result.any { near(it, i) } || between(i, stored))
             }
-            assertEquals("seed $seed: a second run adds nothing", emptyList<Reading>(), HistoryImport.readings(result, incoming))
-            assertEquals("seed $seed: the order of the batch doesn't matter", added, HistoryImport.readings(stored, incoming.shuffled(r)))
+            assertEquals("seed $seed: a second run adds nothing", emptyList<Reading>(), HistoryImport.readings(result, incoming).add)
+            assertEquals(
+                "seed $seed: the order of the batch doesn't matter",
+                added,
+                HistoryImport.readings(stored, incoming.shuffled(r)).add,
+            )
         }
     }
 
@@ -102,7 +120,7 @@ class HistoryImportTest {
                 reading(600, 450, ImportSource.LibreView.readings),
                 reading(900, 0, ImportSource.LibreView.readings),
             )
-        val added = HistoryImport.readings(stored, incoming)
+        val added = HistoryImport.readings(stored, incoming).add
         assertEquals(listOf(GlucoseRange.LO, GlucoseRange.HI), added.map { it.mgdl })
         assertEquals(listOf(300L, 600L), added.map { it.t.epochSecond - t0.epochSecond })
     }
@@ -128,85 +146,202 @@ class HistoryImportTest {
         importedFrom = from,
     )
 
-    private fun randomEntry(
-        r: Random,
+    private fun pump(
         id: String,
-        from: ImportSource?,
-    ): TreatmentRecord {
-        val kind = TreatmentKind.entries[r.nextInt(TreatmentKind.entries.size)]
-        val amount =
-            when (kind) {
-                TreatmentKind.RapidInsulin, TreatmentKind.LongInsulin -> (1 + r.nextInt(80)) / 4.0
-                TreatmentKind.Carbs -> (5 + r.nextInt(60)).toDouble()
-                TreatmentKind.Note, TreatmentKind.SiteChange -> 0.0
-            }
-        val note = if (kind == TreatmentKind.Note) listOf("walk", "pizza", "sick day").random(r) else ""
-        return entry(id, kind, amount, r.nextInt(6 * 3600).toLong(), note, deleted = r.nextInt(8) == 0, from = from)
-    }
+        amount: Double,
+        sec: Long,
+        from: ImportSource? = null,
+        kind: TreatmentKind = TreatmentKind.RapidInsulin,
+        deleted: Boolean = false,
+    ) = entry(id, kind, amount, sec, deleted = deleted, from = from).copy(via = TreatmentRecord.FROM_CARELINK)
 
-    private fun <T> List<T>.random(r: Random) = this[r.nextInt(size)]
+    private fun add(
+        stored: List<TreatmentRecord>,
+        vararg incoming: ImportEntry,
+    ) = HistoryImport.treatments(stored, incoming.toList()).add.map { it.treatment.id }
 
-    /** The same entry as a service or a file has it: rounded, a little off in time, maybe its stored id (an origin id). */
-    private fun copyOf(
-        r: Random,
-        e: TreatmentRecord,
-        from: ImportSource,
-        n: Int,
-    ): TreatmentRecord {
-        val t = e.treatment
-        val rounded =
-            when (t.kind) {
-                TreatmentKind.Carbs -> Math.round(t.amount).toDouble()
-                TreatmentKind.Note, TreatmentKind.SiteChange -> 0.0
-                else -> Math.round(t.amount * 10) / 10.0
-            }
-        val id = if (r.nextInt(3) == 0) t.id else HistoryImport.treatmentId(from, "copy-$n")
-        return entry(id, t.kind, rounded, t.at.epochSecond - t0.epochSecond + r.nextInt(120) - 60, " ${t.note} ", from = from)
-    }
-
-    @Test fun `entries - never the same twice, tombstones stay, everything represented, idempotent`() {
+    /**
+     * Real days: things happen at least 3 minutes apart, their amounts mostly the same few. Each route has some of them,
+     * up to a minute off and rounded; what is stored plus what an import adds is each thing once.
+     */
+    @Test fun `entries - every event once, equal doses minutes apart kept, tombstones stay, idempotent, any order`() {
         repeat(500) { seed ->
             val r = Random(seed.toLong())
-            val stored = (0 until r.nextInt(30)).map { randomEntry(r, "s$it", null) }.distinctBy { it.treatment.id }
-            val from = ImportSource.entries.random(r)
-            val copies = stored.filter { r.nextBoolean() }.mapIndexed { i, e -> copyOf(r, e, from, i) }
-            val fresh = (0 until r.nextInt(30)).map { randomEntry(r, HistoryImport.treatmentId(from, "new-$it"), from).withDeleted(false) }
-            val twice =
-                fresh.filter { r.nextInt(4) == 0 }.mapIndexed {
-                    i,
-                    e,
-                    ->
-                    e.withId(HistoryImport.treatmentId(from, "second-device-$i"))
+            val kinds =
+                listOf(
+                    TreatmentKind.RapidInsulin,
+                    TreatmentKind.RapidInsulin,
+                    TreatmentKind.LongInsulin,
+                    TreatmentKind.Carbs,
+                    TreatmentKind.Note,
+                )
+            var sec = 0L
+            val events =
+                (0 until 60).map { i ->
+                    sec += 181 + r.nextInt(600)
+                    val kind = kinds[r.nextInt(kinds.size)]
+                    val note = if (kind == TreatmentKind.Note) listOf("walk", "pizza")[r.nextInt(2)] else ""
+                    entry("e$i", kind, if (kind == TreatmentKind.Note) 0.0 else 1.0 + r.nextInt(2), sec, note)
                 }
-            val incoming = (copies + fresh + twice).shuffled(r)
+            val stored = events.filter { r.nextBoolean() }.map { it.withDeleted(r.nextInt(8) == 0) }
+            val from = ImportSource.entries[r.nextInt(ImportSource.entries.size)]
 
-            val added = HistoryImport.treatments(stored, incoming)
+            fun copy(
+                e: TreatmentRecord,
+                device: String,
+            ): ImportEntry {
+                val here = stored.any { it.treatment.id == e.treatment.id }
+                val t = e.treatment
+                // its own id only where the service kept it (an entry Sukrara sent there)
+                val id = if (here && r.nextInt(4) == 0) t.id else HistoryImport.treatmentId(from, "$device-${t.id}")
+                val off = if (here || device == "second") r.nextInt(60).toLong() else 0L
+                return ImportEntry(
+                    entry(
+                        id,
+                        t.kind,
+                        t.amount +
+                            if (t.amount >
+                                0
+                            ) {
+                                0.04
+                            } else {
+                                0.0
+                            },
+                        t.at.epochSecond - t0.epochSecond + off,
+                        " ${t.note} ",
+                        from = from,
+                    ),
+                    device = device,
+                )
+            }
+            val first = events.filter { r.nextInt(3) > 0 }
+            val incoming = (first.map { copy(it, "first") } + first.filter { r.nextInt(4) == 0 }.map { copy(it, "second") }).shuffled(r)
+            val added = HistoryImport.treatments(stored, incoming).add
+            val want = first.map { it.treatment.id }.toSet() - stored.map { it.treatment.id }.toSet()
+            assertEquals("seed $seed", want.size, added.size)
+            assertTrue("seed $seed: marked with its origin", added.all { it.importedFrom == from })
             val result = stored + added
-            val ids = stored.map { it.treatment.id }.toSet()
-            for (a in added) {
-                assertTrue("seed $seed: ${a.treatment.id} was stored", a.treatment.id !in ids)
-                assertTrue(
-                    "seed $seed: ${a.treatment} duplicates",
-                    result.none { it !== a && HistoryImport.same(it.treatment, a.treatment) },
-                )
-                assertEquals("seed $seed: marked with its origin", from, a.importedFrom)
-            }
-            for (i in incoming) {
-                assertTrue(
-                    "seed $seed: ${i.treatment} not represented",
-                    result.any { it.treatment.id == i.treatment.id || HistoryImport.same(it.treatment, i.treatment) },
-                )
-            }
-            // a copy of a stored entry (deleted or not) never comes back as a new one
-            assertTrue("seed $seed: a copy was added", copies.none { c -> c in added })
-            assertEquals("seed $seed: a second run adds nothing", emptyList<TreatmentRecord>(), HistoryImport.treatments(result, incoming))
-            assertEquals("seed $seed: the order of the batch doesn't matter", added, HistoryImport.treatments(stored, incoming.shuffled(r)))
+            assertEquals("seed $seed: a second run", EntryImport(emptyList()), HistoryImport.treatments(result, incoming))
+            assertEquals("seed $seed: any order", added, HistoryImport.treatments(stored, incoming.shuffled(r)).add)
         }
     }
 
     private fun TreatmentRecord.withDeleted(d: Boolean) = copy(treatment = treatment.copy(deleted = d))
 
-    private fun TreatmentRecord.withId(id: String) = copy(treatment = treatment.copy(id = id))
+    @Test fun `entries - a second equal dose is never taken for the first one's copy`() {
+        val one = pump("live", 1.0, 0)
+        // the route that has both brings the second
+        assertEquals(listOf("b"), add(listOf(one), ImportEntry(pump("a", 1.0, 20)), ImportEntry(pump("b", 1.0, 260))))
+        assertEquals(
+            emptyList<String>(),
+            add(listOf(one, pump("live2", 1.0, 240)), ImportEntry(pump("a", 1.0, 20)), ImportEntry(pump("b", 1.0, 260))),
+        )
+        // every copy 100 s late: each the nearest of the wrong one, yet all there already
+        val stored = (0 until 6).map { entry("s$it", TreatmentKind.RapidInsulin, 2.0, it * 130L) }
+        val late = (0 until 6).map { ImportEntry(entry("l$it", TreatmentKind.RapidInsulin, 2.0, it * 130L + 100)) }
+        assertEquals(emptyList<String>(), add(stored, *late.toTypedArray()))
+        // one device's two equal doses a minute apart (a split injection) are two, two devices' copies of them still two
+        val split =
+            listOf("a" to 0L, "b" to 60L).map { (id, t) ->
+                ImportEntry(entry(id, TreatmentKind.LongInsulin, 12.0, t), device = "pen")
+            }
+        val again =
+            listOf("c" to 5L, "d" to 65L).map { (id, t) ->
+                ImportEntry(entry(id, TreatmentKind.LongInsulin, 12.0, t), device = "phone")
+            }
+        assertEquals(listOf("a", "b"), add(emptyList(), *(split + again).toTypedArray()))
+        // both devices have the one entry logged here
+        assertEquals(emptyList<String>(), add(listOf(entry("mine", TreatmentKind.LongInsulin, 12.0, 0)), split[0], again[0]))
+    }
+
+    @Test fun `entries - a pump's bolus is its copy anywhere from programmed to delivered, and five minutes around`() {
+        val live = pump("live", 2.1, 0)
+
+        fun copy(
+            sec: Long,
+            until: Long = sec,
+            amount: Double = 2.1,
+        ) = ImportEntry(pump("imp", amount, sec, ImportSource.CareLink), until = t0.plusSeconds(until))
+        assertEquals(emptyList<String>(), add(listOf(live), copy(-300)))
+        assertEquals(listOf("imp"), add(listOf(live), copy(-301)))
+        // programmed 18 minutes before, delivered now
+        assertEquals(emptyList<String>(), add(listOf(live), copy(-1100, until = -20)))
+        assertEquals(listOf("imp"), add(listOf(live), copy(-60, amount = 2.5)))
+        // not a pump entry: the ordinary rule
+        assertEquals(listOf("imp"), add(listOf(entry("mine", TreatmentKind.RapidInsulin, 2.1, 0)), copy(-240)))
+    }
+
+    private val hour = 3600L
+
+    private fun report(
+        stored: List<TreatmentRecord>,
+        incoming: List<ImportEntry>,
+        others: List<ImportEntry> = emptyList(),
+        covers: LongRange = -10 * hour..10 * hour,
+    ): Map<String, TreatmentRecord?> {
+        val from = t0.plusSeconds(covers.first) to t0.plusSeconds(covers.last)
+        val plan = HistoryImport.treatments(stored, incoming, PumpReport(listOf(from), others), now = t0.plusSeconds(20 * hour))
+        val after = (stored.associateBy { it.treatment.id } + (plan.add + plan.change).associateBy { it.treatment.id })
+        assertEquals(
+            "again: nothing",
+            EntryImport(emptyList()),
+            HistoryImport.treatments(after.values.toList(), incoming, PumpReport(listOf(from), others), now = t0.plusSeconds(30 * hour)),
+        )
+        return after.filterValues { !it.treatment.deleted }
+    }
+
+    @Test fun `a pump's report on its right clock moves its own entry and removes the copy of one it lists`() {
+        val r = ImportEntry(pump("r", 4.0, 0, ImportSource.CareLink))
+        // an earlier import placed it an hour late: it moves
+        val moved = report(listOf(pump("r", 4.0, hour, ImportSource.CareLink)), listOf(r))
+        assertEquals(listOf("r"), moved.keys.toList())
+        assertEquals(t0, moved.getValue("r")!!.treatment.at)
+        // the live one is there too: the import's goes
+        assertEquals(setOf("live"), report(listOf(pump("live", 4.0, 5), pump("r", 4.0, hour, ImportSource.CareLink)), listOf(r)).keys)
+        // a copy under another id, an hour off: the report lists none there
+        assertEquals(setOf("live"), report(listOf(pump("live", 4.0, 5), pump("old", 4.0, hour)), listOf(r)).keys)
+        // a copy a rule removed comes back when nothing else stands for it
+        val gone = entry("r", TreatmentKind.RapidInsulin, 4.0, hour, deleted = true, from = ImportSource.CareLink)
+        assertEquals(setOf("r"), report(listOf(gone), listOf(r)).keys)
+    }
+
+    @Test fun `a pump's report never removes a dose it can't speak for`() {
+        val r = ImportEntry(pump("r", 4.0, 0, ImportSource.CareLink))
+        val later = pump("later", 4.0, 3 * hour)
+        // it lists both
+        val both = listOf(r, ImportEntry(pump("r2", 4.0, 3 * hour + 10, ImportSource.CareLink)))
+        assertEquals(setOf("r", "later"), report(listOf(later), both).keys)
+        // outside what it covers, or at its edge (a bolus cut in two)
+        assertEquals(setOf("r", "later"), report(listOf(later), listOf(r), covers = -hour..hour).keys)
+        assertEquals(setOf("r", "later"), report(listOf(later), listOf(r), covers = -hour..3 * hour + 600).keys)
+        // it lists one of that amount there, under a source Sukrara doesn't take for hers
+        assertEquals(
+            setOf("r", "later"),
+            report(listOf(later), listOf(r), others = listOf(ImportEntry(pump("x", 4.0, 3 * hour + 60)))).keys,
+        )
+        // an amount it lists nowhere, and her own entry
+        assertEquals(setOf("r", "odd"), report(listOf(pump("odd", 3.0, 3 * hour)), listOf(r)).keys)
+        assertEquals(setOf("r", "mine"), report(listOf(entry("mine", TreatmentKind.RapidInsulin, 4.0, 3 * hour)), listOf(r)).keys)
+    }
+
+    @Test fun `a pump's report makes room for its readings where CareLink's stored ones say otherwise`() {
+        val mine = ImportSource.CareLink.readings
+        val curve = (0 until 40).map { 100 + it * it % 37 + it }
+        val report = curve.mapIndexed { i, v -> reading(i * 300L, v, mine) }
+        // an earlier import an hour late: its readings sat on every slot
+        val late = curve.mapIndexed { i, v -> reading(i * 300L + hour, v, mine) }
+        val plan = HistoryImport.readings(late, report, report = true)
+        val result = (late - plan.remove.toSet() + plan.add).sortedBy { it.t }.take(40)
+        assertTrue(result.zip(report).all { (a, b) -> abs(a.mgdl - b.mgdl) <= 1 && a.t == b.t })
+        assertEquals(ReadingImport(emptyList()), HistoryImport.readings(late - plan.remove.toSet() + plan.add, report, report = true))
+        // the notification's and any other source's stay, and without a known clock so does everything
+        val other = curve.mapIndexed { i, v -> reading(i * 300L + hour, v, SourceId.MiniMed) }
+        assertEquals(emptyList<Reading>(), HistoryImport.readings(other, report, report = true).remove)
+        assertEquals(emptyList<Reading>(), HistoryImport.readings(late, report).remove)
+        // a hole in the report says nothing about what is in it
+        val hole = report.filterIndexed { i, _ -> i !in 10..20 }
+        assertTrue(HistoryImport.readings(late, hole, report = true).remove.none { it.t > hole[9].t && it.t < hole[10].t })
+    }
 
     @Test fun `entries - the Nightscout linking rule with a file's rounding`() {
         val stored = entry("a", TreatmentKind.RapidInsulin, 2.25, 0)
@@ -221,27 +356,6 @@ class HistoryImportTest {
         val note = entry("n", TreatmentKind.Note, 0.0, 0, "walk")
         assertTrue(HistoryImport.same(note.treatment, entry("m", TreatmentKind.Note, 0.0, 30, " walk ").treatment))
         assertTrue(!HistoryImport.same(note.treatment, entry("m", TreatmentKind.Note, 0.0, 30, "run").treatment))
-    }
-
-    @Test fun `entries - two pump entries are one bolus up to five minutes apart, either order (docs 52 D8)`() {
-        fun pump(
-            id: String,
-            amount: Double,
-            sec: Long,
-            from: ImportSource? = null,
-        ) = entry(id, TreatmentKind.RapidInsulin, amount, sec, from = from).copy(via = TreatmentRecord.FROM_CARELINK)
-        val live = pump("live", 2.1, 0)
-        val copy = pump("imp", 2.1, -240, ImportSource.CareLink)
-        assertTrue(HistoryImport.samePumpEntry(live, copy))
-        assertTrue(HistoryImport.treatments(listOf(live), listOf(copy)).isEmpty())
-        // not a pump entry, another dose or further apart: the ordinary rule
-        assertTrue(!HistoryImport.samePumpEntry(entry("mine", TreatmentKind.RapidInsulin, 2.1, 0), copy))
-        assertTrue(!HistoryImport.samePumpEntry(live, pump("imp", 2.5, -240, ImportSource.CareLink)))
-        assertTrue(!HistoryImport.samePumpEntry(live, pump("imp", 2.1, -301, ImportSource.CareLink)))
-        assertEquals(1, HistoryImport.treatments(listOf(entry("mine", TreatmentKind.RapidInsulin, 2.1, 0)), listOf(copy)).size)
-        // the import path looks that far around a batch of pump entries
-        assertEquals(HistoryImport.SAME_PUMP_ENTRY_S, HistoryImport.reach(listOf(copy)))
-        assertEquals(HistoryImport.SAME_TREATMENT_S, HistoryImport.reach(listOf(entry("x", TreatmentKind.Carbs, 5.0, 0))))
     }
 
     @Test fun `an imported entry's id is stable, a lowercase UUID, and differs per origin`() {

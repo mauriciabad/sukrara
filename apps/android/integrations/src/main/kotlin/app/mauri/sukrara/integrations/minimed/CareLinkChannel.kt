@@ -256,6 +256,7 @@ class CareLinkChannel(
     private val out = Channel<List<Reading>>(BUFFERED_BATCHES, BufferOverflow.DROP_OLDEST)
     private val treatmentsOut = Channel<List<CareLinkTreatment>>(BUFFERED_BATCHES, BufferOverflow.DROP_OLDEST)
     private val goneOut = Channel<List<String>>(BUFFERED_BATCHES, BufferOverflow.DROP_OLDEST)
+    private val answersOut = Channel<CareLinkAnswer>(Channel.CONFLATED)
 
     /**
      * The answers' pump updates the hub hasn't taken yet, as one ([coalesce]): never dropped, since the mapping says a
@@ -291,6 +292,9 @@ class CareLinkChannel(
 
     /** The pump entries an answer no longer lists ([CareLinkParse.reconcile]), for the treatments store to remove. */
     val gone: Flow<List<String>> = goneOut.receiveAsFlow()
+
+    /** What the newest answer covers in full, when it brought something new: imported copies of its entries go. */
+    val answers: Flow<CareLinkAnswer> = answersOut.receiveAsFlow()
 
     /**
      * Each answer's pump state and series for the pump hub ([CareLinkPumpMap]: one consumer, the MiniMed pump source);
@@ -533,6 +537,7 @@ class CareLinkChannel(
             }
         if (pumpEntries.fresh.isNotEmpty()) treatmentsOut.trySend(pumpEntries.fresh)
         if (pumpEntries.gone.isNotEmpty()) goneOut.trySend(pumpEntries.gone)
+        if (first || pumpEntries.fresh.isNotEmpty()) CareLinkAnswer.of(d, pumpEntries.kept.values)?.let { answersOut.trySend(it) }
         val newest = d.readings.maxOfOrNull { it.t.epochSecond }
         newest?.let { phaseFlow.value = Math.floorMod(it, CareLinkPoll.CADENCE_S).toInt() }
         store.update { x ->

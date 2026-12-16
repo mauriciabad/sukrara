@@ -17,6 +17,7 @@ import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.TreatmentOrigin
 import app.mauri.sukrara.core.model.pump.AutoDose
 import app.mauri.sukrara.core.model.pump.PumpAlgorithm
+import app.mauri.sukrara.core.model.storage.ImportSource
 import app.mauri.sukrara.core.model.storage.TreatmentRecord
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemorySecureStore
@@ -435,6 +436,32 @@ class NightscoutSourceTest {
                     .first()
                     .ledger.pushed[own.id],
             )
+        }
+
+    @Test
+    fun `what Import history brought already isn't pulled a second time, nor sent to the site (issue 315)`() =
+        runBlocking {
+            entries = "[${entry(now.minusSeconds(60), 120)}]"
+
+            fun bolus(
+                id: String,
+                at: String,
+            ) = """{"_id":"$id","created_at":"2026-11-18T$at.000Z","eventType":"Correction Bolus","insulin":2,"enteredBy":"AndroidAPS"}"""
+            siteTreatments = "[${bolus("a1", "11:50:00")},${bolus("a2", "11:51:30")}]"
+            val at = Instant.parse("2026-11-18T11:50:20Z")
+            treatments.upsertIfNewer(
+                TreatmentRecord(
+                    Treatment("imp", TreatmentKind.RapidInsulin, 2.0, at, modifiedAt = at, origin = TreatmentOrigin.Phone),
+                    importedFrom = ImportSource.Tidepool,
+                ),
+            )
+            val s = source(connect())
+            val job = launch(Dispatchers.IO) { s.readings.collect { } }
+            withTimeout(10_000) { state.data.first { it.ledger.pulled.isNotEmpty() } }
+            job.cancel()
+            // the second of two equal doses is one Import history didn't have
+            assertEquals(listOf(90L), treatments.all.filter { it.fromSite }.map { it.treatment.at.epochSecond - at.epochSecond + 20 })
+            assertTrue(requests.none { it.method == "POST" && it.path.orEmpty().startsWith("/api/v1/treatments") })
         }
 
     @Test
