@@ -134,24 +134,24 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   Alert sources and once on home when a pump is linked) and adapts: beside the pump Sukrara never rings like an alarm;
   without Sukrara it shows lows and highs without a sound. Very low, extremely high and no data always ring as set, and
   followers get every alert. On Android a button opens the pump app's notification settings.
-- Counts your infusion set's days (both apps): *Set changed* in *Add treatment*, or *Changed now* on the Pump page that
-  opens from the card's active insulin or its badges (also 30 min / 1 h ago or a picked time, with *Undo*), resets the
-  set badge on your phone and Mac; *Sets I use* (your pump maker's types or your own length) and *A new set is* decide
+- Counts your infusion set's days (both apps): *Set changed* in *Add treatment*, or the Pump page that opens from the
+  card's active insulin or its badges (Android: *Log change*, now or any day and time, with the day the next one is due, and
+  the last one can be corrected; Mac: *Changed now*, also 30 min / 1 h ago; both with *Undo*), resets the set badge on your phone and Mac; *Sets I use* (your pump maker's types or your own length) and *A new set is* decide
   the type it records. The Pump page also says where the pump data comes from, what active insulin counts and each
   part's time left. A set change goes to Nightscout as a site change; a reservoir alone never restarts the set.
 - Shows your insulin pump on the card from a Nightscout site too (both apps, while it is the source) that AAPS, Loop,
   Trio, OpenAPS, tconnectsync (Tandem) or Glooko (Omnipod 5) fills: active insulin (a loop's below zero too) and what goes
   in now, the pump's modes with its own names and values, pauses and stops, insulin left, the set's or pod's days and
   the batteries. What the uploader doesn't send stays unknown, never guessed; the loop's own doses never quiet an alert.
-- Reminds you to change the set (Android): the evening it's due at 20:00 and every evening until it's changed, with *Changed
-  now*, *Snooze 1 h* and *Turn off*; your own reminders on the Pump page. A new reservoir with no set change asks
+- Reminds you to change the set (Android): the evening it's due at 20:00 and every evening until it's changed, with *Log
+  change*, *Snooze 1 h* and *Turn off*; your own reminders on the Pump page. A new reservoir with no set change asks
   once *Did you change the set too?* (*Yes, now* / *No, only insulin*). When the set and the sensor fall due the same
   day, the Pump page says so ("Set and sensor both due Thursday: change them together?"), with a close. With a
   MiniMed through CareLink, a pump clock 30 min or more off the phone's (a trip, a daylight-saving change) gets one
   silent notification, *Your pump's clock is 6h behind*, and a line on the Pump page until you set it.
 - Asks a pump user to check her set when a high won't come down (both apps): at 250 mg/dL or more, not coming down 90
   min to 4 h after a bolus she gave, on a set past its first day, once per high, at notification volume: the site, the
-  tubing or pod, and ketones. Never a dose. *Set changed* and *Turn off* on the notification; Settings › Alerts turns it
+  tubing or pod, and ketones. Never a dose. *Log set change* (Mac: *Set changed*) and *Turn off* on the notification; Settings › Alerts turns it
   back on.
   On a Garmin watch: active insulin and the pump's mode in the watch app's glance and page, active insulin in Sukrara
   Aura's treatment field, struck through (or grey) once the pump's data is old; amounts exactly as dosed there too.

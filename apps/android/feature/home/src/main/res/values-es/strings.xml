@@ -367,7 +367,6 @@
     <string name="pump_set">Equipo</string>
     <string name="pump_pod">Pod</string>
     <string name="pump_set_none">Aún no has anotado ningún cambio de equipo</string>
-    <string name="pump_set_since">Cambiado %1$s</string>
     <string name="pump_set_by_pump">según la bomba</string>
     <plurals name="pump_days_left">
         <item quantity="one">queda %d día</item>
@@ -378,18 +377,17 @@
         <item quantity="one">%d día de retraso</item>
         <item quantity="other">%d días de retraso</item>
     </plurals>
-    <string name="pump_changed_now">Cambiado ahora</string>
-    <string name="pump_30m">Hace 30 min</string>
-    <string name="pump_1h">Hace 1 h</string>
-    <string name="pump_pick">Elegir hora…</string>
-    <string name="pump_when">¿Cuándo lo pusiste?</string>
-    <string name="pump_ok">Aceptar</string>
-    <string name="pump_cancel">Cancelar</string>
+    <string name="pump_log_change">Registrar cambio</string>
+    <string name="pump_last_change">Último cambio</string>
+    <string name="pump_log_set">Registrar cambio de equipo</string>
+    <string name="pump_edit_set">Editar cambio de equipo</string>
+    <string name="pump_delete_set">Eliminar cambio de equipo</string>
+    <string name="pump_set_deleted">Cambio de equipo eliminado</string>
+    <string name="pump_set_not_saved">Cambio de equipo no guardado. Inténtalo otra vez</string>
     <string name="pump_close">Cerrar</string>
     <string name="pump_logged">Equipo cambiado %1$s · %2$s</string>
     <string name="pump_change">Cambiar</string>
     <string name="pump_undo">Deshacer</string>
-    <string name="pump_which_set">¿Qué equipo?</string>
     <string name="pump_parts">Partes</string>
     <string name="pump_sets_title">Equipos que uso</string>
     <plurals name="pump_days">
@@ -411,7 +409,6 @@
     <string name="pump_refill_no">No, solo insulina</string>
     <string name="pump_reminders">Recordatorios</string>
     <string name="pump_reminders_on">Recordarme cambiarlo</string>
-    <string name="pump_reminder_next">Próximo: %1$s</string>
     <string name="pump_reminder_due_day">El día del cambio</string>
     <plurals name="pump_reminder_days_before">
         <item quantity="one">%d día antes</item>
@@ -420,14 +417,7 @@
     </plurals>
     <string name="pump_reminder_daily">Cada día hasta cambiarlo</string>
     <string name="pump_reminder_daily_summary">Desde el día siguiente, a las %1$s</string>
-    <string name="pump_reminder_add">Añadir recordatorio</string>
-    <string name="pump_reminder_new">Nuevo recordatorio</string>
-    <string name="pump_reminder_edit">Editar recordatorio</string>
-    <string name="pump_reminder_day">Día</string>
-    <string name="pump_reminder_time">Hora</string>
-    <string name="pump_reminder_remove">Quitar</string>
-    <string name="pump_reminder_duplicate">Ya está en la lista</string>
-    <string name="pump_save">Guardar</string>
+    <string name="pump_reminder_passed">Ya pasó para este equipo: desde el próximo</string>
     <!-- The Pump page while the pump's clock is off this phone's (the new-time-zone prompt): %1$s = "6h", "5h 30m" -->
     <string name="pump_page_clock_behind">El reloj de tu bomba va %1$s atrasado respecto al móvil: pon en la bomba la hora del móvil</string>
     <string name="pump_page_clock_ahead">El reloj de tu bomba va %1$s adelantado respecto al móvil: pon en la bomba la hora del móvil</string>

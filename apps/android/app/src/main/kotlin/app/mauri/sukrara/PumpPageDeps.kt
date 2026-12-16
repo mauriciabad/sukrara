@@ -41,24 +41,32 @@ class PumpPageDeps(
     override val sameDayClosed: Flow<Long> = flowOf(0L),
     private val closeDay: suspend (Long) -> Unit = {},
     override val clockOff: Flow<Long?> = flowOf(null),
+    /** Whether this phone may add entries now. */
+    canAdd: Flow<Boolean> = flowOf(true),
 ) : PumpDeps {
     override val treatments: Flow<List<Treatment>> = treatments.since(clock.now().minusSeconds(SetCare.RECENT_S))
 
     override val params: Flow<PumpParams> = config.map { it.pumpParams() }
 
-    override val choice: Flow<SetChoice?> = sets.choice
+    // a follower sees the wearer's set, and logs one only where it may
+    override val choice: Flow<SetChoice?> = combine(sets.choice, canAdd) { c, can -> c.takeIf { can } }
 
     override suspend fun changed(
         at: Instant?,
         type: String?,
     ): Treatment? = sets.changed(at, type)
 
-    override suspend fun retype(
+    override suspend fun mayChange(entry: Treatment): Boolean = sets.mayChange(entry)
+
+    override suspend fun edit(
         entry: Treatment,
-        type: String,
-    ): Treatment? = sets.retype(entry, type)
+        at: Instant,
+        type: String?,
+    ): Treatment? = sets.edit(entry, at, type)
 
     override suspend fun undo(entry: Treatment): Boolean = sets.undo(entry)
+
+    override suspend fun restore(entry: Treatment): Boolean = sets.restore(entry)
 
     override val reminders: Flow<SetReminderConfig?> =
         combine(wearer, SetReminderSettings.flow(settings)) { w, r -> r.takeIf { w } }

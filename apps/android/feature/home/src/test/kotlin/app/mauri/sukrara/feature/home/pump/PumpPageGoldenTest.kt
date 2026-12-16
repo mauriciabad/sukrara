@@ -5,8 +5,10 @@ package app.mauri.sukrara.feature.home.pump
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import app.mauri.sukrara.core.model.SensorReminder
 import app.mauri.sukrara.core.model.SiteSet
 import app.mauri.sukrara.core.model.Treatment
@@ -30,6 +32,7 @@ import app.mauri.sukrara.core.model.pump.SetChoice
 import app.mauri.sukrara.core.model.pump.SetConfig
 import app.mauri.sukrara.core.model.pump.SetReminderConfig
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
+import app.mauri.sukrara.graph.ClockText
 import app.mauri.sukrara.graph.RoundedFont
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziOptions
@@ -76,6 +79,7 @@ class PumpPageGoldenTest {
     fun tearDown() {
         TimeZone.setDefault(savedZone)
         Locale.setDefault(savedLocale)
+        ClockText.hour24Source = null
     }
 
     private val now = Instant.parse("2026-01-15T19:00:00Z")
@@ -137,6 +141,7 @@ class PumpPageGoldenTest {
             choice = SetChoice(listOf("set3", "extended"), "extended", 3),
             reminders = reminders,
             pendingRefill = t - 20 * 60,
+            editable = entry,
         )
 
     private fun shot(
@@ -147,7 +152,7 @@ class PumpPageGoldenTest {
         val s = state(reminders)
         compose.setContent {
             SukraraTheme(dark = dark, dynamic = false) {
-                PumpPage(s, logged = null, callbacks = PumpCallbacks(), zone = ZoneOffset.UTC)
+                PumpPage(s, done = null, callbacks = PumpCallbacks(), zone = ZoneOffset.UTC)
             }
         }
         compose.waitForIdle()
@@ -167,6 +172,34 @@ class PumpPageGoldenTest {
             reminders = SetReminderConfig(reminders = listOf(SensorReminder(1, 20 * 60), SensorReminder(0, 20 * 60))),
         )
 
+    /** The page's sheets (#315): a change logged now, and a new reminder. */
+    @Test
+    @Config(qualifiers = "w411dp-h891dp-xxhdpi")
+    fun logSetLight() = sheet("set-log-light", dark = false) { compose.onNodeWithTag("pump-log-change").performClick() }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp-xxhdpi")
+    fun newReminderDark() =
+        sheet("set-reminder-dark", dark = true) {
+            compose.onNodeWithContentDescription("Add reminder").performScrollTo().performClick()
+            compose.onNodeWithContentDescription("1 day earlier").performClick()
+        }
+
+    private fun sheet(
+        name: String,
+        dark: Boolean,
+        open: () -> Unit,
+    ) {
+        ClockText.hour24Source = { true }
+        val s = state(SetReminderConfig()).copy(pendingRefill = null, now = Instant.parse("2026-01-09T19:00:00Z"))
+        compose.setContent {
+            SukraraTheme(dark = dark, dynamic = false) { PumpPage(s, done = null, callbacks = PumpCallbacks(), zone = ZoneOffset.UTC) }
+        }
+        open()
+        compose.waitForIdle()
+        captureScreenRoboImage("build/goldens/$name.png", roborazziOptions = GOLDEN)
+    }
+
     /** The prompt's answers and the reminders' switch reach the callbacks (the way without the notification). */
     @Test fun theAnswersAndTheSwitch() {
         val answers = mutableListOf<Boolean>()
@@ -176,7 +209,7 @@ class PumpPageGoldenTest {
             SukraraTheme(dynamic = false) {
                 PumpPage(
                     s,
-                    logged = null,
+                    done = null,
                     callbacks = PumpCallbacks(onRefill = { answers += it }, onReminders = { config = it }),
                     zone = ZoneOffset.UTC,
                 )

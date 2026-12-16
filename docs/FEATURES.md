@@ -2224,40 +2224,49 @@ also draw it from the synthetic pump (docs/DEVELOPMENT.md "The synthetic pump").
   to her own glucose and she hasn't answered (*Where should your alarms ring?*: *Choose* opens the page, close / *Not
   Now* for good). An alert her preset quiets says *Without sound (Alert sources)* in its row's summary.
 
-- **The set: *Set changed*, *Changed now* and the Pump page** (S3; contracts/pump/sets.json + cases/sets.json, Android
+- **The set: *Set changed*, *Log change* and the Pump page** (S3; contracts/pump/sets.json + cases/sets.json, Android
   `PumpSets` / Mac `PumpSets`; contracts/treatments SPEC §1 "Set changed entries", treatment format 2): a set, pod or
   patch going in is a treatment kind of its own (`site`, with its type and its length in days), synced to followers
   and the Mac, uploaded to Nightscout as `Site Change` (never to LibreView or Tidepool, never in the CSV export, never
   a chart mark or the last treatment; the treatment lists show it with the set's icon: "Set changed · Extended, 7
   days"). The site badge counts from the newest of the pump's own change and her entries (an entry within 6 h of the
-  pump's is the same change: the pump's time, her type), so *Changed now* on the phone resets the badge on every card
+  pump's is the same change: the pump's time, her type), so *Log change* on the phone resets the badge on every card
   of the phone and of the Mac it syncs to; a reservoir alone never moves the set's clock. Ways to say it: *Add
   treatment* › the *Set changed* chip (with two or more types she uses, the type chips under it, the one *A new set
-  is* picks already on; a note typed alone is the set's), the Pump page's *Changed now* with *30 min ago*, *1 h ago*,
-  *Pick a time…*, the Mac's menu, a follower allowed to add treatments (its *Add treatment* shows the chip once the
+  is* picks already on; a note typed alone is the set's), the Pump page's *Log change* (below), the Mac's menu, a follower allowed to add treatments (its *Add treatment* shows the chip once the
   wearer's log has a set change). The **Pump page** opens from a tap on the card's shape or its parts' badges (and
   the card's TalkBack action *Pump*): where the data comes from (one name per source on both apps: *CareLink*, *AAPS
   on this phone*, *Nightscout*, *Medtrum EasyView*, *Sukrara* for a followed wearer's), what active insulin counts and
   how old it is; the set with its type, days left / due today (the badge's warning colour) / days late (its error
-  colour) and when it changed; the other parts as the card's badges say them;
+  colour), *Log change* (not where this phone may not add entries) and *Last change* (its day and time, *from the pump*
+  when the pump reported it; a tap corrects it where this phone may change that entry); the other parts as the card's badges say them;
   *Sets I use* (the pump maker's types, then her own with its length: one type is never asked), *A new set is* (the
-  same as last time / always the default, and the default). The confirmation under *Changed now* names the time and
-  type ("Set changed 20:14 · Extended, 7 days") with *Change* (two or more types) and *Undo*, for the app's Undo time
-  (10 s, as the snackbar's / the Mac's Treatments toast; Android raises it for TalkBack and *Time to take action*, and
-  holds it while the type dialog is open; the Mac's *Undo* answers ⌘Z); then it goes and *Changed now* is back (the
-  change stays: the treatment lists delete it).
+  same as last time / always the default, and the default). **The sheet** (#315, Android; `SetChangeSheet` in `FormSheet`, the form parts of `:core:designsystem` `form`), *Log
+  set change* / *Edit set change*: *Now* · *Today* · *Yesterday* · a calendar (later days off), the time in place unless
+  it is *Now*, her sets as cards with their days (the one a change records now already on) and *Next change: **Wed 23
+  Dec***. *Now* is saved as the moment of the tap on *Save*. Later than now: *Can't be in the future*, *Save* off until
+  the clock gets there; an open calendar waits for its day. A new reservoir of the last 12 h nobody answered about
+  opens it on that time. Editing starts on the entry's day, time, set and the days it was logged with (the same set
+  keeps them); *Delete* is the bin beside the title. After *Save* a line says it ("Set changed 20:14 · Extended, 7
+  days", another day with its date) with *Change* (the same sheet) and *Undo* (a new change goes, a corrected one is as
+  it was); after *Delete*, *Set change deleted* · *Undo* below; what the phone couldn't store says *Set change not saved.
+  Try again*. Each stays the app's Undo time (10 s, as the Mac's Treatments toast; Android raises it for TalkBack and
+  *Time to take action*, and holds it while the sheet is open). The Mac has *Changed now* with its earlier times and
+  *Undo* (⌘Z). Tests: `SetChangeSheetTest`, `PumpViewModelTest`, `SetCareTest`.
 - **The set's reminders and the reservoir prompt** (S3, Android `:monitor` `pumpcare/SetCareNotifier`; the wearer's
   phone only, as the sensor's reminders: the Mac has none and logs a change from its menu). The Pump page's
   *Reminders* (the sensor's reminder list reused; schema `pump.setReminders`): *Remind me to change it* (with *Next:
-  15 Jan 20:00*), the rows (*On the due day* / *N days before* · a time; a row's dialog: the day through the one
-  number input, the time picker, *Remove*, *Cancel*, *Save*; up to six, *Add reminder* under the list) and *Every day
+  today, 20:00*, else its day), the rows (*On the due day* / *N days before* · a time; up to six, *+ Reminder* under the
+  list), each with its sheet (*New reminder* / *Edit reminder*: − and + for the day, 0 to 14 before; the time in place;
+  *Next: **Sun 20 Dec, 20:00*** for the set she wears, or *Already past for this set: from the next one*; *You have this
+  reminder already* with *Save* off; the bin, then *Undo*) and *Every day
   until it's changed* (from the day after the due day, at the last reminder's time; with none in the list, 20:00).
   Default: the due day at 20:00 and every evening after it (changes happen mostly in the evening, docs/50), until a
   change is logged anywhere or the switch is off; a set logged a month ago is no longer known, so it ends there too.
   Once it's late it is one notification a day: after a missed one that came late, that day's own stays quiet. The due day is the set's day 0 + its days (a day
   starts at THE night's end). The notification (channel *Pump care*: one sound, no heads-up) says "Set change due
-  today" / "due tomorrow" / "1 day late" (a pod: "Pod change …") and "Extended, in since Mon 20:14", with *Changed now*
-  (logs the set now, as the page's button), *Snooze 1 h* and *Turn off*; its tap opens the Pump page. A reminder
+  today" / "due tomorrow" / "1 day late" (a pod: "Pod change …") and "Extended, in since Mon 20:14", with *Log change*
+  (logs the set now with the set she used last, one tap; *Last change* on the page corrects it), *Snooze 1 h* and *Turn off*; its tap opens the Pump page. A reminder
   missed while the phone was off shows late (within 16 h), but a late one or a snooze that would land in THE night
   waits for its end (a time she set inside THE night rings at that time); slots that passed before Sukrara knew the set (a
   new set, edited reminders, a set corrected to another length) never fire. Each check, also the alarm of a process that
@@ -2334,17 +2343,18 @@ automatic and that is fresh: it comes back by itself when automation leaves auto
 pauses or stops, or the pump data or its automation state gets old; the high alert itself rings throughout and keeps its
 Mute / Remind less / Treatment exits. A bolus she gave on the pump quiets highs as a logged dose (its countdown pill;
 *Unmute* / *Alert me anyway* lift it); automatic doses have no quiet to leave. A badge's warning or error leaves when the part changes: a new set or pod (the pump's
-change event, or *Changed now* / *Set changed* from any of its places), a full reservoir, a charged or new battery; a
+change event, or *Log change* / *Set changed* from any of its places), a full reservoir, a charged or new battery; a
 charging battery is never a warning. Until then the badge only says it (no pill). *A set reminder showing* →
-*Changed now* (the new set takes it away), *Snooze 1 h* (back in an hour, or at the night's end), *Turn off* (the
+*Log change* (the new set takes it away), *Snooze 1 h* (back in an hour, or at the night's end), *Turn off* (the
 reminders' switch off: the Pump page's *Remind me to change it* turns them on again; *Every day until it's changed* alone
-has its own switch there), a swipe (seen: the next one, tomorrow's while it's late, still comes), or a set change from any place (the reminder goes). *Reminders* on the Pump page → each row's dialog
-(*Remove*, *Cancel*, *Save*), *Add reminder*, the two switches, back. *The reservoir prompt* → *Yes, now* (the set
+has its own switch there), a swipe (seen: the next one, tomorrow's while it's late, still comes), or a set change from any place (the reminder goes). *Reminders* on the Pump page → each row's sheet
+(the bin with its *Undo*, *Cancel*, a swipe down, back, *Save*), *+ Reminder*, the two switches, back. *The reservoir prompt* → *Yes, now* (the set
 change it logs has the list's *Undo*, swipe and edit), *No, only insulin*, a swipe (the Pump page still asks, until
 answered, a set logged otherwise or 12 h), or the page's own two buttons. TalkBack reads the prompt on the page as
-it appears; every row and button has its label. A follower has neither: the wearer's phone reminds. A logged set change leaves with *Undo* on its confirmation, a swipe or
-*Delete* in the treatment lists (the set's clock goes back to the change before), *Change* or the entry's edit sheet
-(its type and time; *Edit set change*); *Sets I use* and *A new set is* change only what the next change records (a
+it appears; every row and button has its label. A follower has neither: the wearer's phone reminds. *Log set change* open → *Cancel*, a swipe down, back or a tap
+outside (nothing is logged), *Save*. A logged set change leaves with *Undo* or *Change* on its confirmation, *Last change* on
+the Pump page (its time, its set, or the bin, then *Undo*), a swipe or *Delete* in the treatment lists (the set's clock goes back
+to the change before), or the entry's edit sheet there (*Edit set change*); *Sets I use* and *A new set is* change only what the next change records (a
 logged change keeps the length it had). No pump known (no source, *I use an insulin pump* off, no set change in the
 last month): no *Set changed* chip; the Pump page itself opens only from a pump card. The treatment row's pump marks are history too: an
 unconfirmed bolus's pile stays until the pump says what happened (a confirmed bolus becomes her ▼ treatment and the
@@ -2367,7 +2377,7 @@ check box with its state and its note; VoiceOver the Mac's check boxes.
 *The unexplained-high checklist* (L3, contracts/alerts/SPEC.md §9) → shown as its notification (Android `pump.care`,
 the Mac's own, *Still high after your bolus* with the site / tubing or pod / ketones lines; never a dose) and its
 switch's state in Settings › Alerts (*High that won't come down*, pump users only; her own glucose only: never on a
-follower phone or a Mac following someone else, whose switch isn't shown, and one up goes when such a follow starts). Ways out: *Set changed* (logs a
+follower phone or a Mac following someone else, whose switch isn't shown, and one up goes when such a follow starts). Ways out: *Log set change* (the Mac's *Set changed*) (logs a
 new set now: it goes; the set change has the lists' *Undo*), *Turn off* (the switch off; Settings › Alerts turns it
 on again), a swipe / dismissal (away for the rest of that high, a restart too), the high ending (a reading under the
 high alert's threshold: it goes by itself and may ask again in a later high), a set change from any place, the alerts
@@ -3754,7 +3764,7 @@ button and system Back (TalkBack's *Back* action, three-button navigation) do th
 - A row that both toggles and opens something (two targets) shows › then a 1 × 40 dp line, then the switch; switches show a check (on) / close (off) thumb icon.
 - Overview category icons: the 24 dp glyph in the hue's tone 30 on the device's 40 dp icon shape (the launcher's adaptive icon mask, as AOSP's homepage icons) in tone 90 (dark theme: 80), AOSP homepage colours (Android `CategoryIcon` in `:core:designsystem`, decorative: the row's title says what it is).
 - Rows have icons so a page can be scanned by them (2026-10-21; the number and slider cards excepted, and the *Can add treatments* switch in a follower's sheet, the invite and the approve dialog: user: no icon), and **an icon never repeats on a page** (the owner, 2026-11-15: "icons are to make items easy to tell apart and read faster"): rows of one kind under a group title (a list of pens, a page of numbers) go without, and two rows that would share one get different ones (`RowIconRes` on each row icon; `PenShotsTest` checks every pen screen). The icons: Material Symbols Outlined (Android `:core:designsystem` `ds_ic_*`, shared by every feature), the services' own icons, and custom icons for diabetes things drawn on the Material Symbols grid (960 units = 24 dp, 80-unit strokes, `ds_ic_dia_*`): the sensor sending (`ds_ic_dia_sensor`, the owner's pick 2026-11-15: the sensor disc with two signal arcs; every sensor icon at icon size: Settings' *Sensor* row and its search results, the sensor page's *Sensor* row (the family; *Glucose from* above it has the glucose drop, so no icon repeats) and its state strips, Sensor end's *Current sensor*; the card's own small disc, 10–21 dp, stays the plain disc on every surface: the time-left badge, the warm-up and the *Replace sensor* pill, the arcs would blur there and the disc's ring is the gauge), rapid insulin (the graph's filled triangle, *Quiet after insulin*), carbs (the graph's dot), a range (two lines with the trace between: TIR counts), and one per level alert, the reading as a dot below one / two lines (*Low*, *Very low*) or above one / two / three lines (*High*, *Very high*, *Extremely high*); fast falls / rises use Material's double arrows, no data the no-readings icon. The status bar chip has its own (`ic_glyph_chip`, a capsule with the value). Sharing's rows as the PoC's (#181): *Backup* (backup; in the error colour while not backed up), *Share with someone* (share), *Pair nearby* (Bluetooth searching), and on Backup *Save to password manager* (key), *Recovery code* (history edu), the relays (hub), *Replace this identity* (restart); Backup's intro is the page intro every page has (TopIntroPreference text; `SharingRowsTest`).
-- Adding to a list is a button under the list, not a row of it: SettingsLib's SectionButtonPreference drawn by SPA's CategoryButton (medium button, surfaceBright, + icon; *Add reminder*). A list's hidden rest is a pill with its count (SettingsLib NumberButtonPreference, as BannerMessagePreferenceGroup folds dismissed items: *2 Removed*), and *See less* folds it again.
+- Adding to a list is a button under the list, not a row of it: SettingsLib's SectionButtonPreference drawn by SPA's CategoryButton (medium button, surfaceBright, + icon; *Reminder*, with the whole *Add reminder* for TalkBack and search: an icon that says the verb isn't repeated in words). A list's hidden rest is a pill with its count (SettingsLib NumberButtonPreference, as BannerMessagePreferenceGroup folds dismissed items: *2 Removed*), and *See less* folds it again.
 - Page intros are plain body-large text (TopIntroPreference), no illustration.
 - **Text fields** (Android, #315; `SukraraTextField`): a filled, rounded box with its label always inside at the top and
   the unit always in sight, so nothing moves when the focus does; an outline only with the focus (the accent colour),

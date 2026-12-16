@@ -22,7 +22,7 @@ import kotlinx.coroutines.flow.stateIn
 import java.time.Instant
 
 /**
- * Saying the set changed (docs/50 "The infusion set": *Changed now* on the reminder, the Pump page, *Add treatment* ›
+ * Saying the set changed (docs/50 "The infusion set": *Log change* on the reminder and the Pump page, *Add treatment* ›
  * *Set changed*, a writer follower): what a change records now ([choice]) and the writes, each a *Set changed*
  * treatment through the log (synced, uploaded to Nightscout as `Site Change`), undone as a newer version.
  *
@@ -50,7 +50,7 @@ class SetCare(
         }.keptReading("set care").stateIn(scope, SharingStarted.Eagerly, null)
 
     /**
-     * *Changed now* (or at [at], a chip's *30 min ago*): a *Set changed* entry of [type] (null = the one [choice] picks),
+     * *Log change*, now or at [at]: a *Set changed* entry of [type] (null = the one [choice] picks),
      * its length as she has it now. Null when this phone may not add entries or no pump is known.
      */
     suspend fun changed(
@@ -64,18 +64,25 @@ class SetCare(
             .getOrNull()
     }
 
-    /** *Change* on the confirmation: [entry] as a set of [type] (its length with it). */
-    suspend fun retype(
+    /** Whether this phone may correct or delete [entry] (a follower: only its own). */
+    suspend fun mayChange(entry: Treatment): Boolean = runCatching { log.mayChange(entry.id) }.getOrDefault(false)
+
+    /** *Edit set change*: [entry] as made at [at] with a set of [type]; the same type keeps the length it was logged with. */
+    suspend fun edit(
         entry: Treatment,
-        type: String,
+        at: Instant,
+        type: String?,
     ): Treatment? {
-        val c = choice.value ?: return null
-        val changed = entry.copy(site = SiteSet(type, c.days(type)), deleted = false)
+        val site = if (type == null || type == entry.site?.type) entry.site else SiteSet(type, choice.value?.days(type) ?: return null)
+        val changed = entry.copy(at = at, site = site, deleted = false)
         return runCatching { log.edit(changed) }.getOrNull()?.let { changed }
     }
 
-    /** *Undo*: the entry goes (a tombstone, synced: the set's clock goes back to the one before). */
+    /** *Delete*, or *Undo* on a change just logged: a tombstone, synced: the set's clock goes back to the one before. */
     suspend fun undo(entry: Treatment): Boolean = runCatching { log.delete(entry.id) }.getOrNull() != null
+
+    /** *Undo* after *Edit* or *Delete*: [entry] as it was. */
+    suspend fun restore(entry: Treatment): Boolean = runCatching { log.undo(entry) }.getOrDefault(false)
 
     companion object {
         /** A *Set changed* entry this recent says she has a pump (a follower's view): a month. */

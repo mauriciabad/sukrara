@@ -72,15 +72,12 @@ object SetReminderPlan {
         reminded: Long = 0,
     ): List<Long> {
         if (!config.on) return emptyList()
-        val due = PumpDays.dayOf(start, dayStartMin, zone) + lifeDays
+        val due = PumpDays.due(start, lifeDays, dayStartMin, zone)
 
         fun at(
             day: Long,
             minute: Int,
-        ): Long {
-            val date = LocalDate.ofEpochDay(if (minute < dayStartMin) day + 1 else day)
-            return date.atTime(LocalTime.ofSecondOfDay(minute * 60L)).atZone(zone).toEpochSecond()
-        }
+        ) = at(day, minute, dayStartMin, zone)
         val listed = config.normalized().reminders.map { at(due - it.daysBefore, it.minuteOfDay) }
         val daily =
             if (config.daily) {
@@ -93,6 +90,25 @@ object SetReminderPlan {
                 emptyList()
             }
         return (listed + daily).filter { it > start }.distinct().sorted()
+    }
+
+    /** When [reminder] comes for a set that went in at [start] and lasts [lifeDays] (it may have passed already). */
+    fun at(
+        reminder: SensorReminder,
+        start: Long,
+        lifeDays: Int,
+        dayStartMin: Int,
+        zone: ZoneId,
+    ): Long = at(PumpDays.due(start, lifeDays, dayStartMin, zone) - reminder.daysBefore, reminder.minuteOfDay, dayStartMin, zone)
+
+    private fun at(
+        day: Long,
+        minute: Int,
+        dayStartMin: Int,
+        zone: ZoneId,
+    ): Long {
+        val date = LocalDate.ofEpochDay(if (minute < dayStartMin) day + 1 else day)
+        return date.atTime(LocalTime.ofSecondOfDay(minute * 60L)).atZone(zone).toEpochSecond()
     }
 
     /**

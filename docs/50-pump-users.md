@@ -245,8 +245,8 @@ names the pump; otherwise it's asked once.
   7 days") with *Change*.
 - **Reminders:** the sensor's reminder list, reused; default the evening it's due at 20:00, then every evening
   until it's changed (#315; once more only, until December 2026). The page says when the pump's own reminder is on too.
-- **Saying it's changed:** *Changed now* on the reminder; the set's page (one big *Changed now*, chips "30m ago" /
-  "1h ago" / *Pick a time…*, undo); *Add treatment* › *Set changed*; the Mac menu; a writer follower.
+- **Saying it's changed:** *Log change* on the reminder (one tap); the set's page (*Log change*: a sheet with when and
+  which set, and the day the next one is due; undo; the last one can be corrected, #315); *Add treatment* › *Set changed*; the Mac menu; a writer follower.
 - **Detection:** the pump's own change event when the source carries it; otherwise the reservoir jumping full asks
   *New reservoir: new set too?* (the first button follows the set: *Set changed too* on a 3-day set, *Only the
   reservoir* late in an Extended set). A reservoir-only change never restarts the set's clock.
@@ -1349,7 +1349,7 @@ the Pump page opens from the card's shape and badges. Decided for her:
 - **The set's reminders (S3 part two, Android):** the sensor's reminder list reused on the Pump page (a day at a time:
   the due day or N days before, at a time; *Every day until it's changed*; a switch), default the due day at 20:00 and every
   evening after it, one a day (#315: once more the next evening, as it was first, left a set forgotten for longer to its
-  badge alone). The notification's *Changed now*, *Snooze 1 h* and *Turn off*; its tap
+  badge alone). The notification's *Log change*, *Snooze 1 h* and *Turn off*; its tap
   and the page are the ways back. Added: a late or snoozed reminder that would land in THE night waits for its end (the
   sensor's reminders keep the night too); a missed one still shows within 16 h; the same change told again (her tap
   then the pump's time, within 6 h) keeps the plan. Left out: hour-based set reminders (a set has a due day, not an

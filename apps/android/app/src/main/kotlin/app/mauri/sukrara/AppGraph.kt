@@ -1648,6 +1648,7 @@ class AppGraph(
             closeDay = { alerts.setCare?.closeSameDay(it) },
             // the new-time-zone prompt's state (the page says it without the notification)
             clockOff = flow { emitAll(alerts.setCare?.clockOff ?: flowOf(null)) },
+            canAdd = treatments.canAddFlow,
         )
     }
 

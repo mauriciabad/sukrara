@@ -219,7 +219,7 @@
         <item quantity="other">Cambio de pod con %d días de retraso</item>
     </plurals>
     <string name="set_reminder_text">%1$s, puesto %2$s</string>
-    <string name="set_reminder_changed">Cambiado ahora</string>
+    <string name="set_reminder_changed">Registrar cambio</string>
     <string name="set_reminder_snooze">Posponer 1 h</string>
     <string name="set_reminder_off">Desactivar</string>
     <string name="refill_title">Reservorio nuevo a las %1$s</string>
@@ -229,7 +229,7 @@
     <string name="high_check_title">Sigue alta tras tu bolo</string>
     <string name="high_check_text">Revisa la zona y el tubo, y mide las cetonas</string>
     <string name="high_check_list">Zona: ¿mojada, dolorida, roja o la cánula fuera?\nTubo o pod: ¿aire, un pliegue, una fuga?\nCetonas: mídelas y sigue el plan de tu equipo médico.</string>
-    <string name="high_check_changed">Equipo cambiado</string>
+    <string name="high_check_changed">Registrar cambio de equipo</string>
     <string name="high_check_off">Desactivar</string>
     <!-- The new-time-zone prompt (Pump care, silent): %1$s = how far, "6h", "5h 30m" -->
     <string name="pump_clock_behind">El reloj de tu bomba va %1$s atrasado</string>

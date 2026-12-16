@@ -57,7 +57,7 @@ class SetsTapTest {
             SukraraTheme(dynamic = false) {
                 PumpPage(
                     page,
-                    logged = null,
+                    done = null,
                     callbacks = PumpCallbacks(onConfig = { page = page.copy(params = page.params.copy(sets = it)) }),
                     zone = ZoneOffset.UTC,
                 )

@@ -701,16 +701,16 @@ fun SukraraNavigation(
                     entry<PumpRoute> {
                         val vm: PumpViewModel = viewModel(factory = PumpViewModel.factory(graph.pumpPage))
                         val state by vm.state.collectAsStateWithLifecycle()
-                        val logged by vm.logged.collectAsStateWithLifecycle()
+                        val done by vm.done.collectAsStateWithLifecycle()
                         PumpPage(
                             state,
-                            logged,
+                            done,
                             PumpCallbacks(
                                 onBack = { backStack.pop(PumpRoute) },
-                                onChanged = { vm.changed(it) },
-                                onRetype = vm::retype,
+                                onSave = vm::save,
+                                onDelete = vm::delete,
                                 onUndo = vm::undo,
-                                onLoggedGone = vm::loggedGone,
+                                onDoneGone = vm::doneGone,
                                 onConfig = vm::setConfig,
                                 onReminders = vm::setReminders,
                                 onRefill = vm::answerRefill,

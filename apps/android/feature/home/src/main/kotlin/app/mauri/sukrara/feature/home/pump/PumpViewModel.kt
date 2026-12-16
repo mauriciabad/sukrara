@@ -10,6 +10,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.Treatment
+import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.pump.PumpParams
 import app.mauri.sukrara.core.model.pump.PumpState
 import app.mauri.sukrara.core.model.pump.SetChoice
@@ -22,7 +23,9 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -43,20 +46,27 @@ interface PumpDeps {
     /** What a set change records now; null = this phone may not log one. */
     val choice: Flow<SetChoice?>
 
-    /** *Changed now* (or at [at]); null = nothing logged. */
+    /** *Log change*, now or at [at], with a set of [type]; null = nothing logged. */
     suspend fun changed(
         at: Instant?,
         type: String?,
     ): Treatment?
 
-    /** *Change* on the confirmation: the entry as a set of [type]. */
-    suspend fun retype(
+    /** Whether this phone may correct or delete [entry]. */
+    suspend fun mayChange(entry: Treatment): Boolean
+
+    /** *Edit set change*: [entry] at [at] with a set of [type]; null = not saved. */
+    suspend fun edit(
         entry: Treatment,
-        type: String,
+        at: Instant,
+        type: String?,
     ): Treatment?
 
-    /** *Undo* on the confirmation. */
+    /** *Delete*, or *Undo* on a change just logged. */
     suspend fun undo(entry: Treatment): Boolean
+
+    /** *Undo* after an edit or a deletion: [entry] as it was. */
+    suspend fun restore(entry: Treatment): Boolean
 
     /** Writes her set settings (Sets I use, her own length, *A new set is*, the default). */
     suspend fun setConfig(config: SetConfig)
@@ -87,6 +97,18 @@ interface PumpDeps {
     val clockOff: Flow<Long?>
 }
 
+/** What just happened to a set change on this page, with its way back (*Undo*). */
+sealed interface SetDone {
+    data class Logged(val entry: Treatment) : SetDone
+
+    data class Edited(val entry: Treatment, val before: Treatment) : SetDone
+
+    data class Deleted(val before: Treatment) : SetDone
+
+    /** Nothing was stored (the phone refused, or it may not change it). */
+    data object Failed : SetDone
+}
+
 /** What the Pump page shows now. */
 data class PumpPageState(
     val now: Instant = Instant.EPOCH,
@@ -100,11 +122,17 @@ data class PumpPageState(
     val sensorEnd: Instant? = null,
     val sameDayClosed: Long = 0,
     val clockOff: Long? = null,
+    /** The newest set change of the log if this phone may correct it (the *Last change* row opens it), else null. */
+    val editable: Treatment? = null,
 )
+
+/** The newest set change in the log at [now]. */
+internal fun List<Treatment>.newestSet(now: Instant): Treatment? =
+    filter { it.kind == TreatmentKind.SiteChange && !it.deleted && !it.at.isAfter(now) }.maxByOrNull { it.at }
 
 /**
  * The Pump page (docs/50 "Badges and parts"): the parts with their times, the source, what active insulin counts,
- * *Changed now* with its chips, and the confirmation of the last change with *Change* and *Undo* ([logged]).
+ * the set change's sheet (*Log set change*, *Edit set change*) and what it just did, with *Undo* ([done]).
  */
 class PumpViewModel(
     private val deps: PumpDeps,
@@ -112,10 +140,18 @@ class PumpViewModel(
     private val ticks =
         flow {
             while (true) {
-                emit(deps.clock.now())
-                delay(TICK_MS)
+                val now = deps.clock.now()
+                emit(now)
+                // on each minute too: the minute that just began can be picked at once, not "in the future"
+                delay(minOf(TICK_MS, MINUTE_MS - now.toEpochMilli().mod(MINUTE_MS)))
             }
         }
+
+    private val editable =
+        deps.treatments
+            .map { all -> all.newestSet(deps.clock.now()) }
+            .distinctUntilChanged()
+            .map { newest -> newest?.takeIf { deps.mayChange(it) } }
 
     val state: StateFlow<PumpPageState> =
         combine(
@@ -126,36 +162,61 @@ class PumpViewModel(
             combine(deps.reminders, deps.reminded, ::Pair),
             deps.pendingRefill,
             deps.sensorEnd,
-            combine(deps.sameDayClosed, deps.clockOff) { closed, clock -> closed to clock },
-        ) { s, (r, reminded), refill, end, (closed, clock) ->
-            s.copy(reminders = r, reminded = reminded, pendingRefill = refill, sensorEnd = end, sameDayClosed = closed, clockOff = clock)
+            combine(deps.sameDayClosed, deps.clockOff, editable, ::Triple),
+        ) { s, (r, reminded), refill, end, (closed, clock, editable) ->
+            s.copy(
+                reminders = r,
+                reminded = reminded,
+                pendingRefill = refill,
+                sensorEnd = end,
+                sameDayClosed = closed,
+                clockOff = clock,
+                editable = editable,
+            )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PumpPageState(deps.clock.now()))
 
-    private val _logged = MutableStateFlow<Treatment?>(null)
+    private val mutableDone = MutableStateFlow<SetDone?>(null)
 
-    /** The change logged from this page (its confirmation line), null after *Undo*, once it ran out, or before any. */
-    val logged: StateFlow<Treatment?> = _logged.asStateFlow()
+    /** What was just done to a set change here; null after *Undo*, once it ran out, or before any. */
+    val done: StateFlow<SetDone?> = mutableDone.asStateFlow()
 
-    fun changed(
-        at: Instant? = null,
-        type: String? = null,
+    /** The sheet's *Save*: a new change ([entry] null) or a corrected one, at [at] (null = now). */
+    fun save(
+        entry: Treatment?,
+        at: Instant?,
+        type: String?,
     ) {
-        viewModelScope.launch { deps.changed(at, type)?.let { _logged.value = it } }
+        viewModelScope.launch {
+            mutableDone.value =
+                if (entry == null) {
+                    deps.changed(at, type)?.let(SetDone::Logged)
+                } else {
+                    deps.edit(entry, at ?: deps.clock.now(), type)?.let { SetDone.Edited(it, entry) }
+                } ?: SetDone.Failed
+        }
     }
 
-    fun retype(type: String) {
-        val entry = _logged.value ?: return
-        viewModelScope.launch { deps.retype(entry, type)?.let { _logged.value = it } }
+    fun delete(entry: Treatment) {
+        viewModelScope.launch { mutableDone.value = if (deps.undo(entry)) SetDone.Deleted(entry) else SetDone.Failed }
     }
 
     fun undo() {
-        val entry = _logged.value ?: return
-        viewModelScope.launch { if (deps.undo(entry)) _logged.value = null }
+        val done = mutableDone.value ?: return
+        viewModelScope.launch {
+            val undone =
+                when (done) {
+                    is SetDone.Logged -> deps.undo(done.entry)
+                    is SetDone.Edited -> deps.restore(done.before)
+                    is SetDone.Deleted -> deps.restore(done.before)
+                    SetDone.Failed -> true
+                }
+            mutableDone.value = if (undone) null else SetDone.Failed
+        }
     }
 
-    /** The confirmation ran out (the app's Undo time): the change stays, *Undo* and *Change* go. */
-    fun loggedGone() {
-        _logged.value = null
+    /** It ran out (the app's Undo time): what was done stays, *Undo* goes. */
+    fun doneGone() {
+        mutableDone.value = null
     }
 
     fun setConfig(config: SetConfig) {
@@ -177,6 +238,7 @@ class PumpViewModel(
     companion object {
         /** The page's times ("2 min ago", the set's days) move on their own. */
         const val TICK_MS = 30_000L
+        private const val MINUTE_MS = 60_000L
 
         fun factory(deps: PumpDeps): ViewModelProvider.Factory = viewModelFactory { initializer { PumpViewModel(deps) } }
     }

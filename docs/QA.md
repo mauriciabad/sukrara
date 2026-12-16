@@ -1993,10 +1993,13 @@ CareLink (`tools/carelink-probe/fake.py`) or a fake Nightscout site serving the 
 
 - [ ] The set (S3) on the emulator with the debug pump (`PUMP --es state set-late`, then `auto`): tap the card's shape
       and the badge stack: the Pump page opens (TalkBack: the card's *Pump* action and the two buttons); the source line,
-      the set "−1 d"-late in red, the parts as the badges say them. *Changed now*: the confirmation "Set changed 20:14 ·
-      …" with *Undo*, back home the site badge says the type's days; *Undo* brings the late badge back; *30 min ago* /
-      *1 h ago* / *Pick a time…* log at that time; tick a second type in *Sets I use*: *Change* appears and the dialog
-      retypes the entry, *Add treatment* shows the type chips; *A new set is* › *Always the default* makes the next
+      the set "−1 d"-late in red, the parts as the badges say them. *Log change* (Android): the sheet on *Now* with the
+      set used last and *Next change*; *Save*: the confirmation "Set changed 20:14 · …" with *Change* and *Undo*, back home the
+      site badge says the type's days; *Undo* brings the late badge back. *Yesterday* and the calendar unfold in place, the wheel
+      turns under a finger without dragging the sheet down (and the sheet still drags from its title), a later time says why
+      and *Save* is off, the keyboard button's fields stay over the keyboard; *Last change* opens *Edit set change* with
+      the bin, then *Undo*. TalkBack: each wheel up and down, the cards as radio buttons, the new *Next change* said. The
+      Mac: *Changed now*, its earlier times, *Undo*. Tick a second type in *Sets I use*: *Add treatment* shows the type chips; *A new set is* › *Always the default* makes the next
       change the default. *Add treatment* › *Set changed* (with a note) logs it; the treatment list shows "Set changed ·
       …" with the set icon, its edit sheet *Edit set change* changes the type and time, a swipe deletes it. The Mac
       (synced, with its synthetic pump) shows the same site badge; Nightscout upload (if on) has a `Site Change`.
@@ -2015,12 +2018,12 @@ CareLink (`tools/carelink-probe/fake.py`) or a fake Nightscout site serving the 
 - [ ] The set's reminders and the reservoir prompt (S3, Android) on the emulator: the goldens `apps/android/feature/home`
       `pump-page-<light|dark|reminders-off|two-reminders-dark>` and `feature/settings` `pump-page-*` (the *Sets and
       reminders* row opens the Pump page). Log a set due today (the Pump page, *Sets I use* › *Your own* at 1 day,
-      *Pick a time…* yesterday), set a reminder a minute ahead: the *Pump care* notification "Set change due today" with
-      *Changed now* (logs it, the badge restarts, the reminder goes), *Snooze 1 h* (back an hour later; after 21:00
+      *Log change* › *Yesterday*), set a reminder a minute ahead: the *Pump care* notification "Set change due today" with
+      *Log change* (logs it, the badge restarts, the reminder goes), *Snooze 1 h* (back an hour later; after 21:00
       the next morning), *Turn off* (the page's *Remind me to change it* is off; on again plans the next one). With
       the phone's date moved on a day, then three: one reminder at the time each day, "1 day late" … (*Every day until it's
-      changed*), none after a change is logged, also with its process ended in between (`am kill`) and started by its alarm. The row
-      dialog: *Remove*, a duplicate disables *Save*. `PUMP --es state refill`: *New reservoir at …* · *Did you change the
+      changed*), none after a change is logged, also with its process ended in between (`am kill`) and started by its alarm. A row's
+      sheet: − and + for the day, the bin with *Undo*, a duplicate disables *Save*. `PUMP --es state refill`: *New reservoir at …* · *Did you change the
       set too?* once (not again on the next minutes' data); *No, only insulin* keeps the badge; again with a fresh
       refill an hour later: *Yes, now* logs the set at the refill's time; the Pump page shows the same question until
       answered. TalkBack reads the prompt and each button, in Spanish too. A follower shows no *Reminders*.
