@@ -6,6 +6,7 @@ package app.mauri.sukrara.feature.settings.sets
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
@@ -16,6 +17,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -158,7 +160,10 @@ class MySetsPagesTest {
     @Test
     fun aCustomSetNeedsAName() {
         show { CustomSetContent(null, ui, actions, { calls += "back" }) }
-        compose.onNodeWithTag("set-save").assertIsNotEnabled()
+        compose.onNodeWithTag("set-save").assertIsNotEnabled().performClick()
+        compose.waitForIdle()
+        // the button's own, for TalkBack, and the snackbar
+        compose.onAllNodesWithText("Type a name").assertCountEquals(2)
         compose.onNodeWithTag("set-name").performTextInput("  The blue one ")
         compose.onNodeWithTag("set-look-grip").performScrollTo().performClick()
         compose.onNodeWithTag("set-look-grip").assertIsSelected()

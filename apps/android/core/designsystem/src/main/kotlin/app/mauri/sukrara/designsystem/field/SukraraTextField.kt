@@ -177,7 +177,7 @@ private fun Decoration(
     label: @Composable () -> Unit,
     interactions: MutableInteractionSource,
     colors: TextFieldColors,
-    enabled: Boolean,
+    usable: Boolean,
     isError: Boolean,
     singleLine: Boolean,
     suffix: (@Composable () -> Unit)?,
@@ -186,14 +186,14 @@ private fun Decoration(
 ) {
     val scheme = MaterialTheme.colorScheme
     val focused by interactions.collectIsFocusedAsState()
-    val quiet = if (enabled) scheme.onSurfaceVariant else scheme.onSurface.copy(alpha = DISABLED)
+    val quiet = if (usable) scheme.onSurfaceVariant else scheme.onSurface.copy(alpha = DISABLED)
     OutlinedTextFieldDefaults.DecorationBox(
         value = value,
         innerTextField = {
             Column {
                 Slot(
                     when {
-                        !enabled -> quiet
+                        !usable -> quiet
                         isError -> scheme.error
                         focused -> scheme.primary
                         else -> quiet
@@ -214,7 +214,7 @@ private fun Decoration(
                 }
             }
         },
-        enabled = enabled,
+        enabled = usable,
         singleLine = singleLine,
         visualTransformation = VisualTransformation.None,
         interactionSource = interactions,
@@ -258,10 +258,10 @@ private fun Modifier.box(
 @Composable
 private fun textColor(
     style: TextStyle,
-    enabled: Boolean,
+    usable: Boolean,
 ): Color {
     val color = if (style.color == Color.Unspecified) MaterialTheme.colorScheme.onSurface else style.color
-    return if (enabled) color else color.copy(alpha = DISABLED)
+    return if (usable) color else color.copy(alpha = DISABLED)
 }
 
 /** The box's colours: the moment picker's and the set cards' box, no outline at rest (but with a high contrast set). */

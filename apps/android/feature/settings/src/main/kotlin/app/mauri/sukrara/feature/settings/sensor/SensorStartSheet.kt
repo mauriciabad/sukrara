@@ -13,7 +13,11 @@ import app.mauri.sukrara.designsystem.form.Moment
 import app.mauri.sukrara.designsystem.form.MomentPicker
 import app.mauri.sukrara.designsystem.form.ResultLine
 import app.mauri.sukrara.designsystem.form.ResultText
+import app.mauri.sukrara.designsystem.form.greyed
 import app.mauri.sukrara.designsystem.form.rememberMomentState
+import app.mauri.sukrara.designsystem.looks.drawable
+import app.mauri.sukrara.designsystem.rows.Greyed
+import app.mauri.sukrara.designsystem.rows.LookImage
 import app.mauri.sukrara.designsystem.sheet.FormSheet
 import app.mauri.sukrara.feature.settings.R
 import app.mauri.sukrara.graph.ClockText
@@ -71,12 +75,15 @@ internal fun SensorStartSheet(
     val res = LocalContext.current.resources
     val moment = rememberMomentState(current?.let { Moment.of(it, zone) } ?: Moment.Now)
     val check = moment.instant(now, zone)?.let { StartPick.check(it, now, wearMin) }
+    val ended =
+        (check as? StartPick.Check.Ended)?.let {
+            stringResource(R.string.st_sensor_start_ended, dateText(it.end, zone, LocalConfiguration.current.locales[0]))
+        }
     FormSheet(
         title = stringResource(if (current == null) R.string.st_sensor_start_log else R.string.st_sensor_start_edit),
         onSave = { (check as? StartPick.Check.Ok)?.let { onSave(if (moment.moment == Moment.Now) clock() else it.start) } },
         onClose = onClose,
-        // a calendar opened from *Now* waits for its day: saving would mean now
-        canSave = check is StartPick.Check.Ok && !(moment.calendar && moment.moment == Moment.Now),
+        confirmGreyed = moment.greyed(now, zone) ?: ended?.let(::Greyed),
         onDelete = onDelete,
         deleteLabel = stringResource(R.string.st_sensor_start_delete),
     ) {
@@ -86,12 +93,10 @@ internal fun SensorStartSheet(
             ClockText.hour24,
             zone = zone,
             earliest = StartPick.earliest(now, zone, wearMin),
-            error =
-                (check as? StartPick.Check.Ended)?.let {
-                    stringResource(R.string.st_sensor_start_ended, dateText(it.end, zone, LocalConfiguration.current.locales[0]))
-                },
+            error = ended,
             edge = 24.dp,
         )
+        // the calendar takes the room of what follows until a day is picked
         if (!moment.calendar) {
             ResultLine(
                 (check as? StartPick.Check.Ok)?.let {

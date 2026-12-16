@@ -8,6 +8,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertContentDescriptionContains
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -22,6 +23,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowToast
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -97,8 +99,9 @@ class SensorStartSheetTest {
         show(wearMin = 1440) // a day: yesterday at 19:00 ends now
         compose.onNodeWithText("Yesterday").performClick()
         compose.waitForIdle()
-        compose.onNodeWithText("A sensor started then ended on", substring = true).assertExists()
-        compose.onNodeWithTag("sheet-confirm").assertIsNotEnabled()
+        compose.onNodeWithTag("form-error").assertTextContains("A sensor started then ended on 16 Dec")
+        compose.onNodeWithTag("sheet-confirm").assertIsNotEnabled().performClick()
+        assertEquals("A sensor started then ended on 16 Dec", ShadowToast.getTextOfLatestToast())
         val hour = compose.onNodeWithContentDescription("Hour")
         val h = hour.fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo]
         hour.performSemanticsAction(SemanticsActions.SetProgress) { it(h.current + 1) }

@@ -1272,9 +1272,9 @@
     <string name="st_set_mine_summary">Los que usas, de una lista con dibujos</string>
     <string name="st_set_mine_footer">Un cambio nuevo empieza con el último equipo que usaste. Allí puedes elegir otro.</string>
     <string name="st_set_needs_pump">Necesita una bomba de insulina</string>
+    <string name="st_choose_pump">Elegir bomba</string>
     <string name="st_set_page_needs_pump">Esta página necesita una</string>
     <string name="st_set_needs_set">Necesita un equipo de infusión</string>
-    <string name="st_set_from_their_phone">Viene de su móvil</string>
     <string name="st_set_only_they_add">Solo esa persona puede añadir tratamientos</string>
     <string name="st_set_see_pump">Sus datos, reservorio y batería</string>
     <string name="st_set_see_sensor_end">Los recordatorios del sensor</string>

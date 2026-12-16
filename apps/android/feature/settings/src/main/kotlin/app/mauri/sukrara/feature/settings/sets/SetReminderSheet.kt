@@ -19,6 +19,7 @@ import app.mauri.sukrara.designsystem.form.FormError
 import app.mauri.sukrara.designsystem.form.ResultLine
 import app.mauri.sukrara.designsystem.form.ResultText
 import app.mauri.sukrara.designsystem.form.TimeOfDayPicker
+import app.mauri.sukrara.designsystem.rows.greyedUnless
 import app.mauri.sukrara.designsystem.sheet.FormSheet
 import app.mauri.sukrara.feature.settings.R
 import app.mauri.sukrara.graph.ClockText
@@ -54,7 +55,9 @@ internal fun SetReminderSheet(
         title = stringResource(if (reminder == null) DsR.string.ds_reminder_new else DsR.string.ds_reminder_edit),
         onSave = { onSave(candidate) },
         onClose = onClose,
-        canSave = valid && !twice,
+        confirmGreyed =
+            greyedUnless(valid, stringResource(DsR.string.ds_needs_time))
+                ?: greyedUnless(!twice, stringResource(DsR.string.ds_reminder_twice)),
         onDelete = onDelete.takeIf { reminder != null },
         deleteLabel = stringResource(DsR.string.ds_reminder_delete),
     ) {

@@ -118,8 +118,6 @@ extension NumberField where Focus == Bool {
 /// or ends something (Stop Following): in red, and never the default button. `greyed`: why it can't be pressed yet.
 struct DialogButtons<Leading: View>: View {
     let action: String?
-    /// `greyed` without a reason: only the sensor start, which #315 is replacing (tools/check).
-    var enabled = true
     var greyed: Greyed? = nil
     var returnConfirms = true
     var destructive = false
@@ -138,7 +136,6 @@ struct DialogButtons<Leading: View>: View {
                 Button(action, role: destructive ? .destructive : nil, action: confirm)
                     .keyboardShortcut(returnConfirms && !destructive ? .defaultAction : nil)
                     .greyed(greyed)
-                    .disabled(!enabled)
             }
         }
         .controlSize(.regular)
@@ -154,12 +151,11 @@ struct DialogButtons<Leading: View>: View {
 
 extension DialogButtons where Leading == EmptyView {
     init(
-        _ action: String?, enabled: Bool = true, greyed: Greyed? = nil, returnConfirms: Bool = true,
+        _ action: String?, greyed: Greyed? = nil, returnConfirms: Bool = true,
         destructive: Bool = false, cancel: (() -> Void)?, confirm: @escaping () -> Void
     ) {
         self.init(
-            action: action, enabled: enabled, greyed: greyed, returnConfirms: returnConfirms, destructive: destructive,
-            cancel: cancel,
+            action: action, greyed: greyed, returnConfirms: returnConfirms, destructive: destructive, cancel: cancel,
             confirm: confirm, leading: { EmptyView() })
     }
 }

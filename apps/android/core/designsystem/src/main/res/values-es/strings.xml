@@ -11,6 +11,8 @@
     <string name="ds_from_their_phone">Viene de su móvil</string>
     <string name="ds_needs_switch">Necesita activar el interruptor de arriba</string>
     <string name="ds_pick_one">Elige una opción</string>
+    <string name="ds_needs_time">Escribe una hora válida</string>
+    <string name="ds_needs_day">Elige un día</string>
     <string name="ds_needs_sign_in">Escribe tu correo y contraseña</string>
     <string name="ds_cancel">Cancelar</string>
     <string name="ds_save">Guardar</string>
@@ -465,6 +467,7 @@
     <string name="ds_moment_min_ago">Hace %1$s min</string>
     <string name="ds_moment_ago_spoken">Hace %1$s</string>
     <string name="ds_moment_future">No puede ser en el futuro</string>
+    <string name="ds_moment_too_old">Hace demasiado tiempo</string>
     <string name="ds_time">Hora</string>
     <string name="ds_hour">Horas</string>
     <string name="ds_minute">Minutos</string>
@@ -485,6 +488,8 @@
     <string name="ds_reminder_twice">Ya tienes este recordatorio</string>
     <string name="ds_day_earlier">1 día antes</string>
     <string name="ds_day_later">1 día después</string>
+    <string name="ds_day_earliest">No puede ser antes</string>
+    <string name="ds_day_latest">No puede ser más tarde</string>
     <string name="ds_number_range">De %1$d a %2$d</string>
     <!-- the search of a page's list -->
     <string name="ds_search_close">Cerrar búsqueda</string>

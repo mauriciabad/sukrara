@@ -313,14 +313,14 @@ fun SheetDelete(
 
 /**
  * A sheet's buttons, its last row: words only, the same size, as wide as the sheet (#315). [dismiss] leaves it as it was
- * (*Cancel*); a sheet that only shows something has [confirm] alone (*Done*).
+ * (*Cancel*); a sheet that only shows something has [confirm] alone (*Done*). [confirmGreyed]: why it can't be confirmed yet,
+ * the line already under the input where there is one; a tap says it.
  */
 @Composable
 fun SheetActions(
     confirm: String,
     onConfirm: () -> Unit,
     modifier: Modifier = Modifier,
-    confirmEnabled: Boolean = true,
     confirmGreyed: Greyed? = null,
     dismiss: String? = null,
     onDismiss: () -> Unit = {},
@@ -330,7 +330,7 @@ fun SheetActions(
         val size = Modifier.weight(1f).fillMaxHeight().heightIn(min = 56.dp)
         if (dismiss != null) FilledTonalButton(onDismiss, size, contentPadding = padding) { SheetWord(dismiss) }
         Greyable(confirmGreyed, size) { usable ->
-            Button(onConfirm, Modifier.testTag("sheet-confirm"), enabled = usable && confirmEnabled, contentPadding = padding) {
+            Button(onConfirm, Modifier.testTag("sheet-confirm"), enabled = usable, contentPadding = padding) {
                 SheetWord(confirm)
             }
         }

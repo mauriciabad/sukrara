@@ -27,8 +27,10 @@ import app.mauri.sukrara.designsystem.icons.Service
 import app.mauri.sukrara.designsystem.rows.ActionRow
 import app.mauri.sukrara.designsystem.rows.Category
 import app.mauri.sukrara.designsystem.rows.CategoryIcon
+import app.mauri.sukrara.designsystem.rows.GreyedFix
 import app.mauri.sukrara.designsystem.rows.NavigationRow
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
+import app.mauri.sukrara.designsystem.rows.greyedUnless
 import app.mauri.sukrara.designsystem.rows.titleRes
 import app.mauri.sukrara.designsystem.source.sourceSummary
 import app.mauri.sukrara.feature.settings.follower.SettingsFromState
@@ -345,12 +347,17 @@ fun SettingsOverviewContent(
             }
             // the one row that doesn't open while it is greyed (the owner's, #315)
             if (actions.infusionSet) {
-                val needsPump = stringResource(R.string.st_set_needs_pump).takeIf { !actions.infusionSetPump }
                 NavigationRow(
                     stringResource(R.string.st_set_title),
                     { actions.open(SettingsRoute.InfusionSet) },
-                    summary = listOfNotNull(stringResource(R.string.st_set_overview), needsPump).joinToString("\n"),
-                    enabled = needsPump == null,
+                    summary = stringResource(R.string.st_set_overview),
+                    greyed =
+                        greyedUnless(
+                            actions.infusionSetPump,
+                            stringResource(R.string.st_set_needs_pump),
+                            GreyedFix(stringResource(R.string.st_choose_pump)) { actions.open(SettingsRoute.Pump) },
+                        ),
+                    opensGreyed = false,
                     leading = { SectionIcon(Section.InfusionSet) },
                 )
             }

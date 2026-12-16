@@ -21,6 +21,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
+import app.mauri.sukrara.designsystem.rows.Greyed
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -29,6 +30,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowToast
 
 /** A form in a sheet (#315): one way to save, to leave and to delete, all of them in sight however long the form is. */
 @RunWith(RobolectricTestRunner::class)
@@ -39,7 +41,7 @@ class FormSheetTest {
 
     private val done = mutableListOf<String>()
     private var open by mutableStateOf(true)
-    private var canSave by mutableStateOf(true)
+    private var greyed by mutableStateOf<Greyed?>(null)
 
     private fun show(
         lines: Int = 1,
@@ -54,7 +56,7 @@ class FormSheetTest {
                         done += "close"
                         open = false
                     },
-                    canSave = canSave,
+                    confirmGreyed = greyed,
                     onDelete = if (delete) ({ done += "delete" }) else null,
                     deleteLabel = "Delete reminder",
                 ) { repeat(lines) { Text("Line $it", Modifier.height(100.dp)) } }
@@ -96,9 +98,13 @@ class FormSheetTest {
 
     @Test
     fun whatCantBeSavedCanStillBeLeft() {
-        canSave = false
+        greyed = Greyed("Pick a day")
         show()
         compose.onNodeWithText("Save").assertIsNotEnabled()
+        compose.onNodeWithText("Save").performClick()
+        compose.waitForIdle()
+        assertEquals("Pick a day", ShadowToast.getTextOfLatestToast())
+        assertEquals(emptyList<String>(), done)
         compose.onNodeWithText("Cancel").assertIsEnabled()
     }
 

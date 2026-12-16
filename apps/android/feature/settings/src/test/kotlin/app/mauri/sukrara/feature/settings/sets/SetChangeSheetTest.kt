@@ -14,6 +14,7 @@ import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
@@ -52,6 +53,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowToast
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -121,12 +123,20 @@ class SetChangeSheetTest {
                         reminders = { page = page.copy(reminders = it) },
                         openAddSet = { calls += "add" },
                         openPump = { calls += "pump" },
+                        openMySets = { calls += "sets" },
                     ),
                     onBack = {},
                     zone = zone,
                 )
             }
         }
+
+    /** A tap on the greyed *Save* says why (a toast: a snackbar would be under the sheet). */
+    private fun saveSays(why: String) {
+        compose.onNodeWithTag("sheet-confirm").assertIsNotEnabled().performClick()
+        compose.waitForIdle()
+        assertEquals(why, ShadowToast.getTextOfLatestToast())
+    }
 
     private fun tap(text: String) = compose.onNode(hasText(text) and hasClickAction()).performClick()
 
@@ -175,9 +185,9 @@ class SetChangeSheetTest {
         tap("Log change")
         tap("Today")
         turn("Minute", by = 5)
-        compose.onNodeWithText("Can't be in the future").assertExists()
+        compose.onNodeWithTag("form-error").assertTextContains("Can't be in the future")
         result().assertDoesNotExist()
-        compose.onNodeWithTag("sheet-confirm").assertIsNotEnabled()
+        saveSays("Can't be in the future")
         page = page.copy(now = now.plusSeconds(300))
         compose.waitForIdle()
         compose.onNodeWithTag("sheet-confirm").assertIsEnabled()
@@ -200,7 +210,7 @@ class SetChangeSheetTest {
         show()
         tap("Log change")
         compose.onNodeWithContentDescription("Other day").performClick()
-        compose.onNodeWithTag("sheet-confirm").assertIsNotEnabled()
+        saveSays("Pick a day")
         compose.onNodeWithText("Now").performClick()
         compose.waitForIdle()
         compose.onNodeWithTag("sheet-confirm").assertIsEnabled()
@@ -285,10 +295,14 @@ class SetChangeSheetTest {
         show()
         compose.onNodeWithText("4 days left").assertExists()
         compose.onNodeWithTag("set-log-change").assertIsNotEnabled()
-        compose.onNodeWithText("Only they can add treatments").assertExists()
+        // written under the button, and what the button itself says to TalkBack and to a tap
+        compose.onAllNodesWithText("Only they can add treatments").assertCountEquals(2)
         row("Last change").assertHasNoClickAction()
-        // her sets' row and the reminders, each where it is greyed
-        compose.onAllNodesWithText("Comes from their phone", substring = true).assertCountEquals(2)
+        // the list is on their phone: the row says so and doesn't open
+        compose.onNodeWithText("My infusion sets").performScrollTo().performClick()
+        assertEquals(emptyList<String>(), calls)
+        // her sets' row, the reminders' switch and what it greys, each where it is greyed; and the tap's snackbar
+        compose.onAllNodesWithText("Comes from their phone", substring = true).assertCountEquals(6)
         compose.onNodeWithTag("set-reminders-daily").performScrollTo()
         compose.onNodeWithText("Every day until it's changed").assertIsNotEnabled()
     }
@@ -312,7 +326,8 @@ class SetChangeSheetTest {
         show()
         compose.onNodeWithText("No infusion sets yet").assertExists()
         compose.onNodeWithTag("set-log-change").assertDoesNotExist()
-        compose.onNodeWithText("Needs an infusion set").assertExists()
+        // written once, under the switch; the rows below say it to TalkBack and to a tap
+        compose.onNode(hasText("Needs an infusion set") and hasText("Remind me to change it")).assertExists()
         compose.onNodeWithText("On the due day").assertIsNotEnabled()
         tap("Add infusion set")
         assertEquals(listOf("add"), calls)
@@ -345,9 +360,10 @@ class SetChangeSheetTest {
         compose.onNodeWithContentDescription("Add reminder").performScrollTo().performClick()
         compose.onNodeWithText("New reminder").assertExists()
         // it opens on the one she has: the due day at 20:00
-        compose.onNodeWithText("You have this reminder already").assertExists()
-        compose.onNodeWithTag("sheet-confirm").assertIsNotEnabled()
-        compose.onNodeWithContentDescription("1 day later").assertIsNotEnabled()
+        compose.onNodeWithTag("form-error").assertTextContains("You have this reminder already")
+        saveSays("You have this reminder already")
+        compose.onNodeWithContentDescription("1 day later").assertIsNotEnabled().performClick()
+        assertEquals("It can't be later", ShadowToast.getTextOfLatestToast())
         compose.onNodeWithContentDescription("1 day earlier").performClick()
         result().assertContentDescriptionContains("Next: Sat 19", substring = true)
         tap("Save")

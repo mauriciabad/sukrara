@@ -33,6 +33,9 @@ import app.mauri.sukrara.core.designsystem.R
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.motion.Motion
+import app.mauri.sukrara.designsystem.rows.Greyable
+import app.mauri.sukrara.designsystem.rows.Greyed
+import app.mauri.sukrara.designsystem.rows.greyedUnless
 
 /**
  * How many [days] before something is due (#315: a reminder's), a tap at a time: − and + with the day in [words] between
@@ -65,7 +68,13 @@ fun DayStepper(
         border = style.outline,
     ) {
         Row(Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Step(R.drawable.ds_ic_remove, stringResource(R.string.ds_day_later), days > range.first) { step(-1) }
+            Step(
+                R.drawable.ds_ic_remove,
+                stringResource(R.string.ds_day_later),
+                greyedUnless(days > range.first, stringResource(R.string.ds_day_latest)),
+            ) {
+                step(-1)
+            }
             AnimatedContent(
                 days,
                 Modifier.weight(1f).padding(horizontal = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
@@ -90,7 +99,13 @@ fun DayStepper(
                     textAlign = TextAlign.Center,
                 )
             }
-            Step(R.drawable.ds_ic_add, stringResource(R.string.ds_day_earlier), days < range.last) { step(1) }
+            Step(
+                R.drawable.ds_ic_add,
+                stringResource(R.string.ds_day_earlier),
+                greyedUnless(days < range.last, stringResource(R.string.ds_day_earliest)),
+            ) {
+                step(1)
+            }
         }
     }
 }
@@ -99,8 +114,8 @@ fun DayStepper(
 private fun Step(
     icon: Int,
     says: String,
-    enabled: Boolean,
+    greyed: Greyed?,
     onClick: () -> Unit,
-) = FilledTonalIconButton(onClick, Modifier.size(48.dp), enabled = enabled) {
-    Icon(painterResource(icon), contentDescription = says)
+) = Greyable(greyed) { usable ->
+    FilledTonalIconButton(onClick, Modifier.size(48.dp), enabled = usable) { Icon(painterResource(icon), contentDescription = says) }
 }

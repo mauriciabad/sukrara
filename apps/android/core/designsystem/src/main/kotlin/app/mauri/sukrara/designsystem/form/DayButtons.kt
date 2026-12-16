@@ -42,18 +42,21 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.mauri.sukrara.core.designsystem.R
+import app.mauri.sukrara.designsystem.rows.Greyable
+import app.mauri.sukrara.designsystem.rows.Greyed
+import app.mauri.sukrara.designsystem.rows.greyedUnless
 import app.mauri.sukrara.designsystem.time.spokenLength
 import kotlin.math.abs
 
 /**
  * One of a few [ChoiceButtons]: its [words], the longest first (a shorter one is used where that doesn't fit; none = the
- * [icon] alone), what TalkBack [says] when that isn't the word, and whether it can be picked.
+ * [icon] alone), what TalkBack [says] when that isn't the word, and why it can't be picked ([greyed]; null = it can).
  */
 class ButtonChoice(
     val words: List<String>,
     val icon: Int? = null,
     val says: String? = null,
-    val enabled: Boolean = true,
+    val greyed: Greyed? = null,
 )
 
 /**
@@ -89,7 +92,7 @@ fun ChoiceButtons(
                             style = style,
                             modifier = if (b.word < 0 && fit.lines.size == 1) Modifier.width(b.width) else Modifier.weight(b.width.value),
                             says = c.says,
-                            enabled = c.enabled,
+                            greyed = c.greyed,
                         ) {
                             val word = c.words.getOrNull(b.word)
                             if (word != null) {
@@ -116,30 +119,32 @@ private fun ConnectedButton(
     style: PartStyle,
     modifier: Modifier = Modifier,
     says: String? = null,
-    enabled: Boolean = true,
+    greyed: Greyed? = null,
     content: @Composable RowScope.() -> Unit,
-) = ToggleButton(
-    checked = checked,
-    onCheckedChange = { onClick() },
-    modifier =
-        modifier.heightIn(min = HEIGHT).semantics {
-            role = Role.RadioButton
-            selected = checked
-            says?.let { contentDescription = it }
-        },
-    enabled = enabled,
-    shapes = shapes(at, last, style),
-    colors =
-        ToggleButtonDefaults.colors(
-            containerColor = style.container,
-            contentColor = style.content,
-            checkedContainerColor = style.selected,
-            checkedContentColor = style.onSelected,
-        ),
-    border = if (checked) style.selectedOutline else style.outline,
-    contentPadding = PaddingValues(0.dp),
-    content = content,
-)
+) = Greyable(greyed, modifier) { usable ->
+    ToggleButton(
+        checked = checked,
+        onCheckedChange = { onClick() },
+        modifier =
+            Modifier.heightIn(min = HEIGHT).semantics {
+                role = Role.RadioButton
+                selected = checked
+                says?.let { contentDescription = it }
+            },
+        enabled = usable,
+        shapes = shapes(at, last, style),
+        colors =
+            ToggleButtonDefaults.colors(
+                containerColor = style.container,
+                contentColor = style.content,
+                checkedContainerColor = style.selected,
+                checkedContentColor = style.onSelected,
+            ),
+        border = if (checked) style.selectedOutline else style.outline,
+        contentPadding = PaddingValues(0.dp),
+        content = content,
+    )
+}
 
 /** How wide a word is in [style]. */
 @Composable
@@ -266,7 +271,10 @@ internal fun dayChoices(
     listOf(
         ButtonChoice(listOf(stringResource(R.string.ds_moment_now))),
         ButtonChoice(listOf(stringResource(R.string.ds_moment_today))),
-        ButtonChoice(listOf(stringResource(R.string.ds_moment_yesterday)), enabled = yesterday),
+        ButtonChoice(
+            listOf(stringResource(R.string.ds_moment_yesterday)),
+            greyed = greyedUnless(yesterday, stringResource(R.string.ds_moment_too_old)),
+        ),
         ButtonChoice(
             listOfNotNull(date?.full, date?.short),
             icon = R.drawable.ds_ic_calendar_month,

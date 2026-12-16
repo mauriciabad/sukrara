@@ -1285,9 +1285,9 @@
     <string name="st_set_mine_footer">A new change starts with the set you used last. You can pick another one there.</string>
     <!-- why something is greyed -->
     <string name="st_set_needs_pump">Needs an insulin pump</string>
+    <string name="st_choose_pump">Choose pump</string>
     <string name="st_set_page_needs_pump">This page needs one</string>
     <string name="st_set_needs_set">Needs an infusion set</string>
-    <string name="st_set_from_their_phone">Comes from their phone</string>
     <string name="st_set_only_they_add">Only they can add treatments</string>
     <string name="st_set_see_pump">Its data, reservoir and battery</string>
     <string name="st_set_see_sensor_end">The sensor\'s own reminders</string>

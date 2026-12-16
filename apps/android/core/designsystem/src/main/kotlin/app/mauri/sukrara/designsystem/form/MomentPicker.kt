@@ -42,6 +42,8 @@ import app.mauri.sukrara.designsystem.haptics.rememberHaptics
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.motion.Motion
 import app.mauri.sukrara.designsystem.motion.Reveal
+import app.mauri.sukrara.designsystem.rows.Greyed
+import app.mauri.sukrara.designsystem.rows.greyedUnless
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -132,6 +134,19 @@ fun rememberMomentState(
     initial: Moment = Moment.Now,
     key: Any? = null,
 ): MomentState = rememberSaveable(key, saver = MomentState.Saver) { MomentState(initial) }
+
+/**
+ * Why a form can't save this moment, for its *Save*; null = it can: the calendar opened from *Now* waits for its day
+ * (saving would mean now), what is typed is no time, or it is later than [now] (the line under the time says that too).
+ */
+@Composable
+fun MomentState.greyed(
+    now: Instant,
+    zone: ZoneId,
+): Greyed? =
+    greyedUnless(!(calendar && moment == Moment.Now), stringResource(R.string.ds_needs_day))
+        ?: greyedUnless(timeOk, stringResource(R.string.ds_needs_time))
+        ?: greyedUnless(instant(now, zone) != null, stringResource(R.string.ds_moment_future))
 
 /**
  * When something happened (#315): *Now · Today · Yesterday ·* a calendar. All but *Now* unfold the time in place: M3's

@@ -179,8 +179,6 @@ fun DialogButtons(
     otherGreyed: Greyed? = null,
     otherDanger: Boolean = false,
     onOther: () -> Unit = {},
-    /** [confirmGreyed] without a reason: only the reminder and sensor start dialogs #315 is replacing (tools/check). */
-    confirmEnabled: Boolean = true,
     onConfirm: () -> Unit = {},
 ) {
     FlowRow(
@@ -197,7 +195,7 @@ fun DialogButtons(
         }
         OutlinedButton(onClick = onDismiss) { Text(dismiss) }
         if (confirm != null) {
-            Greyable(confirmGreyed) { usable -> Button(onClick = onConfirm, enabled = usable && confirmEnabled) { Text(confirm) } }
+            Greyable(confirmGreyed) { usable -> Button(onClick = onConfirm, enabled = usable) { Text(confirm) } }
         }
     }
 }

@@ -2254,8 +2254,10 @@ also draw it from the synthetic pump (docs/DEVELOPMENT.md "The synthetic pump").
   **Settings › Infusion set** (Android): the set she wears (drawing, *5 days left*, its name, *Change it on Mon 21 Dec*; late in red with *It was due
   on …*), *Log change*, *Last change* (its day and time, *from the pump* when the pump reported it; a tap corrects it where this phone may
   change that entry), *My infusion sets*, the reminders (below), see also. Greyed, with the reason: without a pump the whole page under a row to
-  *Insulin pump* (and its row on Settings' first page, which then doesn't open); with no set the reminders (*Needs an infusion set*); for a
-  follower *Log change* where they may not add treatments (*Only they can add treatments*), *My infusion sets* and the reminders (*Comes from their phone*).
+  *Insulin pump* (and its row on Settings' first page, which then doesn't open: a tap says why, with *Choose pump*); with no set the reminders (*Needs an infusion set*); for a
+  follower *Log change* where they may not add treatments (*Only they can add treatments*), *My infusion sets* (which doesn't open
+  there, and their search doesn't offer it: the list is on the wearer's phone) and the reminders (*Comes from their phone*). *Save* in each sheet says on a tap
+  what it waits for: the line under the input, *Pick a day* (the calendar is open), *Type a valid time*, *Type a name* (a custom set).
   **My infusion sets**: the ones she uses, the one she wears *In use*; + opens **Add infusion set**: the sets on sale for her pump (*For your MiniMed 780G*),
   *Other brands*, *Custom set* (a name, its days, a drawing); a pump nobody named shows every brand at once. A tap adds a set (*Added*), another takes it out, with
   *Undo*. The search (Material's contained search bar, `ListSearchBar`) finds every set by name or brand, also those *no longer sold*; one only announced is in no list. A set's page: its

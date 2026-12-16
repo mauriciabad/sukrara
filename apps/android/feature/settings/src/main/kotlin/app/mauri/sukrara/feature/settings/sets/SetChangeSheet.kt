@@ -20,6 +20,7 @@ import app.mauri.sukrara.designsystem.form.ResultLine
 import app.mauri.sukrara.designsystem.form.ResultText
 import app.mauri.sukrara.designsystem.form.SetCard
 import app.mauri.sukrara.designsystem.form.SetCards
+import app.mauri.sukrara.designsystem.form.greyed
 import app.mauri.sukrara.designsystem.form.rememberMomentState
 import app.mauri.sukrara.designsystem.sheet.FormSheet
 import app.mauri.sukrara.feature.settings.R
@@ -62,8 +63,7 @@ internal fun SetChangeSheet(
         title = stringResource(if (entry == null) R.string.st_set_log_set else R.string.st_set_edit_set),
         onSave = { onSave(at.takeIf { moment.moment != Moment.Now }, type) },
         onClose = onClose,
-        // a calendar opened from *Now* waits for its day: saving would mean now
-        canSave = at != null && !(moment.calendar && moment.moment == Moment.Now),
+        confirmGreyed = moment.greyed(now, zone),
         onDelete = onDelete.takeIf { entry != null },
         deleteLabel = stringResource(R.string.st_set_delete_set),
     ) {

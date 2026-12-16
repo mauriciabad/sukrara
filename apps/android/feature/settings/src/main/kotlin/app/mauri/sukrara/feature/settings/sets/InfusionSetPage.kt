@@ -53,6 +53,9 @@ import app.mauri.sukrara.designsystem.form.ResultText
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
 import app.mauri.sukrara.designsystem.motion.Reveal
 import app.mauri.sukrara.designsystem.rows.CardRow
+import app.mauri.sukrara.designsystem.rows.Greyable
+import app.mauri.sukrara.designsystem.rows.Greyed
+import app.mauri.sukrara.designsystem.rows.GreyedBelow
 import app.mauri.sukrara.designsystem.rows.InfoRow
 import app.mauri.sukrara.designsystem.rows.MainSwitchRow
 import app.mauri.sukrara.designsystem.rows.NavigationRow
@@ -61,6 +64,9 @@ import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import app.mauri.sukrara.designsystem.rows.SettingsHeader
 import app.mauri.sukrara.designsystem.rows.SwitchRow
 import app.mauri.sukrara.designsystem.rows.ValueRow
+import app.mauri.sukrara.designsystem.rows.greyedBySwitch
+import app.mauri.sukrara.designsystem.rows.greyedReadOnly
+import app.mauri.sukrara.designsystem.rows.greyedUnless
 import app.mauri.sukrara.designsystem.rows.showUndo
 import app.mauri.sukrara.designsystem.rows.undoMillis
 import app.mauri.sukrara.feature.settings.R
@@ -104,22 +110,22 @@ data class InfusionSetActions(
  */
 private class Why(
     /** No pump: everything but *See also*; the first row is the way out, so nothing else writes it. */
-    val pump: String?,
+    val pump: Greyed?,
     /** This phone follows someone: their sets and reminders are on their phone. */
-    val theirs: String?,
+    val theirs: Greyed?,
     /** *Log change*. */
-    val log: String?,
+    val log: Greyed?,
     /** The reminders. */
-    val reminders: String?,
+    val reminders: Greyed?,
 )
 
 @Composable
 private fun whyGreyed(ui: InfusionSetUi): Why {
-    val pump = stringResource(R.string.st_set_needs_pump).takeIf { !ui.hasPump }
-    val theirs = stringResource(R.string.st_set_from_their_phone).takeIf { !ui.wearer }
-    val log = stringResource(R.string.st_set_only_they_add).takeIf { !ui.canLog }
-    val noSet = stringResource(R.string.st_set_needs_set).takeIf { ui.choice?.sets.isNullOrEmpty() && ui.worn?.lifeDays == null }
-    return Why(pump, pump ?: theirs, pump ?: log, pump ?: theirs ?: noSet)
+    val pump = greyedUnless(ui.hasPump, stringResource(R.string.st_set_needs_pump))
+    val theirs = greyedReadOnly(!ui.wearer)
+    val log = greyedUnless(ui.canLog, stringResource(R.string.st_set_only_they_add))
+    val hasSet = !ui.choice?.sets.isNullOrEmpty() || ui.worn?.lifeDays != null
+    return Why(pump, theirs, log, theirs ?: greyedUnless(hasSet, stringResource(R.string.st_set_needs_set)))
 }
 
 /**
@@ -168,8 +174,10 @@ fun InfusionSetContent(
                 )
             }
         }
-        WornGroup(ui, grey, done, actions, zone)
-        RemindersGroup(ui, grey, actions.reminders, zone, snackbar)
+        GreyedBelow(grey.pump) {
+            WornGroup(ui, grey, done, actions, zone)
+            RemindersGroup(ui, grey, actions.reminders, zone, snackbar)
+        }
         SeeAlso(
             listOf(
                 SeeAlsoLink(
@@ -210,18 +218,15 @@ private fun WornGroup(
             } else {
                 Worn(ui, worn.takeIf { grey.pump == null }, usable = grey.pump == null, zone)
                 Questions(ui, worn, grey, actions, zone)
-                Button(
-                    onClick = { sheet = NEW },
-                    enabled = grey.log == null,
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(top = 12.dp)
-                            .heightIn(min = 48.dp)
-                            .testTag("set-log-change"),
-                ) { Text(stringResource(R.string.st_set_log_change)) }
+                Greyable(grey.log, Modifier.padding(top = 12.dp)) { usable ->
+                    Button(
+                        onClick = { sheet = NEW },
+                        enabled = usable,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("set-log-change"),
+                    ) { Text(stringResource(R.string.st_set_log_change)) }
+                }
                 // without a pump the first row says it
-                if (grey.pump == null && grey.log != null) Reason(grey.log)
+                if (grey.pump == null && grey.log != null) Reason(grey.log.reason)
             }
             // what was logged or corrected, with *Change* and *Undo*: it goes after the app's Undo time, as a snackbar's
             // Undo does; not while the sheet is open
@@ -238,7 +243,7 @@ private fun WornGroup(
             }
         }
         if (worn != null && grey.pump == null) LastChangeRow(worn, ui.now, zone, edit = last?.let { { sheet = it.id } })
-        if (!noSets) MySetsRow(ui, grey.theirs, written = grey.pump == null, actions.openMySets)
+        if (!noSets) MySetsRow(ui, grey.theirs, actions.openMySets)
     }
     val open = sheet ?: return
     // the entry as it was when the sheet opened: it is still there while the sheet of a deleted one slides away
@@ -355,12 +360,14 @@ private fun LastChangeRow(
     }
 }
 
-/** *My infusion sets*: her sets' names and pictures; greyed ([theirs]) it says what it is, and why it is. */
+/**
+ * *My infusion sets*: her sets' names and pictures. On a follower's phone it is greyed ([theirs]) and doesn't open: the
+ * list is on the wearer's phone, and one made here would change nothing.
+ */
 @Composable
 private fun MySetsRow(
     ui: InfusionSetUi,
-    theirs: String?,
-    written: Boolean,
+    theirs: Greyed?,
     open: () -> Unit,
 ) {
     val res = LocalContext.current.resources
@@ -369,13 +376,9 @@ private fun MySetsRow(
     NavigationRow(
         stringResource(R.string.st_set_mine),
         open,
-        summary =
-            when {
-                mine.isNotEmpty() -> mine.joinToString(" · ") { SetText.name(res, it.id, ui.mine) }
-                theirs != null && written -> "$what\n$theirs"
-                else -> what
-            },
-        enabled = theirs == null,
+        summary = if (mine.isEmpty()) what else mine.joinToString(" · ") { SetText.name(res, it.id, ui.mine) },
+        greyed = theirs,
+        opensGreyed = theirs == null,
         icon = DsR.drawable.ds_ic_dia_set.takeIf { mine.isEmpty() },
         leading = if (mine.isEmpty()) null else ({ SetPictures(mine.take(2).map { it.id }, 28.dp, 12.dp, ui.mine) }),
     )
@@ -534,7 +537,6 @@ private fun RemindersGroup(
                 .firstOrNull { it > ui.now.epochSecond }
         }
     val comes = next?.let { ResultText.next(res, Instant.ofEpochSecond(it), ClockText.time(it, zone = zone), ui.now, zone).text }
-    val usable = grey.reminders == null
     Column {
         SettingsHeader(stringResource(R.string.st_set_reminders), Modifier.padding(horizontal = 16.dp))
         MainSwitchRow(
@@ -542,20 +544,15 @@ private fun RemindersGroup(
             config.on,
             { onChange(config.copy(on = it)) },
             Modifier.testTag("set-reminders-on"),
-            enabled = usable,
-            note =
-                when {
-                    // the page's first row says it
-                    grey.pump != null -> null
-
-                    grey.reminders != null -> grey.reminders
-
-                    else -> comes
-                },
+            greyed = grey.reminders,
+            // without a pump the page's first row says why
+            note = comes.takeIf { grey.pump == null },
         )
-        SettingsGroup {
+        // the switch is the reason, or what greys it
+        val above = grey.reminders ?: greyedBySwitch(config.on)
+        SettingsGroup(greyedAbove = above) {
             config.reminders.forEachIndexed { i, r ->
-                ValueRow(reminderDay(r.daysBefore), ClockText.minuteOfDay(r.minuteOfDay), { editing = i }, enabled = usable && config.on)
+                ValueRow(reminderDay(r.daysBefore), ClockText.minuteOfDay(r.minuteOfDay), { editing = i })
             }
             SwitchRow(
                 stringResource(R.string.st_set_reminder_daily),
@@ -567,17 +564,17 @@ private fun RemindersGroup(
                         R.string.st_set_reminder_daily_summary,
                         ClockText.minuteOfDay(config.dailyMinute(ui.params.dayStartMin)),
                     ),
-                enabled = usable && config.on,
             )
         }
         if (config.reminders.size < SetReminderConfig.MAX) {
-            SectionButton(
-                DsR.drawable.ds_ic_add,
-                stringResource(DsR.string.ds_reminder),
-                { editing = -1 },
-                enabled = usable && config.on,
-                spoken = stringResource(DsR.string.ds_reminder_add),
-            )
+            GreyedBelow(above) {
+                SectionButton(
+                    DsR.drawable.ds_ic_add,
+                    stringResource(DsR.string.ds_reminder),
+                    { editing = -1 },
+                    spoken = stringResource(DsR.string.ds_reminder_add),
+                )
+            }
         }
     }
     val deleted = stringResource(DsR.string.ds_reminder_deleted)

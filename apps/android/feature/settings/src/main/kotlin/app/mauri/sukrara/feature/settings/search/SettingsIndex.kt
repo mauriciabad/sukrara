@@ -346,6 +346,7 @@ object SettingsIndex {
         @StringRes keywords: Int? = null,
         pensOnly: Boolean = false,
         pumpOnly: Boolean = false,
+        seen: Seen = Seen.Everyone,
     ) {
         val parent = checkNotNull(parent(route))
         val title = checkNotNull(pageTitle(route))
@@ -361,6 +362,7 @@ object SettingsIndex {
                 keywords = keywords,
                 pensOnly = pensOnly,
                 pumpOnly = pumpOnly,
+                seen = seen,
             ),
         )
     }
@@ -970,7 +972,8 @@ object SettingsIndex {
             // Settings › Infusion set (#315) and the pages of her sets; a set's own page has only her set's words
             val set = SettingsRoute.InfusionSet
             rows(set, null, R.string.st_set_last_change to null, pumpOnly = true)
-            pageRow(SettingsRoute.MySets, null, R.string.st_set_mine_summary, pumpOnly = true)
+            // her list is on her phone: a follower's search doesn't offer one that changes nothing
+            pageRow(SettingsRoute.MySets, null, R.string.st_set_mine_summary, pumpOnly = true, seen = Seen.Wearer)
             rows(
                 set,
                 null,
@@ -981,10 +984,10 @@ object SettingsIndex {
             )
             link(set, R.string.st_pump_title, SearchTarget.Page(SettingsRoute.Pump), R.string.st_set_see_pump)
             link(set, R.string.st_sensorend_title, SearchTarget.Page(SettingsRoute.SensorEnd), R.string.st_set_see_sensor_end)
-            pageRow(SettingsRoute.AddSet, null, pumpOnly = true)
-            pageRow(SettingsRoute.SetBrand(), null, pumpOnly = true)
-            pageRow(SettingsRoute.CustomSet, null, R.string.st_set_custom_summary, pumpOnly = true)
-            rows(SettingsRoute.CustomSet, null, R.string.st_set_lasts to null, pumpOnly = true)
+            pageRow(SettingsRoute.AddSet, null, pumpOnly = true, seen = Seen.Wearer)
+            pageRow(SettingsRoute.SetBrand(), null, pumpOnly = true, seen = Seen.Wearer)
+            pageRow(SettingsRoute.CustomSet, null, R.string.st_set_custom_summary, pumpOnly = true, seen = Seen.Wearer)
+            rows(SettingsRoute.CustomSet, null, R.string.st_set_lasts to null, pumpOnly = true, seen = Seen.Wearer)
 
             // Settings › Insulin pump (docs/50 "Settings"): only in a build that has it; found also while she says no (the
             // way back to *I use an insulin pump*)

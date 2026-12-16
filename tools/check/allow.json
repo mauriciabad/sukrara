@@ -268,10 +268,6 @@
   ],
   "durations_ok": {},
   "greyed_ok": [
-    {"path": "apps/android/feature/home/src/main/kotlin/app/mauri/sukrara/feature/home/pump/PumpPage.kt", "contains": "confirmEnabled = !duplicate", "reason": "the set reminder's dialog, which says why in its own line; it's replaced by #315's step 1 (branch moment-parts-315): take it off the list then"},
-    {"path": "apps/android/feature/settings/src/main/kotlin/app/mauri/sukrara/feature/settings/sensor/SensorStartDialog.kt", "contains": "confirmEnabled = check is", "reason": "the sensor start's dialog, which says why in its own line; it's replaced by #315's step 1 (branch moment-parts-315): take it off the list then"},
-    {"path": "apps/android/feature/settings/src/main/kotlin/app/mauri/sukrara/feature/settings/sensorend/SensorEndPage.kt", "contains": "confirmEnabled = fate", "reason": "the sensor reminder's dialog, which says why in its own line; it's replaced by #315's step 1 (branch moment-parts-315): take it off the list then"},
-    {"path": "apps/macos/Sources/SukraraApp/Windows/Controls.swift", "contains": ".disabled(!enabled)", "reason": "DialogButtons' `enabled`, only for the sensor start (SensorLifeRows), which says why in its own line; it's replaced by #315's step 1 (branch moment-parts-315): take it off the list then"},
     {"path": "apps/macos/Sources/SukraraApp/StatusItem/ContextMenu.swift", "contains": "item.isEnabled = enabled", "reason": "an NSMenuItem: its reason is the item's help tag, set beside it"},
     {"path": "apps/macos/Sources/SukraraApp/Windows/Settings/GraphPane.swift", "contains": ".disabled(model.graphPage != nil)", "reason": "the pane under another page, invisible there: nothing greyed is seen"},
     {"path": "apps/macos/Sources/SukraraApp/Windows/Treatments/TreatmentRow.swift", "contains": ".disabled(true)", "reason": "a context menu's line that is itself the reason (\"From your pump: Sukrara can't change or delete it\")"}

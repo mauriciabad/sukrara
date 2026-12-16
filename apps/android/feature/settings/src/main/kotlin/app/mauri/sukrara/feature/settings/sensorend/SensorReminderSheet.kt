@@ -30,6 +30,7 @@ import app.mauri.sukrara.designsystem.form.TimeOfDayPicker
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.motion.Motion
+import app.mauri.sukrara.designsystem.rows.greyedUnless
 import app.mauri.sukrara.designsystem.sheet.FormSheet
 import app.mauri.sukrara.feature.settings.R
 import app.mauri.sukrara.graph.ClockText
@@ -70,7 +71,19 @@ internal fun SensorReminderSheet(
         title = stringResource(if (reminder == null) DsR.string.ds_reminder_new else DsR.string.ds_reminder_edit),
         onSave = { onSave(candidate) },
         onClose = onClose,
-        canSave = valid && fate.first != ReminderFate.DUPLICATE,
+        confirmGreyed =
+            greyedUnless(
+                valid,
+                if (byHours) {
+                    stringResource(
+                        DsR.string.ds_number_range,
+                        SettingsSpec.REMINDER_HOURS.min.toInt(),
+                        SettingsSpec.REMINDER_HOURS.max.toInt(),
+                    )
+                } else {
+                    stringResource(DsR.string.ds_needs_time)
+                },
+            ) ?: greyedUnless(fate.first != ReminderFate.DUPLICATE, stringResource(DsR.string.ds_reminder_twice)),
         onDelete = onDelete.takeIf { reminder != null },
         deleteLabel = stringResource(DsR.string.ds_reminder_delete),
     ) {

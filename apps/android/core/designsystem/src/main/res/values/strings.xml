@@ -11,6 +11,8 @@
     <string name="ds_from_their_phone">Comes from their phone</string>
     <string name="ds_needs_switch">Needs the switch above on</string>
     <string name="ds_pick_one">Pick one first</string>
+    <string name="ds_needs_time">Type a valid time</string>
+    <string name="ds_needs_day">Pick a day</string>
     <string name="ds_needs_sign_in">Type your email and password</string>
     <string name="ds_cancel">Cancel</string>
     <string name="ds_save">Save</string>
@@ -479,6 +481,7 @@
     <string name="ds_moment_min_ago">%1$s min ago</string>
     <string name="ds_moment_ago_spoken">%1$s ago</string>
     <string name="ds_moment_future">Can\'t be in the future</string>
+    <string name="ds_moment_too_old">Too long ago</string>
     <string name="ds_time">Time</string>
     <string name="ds_hour">Hour</string>
     <string name="ds_minute">Minute</string>
@@ -503,6 +506,8 @@
     <!-- TalkBack only: the − and + beside "2 days before" -->
     <string name="ds_day_earlier">1 day earlier</string>
     <string name="ds_day_later">1 day later</string>
+    <string name="ds_day_earliest">It can\'t be earlier</string>
+    <string name="ds_day_latest">It can\'t be later</string>
     <!-- under a number being typed that is out of its range: "1 to 72" -->
     <string name="ds_number_range">%1$d to %2$d</string>
     <!-- the search of a page's list -->

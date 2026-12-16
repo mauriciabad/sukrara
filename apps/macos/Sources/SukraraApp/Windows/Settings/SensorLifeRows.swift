@@ -176,7 +176,7 @@ struct SensorLifeRows: View {
                 .contentTransition(.numericText())
                 .animation(reduceMotion ? nil : .snappy, value: problem ?? "")
             DialogButtons(
-                L10n.t("Save"), enabled: problem == nil, cancel: { model.picking = false },
+                L10n.t("Save"), greyed: problem.map { Greyed(reason: $0) }, cancel: { model.picking = false },
                 confirm: { model.save(kind) })
         }
     }

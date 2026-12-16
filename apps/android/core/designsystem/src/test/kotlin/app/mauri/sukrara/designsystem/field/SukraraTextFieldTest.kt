@@ -37,6 +37,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
+import app.mauri.sukrara.designsystem.rows.Greyed
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -184,7 +185,7 @@ class SukraraTextFieldTest {
                         Modifier.fillMaxWidth(),
                         placeholder = { Text("https://example.com") },
                     )
-                    SukraraTextField("Anna", {}, { Text("Name") }, Modifier.fillMaxWidth(), enabled = false)
+                    SukraraTextField("Anna", {}, { Text("Name") }, Modifier.fillMaxWidth(), greyed = Greyed("One moment…"))
                 }
             }
         }

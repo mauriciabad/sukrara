@@ -89,6 +89,7 @@ import app.mauri.sukrara.designsystem.rows.DndChoice
 import app.mauri.sukrara.designsystem.rows.Greyable
 import app.mauri.sukrara.designsystem.rows.Greyed
 import app.mauri.sukrara.designsystem.rows.UnlockedSoundAnswer
+import app.mauri.sukrara.designsystem.rows.greyedUnless
 import app.mauri.sukrara.designsystem.rows.greyedWhile
 import app.mauri.sukrara.designsystem.rows.groupCard
 import app.mauri.sukrara.designsystem.rows.groupsBackground
@@ -1111,7 +1112,7 @@ private fun ColumnScope.SetsStep(
     StepButtons(
         stringResource(R.string.sh_setup_continue),
         actions.completeSets,
-        enabled = !u.busy && u.facts.sets,
+        greyed = greyedWhile(u.busy) ?: greyedUnless(u.facts.sets, stringResource(DsR.string.ds_pick_one)),
         secondary = listOf(stringResource(R.string.sh_setup_later) to { actions.skip(SetupStep.Sets) }),
     )
 }

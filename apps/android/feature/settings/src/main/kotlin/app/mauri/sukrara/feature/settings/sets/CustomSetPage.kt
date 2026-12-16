@@ -46,7 +46,9 @@ import app.mauri.sukrara.core.model.pump.SetCatalog
 import app.mauri.sukrara.designsystem.field.SukraraTextField
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
 import app.mauri.sukrara.designsystem.rows.CardRow
+import app.mauri.sukrara.designsystem.rows.Greyable
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
+import app.mauri.sukrara.designsystem.rows.greyedUnless
 import app.mauri.sukrara.feature.settings.R
 import app.mauri.sukrara.feature.settings.SettingsPage
 import app.mauri.sukrara.graph.SetLook
@@ -89,21 +91,21 @@ fun CustomSetContent(
             ) { days = it }
         }
         SettingsGroup(title = stringResource(R.string.st_set_look)) { CardRow { Looks(look) { look = it } } }
-        Button(
-            onClick = {
-                haptics.confirm()
-                actions.put(MySet(set?.id ?: newId(), days, name.trim(), look))
-                onBack()
-            },
-            // a set nobody can name is nothing to pick from
-            enabled = name.isNotBlank(),
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
-                    .heightIn(min = 56.dp)
-                    .testTag("set-save"),
-        ) { Text(stringResource(R.string.st_set_save)) }
+        // a set nobody can name is nothing to pick from
+        Greyable(
+            greyedUnless(name.isNotBlank(), stringResource(R.string.st_needs_name)),
+            Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+        ) { usable ->
+            Button(
+                onClick = {
+                    haptics.confirm()
+                    actions.put(MySet(set?.id ?: newId(), days, name.trim(), look))
+                    onBack()
+                },
+                enabled = usable,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("set-save"),
+            ) { Text(stringResource(R.string.st_set_save)) }
+        }
         if (set != null) {
             RemoveRow {
                 actions.remove(set.id)

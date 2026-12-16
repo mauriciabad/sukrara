@@ -11,6 +11,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertContentDescriptionContains
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -29,6 +30,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowToast
 import java.time.Instant
 import java.time.ZoneOffset
 
@@ -89,8 +91,9 @@ class SensorReminderSheetTest {
     fun aRepeatOfAReminderInTheListCantBeSaved() {
         show()
         compose.onNodeWithContentDescription("Add reminder").performScrollTo().performClick()
-        compose.onNodeWithText("You have this reminder already").assertExists()
-        compose.onNodeWithTag("sheet-confirm").assertIsNotEnabled()
+        compose.onNodeWithTag("form-error").assertTextContains("You have this reminder already")
+        compose.onNodeWithTag("sheet-confirm").assertIsNotEnabled().performClick()
+        assertEquals("You have this reminder already", ShadowToast.getTextOfLatestToast())
     }
 
     @Test

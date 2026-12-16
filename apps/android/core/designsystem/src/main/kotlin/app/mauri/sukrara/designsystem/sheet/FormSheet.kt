@@ -18,12 +18,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.mauri.sukrara.core.designsystem.R
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
+import app.mauri.sukrara.designsystem.rows.Greyed
 
 /**
  * A form in THE bottom sheet (#315: a set change, a sensor's start, a reminder): its [title] names the task, an entry that
  * exists has its bin beside it ([onDelete]), the inputs ([content]) scroll between the title and *Cancel* · *Save* when
  * they don't fit (a small phone, large text, the keyboard). Everything that ends it slides it away, then [onClose]; a
- * swipe down, back and a tap outside leave without saving.
+ * swipe down, back and a tap outside leave without saving. [confirmGreyed]: why it can't be saved yet, said by a tap on *Save*.
  */
 @Composable
 fun FormSheet(
@@ -31,7 +32,7 @@ fun FormSheet(
     onSave: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
-    canSave: Boolean = true,
+    confirmGreyed: Greyed? = null,
     onDelete: (() -> Unit)? = null,
     deleteLabel: String = stringResource(R.string.ds_delete),
     content: @Composable ColumnScope.() -> Unit,
@@ -72,7 +73,7 @@ fun FormSheet(
                     onSave()
                 }
             },
-            confirmEnabled = canSave,
+            confirmGreyed = confirmGreyed,
             dismiss = stringResource(R.string.ds_cancel),
             onDismiss = { leave() },
         )
