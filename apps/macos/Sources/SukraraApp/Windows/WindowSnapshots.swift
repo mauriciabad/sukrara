@@ -391,49 +391,21 @@
             }
             // the widgets differ (docs/38): their own time shown, the sensor time left off on them
             own.setPlaceHours(6, .widget)
-            own.setSensorPlace(false, .widget)
+            own.setWidgetsShow(.sensor, false)
             let marta = WearerSettings(
                 json: #"{"graph":{"tight":130,"defaultHours":6,"lines":"","metricsSide":"left"}}"#, wearer: "Marta")
             let fromWearer = SettingsModel(store: scratch(), follow: following, wearer: marta, version: "0.12.0")
-            // a setting's page in the Graph pane: the widgets following the menu bar (quiet), with their own, following
-            // Marta (the menu bar's value read-only)
-            let samesStore = scratch()
-            SettingsModel(store: samesStore, follow: following, version: "0.12.0").settingsFrom = .custom
-            let pages: [(String, any SettingsStoring, WearerSettings?, SettingsModel.GraphPage)] = [
-                ("settings-graph-time-shown", samesStore, nil, .hours),
-                ("settings-graph-time-shown-own", ownStore, nil, .hours),
-                ("settings-graph-time-shown-wearer", fromWearer.store, marta, .hours),
-                ("settings-graph-sensor-time", ownStore, nil, .sensorTime),
-                ("settings-graph-sensor-time-same", samesStore, nil, .sensorTime),
-            ]
-            for (name, store, wearer, page) in pages {
-                let m = SettingsModel(store: store, follow: following, wearer: wearer, version: "0.12.0")
-                m.pane = .graph
-                m.graphPage = page
-                out.append(
-                    (
-                        name,
-                        AnyView(
-                            SettingsView(
-                                model: m, loginItem: nil, updates: Self.updates, openFollow: {}, openAbout: {}
-                            ).settingsWindow(m, width: 600, height: 360))
-                    ))
-            }
+            out += redesignScenes(follow: following, wearer: marta, newest: trendApp.newestReading)
             // what is greyed says why (docs/SETTINGS.md §2): the last treatment off, the night alerts off, the value as text
             let greyed = SettingsModel(store: scratch(), follow: following, version: "0.12.0")
             greyed.settingsFrom = .custom
             greyed.updateGraph { $0.lastOn = false }
             greyed.menubarStyle.value = .text
             for (name, pane, model, height) in [
-                ("settings-metrics-greyed", SettingsModel.Pane.metrics, greyed, 1340.0),
-                ("settings-alerts-greyed", .alerts, greyed, 2380),
+                ("settings-alerts-greyed", SettingsModel.Pane.alerts, greyed, 2380.0),
                 ("settings-general-greyed", .general, greyed, 780),
                 ("settings-readings", .readings, own, 1300),
                 ("settings-readings-wearer", .readings, fromWearer, 1200),
-                ("settings-graph", .graph, own, 1280),
-                ("settings-graph-wearer", .graph, fromWearer, 860),
-                ("settings-metrics", .metrics, own, 1340),
-                ("settings-metrics-wearer", .metrics, fromWearer, 760),
                 (("settings-source", .source, own, 760)),
             ] {
                 model.pane = pane
@@ -490,10 +462,6 @@
                 ))
             // Alerts › Fine-tuning… and Falling fast's Details… (its trend arrow is Readings' setting)
             out.append(("alerts-fine-tuning", AnyView(FineTuning(model: own) {})))
-            // a metric's Details… (a GMI; the main one, active insulin greyed without a pump) and the last treatment's
-            out.append(("metrics-details-third", AnyView(MetricDetails(model: own, slot: .third) {})))
-            out.append(("metrics-details-main", AnyView(MetricDetails(model: own, slot: .main) {})))
-            out.append(("metrics-details-last", AnyView(LastTreatmentDetails(model: own) {})))
             // a quiet rule's Details…: its switch, its length and what it does
             out.append(("alerts-quiet-details", AnyView(QuietDetails(model: own, which: .afterCarbs) {})))
             out.append(
@@ -626,6 +594,67 @@
             out += libreLinkUpScenes(follow: follow(.notFollowing))
             out += careLinkScenes(follow: follow(.notFollowing))
             out += waitingScenes(follow: following)
+            return out
+        }
+
+        /// The panes of #315 and every page of theirs, for a pump user (the debug synthetic pump, a 780G), a pen user and a
+        /// follower of Marta, each with the example; the two panes also with the person's own data.
+        private static func redesignScenes(follow: FollowModel, wearer: WearerSettings?, newest: Reading?) -> [(
+            String, AnyView
+        )] {
+            let now = Int64(Date().timeIntervalSince1970)
+            var hub = PumpHub()
+            var info = SyntheticPump.info(.pump)
+            info.model = "minimed_780g"
+            hub.attach(info)
+            hub.apply(SyntheticPump.day(now, kind: .pump, states: []), from: info.id, now: now)
+            let pump = hub.state(now, glucose: nil, madeUp: [info.id])
+            let readings = RealisticSynthetic.readings(until: TimeInterval(now) - 60, days: 31)
+            let pages: [(String, SettingsModel.Pane, SettingsPage?, CGFloat)] = [
+                ("graph", .graph, nil, 1560), ("graph-time-shown", .graph, .timeShown, 620),
+                ("graph-treatments", .graph, .treatments, 780), ("graph-active-insulin", .graph, .part(.iob), 780),
+                ("graph-status-line", .graph, .part(.line), 1240), ("graph-sensor", .graph, .part(.sensor), 720),
+                ("graph-set", .graph, .part(.set), 760), ("graph-reservoir", .graph, .part(.reservoir), 960),
+                ("graph-battery", .graph, .part(.battery), 960), ("metrics", .metrics, nil, 1120),
+                ("metrics-main", .metrics, .metric(.main), 1100), ("metrics-second", .metrics, .metric(.second), 1100),
+                ("metrics-third", .metrics, .metric(.third), 1120),
+                ("metrics-pump-status", .metrics, .pumpStatus, 1300),
+                ("metrics-last-treatment", .metrics, .lastTreatment, 840),
+                ("metrics-shown", .metrics, .metricsShown, 1240), ("metrics-order", .metrics, .metricsOrder, 1000),
+                ("metrics-ring", .metrics, .ring, 1080), ("metrics-shape", .metrics, .insulinShape, 1960),
+            ]
+            var out: [(String, AnyView)] = []
+            for (who, hasPump, theirs, yours) in [
+                ("pump", true, false, false), ("pen", false, false, false), ("wearer", false, true, false),
+                ("pump-yours", true, false, true),
+            ] {
+                for (name, pane, page, height) in pages where !(theirs || yours) || page == nil {
+                    let store = InMemorySettingsStore()
+                    let m = SettingsModel(
+                        store: store, follow: follow, wearer: theirs ? wearer : nil, version: "0.12.0")
+                    if !theirs { m.settingsFrom = .custom }
+                    if hasPump {
+                        m.pumpUser = true
+                        m.pumpState = { pump }
+                    }
+                    let card = CardData(
+                        readings: readings, now: TimeInterval(now),
+                        pump: hasPump ? PumpCard.of(pump, now: now, params: m.pumpParams()) : nil)
+                    m.cardData = { card }
+                    m.newestReading = { newest }
+                    m.pane = pane
+                    m.previewsYours = yours
+                    if let page { m.pages = [page] }
+                    out.append(
+                        (
+                            "settings-\(name)-\(who)",
+                            AnyView(
+                                SettingsView(
+                                    model: m, loginItem: nil, updates: Self.updates, openFollow: {}, openAbout: {}
+                                ).settingsWindow(m, width: 620, height: height))
+                        ))
+                }
+            }
             return out
         }
 

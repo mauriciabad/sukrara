@@ -1,0 +1,425 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+import SukraraCore
+import SukraraGraph
+import SwiftUI
+
+// A pane's pages (#315), as System Settings' (Accessibility › Display): a row with a chevron opens a setting's page in the
+// pane's place, with a back button and the page's name on top. Drawn by the pane itself rather than by a NavigationStack:
+// the window's toolbar is AppKit's preference toolbar of panes, where SwiftUI's back button has no place.
+
+/// A page inside a pane. Any pane can open any of them: a setting has one page and several doors (docs/SETTINGS.md §5).
+enum SettingsPage: Hashable, Sendable {
+    // Graph
+    case timeShown, treatments
+    case part(GraphPart)
+    // Metrics
+    case metric(MetricSlot)
+    case pumpStatus, lastTreatment, metricsShown, metricsOrder, ring
+    /// *Active Insulin Shape*, from Metrics and Insulin Pump.
+    case insulinShape
+
+    /// The page's name, its rows' too.
+    var title: String {
+        switch self {
+        case .timeShown: L10n.t("Time Shown")
+        case .treatments: L10n.t("Treatments")
+        case .part(let part): part.pageTitle
+        case .metric(let slot): slot.title
+        case .pumpStatus: L10n.t("Pump Status")
+        case .lastTreatment: L10n.t("Last Treatment")
+        case .metricsShown: L10n.t("Metrics Shown")
+        case .metricsOrder: L10n.t("Metrics Order")
+        case .ring: L10n.t("Time in Range Ring")
+        case .insulinShape: L10n.t("Active Insulin Shape")
+        }
+    }
+}
+
+/// A pane with its pages: the pane stays underneath while a page shows, so going back finds it where it was.
+struct PagedPane<Root: View>: View {
+    let model: SettingsModel
+    @ViewBuilder var root: () -> Root
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let page = model.pages.last
+        ZStack {
+            root()
+                .opacity(page == nil ? 1 : 0)
+                .disabled(page != nil)
+                .accessibilityHidden(page != nil)
+            if let page {
+                SettingsPageView(model: model, page: page)
+                    .id(page)
+                    .transition(reduceMotion ? .opacity : .move(edge: .trailing).combined(with: .opacity))
+            }
+        }
+    }
+}
+
+extension SettingsModel {
+    /// Opens `page` in the pane shown.
+    func open(_ page: SettingsPage) { turn { pages.append(page) } }
+
+    /// Back to the page before, or the pane.
+    func back() { turn { _ = pages.popLast() } }
+
+    private func turn(_ change: () -> Void) {
+        withAnimation(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? nil : .snappy, change)
+    }
+}
+
+/// Which view is whose page.
+private struct SettingsPageView: View {
+    let model: SettingsModel
+    let page: SettingsPage
+
+    var body: some View {
+        switch page {
+        case .timeShown: TimeShownPage(model: model)
+        case .treatments: TreatmentsPage(model: model)
+        case .part(.line): StatusLinePage(model: model)
+        case .part(let part): GraphPartPage(model: model, part: part)
+        case .metric(let slot): MetricPage(model: model, slot: slot)
+        case .pumpStatus: PumpStatusPage(model: model)
+        case .lastTreatment: LastTreatmentPage(model: model)
+        case .metricsShown: MetricsShownPage(model: model)
+        case .metricsOrder: MetricsOrderPage(model: model)
+        case .ring: TirRingPage(model: model)
+        case .insulinShape: InsulinShapePage(model: model)
+        }
+    }
+}
+
+/// A page's frame: the back button and its name at the top, the preview under them, then its sections. ⌘[ and Esc go
+/// back too.
+struct SettingPage<Preview: View, Sections: View>: View {
+    let model: SettingsModel
+    let page: SettingsPage
+    @ViewBuilder var preview: () -> Preview
+    @ViewBuilder var sections: () -> Sections
+
+    var body: some View {
+        Form {
+            // the header is the section's, so it sits on the form's own background
+            PreviewSection {
+                PageHeader(title: page.title, back: model.back)
+            } preview: {
+                preview()
+            }
+            sections()
+        }
+        .formStyle(.grouped)
+    }
+}
+
+private struct PageHeader: View {
+    let title: String
+    let back: () -> Void
+    @AccessibilityFocusState private var titleFocused: Bool
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Button(action: back) {
+                Image(systemName: "chevron.left")
+                    .fontWeight(.semibold)
+                    .frame(width: 14, height: 16)
+            }
+            .keyboardShortcut("[", modifiers: .command)
+            .help(L10n.t("Back"))
+            .accessibilityLabel(L10n.t("Back"))
+            Text(title)
+                .font(.title3.weight(.semibold))
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityFocused($titleFocused)
+            Spacer()
+            // Esc goes back as well (a navigation key, not a dialog's Cancel)
+            Button("", action: back).keyboardShortcut(.escape, modifiers: []).opacity(0).frame(width: 0, height: 0)
+                .accessibilityHidden(true)
+        }
+        .foregroundStyle(.primary)
+        .padding(.bottom, 8)
+        .onAppear { titleFocused = true }
+    }
+}
+
+// MARK: rows
+
+/// A row's words, with a picture before them: its title, what it is (never only its value), and why it can't be used, not
+/// dimmed. Every row with a description is this, so they all read alike.
+struct RowLabel<Picture: View>: View {
+    let title: String
+    var detail: String? = nil
+    /// Why it's greyed, where the row says it (a section says one for all of its rows, a switch above says its own).
+    var reason: String? = nil
+    var dimmed = false
+    @ViewBuilder var picture: () -> Picture
+
+    var body: some View {
+        HStack(spacing: 10) {
+            picture()
+                .opacity(dimmed ? 0.45 : 1)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                    if let detail {
+                        Text(detail).font(.callout).foregroundStyle(.secondary)
+                            .contentTransition(.opacity)
+                            .animation(.snappy, value: detail)
+                    }
+                }
+                .opacity(dimmed ? 0.45 : 1)
+                if let reason { Text(reason).font(.callout).foregroundStyle(.secondary) }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+extension RowLabel where Picture == EmptyView {
+    init(_ title: String, _ detail: String? = nil, reason: String? = nil, dimmed: Bool = false) {
+        self.init(title: title, detail: detail, reason: reason, dimmed: dimmed) { EmptyView() }
+    }
+}
+
+/// A row that opens a page: its words, the value it has now and a chevron. Greyed it still opens, so people see what is
+/// there (docs/SETTINGS.md §2); `says`: the reason stands on the row (false = the section's header or the row above says it).
+struct PageRow<Picture: View>: View {
+    let title: String
+    var detail: String? = nil
+    /// The value in words ("12 h", "On") and as VoiceOver says it ("12 hours").
+    var value: String? = nil
+    var spokenValue: String? = nil
+    var greyed: Greyed? = nil
+    var says = true
+    let open: () -> Void
+    @ViewBuilder var picture: () -> Picture
+
+    var body: some View {
+        Button(action: open) {
+            HStack(spacing: 8) {
+                RowLabel(
+                    title: title, detail: detail, reason: says ? greyed?.reason : nil, dimmed: greyed != nil,
+                    picture: picture)
+                Spacer(minLength: 8)
+                if let value {
+                    Text(value).foregroundStyle(.secondary).opacity(greyed == nil ? 1 : 0.45)
+                        .contentTransition(.numericText())
+                }
+                Image(systemName: "chevron.right")
+                    .font(.callout.weight(.semibold)).foregroundStyle(.tertiary)
+            }
+            .frame(minHeight: 22)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .animation(.snappy, value: value)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(title)
+        .accessibilityValue(
+            [greyed.map { _ in L10n.t("not available") }, spokenValue ?? value, detail].compactMap { $0 }
+                .joined(separator: ", ")
+        )
+        .accessibilityHint(greyed?.reason ?? "")
+        .accessibilityAddTraits(.isButton)
+        .help(greyed?.reason ?? "")
+    }
+}
+
+extension PageRow where Picture == EmptyView {
+    init(
+        _ title: String, _ detail: String? = nil, value: String? = nil, spokenValue: String? = nil,
+        greyed: Greyed? = nil, says: Bool = true, open: @escaping () -> Void
+    ) {
+        self.init(
+            title: title, detail: detail, value: value, spokenValue: spokenValue, greyed: greyed, says: says, open: open
+        ) { EmptyView() }
+    }
+}
+
+/// A switch with its description (and picture). Greyed for a reason of its own, it says it under the description.
+struct SwitchRow<Picture: View>: View {
+    let title: String
+    var detail: String? = nil
+    @Binding var isOn: Bool
+    var greyed: Greyed? = nil
+    var says = true
+    @ViewBuilder var picture: () -> Picture
+
+    var body: some View {
+        Toggle(isOn: $isOn) {
+            RowLabel(
+                title: title, detail: detail, reason: says ? greyed?.reason : nil, dimmed: greyed != nil,
+                picture: picture)
+        }
+        .greyed(greyed)
+    }
+}
+
+extension SwitchRow where Picture == EmptyView {
+    init(
+        _ title: String, _ detail: String? = nil, isOn: Binding<Bool>, greyed: Greyed? = nil, says: Bool = true
+    ) {
+        self.init(title: title, detail: detail, isOn: isOn, greyed: greyed, says: says) { EmptyView() }
+    }
+}
+
+/// A group's title, with the one reason everything in it is greyed for (docs/SETTINGS.md §2).
+struct GroupHeader: View {
+    let title: String
+    var greyed: Greyed? = nil
+
+    init(_ title: String, greyed: Greyed? = nil) {
+        self.title = title
+        self.greyed = greyed
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+            if let greyed {
+                Text(greyed.reason).font(.callout).fontWeight(.regular).foregroundStyle(.secondary)
+            }
+        }
+    }
+}
+
+/// One option of a `PictureChoice`. `mark`: *Recommended*, right after the title.
+struct PictureOption<V: Hashable> {
+    let value: V
+    let title: String
+    var detail: String? = nil
+    var mark: String? = nil
+    /// Why this one can't be chosen.
+    var greyed: Greyed? = nil
+}
+
+/// A single choice where each option shows its look: radio buttons, each with its words and its picture under them.
+struct PictureChoice<V: Hashable, Picture: View>: View {
+    let label: String
+    let options: [PictureOption<V>]
+    @Binding var selection: V
+    var greyed: Greyed? = nil
+    /// Where each option's picture stands: under its words, or before them.
+    var before = false
+    @ViewBuilder var picture: (V) -> Picture
+
+    var body: some View {
+        Picker(label, selection: $selection) {
+            ForEach(options, id: \.value) { o in
+                row(o)
+                    .padding(.vertical, 3)
+                    .tag(o.value)
+                    .selectionDisabled(o.greyed != nil)
+            }
+        }
+        .pickerStyle(.radioGroup)
+        .labelsHidden()
+        .greyed(greyed)
+    }
+
+    private func row(_ o: PictureOption<V>) -> some View {
+        HStack(spacing: 10) {
+            if before { picture(o.value).opacity(o.greyed == nil ? 1 : 0.45).accessibilityHidden(true) }
+            VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 6) {
+                        Text(o.title)
+                        if let mark = o.mark { RecommendedMark(text: mark) }
+                    }
+                    if let detail = o.detail { Text(detail).font(.callout).foregroundStyle(.secondary) }
+                }
+                .opacity(o.greyed == nil ? 1 : 0.45)
+                if let why = o.greyed { Text(why.reason).font(.callout).foregroundStyle(.secondary) }
+                if !before { picture(o.value).padding(.top, 4).accessibilityHidden(true) }
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// *Recommended*, in the title's line.
+struct RecommendedMark: View {
+    let text: String
+
+    var body: some View {
+        Text(text).font(.caption.weight(.medium)).foregroundStyle(.secondary)
+            .padding(.horizontal, 6).padding(.vertical, 1)
+            .background(.quaternary, in: Capsule())
+    }
+}
+
+// MARK: a pump
+
+extension SettingsModel {
+    /// They have a pump, whether or not its data comes.
+    var hasPump: Bool { pumpUser || pumpState().source != nil }
+
+    /// Why what needs a pump's data is greyed (docs/SETTINGS.md §2; Android `pumpNeeds`): no pump, with the way to the
+    /// Insulin Pump pane, or one whose data doesn't come; nil = it comes.
+    var pumpNeeds: Greyed? {
+        guard pumpState().source == nil else { return nil }
+        return pumpUser
+            ? Greyed(reason: L10n.t("Sukrara has no data from your pump"))
+            : Greyed(
+                reason: L10n.t("Needs an insulin pump"),
+                fix: .init(label: L10n.t("Choose Pump…")) { [weak self] in self?.pane = .pump })
+    }
+
+    /// Why active insulin can't be used: `pumpNeeds`, or a pump that doesn't send it.
+    var insulinNeeds: Greyed? { pumpNeeds ?? .unless(sendsIob, L10n.t("Your pump doesn't send this")) }
+
+    /// Why a mirrored setting can't be changed here: it comes from the wearer, or Sukrara's defaults are in use.
+    var mirrored: Greyed? { .theirs(!editable) }
+
+    /// The connected pump's name ("MiniMed 780G"); nil = none, or not known.
+    var pumpName: String? { pumpState().source?.model.flatMap { SetCatalog.pumps[$0] } }
+}
+
+/// THE first row of a page that needs a pump, without one: it opens Insulin Pump, whose switch turns the pump on (until
+/// #315 step 6: *Choose Pump* in Source). With a pump whose data doesn't come it says that instead.
+struct ChoosePumpSection: View {
+    let model: SettingsModel
+
+    var body: some View {
+        if model.pumpState().source == nil {
+            Section {
+                PageRow(
+                    L10n.t("Insulin Pump"),
+                    model.pumpUser ? L10n.t("Sukrara has no data from your pump") : L10n.t("This page needs one")
+                ) { model.pane = .pump }
+            }
+        }
+    }
+}
+
+/// *See also*: the other places of the same thing, at a page's end.
+struct SeeAlsoSection: View {
+    struct Link: Identifiable {
+        let title: String
+        let detail: String
+        let open: () -> Void
+        var id: String { title + detail }
+
+        /// Another pane.
+        @MainActor static func pane(_ p: SettingsModel.Pane, _ detail: String, _ model: SettingsModel) -> Link {
+            Link(title: p.title, detail: detail) { model.pane = p }
+        }
+
+        /// A page of the pane shown.
+        @MainActor static func page(_ p: SettingsPage, _ detail: String, _ model: SettingsModel) -> Link {
+            Link(title: p.title, detail: detail) { model.open(p) }
+        }
+    }
+
+    let links: [Link]
+
+    var body: some View {
+        Section(L10n.t("See also")) {
+            ForEach(links) { PageRow($0.title, $0.detail, open: $0.open) }
+        }
+    }
+}

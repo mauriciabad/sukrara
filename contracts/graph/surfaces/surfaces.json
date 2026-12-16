@@ -531,6 +531,18 @@
         "now",
         "ground",
         "slotsWidth"
+      ],
+      "ExampleCard": [
+        "image",
+        "describe",
+        "fits",
+        "badge",
+        "marks",
+        "iob",
+        "rate",
+        "peak",
+        "Picture",
+        "Moment"
       ]
     },
     "value_text_ok": [
@@ -605,6 +617,24 @@
         ],
         "files": [
           "apps/macos/Sources/SukraraApp/Windows/Guide/GuideView.swift"
+        ]
+      },
+      {
+        "id": "settings-example",
+        "kind": "card",
+        "entry": "ExamplePicture (ExampleCard.image)",
+        "parts": [
+          "all"
+        ],
+        "size": "The settings panes' preview (docs/SETTINGS.md 'Previews are real'), a made-up day or the person's own card with their settings: the panel's card 340 x 196 drawn a third larger; with the same style also its header alone 340 x 67 (500 x 74 with room for every metric) and one metric 64 x 64 as a row's picture",
+        "sizes": [
+          [
+            340,
+            196
+          ]
+        ],
+        "files": [
+          "apps/macos/Sources/SukraraApp/Windows/Settings/SettingsPreview.swift"
         ]
       },
       {

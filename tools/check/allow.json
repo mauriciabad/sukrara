@@ -274,7 +274,7 @@
   "durations_ok": {},
   "greyed_ok": [
     {"path": "apps/macos/Sources/SukraraApp/StatusItem/ContextMenu.swift", "contains": "item.isEnabled = enabled", "reason": "an NSMenuItem: its reason is the item's help tag, set beside it"},
-    {"path": "apps/macos/Sources/SukraraApp/Windows/Settings/GraphPane.swift", "contains": ".disabled(model.graphPage != nil)", "reason": "the pane under another page, invisible there: nothing greyed is seen"},
+    {"path": "apps/macos/Sources/SukraraApp/Windows/Settings/SettingPages.swift", "contains": ".disabled(page != nil)", "reason": "the pane under another page, invisible there: nothing greyed is seen"},
     {"path": "apps/macos/Sources/SukraraApp/Windows/Treatments/TreatmentsWindow.swift", "contains": ".disabled(setShown != nil)", "reason": "the amounts keeping their room under the set's side, invisible there: nothing greyed is seen"},
     {"path": "apps/macos/Sources/SukraraApp/Windows/Treatments/TreatmentRow.swift", "contains": ".disabled(true)", "reason": "a context menu's line that is itself the reason (\"From your pump: Sukrara can't change or delete it\")"}
   ],
@@ -470,6 +470,9 @@
     "es": ["alerta", "anillo", "apagar", "archivo", "barra de menú", "cambiar", "clave", "conectar", "configuración", "confirmar", "copia", "cuenta", "cuidador", "dato", "entrar", "esfera", "listo", "notificación", "panel", "registro", "reiniciar", "restaurar", "salir", "servidor", "sesión", "web", "zona"]
   },
   "reused_ok": {
+    "Menu bar": "Graph › Time Shown and Metrics › Metrics Shown: the menu bar's value of each page's own setting, under the page's title",
+    "Widgets": "Graph's and Metrics' pages: the widgets' own value of the page's setting (docs/38), under the page's title with a footer that says they follow the menu bar",
+    "Time averaged": "Active Insulin Shape's own row; the Insulin Pump pane's goes with that pane's #315 rewrite",
     "Email": "Settings › Source › LibreLinkUp's sign-in (the LibreLinkUp account whose glucose it reads); Settings › Insulin pump › Medtrum EasyView's sheet titled Sign in to EasyView (the EasyView follower account whose pump it reads): two accounts of two services, each sheet named by its service",
     "Password": "Settings › Source › LibreLinkUp's sign-in (the LibreLinkUp account's); Settings › Insulin pump › Medtrum EasyView's sheet titled Sign in to EasyView, with Sent only to Medtrum under it: two accounts of two services",
     "Settings from": "General's Settings from picker; the mirrored panes' read-only Settings from: Wearer row sits in their own section whose footer says what is in use and To change these on this Mac, choose Custom",

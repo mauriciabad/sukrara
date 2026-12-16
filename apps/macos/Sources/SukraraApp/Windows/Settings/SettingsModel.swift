@@ -66,13 +66,16 @@ public final class SettingsModel {
     public var pane: Pane {
         didSet {
             store.set(pane.rawValue, for: MacSettings.settingsPane)
-            graphPage = nil  // a pane opens at its top level
+            pages = []  // a pane opens at its top level
         }
     }
-    /// A setting's page the Graph pane shows in its place (its row's chevron; back: ⌘[ / Esc); nil = the pane.
-    public var graphPage: GraphPage?
-    /// The Graph pane's settings with a page of their own: the menu bar's value and the widgets' (docs/38).
-    public enum GraphPage: Sendable { case hours, sensorTime }
+    /// The pages open in the pane, the one shown last (its row's chevron; back: ⌘[ / Esc); empty = the pane itself.
+    var pages: [SettingsPage] = []
+    /// *Example* or *Your Data* on every pane's preview: one choice for all of them while the window is open, never
+    /// stored: Settings opens on the example (Android `PreviewChoice`).
+    var previewsYours = false
+    /// What the panel's card shows now (`AppModel.cardData`), for the previews' *Your Data*; nil = nothing to show (renders).
+    @ObservationIgnored var cardData: () -> CardData? = { nil }
     /// "Copy the wearer's settings…", "Reset to Defaults…" and "Reset all graph settings…" are asked first.
     public var confirmingCopy = false
     public var confirmingReset = false
@@ -348,18 +351,37 @@ public final class SettingsModel {
     /// A place's own time shown (0 = Same as the menu bar): always this Mac's (docs/38).
     public func placeHours(_ p: GraphPlace) -> Double { _ = revision; return store.number(p.hours) }
     public func setPlaceHours(_ v: Double, _ p: GraphPlace) { if store.setNumber(v, for: p.hours) { revision += 1 } }
-    /// The sensor's time left on the menu bar's card, which every place follows; always this Mac's.
-    public var sensorTime: Bool {
-        get { _ = revision; return store.value(MacSettings.sensorTime) }
-        set { store.set(newValue, for: MacSettings.sensorTime); revision += 1 }
+    /// A part of the graph on the menu bar's card, which the widgets follow.
+    public func shows(_ part: GraphPart) -> Bool { graph[keyPath: part.path] }
+    public func show(_ part: GraphPart, _ on: Bool) {
+        if let own = part.own {
+            store.set(on, for: own)
+            revision += 1
+        } else {
+            updateGraph { $0[keyPath: part.path] = on }
+        }
     }
-    /// A place's own sensor time left (nil = Same as the menu bar).
-    public func sensorPlace(_ p: GraphPlace) -> Bool? {
-        _ = revision; return PlaceOverride(stored: store.value(p.sensorTime)).own
+    /// The widgets' own of a part (nil = Same as the menu bar); always this Mac's.
+    public func widgetsShow(_ part: GraphPart) -> Bool? {
+        _ = revision
+        return PlaceOverride(stored: store.value(part.widgets)).own
     }
-    public func setSensorPlace(_ own: Bool?, _ p: GraphPlace) {
-        store.set(PlaceOverride(own: own).rawValue, for: p.sensorTime)
+    public func setWidgetsShow(_ part: GraphPart, _ own: Bool?) {
+        store.set(PlaceOverride(own: own).rawValue, for: part.widgets)
         revision += 1
+    }
+    /// The widgets' own *Metrics shown* (nil = Same as the menu bar); always this Mac's.
+    public var widgetsMetrics: Int? {
+        get { _ = revision; return Int(store.value(MacSettings.widgetMetricsCount)) }
+        set {
+            store.set(newValue.map(String.init) ?? PlaceOverride.same.rawValue, for: MacSettings.widgetMetricsCount)
+            revision += 1
+        }
+    }
+    /// *When they don't fit*: this Mac's own, also while the rest comes from the wearer.
+    public var metricsSmaller: Bool {
+        get { graph.metricsSmaller }
+        set { store.set(newValue ? "smaller" : "fewer", for: MacSettings.metricsFit); revision += 1 }
     }
 
     /// Changes this Mac's card settings (Custom only): `change` edits the current ones, the result is stored.
@@ -397,7 +419,7 @@ public final class SettingsModel {
             || graph.mainLeft != d.mainLeft || graph.temporaryBefore != d.temporaryBefore
             || graph.pump.statuses != d.pump.statuses || graph.ringRange != d.ringRange
             || graph.ringMarks != d.ringMarks
-            || graph.ringOrder != d.ringOrder
+            || graph.ringOrder != d.ringOrder || widgetsMetrics != nil
     }
     /// "Reset Metrics…" (after the confirmation): the metrics, the last treatment and the rings' look back to their
     /// defaults; the ranges stay.
@@ -416,6 +438,7 @@ public final class SettingsModel {
             $0.ringMarks = d.ringMarks
             $0.ringOrder = d.ringOrder
         }
+        widgetsMetrics = nil
     }
     /// `g` with what the Graph pane shows at its defaults; what the other panes show (ranges and trend arrow, metrics
     /// and last treatment, pump) stays. Android `GraphSection.All`.
@@ -429,27 +452,27 @@ public final class SettingsModel {
         g.marks = startMarks
         g.lines = d.lines
         g.countdownHours = d.countdownHours
+        (g.iobGraph, g.pumpLine, g.pump.line, g.pump.bands) = (d.iobGraph, d.pumpLine, d.pump.line, d.pump.bands)
+        (g.pump.reservoir, g.pump.battery) = (d.pump.reservoir, d.pump.battery)
         return g
     }
     /// Any setting of the Graph pane differs from the defaults (the places' own ones included).
     public var graphChanged: Bool {
-        graph != graphPaneReset(graph) || !sensorTime
-            || GraphPlace.allCases.contains {
-                placeHours($0) != $0.hours.format.default || sensorPlace($0) != nil
-            }
+        graph != graphPaneReset(graph) || GraphPart.allCases.contains { !shows($0) || widgetsShow($0) != nil }
+            || GraphPlace.allCases.contains { placeHours($0) != $0.hours.format.default }
     }
 
-    /// "Reset All Graph Settings…" (after the confirmation): what the Graph pane shows back to its defaults, the
-    /// places' own time shown and sensor time left included; the other panes' settings stay.
+    /// "Reset Graph Settings…" (after the confirmation): what the Graph pane shows back to its defaults, the widgets'
+    /// own included; the other panes' settings stay.
     public func resetGraph() {
         guard editable else { return }
         let reset = graphPaneReset(graph)
         updateGraph { $0 = reset }
-        for p in GraphPlace.allCases {
-            store.set(p.hours.format.default, for: p.hours.spec)
-            store.set(PlaceOverride.same.rawValue, for: p.sensorTime)
+        for p in GraphPlace.allCases { store.set(p.hours.format.default, for: p.hours.spec) }
+        for part in GraphPart.allCases {
+            store.set(PlaceOverride.same.rawValue, for: part.widgets)
+            if let own = part.own { store.set(true, for: own) }
         }
-        store.set(true, for: MacSettings.sensorTime)
         revision += 1
     }
 

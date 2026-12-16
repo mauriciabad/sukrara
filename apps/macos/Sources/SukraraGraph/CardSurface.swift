@@ -28,6 +28,8 @@ public enum CardSurface: String, CaseIterable, Sendable {
     case trendPreview = "trend-preview"
     /// The card guide (#303): each mark's example as the card draws it, one part per picture (`Guide`).
     case guide = "guide"
+    /// The settings panes' preview (#315): the example day, or the person's own card, with their settings (`ExampleCard`).
+    case settingsExample = "settings-example"
     /// Snapshots and tests that draw the card outside any registered surface.
     case test = "test"
 
@@ -93,7 +95,7 @@ extension CardSurface {
         rc.sensorTime = overrides.sensor ?? cfg.sensorTime
         var st: CardStyle
         switch self {
-        case .menubarCard, .menubarTitle, .alertNotification, .trendPreview, .guide, .test:
+        case .menubarCard, .menubarTitle, .alertNotification, .trendPreview, .guide, .settingsExample, .test:
             st = cfg.cardStyle(graph: cfg.graphStyle())
         case .widgetValue: st = rc.cardStyle(graph: nil)
         case .widgetGraph:

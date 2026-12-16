@@ -104,11 +104,18 @@ import Testing
         ("treatments", { $0.updateGraph { $0.marks = $0.marks.setting("rapid", "amount", false) } }),
         ("lines", { $0.addLine(150) }),
         ("sensor countdown", { $0.setNumber(12, MacSettings.countdownHours) }),
-        ("sensor time left", { $0.sensorTime = false }),
-        ("sensor time left on widgets", { $0.setSensorPlace(false, .widget) }),
+        ("sensor time left", { $0.show(.sensor, false) }),
+        ("sensor time left on widgets", { $0.setWidgetsShow(.sensor, false) }),
+        ("active insulin graph", { $0.show(.iob, false) }), ("pump status line", { $0.show(.line, false) }),
+        ("the line's statuses", { $0.updatePump { $0.line = [.stopped] } }),
+        ("the shading", { $0.updatePump { $0.bands = [.stopped] } }),
+        ("set", { $0.show(.set, false) }), ("set on widgets", { $0.setWidgetsShow(.set, true) }),
+        ("reservoir", { $0.show(.reservoir, false) }), ("battery", { $0.show(.battery, false) }),
+        ("what the reservoir says", { $0.updatePump { $0.reservoir = .time } }),
+        ("what the battery says", { $0.updatePump { $0.battery = .units } }),
     ]
 
-    /// #315: *Reset All Graph Settings…* also reset the ranges, the trend arrow, the metrics and the pump's display,
+    /// #315: *Reset Graph Settings…* also reset the ranges, the trend arrow, the metrics and the pump's display,
     /// which other panes show. It resets the Graph pane's rows only (Android `GraphSection.All`).
     @Test func resettingTheGraphKeepsTheOtherPanesSettings() {
         let m = everythingChanged()
@@ -121,11 +128,13 @@ import Testing
         expected.marks = d.marks
         expected.lines = d.lines
         expected.countdownHours = d.countdownHours
-        expected.sensorTime = d.sensorTime
+        for part in GraphPart.allCases { expected[keyPath: part.path] = true }
+        (expected.pump.line, expected.pump.bands) = (d.pump.line, d.pump.bands)
+        (expected.pump.reservoir, expected.pump.battery) = (d.pump.reservoir, d.pump.battery)
         #expect(m.graphChanged)
         m.resetGraph()
         #expect(m.graph == expected)
-        #expect(m.placeHours(.widget) == 0 && m.sensorPlace(.widget) == nil)
+        #expect(m.placeHours(.widget) == 0 && GraphPart.allCases.allSatisfy { m.widgetsShow($0) == nil })
         // the other panes' settings still differ from the defaults, and there's nothing left to reset here
         #expect(m.rangesChanged && m.metricsChanged)
         #expect(!m.graphChanged)
@@ -169,7 +178,7 @@ import Testing
             expect(&expected)
             reset(m)
             #expect(m.graph == expected, "\(name)")
-            #expect(m.placeHours(.widget) == 3 && m.sensorPlace(.widget) == false, "\(name)")
+            #expect(m.placeHours(.widget) == 3 && m.widgetsShow(.sensor) == false, "\(name)")
         }
         check("Reset Ranges", { $0.resetRanges() }) { $0.bands = d.bands }
         check("Reset Treatments", { $0.resetMarks() }) { $0.marks = d.marks }

@@ -10,15 +10,51 @@ public enum GraphPlace: String, CaseIterable, Sendable {
     case widget
 
     var hours: MacSettings.Number { MacSettings.widgetHours }
-    var sensorTime: SettingSpec<String> { MacSettings.widgetSensorTime }
     var metrics: SettingSpec<String> { MacSettings.widgetMetricsCount }
-    /// The other parts of the graph a place can have its own of, with where each is in the card's settings.
-    static var parts: [(SettingSpec<String>, WritableKeyPath<GraphConfig, Bool>)] {
-        [
-            (MacSettings.widgetIobGraph, \.iobGraph), (MacSettings.widgetPumpLine, \.pumpLine),
-            (MacSettings.widgetSetTime, \.setTime), (MacSettings.widgetReservoir, \.reservoir),
-            (MacSettings.widgetBattery, \.battery),
-        ]
+}
+
+/// A part of the graph with a switch of its own, which the widgets follow unless they have theirs (docs/38; Android
+/// `GraphPart`): what stands under the plot, and the time left beside it.
+public enum GraphPart: String, CaseIterable, Sendable {
+    /// *Active insulin graph*: the blue area under the plot.
+    case iob
+    /// *Pump status line*, with its shading.
+    case line
+    case sensor, set, reservoir, battery
+
+    /// Its switch among the card's settings.
+    var path: WritableKeyPath<GraphConfig, Bool> {
+        switch self {
+        case .iob: \.iobGraph
+        case .line: \.pumpLine
+        case .sensor: \.sensorTime
+        case .set: \.setTime
+        case .reservoir: \.reservoir
+        case .battery: \.battery
+        }
+    }
+
+    /// The setting when it's this Mac's own; nil = mirrored, like the card's other looks.
+    var own: SettingSpec<Bool>? {
+        switch self {
+        case .iob, .line: nil
+        case .sensor: MacSettings.sensorTime
+        case .set: MacSettings.setTime
+        case .reservoir: MacSettings.reservoir
+        case .battery: MacSettings.battery
+        }
+    }
+
+    /// The widgets' own (`PlaceOverride`).
+    var widgets: SettingSpec<String> {
+        switch self {
+        case .iob: MacSettings.widgetIobGraph
+        case .line: MacSettings.widgetPumpLine
+        case .sensor: MacSettings.widgetSensorTime
+        case .set: MacSettings.widgetSetTime
+        case .reservoir: MacSettings.widgetReservoir
+        case .battery: MacSettings.widgetBattery
+        }
     }
 }
 
@@ -80,9 +116,8 @@ extension GraphConfig {
             if let own = Int(store.value(place.metrics)) { c.metricsShown = own }
             let own = store.number(place.hours)
             if own > 0 { c.hours = Int(own) }
-            if let on = PlaceOverride(stored: store.value(place.sensorTime)).own { c.sensorTime = on }
-            for (spec, part) in GraphPlace.parts {
-                if let on = PlaceOverride(stored: store.value(spec)).own { c[keyPath: part] = on }
+            for part in GraphPart.allCases {
+                if let on = PlaceOverride(stored: store.value(part.widgets)).own { c[keyPath: part.path] = on }
             }
         }
         c.slots = parseSlots(src.string("graph.slots", MacSettings.slots))

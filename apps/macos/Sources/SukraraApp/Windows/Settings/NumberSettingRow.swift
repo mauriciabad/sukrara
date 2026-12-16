@@ -17,6 +17,8 @@ extension EnvironmentValues {
 /// (its presets, range, step and stepper click) and stores what is picked or typed in mg/dL on the format's step.
 struct NumberSettingRow: View {
     let label: String
+    /// What it is, under the label.
+    var detail: String? = nil
     let format: NumberSpec
     @Binding var value: Double
     var readOnly = false
@@ -26,11 +28,14 @@ struct NumberSettingRow: View {
     /// first item, "Same as the menu bar (12 h)", above a separator, and while it's chosen the closed pop-up is quiet
     /// (`PlacePopUp`).
     var follows: Double? = nil
+    /// Why a value can't be chosen (another metric has it); said under the row, and the value stays as it was.
+    var refuse: ((Double) -> String?)? = nil
     /// Where a read-only value comes from ("from Marta"), beside it.
     var source: String? = nil
     @Environment(\.glucoseUnit) private var unit
     @State private var custom = false
     @State private var text = ""
+    @State private var refused: String?
 
     /// The format as shown and typed (itself, or its mmol/L variant) and the value in it.
     private var shown: NumberSpec { format.inUnit(unit) }
@@ -41,10 +46,15 @@ struct NumberSettingRow: View {
         VStack(alignment: .leading, spacing: 4) {
             if readOnly {
                 // a mirrored value in words, never a dimmed pop-up (#106: faint in dark mode)
-                LabeledContent(label) { ReadOnlyValue(value: Self.word(format, value, unit), source: source) }
+                LabeledContent {
+                    ReadOnlyValue(value: Self.word(format, value, unit), source: source)
+                } label: {
+                    RowLabel(label, detail)
+                }
             } else {
                 editor
             }
+            if let refused { Text(refused).font(.caption).foregroundStyle(.red) }
             if let line = span?(spanValue) {
                 Text(line)
                     .font(.caption)
@@ -78,8 +88,12 @@ struct NumberSettingRow: View {
                     items
                 }
             } else {
-                Picker(label, selection: choice) { items }
-                    .accessibilityValue(Self.spoken(format, value, unit))
+                Picker(selection: choice) {
+                    items
+                } label: {
+                    RowLabel(label, detail)
+                }
+                .accessibilityValue(Self.spoken(format, value, unit))
             }
             if isCustom && shown.custom {
                 NumberField(label: label, text: $text, unit: shown.unit, step: nudge, submit: commit)
@@ -120,7 +134,7 @@ struct NumberSettingRow: View {
             set: { new in
                 if let new {
                     custom = false
-                    value = format.stored(new, unit)
+                    take(format.stored(new, unit))
                 } else {
                     // a place that followed starts its own from the value it followed
                     if let follows, shownValue == same { text = shown.text(follows) }
@@ -130,11 +144,17 @@ struct NumberSettingRow: View {
     }
 
     private func commit() {
-        if let v = shown.parse(text) { value = format.stored(v, unit) }
+        if let v = shown.parse(text) { take(format.stored(v, unit)) }
+    }
+
+    /// Sets `new`, unless it's refused.
+    private func take(_ new: Double) {
+        refused = refuse?(new)
+        if refused == nil { value = new }
     }
 
     private func nudge(_ sign: Double) {
-        value = format.stored(shown.coerce(shownValue + sign * shown.nudge), unit)
+        take(format.stored(shown.coerce(shownValue + sign * shown.nudge), unit))
     }
 
     /// A stored value as the row says it in `unit`: "70 mg/dL", "3.9 mmol/L", "Off", "Only once", "1 h".

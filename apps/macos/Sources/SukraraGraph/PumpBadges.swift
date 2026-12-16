@@ -179,6 +179,15 @@ enum PumpBadges {
         return width(i, h: h)
     }
 
+    /// `i`'s icon alone, its ink centred in `box`.
+    static func mark(_ ctx: CGContext, _ i: Item, centredIn box: CGRect, _ pal: GraphPalette, ground: PumpRgb) {
+        let ink = PumpRgb(color(i.level, pal))
+        let w = inkBounds(pieces(i, h: box.height, ink: ink, ground: ground)).width
+        drawIcon(
+            ctx, i, box: CGRect(x: box.midX - w / 2, y: box.minY, width: w, height: box.height), ink: ink,
+            ground: ground)
+    }
+
     /// One piece of an icon: a path filled or stroked (width, in units of h) in a colour.
     private struct Piece {
         var path: CGPath
@@ -458,6 +467,35 @@ public struct PumpPartLine: Equatable {
     /// The set's own icon (set D, or Pod A) alone in `size` × `size`, black with its soft parts see-through: a template
     /// image (the panel's *Log Set Change*).
     public static func setIcon(pod: Bool, size: CGFloat, scale: CGFloat = 2) -> CGImage? {
+        square(size: size, scale: scale) { ctx in
+            PumpBadges.siteMark(
+                ctx, x: size / 2, y: size / 2, r: size * 0.4, color: CGColor(srgbRed: 0, green: 0, blue: 0, alpha: 1),
+                icon: pod ? .pod : .set)
+        }
+    }
+
+    /// The icon beside the graph of `kind`'s time left (nil = the sensor's), alone in `size` × `size` as the card draws
+    /// it, its colours laid over `ground`: its row's picture in Settings.
+    public static func icon(_ kind: PartKind?, size: CGFloat, scale: CGFloat = 2, dark: Bool, ground: CGColor)
+        -> CGImage?
+    {
+        square(size: size, scale: scale) { ctx in
+            let pal = GraphPalette.of(dark: dark)
+            let h = size * 0.7, top = (size - h) / 2
+            if let kind, let item = PumpBadges.items(ExampleCard.parts.filter { $0.kind == kind }, words: .en).first {
+                PumpBadges.mark(
+                    ctx, item, centredIn: CGRect(x: 0, y: top, width: size, height: h), pal, ground: PumpRgb(ground))
+            } else if kind == nil {
+                let now = TimeInterval(ExampleCard.now)
+                let sensor = SensorInfo(start: now - 6 * 86_400, end: now + 9 * 86_400, warmupEnd: now - 5 * 86_400)
+                if let look = SensorBadge.look(sensor, now: now, latest: now, words: .en) {
+                    SensorBadge.draw(ctx, x: top, y: top, h: h, look, pal, label: false)
+                }
+            }
+        }
+    }
+
+    private static func square(size: CGFloat, scale: CGFloat, _ draw: (CGContext) -> Void) -> CGImage? {
         let px = max(4, Int(size * scale))
         guard
             let ctx = CGContext(
@@ -467,9 +505,7 @@ public struct PumpPartLine: Equatable {
         else { return nil }
         ctx.translateBy(x: 0, y: CGFloat(px))
         ctx.scaleBy(x: scale, y: -scale)
-        PumpBadges.siteMark(
-            ctx, x: size / 2, y: size / 2, r: size * 0.4, color: CGColor(srgbRed: 0, green: 0, blue: 0, alpha: 1),
-            icon: pod ? .pod : .set)
+        draw(ctx)
         return ctx.makeImage()
     }
 
