@@ -175,11 +175,14 @@ class LibreLinkUpSourceTest {
     private val wakes = Wakes({ clock.now().toEpochMilli() }) { alarm.value = it }
     private var lowLimit: Int? = null
 
-    /** Asks once more as the alarm rings after [inMs]; the next alarm. */
+    /**
+     * Asks once more as the alarm rings after [inMs]; the next alarm. The source may go on by itself the moment the clock moves:
+     * [Wakes.rang] waits for that round too (#332).
+     */
     private suspend fun ring(inMs: Long): Long {
         clock.advance(Duration.ofMillis(inMs))
         wakes.rang()
-        return alarm.value!!
+        return checkNotNull(alarm.value) { "no alarm after a ring in $inMs ms" }
     }
 
     private fun graphs() = requests.count { it.path.orEmpty().endsWith("/graph") }
@@ -196,7 +199,9 @@ class LibreLinkUpSourceTest {
             val first = planned()
             assertTrue("$first", first in 241_000L..300_000L)
             val before = graphs()
-            assertTrue(ring(first) in 241_000L..300_000L)
+            ring(first)
+            val next = planned()
+            assertTrue("$next", next in 241_000L..300_000L)
             assertEquals(before + 1, graphs())
             job.cancel()
             withTimeout(10_000) { alarm.first { it == null } }

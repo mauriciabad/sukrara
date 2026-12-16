@@ -200,6 +200,65 @@ class WakesTest {
         }
 
     /**
+     * The loop went on by itself just before the alarm rang (#332): nothing is due any more, and the phone is held until the
+     * round already running is over and the next alarm set.
+     */
+    @Test
+    fun `an alarm that rings just after the round started waits for that round`() =
+        runTest {
+            var nowMs = 0L
+            var alarm: Long? = null
+            val wakes = Wakes({ nowMs }) { alarm = it }
+            val timer = wakes.timer()
+            var rounds = 0
+            backgroundScope.launch {
+                timer.running {
+                    while (true) {
+                        rounds++
+                        delay(500)
+                        timer.await(60)
+                    }
+                }
+            }
+            advanceTimeBy(600)
+            assertEquals(1 to 60_000L, rounds to alarm)
+            // the loop sees its time has come before the alarm does
+            nowMs += 60_000
+            advanceTimeBy(30_000)
+            assertEquals("the round runs, guarded", 2 to Wakes.GUARD_MS, rounds to alarm)
+            var woke: Boolean? = null
+            backgroundScope.launch { woke = wakes.rang() }
+            runCurrent()
+            assertEquals("held while it runs, the guard still set", null to Wakes.GUARD_MS, woke to alarm)
+            advanceTimeBy(600)
+            assertEquals("over with it, the next alarm set, no round more", Triple(true, 2, 60_000L), Triple(woke, rounds, alarm))
+        }
+
+    /** A round that never ends holds the phone until its guard, whose alarm stays set and starts it again. */
+    @Test
+    fun `a running round that never ends is waited for until its guard, never without an alarm`() =
+        runTest {
+            var nowMs = 0L
+            var alarm: Long? = null
+            val wakes = Wakes({ nowMs }) { alarm = it }
+            var pokes = 0
+            val slot = wakes.loopSlot { pokes++ }
+            slot.started()
+            nowMs += 20_000
+            var woke: Boolean? = null
+            backgroundScope.launch { woke = wakes.rang() }
+            advanceTimeBy(Wakes.GUARD_MS - 20_000 - 1)
+            assertEquals(null to Wakes.GUARD_MS - 20_000, woke to alarm)
+            advanceTimeBy(2)
+            assertEquals("let go, the guard's alarm still set", true to Wakes.GUARD_MS - 20_000, woke to alarm)
+            nowMs += Wakes.GUARD_MS - 20_000
+            val again = backgroundScope.launch { wakes.rang() }
+            runCurrent()
+            assertEquals("the guard's alarm starts it again, guarded again", 1 to Wakes.GUARD_MS, pokes to alarm)
+            again.cancel()
+        }
+
+    /**
      * The alarm rings the moment it is set, on another thread than the loop's, thousands of times (CI, 2026-12-16: a ring
      * between the alarm and the count of the wait returned at once): it always holds the phone until the round it started is over
      * and the next alarm is set.

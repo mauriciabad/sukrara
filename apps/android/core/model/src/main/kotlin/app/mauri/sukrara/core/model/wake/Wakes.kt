@@ -106,13 +106,15 @@ class Wakes(
     }
 
     /**
-     * The phone is awake and stays so while this runs: the alarm rang, or the screen came on. Every waiter already due goes on;
-     * returns when their rounds ended, true when there was one.
+     * The phone is awake and stays so while this runs: the alarm rang, or the screen came on. Every waiter already due goes on,
+     * and a round already running (a loop that went on by itself as the alarm rang, #332) is waited for too, until its guard
+     * at most. Returns when they ended, true when there was one.
      */
     suspend fun rang(): Boolean {
         val now = elapsed()
-        val due =
+        val (due, running) =
             synchronized(this) {
+                val running = slots.filter { it.guardAt != NEVER && it.guardAt > now }.map { Triple(it, it.plans.value, it.guardAt - now) }
                 val due = slots.filter { minOf(it.dueAt, it.guardAt) <= now }.map { it to it.plans.value }
                 due.forEach { (it, _) ->
                     it.dueAt = NEVER
@@ -121,10 +123,24 @@ class Wakes(
                 }
                 // the alarm that rang is spent, also when the clock says it came a moment early
                 arm(force = true)
-                due
+                due to running
             }
-        coroutineScope { due.forEach { (s, plans) -> launch { ring(s, plans, now + GUARD_MS) } } }
-        return due.isNotEmpty()
+        coroutineScope {
+            due.forEach { (s, plans) -> launch { ring(s, plans, now + GUARD_MS) } }
+            running.forEach { (s, plans, guardMs) -> launch { over(s, plans, guardMs) } }
+        }
+        return due.isNotEmpty() || running.isNotEmpty()
+    }
+
+    /** Returns when the round [s] runs is over and its next alarm set, after [guardMs] at most: its guard's alarm is set still. */
+    private suspend fun over(
+        s: Slot,
+        plansBefore: Long,
+        guardMs: Long,
+    ) {
+        withTimeoutOrNull(guardMs) { s.plans.first { it > plansBefore } }
+        // the count goes up before the alarm is set, both under the lock
+        synchronized(this) { armed }
     }
 
     /** One that fails never costs the others their turn; one cut short keeps its guard. */
