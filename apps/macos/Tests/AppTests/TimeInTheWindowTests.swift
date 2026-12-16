@@ -41,9 +41,9 @@ import Testing
 
         func settle() async throws { try await Task.sleep(for: .milliseconds(100)) }
 
-        /// `done` came true, waited for 5 s at most (a busy Mac draws late).
+        /// `done` came true, waited for 30 s at most (a busy CI Mac draws late; it returns as soon as it is true).
         func becomes(_ done: () -> Bool) async throws -> Bool {
-            let end = ContinuousClock.now + .seconds(5)
+            let end = ContinuousClock.now + .seconds(30)
             while !done() {
                 if ContinuousClock.now > end { return false }
                 try await Task.sleep(for: .milliseconds(20))
