@@ -30,6 +30,8 @@ import app.mauri.sukrara.designsystem.rows.SectionButton
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import app.mauri.sukrara.designsystem.rows.SwitchRow
 import app.mauri.sukrara.designsystem.rows.ValueRow
+import app.mauri.sukrara.designsystem.rows.greyedBySwitch
+import app.mauri.sukrara.designsystem.rows.greyedUnless
 import app.mauri.sukrara.designsystem.rows.showUndo
 import app.mauri.sukrara.feature.settings.AlertSettingsStore
 import app.mauri.sukrara.feature.settings.R
@@ -247,7 +249,7 @@ fun SensorEndContent(
                 stringResource(R.string.st_sensorend_bedtime),
                 ClockText.minuteOfDay(c.nightStart),
                 { pickingNight = true },
-                enabled = c.evening || c.endedRepeatHours > 0,
+                greyed = greyedUnless(c.evening || c.endedRepeatHours > 0, stringResource(R.string.st_needs_night_reminder)),
                 icon = DsR.drawable.ds_ic_bedtime,
                 readOnly = countdownReadOnly,
             )
@@ -255,7 +257,7 @@ fun SensorEndContent(
                 stringResource(R.string.st_sensorend_wakeup),
                 ClockText.minuteOfDay(c.nightEnd),
                 { pickingNight = false },
-                enabled = c.evening || c.endedRepeatHours > 0,
+                greyed = greyedUnless(c.evening || c.endedRepeatHours > 0, stringResource(R.string.st_needs_night_reminder)),
                 icon = DsR.drawable.ds_ic_sunny,
                 readOnly = countdownReadOnly,
             )
@@ -273,7 +275,7 @@ fun SensorEndContent(
                 stringResource(R.string.st_sensorend_countdown_hours),
                 pluralStringResource(R.plurals.st_sensorend_hours_before, prefs.countdownHours, prefs.countdownHours),
                 { choosingHours = true },
-                enabled = c.countdown,
+                greyed = greyedBySwitch(c.countdown),
                 icon = DsR.drawable.ds_ic_schedule,
                 readOnly = countdownReadOnly,
             )

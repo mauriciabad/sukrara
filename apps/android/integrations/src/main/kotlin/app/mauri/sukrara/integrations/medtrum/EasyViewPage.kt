@@ -49,11 +49,14 @@ import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.motion.Motion
 import app.mauri.sukrara.designsystem.rows.DangerRow
 import app.mauri.sukrara.designsystem.rows.FooterText
+import app.mauri.sukrara.designsystem.rows.Greyable
 import app.mauri.sukrara.designsystem.rows.InfoRow
 import app.mauri.sukrara.designsystem.rows.NavigationRow
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import app.mauri.sukrara.designsystem.rows.SettingsIntro
 import app.mauri.sukrara.designsystem.rows.ValueRow
+import app.mauri.sukrara.designsystem.rows.greyedUnless
+import app.mauri.sukrara.designsystem.rows.greyedWhile
 import app.mauri.sukrara.designsystem.source.iconRes
 import app.mauri.sukrara.integrations.R
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -399,8 +402,10 @@ private fun SignInDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { actions.signIn(email, password, server) }, enabled = ready) {
-                Text(stringResource(R.string.in_mt_sign_in))
+            Greyable(greyedWhile(busy) ?: greyedUnless(ready, stringResource(DsR.string.ds_needs_sign_in))) { usable ->
+                TextButton(onClick = { actions.signIn(email, password, server) }, enabled = usable) {
+                    Text(stringResource(R.string.in_mt_sign_in))
+                }
             }
         },
         dismissButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.in_cancel)) } },

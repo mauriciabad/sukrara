@@ -8,6 +8,18 @@
     <string name="st_alerts_title">Alertas</string>
     <string name="st_alerts_main">Alertas de glucosa</string>
     <string name="st_alerts_main_off">Todas las alertas están desactivadas: nada te avisará</string>
+    <string name="st_needs_alerts">Necesita las alertas activadas</string>
+    <string name="st_needs_night">Necesita las alertas de noche activadas</string>
+    <string name="st_needs_sound">Necesita un sonido o la vibración</string>
+    <string name="st_needs_root">Necesita root</string>
+    <string name="st_needs_line">Quita una línea para añadir otra</string>
+    <string name="st_needs_same_off">Desactiva «Igual que la app» para cambiarlo</string>
+    <string name="st_needs_name">Escribe un nombre</string>
+    <string name="st_needs_secret">Escribe el secreto</string>
+    <string name="st_needs_reading">Lee antes el texto de arriba</string>
+    <string name="st_needs_injected">Marca una dosis como inyectada</string>
+    <string name="st_needs_change">Nada que restablecer</string>
+    <string name="st_needs_night_reminder">Necesita el recordatorio de la tarde o Recordar de nuevo</string>
     <string name="st_alerts_off_title">¿Desactivar todas las alertas?</string>
     <string name="st_alerts_off_text">No sonará ninguna alerta de bajo, alto ni sin datos hasta que vuelvas a activarlas aquí. Para silenciarlas un rato, usa Silenciar todo.</string>
     <string name="st_turn_off">Desactivar</string>
@@ -203,7 +215,7 @@
     <string name="st_reliability_footer">Las mismas comprobaciones que la fila de fiabilidad de inicio y la configuración. Arreglar abre la pantalla de Android correspondiente; al volver, se actualiza.</string>
     <string name="st_reliability_test_title">Compruébalo ahora</string>
     <string name="st_reliability_test_summary">La alerta real %1$s, marcada como prueba. Pruébala con un modo como Descanso activado para oír qué deja pasar.</string>
-    <string name="st_reliability_test_none">No hay ninguna alerta activada: activa una en Alertas para probarla</string>
+    <string name="st_reliability_test_none">Activa una alerta en Alertas</string>
     <string name="st_req_ok">Activado</string>
     <string name="st_req_missing">Falta</string>
     <string name="st_req_hidden">Silenciado, advertencia oculta</string>
@@ -415,7 +427,6 @@
     <string name="st_root_group">Con root</string>
     <string name="st_root_needs_module">%1$s necesita el módulo LSPosed de Sukrara</string>
     <string name="st_root_needs_module_icons">%1$s necesita el módulo LSPosed de Sukrara. Mientras tanto aparece el primero de los iconos del sistema.</string>
-    <string name="st_root_unavailable_no_root">No disponible hasta que Sukrara tenga root</string>
     <string name="st_root_module_needed">Necesita el módulo LSPosed de Sukrara</string>
     <string name="st_root_colour">Color según el rango</string>
     <string name="st_root_placement">Posición</string>
@@ -532,7 +543,6 @@
     <string name="st_graph_lines">Líneas en la gráfica</string>
     <string name="st_graph_line_add">Añadir una línea</string>
     <string name="st_graph_line_add_summary">Hasta %1$d líneas</string>
-    <string name="st_graph_line_full">%1$d líneas: quita una para añadir otra</string>
     <string name="st_graph_line_exists">Esa línea ya está</string>
     <string name="st_graph_line_remove">Quitar la línea de %1$s</string>
     <string name="st_graph_beside_graph">Junto a la gráfica</string>
@@ -571,7 +581,6 @@
     <string name="st_lock_widget_on">Tu glucosa y la gráfica alrededor del icono de huella digital. Tócalo para añadir un tratamiento sin desbloquear</string>
     <string name="st_lock_widget_off">Tu glucosa y la gráfica alrededor del icono de huella digital, con root</string>
     <string name="st_lock_widget_needs_module">Activado. Aparece cuando el módulo LSPosed de Sukrara funcione en System UI</string>
-    <string name="st_lock_unavailable">No disponible con el widget desactivado</string>
     <string name="st_lock_hide">Ocultar la notificación de glucosa</string>
     <string name="st_lock_hide_on">Mientras se ve el widget. Las alertas y lo que necesite tu atención siguen apareciendo</string>
     <string name="st_lock_hide_off">También se ve debajo del widget</string>
@@ -608,7 +617,6 @@
     <string name="st_send_test">Enviar una alerta de prueba</string>
     <string name="st_send_test_summary">La notificación real, marcada como prueba · no se envía a quien te sigue</string>
     <string name="st_send_test_sent">Enviada: mira tus notificaciones. Se va sola en 2 min.</string>
-    <string name="st_send_test_alerts_off">Las alertas están desactivadas: actívalas para probar una</string>
     <string name="st_channel_settings">Canal de notificación</string>
     <string name="st_channel_settings_summary">El sonido, la vibración y No molestar de esta alerta en los ajustes de Android</string>
     <string name="st_silenced_by_android">Silenciada en los ajustes de Android: abre Canal de notificación abajo para activar su sonido</string>

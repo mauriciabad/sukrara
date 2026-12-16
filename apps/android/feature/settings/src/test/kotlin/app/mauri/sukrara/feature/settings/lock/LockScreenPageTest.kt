@@ -124,7 +124,6 @@ class LockScreenPageTest {
         runTest {
             assertEquals(R.string.st_lock_hide_on, lockHideSummary(LockWidgetUi(true, LockLook())))
             assertEquals(R.string.st_lock_hide_off, lockHideSummary(LockWidgetUi(true, LockLook(), hide = false)))
-            assertEquals(R.string.st_lock_unavailable, lockHideSummary(LockWidgetUi(false, LockLook())))
             val settings = InMemorySettingsRepository()
             val vm = LockScreenViewModel(settings, FakeAccess(ModuleState.Active))
             compose.setContent {
@@ -141,12 +140,12 @@ class LockScreenPageTest {
             compose.onNodeWithText(text(R.string.st_lock_hide)).performClick()
             compose.waitForIdle()
             assertEquals(true, settings.flow(SurfaceSettings.LockHideNotification).first())
-            // the widget off: the row stays, greyed, saying why; the setting keeps its value for when it's back
+            // the widget off: the row stays, greyed, TalkBack says why; the setting keeps its value for when it's back
             compose.onNodeWithText(text(R.string.st_lock_widget)).performClick()
             compose.waitForIdle()
             // greyed with the stored choice still on, like every greyed switch in Settings (not drawn off)
             compose.onNodeWithText(text(R.string.st_lock_hide)).assertIsNotEnabled().assertIsOn()
-            compose.onAllNodesWithText(text(R.string.st_lock_unavailable)).assertCountEquals(3)
+            compose.onAllNodesWithText(text(DsR.string.ds_needs_switch)).assertCountEquals(3)
             assertEquals(true, settings.flow(SurfaceSettings.LockHideNotification).first())
         }
 

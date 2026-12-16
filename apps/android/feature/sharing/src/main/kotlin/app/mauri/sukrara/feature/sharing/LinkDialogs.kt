@@ -161,13 +161,11 @@ internal fun LeaveLinkDialog(
                                 },
                                 stringResource(R.string.sh_link_leave_settings_theirs_sub),
                                 keepSettings,
-                                enabled = true,
                             ) { keepSettings = true }
                             DialogRadio(
                                 stringResource(R.string.sh_link_leave_settings_defaults),
                                 stringResource(R.string.sh_link_leave_settings_defaults_sub),
                                 !keepSettings,
-                                enabled = true,
                             ) { keepSettings = false }
                         }
                     }
@@ -178,7 +176,6 @@ internal fun LeaveLinkDialog(
                                 stringResource(R.string.sh_link_leave_history_keep),
                                 stringResource(R.string.sh_link_leave_history_keep_sub),
                                 keepHistory,
-                                enabled = true,
                             ) { keepHistory = true }
                             DialogRadio(
                                 stringResource(R.string.sh_link_leave_history_delete),
@@ -190,7 +187,6 @@ internal fun LeaveLinkDialog(
                                     )
                                 },
                                 !keepHistory,
-                                enabled = true,
                             ) { keepHistory = false }
                         }
                     }

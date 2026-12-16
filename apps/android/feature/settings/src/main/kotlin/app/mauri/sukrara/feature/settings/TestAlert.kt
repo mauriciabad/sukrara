@@ -17,7 +17,9 @@ import androidx.compose.ui.semantics.semantics
 import app.mauri.sukrara.alerts.AlertKind
 import app.mauri.sukrara.alerts.AlertSettings
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
+import app.mauri.sukrara.designsystem.rows.Greyed
 import app.mauri.sukrara.designsystem.rows.ValueRow
+import app.mauri.sukrara.designsystem.rows.greyedUnless
 import app.mauri.sukrara.core.designsystem.R as DsR
 
 /**
@@ -36,7 +38,7 @@ object TestAlert {
 /**
  * *Send a test alert*: [kind]'s real notification on its channel, marked as a test ([AlertPlayback.sendTest]: no reading,
  * no actions, its own slot, nothing changes). [summary] says what it sends; after a tap it says where to look (a polite
- * live region, so TalkBack hears it). Disabled with [disabledSummary] while there is nothing to test ([kind] null).
+ * live region, so TalkBack hears it). Greyed while there is nothing to test ([kind] null), and [why].
  */
 @Composable
 fun TestAlertRow(
@@ -44,7 +46,7 @@ fun TestAlertRow(
     playback: AlertPlayback,
     kind: AlertKind?,
     summary: String,
-    disabledSummary: String,
+    why: String,
     modifier: Modifier = Modifier,
 ) {
     val haptics = rememberHaptics()
@@ -52,7 +54,6 @@ fun TestAlertRow(
     ValueRow(
         stringResource(R.string.st_send_test),
         when {
-            kind == null -> disabledSummary
             sent -> stringResource(R.string.st_send_test_sent)
             else -> summary
         },
@@ -65,7 +66,7 @@ fun TestAlertRow(
         },
         modifier = modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("send-test-alert"),
         icon = DsR.drawable.ds_ic_science,
-        enabled = kind != null,
+        greyed = greyedUnless(kind != null, why),
     )
 }
 
@@ -84,6 +85,6 @@ internal fun ReliabilityTestRow(
         playback,
         kind,
         summary = kind?.let { stringResource(R.string.st_reliability_test_summary, kindInSentence(it)) }.orEmpty(),
-        disabledSummary = stringResource(R.string.st_reliability_test_none),
+        why = stringResource(R.string.st_reliability_test_none),
     )
 }

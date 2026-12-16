@@ -43,7 +43,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.mauri.sukrara.designsystem.field.SukraraTextField
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
 import app.mauri.sukrara.designsystem.motion.Swap
+import app.mauri.sukrara.designsystem.rows.Greyable
+import app.mauri.sukrara.designsystem.rows.greyedUnless
+import app.mauri.sukrara.designsystem.rows.greyedWhile
 import app.mauri.sukrara.feature.sensor.R
+import app.mauri.sukrara.core.designsystem.R as DsR
 
 /**
  * THE LibreView account screen (the new-sensor flow and setup's sensor step, Settings › Sensor, Share with apps ›
@@ -176,7 +180,7 @@ private fun Form(
             email,
             { email = it },
             modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.EmailAddress },
-            enabled = !working,
+            greyed = greyedWhile(working),
             label = { Text(stringResource(R.string.libreview_email)) },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
         )
@@ -184,7 +188,7 @@ private fun Form(
             password,
             { password = it },
             modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.Password },
-            enabled = !working,
+            greyed = greyedWhile(working),
             label = { Text(stringResource(R.string.libreview_password)) },
             visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
@@ -210,13 +214,17 @@ private fun Form(
                 style = MaterialTheme.typography.bodyMedium,
             )
         }
-        Button(submit, Modifier.fillMaxWidth(), enabled = !working && canSubmit(email, password)) {
-            Text(stringResource(if (working) R.string.libreview_signing_in else R.string.libreview_sign_in))
+        Greyable(greyedWhile(working) ?: greyedUnless(canSubmit(email, password), stringResource(DsR.string.ds_needs_sign_in))) { usable ->
+            Button(submit, Modifier.fillMaxWidth(), enabled = usable) {
+                Text(stringResource(if (working) R.string.libreview_signing_in else R.string.libreview_sign_in))
+            }
         }
         TextButton(onBack, Modifier.fillMaxWidth()) { Text(stringResource(R.string.libreview_back)) }
         // an account LibreView stopped accepting can also just be forgotten (nothing to confirm: it does nothing now)
         if (shown?.again == true) {
-            TextButton(onSignOut, Modifier.fillMaxWidth(), enabled = !working) { Text(stringResource(R.string.libreview_sign_out)) }
+            Greyable(greyedWhile(working)) { usable ->
+                TextButton(onSignOut, Modifier.fillMaxWidth(), enabled = usable) { Text(stringResource(R.string.libreview_sign_out)) }
+            }
         }
     }
 }

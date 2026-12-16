@@ -60,8 +60,11 @@ import app.mauri.sukrara.designsystem.banner.NoticeTone
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.motion.Motion
+import app.mauri.sukrara.designsystem.rows.Greyable
 import app.mauri.sukrara.designsystem.rows.SettingsIntro
 import app.mauri.sukrara.designsystem.rows.SettingsScaffoldPage
+import app.mauri.sukrara.designsystem.rows.greyedUnless
+import app.mauri.sukrara.designsystem.rows.greyedWhile
 import app.mauri.sukrara.feature.sharing.Invite
 import app.mauri.sukrara.feature.sharing.R
 import app.mauri.sukrara.feature.sharing.WriterSwitch
@@ -134,11 +137,15 @@ fun ShareScreen(
                         Text(stringResource(R.string.sh_share_internet_turn_on))
                     }
                 }
-                Button(
-                    onClick = { onCreate(label, writer) },
-                    enabled = invite !is InviteUi.Creating && !internetOff,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                ) { Text(stringResource(if (invite is InviteUi.Failed) R.string.sh_share_try_again else R.string.sh_share_create)) }
+                Greyable(
+                    greyedUnless(!internetOff, stringResource(R.string.sh_needs_internet)) ?: greyedWhile(invite is InviteUi.Creating),
+                ) { usable ->
+                    Button(
+                        onClick = { onCreate(label, writer) },
+                        enabled = usable,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    ) { Text(stringResource(if (invite is InviteUi.Failed) R.string.sh_share_try_again else R.string.sh_share_create)) }
+                }
             }
 
             is InviteUi.Ready -> {

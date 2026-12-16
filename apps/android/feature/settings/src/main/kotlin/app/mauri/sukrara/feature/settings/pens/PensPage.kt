@@ -49,6 +49,7 @@ import app.mauri.sukrara.designsystem.rows.SettingsIntro
 import app.mauri.sukrara.designsystem.rows.SplitSwitchRow
 import app.mauri.sukrara.designsystem.rows.SwitchRow
 import app.mauri.sukrara.designsystem.rows.ValueRow
+import app.mauri.sukrara.designsystem.rows.greyedUnless
 import app.mauri.sukrara.feature.settings.BlockedTapsKind
 import app.mauri.sukrara.feature.settings.R
 import app.mauri.sukrara.feature.settings.SettingsPage
@@ -319,7 +320,11 @@ fun PenDetectionContent(
             ActionRow(
                 stringResource(R.string.st_pens_reset),
                 { resetting = true },
-                enabled = Rules.indices.any { ui.rules[it] != Rules[it].spec.default },
+                greyed =
+                    greyedUnless(
+                        Rules.indices.any { ui.rules[it] != Rules[it].spec.default },
+                        stringResource(R.string.st_needs_change),
+                    ),
                 icon = DsR.drawable.ds_ic_restart_alt,
             )
         }

@@ -6,6 +6,17 @@
     <string name="sh_setup_step_of">Paso %1$d de %2$d</string>
     <string name="sh_setup_back">Atrás</string>
     <string name="sh_setup_cancel">Cancelar</string>
+    <string name="sh_needs_bluetooth">Necesita Bluetooth</string>
+    <string name="sh_needs_link">Pega el enlace o escanea su código</string>
+    <string name="sh_needs_order">Ordena los valores de arriba</string>
+    <string name="sh_needs_address">Escribe la dirección</string>
+    <string name="sh_needs_minimed">Termina los pasos de arriba</string>
+    <string name="sh_needs_name">Escribe un nombre</string>
+    <string name="sh_needs_code">Escribe el código que muestra su móvil</string>
+    <string name="sh_needs_tick">Marca antes la casilla</string>
+    <string name="sh_needs_first_reading">Necesita una primera lectura en este móvil</string>
+    <string name="sh_needs_recovery_code">Escribe o pega el código de recuperación</string>
+    <string name="sh_needs_internet">Necesita compartir por internet</string>
     <string name="sh_setup_continue">Continuar</string>
     <string name="sh_setup_connect_keeps">Nada cambia hasta que esto se conecte: tu origen sigue siendo «%1$s».</string>
     <string name="sh_setup_later">Más tarde</string>
@@ -468,7 +479,6 @@
     <string name="sh_interval_title">Intervalo de subida</string>
     <string name="sh_interval_every_reading">Cada lectura</string>
     <string name="sh_interval_every">Cada %1$s</string>
-    <string name="sh_interval_unavailable">Compartir por internet está desactivado</string>
     <string name="sh_nearby_title">Por Bluetooth cerca</string>
     <string name="sh_nearby_use">Compartir por Bluetooth cerca</string>
     <string name="sh_nearby_off">Desactivado. Los seguidores reciben las lecturas por internet.</string>

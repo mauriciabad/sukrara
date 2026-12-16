@@ -5,6 +5,7 @@ package app.mauri.sukrara.feature.sharing
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
+import app.mauri.sukrara.designsystem.rows.Greyed
 import app.mauri.sukrara.designsystem.rows.SwitchRow
 
 /**
@@ -18,7 +19,7 @@ fun WriterSwitch(
     checked: Boolean,
     title: String = stringResource(R.string.sh_followers_writer),
     summary: String = stringResource(R.string.sh_followers_writer_summary),
-    enabled: Boolean = true,
+    greyed: Greyed? = null,
     onChange: (Boolean) -> Unit,
 ) {
     SwitchRow(
@@ -26,6 +27,6 @@ fun WriterSwitch(
         checked = checked,
         onCheckedChange = onChange,
         summary = summary,
-        enabled = enabled,
+        greyed = greyed,
     )
 }

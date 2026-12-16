@@ -42,10 +42,12 @@ import app.mauri.sukrara.designsystem.dialog.Choice
 import app.mauri.sukrara.designsystem.dialog.ChoiceDialog
 import app.mauri.sukrara.designsystem.open
 import app.mauri.sukrara.designsystem.rows.FooterText
+import app.mauri.sukrara.designsystem.rows.Greyable
 import app.mauri.sukrara.designsystem.rows.InfoRow
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import app.mauri.sukrara.designsystem.rows.SettingsIntro
 import app.mauri.sukrara.designsystem.rows.ValueRow
+import app.mauri.sukrara.designsystem.rows.greyedWhile
 import app.mauri.sukrara.designsystem.time.glucoseTime
 import app.mauri.sukrara.integrations.R
 import kotlinx.coroutines.CoroutineDispatcher
@@ -222,13 +224,17 @@ fun ExportContent(
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
     ) {
         val d = ui.data?.takeIf { !ui.writing }
-        Button(onClick = { d?.let(actions.save) }, enabled = d != null) {
-            Icon(painterResource(R.drawable.in_ic_file_export), null, Modifier.size(ButtonDefaults.IconSize))
-            Text(stringResource(R.string.in_export_save), Modifier.padding(start = ButtonDefaults.IconSpacing))
+        Greyable(greyedWhile(d == null)) { usable ->
+            Button(onClick = { d?.let(actions.save) }, enabled = usable) {
+                Icon(painterResource(R.drawable.in_ic_file_export), null, Modifier.size(ButtonDefaults.IconSize))
+                Text(stringResource(R.string.in_export_save), Modifier.padding(start = ButtonDefaults.IconSpacing))
+            }
         }
-        FilledTonalButton(onClick = { d?.let(actions.share) }, enabled = d != null) {
-            Icon(painterResource(R.drawable.in_ic_share), null, Modifier.size(ButtonDefaults.IconSize))
-            Text(stringResource(R.string.in_export_share), Modifier.padding(start = ButtonDefaults.IconSpacing))
+        Greyable(greyedWhile(d == null)) { usable ->
+            FilledTonalButton(onClick = { d?.let(actions.share) }, enabled = usable) {
+                Icon(painterResource(R.drawable.in_ic_share), null, Modifier.size(ButtonDefaults.IconSize))
+                Text(stringResource(R.string.in_export_share), Modifier.padding(start = ButtonDefaults.IconSpacing))
+            }
         }
     }
     FooterText(stringResource(R.string.in_export_footer))

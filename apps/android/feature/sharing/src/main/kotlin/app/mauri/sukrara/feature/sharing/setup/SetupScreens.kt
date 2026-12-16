@@ -86,7 +86,10 @@ import app.mauri.sukrara.designsystem.openPage
 import app.mauri.sukrara.designsystem.root.AccessStepBanner
 import app.mauri.sukrara.designsystem.root.accessStep
 import app.mauri.sukrara.designsystem.rows.DndChoice
+import app.mauri.sukrara.designsystem.rows.Greyable
+import app.mauri.sukrara.designsystem.rows.Greyed
 import app.mauri.sukrara.designsystem.rows.UnlockedSoundAnswer
+import app.mauri.sukrara.designsystem.rows.greyedWhile
 import app.mauri.sukrara.designsystem.rows.groupCard
 import app.mauri.sukrara.designsystem.rows.groupsBackground
 import app.mauri.sukrara.designsystem.rows.nameRes
@@ -574,14 +577,16 @@ internal fun ColumnScope.StepHeader(
 internal fun StepButtons(
     primary: String?,
     onPrimary: () -> Unit,
-    enabled: Boolean = true,
+    greyed: Greyed? = null,
     secondary: List<Pair<String, () -> Unit>> = emptyList(),
 ) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (primary !=
             null
         ) {
-            Button(onClick = onPrimary, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(primary) }
+            Greyable(greyed) { usable ->
+                Button(onClick = onPrimary, enabled = usable, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(primary) }
+            }
         }
         for ((label, action) in secondary) {
             TextButton(onClick = action, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(label) }
@@ -968,22 +973,26 @@ private fun ColumnScope.UpdatesStep(
     )
     // equal weight: the same button, the same width, side by side
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        FilledTonalButton(
-            onClick = {
-                haptics.toggle(true)
-                actions.turnOnUpdates()
-            },
-            enabled = !u.busy,
-            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-        ) { Text(stringResource(if (on) R.string.sh_setup_updates_keep else R.string.sh_setup_updates_turn_on)) }
-        FilledTonalButton(
-            onClick = {
-                haptics.toggle(false)
-                actions.updatesNotNow()
-            },
-            enabled = !u.busy,
-            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-        ) { Text(stringResource(if (on) R.string.sh_setup_updates_turn_off else R.string.sh_setup_updates_not_now)) }
+        Greyable(greyedWhile(u.busy), Modifier.weight(1f)) { usable ->
+            FilledTonalButton(
+                onClick = {
+                    haptics.toggle(true)
+                    actions.turnOnUpdates()
+                },
+                enabled = usable,
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) { Text(stringResource(if (on) R.string.sh_setup_updates_keep else R.string.sh_setup_updates_turn_on)) }
+        }
+        Greyable(greyedWhile(u.busy), Modifier.weight(1f)) { usable ->
+            FilledTonalButton(
+                onClick = {
+                    haptics.toggle(false)
+                    actions.updatesNotNow()
+                },
+                enabled = usable,
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) { Text(stringResource(if (on) R.string.sh_setup_updates_turn_off else R.string.sh_setup_updates_not_now)) }
+        }
     }
 }
 
@@ -1012,7 +1021,7 @@ private fun ColumnScope.ReadyStep(
     StepButtons(
         stringResource(R.string.sh_setup_ready_rest),
         actions.setUpRest,
-        enabled = !u.busy,
+        greyed = greyedWhile(u.busy),
         secondary = listOf(stringResource(R.string.sh_setup_later) to { actions.skip(SetupStep.Ready) }),
     )
 }
@@ -1030,12 +1039,12 @@ private fun ColumnScope.PensStep(
     StepHeader(stringResource(R.string.sh_setup_pens_title), stringResource(R.string.sh_setup_pens_body))
     if (u.facts.pens == true) {
         NoticeCard(stringResource(R.string.sh_setup_pens_done), icon = DsR.drawable.ds_ic_check_circle)
-        StepButtons(stringResource(R.string.sh_setup_continue), actions.completePens, enabled = !u.busy)
+        StepButtons(stringResource(R.string.sh_setup_continue), actions.completePens, greyed = greyedWhile(u.busy))
     } else {
         StepButtons(
             stringResource(R.string.sh_setup_pens_on),
             actions.readPens,
-            enabled = !u.busy,
+            greyed = greyedWhile(u.busy),
             secondary =
                 listOf(
                     stringResource(R.string.sh_setup_pens_none) to actions.completePens,
@@ -1068,14 +1077,14 @@ private fun ColumnScope.PumpStep(
             onOpenApp = { context.openPage(PumpApps.notificationSettings(it.pkg)) },
             title = null,
         )
-        StepButtons(stringResource(R.string.sh_setup_continue), actions.completePump, enabled = !u.busy)
+        StepButtons(stringResource(R.string.sh_setup_continue), actions.completePump, greyed = greyedWhile(u.busy))
         return
     }
     StepHeader(stringResource(R.string.sh_setup_pump_title), stringResource(R.string.sh_setup_pump_body))
     StepButtons(
         stringResource(R.string.sh_setup_pump_yes),
         { actions.answerPump(true) },
-        enabled = !u.busy,
+        greyed = greyedWhile(u.busy),
         secondary = listOf(stringResource(R.string.sh_setup_pump_no) to { actions.answerPump(false) }),
     )
 }
@@ -1134,7 +1143,7 @@ private fun ColumnScope.RootStep(
     when {
         access.granted -> {
             NoticeCard(stringResource(R.string.sh_setup_root_granted), icon = DsR.drawable.ds_ic_check_circle)
-            StepButtons(stringResource(R.string.sh_setup_continue), actions.completeRoot, enabled = !u.busy)
+            StepButtons(stringResource(R.string.sh_setup_continue), actions.completeRoot, greyed = greyedWhile(u.busy))
         }
 
         root.rooted -> {
@@ -1162,7 +1171,7 @@ private fun ColumnScope.RootStep(
             StepButtons(
                 stringResource(R.string.sh_setup_root_yes),
                 actions.checkRoot,
-                enabled = !u.busy,
+                greyed = greyedWhile(u.busy),
                 secondary =
                     listOf(
                         stringResource(R.string.sh_setup_root_no) to actions.completeRoot,
@@ -1202,7 +1211,7 @@ private fun ColumnScope.NotificationStep(
     StepButtons(
         stringResource(R.string.sh_setup_continue),
         actions.completeNotification,
-        enabled = !u.busy,
+        greyed = greyedWhile(u.busy),
     )
 }
 

@@ -14,10 +14,13 @@ import app.mauri.sukrara.alerts.AlertSettings
 import app.mauri.sukrara.designsystem.dialog.NumberDialog
 import app.mauri.sukrara.designsystem.dialog.NumberInput
 import app.mauri.sukrara.designsystem.rows.FooterText
+import app.mauri.sukrara.designsystem.rows.GreyedBelow
 import app.mauri.sukrara.designsystem.rows.MainSwitchRow
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import app.mauri.sukrara.designsystem.rows.SplitSwitchRow
 import app.mauri.sukrara.designsystem.rows.ValueRow
+import app.mauri.sukrara.designsystem.rows.greyedBySwitch
+import app.mauri.sukrara.designsystem.rows.greyedReadOnly
 import app.mauri.sukrara.core.designsystem.R as DsR
 
 /** A quiet rule's name: the Alerts row's title and its page's title. */
@@ -71,7 +74,7 @@ fun QuietRuleRow(
         onOpen,
         summary = quietSummary(ui.settings, which),
         icon = quietIcon(which),
-        switchEnabled = !ui.mirrored,
+        switchGreyed = greyedReadOnly(ui.mirrored),
     )
 }
 
@@ -101,13 +104,12 @@ fun QuietRuleContent(
             { on -> edit(AlertEdits.quiet(which) { it.copy(on = on) }) },
             readOnly = ui.mirrored,
         )
-        SettingsGroup {
+        SettingsGroup(greyedAbove = greyedBySwitch(rule.on)) {
             ValueRow(
                 stringResource(quietLengthTitle(which)),
                 numberLabel(spec, rule.min.toDouble()),
                 { choosing = true },
                 icon = DsR.drawable.ds_ic_timer,
-                enabled = rule.on,
                 readOnly = ui.mirrored,
             )
         }

@@ -9,6 +9,17 @@
     <string name="sh_setup_back">Back</string>
     <!-- Dialog: cancel -->
     <string name="sh_setup_cancel">Cancel</string>
+    <string name="sh_needs_bluetooth">Needs Bluetooth</string>
+    <string name="sh_needs_link">Paste the link or scan its code</string>
+    <string name="sh_needs_order">Put the values above in order</string>
+    <string name="sh_needs_address">Type the address</string>
+    <string name="sh_needs_minimed">Finish the steps above</string>
+    <string name="sh_needs_name">Type a name</string>
+    <string name="sh_needs_code">Type the code their phone shows</string>
+    <string name="sh_needs_tick">Tick the box first</string>
+    <string name="sh_needs_first_reading">Needs a first reading on this phone</string>
+    <string name="sh_needs_recovery_code">Type or paste the recovery code</string>
+    <string name="sh_needs_internet">Needs sharing over the internet</string>
     <!-- Setup: continue to the next step -->
     <string name="sh_setup_continue">Continue</string>
     <string name="sh_setup_connect_keeps">Nothing changes until this connects: your source stays “%1$s”.</string>
@@ -613,7 +624,6 @@
     <string name="sh_interval_title">Upload interval</string>
     <string name="sh_interval_every_reading">Every reading</string>
     <string name="sh_interval_every">Every %1$s</string>
-    <string name="sh_interval_unavailable">Sharing over the internet is off</string>
     <string name="sh_nearby_title">Over Bluetooth nearby</string>
     <string name="sh_nearby_use">Share over Bluetooth nearby</string>
     <string name="sh_nearby_off">Off. Followers get readings over the internet.</string>

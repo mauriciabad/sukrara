@@ -25,6 +25,7 @@ import app.mauri.sukrara.designsystem.rows.InfoRow
 import app.mauri.sukrara.designsystem.rows.NavigationRow
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import app.mauri.sukrara.designsystem.rows.SwitchRow
+import app.mauri.sukrara.designsystem.rows.greyedUnless
 import app.mauri.sukrara.designsystem.version.AppBuildInfo
 import app.mauri.sukrara.core.designsystem.R as DsR
 
@@ -154,12 +155,9 @@ fun AboutContent(
                     stringResource(R.string.st_update_auto_install),
                     updates.automaticInstall && updates.automaticChecks,
                     updates.setAutomaticInstall,
-                    summary =
-                        stringResource(
-                            if (updates.automaticChecks) R.string.st_update_auto_install_summary else R.string.st_update_auto_install_off,
-                        ),
+                    summary = stringResource(R.string.st_update_auto_install_summary),
                     icon = DsR.drawable.ds_ic_update,
-                    enabled = updates.automaticChecks,
+                    greyed = greyedUnless(updates.automaticChecks, stringResource(R.string.st_update_auto_install_off)),
                 )
             }
         }

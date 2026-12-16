@@ -7,7 +7,9 @@ import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
@@ -231,7 +233,8 @@ class GlucoseNotificationPageTest {
             )
             // KernelSU hides su until Sukrara is allowed; LSPosed says root is there: how to allow it
             compose.onNodeWithText(text(DsR.string.ds_access_not_allowed_title)).assertExists()
-            compose.onNodeWithText(text(R.string.st_root_unavailable_no_root)).assertExists()
+            // the group says why it is greyed, once, and its two rows to TalkBack
+            compose.onAllNodesWithText(text(R.string.st_needs_root)).assertCountEquals(3)
             // allowed in the root manager, then back: the page asks again by itself
             access.answer = RootAccess.Granted
             vm.refresh()

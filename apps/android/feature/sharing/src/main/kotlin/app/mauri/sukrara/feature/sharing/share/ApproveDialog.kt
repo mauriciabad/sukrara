@@ -50,6 +50,9 @@ import app.mauri.sukrara.designsystem.banner.NoticeCard
 import app.mauri.sukrara.designsystem.banner.NoticeTone
 import app.mauri.sukrara.designsystem.field.SukraraTextField
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
+import app.mauri.sukrara.designsystem.rows.Greyable
+import app.mauri.sukrara.designsystem.rows.greyedUnless
+import app.mauri.sukrara.designsystem.rows.greyedWhile
 import app.mauri.sukrara.feature.sharing.R
 import app.mauri.sukrara.feature.sharing.WriterSwitch
 import app.mauri.sukrara.protocol.event.Profile
@@ -167,7 +170,11 @@ fun ApproveDialog(
                     )
                 }
                 Spacer(Modifier.height(4.dp))
-                WriterSwitch(writer, title = stringResource(R.string.sh_approve_writer, name), enabled = !working) { writer = it }
+                WriterSwitch(
+                    writer,
+                    title = stringResource(R.string.sh_approve_writer, name),
+                    greyed = greyedWhile(working),
+                ) { writer = it }
                 // an ordinary link nobody else tried: no code (PROTOCOL-v2 "Invite link / QR": single use, the wearer's
                 // Allow); the follower's screen keeps its match code for the leaked case only
                 Spacer(Modifier.height(12.dp))
@@ -183,22 +190,29 @@ fun ApproveDialog(
                         onClick = onLater,
                         modifier = Modifier.heightIn(min = 48.dp),
                     ) { Text(stringResource(R.string.sh_approve_later)) }
-                    TextButton(
-                        onClick = {
-                            haptics.reject()
-                            onDeny()
-                        },
-                        enabled = !working,
-                        modifier = Modifier.heightIn(min = 48.dp),
-                    ) { Text(stringResource(R.string.sh_approve_deny)) }
-                    Button(
-                        onClick = {
-                            haptics.confirm()
-                            onAllow(typed.takeIf { typeCode }, writer)
-                        },
-                        enabled = armed && !working && (!typeCode || typed == request.code),
-                        modifier = Modifier.heightIn(min = 48.dp),
-                    ) { Text(stringResource(R.string.sh_approve_allow)) }
+                    Greyable(greyedWhile(working)) { usable ->
+                        TextButton(
+                            onClick = {
+                                haptics.reject()
+                                onDeny()
+                            },
+                            enabled = usable,
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        ) { Text(stringResource(R.string.sh_approve_deny)) }
+                    }
+                    Greyable(
+                        greyedWhile(working || !armed)
+                            ?: greyedUnless(!typeCode || typed == request.code, stringResource(R.string.sh_needs_code)),
+                    ) { usable ->
+                        Button(
+                            onClick = {
+                                haptics.confirm()
+                                onAllow(typed.takeIf { typeCode }, writer)
+                            },
+                            enabled = usable,
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        ) { Text(stringResource(R.string.sh_approve_allow)) }
+                    }
                 }
             }
         }

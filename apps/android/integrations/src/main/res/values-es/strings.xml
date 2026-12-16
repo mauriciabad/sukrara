@@ -187,7 +187,11 @@
     <string name="in_ns_anyway">Subir de todos modos</string>
     <string name="in_ns_anyway_summary">En el sitio aparecerán las lecturas de las dos apps</string>
     <string name="in_ns_what">Qué enviar</string>
-    <string name="in_ns_unavailable">Primero activa la subida</string>
+    <string name="in_ns_unavailable">Necesita activar la subida</string>
+    <string name="in_ns_needs_token">Necesita un token de acceso</string>
+    <string name="in_ns_needs_address">Escribe la dirección</string>
+    <string name="in_ns_needs_credential">Escribe el token o el secreto</string>
+    <string name="in_import_needs_end">Espera a que termine la importación</string>
     <string name="in_ns_readings">Lecturas de glucosa</string>
     <string name="in_ns_readings_summary">Todas, incluidos los últimos 30 días</string>
     <string name="in_ns_entries">Insulina, hidratos y notas</string>

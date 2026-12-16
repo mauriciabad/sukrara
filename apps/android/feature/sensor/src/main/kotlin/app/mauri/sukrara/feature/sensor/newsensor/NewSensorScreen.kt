@@ -70,7 +70,10 @@ import app.mauri.sukrara.designsystem.motion.Swap
 import app.mauri.sukrara.designsystem.nfc.DefaultAntenna
 import app.mauri.sukrara.designsystem.nfc.antennaSpot
 import app.mauri.sukrara.designsystem.openPage
+import app.mauri.sukrara.designsystem.rows.Greyable
+import app.mauri.sukrara.designsystem.rows.Greyed
 import app.mauri.sukrara.designsystem.rows.LookRow
+import app.mauri.sukrara.designsystem.rows.greyedUnless
 import app.mauri.sukrara.feature.sensor.R
 import app.mauri.sukrara.feature.sensor.StopAppSteps
 import app.mauri.sukrara.feature.sensor.rememberOpenAppInfo
@@ -369,11 +372,22 @@ private fun StepPage(
         Actions(
             page.actions,
             quietMain = page.quietMain,
-            enabled = { action ->
+            greyed = { action ->
                 when (action) {
-                    NewSensorAction.ContinueAnyway -> waitLeft == 0
-                    NewSensorAction.Pair -> (step as? NewSensorStep.SensorSetupStep)?.canPair == true
-                    else -> true
+                    NewSensorAction.ContinueAnyway -> {
+                        greyedUnless(waitLeft == 0, stringResource(R.string.newsensor_needs_reading))
+                    }
+
+                    NewSensorAction.Pair -> {
+                        greyedUnless(
+                            (step as? NewSensorStep.SensorSetupStep)?.canPair == true,
+                            stringResource(R.string.newsensor_needs_fields),
+                        )
+                    }
+
+                    else -> {
+                        null
+                    }
                 }
             },
             label = { action ->
@@ -501,7 +515,7 @@ private fun Countdown(readyAt: Instant, now: Instant) {
 private fun Actions(
     actions: List<NewSensorAction>,
     quietMain: Boolean = false,
-    enabled: (NewSensorAction) -> Boolean = { true },
+    greyed: @Composable (NewSensorAction) -> Greyed? = { null },
     label: @Composable (NewSensorAction) -> String = { stringResource(it.label) },
     onAction: (NewSensorAction) -> Unit = {},
 ) {
@@ -509,11 +523,11 @@ private fun Actions(
         actions.forEachIndexed { i, action ->
             val text: @Composable () -> Unit = { Text(label(action), textAlign = TextAlign.Center) }
             val wide = Modifier.fillMaxWidth()
-            val on = enabled(action)
+            val why = greyed(action)
             when {
                 action.isExit -> TextButton({ onAction(action) }, wide) { text() }
-                i == 0 && !quietMain -> Button({ onAction(action) }, wide, enabled = on) { text() }
-                else -> OutlinedButton({ onAction(action) }, wide, enabled = on) { text() }
+                i == 0 && !quietMain -> Greyable(why) { usable -> Button({ onAction(action) }, wide, enabled = usable) { text() } }
+                else -> Greyable(why) { usable -> OutlinedButton({ onAction(action) }, wide, enabled = usable) { text() } }
             }
         }
     }

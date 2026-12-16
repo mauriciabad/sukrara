@@ -8,6 +8,18 @@
     <string name="st_alerts_title">Alerts</string>
     <string name="st_alerts_main">Glucose alerts</string>
     <string name="st_alerts_main_off">All alerts are off: nothing will alert you</string>
+    <string name="st_needs_alerts">Needs alerts on</string>
+    <string name="st_needs_night">Needs night alerts on</string>
+    <string name="st_needs_sound">Needs a sound or the vibration</string>
+    <string name="st_needs_root">Needs root</string>
+    <string name="st_needs_line">Remove a line to add another</string>
+    <string name="st_needs_same_off">Turn off Same as the app to change it</string>
+    <string name="st_needs_name">Type a name</string>
+    <string name="st_needs_secret">Type the secret</string>
+    <string name="st_needs_reading">Read the text above first</string>
+    <string name="st_needs_injected">Mark a dose as injected</string>
+    <string name="st_needs_change">Nothing to reset</string>
+    <string name="st_needs_night_reminder">Needs the evening reminder or Remind again</string>
     <string name="st_alerts_off_title">Turn off all alerts?</string>
     <string name="st_alerts_off_text">No low, high or no-data alert will sound until you turn alerts on again here. To silence them for a while, use Mute all instead.</string>
     <string name="st_turn_off">Turn off</string>
@@ -204,7 +216,7 @@
     <string name="st_reliability_footer">The same checks as home\'s reliability row and the setup. Fix opens the Android screen for it; come back and the check updates.</string>
     <string name="st_reliability_test_title">Check it now</string>
     <string name="st_reliability_test_summary">The real %1$s alert, marked as a test. Try it with a mode such as Bedtime on to hear what it lets through.</string>
-    <string name="st_reliability_test_none">No alert is on: turn one on in Alerts to test it</string>
+    <string name="st_reliability_test_none">Turn on an alert in Alerts</string>
     <string name="st_req_ok">On</string>
     <string name="st_req_missing">Missing</string>
     <string name="st_req_hidden">Silenced, warning hidden</string>
@@ -427,7 +439,6 @@
     <string name="st_root_group">With root</string>
     <string name="st_root_needs_module">%1$s needs the Sukrara LSPosed module</string>
     <string name="st_root_needs_module_icons">%1$s needs the Sukrara LSPosed module. Until then it shows first among the system icons.</string>
-    <string name="st_root_unavailable_no_root">Unavailable until Sukrara has root</string>
     <string name="st_root_module_needed">Needs the Sukrara LSPosed module</string>
     <string name="st_root_colour">Colour by range</string>
     <string name="st_root_placement">Placement</string>
@@ -542,7 +553,6 @@
     <string name="st_graph_lines">Lines across the graph</string>
     <string name="st_graph_line_add">Add a line</string>
     <string name="st_graph_line_add_summary">Up to %1$d lines</string>
-    <string name="st_graph_line_full">%1$d lines: remove one to add another</string>
     <string name="st_graph_line_exists">That line is already there</string>
     <string name="st_graph_line_remove">Remove the line at %1$s</string>
     <string name="st_graph_beside_graph">Beside the graph</string>
@@ -581,7 +591,6 @@
     <string name="st_lock_widget_on">Your glucose and graph around the fingerprint icon. Tap it to add a treatment without unlocking</string>
     <string name="st_lock_widget_off">Your glucose and graph around the fingerprint icon, with root</string>
     <string name="st_lock_widget_needs_module">On. Shows once the Sukrara LSPosed module runs in System UI</string>
-    <string name="st_lock_unavailable">Unavailable while the widget is off</string>
     <string name="st_lock_hide">Hide the glucose notification</string>
     <string name="st_lock_hide_on">While the widget shows. Alerts and anything that needs you still show</string>
     <string name="st_lock_hide_off">It shows under the widget too</string>
@@ -618,7 +627,6 @@
     <string name="st_send_test">Send a test alert</string>
     <string name="st_send_test_summary">The real notification, marked as a test · not sent to followers</string>
     <string name="st_send_test_sent">Sent: check your notifications. It goes away by itself in 2 min.</string>
-    <string name="st_send_test_alerts_off">Alerts are off: turn them on to test one</string>
     <string name="st_channel_settings">Notification channel</string>
     <string name="st_channel_settings_summary">This alert\'s sound, vibration and Do Not Disturb in Android\'s settings</string>
     <string name="st_silenced_by_android">Silenced in Android\'s settings: open Notification channel below to turn its sound on</string>

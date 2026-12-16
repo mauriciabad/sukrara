@@ -40,6 +40,7 @@ import app.mauri.sukrara.designsystem.rows.NavigationRow
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import app.mauri.sukrara.designsystem.rows.SwitchRow
 import app.mauri.sukrara.designsystem.rows.ValueRow
+import app.mauri.sukrara.designsystem.rows.greyedUnless
 import app.mauri.sukrara.feature.settings.R
 import app.mauri.sukrara.feature.settings.SettingsPage
 import app.mauri.sukrara.graph.ArrowStyle
@@ -390,16 +391,12 @@ private fun RootChoiceRows(
     val module = access.module.active
     val placement = stringResource(placementLabel(prefs.position))
     val needsModule = stringResource(R.string.st_root_module_needed)
-    SettingsGroup {
+    SettingsGroup(greyed = greyedUnless(root, stringResource(R.string.st_needs_root))) {
         ValueRow(
             stringResource(R.string.st_root_placement),
             when {
-                !root -> {
-                    stringResource(R.string.st_root_unavailable_no_root)
-                }
-
                 app.mauri.sukrara.core.data.settings.HookPosition
-                    .needsModule(prefs.position) && !module -> {
+                    .needsModule(prefs.position) && root && !module -> {
                     stringResource(
                         if (app.mauri.sukrara.core.data.settings.HookPosition
                                 .isSystemIcons(prefs.position)
@@ -417,15 +414,13 @@ private fun RootChoiceRows(
                 }
             },
             onPlacement,
-            enabled = root,
             icon = DsR.drawable.ds_ic_align_horizontal_left,
         )
         SwitchRow(
             stringResource(R.string.st_root_colour),
             prefs.rootColor,
             actions.setRootColor,
-            summary = if (root && !module) needsModule else null,
-            enabled = root && module,
+            greyed = greyedUnless(module, needsModule),
             icon = DsR.drawable.ds_ic_dia_range,
         )
     }

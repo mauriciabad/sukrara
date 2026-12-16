@@ -49,6 +49,7 @@ import app.mauri.sukrara.designsystem.rows.NumberButton
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import app.mauri.sukrara.designsystem.rows.SwitchRow
 import app.mauri.sukrara.designsystem.rows.ValueRow
+import app.mauri.sukrara.designsystem.rows.greyedBySwitch
 import app.mauri.sukrara.designsystem.sharing.PathIcon
 import app.mauri.sukrara.designsystem.sharing.PathMark
 import app.mauri.sukrara.feature.sharing.NearbyUi
@@ -166,10 +167,10 @@ fun FollowersPage(
             )
             ValueRow(
                 stringResource(R.string.sh_interval_title),
-                if (nearby.internet) intervalText(nearby.intervalMin) else stringResource(R.string.sh_interval_unavailable),
+                intervalText(nearby.intervalMin),
                 { choosingInterval = true },
                 icon = DsR.drawable.ds_ic_schedule,
-                enabled = nearby.internet,
+                greyed = greyedBySwitch(nearby.internet),
             )
             // the row opens its page (the fix, Pair nearby, the devices nearby); the switch turns it on or off
             NearbyRow(nearby, actions)

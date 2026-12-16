@@ -34,6 +34,8 @@ import app.mauri.sukrara.designsystem.avatar.AvatarImage
 import app.mauri.sukrara.designsystem.banner.BannerSlot
 import app.mauri.sukrara.designsystem.banner.updateBanner
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
+import app.mauri.sukrara.designsystem.rows.Greyable
+import app.mauri.sukrara.designsystem.rows.Greyed
 import app.mauri.sukrara.designsystem.rows.groupCard
 import app.mauri.sukrara.feature.sharing.BLOCKED
 import app.mauri.sukrara.feature.sharing.NearbyFixRow
@@ -56,17 +58,19 @@ import app.mauri.sukrara.core.designsystem.R as DsR
 internal fun ColumnScope.FindNearby(
     search: NearbySearch?,
     name: String,
-    enabled: Boolean,
+    greyed: Greyed?,
     actions: SetupActions,
 ) {
     val haptics = rememberHaptics()
     if (search == null) {
         Text(stringResource(R.string.sh_find_nearby_hint), style = MaterialTheme.typography.bodyMedium)
-        OutlinedButton(
-            onClick = { actions.findNearby(true) },
-            enabled = enabled,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-        ) { Text(stringResource(R.string.sh_find_nearby)) }
+        Greyable(greyed) { usable ->
+            OutlinedButton(
+                onClick = { actions.findNearby(true) },
+                enabled = usable,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            ) { Text(stringResource(R.string.sh_find_nearby)) }
+        }
         return
     }
     // docs/48: an offer of a newer version: the update notice, once, on its own above the list (as on Pair nearby
@@ -130,7 +134,7 @@ internal fun ColumnScope.FindNearby(
                     )
                 }
                 for (offer in search.offers) {
-                    OfferRow(offer, enabled) {
+                    OfferRow(offer, greyed) {
                         haptics.confirm()
                         actions.joinNearby(offer, name)
                     }
@@ -147,7 +151,7 @@ internal fun ColumnScope.FindNearby(
 @Composable
 private fun OfferRow(
     offer: NearbyOffer,
-    enabled: Boolean,
+    greyed: Greyed?,
     onClick: () -> Unit,
 ) {
     val name =
@@ -157,30 +161,46 @@ private fun OfferRow(
                     ?.name
                     .orEmpty(),
             ).ifBlank { stringResource(R.string.sh_join_someone) }
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = 56.dp)
-                // another version can't be joined: the row says who updates (docs/48), as on the wearer's followers
-                .clickable(enabled = enabled && offer.update == null, role = Role.Button, onClick = onClick)
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-    ) {
-        AvatarImage(offer.pairing.profile?.avatar, name, size = 40.dp)
-        Column(Modifier.weight(1f)) {
-            Text(name, style = MaterialTheme.typography.titleMedium)
-            Text(
+    // another version can't be joined: the row says who updates (docs/48), as on the wearer's followers
+    val old =
+        offer.update?.let {
+            Greyed(
                 stringResource(
-                    when (offer.update) {
-                        null -> R.string.sh_find_nearby_ask
-                        FollowUpdate.ThisApp -> R.string.sh_followers_newer
-                        FollowUpdate.Wearer -> R.string.sh_followers_older
+                    if (it ==
+                        FollowUpdate.ThisApp
+                    ) {
+                        R.string.sh_followers_newer
+                    } else {
+                        R.string.sh_followers_older
                     },
                 ),
-                style = MaterialTheme.typography.bodyMedium,
             )
+        }
+    Greyable(old ?: greyed) { usable ->
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 56.dp)
+                    .clickable(enabled = usable, role = Role.Button, onClick = onClick)
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+        ) {
+            AvatarImage(offer.pairing.profile?.avatar, name, size = 40.dp)
+            Column(Modifier.weight(1f)) {
+                Text(name, style = MaterialTheme.typography.titleMedium)
+                Text(
+                    stringResource(
+                        when (offer.update) {
+                            null -> R.string.sh_find_nearby_ask
+                            FollowUpdate.ThisApp -> R.string.sh_followers_newer
+                            FollowUpdate.Wearer -> R.string.sh_followers_older
+                        },
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
         }
     }
 }

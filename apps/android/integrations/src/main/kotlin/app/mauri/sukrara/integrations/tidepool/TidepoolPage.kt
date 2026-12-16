@@ -38,12 +38,17 @@ import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.designsystem.errors.UserErrors
 import app.mauri.sukrara.designsystem.rows.DangerRow
 import app.mauri.sukrara.designsystem.rows.FooterText
+import app.mauri.sukrara.designsystem.rows.Greyable
+import app.mauri.sukrara.designsystem.rows.GreyedBelow
 import app.mauri.sukrara.designsystem.rows.InfoRow
 import app.mauri.sukrara.designsystem.rows.MainSwitchRow
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import app.mauri.sukrara.designsystem.rows.SettingsIntro
 import app.mauri.sukrara.designsystem.rows.SwitchRow
+import app.mauri.sukrara.designsystem.rows.UsableAnyway
 import app.mauri.sukrara.designsystem.rows.ValueRow
+import app.mauri.sukrara.designsystem.rows.greyedUnless
+import app.mauri.sukrara.designsystem.rows.greyedWhile
 import app.mauri.sukrara.integrations.R
 import app.mauri.sukrara.integrations.ui.uploadStatusText
 import app.mauri.sukrara.integrations.upload.UploadStatus
@@ -54,6 +59,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.Instant
+import app.mauri.sukrara.core.designsystem.R as DsR
 
 /** The sign-in dialog's state. */
 sealed interface TpSignInUi {
@@ -165,8 +171,7 @@ fun TidepoolContent(
         s.on,
         { v -> actions.change { it.copy(on = v) } },
         // switching off always works (also once Tidepool ended the session); switching on needs an account
-        enabled = s.on || state.signedIn,
-        note = if (!state.signedIn && !s.on) stringResource(R.string.in_tp_main_needs_account) else null,
+        greyed = greyedUnless(s.on || state.signedIn, stringResource(R.string.in_tp_main_needs_account)),
     )
     if (s.on) {
         SettingsGroup {
@@ -186,26 +191,27 @@ fun TidepoolContent(
             }
         }
     }
-    val off = if (on) null else stringResource(R.string.in_ns_unavailable)
+    // the main switch is right above; what is on can always be switched off
+    val off = greyedUnless(on, stringResource(R.string.in_ns_unavailable))
     if (follower) {
         SettingsGroup {
-            SwitchRow(
-                stringResource(R.string.in_tp_follow),
-                s.uploadFollowed,
-                { v -> actions.change { it.copy(uploadFollowed = v) } },
-                // switching off always works
-                enabled = on || s.uploadFollowed,
-                summary = off ?: stringResource(if (s.uploadFollowed) R.string.in_tp_follow_on else R.string.in_tp_follow_off),
-            )
+            GreyedBelow(off.takeIf { !s.uploadFollowed }) {
+                SwitchRow(
+                    stringResource(R.string.in_tp_follow),
+                    s.uploadFollowed,
+                    { v -> actions.change { it.copy(uploadFollowed = v) } },
+                    summary = stringResource(if (s.uploadFollowed) R.string.in_tp_follow_on else R.string.in_tp_follow_off),
+                )
+            }
         }
     }
-    SettingsGroup(title = stringResource(R.string.in_ns_what)) {
+    SettingsGroup(title = stringResource(R.string.in_ns_what), greyedAbove = off) {
         SwitchRow(stringResource(R.string.in_tp_glucose), s.glucose, { v ->
             actions.change { it.copy(glucose = v) }
-        }, enabled = on, summary = off ?: stringResource(R.string.in_tp_glucose_summary))
+        }, summary = stringResource(R.string.in_tp_glucose_summary))
         SwitchRow(stringResource(R.string.in_ns_entries), s.treatments, { v ->
             actions.change { it.copy(treatments = v) }
-        }, enabled = on, summary = off ?: stringResource(R.string.in_ns_entries_summary))
+        }, summary = stringResource(R.string.in_ns_entries_summary))
         // LibreLinkUp's glucose (contracts/sources/outputs.json "on"): Tidepool may link LibreView itself (US)
         if (state.role?.kind == SourceKind.LibreLinkUp) {
             SwitchRow(
@@ -214,31 +220,32 @@ fun TidepoolContent(
                 { v ->
                     actions.change { it.copy(fromLibreLinkUp = v) }
                 },
-                enabled = on,
-                summary = off ?: stringResource(if (s.fromLibreLinkUp) R.string.in_tp_from_llu_on else R.string.in_tp_from_llu_off),
+                summary = stringResource(if (s.fromLibreLinkUp) R.string.in_tp_from_llu_on else R.string.in_tp_from_llu_off),
             )
         }
         // an online source's data, or a MiniMed pump's (contracts/sources/outputs.json "off"): its site, or CareLink, may
         // already send it to Tidepool
         val pump = state.role?.kind == SourceKind.MiniMed
         if (state.role?.kind == SourceKind.Nightscout || pump || s.fromSource) {
-            SwitchRow(
-                stringResource(if (pump) R.string.in_tp_from_minimed else R.string.in_tp_from_source),
-                s.fromSource,
-                { v ->
-                    actions.change { it.copy(fromSource = v) }
-                },
-                enabled = on || s.fromSource,
-                summary =
-                    off ?: stringResource(
-                        when {
-                            pump && s.fromSource -> R.string.in_tp_from_minimed_on
-                            pump -> R.string.in_tp_from_minimed_summary
-                            s.fromSource -> R.string.in_tp_from_source_on
-                            else -> R.string.in_tp_from_source_summary
-                        },
-                    ),
-            )
+            val row: @Composable () -> Unit = {
+                SwitchRow(
+                    stringResource(if (pump) R.string.in_tp_from_minimed else R.string.in_tp_from_source),
+                    s.fromSource,
+                    { v ->
+                        actions.change { it.copy(fromSource = v) }
+                    },
+                    summary =
+                        stringResource(
+                            when {
+                                pump && s.fromSource -> R.string.in_tp_from_minimed_on
+                                pump -> R.string.in_tp_from_minimed_summary
+                                s.fromSource -> R.string.in_tp_from_source_on
+                                else -> R.string.in_tp_from_source_summary
+                            },
+                        ),
+                )
+            }
+            if (s.fromSource) UsableAnyway(row) else row()
         }
     }
     if (state.signedIn) {
@@ -334,8 +341,10 @@ private fun SignInDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { actions.signIn(email, password) }, enabled = ready) {
-                Text(stringResource(R.string.in_tp_sign_in_action))
+            Greyable(greyedWhile(busy) ?: greyedUnless(ready, stringResource(DsR.string.ds_needs_sign_in))) { usable ->
+                TextButton(onClick = { actions.signIn(email, password) }, enabled = usable) {
+                    Text(stringResource(R.string.in_tp_sign_in_action))
+                }
             }
         },
         dismissButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.in_cancel)) } },

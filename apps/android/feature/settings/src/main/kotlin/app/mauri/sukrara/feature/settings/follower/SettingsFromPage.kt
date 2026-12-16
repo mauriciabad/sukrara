@@ -31,6 +31,7 @@ import app.mauri.sukrara.designsystem.rows.NavigationRow
 import app.mauri.sukrara.designsystem.rows.RadioRow
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import app.mauri.sukrara.designsystem.rows.ValueRow
+import app.mauri.sukrara.designsystem.rows.greyedUnless
 import app.mauri.sukrara.feature.settings.R
 import app.mauri.sukrara.feature.settings.SettingsPage
 import app.mauri.sukrara.graph.ClockText
@@ -180,9 +181,9 @@ fun SettingsFromContent(
             SettingsGroup(title = stringResource(R.string.st_from_start_from)) {
                 ValueRow(
                     name?.let { stringResource(R.string.st_from_copy_named, it) } ?: stringResource(R.string.st_from_copy),
-                    if (state.wearerChangedAt == null) nothingText else stringResource(R.string.st_from_copy_summary),
+                    stringResource(R.string.st_from_copy_summary),
                     { confirm = true },
-                    enabled = state.wearerChangedAt != null,
+                    greyed = greyedUnless(state.wearerChangedAt != null, nothingText),
                 )
                 ValueRow(stringResource(R.string.st_from_reset), stringResource(R.string.st_from_reset_summary), {
                     confirm = false

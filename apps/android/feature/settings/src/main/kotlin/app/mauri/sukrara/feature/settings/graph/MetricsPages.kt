@@ -32,6 +32,7 @@ import app.mauri.sukrara.designsystem.dialog.NumberInput
 import app.mauri.sukrara.designsystem.rows.CardRow
 import app.mauri.sukrara.designsystem.rows.DangerRow
 import app.mauri.sukrara.designsystem.rows.FooterText
+import app.mauri.sukrara.designsystem.rows.GreyedBelow
 import app.mauri.sukrara.designsystem.rows.MainSwitchRow
 import app.mauri.sukrara.designsystem.rows.NavigationRow
 import app.mauri.sukrara.designsystem.rows.RadioRow
@@ -39,6 +40,9 @@ import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import app.mauri.sukrara.designsystem.rows.SplitSwitchRow
 import app.mauri.sukrara.designsystem.rows.SwitchRow
 import app.mauri.sukrara.designsystem.rows.ValueRow
+import app.mauri.sukrara.designsystem.rows.greyedBySwitch
+import app.mauri.sukrara.designsystem.rows.greyedReadOnly
+import app.mauri.sukrara.designsystem.rows.greyedUnless
 import app.mauri.sukrara.feature.settings.R
 import app.mauri.sukrara.feature.settings.SeeAlso
 import app.mauri.sukrara.feature.settings.SeeAlsoLink
@@ -206,7 +210,7 @@ fun MetricsContent(
                     { actions.openMetric(slot) },
                     summary = summaryOf(spec),
                     icon = slot.icon,
-                    switchEnabled = !readOnly,
+                    switchGreyed = greyedReadOnly(readOnly),
                 )
             }
         }
@@ -218,7 +222,7 @@ fun MetricsContent(
                 actions.openLast,
                 summary = if (c.lastOn) lastWhereName(c.lastWhere) else stringResource(R.string.st_off),
                 icon = DsR.drawable.ds_ic_history,
-                switchEnabled = !readOnly,
+                switchGreyed = greyedReadOnly(readOnly),
             )
             // shown in the last treatment's place: nothing to show while that place is off (Google's dependency pattern)
             val other = c.lastElse
@@ -227,10 +231,10 @@ fun MetricsContent(
                 other.on,
                 { on -> actions.lastElse(other.copy(on = on)) },
                 { actions.openMetric(MetricSlot.NoRecent) },
-                summary = if (c.lastOn) summaryOf(other) else stringResource(R.string.st_last_else_needs),
+                summary = summaryOf(other),
                 icon = MetricSlot.NoRecent.icon,
-                enabled = c.lastOn,
-                switchEnabled = c.lastOn && !readOnly,
+                greyed = greyedUnless(c.lastOn, stringResource(R.string.st_last_else_needs)),
+                switchGreyed = greyedReadOnly(readOnly),
             )
         }
         SettingsGroup {
@@ -281,38 +285,40 @@ fun MetricContent(
     var choosing by rememberSaveable { mutableStateOf(false) }
     val spec = slot.of(c)
     val period = periodLabeler()
-    val placeOff = slot == MetricSlot.NoRecent && !c.lastOn
+    val placeOff = greyedUnless(slot != MetricSlot.NoRecent || c.lastOn, stringResource(R.string.st_last_else_needs))
     val set: (RingSpec) -> Unit = { slot.write(actions, c, it) }
-    val editable = spec.on && !placeOff && !readOnly
     SettingsPage(stringResource(slot.title), onBack, modifier) {
         PreviewCard(preview)
         MainSwitchRow(
             stringResource(slot.show),
             spec.on,
             { on -> set(spec.copy(on = on)) },
-            enabled = !placeOff,
+            greyed = placeOff,
             readOnly = readOnly,
-            note = if (placeOff) stringResource(R.string.st_last_else_needs) else null,
+            note = placeOff?.reason,
         )
-        SettingsGroup(Modifier.selectableGroup(), title = stringResource(R.string.st_metric_shows)) {
+        SettingsGroup(
+            Modifier.selectableGroup(),
+            title = stringResource(R.string.st_metric_shows),
+            greyedAbove =
+                placeOff ?: greyedBySwitch(spec.on) ?: greyedReadOnly(readOnly),
+        ) {
             for (kind in SlotKind.entries) {
                 RadioRow(
                     metricKindName(kind),
                     spec.kind == kind,
                     { set(spec.withKind(kind)) },
                     summary = metricKindSummary(kind),
-                    enabled = editable,
                     icon = metricKindIcon(kind),
                 )
             }
         }
-        SettingsGroup {
+        SettingsGroup(greyedAbove = placeOff ?: greyedBySwitch(spec.on)) {
             ValueRow(
                 stringResource(R.string.st_metric_period),
                 period(spec.windowS.toDouble()),
                 { choosing = true },
                 icon = DsR.drawable.ds_ic_schedule,
-                enabled = spec.on && !placeOff,
                 readOnly = readOnly,
             )
             if (slot.dims) {
@@ -322,7 +328,6 @@ fun MetricContent(
                     { on -> set(spec.copy(faded = on)) },
                     summary = stringResource(R.string.st_metric_dimmed_summary),
                     icon = DsR.drawable.ds_ic_opacity,
-                    enabled = spec.on && !placeOff,
                     readOnly = readOnly,
                 )
             }
@@ -356,9 +361,14 @@ fun LastTreatmentContent(
     SettingsPage(stringResource(R.string.st_last), onBack, modifier) {
         PreviewCard(preview)
         MainSwitchRow(stringResource(R.string.st_last_show), c.lastOn, actions.lastOn, readOnly = readOnly)
-        SettingsGroup(Modifier.selectableGroup(), title = stringResource(R.string.st_last_where)) {
+        SettingsGroup(
+            Modifier.selectableGroup(),
+            title = stringResource(R.string.st_last_where),
+            greyedAbove =
+                greyedBySwitch(c.lastOn) ?: greyedReadOnly(readOnly),
+        ) {
             for (p in listOf(LastPlace.NEAR_VALUE, LastPlace.END)) {
-                RadioRow(lastWhereName(p), c.lastWhere == p, { actions.lastWhere(p) }, enabled = c.lastOn && !readOnly)
+                RadioRow(lastWhereName(p), c.lastWhere == p, { actions.lastWhere(p) })
             }
         }
         FooterText(stringResource(R.string.st_last_footer))
@@ -381,9 +391,9 @@ fun TirRingsContent(
 ) {
     SettingsPage(stringResource(R.string.st_tir_title), onBack, modifier) {
         PreviewCard(preview)
-        SettingsGroup(Modifier.selectableGroup(), title = stringResource(R.string.st_tir_number)) {
+        SettingsGroup(Modifier.selectableGroup(), title = stringResource(R.string.st_tir_number), greyedAbove = greyedReadOnly(readOnly)) {
             for (r in TirRange.entries) {
-                RadioRow(tirName(r), c.ringRange == r, { actions.ringRange(r) }, summary = tirSpan(r, c), enabled = !readOnly)
+                RadioRow(tirName(r), c.ringRange == r, { actions.ringRange(r) }, summary = tirSpan(r, c))
             }
         }
         SettingsGroup {

@@ -880,7 +880,7 @@ class SharingUpdateGallery {
 @Composable
 private fun ScanScene(state: ScanState) {
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        ScanInvite(enabled = true, onInvite = {}, initial = state)
+        ScanInvite(greyed = null, onInvite = {}, initial = state)
     }
 }
 

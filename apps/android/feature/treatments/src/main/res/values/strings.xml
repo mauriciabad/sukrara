@@ -32,6 +32,8 @@
     <string name="treatment_ok">OK</string>
     <string name="treatment_cancel">Cancel</string>
     <string name="treatment_save">Save</string>
+    <string name="treatment_needs_amount">Type an amount</string>
+    <string name="treatment_needs_limits">The amount is over the limit</string>
     <string name="treatment_open_app">Open Sukrara</string>
     <string name="treatment_unlock">Unlock</string>
     <string name="treatment_unlock_a11y">Unlock to keep editing</string>

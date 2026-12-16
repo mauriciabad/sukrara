@@ -58,6 +58,8 @@ import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.designsystem.dialog.NumberDialog
 import app.mauri.sukrara.designsystem.dialog.NumberInput
 import app.mauri.sukrara.designsystem.rows.FooterText
+import app.mauri.sukrara.designsystem.rows.Greyable
+import app.mauri.sukrara.designsystem.rows.GreyedBelow
 import app.mauri.sukrara.designsystem.rows.MainSwitchRow
 import app.mauri.sukrara.designsystem.rows.NavigationRow
 import app.mauri.sukrara.designsystem.rows.PreviewTile
@@ -66,6 +68,8 @@ import app.mauri.sukrara.designsystem.rows.RadioRow
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import app.mauri.sukrara.designsystem.rows.SwitchRow
 import app.mauri.sukrara.designsystem.rows.ValueRow
+import app.mauri.sukrara.designsystem.rows.greyedReadOnly
+import app.mauri.sukrara.designsystem.rows.greyedUnless
 import app.mauri.sukrara.feature.settings.R
 import app.mauri.sukrara.feature.settings.SeeAlso
 import app.mauri.sukrara.feature.settings.SeeAlsoLink
@@ -483,22 +487,34 @@ fun PumpContent(
         }
         HowToRead(ui)
 
-        SettingsGroup(Modifier.selectableGroup(), title = stringResource(R.string.st_pump_full)) {
+        // the note above says whose these are
+        SettingsGroup(
+            Modifier.selectableGroup(),
+            title = stringResource(R.string.st_pump_full),
+            greyedAbove = greyedReadOnly(ui.readOnly),
+        ) {
             val twice = ui.usual?.let { 2 * it }
             RadioRow(
                 stringResource(R.string.st_pump_full_usual),
                 look.fullFixed == null,
                 { actions.full(null) },
                 summary = twice?.let(rate) ?: stringResource(R.string.st_pump_full_none),
-                enabled = !ui.readOnly,
-                leading = { ShapePicture(ui.preview(), look.shape, null, ui.now, MaterialTheme.colorScheme.surfaceBright, 40.dp) },
+                leading = {
+                    ShapePicture(
+                        ui.preview(),
+                        look.shape,
+                        null,
+                        ui.now,
+                        MaterialTheme.colorScheme.surfaceBright,
+                        40.dp,
+                    )
+                },
             )
             RadioRow(
                 stringResource(R.string.st_pump_full_fixed),
                 look.fullFixed != null,
                 { dialog = PumpDialog.Fixed },
                 summary = look.fullFixed?.let(rate) ?: stringResource(R.string.st_pump_full_choose),
-                enabled = !ui.readOnly,
                 leading = {
                     ShapePicture(
                         ui.preview(),
@@ -512,7 +528,11 @@ fun PumpContent(
             )
         }
 
-        SettingsGroup(Modifier.selectableGroup(), title = stringResource(R.string.st_pump_badges)) {
+        SettingsGroup(
+            Modifier.selectableGroup(),
+            title = stringResource(R.string.st_pump_badges),
+            greyedAbove = greyedReadOnly(ui.readOnly),
+        ) {
             for ((f, title) in BADGES) {
                 RadioRow(
                     stringResource(title),
@@ -520,11 +540,9 @@ fun PumpContent(
                     { actions.badges(f) },
                     // what an insulin badge says with it: the choice's own picture in words
                     summary = f.text("112u", "2d"),
-                    enabled = !ui.readOnly,
                 )
             }
         }
-
         SettingsGroup(title = stringResource(R.string.st_pump_modes)) {
             for ((kind, title) in MODES) {
                 ValueRow(
@@ -664,13 +682,15 @@ private fun ModeNameDialog(
             }
         },
         confirmButton = {
-            TextButton(
-                onClick = {
-                    onSave(typed)
-                    onClose()
-                },
-                enabled = typed.isNotBlank(),
-            ) { Text(stringResource(R.string.st_pump_mode_save)) }
+            Greyable(greyedUnless(typed.isNotBlank(), stringResource(R.string.st_needs_name))) { usable ->
+                TextButton(
+                    onClick = {
+                        onSave(typed)
+                        onClose()
+                    },
+                    enabled = usable,
+                ) { Text(stringResource(R.string.st_pump_mode_save)) }
+            }
         },
         dismissButton = {
             Row {

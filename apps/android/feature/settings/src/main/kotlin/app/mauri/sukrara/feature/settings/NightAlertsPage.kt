@@ -17,12 +17,16 @@ import app.mauri.sukrara.designsystem.alerts.rememberAlertWords
 import app.mauri.sukrara.designsystem.dialog.NumberDialog
 import app.mauri.sukrara.designsystem.dialog.NumberInput
 import app.mauri.sukrara.designsystem.rows.FooterText
+import app.mauri.sukrara.designsystem.rows.GreyedBelow
 import app.mauri.sukrara.designsystem.rows.MainSwitchRow
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import app.mauri.sukrara.designsystem.rows.SettingsIntro
 import app.mauri.sukrara.designsystem.rows.SplitSwitchRow
 import app.mauri.sukrara.designsystem.rows.SwitchRow
 import app.mauri.sukrara.designsystem.rows.ValueRow
+import app.mauri.sukrara.designsystem.rows.greyedBySwitch
+import app.mauri.sukrara.designsystem.rows.greyedReadOnly
+import app.mauri.sukrara.designsystem.rows.greyedUnless
 import app.mauri.sukrara.feature.settings.search.Section
 import app.mauri.sukrara.feature.settings.sensorend.TimeDialog
 import app.mauri.sukrara.graph.ClockText
@@ -87,13 +91,12 @@ fun NightAlertsContent(
         // what the page is for (TopIntroPreference), then its main switch (MainSwitchPreference)
         SettingsIntro(stringResource(R.string.st_night_use_summary))
         MainSwitchRow(stringResource(R.string.st_night_use), n.on, { on -> edit(NightEdits.on(on)) }, readOnly = ui.mirrored)
-        SettingsGroup {
+        SettingsGroup(greyedAbove = greyedBySwitch(n.on)) {
             ValueRow(
                 stringResource(R.string.st_night_from),
                 ClockText.minuteOfDay(n.fromMin),
                 { dialog = "from" },
                 icon = DsR.drawable.ds_ic_bedtime,
-                enabled = n.on,
                 readOnly = ui.mirrored,
             )
             ValueRow(
@@ -101,12 +104,11 @@ fun NightAlertsContent(
                 ClockText.minuteOfDay(n.toMin),
                 { dialog = "to" },
                 icon = DsR.drawable.ds_ic_sunny,
-                enabled = n.on,
                 readOnly = ui.mirrored,
             )
         }
         for ((title, kinds) in KindGroups) {
-            SettingsGroup(title = stringResource(title)) {
+            SettingsGroup(title = stringResource(title), greyedAbove = greyedBySwitch(n.on)) {
                 for (kind in kinds) {
                     val rule = n.rule(kind)
                     val always = kind == AlertKind.VERY_LOW
@@ -120,9 +122,10 @@ fun NightAlertsContent(
                                 stringResource(R.string.st_night_always).takeIf { always },
                                 if (rule.on) nightKindSummary(kind, rule) else stringResource(R.string.st_off),
                             ).joinToString(" · "),
-                        enabled = n.on,
                         icon = kindIcon(kind),
-                        switchEnabled = n.on && !always && !ui.mirrors(kind),
+                        // its summary says it too
+                        switchGreyed =
+                            greyedUnless(!always, stringResource(R.string.st_night_always)) ?: greyedReadOnly(ui.mirrors(kind)),
                     )
                 }
             }
@@ -168,16 +171,19 @@ fun NightKindContent(
     var dialog by rememberSaveable { mutableStateOf<String?>(null) }
     val label = numberLabeler()
     val readOnly = ui.mirrors(kind)
+    val nightOff = greyedUnless(ui.settings.night.on, stringResource(R.string.st_needs_night))
     SettingsPage(stringResource(R.string.st_night_kind_title, kindName(kind)), onBack) {
         // the page's main switch; very low is always on at night, and the page says so
         MainSwitchRow(
             stringResource(R.string.st_kind_use, kindInSentence(kind)),
             rule.on,
             { on -> edit(NightEdits.rule(kind) { it.copy(on = on) }) },
+            greyed = nightOff,
             readOnly = readOnly || kind == AlertKind.VERY_LOW,
+            readOnlyWhy = stringResource(R.string.st_night_always).takeIf { kind == AlertKind.VERY_LOW },
             note = stringResource(R.string.st_night_always).takeIf { kind == AlertKind.VERY_LOW },
         )
-        SettingsGroup(title = stringResource(R.string.st_alert_when)) {
+        SettingsGroup(title = stringResource(R.string.st_alert_when), greyedAbove = nightOff ?: greyedBySwitch(rule.on)) {
             ValueRow(
                 stringResource(R.string.st_threshold),
                 withSpans(
@@ -185,7 +191,6 @@ fun NightKindContent(
                     spanWords().text(RangeSpans.ofAlert(kind, NightEdits.asRules(ui.settings))),
                 ),
                 { dialog = "threshold" },
-                enabled = rule.on,
                 icon = DsR.drawable.ds_ic_dia_range,
                 readOnly = readOnly,
             )
@@ -193,7 +198,6 @@ fun NightKindContent(
                 stringResource(R.string.st_repeat),
                 numberLabel(SchemaPrefs.RepeatSpec, rule.repeatMin.toDouble()),
                 { dialog = "repeat" },
-                enabled = rule.on,
                 icon = DsR.drawable.ds_ic_repeat,
                 readOnly = readOnly,
             )
@@ -202,7 +206,6 @@ fun NightKindContent(
                 rule.alarm,
                 { on -> edit(NightEdits.rule(kind) { it.copy(alarm = on) }) },
                 summary = stringResource(R.string.st_alarm_summary),
-                enabled = rule.on,
                 icon = DsR.drawable.ds_ic_notifications_active,
             )
         }

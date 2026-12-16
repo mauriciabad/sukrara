@@ -40,6 +40,10 @@ import app.mauri.sukrara.designsystem.field.SukraraTextField
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
 import app.mauri.sukrara.designsystem.icons.Service
 import app.mauri.sukrara.designsystem.motion.Reveal
+import app.mauri.sukrara.designsystem.rows.Greyable
+import app.mauri.sukrara.designsystem.rows.Greyed
+import app.mauri.sukrara.designsystem.rows.greyedUnless
+import app.mauri.sukrara.designsystem.rows.greyedWhile
 import app.mauri.sukrara.feature.sharing.ConfirmWhenAllowed
 import app.mauri.sukrara.feature.sharing.MatchCodeLine
 import app.mauri.sukrara.feature.sharing.PairingCodeCard
@@ -144,18 +148,18 @@ internal fun ColumnScope.JoinStep(
             actions.clearJoinError()
         },
         label = { Text(stringResource(R.string.sh_join_link)) },
-        enabled = !busy,
+        greyed = greyedWhile(busy),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
         modifier = Modifier.fillMaxWidth(),
     )
     ScanInvite(
-        enabled = !busy,
+        greyed = greyedWhile(busy),
         onInvite = {
             link = it
             actions.clearJoinError()
         },
     )
-    NameField(name, { name = it }, enabled = !busy)
+    NameField(name, { name = it }, greyed = greyedWhile(busy))
     // why it didn't open comes and goes with the shared reveal (it keeps its words while it leaves)
     val failed = (u.join as? JoinUi.Failed)?.result
     var lastFailed by remember { mutableStateOf(failed) }
@@ -174,9 +178,9 @@ internal fun ColumnScope.JoinStep(
     StepButtons(
         stringResource(R.string.sh_join_action),
         onPrimary = { actions.lookUp(link, false) },
-        enabled = link.isNotBlank() && !busy,
+        greyed = greyedWhile(busy) ?: greyedUnless(link.isNotBlank(), stringResource(R.string.sh_needs_link)),
     )
-    FindNearby(u.nearby, name, enabled = !busy, actions = actions)
+    FindNearby(u.nearby, name, greyed = greyedWhile(busy), actions = actions)
 }
 
 /** The name the wearer will see (optional). */
@@ -184,14 +188,14 @@ internal fun ColumnScope.JoinStep(
 private fun NameField(
     name: String,
     onName: (String) -> Unit,
-    enabled: Boolean = true,
+    greyed: Greyed? = null,
 ) {
     SukraraTextField(
         value = name,
         onValueChange = onName,
         label = { Text(stringResource(R.string.sh_join_name)) },
         supportingText = { Text(stringResource(R.string.sh_join_name_hint)) },
-        enabled = enabled,
+        greyed = greyed,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
         modifier = Modifier.fillMaxWidth(),
     )

@@ -48,12 +48,14 @@ import app.mauri.sukrara.designsystem.looks.drawable
 import app.mauri.sukrara.designsystem.openPage
 import app.mauri.sukrara.designsystem.rows.DangerRow
 import app.mauri.sukrara.designsystem.rows.FooterText
+import app.mauri.sukrara.designsystem.rows.Greyable
 import app.mauri.sukrara.designsystem.rows.InfoRow
 import app.mauri.sukrara.designsystem.rows.NavigationRow
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import app.mauri.sukrara.designsystem.rows.SplitSwitchRow
 import app.mauri.sukrara.designsystem.rows.SwitchRow
 import app.mauri.sukrara.designsystem.rows.WornCard
+import app.mauri.sukrara.designsystem.rows.greyedUnless
 import app.mauri.sukrara.designsystem.rows.showUndo
 import app.mauri.sukrara.designsystem.source.titleRes
 import app.mauri.sukrara.feature.settings.BlockedTapsKind
@@ -950,13 +952,15 @@ internal fun JugglucoSecretDialog(
             }
         },
         confirmButton = {
-            TextButton(
-                onClick = {
-                    onSave(typed)
-                    onClose()
-                },
-                enabled = typed.isNotBlank(),
-            ) { Text(stringResource(R.string.st_sensor_juggluco_secret_save)) }
+            Greyable(greyedUnless(typed.isNotBlank(), stringResource(R.string.st_needs_secret))) { usable ->
+                TextButton(
+                    onClick = {
+                        onSave(typed)
+                        onClose()
+                    },
+                    enabled = usable,
+                ) { Text(stringResource(R.string.st_sensor_juggluco_secret_save)) }
+            }
         },
         dismissButton = {
             Row {

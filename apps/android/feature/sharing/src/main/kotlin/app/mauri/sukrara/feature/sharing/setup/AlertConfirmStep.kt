@@ -10,6 +10,8 @@ import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.designsystem.banner.NoticeCard
 import app.mauri.sukrara.designsystem.banner.NoticeTone
+import app.mauri.sukrara.designsystem.rows.greyedUnless
+import app.mauri.sukrara.designsystem.rows.greyedWhile
 import app.mauri.sukrara.feature.sharing.R
 
 /**
@@ -36,7 +38,7 @@ internal fun ColumnScope.AlertConfirmStep(
     StepButtons(
         stringResource(R.string.sh_setup_alerts_confirm),
         actions.confirmAlerts,
-        enabled = u.alerts.ordered && !u.busy,
+        greyed = greyedWhile(u.busy) ?: greyedUnless(u.alerts.ordered, stringResource(R.string.sh_needs_order)),
         secondary = listOf(stringResource(R.string.sh_setup_later) to { actions.skip(SetupStep.Alerts) }),
     )
 }

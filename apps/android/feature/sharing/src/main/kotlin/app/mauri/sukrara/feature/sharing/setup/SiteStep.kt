@@ -39,6 +39,8 @@ import app.mauri.sukrara.designsystem.haptics.rememberHaptics
 import app.mauri.sukrara.designsystem.icons.Service
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.motion.Motion
+import app.mauri.sukrara.designsystem.rows.greyedUnless
+import app.mauri.sukrara.designsystem.rows.greyedWhile
 import app.mauri.sukrara.designsystem.source.iconRes
 import app.mauri.sukrara.designsystem.source.labelRes
 import app.mauri.sukrara.designsystem.source.onlineHealthText
@@ -123,7 +125,7 @@ internal fun ColumnScope.SiteStep(
                 StepButtons(
                     stringResource(if (site.connecting) R.string.sh_setup_site_connecting else R.string.sh_setup_site_connect),
                     { actions.connectSite(address, credential) },
-                    enabled = address.isNotBlank() && !site.connecting,
+                    greyed = greyedWhile(site.connecting) ?: greyedUnless(address.isNotBlank(), stringResource(R.string.sh_needs_address)),
                     secondary =
                         if (c.saved && c.root.isNotEmpty() && !signedOut) {
                             listOf(stringResource(R.string.sh_setup_site_keep) to { editing = false })

@@ -37,6 +37,8 @@ import androidx.compose.ui.unit.dp
 import app.mauri.sukrara.designsystem.banner.BannerSlot
 import app.mauri.sukrara.designsystem.banner.updateBanner
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
+import app.mauri.sukrara.designsystem.rows.Greyable
+import app.mauri.sukrara.designsystem.rows.greyedWhile
 import app.mauri.sukrara.designsystem.rows.groupCard
 import app.mauri.sukrara.feature.sharing.R
 import app.mauri.sukrara.feature.sharing.SetupWatchApp
@@ -61,21 +63,23 @@ internal fun ColumnScope.GarminStep(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.groupCard),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Row(
-            Modifier
-                .toggleable(on, enabled = !u.busy, role = Role.Switch) {
-                    haptics.toggle(it)
-                    actions.setGarmin(it)
-                }.heightIn(min = 64.dp)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                stringResource(R.string.sh_setup_garmin_switch),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.weight(1f).padding(end = 12.dp),
-            )
-            Switch(checked = on, onCheckedChange = null)
+        Greyable(greyedWhile(u.busy)) { usable ->
+            Row(
+                Modifier
+                    .toggleable(on, enabled = usable, role = Role.Switch) {
+                        haptics.toggle(it)
+                        actions.setGarmin(it)
+                    }.heightIn(min = 64.dp)
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    stringResource(R.string.sh_setup_garmin_switch),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f).padding(end = 12.dp),
+                )
+                Switch(checked = on, onCheckedChange = null)
+            }
         }
     }
     // THE VERSION RULE: a watch app reads another version of this phone's payload (the Garmin page's and home's notice)
@@ -94,7 +98,7 @@ internal fun ColumnScope.GarminStep(
     StepButtons(
         stringResource(R.string.sh_setup_continue),
         actions.completeGarmin,
-        enabled = !u.busy,
+        greyed = greyedWhile(u.busy),
         secondary = listOf(stringResource(R.string.sh_setup_skip) to { actions.skip(SetupStep.Garmin) }),
     )
 }

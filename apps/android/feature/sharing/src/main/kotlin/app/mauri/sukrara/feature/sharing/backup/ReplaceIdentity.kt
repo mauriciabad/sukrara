@@ -53,8 +53,11 @@ import app.mauri.sukrara.designsystem.haptics.rememberHaptics
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.motion.Motion
 import app.mauri.sukrara.designsystem.motion.PageBackHandler
+import app.mauri.sukrara.designsystem.rows.Greyable
 import app.mauri.sukrara.designsystem.rows.NavigationRow
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
+import app.mauri.sukrara.designsystem.rows.greyedUnless
+import app.mauri.sukrara.designsystem.rows.greyedWhile
 import app.mauri.sukrara.feature.sharing.OwnerSharing
 import app.mauri.sukrara.feature.sharing.R
 import app.mauri.sukrara.feature.sharing.SetupModule
@@ -325,13 +328,15 @@ private fun ColumnScope.Choose(
         NavigationRow(
             title = stringResource(R.string.sh_replace_restore),
             summary = stringResource(R.string.sh_replace_restore_summary),
-            enabled = sharing != null && !u.busy,
+            greyed = greyedWhile(sharing == null || u.busy),
+            opensGreyed = false,
             onClick = actions.chooseRestore,
         )
         NavigationRow(
             title = stringResource(R.string.sh_replace_fresh),
             summary = stringResource(R.string.sh_replace_fresh_summary),
-            enabled = sharing != null && !u.busy,
+            greyed = greyedWhile(sharing == null || u.busy),
+            opensGreyed = false,
             onClick = onFresh,
         )
     }
@@ -523,14 +528,16 @@ internal fun ReplaceConfirmDialog(
             }
         },
         confirmButton = {
-            TextButton(
-                enabled = understood,
-                onClick = {
-                    haptics.confirm()
-                    onDismiss()
-                    onConfirm()
-                },
-            ) { Text(confirm, color = if (understood) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) }
+            Greyable(greyedUnless(understood, stringResource(R.string.sh_needs_tick))) { usable ->
+                TextButton(
+                    enabled = usable,
+                    onClick = {
+                        haptics.confirm()
+                        onDismiss()
+                        onConfirm()
+                    },
+                ) { Text(confirm, color = if (usable) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.sh_setup_cancel)) } },
     )

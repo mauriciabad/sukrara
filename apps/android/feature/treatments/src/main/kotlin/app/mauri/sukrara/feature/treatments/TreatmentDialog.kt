@@ -5,6 +5,7 @@ package app.mauri.sukrara.feature.treatments
 
 import android.view.View
 import android.view.WindowManager
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateContentSize
@@ -104,6 +105,8 @@ import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.motion.Motion
 import app.mauri.sukrara.designsystem.motion.Reveal
 import app.mauri.sukrara.designsystem.motion.Swap
+import app.mauri.sukrara.designsystem.rows.Greyable
+import app.mauri.sukrara.designsystem.rows.greyedUnless
 import app.mauri.sukrara.designsystem.sheet.SheetActions
 import app.mauri.sukrara.designsystem.sheet.SheetButton
 import app.mauri.sukrara.designsystem.sheet.SukraraSheet
@@ -236,6 +239,10 @@ class TreatmentFormState(
     }
 
     val canSave: Boolean get() = entries?.isNotEmpty() == true
+
+    /** Why *Save* can't be pressed: nothing typed, or an amount over its limit (the line under the fields says which). */
+    @get:StringRes
+    val saveNeeds: Int get() = if (entries == null) R.string.treatment_needs_limits else R.string.treatment_needs_amount
     val hasInput: Boolean get() = listOf(rapid, long, carbs, note).any { it.isNotBlank() } || site
 
     /** Takes every field of [other] (a kept draft, or an empty form for *Discard*). */
@@ -538,7 +545,7 @@ fun TreatmentDialogContent(
                             save,
                             Modifier.testTag("treatment-save"),
                             primary = true,
-                            enabled = form.canSave,
+                            greyed = greyedUnless(form.canSave, stringResource(form.saveNeeds)),
                         )
                     },
                 )
@@ -597,8 +604,10 @@ private fun DialogActions(
         ) {
             CountdownCancel(lock, onCancel)
             Spacer(Modifier.width(8.dp))
-            Button(onClick = save, enabled = form.canSave, modifier = Modifier.testTag("treatment-save")) {
-                Text(stringResource(R.string.treatment_save))
+            Greyable(greyedUnless(form.canSave, stringResource(form.saveNeeds))) { usable ->
+                Button(onClick = save, enabled = usable, modifier = Modifier.testTag("treatment-save")) {
+                    Text(stringResource(R.string.treatment_save))
+                }
             }
         }
         if (lock != null) LockAnnouncement(lock.announce)

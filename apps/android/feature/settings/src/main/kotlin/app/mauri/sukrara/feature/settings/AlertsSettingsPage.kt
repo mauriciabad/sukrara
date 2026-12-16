@@ -44,6 +44,7 @@ import app.mauri.sukrara.designsystem.dialog.ChoiceDialog
 import app.mauri.sukrara.designsystem.dialog.NumberDialog
 import app.mauri.sukrara.designsystem.dialog.NumberInput
 import app.mauri.sukrara.designsystem.rows.FooterText
+import app.mauri.sukrara.designsystem.rows.GreyedBelow
 import app.mauri.sukrara.designsystem.rows.MainSwitchRow
 import app.mauri.sukrara.designsystem.rows.NavigationRow
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
@@ -51,6 +52,9 @@ import app.mauri.sukrara.designsystem.rows.SettingsIntro
 import app.mauri.sukrara.designsystem.rows.SplitSwitchRow
 import app.mauri.sukrara.designsystem.rows.SwitchRow
 import app.mauri.sukrara.designsystem.rows.ValueRow
+import app.mauri.sukrara.designsystem.rows.greyedBySwitch
+import app.mauri.sukrara.designsystem.rows.greyedReadOnly
+import app.mauri.sukrara.designsystem.rows.greyedUnless
 import app.mauri.sukrara.feature.settings.search.Section
 import app.mauri.sukrara.settings.SettingsSpec
 import java.time.Instant
@@ -165,6 +169,7 @@ fun AlertsSettingsContent(
 ) {
     val s = ui.settings
     val context = LocalContext.current
+    val alertsOff = greyedUnless(s.on, stringResource(R.string.st_needs_alerts))
     var dialog by rememberSaveable { mutableStateOf<String?>(null) }
     SettingsPage(stringResource(R.string.st_alerts_title), onBack) {
         MuteAllStrip(ui.alerts, clock, actions.unmuteAll) { dialog = "muteAll" }
@@ -196,14 +201,13 @@ fun AlertsSettingsContent(
         AlertsLately(ui.alerts.lately, clock)
         // a pump user's *Where should your alarms ring?* (SPEC §2 "Alert sources"): above the alerts it changes
         if (ui.sources || ui.highCheck) {
-            SettingsGroup {
+            SettingsGroup(greyedAbove = alertsOff) {
                 if (ui.sources) {
                     NavigationRow(
                         stringResource(DsR.string.ds_rings_title),
                         actions.openSources,
                         summary = ringsSummary(s.rings, rememberPumpApp()) ?: stringResource(DsR.string.ds_rings_not_chosen),
                         icon = DsR.drawable.ds_ic_dia_pump,
-                        enabled = s.on,
                     )
                 }
                 // SPEC §9: a high that won't come down after her bolus asks her to check the set and ketones (its
@@ -215,14 +219,13 @@ fun AlertsSettingsContent(
                         { on -> actions.edit { it.copy(highCheck = on) } },
                         summary = stringResource(R.string.st_high_check_summary),
                         icon = DsR.drawable.ds_ic_fact_check,
-                        enabled = s.on,
                     )
                 }
             }
         }
         // each alert: the row opens its page, the switch turns it on or off (very low / no data off asks first)
         for ((title, kinds) in KindGroups) {
-            SettingsGroup(title = stringResource(title)) {
+            SettingsGroup(title = stringResource(title), greyedAbove = alertsOff) {
                 for (kind in kinds) {
                     val rule = s.rule(kind)
                     SplitSwitchRow(
@@ -239,9 +242,8 @@ fun AlertsSettingsContent(
                         },
                         { actions.openKind(kind) },
                         summary = if (rule.on) kindSummary(ui.ringing, kind) else stringResource(R.string.st_off),
-                        enabled = s.on,
                         icon = kindIcon(kind),
-                        switchEnabled = s.on && !ui.mirrors(kind),
+                        switchGreyed = greyedReadOnly(ui.mirrors(kind)),
                     )
                 }
             }
@@ -280,7 +282,7 @@ fun AlertsSettingsContent(
                         numberLabel(SchemaPrefs.spec("alerts.escalation.min"), s.escalation.min.toDouble()),
                         { dialog = "escalateMin" },
                         icon = DsR.drawable.ds_ic_timer,
-                        enabled = s.escalation.on,
+                        greyed = greyedBySwitch(s.escalation.on),
                     )
                 }
             }
@@ -288,14 +290,14 @@ fun AlertsSettingsContent(
         }
         // the wearer's pump alarms this phone sounds (SPEC §8): each phone's own, only while it follows someone
         if (ui.follower) {
-            SettingsGroup(title = stringResource(R.string.st_pump_alarms_title)) {
+            // far below the main switch: the group says why itself
+            SettingsGroup(title = stringResource(R.string.st_pump_alarms_title), greyed = alertsOff) {
                 for (kind in PumpAlertKind.entries) {
                     SwitchRow(
                         stringResource(pumpAlarmName(kind)),
                         kind in s.pump,
                         { on -> actions.edit(AlertEdits.pumpAlarm(kind, on)) },
                         summary = if (kind == PumpAlertKind.STOPPED) stringResource(R.string.st_pump_alarm_pump_stopped_summary) else null,
-                        enabled = s.on,
                     )
                 }
             }

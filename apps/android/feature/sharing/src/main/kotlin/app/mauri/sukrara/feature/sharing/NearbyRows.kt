@@ -23,6 +23,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import app.mauri.sukrara.designsystem.appInfo
 import app.mauri.sukrara.designsystem.openPage
+import app.mauri.sukrara.designsystem.rows.Greyed
 import app.mauri.sukrara.designsystem.rows.NavigationRow
 import app.mauri.sukrara.designsystem.rows.SwitchRow
 import app.mauri.sukrara.share.ble.NearbyStatus
@@ -138,8 +139,8 @@ fun PairNearbyRow(
     until: Long?,
     onChange: (Boolean) -> Unit,
     now: () -> Long = { System.currentTimeMillis() / 1000 },
-    /** Greyed while Bluetooth sharing is off or blocked; an open pairing keeps it (the way to stop it). */
-    enabled: Boolean = true,
+    /** While Bluetooth sharing is off or blocked; an open pairing stays usable (the way to stop it). */
+    greyed: Greyed? = null,
 ) {
     val clock by rememberUpdatedState(now)
     val left by produceState(until?.let { it - clock() }, until) {
@@ -153,7 +154,7 @@ fun PairNearbyRow(
         checked = until != null,
         onCheckedChange = onChange,
         icon = DsR.drawable.ds_ic_bluetooth_searching,
-        enabled = enabled || until != null,
+        greyed = greyed.takeIf { until == null },
         summary =
             if (until == null) {
                 stringResource(R.string.sh_pair_nearby_off)

@@ -67,9 +67,11 @@ import app.mauri.sukrara.designsystem.openWeb
 import app.mauri.sukrara.designsystem.rows.ActionRow
 import app.mauri.sukrara.designsystem.rows.CardRow
 import app.mauri.sukrara.designsystem.rows.FooterText
+import app.mauri.sukrara.designsystem.rows.GreyedBelow
 import app.mauri.sukrara.designsystem.rows.NavigationRow
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import app.mauri.sukrara.designsystem.rows.SettingsIntro
+import app.mauri.sukrara.designsystem.rows.greyedUnless
 import app.mauri.sukrara.designsystem.version.AppBuildInfo
 import app.mauri.sukrara.integrations.R
 import app.mauri.sukrara.integrations.ui.dayWithYear
@@ -475,7 +477,11 @@ fun ImportContent(
     Reveal(ui.state is ImportState.Idle && last != null) {
         if (last != null) SettingsGroup(title = stringResource(R.string.in_import_last)) { CardRow { LastImportLines(last) } }
     }
-    SettingsGroup(title = stringResource(R.string.in_import_accounts_group)) {
+    // one import at a time: its card is right above
+    SettingsGroup(
+        title = stringResource(R.string.in_import_accounts_group),
+        greyedAbove = greyedUnless(!ui.running, stringResource(R.string.in_import_needs_end)),
+    ) {
         if (ui.tidepoolSignedIn) {
             ActionRow(
                 stringResource(R.string.in_tp_title),
@@ -486,7 +492,6 @@ fun ImportContent(
                     } else {
                         stringResource(R.string.in_import_tidepool_summary, ui.tidepoolEmail)
                     },
-                enabled = !ui.running,
                 leading = { ServiceIcon(Service.Tidepool) },
                 onClickLabel = stringResource(R.string.in_import_action),
             )
@@ -495,7 +500,6 @@ fun ImportContent(
                 stringResource(R.string.in_tp_title),
                 actions.openTidepool,
                 summary = stringResource(R.string.in_import_tidepool_sign_in),
-                enabled = !ui.running,
                 leading = { ServiceIcon(Service.Tidepool) },
             )
         }
@@ -503,7 +507,6 @@ fun ImportContent(
             stringResource(R.string.in_lv_title),
             actions.openLibreView,
             summary = stringResource(R.string.in_import_libreview_summary),
-            enabled = !ui.running,
             leading = { ServiceIcon(Service.LibreView) },
             onClickLabel = stringResource(R.string.in_import_libreview_open),
         )
@@ -521,7 +524,6 @@ fun ImportContent(
                         } else {
                             stringResource(R.string.in_import_carelink_online, cl.username)
                         },
-                    enabled = !ui.running,
                     leading = { ServiceIcon(Service.CareLink) },
                     onClickLabel = stringResource(R.string.in_import_action),
                 )
@@ -532,7 +534,6 @@ fun ImportContent(
                     stringResource(R.string.in_carelink_row),
                     actions.openCareLinkSource,
                     summary = stringResource(R.string.in_import_carelink_sign_in),
-                    enabled = !ui.running,
                     leading = { ServiceIcon(Service.CareLink) },
                 )
             }
@@ -542,7 +543,6 @@ fun ImportContent(
                     stringResource(R.string.in_carelink_row),
                     { careLink = true },
                     summary = stringResource(R.string.in_import_carelink_summary),
-                    enabled = !ui.running,
                     leading = { ServiceIcon(Service.CareLink) },
                 )
             }
@@ -554,16 +554,17 @@ fun ImportContent(
                 { tandem = true },
                 summary = stringResource(R.string.in_import_tandem_summary),
                 icon = DsR.drawable.ds_ic_dia_pump,
-                enabled = !ui.running,
             )
         }
     }
-    SettingsGroup(title = stringResource(R.string.in_apps_files_group)) {
+    SettingsGroup(
+        title = stringResource(R.string.in_apps_files_group),
+        greyedAbove = greyedUnless(!ui.running, stringResource(R.string.in_import_needs_end)),
+    ) {
         ActionRow(
             stringResource(R.string.in_import_file),
             actions.chooseFile,
             summary = stringResource(R.string.in_import_file_summary),
-            enabled = !ui.running,
             onClickLabel = stringResource(R.string.in_import_action),
         )
     }
@@ -654,7 +655,7 @@ private fun TandemNote(
                     TandemRegion.US to R.string.in_tandem_region_us,
                     TandemRegion.EU to R.string.in_tandem_region_eu,
                 )) {
-                    DialogRadio(stringResource(label), null, chosen == r, enabled = true) { chosen = r }
+                    DialogRadio(stringResource(label), null, chosen == r) { chosen = r }
                 }
             }
             DialogButtons(

@@ -29,12 +29,15 @@ import app.mauri.sukrara.designsystem.haptics.rememberHaptics
 import app.mauri.sukrara.designsystem.openPage
 import app.mauri.sukrara.designsystem.rows.CheckboxRow
 import app.mauri.sukrara.designsystem.rows.FooterText
+import app.mauri.sukrara.designsystem.rows.GreyedBelow
 import app.mauri.sukrara.designsystem.rows.MainSwitchRow
 import app.mauri.sukrara.designsystem.rows.NavigationRow
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import app.mauri.sukrara.designsystem.rows.SettingsIntro
 import app.mauri.sukrara.designsystem.rows.SwitchRow
 import app.mauri.sukrara.designsystem.rows.ValueRow
+import app.mauri.sukrara.designsystem.rows.greyedBySwitch
+import app.mauri.sukrara.designsystem.rows.greyedUnless
 import app.mauri.sukrara.settings.SettingsSpec
 import app.mauri.sukrara.core.designsystem.R as DsR
 
@@ -96,6 +99,7 @@ fun AlertKindContent(
     val thresholdSpec = SchemaPrefs.thresholdSpec(kind)
     val repeatSpec = SchemaPrefs.RepeatSpec
     val label = numberLabeler()
+    val alertsOff = greyedUnless(ui.settings.on, stringResource(R.string.st_alerts_main_off))
     SettingsPage(kindName(kind), onBack) {
         ui.quietOf(kind)?.let { QuietStrip(kind, it, clock, actions) }
         header()
@@ -104,16 +108,16 @@ fun AlertKindContent(
             stringResource(R.string.st_kind_use, kindInSentence(kind)),
             rule.on,
             { on -> if (!on && kind in ConfirmOff) dialog = "off" else actions.edit(AlertEdits.kindOn(kind, on)) },
-            enabled = ui.settings.on,
+            greyed = alertsOff,
             readOnly = ui.mirrors(kind),
-            note = if (ui.settings.on) null else stringResource(R.string.st_alerts_main_off),
+            note = alertsOff?.reason,
         )
-        SettingsGroup(title = stringResource(R.string.st_alert_when)) {
+        val off = alertsOff ?: greyedBySwitch(rule.on)
+        SettingsGroup(title = stringResource(R.string.st_alert_when), greyedAbove = off) {
             ValueRow(
                 stringResource(R.string.st_threshold),
                 withSpans(thresholdSentence(kind, rule.threshold), spanWords().text(RangeSpans.ofAlert(kind, ui.settings))),
                 { dialog = "threshold" },
-                enabled = rule.on,
                 icon = DsR.drawable.ds_ic_dia_range,
                 readOnly = ui.mirrors(kind),
             )
@@ -121,7 +125,6 @@ fun AlertKindContent(
                 stringResource(R.string.st_repeat),
                 numberLabel(repeatSpec, rule.repeatMin.toDouble()),
                 { dialog = "repeat" },
-                enabled = rule.on,
                 icon = DsR.drawable.ds_ic_repeat,
                 readOnly = ui.mirrors(kind),
             )
@@ -132,22 +135,22 @@ fun AlertKindContent(
         }
 
         SettingsGroup(title = stringResource(R.string.st_sound_title)) {
-            SwitchRow(
-                stringResource(R.string.st_alarm),
-                rule.alarm,
-                { on -> if (!on && kind in ConfirmOff) dialog = "alarmOff" else actions.edit(AlertEdits.alarm(kind, on)) },
-                summary = stringResource(R.string.st_alarm_summary),
-                enabled = rule.on,
-                icon = DsR.drawable.ds_ic_notifications_active,
-            )
-            val own = ui.settings.sounds.perKind[kind]
-            ValueRow(
-                stringResource(R.string.st_sound),
-                own?.let { packName(it) } ?: stringResource(R.string.st_sound_same, packName(ui.settings.sounds.pack)),
-                { dialog = "sound" },
-                enabled = rule.on,
-                icon = DsR.drawable.ds_ic_music_note,
-            )
+            GreyedBelow(off) {
+                SwitchRow(
+                    stringResource(R.string.st_alarm),
+                    rule.alarm,
+                    { on -> if (!on && kind in ConfirmOff) dialog = "alarmOff" else actions.edit(AlertEdits.alarm(kind, on)) },
+                    summary = stringResource(R.string.st_alarm_summary),
+                    icon = DsR.drawable.ds_ic_notifications_active,
+                )
+                val own = ui.settings.sounds.perKind[kind]
+                ValueRow(
+                    stringResource(R.string.st_sound),
+                    own?.let { packName(it) } ?: stringResource(R.string.st_sound_same, packName(ui.settings.sounds.pack)),
+                    { dialog = "sound" },
+                    icon = DsR.drawable.ds_ic_music_note,
+                )
+            }
             NavigationRow(
                 stringResource(R.string.st_notification_settings),
                 { context.openNotificationSettings() },
@@ -254,7 +257,7 @@ private fun TryOutGroup(
             if (silenced) stringResource(R.string.st_silenced_by_android) else listOf(packName(pack), volume).joinToString(" · "),
             { playback.play(kind, pack, rule.alarm, vibrate) },
             icon = DsR.drawable.ds_ic_play_arrow,
-            enabled = pack != "none" || vibrate,
+            greyed = greyedUnless(pack != "none" || vibrate, stringResource(R.string.st_needs_sound)),
         )
         CheckboxRow(stringResource(R.string.st_play_vibrate), vibrate, { vibrate = it }, icon = DsR.drawable.ds_ic_vibration)
         TestAlertRow(
@@ -262,7 +265,7 @@ private fun TryOutGroup(
             playback,
             kind.takeIf { settings.on },
             summary = stringResource(R.string.st_send_test_summary),
-            disabledSummary = stringResource(R.string.st_send_test_alerts_off),
+            why = stringResource(R.string.st_needs_alerts),
         )
         playback.channelId(kind, rule.alarm)?.let { channel ->
             NavigationRow(

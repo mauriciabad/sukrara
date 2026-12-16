@@ -81,14 +81,18 @@ import app.mauri.sukrara.designsystem.pen.PenQuestionAnswers
 import app.mauri.sukrara.designsystem.pen.PenSameSheet
 import app.mauri.sukrara.designsystem.pen.penQuestionLine
 import app.mauri.sukrara.designsystem.pen.penSpoken
+import app.mauri.sukrara.designsystem.rows.ActionRow
 import app.mauri.sukrara.designsystem.rows.CardRow
 import app.mauri.sukrara.designsystem.rows.FooterText
+import app.mauri.sukrara.designsystem.rows.Greyable
+import app.mauri.sukrara.designsystem.rows.Greyed
 import app.mauri.sukrara.designsystem.rows.InfoRow
 import app.mauri.sukrara.designsystem.rows.NavigationRow
 import app.mauri.sukrara.designsystem.rows.NumberButton
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import app.mauri.sukrara.designsystem.rows.SettingsHeader
 import app.mauri.sukrara.designsystem.rows.ValueRow
+import app.mauri.sukrara.designsystem.rows.greyedUnless
 import app.mauri.sukrara.designsystem.sheet.SukraraSheet
 import app.mauri.sukrara.feature.settings.R
 import app.mauri.sukrara.feature.settings.SettingsPage
@@ -433,10 +437,12 @@ fun PenPage(
             title = { Text(stringResource(R.string.st_pen_rename)) },
             text = { OutlinedTextField(name, { name = it.take(40) }, singleLine = true, modifier = Modifier.fillMaxWidth()) },
             confirmButton = {
-                Button(enabled = name.isNotBlank(), onClick = {
-                    vm.actions.rename(name)
-                    renaming = false
-                }) { Text(stringResource(R.string.st_pen_save)) }
+                Greyable(greyedUnless(name.isNotBlank(), stringResource(R.string.st_needs_name))) { usable ->
+                    Button(enabled = usable, onClick = {
+                        vm.actions.rename(name)
+                        renaming = false
+                    }) { Text(stringResource(R.string.st_pen_save)) }
+                }
             },
             dismissButton = { TextButton({ renaming = false }) { Text(stringResource(android.R.string.cancel)) } },
         )
@@ -508,21 +514,22 @@ private fun DisplayCheck(
                 color = MaterialTheme.colorScheme.error,
             )
             Text(stringResource(R.string.st_pen_untested_text, pen.model), style = MaterialTheme.typography.bodyMedium)
-            TextButton(
-                onClick = onConfirm,
-                enabled = left == 0,
-                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                modifier = Modifier.align(Alignment.End),
-            ) {
-                Text(
-                    if (left >
-                        0
-                    ) {
-                        stringResource(R.string.st_pen_untested_wait, left)
-                    } else {
-                        stringResource(R.string.st_pen_untested_continue)
-                    },
-                )
+            Greyable(greyedUnless(left == 0, stringResource(R.string.st_needs_reading)), Modifier.align(Alignment.End)) { usable ->
+                TextButton(
+                    onClick = onConfirm,
+                    enabled = usable,
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                ) {
+                    Text(
+                        if (left >
+                            0
+                        ) {
+                            stringResource(R.string.st_pen_untested_wait, left)
+                        } else {
+                            stringResource(R.string.st_pen_untested_continue)
+                        },
+                    )
+                }
             }
         } else if (held == null) {
             Text(
@@ -601,6 +608,7 @@ fun DosesReadPage(
         return
     }
     val all = sessions.orEmpty()
+    val unusable = greyedUnless(pen?.let { usable(it) } == true, stringResource(R.string.st_pen_not_usable))
     val (before, rest) = all.partition { it.status == PenSessionStatus.Before }
     SettingsPage(stringResource(R.string.st_pen_doses_read), onBack, modifier, snackbar = host) {
         val now = vm.now()
@@ -613,10 +621,7 @@ fun DosesReadPage(
         rest.groupBy { dayOf(it.t, now) }.forEach { (day, list) ->
             SettingsGroup(title = dayTitle(day, now)) {
                 for (s in list) {
-                    SessionRow(
-                        s,
-                        enabled = s.status != PenSessionStatus.Ignored && pen?.let { usable(it) } == true,
-                    ) { open = s }
+                    SessionRow(s, unusable) { open = s }
                 }
             }
         }
@@ -625,7 +630,7 @@ fun DosesReadPage(
             val title = stringResource(R.string.st_pen_before_title)
             if (unfold) {
                 SettingsGroup(title = title) {
-                    for (s in before) SessionRow(s, enabled = pen?.let { usable(it) } == true) { open = s }
+                    for (s in before) SessionRow(s, unusable) { open = s }
                 }
                 NumberButton(null, stringResource(R.string.st_pen_see_less), { unfold = false })
             } else {
@@ -683,6 +688,7 @@ private fun ReviewPage(
     var undoing by rememberSaveable { mutableStateOf(false) }
     val haptics = rememberHaptics()
     val r = ui?.review
+    val unusable = greyedUnless(pen?.let { usable(it) } == true, stringResource(R.string.st_pen_not_usable))
     SettingsPage(stringResource(R.string.st_pen_review_title), onBack, modifier, snackbar = host) {
         if (r != null) {
             SettingsGroup {
@@ -697,11 +703,11 @@ private fun ReviewPage(
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        FilledTonalButton(
-                            onClick = { undoing = true },
-                            enabled = pen?.let { usable(it) } == true,
-                            modifier = Modifier.align(Alignment.End),
-                        ) { Text(stringResource(R.string.st_pen_undo_read)) }
+                        Greyable(unusable, Modifier.align(Alignment.End)) { usable ->
+                            FilledTonalButton(onClick = { undoing = true }, enabled = usable) {
+                                Text(stringResource(R.string.st_pen_undo_read))
+                            }
+                        }
                     }
                 }
             }
@@ -710,7 +716,7 @@ private fun ReviewPage(
         if (ui != null && list.isEmpty()) SettingsGroup { InfoRow(stringResource(R.string.st_pen_review_none)) }
         list.groupBy { dayOf(it.t, now) }.forEach { (day, l) ->
             SettingsGroup(title = dayTitle(day, now)) {
-                for (s in l) SessionRow(s, enabled = s.status != PenSessionStatus.Ignored && pen?.let { usable(it) } == true) { onOpen(s) }
+                for (s in l) SessionRow(s, unusable) { onOpen(s) }
             }
         }
     }
@@ -765,7 +771,7 @@ private fun dayTitle(
 @Composable
 private fun SessionRow(
     s: PenSessionInfo,
-    enabled: Boolean,
+    unusable: Greyed?,
     onOpen: () -> Unit,
 ) {
     val summary =
@@ -823,7 +829,14 @@ private fun SessionRow(
             }
         }.let { if (s.incomplete) stringResource(R.string.st_pen_h_incomplete, it) else it }
     val amount = units(if (s.status == PenSessionStatus.Priming) s.primed else s.units)
-    NavigationRow("${ClockText.time(s.t)}  ·  $amount", onOpen, summary = summary, enabled = enabled)
+    // an ignored one opens nothing: what it is says why
+    val ignored = greyedUnless(s.status != PenSessionStatus.Ignored, summary)
+    ActionRow(
+        "${ClockText.time(s.t)}  ·  $amount",
+        onOpen,
+        summary = summary.takeIf { ignored == null },
+        greyed = ignored ?: unusable,
+    )
 }
 
 /**
@@ -903,19 +916,21 @@ private fun LogSheet(
                         onDismiss()
                     }) { Text(stringResource(R.string.st_pen_add_to_entry, ClockText.time(j.t))) }
                 }
-                Button(enabled = inj.isNotEmpty(), onClick = {
-                    vm.logDoses(doses())
-                    onDismiss()
-                }) {
-                    Text(
-                        stringResource(
-                            when {
-                                match != null -> R.string.st_pen_replace_entry
-                                s.status == PenSessionStatus.Priming -> R.string.st_pen_log_as_injection
-                                else -> R.string.st_pen_log_injection
-                            },
-                        ),
-                    )
+                Greyable(greyedUnless(inj.isNotEmpty(), stringResource(R.string.st_needs_injected))) { usable ->
+                    Button(enabled = usable, onClick = {
+                        vm.logDoses(doses())
+                        onDismiss()
+                    }) {
+                        Text(
+                            stringResource(
+                                when {
+                                    match != null -> R.string.st_pen_replace_entry
+                                    s.status == PenSessionStatus.Priming -> R.string.st_pen_log_as_injection
+                                    else -> R.string.st_pen_log_injection
+                                },
+                            ),
+                        )
+                    }
                 }
             }
         }

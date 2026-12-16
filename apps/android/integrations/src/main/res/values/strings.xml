@@ -188,7 +188,11 @@
     <string name="in_ns_anyway">Upload anyway</string>
     <string name="in_ns_anyway_summary">Readings from both apps will show up on the site</string>
     <string name="in_ns_what">What to send</string>
-    <string name="in_ns_unavailable">Turn the upload on first</string>
+    <string name="in_ns_unavailable">Needs the upload on</string>
+    <string name="in_ns_needs_token">Needs an access token</string>
+    <string name="in_ns_needs_address">Type the address</string>
+    <string name="in_ns_needs_credential">Type the token or the secret</string>
+    <string name="in_import_needs_end">Wait for the import to end</string>
     <string name="in_ns_readings">Glucose readings</string>
     <string name="in_ns_readings_summary">Every reading, the last 30 days included</string>
     <string name="in_ns_entries">Insulin, carbs and notes</string>

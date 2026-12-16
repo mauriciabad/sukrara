@@ -45,6 +45,9 @@ import app.mauri.sukrara.designsystem.dialog.NumberInput
 import app.mauri.sukrara.designsystem.rows.CardRow
 import app.mauri.sukrara.designsystem.rows.DangerRow
 import app.mauri.sukrara.designsystem.rows.FooterText
+import app.mauri.sukrara.designsystem.rows.Greyable
+import app.mauri.sukrara.designsystem.rows.Greyed
+import app.mauri.sukrara.designsystem.rows.GreyedBelow
 import app.mauri.sukrara.designsystem.rows.MainSwitchRow
 import app.mauri.sukrara.designsystem.rows.NavigationRow
 import app.mauri.sukrara.designsystem.rows.ONE_LINE_SEPARATOR
@@ -58,6 +61,9 @@ import app.mauri.sukrara.designsystem.rows.RadioRow
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import app.mauri.sukrara.designsystem.rows.SwitchRow
 import app.mauri.sukrara.designsystem.rows.ValueRow
+import app.mauri.sukrara.designsystem.rows.greyedBySwitch
+import app.mauri.sukrara.designsystem.rows.greyedReadOnly
+import app.mauri.sukrara.designsystem.rows.greyedUnless
 import app.mauri.sukrara.designsystem.rows.onOffText
 import app.mauri.sukrara.designsystem.rows.placeSummary
 import app.mauri.sukrara.feature.settings.R
@@ -288,15 +294,15 @@ fun GraphContent(
         val linesTitle = stringResource(R.string.st_graph_lines)
         SettingsGroup(title = linesTitle, titleAction = { resetIcon(GraphSection.Lines, linesTitle) }) {
             if (c.lines.isNotEmpty()) {
-                CardRow { LineChips(c.lines, glucose, !readOnly) { actions.lines(c.lines - it) } }
+                CardRow { LineChips(c.lines, glucose, greyedReadOnly(readOnly)) { actions.lines(c.lines - it) } }
             }
             val max = SettingsSpec.LINE.maxItems
             ValueRow(
                 stringResource(R.string.st_graph_line_add),
-                stringResource(if (c.lines.size < max) R.string.st_graph_line_add_summary else R.string.st_graph_line_full, max),
+                stringResource(R.string.st_graph_line_add_summary, max),
                 { dialog = GraphDialog.AddLine },
                 icon = DsR.drawable.ds_ic_add,
-                enabled = c.lines.size < max,
+                greyed = greyedUnless(c.lines.size < max, stringResource(R.string.st_needs_line)),
                 readOnly = readOnly,
             )
             ValueRow(stringResource(R.string.st_graph_grid), label(SettingsSpec.GRID_HOURS, c.gridHours.toDouble()), {
@@ -333,7 +339,7 @@ fun GraphContent(
                 stringResource(R.string.st_graph_crown),
                 c.columnCrown,
                 { actions.bool(GraphSettings.ColumnCrown, it) },
-                enabled = c.side,
+                greyed = greyedBySwitch(c.side),
                 icon = DsR.drawable.ds_ic_crown,
                 readOnly = readOnly,
             )
@@ -437,12 +443,12 @@ fun TimeShownContent(
     val same = stringResource(R.string.st_same_as_app)
     SettingsPage(stringResource(R.string.st_graph_hours), onBack, modifier) {
         PreviewCard(preview)
-        SettingsGroup(Modifier.selectableGroup(), title = stringResource(R.string.st_place_app)) {
+        SettingsGroup(Modifier.selectableGroup(), title = stringResource(R.string.st_place_app), greyedAbove = greyedReadOnly(readOnly)) {
             val presets = SettingsSpec.GRAPH_HOURS.presets
             for (h in presets) {
                 RadioRow(label(SettingsSpec.GRAPH_HOURS, h), c.appHours.toDouble() == h, {
                     actions.number(GraphSettings.Hours, h)
-                }, enabled = !readOnly)
+                })
             }
             val custom = c.appHours.toDouble() !in presets
             RadioRow(
@@ -450,7 +456,6 @@ fun TimeShownContent(
                 custom,
                 { dialog = GraphDialog.AppHours },
                 summary = if (custom) label(SettingsSpec.GRAPH_HOURS, c.appHours.toDouble()) else null,
-                enabled = !readOnly,
             )
         }
         PlacesGroup { p ->
@@ -583,30 +588,32 @@ private fun GraphDialogs(
 private fun LineChips(
     lines: List<Int>,
     glucose: (Int) -> String,
-    enabled: Boolean,
+    greyed: Greyed?,
     onRemove: (Int) -> Unit,
 ) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         for (l in lines) {
             val remove = stringResource(R.string.st_graph_line_remove, glucose(l))
-            InputChip(
-                selected = false,
-                onClick = { onRemove(l) },
-                label = { Text(glucose(l)) },
-                enabled = enabled,
-                trailingIcon =
-                    if (enabled) {
-                        {
-                            Icon(
-                                painterResource(R.drawable.st_ic_close),
-                                contentDescription = remove,
-                                Modifier.size(InputChipDefaults.AvatarSize),
-                            )
-                        }
-                    } else {
-                        null
-                    },
-            )
+            Greyable(greyed) { usable ->
+                InputChip(
+                    selected = false,
+                    onClick = { onRemove(l) },
+                    label = { Text(glucose(l)) },
+                    enabled = usable,
+                    trailingIcon =
+                        if (usable) {
+                            {
+                                Icon(
+                                    painterResource(R.drawable.st_ic_close),
+                                    contentDescription = remove,
+                                    Modifier.size(InputChipDefaults.AvatarSize),
+                                )
+                            }
+                        } else {
+                            null
+                        },
+                )
+            }
         }
     }
 }

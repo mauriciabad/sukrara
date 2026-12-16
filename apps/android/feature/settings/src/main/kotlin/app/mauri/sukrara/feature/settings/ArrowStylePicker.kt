@@ -29,8 +29,10 @@ import app.mauri.sukrara.core.model.TrendRate
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.motion.Motion
 import app.mauri.sukrara.designsystem.rows.FooterText
+import app.mauri.sukrara.designsystem.rows.GreyedBelow
 import app.mauri.sukrara.designsystem.rows.RadioRow
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
+import app.mauri.sukrara.designsystem.rows.greyedReadOnly
 import app.mauri.sukrara.graph.ArrowStyle
 import app.mauri.sukrara.graph.TrendAngle
 import app.mauri.sukrara.graph.ValueGlyphs
@@ -165,7 +167,7 @@ internal fun ArrowStyleGroup(
                 )
             remember(sweep) { { sweep.value } }
         }
-    SettingsGroup(Modifier.selectableGroup(), title = stringResource(R.string.st_arrow_style)) {
+    SettingsGroup(Modifier.selectableGroup(), title = stringResource(R.string.st_arrow_style), greyedAbove = greyedReadOnly(readOnly)) {
         for (a in ArrowStyle.choices(pump)) {
             val (title, summary) =
                 when (a) {
@@ -179,7 +181,6 @@ internal fun ArrowStyleGroup(
                 a == arrows.shown(pump),
                 { onChoose(a) },
                 summary = stringResource(summary),
-                enabled = !readOnly,
                 leading = {
                     if (phase != null) {
                         SweepMarkPicture(phase, a.drawn(pump), 28.dp)

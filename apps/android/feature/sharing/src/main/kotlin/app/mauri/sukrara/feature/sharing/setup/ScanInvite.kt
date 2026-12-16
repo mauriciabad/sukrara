@@ -63,6 +63,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.mauri.sukrara.designsystem.appInfo
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
 import app.mauri.sukrara.designsystem.openPage
+import app.mauri.sukrara.designsystem.rows.Greyable
+import app.mauri.sukrara.designsystem.rows.Greyed
 import app.mauri.sukrara.designsystem.rows.groupCard
 import app.mauri.sukrara.feature.sharing.R
 import app.mauri.sukrara.protocol.invite.InviteLink
@@ -91,7 +93,7 @@ internal fun firstInvite(
  */
 @Composable
 internal fun ColumnScope.ScanInvite(
-    enabled: Boolean,
+    greyed: Greyed?,
     onInvite: (String) -> Unit,
     initial: ScanState = ScanState.Closed,
 ) {
@@ -160,17 +162,21 @@ internal fun ColumnScope.ScanInvite(
     when (state) {
         ScanState.Closed -> {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                OutlinedButton(onClick = start, enabled = enabled, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
-                    Text(stringResource(R.string.sh_scan_qr))
+                Greyable(greyed, Modifier.weight(1f)) { usable ->
+                    OutlinedButton(onClick = start, enabled = usable, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text(stringResource(R.string.sh_scan_qr))
+                    }
                 }
-                OutlinedButton(
-                    onClick = {
-                        note = null
-                        pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                    },
-                    enabled = enabled,
-                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                ) { Text(stringResource(R.string.sh_scan_picture)) }
+                Greyable(greyed, Modifier.weight(1f)) { usable ->
+                    OutlinedButton(
+                        onClick = {
+                            note = null
+                            pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                        },
+                        enabled = usable,
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) { Text(stringResource(R.string.sh_scan_picture)) }
+                }
             }
             note?.let {
                 Text(

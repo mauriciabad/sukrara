@@ -33,12 +33,17 @@ import app.mauri.sukrara.designsystem.dialog.NumberInput
 import app.mauri.sukrara.designsystem.errors.UserErrors
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
 import app.mauri.sukrara.designsystem.rows.FooterText
+import app.mauri.sukrara.designsystem.rows.Greyable
+import app.mauri.sukrara.designsystem.rows.Greyed
+import app.mauri.sukrara.designsystem.rows.GreyedBelow
 import app.mauri.sukrara.designsystem.rows.InfoRow
 import app.mauri.sukrara.designsystem.rows.MainSwitchRow
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import app.mauri.sukrara.designsystem.rows.SettingsIntro
 import app.mauri.sukrara.designsystem.rows.SwitchRow
 import app.mauri.sukrara.designsystem.rows.ValueRow
+import app.mauri.sukrara.designsystem.rows.greyedUnless
+import app.mauri.sukrara.designsystem.rows.greyedWhile
 import app.mauri.sukrara.graph.CardWords
 import app.mauri.sukrara.integrations.R
 import app.mauri.sukrara.integrations.ui.behindWhy
@@ -190,24 +195,25 @@ fun LibreViewContent(
                 else -> stringResource(R.string.in_lv_sign_in)
             },
             actions.openAccount,
-            enabled = wearer,
+            greyed = greyedUnless(wearer, stringResource(R.string.in_status_follower)),
             icon = DsR.drawable.ds_ic_account_circle,
         )
     }
     // the page's main switch (SPA MainSwitchPreference); while it can't be turned on, the page says why
+    val needs =
+        when {
+            !wearer -> Greyed(stringResource(R.string.in_status_follower))
+            state.signInAgain -> Greyed(stringResource(R.string.in_lv_status_again))
+            !state.signedIn -> Greyed(stringResource(R.string.in_lv_main_needs_account))
+            else -> null
+        }
     MainSwitchRow(
         stringResource(R.string.in_lv_main),
         s.on,
         { v -> actions.change { it.copy(on = v) } },
         // switching off always works (signed out, or no longer the wearer); switching on needs the account
-        enabled = s.on || (wearer && state.signedIn),
-        note =
-            when {
-                !wearer -> stringResource(R.string.in_status_follower)
-                state.signInAgain -> stringResource(R.string.in_lv_status_again)
-                !state.signedIn -> stringResource(R.string.in_lv_main_needs_account)
-                else -> null
-            },
+        greyed = needs.takeUnless { s.on },
+        note = needs?.reason,
     )
     if (s.on && wearer) {
         SettingsGroup {
@@ -267,11 +273,10 @@ fun LibreViewContent(
             )
         }
     }
-    SettingsGroup(title = stringResource(R.string.in_ns_what)) {
-        val off = if (on) null else stringResource(R.string.in_ns_unavailable)
+    SettingsGroup(title = stringResource(R.string.in_ns_what), greyedAbove = greyedUnless(on, stringResource(R.string.in_ns_unavailable))) {
         SwitchRow(stringResource(R.string.in_lv_glucose), s.glucose, { v ->
             actions.change { it.copy(glucose = v) }
-        }, enabled = on, summary = off ?: if (beside != null) stringResource(R.string.in_lv_glucose_beside) else glucoseSummary(state))
+        }, summary = if (beside != null) stringResource(R.string.in_lv_glucose_beside) else glucoseSummary(state))
         // the phone holds the current sensor's glucose from before the switch-on: offered, never sent by itself
         val earlier = state.earlierFrom?.takeIf { on && s.glucose && state.otherSource == null && beside == null }
         if (earlier != null) {
@@ -284,12 +289,11 @@ fun LibreViewContent(
         }
         SwitchRow(stringResource(R.string.in_ns_entries), s.treatments, { v ->
             actions.change { it.copy(treatments = v) }
-        }, enabled = on, summary = off ?: stringResource(R.string.in_lv_entries_summary))
+        }, summary = stringResource(R.string.in_lv_entries_summary))
         ValueRow(
             stringResource(R.string.in_lv_interval),
-            if (on) intervalText(state.intervalMin) else stringResource(R.string.in_ns_unavailable),
+            intervalText(state.intervalMin),
             { choosingInterval = true },
-            enabled = on,
             icon = DsR.drawable.ds_ic_schedule,
         )
     }
@@ -472,7 +476,9 @@ private fun TakeOverDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = actions.takeOver, enabled = !busy) { Text(stringResource(R.string.in_lv_take_over)) }
+            Greyable(greyedWhile(busy)) { usable ->
+                TextButton(onClick = actions.takeOver, enabled = usable) { Text(stringResource(R.string.in_lv_take_over)) }
+            }
         },
         dismissButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.in_cancel)) } },
     )

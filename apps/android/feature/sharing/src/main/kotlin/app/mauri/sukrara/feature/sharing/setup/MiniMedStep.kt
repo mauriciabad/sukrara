@@ -36,6 +36,7 @@ import app.mauri.sukrara.designsystem.banner.NoticeTone
 import app.mauri.sukrara.designsystem.icons.Service
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.rows.StepRow
+import app.mauri.sukrara.designsystem.rows.greyedUnless
 import app.mauri.sukrara.designsystem.source.MiniMedLanes
 import app.mauri.sukrara.designsystem.source.miniMedStateText
 import app.mauri.sukrara.feature.sharing.R
@@ -143,7 +144,7 @@ internal fun ColumnScope.MiniMedStep(
     StepButtons(
         stringResource(R.string.sh_setup_continue),
         actions.completeConnect,
-        enabled = (m.access && m.trusted) || m.careLinkConnected,
+        greyed = greyedUnless((m.access && m.trusted) || m.careLinkConnected, stringResource(R.string.sh_needs_minimed)),
         secondary = listOf(stringResource(R.string.sh_setup_later) to { actions.skip(SetupStep.Sensor) }),
     )
 }

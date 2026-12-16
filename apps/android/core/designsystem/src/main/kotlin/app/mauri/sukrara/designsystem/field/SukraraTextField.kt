@@ -41,10 +41,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import app.mauri.sukrara.core.designsystem.R
+import app.mauri.sukrara.designsystem.rows.Greyed
+import app.mauri.sukrara.designsystem.rows.rowGrey
+import app.mauri.sukrara.designsystem.rows.saysWhy
 
 /**
  * THE text field of the app (#315; the owner approved the look on the treatment dialog): a filled, rounded box with its
@@ -57,6 +61,8 @@ import app.mauri.sukrara.core.designsystem.R
  * Material takes a label inside only for a field with a `TextFieldState`, so both kinds are drawn here by one
  * [Decoration] and look the same. Use this one for text held as a `String`, the other for a [TextFieldState] (an input
  * filter that must never show the wrong character: amounts, notes).
+ *
+ * [greyed]: why nothing can be typed now (a sign-in that runs); a tap says it, TalkBack reads it.
  */
 @Composable
 fun SukraraTextField(
@@ -64,7 +70,7 @@ fun SukraraTextField(
     onValueChange: (String) -> Unit,
     label: @Composable () -> Unit,
     modifier: Modifier = Modifier,
-    enabled: Boolean = true,
+    greyed: Greyed? = null,
     isError: Boolean = false,
     singleLine: Boolean = true,
     suffix: (@Composable () -> Unit)? = null,
@@ -75,15 +81,17 @@ fun SukraraTextField(
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
 ) {
+    val grey = rowGrey(greyed)
+    val usable = grey.usable
     val colors = boxColors()
     val interactions = remember { MutableInteractionSource() }
     CompositionLocalProvider(LocalTextSelectionColors provides colors.textSelectionColors) {
         BasicTextField(
             value = value,
             onValueChange = onValueChange,
-            modifier = modifier.box(isError),
-            enabled = enabled,
-            textStyle = textStyle.merge(color = textColor(textStyle, enabled)),
+            modifier = modifier.saysWhy(grey.why).box(isError, grey.why),
+            enabled = usable,
+            textStyle = textStyle.merge(color = textColor(textStyle, usable)),
             keyboardOptions = keyboardOptions,
             keyboardActions = keyboardActions,
             singleLine = singleLine,
@@ -97,7 +105,7 @@ fun SukraraTextField(
                     label,
                     interactions,
                     colors,
-                    enabled,
+                    usable,
                     isError,
                     singleLine,
                     suffix,
@@ -115,7 +123,7 @@ fun SukraraTextField(
     state: TextFieldState,
     label: @Composable () -> Unit,
     modifier: Modifier = Modifier,
-    enabled: Boolean = true,
+    greyed: Greyed? = null,
     isError: Boolean = false,
     suffix: (@Composable () -> Unit)? = null,
     placeholder: (@Composable () -> Unit)? = null,
@@ -126,15 +134,17 @@ fun SukraraTextField(
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     onKeyboardAction: KeyboardActionHandler? = null,
 ) {
+    val grey = rowGrey(greyed)
+    val usable = grey.usable
     val colors = boxColors()
     val interactions = remember { MutableInteractionSource() }
     CompositionLocalProvider(LocalTextSelectionColors provides colors.textSelectionColors) {
         BasicTextField(
             state = state,
-            modifier = modifier.box(isError),
-            enabled = enabled,
+            modifier = modifier.saysWhy(grey.why).box(isError, grey.why),
+            enabled = usable,
             inputTransformation = inputTransformation,
-            textStyle = textStyle.merge(color = textColor(textStyle, enabled)),
+            textStyle = textStyle.merge(color = textColor(textStyle, usable)),
             keyboardOptions = keyboardOptions,
             onKeyboardAction = onKeyboardAction,
             lineLimits = lineLimits,
@@ -147,7 +157,7 @@ fun SukraraTextField(
                     label,
                     interactions,
                     colors,
-                    enabled,
+                    usable,
                     isError,
                     lineLimits == TextFieldLineLimits.SingleLine,
                     suffix,
@@ -215,7 +225,7 @@ private fun Decoration(
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
         container = {
             OutlinedTextFieldDefaults.Container(
-                enabled = enabled,
+                enabled = usable,
                 isError = isError,
                 interactionSource = interactions,
                 colors = colors,
@@ -234,9 +244,15 @@ private fun Slot(
 
 /** One node for a screen reader (the label is the field's name), and at least Material's field height. */
 @Composable
-private fun Modifier.box(isError: Boolean): Modifier {
+private fun Modifier.box(
+    isError: Boolean,
+    why: Greyed?,
+): Modifier {
     val wrong = stringResource(R.string.ds_field_error)
-    return semantics(mergeDescendants = true) { if (isError) error(wrong) }.defaultMinSize(minHeight = 56.dp)
+    return semantics(mergeDescendants = true) {
+        if (isError) error(wrong)
+        why?.let { stateDescription = it.reason }
+    }.defaultMinSize(minHeight = 56.dp)
 }
 
 @Composable

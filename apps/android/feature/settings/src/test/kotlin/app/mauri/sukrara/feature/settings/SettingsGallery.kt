@@ -9,9 +9,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
@@ -51,6 +56,7 @@ import app.mauri.sukrara.core.model.UpdateFailure
 import app.mauri.sukrara.core.model.UpdateRelease
 import app.mauri.sukrara.core.model.UpdateState
 import app.mauri.sukrara.core.testing.FakeClock
+import app.mauri.sukrara.designsystem.rows.ROW_TAG
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
 import app.mauri.sukrara.feature.settings.advanced.AdvancedActions
 import app.mauri.sukrara.feature.settings.advanced.AdvancedContent
@@ -674,6 +680,15 @@ class SettingsGallery {
             },
         )
 
+    /** The titles of the rows that are disabled and read nothing but their title. */
+    private fun silentRows() =
+        compose
+            .onAllNodes(isNotEnabled() and hasAnyAncestor(hasTestTag(ROW_TAG)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Text))
+            .fetchSemanticsNodes()
+            .map { it.config[SemanticsProperties.Text] }
+            .filter { it.size < 2 }
+            .map { it.first().text }
+
     private fun gallery(
         dark: Boolean,
         fontScale: Float,
@@ -696,6 +711,8 @@ class SettingsGallery {
             // once per page: no row icon twice on one page
             if (!dark && fontScale == 1f && prefix.isEmpty()) {
                 compose.repeatedRowIcons().takeIf { it.isNotEmpty() }?.let { repeats += "$name repeats $it" }
+                // and every row that can't be used says why (docs/SETTINGS.md §2): its title isn't all TalkBack reads
+                repeats += silentRows().map { "$name: \"$it\" is greyed without a reason" }
             }
             compose.onRoot().captureRoboImage("build/outputs/roborazzi/settings-$prefix$name-$theme-$font.png")
         }

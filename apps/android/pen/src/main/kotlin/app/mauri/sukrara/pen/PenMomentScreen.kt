@@ -85,6 +85,9 @@ import app.mauri.sukrara.core.model.Durations
 import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.motion.RollingNumber
+import app.mauri.sukrara.designsystem.rows.Greyable
+import app.mauri.sukrara.designsystem.rows.Greyed
+import app.mauri.sukrara.designsystem.rows.greyedUnless
 import app.mauri.sukrara.feature.treatments.TreatmentAmountField
 import app.mauri.sukrara.feature.treatments.TreatmentForm
 import app.mauri.sukrara.graph.CardWords
@@ -680,7 +683,7 @@ private fun Exits(
                 }
             DoneButton(
                 label = save ?: stringResource(if (entries == null) TreatmentsR.string.treatment_save else R.string.pen_moment_done),
-                enabled = entries != null,
+                greyed = greyedUnless(entries != null, stringResource(TreatmentsR.string.treatment_needs_limits)),
                 autoMs = autoMs,
                 touched = touched,
                 onDone = onDone,
@@ -750,7 +753,7 @@ private const val STACK_FONT_SCALE = 1.5f
 @Composable
 private fun DoneButton(
     label: String,
-    enabled: Boolean,
+    greyed: Greyed?,
     autoMs: Long?,
     touched: Int,
     onDone: () -> Unit,
@@ -768,21 +771,24 @@ private fun DoneButton(
         done()
     }
     val fill = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.22f)
-    Button(
-        onClick = onDone,
-        enabled = enabled,
-        modifier =
-            modifier
-                .height(64.dp)
-                .clip(CircleShape)
-                .drawWithContent {
-                    drawContent()
-                    // the time left, over the button (its own container would hide it behind)
-                    if (autoMs != null && enabled && !reduced) drawRect(fill, size = size.copy(width = size.width * left.value))
-                }.testTag("pen-moment-done"),
-        shape = CircleShape,
-    ) {
-        RollingNumber(label, MaterialTheme.typography.titleMedium, color = LocalContentColor.current)
+    Greyable(greyed, modifier) { usable ->
+        Button(
+            onClick = onDone,
+            enabled = usable,
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .height(64.dp)
+                    .clip(CircleShape)
+                    .drawWithContent {
+                        drawContent()
+                        // the time left, over the button (its own container would hide it behind)
+                        if (autoMs != null && usable && !reduced) drawRect(fill, size = size.copy(width = size.width * left.value))
+                    }.testTag("pen-moment-done"),
+            shape = CircleShape,
+        ) {
+            RollingNumber(label, MaterialTheme.typography.titleMedium, color = LocalContentColor.current)
+        }
     }
 }
 

@@ -46,12 +46,15 @@ import app.mauri.sukrara.designsystem.errors.UserErrors
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
 import app.mauri.sukrara.designsystem.rows.DangerRow
 import app.mauri.sukrara.designsystem.rows.FooterText
+import app.mauri.sukrara.designsystem.rows.GreyedBelow
 import app.mauri.sukrara.designsystem.rows.InfoRow
 import app.mauri.sukrara.designsystem.rows.MainSwitchRow
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import app.mauri.sukrara.designsystem.rows.SettingsIntro
 import app.mauri.sukrara.designsystem.rows.SwitchRow
 import app.mauri.sukrara.designsystem.rows.ValueRow
+import app.mauri.sukrara.designsystem.rows.greyedUnless
+import app.mauri.sukrara.designsystem.rows.greyedWhile
 import app.mauri.sukrara.integrations.R
 import app.mauri.sukrara.integrations.ui.uploadStatusText
 import app.mauri.sukrara.integrations.upload.UploadStatus
@@ -159,13 +162,9 @@ fun NightscoutContent(
         stringResource(R.string.in_ns_main),
         on,
         { v -> actions.change { it.copy(on = v) } },
-        enabled = wearer && state.configured,
-        note =
-            when {
-                !wearer -> stringResource(R.string.in_status_follower)
-                !state.configured -> stringResource(R.string.in_ns_main_needs_site)
-                else -> null
-            },
+        greyed =
+            greyedUnless(wearer, stringResource(R.string.in_status_follower))
+                ?: greyedUnless(state.configured, stringResource(R.string.in_ns_main_needs_site)),
     )
     if (on) {
         SettingsGroup {
@@ -187,23 +186,24 @@ fun NightscoutContent(
             }
         }
     }
-    SettingsGroup(title = stringResource(R.string.in_ns_what)) {
-        val off = if (on) null else stringResource(R.string.in_ns_unavailable)
+    SettingsGroup(title = stringResource(R.string.in_ns_what), greyedAbove = greyedUnless(on, stringResource(R.string.in_ns_unavailable))) {
         SwitchRow(stringResource(R.string.in_ns_readings), s.readings, { v ->
             actions.change { it.copy(readings = v) }
-        }, enabled = on, summary = off ?: stringResource(R.string.in_ns_readings_summary))
+        }, summary = stringResource(R.string.in_ns_readings_summary))
         SwitchRow(stringResource(R.string.in_ns_entries), s.treatments, { v ->
             actions.change { it.copy(treatments = v) }
-        }, enabled = on, summary = off ?: stringResource(R.string.in_ns_entries_summary))
+        }, summary = stringResource(R.string.in_ns_entries_summary))
         SwitchRow(stringResource(R.string.in_ns_sensor), s.sensor, { v ->
             actions.change { it.copy(sensor = v) }
-        }, enabled = on, summary = off ?: stringResource(R.string.in_ns_sensor_summary))
+        }, summary = stringResource(R.string.in_ns_sensor_summary))
         SwitchRow(stringResource(R.string.in_ns_battery), s.battery, { v ->
             actions.change { it.copy(battery = v) }
-        }, enabled = on, summary = off ?: stringResource(R.string.in_ns_battery_summary))
+        }, summary = stringResource(R.string.in_ns_battery_summary))
     }
     SettingsGroup(title = stringResource(R.string.in_ns_advanced)) {
-        ValueRow(stringResource(R.string.in_ns_api), apiLabel(s.api), { choosingApi = true }, enabled = state.configured)
+        ValueRow(stringResource(R.string.in_ns_api), apiLabel(s.api), {
+            choosingApi = true
+        }, greyed = greyedUnless(state.configured, stringResource(R.string.in_ns_main_needs_site)))
         if (state.configured) {
             DangerRow(
                 stringResource(R.string.in_ns_remove),
@@ -221,7 +221,12 @@ fun NightscoutContent(
             stringResource(R.string.in_ns_api),
             listOf(
                 Choice(stringResource(R.string.in_ns_api_v1), NsApi.V1, stringResource(R.string.in_ns_api_v1_sub)),
-                Choice(stringResource(R.string.in_ns_api_v3), NsApi.V3, stringResource(R.string.in_ns_api_v3_sub), enabled = token),
+                Choice(
+                    stringResource(R.string.in_ns_api_v3),
+                    NsApi.V3,
+                    stringResource(R.string.in_ns_api_v3_sub),
+                    greyedUnless(token, stringResource(R.string.in_ns_needs_token)),
+                ),
             ),
             s.api,
             { choosingApi = false },
@@ -259,6 +264,11 @@ private fun SiteDialog(
     val canKeep = state.credential == kind && site.problem == null && site.root == state.settings.url
     val ready = url.isNotBlank() && site.problem == null && (credential.isNotBlank() || canKeep)
     val api = state.settings.api
+    val missing =
+        greyedUnless(
+            ready,
+            problem ?: stringResource(if (url.isBlank()) R.string.in_ns_needs_address else R.string.in_ns_needs_credential),
+        )
     val haptics = rememberHaptics()
     val result =
         when (test) {
@@ -317,7 +327,7 @@ private fun SiteDialog(
                                 R.string.in_ns_dialog_secret
                             },
                         )
-                    DialogRadio(label, null, kind == k, enabled = true) {
+                    DialogRadio(label, null, kind == k) {
                         if (kind != k) haptics.tick()
                         kind = k
                         actions.resetTest()
@@ -356,14 +366,14 @@ private fun SiteDialog(
                 dismiss = stringResource(R.string.in_cancel),
                 onDismiss = onClose,
                 confirm = stringResource(R.string.in_ns_dialog_save),
-                confirmEnabled = ready,
+                confirmGreyed = missing,
                 onConfirm = {
                     haptics.confirm()
                     actions.save(url, kind, credential.ifBlank { null }, api)
                     onClose()
                 },
                 other = stringResource(R.string.in_ns_dialog_test),
-                otherEnabled = ready && test != NsTestUi.Testing,
+                otherGreyed = missing ?: greyedWhile(test == NsTestUi.Testing),
                 onOther = { actions.test(url, kind, credential.ifBlank { null }, api) },
             )
         }

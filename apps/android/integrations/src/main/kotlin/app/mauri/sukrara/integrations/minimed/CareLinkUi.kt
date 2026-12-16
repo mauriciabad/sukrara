@@ -56,11 +56,13 @@ import app.mauri.sukrara.designsystem.motion.Motion
 import app.mauri.sukrara.designsystem.rows.ActionRow
 import app.mauri.sukrara.designsystem.rows.ChoiceRow
 import app.mauri.sukrara.designsystem.rows.FooterText
+import app.mauri.sukrara.designsystem.rows.Greyable
 import app.mauri.sukrara.designsystem.rows.InfoRow
 import app.mauri.sukrara.designsystem.rows.NavigationRow
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import app.mauri.sukrara.designsystem.rows.StepRow
 import app.mauri.sukrara.designsystem.rows.SwitchRow
+import app.mauri.sukrara.designsystem.rows.greyedWhile
 import app.mauri.sukrara.designsystem.source.ReadAnotherPersonDialog
 import app.mauri.sukrara.designsystem.source.iconRes
 import app.mauri.sukrara.designsystem.source.onlineHealthText
@@ -323,8 +325,10 @@ fun CareLinkFlow(
                             tone = NoticeTone.Warning,
                         )
                         AnimatedVisibility(signIn.busy) { LinearProgressIndicator(Modifier.fillMaxWidth()) }
-                        Button(signIn::recheck, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !signIn.busy) {
-                            Text(stringResource(DsR.string.ds_online_try_again))
+                        Greyable(greyedWhile(signIn.busy)) { usable ->
+                            Button(signIn::recheck, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = usable) {
+                                Text(stringResource(DsR.string.ds_online_try_again))
+                            }
                         }
                         TextButton(
                             { signIn.changing = true },
@@ -368,7 +372,8 @@ private fun CareLinkSignInRows(
                 { picking = true },
                 summary = stringResource(if (us) R.string.in_carelink_region_us else R.string.in_carelink_region_outside),
                 icon = DsR.drawable.ds_ic_public,
-                enabled = !signIn.busy,
+                greyed = greyedWhile(signIn.busy),
+                opensGreyed = false,
             )
         }
         Inset(inset) {
@@ -382,13 +387,17 @@ private fun CareLinkSignInRows(
                 Text(stringResource(if (signIn.signingIn) R.string.in_carelink_signing_in else R.string.in_carelink_sign_in))
             }
             if (second) {
-                FilledTonalButton(
-                    { signIn.signIn(country) },
-                    Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                    enabled = !signIn.busy,
-                ) { label() }
+                Greyable(greyedWhile(signIn.busy)) { usable ->
+                    FilledTonalButton(
+                        { signIn.signIn(country) },
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        enabled = usable,
+                    ) { label() }
+                }
             } else {
-                Button({ signIn.signIn(country) }, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !signIn.busy) { label() }
+                Greyable(greyedWhile(signIn.busy)) { usable ->
+                    Button({ signIn.signIn(country) }, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = usable) { label() }
+                }
             }
             if (signIn.changing && view.signedIn) {
                 TextButton({

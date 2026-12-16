@@ -44,6 +44,8 @@ import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.motion.Motion
 import app.mauri.sukrara.designsystem.rows.ChoiceRow
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
+import app.mauri.sukrara.designsystem.rows.greyedUnless
+import app.mauri.sukrara.designsystem.rows.greyedWhile
 import app.mauri.sukrara.designsystem.source.ReadAnotherPersonDialog
 import app.mauri.sukrara.designsystem.source.iconRes
 import app.mauri.sukrara.designsystem.source.onlineHealthText
@@ -163,7 +165,7 @@ internal fun ColumnScope.LluStep(
                         StepButtons(
                             stringResource(R.string.sh_setup_llu_libreview_use, libreView),
                             actions.connectLluLibreView,
-                            enabled = !llu.connecting,
+                            greyed = greyedWhile(llu.connecting),
                             secondary =
                                 listOfNotNull(
                                     stringResource(R.string.sh_setup_llu_other) to { other = true },
@@ -182,7 +184,12 @@ internal fun ColumnScope.LluStep(
                         StepButtons(
                             stringResource(if (llu.connecting) R.string.sh_setup_llu_connecting else R.string.sh_setup_llu_connect),
                             { actions.connectLlu(email, password) },
-                            enabled = email.isNotBlank() && password.isNotEmpty() && !llu.connecting,
+                            greyed =
+                                greyedWhile(llu.connecting)
+                                    ?: greyedUnless(
+                                        email.isNotBlank() && password.isNotEmpty(),
+                                        stringResource(DsR.string.ds_needs_sign_in),
+                                    ),
                             secondary =
                                 if (keeping) {
                                     listOf(keep)
@@ -250,7 +257,7 @@ internal fun ColumnScope.LluStep(
                     StepButtons(
                         stringResource(R.string.sh_setup_llu_try_again),
                         actions.recheckLlu,
-                        enabled = !llu.connecting,
+                        greyed = greyedWhile(llu.connecting),
                         secondary =
                             listOf(
                                 stringResource(R.string.sh_setup_llu_change) to { changing = true },

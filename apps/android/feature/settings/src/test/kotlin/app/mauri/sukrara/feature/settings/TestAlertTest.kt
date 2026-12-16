@@ -81,7 +81,7 @@ class TestAlertTest {
             }
         }
         compose.onNodeWithText("Send a test alert").performScrollTo().assertIsNotEnabled()
-        compose.onNodeWithText("No alert is on: turn one on in Alerts to test it").assertExists()
+        compose.onNodeWithText("Turn on an alert in Alerts").assertExists()
         assertTrue(playback.sent.isEmpty())
     }
 }

@@ -17,6 +17,7 @@ import app.mauri.sukrara.designsystem.rows.CardRow
 import app.mauri.sukrara.designsystem.rows.FooterText
 import app.mauri.sukrara.designsystem.rows.OnOffPlaceDialog
 import app.mauri.sukrara.designsystem.rows.PlaceDialog
+import app.mauri.sukrara.designsystem.rows.ReadOnlyBecause
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import app.mauri.sukrara.designsystem.rows.SettingsIntro
 import app.mauri.sukrara.designsystem.rows.SwitchRow
@@ -307,21 +308,23 @@ fun WatchValueContent(
             reset = { section -> if (section == GraphSection.Marks) set(own.copy(marks = MarkShow.DEFAULT)) },
         )
     val metric = page.metric
-    when {
-        metric != null -> {
-            MetricContent(metric, c, actions, onBack, modifier, readOnly = following, preview = followRow)
-        }
+    ReadOnlyBecause(stringResource(R.string.st_needs_same_off)) {
+        when {
+            metric != null -> {
+                MetricContent(metric, c, actions, onBack, modifier, readOnly = following, preview = followRow)
+            }
 
-        page == WatchPage.Marks -> {
-            GraphMarksContent(c, actions, onBack, readOnly = following, preview = followRow)
-        }
+            page == WatchPage.Marks -> {
+                GraphMarksContent(c, actions, onBack, readOnly = following, preview = followRow)
+            }
 
-        else -> {
-            val title = stringResource(R.string.st_tir_order)
-            SettingsPage(title, onBack, modifier) {
-                followRow()
-                SettingsGroup(title = title) { CardRow { RingOrderList(c, actions.ringOrder, !following) } }
-                if (!following) FooterText(stringResource(R.string.st_tir_order_footer))
+            else -> {
+                val title = stringResource(R.string.st_tir_order)
+                SettingsPage(title, onBack, modifier) {
+                    followRow()
+                    SettingsGroup(title = title) { CardRow { RingOrderList(c, actions.ringOrder, !following) } }
+                    if (!following) FooterText(stringResource(R.string.st_tir_order_footer))
+                }
             }
         }
     }

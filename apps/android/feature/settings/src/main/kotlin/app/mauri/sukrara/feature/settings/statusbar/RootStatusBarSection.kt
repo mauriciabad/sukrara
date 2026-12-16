@@ -16,6 +16,7 @@ import app.mauri.sukrara.designsystem.dialog.ChoiceDialog
 import app.mauri.sukrara.designsystem.root.AccessProblem
 import app.mauri.sukrara.designsystem.root.AccessStepBanner
 import app.mauri.sukrara.designsystem.root.accessStep
+import app.mauri.sukrara.designsystem.rows.greyedUnless
 import app.mauri.sukrara.feature.settings.R
 
 /** A placement's name. */
@@ -70,13 +71,8 @@ fun PlacementDialog(
             Choice(
                 stringResource(placementLabel(pos)),
                 pos,
-                sub =
-                    if (full) {
-                        null
-                    } else {
-                        stringResource(if (icons) R.string.st_root_pos_needs_module_icons else R.string.st_root_module_needed)
-                    },
-                enabled = full || icons,
+                sub = if (icons) stringResource(R.string.st_root_pos_needs_module_icons) else null,
+                greyed = greyedUnless(full || icons, stringResource(R.string.st_root_module_needed)),
             )
         }
     ChoiceDialog(stringResource(R.string.st_root_placement), options, current, onClose, onChoose = onPick)

@@ -60,10 +60,13 @@ import app.mauri.sukrara.designsystem.motion.Reveal
 import app.mauri.sukrara.designsystem.motion.Swap
 import app.mauri.sukrara.designsystem.rows.ActionRow
 import app.mauri.sukrara.designsystem.rows.FooterText
+import app.mauri.sukrara.designsystem.rows.Greyable
 import app.mauri.sukrara.designsystem.rows.InfoRow
 import app.mauri.sukrara.designsystem.rows.NavigationRow
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import app.mauri.sukrara.designsystem.rows.SettingsIntro
+import app.mauri.sukrara.designsystem.rows.greyedUnless
+import app.mauri.sukrara.designsystem.rows.greyedWhile
 import app.mauri.sukrara.feature.sharing.R
 import app.mauri.sukrara.share.owner.OwnerShareState
 import kotlinx.coroutines.CancellationException
@@ -155,7 +158,7 @@ fun BackupScreen(
                         saved -> stringResource(R.string.sh_backup_saved_at, date(state.passwordManagerSavedAt))
                         else -> stringResource(R.string.sh_backup_recommended)
                     },
-                enabled = !asking,
+                greyed = greyedWhile(asking),
                 onClick = onSave,
                 icon = DsR.drawable.ds_ic_key,
             )
@@ -298,19 +301,21 @@ fun RecoveryDialog(
                 Text(stringResource(R.string.sh_recovery_text))
                 val shown = code
                 if (shown == null) {
-                    OutlinedTextField(
-                        value = password,
-                        onValueChange = { password = it },
-                        label = { Text(stringResource(R.string.sh_recovery_password)) },
-                        supportingText = { Text(stringResource(R.string.sh_recovery_password_rule, MIN_PASSWORD)) },
-                        singleLine = true,
-                        enabled = !working,
-                        visualTransformation = PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
-                        // not offered to the password manager: kept as Sukrara's password, it would come back in the
-                        // restore's code field instead of the identity (*Save to password manager* keeps that one)
-                        modifier = Modifier.fillMaxWidth().semantics { contentDataType = ContentDataType.None },
-                    )
+                    Greyable(greyedWhile(working)) { usable ->
+                        OutlinedTextField(
+                            value = password,
+                            onValueChange = { password = it },
+                            label = { Text(stringResource(R.string.sh_recovery_password)) },
+                            supportingText = { Text(stringResource(R.string.sh_recovery_password_rule, MIN_PASSWORD)) },
+                            singleLine = true,
+                            enabled = usable,
+                            visualTransformation = PasswordVisualTransformation(),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
+                            // not offered to the password manager: kept as Sukrara's password, it would come back in the
+                            // restore's code field instead of the identity (*Save to password manager* keeps that one)
+                            modifier = Modifier.fillMaxWidth().semantics { contentDataType = ContentDataType.None },
+                        )
+                    }
                     if (working) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             CircularProgressIndicator(Modifier.size(20.dp))
@@ -328,26 +333,31 @@ fun RecoveryDialog(
         confirmButton = {
             val shown = code
             if (shown == null) {
-                Button(
-                    enabled = password.length >= MIN_PASSWORD && !working,
-                    onClick = {
-                        working = true
-                        failed = false
-                        scope.launch {
-                            code =
-                                try {
-                                    recoveryCode(password)
-                                } catch (e: CancellationException) {
-                                    throw e
-                                } catch (_: Exception) {
-                                    null
-                                }
-                            failed = code == null
-                            working = false
-                            password = ""
-                        }
-                    },
-                ) { Text(stringResource(R.string.sh_recovery_create)) }
+                Greyable(
+                    greyedWhile(working)
+                        ?: greyedUnless(password.length >= MIN_PASSWORD, stringResource(R.string.sh_recovery_password_rule, MIN_PASSWORD)),
+                ) { usable ->
+                    Button(
+                        enabled = usable,
+                        onClick = {
+                            working = true
+                            failed = false
+                            scope.launch {
+                                code =
+                                    try {
+                                        recoveryCode(password)
+                                    } catch (e: CancellationException) {
+                                        throw e
+                                    } catch (_: Exception) {
+                                        null
+                                    }
+                                failed = code == null
+                                working = false
+                                password = ""
+                            }
+                        },
+                    ) { Text(stringResource(R.string.sh_recovery_create)) }
+                }
             } else {
                 Button(onClick = {
                     val clip =

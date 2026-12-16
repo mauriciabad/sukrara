@@ -52,9 +52,11 @@ import app.mauri.sukrara.designsystem.dialog.ChoiceDialog
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.motion.Motion
 import app.mauri.sukrara.designsystem.rows.FooterText
+import app.mauri.sukrara.designsystem.rows.GreyedBelow
 import app.mauri.sukrara.designsystem.rows.RadioRow
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import app.mauri.sukrara.designsystem.rows.ValueRow
+import app.mauri.sukrara.designsystem.rows.greyedReadOnly
 import app.mauri.sukrara.graph.ArrowStyle
 import app.mauri.sukrara.graph.CardSurface
 import app.mauri.sukrara.graph.CardWords
@@ -173,14 +175,14 @@ fun TrendArrowContent(
     SettingsPage(stringResource(R.string.st_trend_title), onBack, modifier) {
         note()
         TrendPreviewCard(ui)
-        SettingsGroup(Modifier.selectableGroup(), title = stringResource(R.string.st_trend_from)) {
+        // the note above says whose the choice is
+        SettingsGroup(Modifier.selectableGroup(), title = stringResource(R.string.st_trend_from), greyedAbove = greyedReadOnly(readOnly)) {
             for (s in TrendSetting.choices(ui.pump)) {
                 RadioRow(
                     stringResource(s.title),
                     selected = ui.picked == s,
                     onSelect = { onChoose(s) },
                     summary = stringResource(s.summary),
-                    enabled = !readOnly,
                     leading = { ArrowMark(ui.previews.getValue(s).look, ui.arrows, 24.dp) },
                 )
             }

@@ -19,6 +19,8 @@ import app.mauri.sukrara.designsystem.banner.sharingUpdateBanner
 import app.mauri.sukrara.designsystem.rows.MainSwitchRow
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import app.mauri.sukrara.designsystem.rows.SplitSwitchRow
+import app.mauri.sukrara.designsystem.rows.greyedBySwitch
+import app.mauri.sukrara.designsystem.rows.greyedUnless
 import app.mauri.sukrara.feature.sharing.BLOCKED
 import app.mauri.sukrara.feature.sharing.NearbyDevices
 import app.mauri.sukrara.feature.sharing.NearbyFixRow
@@ -84,7 +86,13 @@ fun NearbyPage(
         if (nearby.pairingUntil != null) BannerSlot(sharingUpdateBanner(emptyList(), state.newerInvitee, actions.updateSukrara))
         SettingsGroup {
             if (nearby.on) NearbyFixRow(nearby.status, AndroidNearbyServer.PERMISSIONS, actions.refreshNearby)
-            PairNearbyRow(nearby.pairingUntil, actions.pairNearby, now, enabled = nearby.on && nearby.status !in BLOCKED)
+            PairNearbyRow(
+                nearby.pairingUntil,
+                actions.pairNearby,
+                now,
+                greyed =
+                    greyedBySwitch(nearby.on) ?: greyedUnless(nearby.status !in BLOCKED, stringResource(R.string.sh_needs_bluetooth)),
+            )
         }
         // only links whose identity proof named an active follower: an unnamed one is never listed (no made-up name)
         val devices = NearbyDevices.rows(state.followers, state.nearbyPaired, nearby.links)

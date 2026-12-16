@@ -67,6 +67,8 @@
     <string name="newsensor_action_done">Hecho</string>
     <string name="newsensor_action_continue">Continuar</string>
     <string name="newsensor_action_not_now">Ahora no</string>
+    <string name="newsensor_needs_reading">Lee antes el texto de arriba</string>
+    <string name="newsensor_needs_fields">Termina antes lo de arriba</string>
     <string name="newsensor_action_try_again">Volver a intentarlo</string>
     <string name="newsensor_action_use_juggluco">Usar Juggluco</string>
     <string name="newsensor_action_sign_in">Iniciar sesión en LibreView</string>

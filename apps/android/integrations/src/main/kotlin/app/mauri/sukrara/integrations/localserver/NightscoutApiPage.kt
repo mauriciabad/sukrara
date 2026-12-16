@@ -47,6 +47,7 @@ import app.mauri.sukrara.designsystem.rows.NavigationRow
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import app.mauri.sukrara.designsystem.rows.SettingsIntro
 import app.mauri.sukrara.designsystem.rows.SwitchRow
+import app.mauri.sukrara.designsystem.rows.greyedUnless
 import app.mauri.sukrara.integrations.R
 import app.mauri.sukrara.integrations.ui.SecretClipboard
 import app.mauri.sukrara.integrations.ui.ago
@@ -418,11 +419,10 @@ private fun LanGroup(
             ui.lanOn,
             { on -> if (on) confirm = true else actions.setLan(false) },
             // turning it off always works; on needs the API (the row says why)
-            enabled = ui.on || ui.lanOn,
+            greyed = greyedUnless(ui.on || ui.lanOn, stringResource(R.string.in_nsapi_lan_needs_api)),
             summary =
                 when {
                     ui.lanOn -> lanStatusText(ui.lan, now)
-                    !ui.on -> stringResource(R.string.in_nsapi_lan_needs_api)
                     ui.lanRefused -> stringResource(R.string.in_nsapi_lan_refused)
                     else -> stringResource(R.string.in_nsapi_lan_off)
                 },

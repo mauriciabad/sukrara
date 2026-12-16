@@ -32,9 +32,11 @@ import app.mauri.sukrara.designsystem.root.AccessRunner
 import app.mauri.sukrara.designsystem.root.AccessStepBanner
 import app.mauri.sukrara.designsystem.root.lockAccessStep
 import app.mauri.sukrara.designsystem.rows.FooterText
+import app.mauri.sukrara.designsystem.rows.GreyedBelow
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import app.mauri.sukrara.designsystem.rows.SwitchRow
 import app.mauri.sukrara.designsystem.rows.ValueRow
+import app.mauri.sukrara.designsystem.rows.greyedBySwitch
 import app.mauri.sukrara.feature.settings.R
 import app.mauri.sukrara.feature.settings.SettingsPage
 import app.mauri.sukrara.feature.settings.numberLabeler
@@ -164,11 +166,10 @@ fun lockWidgetSummary(ui: LockWidgetUi): Int =
         else -> R.string.st_lock_widget_needs_module
     }
 
-/** *Hide the glucose notification*'s summary: what it does while on, that it doesn't while off, or why it's unavailable. */
+/** *Hide the glucose notification*'s summary: what it does while on, that it doesn't while off. */
 @StringRes
 fun lockHideSummary(ui: LockWidgetUi): Int =
     when {
-        !ui.on -> R.string.st_lock_unavailable
         ui.hide -> R.string.st_lock_hide_on
         else -> R.string.st_lock_hide_off
     }
@@ -211,7 +212,6 @@ fun LockScreenContent(
     val spec = SettingsSpec.LOCK_TREATMENT_TIME
     SettingsPage(stringResource(R.string.st_lock_title), onBack) {
         LockAccessBanner(widget, actions)
-        val off = stringResource(R.string.st_lock_unavailable)
         SettingsGroup(title = stringResource(R.string.st_root_group)) {
             SwitchRow(
                 stringResource(R.string.st_lock_widget),
@@ -220,30 +220,29 @@ fun LockScreenContent(
                 summary = stringResource(lockWidgetSummary(widget)),
                 icon = DsR.drawable.ds_ic_widgets,
             )
-            SwitchRow(
-                stringResource(R.string.st_lock_hide),
-                // the stored choice, greyed while the widget is off (like every greyed switch in Settings)
-                widget.hide,
-                actions.setHide,
-                summary = stringResource(lockHideSummary(widget)),
-                // hidden, not muted (notifications_off is the app's Mute)
-                icon = DsR.drawable.ds_ic_visibility_off,
-                enabled = widget.on,
-            )
-            ValueRow(
-                stringResource(R.string.st_lock_background),
-                if (widget.on) stringResource(lockBackgroundLabel(widget.look.background)) else off,
-                { dialog = LockDialog.Background },
-                enabled = widget.on,
-                icon = DsR.drawable.ds_ic_wallpaper,
-            )
-            ValueRow(
-                stringResource(R.string.st_lock_appearance),
-                if (widget.on) stringResource(lockAppearanceLabel(widget.look.appearance)) else off,
-                { dialog = LockDialog.Appearance },
-                enabled = widget.on,
-                icon = DsR.drawable.ds_ic_palette,
-            )
+            GreyedBelow(greyedBySwitch(widget.on)) {
+                SwitchRow(
+                    stringResource(R.string.st_lock_hide),
+                    // the stored choice, greyed while the widget is off (like every greyed switch in Settings)
+                    widget.hide,
+                    actions.setHide,
+                    summary = stringResource(lockHideSummary(widget)),
+                    // hidden, not muted (notifications_off is the app's Mute)
+                    icon = DsR.drawable.ds_ic_visibility_off,
+                )
+                ValueRow(
+                    stringResource(R.string.st_lock_background),
+                    stringResource(lockBackgroundLabel(widget.look.background)),
+                    { dialog = LockDialog.Background },
+                    icon = DsR.drawable.ds_ic_wallpaper,
+                )
+                ValueRow(
+                    stringResource(R.string.st_lock_appearance),
+                    stringResource(lockAppearanceLabel(widget.look.appearance)),
+                    { dialog = LockDialog.Appearance },
+                    icon = DsR.drawable.ds_ic_palette,
+                )
+            }
         }
         FooterText(stringResource(R.string.st_lock_widget_footer))
         SettingsGroup(title = stringResource(R.string.st_lock_treatment)) {

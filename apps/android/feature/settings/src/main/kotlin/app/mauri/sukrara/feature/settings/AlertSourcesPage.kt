@@ -13,6 +13,7 @@ import app.mauri.sukrara.designsystem.alerts.PumpApps
 import app.mauri.sukrara.designsystem.alerts.rememberPumpApp
 import app.mauri.sukrara.designsystem.openPage
 import app.mauri.sukrara.designsystem.rows.SettingsIntro
+import app.mauri.sukrara.designsystem.rows.greyedUnless
 import app.mauri.sukrara.core.designsystem.R as DsR
 
 /**
@@ -35,6 +36,7 @@ fun AlertSourcesContent(
             { r, on -> edit { it.copy(rings = if (on) it.rings + r else it.rings - r) } },
             app,
             onOpenApp = { context.openPage(PumpApps.notificationSettings(it.pkg)) },
+            greyed = greyedUnless(ui.settings.on, stringResource(R.string.st_needs_alerts)),
         )
     }
 }

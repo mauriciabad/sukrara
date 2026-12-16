@@ -44,6 +44,7 @@ import app.mauri.sukrara.designsystem.rows.NavigationRow
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import app.mauri.sukrara.designsystem.rows.SwitchRow
 import app.mauri.sukrara.designsystem.rows.ValueRow
+import app.mauri.sukrara.designsystem.rows.greyedBySwitch
 import app.mauri.sukrara.feature.settings.R
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
@@ -172,7 +173,7 @@ fun SensorCalendarGroup(
             stringResource(R.string.st_calendar_where),
             where,
             { choosing = true },
-            enabled = state.on,
+            greyed = greyedBySwitch(state.on),
             icon = DsR.drawable.ds_ic_edit_calendar,
         )
         if (state.on && state.own && state.googleCalendar) {

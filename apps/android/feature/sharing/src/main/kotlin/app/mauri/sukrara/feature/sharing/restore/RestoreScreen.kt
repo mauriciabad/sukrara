@@ -47,6 +47,9 @@ import app.mauri.sukrara.designsystem.banner.NoticeTone
 import app.mauri.sukrara.designsystem.field.SukraraTextField
 import app.mauri.sukrara.designsystem.findActivity
 import app.mauri.sukrara.designsystem.motion.Reveal
+import app.mauri.sukrara.designsystem.rows.Greyable
+import app.mauri.sukrara.designsystem.rows.greyedUnless
+import app.mauri.sukrara.designsystem.rows.greyedWhile
 import app.mauri.sukrara.designsystem.source.shortRes
 import app.mauri.sukrara.feature.sharing.R
 import app.mauri.sukrara.feature.sharing.backup.PasswordManager
@@ -101,7 +104,7 @@ internal fun ColumnScope.IdentityStep(
             RestoreForm(u.gate, u.restore, u.busy, actions.restore, actions.clearRestoreError, offer = true)
             if (share is OwnerShareState.NoIdentity) {
                 HorizontalDivider()
-                StartFresh(enabled = !u.busy, actions)
+                StartFresh(u.busy, actions)
             }
             StepButtons(null, {}, secondary = listOf(stringResource(R.string.sh_setup_later) to { actions.skip(SetupStep.Identity) }))
         }
@@ -159,6 +162,7 @@ internal fun ColumnScope.RestoreForm(
         )
     }
     val restoring = restore is RestoreUi.Busy
+    val closed = greyedUnless(gate.open, stringResource(R.string.sh_needs_first_reading))
     // the password manager fills the same field (masked; an ncryptsec then asks for its password), then restores
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -190,37 +194,39 @@ internal fun ColumnScope.RestoreForm(
             }
         }
     }
-    OutlinedButton(
-        onClick = {
-            val activity = context.findActivity() ?: return@OutlinedButton
-            asking = true
-            managerError = null
-            onClearError()
-            scope.launch {
-                when (val got = ask(activity, false)) {
-                    is PasswordManager.Got.Secret -> {
-                        if (filled(got) && code.startsWith("nsec1")) onRestore(code, null)
-                    }
+    Greyable(closed ?: greyedWhile(restoring || busy || asking)) { usable ->
+        OutlinedButton(
+            onClick = {
+                val activity = context.findActivity() ?: return@OutlinedButton
+                asking = true
+                managerError = null
+                onClearError()
+                scope.launch {
+                    when (val got = ask(activity, false)) {
+                        is PasswordManager.Got.Secret -> {
+                            if (filled(got) && code.startsWith("nsec1")) onRestore(code, null)
+                        }
 
-                    PasswordManager.Got.NoneSaved -> {
-                        managerError = R.string.sh_restore_manager_none
-                    }
+                        PasswordManager.Got.NoneSaved -> {
+                            managerError = R.string.sh_restore_manager_none
+                        }
 
-                    PasswordManager.Got.Cancelled -> {
-                        Unit
-                    }
+                        PasswordManager.Got.Cancelled -> {
+                            Unit
+                        }
 
-                    PasswordManager.Got.Failed -> {
-                        managerError = R.string.sh_restore_manager_failed
+                        PasswordManager.Got.Failed -> {
+                            managerError = R.string.sh_restore_manager_failed
+                        }
                     }
+                    asking = false
                 }
-                asking = false
-            }
-        },
-        // the gate first: the secret is never fetched while the restore couldn't run
-        enabled = gate.open && !restoring && !busy && !asking,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-    ) { Text(stringResource(R.string.sh_restore_manager)) }
+            },
+            // the gate first: the secret is never fetched while the restore couldn't run
+            enabled = usable,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        ) { Text(stringResource(R.string.sh_restore_manager)) }
+    }
     managerError?.let {
         Text(
             stringResource(it),
@@ -236,7 +242,7 @@ internal fun ColumnScope.RestoreForm(
             onClearError()
         },
         label = { Text(stringResource(R.string.sh_restore_code)) },
-        enabled = !restoring,
+        greyed = greyedWhile(restoring),
         // the password manager offers the identity it saved (*Save to password manager*) when the field is tapped
         modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.Password },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
@@ -250,7 +256,7 @@ internal fun ColumnScope.RestoreForm(
                 onClearError()
             },
             label = { Text(stringResource(R.string.sh_restore_password)) },
-            enabled = !restoring,
+            greyed = greyedWhile(restoring),
             // the code's own password isn't what is saved for Sukrara: offered here, it would replace the code above
             modifier = Modifier.fillMaxWidth().semantics { contentDataType = ContentDataType.None },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
@@ -289,14 +295,15 @@ internal fun ColumnScope.RestoreForm(
     StepButtons(
         action,
         onPrimary = { onRestore(code, password) },
-        enabled = gate.open && code.isNotBlank() && !restoring && !busy,
+        greyed =
+            closed ?: greyedWhile(restoring || busy) ?: greyedUnless(code.isNotBlank(), stringResource(R.string.sh_needs_recovery_code)),
     )
 }
 
 /** Start fresh: how the wearer appears to followers (a name is needed), then a confirmed new identity. */
 @Composable
 private fun ColumnScope.StartFresh(
-    enabled: Boolean,
+    busy: Boolean,
     actions: SetupActions,
 ) {
     var confirming by rememberSaveable { mutableStateOf(false) }
@@ -307,7 +314,7 @@ private fun ColumnScope.StartFresh(
     StepButtons(
         null,
         {},
-        secondary = listOf(stringResource(R.string.sh_fresh_action) to { if (enabled && profile.name.isNotBlank()) confirming = true }),
+        secondary = listOf(stringResource(R.string.sh_fresh_action) to { if (!busy && profile.name.isNotBlank()) confirming = true }),
     )
     if (profile.name.isBlank()) {
         Text(

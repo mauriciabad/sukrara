@@ -26,6 +26,9 @@ import androidx.compose.ui.unit.dp
 import app.mauri.sukrara.designsystem.banner.NoticeCard
 import app.mauri.sukrara.designsystem.banner.NoticeTone
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
+import app.mauri.sukrara.designsystem.rows.Greyable
+import app.mauri.sukrara.designsystem.rows.greyedUnless
+import app.mauri.sukrara.designsystem.rows.greyedWhile
 import app.mauri.sukrara.feature.sharing.R
 import app.mauri.sukrara.protocol.event.Avatar
 import app.mauri.sukrara.protocol.event.Profile
@@ -61,14 +64,18 @@ fun ProfileScreen(
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(
-                onClick = {
-                    haptics.confirm()
-                    onSave(edited)
-                },
-                enabled = edited.name.isNotBlank() && save != ProfileSave.Saving,
-                modifier = Modifier.heightIn(min = 48.dp),
-            ) { Text(stringResource(R.string.sh_profile_save)) }
+            Greyable(
+                greyedWhile(save == ProfileSave.Saving) ?: greyedUnless(edited.name.isNotBlank(), stringResource(R.string.sh_needs_name)),
+            ) { usable ->
+                Button(
+                    onClick = {
+                        haptics.confirm()
+                        onSave(edited)
+                    },
+                    enabled = usable,
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) { Text(stringResource(R.string.sh_profile_save)) }
+            }
             TextButton(onClick = onCancel, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.sh_setup_cancel)) }
         }
     }
