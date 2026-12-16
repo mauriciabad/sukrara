@@ -221,7 +221,7 @@ struct PumpPane: View {
         return c
     }
 
-    private func rate(_ v: Double) -> String { "\(v.formatted(.number.precision(.fractionLength(0...2))))u/h" }
+    private func rate(_ v: Double) -> String { PumpAmount.rate(v, locale: .current) }
 
     /// *Scale*: Automatic, or the two highest values she makes herself (contracts/pump/README.md "The scale").
     private var scaleSections: some View {
