@@ -7,6 +7,7 @@ import android.app.ActivityManager
 import android.app.ApplicationExitInfo
 import android.content.Context
 import android.os.Build
+import android.os.Looper
 import android.os.Process
 import android.os.SystemClock
 import android.util.Log
@@ -62,12 +63,14 @@ object CrashRecord {
     /**
      * First thing in the process (`Application.attachBaseContext`, before any provider, the graph or a library): from
      * now on a crash is recorded, then Android's own handling goes on (its dialog, the restart), and a coroutine that
-     * fails with nobody to catch it ends alone, noted, without taking the process down ([isCrash]). Never throws.
+     * fails with nobody to catch it ends alone, noted, without taking the process down ([isCrash]); [outlived] is
+     * told, with whether it was on the main thread: a screen it drew or read for must not stay up. Never throws.
      */
     @Suppress("TooGenericExceptionCaught")
     fun install(
         context: Context,
         app: String,
+        outlived: (onMain: Boolean) -> Unit = {},
     ) {
         try {
             val dir = dir(context)
@@ -79,7 +82,9 @@ object CrashRecord {
                     crashed(thread, e)
                     android?.uncaughtException(thread, e)
                 } else {
-                    Survived.report("background", e)
+                    val onMain = Looper.getMainLooper().isCurrentThread
+                    Survived.report(if (onMain) "main thread" else "background", e)
+                    outlived(onMain)
                 }
             }
         } catch (e: Throwable) {

@@ -6,6 +6,7 @@ package app.mauri.sukrara.feature.treatments
 import app.mauri.sukrara.core.model.SiteSet
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
+import app.mauri.sukrara.core.model.keptReading
 import app.mauri.sukrara.core.model.pump.PumpSets
 import app.mauri.sukrara.core.model.pump.PumpState
 import app.mauri.sukrara.core.model.pump.SetChoice
@@ -46,7 +47,7 @@ class SetCare(
             } else {
                 PumpSets.choice(c, p.status?.model ?: p.source?.model, entries)
             }
-        }.stateIn(scope, SharingStarted.Eagerly, null)
+        }.keptReading("set care").stateIn(scope, SharingStarted.Eagerly, null)
 
     /**
      * *Changed now* (or at [at], a chip's *30 min ago*): a *Set changed* entry of [type] (null = the one [choice] picks),

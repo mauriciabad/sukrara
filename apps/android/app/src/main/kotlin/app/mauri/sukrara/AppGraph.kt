@@ -1958,7 +1958,13 @@ class AppGraph(
             data.settings,
             scope,
             hints =
-                AppAlertHints(alerts.store.settings.stateIn(scope, SharingStarted.Eagerly, null), home.glucose, clock) { kind ->
+                AppAlertHints(
+                    alerts.store.settings
+                        .keptReading("quick alerts")
+                        .stateIn(scope, SharingStarted.Eagerly, null),
+                    home.glucose,
+                    clock,
+                ) { kind ->
                     scope.launch { alerts.runtime.acknowledge(kind) }
                 },
             // read when the dialog saves (the pens module is built on first use, after this one)

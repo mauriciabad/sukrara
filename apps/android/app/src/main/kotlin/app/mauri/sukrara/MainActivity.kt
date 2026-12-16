@@ -17,8 +17,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
-import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.withResumed
 import app.mauri.sukrara.core.model.GlucoseUnit
 import app.mauri.sukrara.core.model.NavTargets
 import app.mauri.sukrara.designsystem.dialog.LocalGlucoseUnit
@@ -143,12 +143,25 @@ class MainActivity : ComponentActivity() {
         graph.home.refresh()
         // opening the app is an allowed foreground-service start: (re)start monitoring if something is set up; not
         // once the app has gone to the background again (Android would refuse and "Monitoring stopped" would show)
-        lifecycleScope.launch {
-            graph.ready.await()
-            if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) graph.startMonitoring(StartReason.App)
-        }
+        onceOnScreen({ graph.ready.await() }) { graph.startMonitoring(StartReason.App) }
         // opening the app while a very low rings is an answer on this phone: the followers' escalation is withdrawn (#39)
         lifecycleScope.launch { graph.alerts.runtime.acknowledge() }
+    }
+}
+
+/**
+ * From `onResume`: [block] once [ready] and on screen; left before that, when it is back. Waited for, not asked: during
+ * `onResume` the activity doesn't count as resumed yet, so with everything ready (Sukrara opened again) asking said no and
+ * a stopped service stayed stopped (#315).
+ */
+internal fun ComponentActivity.onceOnScreen(
+    ready: suspend () -> Unit,
+    block: suspend () -> Unit,
+) {
+    lifecycleScope.launch {
+        ready()
+        lifecycle.withResumed { }
+        block()
     }
 }
 

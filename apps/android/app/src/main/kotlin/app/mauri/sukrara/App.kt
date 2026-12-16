@@ -72,7 +72,9 @@ class App :
     /** Before anything else of the process, the providers included: what stops it is recorded, what can go on does. */
     override fun attachBaseContext(base: Context) {
         super.attachBaseContext(base)
-        CrashRecord.install(this, "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) ${BuildConfig.BUILD_TYPE}")
+        val screens = OpenScreens(this)
+        registerActivityLifecycleCallbacks(screens)
+        CrashRecord.install(this, "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) ${BuildConfig.BUILD_TYPE}", screens::failed)
     }
 
     /**
