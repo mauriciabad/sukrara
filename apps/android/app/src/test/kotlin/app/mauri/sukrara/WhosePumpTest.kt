@@ -17,6 +17,7 @@ import app.mauri.sukrara.core.model.pump.PumpSourceInfo
 import app.mauri.sukrara.core.model.pump.PumpState
 import app.mauri.sukrara.core.model.pump.PumpStatus
 import app.mauri.sukrara.core.model.pump.PumpUpdate
+import app.mauri.sukrara.graph.GraphSettings
 import app.mauri.sukrara.integrations.omnipod.Omnipod5Pump
 import app.mauri.sukrara.integrations.omnipod.Omnipod5Settings
 import kotlinx.coroutines.CoroutineScope
@@ -33,7 +34,10 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -116,9 +120,33 @@ class WhosePumpTest {
                 host.graph.monitor.pumpHub.state.value.withheld,
             )
 
+            // nor in a treatment for the child: no *Set* side and no cursor in Carbs, though the parent says they use one
+            GraphSettings.usePump(host.graph.data.settings, true)
+            delay(500)
+            assertNull(
+                host.graph.treatments.sets
+                    .read(),
+            )
+            assertFalse(
+                host.graph.treatments
+                    .kindFacts()
+                    .pump,
+            )
+
             // their own glucose: their own pump
             reads(Person.Yours, SourceKind.LibreLinkUp)
             assertEquals(Omnipod5Pump.ID, shown { it.source != null }.source?.id)
+            assertTrue(
+                host.graph.treatments
+                    .kindFacts()
+                    .pump,
+            )
+            assertNotNull(
+                withTimeoutOrNull(5_000) {
+                    host.graph.treatments.sets.now
+                        .first { it != null }
+                },
+            )
             assertEquals(3.2, shown { it.status?.iob != null }.status!!.iob!!.units, 1e-9)
 
             // and the child's again: gone at once

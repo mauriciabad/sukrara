@@ -90,7 +90,7 @@ struct PanelView: View {
                 if let links {
                     ActionRows(
                         links: links, add: AddTreatmentAvailability(model), returnAdds: !customMute,
-                        pump: model.pumpLinked)
+                        pump: model.pumpLinked, sets: model.logsSetChanges, set: model.setBadge)
                 }
             }
             .padding(14)
@@ -412,7 +412,7 @@ struct PanelCard: View {
                 switch action {
                 case .treat(let kind):
                     Button {
-                        links?.openAddTreatment()
+                        links?.treat()
                     } label: {
                         spot
                     }
@@ -500,9 +500,11 @@ struct PanelLinks {
     let openSettingsPane: (SettingsModel.Pane) -> Void
     /// THE VERSION RULE's *Update…*: Sparkle's check (the GitHub version) or Sukrara's App Store page.
     var updateSukrara: () -> Void = {}
-    /// The Pump page (the card's badges and shape, *Pump…*) and *Set Changed Now*.
+    /// The card's *Eat carbs* / *Take insulin*: Add Treatment, on *Treatment* whatever waits on *Set*.
+    var treat: () -> Void = {}
+    /// The Pump page (the card's badges and shape, *Pump…*) and *Log Set Change*.
     var openPump: () -> Void = {}
-    var setChangedNow: () -> Void = {}
+    var logSetChange: () -> Void = {}
     /// The Card Guide window (#303; the panel's guide tip).
     var openGuide: () -> Void = {}
 }
@@ -653,8 +655,11 @@ private struct ActionRows: View {
     let add: AddTreatmentAvailability
     /// Return chooses Add Treatment… (off while a text field in the panel takes Return).
     var returnAdds = true
-    /// A pump is linked: *Set Changed Now* and *Pump…*.
+    /// A pump is linked: *Pump…*.
     var pump = false
+    /// The person shown uses a pump: *Log Set Change*, with the set's days (the card's badge).
+    var sets = false
+    var set: PumpPartLine?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -674,11 +679,14 @@ private struct ActionRows: View {
                     .padding(.leading, 32)
                     .accessibilityHidden(true)  // already the row's hint
             }
-            if pump {
-                Button(action: links.setChangedNow) {
-                    PanelRowLabel(title: L10n.t("Set Changed Now"), symbol: "bandage", shortcut: nil)
+            if sets {
+                Button(action: links.logSetChange) {
+                    PanelRowLabel(
+                        title: L10n.t("Log Set Change"), symbol: "bandage", shortcut: nil,
+                        set: (pod: set?.pod == true, days: set))
                 }
-                .help(L10n.t("Logs a set change now: Undo and Change on the Pump page"))
+                .help(L10n.t("Logs a set change now and opens it, to correct or delete it"))
+                .accessibilityHint(set?.spoken ?? "")
                 .greyed(add.reason.map { Greyed(reason: $0) }, reason: .written)
             }
             Button(action: links.openTreatments) {
@@ -708,15 +716,38 @@ private struct PanelRowLabel: View {
     let title: String
     let symbol: String
     let shortcut: String?
+    /// The set's row: the card's own icon instead of the symbol, and the days left at the end (nil: no change known).
+    var set: (pod: Bool, days: PumpPartLine?)?
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         HStack(spacing: 8) {
-            Image(systemName: symbol).frame(width: 18).accessibilityHidden(true)
+            Group {
+                if let set, let cg = PumpPartLine.setIcon(pod: set.pod, size: 18, scale: 3) {
+                    Image(nsImage: Self.template(cg, size: 18))
+                } else {
+                    Image(systemName: symbol)
+                }
+            }
+            .frame(width: 18).accessibilityHidden(true)
             Text(title)
             Spacer(minLength: 8)
+            if let days = set?.days {
+                Text(days.text).fontWeight(.semibold).monospacedDigit()
+                    .foregroundStyle(
+                        PumpPartLine.color(days.level, dark: scheme == .dark).map { Color(cgColor: $0) } ?? .secondary
+                    )
+                    .accessibilityHidden(true)  // the row's hint says it
+            }
             if let shortcut { Text(shortcut).foregroundStyle(.secondary).accessibilityHidden(true) }
         }
         .contentShape(Rectangle())
+    }
+
+    private static func template(_ cg: CGImage, size: CGFloat) -> NSImage {
+        let image = NSImage(cgImage: cg, size: NSSize(width: size, height: size))
+        image.isTemplate = true
+        return image
     }
 }
 

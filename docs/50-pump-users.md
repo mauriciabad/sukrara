@@ -244,7 +244,8 @@ names the pump; otherwise it's asked once.
   Two or more: a change starts with the one used last; the confirmation names it ("Set changed 20:14 · Extended, 7 days").
   What she changes about the one she wears moves its due day at once, on every device (contracts/treatments SPEC §1).
 - **Saying it's changed:** *Log change* on the reminder (one tap); the set's page (*Log change*: a sheet with when and
-  which set, and the day the next one is due; undo; the last one can be corrected, #315); *Add treatment* › *Set changed*; the Mac menu; a writer follower.
+  which set, and the day the next one is due; undo; the last one can be corrected, #315); *Set* in the quick actions dialog
+  (the other side of *Treatment*); the Mac menu; a writer follower.
 - **Detection:** the pump's own change event when the source carries it; otherwise the reservoir jumping full asks
   *New reservoir: new set too?* (the first button follows the set: *Set changed too* on a 3-day set, *Only the
   reservoir* late in an Extended set). A reservoir-only change never restarts the set's clock.
@@ -288,8 +289,9 @@ rocket and the hue band carry it. [53](53-more-pumps.md) §1.2 has each system's
 - **Carbs for a low** use the normal carbs dot.
 - **An extended bolus** (part now, part over time, e.g. 3u now + 3u over 2h for pizza): one marker with the total, a
   floor-line stretch for the slow part, and the slot-2 ring while it runs (round 17).
-- **Add treatment** while a pump is linked: carbs, ketones, a site change, notes and *Pen (pump off)* (with a short
-  note); *Rapid insulin* is replaced so nothing is counted twice.
+- **Add treatment** is the pen user's form for everyone, starting in Carbs while a pump is linked (her boluses come in by
+  themselves); the set change is its other side, *Treatment* | *Set* ([In Sukrara](#in-sukrara), "The quick actions
+  dialog"). A dose next to a pump bolus asks first, so nothing is counted twice.
 
 ## Pills: only for actions
 
@@ -1341,7 +1343,7 @@ the Pump page opens from the card's shape and badges. Decided for her:
   nobody named; with none known the phone now says it can't remind), one length for all her own sets, and the pinned default (the last one used is it).
 - **The Pump page** shows the set and opens Settings › Infusion set. It is reachable without a notification: the shape and the badge stack are buttons,
   and the card's TalkBack actions add *Pump*.
-- **A follower allowed to add treatments** gets the *Set changed* chip while the wearer's pump is shared (P1) or once
+- **A follower allowed to add treatments** gets *Set* in the dialog while the wearer's pump is shared (P1) or once
   the wearer's log has a set change; the entry syncs back like any writer's, and every follower's badge (P1's pump
   card) counts from it.
 - **The set's reminders (S3 part two, Android):** the sensor's reminder list reused on the Pump page (a day at a time:
@@ -1378,17 +1380,15 @@ list rows on Android's home and Treatments page and the Mac's Treatments window.
 - **An extended bolus** reads *3u now + 3u over 2h* (no "rapid insulin": the badge says it); stopped short it adds
   *4.5 of 6u ·* before it; still running it doesn't (that is not a stop). A normal bolus still going in reads *1.2 of
   4u* until the pump says it ended (it updates).
-- ***Pen (pump off)*** shows while a pump source is attached (not merely *I use an insulin pump*: without a source her
-  boluses don't come in by themselves). On Android the field has a line of its own with its note under it (beside Long and Carbs its name was cut on a 360 dp phone at any width that still fit *Carbs*). It saves rapid
-  insulin (quiets highs as before). Within 30 min of a pump bolus (or an unconfirmed one) Save asks first, as the pen
+- ***Pen (pump off)*** (owner decision E4) replaced *Rapid* with a note while a pump source was attached; it went with
+  the quick actions dialog (below). Within 30 min of a pump bolus (or an unconfirmed one) Save asks first, as the pen
   question does: the same insulin is never logged twice without her saying so.
 - **Each unit once:** the reservoir's daily use counts the pump's boluses when the pump sends details, never a dose she
   injected; an unconfirmed one counts as programmed (time left errs short). The app has no other insulin totals.
 - **Tidepool `prime` → set changes:** I7 already turns a cannula / tubing prime into the site part (the badge counts
   from it); a *Set changed* row for it in the list is left out (the badge and the Pump page say it; a pump-made row
   would sit beside her own tap within the 6 h window).
-- **Not done:** the kinds' order still focuses the rapid field first for a pump user (carbs first would serve her
-  better, but it is THE order's contract and the watch's log list: a separate change); a 16-day-old pump bolus loses
+- **Not done:** a 16-day-old pump bolus loses
   its details and lock where the hub's 15 days end (CareLink's own entries keep the lock: `via`); the Mac's run badge is
   an SF Symbol triangle, not the renderer's marker.
 
@@ -1403,6 +1403,39 @@ cards, today's beside three options each:
 - **Number of arrows** (MiniMed's look) draws Sukrara's own arrow, tips touching
   ([contracts/trend](../contracts/trend/README.md) "Arrow style"). Discarded: spread apart where there's room, smaller
   ones that never touch (the tips get small again), a gap cut where they overlap (looked broken).
+
+**The quick actions dialog (#315, owner 2026-12-16: "that dialog is not for treatments, it is for quick actions"):** (its
+look, one for every input, approved the same day: filled boxes, rounded buttons, the chosen one solid; dropped: outlining
+the picker instead, 13 outlines on one screen, and the light tint for *chosen*, nearly invisible on the dialog) the
+set change took 180 dp of the treatment form (504 dp against a pen user's 324) and sat among the doses. The owner chose a
+switch in the title's place, *Treatment* | *Set*, over the set on a foot under the form (a slip logs a change that never
+happened) and a first screen to choose (one tap more for every treatment).
+
+| What came in | Why |
+|---|---|
+| The pen user's form for everyone, *Treatment* \| *Set* where the title was, each side at the pen user's height | she opens it far more often for carbs than for a set: the set costs nothing the other times |
+| The card's own badge on *Set* (due, late) | people forget ([AAPS #4548](https://github.com/nightscout/AndroidAPS/issues/4548)): the days show every time the dialog opens, without opening on *Set*, where *Save* is ready |
+| Carbs first while a pump is linked (THE kinds' order, the watch's list too) | her boluses come in by themselves; a low and a pen read still come first |
+| It opens on *Set* only for a new reservoir nobody answered about, at its time | evidence, the reservoir prompt's own rule; never in a low, with an alert or for a treatment she asked for |
+| A change logged under 6 h ago is corrected or deleted there | the same 6 h as the pump's change and her tap: no second change by mistake |
+| The time unfolds inside the dialog (*Now · Today · Yesterday ·* a calendar, *min ago*, the wheels; the Mac: *Other day*, its native fields), any past day, one thing open at a time | a second dialog hid the form and knew two days only: a set change logged on Monday for Saturday couldn't be; 20 minutes ago is 2 taps, not 3 and a scroll |
+| The fields scroll, the title and the buttons don't | *Save* was behind the number pad on a small phone |
+| A set change that can't be stored says so and stays in the dialog, on both apps | a set the card counts from must be one that is in the log |
+| Mac: *Log Set Change* with the set's days opens the window on the change it logged; the set's icon is the card's everywhere | correct it where it was logged; the bandage was an SF Symbol |
+
+| What went | Why |
+|---|---|
+| *Pen (pump off)* and its note (owner decision E4) | the rarest entry was the biggest and focused first; *Already given by your pump?* still keeps a dose from counting twice |
+| The *Set changed* chip and the type chips in *Add treatment*, and the edit's type chips | the set has its own side; its sets are a list on its name |
+| *Set Changed Now* on the Mac opening the Pump page | it opens on the change itself |
+| The *When?* dialog with its dial and its *Minutes ago* wheel (Android), the *When?* popover and its minutes field (Mac) | a second wheel beside the clock's; the *min ago* row and the time button, which counts, do its work |
+| *Now · Today · Yesterday* always in sight (tried on paper) | 64 dp more on every opening |
+| *Delete* over the lock screen | a touch in a pocket must not take a change away: *Unlock* stays there |
+
+**Waiting for the sets page (its own round):** *Add a set* opens the Pump page; *No set added yet* is built but can't happen while the maker's first set is used when none is ticked
+(`PumpSets.mine`). Her sets are this device's setting, so a follower who also wears a pump has one list for both. Someone who
+says they use a pump, with no pump data shown (EasyView's, for now), keeps *Set*; without the pump's model it says *Set*
+and starts from a 3-day set, not *Patch*, until they tick theirs.
 
 ## Decisions for the owner
 

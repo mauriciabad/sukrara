@@ -30,7 +30,7 @@ import Testing
             }
             let facts = KindFacts(
                 reading: (c["reading"] as? NSNumber)?.intValue, lowBelow: (c["lowBelow"] as! NSNumber).doubleValue,
-                ringing: Set(c["ringing"] as! [String]), pen: pen)
+                ringing: Set(c["ringing"] as! [String]), pen: pen, pump: c["pump"] as? Bool ?? false)
             let want = (c["order"] as! [String]).map { Self.kind($0) }
             #expect(KindOrder.of(facts, now: now) == want, "\(name)")
             #expect(KindOrder.focus(facts, now: now) == want.first, "\(name)")

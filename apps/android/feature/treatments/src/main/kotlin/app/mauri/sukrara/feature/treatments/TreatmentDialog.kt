@@ -5,9 +5,11 @@ package app.mauri.sukrara.feature.treatments
 
 import android.view.View
 import android.view.WindowManager
-import androidx.annotation.StringRes
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
@@ -20,7 +22,6 @@ import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,104 +30,93 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.KeyboardActionHandler
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextFieldLabelPosition
-import androidx.compose.material3.TimePicker
-import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.SaverScope
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogWindowProvider
 import app.mauri.sukrara.core.model.Durations
 import app.mauri.sukrara.core.model.SiteSet
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
+import app.mauri.sukrara.core.model.pump.QuickSide
 import app.mauri.sukrara.core.model.pump.SetChoice
+import app.mauri.sukrara.designsystem.field.SukraraTextField
+import app.mauri.sukrara.designsystem.form.Moment
+import app.mauri.sukrara.designsystem.form.MomentState
+import app.mauri.sukrara.designsystem.form.greyed
+import app.mauri.sukrara.designsystem.form.instant
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.motion.Motion
 import app.mauri.sukrara.designsystem.motion.Reveal
-import app.mauri.sukrara.designsystem.motion.Swap
 import app.mauri.sukrara.designsystem.rows.Greyable
+import app.mauri.sukrara.designsystem.rows.Greyed
 import app.mauri.sukrara.designsystem.rows.greyedUnless
-import app.mauri.sukrara.designsystem.sheet.SheetActions
-import app.mauri.sukrara.designsystem.sheet.SheetButton
 import app.mauri.sukrara.designsystem.sheet.SukraraSheet
-import app.mauri.sukrara.designsystem.time.LengthChips
-import app.mauri.sukrara.designsystem.time.LengthWheel
-import app.mauri.sukrara.designsystem.time.nearestIndex
 import app.mauri.sukrara.graph.CardWords
 import app.mauri.sukrara.graph.ClockText
-import app.mauri.sukrara.graph.SetText
 import app.mauri.sukrara.graph.TreatmentKindLabel
-import app.mauri.sukrara.graph.TreatmentKindMark
 import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneId
 import app.mauri.sukrara.core.designsystem.R as DsR
-import app.mauri.sukrara.core.graph.R as GraphR
 
 /**
  * What the form holds while the person types: the three amounts and the note as typed (after the input filters)
- * and when the entries happen ([at] null = now, resolved when saving). The fields edit [rapidText] & co. directly
+ * and when the entries happen ([time], the moment picker's state). The fields edit [rapidText] & co. directly
  * (Material's state-based text field: the only one whose label can stay on the outline, so nothing floats); [rapid]
  * & co. read and replace that text.
  */
@@ -136,15 +126,21 @@ class TreatmentFormState(
     long: String = "",
     carbs: String = "",
     note: String = "",
-    at: Instant? = null,
-    ago: Int? = null,
-    /** Editing one stored entry of this kind (home's list): one amount field and its note, one entry; null = adding. */
+    moment: Moment = Moment.Now,
+    /**
+     * One entry of this kind only: a stored one being edited (home's list), or the quick actions dialog's set change
+     * ([set]); null = adding.
+     */
     val editing: TreatmentKind? = null,
-    site: Boolean = false,
-    siteType: String? = null,
-    /** An edited *Set changed* entry's length as recorded (kept while its type stays). */
-    private val siteDays: Int? = null,
-    own: Instant? = null,
+    /** The edited set change's set as recorded (its length stays while its type does); null = a new set change. */
+    val storedSet: SiteSet? = null,
+    siteType: String? = storedSet?.type,
+    /**
+     * When the entries happen, as the dialog's picker holds it ([WhenPicker]); resolved when saving ([at]). It keeps the
+     * time the entry came with (the stored one's, a pen's injection): exact while that minute is the one picked.
+     */
+    val time: MomentState = MomentState(moment),
+    start: List<String?>? = null,
 ) {
     internal val rapidText = TextFieldState(rapid)
     internal val longText = TextFieldState(long)
@@ -163,87 +159,73 @@ class TreatmentFormState(
     var note: String
         get() = noteText.text.toString()
         set(value) = noteText.put(value)
-    var at by mutableStateOf(at)
+    var moment: Moment by time::moment
 
-    /**
-     * The time the entry came with (the stored one's, a pen's injection): a picked clock time stays on its day. Null =
-     * a new entry, or moved to *Now* / *Minutes ago* since: a picked time is today's or yesterday's.
-     */
-    var own by mutableStateOf(own)
-
-    /** *Set changed* is on (adding), and its type (null = what [sets] picks). */
-    var site by mutableStateOf(site)
+    /** A set change's set as picked (null = the one [sets] gives a new change). */
     var siteType by mutableStateOf(siteType)
 
-    /** What a set change records now (the dialog's host sets it); null = no pump known: no *Set changed*. */
+    /** Her sets and what a set change records now (the dialog's host sets it); null = no pump known. */
     var sets by mutableStateOf<SetChoice?>(null)
 
+    /** The set a set change records: its length as she has it now, a stored one's as recorded until another is picked. */
+    val set: SiteSet
+        get() {
+            if (storedSet != null && siteType == storedSet.type) return storedSet
+            val type = siteType ?: sets?.next
+            return SiteSet(type, sets?.days(type))
+        }
+
+    /** What the form opened with: [touched] = she changed something since. */
+    private val start: List<String?> = start ?: typed()
+
+    private fun typed(): List<String?> = listOf(rapid, long, carbs, note, siteType, moment.words())
+
+    val touched: Boolean get() = typed() != start
+
     /**
-     * A pump is linked (the dialog's host sets it): adding, the rapid field is *Pen (pump off)* with its note (owner
-     * decision E4): her pump's boluses come in by themselves, so only insulin she injects is logged here.
+     * When the entries happen if saved at [now] ([now] itself = now); null = they can't be: later than now, or what is
+     * being typed is no time. The entry's own time, not touched, always can (another device's clock may be ahead).
      */
-    var pump by mutableStateOf(false)
-
-    /** The *Set changed* entry the form makes, its length as she has it now (an edit keeps the recorded one). */
-    private fun siteSet(): SiteSet {
-        val c = sets
-        val type = siteType ?: c?.next
-        val keep = editing == TreatmentKind.SiteChange && siteDays != null && type == initialType
-        return SiteSet(type, if (keep) siteDays else type?.let { c?.days(it) } ?: siteDays)
-    }
-
-    private val initialType = siteType
-
-    /** Minutes before the moment of saving (the *Minutes ago* mode) instead of [at]; null = not relative. */
-    var ago by mutableStateOf(ago)
-
-    /** When the entries happen if saved at [now]: minutes ago, the picked time, or null = now. */
-    fun whenAt(now: Instant): Instant? = ago?.let { TreatmentForm.agoTime(now, it) } ?: at
-
-    /** *When?*'s clock time ([TreatmentForm.pickTime]). */
-    fun pickTime(
+    fun at(
         now: Instant,
         zone: ZoneId,
-        time: LocalTime,
-    ) {
-        at = TreatmentForm.pickTime(now, zone, time, own)
-        ago = null
-        if (at == null) own = null
-    }
+    ): Instant? = time.instant(now, zone)
 
-    /** *When?*'s *Minutes ago*; null = *Now*. */
-    fun pickAgo(minutes: Int?) {
-        ago = minutes
-        at = null
-        own = null
+    /** The picked time is later than now: it can't be saved until it is another, or the clock gets there. */
+    fun later(
+        now: Instant,
+        zone: ZoneId,
+    ): Boolean = at(now, zone) == null && !time.noTime(now, zone)
+
+    /** The form starts at [t] (a pen's injection), or at *Now*; the fields are in sight again. */
+    fun startAt(
+        t: Instant?,
+        zone: ZoneId,
+    ) {
+        moment = t?.let { Moment.of(it, zone) } ?: Moment.Now
+        time.calendar = false
+        time.typing = false
     }
 
     /** null = an amount is invalid. */
     val entries: List<NewEntry>?
         get() =
             when (editing) {
-                null -> TreatmentForm.entries(rapid, long, carbs, note)?.let(::withSite)
+                null -> TreatmentForm.entries(rapid, long, carbs, note)
                 TreatmentKind.RapidInsulin -> TreatmentForm.edited(editing, rapid, note)
                 TreatmentKind.LongInsulin -> TreatmentForm.edited(editing, long, note)
                 TreatmentKind.Carbs -> TreatmentForm.edited(editing, carbs, note)
                 TreatmentKind.Note -> TreatmentForm.edited(editing, "", note)
-                TreatmentKind.SiteChange -> listOf(NewEntry(TreatmentKind.SiteChange, 0.0, note.trim(), siteSet()))
+                TreatmentKind.SiteChange -> listOf(NewEntry(TreatmentKind.SiteChange, 0.0, note.trim(), set))
             }
 
-    /** Adding with *Set changed* on: its entry too; a note typed alone is the set's (where it went in). */
-    private fun withSite(list: List<NewEntry>): List<NewEntry> {
-        if (!site || sets == null) return list
-        val entry = NewEntry(TreatmentKind.SiteChange, 0.0, site = siteSet())
-        val only = list.singleOrNull()
-        return if (only?.kind == TreatmentKind.Note) listOf(entry.copy(note = only.note)) else list + entry
-    }
+    /** Something to save, at a time that can be: a new set change always has, a stored one once it was changed. */
+    fun canSave(
+        now: Instant,
+        zone: ZoneId,
+    ): Boolean = entries?.isNotEmpty() == true && (storedSet == null || touched) && at(now, zone) != null
 
-    val canSave: Boolean get() = entries?.isNotEmpty() == true
-
-    /** Why *Save* can't be pressed: nothing typed, or an amount over its limit (the line under the fields says which). */
-    @get:StringRes
-    val saveNeeds: Int get() = if (entries == null) R.string.treatment_needs_limits else R.string.treatment_needs_amount
-    val hasInput: Boolean get() = listOf(rapid, long, carbs, note).any { it.isNotBlank() } || site
+    val hasInput: Boolean get() = listOf(rapid, long, carbs, note).any { it.isNotBlank() }
 
     /** Takes every field of [other] (a kept draft, or an empty form for *Discard*). */
     fun fill(other: TreatmentFormState) {
@@ -251,52 +233,54 @@ class TreatmentFormState(
         long = other.long
         carbs = other.carbs
         note = other.note
-        at = other.at
-        ago = other.ago
-        own = other.own
-        site = other.site
-        siteType = other.siteType
+        moment = other.moment
     }
+
+    /** The form as a list the saved state keeps ([restored] reads it). */
+    internal fun saved(): ArrayList<Any?> =
+        arrayListOf(
+            rapid,
+            long,
+            carbs,
+            note,
+            with(MomentState.Saver) { SAVED.save(time) },
+            editing?.name,
+            storedSet?.let { arrayListOf(it.type, it.days?.toString()) },
+            siteType,
+            ArrayList(start),
+        )
 
     companion object {
         val Saver: Saver<TreatmentFormState, Any> =
             listSaver(
-                save = {
-                    listOf(
-                        it.rapid,
-                        it.long,
-                        it.carbs,
-                        it.note,
-                        it.at?.toEpochMilli(),
-                        it.ago,
-                        it.editing?.name,
-                        it.site,
-                        it.siteType,
-                        it.siteDays,
-                        it.own?.toEpochMilli(),
-                    )
-                },
-                restore = {
-                    TreatmentFormState(
-                        it[0] as String,
-                        it[1] as String,
-                        it[2] as String,
-                        it[3] as String,
-                        (it[4] as Long?)?.let(Instant::ofEpochMilli),
-                        it[5] as Int?,
-                        (it[6] as String?)?.let(TreatmentKind::valueOf),
-                        it[7] as Boolean,
-                        it[8] as String?,
-                        it[9] as Int?,
-                        (it[10] as Long?)?.let(Instant::ofEpochMilli),
-                    )
-                },
+                save = { it.saved() },
+                restore = ::restored,
             )
+
+        @Suppress("UNCHECKED_CAST")
+        internal fun restored(it: List<Any?>) =
+            TreatmentFormState(
+                rapid = it[0] as String,
+                long = it[1] as String,
+                carbs = it[2] as String,
+                note = it[3] as String,
+                time = MomentState.Saver.restore(it[4] as Any)!!,
+                editing = (it[5] as String?)?.let(TreatmentKind::valueOf),
+                storedSet = (it[6] as List<String?>?)?.let { s -> SiteSet(s[0], s[1]?.toInt()) },
+                siteType = it[7] as String?,
+                start = it[8] as List<String?>,
+            )
+
+        /**
+         * A new set change (the quick actions dialog's *Set*): [moment] = a new reservoir's, else now.
+         */
+        fun set(moment: Moment = Moment.Now) = TreatmentFormState(editing = TreatmentKind.SiteChange, moment = moment)
 
         /** The form for editing [t]: its amount in its kind's field (in [locale]'s decimals), its note and its time. */
         fun editing(
             t: Treatment,
             locale: java.util.Locale,
+            zone: ZoneId,
         ): TreatmentFormState {
             val amount = TreatmentForm.amountText(t.amount, locale)
             return TreatmentFormState(
@@ -304,32 +288,67 @@ class TreatmentFormState(
                 long = if (t.kind == TreatmentKind.LongInsulin) amount else "",
                 carbs = if (t.kind == TreatmentKind.Carbs) amount else "",
                 note = t.note,
-                at = t.at,
+                moment = Moment.of(t.at, zone),
                 editing = t.kind,
-                site = t.kind == TreatmentKind.SiteChange,
-                siteType = t.site?.type,
-                siteDays = t.site?.days,
-                own = t.at,
+                storedSet = if (t.kind == TreatmentKind.SiteChange) t.site ?: SiteSet(null, null) else null,
             )
         }
     }
 }
+
+/** Why *Save* can't be pressed, said by a tap on it: an amount over its limit, nothing typed, nothing changed, the time. */
+@Composable
+private fun TreatmentFormState.greyed(
+    now: Instant,
+    zone: ZoneId,
+): Greyed? =
+    greyedUnless(entries != null, limitsText())
+        ?: greyedUnless(entries?.isNotEmpty() == true, stringResource(R.string.treatment_needs_amount))
+        ?: greyedUnless(storedSet == null || touched, stringResource(R.string.treatment_needs_change))
+        ?: time.greyed(now, zone)
+
+@Composable
+private fun limitsText(): String =
+    stringResource(R.string.treatment_limits, TreatmentForm.MAX_UNITS.toInt(), TreatmentForm.MAX_GRAMS.toInt())
+
+/** What is picked, for [TreatmentFormState.touched]: an entry's own minute is the same one however it was picked. */
+private fun Moment.words(): String =
+    when (this) {
+        Moment.Now -> "now"
+        is Moment.Ago -> "$minutes ago"
+        is Moment.At -> "$day $minute"
+    }
+
+/** What is being typed is no time ("29"): neither now nor later. */
+private fun MomentState.noTime(
+    now: Instant,
+    zone: ZoneId,
+): Boolean = moment.instant(now, zone) != null && instant(now, zone) == null
+
+/** The saved form's list takes whatever its parts save. */
+private val SAVED =
+    object : SaverScope {
+        override fun canBeSaved(value: Any) = true
+    }
 
 /** Replaces the text (cursor at the end) only when it differs, so a field being typed in keeps its cursor. */
 private fun TextFieldState.put(value: String) {
     if (text.toString() != value) setTextAndPlaceCursorAtEnd(value)
 }
 
-/** The form, kept through a rotation; [at] = *When* to start with (a pen read's injection), else now. */
+/** The form, kept through a rotation; [moment] = the time to start with (a pen read's injection), else now. */
 @Composable
-fun rememberTreatmentFormState(at: Instant? = null): TreatmentFormState =
-    rememberSaveable(saver = TreatmentFormState.Saver) { TreatmentFormState(at = at, own = at) }
+fun rememberTreatmentFormState(moment: Moment = Moment.Now): TreatmentFormState =
+    rememberSaveable(saver = TreatmentFormState.Saver) { TreatmentFormState(moment = moment) }
 
 /** The edit form for [t], kept across a configuration change. */
 @Composable
-fun rememberEditFormState(t: Treatment): TreatmentFormState {
+fun rememberEditFormState(
+    t: Treatment,
+    zone: ZoneId,
+): TreatmentFormState {
     val locale = LocalConfiguration.current.locales[0]
-    return rememberSaveable(t.id, saver = TreatmentFormState.Saver) { TreatmentFormState.editing(t, locale) }
+    return rememberSaveable(t.id, saver = TreatmentFormState.Saver) { TreatmentFormState.editing(t, locale, zone) }
 }
 
 /**
@@ -368,9 +387,17 @@ data class DraftLine(
  * Editing one entry ([TreatmentFormState.editing]): that kind's field only, its note and its time, under *Edit carbs*
  * / … .
  *
+ * [quick] (a pump user, adding): *Treatment* | *Set* where the title is ([QuickHeader]); the form is the pen user's, and
+ * *Set* shows the set change's fields in its place ([SetRow]). The fields scroll, the title and the buttons stay
+ * ([DialogFrame]).
+ *
+ * One thing is open at a time (#315): a tap on the chip unfolds the time under the title line ([WhenPicker]) and the
+ * keyboard leaves. *Now* and *min ago* fold it and bring the cursor back; a tap on a field, the arrow or back fold it
+ * with its time kept. The calendar and the typed time take the fields' place meanwhile. [onUnfold] = it is about to.
+ *
  * [sheet] = opened from the app (home's *Add treatment*, a row of a treatment list): the same form as the content of the
- * app's bottom sheet ([SukraraSheet] gives the surface and padding), its buttons with icons, and [onDelete] (an edit)
- * as *Delete* at the row's start (#207 round 2: everything opened from a list is a sheet). Outside the app it stays
+ * app's bottom sheet ([SukraraSheet] gives the surface and padding), and [onDelete] (an edit)
+ * as a bin beside the title (#207 round 2: everything opened from a list is a sheet). Outside the app it stays
  * the floating dialog.
  */
 @Composable
@@ -391,176 +418,262 @@ fun TreatmentDialogContent(
     onDelete: (() -> Unit)? = null,
     /** In a sheet: [app.mauri.sukrara.designsystem.sheet.SheetScope.awaitEntrance] (the keyboard waits for it). */
     awaitEntrance: suspend () -> Unit = {},
+    /** A pump user's two sides (adding); null = the title as it is for a pen user. */
+    quick: QuickActions? = null,
+    /** Around a set change's row (the *Set* side, or an edited set change). */
+    setRow: SetRowContext = SetRowContext(),
+    onUnfold: () -> Unit = {},
 ) {
     val haptics = rememberHaptics()
-    val first = remember { FocusRequester() }
-    val longFocus = remember { FocusRequester() }
-    val carbsFocus = remember { FocusRequester() }
-    val noteFocus = remember { FocusRequester() }
-    var picking by remember { mutableStateOf(false) }
-    val entries = form.entries
+    val keyboard = LocalSoftwareKeyboardController.current
+    val clock = minuteClock(now)
+    val fields = remember { DialogFields() }
+    val leaveFields = rememberLeaveFields(fields)
+    // the side whose time is unfolded: the other one, however it came up, starts folded
+    var unfolded by rememberSaveable { mutableStateOf<QuickSide?>(null) }
+    // where the cursor was when the time unfolded, and where it goes back to
+    var left by rememberSaveable { mutableStateOf<DialogField?>(null) }
+    var returning by remember { mutableStateOf<DialogField?>(null) }
+    val side = quick?.side ?: QuickSide.Treatment
+    // the side shown: what the chip, the fields and the buttons are about
+    val active = if (quick != null && side == QuickSide.Set) quick.set else form
+    val open = unfolded == side
+    LaunchedEffect(side) { if (unfolded != side) unfolded = null }
+    val fold = { back: Boolean ->
+        unfolded = null
+        if (back) returning = left
+        left = null
+    }
+    val unfold = {
+        left = fields.at
+        onUnfold()
+        active.time.calendar = false
+        active.time.typing = false
+        unfolded = side
+    }
+    val cursor = { field: DialogField -> fields.modifier(field) { if (open) fold(false) } }
+    BackHandler(enabled = open) { fold(false) }
+    // what needs the fields' room while the time is open
+    val covered = open && (active.time.calendar || active.time.typing)
+    val greyed = active.greyed(clock, zone)
     val save = {
-        val list = form.entries
-        if (list.isNullOrEmpty()) {
+        val at = now()
+        val list = active.entries
+        if (greyed != null || list.isNullOrEmpty() || !active.canSave(at, zone)) {
             haptics.reject()
         } else {
             haptics.confirm()
-            onSave(list, form.whenAt(now()))
+            onSave(list, active.at(at, zone).takeIf { it != at })
         }
     }
     val entrance by rememberUpdatedState(awaitEntrance)
-    LaunchedEffect(focus) {
-        // editing: that kind's field (or the note); adding: [focus], once known
-        val kind = form.editing ?: focus ?: return@LaunchedEffect
-        // in the sheet: once it starts rising, so the keyboard comes up with it
-        entrance()
-        runCatching {
-            when (kind) {
-                TreatmentKind.Note, TreatmentKind.SiteChange -> noteFocus
-                TreatmentKind.Carbs -> carbsFocus
-                TreatmentKind.LongInsulin -> longFocus
-                TreatmentKind.RapidInsulin -> first
-            }.requestFocus()
+    // the set has no field to start in: the keyboard goes (its note is a tap away)
+    LaunchedEffect(side) { if (side == QuickSide.Set) leaveFields() }
+    // nor has the time, until it is typed
+    LaunchedEffect(open) { if (open) leaveFields() }
+    val title = stringResource(if (side == QuickSide.Set && quick != null) setChangeTitle(quick.word) else editTitle(form.editing))
+
+    // the switch has no title to read: the window says which side it is on
+    DialogSurface(sheet, if (quick == null) modifier else modifier.semantics { paneTitle = title }) {
+        DialogFrame(
+            padding = if (sheet) 0.dp else 24.dp,
+            top = open,
+            header = {
+                val label = whenLabel(active, zone, clock, CardWords.of(LocalContext.current.resources))
+                val later = !open && active.later(clock, zone)
+                val chip: @Composable (Boolean) -> Unit = { arrow ->
+                    WhenChip(label, arrow, open, later) {
+                        haptics.tick()
+                        if (open) fold(false) else unfold()
+                    }
+                }
+                if (quick != null) {
+                    // correcting the change just logged: its bin; not over the lock screen (a touch in a pocket)
+                    QuickHeader(quick, label, if (later) CHIP_ERROR else 0.dp, onDelete.takeIf { lock == null }, chip)
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                title,
+                                style = MaterialTheme.typography.headlineSmall,
+                                modifier = Modifier.weight(1f, fill = false).semantics { heading() },
+                            )
+                            // an entry opened from a list: *Delete* is the bin beside its title
+                            if (sheet && onDelete != null) DeleteIcon(onDelete)
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        chip(true)
+                    }
+                }
+            },
+            actions = {
+                Box(Modifier.padding(top = GAP)) {
+                    // words only, in the sheet too (#315)
+                    DialogActions(greyed, lock, onOpenApp, onCancel, save)
+                }
+            },
+        ) {
+            // keeps drawing its side's time while it folds
+            var picked by remember { mutableStateOf(active.time) }
+            if (open) picked = active.time
+            Reveal(open) {
+                Box(Modifier.padding(top = GAP)) { WhenPicker(picked, clock, zone, onDone = { fold(true) }) }
+            }
+            val reduced = LocalReducedMotion.current
+            val slide = with(LocalDensity.current) { Motion.SHARED_AXIS_SLIDE.roundToPx() }
+            AnimatedContent(
+                side,
+                transitionSpec = {
+                    Motion.sharedAxisX(targetState == QuickSide.Set, slide, reduced) using SizeTransform(clip = false)
+                },
+                label = "side",
+            ) { shown ->
+                // the field given the cursor already: the fields coming back from under the calendar don't take it again
+                var given by remember(side) { mutableStateOf<TreatmentKind?>(null) }
+                Reveal(!covered) {
+                    // beside the fields it focuses: they exist once this is composed
+                    LaunchedEffect(focus, side) {
+                        if (side == QuickSide.Set) return@LaunchedEffect
+                        // editing: that kind's field (or the note); adding: [focus], once known
+                        val kind = form.editing ?: focus ?: return@LaunchedEffect
+                        if (given == kind) return@LaunchedEffect
+                        given = kind
+                        // a dialog turned with its time open stays so
+                        if (open) return@LaunchedEffect
+                        // in the sheet: once it starts rising, so the keyboard comes up with it
+                        entrance()
+                        fields.focus(
+                            when (kind) {
+                                TreatmentKind.Note, TreatmentKind.SiteChange -> DialogField.Note
+                                TreatmentKind.Carbs -> DialogField.Carbs
+                                TreatmentKind.LongInsulin -> DialogField.Long
+                                TreatmentKind.RapidInsulin -> DialogField.Rapid
+                            },
+                        )
+                    }
+                    LaunchedEffect(returning) {
+                        fields.focus(returning ?: return@LaunchedEffect)
+                        // the cursor may not have left yet, only the keyboard
+                        keyboard?.show()
+                        returning = null
+                    }
+                    // optional lines (draft, quiet, limits) carry their own top gap inside their reveal, so they slide in
+                    // and out without a gap that jumps
+                    if (shown == QuickSide.Set && quick != null) {
+                        SetFields(quick.set, setRow, zone, clock, cursor, save)
+                    } else if (form.editing == TreatmentKind.SiteChange) {
+                        SetFields(form, setRow, zone, clock, cursor, save)
+                    } else {
+                        DraftRow(draft, zone)
+                        AmountFields(form, cursor)
+                        Spacer(Modifier.height(GAP))
+                        NoteField(form, save, Modifier.fillMaxWidth().then(cursor(DialogField.Note)).testTag("treatment-note"))
+                        penLine?.let { line -> Box(Modifier.padding(top = GAP)) { line() } }
+                        QuietLine(form, quiet, zone, clock)
+                        Reveal(form.entries == null) {
+                            Text(
+                                limitsText(),
+                                color = MaterialTheme.colorScheme.error,
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier =
+                                    Modifier
+                                        .padding(top = GAP)
+                                        .semantics { liveRegion = LiveRegionMode.Polite }
+                                        .testTag("treatment-limits"),
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
+}
 
-    DialogSurface(sheet, modifier) {
-        // optional lines (draft, quiet, limits) carry their own top gap inside their reveal, so they slide in and out
-        // without a gap that jumps
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(if (sheet) 0.dp else 24.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+/** A set change's fields: the set that went in, and its note (where it went in). */
+@Composable
+private fun SetFields(
+    form: TreatmentFormState,
+    context: SetRowContext,
+    zone: ZoneId,
+    now: Instant,
+    cursor: (DialogField) -> Modifier,
+    save: () -> Unit,
+) {
+    Column(Modifier.padding(top = GAP), verticalArrangement = Arrangement.spacedBy(GAP)) {
+        SetRow(form, context, zone, now)
+        Column {
+            NoteField(form, save, Modifier.fillMaxWidth().then(cursor(DialogField.Note)).testTag("treatment-note"))
+            // keeps the last text while the line slides out
+            var said by remember { mutableStateOf("") }
+            context.problem?.let { said = it }
+            Reveal(context.problem != null) {
                 Text(
-                    stringResource(editTitle(form.editing)),
-                    style = MaterialTheme.typography.headlineSmall,
-                    modifier = Modifier.weight(1f).semantics { heading() },
-                )
-                Spacer(Modifier.width(8.dp))
-                WhenChip(form, zone, now, onPick = { picking = true })
-            }
-            DraftRow(draft, zone)
-            // side by side; stacked at large font sizes so labels and units never truncate. Editing: its kind's field
-            // only (a note has none)
-            val stacked = LocalDensity.current.fontScale > STACK_FONT_SCALE
-            val shown = form.editing?.let { setOf(it) } ?: setOf(TreatmentKind.RapidInsulin, TreatmentKind.LongInsulin, TreatmentKind.Carbs)
-            val pen = form.pump && form.editing == null
-            val rapidField: @Composable (Modifier) -> Unit = { m ->
-                TreatmentAmountField(
-                    form.rapidText,
-                    "rapid",
-                    m.focusRequester(first).testTag("treatment-rapid"),
-                    label = if (pen) stringResource(R.string.treatment_pen_pump_off) else null,
-                )
-            }
-            val others: @Composable (Modifier) -> Unit = { fieldModifier ->
-                if (TreatmentKind.LongInsulin in shown) {
-                    TreatmentAmountField(
-                        form.longText,
-                        "long",
-                        fieldModifier.focusRequester(longFocus).testTag("treatment-long"),
-                    )
-                }
-                if (TreatmentKind.Carbs in shown) {
-                    TreatmentAmountField(
-                        form.carbsText,
-                        "carbs",
-                        fieldModifier.focusRequester(carbsFocus).testTag("treatment-carbs"),
-                    )
-                }
-            }
-            if (form.editing != TreatmentKind.Note && form.editing != TreatmentKind.SiteChange) {
-                Spacer(Modifier.height(GAP))
-                when {
-                    stacked || form.editing != null -> {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (TreatmentKind.RapidInsulin in shown) rapidField(Modifier.fillMaxWidth())
-                            others(Modifier.fillMaxWidth())
-                        }
-                    }
-
-                    pen -> {
-                        // *Pen (pump off)* on a line of its own with its note (its name never cut on a small phone),
-                        // then Long and Carbs side by side
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            rapidField(Modifier.fillMaxWidth())
-                            Text(
-                                stringResource(R.string.treatment_pen_pump_off_note),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.testTag("treatment-pen-note"),
-                            )
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { others(Modifier.weight(1f)) }
-                        }
-                    }
-
-                    else -> {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            rapidField(Modifier.weight(1f))
-                            others(Modifier.weight(1f))
-                        }
-                    }
-                }
-            }
-            // stacked: the pen's note under the fields
-            if (pen && stacked) {
-                Text(
-                    stringResource(R.string.treatment_pen_pump_off_note),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 8.dp).testTag("treatment-pen-note"),
-                )
-            }
-            SiteRow(form)
-            Spacer(Modifier.height(GAP))
-            NoteField(form, onDone = { save() }, modifier = Modifier.fillMaxWidth().focusRequester(noteFocus).testTag("treatment-note"))
-            penLine?.let { line -> Box(Modifier.padding(top = GAP)) { line() } }
-            QuietLine(form, quiet, now)
-            Reveal(entries == null) {
-                Text(
-                    stringResource(R.string.treatment_limits, TreatmentForm.MAX_UNITS.toInt(), TreatmentForm.MAX_GRAMS.toInt()),
+                    said,
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(top = GAP).semantics { liveRegion = LiveRegionMode.Polite }.testTag("treatment-limits"),
+                    modifier =
+                        Modifier
+                            .padding(top = GAP)
+                            .semantics { liveRegion = LiveRegionMode.Polite }
+                            .testTag("treatment-set-problem"),
                 )
-            }
-            Spacer(Modifier.height(GAP))
-            if (sheet) {
-                SheetActions(
-                    start =
-                        onDelete?.let { delete ->
-                            {
-                                SheetButton(
-                                    stringResource(R.string.treatment_delete),
-                                    DsR.drawable.ds_ic_delete,
-                                    delete,
-                                    Modifier.testTag("treatment-delete"),
-                                    destructive = true,
-                                )
-                            }
-                        },
-                    end = {
-                        SheetButton(stringResource(R.string.treatment_cancel), DsR.drawable.ds_ic_close, onCancel)
-                        SheetButton(
-                            stringResource(R.string.treatment_save),
-                            DsR.drawable.ds_ic_check,
-                            save,
-                            Modifier.testTag("treatment-save"),
-                            primary = true,
-                            greyed = greyedUnless(form.canSave, stringResource(form.saveNeeds)),
-                        )
-                    },
-                )
-            } else {
-                DialogActions(form, lock, onOpenApp, onCancel, save)
             }
         }
     }
-    if (picking) {
-        WhenDialog(
-            form = form,
-            zone = zone,
-            now = now,
-            lock = lock,
-            onDone = { picking = false },
+}
+
+/**
+ * The amounts side by side, one under the other where the longest label doesn't fit its field (large text, a small
+ * phone), so none is ever cut; editing: its kind's only.
+ */
+@Composable
+private fun AmountFields(
+    form: TreatmentFormState,
+    cursor: (DialogField) -> Modifier,
+) {
+    val editing = form.editing
+    if (editing == TreatmentKind.Note) return
+    val fields: @Composable (Modifier) -> Unit = { m ->
+        if (editing == null || editing == TreatmentKind.RapidInsulin) {
+            TreatmentAmountField(form.rapidText, "rapid", m.then(cursor(DialogField.Rapid)).testTag("treatment-rapid"))
+        }
+        if (editing == null || editing == TreatmentKind.LongInsulin) {
+            TreatmentAmountField(form.longText, "long", m.then(cursor(DialogField.Long)).testTag("treatment-long"))
+        }
+        if (editing == null || editing == TreatmentKind.Carbs) {
+            TreatmentAmountField(form.carbsText, "carbs", m.then(cursor(DialogField.Carbs)).testTag("treatment-carbs"))
+        }
+    }
+    val names = listOf(R.string.treatment_rapid, R.string.treatment_long, R.string.treatment_carbs).map { stringResource(it) }
+    val style = MaterialTheme.typography.bodySmall
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val longest = with(density) { names.maxOf { measurer.measure(it, style, maxLines = 1).size.width } + LABEL_ROOM.roundToPx() }
+    // one layout for both, so the fields exist as soon as the dialog does: the cursor waits in one of them
+    Layout({ fields(Modifier) }, Modifier.padding(top = GAP).fillMaxWidth()) { all, c ->
+        val gap = 8.dp.roundToPx()
+        val third = (c.maxWidth - 2 * gap) / 3
+        val stack = editing != null || longest > third
+        val w = if (stack) c.maxWidth else third
+        val placed = all.map { it.measure(c.copy(minWidth = w, maxWidth = w, minHeight = 0)) }
+        val height = if (stack) placed.sumOf { it.height } + gap * (placed.size - 1) else placed.maxOf { it.height }
+        layout(c.maxWidth, height) {
+            var at = 0
+            for (f in placed) {
+                if (stack) f.placeRelative(0, at) else f.placeRelative(at, 0)
+                at += (if (stack) f.height else w) + gap
+            }
+        }
+    }
+}
+
+@Composable
+internal fun DeleteIcon(onDelete: () -> Unit) {
+    IconButton(onDelete, Modifier.testTag("treatment-delete")) {
+        Icon(
+            painterResource(DsR.drawable.ds_ic_delete),
+            contentDescription = stringResource(R.string.treatment_delete),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
@@ -584,10 +697,13 @@ private fun DialogSurface(
     }
 }
 
-/** The floating dialog's action row: *Open Sukrara* / *Unlock* at the start, *Cancel* (the countdown) and *Save*. */
+/**
+ * The action row, words only: *Open Sukrara* / *Unlock* at the start, *Cancel* (the countdown) and *Save*. *Delete* is
+ * never here: it is the bin on the title line.
+ */
 @Composable
 private fun DialogActions(
-    form: TreatmentFormState,
+    greyed: Greyed?,
     lock: LockInfo?,
     onOpenApp: (() -> Unit)?,
     onCancel: () -> Unit,
@@ -596,15 +712,19 @@ private fun DialogActions(
     Box {
         DialogActionRow(
             start =
-                if (onOpenApp == null && lock == null) {
-                    null
-                } else {
-                    { StartAction(lock, onOpenApp) }
+                when {
+                    onOpenApp == null && lock == null -> {
+                        null
+                    }
+
+                    else -> {
+                        { StartAction(lock, onOpenApp) }
+                    }
                 },
         ) {
             CountdownCancel(lock, onCancel)
             Spacer(Modifier.width(8.dp))
-            Greyable(greyedUnless(form.canSave, stringResource(form.saveNeeds))) { usable ->
+            Greyable(greyed) { usable ->
                 Button(onClick = save, enabled = usable, modifier = Modifier.testTag("treatment-save")) {
                     Text(stringResource(R.string.treatment_save))
                 }
@@ -642,9 +762,9 @@ private fun DraftRow(
 }
 
 /**
- * One amount (the PoC's field, #181): the label always sits small on the outline (never inside the empty field) with
- * the kind's marker, the unit shows throughout and the digits are large. A label floating up and down resized the
- * field and the dialog while it moved (`TreatmentDialogHeightTest`); this way nothing moves when the focus does.
+ * One amount: the app's text field ([SukraraTextField], #315: one look with the moment picker), its label always small
+ * at the top with the kind's marker, the unit shown throughout and the digits large. A label floating up and down resized
+ * the field and the dialog while it moved (#181, `TreatmentDialogHeightTest`); this way nothing moves with the focus.
  * Add treatment's three and the pen read's *Also took* ([kind] `rapid` / `long` / `carbs`) are this one field: the
  * same label, unit, keypad, filter ([TreatmentForm.filterAmount]) and red when [TreatmentForm.parse] refuses it.
  */
@@ -655,11 +775,9 @@ fun TreatmentAmountField(
     modifier: Modifier = Modifier,
     imeAction: ImeAction = ImeAction.Next,
     onKeyboardAction: KeyboardActionHandler? = null,
-    /** The field's name instead of its kind's (*Pen (pump off)* while a pump is linked). */
-    label: String? = null,
 ) {
     val name =
-        label ?: stringResource(
+        stringResource(
             when (kind) {
                 "rapid" -> R.string.treatment_rapid
                 "long" -> R.string.treatment_long
@@ -668,16 +786,14 @@ fun TreatmentAmountField(
         )
     val grams = kind == "carbs"
     val invalid = TreatmentForm.parse(state.text.toString(), grams) == TreatmentForm.Amount.Invalid
-    OutlinedTextField(
+    SukraraTextField(
         state = state,
         modifier = modifier,
         inputTransformation = AmountInput,
         textStyle = MaterialTheme.typography.titleLarge,
-        labelPosition = TextFieldLabelPosition.Attached(alwaysMinimize = true),
         label = { TreatmentKindLabel(kind, name) },
         suffix = { Text(stringResource(if (grams) R.string.treatment_unit_g else R.string.treatment_unit_u)) },
         isError = invalid,
-        lineLimits = TextFieldLineLimits.SingleLine,
         // whole grams: the plain number pad; insulin has a decimal mark
         keyboardOptions =
             KeyboardOptions(
@@ -698,7 +814,7 @@ private val AmountInput =
 
 /**
  * The note: one line of text that wraps up to three lines (a hardware Enter types a space), the note marker in its
- * label (always on the outline, like the amounts'), empty while empty (#181: no example), the byte count from 20 bytes
+ * label (always at the top, like the amounts'), empty while empty (#181: no example), the byte count from 20 bytes
  * before the limit. Done saves.
  */
 @Composable
@@ -708,12 +824,10 @@ private fun NoteField(
     modifier: Modifier = Modifier,
 ) {
     val bytes = form.note.toByteArray().size
-    OutlinedTextField(
+    SukraraTextField(
         state = form.noteText,
         modifier = modifier,
         inputTransformation = NoteInput,
-        // on the outline like the amounts' labels: a label sinking back into the empty note resized the dialog too
-        labelPosition = TextFieldLabelPosition.Attached(alwaysMinimize = true),
         label = { TreatmentKindLabel("note", stringResource(R.string.treatment_note)) },
         supportingText =
             if (bytes > TreatmentForm.NOTE_BYTES - NOTE_COUNT_FROM) {
@@ -727,49 +841,6 @@ private fun NoteField(
     )
 }
 
-/**
- * *Set changed* (docs/50 "The infusion set"), while a pump is known ([TreatmentFormState.sets]): adding, a filter chip
- * with the set's mark (on = a *Set changed* entry at the form's time); with two or more sets she uses, their chips under
- * it, the one she used last already on. Editing a set change: its sets only (one: nothing).
- */
-@Composable
-private fun SiteRow(form: TreatmentFormState) {
-    val c = form.sets ?: return
-    val editing = form.editing == TreatmentKind.SiteChange
-    if (form.editing != null && !editing) return
-    val haptics = rememberHaptics()
-    val res = LocalContext.current.resources
-    Column(Modifier.padding(top = GAP)) {
-        if (!editing) {
-            FilterChip(
-                selected = form.site,
-                onClick = {
-                    haptics.tick()
-                    form.site = !form.site
-                },
-                label = { Text(stringResource(GraphR.string.pump_set_changed)) },
-                leadingIcon = { TreatmentKindMark("site", size = 16.dp) },
-                modifier = Modifier.testTag("treatment-site"),
-            )
-        }
-        Reveal(c.asks && (form.site || editing)) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.semantics { isTraversalGroup = true }) {
-                val picked = form.siteType ?: c.next
-                for (type in c.types) {
-                    FilterChip(
-                        selected = type == picked,
-                        onClick = {
-                            haptics.tick()
-                            form.siteType = type
-                        },
-                        label = { Text(SetText.named(res, type, c.days(type), c.sets)) },
-                    )
-                }
-            }
-        }
-    }
-}
-
 /** No line breaks and at most [TreatmentForm.NOTE_BYTES] bytes. */
 private val NoteInput =
     InputTransformation {
@@ -779,60 +850,6 @@ private val NoteInput =
     }
 
 /**
- * When the entries happen, at the end of the title line (the PoC's place and look: an M3 assist chip): *Now*,
- * *16 min ago*, *Today 14:05*, *Yesterday 23:40* or *12 Oct 14:05*; its words cross-fade when they change. A tap opens
- * *When?*.
- */
-@Composable
-private fun WhenChip(
-    form: TreatmentFormState,
-    zone: ZoneId,
-    now: () -> Instant,
-    onPick: () -> Unit,
-) {
-    val label = whenLabel(form, zone, now(), CardWords.of(LocalContext.current.resources))
-    val spoken = stringResource(R.string.treatment_when_a11y, label)
-    AssistChip(
-        onClick = onPick,
-        label = { Swap(label) { Text(it, maxLines = 1) } },
-        modifier = Modifier.testTag("treatment-when").semantics { contentDescription = spoken },
-    )
-}
-
-/** The *When* chip's words: "Now", "16 min ago", "Today 14:05", "Yesterday 23:40" or "12 Oct 14:05". */
-@Composable
-private fun whenLabel(
-    form: TreatmentFormState,
-    zone: ZoneId,
-    now: Instant,
-    words: CardWords,
-): String {
-    val ago = form.ago
-    val at = form.at
-    return when {
-        ago != null -> {
-            stringResource(R.string.treatment_ago, Durations.text(ago.toLong(), words.durations))
-        }
-
-        at == null -> {
-            stringResource(R.string.treatment_now)
-        }
-
-        at.atZone(zone).toLocalDate() == now.atZone(zone).toLocalDate() -> {
-            stringResource(R.string.treatment_today, ClockText.time(at.epochSecond, zone = zone))
-        }
-
-        at.atZone(zone).toLocalDate() == now.atZone(zone).toLocalDate().minusDays(1) -> {
-            stringResource(R.string.treatment_yesterday, ClockText.time(at.epochSecond, zone = zone))
-        }
-
-        else -> {
-            ClockText.dayTime(at.epochSecond, zone = zone)
-        }
-    }
-}
-
-/**
  * What saving these entries quiets on this phone ("Highs quiet for 45 min · lows quiet for 15 min"), from the filled
  * fields and the chosen time; slides in and out as the fields change.
  */
@@ -840,18 +857,21 @@ private fun whenLabel(
 private fun QuietLine(
     form: TreatmentFormState,
     rules: QuietRules,
-    now: () -> Instant,
+    zone: ZoneId,
+    now: Instant,
 ) {
     val words = CardWords.of(LocalContext.current.resources)
-    val instant = now()
+    // a time later than now isn't saved: it quiets nothing
     val note =
-        QuietNote.of(
-            rules,
-            rapid = TreatmentForm.parse(form.rapid, grams = false) is TreatmentForm.Amount.Valid,
-            carbs = TreatmentForm.parse(form.carbs, grams = true) is TreatmentForm.Amount.Valid,
-            at = form.whenAt(instant) ?: instant,
-            now = instant,
-        )
+        form.at(now, zone)?.let { at ->
+            QuietNote.of(
+                rules,
+                rapid = TreatmentForm.parse(form.rapid, grams = false) is TreatmentForm.Amount.Valid,
+                carbs = TreatmentForm.parse(form.carbs, grams = true) is TreatmentForm.Amount.Valid,
+                at = at,
+                now = now,
+            )
+        }
     // keeps the last text while the line slides out
     var shown by remember { mutableStateOf("") }
     if (note != null) shown = quietText(note, words)
@@ -1049,7 +1069,7 @@ private fun CountdownRing(
 }
 
 /**
- * The M3 scrim behind a dialog opened over the treatment dialog (*When?*, *Already logged by your pen?*). The quick
+ * The M3 scrim behind a dialog opened over the treatment dialog (*Already logged by your pen?*). The quick
  * dialog's window draws its own scrim and turns the window dim off (`Theme.Sukrara.Window.Overlay`), and a Compose
  * dialog's window takes that theme, so without this it opened undimmed, flat on the card behind it (an M3 dialog has
  * tonal elevation, no shadow). Called from inside the dialog's content: it dims what is behind that dialog's window.
@@ -1069,99 +1089,6 @@ internal fun DialogScrim() {
 /** M3's scrim opacity (the quick dialog's own scrim is the same). */
 internal const val DIALOG_DIM = 0.32f
 
-/**
- * When it happened: a segmented button switches between the time picker (a time later than now means yesterday, an
- * entry's own day stays: [TreatmentForm.pickTime]) and *Minutes ago*: THE length wheel (minutes and hours in one
- * scroll, [TreatmentForm.AGO_WHEEL], under a day; resolved when saving) with the one-tap lengths as compact chips
- * under it (a tap scrolls the wheel there). *Now* resets it; Cancel, back and OK with nothing changed keep what was
- * set. Over the lock screen Cancel carries the countdown ring (the countdown keeps running behind the picker).
- */
-@Composable
-private fun WhenDialog(
-    form: TreatmentFormState,
-    zone: ZoneId,
-    now: () -> Instant,
-    lock: LockInfo?,
-    onDone: () -> Unit,
-) {
-    val initial = remember { (form.at ?: now()).atZone(zone).toLocalTime() }
-    val state = rememberTimePickerState(initial.hour, initial.minute, ClockText.hour24)
-    var relative by rememberSaveable { mutableStateOf(form.ago != null) }
-    val initialMinutes = remember { TreatmentForm.AGO_WHEEL[nearestIndex(TreatmentForm.AGO_WHEEL, form.ago ?: TreatmentForm.AGO_START)] }
-    var minutes by rememberSaveable { mutableIntStateOf(initialMinutes) }
-    val words = CardWords.of(LocalContext.current.resources).durations
-    val haptics = rememberHaptics()
-    AlertDialog(
-        onDismissRequest = onDone,
-        title = {
-            DialogScrim()
-            Text(stringResource(R.string.treatment_pick_title))
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    SegmentedButton(
-                        selected = !relative,
-                        onClick = { relative = false },
-                        shape = SegmentedButtonDefaults.itemShape(0, 2),
-                        modifier = Modifier.testTag("when-time"),
-                    ) { Text(stringResource(R.string.treatment_mode_time)) }
-                    SegmentedButton(
-                        selected = relative,
-                        onClick = { relative = true },
-                        shape = SegmentedButtonDefaults.itemShape(1, 2),
-                        modifier = Modifier.testTag("when-ago"),
-                    ) { Text(stringResource(R.string.treatment_mode_ago)) }
-                }
-                if (!relative) {
-                    TimePicker(state)
-                } else {
-                    LengthWheel(
-                        values = TreatmentForm.AGO_WHEEL,
-                        value = minutes,
-                        onValue = { minutes = it },
-                        label = stringResource(R.string.treatment_mode_ago),
-                        words = words,
-                    )
-                    LengthChips(
-                        minutes = TreatmentForm.AGO_CHIPS,
-                        words = words,
-                        onPick = {
-                            haptics.tick()
-                            minutes = it
-                        },
-                        selected = minutes,
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    val changed =
-                        relative != (form.ago != null) ||
-                            if (relative) minutes != initialMinutes else state.hour != initial.hour || state.minute != initial.minute
-                    if (changed) {
-                        if (relative) form.pickAgo(minutes) else form.pickTime(now(), zone, LocalTime.of(state.hour, state.minute))
-                    }
-                    onDone()
-                },
-            ) { Text(stringResource(R.string.treatment_ok)) }
-        },
-        dismissButton = {
-            Row {
-                TextButton(onClick = {
-                    form.pickAgo(null)
-                    onDone()
-                }) { Text(stringResource(R.string.treatment_now)) }
-                // over the lock screen the countdown keeps running behind the picker: its ring stays in sight here
-                CountdownCancel(lock, onDone)
-            }
-        },
-        modifier = Modifier.testTag("treatment-time"),
-    )
-}
-
 /** *Add treatment*, or *Edit rapid insulin* / *Edit carbs* / … while editing one entry. */
 private fun editTitle(kind: TreatmentKind?): Int =
     when (kind) {
@@ -1173,10 +1100,13 @@ private fun editTitle(kind: TreatmentKind?): Int =
         TreatmentKind.SiteChange -> R.string.treatment_edit_site
     }
 
-private const val STACK_FONT_SCALE = 1.3f
+internal const val STACK_FONT_SCALE = 1.3f
 
 /** The gap between the dialog's parts (the PoC's). */
 private val GAP = 16.dp
+
+/** What a label has beside its words: the kind's marker with its gap, and the box's padding. */
+private val LABEL_ROOM = 42.dp
 
 /** The note's byte count shows from this many bytes before the limit. */
 private const val NOTE_COUNT_FROM = 20

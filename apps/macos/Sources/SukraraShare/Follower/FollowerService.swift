@@ -110,6 +110,8 @@ public enum TreatmentSendResult: Equatable, Sendable {
     case sending
     /// The wearer hasn't allowed this Mac to add treatments (or this Mac isn't following).
     case notAllowed
+    /// This Mac couldn't store it (a full disk): nothing was sent.
+    case notStored
 }
 
 /// The follower runtime as the app sees it (`FollowerRuntime`; 21's AppModel and 23's follow window code against

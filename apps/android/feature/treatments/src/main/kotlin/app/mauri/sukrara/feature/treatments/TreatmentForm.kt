@@ -6,11 +6,6 @@ package app.mauri.sukrara.feature.treatments
 import app.mauri.sukrara.core.model.AmountText
 import app.mauri.sukrara.core.model.SiteSet
 import app.mauri.sukrara.core.model.TreatmentKind
-import java.time.Duration
-import java.time.Instant
-import java.time.LocalTime
-import java.time.ZoneId
-import java.time.temporal.ChronoUnit
 
 /** One entry the treatment dialog saves (amount in units or grams; 0 for a note). */
 data class NewEntry(
@@ -30,21 +25,6 @@ object TreatmentForm {
     const val MAX_GRAMS = 500.0
     const val NOTE_BYTES = 100
 
-    /** Longest "minutes ago": under a day, like a picked time (at most 23:59 back). */
-    const val MAX_AGO_MIN = 1439
-
-    /**
-     * The *Minutes ago* wheel's lengths, minutes and hours in one scroll: every minute to 1 h, every 5 min to 6 h, every
-     * 15 min after that, under a day (a time further back is picked as a time).
-     */
-    val AGO_WHEEL: List<Int> = (1..60) + (65..360 step 5) + (375..MAX_AGO_MIN step 15)
-
-    /** The wheel's length when *Minutes ago* opens without one. */
-    const val AGO_START = 5
-
-    /** The *Minutes ago* one-tap lengths beside the wheel. */
-    val AGO_CHIPS = listOf(5, 15, 30, 60)
-
     /** An amount field's parsed value. */
     sealed interface Amount {
         data object Empty : Amount
@@ -59,9 +39,6 @@ object TreatmentForm {
 
     /** What an amount field keeps of a typed text: digits, `.` and `,`, at most 5 characters. */
     fun filterAmount(typed: String): String = typed.filter { it.isDigit() || it == '.' || it == ',' }.take(5)
-
-    /** What the minutes-ago field keeps: ASCII digits, at most 4. */
-    fun filterMinutes(typed: String): String = typed.filter { it in '0'..'9' }.take(4)
 
     /** Insulin rounds to 0.1 u, carbs to whole grams; a decimal comma counts as a dot. */
     fun parse(
@@ -152,37 +129,4 @@ object TreatmentForm {
         }
         return text.substring(0, end)
     }
-
-    /**
-     * The picked [time] today in [zone], or yesterday when that is later than [now] (entries are logged after the
-     * fact, never ahead); null = within the current minute, i.e. now. An entry that has a time already ([own]) keeps
-     * its day as [zone] shows it, and its exact time on its own minute; only when that is later than [now] the rule
-     * above applies.
-     */
-    fun pickTime(
-        now: Instant,
-        zone: ZoneId,
-        time: LocalTime,
-        own: Instant? = null,
-    ): Instant? {
-        if (own != null) {
-            val mine = own.atZone(zone)
-            // `with` keeps the entry's offset in the hour a clock change repeats
-            val kept = mine.with(time.truncatedTo(ChronoUnit.MINUTES))
-            val at = if (kept.isEqual(mine.truncatedTo(ChronoUnit.MINUTES))) own else kept.toInstant()
-            if (!at.isAfter(now)) return at.takeIf { it == own || Duration.between(it, now) >= Duration.ofMinutes(1) }
-        }
-        val today = now.atZone(zone).truncatedTo(ChronoUnit.DAYS).with(time.truncatedTo(ChronoUnit.MINUTES))
-        val pick = if (today.toInstant().isAfter(now)) today.minusDays(1) else today
-        return pick.toInstant().takeIf { Duration.between(it, now) >= Duration.ofMinutes(1) }
-    }
-
-    /** Typed minutes ago → minutes; null = empty or a day or more (OK disabled). */
-    fun agoMinutes(typed: String): Int? = typed.trim().toIntOrNull()?.takeIf { it in 0..MAX_AGO_MIN }
-
-    /** [minutes] before [now], resolved when saving; null = 0 minutes, i.e. now. */
-    fun agoTime(
-        now: Instant,
-        minutes: Int,
-    ): Instant? = if (minutes == 0) null else now.minusSeconds(minutes * 60L)
 }

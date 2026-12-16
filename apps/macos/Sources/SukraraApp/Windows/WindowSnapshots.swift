@@ -56,7 +56,12 @@
                         let appearance: NSAppearance.Name = dark ? .darkAqua : .aqua
                         // the settings window and About in their real frame: the toolbar and the window's own
                         // style come from `SnapWindow` (the title from the chrome)
-                        let framed = name.hasPrefix("settings-") || name.hasPrefix("about-") ? "" : nil
+                        let treatment = ["treatment-add", "treatment-time", "quick-treatment", "quick-set"]
+                            .contains { name.hasPrefix($0) }
+                        let framed =
+                            name.hasPrefix("settings-") || name.hasPrefix("about-")
+                            ? ""
+                            : !treatment ? nil : L10n.t(name.hasPrefix("quick-set") ? "Set Change" : "Add Treatment")
                         let data =
                             try (windowed[name] ?? framed).map { try windowPNG(v, title: $0, appearance: appearance) }
                             ?? png(v, appearance: appearance)
@@ -513,9 +518,7 @@
                             quiet: { _, carbs, _ in carbs ? L10n.t("Lows quiet for \(Durations.text(15))") : nil },
                             save: { _, _ in }, cancel: {}))
                 ))
-            // the When? popover's two ways: minutes ago (a number field) and a clock time
-            out.append(("treatment-when-ago", AnyView(WhenPicker(when: .ago(15)) { _ in })))
-            out.append(("treatment-when-time", AnyView(WhenPicker(when: .now) { _ in })))
+            out += timeScenes()
             let t0 = Int64(Date().timeIntervalSince1970)
             let rows: [TreatmentsModel.Row] = [
                 .init(treatment: Treatment(id: "1", k: .rapid, a: 4.5, t: t0 - 600, u: 1, o: .mac), delivery: .sending),
@@ -534,7 +537,7 @@
                     delivery: nil),
                 .init(
                     treatment: Treatment(
-                        id: "6", k: .site, a: 0, t: t0 - 20_000, u: 1, o: .phone, st: "extended", sd: 7),
+                        id: "6", k: .site, a: 0, t: t0 - 20_000, u: 1, o: .phone, st: "minimed-extended", sd: 7),
                     delivery: nil),
             ]
             let tm = TreatmentsModel(rows: rows, canWrite: true, actions: nil)
@@ -557,6 +560,14 @@
                 (
                     "treatment-edit",
                     AnyView(EditTreatmentView(treatment: rows[0].treatment, save: { _, _, _, _ in }, cancel: {}))
+                ))
+            out.append(
+                (
+                    "treatment-edit-time",
+                    AnyView(
+                        EditTreatmentView(
+                            treatment: Treatment(id: "7", k: .carbs, a: 30, t: t0 - 5 * 86_400, u: 1, o: .mac),
+                            save: { _, _, _, _ in }, cancel: {}, timeOpen: true))
                 ))
             out.append(
                 (
@@ -618,8 +629,8 @@
         /// Settings › Source while an online source picked waits to connect (#267): its Connect in its own section under
         /// the picker, the glucose still coming from Sukrara on a phone (Marta followed). Nightscout (the form, a
         /// pasted address's problem), LibreLinkUp (the form, refused), MiniMed CareLink (signed out, signing in, refused, choose).
-        /// The Pump page (S3) over the synthetic pump with a late set, its confirmation after *Changed now*, and Add
-        /// Treatment's *Set changed* with two types.
+        /// The Pump page (S3) over the synthetic pump with a late set, and a pump user's quick actions window (#315) on
+        /// each side: one set, several, none, a change just logged, with a new reservoir.
         private static func pumpScenes(t0: Int64) -> [(String, AnyView)] {
             func page(_ states: Set<String>, sets: [String], logged: Bool) -> AnyView {
                 let app = AppModel(
@@ -643,17 +654,72 @@
                         ["set-late", "insulin-low"], sets: ["minimed-mio-advance", "minimed-extended"], logged: false)
                 ),
                 ("pump-page-no-sets", page(["set-new"], sets: [], logged: false)),
-                (
-                    "treatment-add-site",
+            ] + quickScenes(t0: t0)
+        }
+
+        /// The time unfolded in the treatment window: *Now*, a time, another day, later than now (unfolded and folded).
+        private static func timeScenes() -> [(String, AnyView)] {
+            let now = ISO8601DateFormatter().date(from: "2026-12-16T12:00:00Z")!
+            let today = TreatmentForm.Day(now)
+            func scene(
+                _ name: String, _ pick: TreatmentForm.When.Pick, open: Bool = true, carbs: String = "45"
+            ) -> (String, AnyView) {
+                var view = AddTreatmentView(
+                    focus: .carbs, fields: .init(carbs: carbs), when: .init(pick), timeOpen: open, save: { _, _ in },
+                    cancel: {})
+                view.now = { now }
+                return (name, AnyView(view))
+            }
+            let minute = { (m: Int) in
+                let c = Calendar.current.dateComponents([.hour, .minute], from: now)
+                return (c.hour ?? 0) * 60 + (c.minute ?? 0) + m
+            }
+            return [
+                scene("treatment-time-now", .now, carbs: ""), scene("treatment-time-ago", .ago(20)),
+                scene("treatment-time-today", .at(today, minute: minute(-20))),
+                scene("treatment-time-day", .at(today.adding(-6), minute: 20 * 60 + 14)),
+                scene("treatment-time-later", .at(today, minute: minute(90))),
+                scene("treatment-time-later-folded", .at(today, minute: minute(90)), open: false),
+            ]
+        }
+
+        private static func quickScenes(t0: Int64) -> [(String, AnyView)] {
+            let extended = MySet(id: "minimed-extended", days: 7)
+            let one = SetChoice(sets: [extended], next: extended.id)
+            let two = SetChoice(sets: [MySet(id: "minimed-quick-set", days: 3), extended], next: extended.id)
+            func scene(
+                _ name: String, _ offer: SetChoice, days: Int?, side: QuickSide = .set, stored: Treatment? = nil,
+                reservoir: Int64? = nil,
+                when: TreatmentForm.When.Pick? = nil
+            ) -> (String, AnyView) {
+                let part = days.map { PumpCard.Part(kind: .site, look: .set, days: $0) }
+                let quick = QuickActions(now: { SetNow(offer: offer, part: part) })
+                quick.start(stored: stored, reservoir: reservoir)
+                quick.side = side
+                if let when, side == .set { quick.when.pick = when }
+                return (
+                    name,
                     AnyView(
                         AddTreatmentView(
-                            focus: .rapid,
-                            setOffer: SetChoice(
-                                sets: [
-                                    MySet(id: "minimed-mio-advance", days: 3), MySet(id: "minimed-extended", days: 7),
-                                ], next: "minimed-extended"),
-                            save: { _, _ in }, cancel: {}))
-                ),
+                            focus: .carbs, when: .init(side == .treatment ? when ?? .now : .now), timeOpen: when != nil,
+                            quick: quick, save: { _, _ in }, cancel: {}))
+                )
+            }
+            let logged = Treatment(id: "s", k: .site, a: 0, t: t0 - 600, u: 1, o: .mac, st: "minimed-extended", sd: 7)
+            return [
+                scene("quick-treatment", one, days: 2, side: .treatment),
+                scene("quick-set", one, days: -1),
+                scene("quick-set-several", two, days: 0),
+                scene("quick-set-none", SetChoice(), days: nil),
+                scene("quick-set-logged", two, days: 7, stored: logged),
+                scene("quick-set-reservoir", one, days: 0, reservoir: t0 - 1320),
+                scene("quick-treatment-time", one, days: 2, side: .treatment, when: .now),
+                scene(
+                    "quick-treatment-day", one, days: 2, side: .treatment,
+                    when: .at(.init(year: 2025, month: 12, day: 24), minute: 20 * 60 + 14)),
+                scene(
+                    "quick-set-time", two, days: 2,
+                    when: .at(TreatmentForm.Day(Date()).adding(-1), minute: 20 * 60 + 14)),
             ]
         }
 

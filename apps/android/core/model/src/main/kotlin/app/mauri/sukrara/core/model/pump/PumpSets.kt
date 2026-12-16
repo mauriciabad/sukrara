@@ -71,14 +71,35 @@ data class SetConfig(
     val sets: List<MySet> = emptyList(),
 )
 
-/** A *Set changed* entry as the set's rules read it: [t] epoch s, its type and length (null = not said). */
+/**
+ * A *Set changed* entry as the set's rules read it: [t] epoch s, its type and length (null = not said), [logged] = when
+ * its version was written (epoch s; 0 = not said).
+ */
 data class SiteEntry(
     val t: Long,
     val type: String? = null,
     val days: Int? = null,
     val by: PartBy = PartBy.Person,
     val deleted: Boolean = false,
+    val logged: Long = 0,
 )
+
+/** What the quick actions dialog's switch calls the set: *Set*, *Pod* or *Patch* ([PumpSets.word]). */
+enum class SetWord(
+    val id: String,
+) {
+    Set("set"),
+    Pod("pod"),
+    Patch("patch"),
+}
+
+/** The quick actions dialog's two sides (docs/FEATURES.md "Treatments"). */
+enum class QuickSide(
+    val id: String,
+) {
+    Treatment("treatment"),
+    Set("set"),
+}
 
 /**
  * What a new set change records for her now: the [sets] to pick from (hers; with none, the ones the log says, newest
@@ -260,6 +281,45 @@ object PumpSets {
         (asked == null || refill > asked) &&
             (site == null || site < refill - WITH_REFILL_S) &&
             now - refill < ASK_WITHIN_S
+
+    /**
+     * Which of [entries] the quick actions dialog's Set side corrects at [now] instead of logging a second change by
+     * mistake: the newest one that went in by now, under [SAME_CHANGE_S] after it went in or was logged; null = a new
+     * change.
+     */
+    fun correct(
+        entries: List<SiteEntry>,
+        now: Long,
+    ): SiteEntry? =
+        entries
+            .filter { !it.deleted && it.t <= now }
+            .maxByOrNull { it.t }
+            ?.takeIf { now - maxOf(it.t, it.logged) < SAME_CHANGE_S }
+
+    /**
+     * The side the quick actions dialog opens on: *Set* only for a new reservoir nobody answered about ([refill]), with
+     * no change to correct, glucose not [low], no alert [ringing], and not opened for a [treatment]. A due or late set
+     * never opens it.
+     */
+    fun opens(
+        refill: Boolean,
+        correcting: Boolean,
+        low: Boolean,
+        ringing: Boolean,
+        treatment: Boolean,
+    ): QuickSide = if (refill && !correcting && !low && !ringing && !treatment) QuickSide.Set else QuickSide.Treatment
+
+    /** What the switch calls the set: by the pump's [model], else by the [look] of what is on. */
+    fun word(
+        model: String?,
+        look: SiteLook?,
+    ): SetWord =
+        when {
+            model == null -> if (look == SiteLook.Pod) SetWord.Pod else SetWord.Set
+            model.startsWith("omnipod") -> SetWord.Pod
+            model.startsWith("medtrum") || model.startsWith("minimed_fit") -> SetWord.Patch
+            else -> SetWord.Set
+        }
 
     /** The prompt's first button: *Set changed too* on a set of 3 days or less, or with a day or less [left]. */
     fun first(

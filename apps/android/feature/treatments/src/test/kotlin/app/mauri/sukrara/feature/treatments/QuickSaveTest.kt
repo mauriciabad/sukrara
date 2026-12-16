@@ -12,6 +12,7 @@ import app.mauri.sukrara.core.model.storage.TreatmentsRepository
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemorySettingsRepository
 import app.mauri.sukrara.core.testing.InMemoryTreatmentsRepository
+import app.mauri.sukrara.designsystem.form.Moment
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,6 +29,7 @@ import org.junit.Test
 import java.io.IOException
 import java.time.Duration
 import java.time.Instant
+import java.time.ZoneOffset
 
 /** The quick dialog's Save with *Undo*, and the draft the lock-screen countdown keeps (#100). */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -93,15 +95,15 @@ class QuickSaveTest {
     @Test fun aDraftIsKeptOfferedAndDropped() =
         runTest {
             val m = module()
-            val form = TreatmentFormState(rapid = "4.5", carbs = "30", note = "Pasta", ago = 10)
-            val draft = TreatmentDraft.of(form, t0)!!
+            val form = TreatmentFormState(rapid = "4.5", carbs = "30", note = "Pasta", moment = Moment.Ago(10))
+            val draft = TreatmentDraft.of(form, t0, ZoneOffset.UTC)!!
             // "10 min ago" is resolved when it is kept: the entry stays at the time it happened
             assertEquals(t0.minus(Duration.ofMinutes(10)), draft.at)
             m.keepDraft(draft, "4.5u rapid insulin · 30g carbs · Pasta")
             assertEquals(listOf("show:4.5u rapid insulin · 30g carbs · Pasta"), notices)
             val offered = m.draft()!!
-            assertEquals("4.5", offered.form().rapid)
-            assertEquals(t0.minus(Duration.ofMinutes(10)), offered.form().at)
+            assertEquals("4.5", offered.form(ZoneOffset.UTC).rapid)
+            assertEquals(t0.minus(Duration.ofMinutes(10)), offered.form(ZoneOffset.UTC).at(t0, ZoneOffset.UTC))
             m.dropDraft()
             assertEquals("clear", notices.last())
             assertNull(m.draft())
@@ -110,7 +112,7 @@ class QuickSaveTest {
     @Test fun aDraftIsOfferedForTwelveHours() =
         runTest {
             val m = module()
-            m.keepDraft(TreatmentDraft.of(TreatmentFormState(carbs = "15"), t0)!!, "15g carbs")
+            m.keepDraft(TreatmentDraft.of(TreatmentFormState(carbs = "15"), t0, ZoneOffset.UTC)!!, "15g carbs")
             clock.instant = t0.plus(TreatmentDraft.KEEP).minusSeconds(1)
             assertNotNull(m.draft())
             clock.instant = t0.plus(TreatmentDraft.KEEP)
@@ -124,10 +126,10 @@ class QuickSaveTest {
      */
     @Test fun anAmountThatOnlyRoundsIntoADoseIsNoDraft() =
         runTest {
-            assertNull(TreatmentDraft.of(TreatmentFormState(rapid = ".243"), t0))
-            assertNull(TreatmentDraft.of(TreatmentFormState(rapid = "4.5", long = "12.25"), t0))
-            assertNull(TreatmentDraft.of(TreatmentFormState(carbs = "30.6", note = "Pasta"), t0))
-            assertNotNull(TreatmentDraft.of(TreatmentFormState(rapid = ".5", long = "12,0", carbs = "30."), t0))
+            assertNull(TreatmentDraft.of(TreatmentFormState(rapid = ".243"), t0, ZoneOffset.UTC))
+            assertNull(TreatmentDraft.of(TreatmentFormState(rapid = "4.5", long = "12.25"), t0, ZoneOffset.UTC))
+            assertNull(TreatmentDraft.of(TreatmentFormState(carbs = "30.6", note = "Pasta"), t0, ZoneOffset.UTC))
+            assertNotNull(TreatmentDraft.of(TreatmentFormState(rapid = ".5", long = "12,0", carbs = "30."), t0, ZoneOffset.UTC))
             // one kept by an earlier version is no longer offered
             val m = module()
             m.keepDraft(TreatmentDraft(rapid = ".243", atMs = t0.toEpochMilli(), keptMs = t0.toEpochMilli()), "")
@@ -135,7 +137,7 @@ class QuickSaveTest {
         }
 
     @Test fun nothingTypedKeepsNothing() {
-        assertNull(TreatmentDraft.of(TreatmentFormState(), t0))
+        assertNull(TreatmentDraft.of(TreatmentFormState(), t0, ZoneOffset.UTC))
         assertTrue(!TreatmentDraft.EMPTY.offered(t0))
     }
 
@@ -207,6 +209,29 @@ class QuickSaveTest {
                 saved.undo()
                 assertTrue(visible().isEmpty())
             }
+        }
+
+    /** A kept dose saved again and refused again is still kept, and gone once it is stored; a stored part never comes back. */
+    @Test fun aKeptDoseRefusedAgainStaysKept() =
+        runTest {
+            var refused = setOf(TreatmentKind.RapidInsulin, TreatmentKind.Carbs)
+            val full =
+                object : TreatmentsRepository by repo {
+                    override suspend fun upsertIfNewer(record: TreatmentRecord) =
+                        if (record.treatment.kind in refused) throw IOException("disk full") else repo.upsertIfNewer(record)
+                }
+            val m = moduleOn(full)
+            m.keepDraft(TreatmentDraft.of(TreatmentFormState(rapid = "4.5", carbs = "30"), t0, ZoneOffset.UTC)!!, "")
+            val both = listOf(NewEntry(TreatmentKind.RapidInsulin, 4.5), NewEntry(TreatmentKind.Carbs, 30.0))
+            m.save(both, null, fromDraft = true)
+            assertEquals("4.5" to "30", m.draft()!!.let { it.rapid to it.carbs })
+            refused = setOf(TreatmentKind.Carbs)
+            m.save(both, null, fromDraft = true)
+            assertEquals("" to "30", m.draft()!!.let { it.rapid to it.carbs })
+            refused = emptySet()
+            m.save(listOf(both[1]), null, fromDraft = true)
+            assertNull(m.draft())
+            assertEquals(2, visible().size)
         }
 
     /** Stored, and only handing it to sharing failed: it counts already, so it isn't offered again. */

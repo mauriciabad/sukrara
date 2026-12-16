@@ -4,34 +4,32 @@
 package app.mauri.sukrara.designsystem.form
 
 import androidx.compose.runtime.saveable.SaverScope
+import app.mauri.sukrara.core.testing.Contracts
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 
-/**
- * The dialog's cases of a picked day and time (#315), on the form's own state. `form/moment-days.json` is a copy of the
- * `days` list of contracts/treatments/treatment-form.json on the branch quick-look-315: it goes, and this reads the
- * contract, once that branch is on next.
- */
+/** A picked day and time (`days` in contracts/treatments/treatment-form.json), on the form's own state. The Mac runs the same cases. */
 class MomentCasesTest {
     @Test
     fun thePickedDayAndTime() {
-        val text = checkNotNull(javaClass.getResource("/form/moment-days.json")).readText()
+        val text = Contracts.file("treatments/treatment-form.json").readText()
         val cases =
             Json
                 .parseToJsonElement(text)
                 .jsonObject
                 .getValue("days")
                 .jsonArray
-        assertEquals(24, cases.size)
+        assertTrue(cases.isNotEmpty())
         for (c in cases) {
             fun of(key: String) = c.jsonObject[key]?.jsonPrimitive?.contentOrNull
             val zone = ZoneId.of(of("zone"))

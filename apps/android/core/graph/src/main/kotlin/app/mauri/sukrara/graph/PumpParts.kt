@@ -54,20 +54,33 @@ fun pumpLevelColor(level: CareLevel): Color? {
     return Color(PumpBadges.color(level, GraphPalette.of(dark)))
 }
 
-/** [line]'s badge as the card draws it, [height] tall (decoration: the row says [PumpPartLine.spoken]). */
+/**
+ * [line]'s badge as the card draws it, [height] tall (decoration: the row says [PumpPartLine.spoken]). Where there's no
+ * room, [mark] off leaves its number alone; [ground] = what it stands on (its colours are laid opaque over it).
+ */
 @Composable
 fun PumpPartBadge(
     line: PumpPartLine,
     modifier: Modifier = Modifier,
     height: Dp = 20.dp,
+    mark: Boolean = true,
+    ground: Color = MaterialTheme.colorScheme.surface,
 ) {
     val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val pal = GraphPalette.of(dark)
-    val ground = PumpRgb.of(MaterialTheme.colorScheme.surface.toArgb())
-    val h = with(LocalDensity.current) { height.toPx() }
-    val w = remember(line.item, h) { PumpBadges.width(line.item, h) }
-    val wDp = with(LocalDensity.current) { w.toDp() }
-    Canvas(modifier.width(wDp).height(height).clearAndSetSemantics { }) {
-        drawIntoCanvas { PumpBadges.draw(it.nativeCanvas, line.item, 0f, 0f, size.height, pal, ground) }
+    val rgb = PumpRgb.of(ground.toArgb())
+    Canvas(modifier.width(pumpPartBadgeWidth(line, height, mark)).height(height).clearAndSetSemantics { }) {
+        drawIntoCanvas { PumpBadges.draw(it.nativeCanvas, line.item, 0f, 0f, size.height, pal, rgb, mark) }
     }
+}
+
+/** How wide [PumpPartBadge] is. */
+@Composable
+fun pumpPartBadgeWidth(
+    line: PumpPartLine,
+    height: Dp,
+    mark: Boolean = true,
+): Dp {
+    val density = LocalDensity.current
+    return with(density) { remember(line.item, height, mark, density) { PumpBadges.width(line.item, height.toPx(), mark) }.toDp() }
 }

@@ -371,8 +371,15 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
         if let have = s.entries[treatment.id], have.u >= treatment.u { return true }
         var t = treatment
         t.o = .mac
+        let before = s.entries[t.id]
         s.entries[t.id] = t
-        await save(s)
+        // in memory first: another write meanwhile goes on from this one
+        cached = s
+        do { try await state.save(s) } catch {
+            // an entry this Mac couldn't store isn't in the log: the windows say so instead of showing it
+            cached?.entries[t.id] = before
+            return false
+        }
         var snap = current
         snap.treatments = s.live
         publish(snap)

@@ -19,6 +19,7 @@ import android.view.WindowManager
 import android.view.accessibility.AccessibilityManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
@@ -32,12 +33,15 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -52,6 +56,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -60,8 +65,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.Lifecycle
@@ -72,17 +80,23 @@ import app.mauri.sukrara.core.model.PenFill
 import app.mauri.sukrara.core.model.PenNearEntry
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
+import app.mauri.sukrara.core.model.pump.QuickSide
+import app.mauri.sukrara.core.model.pump.SetWord
+import app.mauri.sukrara.designsystem.form.Moment
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.sheet.SukraraSheet
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Duration
 import java.time.Instant
 
 /**
- * The quick Add treatment dialog over whatever is on screen: a tap on the glucose notification, a low-side alert's
- * *Log carbs*, a home-screen widget or the Quick Settings tile opens this instead of the app. Translucent, no task of its own in Recents; when this
+ * The quick actions dialog over whatever is on screen (#315: what a person does without opening Sukrara): Add
+ * treatment and, for a pump user, the set change on the other side of a switch ([QuickActions]). A tap on the glucose
+ * notification, a low-side alert's *Log carbs*, a home-screen widget or the Quick Settings tile opens this instead of the app. Translucent, no task of its own in Recents; when this
  * phone can't add entries (no role yet, a follower without "Can add entries") it opens the app instead.
  *
  * Over the lock screen an entry needs no unlock, but the dialog closes by itself, unsaved, after *Time to save*
@@ -100,6 +114,10 @@ import java.time.Instant
  * read and logged at once like a tap anywhere ([DialogPen]); its newest injection fills Rapid / Long-acting (counting
  * up) and *When*, under the fields *Logged from your pen* with *Undo*. *Save* never logs that dose again; a field
  * changed afterwards is a typed dose again (and asks *Already logged by your pen?*).
+ *
+ * The two sides keep their own form and time. It opens on *Treatment*, or on *Set* when a new reservoir waits for an
+ * answer ([TreatmentsModule.side]); *Save* saves the side shown and goes to the other one while that still holds
+ * something. A set change logged under 6 h ago shows on *Set* to correct or delete, never as a second one.
  */
 class QuickTreatmentActivity : ComponentActivity() {
     private val module by lazy { treatmentsModule }
@@ -113,6 +131,27 @@ class QuickTreatmentActivity : ComponentActivity() {
     private var unlocking = false
     internal var form = TreatmentFormState()
         private set
+
+    /** The *Set* side's form: a new set change, or [change] being corrected. */
+    internal var setForm by mutableStateOf(TreatmentFormState.set())
+        private set
+
+    /** The change logged under 6 h ago that the *Set* side corrects, and the new reservoir a new change starts at. */
+    private var change by mutableStateOf<Treatment?>(null)
+    private var reservoir by mutableStateOf<Instant?>(null)
+
+    /** The side shown, and whether it is known (a pump user's dialog waits a moment for it, so it never flips). */
+    internal var side by mutableStateOf(QuickSide.Treatment)
+        private set
+    private var ready by mutableStateOf(false)
+
+    /** The last set change the phone couldn't store, in words ([SetRowContext.problem]). */
+    private var setProblem by mutableStateOf<String?>(null)
+
+    /** What this dialog saved already while its other side was still open: said, with *Undo*, when it closes. */
+    private val stored = mutableStateListOf<Confirmation>()
+
+    private val place = DialogPlace()
 
     /** The countdown left before a configuration change: a recreated activity never gets more time. */
     private var carriedMs: Long? = null
@@ -177,7 +216,23 @@ class QuickTreatmentActivity : ComponentActivity() {
             RECEIVER_NOT_EXPORTED,
         )
         // adding: the field THE kinds' order puts first (the alert this answers counts as ringing), once known (a moment)
-        if (editId == null) lifecycleScope.launch { focus = module.order(QuickTreatmentIntents.alertKind(intent)).first() }
+        val answering = QuickTreatmentIntents.alertKind(intent)
+        if (editId == null) lifecycleScope.launch { focus = module.order(answering).first() }
+        if (editId == null && savedInstanceState == null) {
+            // a pump user's side too, for a moment at most: the dialog never waits longer for it
+            lifecycleScope.launch {
+                try {
+                    withTimeoutOrNull(SIDE_MS) {
+                        side = module.side(answering, QuickTreatmentIntents.forTreatment(intent))
+                        readSet()
+                    }
+                } finally {
+                    ready = true
+                }
+            }
+        } else {
+            ready = true
+        }
         // *Add treatment* after a pen read: at that injection's time (within the current minute it is simply now)
         val startAt = QuickTreatmentIntents.at(intent)?.takeIf { Duration.between(it, module.clock.now()) >= Duration.ofMinutes(1) }
         carriedMs = savedInstanceState?.getLong(KEY_LEFT, -1L)?.takeIf { it >= 0 }
@@ -187,17 +242,19 @@ class QuickTreatmentActivity : ComponentActivity() {
         // a field filled by a pen read stays the pen's after a rotation (its Undo stays with the read card)
         penLine = PenFills.restore(savedInstanceState)
         draftAt = savedInstanceState?.getLong(KEY_DRAFT, -1L)?.takeIf { it >= 0 }?.let(Instant::ofEpochMilli)
+        savedInstanceState?.let(::restoreSet)
         setContent {
             val edited = editing
             // editing: nothing until the entry is read (a moment), then its own form
             if (editId != null && edited == null) return@setContent
-            form = if (edited != null) rememberEditFormState(edited) else rememberTreatmentFormState(startAt)
-            // *Set changed* while a pump is known (its types and the one a change records now)
-            val sets by module.sets.choice.collectAsState()
-            form.sets = sets
-            // a pump linked: *Pen (pump off)* in the rapid field's place
-            val pumpLinked by module.pumpLinked.collectAsState()
-            form.pump = pumpLinked
+            form = if (edited != null) rememberEditFormState(edited, module.clock.zone) else rememberTreatmentFormState(momentOf(startAt))
+            // a pump known: the *Set* side, with her sets
+            val set by module.sets.now.collectAsState()
+            form.sets = set?.choice
+            setForm.sets = set?.choice
+            if (editId == null && set != null && !ready) return@setContent
+            // the pump became known with the dialog open (the app just started)
+            LaunchedEffect(set != null) { if (set != null && editId == null) readSet() }
             SukraraTheme {
                 val c = confirmation
                 if (c != null) {
@@ -235,7 +292,7 @@ class QuickTreatmentActivity : ComponentActivity() {
             offerDraft = false
             val draft = module.draft() ?: return@LaunchedEffect
             if (form.hasInput || leaving) return@LaunchedEffect
-            form.fill(draft.form())
+            form.fill(draft.form(module.clock.zone))
             draftAt = draft.keptAt
         }
         // after Save: the scrim fades and the card leaves, then the window shrinks to the snackbar
@@ -245,9 +302,14 @@ class QuickTreatmentActivity : ComponentActivity() {
             delay(if (reduced) 0L else LEAVE_MS.toLong())
             pending?.let(::confirm)
         }
+        val set by module.sets.now.collectAsState()
+        val quick = quickActions(set)
+        val row = setRow(set, quick)
+        // a side saved already: back closes like *Cancel* and says it, with *Undo*
+        BackHandler(enabled = stored.isNotEmpty() && !leaving) { close() }
         // opened from the app (home's Add treatment, a list's row): the app's bottom sheet (#207 round 2)
         if (cd == null && (editId != null || QuickTreatmentIntents.fromApp(intent))) {
-            SheetForm(quiet)
+            SheetForm(quiet, quick, row)
             return
         }
         // M3 dialog scrim; a tap on it dismisses, like outside a dialog
@@ -256,11 +318,11 @@ class QuickTreatmentActivity : ComponentActivity() {
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.scrim.copy(alpha = scrim))
                 // a tap outside dismisses (TalkBack users have Cancel and back; no unlabeled node)
-                .pointerInput(Unit) { detectTapGestures { finish() } }
+                .pointerInput(Unit) { detectTapGestures { close() } }
                 .safeDrawingPadding()
                 .imePadding()
                 .padding(16.dp),
-            contentAlignment = Alignment.Center,
+            contentAlignment = dialogPlace(),
         ) {
             AnimatedVisibility(
                 !leaving,
@@ -273,7 +335,7 @@ class QuickTreatmentActivity : ComponentActivity() {
                     zone = module.clock.zone,
                     now = module.clock::now,
                     onSave = ::save,
-                    onCancel = ::finish,
+                    onCancel = ::close,
                     // over the lock screen Unlock takes Open Sukrara's place; opened from the app (an edit too), the
                     // app is already behind it
                     onOpenApp = if (cd == null && editId == null && !QuickTreatmentIntents.fromApp(intent)) ::openApp else null,
@@ -284,6 +346,10 @@ class QuickTreatmentActivity : ComponentActivity() {
                         penLine?.let { line ->
                             { PenFillLine(line, onUndo = ::undoPen) }
                         },
+                    onDelete = if (quick?.side == QuickSide.Set && change != null) ::deleteChange else null,
+                    quick = quick,
+                    setRow = row,
+                    onUnfold = ::hold,
                     // the card swallows taps so they don't reach the scrim
                     modifier = Modifier.pointerInput(Unit) { detectTapGestures { } },
                 )
@@ -294,20 +360,96 @@ class QuickTreatmentActivity : ComponentActivity() {
         }
     }
 
+    /** A pump user's two sides ([set] = her set now), null for a pen user and while editing one entry. */
+    private fun quickActions(set: SetNow?): QuickActions? {
+        if (set == null || editId != null) return null
+        val now = module.clock.now()
+        return QuickActions(side, ::show, setForm, set.word(now), set.part(now))
+    }
+
+    private fun setRow(
+        set: SetNow?,
+        quick: QuickActions?,
+    ): SetRowContext {
+        val start = set?.params?.dayStartMin ?: return SetRowContext(problem = setProblem, onAddSet = ::addSet)
+        val word = quick?.word ?: set.word(module.clock.now())
+        return SetRowContext(start, reservoir, pod = word != SetWord.Set, problem = setProblem, onAddSet = ::addSet)
+    }
+
+    /** Where the floating dialog stands in the room the keyboard leaves ([DialogPlace]). */
+    @Composable
+    private fun dialogPlace(): Alignment {
+        val density = LocalDensity.current
+        val ime = WindowInsets.ime
+        val bars = WindowInsets.systemBars
+        return remember(density, ime, bars) {
+            Alignment { size, space, _ ->
+                val below = maxOf(ime.getBottom(density), bars.getBottom(density))
+                IntOffset((space.width - size.width) / 2, place.y(space.height, size.height, below))
+            }
+        }
+    }
+
+    /** What opens next needs no keyboard: the dialog's top edge stays while it leaves. */
+    private fun hold() {
+        val insets = ViewCompat.getRootWindowInsets(window.decorView)
+        place.hold(insets?.getInsets(WindowInsetsCompat.Type.ime() or WindowInsetsCompat.Type.systemBars())?.bottom ?: 0)
+    }
+
+    /** The switch: the side it shows; each keeps its own fields and time. */
+    private fun show(to: QuickSide) {
+        if (to == QuickSide.Set) {
+            hold()
+            lifecycleScope.launch { readSet() }
+        }
+        side = to
+    }
+
+    /** What the *Set* side starts from, while nothing was changed there. */
+    private suspend fun readSet() {
+        val s = module.setSide() ?: return
+        if (setForm.touched) return
+        change = s.change
+        reservoir = s.reservoir.takeIf { s.change == null }
+        setForm =
+            (
+                s.change?.let { TreatmentFormState.editing(it, resources.configuration.locales[0], module.clock.zone) }
+                    ?: TreatmentFormState.set(momentOf(reservoir))
+            ).also {
+                it.sets =
+                    module.sets.now.value
+                        ?.choice
+            }
+    }
+
+    /** A form's time to start with: [t]'s, or *Now*. */
+    private fun momentOf(t: Instant?): Moment = t?.let { Moment.of(it, module.clock.zone) } ?: Moment.Now
+
+    private fun restoreSet(state: Bundle) {
+        side = QuickSide.entries.firstOrNull { it.id == state.getString(KEY_SIDE) } ?: QuickSide.Treatment
+        reservoir = state.getLong(KEY_RESERVOIR, -1L).takeIf { it >= 0 }?.let(Instant::ofEpochMilli)
+        state.getSerializable(KEY_SET, ArrayList::class.java)?.let { setForm = TreatmentFormState.restored(it) }
+        state.getString(KEY_CHANGE)?.let { id -> lifecycleScope.launch { change = module.editable(id) } }
+    }
+
     /**
      * The form as the app's bottom sheet: swipe down, back or a tap above it cancel; after *Save* / *Delete* it slides
      * away and the snackbar follows.
      */
     @Composable
-    private fun SheetForm(quiet: QuietRules) {
-        SukraraSheet(onDismiss = { if (!leaving) finish() }, leaving = leaving) {
+    private fun SheetForm(
+        quiet: QuietRules,
+        quick: QuickActions?,
+        row: SetRowContext,
+    ) {
+        SukraraSheet(onDismiss = { if (!leaving) close() }, leaving = leaving) {
             TreatmentDialogContent(
                 form = form,
                 focus = focus,
                 zone = module.clock.zone,
                 now = module.clock::now,
                 onSave = ::save,
-                onCancel = ::finish,
+                onCancel = ::close,
                 quiet = quiet,
                 draft = draftAt?.let { DraftLine(it, ::discardDraft) },
                 penLine =
@@ -315,8 +457,15 @@ class QuickTreatmentActivity : ComponentActivity() {
                         { PenFillLine(line, onUndo = ::undoPen) }
                     },
                 sheet = true,
-                onDelete = if (editing != null) ::deleteEntry else null,
+                onDelete =
+                    when {
+                        editing != null -> ::deleteEntry
+                        quick?.side == QuickSide.Set && change != null -> ::deleteChange
+                        else -> null
+                    },
                 awaitEntrance = this::awaitEntrance,
+                quick = quick,
+                setRow = row,
             )
         }
         duplicate?.let { d ->
@@ -377,6 +526,10 @@ class QuickTreatmentActivity : ComponentActivity() {
         duplicate?.save(outState)
         (penLine as? PenLine.Filled)?.let { PenFills.save(it, outState) }
         draftAt?.let { outState.putLong(KEY_DRAFT, it.toEpochMilli()) }
+        outState.putString(KEY_SIDE, side.id)
+        outState.putSerializable(KEY_SET, setForm.saved())
+        reservoir?.let { outState.putLong(KEY_RESERVOIR, it.toEpochMilli()) }
+        change?.let { outState.putString(KEY_CHANGE, it.id) }
     }
 
     override fun onStop() {
@@ -409,15 +562,22 @@ class QuickTreatmentActivity : ComponentActivity() {
             storeEdit(t, typed.single(), at)
             return
         }
+        if (typed.singleOrNull()?.kind == TreatmentKind.SiteChange) {
+            saved = true
+            storeSet(typed.single(), at)
+            return
+        }
+        // a treatment, whatever the switch said before the pump went
+        side = QuickSide.Treatment
         // the dose a pen read filled in is in the log already: Save never logs it again
         val entries = PenFills.withoutFilled(typed, penLine, form)
         if (entries.isEmpty()) {
-            finish()
+            done(null)
             return
         }
         saved = true
         lifecycleScope.launch {
-            // a pen entry first, then a pump bolus near a rapid dose (Pen (pump off): the same insulin never twice)
+            // a pen entry first, then a pump bolus near a rapid dose (the same insulin never twice)
             val d =
                 module.penDuplicate(entries, at)?.let { PenDuplicate(entries, it.second, at) }
                     ?: module.pumpDuplicate(entries, at)?.let { PenDuplicate(entries, it, at, pump = true) }
@@ -445,12 +605,11 @@ class QuickTreatmentActivity : ComponentActivity() {
         val outbox =
             module.sync.writer.value
                 ?.throughOutbox == true
-        val saved = module.save(entries, at)
+        val saved = module.save(entries, at, fromDraft = draftAt != null)
         if (saved == null) {
             finish()
             return
         }
-        if (draftAt != null) module.dropDraft()
         val text =
             getString(
                 if (outbox) R.string.treatment_sent_snack else R.string.treatment_saved_snack,
@@ -459,8 +618,110 @@ class QuickTreatmentActivity : ComponentActivity() {
         // rapid insulin typed by hand while a pen is read: once a day, three times, the quicker way
         val hint = tapHint && entries.any { it.kind == TreatmentKind.RapidInsulin }
         if (hint) module.pen()?.tapHintShown()
-        leave(Confirmation(if (hint) getString(R.string.treatment_saved_tap_hint, text) else text, saved))
+        done(Confirmation(if (hint) getString(R.string.treatment_saved_tap_hint, text) else text, saved))
     }
+
+    /**
+     * Save on *Set*: a new set change, or [change] corrected. Waits for the write: the dialog goes on only once it is
+     * stored, else it stays with what she chose and says so.
+     */
+    private fun storeSet(
+        entry: NewEntry,
+        at: Instant?,
+    ) {
+        val now = module.clock.now()
+        writeSet(R.string.quick_not_saved, { module.saveSetChange(change, entry, at) }) { kept ->
+            val text =
+                if (module.sync.writer.value
+                        ?.throughOutbox == true
+                ) {
+                    getString(R.string.treatment_sent_snack, EntryWords.one(resources, entry, mine()))
+                } else {
+                    setChanged(resources, entry.site, at ?: now, now, module.clock.zone, mine())
+                }
+            done(Confirmation(text, kept))
+        }
+    }
+
+    /** *Delete* on *Set*: the change just logged goes, the badge counts from the one before again. */
+    private fun deleteChange() {
+        val t = change ?: return
+        if (saved) return
+        saved = true
+        writeSet(R.string.quick_not_deleted, { module.deleteSetChange(t) }) { done(Confirmation(deletedText(t), it, long = true)) }
+    }
+
+    /** A set change's [write], then [after] once it is stored; refused, the dialog says [problem] and nothing else changes. */
+    private fun writeSet(
+        problem: Int,
+        write: suspend () -> Saved?,
+        after: (Saved) -> Unit,
+    ) {
+        setProblem = null
+        lifecycleScope.launch {
+            val kept = write()
+            if (kept != null) {
+                after(kept)
+            } else {
+                saved = false
+                window.decorView.performHapticFeedback(HapticFeedbackConstants.REJECT)
+                val word =
+                    module.sets.now.value
+                        ?.word(module.clock.now()) ?: SetWord.Set
+                setProblem = getString(problem, getString(setChangeTitle(word)))
+            }
+        }
+    }
+
+    private fun deletedText(t: Treatment): String =
+        getString(R.string.treatment_deleted_snack, EntryWords.one(resources, NewEntry(t.kind, t.amount, t.note, t.site), mine()))
+
+    /**
+     * The side shown is done ([c] = what it stored): its fields empty and the other side shows if it still holds
+     * something she typed or picked; else the dialog leaves.
+     */
+    private fun done(c: Confirmation?) {
+        c?.let(stored::add)
+        val typed = form.hasInput && form.entries?.let { PenFills.withoutFilled(it, penLine, form).isNotEmpty() } != false
+        val other =
+            when (side) {
+                QuickSide.Set -> QuickSide.Treatment.takeIf { typed }
+                QuickSide.Treatment -> QuickSide.Set.takeIf { setForm.touched }
+            }
+        if (other == null) {
+            close()
+            return
+        }
+        if (side == QuickSide.Set) {
+            change = null
+            reservoir = null
+            setForm = TreatmentFormState.set()
+        } else {
+            form.fill(TreatmentFormState())
+            draftAt = null
+            penLine = penLine?.let { PenLine.Ready }
+        }
+        saved = false
+        show(other)
+    }
+
+    /**
+     * *Cancel*, back, a tap outside, or the last side done: the dialog goes, at once with nothing saved, else with the
+     * snackbar for everything it saved. What is still shown isn't saved.
+     */
+    private fun close() {
+        if (leaving) return
+        if (stored.isEmpty()) {
+            finish()
+            return
+        }
+        val all = stored.toList()
+        val undo = Saved { all.asReversed().forEach { it.undo?.undo() } }
+        leave(Confirmation(all.joinToString("\n") { it.text }, undo, long = all.any { it.long }))
+    }
+
+    /** *Add a set*: the app opens where her sets are (after the unlock prompt when locked). */
+    private fun addSet() = open(QuickTreatmentIntents.addSet(this))
 
     /** Save on an edit: [t] becomes [entry] at [at]; the snackbar's *Undo* brings [t] back. */
     private fun storeEdit(
@@ -468,12 +729,17 @@ class QuickTreatmentActivity : ComponentActivity() {
         entry: NewEntry,
         at: Instant?,
     ) {
+        val text = getString(R.string.treatment_changed_snack, EntryWords.one(resources, entry, mine()))
+        if (t.kind == TreatmentKind.SiteChange) {
+            writeSet(R.string.quick_not_saved, { module.saveSetChange(t, entry, at) }) { leave(Confirmation(text, it)) }
+            return
+        }
         val saved = module.edit(t, entry, at)
         if (saved == null) {
             finish()
             return
         }
-        leave(Confirmation(getString(R.string.treatment_changed_snack, EntryWords.one(resources, entry, mine())), saved))
+        leave(Confirmation(text, saved))
     }
 
     /** *Delete* in the edit sheet: the entry goes, the snackbar names it with *Undo*. */
@@ -481,13 +747,16 @@ class QuickTreatmentActivity : ComponentActivity() {
         val t = editing ?: return
         if (saved) return
         saved = true
+        if (t.kind == TreatmentKind.SiteChange) {
+            writeSet(R.string.quick_not_deleted, { module.deleteSetChange(t) }) { leave(Confirmation(deletedText(t), it, long = true)) }
+            return
+        }
         val deleted = module.delete(t)
         if (deleted == null) {
             finish()
             return
         }
-        val words = EntryWords.one(resources, NewEntry(t.kind, t.amount, t.note, site = t.site), mine())
-        leave(Confirmation(getString(R.string.treatment_deleted_snack, words), deleted, long = true))
+        leave(Confirmation(deletedText(t), deleted, long = true))
     }
 
     /** The dialog leaves (the countdown ends with it, the pen reader and the keyboard go), then [c] shows. */
@@ -583,11 +852,12 @@ class QuickTreatmentActivity : ComponentActivity() {
      * from the pen) and *When* moves to its time.
      */
     private fun filled(f: PenFill.Logged) {
+        // the dose and its *Undo* are on *Treatment*
+        side = QuickSide.Treatment
         val text = PenFills.number(f.units, resources.configuration.locales[0])
         PenFills.setField(f.kind, form, text)
-        form.at = Instant.ofEpochSecond(f.t).takeIf { Duration.between(it, module.clock.now()) >= Duration.ofMinutes(1) }
-        form.ago = null
-        form.own = form.at
+        val at = Instant.ofEpochSecond(f.t).takeIf { Duration.between(it, module.clock.now()) >= Duration.ofMinutes(1) }
+        form.startAt(at, module.clock.zone)
         penLine = PenLine.Filled(f, text)
     }
 
@@ -614,8 +884,7 @@ class QuickTreatmentActivity : ComponentActivity() {
         lifecycleScope.launch {
             if (runCatching { pen.undo() }.getOrDefault(false)) {
                 if (PenFills.fieldText(l, form) == l.text) PenFills.setField(l.fill.kind, form, "")
-                if (form.at?.epochSecond == l.fill.t) form.at = null
-                form.own = null
+                if (form.at(module.clock.now(), module.clock.zone)?.epochSecond == l.fill.t) form.startAt(null, module.clock.zone)
                 window.decorView.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
                 penLine = PenLine.Said(getString(R.string.treatment_pen_undone))
             } else {
@@ -646,17 +915,19 @@ class QuickTreatmentActivity : ComponentActivity() {
                 warned = true
                 // the last 5 s: the ring pulses once; one haptic tick only when something was typed (in a pocket, none)
                 warnings++
-                if (form.hasInput) window.decorView.performHapticFeedback(HapticFeedbackConstants.SEGMENT_TICK)
+                if (form.hasInput || setForm.touched) window.decorView.performHapticFeedback(HapticFeedbackConstants.SEGMENT_TICK)
             }
             if (!announced && cd.announceDue(now)) announced = true
             if (cd.expired(now)) {
                 // nothing is saved (no haptic: from a pocket it means nothing). Entries that could be saved are kept as a
-                // draft, offered after the unlock; anything else typed only gets the toast
-                val draft = TreatmentDraft.of(form, module.clock.now())?.takeIf { form.canSave && editId == null }
+                // draft, offered after the unlock; anything else typed, and a set change, only gets the toast
+                val at = module.clock.now()
+                val zone = module.clock.zone
+                val draft = TreatmentDraft.of(form, at, zone)?.takeIf { form.canSave(at, zone) && editId == null }
                 if (draft != null) {
                     module.keepDraft(draft, EntryWords.of(resources, form.entries.orEmpty(), mine()))
                     Toast.makeText(this, R.string.treatment_lock_draft_kept, Toast.LENGTH_LONG).show()
-                } else if (form.hasInput) {
+                } else if (form.hasInput || setForm.touched) {
                     Toast.makeText(this, R.string.treatment_lock_not_saved, Toast.LENGTH_SHORT).show()
                 }
                 finish()
@@ -723,8 +994,9 @@ class QuickTreatmentActivity : ComponentActivity() {
     private fun interactive() = getSystemService(PowerManager::class.java).isInteractive
 
     /** Opens the app (after the unlock prompt when locked) and closes the dialog. */
-    private fun openApp() {
-        val launch = packageManager.getLaunchIntentForPackage(packageName)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    private fun openApp() = open(packageManager.getLaunchIntentForPackage(packageName)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+
+    private fun open(launch: Intent?) {
         if (launch == null) {
             finish()
             return
@@ -748,6 +1020,13 @@ class QuickTreatmentActivity : ComponentActivity() {
     private companion object {
         const val KEY_LEFT = "lock_left_ms"
         const val KEY_DRAFT = "draft_kept_ms"
+        const val KEY_SIDE = "quick_side"
+        const val KEY_SET = "quick_set"
+        const val KEY_RESERVOIR = "quick_reservoir_ms"
+        const val KEY_CHANGE = "quick_change"
+
+        /** The longest a pump user's dialog waits to know its side. */
+        const val SIDE_MS = 500L
         const val SCRIM_ALPHA = 0.32f
 
         /** The dialog's way out after Save, before the snackbar slides in. */

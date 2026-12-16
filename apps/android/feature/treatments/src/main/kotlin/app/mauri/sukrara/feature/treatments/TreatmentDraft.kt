@@ -8,10 +8,12 @@ import android.app.PendingIntent
 import android.content.Context
 import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.storage.StateStore
+import app.mauri.sukrara.designsystem.form.Moment
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.serialization.Serializable
 import java.time.Duration
 import java.time.Instant
+import java.time.ZoneId
 
 /**
  * What the lock-screen countdown closed on (#100): the form as typed and when the entries happen, kept so a slow hand
@@ -36,7 +38,7 @@ data class TreatmentDraft(
     fun offered(now: Instant): Boolean = keptMs > 0 && Duration.between(keptAt, now) < KEEP && exact(rapid, long, carbs)
 
     /** The form filled with it, at its time (Save stores it then; *Now* moves it to the moment of saving). */
-    fun form(): TreatmentFormState = TreatmentFormState(rapid, long, carbs, note, at = at)
+    fun form(zone: ZoneId): TreatmentFormState = TreatmentFormState(rapid, long, carbs, note, Moment.of(at, zone))
 
     companion object {
         val EMPTY = TreatmentDraft()
@@ -81,17 +83,17 @@ data class TreatmentDraft(
         /**
          * [form] as a draft kept at [now]; null when nothing was typed (nothing to keep) or an amount is not [exact]:
          * `.243` in Rapid is a thumb on the number pad over the lock screen, not a dose (the owner's 0.14.5 report: it
-         * filled every Add treatment for 12 h).
+         * filled every Add treatment for 12 h), or its time is later than [now].
          */
         fun of(
             form: TreatmentFormState,
             now: Instant,
-        ): TreatmentDraft? =
-            if (!form.hasInput || !exact(form.rapid, form.long, form.carbs)) {
-                null
-            } else {
-                TreatmentDraft(form.rapid, form.long, form.carbs, form.note, (form.whenAt(now) ?: now).toEpochMilli(), now.toEpochMilli())
-            }
+            zone: ZoneId,
+        ): TreatmentDraft? {
+            if (!form.hasInput || !exact(form.rapid, form.long, form.carbs)) return null
+            val at = form.at(now, zone) ?: return null
+            return TreatmentDraft(form.rapid, form.long, form.carbs, form.note, at.toEpochMilli(), now.toEpochMilli())
+        }
     }
 }
 

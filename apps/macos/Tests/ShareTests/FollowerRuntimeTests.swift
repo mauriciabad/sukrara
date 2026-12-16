@@ -407,6 +407,14 @@ struct FollowerRuntimeTests {
         let entry = Treatment(
             id: "0b9e3f52-7c1d-4e8a-9f60-123456789abd", k: .rapid, a: 2, t: Int64(v.now - 60),
             u: Int64(v.now) * 1000, o: .follower)
+        // #315: one this Mac can't store isn't sent, and isn't in the log (a folder in the file's place: every write fails)
+        let file = SukraraPaths(home: h.directory).appSupport.appending(path: TreatmentFileStore.fileName)
+        try? FileManager.default.removeItem(at: file)
+        try FileManager.default.createDirectory(
+            at: file.appending(path: "in-the-way"), withIntermediateDirectories: true)
+        #expect(await runtime.send(entry) == .notStored)
+        try FileManager.default.removeItem(at: file)
+        #expect((try? await h.stores.treatments.load().entries[entry.id]) == nil)
         #expect(await runtime.send(entry) == .sending)
         // FakeRelay answers OK true at once → sent.
         #expect(await eventually { (try? await h.stores.treatments.load().entries[entry.id]?.delivery) == .sent })

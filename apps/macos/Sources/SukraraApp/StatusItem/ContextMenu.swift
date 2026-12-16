@@ -4,17 +4,19 @@
 import AppKit
 
 /// The status item's right-click menu: Read Glucose Aloud (with its system-wide shortcut while that is on),
-/// Set Changed Now and Pump… (while a pump is linked), Treatments…, Glucose Report…, Card Guide…, About Sukrara, Settings…, Check for Updates… (not in the App Store version: the store updates it),
+/// Log Set Change and Pump… (while a pump is linked), Treatments…, Glucose Report…, Card Guide…, About Sukrara, Settings…, Check for Updates… (not in the App Store version: the store updates it),
 /// Quit. An item whose window or service this run doesn't have (an offline dev run has no updater) is disabled rather
 /// than doing nothing; *Check for Updates…* is also dimmed while the updater is busy.
 final class ContextMenu: NSObject {
     /// What the window layer opens (set by the window layer).
     var openTreatments: (() -> Void)?
     var openReport: (() -> Void)?
-    /// The Pump page and *Set Changed Now*, shown while a pump is linked (`pumpLinked`).
+    /// The Pump page, shown while a pump is linked (`pumpLinked`), and *Log Set Change*.
     var openPump: (() -> Void)?
-    var setChangedNow: (() -> Void)?
+    var logSetChange: (() -> Void)?
     var pumpLinked: () -> Bool = { false }
+    /// *Log Set Change* shows: the person shown uses a pump (`AppModel.logsSetChanges`).
+    var logsSetChanges: () -> Bool = { false }
     /// The card guide (#303).
     var openGuide: (() -> Void)?
     var openSettings: (() -> Void)?
@@ -37,8 +39,8 @@ final class ContextMenu: NSObject {
         }
         menu.addItem(aloud)
         menu.addItem(.separator())
-        if pumpLinked() {
-            menu.addItem(item(L10n.t("Set Changed Now"), #selector(setChanged), enabled: setChangedNow != nil))
+        if logsSetChanges() {
+            menu.addItem(item(L10n.t("Log Set Change"), #selector(setChanged), enabled: logSetChange != nil))
         }
         menu.addItem(item(L10n.t("Treatments…"), #selector(treatments), enabled: openTreatments != nil))
         if pumpLinked() { menu.addItem(item(L10n.t("Pump…"), #selector(pump), enabled: openPump != nil)) }
@@ -75,7 +77,7 @@ final class ContextMenu: NSObject {
     @objc private func treatments() { openTreatments?() }
     @objc private func report() { openReport?() }
     @objc private func pump() { openPump?() }
-    @objc private func setChanged() { setChangedNow?() }
+    @objc private func setChanged() { logSetChange?() }
     @objc private func guide() { openGuide?() }
     @objc private func settings() { openSettings?() }
     @objc private func about() { openAbout?() }

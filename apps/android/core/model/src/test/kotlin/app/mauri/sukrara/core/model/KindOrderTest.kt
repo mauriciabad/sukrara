@@ -6,6 +6,7 @@ package app.mauri.sukrara.core.model
 import app.mauri.sukrara.core.testing.Contracts
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.double
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
@@ -49,6 +50,7 @@ class KindOrderTest {
                             .map { it.jsonPrimitive.content }
                             .toSet(),
                     pen = pen,
+                    pump = c["pump"]?.jsonPrimitive?.boolean ?: false,
                 )
             val expected = c.getValue("order").jsonArray.map { kinds.getValue(it.jsonPrimitive.content) }
             assertEquals(c.getValue("name").jsonPrimitive.content, expected, KindOrder.of(facts, now))

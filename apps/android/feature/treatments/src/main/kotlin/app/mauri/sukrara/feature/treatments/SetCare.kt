@@ -12,25 +12,51 @@ import app.mauri.sukrara.core.model.pump.PumpParams
 import app.mauri.sukrara.core.model.pump.PumpSets
 import app.mauri.sukrara.core.model.pump.PumpState
 import app.mauri.sukrara.core.model.pump.SetChoice
+import app.mauri.sukrara.core.model.pump.SetWord
 import app.mauri.sukrara.graph.PumpCard
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.Instant
 import kotlin.math.abs
 
 /**
- * Saying the set changed (docs/50 "The infusion set": *Log change* on the reminder and the Infusion set page, *Add
- * treatment* › *Set changed*, a writer follower): what a change records now ([choice]) and the writes, each a *Set
+ * Her set as the quick actions dialog shows it: what a change records now ([choice]), and what its badge and its due day
+ * come from ([pump], the last month's set changes and her settings, as the card reads them).
+ */
+data class SetNow(
+    val choice: SetChoice,
+    private val pump: PumpState,
+    private val changes: List<Treatment>,
+    val params: PumpParams,
+) {
+    private val entries = PumpCard.siteEntries(changes)
+
+    /** The card's badge for the set at [now]; null = nothing to count from (no change known, or no length). */
+    fun part(now: Instant): PumpCard.Part? = PumpCard.sitePart(pump, now.epochSecond, params, entries)
+
+    /** What the switch calls it: *Set*, *Pod* or *Patch*. */
+    fun word(now: Instant): SetWord =
+        PumpSets.word(pump.status?.model ?: pump.source?.model, PumpCard.site(pump, now.epochSecond, params, entries)?.look)
+
+    /** The change the Set side corrects instead of logging a second one ([PumpSets.correct]); null = a new change. */
+    fun correct(now: Instant): Treatment? = PumpSets.correct(entries, now.epochSecond)?.let { changes[entries.indexOf(it)] }
+}
+
+/**
+ * Saying the set changed (docs/50 "The infusion set": *Log change* on the reminder and the Infusion set page, the quick
+ * actions dialog's *Set* side, a writer follower): what a change records now ([choice]) and the writes, each a *Set
  * changed* treatment through the log (synced, uploaded to Nightscout as `Site Change`), undone as a newer version.
  *
- * [choice] is null while nothing says she has a pump: no pump source attached, *I use an insulin pump* off and no
- * *Set changed* entry in the last [RECENT_S] (a follower whose wearer logs set changes gets it from those).
+ * [choice] (and [now]) is null while nothing says she has a pump: no pump source attached, *I use an insulin pump* off
+ * and no *Set changed* entry in the last [RECENT_S] (a follower whose wearer logs set changes gets it from those).
  *
  * The set she wears has one due day everywhere because its entry says it (contracts/treatments SPEC "Set changed
  * entries"). So what her list changes about that set is written into the entry: [lasts], [leaves], and an entry that
@@ -46,17 +72,26 @@ class SetCare(
     private val clock: Clock,
     private val canAdd: () -> Boolean,
 ) {
-    private val known: Flow<SetChoice?> =
+    private val known: Flow<SetNow?> =
         combine(pump, params, user, recent) { p, c, u, r ->
-            val entries = PumpCard.siteEntries(r)
-            if (p.source == null && !u && entries.all { it.deleted }) null else PumpSets.choice(c.sets, entries)
+            val changes = r.filter { it.kind == TreatmentKind.SiteChange }
+            if (p.source == null && !u && changes.all { it.deleted }) {
+                null
+            } else {
+                SetNow(PumpSets.choice(c.sets, PumpCard.siteEntries(changes)), p, changes, c)
+            }
         }
 
-    val choice: StateFlow<SetChoice?> = known.keptReading("set care").stateIn(scope, SharingStarted.Eagerly, null)
+    val now: StateFlow<SetNow?> = known.keptReading("set care").stateIn(scope, SharingStarted.Eagerly, null)
+
+    val choice: StateFlow<SetChoice?> = now.map { it?.choice }.distinctUntilChanged().stateIn(scope, SharingStarted.Eagerly, null)
+
+    /** [now] as it is, read through (a dialog opening right after the app started). */
+    suspend fun read(): SetNow? = known.first()
 
     init {
         scope.launch {
-            combine(known, recent) { c, r -> c to r }.keptReading("set care entry") { null to emptyList() }.collect { (c, r) ->
+            combine(known, recent) { c, r -> c?.choice to r }.keptReading("set care entry") { null to emptyList() }.collect { (c, r) ->
                 if (c != null) complete(c, r)
             }
         }

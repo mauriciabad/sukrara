@@ -112,7 +112,7 @@
                 keychainUnreadable: Bool = false, update: Updates.Reminder = .none, nearby: NearbyState? = nil,
                 relays: Int? = 3, nightscout: NightscoutSnapshot? = nil, libreLinkUp: LibreLinkUpSnapshot? = nil,
                 careLink: CareLinkSnapshot? = nil,
-                followUpdate: FollowerSession.FollowUpdate? = nil, firstUse: Date? = nil,
+                followUpdate: FollowerSession.FollowUpdate? = nil, firstUse: Date? = nil, pump: String? = nil,
                 act: (AlertController) -> Void = { _ in }
             ) -> Scene {
                 var own = AlertSettings()
@@ -161,6 +161,11 @@
                 let start = Int(now.timeIntervalSince1970) - 6 * 86400
                 snapshot.sensor = WearerSensor(start: start, end: start + 14 * 86400, warmupEnd: start + 3600)
                 if nightscout == nil && libreLinkUp == nil && careLink == nil { model.apply(snapshot) }
+                if let pump {
+                    let nowS = Int64(now.timeIntervalSince1970)
+                    model.showPump(
+                        SyntheticPump.info(.pump), SyntheticPump.day(nowS, kind: .pump, states: ["bolus", pump]))
+                }
                 act(controller)
                 controller.refreshUI()
                 model.notificationPermission = permission
@@ -415,6 +420,8 @@
                             states: Dictionary(uniqueKeysWithValues: SetupFlow.Step.allCases.map { ($0, .done) })),
                         firstUse: now.addingTimeInterval(-2 * 86_400))
                 ),
+                // a pump user's rows: *Log Set Change* with the set's days as the card has them (#315)
+                ("panel-pump-set-due", scene(readings: ending(112, rate: -0.4), pump: "set-due")),
                 ("panel-low", scene(readings: ending(62, rate: -1.6))),
                 ("panel-high", scene(readings: ending(246, rate: 1.2))),
                 ("panel-stale", scene(readings: ending(131, rate: 0, age: 12 * 60))),

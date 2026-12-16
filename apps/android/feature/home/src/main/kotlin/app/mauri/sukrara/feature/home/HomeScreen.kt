@@ -735,7 +735,7 @@ private fun GlucoseSection(
                     onPill = { action ->
                         when (action) {
                             PillAction.Treat -> {
-                                callbacks.onAction(HomeAction.AddTreatment)
+                                callbacks.onAction(HomeAction.Treat)
                             }
 
                             // a new sensor paired here, or started in the source's app: opened when it is on this

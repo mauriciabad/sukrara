@@ -241,7 +241,8 @@ then go back to the follower side, or hand off the pumpX2 session the way contro
    (`ControlIQIOBRequest`). A second, different number calculated in Sukrara would be worse than none.
 7. **Treatments: one source of truth.**
    - Pump boluses arrive from history, with origin `pump`, and are read-only in Sukrara.
-   - The manual *rapid* field stays only for pen injections (backup, pump off). The dialog says so when a pump is
+   - (Superseded: the form is the same for everyone, [docs/50](50-pump-users.md#in-sukrara) "The quick actions dialog".)
+     The manual *rapid* field stays only for pen injections (backup, pump off). The dialog says so when a pump is
      connected, so the same insulin isn't counted twice.
    - Carbs entered in the pump's bolus calculator come in as carbs.
 8. **Alerts** (spec + Android + Mac, with new timeline scenarios, under the alert-rule rule).

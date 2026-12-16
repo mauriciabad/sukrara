@@ -13,13 +13,16 @@ import app.mauri.sukrara.core.model.KindOrder
 import app.mauri.sukrara.core.model.PenDuplicates
 import app.mauri.sukrara.core.model.PenNearEntry
 import app.mauri.sukrara.core.model.PenReadAt
+import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.Survived
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.keptReading
 import app.mauri.sukrara.core.model.pump.PumpList
 import app.mauri.sukrara.core.model.pump.PumpParams
+import app.mauri.sukrara.core.model.pump.PumpSets
 import app.mauri.sukrara.core.model.pump.PumpState
+import app.mauri.sukrara.core.model.pump.QuickSide
 import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.core.model.storage.TreatmentRecord
@@ -66,31 +69,40 @@ class TreatmentsModule(
     val pen: () -> DialogPen? = { null },
     /** The newest pen read on this phone (the kinds' order), null without pens or reads; a function: pens are built later. */
     private val newestPenRead: suspend () -> PenReadAt? = { null },
-    /** THE pump hub's state: whether she has a pump and its maker (the set's types). */
+    /**
+     * THE pump hub's state, the one place everything here asks for a pump: the pump of the person whose glucose the card
+     * shows and whom a treatment here is logged for ([app.mauri.sukrara.core.model.pump.PumpPerson]; none when it isn't
+     * known to be theirs). The *Set* side with its badge and days, the Carbs cursor, *Already given by your pump?*.
+     */
     private val pump: StateFlow<PumpState> = MutableStateFlow(PumpState()),
-    /** The set's days as the card counts them: her own sets, when a day starts. */
+    /** The card's pump settings (when a pump day starts, her sets): the set's badge and due day as the card counts them. */
     pumpParams: Flow<PumpParams> = GraphSettings.config(settings).map { it.pumpParams() }.distinctUntilChanged(),
+    /** The new reservoir *Did you change the set too?* asks about and nobody answered (epoch s), or null. */
+    private val pendingRefill: suspend () -> Long? = { null },
 ) {
     val log = TreatmentLog(repository, sync, clock, pumpBolus = { id -> pump.value.boluses.any { it.treatment == id } })
 
+    private val person: Flow<SourceSpec?> = glucose.map { it.spec }.distinctUntilChanged()
+
     /**
-     * A pump is linked (the hub has a source): *Add treatment*'s rapid field is *Pen (pump off)* with its note, and a
-     * dose near a pump bolus asks first (docs/50 "Treatments").
+     * A pump is linked (the hub has a source): its boluses come in by themselves, so *Add treatment* starts in Carbs
+     * ([KindOrder]) and a dose near a pump bolus asks first (docs/50 "Treatments").
      */
     val pumpLinked: StateFlow<Boolean> =
-        pump.map { it.source != null }.distinctUntilChanged().keptReading("pump linked").stateIn(
-            scope,
-            SharingStarted.Eagerly,
-            pump.value.source != null,
-        )
+        pump
+            .map { it.source != null }
+            .distinctUntilChanged()
+            .keptReading("pump linked")
+            .stateIn(scope, SharingStarted.Eagerly, pump.value.source != null)
 
-    /** *Set changed*: what a change records now and the writes (*Changed now*, *Add treatment* › *Set changed*). */
+    /** *Set changed*: what a change records now and the writes (*Changed now*, the quick actions dialog's *Set*). */
     val sets =
         SetCare(
             log,
             pump,
             pumpParams,
-            settings.flow(GraphSettings.Pump.User),
+            // *I use an insulin pump* is this device's person's answer, not a followed one's
+            combine(settings.flow(GraphSettings.Pump.User), person) { user, spec -> user && spec?.theirs != true },
             repository.since(clock.now().minusSeconds(SetCare.RECENT_S)),
             scope,
             clock,
@@ -126,17 +138,20 @@ class TreatmentsModule(
     /**
      * Saves [entries] at [at] (null = now) in the app's scope, so it completes after the quick dialog has closed.
      * Returns null (nothing saved) when this phone may not add entries, else the way to take it back ([Saved.undo]).
+     * [fromDraft]: they are the kept draft's, which goes only once they are stored (dropped beside a failing save, the
+     * dose it keeps would be gone with it).
      */
     fun save(
         entries: List<NewEntry>,
         at: Instant?,
+        fromDraft: Boolean = false,
     ): Saved? {
         if (!canAdd()) return null
         val now = clock.now()
         val added =
             scope.async {
                 try {
-                    log.add(entries, at)
+                    log.add(entries, at).also { if (fromDraft) forgetDraft() }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -146,7 +161,9 @@ class TreatmentsModule(
                     val half = e as? TreatmentLog.NotStored
                     Survived.report("treatment save", half?.cause ?: e)
                     runCatching {
-                        TreatmentDraft.of(half?.left ?: entries, at ?: now, now)?.let { d -> drafts.update { d } }
+                        val left = TreatmentDraft.of(half?.left ?: entries, at ?: now, now)
+                        // the draft it came from never offers again what is stored now
+                        if (left != null || fromDraft) drafts.update { left ?: TreatmentDraft.EMPTY }
                         draftNotice.show("")
                     }
                     half?.stored.orEmpty()
@@ -156,6 +173,49 @@ class TreatmentsModule(
             // a newer deleted version of each, synced like any delete (Undo on home's list works the same way)
             scope.launch { runCatching { added.await().forEach { log.delete(it.id) } } }
         }
+    }
+
+    /**
+     * A set change's write, waited for (#315): the dialog says *Set changed* only once it is stored, and keeps what she
+     * chose when the phone refuses it (a full phone). In the app's scope, so it completes whatever the dialog does.
+     */
+    private suspend fun <T> written(
+        what: String,
+        write: suspend () -> T?,
+    ): T? =
+        scope
+            .async {
+                try {
+                    write()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Survived.report(what, e)
+                    null
+                }
+            }.await()
+
+    /** Logs a set change ([original] null) or corrects [original] to it, at [at] (null = now); null = not stored. */
+    suspend fun saveSetChange(
+        original: Treatment?,
+        entry: NewEntry,
+        at: Instant?,
+    ): Saved? {
+        if (!canAdd()) return null
+        if (original == null) {
+            val added = written("set change") { log.add(listOf(entry), at) } ?: return null
+            return Saved { scope.launch { runCatching { added.forEach { log.delete(it.id) } } } }
+        }
+        val changed = original.copy(note = entry.note, at = at ?: clock.now(), site = entry.site ?: original.site)
+        val previous = written("set change edit") { log.edit(changed) } ?: return null
+        return Saved { scope.launch { runCatching { log.undo(previous) } } }
+    }
+
+    /** Deletes the set change [original]; null = it is still there. */
+    suspend fun deleteSetChange(original: Treatment): Saved? {
+        if (!canAdd()) return null
+        val previous = written("set change delete") { log.delete(original.id) } ?: return null
+        return Saved { scope.launch { runCatching { log.undo(previous) } } }
     }
 
     /** Stored entry [id] while this phone may change it (home's list opens its edit), else null. */
@@ -211,11 +271,13 @@ class TreatmentsModule(
 
     /** The draft was saved or discarded: it is no longer offered (store and notification). */
     fun dropDraft() {
-        scope.launch {
-            runCatching {
-                draftNotice.clear()
-                drafts.update { TreatmentDraft.EMPTY }
-            }
+        scope.launch { forgetDraft() }
+    }
+
+    private suspend fun forgetDraft() {
+        runCatching {
+            draftNotice.clear()
+            drafts.update { TreatmentDraft.EMPTY }
         }
     }
 
@@ -263,8 +325,8 @@ class TreatmentsModule(
     /**
      * An entry from Sukrara on the watch (its own [id], a UUID v4 it made), through exactly what Save in the treatment
      * dialog runs: never a second time for a known id, the form's amount rules ([TreatmentForm.parse], only an exact
-     * amount: the watch's value is never rounded behind the person's back), a time the dialog could pick (up to
-     * [TreatmentForm.MAX_AGO_MIN] back; up to [aheadS] ahead, the watch's clock estimate, stored as now), whether this
+     * amount: the watch's value is never rounded behind the person's back), a time of its last day (up to
+     * [WATCH_AGO_S] back; up to [aheadS] ahead, the watch's clock estimate, stored as now), whether this
      * phone may add ([canAdd]), *Already logged by your pen?* (unless [force]), then the log ([TreatmentLog.add]: sync,
      * uploads, and the alert runtime's quiet rules from the stored entry).
      */
@@ -282,7 +344,7 @@ class TreatmentsModule(
             val value = (TreatmentForm.parse(amount, grams) as? TreatmentForm.Amount.Valid)?.value
             if (kind == TreatmentKind.Note || value == null || !TreatmentForm.exact(amount, grams)) return@withLock FromWatch.Amount
             val now = clock.now()
-            if (at < now.minusSeconds(TreatmentForm.MAX_AGO_MIN * 60L) || at > now.plusSeconds(aheadS)) return@withLock FromWatch.When
+            if (at < now.minusSeconds(WATCH_AGO_S) || at > now.plusSeconds(aheadS)) return@withLock FromWatch.When
             if (!canAdd()) return@withLock FromWatch.Off
             val entry = NewEntry(kind, value)
             val t = minOf(at, now)
@@ -307,16 +369,46 @@ class TreatmentsModule(
             UndoFromWatch.Done
         }
 
-    /** What THE kinds' order is decided from now: the alerts' facts and the newest pen read (a failed read: none). */
-    suspend fun kindFacts(): KindFacts = hints.kindFacts().copy(pen = runCatching { newestPenRead() }.getOrNull())
+    /** What THE kinds' order is decided from now: the alerts' facts, the newest pen read (a failed read: none), the pump. */
+    suspend fun kindFacts(): KindFacts =
+        hints.kindFacts().copy(pen = runCatching { newestPenRead() }.getOrNull(), pump = pump.value.source != null)
+
+    /** [kindFacts] with [answering] (the alert whose *Treatment* opened the dialog, its wire name) counted as ringing. */
+    private suspend fun factsFor(answering: String?): KindFacts =
+        kindFacts().let { f -> answering?.let { f.copy(ringing = f.ringing + it) } ?: f }
+
+    /** THE kinds' order now ([KindOrder]); [answering] = the alert the dialog answers ([factsFor]). */
+    suspend fun order(answering: String? = null): List<TreatmentKind> = KindOrder.of(factsFor(answering), clock.now().epochSecond)
 
     /**
-     * THE kinds' order now ([KindOrder]); [answering] = the alert whose *Treatment* opened the dialog (its wire name),
-     * counted as ringing: the dialog answers it.
+     * The side the quick actions dialog opens on ([PumpSets.opens]); [treatment] = it was opened to log one (an alert's
+     * *Treatment*, home's *Eat carbs* / *Take insulin*, a pen read's *Add treatment*, the kept draft).
      */
-    suspend fun order(answering: String? = null): List<TreatmentKind> {
-        val f = kindFacts()
-        return KindOrder.of(answering?.let { f.copy(ringing = f.ringing + it) } ?: f, clock.now().epochSecond)
+    suspend fun side(
+        answering: String?,
+        treatment: Boolean,
+    ): QuickSide {
+        val set = setSide() ?: return QuickSide.Treatment
+        val f = factsFor(answering)
+        return PumpSets.opens(
+            refill = set.reservoir != null,
+            correcting = set.change != null,
+            low = KindOrder.low(f),
+            ringing = f.ringing.isNotEmpty(),
+            treatment = treatment || answering != null || draft() != null,
+        )
+    }
+
+    /**
+     * What the dialog's Set side starts from: a change logged under 6 h ago that this phone may change, else the new
+     * reservoir's time, else now. Null = no pump known.
+     */
+    suspend fun setSide(): SetSide? {
+        val set = runCatching { sets.read() }.getOrNull() ?: return null
+        val now = clock.now()
+        val change = set.correct(now)?.takeIf { runCatching { log.mayChange(it.id) }.getOrDefault(false) }
+        val refill = runCatching { pendingRefill() }.getOrNull()?.takeIf { now.epochSecond - it in 0 until PumpSets.ASK_WITHIN_S }
+        return SetSide(change, refill?.let(Instant::ofEpochSecond))
     }
 
     companion object {
@@ -324,8 +416,17 @@ class TreatmentsModule(
 
         /** How far ahead of this phone a watch entry's time may be (s; the watch's clock estimate, the contract's). */
         const val WATCH_AHEAD_S = 300L
+
+        /** How old a watch entry may be (s): under a day, the contract's. */
+        const val WATCH_AGO_S = 1439 * 60L
     }
 }
+
+/** What the dialog's Set side starts from: the [change] it corrects, or a new one, with the new [reservoir]'s time if any. */
+data class SetSide(
+    val change: Treatment?,
+    val reservoir: Instant?,
+)
 
 /** What one Save (or edit) stored: [undo] takes it back, as a newer version synced like any change. */
 fun interface Saved {

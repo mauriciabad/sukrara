@@ -274,19 +274,14 @@ struct LookBadge: View {
 struct KindBadge: View {
     let kind: Treatment.Kind
     var size: CGFloat = 22
+    /// A set change of a pod or patch: the card's pod icon instead of the set's.
+    var pod = false
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         Group {
-            if kind == .site {
-                // a set change is no chart marker: the set's own symbol on the pump's tint
-                Image(systemName: "bandage.fill")
-                    .font(.system(size: size * 0.55))
-                    .foregroundStyle(.blue)
-                    .frame(width: size, height: size)
-                    .background(Circle().fill(Color.blue.opacity(0.16)))
-            } else if let cg = GlucoseCard.treatmentBadge(
-                kind: kind.rawValue, size: size, scale: 3, dark: scheme == .dark)
+            if let cg = GlucoseCard.treatmentBadge(
+                kind: pod ? "pod" : kind.rawValue, size: size, scale: 3, dark: scheme == .dark)
             {
                 Image(decorative: cg, scale: 3)
             } else {
@@ -301,13 +296,11 @@ struct KindBadge: View {
 /// A form field's kind over it (Add Treatment, Edit Treatment): its small badge and its name.
 struct KindLabel: View {
     let kind: Treatment.Kind
-    /// Its name instead of the kind's (*Pen (pump off)*).
-    var name: String? = nil
 
     var body: some View {
         HStack(spacing: 5) {
             KindBadge(kind: kind, size: 15)
-            Text(name ?? TreatmentKindLook.name(kind))
+            Text(TreatmentKindLook.name(kind))
         }
         .font(.callout)
         .foregroundStyle(.secondary)

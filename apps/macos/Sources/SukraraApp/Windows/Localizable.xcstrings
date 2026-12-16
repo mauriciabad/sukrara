@@ -6405,22 +6405,6 @@
         }
       }
     },
-    "Minutes ago (empty = now)" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Minutes ago (empty = now)"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hace cuántos minutos (vacío = ahora)"
-          }
-        }
-      }
-    },
     "Mute All Alerts" : {
       "localizations" : {
         "en" : {
@@ -10389,22 +10373,6 @@
         }
       }
     },
-    "Minutes ago" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Minutes ago"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hace minutos"
-          }
-        }
-      }
-    },
     "Mute" : {
       "localizations" : {
         "en" : {
@@ -10437,18 +10405,34 @@
         }
       }
     },
-    "No treatments in the last 7 days" : {
+    "No treatments in the last 31 days" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No treatments in the last 7 days"
+            "value" : "No treatments in the last 31 days"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sin tratamientos en los últimos 7 días"
+            "value" : "Sin tratamientos en los últimos 31 días"
+          }
+        }
+      }
+    },
+    "The last 31 days. Older treatments are in the Glucose Report's CSV." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The last 31 days. Older treatments are in the Glucose Report's CSV."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los últimos 31 días. Los tratamientos anteriores están en el CSV del Informe de glucosa."
           }
         }
       }
@@ -10689,6 +10673,102 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "¿Cuándo?"
+          }
+        }
+      }
+    },
+    "Other day" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Other day"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otro día"
+          }
+        }
+      }
+    },
+    "Can't be in the future" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Can't be in the future"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No puede ser en el futuro"
+          }
+        }
+      }
+    },
+    "%@ min ago" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ min ago"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hace %@ min"
+          }
+        }
+      }
+    },
+    "Day" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Day"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Día"
+          }
+        }
+      }
+    },
+    "expanded" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "expanded"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "expandido"
+          }
+        }
+      }
+    },
+    "collapsed" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "collapsed"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "contraído"
           }
         }
       }
@@ -17893,38 +17973,6 @@
         }
       }
     },
-    "Set Changed Now" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Set Changed Now"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Equipo cambiado ahora"
-          }
-        }
-      }
-    },
-    "Logs a set change now: Undo and Change on the Pump page" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Logs a set change now: Undo and Change on the Pump page"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Anota un cambio de equipo ahora: Deshacer y Cambiar en la página de la bomba"
-          }
-        }
-      }
-    },
     "Pump…" : {
       "localizations" : {
         "en" : {
@@ -18837,22 +18885,6 @@
         }
       }
     },
-    "For insulin you inject: pump off or broken. Your pump's boluses come in by themselves." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "For insulin you inject: pump off or broken. Your pump's boluses come in by themselves."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Para la insulina que te inyectas: bomba parada o rota. Los bolos de tu bomba llegan solos."
-          }
-        }
-      }
-    },
     "Already given by your pump?" : {
       "localizations" : {
         "en" : {
@@ -18885,18 +18917,322 @@
         }
       }
     },
-    "Pen (pump off)" : {
+    "Treatment" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pen (pump off)"
+            "value" : "Treatment"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pluma (sin bomba)"
+            "value" : "Tratamiento"
+          }
+        }
+      }
+    },
+    "Set Change" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set Change"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambio de equipo"
+          }
+        }
+      }
+    },
+    "Pod Change" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pod Change"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambio de pod"
+          }
+        }
+      }
+    },
+    "Patch Change" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Patch Change"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambio de parche"
+          }
+        }
+      }
+    },
+    "1 day left" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 day left"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "queda 1 día"
+          }
+        }
+      }
+    },
+    "%lld days left" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld days left"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "quedan %lld días"
+          }
+        }
+      }
+    },
+    "due today" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "due today"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "toca hoy"
+          }
+        }
+      }
+    },
+    "No set added yet" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No set added yet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún no hay ningún equipo"
+          }
+        }
+      }
+    },
+    "Add a Set…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add a Set…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir equipo…"
+          }
+        }
+      }
+    },
+    "Next change %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next change %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Próximo cambio: %@"
+          }
+        }
+      }
+    },
+    "With the new reservoir" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "With the new reservoir"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con el reservorio nuevo"
+          }
+        }
+      }
+    },
+    "Log Set Change" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Log Set Change"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registrar cambio de equipo"
+          }
+        }
+      }
+    },
+    "Logs a set change now and opens it, to correct or delete it" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Logs a set change now and opens it, to correct or delete it"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registra un cambio de equipo ahora y lo abre, para corregirlo o eliminarlo"
+          }
+        }
+      }
+    },
+    "%@ · next %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · next %2$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · próximo: %2$@"
+          }
+        }
+      }
+    },
+    "Set change not saved. Try again." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set change not saved. Try again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambio de equipo sin guardar. Inténtalo de nuevo."
+          }
+        }
+      }
+    },
+    "Set change not deleted. Try again." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set change not deleted. Try again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambio de equipo sin eliminar. Inténtalo de nuevo."
+          }
+        }
+      }
+    },
+    "Pod change not saved. Try again." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pod change not saved. Try again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambio de pod sin guardar. Inténtalo de nuevo."
+          }
+        }
+      }
+    },
+    "Pod change not deleted. Try again." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pod change not deleted. Try again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambio de pod sin eliminar. Inténtalo de nuevo."
+          }
+        }
+      }
+    },
+    "Patch change not saved. Try again." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Patch change not saved. Try again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambio de parche sin guardar. Inténtalo de nuevo."
+          }
+        }
+      }
+    },
+    "Patch change not deleted. Try again." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Patch change not deleted. Try again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambio de parche sin eliminar. Inténtalo de nuevo."
           }
         }
       }
@@ -18965,34 +19301,34 @@
         }
       }
     },
-    "Type an amount" : {
+    "Type an amount or a note" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Type an amount"
+            "value" : "Type an amount or a note"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Escribe una cantidad"
+            "value" : "Escribe una cantidad o una nota"
           }
         }
       }
     },
-    "The amount is over the limit" : {
+    "Nothing changed yet" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The amount is over the limit"
+            "value" : "Nothing changed yet"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La cantidad supera el límite"
+            "value" : "Aún no has cambiado nada"
           }
         }
       }
@@ -19089,22 +19425,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Escribe cuánto tiempo"
-          }
-        }
-      }
-    },
-    "Pick a time that has passed" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pick a time that has passed"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Elige una hora que ya haya pasado"
           }
         }
       }

@@ -811,9 +811,18 @@ public actor FollowerRuntime: FollowerService {
         guard let event = try? session.treatmentEvent(Self.payload(entry), now: now) else { return .notAllowed }
         self.session = session
         guard var log = try? await stores.treatments.load() else { return .notAllowed }
+        let before = log.entries[entry.id]
         log.entries[entry.id] = FollowedTreatments.Entry(
             treatment: entry, creator: session.followerPublicKey, delivery: .sending, sentEventId: event.id)
-        try? await stores.treatments.save(log)
+        // an entry this Mac couldn't store isn't sent either: the windows say so, and it can be saved again
+        do { try await stores.treatments.save(log) } catch {
+            // the store goes on with what it couldn't write: this entry leaves it again
+            if var kept = try? await stores.treatments.load() {
+                kept.entries[entry.id] = before
+                try? await stores.treatments.save(kept)
+            }
+            return .notStored
+        }
         await publish(event)
         await publishSnapshot()
         return .sending

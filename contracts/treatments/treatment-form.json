@@ -1,5 +1,5 @@
 {
- "about": "The Add treatment dialog's form → the SPEC §1 entries it saves (Android TreatmentForm.kt + TreatmentFormTest, Mac TreatmentForm in TreatmentDialog.swift + -treatmentsselftest). forms: the four fields as typed (after the input filter) → entries in save order [k, a, n]; [] = nothing to save; null = an invalid amount (Save disabled, the limits line shows). filters: what the amount fields keep of a typed text. times: the time picker on a fixed day (2026-06-15, local zone) at now → the picked time; ago_s = now − entry time in seconds, null = now (within the current minute); a time later than now is yesterday. own_times: the time picker on an entry that has a time already (own: a stored entry, a pen's injection), in zone at now → its new time; it keeps its day as the zone shows it now, the own minute keeps the exact time, at null = now, and only a time later than now falls back to the rule of times. minutes: the picker's minutes-ago mode, the field as typed (after the minute filter) → ago_s = how long before the moment of saving the entries are, null = now; invalid = OK disabled (empty, or a day or more: the same under-a-day limit as the time picker). minute_filters: what the minutes field keeps.",
+ "about": "The Add treatment dialog's form → the SPEC §1 entries it saves (Android TreatmentForm.kt + TreatmentFormTest, for days Moment.kt + MomentCasesTest, Mac TreatmentForm.swift and TreatmentWhen.swift + TreatmentFormModelTests). forms: the four fields as typed (after the input filter) → entries in save order [k, a, n]; [] = nothing to save; null = an invalid amount (Save disabled, the limits line shows). filters: what the amount fields keep of a typed text. days: the moment picker, whose day is picked too: pick on day, in zone at now → the entry's time; own = the time the entry came with, if it has one; at now's own instant = within the current minute, at null = later than now, which can't be saved (never moved to another day). own's minute keeps the exact time, ahead of this clock too, and its other minutes stay on its side of the hour a clock change repeats; without own that hour is its last time that has been, and a time the clock skipped is the moment it changed.",
  "limits": {"units": 100, "grams": 500, "noteBytes": 100},
  "forms": [
   {"name": "all four at once", "rapid": "4.5", "long": "12", "carbs": "30", "note": "  Pizza ", "entries": [["rapid", 4.5, ""], ["long", 12, ""], ["carbs", 30, ""], ["note", 0, "Pizza"]]},
@@ -26,50 +26,34 @@
   {"in": "123456", "out": "12345"},
   {"in": "-3", "out": "3"}
  ],
- "minutes": [
-  {"typed": "16", "ago_s": 960},
-  {"typed": "1", "ago_s": 60},
-  {"typed": "0", "ago_s": null},
-  {"typed": "0016", "ago_s": 960},
-  {"typed": "60", "ago_s": 3600},
-  {"typed": "1439", "ago_s": 86340},
-  {"typed": "1440", "invalid": true},
-  {"typed": "", "invalid": true}
- ],
- "minute_filters": [
-  {"in": "16 min", "out": "16"},
-  {"in": "-5", "out": "5"},
-  {"in": "1.5", "out": "15"},
-  {"in": "12345", "out": "1234"}
- ],
- "times": [
-  {"now": "14:30:20", "pick": "14:30", "ago_s": null},
-  {"now": "14:30:20", "pick": "14:29", "ago_s": 80},
-  {"now": "14:30:20", "pick": "14:00", "ago_s": 1820},
-  {"now": "14:30:20", "pick": "00:00", "ago_s": 52220},
-  {"now": "14:30:20", "pick": "14:31", "ago_s": 86360},
-  {"now": "14:30:20", "pick": "23:59", "ago_s": 52280}
- ],
- "own_times": [
-  {"name": "five days ago, earlier", "zone": "Europe/Madrid", "own": "2026-06-10T12:05:37Z", "now": "2026-06-15T12:30:20Z", "pick": "13:50", "at": "2026-06-10T11:50:00Z"},
-  {"name": "five days ago, a clock time later than now", "zone": "Europe/Madrid", "own": "2026-06-10T12:05:37Z", "now": "2026-06-15T12:30:20Z", "pick": "23:15", "at": "2026-06-10T21:15:00Z"},
-  {"name": "five days ago, the current clock time", "zone": "Europe/Madrid", "own": "2026-06-10T12:05:37Z", "now": "2026-06-15T12:30:20Z", "pick": "14:30", "at": "2026-06-10T12:30:00Z"},
-  {"name": "its own clock time keeps the seconds", "zone": "Europe/Madrid", "own": "2026-06-10T12:05:37Z", "now": "2026-06-15T12:30:20Z", "pick": "14:05", "at": "2026-06-10T12:05:37Z"},
-  {"name": "31 days ago", "zone": "Europe/Madrid", "own": "2026-05-15T12:05:00Z", "now": "2026-06-15T12:30:20Z", "pick": "08:00", "at": "2026-05-15T06:00:00Z"},
-  {"name": "yesterday, earlier than now", "zone": "Europe/Madrid", "own": "2026-06-14T16:00:00Z", "now": "2026-06-15T12:30:20Z", "pick": "10:00", "at": "2026-06-14T08:00:00Z"},
-  {"name": "yesterday, later than now", "zone": "Europe/Madrid", "own": "2026-06-14T06:00:00Z", "now": "2026-06-15T12:30:20Z", "pick": "18:00", "at": "2026-06-14T16:00:00Z"},
-  {"name": "today, earlier than now", "zone": "Europe/Madrid", "own": "2026-06-15T11:00:00Z", "now": "2026-06-15T12:30:20Z", "pick": "09:00", "at": "2026-06-15T07:00:00Z"},
-  {"name": "today, later than now: yesterday, never ahead", "zone": "Europe/Madrid", "own": "2026-06-15T11:00:00Z", "now": "2026-06-15T12:30:20Z", "pick": "14:31", "at": "2026-06-14T12:31:00Z"},
-  {"name": "today, the current minute: now", "zone": "Europe/Madrid", "own": "2026-06-15T11:00:00Z", "now": "2026-06-15T12:30:20Z", "pick": "14:30", "at": null},
-  {"name": "20 seconds old, its own minute", "zone": "Europe/Madrid", "own": "2026-06-15T12:30:05Z", "now": "2026-06-15T12:30:25Z", "pick": "14:30", "at": "2026-06-15T12:30:05Z"},
-  {"name": "after midnight, before it", "zone": "Europe/Madrid", "own": "2026-06-14T22:10:00Z", "now": "2026-06-14T22:30:00Z", "pick": "23:50", "at": "2026-06-14T21:50:00Z"},
-  {"name": "before midnight, edited after it", "zone": "Europe/Madrid", "own": "2026-06-14T21:50:00Z", "now": "2026-06-14T22:20:00Z", "pick": "23:40", "at": "2026-06-14T21:40:00Z"},
-  {"name": "before midnight, the first minutes of its own day", "zone": "Europe/Madrid", "own": "2026-06-14T21:50:00Z", "now": "2026-06-14T22:20:00Z", "pick": "00:10", "at": "2026-06-13T22:10:00Z"},
-  {"name": "before the clock change, edited after it", "zone": "Europe/Madrid", "own": "2026-10-23T12:00:00Z", "now": "2026-10-26T12:00:00Z", "pick": "09:00", "at": "2026-10-23T07:00:00Z"},
-  {"name": "the repeated hour, its first time", "zone": "Europe/Madrid", "own": "2026-10-25T00:10:00Z", "now": "2026-10-26T12:00:00Z", "pick": "02:40", "at": "2026-10-25T00:40:00Z"},
-  {"name": "the repeated hour, its second time", "zone": "Europe/Madrid", "own": "2026-10-25T01:10:00Z", "now": "2026-10-26T12:00:00Z", "pick": "02:40", "at": "2026-10-25T01:40:00Z"},
-  {"name": "an hour the clock skipped: the same day, an hour on", "zone": "Europe/Madrid", "own": "2026-03-29T10:00:00Z", "now": "2026-03-31T12:00:00Z", "pick": "02:30", "at": "2026-03-29T01:30:00Z"},
-  {"name": "logged in Madrid on the 10th, the phone in Tokyo since: the 11th it shows", "zone": "Asia/Tokyo", "own": "2026-06-10T21:30:00Z", "now": "2026-06-15T12:30:20Z", "pick": "07:00", "at": "2026-06-10T22:00:00Z"},
-  {"name": "ahead of this clock: today", "zone": "Europe/Madrid", "own": "2026-06-16T08:00:00Z", "now": "2026-06-15T12:30:20Z", "pick": "09:00", "at": "2026-06-15T07:00:00Z"}
+ "days": [
+  {"name": "today", "zone": "Europe/Madrid", "now": "2026-06-15T12:30:20Z", "day": "2026-06-15", "pick": "13:50", "at": "2026-06-15T11:50:00Z"},
+  {"name": "today, the current minute: now", "zone": "Europe/Madrid", "now": "2026-06-15T12:30:20Z", "day": "2026-06-15", "pick": "14:30", "at": "2026-06-15T12:30:20Z"},
+  {"name": "today, the minute before", "zone": "Europe/Madrid", "now": "2026-06-15T12:30:20Z", "day": "2026-06-15", "pick": "14:29", "at": "2026-06-15T12:29:00Z"},
+  {"name": "today, the next minute: later than now, never yesterday", "zone": "Europe/Madrid", "now": "2026-06-15T12:30:20Z", "day": "2026-06-15", "pick": "14:31", "at": null},
+  {"name": "tomorrow", "zone": "Europe/Madrid", "now": "2026-06-15T12:30:20Z", "day": "2026-06-16", "pick": "08:00", "at": null},
+  {"name": "yesterday, earlier than now", "zone": "Europe/Madrid", "now": "2026-06-15T12:30:20Z", "day": "2026-06-14", "pick": "09:00", "at": "2026-06-14T07:00:00Z"},
+  {"name": "yesterday, a clock time later than now", "zone": "Europe/Madrid", "now": "2026-06-15T12:30:20Z", "day": "2026-06-14", "pick": "20:14", "at": "2026-06-14T18:14:00Z"},
+  {"name": "another day", "zone": "Europe/Madrid", "now": "2026-06-15T12:30:20Z", "day": "2026-06-03", "pick": "20:14", "at": "2026-06-03T18:14:00Z"},
+  {"name": "last winter, on that day's clock", "zone": "Europe/Madrid", "now": "2026-06-15T12:30:20Z", "day": "2026-01-15", "pick": "08:00", "at": "2026-01-15T07:00:00Z"},
+  {"name": "another year", "zone": "Europe/Madrid", "now": "2026-06-15T12:30:20Z", "day": "2024-02-29", "pick": "12:00", "at": "2024-02-29T11:00:00Z"},
+  {"name": "after midnight, the evening before", "zone": "Europe/Madrid", "now": "2026-06-14T22:30:00Z", "day": "2026-06-14", "pick": "23:50", "at": "2026-06-14T21:50:00Z"},
+  {"name": "after midnight, that evening on the new day", "zone": "Europe/Madrid", "now": "2026-06-14T22:30:00Z", "day": "2026-06-15", "pick": "23:50", "at": null},
+  {"name": "an entry's own minute keeps the seconds", "zone": "Europe/Madrid", "own": "2026-06-10T12:05:37Z", "now": "2026-06-15T12:30:20Z", "day": "2026-06-10", "pick": "14:05", "at": "2026-06-10T12:05:37Z"},
+  {"name": "an entry's own day, another minute", "zone": "Europe/Madrid", "own": "2026-06-10T12:05:37Z", "now": "2026-06-15T12:30:20Z", "day": "2026-06-10", "pick": "23:15", "at": "2026-06-10T21:15:00Z"},
+  {"name": "an entry five days old, the present clock time: its own day", "zone": "Europe/Madrid", "own": "2026-06-10T12:05:37Z", "now": "2026-06-15T12:30:20Z", "day": "2026-06-10", "pick": "14:30", "at": "2026-06-10T12:30:00Z"},
+  {"name": "an entry 31 days old", "zone": "Europe/Madrid", "own": "2026-05-15T12:05:00Z", "now": "2026-06-15T12:30:20Z", "day": "2026-05-15", "pick": "08:00", "at": "2026-05-15T06:00:00Z"},
+  {"name": "an entry from before midnight, edited after it", "zone": "Europe/Madrid", "own": "2026-06-14T21:50:00Z", "now": "2026-06-14T22:20:00Z", "day": "2026-06-14", "pick": "23:40", "at": "2026-06-14T21:40:00Z"},
+  {"name": "an entry from before the clock change, edited after it", "zone": "Europe/Madrid", "own": "2026-10-23T12:00:00Z", "now": "2026-10-26T12:00:00Z", "day": "2026-10-23", "pick": "09:00", "at": "2026-10-23T07:00:00Z"},
+  {"name": "an entry moved to another day at its own clock time", "zone": "Europe/Madrid", "own": "2026-06-10T12:05:37Z", "now": "2026-06-15T12:30:20Z", "day": "2026-06-12", "pick": "14:05", "at": "2026-06-12T12:05:00Z"},
+  {"name": "an entry 20 seconds old, its own minute", "zone": "Europe/Madrid", "own": "2026-06-15T12:30:05Z", "now": "2026-06-15T12:30:25Z", "day": "2026-06-15", "pick": "14:30", "at": "2026-06-15T12:30:05Z"},
+  {"name": "an entry ahead of this clock, its own minute", "zone": "Europe/Madrid", "own": "2026-06-15T12:31:05Z", "now": "2026-06-15T12:30:20Z", "day": "2026-06-15", "pick": "14:31", "at": "2026-06-15T12:31:05Z"},
+  {"name": "an entry ahead of this clock, another minute ahead", "zone": "Europe/Madrid", "own": "2026-06-15T12:31:05Z", "now": "2026-06-15T12:30:20Z", "day": "2026-06-15", "pick": "14:45", "at": null},
+  {"name": "logged in Madrid on the 10th, the phone in Tokyo since: the 11th it shows", "zone": "Asia/Tokyo", "own": "2026-06-10T21:30:00Z", "now": "2026-06-15T12:30:20Z", "day": "2026-06-11", "pick": "07:00", "at": "2026-06-10T22:00:00Z"},
+  {"name": "the repeated hour: its last time", "zone": "Europe/Madrid", "now": "2026-10-26T12:00:00Z", "day": "2026-10-25", "pick": "02:40", "at": "2026-10-25T01:40:00Z"},
+  {"name": "the repeated hour, its second time still ahead: the first", "zone": "Europe/Madrid", "now": "2026-10-25T01:10:00Z", "day": "2026-10-25", "pick": "02:40", "at": "2026-10-25T00:40:00Z"},
+  {"name": "the repeated hour, an entry of its first time", "zone": "Europe/Madrid", "own": "2026-10-25T00:10:00Z", "now": "2026-10-26T12:00:00Z", "day": "2026-10-25", "pick": "02:40", "at": "2026-10-25T00:40:00Z"},
+  {"name": "the repeated hour, an entry of its second time", "zone": "Europe/Madrid", "own": "2026-10-25T01:10:00Z", "now": "2026-10-26T12:00:00Z", "day": "2026-10-25", "pick": "02:40", "at": "2026-10-25T01:40:00Z"},
+  {"name": "an hour the clock skipped: the moment it changed", "zone": "Europe/Madrid", "now": "2026-06-15T12:30:20Z", "day": "2026-03-29", "pick": "02:30", "at": "2026-03-29T01:00:00Z"}
  ]
 }

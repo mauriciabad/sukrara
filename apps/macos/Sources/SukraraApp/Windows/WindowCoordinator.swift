@@ -54,7 +54,7 @@ final class WindowCoordinator {
         treatments = TreatmentsModel(rows: [], canWrite: false, actions: adapter)
         // the rows' glucose then: the readings the card shows (each with its own trend) and the card's unit
         treatments.readings = { [weak model] in
-            // its 7 calendar days (8 × 24 h hold them), never the whole 90 days
+            // its 31 calendar days (32 × 24 h hold them), never the whole 90 days
             model?.readings(since: Date().addingTimeInterval(-Double(TreatmentsModel.shownDays + 1) * 86_400)) ?? []
         }
         treatments.unit = { [weak model] in model?.unit ?? .mgdl }
@@ -270,16 +270,83 @@ final class WindowCoordinator {
         }
     }
 
-    /// *Set Changed Now* (the panel, the right-click menu): logged at once, then the Pump page shows it with Undo and
-    /// Change.
-    func setChangedNow() {
+    /// *Log Set Change* (the panel, the right-click menu, the high-glucose checklist): logged at once, the last set and
+    /// now; then the window opens on that change, to correct or delete it.
+    func logSetChange() {
         guard treatments.canWrite else { return openPump() }
-        Task { await pumpPage.changed(at: Int64(Date().timeIntervalSince1970)) }
-        openPump()
+        let change = pumpPage.change(at: Int64(Date().timeIntervalSince1970))
+        Task {
+            if await treatments.log(change) {
+                NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
+                openAddTreatment(logged: change)
+            } else {
+                // not stored: the window says so, the same change ready to save again
+                openAddTreatment(treatment: true)
+                if !quick.touched { quick.start() }
+                quick.side = .set
+                quick.problem = .notSaved
+            }
+        }
     }
 
-    /// What Add Treatment offers for the set: nil without a pump.
-    private var setOffer: SetChoice? { model.pumpLinked ? model.setChoice : nil }
+    /// The quick actions window's two sides, kept while it is open.
+    private lazy var quick = QuickActions(
+        now: { [weak self] in self?.setNow ?? SetNow(offer: SetChoice(), part: nil) },
+        save: { [weak self] stored, entry in await self?.saveChange(stored, entry) ?? false },
+        delete: { [weak self] stored in await self?.deleteChange(stored) ?? false },
+        // THE one place to swap for her sets' own page; until then the Pump page, which lists them
+        addSet: { [weak self] in self?.openPump() })
+
+    private func saveChange(_ stored: Treatment?, _ entry: Treatment) async -> Bool {
+        guard let stored else { return await treatments.log(entry) }
+        guard let row = treatments.rows.first(where: { $0.treatment.id == stored.id }) else { return false }
+        return await treatments.log(entry, correcting: row)
+    }
+
+    private func deleteChange(_ stored: Treatment) async -> Bool {
+        guard let row = treatments.rows.first(where: { $0.treatment.id == stored.id }) else { return false }
+        return await treatments.delete(row)
+    }
+
+    /// Her set now, as the card has it.
+    private var setNow: SetNow {
+        let params = model.pumpParams
+        let nowS = Int64(model.now.timeIntervalSince1970)
+        let look = PumpCard.site(model.pump, now: nowS, params: params, sites: model.siteEntries)?.look
+        return SetNow(
+            offer: model.setChoice,
+            part: PumpCard.sitePart(model.pump, now: nowS, params: params, sites: model.siteEntries),
+            word: PumpSets.word(model: model.pump.status?.model ?? model.pump.source?.model, look: look),
+            dayStartMin: params.dayStartMin, zone: params.zone)
+    }
+
+    /// The new reservoir the window already opened on *Set* for: the phone asks the question and keeps the answer, so
+    /// here it is offered once.
+    private var refillShown: Int64?
+
+    /// Starts the window's sides as it opens: the change logged under 6 h ago that this Mac wrote, else a new one (at a
+    /// new reservoir's time), and the side (`PumpSets.opens`).
+    private func startQuick(_ facts: KindFacts, logged: Treatment?, treatment: Bool) {
+        if let logged {
+            quick.start(stored: logged)
+            quick.side = .set
+            return
+        }
+        let nowS = Int64(model.now.timeIntervalSince1970)
+        let rows = treatments.rows.filter { $0.treatment.k == .site }
+        let row = PumpSets.correct(rows.compactMap { SiteEntry($0.treatment) }, now: nowS).map { rows[$0] }
+        let stored = row.flatMap { treatments.canChange($0) ? $0.treatment : nil }
+        let site = PumpCard.site(model.pump, now: nowS, params: model.pumpParams, sites: model.siteEntries)
+        let refill = model.pump.parts
+            .filter { $0.kind == .insulin && $0.by == .pump && $0.start <= nowS }.map(\.start).max()
+            .flatMap { PumpSets.refillAsk(now: nowS, refill: $0, site: site?.start, asked: refillShown) ? $0 : nil }
+        quick.start(stored: stored, reservoir: refill)
+        quick.side = PumpSets.opens(
+            refill: refill != nil, correcting: stored != nil, low: KindOrder.low(facts),
+            ringing: !facts.ringing.isEmpty,
+            treatment: treatment)
+        if quick.side == .set { refillShown = refill }
+    }
 
     func openReport() {
         windows.show(.report, title: L10n.t("Glucose Report")) { ReportView(model: report) }
@@ -297,15 +364,35 @@ final class WindowCoordinator {
     /// Add treatment: the field THE kinds' order puts first has the focus (`KindOrder` over `AppModel.kindFacts`;
     /// `answering` = the alert whose *Treatment* opened it, counted as ringing). It opens under the status item (from
     /// the panel) or, `atPointer`, centred on the pointer (a click elsewhere: a desktop widget, the Treatments window's +).
-    func openAddTreatment(answering: AlertKind? = nil, atPointer: Bool = false) {
+    /// A pump user's window has two sides (`QuickActions`): `logged` = the set change just logged, shown on *Set*;
+    /// `treatment` = opened to log one (*Eat carbs*, *Take insulin*), so on *Treatment*.
+    func openAddTreatment(
+        answering: AlertKind? = nil, atPointer: Bool = false, logged: Treatment? = nil, treatment: Bool = false
+    ) {
         var facts = model.kindFacts
         if let answering { facts.ringing.insert(answering.rawValue) }
         let field = KindOrder.focus(facts, now: Int64(model.now.timeIntervalSince1970))
         // already open: the focus moves to that field (nothing typed is lost)
-        if windows.isOpen(.addTreatment) { addFocus.request(field) }
+        let asked = treatment || answering != nil
+        if !windows.isOpen(.addTreatment) {
+            startQuick(facts, logged: logged, treatment: asked)
+        } else if let logged {
+            if !quick.touched { startQuick(facts, logged: logged, treatment: false) } else { quick.side = .set }
+        } else {
+            if asked { quick.side = .treatment }
+            addFocus.request(field)
+        }
         let placement: AppWindows.Placement =
             atPointer ? .atPointer(NSEvent.mouseLocation) : .underMenuBar(anchor: statusItemFrame())
-        windows.show(.addTreatment, title: L10n.t("Add Treatment"), placement: placement) {
+        quick.onSide = { [weak self] in
+            guard let self else { return }
+            let set = self.quick.side == .set && self.model.logsSetChanges
+            self.windows.rename(
+                .addTreatment, set ? SetChangeText.title(self.setNow.word) : L10n.t("Add Treatment"))
+        }
+        let title =
+            quick.side == .set && model.logsSetChanges ? SetChangeText.title(setNow.word) : L10n.t("Add Treatment")
+        windows.show(.addTreatment, title: title, placement: placement) {
             AddTreatmentView(
                 focus: field, focusRequests: addFocus,
                 quiet: { [weak model] rapid, carbs, at in
@@ -314,10 +401,11 @@ final class WindowCoordinator {
                         settings: model?.alerts?.settings, mirroring: model?.alerts?.mirroring ?? false)
                 },
                 penDuplicate: { [weak self] entries in self?.treatments.penDuplicate(of: entries) },
-                setOffer: setOffer,
-                pumpLinked: model.pump.source != nil,
+                quick: model.logsSetChanges ? quick : nil,
                 pumpDuplicate: { [weak model] entries in
-                    guard let model, let rapid = entries.first(where: { $0.k == .rapid }) else { return nil }
+                    guard let model, model.pump.source != nil,
+                        let rapid = entries.first(where: { $0.k == .rapid })
+                    else { return nil }
                     return PumpList.near(model.pump.boluses, t: rapid.t)
                 },
                 save: { [weak self] entries, close in

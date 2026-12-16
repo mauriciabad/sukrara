@@ -87,7 +87,7 @@ days do. The fill's log curve uses it (a = peak ÷ 10, top = 2.5 × peak: G1).
 
 Day 0 is the day it went in; a day starts when THE night window ends (`alerts.night.to`, local wall time, so summer time
 changes nothing). Days left = the type's days − the days since: "3d" … "0d" (warning) on the due day, then "−1d",
-"−2d" (error). The minus is U+2212.
+"−2d" (error). The minus is U+2212. The due day (its next change) = day 0 + the type's days, a local date.
 
 ## Time left
 

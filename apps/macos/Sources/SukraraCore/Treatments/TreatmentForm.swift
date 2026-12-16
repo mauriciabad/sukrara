@@ -4,12 +4,11 @@
 import Foundation
 
 /// The Add treatment form's rules (contracts/treatments/treatment-form.json, the same cases Android's TreatmentForm
-/// passes): what the fields keep of typed text, the limits, rounding, and the entries Save creates.
+/// passes): what the fields keep of typed text, the limits, rounding, the entries Save creates and when they happened
+/// (`When`).
 public enum TreatmentForm {
     public static let maxUnits = 100.0
     public static let maxGrams = 500.0
-    /// Longest "minutes ago": under a day, like the time picker (a picked time is at most 23:59 back).
-    public static let maxAgoMinutes = 1439
 
     public enum Amount: Equatable, Sendable {
         case empty, invalid, value(Double)
@@ -18,11 +17,6 @@ public enum TreatmentForm {
     /// What an amount field keeps of a typed text: ASCII digits, `.` and `,`, at most 5 characters.
     public static func filterAmount(_ s: String) -> String {
         String(s.filter { $0.isASCII && ($0.isNumber || $0 == "." || $0 == ",") }.prefix(5))
-    }
-
-    /// What the minutes-ago field keeps: ASCII digits, at most 4.
-    public static func filterMinutes(_ s: String) -> String {
-        String(s.filter { $0.isASCII && $0.isNumber }.prefix(4))
     }
 
     /// What the note keeps: one line (a line break becomes a space); a change past the byte limit is refused.
@@ -38,88 +32,6 @@ public enum TreatmentForm {
         guard let v = Double(t), v.isFinite, v > 0, v <= (grams ? maxGrams : maxUnits) else { return .invalid }
         let a = grams ? v.rounded() : (v * 10).rounded() / 10
         return a > 0 ? .value(a) : .invalid
-    }
-
-    /// Typed minutes ago → seconds ago (nil inside `.valid` = now); `.invalid` when empty or a day or more.
-    public static func minutesAgo(_ s: String) -> MinutesAgo {
-        guard let m = Int(s.trimmingCharacters(in: .whitespaces)), (0...maxAgoMinutes).contains(m) else {
-            return .invalid
-        }
-        return .valid(m == 0 ? nil : m * 60)
-    }
-
-    public enum MinutesAgo: Equatable, Sendable {
-        case invalid
-        case valid(Int?)
-    }
-
-    /// When the entries happened (the form's *When?* chip): now, a picked clock time, or minutes before the moment of
-    /// saving (resolved then, so a form left open keeps "15 min ago" true).
-    public enum When: Equatable, Sendable {
-        case now
-        /// Epoch seconds (`pick`).
-        case at(Int64)
-        /// Minutes before saving, 1…`maxAgoMinutes`.
-        case ago(Int)
-
-        /// The entries' time at `now` (epoch s).
-        public func resolve(now: Int64) -> Int64 {
-            switch self {
-            case .now: now
-            case .at(let t): min(t, now)
-            case .ago(let m): now - Int64(m) * 60
-            }
-        }
-
-        /// The chip's choice from the picker: a clock time, or typed minutes ago ("" or 0 = now; nil = not valid).
-        public static func fromPicker(minutesAgo text: String) -> When? {
-            switch minutesAgo(text) {
-            case .invalid: nil
-            case .valid(nil): .now
-            case .valid(let s?): .ago(s / 60)
-            }
-        }
-
-        public static func fromPicker(
-            hour: Int, minute: Int, now: Date, own: Int64? = nil, calendar: Calendar = .current
-        ) -> When {
-            pick(hour: hour, minute: minute, now: now, own: own, calendar: calendar).map { .at($0) } ?? .now
-        }
-    }
-
-    /// The minutes-ago presets the *When?* picker offers.
-    public static let agoPresets = [5, 15, 30, 60]
-
-    /// The picked hour:minute today, or yesterday when that is later than `now` (entries are logged after the fact,
-    /// never ahead); nil = within the current minute, i.e. now. Epoch seconds. An entry that has a time already (`own`)
-    /// keeps its day as `calendar` shows it, and its exact time on its own minute; only when that is later than `now`
-    /// the rule above applies.
-    public static func pick(
-        hour: Int, minute: Int, now: Date, own: Int64? = nil, calendar: Calendar = .current
-    ) -> Int64? {
-        if let own, let kept = onDay(of: own, hour: hour, minute: minute, calendar: calendar),
-            TimeInterval(kept) <= now.timeIntervalSince1970
-        {
-            return kept != own && now.timeIntervalSince1970 - TimeInterval(kept) < 60 ? nil : kept
-        }
-        guard var p = calendar.date(bySettingHour: hour, minute: minute, second: 0, of: now) else { return nil }
-        if p > now, let y = calendar.date(byAdding: .day, value: -1, to: p) { p = y }
-        return now.timeIntervalSince(p) < 60 ? nil : Int64(p.timeIntervalSince1970)
-    }
-
-    /// hour:minute on `own`'s day; `own` itself on its own minute.
-    private static func onDay(of own: Int64, hour: Int, minute: Int, calendar: Calendar) -> Int64? {
-        let d = Date(timeIntervalSince1970: TimeInterval(own))
-        var c = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: d)
-        if c.hour == hour, c.minute == minute { return own }
-        c.hour = hour
-        c.minute = minute
-        guard let p = calendar.date(from: c) else { return nil }
-        // in the hour a clock change repeats, the one at the entry's offset
-        let zone = calendar.timeZone
-        let other = p.addingTimeInterval(TimeInterval(zone.secondsFromGMT(for: p) - zone.secondsFromGMT(for: d)))
-        let same = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: other) == c
-        return Int64((same ? other : p).timeIntervalSince1970)
     }
 
     /// The four fields as typed.

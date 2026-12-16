@@ -86,6 +86,9 @@ enum TreatmentMarks {
             if k == "rapid" { ctx.addPath(p); ctx.setFillColor(c); ctx.fillPath(); return }
             if let hole { ctx.addPath(p); ctx.setFillColor(hole); ctx.fillPath() }
             ctx.addPath(p); ctx.setStrokeColor(c); ctx.setLineWidth(r / 3); ctx.setLineJoin(.round); ctx.strokePath()
+        // a Set changed entry (the treatment lists, the quick actions window; never a chart mark): the site badge's icon
+        case "site": PumpBadges.siteMark(ctx, x: x, y: y, r: r, color: c)
+        case "pod": PumpBadges.siteMark(ctx, x: x, y: y, r: r, color: c, icon: .pod)
         case "carbs":
             ctx.setFillColor(c)
             ctx.fillEllipse(in: CGRect(x: x - r * 0.8, y: y - r * 0.8, width: r * 1.6, height: r * 1.6))

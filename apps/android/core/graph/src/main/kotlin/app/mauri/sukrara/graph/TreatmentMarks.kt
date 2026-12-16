@@ -261,6 +261,10 @@ object TreatmentMarks {
                 PumpBadges.siteMark(cv, x, y, r, color)
             }
 
+            "pod" -> {
+                PumpBadges.siteMark(cv, x, y, r, color, PumpBadges.Icon.POD)
+            }
+
             // a bolus the pump hasn't confirmed (MarkLook.UNCONFIRMED): the ▼'s outline built from a 3-2-1 pile of
             // balls 0.25 of r, same box and centre as the ▼ (docs/50 "Treatments")
             "unconfirmed" -> {

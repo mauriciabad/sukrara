@@ -683,7 +683,15 @@ private fun Exits(
                 }
             DoneButton(
                 label = save ?: stringResource(if (entries == null) TreatmentsR.string.treatment_save else R.string.pen_moment_done),
-                greyed = greyedUnless(entries != null, stringResource(TreatmentsR.string.treatment_needs_limits)),
+                greyed =
+                    greyedUnless(
+                        entries != null,
+                        stringResource(
+                            TreatmentsR.string.treatment_limits,
+                            TreatmentForm.MAX_UNITS.toInt(),
+                            TreatmentForm.MAX_GRAMS.toInt(),
+                        ),
+                    ),
                 autoMs = autoMs,
                 touched = touched,
                 onDone = onDone,

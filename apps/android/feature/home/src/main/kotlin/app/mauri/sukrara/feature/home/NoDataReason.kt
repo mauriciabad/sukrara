@@ -504,6 +504,9 @@ sealed interface HomeAction {
 
     data object AddTreatment : HomeAction
 
+    /** The card's *Eat carbs* / *Take insulin*: the same dialog, always on *Treatment*. */
+    data object Treat : HomeAction
+
     /** The Pump page (S3): a tap on the card's active-insulin shape or the parts' badges. */
     data object OpenPump : HomeAction
 

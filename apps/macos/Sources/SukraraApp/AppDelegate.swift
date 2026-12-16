@@ -172,8 +172,9 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         contextMenu.openTreatments = { [weak windows] in windows?.openTreatments() }
         contextMenu.openReport = { [weak windows] in windows?.openReport() }
         contextMenu.openPump = { [weak windows] in windows?.openPump() }
-        contextMenu.setChangedNow = { [weak windows] in windows?.setChangedNow() }
+        contextMenu.logSetChange = { [weak windows] in windows?.logSetChange() }
         contextMenu.pumpLinked = { [weak model] in model?.pumpLinked ?? false }
+        contextMenu.logsSetChanges = { [weak model] in model?.logsSetChanges ?? false }
         contextMenu.openGuide = { [weak windows] in windows?.openGuide() }
         var links = PanelLinks(
             setup: windows.setup, treatments: windows.treatments,
@@ -185,7 +186,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             openSettings: { [weak self] in self?.fromPanel { $0.openSettings() } },
             openSettingsPane: { [weak self] pane in self?.fromPanel { $0.openSettings(pane: pane) } })
         links.openPump = { [weak self] in self?.fromPanel { $0.openPump() } }
-        links.setChangedNow = { [weak self] in self?.fromPanel { $0.setChangedNow() } }
+        links.logSetChange = { [weak self] in self?.fromPanel { $0.logSetChange() } }
+        links.treat = { [weak self] in self?.fromPanel { $0.openAddTreatment(treatment: true) } }
         links.openGuide = { [weak self] in self?.fromPanel { $0.openGuide() } }
         links.updateSukrara = { [weak model] in
             guard let model else { return }
@@ -215,7 +217,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         contextMenu.updates = model.updates
         services.openPanel = { [weak statusItem] in statusItem?.showPanel() }
         services.updateSukrara = links.updateSukrara
-        services.setChangedNow = { [weak windows] in windows?.setChangedNow() }
+        services.logSetChange = { [weak windows] in windows?.logSetChange() }
         windows.follow.updateSukrara = links.updateSukrara
         windows.openPanel = { [weak statusItem] in statusItem?.showPanel() }
         // a notification's Treatment: only where Add Treatment can open, an answer to that side's alert (THE kinds' order

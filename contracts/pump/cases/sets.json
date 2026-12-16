@@ -15,7 +15,16 @@
     "too?* once per refill: the refill is newer than the one asked about, no set started from the hour before it on, and",
     "it is under 12 h old; 'first' = the prompt's first",
     "button: 'site' (Set changed too) on a set of 3 days or less, or with a day or less left; else 'reservoir'. 'jump':",
-    "a source with no refill event of its own: units rising by 10 or more between two statuses are a refill."
+    "a source with no refill event of its own: units rising by 10 or more between two statuses are a refill.",
+    "The quick actions dialog's Set side (docs/FEATURES.md 'Treatments'): 'correct' = which of her entries it corrects",
+    "instead of logging a second change by mistake: the newest one that went in by now, while it went in or was logged",
+    "('logged', the time its version was written) less than 6 h ago (the same-change time above); null = a new change.",
+    "'opens' = the side the dialog opens on: 'set' only when a new reservoir is waiting for an answer ('refill': 'refill'",
+    "above says ask and nobody answered), no change is there to correct, glucose isn't low (contracts/treatments",
+    "kind-order's low), no alert rings, and it wasn't opened for a treatment ('treatment': an alert's *Treatment*, home's",
+    "*Eat carbs* / *Take insulin*, a pen read's *Add treatment*, a kept draft); else 'treatment'. A due or late set never",
+    "opens it. 'word' = what the switch calls it: by the pump's model ('pod' Omnipod, 'patch' Medtrum and MiniMed Fit),",
+    "else by the look of what is on (pod), else 'set'."
   ],
   "forPump": [
     {"name": "a 780G: MiniMed's sets on sale", "model": "minimed_780g", "expect": ["minimed-extended", "minimed-mio-advance", "minimed-quick-set", "minimed-silhouette", "minimed-mio-30", "minimed-sure-t"]},
@@ -112,5 +121,36 @@
     {"name": "rounding noise", "before": 50, "after": 51, "expect": false},
     {"name": "insulin used", "before": 60, "after": 52, "expect": false},
     {"name": "no amount before", "before": null, "after": 200, "expect": false}
+  ],
+  "correct": [
+    {"name": "logged an hour ago", "now": 1000000, "entries": [{"t": 996400, "logged": 996400}], "expect": 0},
+    {"name": "6 h ago: a new change", "now": 1000000, "entries": [{"t": 978400, "logged": 978400}], "expect": null},
+    {"name": "a minute under 6 h", "now": 1000000, "entries": [{"t": 978460, "logged": 978460}], "expect": 0},
+    {"name": "Monday's change logged just now", "now": 1000000, "entries": [{"t": 870000, "logged": 999000}], "expect": 0},
+    {"name": "put in 2 h ago, when it was logged not said", "now": 1000000, "entries": [{"t": 992800, "logged": 0}], "expect": 0},
+    {"name": "an old change whose note was edited just now, a newer one since: the newer one is what is on", "now": 1000000, "entries": [{"t": 500000, "logged": 999000}, {"t": 900000, "logged": 900000}], "expect": null},
+    {"name": "the newest of two", "now": 1000000, "entries": [{"t": 990000, "logged": 990000}, {"t": 996000, "logged": 996000}], "expect": 1},
+    {"name": "deleted: the one before", "now": 1000000, "entries": [{"t": 990000, "logged": 990000}, {"t": 996000, "logged": 996000, "deleted": true}], "expect": 0},
+    {"name": "a change after now waits", "now": 1000000, "entries": [{"t": 1000600, "logged": 999000}], "expect": null},
+    {"name": "none logged", "now": 1000000, "entries": [], "expect": null}
+  ],
+  "opens": [
+    {"name": "any day", "refill": false, "correcting": false, "low": false, "ringing": false, "treatment": false, "expect": "treatment"},
+    {"name": "a new reservoir waiting for an answer", "refill": true, "correcting": false, "low": false, "ringing": false, "treatment": false, "expect": "set"},
+    {"name": "a new reservoir while low", "refill": true, "correcting": false, "low": true, "ringing": false, "treatment": false, "expect": "treatment"},
+    {"name": "a new reservoir while an alert rings", "refill": true, "correcting": false, "low": false, "ringing": true, "treatment": false, "expect": "treatment"},
+    {"name": "a new reservoir, opened for a treatment", "refill": true, "correcting": false, "low": false, "ringing": false, "treatment": true, "expect": "treatment"},
+    {"name": "a new reservoir 3 h after the set: that change is there already", "refill": true, "correcting": true, "low": false, "ringing": false, "treatment": false, "expect": "treatment"},
+    {"name": "a change just logged doesn't open it", "refill": false, "correcting": true, "low": false, "ringing": false, "treatment": false, "expect": "treatment"}
+  ],
+  "word": [
+    {"name": "a 780G", "model": "minimed_780g", "look": "set", "expect": "set"},
+    {"name": "Omnipod", "model": "omnipod_dash", "look": "pod", "expect": "pod"},
+    {"name": "Omnipod, nothing logged yet", "model": "omnipod_5", "look": null, "expect": "pod"},
+    {"name": "Medtrum", "model": "medtrum_nano", "look": "pod", "expect": "patch"},
+    {"name": "MiniMed Fit", "model": "minimed_fit", "look": "pod", "expect": "patch"},
+    {"name": "no model said, a pod on", "model": null, "look": "pod", "expect": "pod"},
+    {"name": "no model said", "model": null, "look": null, "expect": "set"},
+    {"name": "a tubed pump with a pod logged by mistake", "model": "tandem_mobi", "look": "pod", "expect": "set"}
   ]
 }

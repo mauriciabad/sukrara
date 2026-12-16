@@ -6,8 +6,9 @@ import SukraraCore
 import SwiftUI
 
 /// Edit Treatment (a sheet over the Treatments window, for an entry this Mac wrote): its amount, or a note's text, and
-/// *When?* (the entry's own time until another is picked). The same limits as Add Treatment; Save is off while
-/// nothing changed or the amount is outside them. Return saves, Escape cancels. A *Set changed* entry edits its note,
+/// when it happened: the time button unfolds the time as in Add Treatment, on the entry's own day, and any past day can be
+/// picked. The same limits as Add Treatment; Save is off while nothing changed, the amount is outside them or the time is
+/// later than now. Return saves, Escape folds the time, then cancels. A *Set changed* entry edits its note,
 /// its time and, when she uses two or more set types, its type.
 struct EditTreatmentView: View {
     let treatment: Treatment
@@ -20,16 +21,16 @@ struct EditTreatmentView: View {
     var sets = SetChoice()
     @State private var text: String
     @State private var setType: String?
-    /// nil = the entry's own time.
-    @State private var when: TreatmentForm.When?
-    /// Moved to *Now* or *Minutes ago*: from then on a picked time is today's or yesterday's, like a new entry's.
-    @State private var moved = false
-    @State private var pickTime = false
+    /// The entry's own time, to the second, until another is picked.
+    @State private var when: TreatmentForm.When
+    @State private var timeOpen: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var focused: Treatment.Kind?
 
     init(
         treatment: Treatment, save: @escaping (Double, String, Int64, (type: String, days: Int?)?) -> Void,
-        cancel: @escaping () -> Void, sets: SetChoice = SetChoice()
+        cancel: @escaping () -> Void, sets: SetChoice = SetChoice(),
+        when: TreatmentForm.When.Pick? = nil, timeOpen: Bool = false
     ) {
         self.treatment = treatment
         self.save = save
@@ -37,6 +38,10 @@ struct EditTreatmentView: View {
         self.sets = sets
         _text = State(initialValue: Self.text(of: treatment))
         _setType = State(initialValue: treatment.st)
+        var own = TreatmentForm.When(own: treatment.t)
+        if let when { own.pick = when }
+        _when = State(initialValue: own)
+        _timeOpen = State(initialValue: timeOpen)
     }
 
     /// What the field starts with: the amount as the rows write it ("4.5"), or the note.
@@ -53,7 +58,8 @@ struct EditTreatmentView: View {
         return (a, t.n)
     }
 
-    private var at: Int64 { when?.resolve(now: Int64(now().timeIntervalSince1970)) ?? treatment.t }
+    /// nil = later than now: no save.
+    private var at: Int64? { when.resolve(now: Int64(now().timeIntervalSince1970)) }
 
     /// The set change's new type and length (nil = unchanged).
     private var newSet: (type: String, days: Int?)? {
@@ -67,11 +73,11 @@ struct EditTreatmentView: View {
         return [treatment.st].compactMap { $0 }.filter { !hers.contains($0) } + hers
     }
 
-    private var result: (amount: Double, note: String)? {
-        guard let e = Self.edited(treatment, text: text),
+    private var result: (amount: Double, note: String, at: Int64)? {
+        guard let e = Self.edited(treatment, text: text), let at,
             e.amount != treatment.a || e.note != treatment.n || at != treatment.t || newSet != nil
         else { return nil }
-        return e
+        return (e.amount, e.note, at)
     }
 
     private var invalid: Bool {
@@ -79,29 +85,49 @@ struct EditTreatmentView: View {
             && TreatmentForm.parse(text, grams: treatment.k == .carbs) == .invalid
     }
 
-    /// The chip: the entry's day and time ("Today 14:05", "Monday 26 Oct 14:05") until another time is picked.
-    private var whenLabel: String { AddTreatmentView.whenLabel(when ?? .at(treatment.t), now: now()) }
+    /// Why Save can't be pressed, said by a click on it.
+    private var greyed: Greyed? {
+        .unless(!invalid, L10n.t("Insulin up to 100u, carbs up to 500g."))
+            ?? .unless(Self.edited(treatment, text: text) != nil, L10n.t("Type an amount or a note"))
+            ?? .unless(at != nil, L10n.t("Can't be in the future"))
+            ?? .unless(result != nil, L10n.t("Nothing changed yet"))
+    }
 
     var body: some View {
+        // "20 min ago" and a time later than now follow the clock while the sheet is open
+        TimelineView(.everyMinute) { _ in form(now()) }
+            .padding(20)
+            .frame(width: 380)
+            .modifier(FollowsHeight())
+            .animation(reduceMotion ? nil : .snappy, value: timeOpen)
+            .onAppear { if !timeOpen { focused = field } }
+            .onChange(of: focused) { _, field in if field != nil { timeOpen = false } }
+    }
+
+    private var field: Treatment.Kind { treatment.k == .site ? .note : treatment.k }
+
+    private func fold() {
+        timeOpen = false
+        focused = field
+    }
+
+    private func form(_ now: Date) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .firstTextBaseline) {
                 Text(L10n.t("Edit Treatment")).font(.title2.weight(.semibold))
                 Spacer()
-                Button {
-                    pickTime = true
-                } label: {
-                    Label(whenLabel, systemImage: "clock")
-                }
-                .buttonStyle(.bordered)
-                .buttonBorderShape(.capsule)
-                .help(L10n.t("When it happened"))
-                .accessibilityLabel(L10n.t("When: \(whenLabel)"))
-                .popover(isPresented: $pickTime, arrowEdge: .bottom) {
-                    WhenPicker(when: when ?? .at(treatment.t), own: moved ? nil : treatment.t) { picked in
-                        if let picked { pick(picked) }
-                        pickTime = false
+                WhenButton(when: when, now: now, open: timeOpen) {
+                    if timeOpen {
+                        fold()
+                    } else {
+                        focused = nil
+                        timeOpen = true
                     }
                 }
+            }
+            if timeOpen {
+                WhenPicker(when: $when, now: now, done: fold, submit: commit)
+                    .transition(WhenPicker.transition(reduceMotion: reduceMotion))
             }
             VStack(alignment: .leading, spacing: 4) {
                 KindLabel(kind: treatment.k)
@@ -127,29 +153,14 @@ struct EditTreatmentView: View {
                 Text(L10n.t("Insulin up to 100u, carbs up to 500g.")).font(.callout).foregroundStyle(.red)
             }
             DialogButtons(
-                L10n.t("Save"),
-                greyed: .unless(
-                    result != nil, invalid ? L10n.t("The amount is over the limit") : L10n.t("Type an amount")),
-                cancel: cancel, confirm: commit)
-        }
-        .padding(20)
-        .frame(width: 360)
-        .fixedSize(horizontal: false, vertical: true)
-        .onAppear { focused = treatment.k == .site ? .note : treatment.k }
-    }
-
-    private func pick(_ picked: TreatmentForm.When) {
-        if case .at(let t) = picked {
-            when = t == treatment.t ? nil : picked
-        } else {
-            when = picked
-            moved = true
+                L10n.t("Save"), greyed: greyed, escape: timeOpen ? { fold() } : nil, cancel: cancel, confirm: commit)
         }
     }
 
     private func commit() {
+        if timeOpen { WhenPicker.endTyping() }
         guard let r = result else { return }
         NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
-        save(r.amount, r.note, at, newSet)
+        save(r.amount, r.note, r.at, newSet)
     }
 }

@@ -30,6 +30,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.time.Instant
+import java.time.ZoneOffset
 
 /**
  * A pen read into the open Add treatment dialog: the newest injection fills its field and *When*, it is in the log
@@ -78,7 +79,7 @@ class PenFillTest {
             scenario.onActivity {
                 it.penRead(fill)
                 assertEquals("8.5", it.form.rapid)
-                assertEquals(Instant.ofEpochSecond(injected), it.form.at)
+                assertEquals(Instant.ofEpochSecond(injected), it.form.at(Instant.now(), ZoneOffset.UTC))
             }
             compose.mainClock.autoAdvance = false
             compose.mainClock.advanceTimeByFrame()

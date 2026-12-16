@@ -266,6 +266,34 @@ enum PumpBadges {
         }
     }
 
+    /// A *Set changed* entry's marker (`TreatmentMarks.marker` "site"; "pod" = Pod A): set D in `color`, `r` = half its
+    /// height, centred on (`x`, `y`); the soft pieces in the colour at 42 % (Android `PumpBadges.siteMark`).
+    static func siteMark(_ ctx: CGContext, x: CGFloat, y: CGFloat, r: CGFloat, color: CGColor, icon: Icon = .set) {
+        let ink = PumpRgb(color)
+        let item = Item(kind: .site, icon: icon, text: "", level: .ok, fill: 0, charging: false, spoken: "")
+        let ps = pieces(item, h: 2 * r, ink: ink, ground: ink)
+        let bounds = inkBounds(ps)
+        // the set's pad; the pod's strip and the inside of its body
+        let soft = icon == .pod ? 2 : 1
+        ctx.saveGState()
+        ctx.translateBy(x: x - bounds.midX, y: y - bounds.midY)
+        for (k, p) in ps.enumerated() {
+            let c = k < soft ? color.copy(alpha: color.alpha * 0.42) ?? color : color
+            ctx.addPath(p.path)
+            if p.stroke > 0 {
+                ctx.setStrokeColor(c)
+                ctx.setLineWidth(p.stroke)
+                ctx.setLineCap(.round)
+                ctx.setLineJoin(.round)
+                ctx.strokePath()
+            } else {
+                ctx.setFillColor(c)
+                ctx.fillPath()
+            }
+        }
+        ctx.restoreGState()
+    }
+
     /// The icon in `box`, its ink centred vertically and starting at the box's left.
     private static func drawIcon(_ ctx: CGContext, _ i: Item, box: CGRect, ink: PumpRgb, ground: PumpRgb) {
         let ps = pieces(i, h: box.height, ink: ink, ground: ground)
@@ -409,12 +437,54 @@ public struct PumpPartLine: Equatable {
     public let text: String
     public let spoken: String
     public let level: CareLevel
+    let item: PumpBadges.Item
 
     /// Every part with something to show, the card's order (site, insulin, battery, the phone only when low).
     public static func of(_ parts: [PumpCard.Part], words: CardWords = .current) -> [PumpPartLine] {
         PumpBadges.items(parts, words: words).map {
-            PumpPartLine(kind: $0.kind, text: $0.text, spoken: $0.spoken, level: $0.level)
+            PumpPartLine(kind: $0.kind, text: $0.text, spoken: $0.spoken, level: $0.level, item: $0)
         }
+    }
+
+    /// The set's own icon (set D, or Pod A) alone in `size` × `size`, black with its soft parts see-through: a template
+    /// image (the panel's *Log Set Change*).
+    public static func setIcon(pod: Bool, size: CGFloat, scale: CGFloat = 2) -> CGImage? {
+        let px = max(4, Int(size * scale))
+        guard
+            let ctx = CGContext(
+                data: nil, width: px, height: px, bitsPerComponent: 8, bytesPerRow: 0,
+                space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { return nil }
+        ctx.translateBy(x: 0, y: CGFloat(px))
+        ctx.scaleBy(x: scale, y: -scale)
+        PumpBadges.siteMark(
+            ctx, x: size / 2, y: size / 2, r: size * 0.4, color: CGColor(srgbRed: 0, green: 0, blue: 0, alpha: 1),
+            icon: pod ? .pod : .set)
+        return ctx.makeImage()
+    }
+
+    /// A pod or patch, not a set with a tube.
+    public var pod: Bool { item.icon == .pod }
+
+    /// The badge as the card draws it (icon and text), `height` tall, at `scale` px per point: for the quick actions
+    /// window's switch and the panel's row (Android `PumpPartBadge`).
+    public func image(height: CGFloat, scale: CGFloat = 2, dark: Bool) -> CGImage? {
+        let width = PumpBadges.width(item, h: height)
+        let w = Int((width * scale).rounded(.up)), h = Int((height * scale).rounded(.up))
+        guard w > 0, h > 0,
+            let ctx = CGContext(
+                data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
+                space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { return nil }
+        // y-down points, like the chart
+        ctx.translateBy(x: 0, y: CGFloat(h))
+        ctx.scaleBy(x: scale, y: -scale)
+        PumpBadges.draw(
+            ctx, item, x: 0, y: 0, h: height, GraphPalette.of(dark: dark),
+            ground: PumpRgb(hex: dark ? 0x3A3A3C : 0xF2F2F2)
+        )
+        return ctx.makeImage()
     }
 
     /// The colour `level` has on the card's badges (a warning the high amber, an error the low red; ok = nil): for the

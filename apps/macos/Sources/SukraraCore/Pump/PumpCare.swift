@@ -21,6 +21,11 @@ public enum PumpDays {
             - Int(dayOf(now, dayStartMin: dayStartMin, zone: zone) - dayOf(start, dayStartMin: dayStartMin, zone: zone))
     }
 
+    /// The day (epoch day) a set that went in at `start` is due: day 0 + `lifeDays`.
+    public static func due(start: Int64, lifeDays: Int, dayStartMin: Int, zone: TimeZone) -> Int64 {
+        dayOf(start, dayStartMin: dayStartMin, zone: zone) + Int64(lifeDays)
+    }
+
     public static func level(_ left: Int) -> CareLevel { left < 0 ? .error : left == 0 ? .warning : .ok }
 
     /// "3d", "0d", "−1d".
@@ -33,7 +38,7 @@ public enum PumpDays {
         start: Int64?, lifeDays: Int?, sensorEnd: Int64?, now: Int64, dayStartMin: Int, zone: TimeZone
     ) -> Int64? {
         guard let start, let lifeDays, let sensorEnd else { return nil }
-        let due = dayOf(start, dayStartMin: dayStartMin, zone: zone) + Int64(lifeDays)
+        let due = due(start: start, lifeDays: lifeDays, dayStartMin: dayStartMin, zone: zone)
         guard due == dayOf(sensorEnd, dayStartMin: dayStartMin, zone: zone),
             due >= dayOf(now, dayStartMin: dayStartMin, zone: zone)
         else { return nil }

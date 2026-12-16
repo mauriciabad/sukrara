@@ -77,7 +77,7 @@ private class SetMark(
 
     override fun DrawScope.onDraw() =
         drawIntoCanvas {
-            PumpBadges.siteMark(it.nativeCanvas, size.width / 2, size.height / 2, size.minDimension * MARK_IN_PICTURE / 2, color, false)
+            PumpBadges.siteMark(it.nativeCanvas, size.width / 2, size.height / 2, size.minDimension * MARK_IN_PICTURE / 2, color)
         }
 }
 

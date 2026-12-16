@@ -220,6 +220,18 @@ import Testing
         }
     }
 
+    @Test func theDayASetIsDue() {
+        let d = Self.doc("cases/days.json")
+        let zone = TimeZone(identifier: d["tz"] as! String)!
+        for c in d["due"] as! [J] {
+            let got = PumpDays.due(
+                start: Self.local(c["start"] as! String, zone), lifeDays: c["lifeDays"] as! Int,
+                dayStartMin: d["dayStart"] as! Int, zone: zone)
+            let want = Self.local((c["expect"] as! String) + "T12:00", TimeZone(identifier: "UTC")!) / 86400
+            #expect(got == want, "\(c["name"]!)")
+        }
+    }
+
     static func checkLeft(_ e: J?, _ got: Int64?, _ name: String) {
         guard let e else {
             #expect(got == nil, "\(name)")
@@ -433,6 +445,26 @@ import Testing
             let got = PumpSets.refillAsk(
                 now: i64(c["now"])!, refill: i64(c["refill"])!, site: i64(c["site"]), asked: i64(c["asked"]))
             #expect(got == c["expect"] as! Bool, "\(c["name"]!)")
+        }
+        // the quick actions window's Set side
+        for c in cases("correct") {
+            let entries = (c["entries"] as! [J]).map {
+                SiteEntry(t: i64($0["t"])!, deleted: $0["deleted"] as? Bool ?? false, logged: i64($0["logged"])!)
+            }
+            #expect(PumpSets.correct(entries, now: i64(c["now"])!) == int(c["expect"]), "\(c["name"]!)")
+        }
+        for c in cases("opens") {
+            func on(_ key: String) -> Bool { c[key] as! Bool }
+            let got = PumpSets.opens(
+                refill: on("refill"), correcting: on("correcting"), low: on("low"), ringing: on("ringing"),
+                treatment: on("treatment"))
+            #expect(got.rawValue == c["expect"] as! String, "\(c["name"]!)")
+        }
+        for c in cases("word") {
+            let look = (c["look"] as? String).flatMap(SiteLook.init)
+            #expect(
+                PumpSets.word(model: c["model"] as? String, look: look).rawValue == c["expect"] as! String,
+                "\(c["name"]!)")
         }
         for c in cases("first") {
             #expect(

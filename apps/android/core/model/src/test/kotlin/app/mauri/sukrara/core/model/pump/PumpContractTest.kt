@@ -338,6 +338,59 @@ class PumpContractTest {
     }
 
     @Test
+    fun `the day a set is due`() {
+        val d = doc("cases/days.json")
+        val zone = ZoneId.of(d.s("tz"))
+        for (c in d.cases("due")) {
+            val got =
+                PumpDays.due(
+                    local(c.s("start")!!, zone),
+                    c.getValue("lifeDays").jsonPrimitive.int,
+                    d.getValue("dayStart").jsonPrimitive.int,
+                    zone,
+                )
+            assertEquals(
+                c.name(),
+                c.s("expect"),
+                java.time.LocalDate
+                    .ofEpochDay(got)
+                    .toString(),
+            )
+        }
+    }
+
+    @Test
+    fun `the quick actions dialog's Set side`() {
+        val d = doc("cases/sets.json")
+        for (c in d.cases("correct")) {
+            val entries =
+                c.getValue("entries").jsonArray.map { it.jsonObject }.map { e ->
+                    SiteEntry(
+                        e.getValue("t").jsonPrimitive.long,
+                        deleted = e.opt("deleted")?.jsonPrimitive?.boolean ?: false,
+                        logged = e.getValue("logged").jsonPrimitive.long,
+                    )
+                }
+            val want =
+                c
+                    .opt("expect")
+                    ?.jsonPrimitive
+                    ?.int
+                    ?.let(entries::get)
+            assertEquals(c.name(), want, PumpSets.correct(entries, c.getValue("now").jsonPrimitive.long))
+        }
+        for (c in d.cases("opens")) {
+            fun on(key: String) = c.getValue(key).jsonPrimitive.boolean
+            val got = PumpSets.opens(on("refill"), on("correcting"), on("low"), on("ringing"), on("treatment"))
+            assertEquals(c.name(), c.s("expect"), got.id)
+        }
+        for (c in d.cases("word")) {
+            val look = c.s("look")?.let(SiteLook::of)
+            assertEquals(c.name(), c.s("expect"), PumpSets.word(c.s("model"), look).id)
+        }
+    }
+
+    @Test
     fun `the set`() {
         val d = doc("cases/sets.json")
 

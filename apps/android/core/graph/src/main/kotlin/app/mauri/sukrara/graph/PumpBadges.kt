@@ -301,11 +301,18 @@ internal object PumpBadges {
         h: Float,
     ): Float = iconW(i, h) + h * 0.3f + TextModel.width(i.text, h * 0.95f)
 
-    /** The row as drawn (the font's width). */
+    /** The row as drawn (the font's width); without its icon, [mark] off. */
     fun width(
         i: Item,
         h: Float,
-    ): Float = iconW(i, h) + h * 0.3f + textPaint(h, 0).measureText(i.text)
+        mark: Boolean = true,
+    ): Float = textStart(i, h, mark) + textPaint(h, 0).measureText(i.text)
+
+    private fun textStart(
+        i: Item,
+        h: Float,
+        mark: Boolean,
+    ) = if (mark) iconW(i, h) + h * 0.3f else 0f
 
     fun color(
         l: CareLevel,
@@ -319,7 +326,7 @@ internal object PumpBadges {
     /** The charging bolt's calm cyan: no range colour, not a warning's. */
     fun charging(dark: Boolean) = PumpRgb.of(if (dark) 0xFF5CC8DC.toInt() else 0xFF0B7D91.toInt())
 
-    /** The item [h] tall, top-left at ([x], [y]), its colours laid opaque over [ground]; returns its width. */
+    /** The item [h] tall, top-left at ([x], [y]), its colours laid opaque over [ground] ([mark] off: its text alone); returns its width. */
     fun draw(
         cv: Canvas,
         i: Item,
@@ -328,14 +335,15 @@ internal object PumpBadges {
         h: Float,
         pal: GraphPalette,
         ground: PumpRgb,
+        mark: Boolean = true,
     ): Float {
         val text = color(i.level, pal)
         val ink = if (i.charging) charging(pal.dark) else PumpRgb.of(text)
-        drawIcon(cv, i, RectF(x, y, x + iconW(i, h), y + h), ink, ground)
+        if (mark) drawIcon(cv, i, RectF(x, y, x + iconW(i, h), y + h), ink, ground)
         val t = textPaint(h, text)
         val fm = t.fontMetrics
-        cv.drawText(i.text, x + iconW(i, h) + h * 0.3f, y + h / 2 - (fm.ascent + fm.descent) / 2, t)
-        return width(i, h)
+        cv.drawText(i.text, x + textStart(i, h, mark), y + h / 2 - (fm.ascent + fm.descent) / 2, t)
+        return width(i, h, mark)
     }
 
     /** One piece of an icon: a path filled or stroked ([stroke] width) in a colour, [clip] = where a fill may go. */
@@ -451,8 +459,8 @@ internal object PumpBadges {
     }
 
     /**
-     * A *Set changed* entry's marker (the treatment lists' badge, `TreatmentMarks.marker("site")`): set D in [color]
-     * ([pod]: a pod's or patch's mark), [r] = half its height, centred on ([x], [y]); the pad in the colour at 42 % (the badge's soft piece).
+     * A *Set changed* entry's marker (the treatment lists' badge, `TreatmentMarks.marker("site")`; the quick actions
+     * dialog's set, "pod" = Pod A): set D in [color], [r] = half its height, centred on ([x], [y]); the pad in the colour at 42 % (the badge's soft piece).
      */
     fun siteMark(
         cv: Canvas,
@@ -460,22 +468,24 @@ internal object PumpBadges {
         y: Float,
         r: Float,
         color: Int,
-        pod: Boolean = false,
+        icon: Icon = Icon.SET,
     ) {
         val h = 2 * r
         val ink = PumpRgb.of(color)
-        val ps = pieces(Item(PartKind.Site, if (pod) Icon.POD else Icon.SET, "", CareLevel.Ok, 0.0, false, ""), h, ink, ink)
+        val ps = pieces(Item(PartKind.Site, icon, "", CareLevel.Ok, 0.0, false, ""), h, ink, ink)
         val b = inkBounds(ps)
         val paint =
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 strokeCap = Paint.Cap.ROUND
                 strokeJoin = Paint.Join.ROUND
             }
+        // the soft pieces: the set's pad; the pod's strip and the inside of its body
+        val soft = if (icon == Icon.POD) 2 else 1
         cv.save()
         cv.translate(x - b.centerX(), y - b.centerY())
         for ((k, p) in ps.withIndex()) {
             paint.color = color
-            if (k == 0) paint.alpha = (Color.alpha(color) * 0.42f).toInt()
+            if (k < soft) paint.alpha = (Color.alpha(color) * 0.42f).toInt()
             paint.style = if (p.stroke > 0f) Paint.Style.STROKE else Paint.Style.FILL
             paint.strokeWidth = p.stroke
             cv.drawPath(p.path, paint)

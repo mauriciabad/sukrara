@@ -21,6 +21,12 @@ object NavTargets {
     const val EXTRA_FROM_APP = "app.mauri.sukrara.extra.FROM_APP"
 
     /**
+     * Boolean extra of [ACTION_QUICK_TREATMENT]: opened to log a treatment (home's *Eat carbs* / *Take insulin*), so the
+     * quick actions dialog opens on *Treatment* whatever waits on *Set*.
+     */
+    const val EXTRA_TREATMENT = "app.mauri.sukrara.extra.TREATMENT"
+
+    /**
      * String extra of [ACTION_QUICK_TREATMENT] and [ACTION_MUTE_ALERT]: opened from this alert's *Treatment* / *Mute*
      * (the kind's wire name), an answer to the alert on this phone like its other actions (#39).
      */

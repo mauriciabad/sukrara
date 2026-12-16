@@ -10,32 +10,36 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onLast
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import app.mauri.sukrara.core.model.TreatmentKind
+import app.mauri.sukrara.core.model.pump.QuickSide
+import app.mauri.sukrara.designsystem.form.Moment
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
+import app.mauri.sukrara.graph.ClockText
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneOffset
 
 /**
@@ -53,10 +57,18 @@ class TreatmentGallery {
     private val states: List<Pair<String, () -> TreatmentFormState>> =
         listOf(
             "empty" to { TreatmentFormState() },
-            "filled" to { TreatmentFormState(rapid = "4.5", carbs = "45", note = "Pasta", at = now.minusSeconds(1200)) },
+            "filled" to
+                {
+                    TreatmentFormState(
+                        rapid = "4.5",
+                        carbs = "45",
+                        note = "Pasta",
+                        moment = Moment.of(now.minusSeconds(1200), ZoneOffset.UTC),
+                    )
+                },
             "error" to { TreatmentFormState(rapid = "120", carbs = "30") },
             // minutes-ago mode and the quiet line (insulin + carbs entered 16 min ago)
-            "ago-quiet" to { TreatmentFormState(rapid = "3", carbs = "20", ago = 16) },
+            "ago-quiet" to { TreatmentFormState(rapid = "3", carbs = "20", moment = Moment.Ago(16)) },
         )
 
     @Test fun gallery() {
@@ -103,59 +115,101 @@ class TreatmentGallery {
         }
     }
 
-    /** The *When?* dialog in its *Minutes ago* mode with the 15-minute chip picked (light: dark is the same dialog). */
-    @Test fun whenMinutesAgo() {
-        val form = TreatmentFormState(rapid = "2")
+    /** The time unfolded (#315): each of its states on the phones and at the text sizes that have the least room. */
+    @Test fun time() {
+        ClockText.hour24Source = { true }
+        val today = LocalDate.of(2026, 6, 15)
+        val at = Moment.At(today, 12 * 60 + 10)
+
+        class Shot(
+            val name: String,
+            val moment: Moment,
+            val open: Boolean = true,
+            val calendar: Boolean = false,
+            val typing: Boolean = false,
+            val side: QuickSide = QuickSide.Treatment,
+            val pump: Boolean = true,
+            val lock: Boolean = false,
+        )
+        val shots =
+            listOf(
+                Shot("folded", Moment.Now, open = false),
+                Shot("now", Moment.Now),
+                Shot("pen", Moment.Now, pump = false),
+                Shot("ago", Moment.Ago(20)),
+                Shot("clock", at),
+                Shot("later", Moment.At(today, 15 * 60 + 30)),
+                Shot("later-folded", Moment.At(today, 15 * 60 + 30), open = false),
+                Shot("typed", at, typing = true),
+                Shot("calendar", at, calendar = true),
+                Shot("set", Moment.At(today.minusDays(1), 20 * 60 + 14), side = QuickSide.Set),
+                Shot("day", Moment.At(today.minusDays(5), 20 * 60 + 14), side = QuickSide.Set),
+                Shot("lock", Moment.Now, lock = true),
+            )
+        var shot by mutableStateOf(shots.first())
+        var dark by mutableStateOf(false)
+        var scale by mutableFloatStateOf(1f)
         compose.setContent {
-            SukraraTheme(dark = false, dynamic = false) {
-                TreatmentDialogContent(
-                    form = form,
-                    focus = TreatmentKind.RapidInsulin,
-                    zone = ZoneOffset.UTC,
-                    now = { now },
-                    onSave = { _, _ -> },
-                    onCancel = {},
-                )
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, scale)) {
+                SukraraTheme(dark = dark, dynamic = false) {
+                    Box(
+                        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.32f)).padding(16.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        key(shot, dark, scale) {
+                            val form = remember { TreatmentFormState(carbs = "45", moment = shot.moment) }
+                            val set = remember { TreatmentFormState.set(shot.moment).also { it.sets = TWO_SETS } }
+                            TreatmentDialogContent(
+                                form = form,
+                                focus = TreatmentKind.Carbs,
+                                zone = ZoneOffset.UTC,
+                                now = { now },
+                                onSave = { _, _ -> },
+                                onCancel = {},
+                                onOpenApp = if (shot.lock) null else ({}),
+                                lock = LockInfo(12, onUnlock = {}, spokenSeconds = 15, fraction = { 0.6f }).takeIf { shot.lock },
+                                quick = if (shot.pump) QuickActions(shot.side, {}, set, part = setPart(2)) else null,
+                                onUnfold = { opened = if (shot.side == QuickSide.Set) set else form },
+                            )
+                        }
+                    }
+                }
             }
         }
-        compose.onNodeWithTag("treatment-when").performClick()
-        compose.onNodeWithTag("when-ago").performClick()
-        compose.onNodeWithText("15m").performClick()
-        compose.waitForIdle()
-        compose.onNodeWithTag("treatment-time").captureRoboImage("build/outputs/roborazzi/treatment-when-ago-light.png")
-        compose.onNodeWithText("OK").performClick()
-        compose.waitForIdle()
-        check(form.ago == 15) { "ago ${form.ago}" }
-        compose.onRoot().captureRoboImage("build/outputs/roborazzi/treatment-when-ago-chip-light.png")
+        try {
+            for (s in shots) {
+                for ((isDark, fontScale) in listOf(false to 1f, true to 1f, false to 1.3f, false to 2f)) {
+                    shot = s
+                    dark = isDark
+                    scale = fontScale
+                    compose.waitForIdle()
+                    if (s.open) {
+                        compose.onNodeWithTag("treatment-when").performScrollTo().performClick()
+                        compose.waitForIdle()
+                        compose.runOnIdle {
+                            opened?.time?.calendar = s.calendar
+                            opened?.time?.typing = s.typing
+                        }
+                        compose.waitForIdle()
+                    }
+                    val suffix = (if (isDark) "-dark" else "") + if (fontScale > 1f) "-x$fontScale" else ""
+                    val c = RuntimeEnvironment.getApplication().resources.configuration
+                    val size = "${c.screenWidthDp}${c.locales[0].language}"
+                    compose.onRoot().captureRoboImage("build/outputs/roborazzi/time-$size-${s.name}$suffix.png")
+                }
+            }
+        } finally {
+            ClockText.hour24Source = null
+        }
     }
 
-    /**
-     * The *When?* picker over the lock screen: its Cancel carries the countdown ring, and the one *Closes in 10 seconds*
-     * is there for TalkBack once it is due.
-     */
-    @Test fun whenPickerOverTheLockScreen() {
-        val form = TreatmentFormState(carbs = "15")
-        compose.setContent {
-            SukraraTheme(dark = false, dynamic = false) {
-                TreatmentDialogContent(
-                    form = form,
-                    focus = TreatmentKind.RapidInsulin,
-                    zone = ZoneOffset.UTC,
-                    now = { now },
-                    onSave = { _, _ -> },
-                    onCancel = {},
-                    lock = LockInfo(9, onUnlock = {}, spokenSeconds = 10, fraction = { 0.15f }, announce = true),
-                )
-            }
-        }
-        compose.onNodeWithContentDescription("Closes in 10 seconds").assertExists()
-        compose.onNodeWithTag("treatment-when").performClick()
-        compose.waitForIdle()
-        compose.onNodeWithTag("treatment-time").captureRoboImage("build/outputs/roborazzi/treatment-when-lock-light.png")
-        // Cancel closes the picker only: the entry and the countdown stay
-        compose.onAllNodesWithText("Cancel").onLast().performClick()
-        compose.waitForIdle()
-        compose.onNodeWithTag("treatment-time").assertDoesNotExist()
-        check(form.carbs == "15")
-    }
+    private var opened: TreatmentFormState? = null
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp")
+    fun timeOnASmallPhone() = time()
+
+    @Test
+    @Config(qualifiers = "+es-w360dp-h640dp")
+    fun timeInSpanish() = time()
 }

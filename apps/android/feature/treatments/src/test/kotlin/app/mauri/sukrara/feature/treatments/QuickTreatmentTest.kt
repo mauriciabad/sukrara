@@ -23,6 +23,9 @@ import app.mauri.sukrara.core.model.NavTargets
 import app.mauri.sukrara.core.model.PenReadAt
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.TreatmentKind
+import app.mauri.sukrara.core.model.pump.PumpState
+import app.mauri.sukrara.core.model.storage.TreatmentRecord
+import app.mauri.sukrara.core.model.storage.TreatmentsRepository
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemorySettingsRepository
 import app.mauri.sukrara.core.testing.InMemoryTreatmentsRepository
@@ -42,6 +45,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowSystemClock
+import java.io.IOException
 import java.time.Duration
 
 /** The app's Application stand-in: gives the quick dialog its module, like `App` does. */
@@ -75,22 +79,44 @@ class TestTreatmentsApp :
     /** The insulin [penNear] is ("rapid" / "long"): only a typed dose of that kind finds it, like the pens' log. */
     var penNearKind = "rapid"
 
+    /** The pump the hub would report (none: a pen user), and the new reservoir nobody answered about. */
+    val pump = MutableStateFlow(PumpState())
+    var refill: Long? = null
+
     /** The log the dialog saves into. */
     val repo = InMemoryTreatmentsRepository()
 
+    /** Who this phone writes as (null = the wearer, sharing nothing), and its settings. */
+    val writer = MutableStateFlow<TreatmentWriter?>(TreatmentWriter(key = null, throughOutbox = false))
+    val settings = InMemorySettingsRepository()
+
+    /** The phone has no room left: every write of the log fails. */
+    var full = false
+    private val store =
+        object : TreatmentsRepository by repo {
+            override suspend fun upsertIfNewer(record: TreatmentRecord) =
+                if (full) throw IOException("disk full") else repo.upsertIfNewer(record)
+        }
+
     override val treatments by lazy {
         TreatmentsModule(
-            repo,
-            LocalTreatmentSync(),
+            store,
+            object : TreatmentSync {
+                override val writer = this@TestTreatmentsApp.writer
+
+                override suspend fun publish(record: TreatmentRecord) = Unit
+            },
             FakeClock(),
             glucose,
-            InMemorySettingsRepository(),
+            settings,
             CoroutineScope(Dispatchers.Unconfined),
             hints,
             penDuplicates =
                 app.mauri.sukrara.core.model
                     .PenDuplicates { kind, _ -> penNear?.takeIf { kind == penNearKind } },
             newestPenRead = { penRead },
+            pump = pump,
+            pendingRefill = { refill },
         )
     }
 }

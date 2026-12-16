@@ -101,8 +101,9 @@ public final class TreatmentsModel {
 
     public var undoAvailable: Bool { undo.map { $0.until > now() } ?? false }
 
-    public func delete(_ row: Row) async {
-        guard canChange(row), let i = rows.firstIndex(of: row) else { return }
+    /// False = not deleted: the entry came back.
+    @discardableResult public func delete(_ row: Row) async -> Bool {
+        guard canChange(row), let i = rows.firstIndex(of: row) else { return false }
         rows.remove(at: i)
         undo = Undo(
             kind: .deleted, before: row, shown: row.treatment, until: now().addingTimeInterval(Self.undoSeconds))
@@ -113,7 +114,26 @@ public final class TreatmentsModel {
         if await actions?.send(t) != true {
             undo = nil
             insert(row)
+            return false
         }
+        return true
+    }
+
+    /// A set change from the quick actions window: new, or `stored` corrected. Waits until it is in the log, so the
+    /// window never says logged what wasn't; refused, nothing changes here and it is still in the window to save.
+    public func log(_ change: Treatment, correcting stored: Row? = nil) async -> Bool {
+        var t = change
+        if let stored {
+            guard canChange(stored), let current = rows.first(where: { $0.id == stored.id }) else { return false }
+            t.u = version(after: current.treatment)
+        }
+        guard await actions?.send(t) ?? false else { return false }
+        if let stored {
+            undo = Undo(kind: .changed, before: stored, shown: t, until: now().addingTimeInterval(Self.undoSeconds))
+        }
+        // the runtime may have listed it meanwhile, with how far it got
+        if rows.first(where: { $0.id == t.id })?.treatment.u != t.u { insert(Row(treatment: t, delivery: .sending)) }
+        return true
     }
 
     /// Saves a changed amount (0 for a note), note text and time as a newer version of the entry; nothing happens
@@ -284,8 +304,8 @@ public final class TreatmentsModel {
         rows.insert(row, at: i)
     }
 
-    /// How far back the Treatments window lists entries.
-    public static let shownDays = 7
+    /// How far back the Treatments window lists entries: as Android's page and the chart (`ChartView.maxSpan`).
+    public static let shownDays = 31
 
     /// One line of the list: her entry, the pump's unconfirmed bolus (the ball pile) or a run of automatic doses.
     public enum Item: Identifiable, Equatable, Sendable {

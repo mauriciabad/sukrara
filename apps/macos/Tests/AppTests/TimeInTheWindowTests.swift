@@ -1,0 +1,339 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+import AppKit
+import SukraraCore
+import SwiftUI
+import Testing
+
+@testable import SukraraApp
+
+/// The time unfolded inside the treatment window (#315): one thing open at a time, its keys, what is saved, and the
+/// window's size. The views in an invisible window, with Reduce Motion (no frames run in a test), clicked and typed in
+/// through `NSApplication`'s event dispatch.
+@Suite(.serialized) struct TimeInTheWindowTests {
+    final class Got {
+        var cancelled = 0
+        var saved: [[Treatment]] = []
+        var edited: [Int64] = []
+    }
+
+    final class InvisibleWindow: NSWindow {
+        /// The keys go to it without Sukrara coming to the front.
+        override var isKeyWindow: Bool { true }
+    }
+
+    final class Host {
+        let window: NSWindow
+
+        init(_ view: some View) async throws {
+            _ = NSApplication.shared
+            window = InvisibleWindow(
+                contentViewController: NSHostingController(
+                    rootView: view.environment(\._accessibilityReduceMotion, true)))
+            window.isReleasedWhenClosed = false
+            window.alphaValue = 0
+            window.ignoresMouseEvents = true
+            window.setFrameOrigin(CGPoint(x: 300, y: 400))
+            window.orderFrontRegardless()
+            try await settle()
+        }
+
+        func settle() async throws { try await Task.sleep(for: .milliseconds(100)) }
+
+        /// `done` came true, waited for 5 s at most (a busy Mac draws late).
+        func becomes(_ done: () -> Bool) async throws -> Bool {
+            let end = ContinuousClock.now + .seconds(5)
+            while !done() {
+                if ContinuousClock.now > end { return false }
+                try await Task.sleep(for: .milliseconds(20))
+            }
+            return true
+        }
+
+        func all<V: NSView>(_ type: V.Type) -> [V] {
+            func walk(_ v: NSView) -> [V] { ((v as? V).map { [$0] } ?? []) + v.subviews.flatMap(walk) }
+            return window.contentView.map(walk) ?? []
+        }
+
+        /// The days, then the minutes ago, while the time is open.
+        var rows: [NSSegmentedControl] { all(NSSegmentedControl.self) }
+        var dates: [NSDatePicker] { all(NSDatePicker.self) }
+
+        func pick(_ row: Int, _ segment: Int) async throws {
+            let control = try #require(rows.dropFirst(row).first)
+            control.selectedSegment = segment
+            control.sendAction(control.action, to: control.target)
+            try await settle()
+        }
+
+        func key(_ character: String, _ code: UInt16, _ flags: NSEvent.ModifierFlags = []) async throws {
+            for type in [NSEvent.EventType.keyDown, .keyUp] {
+                NSApp.sendEvent(
+                    try #require(
+                        NSEvent.keyEvent(
+                            with: type, location: .zero, modifierFlags: flags, timestamp: 0,
+                            windowNumber: window.windowNumber, context: nil, characters: character,
+                            charactersIgnoringModifiers: character, isARepeat: false, keyCode: code)))
+            }
+            try await settle()
+        }
+
+        func escape() async throws { try await key("\u{1b}", 53) }
+        func enter() async throws { try await key("\r", 36) }
+        func tab() async throws { try await key("\t", 48) }
+
+        /// `clickTime` beside the switch, which is a row too.
+        func unfold() async throws {
+            try await clickTime()
+            _ = try await becomes { rows.count == 3 }
+        }
+
+        /// A click on the time button, at the end of the title line.
+        func clickTime() async throws {
+            let was = rows.count
+            try click(window.contentLayoutRect.maxX - 45, window.contentLayoutRect.maxY - 34)
+            _ = try await becomes { rows.count != was }
+            try await settle()
+        }
+
+        /// A click on *Save*, at the bottom right.
+        func clickSave() async throws {
+            try click(window.contentLayoutRect.maxX - 45, 32)
+            try await settle()
+        }
+
+        private func click(_ x: CGFloat, _ y: CGFloat) throws {
+            for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                NSApp.sendEvent(
+                    try #require(
+                        NSEvent.mouseEvent(
+                            with: type, location: CGPoint(x: x, y: y), modifierFlags: [], timestamp: 0,
+                            windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1
+                        )))
+            }
+        }
+
+        /// To the point: a window is whole points tall, its content isn't.
+        func isTall(_ height: CGFloat) -> Bool { abs(window.frame.height - height) <= 1 }
+
+        /// The field the cursor is in.
+        var field: NSView? { (window.firstResponder as? NSTextView)?.delegate as? NSView }
+
+        func cursorIn(_ date: NSDatePicker) -> Bool { window.firstResponder === date }
+        func cursorIn(_ index: Int) -> Bool { field != nil && field === all(NSTextField.self).dropFirst(index).first }
+
+        func close() { window.orderOut(nil) }
+    }
+
+    func add(_ got: Got, when: TreatmentForm.When = .init(), quick: QuickActions? = nil) async throws -> Host {
+        try await Host(
+            AddTreatmentView(
+                focus: .carbs, fields: .init(carbs: "45"), when: when, quick: quick,
+                save: { entries, _ in got.saved.append(entries) }, cancel: { got.cancelled += 1 }))
+    }
+
+    @Test func oneThingIsOpenAtATime() async throws {
+        let got = Got()
+        let h = try await add(got)
+        defer { h.close() }
+        #expect(try await h.becomes { h.cursorIn(2) && h.rows.isEmpty })
+        let top = h.window.frame.maxY
+        let height = h.window.frame.height
+        // the time unfolds: the cursor leaves, the window grows down
+        try await h.clickTime()
+        #expect(try await h.becomes { h.rows.count == 2 && h.field == nil && h.window.frame.height > height + 50 })
+        #expect(h.window.frame.maxY == top && !h.window.styleMask.contains(.resizable))
+        let open = h.window.frame.height
+        // Escape folds it first and the cursor is back; the next one cancels
+        try await h.escape()
+        #expect(try await h.becomes { h.rows.isEmpty && h.cursorIn(2) && h.isTall(height) })
+        #expect(h.window.frame.maxY == top && got.cancelled == 0)
+        // minutes ago: chosen and folded
+        try await h.clickTime()
+        try await h.pick(1, 3)
+        #expect(try await h.becomes { h.rows.isEmpty && h.cursorIn(2) })
+        // a day shows its time in the same room; a field folds it with its time kept
+        try await h.clickTime()
+        #expect(h.rows.map(\.selectedSegment) == [-1, 3])
+        try await h.pick(0, 2)
+        #expect(try await h.becomes { h.rows.count == 1 && h.dates.count == 1 && h.cursorIn(h.dates[0]) })
+        #expect(try await h.becomes { h.isTall(open) })
+        h.window.makeFirstResponder(h.all(NSTextField.self)[0])
+        #expect(try await h.becomes { h.rows.isEmpty && h.cursorIn(0) })
+        try await h.clickTime()
+        #expect(h.rows.map(\.selectedSegment) == [2])
+        // *Now* is the way back
+        try await h.pick(0, 0)
+        #expect(try await h.becomes { h.rows.isEmpty })
+        try await h.escape()
+        #expect(try await h.becomes { got.cancelled == 1 } && got.saved.isEmpty)
+    }
+
+    @Test func theKeysOfTheTime() async throws {
+        let got = Got()
+        let h = try await add(got)
+        defer { h.close() }
+        try await h.clickTime()
+        try await h.pick(0, 3)
+        // the day's field, the time's, then the first amount, which folds them
+        #expect(try await h.becomes { h.dates.count == 2 && h.cursorIn(h.dates[0]) })
+        for _ in 0..<3 { try await h.tab() }
+        #expect(try await h.becomes { h.cursorIn(h.dates[1]) })
+        for _ in 0..<(Clock.hour24 ? 2 : 3) { try await h.tab() }
+        #expect(try await h.becomes { h.cursorIn(0) && h.rows.isEmpty })
+        // Return saves from the day's field, not opening its calendar
+        try await h.clickTime()
+        h.window.makeFirstResponder(h.dates[0])
+        try await h.settle()
+        try await h.enter()
+        #expect(try await h.becomes { got.saved.count == 1 })
+        let t = try #require(got.saved.first?.first?.t)
+        #expect(TreatmentForm.Day(Date(timeIntervalSince1970: TimeInterval(t))) == TreatmentForm.Day(Date()).adding(-2))
+    }
+
+    /// Return saves from the time's field too, with the minutes being typed.
+    @Test func returnSavesFromTheTime() async throws {
+        let got = Got()
+        let h = try await add(got, when: .init(.at(TreatmentForm.Day(Date()).adding(-1), minute: 600)))
+        defer { h.close() }
+        try await h.clickTime()
+        #expect(try await h.becomes { h.dates.count == 1 && h.cursorIn(h.dates[0]) })
+        try await h.tab()
+        try await h.key("5", 23)
+        try await h.enter()
+        #expect(try await h.becomes { got.saved.count == 1 })
+        let c = Calendar.current.dateComponents(
+            [.hour, .minute, .second], from: Date(timeIntervalSince1970: TimeInterval(got.saved.first?.first?.t ?? 0)))
+        #expect(c.hour == 10 && c.minute == 5 && c.second == 0)
+    }
+
+    /// Digits still being typed count, whatever ends the typing: the native field keeps them to itself until it is left.
+    @Test(arguments: ["Return", "Save", "Escape, Return"]) func whatIsBeingTypedIsSaved(_ end: String) async throws {
+        let got = Got()
+        let h = try await add(got, when: .init(.at(.init(year: 2025, month: 8, day: 20), minute: 600)))
+        defer { h.close() }
+        func finish() async throws {
+            switch end {
+            case "Return": try await h.enter()
+            case "Save": try await h.clickSave()
+            default:
+                try await h.escape()
+                #expect(try await h.becomes { h.rows.isEmpty && h.cursorIn(2) })
+                try await h.enter()
+            }
+        }
+        try await h.clickTime()
+        // the year is the day's last part in the languages the tests run in
+        h.window.makeFirstResponder(h.dates[0])
+        for _ in 0..<2 { try await h.tab() }
+        for (digit, code) in [("2", 19), ("3", 20)] as [(String, UInt16)] { try await h.key(digit, code) }
+        try await finish()
+        #expect(try await h.becomes { got.saved.count == 1 })
+        let c = Calendar.current.dateComponents(
+            [.year, .month, .day, .hour, .minute],
+            from: Date(timeIntervalSince1970: TimeInterval(got.saved.first?.first?.t ?? 0)))
+        #expect(c.year == 2023 && c.month == 8 && c.day == 20 && c.hour == 10 && c.minute == 0)
+    }
+
+    @Test func laterThanNowIsNeverSaved() async throws {
+        let got = Got()
+        let h = try await add(got, when: .init(.at(TreatmentForm.Day(Date()).adding(1), minute: 600)))
+        defer { h.close() }
+        try await h.enter()
+        try await h.clickTime()
+        try await h.enter()
+        #expect(got.saved.isEmpty)
+        // *Now* is the way out
+        try await h.pick(0, 0)
+        #expect(try await h.becomes { h.rows.isEmpty && h.cursorIn(2) })
+        try await h.enter()
+        #expect(try await h.becomes { got.saved.count == 1 })
+    }
+
+    /// Each side has its own time, and the other one starts folded.
+    @Test func theSetHasItsOwnTime() async throws {
+        let got = Got()
+        let quick = QuickActions(now: {
+            SetNow(
+                offer: SetChoice(sets: [MySet(id: "minimed-extended", days: 7)], next: "minimed-extended"), part: nil)
+        })
+        quick.start()
+        let h = try await add(got, quick: quick)
+        defer { h.close() }
+        // a segmented control of its own: the switch
+        try await h.unfold()
+        quick.side = .set
+        #expect(try await h.becomes { h.rows.count == 1 })
+        try await h.unfold()
+        try await h.pick(1, 2)
+        #expect(quick.when.choice(now: Int64(Date().timeIntervalSince1970)) == .yesterday)
+        quick.side = .treatment
+        #expect(try await h.becomes { h.rows.count == 1 && h.cursorIn(2) })
+        try await h.enter()
+        #expect(try await h.becomes { got.saved.count == 1 })
+        let t = try #require(got.saved.first?.first?.t)
+        #expect(abs(t - Int64(Date().timeIntervalSince1970)) < 10)
+    }
+
+    /// An edit opens on the entry's own day; opened and closed untouched, nothing moved.
+    @Test func anEditKeepsItsTime() async throws {
+        let got = Got()
+        let own = Int64(Date().timeIntervalSince1970) - 4 * 86_400 - 17
+        let h = try await Host(
+            EditTreatmentView(
+                treatment: Treatment(id: "e", k: .carbs, a: 30, t: own, u: 1, o: .mac),
+                save: { _, _, at, _ in got.edited.append(at) }, cancel: { got.cancelled += 1 }))
+        defer { h.close() }
+        try await h.clickTime()
+        #expect(h.rows.map(\.selectedSegment) == [3] && h.dates.count == 2)
+        try await h.enter()
+        try await h.escape()
+        #expect(try await h.becomes { h.rows.isEmpty } && got.edited.isEmpty && got.cancelled == 0)
+        try await h.clickTime()
+        try await h.pick(0, 1)
+        try await h.pick(0, 3)
+        try await h.enter()
+        #expect(got.edited.isEmpty, "its own day and minute again: the same time")
+        try await h.pick(0, 0)
+        #expect(try await h.becomes { h.rows.isEmpty && h.field != nil })
+        try await h.enter()
+        #expect(try await h.becomes { got.edited.count == 1 })
+        #expect(got.edited[0] > own + 3 * 86_400)
+    }
+
+    /// VoiceOver's names: the days, and each button in full.
+    @Test func voiceOversNames() async throws {
+        let h = try await add(Got())
+        defer { h.close() }
+        func buttons(_ element: Any) -> [String] {
+            guard let e = element as? NSAccessibilityProtocol else { return [] }
+            if e.accessibilityRole() == .radioButton { return [e.accessibilityLabel() ?? e.accessibilityTitle() ?? ""] }
+            return (e.accessibilityChildren() ?? []).flatMap(buttons)
+        }
+        // as VoiceOver does it: turned on and the window read, SwiftUI names what it draws from then on
+        let on = NSAccessibility.Attribute(rawValue: "AXEnhancedUserInterface")
+        NSApp.accessibilitySetValue(true, forAttribute: on)
+        defer { NSApp.accessibilitySetValue(false, forAttribute: on) }
+        let content = try #require(h.window.contentView)
+        try await h.settle()
+        #expect(buttons(content).isEmpty)
+        try await h.settle()
+        try await h.clickTime()
+        let want =
+            ["Now", "Today", "Yesterday", "Other day"] + TreatmentForm.agoMinutes.map { "\($0) minutes ago" }
+        #expect(try await h.becomes { buttons(content) == want }, "\(buttons(content))")
+    }
+
+    /// A window that grows keeps its top edge, and goes up only where it would pass the end of its screen.
+    @Test func aGrowingWindowStaysWhole() {
+        let area = NSRect(x: 0, y: 50, width: 1000, height: 800)
+        func up(_ y: CGFloat, _ height: CGFloat, was: CGFloat) -> CGFloat? {
+            AppWindows.keptWhole(NSRect(x: 10, y: y, width: 440, height: height), bottomWas: was, area: area)?.y
+        }
+        #expect(up(60, 300, was: 130) == nil)
+        #expect(up(20, 300, was: 90) == 50)
+        #expect(up(-20, 300, was: 10) == nil, "moved off the screen by hand")
+        #expect(up(-100, 820, was: 60) == 30, "never past the top")
+    }
+}

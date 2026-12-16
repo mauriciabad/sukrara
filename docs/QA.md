@@ -137,8 +137,8 @@ restarted after the install): the emulators have no LSPosed. Synthetic data or c
       dialog from the glucose notification on the lock screen): the ring with the seconds on *Cancel* counts from 20;
       typing doesn't add time; one tick at 5 s with input; at 0 it closes and toasts *Treatment not saved* (only with
       input); screen off closes it at once; *Unlock* → PIN → the same dialog with amounts, note, *16 min ago* and the
-      keyboard, *Open Sukrara* back, no ring; cancelling the bouncer resumes with ≥ 5 s; the *When?* picker's Cancel
-      shows the ring; Spanish at 360 dp wraps *Desbloquear* above Cancel / Save. TalkBack on: ≥ 60 s, Cancel says
+      keyboard, *Open Sukrara* back, no ring; cancelling the bouncer resumes with ≥ 5 s; the time
+      unfolded keeps the ring on *Cancel*; Spanish at 360 dp wraps *Desbloquear* above Cancel / Save. TalkBack on: ≥ 60 s, Cancel says
       *Closes in N seconds*, one announcement at 10 s. *Remove animations*: the ring steps per second.
 - [ ] No other app's notifications in the screenshots.
 
@@ -272,11 +272,10 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
 - [ ] Add Treatment placement and inputs (#181), in the running test build: from the panel (row, Return, a pill) it
       opens centred under the status item, whole, its top 6 pt under the menu bar; a click on the desktop widget and
       the Treatments window's + open it centred on the pointer, whole on that screen (try the widget near the top edge
-      and on a second display). No placeholder in any field of the app (Add / Edit Treatment, the When? popover, the
-      panel's Mute all Custom…, How You Appear, Juggluco, the invite link, Custom numbers). Amounts, minutes ago and
-      Custom numbers: field + stepper + unit, ↑ ↓ step (rapid 0.5u, long 1u, carbs 5g, minutes 5); Cancel and Save at
-      the regular height, Escape / Return; the alert sheets' Done closes with Escape; a click outside the When? popover
-      keeps a changed time, unchanged keeps *Now*. Synthetic: `sukrara-snap windows` → `treatment-*.png`.
+      and on a second display). No placeholder in any field of the app (Add / Edit Treatment, the
+      panel's Mute all Custom…, How You Appear, Juggluco, the invite link, Custom numbers). Amounts and
+      Custom numbers: field + stepper + unit, ↑ ↓ step (rapid 0.5u, long 1u, carbs 5g); Cancel and Save at
+      the regular height, Escape / Return; the alert sheets' Done closes with Escape. Synthetic: `sukrara-snap windows` → `treatment-*.png`.
 - [ ] How the readings come (2026-11-15), following on a test build: the end of the *Mute All Alerts* row (and of Mute
       all's *Unmute* / *Change Time*) says *Internet* with the globe; with the wearer's phone in Bluetooth range
       *Nearby* with the Bluetooth mark within a minute; Wi-Fi off and the phone out of range: *Offline* in red; back:
@@ -917,15 +916,31 @@ Every app change (CLAUDE.md *Complete flows*; user, 2026-10-21: "There's no way 
       skipped and the check runs by itself. Google Play build: no *Root* step, two choices. Spanish, TalkBack.
 
 - [ ] Add treatment (#181, emulator): the note is empty while empty (no example), no pen reminder under the fields;
-      *When?* › *Minutes ago* is the length wheel (flick: a tick per length, minutes then hours in one scroll, it
-      snaps), the chips *5m* *15m* *30m* *1h* scroll it there; TalkBack: *Minutes ago, 5 minutes*, swipe up / down
-      steps one length, the chips read *5 minutes*; Spanish *5 min* / *1 h*. Home's quiet sheet *Change to* and the
-      report's *1d* … *90d* use the same short lengths. The sheet with the keyboard: opening, both come up together;
+      Home's quiet sheet *Change to* and the report's *1d* … *90d* use the same short lengths. The sheet with the keyboard: opening, both come up together;
       drag the sheet down slowly: the keyboard follows under the finger and leaves with it, a short drag springs back
       with the keyboard; again with Remove animations on. `screenrecord` the two and step the frames.
+- [ ] The time inside the dialog (#315, emulator, from the Quick Settings tile; goldens `quick-time-*`): type carbs, put the
+      cursor in the middle of the number, tap *Now*: the number pad leaves, the days and *min ago* unfold under the title
+      line, the arrow turns, the top edge doesn't move. *20*: folded, *20 min ago*, the cursor and the pad back where they
+      were. *Today*: the wheels under a finger (a tick per value, the dialog doesn't scroll with them). The calendar takes
+      the fields' place, any day of last month saves there. The keyboard button: the time typed over the number pad, in
+      sight at 360 × 640, where the days go. A field, the arrow and back fold it with its time. A time later than now:
+      *Can't be in the future*, *Save* off, the folded button red (on the Mac with a red mark), until the clock gets there. The same on *Set*, for a pen
+      user, as home's + sheet, over the lock screen (the ring runs on) and turned on its side. TalkBack: *When: Now,
+      collapsed*, *20 minutes ago*, the order title line → time → fields. *Remove animations*.
+- [ ] The time inside the Mac's window (#315, running test build; `sukrara-snap windows` → `treatment-time-*`,
+      `quick-*-time`, `treatment-edit-time`): type carbs, click *Now*: the days and *min ago* unfold, the window grows down
+      without a jump, its top edge still (opened near the screen's end: up, whole); *20*: folded, *20 min ago*, the cursor
+      back in the carbs. *Today*: the time's field has the cursor: type the hour, Tab, the minutes, or ↑ ↓; Return saves. *Other day*: type a day,
+      pick one on the calendar (a click on the field), Tab day → time → Rapid, which folds it. Escape folds, then cancels;
+      *Cancel* and the close button close at once. A time later than now: *Can't be in the future*, *Save* off, the folded
+      button red. The same on *Set*, for a pen user and in *Edit Treatment*; the Pump page's *Pick a Time…*. With
+      *Keyboard navigation* on (System Settings › Keyboard): Tab also stops at the buttons and the days, ← → move between
+      them. VoiceOver: *When: Now, collapsed*, *20 minutes ago*. Reduce Motion: no steps. Spanish.
 - [ ] Edit an old treatment (both apps: Android *See all*, the Mac's Treatments window; one from days ago, one from
-      yesterday): the *When* chip names its real day; *When?* › *OK* untouched leaves *Save* with nothing moved; another
-      clock time stays on that day in the list after *Save*, also one later than now; *Minutes ago* moves it to today.
+      yesterday): the *When* chip names its real day; opened and closed untouched, *Save* moves nothing; another clock time
+      stays on that day in the list after *Save*, also one later than now; *Now* moves it to today. Another day
+      moves it there.
 
 ## Q21 Insulin pens
 
@@ -2014,8 +2029,8 @@ CareLink (`tools/carelink-probe/fake.py`) or a fake Nightscout site serving the 
       turns under a finger without dragging the sheet down (and the sheet still drags from its title), a later time says why
       and *Save* is off, the keyboard button's fields stay over the keyboard; *Last change* opens *Edit set change* with
       the bin, then *Undo*. TalkBack: each wheel up and down, the cards as radio buttons, the new *Next change* said. The
-      Mac: *Changed now*, its earlier times, *Undo*, *My Infusion Sets*' switches. With two sets *Add treatment* shows their chips, the one used last on. One due day everywhere: *Days it lasts* of the worn set
-      to 2 (its page says the new day), then the set removed: the page, the badge, the reminder's time and a follower's card keep the same day. *Add treatment* › *Set changed* (with a note) logs it; the treatment list shows "Set changed ·
+      Mac: *Changed now*, its earlier times, *Undo*, *My Infusion Sets*' switches. With two sets the quick actions dialog's *Set* starts with the one used last. One due day everywhere: *Days it lasts* of the worn set
+      to 2 (its page says the new day), then the set removed: the page, the badge, the reminder's time and a follower's card keep the same day. The quick actions dialog's *Set* (with a note) logs it; the treatment list shows "Set changed ·
       …" with the set icon, its edit sheet *Edit set change* changes the type and time, a swipe deletes it. The Mac
       (synced, with its synthetic pump) shows the same site badge; Nightscout upload (if on) has a `Site Change`.
       A reservoir refill alone (`PUMP --es state insulin-low` then a full one) keeps the set's days.
@@ -2043,16 +2058,29 @@ CareLink (`tools/carelink-probe/fake.py`) or a fake Nightscout site serving the 
       answered. TalkBack reads the prompt and each button, in Spanish too. A follower sees *Reminders* greyed, *Comes from their phone*. Setup with a pump: the
       infusion sets are the first optional step; *Later* leaves it on Settings' *Finish setup*.
 - [ ] Treatments for pump users (S4): the goldens `treatment-list-pump-<theme>` (`:feature:home`, `*TreatmentListGoldenTest`)
-      and `treatment-dialog-pump-<theme>`, `treatment-pump-question-light` (`:feature:treatments`): the lock on every pump
+      and `treatment-pump-question-light` (`:feature:treatments`): the lock on every pump
       row, *2.1 of 4u rapid insulin*, *3u now + 3u over 2h*, *1.5u?* with the ball pile, *Automatic: 9 doses, …* on the
-      neutral badge, *Pen (pump off)* on its own line with its note, Long and Carbs under it.
+      neutral badge.
+- [ ] The quick actions dialog (#315): the goldens `quick-*` (`:feature:treatments`, `*TreatmentDialogGoldenTest`) and the
+      Mac's `quick-*` windows and `panel-pump-set-due` (`sukrara-snap windows|shell`). On the emulator with `SYNTHETIC --ez
+      on true --ei level 120` and `PUMP --es state set-due`, from the Quick Settings tile: *Treatment* | *Set 0d* in
+      orange, the cursor in Carbs; *Set*: the number pad leaves, the dialog doesn't move and is as tall; *Save* → *Set
+      changed …* with *Undo*, and again → *Logged · next …* with the bin, *Save* off until something changes; a second
+      type ticked: its name lists both and *+ Infusion set* (the Pump page). Type carbs, go to *Set*, *Save*: the carbs show,
+      *Save* again: one snackbar says both and its *Undo* takes both back. `PUMP --es state refill` with no set change:
+      it opens on *Set*, *With the new reservoir*, not with `level 60` or `level 260` ringing nor from home's *Eat
+      carbs*. The notification on the lock screen: the countdown runs over both sides, *Unlock* never turns into
+      *Delete*, 15g typed and left on *Set* is kept as a draft. Home's + opens the same as a sheet. Spanish at 360 dp,
+      text 1.3× and 2×, 360 × 640 with the number pad up (the title and *Save* stay in sight), dark, TalkBack (*Set
+      change, due today*; the dialog's name changes), *Remove animations*. No pump (`PUMP --ez on false`, no set logged,
+      *I use an insulin pump* off): the title, no switch, the cursor in Rapid. Mac: *Log Set Change* in the panel and
+      the right-click menu logs and opens on the change; ⌘Z in Treatments takes a delete back; VoiceOver.
 - [ ] On the emulator with the fake CareLink (MiniMed source): home's last 24 h and the Treatments page show her pump
       boluses with the lock, the extended bolus as one row, the unconfirmed piles and the automatic runs between her
-      rows; a tap on each opens its sheet (*Done*, swipe down, back close it), a pump row never swipes or edits; *Add
-      treatment* shows *Pen (pump off)*; 3u now right after a pump bolus asks *Already given by your pump?* (*Cancel*
+      rows; a tap on each opens its sheet (*Done*, swipe down, back close it), a pump row never swipes or edits; 3u now right after a pump bolus asks *Already given by your pump?* (*Cancel*
       keeps the form, *Log anyway* saves). TalkBack: the row's action *details*, the lock *read-only*. The Mac (CareLink
       dev run): the same rows in the Treatments window, the run's *Doses* disclosure, the context menu's
-      *From your pump: Sukrara can't change or delete it*, *Pen (pump off)* in Add Treatment.
+      *From your pump: Sukrara can't change or delete it*.
 - [ ] AAPS on the phone (I3, Android; no AAPS on an emulator: the debug `AAPS` command hands AAPS's own extras to the
       receiver's read, typed as AAPS puts them, docs/DEVELOPMENT.md): a status with a temp basal, the reservoir and a
       recent loop act draws the panel's shape with its active insulin and rate, *Closed loop* hides *Take insulin*;

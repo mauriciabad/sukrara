@@ -16,6 +16,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.mauri.sukrara.core.model.TreatmentKind
+import app.mauri.sukrara.designsystem.form.Moment
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -91,16 +92,12 @@ class TreatmentDialogLayoutTest {
         compose.onNodeWithText("Earlier…").assertDoesNotExist()
         compose.onNodeWithText("Now").assertExists()
         compose.onNodeWithContentDescription("When: Now").assertExists()
-        // a tap opens *When?*
-        compose.onNodeWithTag("treatment-when").performClick()
-        compose.onNodeWithTag("treatment-time").assertExists()
-        compose.onNodeWithText("When?").assertExists()
     }
 
-    /** A picked time reads *Today 12:10*, on a narrow phone too. */
+    /** A picked time reads *Today 11:10*, on a narrow phone too. */
     @Test fun aPickedTimeStaysOnTheTitleLine() {
-        show(360.dp, TreatmentFormState(at = now.minusSeconds(1200)))
-        compose.onNodeWithText("Today 12:10", substring = true).assertExists()
+        show(360.dp, TreatmentFormState(moment = Moment.of(now.minusSeconds(4800), ZoneOffset.UTC)))
+        compose.onNodeWithText("Today 11:10", substring = true).assertExists()
         whenChipOnTheTitleLine("Add treatment")
     }
 
@@ -109,7 +106,7 @@ class TreatmentDialogLayoutTest {
             360.dp,
             TreatmentFormState(
                 rapid = "4",
-                at = now.minusSeconds(86_400),
+                moment = Moment.of(now.minusSeconds(86_400), ZoneOffset.UTC),
                 editing = app.mauri.sukrara.core.model.TreatmentKind.RapidInsulin,
             ),
         )

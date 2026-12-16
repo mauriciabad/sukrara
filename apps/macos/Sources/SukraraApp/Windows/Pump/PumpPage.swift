@@ -29,16 +29,21 @@ final class PumpPageModel {
         self.app = app
     }
 
-    /// *Changed now* (`ago` = how long ago, s): a *Set changed* entry of the set used last, with the days it lasts her (with
-    /// no set known it says neither).
-    func changed(at t: Int64) async {
+    /// A *Set changed* entry at `t` of the set used last, with the days it lasts her (with no set known it says neither).
+    func change(at t: Int64) -> Treatment {
         let choice = app.setChoice
-        let e = Treatment(
+        return Treatment(
             k: .site, a: 0, t: t, u: TreatmentsModel.millis(now()), o: .mac, st: choice.next,
             sd: choice.days(choice.next))
+    }
+
+    /// *Changed now* (or a chip's earlier time).
+    func changed(at t: Int64) async {
+        let e = change(at: t)
+        // said only once it is in the log
+        guard await treatments.log(e) else { return }
         logged = Logged(treatment: e, until: now().addingTimeInterval(Self.undoSeconds))
         NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
-        await treatments.add([e])
     }
 
     /// Puts `set` on her list, or a changed one in its place. *Days it lasts* of the one she wears is also its change's, so
@@ -169,6 +174,38 @@ enum PumpPageText {
     }
 }
 
+/// *Pick a Time…*: when the set went in, with the treatment window's time (`WhenPicker`), from today at the present time.
+private struct PickTime: View {
+    /// The time, or nil for Cancel.
+    let done: (Int64?) -> Void
+    @State private var when: TreatmentForm.When = {
+        var when = TreatmentForm.When()
+        when.move(to: TreatmentForm.Day(Date()), now: Int64(Date().timeIntervalSince1970))
+        return when
+    }()
+
+    var body: some View {
+        TimelineView(.everyMinute) { _ in
+            VStack(alignment: .leading, spacing: 12) {
+                Text(L10n.t("When?")).font(.headline)
+                WhenPicker(when: $when, now: Date(), submit: confirm)
+                DialogButtons(
+                    L10n.t("OK"), greyed: .unless(at != nil, L10n.t("Can't be in the future")),
+                    cancel: { done(nil) }, confirm: confirm)
+            }
+        }
+        .padding(14)
+        .frame(width: 360)
+    }
+
+    private var at: Int64? { when.resolve(now: Int64(Date().timeIntervalSince1970)) }
+
+    private func confirm() {
+        WhenPicker.endTyping()
+        if let at { done(at) }
+    }
+}
+
 /// The Pump page (S3, docs/50 "Badges and parts"): opened from the card's badge stack or its active-insulin shape, and
 /// from the menus. Each part with its time and its action, where the data comes from and what the active insulin
 /// counts, *Changed now* for the set (with *30 min ago*, *1 h ago*, *Pick a time…*; then *Undo* and, with two or more
@@ -266,13 +303,9 @@ struct PumpPageView: View {
                 Button(L10n.t("1 h ago")) { Task { await page.changed(at: nowS - 3600) } }
                 Button(L10n.t("Pick a Time…")) { pickTime = true }
                     .popover(isPresented: $pickTime, arrowEdge: .bottom) {
-                        WhenPicker(when: .now) { picked in
+                        PickTime { at in
                             pickTime = false
-                            if let picked {
-                                Task {
-                                    await page.changed(at: picked.resolve(now: Int64(Date().timeIntervalSince1970)))
-                                }
-                            }
+                            if let at { Task { await page.changed(at: at) } }
                         }
                     }
             }

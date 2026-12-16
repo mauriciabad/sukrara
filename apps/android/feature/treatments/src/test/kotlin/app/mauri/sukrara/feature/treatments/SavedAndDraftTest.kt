@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import app.mauri.sukrara.core.model.TreatmentKind
+import app.mauri.sukrara.designsystem.form.Moment
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Assert.assertEquals
@@ -66,7 +67,15 @@ class SavedAndDraftTest {
     }
 
     @Test fun aKeptDraftSaysWhenAndCanBeDiscarded() {
-        val form = TreatmentDraft("4.5", "", "30", "", atMs = now.minusSeconds(600).toEpochMilli(), keptMs = now.toEpochMilli()).form()
+        val form =
+            TreatmentDraft(
+                "4.5",
+                "",
+                "30",
+                "",
+                atMs = now.minusSeconds(600).toEpochMilli(),
+                keptMs = now.toEpochMilli(),
+            ).form(ZoneOffset.UTC)
         var draft by mutableStateOf<DraftLine?>(null)
         draft =
             DraftLine(now) {
@@ -93,7 +102,7 @@ class SavedAndDraftTest {
         compose.onNodeWithText("Discard").performClick()
         compose.waitForIdle()
         assertEquals("", form.rapid)
-        assertEquals(null, form.at)
+        assertEquals(Moment.Now, form.moment)
         compose.onNodeWithTag("treatment-draft").assertDoesNotExist()
     }
 }

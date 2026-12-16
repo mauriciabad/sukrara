@@ -225,34 +225,15 @@ data class PumpCard(
                 if (p.start <= now && p.start >= (newest[p.kind]?.start ?: Long.MIN_VALUE)) newest[p.kind] = p
             }
             // the set: the pump's own part or her *Set changed* entries, whichever is newer (contracts/pump/cases/sets.json)
-            site(state, now, params, sites)?.let { newest[PartKind.Site] = it } ?: newest.remove(PartKind.Site)
-            val alarms =
-                state.alarms
-                    .filter { it.cleared == null && it.t <= now }
-                    .map { it.kind }
-                    .toSet()
+            val site = site(state, now, params, sites)
+            val siteLife = site?.lifeDays
+            val out = ArrayList<Part>()
+            sitePart(state, now, params, sites)?.let { out += it }
 
             fun own(
                 error: List<AlarmKind>,
                 warning: List<AlarmKind>,
-            ): CareLevel? =
-                when {
-                    error.any { it in alarms } -> CareLevel.Error
-                    warning.any { it in alarms } -> CareLevel.Warning
-                    else -> null
-                }
-            val out = ArrayList<Part>()
-            val site = newest[PartKind.Site]
-            val siteLife = site?.lifeDays
-            if (site != null && siteLife != null) {
-                out +=
-                    Part(
-                        PartKind.Site,
-                        look = site.look ?: SiteLook.Set,
-                        days = PumpDays.left(site.start, siteLife, now, params.dayStartMin, params.zone),
-                        alarm = own(listOf(AlarmKind.PodExpired, AlarmKind.SiteDetached), emptyList()),
-                    )
-            }
+            ): CareLevel? = alarmLevel(state, now, error, warning)
             st.insulin?.let { ins ->
                 val mine = newest[PartKind.Insulin]
                 val ownEnd =
@@ -292,6 +273,45 @@ data class PumpCard(
             }
             st.controller?.let { out += Part(PartKind.Controller, pct = it.pct, charging = it.charging == true) }
             return out
+        }
+
+        /**
+         * The set or pod as its badge shows it ([parts]' site; the quick actions dialog's *Set* badge too, also without a
+         * live pump): its days left and the pump's own level; null = no set known, or no length.
+         */
+        fun sitePart(
+            state: PumpState,
+            now: Long,
+            params: PumpParams,
+            sites: List<SiteEntry>,
+        ): Part? {
+            val site = site(state, now, params, sites) ?: return null
+            val life = site.lifeDays ?: return null
+            return Part(
+                PartKind.Site,
+                look = site.look ?: SiteLook.Set,
+                days = PumpDays.left(site.start, life, now, params.dayStartMin, params.zone),
+                alarm = alarmLevel(state, now, listOf(AlarmKind.PodExpired, AlarmKind.SiteDetached), emptyList()),
+            )
+        }
+
+        /** The pump's own level for a part: one of its [error] or [warning] alarms not cleared at [now]. */
+        private fun alarmLevel(
+            state: PumpState,
+            now: Long,
+            error: List<AlarmKind>,
+            warning: List<AlarmKind>,
+        ): CareLevel? {
+            val alarms =
+                state.alarms
+                    .filter { it.cleared == null && it.t <= now }
+                    .map { it.kind }
+                    .toSet()
+            return when {
+                error.any { it in alarms } -> CareLevel.Error
+                warning.any { it in alarms } -> CareLevel.Warning
+                else -> null
+            }
         }
 
         /** A slot's state with the running mode's own words (its name, target, percent) when one of its kind runs. */
@@ -351,6 +371,7 @@ data class PumpCard(
                     it.site?.days,
                     if (it.origin == TreatmentOrigin.Follower) PartBy.Follower else PartBy.Person,
                     it.deleted,
+                    it.modifiedAt.epochSecond,
                 )
             }
 

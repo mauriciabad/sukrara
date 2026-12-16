@@ -13,13 +13,22 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import app.mauri.sukrara.core.model.PenNearEntry
+import app.mauri.sukrara.core.model.SiteSet
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.TreatmentOrigin
+import app.mauri.sukrara.core.model.pump.QuickSide
+import app.mauri.sukrara.core.model.pump.MySet
+import app.mauri.sukrara.core.model.pump.SetChoice
+import app.mauri.sukrara.core.model.pump.SetWord
+import app.mauri.sukrara.core.model.pump.SiteLook
+import app.mauri.sukrara.designsystem.form.Moment
 import app.mauri.sukrara.designsystem.sheet.SukraraSheet
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
+import app.mauri.sukrara.graph.ClockText
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
@@ -34,6 +43,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneOffset
 import java.util.Locale
 import java.util.TimeZone
@@ -63,6 +73,7 @@ class TreatmentDialogGoldenTest {
 
     @After
     fun tearDown() {
+        ClockText.hour24Source = null
         TimeZone.setDefault(savedZone)
         Locale.setDefault(savedLocale)
     }
@@ -72,6 +83,9 @@ class TreatmentDialogGoldenTest {
         dark: Boolean,
         form: TreatmentFormState,
         lock: LockInfo? = null,
+        quick: QuickActions? = null,
+        row: SetRowContext = SetRowContext(),
+        open: Boolean = false,
     ) {
         compose.setContent {
             SukraraTheme(dark = dark, dynamic = false) {
@@ -86,15 +100,26 @@ class TreatmentDialogGoldenTest {
                         onOpenApp = if (lock == null) ({}) else null,
                         lock = lock,
                         quiet = QuietRules(afterInsulinMin = 60, afterCarbsMin = 30),
+                        onDelete = if (quick?.side == QuickSide.Set && quick.set.storedSet != null) ({}) else null,
+                        quick = quick,
+                        setRow = row,
                     )
                 }
             }
         }
         compose.waitForIdle()
+        if (open) compose.onNodeWithTag("treatment-when").performClick()
+        compose.waitForIdle()
         compose.onNodeWithTag("treatment-dialog").captureRoboImage("build/goldens/$name.png", roborazziOptions = GOLDEN)
     }
 
-    private fun filled() = TreatmentFormState(rapid = "4.5", carbs = "45", note = "Pasta", at = now.minusSeconds(1200))
+    private fun filled() =
+        TreatmentFormState(
+            rapid = "4.5",
+            carbs = "45",
+            note = "Pasta",
+            moment = Moment.of(now.minusSeconds(1200), ZoneOffset.UTC),
+        )
 
     private fun lock() = LockInfo(12, onUnlock = {}, spokenSeconds = 15, fraction = { 0.6f })
 
@@ -106,12 +131,107 @@ class TreatmentDialogGoldenTest {
 
     @Test fun lockDark() = shot("treatment-dialog-lock-dark", dark = true, TreatmentFormState(carbs = "15"), lock())
 
-    /** A pump linked (docs/50 "Treatments", owner decision E4): *Pen (pump off)* in the rapid field's place, its note. */
-    private fun pumpForm() = TreatmentFormState(rapid = "3").apply { pump = true }
+    /** A pump user's quick actions (#315): the switch in the title's place, its badge as the card has it. */
+    private fun quick(
+        side: QuickSide,
+        days: Int?,
+        set: TreatmentFormState = TreatmentFormState.set(),
+        sets: SetChoice = ONE_SET,
+        word: SetWord = SetWord.Set,
+    ) = QuickActions(
+        side,
+        {},
+        set.also { it.sets = sets },
+        word,
+        days?.let {
+            setPart(
+                it,
+                if (word ==
+                    SetWord.Set
+                ) {
+                    SiteLook.Set
+                } else {
+                    SiteLook.Pod
+                },
+            )
+        },
+    )
 
-    @Test fun pumpLight() = shot("treatment-dialog-pump-light", dark = false, pumpForm())
+    @Test fun quickTreatmentLight() =
+        shot("quick-treatment-light", dark = false, TreatmentFormState(carbs = "15"), quick = quick(QuickSide.Treatment, 2))
 
-    @Test fun pumpDark() = shot("treatment-dialog-pump-dark", dark = true, pumpForm())
+    @Test fun quickTreatmentDark() =
+        shot("quick-treatment-dark", dark = true, TreatmentFormState(), quick = quick(QuickSide.Treatment, 2))
+
+    @Test fun quickSetDueLight() = shot("quick-set-due-light", dark = false, TreatmentFormState(), quick = quick(QuickSide.Set, 0))
+
+    @Test fun quickSetLateDark() =
+        shot("quick-set-late-dark", dark = true, TreatmentFormState(), quick = quick(QuickSide.Set, -1, sets = TWO_SETS))
+
+    @Test fun quickNoSetLight() =
+        shot("quick-set-none-light", dark = false, TreatmentFormState(), quick = quick(QuickSide.Set, null, sets = NO_SET))
+
+    @Test fun quickPodLight() =
+        shot(
+            "quick-set-pod-light",
+            dark = false,
+            TreatmentFormState(),
+            quick = quick(QuickSide.Set, 1, sets = SetChoice(listOf(MySet("omnipod-5", 3)), "omnipod-5"), word = SetWord.Pod),
+            row = SetRowContext(pod = true),
+        )
+
+    /** A change logged under 6 h ago: corrected or deleted here. */
+    private fun logged() =
+        TreatmentFormState.editing(
+            Treatment(
+                "a",
+                TreatmentKind.SiteChange,
+                0.0,
+                now.minusSeconds(2160),
+                "Left arm",
+                now,
+                origin = TreatmentOrigin.Phone,
+                site = SiteSet(EXTENDED.id, 7),
+            ),
+            Locale.US,
+            ZoneOffset.UTC,
+        )
+
+    @Test fun quickCorrectDark() =
+        shot("quick-set-correct-dark", dark = true, TreatmentFormState(), quick = quick(QuickSide.Set, 7, logged(), TWO_SETS))
+
+    @Test fun quickLockLight() =
+        shot("quick-set-lock-light", dark = false, TreatmentFormState(), lock(), quick = quick(QuickSide.Set, 0))
+
+    @Test
+    @Config(qualifiers = "+es-w328dp")
+    fun quickSpanishSmall() =
+        shot("quick-set-es-light", dark = false, TreatmentFormState(), quick = quick(QuickSide.Set, -1, sets = TWO_SETS))
+
+    /** The time unfolded under the title line (#315): *Now* with its minutes, a clock time, another day on *Set*. */
+    private fun time(
+        name: String,
+        moment: Moment,
+        dark: Boolean = false,
+        side: QuickSide = QuickSide.Treatment,
+        open: Boolean = true,
+    ) {
+        ClockText.hour24Source = { true }
+        val form = TreatmentFormState(carbs = "45", moment = moment)
+        val set = TreatmentFormState.set(moment)
+        shot(name, dark, if (side == QuickSide.Set) TreatmentFormState() else form, quick = quick(side, 2, set), open = open)
+    }
+
+    private val day = LocalDate.of(2026, 6, 15)
+
+    @Test fun timeNowLight() = time("quick-time-now-light", Moment.Now)
+
+    @Test fun timeClockDark() = time("quick-time-clock-dark", Moment.At(day, 12 * 60 + 10), dark = true)
+
+    @Test fun timeSetLight() = time("quick-time-set-light", Moment.At(day.minusDays(3), 20 * 60 + 14), side = QuickSide.Set)
+
+    /** Later than now and folded: the chip is red and *Save* off. */
+    @Test fun timeLaterLight() = time("quick-time-later-light", Moment.At(day, 15 * 60 + 30), open = false)
 
     /**
      * *Already logged by your pen?* over the dialog (the owner's 0.14.3 report: it sat flat on the card, no scrim): the
@@ -167,7 +287,7 @@ class TreatmentDialogGoldenTest {
         captureScreenRoboImage("build/goldens/treatment-pump-question-light.png", roborazziOptions = GOLDEN)
     }
 
-    /** #207: an entry opened from a list: the form as the app's bottom sheet, *Delete* at the start, icons on its buttons. */
+    /** #207: an entry opened from a list: the form as the app's bottom sheet, *Delete* a bin beside the title. */
     private fun sheet(
         name: String,
         dark: Boolean,
@@ -178,7 +298,7 @@ class TreatmentDialogGoldenTest {
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                     SukraraSheet(onDismiss = {}) {
                         TreatmentDialogContent(
-                            form = TreatmentFormState.editing(t, java.util.Locale.US),
+                            form = TreatmentFormState.editing(t, java.util.Locale.US, ZoneOffset.UTC),
                             focus = TreatmentKind.RapidInsulin,
                             zone = ZoneOffset.UTC,
                             now = { now },
@@ -194,6 +314,31 @@ class TreatmentDialogGoldenTest {
         }
         compose.waitForIdle()
         captureScreenRoboImage("build/goldens/$name.png", roborazziOptions = GOLDEN)
+    }
+
+    /** Home's + for a pump user: the same two sides in the app's sheet, words only on its buttons. */
+    @Test fun quickSheetLight() {
+        compose.setContent {
+            SukraraTheme(dark = false, dynamic = false) {
+                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                    SukraraSheet(onDismiss = {}) {
+                        TreatmentDialogContent(
+                            form = TreatmentFormState(),
+                            focus = TreatmentKind.Carbs,
+                            zone = ZoneOffset.UTC,
+                            now = { now },
+                            onSave = { _, _ -> },
+                            onCancel = {},
+                            sheet = true,
+                            onDelete = {},
+                            quick = quick(QuickSide.Set, 7, logged(), TWO_SETS),
+                        )
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+        captureScreenRoboImage("build/goldens/quick-sheet-correct-light.png", roborazziOptions = GOLDEN)
     }
 
     @Test fun sheetLight() = sheet("treatment-sheet-edit-light", dark = false)

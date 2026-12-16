@@ -122,7 +122,7 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
 - Lists a pump user's treatments as the pump gave them (both apps): her pump's boluses read-only with a lock (a tap
   shows delivered of programmed and an extended bolus's two parts: *2.1 of 4u*, *3u now + 3u over 2h*), unconfirmed
   boluses as *1.5u?* with the pile of balls, automatic doses as one row per stretch (*Automatic: 9 doses, 2.4u*) that
-  opens to its doses; *Add treatment* offers *Pen (pump off)* instead of *Rapid* while a pump is linked and asks before
+  opens to its doses; *Add treatment* starts in Carbs while a pump is linked and asks before
   logging a dose next to a pump bolus, so nothing counts twice.
 - Shows a pump only beside its own person's glucose: the one that comes with the glucose (CareLink, Nightscout, a
   followed Sukrara), or your phone's own pump apps beside your own. Following your child never shows your pump.
@@ -137,7 +137,11 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   Alert sources and once on home when a pump is linked) and adapts: beside the pump Sukrara never rings like an alarm;
   without Sukrara it shows lows and highs without a sound. Very low, extremely high and no data always ring as set, and
   followers get every alert. On Android a button opens the pump app's notification settings.
-- Counts your infusion set's days (both apps): *Set changed* in *Add treatment*, Settings › *Infusion set* on Android (*Log change*, now or any day and time, with the day the next one is due, and
+- Logs a set change without opening Sukrara (both apps): the quick dialog from the widget, the notification, the tile or
+  home has *Treatment* | *Set* for a pump user, *Set* with the days left; after a new reservoir it opens there. A change
+  logged in the last 6 h is corrected or deleted in the same place. On the Mac, *Log Set Change* in the panel and the
+  right-click menu logs it at once.
+- Counts your infusion set's days (both apps): *Set* in that dialog, Settings › *Infusion set* on Android (*Log change*, now or any day and time, with the day the next one is due, and
   the last one can be corrected) or the Mac's Pump page (*Changed now*, also 30 min / 1 h ago), all with *Undo*, resets the set badge on your phone and Mac. On Android you pick the ones you use from a list of sets, pods and
   patches with drawings (your pump's first, a search, or a custom one with its name, days and look) and how many days each lasts you; setup asks once. The Pump page, which opens from the
   card's active insulin or its badges, also says where the pump data comes from, what active insulin counts and each
@@ -208,7 +212,7 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   - Tells priming apart from injections.
 - Quick actions in notifications.
 - Quick log pop-up by tapping the widget, the notification, an alert's Treatment or the Quick Settings tile.
-- Set when it happened by scrolling back the minutes and hours in one wheel, or with one tap (5m, 15m, 30m, 1h).
+- Set when it happened in the same pop-up: 5 to 30 min ago with one more tap, or any past day and its time.
 - Add logs from the Sukrara companion apps.
 - Your last 24 h of logs on the home screen, and a Treatments page with 31 days: each treatment with its chart marker,
   the glucose and trend when you logged it, and a mark only when it isn't in LibreView yet. Tap a treatment to

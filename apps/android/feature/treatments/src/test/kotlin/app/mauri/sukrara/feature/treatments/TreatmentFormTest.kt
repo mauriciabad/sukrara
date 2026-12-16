@@ -7,24 +7,14 @@ import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.testing.Contracts
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.booleanOrNull
-import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.double
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.longOrNull
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Test
-import java.time.Duration
-import java.time.Instant
-import java.time.LocalDate
-import java.time.LocalTime
-import java.time.ZoneId
 
 /** The form rules against contracts/treatments/treatment-form.json (the Mac runs the same cases). */
 class TreatmentFormTest {
@@ -62,67 +52,6 @@ class TreatmentFormTest {
     @Test fun amountFilters() {
         for (case in fixture.getValue("filters").jsonArray.map { it.jsonObject }) {
             assertEquals(case.str("in"), case.str("out"), TreatmentForm.filterAmount(case.str("in")))
-        }
-    }
-
-    @Test fun minuteFilters() {
-        for (case in fixture.getValue("minute_filters").jsonArray.map { it.jsonObject }) {
-            assertEquals(case.str("in"), case.str("out"), TreatmentForm.filterMinutes(case.str("in")))
-        }
-    }
-
-    @Test fun minutesAgo() {
-        val now =
-            LocalDate
-                .of(2026, 6, 15)
-                .atTime(14, 30, 20)
-                .atZone(ZoneId.of("Europe/Madrid"))
-                .toInstant()
-        for (case in fixture.getValue("minutes").jsonArray.map { it.jsonObject }) {
-            val typed = case.str("typed")
-            val minutes = TreatmentForm.agoMinutes(typed)
-            if (case["invalid"]?.jsonPrimitive?.booleanOrNull == true) {
-                assertNull(typed, minutes)
-                continue
-            }
-            val at = TreatmentForm.agoTime(now, checkNotNull(minutes) { typed })
-            assertEquals(typed, case.getValue("ago_s").jsonPrimitive.longOrNull, at?.let { Duration.between(it, now).seconds })
-        }
-    }
-
-    @Test fun pickedTimes() {
-        val zone = ZoneId.of("Europe/Madrid")
-        for (case in fixture.getValue("times").jsonArray.map { it.jsonObject }) {
-            val now =
-                LocalDate
-                    .of(2026, 6, 15)
-                    .atTime(LocalTime.parse(case.str("now")))
-                    .atZone(zone)
-                    .toInstant()
-            val at = TreatmentForm.pickTime(now, zone, LocalTime.parse(case.str("pick")))
-            val want = case.getValue("ago_s").let { if (it is JsonNull) null else it.jsonPrimitive.longOrNull }
-            assertEquals(case.toString(), want, at?.let { Duration.between(it, now).seconds })
-        }
-    }
-
-    /** An entry that has a time keeps its day. */
-    @Test fun pickedTimesOfAnEntry() {
-        for (case in fixture.getValue("own_times").jsonArray.map { it.jsonObject }) {
-            val at =
-                TreatmentForm.pickTime(
-                    Instant.parse(case.str("now")),
-                    ZoneId.of(case.str("zone")),
-                    LocalTime.parse(case.str("pick")),
-                    Instant.parse(case.str("own")),
-                )
-            assertEquals(
-                case.str("name"),
-                case
-                    .getValue("at")
-                    .jsonPrimitive.contentOrNull
-                    ?.let(Instant::parse),
-                at,
-            )
         }
     }
 }

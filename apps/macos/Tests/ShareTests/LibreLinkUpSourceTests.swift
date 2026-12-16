@@ -517,6 +517,29 @@ import Testing
         await r.source.set(nil)
     }
 
+    /// #315: an entry the Mac can't store (a full disk) is never shown as logged; stored once it can be.
+    @Test func anEntryThatCantBeStoredIsntLogged() async throws {
+        let r = rig(server())
+        defer { try? FileManager.default.removeItem(at: r.dir) }
+        _ = await r.source.connect(email: Self.email, password: Self.password)
+        await r.source.set(LibreLinkUpConfig(patient: Self.ana))
+        _ = await wait(r.source) { $0.monitoring }
+        let change = Treatment(
+            id: UUID().uuidString.lowercased(), k: .site, a: 0, t: Int64(clock.now.timeIntervalSince1970),
+            u: Int64(clock.now.timeIntervalSince1970 * 1000), o: .mac, st: "extended", sd: 7)
+        let file = r.dir.appending(path: "state.json")
+        // a folder in the file's place: every write fails, as on a full disk
+        try? FileManager.default.removeItem(at: file)
+        try FileManager.default.createDirectory(
+            at: file.appending(path: "in-the-way"), withIntermediateDirectories: true)
+        #expect(await !r.source.write(change))
+        var snapshots = await r.source.snapshots().makeAsyncIterator()
+        #expect(await snapshots.next()?.treatments.isEmpty == true)
+        try FileManager.default.removeItem(at: file)
+        #expect(await r.source.write(change))
+        #expect(await wait(r.source) { $0.treatments.map(\.id) == [change.id] } != nil)
+    }
+
     @Test func anotherPersonIsKeptApartAndSigningOutKeepsTheReadings() async throws {
         let s = server()
         s.people.withLock { $0 = [(Self.ana, "Ana"), (Self.leo, "Leo")] }

@@ -337,6 +337,7 @@ class WatchPayloadFixtureTest {
                 k["pen"]?.takeIf { it !is JsonNull }?.jsonObject?.let {
                     PenReadAt(KINDS.getValue(it.getValue("k").jsonPrimitive.content), now - it.getValue("ago_s").jsonPrimitive.long)
                 },
+            pump = k["pump"]?.jsonPrimitive?.booleanOrNull ?: false,
         )
     }
 

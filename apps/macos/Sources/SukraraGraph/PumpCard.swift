@@ -239,6 +239,28 @@ public struct PumpCard: Sendable, Equatable, Codable {
             config: state.source?.rank == .sukrara ? SetConfig() : params.sets)
     }
 
+    /// The set or pod as its badge shows it (`parts`' site; the quick actions window's *Set* badge too, also without a
+    /// live pump): its days left and the pump's own level; nil = no set known, or no length.
+    public static func sitePart(_ state: PumpState, now: Int64, params: PumpParams, sites: [SiteEntry]) -> Part? {
+        guard let site = site(state, now: now, params: params, sites: sites), let life = site.lifeDays else {
+            return nil
+        }
+        return Part(
+            kind: .site, look: site.look ?? .set,
+            days: PumpDays.left(
+                start: site.start, lifeDays: life, now: now, dayStartMin: params.dayStartMin, zone: params.zone),
+            alarm: alarmLevel(state, now: now, error: [.podExpired, .siteDetached], warning: []))
+    }
+
+    /// The pump's own level for a part: one of its `error` or `warning` alarms not cleared at `now`.
+    private static func alarmLevel(
+        _ state: PumpState, now: Int64, error: [AlarmKind], warning: [AlarmKind]
+    ) -> CareLevel? {
+        let alarms = Set(state.alarms.filter { $0.cleared == nil && $0.t <= now }.map(\.kind))
+        return error.contains(where: alarms.contains)
+            ? .error : warning.contains(where: alarms.contains) ? .warning : nil
+    }
+
     /// The parts as the badge stack shows them (docs/50 "Badges and parts"; Android `PumpCard.parts` the same): the
     /// site's days (its type's life from the day it went in, `PumpDays`), insulin left with the sooner of her supply at
     /// her average daily dose and its own life (a cartridge's, else a pod's), the pump's battery with its drop since the
@@ -252,20 +274,12 @@ public struct PumpCard: Sendable, Equatable, Codable {
         guard let st = state.status else { return [] }
         var newest: [PartKind: PumpPart] = [:]
         for p in state.parts where p.start <= now && p.start >= (newest[p.kind]?.start ?? .min) { newest[p.kind] = p }
-        let alarms = Set(state.alarms.filter { $0.cleared == nil && $0.t <= now }.map(\.kind))
         func own(_ error: [AlarmKind], _ warning: [AlarmKind]) -> CareLevel? {
-            error.contains(where: alarms.contains) ? .error : warning.contains(where: alarms.contains) ? .warning : nil
+            alarmLevel(state, now: now, error: error, warning: warning)
         }
         var out: [Part] = []
-        let site = Self.site(state, now: now, params: params, sites: sites)
-        if let site, let life = site.lifeDays {
-            out.append(
-                Part(
-                    kind: .site, look: site.look ?? .set,
-                    days: PumpDays.left(
-                        start: site.start, lifeDays: life, now: now, dayStartMin: params.dayStartMin, zone: params.zone),
-                    alarm: own([.podExpired, .siteDetached], [])))
-        }
+        let site = site(state, now: now, params: params, sites: sites)
+        if let part = sitePart(state, now: now, params: params, sites: sites) { out.append(part) }
         if let ins = st.insulin {
             let mine = newest[.insulin]
             let ownEnd: Int64? =

@@ -42,6 +42,43 @@ import Testing
         #expect(KindOrder.of(model.kindFacts, now: Int64(clock.now.timeIntervalSince1970)) == KindOrder.usual)
     }
 
+    /// A pump linked: its boluses come in by themselves, so carbs first. *I use an insulin pump* alone isn't one.
+    @Test func aPumpLinked() {
+        let (model, _) = model()
+        model.pumpUser = true
+        #expect(!model.kindFacts.pump)
+        let now = Int64(clock.now.timeIntervalSince1970)
+        model.sourceKind = .libreLinkUp
+        model.showPump(SyntheticPump.info(.pump), SyntheticPump.day(now, kind: .pump, states: ["set-late"]))
+        #expect(model.kindFacts.pump && model.logsSetChanges)
+        #expect(KindOrder.focus(model.kindFacts, now: now) == .carbs)
+        #expect(model.setBadge?.level == .error)
+    }
+
+    /// Following someone on a Mac that reads a pump of its own: a treatment here is the other person's, so that pump
+    /// changes nothing in it, nor *I use an insulin pump*; only the one they share does.
+    @Test func aPumpOfThisMacIsNotTheFollowedPersons() {
+        let now = Int64(clock.now.timeIntervalSince1970)
+        func mac(_ id: String) -> AppModel {
+            let (model, _) = model()
+            model.pumpUser = true
+            let i = SyntheticPump.info(.pump)
+            model.showPump(
+                PumpSourceInfo(
+                    id: id, model: i.model, algorithm: i.algorithm, caps: i.caps, rank: i.rank, everyS: i.everyS,
+                    delayS: i.delayS), SyntheticPump.day(now, kind: .pump, states: ["set-late"]))
+            return model
+        }
+        for id in ["omnipod5", "medtrum", "minimed"] {
+            let own = mac(id)
+            #expect(!own.kindFacts.pump && !own.logsSetChanges && own.setBadge == nil, "\(id)")
+            #expect(KindOrder.focus(own.kindFacts, now: now) == .rapid, "\(id)")
+        }
+        let theirs = mac(PumpPerson.followed)
+        #expect(theirs.kindFacts.pump && theirs.logsSetChanges && theirs.setBadge?.level == .error)
+        #expect(KindOrder.focus(theirs.kindFacts, now: now) == .carbs)
+    }
+
     @Test func thePersonsOwnLowThreshold() {
         var settings = AlertSettings()
         settings[.low].threshold = 80

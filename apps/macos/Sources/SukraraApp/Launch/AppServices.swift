@@ -52,7 +52,7 @@ final class AppServices: ServiceStarting {
     /// A follower's *No data* alarm's *Update* (docs/48): what the panel's *Update…* does.
     var updateSukrara: (() -> Void)?
     /// The unexplained-high checklist's *Set Changed* (SPEC §9): logs a new set now.
-    var setChangedNow: (() -> Void)?
+    var logSetChange: (() -> Void)?
     let defaults: UserDefaults
     /// What this build's provisioning profile grants (none without one): Time Sensitive alarms and the
     /// data-protection keychain.
@@ -163,7 +163,7 @@ final class AppServices: ServiceStarting {
                 // the unexplained-high checklist (SPEC §9): dismissed or clicked = away for the rest of the high
                 if side == Notifier.highCheckSide {
                     switch actionID {
-                    case AlertNotificationIDs.highCheckChangedAction: self?.setChangedNow?()
+                    case AlertNotificationIDs.highCheckChangedAction: self?.logSetChange?()
                     case AlertNotificationIDs.highCheckOffAction: self?.highCheckOff()
                     case UNNotificationDefaultActionIdentifier:
                         self?.alerts?.highCheckSeen()

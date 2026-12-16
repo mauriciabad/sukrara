@@ -62,7 +62,7 @@ object PumpDays {
         zone: ZoneId,
     ): Long? {
         if (start == null || lifeDays == null || sensorEnd == null) return null
-        val due = dayOf(start, dayStartMin, zone) + lifeDays
+        val due = due(start, lifeDays, dayStartMin, zone)
         return due.takeIf { it == dayOf(sensorEnd, dayStartMin, zone) && it >= dayOf(now, dayStartMin, zone) }
     }
 }

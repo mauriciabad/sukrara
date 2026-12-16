@@ -36,6 +36,27 @@ object QuickTreatmentIntents {
     /** Opened from inside the app (home's button, its *Eat carbs* badge): the app is already there behind it. */
     internal fun fromApp(intent: Intent?): Boolean = intent?.getBooleanExtra(NavTargets.EXTRA_FROM_APP, false) == true
 
+    /**
+     * Opened to log a treatment, so on that side: home's *Eat carbs* / *Take insulin*, a pen read's *Add treatment*, the
+     * kept draft's notification (an alert's *Treatment* is [alertKind]).
+     */
+    internal fun forTreatment(intent: Intent?): Boolean =
+        intent != null &&
+            (
+                intent.getBooleanExtra(NavTargets.EXTRA_TREATMENT, false) || intent.hasExtra(NavTargets.EXTRA_AT) ||
+                    intent.getStringExtra(EXTRA_SOURCE) == QuickSource.Draft.name
+            )
+
+    /**
+     * *Add a set*: the app where her sets are. THE one place to swap for that page once it has its own target in
+     * [NavTargets]; until then the Pump page, which lists them.
+     */
+    internal fun addSet(context: Context): Intent? =
+        context.packageManager
+            .getLaunchIntentForPackage(context.packageName)
+            ?.setAction(NavTargets.ACTION_PUMP_PAGE)
+            ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
     /** *When* to start with: a pen read's injection (*Add treatment* on its card), else null (now). */
     internal fun at(intent: Intent?): java.time.Instant? =
         intent?.takeIf { it.hasExtra(NavTargets.EXTRA_AT) }?.let { java.time.Instant.ofEpochMilli(it.getLongExtra(NavTargets.EXTRA_AT, 0)) }

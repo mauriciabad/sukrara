@@ -215,7 +215,8 @@ public actor JugglucoLanSource: LanSourcing {
         var t = treatment
         t.o = .mac
         log.merge([t])
-        try? await treatmentLog?.save(log)
+        // an entry this Mac couldn't store isn't in the log: the windows say so instead of showing it
+        do { try await treatmentLog?.save(log) } catch { return false }
         var s = current
         s.treatments = log.live
         publish(s)

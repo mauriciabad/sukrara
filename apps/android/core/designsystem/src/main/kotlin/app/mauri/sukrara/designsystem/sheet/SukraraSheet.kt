@@ -60,6 +60,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -123,7 +124,11 @@ fun SukraraSheet(
     ) {
         keyboard.Follow(state)
         Column(
-            Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 24.dp),
+            Modifier
+                .fillMaxWidth()
+                .onSizeChanged { keyboard.contentResized() }
+                .padding(horizontal = 24.dp)
+                .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             val scope =
@@ -181,6 +186,14 @@ internal class KeyboardFollowsSheet {
     private var requested = false
     private var cancel: CancellationSignal? = null
 
+    /** Where the sheet rests while expanded (its top, px): every drag is measured from it; NaN = to be read again. */
+    private var rest = Float.NaN
+
+    /** The sheet's content grew or shrank (something unfolded in it): its top moved by itself, nobody drags it. */
+    fun contentResized() {
+        if (controller == null && !requested) rest = Float.NaN
+    }
+
     @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
     @Composable
     fun Follow(state: SheetState) {
@@ -190,11 +203,9 @@ internal class KeyboardFollowsSheet {
         DisposableEffect(view) {
             onDispose { release(shown = false) }
         }
-        // where the sheet rests while expanded (its top, which the keyboard's own animation moves): every drag is
-        // measured from it
-        val rest = remember { floatArrayOf(Float.NaN) }
+        // the keyboard's own animation moves the sheet too
         if (controller == null && !requested) {
-            LaunchedEffect(imeBottom) { rest[0] = Float.NaN }
+            LaunchedEffect(imeBottom) { rest = Float.NaN }
         }
         LaunchedEffect(state, view) {
             snapshotFlow { runCatching { state.requireOffset() }.getOrNull() to (state.currentValue == state.targetValue) }
@@ -202,10 +213,10 @@ internal class KeyboardFollowsSheet {
                     if (offset == null) return@collect
                     val free = controller == null && !requested
                     if (free && settled && state.currentValue == SheetValue.Expanded) {
-                        rest[0] = if (rest[0].isNaN()) offset else minOf(rest[0], offset)
+                        rest = if (rest.isNaN()) offset else minOf(rest, offset)
                     }
-                    if (rest[0].isNaN()) return@collect
-                    val drag = (offset - rest[0]).coerceAtLeast(0f)
+                    if (rest.isNaN()) return@collect
+                    val drag = (offset - rest).coerceAtLeast(0f)
                     if (drag > 0f && free && imeVisible) take(view)
                     controller?.let { c -> follow(c, drag) }
                     // sprang back: the keyboard is the system's again

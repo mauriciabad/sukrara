@@ -128,26 +128,43 @@ public struct SetChoice: Hashable, Sendable {
     public func days(_ type: String?) -> Int? { sets.first { $0.id == type }?.days ?? PumpSets.set(type)?.days }
 }
 
-/// A *Set changed* entry as the set's rules read it: `t` epoch s, its type and length (nil = not said).
+/// What the quick actions window's switch calls the set: *Set*, *Pod* or *Patch* (`PumpSets.word`).
+public enum SetWord: String, CaseIterable, Sendable {
+    case set, pod, patch
+}
+
+/// The quick actions window's two sides (docs/FEATURES.md "Treatments").
+public enum QuickSide: String, CaseIterable, Sendable {
+    case treatment, set
+}
+
+/// A *Set changed* entry as the set's rules read it: `t` epoch s, its type and length (nil = not said), `logged` = when
+/// its version was written (epoch s; 0 = not said).
 public struct SiteEntry: Hashable, Sendable {
     public var t: Int64
     public var type: String?
     public var days: Int?
     public var by: PartBy
     public var deleted: Bool
+    public var logged: Int64
 
-    public init(t: Int64, type: String? = nil, days: Int? = nil, by: PartBy = .person, deleted: Bool = false) {
+    public init(
+        t: Int64, type: String? = nil, days: Int? = nil, by: PartBy = .person, deleted: Bool = false, logged: Int64 = 0
+    ) {
         self.t = t
         self.type = type
         self.days = days
         self.by = by
         self.deleted = deleted
+        self.logged = logged
     }
 
     /// A site treatment as an entry (`o` follower = a follower's tap); nil for any other kind.
     public init?(_ t: Treatment) {
         guard t.k == .site else { return nil }
-        self.init(t: t.t, type: t.st, days: t.sd, by: t.o == .follower ? .follower : .person, deleted: t.del)
+        self.init(
+            t: t.t, type: t.st, days: t.sd, by: t.o == .follower ? .follower : .person, deleted: t.del,
+            logged: t.u / 1000)
     }
 }
 
@@ -300,6 +317,29 @@ public enum PumpSets {
     public static func refillAsk(now: Int64, refill: Int64, site: Int64?, asked: Int64?) -> Bool {
         (asked.map { refill > $0 } ?? true) && (site.map { $0 < refill - withRefillS } ?? true)
             && now - refill < askWithinS
+    }
+
+    /// Which of `entries` the quick actions window's *Set* side corrects at `now` instead of logging a second change by
+    /// mistake: the newest one that went in by now, under `sameChangeS` after it went in or was logged; nil = a new one.
+    public static func correct(_ entries: [SiteEntry], now: Int64) -> Int? {
+        guard
+            let i = entries.indices.filter({ !entries[$0].deleted && entries[$0].t <= now })
+                .max(by: { entries[$0].t < entries[$1].t })
+        else { return nil }
+        return now - max(entries[i].t, entries[i].logged) < sameChangeS ? i : nil
+    }
+
+    /// The side the window opens on: *Set* only for a new reservoir nobody answered about (`refill`), with no change to
+    /// correct, glucose not `low`, no alert `ringing`, and not opened for a `treatment`. A due set never opens it.
+    public static func opens(refill: Bool, correcting: Bool, low: Bool, ringing: Bool, treatment: Bool) -> QuickSide {
+        refill && !correcting && !low && !ringing && !treatment ? .set : .treatment
+    }
+
+    /// What the switch calls the set: by the pump's `model`, else by the `look` of what is on.
+    public static func word(model: String?, look: SiteLook?) -> SetWord {
+        guard let model else { return look == .pod ? .pod : .set }
+        if model.hasPrefix("omnipod") { return .pod }
+        return model.hasPrefix("medtrum") || model.hasPrefix("minimed_fit") ? .patch : .set
     }
 
     /// The prompt's first button: *Set changed too* on a set of 3 days or less, or with a day or less `left`.

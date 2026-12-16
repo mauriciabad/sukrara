@@ -1592,6 +1592,22 @@ public final class AppModel {
     /// The set she wears now, as the card counts it; nil = no change known.
     func wornSet(now: Int64) -> PumpPart? { PumpCard.site(pump, now: now, params: pumpParams, sites: siteEntries) }
 
+    /// The person shown uses a pump, so a set change can be logged for them: theirs is linked (`pump`: the hub gives only
+    /// the one known to be theirs, `PumpPerson`), or (following) their log
+    /// has one from the last month, or (this Mac's own source) *I use an insulin pump* says so.
+    var logsSetChanges: Bool {
+        if pump.source != nil { return true }
+        guard followsSource else { return pumpUser }
+        let from = Int64(now.timeIntervalSince1970) - 31 * 86_400
+        return siteEntries.contains { !$0.deleted && $0.t >= from }
+    }
+
+    /// Her set's badge now, as the card has it (the panel's *Log Set Change*); nil = no change known.
+    var setBadge: PumpPartLine? {
+        PumpCard.sitePart(pump, now: Int64(now.timeIntervalSince1970), params: pumpParams, sites: siteEntries)
+            .flatMap { PumpPartLine.of([$0]).first }
+    }
+
     /// *Set changed* belongs here: a pump is attached, or she said she uses one.
     var pumpLinked: Bool { pumpUser || pump.source != nil }
 
@@ -1806,7 +1822,8 @@ public final class AppModel {
         let fresh = readings.last.flatMap { now.timeIntervalSince($0.t) <= AlertEngine.freshness ? $0.mgdl : nil }
         let rules = (alerts?.settings ?? AlertSettings()).at(now, in: .current)
         let ringing = alerts?.ui.active.values.filter { $0.quiet == nil }.map(\.kind.rawValue) ?? []
-        return KindFacts(reading: fresh, lowBelow: rules[.low].threshold, ringing: Set(ringing))
+        return KindFacts(
+            reading: fresh, lowBelow: rules[.low].threshold, ringing: Set(ringing), pump: pump.source != nil)
     }
 
     var look: GlucoseLook { GlucoseCard.face(cardData, unit: unit, surface: .menubarTitle) }

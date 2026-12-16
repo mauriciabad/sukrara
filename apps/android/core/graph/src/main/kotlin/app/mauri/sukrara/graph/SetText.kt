@@ -10,6 +10,9 @@ import app.mauri.sukrara.core.model.SiteSet
 import app.mauri.sukrara.core.model.pump.MySet
 import app.mauri.sukrara.core.model.pump.PumpSets
 import app.mauri.sukrara.core.model.pump.SetKind
+import java.time.LocalDate
+import java.time.format.TextStyle
+import java.util.Locale
 
 /** *My infusion sets* for the words below a screen: only her own list knows a custom set's name and look. */
 val LocalMySets = staticCompositionLocalOf<List<MySet>> { emptyList() }
@@ -31,6 +34,16 @@ object SetText {
         id: String?,
         mine: List<MySet>,
     ): String? = PumpSets.set(id)?.name ?: mine.firstOrNull { it.id == id }?.name
+
+    /** The day a set is due ([epochDay]): "Wed 23 Dec". */
+    fun dueDay(
+        epochDay: Long,
+        locale: Locale,
+    ): String {
+        val day = LocalDate.ofEpochDay(epochDay)
+        return day.dayOfWeek.getDisplayName(TextStyle.SHORT, locale) + " " +
+            "${day.dayOfMonth} ${day.month.getDisplayName(TextStyle.SHORT, locale)}"
+    }
 
     /** "Extended, 7 days" ([days] = its length when it went in; null: the name alone). */
     fun named(

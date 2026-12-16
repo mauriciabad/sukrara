@@ -116,11 +116,14 @@ extension NumberField where Focus == Bool {
 /// reflex Return must not take (Follow someone) stays a plain button. Without `cancel` the row has only its action
 /// (Done on a settings sheet), and Escape does it too; without `action`, only Cancel. `destructive`: the action deletes
 /// or ends something (Stop Following): in red, and never the default button. `greyed`: why it can't be pressed yet.
+/// `escape`: what Escape does instead while something is open in the form (the time): it closes that first, and the
+/// Cancel button still cancels.
 struct DialogButtons<Leading: View>: View {
     let action: String?
     var greyed: Greyed? = nil
     var returnConfirms = true
     var destructive = false
+    var escape: (() -> Void)?
     let cancel: (() -> Void)?
     let confirm: () -> Void
     @ViewBuilder var leading: () -> Leading
@@ -130,7 +133,8 @@ struct DialogButtons<Leading: View>: View {
             leading()
             Spacer()
             if let cancel {
-                Button(L10n.t("Cancel"), role: .cancel, action: cancel).keyboardShortcut(.cancelAction)
+                Button(L10n.t("Cancel"), role: .cancel, action: cancel)
+                    .keyboardShortcut(escape == nil ? .cancelAction : nil)
             }
             if let action {
                 Button(action, role: destructive ? .destructive : nil, action: confirm)
@@ -140,9 +144,9 @@ struct DialogButtons<Leading: View>: View {
         }
         .controlSize(.regular)
         .background {
-            if cancel == nil {
-                // Escape closes a Done-only sheet as Done does
-                Button("", action: confirm).keyboardShortcut(.cancelAction).opacity(0).frame(width: 0, height: 0)
+            // Escape closes a Done-only sheet as Done does
+            if let key = escape ?? (cancel == nil ? confirm : nil) {
+                Button("", action: key).keyboardShortcut(.cancelAction).opacity(0).frame(width: 0, height: 0)
                     .accessibilityHidden(true)
             }
         }
@@ -151,23 +155,23 @@ struct DialogButtons<Leading: View>: View {
 
 extension DialogButtons where Leading == EmptyView {
     init(
-        _ action: String?, greyed: Greyed? = nil, returnConfirms: Bool = true,
-        destructive: Bool = false, cancel: (() -> Void)?, confirm: @escaping () -> Void
+        _ action: String?, greyed: Greyed? = nil, returnConfirms: Bool = true, destructive: Bool = false,
+        escape: (() -> Void)? = nil, cancel: (() -> Void)?, confirm: @escaping () -> Void
     ) {
         self.init(
-            action: action, greyed: greyed, returnConfirms: returnConfirms, destructive: destructive, cancel: cancel,
-            confirm: confirm, leading: { EmptyView() })
+            action: action, greyed: greyed, returnConfirms: returnConfirms, destructive: destructive, escape: escape,
+            cancel: cancel, confirm: confirm, leading: { EmptyView() })
     }
 }
 
 extension DialogButtons {
     init(
-        _ action: String?, greyed: Greyed? = nil, returnConfirms: Bool = true, cancel: (() -> Void)?,
-        confirm: @escaping () -> Void, @ViewBuilder leading: @escaping () -> Leading
+        _ action: String?, greyed: Greyed? = nil, returnConfirms: Bool = true, escape: (() -> Void)? = nil,
+        cancel: (() -> Void)?, confirm: @escaping () -> Void, @ViewBuilder leading: @escaping () -> Leading
     ) {
         self.init(
-            action: action, greyed: greyed, returnConfirms: returnConfirms, cancel: cancel, confirm: confirm,
-            leading: leading)
+            action: action, greyed: greyed, returnConfirms: returnConfirms, escape: escape, cancel: cancel,
+            confirm: confirm, leading: leading)
     }
 }
 

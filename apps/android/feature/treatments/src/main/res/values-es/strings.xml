@@ -26,12 +26,10 @@
     <string name="treatment_now">Ahora</string>
     <string name="treatment_today">Hoy %1$s</string>
     <string name="treatment_when_a11y">Cuándo: %1$s</string>
-    <string name="treatment_pick_title">¿Cuándo?</string>
-    <string name="treatment_ok">Aceptar</string>
     <string name="treatment_cancel">Cancelar</string>
     <string name="treatment_save">Guardar</string>
-    <string name="treatment_needs_amount">Escribe una cantidad</string>
-    <string name="treatment_needs_limits">La cantidad supera el límite</string>
+    <string name="treatment_needs_amount">Escribe una cantidad o una nota</string>
+    <string name="treatment_needs_change">Aún no has cambiado nada</string>
     <string name="treatment_open_app">Abrir Sukrara</string>
     <string name="treatment_unlock">Desbloquear</string>
     <string name="treatment_unlock_a11y">Desbloquear para seguir editando</string>
@@ -41,9 +39,9 @@
     <string name="treatment_saved_snack">Guardado: %1$s</string>
     <string name="treatment_sent_snack">Se enviará a su móvil: %1$s</string>
     <string name="treatment_changed_snack">Cambiado: %1$s</string>
-    <!-- #207: Borrar en la hoja de edición, y su snackbar; %1$s = "4,5u de insulina rápida" -->
-    <string name="treatment_delete">Borrar</string>
-    <string name="treatment_deleted_snack">Borrado: %1$s</string>
+    <!-- #207: Eliminar en la hoja de edición, y su snackbar; %1$s = "4,5u de insulina rápida" -->
+    <string name="treatment_delete">Eliminar</string>
+    <string name="treatment_deleted_snack">Eliminado: %1$s</string>
     <string name="treatment_undo">Deshacer</string>
     <string name="treatment_undone">Deshecho</string>
     <string name="treatment_entry_rapid">%1$s de insulina rápida</string>
@@ -63,8 +61,6 @@
     </plurals>
     <string name="treatment_ago">Hace %1$s</string>
     <string name="treatment_yesterday">Ayer %1$s</string>
-    <string name="treatment_mode_time">Hora</string>
-    <string name="treatment_mode_ago">Minutos antes</string>
     <string name="treatment_quiet_highs">Altas silenciadas %1$s</string>
     <string name="treatment_quiet_lows">Bajas silenciadas %1$s</string>
     <string name="treatment_quiet_both">Altas silenciadas %1$s · bajas silenciadas %2$s</string>
@@ -73,8 +69,6 @@
     <string name="treatment_pen_duplicate_log">Registrar igualmente</string>
     <string name="treatment_pump_duplicate_title">¿Ya la puso tu bomba?</string>
     <string name="treatment_pump_duplicate_text">Tu bomba puso %1$s a las %2$s. ¿Registrar también esta dosis?</string>
-    <string name="treatment_pen_pump_off">Pluma (sin bomba)</string>
-    <string name="treatment_pen_pump_off_note">Para la insulina que te inyectas: bomba parada o rota. Los bolos de tu bomba llegan solos.</string>
     <string name="treatment_pen_reading">Leyendo la pluma…</string>
     <string name="treatment_pen_logged">Registrada desde tu pluma</string>
     <string name="treatment_pen_logged_primed">Registrada desde tu pluma · %1$s de purgado</string>
@@ -87,4 +81,45 @@
     <string name="treatment_pen_undone">Lectura de la pluma deshecha</string>
     <string name="treatment_pen_undo_failed">No se pudo deshacer: algo cambió desde entonces</string>
     <string name="treatment_saved_tap_hint">%1$s · La próxima vez, acerca la pluma</string>
+    <!-- A pump user's quick actions dialog (#315): the switch where the title was. Short: beside the time on a small phone -->
+    <string name="quick_treatment">Tratamiento</string>
+    <string name="quick_set">Equipo</string>
+    <string name="quick_pod">Pod</string>
+    <string name="quick_patch">Parche</string>
+    <!-- The same side in full: TalkBack and the dialog's name -->
+    <string name="quick_set_change">Cambio de equipo</string>
+    <string name="quick_pod_change">Cambio de pod</string>
+    <string name="quick_patch_change">Cambio de parche</string>
+    <!-- TalkBack on the switch, after "Cambio de equipo, " -->
+    <plurals name="quick_days_left">
+        <item quantity="one">queda %d día</item>
+        <item quantity="other">quedan %d días</item>
+    </plurals>
+    <string name="quick_due_today">toca hoy</string>
+    <plurals name="quick_days_late">
+        <item quantity="one">%d día de retraso</item>
+        <item quantity="other">%d días de retraso</item>
+    </plurals>
+    <!-- How long a set lasts, beside its name in the list -->
+    <plurals name="quick_days">
+        <item quantity="one">%d día</item>
+        <item quantity="other">%d días</item>
+    </plurals>
+    <string name="quick_set_none">Aún no hay ningún equipo</string>
+    <string name="quick_set_add">Añadir equipo</string>
+    <!-- The same action in the list of her sets, beside a + (the icon says "add"; TalkBack says quick_set_add) -->
+    <string name="quick_set_add_row">Equipo de infusión</string>
+    <!-- TalkBack: what a double tap on the set's name does -->
+    <string name="quick_set_choose">elegir otro equipo</string>
+    <!-- Under the set's name; %1$s = a day, "mié 23 dic" -->
+    <string name="quick_set_next">Próximo cambio: %1$s</string>
+    <!-- %1$s = one of the three "Cambiado …" below or "Con el reservorio nuevo", %2$s = a day, "mié 23 dic" -->
+    <string name="quick_set_then">%1$s · próximo: %2$s</string>
+    <string name="quick_set_reservoir">Con el reservorio nuevo</string>
+    <string name="quick_set_logged">Registrado</string>
+    <!-- The confirmation after Save; %1$s = the time ("11:54", another day "14 dic 21:30"); the set follows: "· Extended, 7 días" -->
+    <string name="quick_set_saved">Equipo cambiado %1$s</string>
+    <!-- The phone couldn't store it (no room left); the dialog stays with what was chosen. %1$s = "Cambio de equipo", "Cambio de pod", "Cambio de parche" -->
+    <string name="quick_not_saved">%1$s sin guardar. Inténtalo de nuevo.</string>
+    <string name="quick_not_deleted">%1$s sin eliminar. Inténtalo de nuevo.</string>
 </resources>

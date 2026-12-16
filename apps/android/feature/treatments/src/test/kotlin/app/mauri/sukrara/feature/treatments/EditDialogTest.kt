@@ -4,6 +4,7 @@
 package app.mauri.sukrara.feature.treatments
 
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -23,7 +24,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.time.Instant
-import java.time.LocalTime
 import java.time.ZoneOffset
 
 /** The treatment dialog editing one entry (#75), and *Already logged by your pen?*. */
@@ -46,7 +46,7 @@ class EditDialogTest {
                 now.minusSeconds(1500),
                 origin = TreatmentOrigin.Phone,
             )
-        val form = TreatmentFormState.editing(t, java.util.Locale.US)
+        val form = TreatmentFormState.editing(t, java.util.Locale.US, ZoneOffset.UTC)
         val saved = mutableListOf<Pair<List<NewEntry>, Instant?>>()
         compose.setContent {
             SukraraTheme(dark = false, dynamic = false) {
@@ -70,11 +70,11 @@ class EditDialogTest {
         assertEquals(listOf(NewEntry(TreatmentKind.Carbs, 30.0, "toast")) to t.at, saved.single())
     }
 
-    /** An entry from days ago: its real day on the chip, *When?* › *OK* changes nothing, a new clock time stays on its day. */
+    /** An entry from days ago: its real day on the chip; its time opened and folded again changes nothing. */
     @Test fun anOldEntryKeepsItsDay() {
         val at = Instant.parse("2026-06-10T12:05:37Z")
         val t = Treatment("a", TreatmentKind.RapidInsulin, 4.0, at, "", at, origin = TreatmentOrigin.Phone)
-        val form = TreatmentFormState.editing(t, java.util.Locale.US)
+        val form = TreatmentFormState.editing(t, java.util.Locale.US, ZoneOffset.UTC)
         val saved = mutableListOf<Instant?>()
         compose.setContent {
             SukraraTheme(dark = false, dynamic = false) {
@@ -90,18 +90,14 @@ class EditDialogTest {
         }
         val old = ClockText.dayTime(at.epochSecond, zone = ZoneOffset.UTC)
         compose.onNodeWithText(old).performClick()
-        compose.onNodeWithText("OK").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("time-wheels").assertExists()
+        compose.onNodeWithText(old).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("time-wheels").assertDoesNotExist()
         compose.onNodeWithText(old).assertExists()
         compose.onNodeWithTag("treatment-save").performClick()
         assertEquals(listOf<Instant?>(at), saved)
-
-        form.pickTime(now, ZoneOffset.UTC, LocalTime.of(9, 0))
-        assertEquals(Instant.parse("2026-06-10T09:00:00Z"), form.at)
-        // *Minutes ago* moves it to today on purpose; from there a picked time is today's
-        form.pickAgo(5)
-        assertEquals(now.minusSeconds(300), form.whenAt(now))
-        form.pickTime(now, ZoneOffset.UTC, LocalTime.of(9, 0))
-        assertEquals(Instant.parse("2026-06-15T09:00:00Z"), form.at)
     }
 
     @Test fun aNoteHasNoAmount() {
@@ -109,7 +105,7 @@ class EditDialogTest {
         compose.setContent {
             SukraraTheme(dark = false, dynamic = false) {
                 TreatmentDialogContent(
-                    form = TreatmentFormState.editing(t, java.util.Locale.US),
+                    form = TreatmentFormState.editing(t, java.util.Locale.US, ZoneOffset.UTC),
                     focus = TreatmentKind.RapidInsulin,
                     zone = ZoneOffset.UTC,
                     now = { now },
@@ -138,14 +134,14 @@ class EditDialogTest {
         assertEquals(listOf("cancel", "log"), calls)
     }
 
-    /** #207: opened from a list the form is the app's sheet, with *Delete* (and its icon) at the action row's start. */
+    /** #207, #315: opened from a list the form is the app's sheet, with *Delete* as a bin beside the title. */
     @Test fun inTheSheetAnEditHasDelete() {
         val t = Treatment("a", TreatmentKind.Carbs, 30.0, now, "", now, origin = TreatmentOrigin.Phone)
         var deleted = 0
         compose.setContent {
             SukraraTheme(dark = false, dynamic = false) {
                 TreatmentDialogContent(
-                    form = TreatmentFormState.editing(t, java.util.Locale.US),
+                    form = TreatmentFormState.editing(t, java.util.Locale.US, ZoneOffset.UTC),
                     focus = TreatmentKind.RapidInsulin,
                     zone = ZoneOffset.UTC,
                     now = { now },
@@ -156,7 +152,7 @@ class EditDialogTest {
                 )
             }
         }
-        compose.onNodeWithTag("treatment-delete").performClick()
+        compose.onNodeWithContentDescription("Delete").performClick()
         assertEquals(1, deleted)
     }
 
@@ -166,7 +162,7 @@ class EditDialogTest {
         compose.setContent {
             SukraraTheme(dark = false, dynamic = false) {
                 TreatmentDialogContent(
-                    form = TreatmentFormState.editing(t, java.util.Locale.US),
+                    form = TreatmentFormState.editing(t, java.util.Locale.US, ZoneOffset.UTC),
                     focus = TreatmentKind.RapidInsulin,
                     zone = ZoneOffset.UTC,
                     now = { now },

@@ -275,34 +275,28 @@ func scratchSettings(wearer: WearerSettings? = nil) -> SettingsModel {
 @Suite struct AddTreatmentFormTests {
     let now = Date(timeIntervalSince1970: 1_800_000_000)
 
-    @Test func whenResolvesAtSave() {
+    @Test func theTimeButtonsWords() {
         let n = Int64(now.timeIntervalSince1970)
-        #expect(TreatmentForm.When.now.resolve(now: n) == n)
-        #expect(TreatmentForm.When.ago(15).resolve(now: n) == n - 900)
-        #expect(TreatmentForm.When.at(n - 3600).resolve(now: n) == n - 3600)
-        #expect(TreatmentForm.When.at(n + 60).resolve(now: n) == n, "never ahead of now")
-        #expect(TreatmentForm.When.fromPicker(minutesAgo: "30") == .ago(30))
-        #expect(TreatmentForm.When.fromPicker(minutesAgo: "0") == .now)
-        #expect(TreatmentForm.When.fromPicker(minutesAgo: "") == nil)
-        #expect(TreatmentForm.When.fromPicker(minutesAgo: "1440") == nil, "a day or more")
-        var cal = Calendar(identifier: .gregorian)
-        cal.timeZone = TimeZone(identifier: "UTC")!
-        let c = cal.dateComponents([.hour, .minute], from: now)
-        // the current minute is now; a later clock time is yesterday's
-        #expect(TreatmentForm.When.fromPicker(hour: c.hour!, minute: c.minute!, now: now, calendar: cal) == .now)
-        let later = TreatmentForm.When.fromPicker(hour: (c.hour! + 1) % 24, minute: c.minute!, now: now, calendar: cal)
-        #expect(later == .at(Int64(now.timeIntervalSince1970) - Int64(c.second(now, cal)) - 23 * 3600))
-        #expect(AddTreatmentView.whenLabel(.ago(15), now: now) == "15 min ago")
-        #expect(AddTreatmentView.whenLabel(.now, now: now) == "Now")
+        func label(_ ago: Int64) -> String { WhenButton.label(.init(own: n - ago), now: now) }
+        #expect(WhenButton.label(.init(), now: now) == "Now")
+        #expect(WhenButton.label(.init(.ago(15)), now: now) == "15 min ago")
+        // any time in the last hour counts too
+        #expect(label(20 * 60) == "20 min ago" && label(59 * 60 + 59) == "59 min ago")
         let cur = Calendar.current
-        func label(daysAgo d: Int) -> String {
-            AddTreatmentView.whenLabel(
-                .at(Int64(cur.date(byAdding: .day, value: -d, to: now)!.timeIntervalSince1970)), now: now)
-        }
-        #expect(label(daysAgo: 0).hasPrefix("Today ") && label(daysAgo: 1).hasPrefix("Yesterday "))
-        // an older day is named as the window's headers name it
-        let old = cur.date(byAdding: .day, value: -5, to: now)!
-        #expect(label(daysAgo: 5) == TreatmentsView.dayTitle(old, now: now) + " " + Clock.time(old))
+        func daysAgo(_ d: Int) -> Date { cur.date(byAdding: .day, value: -d, to: now)! }
+        func label(daysAgo d: Int) -> String { label(n - Int64(daysAgo(d).timeIntervalSince1970)) }
+        #expect(label(30).hasPrefix("Today ") && label(daysAgo: 1).hasPrefix("Yesterday "))
+        // an older day by its name, with the year when it is another
+        let day = daysAgo(5).formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
+        #expect(label(daysAgo: 5) == day + " " + Clock.time(daysAgo(5)))
+        #expect(label(daysAgo: 400).contains("\(cur.component(.year, from: daysAgo(400)))"))
+        // later than now keeps its words
+        let tomorrow = TreatmentForm.When(.at(TreatmentForm.Day(now).adding(1), minute: 600))
+        #expect(
+            WhenButton.label(tomorrow, now: now).hasSuffix(
+                Clock.time(
+                    cur.date(
+                        bySettingHour: 10, minute: 0, second: 0, of: now)!)))
     }
 
     @Test func quietLineSaysWhatTheEntriesQuiet() {
@@ -323,11 +317,11 @@ func scratchSettings(wearer: WearerSettings? = nil) -> SettingsModel {
         #expect(TreatmentQuietNote.of(rapid: true, carbs: true, at: n, now: n, settings: off, mirroring: false) == nil)
     }
 
-    @Test func treatmentsWindowShowsSevenDaysByDay() {
+    @Test func treatmentsWindowShows31DaysByDay() {
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = TimeZone(identifier: "UTC")!
         let n = Int64(now.timeIntervalSince1970)
-        let agos: [Int64] = [0, 1, 3600, 86400 + 60, 6 * 86400, 8 * 86400]
+        let agos: [Int64] = [0, 1, 3600, 86400 + 60, 30 * 86400, 32 * 86400]
         var rows: [TreatmentsModel.Row] = []
         for (i, ago) in agos.enumerated() {
             let t = Treatment(id: "\(i)", k: .carbs, a: 10, t: n - ago, u: 1, o: .phone)
@@ -335,7 +329,7 @@ func scratchSettings(wearer: WearerSettings? = nil) -> SettingsModel {
         }
         let days = TreatmentsModel.byDay(rows.reversed(), now: now, calendar: cal)
         let ids: [String] = days.flatMap { $0.rows.map { $0.id } }
-        #expect(ids == ["0", "1", "2", "3", "4"], "newest first, nothing older than 7 days")
+        #expect(ids == ["0", "1", "2", "3", "4"], "newest first, nothing older than 31 days")
         #expect(Set(days.map { $0.day }).count == days.count)
     }
 
@@ -602,6 +596,33 @@ final class RecordingSender: TreatmentActions {
         #expect(m.rows.map(\.id) == ["a"] && m.rows[0].delivery == .sending)
         #expect(sender.sent.last?.del == false)
         #expect(sender.sent.last!.u > sender.sent.first!.u)
+    }
+
+    /// #315: a set change that can't be stored is never listed as logged, corrected or deleted; saved again, it is.
+    @Test func aSetChangeIsLoggedOnlyOnceItIsStored() async {
+        let sender = RecordingSender()
+        let m = TreatmentsModel(
+            rows: [], canWrite: true, actions: sender, now: { Date(timeIntervalSince1970: 2000) })
+        let change = Treatment(id: "s", k: .site, a: 0, t: 1000, u: 1, o: .mac, st: "minimed-quick-set", sd: 3)
+        sender.accept = false
+        #expect(await !m.log(change))
+        #expect(m.rows.isEmpty)
+        sender.accept = true
+        #expect(await m.log(change))
+        #expect(m.rows.map(\.id) == ["s"] && m.rows[0].delivery == .sending)
+        // corrected: the stored one stays as it is until the new version is in the log
+        var corrected = change
+        corrected.st = "minimed-extended"
+        corrected.sd = 7
+        sender.accept = false
+        #expect(await !m.log(corrected, correcting: m.rows[0]))
+        #expect(m.rows.map(\.treatment.st) == ["minimed-quick-set"] && !m.undoAvailable)
+        #expect(await !m.delete(m.rows[0]))
+        #expect(m.rows.map(\.id) == ["s"])
+        sender.accept = true
+        #expect(await m.log(corrected, correcting: m.rows[0]))
+        #expect(m.rows.map(\.treatment.st) == ["minimed-extended"] && m.undoAvailable)
+        #expect(m.rows[0].treatment.u > change.u)
     }
 
     @Test func undoEndsAfterTenSeconds() async {

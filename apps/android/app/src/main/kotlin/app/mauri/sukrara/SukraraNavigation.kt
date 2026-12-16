@@ -1404,6 +1404,15 @@ private fun route(
             open(context, Intent(NavTargets.ACTION_QUICK_TREATMENT).putExtra(NavTargets.EXTRA_FROM_APP, true))
         }
 
+        HomeAction.Treat -> {
+            open(
+                context,
+                Intent(NavTargets.ACTION_QUICK_TREATMENT)
+                    .putExtra(NavTargets.EXTRA_FROM_APP, true)
+                    .putExtra(NavTargets.EXTRA_TREATMENT, true),
+            )
+        }
+
         is HomeAction.EditTreatment -> {
             open(
                 context,

@@ -17,18 +17,22 @@ public struct PenReadAt: Equatable, Sendable {
 /// What THE order of the treatment kinds is decided from, gathered in one place (`AppModel.kindFacts`): `reading` = the
 /// newest reading in mg/dL while fresh (the alerts' 15 min; nil = none, or older), `lowBelow` = the low alert's
 /// threshold in force now (whether or not the alert is on), `ringing` = the alert kinds ringing (raw values), `pen` =
-/// the newest pen read (nil on a Mac).
+/// the newest pen read (nil on a Mac), `pump` = a pump is linked (a source reports it: its boluses come in by themselves).
 public struct KindFacts: Equatable, Sendable {
     public var reading: Int?
     public var lowBelow: Double
     public var ringing: Set<String>
     public var pen: PenReadAt?
+    public var pump: Bool
 
-    public init(reading: Int?, lowBelow: Double, ringing: Set<String>, pen: PenReadAt? = nil) {
+    public init(
+        reading: Int?, lowBelow: Double, ringing: Set<String>, pen: PenReadAt? = nil, pump: Bool = false
+    ) {
         self.reading = reading
         self.lowBelow = lowBelow
         self.ringing = ringing
         self.pen = pen
+        self.pump = pump
     }
 
     /// Nothing known: the usual order.
@@ -38,7 +42,7 @@ public struct KindFacts: Equatable, Sendable {
 /// THE order of the treatment kinds wherever Sukrara offers to log one (contracts/treatments/kind-order.json; Android's
 /// `KindOrder` runs the same cases): the focused kind first, then the others in `usual`. Add Treatment focuses the first
 /// (its fields stay in `usual`). Carbs while low (the reading under the low alert's threshold, or an alert carbs answer
-/// rings); else long-acting for `penS` after a rapid pen was read (the other insulin); else rapid.
+/// rings); else the other insulin for `penS` after a pen was read; else carbs while a pump is linked; else rapid.
 public enum KindOrder {
     /// The dialog's fields, left to right.
     public static let usual: [Treatment.Kind] = [.rapid, .long, .carbs]
@@ -46,7 +50,7 @@ public enum KindOrder {
     /// The alerts carbs answer (contracts/alerts SPEC: very low, low, falling fast).
     public static let carbsAlerts: Set<String> = ["very_low", "low", "falling_fast"]
 
-    /// How long a rapid pen's read puts long-acting first: as long as the phone's read notification lasts.
+    /// How long a pen's read puts the other insulin first: as long as the phone's read notification lasts.
     public static let penS: Int64 = 2 * 3600
 
     /// Glucose is low now: carbs is what's needed.
@@ -58,8 +62,8 @@ public enum KindOrder {
     /// The kind focused at `now` (epoch s): the order's first.
     public static func focus(_ f: KindFacts, now: Int64) -> Treatment.Kind {
         if low(f) { return .carbs }
-        if let p = f.pen, p.kind == .rapid, (0..<penS).contains(now - p.at) { return .long }
-        return .rapid
+        if let p = f.pen, (0..<penS).contains(now - p.at) { return p.kind == .rapid ? .long : .rapid }
+        return f.pump ? .carbs : .rapid
     }
 
     /// The kinds in order at `now` (epoch s): `focus`, then the rest of `usual`.

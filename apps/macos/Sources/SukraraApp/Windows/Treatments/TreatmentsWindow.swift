@@ -28,14 +28,12 @@ struct AmountField: View {
     var invalid = false
     var submit: () -> Void
     var focus: FocusState<Treatment.Kind?>.Binding
-    /// The field's name instead of its kind's (*Pen (pump off)* while a pump is linked).
-    var name: String? = nil
 
     var body: some View {
         let grams = kind == .carbs
         let step = kind == .rapid ? 0.5 : grams ? 5 : 1
         NumberField(
-            label: name ?? TreatmentKindLook.name(kind), text: $text, unit: TreatmentKindLook.unit(kind),
+            label: TreatmentKindLook.name(kind), text: $text, unit: TreatmentKindLook.unit(kind),
             step: { sign in
                 text = NumberField<Treatment.Kind?>.stepped(
                     text, by: sign * step,
@@ -47,9 +45,6 @@ struct AmountField: View {
     }
 }
 
-/// Add Treatment: Rapid, Long and Carbs side by side, a Note with its byte counter, and *When?* (a chip that opens a
-/// clock time / minutes-ago picker); the line under them says which alerts the entries will quiet. Return saves,
-/// Escape cancels. The focused field is THE kinds' order's first (`KindOrder`).
 /// A field the open Add Treatment window should move the focus to (Add Treatment asked for again while it is open).
 @Observable
 public final class AddTreatmentFocus {
@@ -63,14 +58,21 @@ public final class AddTreatmentFocus {
     }
 }
 
+/// Add Treatment: Rapid, Long and Carbs side by side, a Note with its byte counter, and when they happened: the time
+/// button unfolds the time under the title line (`WhenPicker`); the line under them says which alerts the entries will
+/// quiet. Return saves, Escape folds the time, then cancels. The focused field is THE kinds' order's first
+/// (`KindOrder`). For a pump user *Treatment* | *Set* has the title's place (`QuickActions`): *Set* shows the set change
+/// in the window's same size, with a time of its own.
 public struct AddTreatmentView: View {
-    @State private var fields = TreatmentForm.Fields()
-    /// *Set changed* is on, and the type it records.
-    @State private var siteOn = false
-    @State private var siteType: String?
-    @State private var when = TreatmentForm.When.now
-    @State private var pickTime = false
+    @State private var fields: TreatmentForm.Fields
+    @State private var when: TreatmentForm.When
+    /// The time is unfolded: one thing is open at a time, so a field taking the cursor folds it.
+    @State private var timeOpen: Bool
+    /// Where the cursor was when the time unfolded, and where it goes back to.
+    @State private var left: Treatment.Kind?
     @State private var saved = false
+    /// A set change is being stored (its buttons wait).
+    @State private var storing = false
     /// The pen entry that may already be this insulin (*Already logged by the pen?*), with the entries Save made.
     @State private var penAsk: (pen: Treatment, entries: [Treatment])?
     @FocusState private var focus: Treatment.Kind?
@@ -86,26 +88,26 @@ public struct AddTreatmentView: View {
     var now: () -> Date = Date.init
     /// Focus moves asked for while the window is open.
     var focusRequests: AddTreatmentFocus?
-    /// The pump's set (nil = no *Set changed* toggle).
-    var setOffer: SetChoice?
-    /// A pump is linked: the rapid field is *Pen (pump off)* with its note (owner decision E4; docs/50 "Treatments").
-    var pumpLinked = false
+    /// A pump user's two sides (#315): *Treatment* | *Set* in the title's place; nil = the title, as for a pen user.
+    var quick: QuickActions?
     /// The pump bolus near a rapid dose in `entries` (`PumpList.near`): Save asks before logging it twice; nil = none.
     var pumpDuplicate: (_ entries: [Treatment]) -> (t: Int64, units: Double)? = { _ in nil }
     /// The pump bolus that may already be this insulin (*Already given by your pump?*), with the entries Save made.
     @State private var pumpAsk: (t: Int64, units: Double, entries: [Treatment])?
 
     public init(
-        focus: Treatment.Kind, focusRequests: AddTreatmentFocus? = nil,
+        focus: Treatment.Kind, fields: TreatmentForm.Fields = .init(), when: TreatmentForm.When = .init(),
+        timeOpen: Bool = false, focusRequests: AddTreatmentFocus? = nil,
         quiet: @escaping (Bool, Bool, Int64) -> String? = { _, _, _ in nil },
         penDuplicate: @escaping ([Treatment]) -> Treatment? = { _ in nil },
-        setOffer: SetChoice? = nil,
-        pumpLinked: Bool = false,
+        quick: QuickActions? = nil,
         pumpDuplicate: @escaping ([Treatment]) -> (t: Int64, units: Double)? = { _ in nil },
         save: @escaping ([Treatment], Bool) -> Void, cancel: @escaping () -> Void
     ) {
-        self.setOffer = setOffer
-        self.pumpLinked = pumpLinked
+        _fields = State(initialValue: fields)
+        _when = State(initialValue: when)
+        _timeOpen = State(initialValue: timeOpen)
+        self.quick = quick
         self.pumpDuplicate = pumpDuplicate
         initialFocus = focus
         self.focusRequests = focusRequests
@@ -131,53 +133,113 @@ public struct AddTreatmentView: View {
                 return false
             }
         }
-        let nowS = Int64(now().timeIntervalSince1970)
-        return quiet(has(.rapid), has(.carbs), when.resolve(now: nowS))
+        // a time later than now isn't saved: it quiets nothing
+        return when.resolve(now: Int64(now().timeIntervalSince1970)).flatMap { quiet(has(.rapid), has(.carbs), $0) }
+    }
+
+    /// The set's side shows: the chip, the note and the buttons are about the set change.
+    private var setShown: QuickActions? { quick?.side == .set ? quick : nil }
+
+    /// The time of the side shown.
+    private var shownWhen: Binding<TreatmentForm.When> {
+        Binding(
+            get: { setShown?.when ?? when },
+            set: { if let q = setShown { q.when = $0 } else { when = $0 } })
+    }
+
+    private var noteText: Binding<String> {
+        Binding(
+            get: { setShown?.note ?? fields.note },
+            set: {
+                if let q = setShown {
+                    q.note = TreatmentForm.filterNote($0, old: q.note)
+                } else {
+                    fields.note = TreatmentForm.filterNote($0, old: fields.note)
+                }
+            })
     }
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(L10n.t("Add Treatment")).font(.title2.weight(.semibold))
-                Spacer()
-                Button {
-                    pickTime = true
-                } label: {
-                    Label(Self.whenLabel(when, now: now()), systemImage: "clock")
+        // "20 min ago" and a time later than now follow the clock while the window is open
+        TimelineView(.everyMinute) { _ in form(now()) }
+            .padding(20)
+            .frame(width: 440)
+            .modifier(FollowsHeight())
+            .scaleEffect(saved && !reduceMotion ? 0.97 : 1)
+            .animation(reduceMotion ? nil : .spring(duration: 0.25), value: saved)
+            .animation(reduceMotion ? nil : .default, value: quietLine)
+            .animation(reduceMotion ? nil : .snappy, value: quick?.side)
+            .animation(reduceMotion ? nil : .snappy, value: timeOpen)
+            .onAppear { if setShown == nil, !timeOpen { focus = initialFocus } }
+            .onChange(of: quick?.side) { _, side in
+                timeOpen = false
+                focus = side == .set ? nil : initialFocus
+            }
+            .onChange(of: focus) { _, field in if field != nil { timeOpen = false } }
+            .onChange(of: focusRequests?.count) {
+                if let field = focusRequests?.field, penAsk == nil { focus = field }
+            }
+            .alert(
+                L10n.t("Already logged by the pen?"),
+                isPresented: Binding(get: { penAsk != nil }, set: { if !$0 { penAsk = nil } }),
+                presenting: penAsk
+            ) { ask in
+                Button(L10n.t("Cancel"), role: .cancel) { keepInsulin(ask) }
+                Button(L10n.t("Log Anyway")) { finish(ask.entries) }
+            } message: { ask in
+                Text(Self.penLine(ask.pen))
+            }
+            .alert(
+                L10n.t("Already given by your pump?"),
+                isPresented: Binding(get: { pumpAsk != nil }, set: { if !$0 { pumpAsk = nil } }),
+                presenting: pumpAsk
+            ) { ask in
+                Button(L10n.t("Cancel"), role: .cancel) { pumpAsk = nil }
+                Button(L10n.t("Log Anyway")) {
+                    pumpAsk = nil
+                    finish(ask.entries)
                 }
-                .buttonStyle(.bordered)
-                .buttonBorderShape(.capsule)
-                .help(L10n.t("When it happened"))
-                .accessibilityLabel(L10n.t("When: \(Self.whenLabel(when, now: now()))"))
-                .popover(isPresented: $pickTime, arrowEdge: .bottom) {
-                    WhenPicker(when: when) { picked in
-                        if let picked { when = picked }
-                        pickTime = false
-                    }
+            } message: { ask in
+                let at = Clock.time(Date(timeIntervalSince1970: TimeInterval(ask.t)))
+                Text(L10n.t("Your pump gave \(TreatmentsView.amount(ask.units))u at \(at). Log this dose too?"))
+            }
+    }
+
+    private func form(_ now: Date) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: quick == nil ? .firstTextBaseline : .center) {
+                if let quick {
+                    QuickSwitch(quick: quick)
+                } else {
+                    Text(L10n.t("Add Treatment")).font(.title2.weight(.semibold))
+                }
+                Spacer()
+                WhenButton(when: shownWhen.wrappedValue, now: now, open: timeOpen) {
+                    if timeOpen { fold() } else { unfold() }
                 }
             }
+            if timeOpen {
+                WhenPicker(when: shownWhen, now: now, done: fold, submit: commit)
+                    .transition(WhenPicker.transition(reduceMotion: reduceMotion))
+            }
+            // the amounts keep their room under the set, so the window keeps its size between the sides
             HStack(alignment: .top, spacing: 8) {
                 amount(.rapid, $fields.rapid)
                 amount(.long, $fields.long)
                 amount(.carbs, $fields.carbs)
             }
-            if pumpLinked {
-                // her pump's boluses come in by themselves: the pen field says when it is for
-                Text(L10n.t("For insulin you inject: pump off or broken. Your pump's boluses come in by themselves."))
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+            .opacity(setShown == nil ? 1 : 0)
+            .disabled(setShown != nil)
+            .accessibilityHidden(setShown != nil)
+            .overlay(alignment: .leading) {
+                if let q = setShown { SetChangeRow(quick: q, now: now).transition(.opacity) }
             }
             VStack(alignment: .leading, spacing: 4) {
                 kindLabel(.note)
-                TextInput(
-                    label: L10n.t("Note"),
-                    text: Binding(
-                        get: { fields.note }, set: { fields.note = TreatmentForm.filterNote($0, old: fields.note) })
-                )
-                .focused($focus, equals: .note)
-                .onSubmit(commit)
-                let bytes = fields.note.utf8.count
+                TextInput(label: L10n.t("Note"), text: noteText)
+                    .focused($focus, equals: .note)
+                    .onSubmit(commit)
+                let bytes = noteText.wrappedValue.utf8.count
                 if bytes > Treatment.noteBytes - 20 {
                     Text(verbatim: "\(bytes) / \(Treatment.noteBytes)")
                         .font(.caption)
@@ -186,50 +248,41 @@ public struct AddTreatmentView: View {
                         .accessibilityLabel(L10n.t("\(Treatment.noteBytes - bytes) characters left"))
                 }
             }
-            if let offer = setOffer { siteRow(offer) }
-            if let q = quietLine {
+            if setShown == nil, let q = quietLine {
                 Label(q, systemImage: "bell.slash").foregroundStyle(.secondary)
             }
-            if fields.hasInvalidAmount {
+            if let q = setShown, let problem = q.problem {
+                Text(SetChangeText.problem(problem, q.now().word)).font(.callout).foregroundStyle(.red)
+            }
+            if setShown == nil, fields.hasInvalidAmount {
                 Text(L10n.t("Insulin up to 100u, carbs up to 500g."))
                     .font(.callout).foregroundStyle(.red)
             }
-            DialogButtons(L10n.t("Save"), greyed: .unless(canSave, saveNeeds), cancel: cancel, confirm: commit)
-        }
-        .padding(20)
-        .frame(width: 440)
-        .fixedSize(horizontal: false, vertical: true)
-        .scaleEffect(saved && !reduceMotion ? 0.97 : 1)
-        .animation(reduceMotion ? nil : .spring(duration: 0.25), value: saved)
-        .animation(reduceMotion ? nil : .default, value: quietLine)
-        .onAppear { focus = initialFocus }
-        .onChange(of: focusRequests?.count) {
-            if let field = focusRequests?.field, penAsk == nil { focus = field }
-        }
-        .alert(
-            L10n.t("Already logged by the pen?"),
-            isPresented: Binding(get: { penAsk != nil }, set: { if !$0 { penAsk = nil } }),
-            presenting: penAsk
-        ) { ask in
-            Button(L10n.t("Cancel"), role: .cancel) { keepInsulin(ask) }
-            Button(L10n.t("Log Anyway")) { finish(ask.entries) }
-        } message: { ask in
-            Text(Self.penLine(ask.pen))
-        }
-        .alert(
-            L10n.t("Already given by your pump?"),
-            isPresented: Binding(get: { pumpAsk != nil }, set: { if !$0 { pumpAsk = nil } }),
-            presenting: pumpAsk
-        ) { ask in
-            Button(L10n.t("Cancel"), role: .cancel) { pumpAsk = nil }
-            Button(L10n.t("Log Anyway")) {
-                pumpAsk = nil
-                finish(ask.entries)
+            DialogButtons(
+                L10n.t("Save"), greyed: greyed(now), escape: timeOpen ? { fold() } : nil, cancel: cancel,
+                confirm: commit
+            ) {
+                if let q = setShown, let stored = q.stored {
+                    Button(role: .destructive) {
+                        store(q, or: .notDeleted) { await q.delete(stored) }
+                    } label: {
+                        Text(L10n.t("Delete")).foregroundStyle(.red)
+                    }
+                }
             }
-        } message: { ask in
-            let at = Clock.time(Date(timeIntervalSince1970: TimeInterval(ask.t)))
-            Text(L10n.t("Your pump gave \(TreatmentsView.amount(ask.units))u at \(at). Log this dose too?"))
         }
+    }
+
+    private func unfold() {
+        left = focus
+        focus = nil
+        timeOpen = true
+    }
+
+    /// The cursor goes back to where it was.
+    private func fold() {
+        timeOpen = false
+        focus = left
     }
 
     /// "8.5u rapid at 12:40".
@@ -253,199 +306,92 @@ public struct AddTreatmentView: View {
     private func finish(_ entries: [Treatment]) {
         penAsk = nil
         NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
+        // the set side still holds something she typed or picked: it shows instead of closing
+        if let quick, quick.touched {
+            save(entries, false)
+            fields = TreatmentForm.Fields()
+            when = TreatmentForm.When()
+            quick.side = .set
+            return
+        }
         saved = true
         save(entries, true)
     }
 
-    private func kindLabel(_ k: Treatment.Kind, name: String? = nil) -> some View {
-        KindLabel(kind: k, name: name)
+    /// A set change's write, waited for: only once it is stored the window goes on; else it says so and keeps her choice.
+    private func store(_ q: QuickActions, or problem: QuickActions.Problem, _ write: @escaping () async -> Bool) {
+        guard !storing else { return }
+        storing = true
+        q.problem = nil
+        Task {
+            let stored = await write()
+            storing = false
+            if stored { setDone(q) } else { q.problem = problem }
+        }
     }
+
+    /// The set change is saved or deleted: the treatment typed on the other side shows, else the window closes.
+    private func setDone(_ q: QuickActions) {
+        NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
+        if fields != TreatmentForm.Fields() {
+            q.start()
+            q.side = .treatment
+            return
+        }
+        saved = true
+        save([], true)
+    }
+
+    private func kindLabel(_ k: Treatment.Kind) -> some View { KindLabel(kind: k) }
 
     private func amount(_ k: Treatment.Kind, _ text: Binding<String>) -> some View {
         let invalid = TreatmentForm.parse(text.wrappedValue, grams: k == .carbs) == .invalid
-        let name = k == .rapid && pumpLinked ? L10n.t("Pen (pump off)") : nil
         return VStack(alignment: .leading, spacing: 4) {
-            kindLabel(k, name: name)
-            AmountField(kind: k, text: text, invalid: invalid, submit: commit, focus: $focus, name: name)
+            kindLabel(k)
+            AmountField(kind: k, text: text, invalid: invalid, submit: commit, focus: $focus)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// Something to save: an amount or a note, or *Set changed* (with no invalid amount).
-    /// Why Save can't be pressed: nothing typed, or an amount over its limit (the line under the fields says which).
-    private var saveNeeds: String {
-        fields.hasInvalidAmount ? L10n.t("The amount is over the limit") : L10n.t("Type an amount")
-    }
-
-    private var canSave: Bool { fields.canSave || (siteOn && setOffer != nil && !fields.hasInvalidAmount) }
-
-    /// *Set changed*: a switch, and with two or more sets the one it records (the one she used last, until she picks another).
-    private func siteRow(_ offer: SetChoice) -> some View {
-        HStack(spacing: 10) {
-            Toggle(isOn: $siteOn) {
-                HStack(spacing: 5) {
-                    KindBadge(kind: .site, size: 15)
-                    Text(L10n.t("Set changed"))
-                }
-            }
-            .toggleStyle(.switch)
-            .controlSize(.small)
-            if siteOn, offer.sets.count > 1 {
-                Picker(
-                    L10n.t("Infusion set"),
-                    selection: Binding(get: { siteType ?? offer.next ?? "" }, set: { siteType = $0 })
-                ) {
-                    ForEach(offer.sets) { Text(SetTypeLook.name($0.id, mine: offer.sets)).tag($0.id) }
-                }
-                .labelsHidden()
-                .fixedSize()
-                .accessibilityLabel(L10n.t("Infusion set"))
-            }
+    /// Why Save can't be pressed, said by a click on it: nothing typed, an amount over its limit, a logged change not
+    /// changed yet, or a time later than now.
+    private func greyed(_ now: Date) -> Greyed? {
+        let time = Greyed.unless(
+            !shownWhen.wrappedValue.later(now: Int64(now.timeIntervalSince1970)), L10n.t("Can't be in the future"))
+        if let q = setShown {
+            return .during(storing) ?? .unless(q.canSave, L10n.t("Nothing changed yet")) ?? time
         }
-        .animation(reduceMotion ? nil : .snappy, value: siteOn)
+        return .unless(!fields.hasInvalidAmount, L10n.t("Insulin up to 100u, carbs up to 500g."))
+            ?? .unless(fields.canSave, L10n.t("Type an amount or a note")) ?? time
     }
 
     private func commit() {
         // one Return can reach both the field's submit and the default button: save once
-        guard canSave, !saved else { return }
+        if timeOpen { WhenPicker.endTyping() }
         let d = now()
-        let t = when.resolve(now: Int64(d.timeIntervalSince1970))
-        var entries = fields.treatments(at: t, u: TreatmentsModel.millis(d))
-        if siteOn, let offer = setOffer {
-            let type = siteType ?? offer.next
-            entries.append(
-                Treatment(
-                    k: .site, a: 0, t: t, u: TreatmentsModel.millis(d), o: .mac, st: type,
-                    sd: offer.days(type)))
+        guard greyed(d) == nil, !saved else { return }
+        if let q = setShown {
+            guard let entry = q.entry(at: d) else { return }
+            store(q, or: .notSaved) { await q.save(q.stored, entry) }
+            return
         }
+        guard let t = when.resolve(now: Int64(d.timeIntervalSince1970)) else { return }
+        let entries = fields.treatments(at: t, u: TreatmentsModel.millis(d))
         guard !entries.isEmpty, penAsk == nil, pumpAsk == nil else { return }
         if let pen = penDuplicate(entries) {
             penAsk = (pen, entries)
             return
         }
-        // Pen (pump off) near a pump bolus: the same insulin never twice without asking
-        if pumpLinked, let near = pumpDuplicate(entries) {
+        // near a pump bolus: the same insulin never twice without asking
+        if let near = pumpDuplicate(entries) {
             pumpAsk = (near.t, near.units, entries)
             return
         }
         finish(entries)
     }
-
-    /// The chip: "Now", "15 min ago", "Today 14:05", "Yesterday 23:10", "Monday 26 Oct 14:05".
-    static func whenLabel(_ when: TreatmentForm.When, now: Date) -> String {
-        switch when {
-        case .now: return L10n.t("Now")
-        case .ago(let m): return L10n.t("\(Durations.text(m)) ago")
-        case .at(let t):
-            let d = Date(timeIntervalSince1970: TimeInterval(t))
-            let cal = Calendar.current
-            if cal.isDate(d, inSameDayAs: now) { return L10n.t("Today \(Clock.time(d))") }
-            if let y = cal.date(byAdding: .day, value: -1, to: now), cal.isDate(d, inSameDayAs: y) {
-                return L10n.t("Yesterday \(Clock.time(d))")
-            }
-            return TreatmentsView.dayTitle(d, now: now) + " " + Clock.time(d)
-        }
-    }
 }
 
-/// *When?*: a clock time (later than now = yesterday) or minutes ago with 5 / 15 / 30 / 60 presets; Now, Cancel, OK (with
-/// nothing changed: `when` as it was).
-struct WhenPicker: View {
-    let when: TreatmentForm.When
-    /// The edited entry's own time: a picked clock time stays on its day (nil: a new entry, today's or yesterday's).
-    var own: Int64?
-    /// The choice, or nil for Cancel.
-    let done: (TreatmentForm.When?) -> Void
-    @State private var date = Date()
-    @State private var relative = false
-    @State private var minutes = ""
-    @State private var finished = false
-    @State private var opened: Shown?
-    @FocusState private var minutesFocus: Bool
-
-    private var typed: TreatmentForm.When? { TreatmentForm.When.fromPicker(minutesAgo: minutes) }
-
-    /// What OK takes: the typed minutes ago, or the picked clock time (nil: the minutes aren't a valid number).
-    private var choice: TreatmentForm.When? {
-        if opened == Shown(date, relative, minutes) { return when }
-        if relative { return typed }
-        let c = Calendar.current.dateComponents([.hour, .minute], from: date)
-        return .fromPicker(hour: c.hour ?? 0, minute: c.minute ?? 0, now: Date(), own: own)
-    }
-
-    private func finish(_ picked: TreatmentForm.When?) {
-        finished = true
-        done(picked)
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(L10n.t("When?")).font(.headline)
-            Picker(L10n.t("When?"), selection: $relative) {
-                Text(L10n.t("Time")).tag(false)
-                Text(L10n.t("Minutes ago")).tag(true)
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            if relative {
-                NumberField(
-                    label: L10n.t("Minutes ago"), text: $minutes, unit: "min",
-                    step: { sign in
-                        minutes = NumberField<Bool>.stepped(
-                            minutes, by: sign * 5, in: 0...Double(TreatmentForm.maxAgoMinutes))
-                    },
-                    keep: TreatmentForm.filterMinutes, submit: { if let typed { finish(typed) } },
-                    focus: $minutesFocus, focusValue: true)
-                // presets fill the field (actions, not a selection: the field shows what is chosen); the compact lengths
-                // of every row of lengths side by side ("5m" … "1h", #181), VoiceOver reading the full words
-                HStack(spacing: 6) {
-                    ForEach(TreatmentForm.agoPresets, id: \.self) { m in
-                        Button(Durations.compact(m, .current)) { minutes = "\(m)" }
-                            .accessibilityLabel(Durations.spoken(m))
-                    }
-                }
-                .controlSize(.small)
-            } else {
-                DatePicker(L10n.t("Time"), selection: $date, displayedComponents: .hourAndMinute)
-                    .datePickerStyle(.stepperField)
-                    .labelsHidden()
-            }
-            DialogButtons(
-                L10n.t("OK"), greyed: .unless(choice != nil, L10n.t("Pick a time that has passed")),
-                cancel: { finish(nil) }, confirm: { choice.map(finish) }
-            ) {
-                Button(L10n.t("Now")) { finish(.now) }
-            }
-        }
-        .padding(14)
-        .frame(width: 280)
-        // closed by a click outside: a changed choice is kept, as OK would (Human Interface Guidelines, Popovers)
-        .onDisappear { if !finished, opened != Shown(date, relative, minutes), let choice { done(choice) } }
-        .onAppear {
-            switch when {
-            case .now: break
-            case .at(let t): date = Date(timeIntervalSince1970: TimeInterval(t))
-            case .ago(let m):
-                relative = true
-                minutes = "\(m)"
-            }
-            opened = Shown(date, relative, minutes)
-        }
-        .onChange(of: relative) { _, r in if r { minutesFocus = true } }
-    }
-
-    /// What the picker showed when it opened: closing it unchanged changes nothing.
-    private struct Shown: Equatable {
-        let date: Date, relative: Bool, minutes: String
-        init(_ date: Date, _ relative: Bool, _ minutes: String) {
-            self.date = date
-            self.relative = relative
-            self.minutes = minutes
-        }
-    }
-}
-
-/// The Treatments window: the last 7 days grouped by day, newest first, each entry with its kind's marker, time,
+/// The Treatments window: the last 31 days grouped by day, newest first, each entry with its kind's marker, time,
 /// time since, the glucose then, its delivery only while it says something (Sending, Not sent with Retry, "On the
 /// phone" for a few seconds), who logged it (tooltip), and for the entries this Mac wrote Edit… and Delete (on hover,
 /// the context menu, VoiceOver's actions, a swipe) with a 10 s undo toast / ⌘Z. Arriving entries slide in.
@@ -466,7 +412,7 @@ public struct TreatmentsView: View {
         VStack(spacing: 0) {
             if TreatmentsModel.byDay(model.rows, pump: model.pump(), now: now()).isEmpty {
                 ContentUnavailableView(
-                    L10n.t("No treatments in the last 7 days"), systemImage: "syringe",
+                    L10n.t("No treatments in the last 31 days"), systemImage: "syringe",
                     description: Text(L10n.t("Treatments logged on the phone or here show up in this list.")))
             } else {
                 TimelineView(.periodic(from: .now, by: 60)) { context in
@@ -492,6 +438,10 @@ public struct TreatmentsView: View {
                                 }
                             }
                         }
+                        Text(L10n.t("The last 31 days. Older treatments are in the Glucose Report's CSV."))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .listRowSeparator(.hidden)
                     }
                     .animation(reduceMotion ? nil : .snappy, value: model.rows.map(\.id))
                 }

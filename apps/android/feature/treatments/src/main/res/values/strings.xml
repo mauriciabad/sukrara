@@ -28,12 +28,10 @@
     <string name="treatment_today">Today %1$s</string>
     <!-- TalkBack on the time chip of the Add treatment dialog; %1$s = what the chip says ("Now", "Today 14:05", "16 min ago") -->
     <string name="treatment_when_a11y">When: %1$s</string>
-    <string name="treatment_pick_title">When?</string>
-    <string name="treatment_ok">OK</string>
     <string name="treatment_cancel">Cancel</string>
     <string name="treatment_save">Save</string>
-    <string name="treatment_needs_amount">Type an amount</string>
-    <string name="treatment_needs_limits">The amount is over the limit</string>
+    <string name="treatment_needs_amount">Type an amount or a note</string>
+    <string name="treatment_needs_change">Nothing changed yet</string>
     <string name="treatment_open_app">Open Sukrara</string>
     <string name="treatment_unlock">Unlock</string>
     <string name="treatment_unlock_a11y">Unlock to keep editing</string>
@@ -65,8 +63,6 @@
     </plurals>
     <string name="treatment_ago">%1$s ago</string>
     <string name="treatment_yesterday">Yesterday %1$s</string>
-    <string name="treatment_mode_time">Time</string>
-    <string name="treatment_mode_ago">Minutes ago</string>
     <string name="treatment_quiet_highs">Highs quiet for %1$s</string>
     <string name="treatment_quiet_lows">Lows quiet for %1$s</string>
     <string name="treatment_quiet_both">Highs quiet for %1$s · lows quiet for %2$s</string>
@@ -75,8 +71,6 @@
     <string name="treatment_pen_duplicate_log">Log anyway</string>
     <string name="treatment_pump_duplicate_title">Already given by your pump?</string>
     <string name="treatment_pump_duplicate_text">Your pump gave %1$s at %2$s. Log this dose too?</string>
-    <string name="treatment_pen_pump_off">Pen (pump off)</string>
-    <string name="treatment_pen_pump_off_note">For insulin you inject: pump off or broken. Your pump\'s boluses come in by themselves.</string>
     <string name="treatment_pen_reading">Reading your pen…</string>
     <!-- The insulin field was filled from a pen read, already in the log -->
     <string name="treatment_pen_logged">Logged from your pen</string>
@@ -90,4 +84,45 @@
     <string name="treatment_pen_undo_failed">Couldn\'t undo: something changed since</string>
     <!-- The snackbar after rapid insulin typed by hand while a pen is read: %1$s = "Saved: 4.5u rapid insulin" -->
     <string name="treatment_saved_tap_hint">%1$s · Next time, just tap your pen</string>
+    <!-- A pump user's quick actions dialog (#315): the switch where the title was. Short: beside the time on a small phone -->
+    <string name="quick_treatment">Treatment</string>
+    <string name="quick_set">Set</string>
+    <string name="quick_pod">Pod</string>
+    <string name="quick_patch">Patch</string>
+    <!-- The same side in full: TalkBack and the dialog's name -->
+    <string name="quick_set_change">Set change</string>
+    <string name="quick_pod_change">Pod change</string>
+    <string name="quick_patch_change">Patch change</string>
+    <!-- TalkBack on the switch, after "Set change, " -->
+    <plurals name="quick_days_left">
+        <item quantity="one">%d day left</item>
+        <item quantity="other">%d days left</item>
+    </plurals>
+    <string name="quick_due_today">due today</string>
+    <plurals name="quick_days_late">
+        <item quantity="one">%d day late</item>
+        <item quantity="other">%d days late</item>
+    </plurals>
+    <!-- How long a set lasts, beside its name in the list -->
+    <plurals name="quick_days">
+        <item quantity="one">%d day</item>
+        <item quantity="other">%d days</item>
+    </plurals>
+    <string name="quick_set_none">No set added yet</string>
+    <string name="quick_set_add">Add a set</string>
+    <!-- The same action in the list of her sets, beside a + (the icon says "add"; TalkBack says quick_set_add) -->
+    <string name="quick_set_add_row">Infusion set</string>
+    <!-- TalkBack: what a double tap on the set's name does -->
+    <string name="quick_set_choose">choose another set</string>
+    <!-- Under the set's name; %1$s = a day, "Wed 23 Dec" -->
+    <string name="quick_set_next">Next change %1$s</string>
+    <!-- %1$s = one of the three "Changed …" below or "With the new reservoir", %2$s = a day, "Wed 23 Dec" -->
+    <string name="quick_set_then">%1$s · next %2$s</string>
+    <string name="quick_set_reservoir">With the new reservoir</string>
+    <string name="quick_set_logged">Logged</string>
+    <!-- The confirmation after Save; %1$s = the time ("11:54", another day "14 Dec 21:30"); the set follows: "· Extended, 7 days" -->
+    <string name="quick_set_saved">Set changed %1$s</string>
+    <!-- The phone couldn't store it (no room left); the dialog stays with what was chosen. %1$s = "Set change", "Pod change", "Patch change" -->
+    <string name="quick_not_saved">%1$s not saved. Try again.</string>
+    <string name="quick_not_deleted">%1$s not deleted. Try again.</string>
 </resources>

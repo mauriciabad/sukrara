@@ -33,5 +33,16 @@
     {"name": "the day has passed", "start": "2027-01-12T20:14", "lifeDays": 3, "sensorEnd": "2027-01-15T18:00", "now": "2027-01-16T10:00", "expect": null},
     {"name": "no sensor end known", "start": "2027-01-12T20:14", "lifeDays": 3, "sensorEnd": null, "now": "2027-01-13T10:00", "expect": null},
     {"name": "an Extended set and a 15-day sensor", "start": "2027-01-08T21:00", "lifeDays": 7, "sensorEnd": "2027-01-15T22:30", "now": "2027-01-10T10:00", "expect": "2027-01-15"}
+  ],
+  "_due": [
+    "The day a set is due (its next change, as the quick actions dialog says it): day 0 + 'lifeDays', a local date. A",
+    "change before 'dayStart' counts as the evening before here too."
+  ],
+  "due": [
+    {"name": "a 7-day set put in on a Wednesday: the next Wednesday", "start": "2026-12-16T11:54", "lifeDays": 7, "expect": "2026-12-23"},
+    {"name": "a 3-day set", "start": "2026-12-16T11:54", "lifeDays": 3, "expect": "2026-12-19"},
+    {"name": "put in at 00:47: from the evening before", "start": "2026-12-17T00:47", "lifeDays": 3, "expect": "2026-12-19"},
+    {"name": "over the new year", "start": "2026-12-30T21:30", "lifeDays": 7, "expect": "2027-01-06"},
+    {"name": "over a clock change", "start": "2027-03-27T20:00", "lifeDays": 3, "expect": "2027-03-30"}
   ]
 }

@@ -27,6 +27,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant
+import java.time.ZoneOffset
 
 /** Editing an entry from home's list (#75) and *Retry* on a writer's entry nothing took. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -102,16 +103,21 @@ class EditAndRetryTest {
         }
 
     @Test fun theEditFormHoldsTheEntry() {
-        val form = TreatmentFormState.editing(stored.copy(kind = TreatmentKind.Carbs, amount = 30.0, note = "toast"), java.util.Locale.US)
+        val form =
+            TreatmentFormState.editing(
+                stored.copy(kind = TreatmentKind.Carbs, amount = 30.0, note = "toast"),
+                java.util.Locale.US,
+                ZoneOffset.UTC,
+            )
         assertEquals("30", form.carbs)
         assertEquals("", form.rapid)
         assertEquals("toast", form.note)
-        assertEquals(stored.at, form.at)
+        assertEquals(stored.at, form.at(stored.at, ZoneOffset.UTC))
         assertEquals(listOf(NewEntry(TreatmentKind.Carbs, 30.0, "toast")), form.entries)
         form.carbs = "600"
         assertNull(form.entries)
         form.carbs = ""
-        assertFalse(form.canSave)
+        assertFalse(form.canSave(stored.at, ZoneOffset.UTC))
     }
 
     @Test fun retrySendsAFailedEntryAgain() =
