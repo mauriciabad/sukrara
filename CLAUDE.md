@@ -53,6 +53,8 @@ sections your change touches.
   bold fail. Right after all: `allow.json` `words_ok`, or `Words-skip: <word>: <reason>`)*
 - **Settings pages** follow [`docs/SETTINGS.md`](docs/SETTINGS.md): items described, previewed and greyed, never hidden;
   someone who didn't draw a page runs its checklist before the owner sees it. *(not checked: needs judgement)*
+  **Nothing anywhere is greyed without its reason**: Android `greyed = greyedUnless(…)` / `Greyable`, Mac `.greyed(…)`,
+  never a plain `enabled =` / `.disabled`. *(check `greyed`)*
 - **Strings:** every user-visible Android text in the owning module's `res/values/strings.xml` and
   `res/values-es/strings.xml` (docs/DEVELOPMENT.md "Strings"). *(check `strings`: new hardcoded `Text("…")` etc.,
   each module's en/es keys; `StringsParityTest`)*
