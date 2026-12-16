@@ -25,6 +25,7 @@ import app.mauri.sukrara.feature.sharing.DirectOffer
 import app.mauri.sukrara.feature.sharing.HistoryLoss
 import app.mauri.sukrara.feature.sharing.LeaveAnswers
 import app.mauri.sukrara.feature.sharing.LeaveFacts
+import app.mauri.sukrara.feature.sharing.PumpFact
 import app.mauri.sukrara.feature.sharing.SetupGarminUpdate
 import app.mauri.sukrara.feature.sharing.SetupModule
 import app.mauri.sukrara.feature.sharing.SetupWatchApp
@@ -325,7 +326,8 @@ class SetupViewModel(
                     pens = i.answers.pens,
                     root = i.answers.root,
                     garmin = i.answers.garmin,
-                    pump = i.answers.pump,
+                    pump = i.answers.pump?.user,
+                    sets = i.answers.pump?.sets == true,
                 )
             val steps = SetupMachine.steps(facts)
             val single = mode != Mode.Walk
@@ -1214,6 +1216,9 @@ class SetupViewModel(
     /** *Continue* under *Where should your alarms ring?*: the pump step done (an untouched choice = not chosen). */
     fun completePump() = record(SetupMachine::completePump)
 
+    /** *Continue* on the infusion sets' step. */
+    fun completeSets() = record(SetupMachine::completeSets)
+
     /** *I don't use a smart pen* (final: a pen tap still asks), or *Continue* once pens are read: the pens step is done. */
     fun completePens() = record(SetupMachine::completePens)
 
@@ -1373,7 +1378,7 @@ class SetupViewModel(
         val pens: Boolean?,
         val root: Boolean,
         val garmin: Boolean?,
-        val pump: Boolean?,
+        val pump: PumpFact?,
     )
 
     private data class Others(

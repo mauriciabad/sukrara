@@ -48,6 +48,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -131,6 +132,8 @@ fun SetupScreen(
     onUpdateSukrara: () -> Unit = {},
     /** CareLink's sign-in for MiniMed (`:integrations`' rows, joined by the app). */
     careLink: @Composable (CareLinkPlace) -> Unit = {},
+    /** The infusion sets to pick from (Settings' own list, joined by the app). */
+    setChoices: @Composable () -> Unit = {},
 ) {
     LifecycleResumeEffect(viewModel) {
         viewModel.onResume()
@@ -177,7 +180,7 @@ fun SetupScreen(
     PageBackHandler { viewModel.back(onDone) }
     val actions =
         viewModel.actions(onOpenSensorSetup, thresholdRows, onExportHistory, onDone, onOpenHistoryImport, onUpdateGarmin, onUpdateSukrara)
-    SetupContent(u, actions.copy(sendTestAlert = sendTestAlert, careLink = careLink), modifier)
+    SetupContent(u, actions.copy(sendTestAlert = sendTestAlert, careLink = careLink, setChoices = setChoices), modifier)
 }
 
 /**
@@ -269,6 +272,9 @@ data class SetupActions(
     val miniMedAnswerUnit: (Boolean) -> Unit = {},
     /** CareLink's sign-in in [CareLinkPlace] (the app's `:integrations` rows; none in tests). */
     val careLink: @Composable (CareLinkPlace) -> Unit = {},
+    /** The infusion sets to pick from (the app's, Settings' own list; none in tests). */
+    val setChoices: @Composable () -> Unit = {},
+    val completeSets: () -> Unit = {},
     val thresholdRows: ThresholdRows = { _, _ -> },
     val editThreshold: (AlertKind, Double) -> Unit = { _, _ -> },
     val confirmAlerts: () -> Unit = {},
@@ -385,6 +391,7 @@ private fun SetupViewModel.actions(
             setUpRest = ::setUpRest,
             readPens = ::readPens,
             completePens = ::completePens,
+            completeSets = ::completeSets,
             answerPump = ::answerPump,
             setRing = ::setRing,
             completePump = ::completePump,
@@ -476,6 +483,10 @@ fun SetupContent(
 
                         SetupStep.Permissions -> {
                             PermissionsStep(u, actions)
+                        }
+
+                        SetupStep.Sets -> {
+                            SetsStep(u, actions)
                         }
 
                         SetupStep.Updates -> {
@@ -1070,6 +1081,37 @@ private fun ColumnScope.PumpStep(
 }
 
 /**
+ * *Which infusion sets do you use?* (#315; her own glucose, with a pump): Settings' own list, each tap on her list at once.
+ * *Continue* needs one, *Later* is always there.
+ */
+@Composable
+private fun ColumnScope.SetsStep(
+    u: SetupUi,
+    actions: SetupActions,
+) {
+    StepCircle(DsR.drawable.ds_ic_dia_set)
+    StepHeader(stringResource(R.string.sh_setup_sets_title), stringResource(R.string.sh_setup_sets_body))
+    // the list has the settings pages' own side margin: its rows keep their width
+    Box(
+        Modifier.layout { measurable, constraints ->
+            val beyond = (STEP_MARGIN - LIST_MARGIN).roundToPx()
+            val p = measurable.measure(constraints.copy(minWidth = 0, maxWidth = constraints.maxWidth + 2 * beyond))
+            layout(constraints.maxWidth, p.height) { p.place(-beyond, 0) }
+        },
+    ) { actions.setChoices() }
+    StepButtons(
+        stringResource(R.string.sh_setup_continue),
+        actions.completeSets,
+        enabled = !u.busy && u.facts.sets,
+        secondary = listOf(stringResource(R.string.sh_setup_later) to { actions.skip(SetupStep.Sets) }),
+    )
+}
+
+/** A step's side margin, and how much of it the sets' list leaves. */
+private val STEP_MARGIN = 24.dp
+private val LIST_MARGIN = 8.dp
+
+/**
  * *Root* (docs/36 §11): is this phone rooted? Signs of root (LSPosed, a root manager) answer the question and ask for
  * root at once; otherwise *Yes, it's rooted* asks. Then the one missing step with its fix and *Check again* (the shared
  * card, as Settings › Glucose notification shows it), until Sukrara has root: *Continue*. *It isn't rooted* is final;
@@ -1168,6 +1210,7 @@ private fun ColumnScope.NotificationStep(
 private val SetupStep.icon: Int
     get() =
         when (this) {
+            SetupStep.Sets -> DsR.drawable.ds_ic_dia_set
             SetupStep.Updates -> DsR.drawable.ds_ic_update
             SetupStep.Root -> DsR.drawable.ds_ic_key
             SetupStep.Notification -> DsR.drawable.ds_ic_status_bar_notification

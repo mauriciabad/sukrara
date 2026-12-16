@@ -1210,7 +1210,7 @@ class AppGraph(
             // *Do you use an insulin pump?*: only where Settings › Insulin pump exists
             pump =
                 if (PUMP_OFFERED) {
-                    SetupPump(data.settings.flow(GraphSettings.Pump.User)) { on ->
+                    SetupPump(data.settings.flow(GraphSettings.Pump.User), mySets.map { it.isNotEmpty() }) { on ->
                         GraphSettings.usePump(data.settings, on)
                         // no pump: her Alert sources answer goes too (SPEC §2: no preset outlives its page)
                         if (!on) alerts.store.updateSettings { it.copy(rings = emptySet()) }
@@ -1647,7 +1647,7 @@ class AppGraph(
     val mySets: Flow<List<MySet>> by lazy { MySetsSetting.flow(data.settings).map { it.sets } }
 
     /** Settings › Infusion set (#315): the set's changes, her sets, the reminders. */
-    private val infusionSet by lazy {
+    val infusionSet by lazy {
         InfusionSetBridge(
             clock,
             monitor.pumpHub.state,

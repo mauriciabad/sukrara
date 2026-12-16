@@ -882,6 +882,7 @@ fun SukraraNavigation(
                                 AppUpdate.open(context, context.graph.updates != null) { backStack.push(SettingsKey("about")) }
                             },
                             careLink = { place -> CareLinkSetup(graph, place, null) },
+                            setChoices = { SetupSets(graph) { backStack.push(SettingsKey.of(it)) } },
                         )
                     }
                     entry<SetupStepRoute> { key ->
@@ -912,6 +913,7 @@ fun SukraraNavigation(
                                 AppUpdate.open(context, context.graph.updates != null) { backStack.push(SettingsKey("about")) }
                             },
                             careLink = { place -> CareLinkSetup(graph, place, null) },
+                            setChoices = { SetupSets(graph) { backStack.push(SettingsKey.of(it)) } },
                         )
                     }
                     entry<NewSensorKey> {

@@ -49,6 +49,13 @@ enum class SetupStep {
     Ready,
 
     /**
+     * Her own glucose with a pump (any, also one Sukrara can't read), first of the optional ones: *Which infusion sets do
+     * you use?*, the same list as Settings › My infusion sets. *Continue* once one is added, *Later* keeps it on *Finish
+     * setup*, where it also waits for someone who used a pump before it existed, until a set is added anywhere.
+     */
+    Sets,
+
+    /**
      * The GitHub version only (null [SetupFacts.updates] = a build without an updater, Google Play: never shown):
      * *Keep Sukrara up to date*, the opt-in for the daily update check (F-Droid's rule: updates that bypass a store are
      * opt-in, declining no harder than accepting). *Turn on* or *Not now*, both final here; Settings › About keeps the
@@ -151,6 +158,8 @@ data class SetupFacts(
     val root: Boolean = false,
     /** She uses an insulin pump (`pump.user`); null = this build doesn't ask (no step). */
     val pump: Boolean? = null,
+    /** *My infusion sets* has one. */
+    val sets: Boolean = false,
     /**
      * *Send to Sukrara on your watch* while the Garmin step is offered (Garmin Connect on this phone, or a watch with
      * one of Sukrara's apps); null = neither: no step.
@@ -232,7 +241,8 @@ object SetupMachine {
 
                 // someone else's glucose from an app on this phone: connect it, nothing shared, uploaded or imported
                 spec?.owner == false -> {
-                    SetupStep.entries - SetupStep.Join - SetupStep.Identity - SetupStep.Pens - SetupStep.History - SetupStep.Pump
+                    SetupStep.entries - SetupStep.Join - SetupStep.Identity - SetupStep.Pens - SetupStep.History - SetupStep.Pump -
+                        SetupStep.Sets
                 }
 
                 else -> {
@@ -242,6 +252,7 @@ object SetupMachine {
                 (it != SetupStep.Updates || facts.updates != null) &&
                     (it != SetupStep.Pens || facts.pens != null) &&
                     (it != SetupStep.Pump || facts.pump != null) &&
+                    (it != SetupStep.Sets || facts.pump == true) &&
                     (it != SetupStep.Garmin || facts.garmin != null)
             }
         // nothing optional on this phone: the essentials end setup
@@ -271,8 +282,10 @@ object SetupMachine {
         facts: SetupFacts,
     ): Boolean {
         if (facts.spec?.owner != true) return false
-        val next = next(record, facts)
-        return next == SetupStep.History || (next == null && extrasLeft(record, facts) == listOf(SetupStep.History))
+        // the infusion sets joined the walk after many finished it: they wait on Finish setup, the history doesn't for them
+        val r = if (passed(SetupStep.Sets, record, facts)) record.copy(skipped = record.skipped + SetupStep.Sets) else record
+        val next = next(r, facts)
+        return next == SetupStep.History || (next == null && extrasLeft(r, facts) - SetupStep.Sets == listOf(SetupStep.History))
     }
 
     /** The step to show now, or null when setup is over (home). Resumes exactly where the person left. */
@@ -294,7 +307,11 @@ object SetupMachine {
         facts: SetupFacts,
     ): List<SetupStep> {
         if (facts.spec == null || next(record, facts)?.essential == true) return emptyList()
-        return steps(facts).filter { it.extra && !done(it, record, facts) && !(it.skipIsFinal && it in record.skipped) }
+        return steps(facts).filter {
+            it.extra && !done(it, record, facts) && !(it.skipIsFinal && it in record.skipped) &&
+                // (the walk itself stays on the step while its first set is added: *Continue* ends it)
+                !(it == SetupStep.Sets && facts.sets)
+        }
     }
 
     /** *Set up the rest* (Ready) or Settings' *Finish setup*: the walk goes on into the extras, those put off included. */
@@ -447,6 +464,9 @@ object SetupMachine {
 
     /** *Yes* or *No* to *Do you use an insulin pump?*: the step is done (the answer is the setting's). */
     fun completePump(record: SetupRecord): SetupRecord = record.done(SetupStep.Pump)
+
+    /** *Continue* on the infusion sets' step, with one added. */
+    fun completeSets(record: SetupRecord): SetupRecord = record.done(SetupStep.Sets)
 
     /** *Read my pens* (reading turned on) or *I don't use one* (final; a pen tap still asks): the pens step is done. */
     fun completePens(record: SetupRecord): SetupRecord = record.done(SetupStep.Pens)

@@ -254,8 +254,8 @@ class SetupModule(
     /** Pens on this phone ([SetupFacts.pens]); null = it can't read them. */
     val pensAnswered: Flow<Boolean?> by lazy { pens?.answered ?: flowOf(null) }
 
-    /** The pump step's fact ([SetupFacts.pump]): her answer as stored, null = no step in this build. */
-    val pumpFact: Flow<Boolean?> by lazy { pump?.user ?: flowOf(null) }
+    /** The pump step's and the infusion sets' facts ([SetupFacts.pump], [SetupFacts.sets]); null = no such steps in this build. */
+    val pumpFact: Flow<PumpFact?> by lazy { pump?.let { combine(it.user, it.sets, ::PumpFact) } ?: flowOf(null) }
 
     /** The Garmin step's fact ([SetupFacts.garmin]): the switch while the step is offered, else null. */
     val garminFact: Flow<Boolean?> by lazy {
@@ -362,7 +362,8 @@ class SetupModule(
                     pens = pens,
                     root = root,
                     garmin = answers.garmin,
-                    pump = answers.pump,
+                    pump = answers.pump?.user,
+                    sets = answers.pump?.sets == true,
                 ),
             )
         }
@@ -392,7 +393,13 @@ private data class Answers(
     val pens: Boolean?,
     val root: Boolean,
     val garmin: Boolean?,
-    val pump: Boolean?,
+    val pump: PumpFact?,
+)
+
+/** She uses a pump ([user]) and *My infusion sets* has one ([sets]). */
+data class PumpFact(
+    val user: Boolean,
+    val sets: Boolean,
 )
 
 /**
@@ -401,6 +408,8 @@ private data class Answers(
  */
 class SetupPump(
     val user: Flow<Boolean>,
+    /** *My infusion sets* has one. */
+    val sets: Flow<Boolean> = flowOf(false),
     val answer: suspend (Boolean) -> Unit,
 )
 

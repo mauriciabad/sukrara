@@ -554,6 +554,8 @@
     <string name="sh_setup_root_granted">Sukrara tiene root.</string>
     <string name="sh_setup_notification_title">Barra de estado y notificación</string>
     <string name="sh_setup_notification_body">Puedes cambiarlo más tarde en Ajustes › Barra de estado y notificación.</string>
+    <string name="sh_setup_sets_title">¿Qué equipos de infusión usas?</string>
+    <string name="sh_setup_sets_body">Toca cada uno. Sukrara cuenta sus días y te recuerda cambiarlo.</string>
     <string name="sh_setup_pens_title">Plumas de insulina</string>
     <string name="sh_setup_pens_body">Con una pluma de insulina inteligente como NovoPen 6 o NovoPen Echo Plus, acércala a la parte trasera del móvil después de pincharte: Sukrara registra la dosis.</string>
     <string name="sh_setup_pens_on">Leer mis plumas</string>

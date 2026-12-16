@@ -241,6 +241,35 @@ class SetupMachineTest {
     }
 
     @Test
+    fun `the infusion sets - with a pump, first of the optional ones, Later keeps it`() {
+        assertTrue(SetupStep.Sets !in m.steps(facts.copy(pump = false)))
+        val pump = facts.copy(pump = true)
+        assertEquals(SetupStep.Sets, m.steps(pump).first { it.extra })
+        assertEquals(1, m.place(SetupStep.Sets, pump)?.first)
+        // a follower's sets are on the wearer's phone
+        assertTrue(SetupStep.Sets !in m.steps(pump.copy(spec = SourceSpec.TheirSukrara)))
+        assertTrue(SetupStep.Sets !in m.steps(pump.copy(spec = SourceSpec(Person.Theirs, SourceKind.PhoneApp))))
+        val ready = m.skip(m.completePump(m.skip(m.completePermissions(wearer()), Sensor)), Alerts)
+        val rest = m.continueExtras(ready)
+        assertEquals(SetupStep.Sets, m.next(rest, pump))
+        // her first set is on the list: the step waits for *Continue*
+        assertEquals(SetupStep.Sets, m.next(rest, pump.copy(sets = true)))
+        assertTrue(m.next(m.completeSets(rest), pump.copy(sets = true)) != SetupStep.Sets)
+        // Later: on Finish setup until a set is added anywhere
+        val later = m.skip(rest, SetupStep.Sets)
+        assertTrue(SetupStep.Sets in m.extrasLeft(later, pump))
+        assertTrue(SetupStep.Sets !in m.extrasLeft(later, pump.copy(sets = true)))
+        // someone who finished setup before it existed, or uses a pump only now, finds it there too
+        val before = m.steps(facts).fold(ready) { r, s -> if (s.extra) m.skip(r, s) else r }
+        assertTrue(SetupStep.Sets in m.extrasLeft(before, pump))
+        // and its history is still offered at launch, as before
+        val noHistory = before.copy(skipped = before.skipped - History)
+        assertEquals(m.historyDue(noHistory, facts), m.historyDue(noHistory, pump))
+        assertTrue(m.historyDue(noHistory, pump))
+        assertEquals(null, m.card(before, pump.copy(alertsReady = true, alertsConfirmed = true, ownSensorLive = true)))
+    }
+
+    @Test
     fun `the pens step - wearer with NFC only, done when reading is answered anywhere`() {
         assertTrue(Pens !in m.steps(facts))
         assertTrue(Pens !in m.steps(facts.copy(spec = SourceSpec.TheirSukrara, pens = false)))
