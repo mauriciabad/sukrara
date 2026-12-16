@@ -43,7 +43,7 @@ import Testing
         let start = now - 40 * 86_400
         let clock = FakeClock(Date(timeIntervalSince1970: TimeInterval(start)))
         let store = PumpFileStore(directory: dir, clock: clock)
-        let info = self.info("a", nil)
+        let info = self.info("a", [:])
         let steps = 40 * 24
         for i in 0..<steps {
             let t = start + Int64(i) * 3600
@@ -65,14 +65,15 @@ import Testing
 
     // MARK: - the cases
 
-    func info(_ id: String, _ caps: J?) -> PumpSourceInfo {
+    func info(_ id: String, _ c: J) -> PumpSourceInfo {
+        let caps = c["caps"] as? J
         func b(_ k: String) -> Bool { (caps?[k] as? Bool) ?? true }
         return PumpSourceInfo(
             id: id, model: nil, algorithm: .pump,
             caps: PumpCaps(
                 liveRate: b("liveRate"), separatesAutoBoluses: b("separatesAutoBoluses"), sendsIob: b("sendsIob"),
                 sendsMinus: b("sendsMinus"), sendsMax: b("sendsMax"), liveBolus: b("liveBolus")),
-            rank: .online, everyS: 300, delayS: 60)
+            rank: (c["rank"] as? String).flatMap(PumpRank.init(rawValue:)) ?? .online, everyS: 300, delayS: 60)
     }
 
     func t(_ v: Any?) -> Int64? { (v as? NSNumber).map { now + $0.int64Value } }
@@ -112,12 +113,11 @@ import Testing
     }
 
     func run(_ c: J, _ store: PumpFileStore) async throws {
-        let caps = c["caps"] as? J
         for step in c["steps"] as! [J] {
             if let u = step["update"] as? J {
-                try await store.store(info((step["source"] as? String) ?? "a", caps), update(u))
+                try await store.store(info((step["source"] as? String) ?? "a", c), update(u))
             } else if let id = step["attach"] as? String {
-                try await store.attach(info(id, caps))
+                try await store.attach(info(id, c))
             } else if let id = step["detach"] as? String {
                 try await store.detach(id)
             } else if step["deleteAll"] != nil {

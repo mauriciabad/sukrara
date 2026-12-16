@@ -5,6 +5,7 @@ package app.mauri.sukrara.integrations.history
 
 import android.content.Context
 import android.content.Intent
+import android.icu.text.ListFormatter
 import android.net.Uri
 import android.os.Build
 import android.util.Log
@@ -710,7 +711,7 @@ private fun ImportStatus(
 
                 is ImportState.Done -> {
                     Title(stringResource(doneTitle(state.source)))
-                    TallyLines(state.tally, state.online)
+                    TallyLines(state.tally, state.source, state.online)
                     Button(onClick = actions.dismiss) { Text(stringResource(R.string.in_import_ok)) }
                 }
 
@@ -859,7 +860,7 @@ private fun LastImportLines(last: LastImport) {
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        TallyLines(last.tally)
+        TallyLines(last.tally, last.importSource.takeIf { last.outcome == LastImport.Outcome.Done })
     }
 }
 
@@ -911,6 +912,8 @@ private fun OnlineLines(o: OnlineProgress) {
 @Composable
 private fun TallyLines(
     t: ImportTally,
+    /** Whose history came in whole (what it lacks is said); null: it didn't. */
+    source: ImportSource?,
     online: OnlineProgress? = null,
 ) {
     val fmt = remember { DateTimeFormatter.ofPattern("d MMM", Locale.getDefault()) }
@@ -919,6 +922,8 @@ private fun TallyLines(
             if (online?.none == true) stringResource(R.string.in_import_carelink_none) else null,
             online?.since?.let { stringResource(R.string.in_import_carelink_since, fmt.format(it)) },
             addedText(t),
+            if (t.pump.any) pumpText(t.pump) else null,
+            if (online?.none == true) null else missingText(t.pump, source),
             if (t.alreadyHere > 0) pluralStringResource(R.plurals.in_import_already, t.alreadyHere, t.alreadyHere) else null,
             if (t.corrected > 0) pluralStringResource(R.plurals.in_import_corrected, t.corrected, t.corrected) else null,
             if (t.noClock > 0) pluralStringResource(R.plurals.in_import_no_clock, t.noClock, t.noClock) else null,
@@ -927,8 +932,39 @@ private fun TallyLines(
             if (t.pumpOff > 0) pluralStringResource(R.plurals.in_import_pump_off, t.pumpOff, t.pumpOff) else null,
             if (t.pumpEvents > 0) pluralStringResource(R.plurals.in_import_pump_events, t.pumpEvents, t.pumpEvents) else null,
         )
-    Text(lines.joinToString("\n"), style = MaterialTheme.typography.bodyMedium)
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        for (line in lines) Text(line, style = MaterialTheme.typography.bodyMedium)
+    }
 }
+
+/** What came of the pump's own history: "From the pump: 312 automatic doses, 4 set and reservoir changes". */
+@Composable
+private fun pumpText(p: PumpTally): String {
+    val parts =
+        listOf(
+            R.plurals.in_import_pump_doses to p.doses,
+            R.plurals.in_import_pump_basal to p.basal,
+            R.plurals.in_import_pump_parts to p.parts,
+            R.plurals.in_import_pump_modes to p.modes,
+            R.plurals.in_import_pump_alarms to p.alarms,
+            R.plurals.in_import_pump_iob to p.activeInsulin,
+        ).filter { it.second > 0 }.map { (words, n) -> pluralStringResource(words, n, n) }
+    return stringResource(R.string.in_import_pump, ListFormatter.getInstance().format(parts))
+}
+
+/** What [source]'s history doesn't have, so nobody looks for it here; null: nothing to say. */
+@Composable
+private fun missingText(
+    p: PumpTally,
+    source: ImportSource?,
+): String? =
+    when {
+        p.activeInsulin > 0 -> null
+        source == ImportSource.CareLink && p.doses == 0 -> stringResource(R.string.in_import_carelink_missing)
+        source == ImportSource.CareLink -> stringResource(R.string.in_import_carelink_missing_iob)
+        source == ImportSource.Tandem -> stringResource(R.string.in_import_tandem_missing_iob)
+        else -> null
+    }
 
 /** What was added; [counting]: the numbers count up to each new total (snap with *Remove animations*). */
 @Composable

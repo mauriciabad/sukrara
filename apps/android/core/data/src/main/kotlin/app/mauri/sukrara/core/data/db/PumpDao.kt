@@ -79,14 +79,44 @@ interface PumpDao {
         to: Long,
     )
 
+    @Query("DELETE FROM iob WHERE source = :source AND t >= :from AND t <= :to")
+    suspend fun clearIob(
+        source: String,
+        from: Long,
+        to: Long,
+    )
+
+    @Query("DELETE FROM mode WHERE source = :source AND start >= :from AND start <= :to")
+    suspend fun clearModes(
+        source: String,
+        from: Long,
+        to: Long,
+    )
+
+    @Query("DELETE FROM pump_part WHERE source = :source AND start >= :from AND start <= :to")
+    suspend fun clearParts(
+        source: String,
+        from: Long,
+        to: Long,
+    )
+
+    @Query("DELETE FROM pump_alarm WHERE source = :source AND t >= :from AND t <= :to")
+    suspend fun clearAlarms(
+        source: String,
+        from: Long,
+        to: Long,
+    )
+
     /**
      * One update, all or nothing: the source's row ([PumpRowsEntity.status], its status already merged), then the span
-     * [covers] clears (its doses, intervals and bolus details the batch lacks go), then every row upserted by its key.
+     * [covers] clears (its doses, intervals and bolus details the batch lacks go; [all], an imported history's: every
+     * row), then every row upserted by its key.
      */
     @Transaction
     suspend fun store(
         rows: PumpRowsEntity,
         covers: LongRange?,
+        all: Boolean = false,
     ) {
         putStatus(rows.status)
         val s = rows.status.source
@@ -94,6 +124,12 @@ interface PumpDao {
             clearDoses(s, covers.first, covers.last)
             clearIntervals(s, covers.first, covers.last)
             clearBoluses(s, covers.first, covers.last)
+            if (all) {
+                clearIob(s, covers.first, covers.last)
+                clearModes(s, covers.first, covers.last)
+                clearParts(s, covers.first, covers.last)
+                clearAlarms(s, covers.first, covers.last)
+            }
         }
         if (rows.iob.isNotEmpty()) putIob(rows.iob)
         if (rows.doses.isNotEmpty()) putDoses(rows.doses)

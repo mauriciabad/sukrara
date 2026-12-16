@@ -10,7 +10,10 @@ import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.TreatmentOrigin
+import app.mauri.sukrara.core.model.pump.AutoDose
 import app.mauri.sukrara.core.model.pump.AutomaticDose
+import app.mauri.sukrara.core.model.pump.PumpSpan
+import app.mauri.sukrara.core.model.pump.PumpUpdate
 import app.mauri.sukrara.core.model.storage.HistoryImport
 import app.mauri.sukrara.core.model.storage.ImportEntry
 import app.mauri.sukrara.core.model.storage.ImportSource
@@ -75,6 +78,9 @@ object CareLinkCsv {
     /** A bolus of the report's first minutes (s) may have started the day before, in the rows it doesn't have. */
     private const val CUT_S = 30 * 60L
 
+    /** Delivered this much under what was programmed is rounding, not a stop. */
+    private const val SAME_DOSE = 0.0125
+
     /** A pump's clock is never further than this from UTC. */
     private const val MAX_OFFSET_S = 15 * 3600L
 
@@ -129,6 +135,8 @@ object CareLinkCsv {
         val others: List<LocalEntry> = emptyList(),
         /** Where it lists everything the pump did: its rows without a long hole, from its first pump row to its last. */
         val covers: List<LongRange> = emptyList(),
+        /** What its pump rows say besides: [CareLinkPumpRows]. */
+        val pump: CareLinkPumpRows.Events = CareLinkPumpRows.Events(),
     ) {
         override fun toString() = "Device(${readings.size} readings, ${entries.size} entries)"
     }
@@ -248,6 +256,16 @@ object CareLinkCsv {
         val wizard = at("BWZ Status")
         val number = at("Bolus Number")
         val source = at("Bolus Source")
+        val duration = at("Bolus Duration")
+        val cancelled = at("Bolus Cancellation Reason")
+        val suspend = at("Suspend")
+        val rewind = at("Rewind")
+        val prime = at("Prime Type")
+        val primeUnits = at("Prime Volume Delivered")
+        val reservoir = at("Estimated Reservoir Volume after Fill")
+        val alert = at("Alert")
+        val cleared = at("User Cleared Alerts")
+        val activeInsulin = at("BWZ Active Insulin")
     }
 
     private enum class Kind { Pump, Aggregated, Sensor, Unknown }
@@ -318,6 +336,9 @@ object CareLinkCsv {
             val readings = ArrayList<LocalReading>()
             val entries = ArrayList<LocalEntry>()
             val others = ArrayList<LocalEntry>()
+            val pumpRows = ArrayList<CareLinkPumpRows.Row>()
+            val hers = ArrayList<CareLinkPumpRows.Bolus>()
+            val doses = ArrayList<AutoDose>()
             var exchanges = false
             val bolusRows = ArrayList<Row>()
             for (r in mine) {
@@ -337,6 +358,7 @@ object CareLinkCsv {
                     }
 
                     r.cell(r.cols.wizard).isNotEmpty() -> {
+                        if (r.cell(r.cols.activeInsulin).isNotEmpty()) pumpRows += pumpRow(r)
                         val grams = number(r.cell(r.cols.carbs))
                         if (r.cols.carbsInGrams && r.cell(r.cols.wizard).equals("Delivered", ignoreCase = true) && grams != null &&
                             grams > 0
@@ -354,6 +376,7 @@ object CareLinkCsv {
 
                     else -> {
                         pumpEvents++
+                        pumpRows += pumpRow(r)
                     }
                 }
             }
@@ -377,13 +400,21 @@ object CareLinkCsv {
                             bolus.all { it.cell(it.cols.delivered).isNotEmpty() } &&
                                 start.local - Math.floorDiv(mine.minOf { it.local }, 86_400L) * 86_400 < CUT_S,
                     )
-                if (sources.isEmpty() || sources.any(AutomaticDose::careLinkCsv) || delivered <= 0) {
+                val auto = sources.singleOrNull()?.let { CareLinkPumpRows.AUTO[it] }
+                if (auto != null && delivered > 0) {
+                    // an automatic dose for the pump's history, never a treatment
+                    doses += AutoDose(entry.local, entry.amount, auto)
+                    others += entry
+                } else if (sources.isEmpty() || sources.any(AutomaticDose::careLinkCsv) || delivered <= 0) {
                     pumpEvents += bolus.size
                     if (delivered > 0) others += entry
                 } else {
                     entries += entry
+                    hers += details(bolus, entry)
                 }
             }
+            val (events, read) = CareLinkPumpRows.read(pumpRows)
+            pumpEvents -= read
             if (readings.isNotEmpty() || entries.isNotEmpty()) {
                 devices +=
                     Device(
@@ -394,10 +425,59 @@ object CareLinkCsv {
                         others,
                         // meals in exchanges can't be told from grams: nothing is corrected by such a report
                         if (exchanges) emptyList() else covers(mine),
+                        CareLinkPumpRows.Events(
+                            doses.sortedBy { it.t },
+                            events.stops,
+                            events.modes,
+                            events.parts,
+                            events.alarms,
+                            events.iob,
+                            hers.sortedBy { it.at },
+                        ),
                     )
             }
         }
         return Result.Ok(Parsed(devices, pumpEvents, skipped))
+    }
+
+    private fun pumpRow(r: Row) =
+        CareLinkPumpRows.Row(
+            r.at,
+            r.local,
+            r.cell(r.cols.suspend),
+            r.cell(r.cols.rewind),
+            r.cell(r.cols.prime),
+            number(r.cell(r.cols.primeUnits)),
+            number(r.cell(r.cols.reservoir)),
+            r.cell(r.cols.alert),
+            r.cell(r.cols.cleared),
+            number(r.cell(r.cols.activeInsulin)),
+        )
+
+    /** What was programmed, the slow part (a square bolus, a dual wave's second) and whether it was stopped. */
+    private fun details(
+        rows: List<Row>,
+        entry: LocalEntry,
+    ): CareLinkPumpRows.Bolus {
+        fun most(
+            of: List<Row>,
+            cell: (Row) -> String,
+        ) = of.groupBy { it.cell(it.cols.bolusType) }.values.sumOf { part -> part.mapNotNull { number(cell(it)) }.maxOrNull() ?: 0.0 }
+        val programmed = most(rows) { it.cell(it.cols.selected) }
+        val slow = rows.filter { it.cell(it.cols.bolusType).contains("square", ignoreCase = true) }
+        val minutes =
+            slow.firstNotNullOfOrNull { r -> TIME.matchEntire(r.cell(r.cols.duration)) }?.let {
+                it.groupValues[1].toInt() * 60 + it.groupValues[2].toInt()
+            }
+        return CareLinkPumpRows.Bolus(
+            entry.key,
+            entry.local,
+            entry.amount,
+            Math.round(maxOf(programmed, entry.amount) * 1000) / 1000.0,
+            most(slow) { it.cell(it.cols.delivered) }.takeIf { it > 0 },
+            minutes?.takeIf { it > 0 },
+            cancelled = rows.any { it.cell(it.cols.cancelled).isNotEmpty() } || entry.amount < programmed - SAME_DOSE,
+        )
     }
 
     private fun covers(rows: List<Row>): List<LongRange> {
@@ -694,6 +774,7 @@ object CareLinkCsv {
         val treatments = ArrayList<ImportEntry>()
         val others = ArrayList<ImportEntry>()
         val covers = ArrayList<Pair<Instant, Instant>>()
+        val pump = ArrayList<PumpUpdate>()
         for (d in parsed.devices) {
             // a pump whose clock couldn't be told is left out, never guessed (docs/51 "Clocks")
             val offset = offsets[d.serial] ?: continue
@@ -713,6 +794,7 @@ object CareLinkCsv {
             d.readings.mapTo(readings) { Reading(Instant.ofEpochSecond(it.local - offset), it.mgdl, null, source.readings) }
             d.entries.mapTo(treatments, ::entry)
             d.others.mapTo(others, ::entry)
+            pump += updates(d, offset, sure)
             d.covers.mapTo(covers) { Instant.ofEpochSecond(it.first - offset) to Instant.ofEpochSecond(it.last - offset) }
         }
         return FileHistory(
@@ -722,8 +804,18 @@ object CareLinkCsv {
             parsed.skipped,
             parsed.pumpEvents,
             if (sure) PumpReport(covers, others) else null,
+            pump,
         )
     }
+
+    /** [d]'s pump rows for the hub's imported history; on a clock known for sure they replace all there in its spans. */
+    private fun updates(
+        d: Device,
+        offset: Long,
+        sure: Boolean,
+    ): List<PumpUpdate> =
+        (if (sure) d.covers else emptyList()).map { PumpUpdate(covers = PumpSpan(it.first - offset, it.last - offset)) } +
+            d.pump.update(offset)
 
     /** A date (`YYYY/MM/DD`, `YYYY-MM-DD`) and time (`H:MM[:SS]`) as epoch s read as UTC; null when it isn't one. */
     private fun local(

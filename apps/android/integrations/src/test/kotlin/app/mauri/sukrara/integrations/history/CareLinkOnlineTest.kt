@@ -88,6 +88,9 @@ class CareLinkOnlineTest {
     private val queues = HashMap<String, ArrayDeque<JsonObject>>()
     private val asked = CopyOnWriteArrayList<String>()
     private val calls = CopyOnWriteArrayList<String>()
+
+    /** Each generateReport's `aggregatedCsvEnabled`: automatic insulin as daily totals. */
+    private val totals = CopyOnWriteArrayList<Boolean>()
     private var lastCode = 200
     private val pauses = CopyOnWriteArrayList<Pair<Long, Int>>()
 
@@ -147,6 +150,10 @@ class CareLinkOnlineTest {
                             else -> return MockResponse().setResponseCode(404)
                         }
                     calls += name
+                    if (name == "generateReport") {
+                        val b = Json.parseToJsonElement(request.body.peek().readUtf8()).jsonObject
+                        totals += b["aggregatedCsvEnabled"]!!.jsonPrimitive.boolean
+                    }
                     queues[name]?.removeFirstOrNull()?.let { return answer(it) }
                     return when (name) {
                         "users/me" -> {
@@ -160,7 +167,6 @@ class CareLinkOnlineTest {
                         "generateReport" -> {
                             val b = Json.parseToJsonElement(request.body.readUtf8()).jsonObject
                             assertEquals("SYNTHETIC-patient-1", b["patientId"]!!.jsonPrimitive.content)
-                            assertTrue(b["aggregatedCsvEnabled"]!!.jsonPrimitive.boolean)
                             ok("""{"uuid":"${b["startDate"]!!.jsonPrimitive.content}..${b["endDate"]!!.jsonPrimitive.content}"}""")
                         }
 
@@ -317,6 +323,7 @@ class CareLinkOnlineTest {
         }
         asked.clear()
         calls.clear()
+        totals.clear()
         pauses.clear()
         runBlocking {
             progress.update { CareLinkImportProgress() }
@@ -397,6 +404,14 @@ class CareLinkOnlineTest {
                     )
                 }
                 e["signedOut"]?.let { assertEquals(name, it.jsonPrimitive.boolean, account.current()!!.signedOut) }
+                val after = e["totalsAfter"]?.jsonPrimitive?.int
+                if (after != null) {
+                    // dose by dose asked once, then the daily totals only, kept for this version
+                    assertEquals(name, List(totals.size) { it >= after }, totals.toList())
+                    assertEquals(name, "1.0-test", progress.data.first().totalsIn)
+                } else if (e["outcome"]!!.jsonPrimitive.content == "done") {
+                    assertTrue(name, totals.none { it })
+                }
                 e["refusedKept"]?.let { assertEquals(name, "1.0-test", progress.data.first().refusedIn) }
                 e["since"]?.let { assertEquals(name, it.jsonPrimitive.content, (state as ImportState.Done).online?.since.toString()) }
                 e["none"]?.let { assertEquals(name, true, (state as ImportState.Done).online?.none) }

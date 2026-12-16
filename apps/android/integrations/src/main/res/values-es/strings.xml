@@ -363,7 +363,7 @@
     <!-- Import history (Ajustes › Compartir con apps › Importar historial, y el paso de la configuración) -->
     <string name="in_import_title">Importar historial</string>
     <string name="in_import_row_summary">Todo desde Tidepool, Tandem Source, LibreView o un archivo; CareLink guarda 90 días</string>
-    <string name="in_import_intro">Sukrara empieza con el historial vacío. Recupéralo de donde ya está: todo lo que tienen Tidepool, Tandem Source, LibreView o un archivo, y los últimos 90 días de CareLink. Nada se añade dos veces: lo que hay en este móvil manda, e importar otra vez solo añade lo que falta.</string>
+    <string name="in_import_intro">Sukrara empieza con el historial vacío. Recupéralo de donde ya está: todo lo que tienen Tidepool, Tandem Source, LibreView o un archivo, y los últimos 90 días de CareLink. Nada se añade dos veces: importar otra vez solo añade lo que falta, y desde CareLink también corrige lo que una importación anterior puso mal.</string>
     <string name="in_import_follower">Tu historial es el de la persona a la que sigues: llega desde su móvil, así que aquí no hay nada que importar.</string>
     <string name="in_import_setup_first">Configura Sukrara primero: solo importa el historial de tu propia glucosa.</string>
     <string name="in_import_opened_title">No se importó el archivo</string>
@@ -420,9 +420,37 @@
     <string name="in_import_open">abrir Importar historial</string>
     <string name="in_import_running_carelink">Importando de CareLink…</string>
     <string name="in_import_done_carelink">Importado de CareLink</string>
+    <string name="in_import_pump">De la bomba: %1$s</string>
+    <plurals name="in_import_pump_doses">
+        <item quantity="one">%d dosis automática</item>
+        <item quantity="other">%d dosis automáticas</item>
+    </plurals>
+    <plurals name="in_import_pump_basal">
+        <item quantity="one">%d tasa basal</item>
+        <item quantity="other">%d tasas basales</item>
+    </plurals>
+    <plurals name="in_import_pump_parts">
+        <item quantity="one">%d cambio de equipo o reservorio</item>
+        <item quantity="other">%d cambios de equipo y reservorio</item>
+    </plurals>
+    <plurals name="in_import_pump_modes">
+        <item quantity="one">%d suspensión o modo</item>
+        <item quantity="other">%d suspensiones y modos</item>
+    </plurals>
+    <plurals name="in_import_pump_alarms">
+        <item quantity="one">%d alarma</item>
+        <item quantity="other">%d alarmas</item>
+    </plurals>
+    <plurals name="in_import_pump_iob">
+        <item quantity="one">insulina activa %d vez</item>
+        <item quantity="other">insulina activa %d veces</item>
+    </plurals>
+    <string name="in_import_carelink_missing">El historial de CareLink no tiene insulina activa, y la insulina automática solo como un total por día. Las dos llegan en directo, con la sesión de CareLink iniciada.</string>
+    <string name="in_import_carelink_missing_iob">El historial de CareLink no tiene insulina activa: llega en directo, con la sesión de CareLink iniciada.</string>
+    <string name="in_import_tandem_missing_iob">El historial de Tandem Source no tiene insulina activa.</string>
     <plurals name="in_import_pump_events">
-        <item quantity="one">%d dosis automática o evento de la bomba: Sukrara no los guarda</item>
-        <item quantity="other">%d dosis automáticas y eventos de la bomba: Sukrara no los guarda</item>
+        <item quantity="one">%d fila más de la bomba sin añadir (basal programada, alertas de glucosa, errores del sensor)</item>
+        <item quantity="other">%d filas más de la bomba sin añadir (basal programada, alertas de glucosa, errores del sensor)</item>
     </plurals>
     <plurals name="in_import_pump_off">
         <item quantity="one">Los bolos y comidas de la bomba están desactivados: %d sin añadir</item>

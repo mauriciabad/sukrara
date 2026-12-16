@@ -1947,6 +1947,11 @@ also draw it from the synthetic pump (docs/DEVELOPMENT.md "The synthetic pump").
   boluses as automatic doses, her boluses' details (an extended bolus whole, how it ended), cartridge and set fills as
   parts, alarms and the low insulin / low power alerts, a stop of hers as a pause, Sleep / Exercise / Eating Soon as
   modes. Never Tandem's `maxBasalRate` (not known to be the pump's maximum) and no active-insulin series.
+  **CareLink's report** is a third (`carelink`, `CareLinkPumpRows`, contracts/history/carelink-csv.json `pump`; docs/52
+  "The pump's history in a report"): suspends with why (hers, before a low, a fault) and her pauses as modes, set and
+  reservoir changes as parts (a cannula fill of 0u only seats the reservoir again), pump alarms with their clearing, her
+  boluses' details, automatic doses and active insulin only where the report has them. Every download covers its days
+  whole, so importing again replaces what an earlier one placed at another time (contracts/pump "The stores").
 
 - **Every card is a pump card** (G7; every card surface of contracts/graph/surfaces/surfaces.json): Android's app panel,
   the three home-screen widgets at every size, the notification's card and the lock-screen widget (each from the pump
@@ -3444,9 +3449,17 @@ an empty one, docs/ARCHITECTURE.md). The history comes back from where it alread
   programmed row's time, the delivered dose, a dual wave's parts summed, a stopped bolus what was delivered) whose
   `Bolus Source` is on the allow-list (`BOLUS_WIZARD`, `MANUAL`, `CLOSED_LOOP_FOOD_BOLUS`, `CLOSED_LOOP_BG_CORRECTION`,
   `CLOSED_LOOP_BG_CORRECTION_AND_FOOD_BOLUS`), and the bolus wizard's carbs in grams (`BWZ Status` Delivered).
-  **Never**: an automatic dose (the Aggregated Auto Insulin Data section, `CLOSED_LOOP_AUTO_*`, any unknown source:
-  docs/51 D4, a logged rapid dose mutes highs), basal, suspends, rewinds, primes, meter BGs, alerts, clock changes,
-  sensor errors and event markers: counted as "N automatic doses and pump events: Sukrara doesn't keep them". The
+  **For the pump's history** (`CareLinkPumpRows`; [Insulin pump](#insulin-pump-both-apps) "Imported pump history"):
+  automatic doses where the report lists them one by one, suspensions and stops, set and reservoir changes, pump alarms, each
+  bolus's details, and the wizard's active insulin where the pump wrote it (a public 780G export has it empty). The card
+  says it: "From the pump: 31 set and reservoir changes, 12 suspensions and modes, and 3 alarms", and what can't come:
+  "CareLink's history has no active insulin, and automatic insulin only as a total per day. Both come live, while you're
+  signed in to CareLink." Sukrara never works an active insulin out. Online it asks for every automatic dose first and,
+  the first time CareLink doesn't give such a report, for the daily totals (kept for the app version).
+  **Never an entry**: an automatic dose (`CLOSED_LOOP_AUTO_*`, any unknown source: docs/51 D4, a logged rapid dose
+  mutes highs). **Left out**, counted as "N other pump rows left out (programmed basal, glucose alerts, sensor errors)":
+  the day's automatic total, basal rates (the programmed pattern, written also while SmartGuard delivers something
+  else), meter BGs, glucose alerts, clock changes, sensor errors and event markers. The
   boluses and meals are **pump entries** (*From your pump*, read-only, as the live CareLink channel's) that are also
   imported (never uploaded); with *Boluses and meals from the pump* off they are left out ("Boluses and meals from the
   pump are off: N left out"). **Times** are the pump's own clock (set by hand): each pump (by serial) is placed on its

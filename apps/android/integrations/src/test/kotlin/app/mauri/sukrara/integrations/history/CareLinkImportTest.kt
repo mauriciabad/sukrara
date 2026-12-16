@@ -70,8 +70,10 @@ class CareLinkImportTest {
             assertEquals(ImportSource.CareLink, done.source)
             assertEquals(12, done.tally.readings)
             assertEquals(3, done.tally.entries)
-            // 10 pump events and 2 sensor rows that are no reading
-            assertEquals(12, done.tally.pumpEvents)
+            // 6 pump rows nothing is kept from and 2 sensor rows that are no reading
+            assertEquals(8, done.tally.pumpEvents)
+            // the pause and the reservoir change are the pump's history
+            assertEquals(PumpTally(parts = 1, modes = 1), done.tally.pump)
             assertEquals(0, done.tally.skipped)
             assertTrue(all().all { it.source == ImportSource.CareLink.readings })
             val entries = treatments.all

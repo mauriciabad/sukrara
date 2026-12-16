@@ -149,7 +149,9 @@ class PumpStoreContractTest {
         val caps = c["caps"]?.jsonObject
         val ids = mutableSetOf("a")
 
-        fun info(id: String) = PumpSourceInfo(id, null, PumpAlgorithm.Pump, caps(caps), PumpRank.Online, 300, 60)
+        val rank = PumpRank.of(c["rank"]?.jsonPrimitive?.content) ?: PumpRank.Online
+
+        fun info(id: String) = PumpSourceInfo(id, null, PumpAlgorithm.Pump, caps(caps), rank, 300, 60)
         for (step in c.getValue("steps").jsonArray.map { it.jsonObject }) {
             when {
                 "update" in step -> {

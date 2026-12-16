@@ -96,6 +96,8 @@ data class CareLinkImportProgress(
     /** *OK* on its card: the card stays away, the row still offers *Continue*. */
     val dismissed: Boolean = false,
     val refusedIn: String = "",
+    /** The app version in which CareLink gave no report with automatic insulin dose by dose ([CareLinkOnline.totals]). */
+    val totalsIn: String = "",
     /** The days asked for (ISO), before CareLink's own range clipped them: settled once done ([HistoryFill.settle]). */
     val askedFirst: String = "",
     val askedLast: String = "",
@@ -105,7 +107,7 @@ data class CareLinkImportProgress(
     val open: Boolean get() = first.isNotEmpty()
 
     /** No import open: what outlives one (the refusal, the automatic fill's memory). */
-    fun closed(): CareLinkImportProgress = CareLinkImportProgress(refusedIn = refusedIn, fill = fill)
+    fun closed(): CareLinkImportProgress = CareLinkImportProgress(refusedIn = refusedIn, totalsIn = totalsIn, fill = fill)
 
     fun windows(): List<ReportWindow> =
         if (open) CareLinkReports.windows(LocalDate.parse(first), LocalDate.parse(last)) else emptyList()
@@ -152,6 +154,12 @@ class CareLinkOnline(
     private var access = ""
     private var origin = ""
     private var refreshed = false
+
+    /**
+     * Ask for automatic insulin as daily totals only. Dose by dose is asked first (the pump's history then has it, docs/52
+     * "The pump's history in a report"); the first report CareLink won't make or that isn't its export turns this on.
+     */
+    var totals = false
 
     /** Told what the import waits on. */
     var waiting: (OnlineWait) -> Unit = {}
@@ -200,12 +208,33 @@ class CareLinkOnline(
             if (e.why == ImportFailure.Refused) null to null else throw e
         }
 
-    /** One window's CSV: generateReport, reportStatus until READY, reportCsv. */
+    /** One window's CSV, automatic insulin dose by dose while CareLink gives it ([totals]). */
     suspend fun window(
         patientId: String,
         w: ReportWindow,
     ): String {
-        val body = CareLinkReports.body(patientId, w, clock.now().atZone(clock.zone).toOffsetDateTime())
+        if (!totals) {
+            try {
+                val csv = report(patientId, w, totals = false)
+                if (CareLinkCsv.isCareLink(csv) || emptyReport(csv)) return csv
+                log("import carelink: no export with every automatic dose")
+            } catch (e: CareLinkStop) {
+                if (e.why != ImportFailure.Refused && e.why != ImportFailure.TooSlow && e.why != ImportFailure.Unavailable) throw e
+                log("import carelink: no report with every automatic dose")
+            }
+            totals = true
+            waiting(OnlineWait.None)
+        }
+        return report(patientId, w, totals = true)
+    }
+
+    /** One report: generateReport, reportStatus until READY, reportCsv. */
+    private suspend fun report(
+        patientId: String,
+        w: ReportWindow,
+        totals: Boolean,
+    ): String {
+        val body = CareLinkReports.body(patientId, w, clock.now().atZone(clock.zone).toOffsetDateTime(), totals)
         val uuid =
             CareLinkReports.uuid(ask("generateReport") { reports.generate(origin, body, it) })
                 ?: throw CareLinkStop(ImportFailure.Refused).also { log("import carelink: generateReport without a uuid") }
@@ -308,6 +337,12 @@ class CareLinkOnline(
     }
 
     companion object {
+        /** A report of days without data: nothing, or CareLink's header block without a section. */
+        fun emptyReport(text: String): Boolean {
+            val t = text.removePrefix("\uFEFF").trim()
+            return t.isEmpty() || (t.trimStart('"').startsWith("Last Name") && !CareLinkCsv.isCareLink(t))
+        }
+
         const val RETRIES = 3
         const val MAX_WAIT_S = 120L
         const val LOST_WAIT_MS = 5_000L

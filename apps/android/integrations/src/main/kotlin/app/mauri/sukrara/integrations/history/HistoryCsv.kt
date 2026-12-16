@@ -8,6 +8,7 @@ import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.TreatmentOrigin
+import app.mauri.sukrara.core.model.pump.PumpUpdate
 import app.mauri.sukrara.core.model.storage.HistoryImport
 import app.mauri.sukrara.core.model.storage.ImportEntry
 import app.mauri.sukrara.core.model.storage.ImportSource
@@ -36,6 +37,8 @@ data class FileHistory(
     val pumpEvents: Int = 0,
     /** CareLink's, its clock known: what the report covers ([PumpReport]); null: it corrects nothing. */
     val report: PumpReport? = null,
+    /** CareLink's: the pump's own history for the hub ([CareLinkPumpRows]). */
+    val pump: List<PumpUpdate> = emptyList(),
     /** CareLink's readings and entries left out: their pump's clock couldn't be told. */
     val noClock: Int = 0,
 )

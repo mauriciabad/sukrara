@@ -148,18 +148,22 @@ class CareLinkReports(
             }
         }
 
-        /** generateReport's body (docs/52): the CSV only, every PDF section off, automatic insulin as daily totals. */
+        /**
+         * generateReport's body (docs/52): the CSV only, every PDF section off. [totals]: automatic insulin as one total
+         * per day, as the website asks for its CSV; else dose by dose, as older exports have it (`aggregatedCsvEnabled`).
+         */
         fun body(
             patientId: String,
             window: ReportWindow,
             clientTime: OffsetDateTime,
+            totals: Boolean = true,
         ): String =
             buildJsonObject {
                 put("clientTime", clientTime.withNano(0).toString())
                 put("dailyDetailReportDays", JsonArray(emptyList()))
                 put("patientId", patientId)
                 put("reportFileFormat", "CSV")
-                put("aggregatedCsvEnabled", true)
+                put("aggregatedCsvEnabled", totals)
                 for (f in FLAGS) put("reportShow$f", false)
                 put("startDate", window.first.toString())
                 put("endDate", window.last.toString())

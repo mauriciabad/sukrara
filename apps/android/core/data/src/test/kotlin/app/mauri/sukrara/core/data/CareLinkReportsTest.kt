@@ -45,7 +45,10 @@ class CareLinkReportsTest {
     @Test
     fun `generateReport's body is the contract's`() {
         val b = contract["body"]!!.jsonObject
-        val got = CareLinkReports.body(b.str("patientId"), window(b["window"]!!), OffsetDateTime.parse(b.str("clientTime")))
+        val w = window(b["window"]!!)
+        val every = CareLinkReports.body(b.str("patientId"), w, OffsetDateTime.parse(b.str("clientTime")), totals = false)
+        assertEquals(b["expectEveryDose"], Json.parseToJsonElement(every))
+        val got = CareLinkReports.body(b.str("patientId"), w, OffsetDateTime.parse(b.str("clientTime")))
         assertEquals(b["expect"]!!.jsonObject, Json.parseToJsonElement(got).jsonObject)
     }
 

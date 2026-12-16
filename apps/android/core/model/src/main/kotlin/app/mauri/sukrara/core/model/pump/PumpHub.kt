@@ -94,20 +94,24 @@ data class PumpFeed(
 
     /**
      * Accepted [u] merged in with no age limit (the stores keep everything, as readings): its keys replace, its
-     * [PumpUpdate.covers] clears the span's doses, intervals and bolus details it lacks first ([PumpSpan]).
+     * [PumpUpdate.covers] clears the span's doses, intervals and bolus details it lacks first ([PumpSpan]); an imported
+     * history's, everything there: a report lists all of it, so importing again never leaves a row an earlier import
+     * placed at another time.
      */
     fun merge(u: PumpUpdate): PumpFeed {
         val cover = u.covers
 
         fun out(t: Long) = cover == null || t < cover.from || t > cover.to
+
+        fun said(t: Long) = info.rank != PumpRank.Imported || out(t)
         return copy(
             status = u.status ?: status,
-            iob = merge(iob, u.iob, { it.t }, { it.t }),
+            iob = merge(iob.filter { said(it.t) }, u.iob, { it.t }, { it.t }),
             doses = merge(doses.filter { out(it.t) }, u.doses, { it.t to it.bolus }, { it.t }),
             intervals = merge(intervals.filter { out(it.start) }, u.intervals, { it.start }, { it.start }),
-            modes = merge(modes, u.modes, { it.id }, { it.start }),
-            parts = merge(parts, u.parts, { it.kind to it.start }, { it.start }),
-            alarms = merge(alarms, u.alarms, { it.kind to it.t }, { it.t }),
+            modes = merge(modes.filter { said(it.start) }, u.modes, { it.id }, { it.start }),
+            parts = merge(parts.filter { said(it.start) }, u.parts, { it.kind to it.start }, { it.start }),
+            alarms = merge(alarms.filter { said(it.t) }, u.alarms, { it.kind to it.t }, { it.t }),
             maxBasal = if (info.caps.sendsMax) u.maxBasal ?: maxBasal else null,
             boluses = merge(boluses.filter { out(it.t) }, u.boluses, { it.record }, { it.t }),
         )

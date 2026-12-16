@@ -234,7 +234,8 @@ treatments people already have, so a pump schema change never replaces those (do
   batch's doses of one kind at one time added up, the status replaced whole, the maximum kept until another is said,
   rows upserted by their key; `covers` drops the span's doses, intervals and bolus details the batch lacks (what a
   source lists in full there: CareLink's markers); active insulin, modes, alarms and parts are said as seen, never
-  cleared by a span.
+  cleared by a span, except an imported history's (rank `imported`): its report lists everything there, so importing
+  again leaves no row an earlier import placed at another time.
 - **Doses by dose, not by slot** ([docs/53](../../docs/53-more-pumps.md) §4.3 said per 5-min slot): a source sends a
   dose again, and a slot's sum can't tell a repeat from a new dose; the slots are grouped when read (`PumpRate.slots`).
   Intervals by start and alarms by kind and time are the hub's keys: no source sends a record id for them yet.

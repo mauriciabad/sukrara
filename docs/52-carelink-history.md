@@ -836,6 +836,29 @@ got rule 3 (C6).
 **Left**: the live channel's stamps stay as far off as the pump's clock is, up to 7.5 min (its own matter, docs/51); a
 wrong import older than CareLink's 90 days.
 
+## The pump's history in a report (#315, 2026-12-16)
+
+*The owner: "Import history didn't import pump info such as active insulin, it only imported glucose and boluses."*
+
+**What CareLink's report holds**, measured on her export (2026-12-13, above) and a public 780G one [47]:
+
+| In the report | Now | Why |
+|---|---|---|
+| Active insulin: `BWZ Active Insulin`, one value per use of the bolus wizard | taken where there is one | the public 780G export leaves it **empty** on all 11 wizard rows, and no other column has it. Not checked on hers. No series exists in any case |
+| Automatic insulin, one total per day (the Aggregated section) | left out, said | it says nothing of when; spread over the day it would be made up |
+| Automatic insulin dose by dose (`CLOSED_LOOP_AUTO_BASAL` / `_AUTO_BOLUS`) | taken as automatic doses | 780G exports of 2023 had it [5]. The report API's `aggregatedCsvEnabled` is `true` in every client that asks for the CSV [2] [4] and on the website; `false` is asked first now, `true` the first time that fails. **Not tried on a real account**: the import's log line says the pump counts |
+| `Suspend` rows, `Alert` + `User Cleared Alerts`, rewind, tubing and cannula fills, the reservoir after a fill | taken | what the pump did, at its time |
+| Basal rates | left out | the programmed pattern: the public day has 18 changes and 20.5u automatic beside them |
+| SmartGuard on / off, Temp Target, batteries, reservoir level over time | not there | no column |
+
+**The other sources**: Tidepool has basal, automatic doses, parts, alarms, modes, and a loop's active insulin (a pump
+uploaded by itself has none). Tandem Source has all but active insulin. LibreView has no pump. Nightscout's read-back
+of old days brings readings only; its pump data is read live (24 h).
+
+**Not built, the owner's to decide**: an *estimated* active insulin for past days from boluses and automatic doses.
+Without the doses one by one it would miss half the insulin; with them it needs a curve and her duration, and would
+stand on the same band as the pump's own number.
+
 ## Sources
 
 1. lumose, CareLink CSV parser tests (780G header v15, `Bolus Source`, `;` + decimal comma, mmol/L): [test_carelink_csv.py](https://github.com/lumose-health/lumose/blob/HEAD/apps/api/tests/test_carelink_csv.py)

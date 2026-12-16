@@ -74,17 +74,21 @@ public struct PumpFeed: Hashable, Sendable {
     }
 
     /// Accepted `u` merged in with no age limit (the stores keep everything, as readings): its keys replace, its
-    /// `covers` clears the span's doses, intervals and bolus details it lacks first (`PumpSpan`).
+    /// `covers` clears the span's doses, intervals and bolus details it lacks first (`PumpSpan`); an imported history's,
+    /// everything there (its report lists all of it, so importing again leaves no row placed at another time).
     public func merge(_ u: PumpUpdate) -> PumpFeed {
         func out(_ t: Int64) -> Bool { u.covers.map { t < $0.from || t > $0.to } ?? true }
+        func said(_ t: Int64) -> Bool { info.rank != .imported || out(t) }
         var f = self
         if let s = u.status { f.status = s }
-        f.iob = Self.merge(iob, u.iob, key: \.t, time: \.t)
+        f.iob = Self.merge(iob.filter { said($0.t) }, u.iob, key: \.t, time: \.t)
         f.doses = Self.merge(doses.filter { out($0.t) }, u.doses, key: { Pair(t: $0.t, bolus: $0.bolus) }, time: \.t)
         f.intervals = Self.merge(intervals.filter { out($0.start) }, u.intervals, key: \.start, time: \.start)
-        f.modes = Self.merge(modes, u.modes, key: \.id, time: \.start)
-        f.parts = Self.merge(parts, u.parts, key: { PartKey(kind: $0.kind, start: $0.start) }, time: \.start)
-        f.alarms = Self.merge(alarms, u.alarms, key: { AlarmKey(kind: $0.kind, t: $0.t) }, time: \.t)
+        f.modes = Self.merge(modes.filter { said($0.start) }, u.modes, key: \.id, time: \.start)
+        f.parts = Self.merge(
+            parts.filter { said($0.start) }, u.parts, key: { PartKey(kind: $0.kind, start: $0.start) }, time: \.start)
+        f.alarms = Self.merge(
+            alarms.filter { said($0.t) }, u.alarms, key: { AlarmKey(kind: $0.kind, t: $0.t) }, time: \.t)
         f.maxBasal = info.caps.sendsMax ? (u.maxBasal ?? maxBasal) : nil
         f.boluses = Self.merge(boluses.filter { out($0.t) }, u.boluses, key: \.record, time: \.t)
         return f

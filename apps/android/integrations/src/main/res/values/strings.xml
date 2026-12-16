@@ -367,7 +367,7 @@
     <!-- Import history (Settings › Share with apps › Import history, setup's Bring your history back) -->
     <string name="in_import_title">Import history</string>
     <string name="in_import_row_summary">Everything from Tidepool, Tandem Source, LibreView or a file; CareLink keeps 90 days</string>
-    <string name="in_import_intro">Sukrara starts with an empty history. Bring it back from where it already is: everything Tidepool, Tandem Source, LibreView or a file has, and CareLink\'s last 90 days. Nothing is added twice: what is on this phone wins, and importing again only adds what is missing.</string>
+    <string name="in_import_intro">Sukrara starts with an empty history. Bring it back from where it already is: everything Tidepool, Tandem Source, LibreView or a file has, and CareLink\'s last 90 days. Nothing is added twice: importing again adds only what is missing, and from CareLink it also corrects what an earlier import got wrong.</string>
     <string name="in_import_follower">Your history is the person you follow\'s: it comes from their phone, so there is nothing to import here.</string>
     <!-- Import history before setup is answered (no source yet) -->
     <string name="in_import_setup_first">Set up Sukrara first: it imports history only for your own glucose.</string>
@@ -428,9 +428,39 @@
     <string name="in_import_open">open Import history</string>
     <string name="in_import_running_carelink">Importing from CareLink…</string>
     <string name="in_import_done_carelink">Imported from CareLink</string>
+    <!-- The pump's own history an import brought; %1$s: the list of the six counts below that aren't 0 -->
+    <string name="in_import_pump">From the pump: %1$s</string>
+    <plurals name="in_import_pump_doses">
+        <item quantity="one">%d automatic dose</item>
+        <item quantity="other">%d automatic doses</item>
+    </plurals>
+    <plurals name="in_import_pump_basal">
+        <item quantity="one">%d basal rate</item>
+        <item quantity="other">%d basal rates</item>
+    </plurals>
+    <plurals name="in_import_pump_parts">
+        <item quantity="one">%d set or reservoir change</item>
+        <item quantity="other">%d set and reservoir changes</item>
+    </plurals>
+    <plurals name="in_import_pump_modes">
+        <item quantity="one">%d suspension or mode</item>
+        <item quantity="other">%d suspensions and modes</item>
+    </plurals>
+    <plurals name="in_import_pump_alarms">
+        <item quantity="one">%d alarm</item>
+        <item quantity="other">%d alarms</item>
+    </plurals>
+    <plurals name="in_import_pump_iob">
+        <item quantity="one">active insulin %d time</item>
+        <item quantity="other">active insulin %d times</item>
+    </plurals>
+    <!-- Under what came in: what the service's history doesn't have, so it can't come back -->
+    <string name="in_import_carelink_missing">CareLink\'s history has no active insulin, and automatic insulin only as a total per day. Both come live, while you\'re signed in to CareLink.</string>
+    <string name="in_import_carelink_missing_iob">CareLink\'s history has no active insulin: it comes live, while you\'re signed in to CareLink.</string>
+    <string name="in_import_tandem_missing_iob">Tandem Source\'s history has no active insulin.</string>
     <plurals name="in_import_pump_events">
-        <item quantity="one">%d automatic dose or pump event: Sukrara doesn\'t keep them</item>
-        <item quantity="other">%d automatic doses and pump events: Sukrara doesn\'t keep them</item>
+        <item quantity="one">%d other pump row left out (programmed basal, glucose alerts, sensor errors)</item>
+        <item quantity="other">%d other pump rows left out (programmed basal, glucose alerts, sensor errors)</item>
     </plurals>
     <plurals name="in_import_pump_off">
         <item quantity="one">Boluses and meals from the pump are off: %d left out</item>

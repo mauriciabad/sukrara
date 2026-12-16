@@ -109,7 +109,7 @@ Mac, in `pump/` (`PumpFileStore`); the main database and the Mac's existing file
 compatibility: it's a separate store for a separate domain with its own retention. The pump-only bolus details
 (programmed, the extended part, how it ended, unconfirmed, the hashed record id) go there too (`pump_bolus`, keyed by
 the treatment id), and so do parts (`pump_part`). The automatic doses of the past aren't in CareLink's history (daily
-totals only), so the area and floor line start from the first live day.
+totals only, unless its report lists them one by one: docs/52 "The pump's history in a report"), so the area and floor line start from the first live day.
 
 ### G · The renderer (Android `:core:graph` + Mac `SukraraGraph`, one commit each)
 

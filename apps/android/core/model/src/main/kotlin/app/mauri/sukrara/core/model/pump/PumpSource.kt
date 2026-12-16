@@ -92,7 +92,8 @@ data class PumpSourceInfo(
 /**
  * A span `[from, to]` (epoch s) an update mirrors: the records a source lists in full there (automatic doses, delivery
  * intervals, bolus details) that the update doesn't hold are gone. Active insulin, modes, alarms and parts are said as
- * the source sees them and never cleared by a span.
+ * the source sees them and never cleared by a span, except an imported history's ([PumpRank.Imported]): its report lists
+ * everything there.
  */
 data class PumpSpan(
     val from: Long,

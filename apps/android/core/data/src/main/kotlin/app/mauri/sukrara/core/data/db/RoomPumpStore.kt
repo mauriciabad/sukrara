@@ -88,6 +88,7 @@ class RoomPumpStore(
                 },
             ),
             a.covers?.let { it.from..it.to },
+            all = info.rank == PumpRank.Imported,
         )
     }
 

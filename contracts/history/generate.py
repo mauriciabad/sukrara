@@ -32,6 +32,9 @@ HEADER = [
 ]
 assert len(HEADER) == 54
 
+# Bolus Source of an automatic dose listed one by one -> a correction (else the auto basal)
+AUTO = {"CLOSED_LOOP_AUTO_BASAL": False, "CLOSED_LOOP_MICRO_BOLUS": False, "CLOSED_LOOP_AUTO_BOLUS": True}
+
 # Spanish names at the same places (a translated export, read by position)
 SPANISH = {
     "Index": "Índice", "Date": "Fecha", "Time": "Hora", "New Device Time": "Nueva hora del dispositivo",
@@ -87,6 +90,8 @@ class Export:
         self.entries = []  # (kind, amount, utc)
         self.pump_events = 0
         self.skipped = 0
+        # the pump's own history (CareLinkPumpRows): true UTC times
+        self.doses, self.stops, self.modes, self.parts, self.alarms, self.iob, self.boluses = [], [], [], [], [], [], []
 
     def num(self, v, places=3):
         s = ("%." + str(places) + "f") % v
@@ -177,9 +182,15 @@ class Pump:
         done = dict(common, **{"Bolus Volume Selected (U)": x.num(selected), "Bolus Volume Delivered (U)": x.num(delivered)})
         if cancelled:
             done["Bolus Cancellation Reason"] = "User Request"
+        if kind == "Square":
+            done["Bolus Duration (h:mm:ss)"] = "%d:%02d:00" % (lasts_s // 3600, lasts_s // 60 % 60)
         self.pump.append((end, done, utc(t) + timedelta(seconds=lasts_s)))
-        if keep and delivered > 0:
+        if source in AUTO and delivered > 0:
+            x.doses.append((utc(t), round(delivered, 3), AUTO[source]))
+        elif keep and delivered > 0:
             x.entries.append(("RapidInsulin", round(delivered, 3), utc(t)))
+            ext = [round(delivered, 3), lasts_s // 60] if kind == "Square" else None
+            x.boluses.append((utc(t), round(delivered, 3), selected, ext, "cancelled" if cancelled else "completed"))
         else:
             x.pump_events += 2
         return n
@@ -195,27 +206,55 @@ class Pump:
             done = utc(t) + timedelta(seconds=after)
             self.pump.append((self.clock.local(done),
                               dict(common, **{"Bolus Volume Selected (U)": x.num(amount),
-                                              "Bolus Volume Delivered (U)": x.num(amount)}), done))
+                                              "Bolus Volume Delivered (U)": x.num(amount),
+                                              "Bolus Duration (h:mm:ss)": "" if after == 30 else
+                                              "%d:%02d:00" % (lasts_s // 3600, lasts_s // 60 % 60)}), done))
         x.entries.append(("RapidInsulin", round(normal + square, 3), utc(t)))
+        x.boluses.append((utc(t), round(normal + square, 3), normal + square, [square, lasts_s // 60], "completed"))
 
     def cancelled_alone(self, t):
         """CareLink's lone cancellation row (a Bolus Number, a reason, no volume): a pump event."""
         self.pump.append((self.at(t), {"Bolus Number": str(self.next()), "Bolus Cancellation Reason": "User Request"}, utc(t)))
         self.x.pump_events += 1
 
-    def wizard(self, t, carbs, status="Delivered", unit="grams"):
+    def wizard(self, t, carbs, status="Delivered", unit="grams", active=None):
+        """`active` = the wizard's BWZ Active Insulin: a 780G leaves it empty (the public export of docs/52 [47])."""
         x = self.x
-        self.pump.append((self.at(t), {"BWZ Carb Input (grams)": x.num(carbs, 2), "BWZ Status": status,
-                                       "BWZ Estimate (U)": x.num(1.5, 1)}, utc(t)))
+        cells = {"BWZ Carb Input (grams)": x.num(carbs, 2), "BWZ Status": status, "BWZ Estimate (U)": x.num(1.5, 1)}
+        if active is not None:
+            cells["BWZ Active Insulin (U)"] = x.num(active, 3)
+            x.iob.append((utc(t), active))
+        self.pump.append((self.at(t), cells, utc(t)))
         if status == "Delivered" and carbs > 0 and unit == "grams":
             x.entries.append(("Carbs", round(carbs), utc(t)))
         else:
             x.pump_events += 1
 
-    def event(self, t, **cells):
-        """Any other pump row (basal, suspend, alert, prime, a meter BG): a pump event."""
+    def event(self, t, kept=False, **cells):
+        """Any other pump row (basal, a glucose alert, a meter BG): a pump event nothing is kept from, unless `kept`."""
         self.pump.append((self.at(t), {k.replace("_", " "): v for k, v in cells.items()}, utc(t)))
-        self.x.pump_events += 1
+        if not kept:
+            self.x.pump_events += 1
+
+    def stop(self, t, end, word, why, resumed="NORMAL_PUMPING"):
+        """The insulin stopped from t to end: the two Suspend rows; her pause and a fault are modes too."""
+        self.event(t, kept=True, Suspend=word)
+        self.event(end, kept=True, Suspend=resumed)
+        self.x.stops.append((utc(t), utc(end), why))
+        if why != "low":
+            self.x.modes.append(("pause" if why == "person" else "stopped", utc(t), utc(end)))
+
+    def part(self, t, kind, **cells):
+        """A row of a set or reservoir change; `kind` None = the change another row began."""
+        self.event(t, kept=True, **cells)
+        if kind:
+            self.x.parts.append((kind, utc(t)))
+
+    def alarm(self, t, name, kind, cleared=None):
+        self.event(t, kept=True, Alert=name + ": vibration")
+        if cleared:
+            self.event(cleared, kept=True, **{"User Cleared Alerts": name})
+        self.x.alarms.append((kind, utc(t), utc(cleared or t)))
 
     def new_time(self, t, delta_s):
         """The pump's clock moved by delta_s at t: the row CareLink writes (old time, New Device Time)."""
@@ -254,6 +293,15 @@ def result(x, offsets):
         "pumpEvents": x.pump_events,
         "skipped": x.skipped,
         "offsets": offsets,
+        "pump": {
+            "doses": [[epoch(t), u, b] for t, u, b in sorted(x.doses)],
+            "stops": [[epoch(a), epoch(b), w] for a, b, w in sorted(x.stops)],
+            "modes": [[k, epoch(a), epoch(b)] for k, a, b in sorted(x.modes, key=lambda m: m[1])],
+            "parts": [[k, epoch(t)] for k, t in sorted(x.parts, key=lambda p: (p[1], p[0]))],
+            "alarms": [[k, epoch(a), epoch(b)] for k, a, b in sorted(x.alarms, key=lambda m: m[1])],
+            "iob": [[epoch(t), u] for t, u in sorted(x.iob)],
+            "boluses": [[epoch(b[0])] + list(b[1:]) for b in sorted(x.boluses, key=lambda b: b[0])],
+        },
     }
 
 
@@ -292,20 +340,20 @@ p.bolus("2026-12-11T10:20:05Z", 4.5, lasts_s=55)
 p.bolus("2026-12-11T10:52:41Z", 0.725, source="CLOSED_LOOP_BG_CORRECTION", lasts_s=12)
 p.cancelled_alone("2026-12-11T10:35:00Z")
 p.event("2026-12-11T09:00:00Z", **{"Basal Rate (U/h)": "0.800"})
-p.event("2026-12-11T09:10:00Z", Suspend="USER_SUSPEND")
-p.event("2026-12-11T09:30:00Z", Suspend="NORMAL_PUMPING")
+p.stop("2026-12-11T09:10:00Z", "2026-12-11T09:30:00Z", "USER_SUSPEND", "person")
 p.event("2026-12-11T09:31:00Z", Alert="ALERT ON LOW: vibration")
 p.event("2026-12-11T09:32:00Z", **{"BG Source": "USER_ACCEPTED_REMOTE_BG", "BG Reading (mg/dL)": "98"})
-p.event("2026-12-11T09:33:00Z", Rewind="Rewind")
-p.event("2026-12-11T09:34:00Z", **{"Prime Type": "Tubing Fill", "Prime Volume Delivered (U)": "8.0"})
+p.part("2026-12-11T09:33:00Z", "insulin", Rewind="Rewind")
+p.part("2026-12-11T09:34:00Z", None, **{"Prime Type": "Tubing Fill", "Prime Volume Delivered (U)": "8.0"})
 p.auto("2026-12-11", 14.25)
 p.auto("2026-12-10", 12.9)
 p.write()
 case("the measured layout: BOM, ';', CRLF, header block, three sections, newest first", x, "Europe/Madrid",
      {"NG0000000X": 3600},
      note="a manual bolus pair kept at its programmed row's time with the delivered dose, the wizard's carbs, a correction; "
-          "the lone cancellation row, basal, suspend, alert, meter BG, rewind, prime and the aggregated automatic insulin "
-          "are pump events; the sensor exception and the marker are skipped")
+          "the lone cancellation row, basal, the glucose alert, meter BG and the aggregated automatic insulin are pump "
+          "events nothing is kept from; the pause and the reservoir change go to the pump's history; the sensor exception "
+          "and the marker are skipped")
 
 # 2. A US export: ',' cells, no BOM, LF, Sensor Calibration BG instead of System BG Check, New York in winter (UTC-5).
 x = Export(sep=",", bom=False, crlf=False, header=[("Sensor Calibration BG (mg/dL)" if h == "System BG Check (mg/dL)" else h) for h in HEADER])
@@ -352,8 +400,8 @@ p.wizard("2026-12-11T21:20:00Z", 0)
 p.wizard("2026-12-11T21:25:00Z", 20, status="Not Delivered")
 p.write()
 case("doses: stopped, dual, square, automatic and unknown sources", x, "Europe/Madrid", {"NG0000004X": 3600},
-     note="an allow-list of manual sources: CLOSED_LOOP_AUTO_*, an unknown source and a bolus with nothing delivered are "
-          "pump events, never guessed")
+     note="an allow-list of manual sources: an automatic dose (CLOSED_LOOP_AUTO_*) goes to the pump's history and is never "
+          "an entry; an unknown source and a bolus with nothing delivered are pump events, never guessed")
 
 # 6. Rows in no order inside their sections (CareLink's Index restarts and isn't by time).
 x = Export()
@@ -416,6 +464,7 @@ def shift_device(c, serial_times, shift_s):
     e["readings"] = sorted([[t + shift_s, v] if t in serial_times else [t, v] for t, v in e["readings"]])
     e["entries"] = sorted([[k, a, t + shift_s] if t in serial_times else [k, a, t] for k, a, t in e["entries"]],
                           key=lambda r: (r[2], r[0]))
+    e["pump"]["boluses"] = sorted([[b[0] + shift_s] + b[1:] if b[0] in serial_times else b for b in e["pump"]["boluses"]])
 
 
 older = {epoch(utc("2026-12-01T10:00:00Z") + timedelta(minutes=5 * i, seconds=18)) for i in range(6)}
@@ -476,6 +525,38 @@ for name, live_last, expect in (("the live channel's pump clock when the reading
         e = CASES[-1]["expect"]
         shift_device(CASES[-1], {t for t, _ in e["readings"]} | {t for _, _, t in e["entries"]}, 3600 - expect)
 
+# 13. The pump's own history: automatic insulin dose by dose (an export without the daily totals), pauses, a hold before
+#     a low, a fault, a set change (rewind, tubing, cannula; its suspend words), a reservoir seated again (a cannula fill
+#     of 0 U), alarms with and without their clearing, the wizard's active insulin where the pump writes it.
+x = Export()
+p = Pump(x, "NG0000013X", Clock(3600))
+sensor_day(p, "2026-12-11T08:00:00Z", 24)
+for i in range(6):
+    p.bolus("2026-12-11T08:%02d:30Z" % (5 * i), 0.075 + 0.025 * i, source="CLOSED_LOOP_AUTO_BASAL", lasts_s=2)
+p.bolus("2026-12-11T08:31:00Z", 0.6, source="CLOSED_LOOP_AUTO_BOLUS", lasts_s=20)
+p.wizard("2026-12-11T08:40:00Z", 40, active=1.35)
+p.bolus("2026-12-11T08:40:00Z", 4.0, source="BOLUS_WIZARD")
+p.stop("2026-12-11T09:00:00Z", "2026-12-11T09:25:00Z", "LOWSG_SUSPEND", "low", resumed="AUTO_RESUME_COMPLETE")
+p.part("2026-12-11T09:40:00Z", "insulin", Rewind="Rewind")
+p.stop("2026-12-11T09:41:00Z", "2026-12-11T09:46:00Z", "NEW_RESERVOIR_AND_SET", "person")
+x.parts.append(("site", utc("2026-12-11T09:41:00Z")))
+p.part("2026-12-11T09:43:00Z", None, **{"Prime Type": "Tubing Fill", "Prime Volume Delivered (U)": "9.2"})
+p.part("2026-12-11T09:45:30Z", None, **{"Prime Type": "Cannula Fill", "Prime Volume Delivered (U)": "0.3",
+                                        "Estimated Reservoir Volume after Fill (U)": "180.0"})
+p.stop("2026-12-11T10:50:00Z", "2026-12-11T10:51:00Z", "NOTSEATED_SUSPEND", "person")
+p.part("2026-12-11T10:51:00Z", "insulin", **{"Prime Type": "Cannula Fill", "Prime Volume Delivered (U)": "0",
+                                             "Estimated Reservoir Volume after Fill (U)": "147.975"})
+p.alarm("2026-12-11T11:00:00Z", "INSULIN FLOW BLOCKED", "occlusion", cleared="2026-12-11T11:04:00Z")
+p.stop("2026-12-11T11:00:00Z", "2026-12-11T11:05:00Z", "ALARM_SUSPEND", "fault")
+p.alarm("2026-12-11T11:20:00Z", "LOW RESERVOIR", "insulin_low")
+p.event("2026-12-11T11:30:00Z", Alert="RISE ALERT: vibration")
+p.event("2026-12-11T11:31:00Z", **{"User Cleared Alerts": "RISE ALERT"})
+p.event("2026-12-11T11:40:00Z", Suspend="USER_SUSPEND")  # still paused at the report's end: not known how long
+p.write()
+case("the pump's history: every automatic dose, stops, a set change, alarms", x, "Europe/Madrid", {"NG0000013X": 3600},
+     note="never an entry and never a quiet: the hub's imported history; a glucose alert is no pump alarm, a stop without "
+          "its end is left out")
+
 # Files that aren't CareLink's export: never read as one.
 NOT_CARELINK = [
     {"name": "LibreView's Glucose Data", "csv": "Glucose Data,Generated on,11-14-2026 3:00 PM UTC,Generated by,Example Alex\r\n"
@@ -520,9 +601,9 @@ def poll_waits():
     return out
 
 
-def report_body(patient, first, last, client_time):
+def report_body(patient, first, last, client_time, totals=True):
     body = {"clientTime": client_time, "dailyDetailReportDays": [], "patientId": patient, "reportFileFormat": "CSV",
-            "aggregatedCsvEnabled": True}
+            "aggregatedCsvEnabled": totals}
     for f in FLAGS:
         body["reportShow" + f] = False
     body["startDate"], body["endDate"] = first, last
@@ -669,29 +750,34 @@ scenario("the refresh refused: the source is signed out (its own Sign in again)"
          answers={"users/me": [a(401)], "token": [a(403, '{"error":"invalid_grant"}')]},
          expect={"outcome": "signedOut", "refreshes": 1, "windowsAsked": [], "signedOut": True})
 scenario("403 on generateReport: refused (the file's steps instead)",
-         answers={"generateReport": [a(403, '{"message":"Forbidden"}')]},
+         answers={"generateReport": [a(403, '{"message":"Forbidden"}')] * 2},
          expect={"outcome": "refused", "windowsAsked": [], "refusedKept": True})
 scenario("404 on users/me: refused", answers={"users/me": [a(404)]}, expect={"outcome": "refused", "windowsAsked": []})
-scenario("400 on generateReport: refused", answers={"generateReport": [a(400, '{"message":"Bad Request"}')]},
+scenario("400 on generateReport: refused", answers={"generateReport": [a(400, '{"message":"Bad Request"}')] * 2},
          expect={"outcome": "refused", "windowsAsked": []})
+scenario("no report with every automatic dose: the daily totals from then on", answers={"generateReport": [a(400, "")]},
+         expect={"totalsAfter": 1},
+         note="automatic insulin dose by dose is asked first ('aggregatedCsvEnabled' false); CareLink not making that "
+              "report (any refusal, a failure, not its export) asks for the daily totals, as its website does, and this "
+              "app version asks for nothing else again")
 scenario("429 with Retry-After 7, then ok: waits 7 s", answers={"generateReport": [a(429, "", retry=7)]},
          expect={"busyWaitsMs": [7000]})
 scenario("503 without Retry-After, four times: three waits of 30 s, then unavailable",
          answers={"users/me": [a(503)] * 4}, expect={"outcome": "unavailable", "busyWaitsMs": [30000] * 3, "windowsAsked": []})
 scenario("503 asking 600 s: each wait capped at 120 s",
          answers={"users/me": [a(503, retry=600)] * 2}, expect={"busyWaitsMs": [120000] * 2})
-scenario("500: unavailable at once", answers={"generateReport": [a(500)]},
+scenario("500: unavailable at once", answers={"generateReport": [a(500)] * 2},
          expect={"outcome": "unavailable", "windowsAsked": []})
 scenario("a maintenance page (200, text/html): unavailable",
          answers={"users/me": [a(200, "<!DOCTYPE html><html><body>Maintenance</body></html>", "text/html")]},
          expect={"outcome": "unavailable", "windowsAsked": []})
-scenario("reportStatus FAILED: too slow", answers={"reportStatus": [a(200, '{"status":"FAILED"}')]},
+scenario("reportStatus FAILED: too slow", answers={"reportStatus": [a(200, '{"status":"FAILED"}')] * 2},
          expect={"outcome": "tooSlow", "windowsAsked": []})
 scenario("reportStatus never READY: too slow after 90 s",
-         answers={"reportStatus": [a(200, '{"status":"NOT_READY"}')] * (len(poll_waits()) + 1)},
-         expect={"outcome": "tooSlow", "windowsAsked": [], "statusAsks": len(poll_waits()) + 1})
+         answers={"reportStatus": [a(200, '{"status":"NOT_READY"}')] * (2 * (len(poll_waits()) + 1))},
+         expect={"outcome": "tooSlow", "windowsAsked": [], "statusAsks": 2 * (len(poll_waits()) + 1)})
 scenario("reportCsv isn't CareLink's export: refused",
-         answers={"reportCsv": [a(200, "Date,Value\r\n2026-12-01,5\r\n", "text/csv")]}, expect={"outcome": "refused", "windowsAsked": []})
+         answers={"reportCsv": [a(200, "Date,Value\r\n2026-12-01,5\r\n", "text/csv")] * 2}, expect={"outcome": "refused", "windowsAsked": []})
 
 
 def reports_contract():
@@ -732,7 +818,8 @@ def reports_contract():
                           "example": examples["reportCsv"]},
         },
         "body": {"patientId": "SYNTHETIC-patient-1", "window": ["2026-11-30", TODAY], "clientTime": "2026-12-13T13:00:00+01:00",
-                 "expect": report_body("SYNTHETIC-patient-1", "2026-11-30", TODAY, "2026-12-13T13:00+01:00")},
+                 "expect": report_body("SYNTHETIC-patient-1", "2026-11-30", TODAY, "2026-12-13T13:00+01:00"),
+                 "expectEveryDose": report_body("SYNTHETIC-patient-1", "2026-11-30", TODAY, "2026-12-13T13:00+01:00", False)},
         "windows": [
             {"first": PERIOD_FIRST, "last": TODAY, "expect": windows(PERIOD_FIRST, TODAY)},
             {"first": "2026-11-23", "last": TODAY, "expect": windows("2026-11-23", TODAY)},
@@ -811,8 +898,11 @@ def main():
             "that holds at its newest row ('live', below), else the phone's zone at its newest row), then",
             "'readings' [epoch s, mg/dL] (mmol/L x 18.0182, rounded) and 'entries' [kind, amount, epoch s] (a bolus at",
             "its programmed row's time with the delivered dose, summed over a dual wave's parts; the wizard's carbs in",
-            "grams), 'pumpEvents' = Pump and Aggregated rows nothing was kept from (automatic insulin, unknown sources,",
-            "basal, suspend, alerts, meter BGs, clock changes…), 'skipped' = Sensor rows that are no reading.",
+            "grams), 'pumpEvents' = Pump and Aggregated rows nothing was kept from (the day's automatic total, unknown",
+            "sources, basal, glucose alerts, meter BGs, clock changes…), 'skipped' = Sensor rows that are no reading,",
+            "'pump' = the pump's own history for the hub: doses [epoch s, units, correction], stops [from, to, why],",
+            "modes [kind, from, to], parts [kind, at], alarms [kind, at, cleared], iob [at, units] (the wizard's own",
+            "number), boluses [at, delivered, programmed, [slow part's units, minutes] | null, ended].",
             "Manual sources (an allow-list): BOLUS_WIZARD, MANUAL, CLOSED_LOOP_FOOD_BOLUS, CLOSED_LOOP_BG_CORRECTION,",
             "CLOSED_LOOP_BG_CORRECTION_AND_FOOD_BOLUS. 'notCareLink': files never read as CareLink's export.",
             "Generated by generate.py (python3 -I); edit the generator, never this file.",

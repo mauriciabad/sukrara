@@ -57,6 +57,7 @@ import app.mauri.sukrara.integrations.history.ImportState
 import app.mauri.sukrara.integrations.history.ImportTally
 import app.mauri.sukrara.integrations.history.ImportUi
 import app.mauri.sukrara.integrations.history.OpenedFile
+import app.mauri.sukrara.integrations.history.PumpTally
 import app.mauri.sukrara.integrations.libreview.LibreViewActions
 import app.mauri.sukrara.integrations.libreview.LibreViewContent
 import app.mauri.sukrara.integrations.libreview.LvIdentity
@@ -299,6 +300,27 @@ class IntegrationsGallery {
                         ImportState.Done(
                             ImportSource.LibreView,
                             ImportTally(8640, 212, alreadyHere = 310, tooNew = 3, skipped = 4),
+                            now,
+                        ),
+                        false,
+                    ),
+                    ImportActions(),
+                )
+            },
+            "import-done-carelink" to {
+                ImportContent(
+                    ImportUi(
+                        true,
+                        ImportState.Done(
+                            ImportSource.CareLink,
+                            ImportTally(
+                                24_180,
+                                611,
+                                alreadyHere = 402,
+                                pumpEvents = 2300,
+                                corrected = 36,
+                                pump = PumpTally(parts = 31, modes = 12, alarms = 3),
+                            ),
                             now,
                         ),
                         false,

@@ -9,7 +9,9 @@ import app.mauri.sukrara.core.data.history.HistoryFill
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.ReadingRank
+import app.mauri.sukrara.core.model.pump.DeliveryKind
 import app.mauri.sukrara.core.model.pump.PumpSourceInfo
+import app.mauri.sukrara.core.model.pump.PumpSpan
 import app.mauri.sukrara.core.model.pump.PumpUpdate
 import app.mauri.sukrara.core.model.storage.HistoryImport
 import app.mauri.sukrara.core.model.storage.HistoryImportStore
@@ -43,6 +45,35 @@ import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 
+/** What an import brought of the pump's own history (the hub's imported rows), counted as it goes. */
+@Serializable
+data class PumpTally(
+    /** Automatic doses, one by one. */
+    val doses: Int = 0,
+    /** Basal rates. */
+    val basal: Int = 0,
+    /** Set, pod and reservoir changes. */
+    val parts: Int = 0,
+    /** Pauses, stops and other modes. */
+    val modes: Int = 0,
+    val alarms: Int = 0,
+    /** Active insulin, as the pump or the loop said it. */
+    val activeInsulin: Int = 0,
+) {
+    val any: Boolean get() = this != PumpTally()
+
+    operator fun plus(u: PumpUpdate) =
+        PumpTally(
+            doses + u.doses.size,
+            // a suspend is its mode's, or the pump's own hold before a low
+            basal + u.intervals.count { it.kind != DeliveryKind.Suspended },
+            parts + u.parts.size,
+            modes + maxOf(u.modes.size, u.intervals.count { it.kind == DeliveryKind.Suspended }),
+            alarms + u.alarms.size,
+            activeInsulin + u.iob.size,
+        )
+}
+
 /** What one import did, counted as it goes. */
 @Serializable
 data class ImportTally(
@@ -54,7 +85,7 @@ data class ImportTally(
     val tooNew: Int = 0,
     /** Rows that are nothing Sukrara keeps (finger-sticks, ketones, food in servings). */
     val skipped: Int = 0,
-    /** CareLink's: automatic doses and pump events (basal, suspends, alerts, sensor errors…), which Sukrara doesn't keep. */
+    /** CareLink's rows nothing is kept from: the day's automatic total, the programmed basal, glucose alerts, sensor errors… */
     val pumpEvents: Int = 0,
     /** CareLink's boluses and meals left out because *Boluses and meals from the pump* is off (docs/52 D9). */
     val pumpOff: Int = 0,
@@ -62,6 +93,8 @@ data class ImportTally(
     val corrected: Int = 0,
     /** CareLink's readings and entries left out because their pump's clock couldn't be told: guessing would double them. */
     val noClock: Int = 0,
+    /** The pump's own history ([PumpTally]). */
+    val pump: PumpTally = PumpTally(),
 ) {
     val added: Int get() = readings + entries
 }
@@ -684,7 +717,6 @@ class HistoryImporter(
         val source = ImportSource.Tidepool
         val sink = Sink(ImportTally())
         val now = clock.now()
-        var pumpTotal = 0
         mutableState.value = ImportState.Running(source, 0, 0, sink.tally, reached = now)
         try {
             runSteps(source, { sink.tally }) {
@@ -705,8 +737,9 @@ class HistoryImporter(
                             if (readings.isEmpty() && treatments.isEmpty() && rows == 0) empty++ else empty = 0
                             if (readings.isNotEmpty() || treatments.isNotEmpty() || rows > 0) oldest = from
                             if (rows > 0) {
-                                pump(TidepoolHistory.INFO, pumped)
-                                pumpTotal += rows
+                                // all the account has there: what an earlier import placed elsewhere goes
+                                pump(TidepoolHistory.INFO, pumped.copy(covers = PumpSpan(from.epochSecond, to.epochSecond - 1)))
+                                sink.tally = sink.tally.copy(pump = sink.tally.pump + pumped)
                             }
                             sink.readings(readings)
                             sink.flush()
@@ -730,7 +763,7 @@ class HistoryImporter(
             fail(source, ImportFailure.Network(UserErrors.of(e)), sink.tally)
         }
         val tally = sink.tally
-        log("import tidepool: ${tally.readings} readings, ${tally.entries} entries, ${tally.alreadyHere} here, $pumpTotal pump rows")
+        log("import tidepool: ${tally.readings} readings, ${tally.entries} entries, ${tally.alreadyHere} here, pump ${tally.pump}")
     }
 
     /**
@@ -748,7 +781,6 @@ class HistoryImporter(
         val source = ImportSource.Tandem
         val client = tandem ?: return
         val sink = Sink(ImportTally())
-        var pumpTotal = 0
         mutableState.value = ImportState.Running(source, 0, 0, sink.tally, reached = clock.now())
         try {
             runSteps(source, { sink.tally }) {
@@ -764,8 +796,10 @@ class HistoryImporter(
                         val data = tandemPolitely { client.logs(session, p, from.minusDays(1), to.plusDays(1)) }
                         val parsed = withContext(io) { TandemHistory.parse(data, zone, from..to) }
                         if (parsed.pumpRows > 0) {
-                            pump(TandemHistory.INFO, parsed.pump)
-                            pumpTotal += parsed.pumpRows
+                            val span =
+                                PumpSpan(from.atStartOfDay(zone).toEpochSecond(), to.plusDays(1).atStartOfDay(zone).toEpochSecond() - 1)
+                            pump(TandemHistory.INFO, parsed.pump.copy(covers = span))
+                            sink.tally = sink.tally.copy(pump = sink.tally.pump + parsed.pump)
                         }
                         sink.readings(parsed.readings)
                         sink.flush()
@@ -791,7 +825,7 @@ class HistoryImporter(
             fail(source, ImportFailure.Network(UserErrors.of(e)), sink.tally)
         }
         val tally = sink.tally
-        log("import tandem: ${tally.readings} readings, ${tally.entries} entries, ${tally.alreadyHere} here, $pumpTotal pump rows")
+        log("import tandem: ${tally.readings} readings, ${tally.entries} entries, ${tally.alreadyHere} here, pump ${tally.pump}")
     }
 
     /** One blocking Tandem Source request on [io], tried again after a 429 / 503 as Tandem asks. */
@@ -865,6 +899,7 @@ class HistoryImporter(
                             last.toString(),
                             since?.takeIf { it > periodFirst }?.toString().orEmpty(),
                             refusedIn = p.refusedIn,
+                            totalsIn = p.totalsIn,
                             askedFirst = asked.askedFirst,
                             askedLast = asked.askedLast,
                             fill = p.fill,
@@ -873,6 +908,7 @@ class HistoryImporter(
                 p = p.copy(running = true, dismissed = false, at = clock.now().epochSecond)
                 progress.update { p }
                 val windows = p.windows()
+                online.totals = appVersion.isNotEmpty() && p.totalsIn == appVersion
                 for (i in p.done until windows.size) {
                     if (i > 0) pause(CareLinkOnline.BETWEEN_MS)
                     val w = windows[i]
@@ -882,7 +918,7 @@ class HistoryImporter(
                     val histories =
                         when {
                             // days without data: the header block alone
-                            emptyReport(text) -> {
+                            CareLinkOnline.emptyReport(text) -> {
                                 emptyList()
                             }
 
@@ -921,6 +957,7 @@ class HistoryImporter(
                     p =
                         p.copy(
                             done = i + 1,
+                            totalsIn = if (online.totals) appVersion else "",
                             boundary = boundary,
                             sure = if (histories.isEmpty()) p.sure else histories.all { it.report != null },
                             tally = tally,
@@ -988,12 +1025,6 @@ class HistoryImporter(
         val to = last.plusDays(1).atStartOfDay(zone).toInstant() + Duration.ofHours(1)
         val days = generateSequence(first) { it.plusDays(1) }.takeWhile { it <= last }.toList()
         return HistoryFill.settle(fill, days, now, zone, store.slotsPerHour(from, to), PERIOD_DAYS)
-    }
-
-    /** A report of days without data: nothing, or CareLink's header block without a section. */
-    private fun emptyReport(text: String): Boolean {
-        val t = text.removePrefix("\uFEFF").trim()
-        return t.isEmpty() || (t.trimStart('"').startsWith("Last Name") && !CareLinkCsv.isCareLink(t))
     }
 
     /** Runs [work]; at its end the state is Done, or Stopped when it was cancelled (what it stored stays). */
@@ -1065,7 +1096,33 @@ class HistoryImporter(
             alreadyHere = tally.alreadyHere + maxOf(0, here),
             tooNew = tally.tooNew + outside,
             corrected = tally.corrected + r.corrected + t.corrected,
+            pump = history(h, before).fold(tally.pump, PumpTally::plus),
         )
+    }
+
+    /** Hands the pump's own history in [h] to the hub, what is before [before] (the newer window brought the rest). */
+    private suspend fun history(
+        h: FileHistory,
+        before: Instant?,
+    ): List<PumpUpdate> {
+        val end = before?.epochSecond ?: Long.MAX_VALUE
+        val updates =
+            h.pump.mapNotNull { u ->
+                val part =
+                    u.copy(
+                        iob = u.iob.filter { it.t < end },
+                        doses = u.doses.filter { it.t < end },
+                        intervals = u.intervals.filter { it.start < end },
+                        modes = u.modes.filter { it.start < end },
+                        parts = u.parts.filter { it.start < end },
+                        alarms = u.alarms.filter { it.t < end },
+                        boluses = u.boluses.filter { it.t < end },
+                        covers = u.covers?.takeIf { it.from < end }?.let { it.copy(to = minOf(it.to, end - 1)) },
+                    )
+                part.takeIf { it != PumpUpdate() }
+            }
+        updates.forEach { pump(CareLinkPumpRows.INFO, it) }
+        return updates
     }
 
     companion object {

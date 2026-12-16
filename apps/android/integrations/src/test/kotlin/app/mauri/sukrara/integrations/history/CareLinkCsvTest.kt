@@ -6,10 +6,14 @@ package app.mauri.sukrara.integrations.history
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.TreatmentKind
+import app.mauri.sukrara.core.model.pump.PumpUpdate
 import app.mauri.sukrara.core.model.storage.ImportSource
 import app.mauri.sukrara.core.testing.Contracts
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.double
+import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -75,6 +79,7 @@ class CareLinkCsvTest {
             )
             assertEquals("$name: pump events", expect["pumpEvents"]!!.jsonPrimitive.int, parsed.pumpEvents)
             assertEquals("$name: skipped", expect["skipped"]!!.jsonPrimitive.int, parsed.skipped)
+            assertEquals("$name: pump", pumpOf(expect["pump"]!!.jsonObject).sorted(), history.pump.flatMap(::pumpOf).sorted())
             assertTrue(history.readings.all { it.source == ImportSource.CareLink.readings && it.rate == null })
             // imported pump entries: read-only (From your pump) and never uploaded
             assertTrue(history.treatments.all { it.fromPump && it.imported })
@@ -86,6 +91,53 @@ class CareLinkCsvTest {
                     .size,
             )
         }
+    }
+
+    /** The pump's own history as comparable text, the contract's and what the report gave. */
+    private fun pumpOf(o: JsonObject): List<String> =
+        listOf("doses", "stops", "modes", "parts", "alarms", "iob", "boluses").flatMap { k ->
+            o[k]!!.jsonArray.map { r ->
+                k +
+                    r.jsonArray.map {
+                        (it as? JsonPrimitive)?.let { p -> p.doubleOrNull ?: p.content }
+                            ?: it.jsonArray.map { n -> n.jsonPrimitive.double }
+                    }
+            }
+        }
+
+    private fun pumpOf(u: PumpUpdate): List<String> {
+        fun n(v: Number) = v.toDouble()
+        val ids = u.boluses.map { it.record }
+        assertEquals(ids.size, ids.toSet().size)
+        return u.doses.map { "doses" + listOf(n(it.t), it.units, it.bolus.toString()) } +
+            u.intervals.map { "stops" + listOf(n(it.start), n(it.end!!), it.why!!.id) } +
+            u.modes.map { "modes" + listOf(it.kind.id, n(it.start), n(it.end!!)) } +
+            u.parts.map { "parts" + listOf(it.kind.id, n(it.start)) } +
+            u.alarms.map { "alarms" + listOf(it.kind.id, n(it.t), n(it.cleared!!)) } +
+            u.iob.map { "iob" + listOf(n(it.t), it.units) } +
+            u.boluses.map {
+                val ext = it.extUnits?.let { x -> listOf(x, n(it.extMinutes!!)) } ?: "null"
+                "boluses" + listOf(n(it.t), it.delivered, it.programmed, ext, it.ended!!.id)
+            }
+    }
+
+    @Test
+    fun `every bolus's pump details stand beside its treatment, and a known clock clears the spans it lists`() {
+        val c = cases.first { it.str("name").startsWith("doses") }
+        val parsed = (CareLinkCsv.parse(c.str("csv")) as CareLinkCsv.Result.Ok).parsed
+        val sure = CareLinkCsv.place(parsed, mapOf("NG0000004X" to 3600L), sure = true)
+        assertEquals(
+            sure.treatments.filter { it.treatment.kind == TreatmentKind.RapidInsulin }.map { it.treatment.id },
+            sure.pump.flatMap { it.boluses }.map { it.treatment },
+        )
+        assertEquals(
+            sure.report!!.covers.map { it.first.epochSecond to it.second.epochSecond },
+            sure.pump.mapNotNull { it.covers }.map {
+                it.from to
+                    it.to
+            },
+        )
+        assertTrue(CareLinkCsv.place(parsed, mapOf("NG0000004X" to 3600L)).pump.all { it.covers == null })
     }
 
     @Test
