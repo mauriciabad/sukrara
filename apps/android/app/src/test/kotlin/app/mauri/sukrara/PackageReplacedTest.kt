@@ -9,7 +9,6 @@ import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.debug.SyntheticSource
 import app.mauri.sukrara.monitor.BootReceiver
 import app.mauri.sukrara.monitor.MonitoringService
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -30,7 +29,7 @@ import org.robolectric.annotation.Config
 class PackageReplacedTest {
     private val app: App = ApplicationProvider.getApplicationContext()
 
-    @After fun tearDown() = app.graph.scope.cancel()
+    @After fun tearDown() = app.graph.end()
 
     @Test fun `monitoring starts again by itself right after the app was updated`() {
         SyntheticSource.set(app, on = true, frozen = false, shift = 0, endsAt = null)

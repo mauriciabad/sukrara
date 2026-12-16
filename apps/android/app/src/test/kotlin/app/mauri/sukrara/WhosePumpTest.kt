@@ -58,7 +58,7 @@ class WhosePumpTest {
     @After
     fun tearDown() {
         running.cancel()
-        host.graph.scope.cancel()
+        host.graph.end()
     }
 
     private fun pump(

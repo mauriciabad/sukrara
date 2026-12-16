@@ -102,8 +102,7 @@ class WorkGoesOnTest {
     @After
     fun tearDown() {
         running.cancel()
-        host.graph.scope.cancel()
-        host.monitor.notification.close()
+        host.graph.end()
     }
 
     private fun notice(): Notification? = shadowOf(nm).getNotification(NotificationIds.MONITORING_STOPPED)

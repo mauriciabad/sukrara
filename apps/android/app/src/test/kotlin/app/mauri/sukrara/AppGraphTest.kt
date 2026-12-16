@@ -5,7 +5,6 @@ package app.mauri.sukrara
 
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
-import kotlinx.coroutines.cancel
 import org.junit.After
 import org.junit.Assert.assertSame
 import org.junit.Test
@@ -23,7 +22,7 @@ import org.robolectric.annotation.Config
 class AppGraphTest {
     private val graph = AppGraph(ApplicationProvider.getApplicationContext())
 
-    @After fun tearDown() = graph.scope.cancel()
+    @After fun tearDown() = graph.end()
 
     @Test fun everyModuleBuilds() {
         listOf(

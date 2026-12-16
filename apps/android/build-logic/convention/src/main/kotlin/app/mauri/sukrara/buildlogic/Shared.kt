@@ -9,6 +9,7 @@ import org.gradle.api.Project
 import org.gradle.api.artifacts.VersionCatalog
 import org.gradle.api.artifacts.VersionCatalogsExtension
 import org.gradle.api.tasks.testing.Test
+import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 import org.gradle.jvm.toolchain.JavaLanguageVersion
 import org.gradle.jvm.toolchain.JavaToolchainService
 import org.gradle.kotlin.dsl.getByType
@@ -66,7 +67,11 @@ fun Project.configureKotlin() {
     val launcher = extensions.getByType<JavaToolchainService>().launcherFor {
         languageVersion.set(JavaLanguageVersion.of(JDK))
     }
-    tasks.withType<Test>().configureEach { javaLauncher.set(launcher) }
+    tasks.withType<Test>().configureEach {
+        javaLauncher.set(launcher)
+        // a test that fails once on CI can't be asked again: its message and stack go into the log
+        testLogging.exceptionFormat = TestExceptionFormat.FULL
+    }
 }
 
 fun Project.testDependencies() {

@@ -92,11 +92,12 @@ class LockedGraphTest {
     @After
     fun tearDown() {
         running.cancel()
-        host.graph.scope.cancel()
-        host.graph.monitor.notification
-            .close()
+        host.graph.end()
         Thread.setDefaultUncaughtExceptionHandler(previousHandler)
     }
+
+    /** With its stack: a failure here may be of work nobody waits for. */
+    private fun assertNoCrash() = assertEquals("", crashes.toList().joinToString("\n") { it.stackTraceToString() })
 
     /** Set up before the restart: the wearer, the made-up sensor with its lowest point now (45 mg/dL: very low). */
     private fun wearerWithLowNow() {
@@ -143,7 +144,7 @@ class LockedGraphTest {
             assertFalse(File(host.filesDir, "secure").exists())
             assertFalse(File(host.filesDir.parentFile, "datastore").exists())
             assertFalse(host.getDatabasePath("sukrara.db").exists())
-            assertEquals(emptyList<Throwable>(), crashes.toList())
+            assertNoCrash()
 
             // the unlock: every reading taken before it in the history, once; the hub reads the history now. The source
             // goes on reading meanwhile (a new reading every minute), so the counts compare what was there at the unlock
@@ -181,7 +182,7 @@ class LockedGraphTest {
                     .range(Instant.EPOCH, Instant.now().plusSeconds(60))
                     .byUnlock(),
             )
-            assertEquals(emptyList<Throwable>(), crashes.toList())
+            assertNoCrash()
         }
 
     /**
@@ -205,7 +206,7 @@ class LockedGraphTest {
             graph.data.readings.upsert(days)
             graph.onUnlocked()
             withTimeout(5_000) { shown.first { it?.size == days.size } }
-            assertEquals(emptyList<Throwable>(), crashes.toList())
+            assertNoCrash()
         }
 
     @Test
@@ -228,7 +229,7 @@ class LockedGraphTest {
             assertNull("no plan saved: nothing set up showed", shadowOf(nm).getNotification(NotificationIds.LOCKED_BOOT))
             assertNull(shadowOf(host).nextStartedService)
             assertNull(host.graph.monitor.source(SourceSpec.TheirSukrara))
-            assertEquals(emptyList<Throwable>(), crashes.toList())
+            assertNoCrash()
         }
 
     @Test
@@ -239,6 +240,6 @@ class LockedGraphTest {
             assertFalse(host.graph.monitorsLocked.await())
             assertEquals("the hub runs on device-protected storage", SourceSpec.YourSensor, host.graph.monitor.hub.state.value.spec)
             assertNull(host.awaitAlerts())
-            assertEquals(emptyList<Throwable>(), crashes.toList())
+            assertNoCrash()
         }
 }

@@ -23,7 +23,6 @@ import app.mauri.sukrara.monitor.MonitoringService
 import app.mauri.sukrara.monitor.notify.Channels
 import app.mauri.sukrara.monitor.notify.NotificationIds
 import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.cancel
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -72,8 +71,7 @@ class MonitoringServiceLifecycleTest {
     private val host: Host = ApplicationProvider.getApplicationContext()
 
     @After fun tearDown() {
-        host.graph.scope.cancel()
-        host.monitor.notification.close()
+        host.graph.end()
     }
 
     @Test fun `created it is in the foreground with the glucose notification, destroyed it leaves nothing running`() {
