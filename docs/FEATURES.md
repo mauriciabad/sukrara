@@ -3860,6 +3860,11 @@ Android (`:monitor`, `LiveNotification` = registered surface `notification-text`
   read posts the card (never the chip) and is read again every 15 s. Until 0.20.0 such a failure turned the
   notification into the chip for the rest of the process: with *Status bar text* chosen the chip came after every
   restart until Sukrara was force-stopped.
+- **Started again while it runs** (the health check every 15 minutes, a clock change; #315): the service answers Android
+  with the notification it already shows (`LiveNotification.standing`, never sounding again) and posts it once more 2 s
+  later. Only a first start shows the plain text, for a moment. Before, each health check put the plain text (*127 ↗*,
+  *Reading at 15:09*, no chip) in the Live Update's or the card's place until the next reading or the screen coming on
+  (`MonitoringServiceLifecycleTest`).
 - Swiped away (Android 14+ lets the person dismiss a foreground notification): it is posted again (delete intent); with
   an alert up the swipe is the alert's answer and seen (below).
 - **Under the lock-screen widget** (root + the module; Settings › Lock screen › *Hide the glucose notification*, on by

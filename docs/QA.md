@@ -158,6 +158,10 @@ restarted after the install): the emulators have no LSPosed. Synthetic data or c
   with *Chip* it is.
 - [ ] After a restart, the history (#315; emulator with a PIN, `SYNTHETIC --ei history 60` then `SYNTHETIC`, `adb reboot`):
   right after the unlock home has its 7-day slots and scrolls back past yesterday, as before the restart.
+- [ ] The health check keeps the notification (#315; Android 17 emulator, chip on, `SYNTHETIC --ei every 5 --ei cycle 0`,
+      home screen, wait 2 min; `adb root`, then `am broadcast -n
+      app.mauri.sukrara/.monitor.HealthCheckReceiver -a app.mauri.sukrara.monitor.HEALTH_CHECK`): the Live Update and its
+      chip stay, never *130 ↑* / *Reading at …* as plain text. While an alert rings, the sound goes on and doesn't start again.
 - [ ] One notification (docs/36; Android 16 and 17 emulators, `SYNTHETIC --ei cycle 170` then `--ei cycle 116`, chip and
       graph, light and dark): exactly one Sukrara notification while a low rings (`dumpsys notification --noredact`: id 1
       on `alert.low` without `ONLY_ALERT_ONCE`, `category=alarm`, `PROMOTED_ONGOING` with the chip; 10 s later on

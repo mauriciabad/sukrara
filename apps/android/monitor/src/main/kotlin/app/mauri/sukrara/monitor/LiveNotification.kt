@@ -156,6 +156,9 @@ class LiveNotification(
 
     @Volatile private var ringUntil = 0L
 
+    /** The last notification posted ([standing]). */
+    @Volatile private var posted: Notification? = null
+
     /** Every build + notify runs under it, in order: a post built before a ring never lands after it (it would stop the sound). */
     private val postLock = Any()
 
@@ -204,7 +207,7 @@ class LiveNotification(
                 synchronized(postLock) {
                     this.alert = alert
                     ringUntil = SystemClock.elapsedRealtime() + RING_WINDOW_MS
-                    nm.notify(NotificationIds.GLUCOSE, build(content, now, frame, Mode.RING))
+                    notify(build(content, now, frame, Mode.RING))
                 }
                 // back to the silent channel when the ring window ends, still showing the alert
                 poster.schedule({ windowEnded() }, RING_WINDOW_MS, TimeUnit.MILLISECONDS)
@@ -218,7 +221,7 @@ class LiveNotification(
                         // posted by an alert while the service was dead: nothing keeps it current, so it goes with the alert
                         runCatching { nm.cancel(NotificationIds.GLUCOSE) }
                     } else {
-                        runCatching { nm.notify(NotificationIds.GLUCOSE, build(content, now, frame, Mode.UPDATE)) }
+                        runCatching { notify(build(content, now, frame, Mode.UPDATE)) }
                             .onFailure { Log.w(TAG, "quiet post failed: ${it.javaClass.simpleName}") }
                     }
                 }
@@ -265,7 +268,28 @@ class LiveNotification(
         now: Instant,
         frame: CardFrame?,
         mode: Mode,
-    ) = synchronized(postLock) { nm.notify(NotificationIds.GLUCOSE, build(content, now, frame, mode)) }
+    ) = synchronized(postLock) { notify(build(content, now, frame, mode)) }
+
+    /** Under [postLock]. */
+    private fun notify(notification: Notification) {
+        nm.notify(NotificationIds.GLUCOSE, notification)
+        posted = notification
+    }
+
+    /**
+     * The notification as it stands, for a running service asked to start again (the health check every 15 minutes, a
+     * clock change): `startForeground` replaces what is on screen, so it gets the same Live Update or card, never the
+     * plain text of a first start. It never alerts again, whatever the last post did. Null: none posted yet.
+     */
+    fun standing(): Notification? =
+        posted?.clone()?.apply {
+            flags = flags or Notification.FLAG_ONLY_ALERT_ONCE
+        }
+
+    /** A new service starts: what an earlier one posted is no longer what stands (its reading may be hours old). */
+    fun forgetStanding() {
+        posted = null
+    }
 
     /** The hub's state as text (no card yet): an alert that rings before the service posted (the service dead). */
     private fun fallbackContent(now: Instant): LiveNotificationContent {

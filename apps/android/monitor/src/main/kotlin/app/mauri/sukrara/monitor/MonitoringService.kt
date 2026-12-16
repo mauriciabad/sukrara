@@ -36,6 +36,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -75,6 +76,7 @@ class MonitoringService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        monitor.notification.forgetStanding()
         if (!goForeground()) return
         isRunning = true
         scope.keep("monitoring", vital = true) { run() }
@@ -87,7 +89,14 @@ class MonitoringService : Service() {
     ): Int {
         // every startForegroundService must be answered with startForeground, also for a running service; a service
         // refused in onCreate is already stopping (and has said so once)
-        if (isRunning) goForeground()
+        // Android shows a foreground start's notification on its own time, so it can land after a newer post (or, on a
+        // slow phone, the first start's text after the first real one): posted again once that has settled
+        if (isRunning && goForeground()) {
+            scope.launch {
+                delay(START_SETTLE_MS)
+                monitor.repost()
+            }
+        }
         return START_STICKY
     }
 
@@ -112,17 +121,8 @@ class MonitoringService : Service() {
         return try {
             // only the channels this needs: alert channels get their sounds once, from MonitorModule.ready
             Channels.createCore(this)
-            val now = m.clock.now()
-            // text only: the settings and the card's inputs aren't read yet (the first real post follows at once)
-            val first = m.notification.content(m.hubImpl.state.value, now)
-            val notification =
-                try {
-                    m.notification.build(first.copy(layout = LiveNotificationContent.Layout.TEXT, chip = null), now)
-                } catch (e: RuntimeException) {
-                    // monitoring starts whatever the words of its first notification do: the next post says more
-                    Survived.report("first notification", e)
-                    plain()
-                }
+            // a running service asked to start again keeps what it shows
+            val notification = m.notification.standing().takeIf { isRunning } ?: firstNotification(m)
             startForeground(NotificationIds.GLUCOSE, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
             true
         } catch (e: IllegalStateException) {
@@ -131,6 +131,18 @@ class MonitoringService : Service() {
             refused(e)
         }
     }
+
+    /** Text only: the settings and the card's inputs aren't read yet (the first real post follows at once). */
+    private fun firstNotification(m: MonitorModule): Notification =
+        try {
+            val now = m.clock.now()
+            val first = m.notification.content(m.hubImpl.state.value, now)
+            m.notification.build(first.copy(layout = LiveNotificationContent.Layout.TEXT, chip = null), now)
+        } catch (e: RuntimeException) {
+            // monitoring starts whatever the words of its first notification do: the next post says more
+            Survived.report("first notification", e)
+            plain()
+        }
 
     /** The least Android takes for a foreground service: the app's icon and name. */
     private fun plain(): Notification =
@@ -313,6 +325,9 @@ class MonitoringService : Service() {
 
     companion object {
         private const val TAG = "Sukrara.monitor"
+
+        /** After a foreground start, the glucose notification is posted once more. */
+        private const val START_SETTLE_MS = 2_000L
 
         /** Whether the service runs in this process (false after the process died). */
         @Volatile

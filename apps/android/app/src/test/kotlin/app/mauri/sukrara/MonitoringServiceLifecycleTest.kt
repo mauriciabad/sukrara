@@ -10,7 +10,11 @@ import android.app.Service
 import android.content.pm.ServiceInfo
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
+import app.mauri.sukrara.core.model.GlucoseState
+import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.ServiceState
+import app.mauri.sukrara.core.model.SourceId
+import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.StopReason
 import app.mauri.sukrara.monitor.MonitorHost
 import app.mauri.sukrara.monitor.MonitorModule
@@ -24,6 +28,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -31,6 +36,7 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import java.time.Instant
 
 /**
  * The monitoring service's lifecycle (#82) on the real module graph: created, it is in the foreground at once with
@@ -85,6 +91,38 @@ class MonitoringServiceLifecycleTest {
         controller.destroy()
         assertFalse(MonitoringService.isRunning)
         assertEquals(ServiceState.NotRunning, host.monitor.hub.state.value.service)
+    }
+
+    /**
+     * #315: the health check starts the running service again every 15 minutes. The plain text of a first start took the
+     * Live Update's place then, until the next reading.
+     */
+    @Test fun `started again while it runs, it keeps the notification it shows`() {
+        val live = host.monitor.notification
+        val reading = Reading(Instant.now(), 127, 0.0, SourceId("test"))
+        val state = GlucoseState.Initial.copy(spec = SourceSpec.YourSensor, latest = reading, recent = listOf(reading))
+
+        val controller = Robolectric.buildService(MonitoringService::class.java).create()
+        val service = shadowOf(controller.get())
+
+        live.post(live.content(state, Instant.now()), Instant.now())
+        val until = System.nanoTime() + 5_000_000_000L
+        while (live.standing() == null && System.nanoTime() < until) Thread.sleep(10)
+        val shown = requireNotNull(live.standing()) { "never posted" }
+
+        controller.get().onStartCommand(null, 0, 2)
+
+        val again = service.lastForegroundNotification
+        val title = again.extras.getCharSequence(Notification.EXTRA_TITLE).toString()
+        assertEquals(shown.extras.getCharSequence(Notification.EXTRA_TITLE).toString(), title)
+        assertTrue(title, "127" in title)
+        assertTrue("never rings again", again.flags and Notification.FLAG_ONLY_ALERT_ONCE != 0)
+        controller.destroy()
+
+        // a new service never shows an earlier one's notification: its reading may be hours old
+        val next = Robolectric.buildService(MonitoringService::class.java).create()
+        assertNull(live.standing())
+        next.destroy()
     }
 
     /**
