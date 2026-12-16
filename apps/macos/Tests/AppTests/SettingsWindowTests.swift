@@ -56,6 +56,114 @@ import Testing
         #expect(m.store.value(MacSettings.trend) == TrendSetting.smooth.rawValue)
     }
 
+    /// A model in This Mac's own whose card settings all differ from the defaults, in every pane that has any.
+    func everythingChanged() -> SettingsModel {
+        let m = model()
+        m.settingsFrom = .custom
+        m.pumpShape = .cookie
+        m.updateGraph { g in
+            // Readings
+            g.bands = Bands(veryLow: 50, low: 75, tight: 120, high: 160, veryHigh: 220, extremelyHigh: 350)
+            g.trend = .smooth
+            g.arrows = .stepped
+            // Metrics
+            g.slots[0].on = false
+            g.ringRange = .tight
+            g.ringOrder = DEFAULT_RING_ORDER.reversed()
+            g.ringMarks = false
+            g.lastOn = false
+            g.lastWhere = .end
+            g.lastElse.on = false
+            // Pump
+            g.pump.corrections = false
+            g.pump.windowMin = 60
+            g.pump.fullFixed = 3
+            g.pump.badges = .time
+            g.pump.modeNames = [.less: "Gym"]
+            g.pump.icons = []
+            g.pump.bands = []
+            g.pump.flow = true
+        }
+        for change in Self.graphPane { change.make(m) }
+        return m
+    }
+
+    /// Every setting the Graph pane shows, changed from its default.
+    static let graphPane: [(name: String, make: (SettingsModel) -> Void)] = [
+        ("time shown", { $0.setNumber(6, MacSettings.graphHours) }),
+        ("time shown on widgets", { $0.setPlaceHours(3, .widget) }),
+        ("distribution", { $0.updateGraph { $0.side = false } }),
+        ("crown", { $0.updateGraph { $0.columnCrown = false } }),
+        ("vertical lines", { $0.setNumber(3, MacSettings.gridHours) }),
+        ("treatments", { $0.updateGraph { $0.marks = $0.marks.setting("rapid", "amount", false) } }),
+        ("lines", { $0.addLine(150) }),
+        ("sensor countdown", { $0.setNumber(12, MacSettings.countdownHours) }),
+        ("sensor time left", { $0.sensorTime = false }),
+        ("sensor time left on widgets", { $0.setSensorPlace(false, .widget) }),
+    ]
+
+    /// #315: *Reset All Graph Settings…* also reset the ranges, the trend arrow, the metrics and the pump's display,
+    /// which other panes show. It resets the Graph pane's rows only (Android `GraphSection.All`).
+    @Test func resettingTheGraphKeepsTheOtherPanesSettings() {
+        let m = everythingChanged()
+        var expected = m.graph
+        let d = GraphConfig()
+        expected.hours = d.hours
+        expected.side = d.side
+        expected.columnCrown = d.columnCrown
+        expected.gridHours = d.gridHours
+        expected.marks = d.marks
+        expected.lines = d.lines
+        expected.countdownHours = d.countdownHours
+        expected.sensorTime = d.sensorTime
+        #expect(m.graphChanged)
+        m.resetGraph()
+        #expect(m.graph == expected)
+        #expect(m.placeHours(.widget) == 0 && m.sensorPlace(.widget) == nil)
+        // the other panes' settings still differ from the defaults, and there's nothing left to reset here
+        #expect(m.rangesChanged && m.metricsChanged)
+        #expect(!m.graphChanged)
+    }
+
+    /// The button is dimmed until something the Graph pane shows differs, and one reset puts each back.
+    @Test func eachGraphSettingAloneCanBeReset() {
+        for change in Self.graphPane {
+            let m = model()
+            m.settingsFrom = .custom
+            #expect(!m.graphChanged)
+            change.make(m)
+            #expect(m.graphChanged, "\(change.name)")
+            m.resetGraph()
+            #expect(!m.graphChanged, "\(change.name)")
+            #expect(m.graph == GraphConfig(), "\(change.name)")
+        }
+    }
+
+    /// The other resets touch only what their button stands under.
+    @Test func everyOtherResetKeepsTheRest() {
+        let d = GraphConfig()
+        func check(_ name: String, _ reset: (SettingsModel) -> Void, _ expect: (inout GraphConfig) -> Void) {
+            let m = everythingChanged()
+            var expected = m.graph
+            expect(&expected)
+            reset(m)
+            #expect(m.graph == expected, "\(name)")
+            #expect(m.placeHours(.widget) == 3 && m.sensorPlace(.widget) == false, "\(name)")
+        }
+        check("Reset Ranges", { $0.resetRanges() }) { $0.bands = d.bands }
+        check("Reset Treatments", { $0.resetMarks() }) { $0.marks = d.marks }
+        check("Reset Order", { $0.resetRingOrder() }) { $0.ringOrder = d.ringOrder }
+        check("Reset Metrics", { $0.resetMetrics() }) {
+            $0.slots = d.slots
+            $0.ringRange = d.ringRange
+            $0.ringOrder = d.ringOrder
+            $0.ringMarks = d.ringMarks
+            $0.lastOn = d.lastOn
+            $0.lastWhere = d.lastWhere
+            $0.lastElse = d.lastElse
+        }
+    }
+
     @Test func theWindowHasAPreferenceToolbarAndThePanesName() {
         let m = model()
         m.pane = .metrics

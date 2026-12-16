@@ -413,18 +413,33 @@ public final class SettingsModel {
             $0.ringOrder = d.ringOrder
         }
     }
-    /// Any card setting differs from the defaults (the place's own ones included).
+    /// `g` with what the Graph pane shows at its defaults; what the other panes show (ranges and trend arrow, metrics
+    /// and last treatment, pump) stays. Android `GraphSection.All`.
+    private static func graphPaneReset(_ g: GraphConfig) -> GraphConfig {
+        let d = GraphConfig()
+        var g = g
+        g.hours = d.hours
+        g.side = d.side
+        g.columnCrown = d.columnCrown
+        g.gridHours = d.gridHours
+        g.marks = d.marks
+        g.lines = d.lines
+        g.countdownHours = d.countdownHours
+        return g
+    }
+    /// Any setting of the Graph pane differs from the defaults (the places' own ones included).
     public var graphChanged: Bool {
-        graph != GraphConfig() || !sensorTime
+        graph != Self.graphPaneReset(graph) || !sensorTime
             || GraphPlace.allCases.contains {
                 placeHours($0) != $0.hours.format.default || sensorPlace($0) != nil
             }
     }
 
-    /// "Reset all graph settings" (after the confirmation): every card setting of this Mac back to its default.
+    /// "Reset All Graph Settings…" (after the confirmation): what the Graph pane shows back to its defaults, the
+    /// places' own time shown and sensor time left included; the other panes' settings stay.
     public func resetGraph() {
         guard editable else { return }
-        writeGraph(GraphConfig())
+        updateGraph { $0 = Self.graphPaneReset($0) }
         for p in GraphPlace.allCases {
             store.set(p.hours.format.default, for: p.hours.spec)
             store.set(PlaceOverride.same.rawValue, for: p.sensorTime)

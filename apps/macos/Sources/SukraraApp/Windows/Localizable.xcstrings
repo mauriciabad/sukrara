@@ -9013,18 +9013,18 @@
         }
       }
     },
-    "This Mac's ranges, graph, rings, lines, last treatment, sensor countdown, alert rules and quiet rules go back to Sukrara's defaults. Sounds, the no-data alert, Mute all and the notification's buttons stay." : {
+    "This Mac's ranges, trend arrow, graph, rings, lines, last treatment, sensor countdown, pump display, alert rules and quiet rules go back to Sukrara's defaults. Sounds, the no-data alert, Mute all and the notification's buttons stay." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This Mac's ranges, graph, rings, lines, last treatment, sensor countdown, alert rules and quiet rules go back to Sukrara's defaults. Sounds, the no-data alert, Mute all and the notification's buttons stay."
+            "value" : "This Mac's ranges, trend arrow, graph, rings, lines, last treatment, sensor countdown, pump display, alert rules and quiet rules go back to Sukrara's defaults. Sounds, the no-data alert, Mute all and the notification's buttons stay."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Los rangos, la gráfica, los anillos, las líneas, el último tratamiento, la cuenta atrás del sensor, las reglas de alerta y las de silencio de este Mac vuelven a los predeterminados de Sukrara. Los sonidos, la alerta sin datos, Silenciar todas las alertas y los botones de la notificación se mantienen."
+            "value" : "Los rangos, la flecha de tendencia, la gráfica, los anillos, las líneas, el último tratamiento, la cuenta atrás del sensor, cómo se ve la bomba, las reglas de alerta y las de silencio de este Mac vuelven a los predeterminados de Sukrara. Los sonidos, la alerta sin datos, Silenciar todas las alertas y los botones de la notificación se mantienen."
           }
         }
       }
@@ -13333,18 +13333,18 @@
         }
       }
     },
-    "The time shown, the metrics, the lines, the ranges, the last treatment and the sensor settings go back to their defaults." : {
+    "The time shown, the lines, the time in range and crown beside the graph, the treatments on the graph and the sensor's ring and time left go back to their defaults, on the widgets too. Your ranges, trend arrow and metrics stay." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The time shown, the metrics, the lines, the ranges, the last treatment and the sensor settings go back to their defaults."
+            "value" : "The time shown, the lines, the time in range and crown beside the graph, the treatments on the graph and the sensor's ring and time left go back to their defaults, on the widgets too. Your ranges, trend arrow and metrics stay."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El tiempo mostrado, las métricas, las líneas, los rangos, el último tratamiento y los ajustes del sensor vuelven a sus valores por defecto."
+            "value" : "El tiempo mostrado, las líneas, el tiempo en rango y la corona junto a la gráfica, los tratamientos en la gráfica y el anillo y el tiempo restante del sensor vuelven a sus valores por defecto, también en los widgets. Tus rangos, la flecha de tendencia y las métricas se mantienen."
           }
         }
       }

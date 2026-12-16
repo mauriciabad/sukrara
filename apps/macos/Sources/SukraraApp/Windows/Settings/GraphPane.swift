@@ -35,7 +35,7 @@ struct GraphPane: View {
         } message: {
             Text(
                 L10n.t(
-                    "The time shown, the metrics, the lines, the ranges, the last treatment and the sensor settings go back to their defaults."
+                    "The time shown, the lines, the time in range and crown beside the graph, the treatments on the graph and the sensor's ring and time left go back to their defaults, on the widgets too. Your ranges, trend arrow and metrics stay."
                 ))
         }
     }
