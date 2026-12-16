@@ -172,6 +172,7 @@ data class MiniMedSourceState(
     val phase: Int? = null,
     val lastSlotS: Long? = null,
     val lastSlotMgdl: Int? = null,
+    val beforeSlotS: Long? = null,
     val pending: MiniMedPendingPost? = null,
     /** *Show mmol/L in Sukrara too?* answered (asked once, when MiniMed's unit differs from Sukrara's). */
     val unitAsked: Boolean = false,
@@ -736,6 +737,7 @@ class MiniMedSource(
                 phase = s.phase,
                 lastSlotS = s.lastT,
                 lastSlotMgdl = s.lastMgdl,
+                beforeSlotS = s.beforeT,
                 pending = s.pending?.let { p -> MiniMedPendingPost(p.t, p.state.name, p.mgdl, p.arrows) },
                 lastReadingS = maxOf(it.lastReadingS, found.maxOfOrNull { r -> r.t } ?: 0L),
             )
@@ -752,6 +754,7 @@ class MiniMedSource(
                 phase = st.phase,
                 lastT = st.lastSlotS,
                 lastMgdl = st.lastSlotMgdl,
+                beforeT = st.beforeSlotS,
                 pending =
                     st.pending?.let { p ->
                         MiniMedState.entries.firstOrNull { it.name == p.state }?.let { MiniMedSlots.Post(p.t, it, p.mgdl, p.arrows) }

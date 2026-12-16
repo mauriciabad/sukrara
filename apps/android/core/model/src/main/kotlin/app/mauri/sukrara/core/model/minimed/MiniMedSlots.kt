@@ -12,7 +12,9 @@ import app.mauri.sukrara.core.model.GlucoseRange
  * [LEARN] offsets, known after [LEARN_MIN]; CareLink's phase, when known, wins); until then the last reading's time is
  * the grid. Each reading sits on the grid slot whose window holds the post: a steady value is still a reading, one per
  * slot (the first post in the window; active-insulin re-posts after it are ignored). The first post, or one outside
- * every window, is a reading at the post − [DELAY_S] only when the value changed. HIGH / LOW are HI / LO without a rate; the pump's arrows are the
+ * every window, is a reading at the post − [DELAY_S] only when the value changed. Another value less than half a slot from
+ * the last reading is that slot's: after a reconnect MiniMed posts the value from before first (docs/49 "Timing"); it
+ * takes its time, and the value it replaces goes to the slot before when that has none. HIGH / LOW are HI / LO without a rate; the pump's arrows are the
  * reading's sensor rate ([RATES], D3).
  *
  * Fed in post order ([offer]); a post is decided once the next one is more than [SETTLE_S] later, or by [flush] after
@@ -44,6 +46,8 @@ class MiniMedSlots(
         val lastT: Long? = null,
         val lastMgdl: Int? = null,
         val pending: Post? = null,
+        /** The reading before [lastT] (null = not known): its slot is taken. */
+        val beforeT: Long? = null,
     )
 
     private var s = state
@@ -109,20 +113,18 @@ class MiniMedSlots(
                 val cand = it + k * SLOT_S
                 cand.takeIf { c -> p.t - c in WINDOW_LO..WINDOW_HI }
             }
-        return if (g != null) {
-            if (changed || g != s.lastT) {
-                s = s.copy(lastT = g, lastMgdl = value)
-                listOf(Slot(g, value, rate))
-            } else {
-                emptyList()
-            }
-        } else if (changed) {
-            val t = p.t - DELAY_S
-            s = s.copy(lastT = t, lastMgdl = value)
-            listOf(Slot(t, value, rate))
-        } else {
-            emptyList()
+        if (!changed && (g == null || g == s.lastT)) return emptyList()
+        val t = g ?: (p.t - DELAY_S)
+        val last = s.lastT
+        if (last == null || lastMgdl == null || kotlin.math.abs(t - last) >= SLOT_S / 2) {
+            s = s.copy(lastT = t, lastMgdl = value, beforeT = last)
+            return listOf(Slot(t, value, rate))
         }
+        // two values in one slot: the post before still said the reading before this one
+        val was = last - SLOT_S
+        val empty = s.beforeT?.let { it < was - SLOT_S / 2 } == true
+        s = s.copy(lastT = last, lastMgdl = value, beforeT = if (empty) was else s.beforeT)
+        return listOfNotNull(Slot(was, lastMgdl, null).takeIf { empty }, Slot(last, value, rate))
     }
 
     companion object {

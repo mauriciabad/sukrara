@@ -151,8 +151,9 @@ public struct SourceSpec: Equatable, Sendable {
 
 /// THE rank rule (contracts/sources/dedup.json; Android `ReadingRank`): one reading per measurement whichever sources
 /// brought it. Readings of two sources within `window` (either way) are the same measurement, and so are two of a
-/// MiniMed pump's (`fiveMinutes`: one reading every 5 minutes) within `slot`, also of one same source: its clock is set
-/// by hand, so one reading can be minutes apart (#315). The higher rank wins; equal ranks keep what is stored first; a
+/// MiniMed pump's (`fiveMinutes`: one reading every 5 minutes) within `slot` with one value (`sameMgdl`), also of one same
+/// source: its clock is set by hand, so one reading can be minutes apart (#315). Another value is another reading: the
+/// newest is never dropped for an older one. The higher rank wins; equal ranks keep what is stored first; a
 /// source re-sending its own time replaces itself, or goes when a better one has that measurement; any other source never merges with itself. A lower reading only
 /// fills gaps: none between two better ones at most `gap` apart.
 public enum ReadingRank {
@@ -160,6 +161,8 @@ public enum ReadingRank {
     /// dedup.json `slot_s` and `slotSources`.
     public static let slot: TimeInterval = 150
     public static let fiveMinutes: Set<String> = ["minimed", "carelink", "import-carelink"]
+    /// dedup.json `slot_mgdl`: one value, whatever unit it was shown in (mmol/L rounds to this).
+    public static let sameMgdl = 1
     /// dedup.json `gap_s`.
     public static let gap: TimeInterval = 330
 
@@ -198,7 +201,9 @@ public enum ReadingRank {
     /// `a` and `b` are one measurement.
     public static func same(_ a: Sourced, _ b: Sourced) -> Bool {
         let apart = abs(a.t.timeIntervalSince(b.t))
-        if fiveMinutes.contains(a.source), fiveMinutes.contains(b.source) { return apart <= slot }
+        if fiveMinutes.contains(a.source), fiveMinutes.contains(b.source) {
+            return apart <= slot && abs(a.mgdl - b.mgdl) <= sameMgdl
+        }
         return a.source != b.source && apart <= window
     }
 
@@ -223,6 +228,12 @@ public enum ReadingRank {
             if near.contains(where: { of($0.source) < of(r.source) }) || fillsNothing(r, in: pool) {
                 // sent again, and a copy of a better one: the stored one shouldn't be there either
                 pool.removeAll { $0.source == r.source && $0.t == r.t }
+                // nor a copy its source sent at another time: what wouldn't be stored today
+                let copies = pool.filter { c in
+                    c.source == r.source && abs(c.t.timeIntervalSince(r.t)) <= slot
+                        && (fillsNothing(c, in: pool) || pool.contains { of($0.source) < of(c.source) && same($0, c) })
+                }
+                if !copies.isEmpty { pool.removeAll { copies.contains($0) } }
                 continue
             }
             // its own re-send replaces it whatever equal is near
@@ -241,18 +252,19 @@ public enum ReadingRank {
     }
 
     /// The readings of `incoming` (one MiniMed source's, oldest first) that aren't in `stored` (the same source's) yet: a
-    /// reading read again on a clock placed another way stays the one stored. A re-send of a stored time passes.
-    public static func freshSlots(stored: [Date], incoming: [Reading]) -> [Reading] {
-        let times = stored.sorted()
+    /// reading read again on a clock placed another way stays the one stored, another value is another reading. A re-send
+    /// of a stored time passes.
+    public static func freshSlots(stored: [Reading], incoming: [Reading]) -> [Reading] {
+        let held = stored.sorted { $0.t < $1.t }
         return incoming.filter { r in
             var lo = 0
-            var hi = times.count
+            var hi = held.count
             while lo < hi {
                 let mid = (lo + hi) / 2
-                if times[mid] < r.t.addingTimeInterval(-slot) { lo = mid + 1 } else { hi = mid }
+                if held[mid].t < r.t.addingTimeInterval(-slot) { lo = mid + 1 } else { hi = mid }
             }
-            let near = times[lo...].prefix { $0 <= r.t.addingTimeInterval(slot) }
-            return near.isEmpty || near.contains(r.t)
+            let near = held[lo...].prefix { $0.t <= r.t.addingTimeInterval(slot) }
+            return near.contains { $0.t == r.t } || !near.contains { abs($0.mgdl - r.mgdl) <= sameMgdl }
         }
     }
 }

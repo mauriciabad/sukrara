@@ -15,15 +15,17 @@ import kotlin.math.abs
  * brought it. Two readings are the same measurement when
  * - two sources have them within [WINDOW] (either way), or
  * - both come from a MiniMed pump ([FIVE_MINUTES]: its sensor writes one reading every 5 minutes) within half of that,
- *   [SLOT]: MiniMed Mobile's notification is on the phone's clock and CareLink's on the pump's, set by hand, so the same
- *   reading can be minutes apart (#315); also within one source, whose clock was read another way the second time.
+ *   [SLOT], and say the same value ([SAME_MGDL]): MiniMed Mobile's notification is on the phone's clock and CareLink's on
+ *   the pump's, set by hand, so the same reading can be minutes apart (#315); also within one source, whose clock was
+ *   read another way the second time. Another value is another reading, however near: after a reconnect MiniMed posts the
+ *   value from before, then the new one, and the newest is never dropped for an older one.
  *
  * The higher [Rank] wins: a lower stored reading goes when the higher one arrives, a lower incoming one is dropped; with
  * equal ranks what is stored first stays (relay and nearby carry the same reading). A source re-sending its own time
  * replaces itself, or goes when a better one has that measurement. Any other source's own readings never merge (a sensor reads every minute).
  *
  * A lower reading only fills gaps: between two higher-ranked ones at most [GAP] apart there is none to fill, whatever
- * its clock says, so it is dropped (or goes when the second of them arrives). Every store of readings goes through
+ * its clock says, so it is dropped (or goes when the second of them arrives, or when its source sends that slot again). Every store of readings goes through
  * [plan].
  *
  * The fence (contracts/sources/link.json `fence`, docs/44 Appendix G finding 5): when the source changes for the same
@@ -34,8 +36,11 @@ object ReadingRank {
     /** Two readings of different sources this close are the same measurement (Import history's rule too). */
     val WINDOW: Duration = Duration.ofMinutes(2)
 
-    /** Two readings of a MiniMed pump this close are the same one, whichever way they came (dedup.json `slot_s`). */
+    /** Two readings of a MiniMed pump this close with one value are the same one, whichever way they came (dedup.json `slot_s`). */
     val SLOT: Duration = Duration.ofSeconds(150)
+
+    /** One value, whatever unit it was shown in: mmol/L rounds to this (dedup.json `slot_mgdl`). */
+    const val SAME_MGDL = 1
 
     /** The sources that read a MiniMed pump: one reading every 5 minutes (dedup.json `slotSources`). */
     val FIVE_MINUTES: Set<SourceId> = setOf(SourceId.MiniMed, SourceId.CareLink, SourceId("import-carelink"))
@@ -79,7 +84,7 @@ object ReadingRank {
         b: Reading,
     ): Boolean {
         val apart = abs(a.t.toEpochMilli() - b.t.toEpochMilli())
-        if (a.source in FIVE_MINUTES && b.source in FIVE_MINUTES) return apart <= SLOT.toMillis()
+        if (a.source in FIVE_MINUTES && b.source in FIVE_MINUTES) return apart <= SLOT.toMillis() && abs(a.mgdl - b.mgdl) <= SAME_MGDL
         return a.source != b.source && apart <= WINDOW.toMillis()
     }
 
@@ -120,6 +125,9 @@ object ReadingRank {
             return after - before <= GAP.toMillis()
         }
 
+        /** A better reading has [r]'s measurement. */
+        fun copies(r: Reading) = around(r.t.toEpochMilli(), SLOT).any { of(it.source) < of(r.source) && same(it, r) }
+
         /** Stored before this batch (not written by it) at or before [fence]. */
         fun kept(r: Reading) = fence != null && !r.t.isAfter(fence) && r !in written
         for (r in incoming.sortedWith(compareBy({ it.t }, { of(it.source) }, { it.source.id }))) {
@@ -127,9 +135,11 @@ object ReadingRank {
             val around = around(t, SLOT)
             val own = around.filter { it.source == r.source && it.t == r.t }
             val near = around.filter { same(it, r) && (it.source != r.source || it.t != r.t) }
-            if (near.any { of(it.source) < of(r.source) } || fillsNothing(r)) {
+            if (copies(r) || fillsNothing(r)) {
                 // sent again, and a copy of a better one: the stored one shouldn't be there either
                 own.filterNot(::kept).forEach(::drop)
+                // nor a copy its source sent at another time: what wouldn't be stored today
+                around.filter { it.source == r.source && it.t != r.t && !kept(it) && (copies(it) || fillsNothing(it)) }.forEach(::drop)
                 continue
             }
             // its own re-send replaces it whatever equal is near

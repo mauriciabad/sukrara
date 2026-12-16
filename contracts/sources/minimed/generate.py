@@ -410,7 +410,7 @@ def slots(posts, care_link_phase=None):
             settled[-1] = p  # a burst settles to its last post
         else:
             settled.append(p)
-    offsets, last, out = [], None, []
+    offsets, last, before, out = [], None, None, []
     phase = care_link_phase
     for post, state, mgdl, arrows in settled:
         if state not in GLUCOSE:
@@ -435,13 +435,20 @@ def slots(posts, care_link_phase=None):
             cand = grid + k * s["slot_s"]
             if s["window_s"][0] <= post - cand <= s["window_s"][1]:
                 g = cand
-        if g is not None:
-            if changed or last is None or g != last[0]:
-                last = (g, value)
-                out.append([g, value, rate])
-        elif changed:
-            last = (post - s["delay_s"], value)
-            out.append([post - s["delay_s"], value, rate])
+        t = g if g is not None else post - s["delay_s"]
+        if not changed and (g is None or g == last[0]):
+            continue
+        if last is not None and abs(t - last[0]) < s["slot_s"] // 2:
+            # two values in one slot: the post before still said the reading before this one (after a reconnect, docs/49
+            # "Timing"). This is the slot's; that one was the slot's before, unless that has its own
+            t, was = last[0], last[0] - s["slot_s"]
+            if before is not None and before < was - s["slot_s"] // 2:
+                out.append([was, last[1], None])
+                before = was
+        elif last is not None:
+            before = last[0]
+        last = (t, value)
+        out.append([t, value, rate])
     # a re-send of a slot replaces it: the last one per time stays
     seen = {}
     for r in out:
@@ -498,6 +505,15 @@ S("high and low phrases: HI and LO, no rate",
   [V(65, 380, 2), [366, "HIGH", 400, None], [665, "HIGH", 400, None], [966, "LOW", 50, None]], care_link_phase=0)
 S("a jump off the grid (the pump's clock changed): the phase starts over",
   [V(60, 120), V(365, 124), V(665, 128), V(966, 131), V(1150, 135), V(1450, 139), V(1752, 142), V(2050, 145)])
+S("after a reconnect the value from before comes first, 24 s before the new one (docs/49: 20:04:31 and 20:04:55), no grid "
+  "yet: the new one is the slot's, at once", [V(60, 95), V(360, 72), V(1031, 72), V(1055, 52, -1)],
+  expect=[[-5, 95, 0.0], [295, 72, 0.0], [595, 72, None], [895, 52, -1.5]])
+S("the same after a reading never shown: the older value goes to the slot before, the new one is the newest",
+  [V(60, 95), [330, "RECONNECTING", None, None], V(1060, 72), V(1084, 52, -1)],
+  expect=[[-5, 95, 0.0], [695, 72, None], [995, 52, -1.5]])
+S("the same on the grid: both its slots",
+  [V(65, 95), [330, "RECONNECTING", None, None], V(971, 72), V(995, 52, -1)], care_link_phase=0,
+  expect=[[0, 95, 0.0], [600, 72, None], [900, 52, -1.5]])
 S("a post outside every window with the same value (late re-post): ignored",
   [V(65, 120), V(220, 120)], care_link_phase=0)
 S("not recognised or a message: no reading, the next value still counts",
@@ -519,7 +535,9 @@ dump("slots.json", {
         "last reading's time (mod slot_s): from the first reading on, the first post in the next slot's window is its",
         "reading even with the value unchanged, and later posts in that window (active insulin re-posts) are ignored.",
         "Without any grid (the first post) or outside every window: a reading at post - delay_s only when the value",
-        "changed. One reading per time: a re-send replaces it",
+        "changed. Another value less than half a slot from the last reading is that slot's (after a reconnect MiniMed",
+        "posts the value from before first, docs/49): it takes its time, and the value it replaces goes to the slot before",
+        "when that has none (no rate). One reading per time: a re-send replaces it",
         "(the same source at the same time, dedup.json). 'phase' = the phase at the end (null = not known)."
     ],
     **SLOTS,

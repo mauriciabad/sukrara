@@ -108,18 +108,21 @@ import Testing
         }
         #expect(dedup["window_s"] as? Double == ReadingRank.window)
         #expect(dedup["slot_s"] as? Double == ReadingRank.slot)
+        #expect(dedup["slot_mgdl"] as? Int == ReadingRank.sameMgdl)
         #expect(Set(dedup["slotSources"] as? [String] ?? []) == ReadingRank.fiveMinutes)
         #expect(dedup["gap_s"] as? Double == ReadingRank.gap)
     }
 
     @Test func aMiniMedAnswerPlacedAnotherWayNeverDoublesTheStoredReadings() {
         let at = { Date(timeIntervalSince1970: 1_000_000 + $0) }
-        let stored = [at(0), at(300), at(900)]
+        let stored = [0.0, 300, 900].map { Reading(t: at($0), mgdl: 100) }
         let again = [60.0, 360, 660, 960, 1260].map { Reading(t: at($0), mgdl: 100) }
         // 660 fills the missed slot, 1260 is new; a re-send of a stored time passes (the store keeps one per time)
         #expect(ReadingRank.freshSlots(stored: stored, incoming: again).map(\.t) == [at(660), at(1260)])
         #expect(ReadingRank.freshSlots(stored: stored, incoming: [Reading(t: at(300), mgdl: 100)]).count == 1)
         #expect(ReadingRank.freshSlots(stored: [], incoming: again).count == 5)
+        // another value is another reading, however near: the newest is never dropped
+        #expect(ReadingRank.freshSlots(stored: stored, incoming: [Reading(t: at(1000), mgdl: 52)]).count == 1)
     }
 
     @Test func theRankRuleKeepsOneReadingPerMeasurement() throws {

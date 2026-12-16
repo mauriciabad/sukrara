@@ -148,6 +148,7 @@ class SourcesContractTest {
                 .toLong(),
             ReadingRank.SLOT.seconds,
         )
+        assertEquals(dedup.getValue("slot_mgdl").jsonPrimitive.int, ReadingRank.SAME_MGDL)
         assertEquals(dedup.strings("slotSources").map(::SourceId).toSet(), ReadingRank.FIVE_MINUTES)
         assertEquals(
             dedup

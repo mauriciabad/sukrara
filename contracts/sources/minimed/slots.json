@@ -14,7 +14,9 @@
   "last reading's time (mod slot_s): from the first reading on, the first post in the next slot's window is its",
   "reading even with the value unchanged, and later posts in that window (active insulin re-posts) are ignored.",
   "Without any grid (the first post) or outside every window: a reading at post - delay_s only when the value",
-  "changed. One reading per time: a re-send replaces it",
+  "changed. Another value less than half a slot from the last reading is that slot's (after a reconnect MiniMed",
+  "posts the value from before first, docs/49): it takes its time, and the value it replaces goes to the slot before",
+  "when that has none (no rate). One reading per time: a re-send replaces it",
   "(the same source at the same time, dedup.json). 'phase' = the phase at the end (null = not known)."
  ],
  "delay_s": 65,
@@ -697,6 +699,155 @@
     ]
    ],
    "phase": 185
+  },
+  {
+   "name": "after a reconnect the value from before comes first, 24 s before the new one (docs/49: 20:04:31 and 20:04:55), no grid yet: the new one is the slot's, at once",
+   "careLinkPhase": null,
+   "posts": [
+    [
+     60,
+     "VALUE",
+     95,
+     0
+    ],
+    [
+     360,
+     "VALUE",
+     72,
+     0
+    ],
+    [
+     1031,
+     "VALUE",
+     72,
+     0
+    ],
+    [
+     1055,
+     "VALUE",
+     52,
+     -1
+    ]
+   ],
+   "readings": [
+    [
+     -5,
+     95,
+     0.0
+    ],
+    [
+     295,
+     72,
+     0.0
+    ],
+    [
+     595,
+     72,
+     null
+    ],
+    [
+     895,
+     52,
+     -1.5
+    ]
+   ],
+   "phase": null
+  },
+  {
+   "name": "the same after a reading never shown: the older value goes to the slot before, the new one is the newest",
+   "careLinkPhase": null,
+   "posts": [
+    [
+     60,
+     "VALUE",
+     95,
+     0
+    ],
+    [
+     330,
+     "RECONNECTING",
+     null,
+     null
+    ],
+    [
+     1060,
+     "VALUE",
+     72,
+     0
+    ],
+    [
+     1084,
+     "VALUE",
+     52,
+     -1
+    ]
+   ],
+   "readings": [
+    [
+     -5,
+     95,
+     0.0
+    ],
+    [
+     695,
+     72,
+     null
+    ],
+    [
+     995,
+     52,
+     -1.5
+    ]
+   ],
+   "phase": null
+  },
+  {
+   "name": "the same on the grid: both its slots",
+   "careLinkPhase": 0,
+   "posts": [
+    [
+     65,
+     "VALUE",
+     95,
+     0
+    ],
+    [
+     330,
+     "RECONNECTING",
+     null,
+     null
+    ],
+    [
+     971,
+     "VALUE",
+     72,
+     0
+    ],
+    [
+     995,
+     "VALUE",
+     52,
+     -1
+    ]
+   ],
+   "readings": [
+    [
+     0,
+     95,
+     0.0
+    ],
+    [
+     600,
+     72,
+     null
+    ],
+    [
+     900,
+     52,
+     -1.5
+    ]
+   ],
+   "phase": 0
   },
   {
    "name": "a post outside every window with the same value (late re-post): ignored",

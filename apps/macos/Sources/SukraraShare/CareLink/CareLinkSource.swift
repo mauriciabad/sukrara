@@ -708,9 +708,9 @@ public actor CareLinkSource: CareLinkSourcing {
             var batch = d.readings.map(GlucoseRange.normalised)
             if let first = batch.first {
                 // an answer placed another way than what is stored (the log lost, the pump's clock read anew) never
-                // doubles it: one reading per 5-minute slot (THE rank rule)
+                // doubles it: one value in one 5-minute slot is one reading (THE rank rule)
                 let held = (try? await live.load(since: first.t.addingTimeInterval(-ReadingRank.slot))) ?? []
-                batch = ReadingRank.freshSlots(stored: held.map(\.t), incoming: batch)
+                batch = ReadingRank.freshSlots(stored: held, incoming: batch)
             }
             if !batch.isEmpty { try? await live.merge(batch) }
             guard gen == generation else { return Cycle(outcome: .ok) }
