@@ -565,6 +565,8 @@
     <string name="in_carelink_region_us">Estados Unidos</string>
     <string name="in_carelink_region_outside">Fuera de EE. UU.</string>
     <string name="in_carelink_note_login">Usa un usuario que no use otro dispositivo ni app: un inicio de sesión nuevo cierra el anterior.</string>
+    <string name="in_browser_autofill">%1$s aún no pregunta a tu gestor de contraseñas. Para rellenar este inicio de sesión con él, elige «Autocompletar con otro servicio» en %1$s.</string>
+    <string name="in_browser_autofill_open">Abrir los ajustes de %1$s</string>
     <string name="in_carelink_note_partner">¿Sigues a alguien? Usa una cuenta de cuidador solo para Sukrara: la aceptan en MiniMed Mobile › Sincronizar con CareLink › Gestionar cuidadores (hasta 5).</string>
     <string name="in_carelink_sign_in">Entrar en CareLink</string>
     <string name="in_carelink_signing_in">Entrando…</string>

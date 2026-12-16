@@ -84,7 +84,8 @@ class CareLinkSignIn internal constructor(
     private val channel: CareLinkChannel,
     private val scope: CoroutineScope,
     private val haptics: Haptics,
-    private val webView: Boolean,
+    /** The page opens in Sukrara's WebView even where the browser could (a debug walk of the fallback). */
+    internal val webView: Boolean,
 ) {
     var busy by mutableStateOf(false)
         private set
@@ -362,6 +363,7 @@ private fun CareLinkSignInRows(
                 Note(stringResource(R.string.in_carelink_note_login))
                 if (person == Person.Theirs) Note(stringResource(R.string.in_carelink_note_partner))
             }
+            if (!signIn.webView) BrowserAutofillNotice()
             AnimatedVisibility(signIn.busy) { LinearProgressIndicator(Modifier.fillMaxWidth()) }
             val label: @Composable () -> Unit = {
                 Text(stringResource(if (signIn.signingIn) R.string.in_carelink_signing_in else R.string.in_carelink_sign_in))

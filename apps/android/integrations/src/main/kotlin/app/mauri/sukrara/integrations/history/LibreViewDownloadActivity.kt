@@ -53,6 +53,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -382,8 +383,11 @@ private fun LibreViewPage(
                         }
                     },
                 )
-                // the line steps aside while the keyboard is up (the page's fields need the room, in landscape most)
-                Reveal(!WindowInsets.isImeVisible) {
+                // in a low window (landscape) the line steps aside while the keyboard is up: the page's fields need the
+                // room. In a tall one it stays: a page that moves under a focused field leaves the password manager's
+                // list where the field was, or closes it (#315)
+                val tall = LocalConfiguration.current.screenHeightDp >= TALL_DP
+                Reveal(tall || !WindowInsets.isImeVisible) {
                     Swap(strip, Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 8.dp)) { s ->
                         StripCard(s, taken, email, browser) {
                             strip = Strip.Guide
@@ -657,6 +661,9 @@ private suspend fun readParts(
 private const val AHEAD = 2
 
 private fun failed(reason: String): kotlin.Result<Unit> = kotlin.Result.failure(IllegalStateException(reason))
+
+/** A window at least this tall keeps the line above the page while the keyboard is up. */
+private const val TALL_DP = 600
 
 private const val POLL_MS = 100L
 

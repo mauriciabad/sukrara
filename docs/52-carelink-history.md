@@ -444,6 +444,9 @@ readings and 180 treatments on a fresh install, 0 the second time; the failure l
 *Open in your browser*: the steps; the walk against LibreView's real chain is in the next section) and LibreView's
 public country page (signed out) rendering as in Chrome.
 
+The line above the page stays while the keyboard is up, except in a low window (landscape): folding it moved the page
+under the focused field and left the password manager's list behind (#315, [51](51-minimed-source.md) "Password managers").
+
 **Discarded, and why**:
 
 | Left out | Why |

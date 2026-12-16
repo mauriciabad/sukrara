@@ -576,6 +576,10 @@
     <string name="in_carelink_region_us">United States</string>
     <string name="in_carelink_region_outside">Outside the US</string>
     <string name="in_carelink_note_login">Use a login no other device or app uses: a new sign-in ends the older one.</string>
+    <!-- Beside Sign in to CareLink while the browser doesn't ask the phone's password manager; %1$s = the browser (Chrome). "Autofill using another service" is Chrome's own wording -->
+    <string name="in_browser_autofill">%1$s doesn\'t ask your password manager yet. To fill in this sign-in with it, choose “Autofill using another service” in %1$s.</string>
+    <!-- %1$s = the browser (Chrome): opens its Autofill services page -->
+    <string name="in_browser_autofill_open">Open %1$s settings</string>
     <string name="in_carelink_note_partner">Following someone? Use a care partner account just for Sukrara: they accept it in MiniMed Mobile › Sync to CareLink › Manage Care Partners (up to 5).</string>
     <string name="in_carelink_sign_in">Sign in to CareLink</string>
     <string name="in_carelink_signing_in">Signing in…</string>

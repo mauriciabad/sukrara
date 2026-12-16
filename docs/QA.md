@@ -1109,6 +1109,9 @@ Synthetic data only: a throwaway Tidepool account and files written from the emu
       right times; the same file with one date changed to `noon` says "Sukrara can't read the dates in this file (the
       first one it couldn't read: …)" with *Choose another file*, *Report the problem* (the issue form shows only
       `00-00-0000 noon`-style layouts, no values) and *OK*; the owner's own LibreView download imports on their phone.
+- [ ] LibreView's page and the password manager (#315; the same fake): a tap on *Email* offers the saved sign-in over
+      the keyboard, or as a list right under the field for a password manager that shows one (upright, the line above
+      the page stays while the keyboard is up; in landscape it steps aside); picking it fills both fields.
 - [ ] LibreView's page (emulator; `python3 tools/librelinkup-probe/fake.py`, `adb reverse tcp:8766 tcp:8766`,
       `LIBREVIEW_WEB --es page http://127.0.0.1:8766/web/`; never a real LibreView account): Import history › *LibreView*
       opens the page with its line ("Sign in as <email>" with the LibreView upload signed in); the fake's sign-in, code,
@@ -1220,6 +1223,11 @@ test password manager: create a vault, turn its *Educational hints* off, lock it
       while the sheet is open and close it → the card still says *Not saved…*.
 - [ ] *Make a recovery code instead* from a card → the recovery dialog → *Copy and close* → *Recovery code copied.
       Paste it now…*.
+- [ ] A new phone (#315): with the identity saved, `pm clear app.mauri.sukrara` and setup again up to *Your followers*
+      with your glucose arriving: the password manager's sheet comes up by itself; picking *Sukrara · npub1…* fills the
+      code and restores nothing until *Restore*. Close it instead: no message, the button and the field work; a tap in
+      *Recovery code* offers the same entry over the keyboard. Password managers that always have something to open
+      (KeePassDX) show the sheet with nothing saved too; the others show nothing.
 - [ ] The restore side finds it: Backup › *Replace this identity* › *Restore another identity* (needs a live reading
       from this phone's own sensor) › *Restore from password manager* → the sheet lists *Sukrara · npub1…* → *That code
       is for the identity this phone already shares as. Nothing changed.* On a second emulator with the same password
@@ -1706,6 +1714,11 @@ once).
       saved, no message) → *Signed in as …* → *Reading received · 288 readings from the last 24 hours* (confirm haptic,
       TalkBack hears it); *Continue* works with access off once CareLink reads. With the fake's notification live the
       chart has no doubled points; Settings › Source › *CareLink* says *Signed in as …*.
+- [ ] The password manager (#315; Chrome 137+, KeePassDX or another password manager on as Android's autofill service):
+      Chrome's *Autofill services* at *Autofill with Google* → *Chrome doesn't ask your password manager yet…* over *Sign
+      in to CareLink*; *Open Chrome settings* opens that page; *Autofill using another service* › *Restart Chrome*, back
+      → the note is gone, and a tap on the fake page's *Username* offers the saved sign-in. No note with Google as the
+      service, with none, or with `--ez webview true`.
 - [ ] Your MiniMed's two rows, with and without MiniMed Mobile (`MINIMED --es package off` / the fake's package): the
       picker always lists *MiniMed Mobile + CareLink* (*On this phone*, *Recommended* only with the fake) and *MiniMed
       CareLink* (*Online*). Each row walked both ways:

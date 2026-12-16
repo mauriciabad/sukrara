@@ -108,9 +108,17 @@ object PasswordManager {
         return type.substringAfterLast('.') + (code?.let { " $it" } ?: "")
     }
 
-    suspend fun get(activity: Activity): Got =
+    /**
+     * The system's sheet with the passwords saved for Sukrara. [offer] = asked by the app, not by a tap: it shows only
+     * when a password manager has one to give, else nothing appears ([Got.NoneSaved]).
+     */
+    suspend fun get(
+        activity: Activity,
+        offer: Boolean = false,
+    ): Got =
         get {
-            val result = CredentialManager.create(activity).getCredential(activity, GetCredentialRequest(listOf(GetPasswordOption())))
+            val request = GetCredentialRequest(listOf(GetPasswordOption()), preferImmediatelyAvailableCredentials = offer)
+            val result = CredentialManager.create(activity).getCredential(activity, request)
             (result.credential as? PasswordCredential)?.password
         }
 

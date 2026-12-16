@@ -584,6 +584,34 @@ CareLink keeps the old stamps leaves that span out.
   - Sukrara's debug build accepts it through `MINIMED --es package app.mauri.sukrara.fake.minimed`, with `<queries>` in `src/debug/AndroidManifest.xml` only.
 - **`tools/carelink-probe/fake.py`** (new, like `librelinkup-probe/fake.py`). Loopback only. It serves discovery, an Auth0-like login page that redirects to `com.medtronic.carepartner:/sso?code=…`, token / refresh (rotation and reuse revocation simulated), `users/me`, `links/patients` and `display/message` with the `SYNTHETIC` curve. Its knobs: `/_fake?offline=1` (the blank payload, then backfill), `rotate=reuse`, `signedout`, `upgrade`, `down`, `role=carepartner`, `sensor=warmup`.
 
+### Password managers (#315, 2026-12-16)
+
+*"The password managers don't work inside Sukrara browser for logging into external services, such as libreview or
+carelink."* Looked at on an Android 17 emulator with Chrome 145, a test autofill service that logs which fields it is
+asked about, and KeePassDX 4.6.2; made-up accounts on the local fakes, and LibreView's real page signed out.
+
+- **CareLink (Auth Tab): Chrome doesn't ask.** Since Chrome 135 it fills in by itself from the Google account and asks
+  another password manager only when its own *Autofill services* page says *Autofill using another service*, whatever
+  Android's setting is ([Android Developers](https://android-developers.googleblog.com/2025/02/chrome-3p-autofill-services-update.html)).
+  At *Autofill with Google* the fake's fields made no request at all; switched, the same private tab offered and filled
+  the sign-in. So the private (ephemeral) tab isn't the cause. Whether Google's own passwords show in it needs a Google
+  account: not checked.
+- **What Sukrara does**: before the sign-in it reads Chrome's answer (a content provider made for this) and, when
+  another service than Google's is on and Chrome won't ask it, says so over the button, with *Open Chrome settings*
+  (`BrowserAutofill`). It blocks nothing and goes away once switched.
+- **LibreView's page (WebView): it is asked, its list could end up elsewhere.** The page marks both fields
+  `autocomplete="off"`; Proton Pass, Bitwarden and KeePassDX read the field's name and type anyway (their sources). But
+  the line above the page folded away as the keyboard came up, the page moved under the focused field, and a list
+  (instead of the suggestions over the keyboard) stayed where the field had been, over the keyboard or gone. The line
+  now stays in a window at least 600 dp tall.
+
+| Left out | Why |
+|---|---|
+| The WebView for CareLink when Chrome wouldn't ask | the password would be typed in a page Sukrara controls; D5 chose the browser so that it never is |
+| Asking in a dialog before the browser opens | a step for people who type the password, or use Google's |
+| Naming the password manager | reading its name needs package visibility for every password manager |
+| Saying LibreView's site for Sukrara's own sign-in forms (`setWebDomain`) | an app claiming a site that isn't its own is what password managers guard against; the entry saved for Sukrara itself is offered |
+
 ### Mac (CareLink only)
 
 | Target | File | What |

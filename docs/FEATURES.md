@@ -1548,7 +1548,8 @@ and `carelink` (ranked *online*: CareLink fills gaps and never replaces a stored
   Medtronic's page in Chrome's Auth Tab (a WebView where the browser has none; cookies and storage cleared after):
   *Region* (*Outside the US* / *United States*: MiniMed Mobile's US package, else the phone's region), *Use a login no
   other device or app uses: a new sign-in ends the older one.* (someone else's adds the care partner account), *Sign in
-  to CareLink* → *Signing in…* → *Signed in as …* (a care partner following several people: *Whose glucose?*, a tap
+  to CareLink* → *Signing in…* → *Signed in as …*; while the browser wouldn't ask the phone's password manager, a note
+  with *Open Chrome settings* stands over the button (`BrowserAutofill`, docs/51 "Password managers") (a care partner following several people: *Whose glucose?*, a tap
   reads one) → *Waiting for the first reading from CareLink* → *Reading received · 288 readings from the last 24
   hours* (the check pops in with a confirm haptic). Tokens only in the Keystore (refreshed one at a time, the rotated
   one written before use). It polls on MiniMed Mobile's upload timing, slowly while the notification is live; its
@@ -4871,7 +4872,11 @@ The wearer's phone shares readings, alerts and the stream's roster with approved
 
 - **Identity**: one sharing identity (key I) per wearer, created on first use (setup's *Start fresh*: the person's name
   and picture first, a name is needed) or **restored** from the password manager or a recovery code (the `ncryptsec` /
-  `nsec` of *Recovery code*). Kept encrypted with the Android Keystore (`sukrara.identity.owner`), never in backups or
+  `nsec` of *Recovery code*). On setup's *Your followers* step the password manager's sheet comes up by itself, once,
+  as soon as a restore can run and when it has something for Sukrara; it fills the code in, and *Restore* stays the
+  person's tap (what it does to the other phone is said above it). Closed, or nothing saved: the step as it was. The
+  code's field is a password to the password manager too, so a tap in it offers the same entry; the `ncryptsec`'s own
+  password and the recovery dialog's never go to it (`RestoreForm`, `RestoreFormTest`). Kept encrypted with the Android Keystore (`sukrara.identity.owner`), never in backups or
   logs.
 - **How you appear** (home's top bar: the picture, the name or *Add your name*, *N followers* and, while any of their
   devices is connected over Bluetooth, the Bluetooth mark with how many: *2 followers · ᛒ 1*; always one whole line:

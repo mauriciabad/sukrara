@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.feature.sharing.restore
 
+import android.app.Activity
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,14 +24,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.autofill.ContentDataType
+import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDataType
+import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
@@ -92,7 +98,7 @@ internal fun ColumnScope.IdentityStep(
                     tone = NoticeTone.Error,
                 )
             }
-            RestoreForm(u.gate, u.restore, u.busy, actions.restore, actions.clearRestoreError)
+            RestoreForm(u.gate, u.restore, u.busy, actions.restore, actions.clearRestoreError, offer = true)
             if (share is OwnerShareState.NoIdentity) {
                 HorizontalDivider()
                 StartFresh(enabled = !u.busy, actions)
@@ -105,7 +111,8 @@ internal fun ColumnScope.IdentityStep(
 /**
  * The recovery code form (setup's identity step, Backup › Replace this identity): the gate as a checklist, the password
  * manager, the code (and its password for an `ncryptsec`), [action] (default *Restore*) and every result inline.
- * [onRestore] gets the typed code; the code never leaves this composition otherwise.
+ * [onRestore] gets the typed code; the code never leaves this composition otherwise. [offer]: the password manager's sheet
+ * comes up by itself when it has something for Sukrara (setup on a new phone); [ask] = [PasswordManager.get].
  */
 @Composable
 internal fun ColumnScope.RestoreForm(
@@ -115,6 +122,8 @@ internal fun ColumnScope.RestoreForm(
     onRestore: (code: String, password: String?) -> Unit,
     onClearError: () -> Unit,
     action: String = stringResource(R.string.sh_restore_action),
+    offer: Boolean = false,
+    ask: suspend (Activity, offer: Boolean) -> PasswordManager.Got = PasswordManager::get,
 ) {
     // the secret stays in this composition only: never saved state, cleared once restored
     var code by remember { mutableStateOf("") }
@@ -155,6 +164,32 @@ internal fun ColumnScope.RestoreForm(
     val scope = rememberCoroutineScope()
     var asking by remember { mutableStateOf(false) }
     var managerError by remember { mutableStateOf<Int?>(null) }
+
+    // true: an identity is in the field. Anything else is another password saved for Sukrara: never sent anywhere
+    fun filled(secret: PasswordManager.Got.Secret): Boolean {
+        val text = secret.text.trim()
+        val identity = text.startsWith("nsec1") || text.startsWith("ncryptsec1")
+        if (identity) code = text else managerError = R.string.sh_restore_manager_not_identity
+        return identity
+    }
+    if (offer) {
+        // once per visit, when the gate opens: the password manager's sheet comes up by itself if it has something for
+        // Sukrara. It only fills the field: what a restore does to the other phone is read before *Restore* is tapped
+        val asks by rememberUpdatedState(ask)
+        var offered by rememberSaveable { mutableStateOf(false) }
+        LaunchedEffect(gate.open) {
+            val activity = context.findActivity()
+            if (!gate.open || offered || busy || code.isNotEmpty() || activity == null) return@LaunchedEffect
+            offered = true
+            asking = true
+            try {
+                (asks(activity, true) as? PasswordManager.Got.Secret)?.let(::filled)
+            } finally {
+                // the gate closing meanwhile ends this effect: the button must come back
+                asking = false
+            }
+        }
+    }
     OutlinedButton(
         onClick = {
             val activity = context.findActivity() ?: return@OutlinedButton
@@ -162,20 +197,9 @@ internal fun ColumnScope.RestoreForm(
             managerError = null
             onClearError()
             scope.launch {
-                when (val got = PasswordManager.get(activity)) {
+                when (val got = ask(activity, false)) {
                     is PasswordManager.Got.Secret -> {
-                        val text = got.text.trim()
-                        when {
-                            // another app's password saved for Sukrara (an account sign-in): never sent anywhere
-                            !text.startsWith("nsec1") && !text.startsWith("ncryptsec1") -> {
-                                managerError = R.string.sh_restore_manager_not_identity
-                            }
-
-                            else -> {
-                                code = text
-                                if (text.startsWith("nsec1")) onRestore(text, null)
-                            }
-                        }
+                        if (filled(got) && code.startsWith("nsec1")) onRestore(code, null)
                     }
 
                     PasswordManager.Got.NoneSaved -> {
@@ -214,7 +238,8 @@ internal fun ColumnScope.RestoreForm(
         label = { Text(stringResource(R.string.sh_restore_code)) },
         singleLine = true,
         enabled = !restoring,
-        modifier = Modifier.fillMaxWidth(),
+        // the password manager offers the identity it saved (*Save to password manager*) when the field is tapped
+        modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.Password },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
         visualTransformation = PasswordVisualTransformation(),
     )
@@ -228,7 +253,8 @@ internal fun ColumnScope.RestoreForm(
             label = { Text(stringResource(R.string.sh_restore_password)) },
             singleLine = true,
             enabled = !restoring,
-            modifier = Modifier.fillMaxWidth(),
+            // the code's own password isn't what is saved for Sukrara: offered here, it would replace the code above
+            modifier = Modifier.fillMaxWidth().semantics { contentDataType = ContentDataType.None },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
             visualTransformation = PasswordVisualTransformation(),
         )
