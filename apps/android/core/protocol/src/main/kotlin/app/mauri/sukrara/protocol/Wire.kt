@@ -16,8 +16,8 @@ object Wire {
     const val KIND_TO_FOLLOWER = 30501
     const val KIND_INVITE = 30502
 
-    /** Payload `v` of live, chunk, settings, status, pump, roster, backup and 30500/30501 rumors (sharing format 4, docs/54 P1). */
-    const val V = 4
+    /** Payload `v` of live, chunk, settings, status, pump, roster, backup and 30500/30501 rumors (sharing format 5, #315). */
+    const val V = 5
     const val INVITE_V = 3
     const val TREATMENT_V = 3
 

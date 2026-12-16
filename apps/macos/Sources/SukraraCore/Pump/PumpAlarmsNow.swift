@@ -6,7 +6,7 @@ import Foundation
 /// What a follower knows of the wearer's pump alarms now (contracts/alerts/SPEC.md §8; Android's PumpAlarmsNow the
 /// same): the newest pump event's alarms open at its `t` (the source's last contact), old from `staleS` after it
 /// (`PumpFresh.staleAfterS`, the moment the card strikes the pump). `pump` false = the wearer has no pump any more
-/// (`{"v":4,"type":"pump"}`). The newest event is the whole truth of now: an alarm it doesn't list as open is over.
+/// (`{"v":5,"type":"pump"}`). The newest event is the whole truth of now: an alarm it doesn't list as open is over.
 public struct PumpAlarmsNow: Equatable, Sendable {
     public var t: Int64
     public var staleS: Int64

@@ -12,7 +12,7 @@ import Testing
 struct PumpPayloadTests {
     static let t = 1_792_086_400
     static let event = """
-        {"v":4,"type":"pump",
+        {"v":5,"type":"pump",
          "src":{"id":"minimed","rank":"online","every":300,"delay":90,"bw":60,"caps":["iob","max","bolus","shiny"]},
          "model":"minimed_780g","algo":"pump","t":\(t),
          "auto":{"st":"automatic","name":"SmartGuard","since":1792000000,"t":\(t)},
@@ -56,7 +56,7 @@ struct PumpPayloadTests {
 
     @Test func unknownIdsReadAsUnknownOrGo() throws {
         let json = """
-            {"v":4,"type":"pump","src":{"id":"x","rank":"?","every":60,"delay":0,"caps":[]},"algo":"cloud","t":10,
+            {"v":5,"type":"pump","src":{"id":"x","rank":"?","every":60,"delay":0,"caps":[]},"algo":"cloud","t":10,
              "auto":{"st":"turbo","t":10},"dlv":{"k":"warp","t":10},"iob":{"u":1,"counts":"magic","t":10},
              "bolus":{"ph":"teleport","t":10},"alarm":{"k":"meteor","t":10}}
             """
@@ -66,11 +66,11 @@ struct PumpPayloadTests {
     }
 
     @Test func noSourceIsNoPumpAndOtherVersionsAreRefused() throws {
-        #expect(try PumpPayload.decode(#"{"v":4,"type":"pump"}"#) == .none)
+        #expect(try PumpPayload.decode(#"{"v":5,"type":"pump"}"#) == .none)
         #expect(throws: PayloadError.self) { try PumpPayload.decode(#"{"v":3,"type":"pump"}"#) }
-        #expect(throws: PayloadError.self) { try PumpPayload.decode(#"{"v":4,"type":"status"}"#) }
+        #expect(throws: PayloadError.self) { try PumpPayload.decode(#"{"v":5,"type":"status"}"#) }
         #expect(throws: PayloadError.self) {
-            try PumpPayload.decode(#"{"v":4,"type":"pump","src":{"id":"x","every":1,"delay":0},"t":1.5}"#)
+            try PumpPayload.decode(#"{"v":5,"type":"pump","src":{"id":"x","every":1,"delay":0},"t":1.5}"#)
         }
     }
 
@@ -78,13 +78,13 @@ struct PumpPayloadTests {
         let h = 1_792_083_600
         let c = try ChunkPayload.decode(
             """
-            {"v":4,"h":\(h),"dev":"","r":[],"p":{"iob":[[\(h + 300),1.2]],"dose":[[\(h + 300),0.05,false]],
+            {"v":5,"h":\(h),"dev":"","r":[],"p":{"iob":[[\(h + 300),1.2]],"dose":[[\(h + 300),0.05,false]],
              "alarm":[{"k":"occlusion","t":\(h + 600),"clr":\(h + 900)}]}}
             """)
         #expect(c.readings.isEmpty)
         #expect(c.pump?.iob == [IobPoint(t: Int64(h + 300), units: 1.2)])
         #expect(c.pump?.doses.first?.bolus == false && c.pump?.alarms.first?.cleared == Int64(h + 900))
-        #expect(try ChunkPayload.decode(#"{"v":4,"h":0,"dev":"","r":[]}"#).pump == nil)
+        #expect(try ChunkPayload.decode(#"{"v":5,"h":0,"dev":"","r":[]}"#).pump == nil)
     }
 
     @Test func theFeedAttachesUpdatesAndForgets() throws {

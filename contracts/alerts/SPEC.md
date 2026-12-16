@@ -713,7 +713,7 @@ settings low.repeat=5 carbs.mute=5          # on top of the defaults (§3)
   minute it was sent; an `alarm` before any `pump` line turns it on too), `pump stops` (no more events: the follower
   keeps the last one, old 5 min after its `t`: the driver's source sends every 60 s, `PumpFresh.staleAfterS`), `pump
   late <min>` (the events flow, each arriving `<min>` minutes after its `t`, with the alarms the pump had by then),
-  `pump none` (`{"v":4,"type":"pump"}`: the wearer has no pump
+  `pump none` (`{"v":5,"type":"pump"}`: the wearer has no pump
   any more); `follower restart` (the follower's process restarts: it resumes from what it saved), `follower swipe
   <pump kind>`, and `follower mute all …` / `follower unmute all` (also without `mirror`) reach the follower's pump
   alerts. Settings keys `<pump kind>=on|off` (`pump_insulin_low=on`); `alerts=off` turns them off too. Expectations:
@@ -761,7 +761,7 @@ The wearer's own phone never rings them again (her pump and its app do).
   rang is still open) rings again, also when the follower never saw the end. Another cause of a kind already up (an
   empty battery after delivery stopped) shows its words without sound.
 - **Clear**: fresh pump data without an open alarm of the kind takes its notification away. So does turning the kind
-  off, turning the alerts off, the wearer's pump going away (`{"v":4,"type":"pump"}`), and this device no longer
+  off, turning the alerts off, the wearer's pump going away (`{"v":5,"type":"pump"}`), and this device no longer
   following that person (*Stop following*, another person).
 - **Old pump data never rings and never clears.** While the pump data is old (the card strikes it), nothing changes:
   an alarm first seen in old data doesn't ring (it rings once fresh data still has it), and one that is up stays up

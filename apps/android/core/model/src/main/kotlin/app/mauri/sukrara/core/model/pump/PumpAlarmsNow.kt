@@ -6,7 +6,7 @@ package app.mauri.sukrara.core.model.pump
 /**
  * What a follower knows of the wearer's pump alarms now (contracts/alerts/SPEC.md §8): the newest pump event's alarms
  * open at its [t] (the source's last contact), old from [staleS] after it (`PumpFresh.staleAfterS`, the moment the card
- * strikes the pump). [pump] false = the wearer has no pump any more (`{"v":4,"type":"pump"}`). The newest event is the
+ * strikes the pump). [pump] false = the wearer has no pump any more (`{"v":5,"type":"pump"}`). The newest event is the
  * whole truth of now: an alarm it doesn't list as open is over.
  */
 data class PumpAlarmsNow(

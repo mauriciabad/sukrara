@@ -140,7 +140,7 @@ data class PumpRows(
 }
 
 /**
- * The pump event's content. [src] null = the wearer has no pump source any more (`{"v":4,"type":"pump"}`); otherwise
+ * The pump event's content. [src] null = the wearer has no pump source any more (`{"v":5,"type":"pump"}`); otherwise
  * [status] is there. [usual] / [peak]: her usual (u/h) and typical peak (u) as the wearer works them out. [rows]: the
  * last 75 min of doses and intervals, the modes running and each part's newest session.
  */

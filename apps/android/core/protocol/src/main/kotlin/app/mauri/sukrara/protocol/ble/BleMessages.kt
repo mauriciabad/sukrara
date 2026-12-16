@@ -23,8 +23,8 @@ import kotlinx.serialization.json.put
 
 /**
  * BLE share messages: the UTF-8 of a Nostr-style JSON array (B§3).
- *  - `["HELLO", {"v":4,"nonce":<hex>,"id"?:<sig hex>}]` follower → wearer;
- *  - `["INFO", {"v":4,"nonce","m", "i"?, "relays"?, "pair"?}]` wearer → follower (`i`/`relays`/`pair` only while
+ *  - `["HELLO", {"v":5,"nonce":<hex>,"id"?:<sig hex>}]` follower → wearer;
+ *  - `["INFO", {"v":5,"nonce","m", "i"?, "relays"?, "pair"?}]` wearer → follower (`i`/`relays`/`pair` only while
  *    "Pair nearby" is open);
  *  - `["EVENT", <nostr event>]` both ways, verified by the engines like any relay event.
  */

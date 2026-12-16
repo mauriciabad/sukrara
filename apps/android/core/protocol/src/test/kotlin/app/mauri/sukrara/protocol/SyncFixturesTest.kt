@@ -599,12 +599,14 @@ class SyncFixturesTest {
             Json
                 .parseToJsonElement(
                     """{"veryLow":54,"low":$low,"tight":140,"high":180,"veryHigh":250,"extremelyHigh":300,"defaultHours":12,
-               "slots":"TIR:86400:1:1,TIR:604800:1:1,GMI:1209600:1:0","ringRange":"TIGHT","ringOrder":"TIGHT,TARGET,HIGH,VERY_HIGH,VERY_LOW,LOW",
+               "slots":"TIR:86400:0,IOB:0:0,GMI:1209600:1","metricsCount":"2","metricsSide":"left","temporaryPlace":"before","pumpStatus":"paused,limited,sleep","ringRange":"TIGHT","ringOrder":"TIGHT,TARGET,HIGH,VERY_HIGH,VERY_LOW,LOW",
                "ringMarks":true,"side":false,"marks":"rapid:point+line+amount+time,long:point+amount+time,carbs:point,note:point",
-               "columnCrown":true,"lines":"100,120","gridHours":3,"last":true,"lastPlace":"END","lastElse":"GMI:1209600:1:1","countdownHours":8,
+               "columnCrown":true,"lines":"100,120","gridHours":3,"last":true,"lastRapidHours":2.5,"lastCarbsHours":1.5,"countdownHours":8,
                "trend":"quick","arrowStyle":"stacked","pumpCorrections":false,"pumpWindow":15,"pumpFull":"fixed","pumpFixed":1.25,
                "pumpBadges":"timeFirst","pumpModeNames":"{\"less\":\"Gym\"}","pumpIcons":true,"pumpIconKinds":"paused,stopped,less",
-               "pumpBands":"less,more,paused","pumpFlow":true}""",
+               "pumpBands":"less,more,paused","pumpFlow":true,"trendSame":"off","iob":false,"pumpLine":false,"pumpLineKinds":"paused,holding",
+               "reservoirFormat":"units","batteryFormat":"time","pumpScaleAuto":false,"colourTimes":3.5,"colourDays":14,"colourExtra":2.5,
+               "tipTimes":1.5,"tipDays":3,"tipExtra":0.25}""",
                 ).jsonObject
         val alerts =
             Json

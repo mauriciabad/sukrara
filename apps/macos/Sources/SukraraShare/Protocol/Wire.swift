@@ -18,9 +18,9 @@ public enum Wire {
     public static let kindAuth: UInt16 = 22242
     public static let kindBleId: UInt16 = 21080
 
-    /// Version inside every content body: the sharing format's (contracts/apps/formats.json; 4 since the pump,
-    /// docs/54 P1; 3 added the source status, #265). Treatments carry their own `v`: 2 (the site kind, S3).
-    public static let version = 4
+    /// Version inside every content body: the sharing format's (contracts/apps/formats.json; 5 since #315's
+    /// settings; 4 added the pump, docs/54 P1). Treatments carry their own `v`: 3 (the infusion sets, #315).
+    public static let version = 5
     public static let treatmentVersion = 3
     /// The invite rumor's `v` (PROTOCOL-identity "Short invites").
     public static let inviteVersion = 3
