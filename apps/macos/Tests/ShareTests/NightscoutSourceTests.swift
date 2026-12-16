@@ -388,6 +388,70 @@ import Testing
         #expect(await r.store.load(since: .distantPast).isEmpty)
     }
 
+    /// Holds whoever waits until it opens, cancelled or not (a site that answers late answers all the same).
+    final class Gate: Sendable {
+        private let state = Mutex<(open: Bool, waiting: [CheckedContinuation<Void, Never>])>((false, []))
+
+        func wait() async {
+            await withCheckedContinuation { c in
+                let now = state.withLock { s in
+                    if !s.open { s.waiting.append(c) }
+                    return s.open
+                }
+                if now { c.resume() }
+            }
+        }
+
+        func open() {
+            let all = state.withLock { s in
+                defer { s = (true, []) }
+                return s.waiting
+            }
+            for c in all { c.resume() }
+        }
+    }
+
+    /// The site changes while the earlier one still answers: neither its readings nor its log come into the new one's (two
+    /// people's glucose never mix), whichever of its calls was under way. It failed now and then on CI in the test above.
+    @Test(arguments: ["/api/v1/entries/sgv.json", "Sensor Start"])
+    func aSiteStillAnsweringNeverComesIntoTheNextOne(_ late: String) async throws {
+        let site = Site()
+        site.entries = [entry(60, 120)]
+        let r = rig(site, kept: true)
+        let kept = r.dir.appending(path: "kept")
+        defer { try? FileManager.default.removeItem(at: r.dir) }
+        let gate = Gate()
+        let asked = AsyncStream<Void>.makeStream()
+        let carbs = Treatment(k: .carbs, a: 20, t: 1, u: 1, o: .mac)
+        let first = KeptHistory.id(.nightscout, Self.site)
+        // the earlier site: read once, with an entry of this Mac's, then asked again
+        await r.source.set(NightscoutConfig(site: Self.site, secret: Self.token, treatments: false))
+        _ = await wait(r.source) { $0.readings.count == 1 }
+        #expect(await r.source.write(carbs))
+        await r.source.set(nil)
+        site.entries = [entry(60, 120), entry(0, 130)]
+        r.http.hold { q in
+            guard q.url.host() == "ns.example.org", q.path == late || q.query("find[eventType]") == late else { return }
+            asked.continuation.yield()
+            await gate.wait()
+        }
+        let again = NightscoutSource(
+            http: r.http, store: r.store, state: JSONFileStore(url: r.dir.appending(path: "state.json")), kept: kept,
+            clock: clock, sleep: { _ in try await Task.sleep(for: .seconds(3600)) })
+        await again.set(NightscoutConfig(site: Self.site, secret: Self.token, treatments: false))
+        for await _ in asked.stream { break }
+        // the next one, read while the earlier one still thinks
+        await again.set(NightscoutConfig(site: "https://other.example.org", secret: Self.token, treatments: false))
+        _ = await wait(again) { $0.host == "other.example.org" }
+        gate.open()
+        try await Task.sleep(for: .milliseconds(200))
+        let other = try #require(await wait(again) { $0.host == "other.example.org" })
+        #expect(other.readings.isEmpty && other.treatments.isEmpty && other.sensor == nil)
+        #expect(await r.store.load(since: .distantPast).isEmpty)
+        #expect(KeptHistory.list(in: kept).map(\.id) == [first])
+        await again.set(nil)
+    }
+
     /// The sensor's life comes from the newest Sensor Start / Sensor Change, also with treatments one way only, and is
     /// kept in state.json.
     @Test func theSiteSensorStartGivesTheSensorsLife() async throws {

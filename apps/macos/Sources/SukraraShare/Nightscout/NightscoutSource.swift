@@ -322,12 +322,17 @@ public actor NightscoutSource: NightscoutSourcing {
 
     /// The treatment log of `config`'s site. One that belonged to another site is kept aside with its readings
     /// (`KeptHistory`, per site), and this site's taken back when kept, else started new.
+    ///
+    /// Only the site read now is opened: a round of the one before still waiting for its answer gets an empty log that is
+    /// never saved. Opened, it would take that site's history back from the kept ones into the new site's.
     private func log(for config: NightscoutConfig) async -> NightscoutState {
         let root = NightscoutSite.parse(config.site).root
         if let cached, cached.site == root { return cached }
+        guard reads(root) else { return NightscoutState(site: root) }
         let old = await state.load()
         // another call may have read or started it meanwhile
         if let cached, cached.site == root { return cached }
+        guard reads(root) else { return NightscoutState(site: root) }
         if let old, old.site == root {
             cached = old
             return old
@@ -347,8 +352,13 @@ public actor NightscoutSource: NightscoutSourcing {
         return fresh
     }
 
-    /// `s` as the log: in memory at once (every read after this sees it), then in `state.json`.
+    /// `root` is the site read now (not one a round under way still reads).
+    private func reads(_ root: String) -> Bool { config.map { NightscoutSite.parse($0.site).root } == root }
+
+    /// `s` as the log: in memory at once (every read after this sees it), then in `state.json`. Another site read
+    /// meanwhile: nothing of `s` is kept over its log.
     private func save(_ s: NightscoutState?) async {
+        if let s, config != nil, !reads(s.site) { return }
         cached = s
         try? await state.save(s)
     }
@@ -439,6 +449,8 @@ public actor NightscoutSource: NightscoutSourcing {
             guard e.mgdl >= 1, e.mgdl <= 1000, e.t <= now.timeIntervalSince1970 + 60 else { return nil }
             return GlucoseRange.normalised(e.reading)
         }
+        // another site meanwhile: these may be another person's
+        guard reads(s.site) else { return }
         if !readings.isEmpty { try? await store.merge(readings) }
         guard gen == generation else { return }
         var snap = current
@@ -556,7 +568,7 @@ public actor NightscoutSource: NightscoutSourcing {
             s.sensor = life
             await save(s)
         }
-        guard current.sensor != life?.sensor else { return }
+        guard reads(s.site), current.sensor != life?.sensor else { return }
         var snap = current
         snap.sensor = life?.sensor
         publish(snap)
@@ -600,6 +612,7 @@ public actor NightscoutSource: NightscoutSourcing {
             s.ledger.pushed[id] = nil
         }
         await save(s)
+        guard reads(s.site) else { return nil }
         await publishLog(s)
         guard !readOnly, !(plan.push.isEmpty && plan.remove.isEmpty) else { return docs }
         // what went up, recorded into the log as it is then: an entry written here meanwhile (Add Treatment while this
@@ -627,6 +640,7 @@ public actor NightscoutSource: NightscoutSourcing {
         var latest = await log(for: config)
         for (id, u) in sent { latest.ledger.pushed[id] = u }
         await save(latest)
+        guard reads(latest.site) else { return nil }
         await publishLog(latest)
         return docs
     }
@@ -882,7 +896,7 @@ public actor NightscoutSource: NightscoutSourcing {
             upper = next
         }
         // another site meanwhile: what this one read isn't the new site's, and its memory is kept aside with it
-        guard self.config.map({ NightscoutSite.parse($0.site).root }) == s.site else { return }
+        guard reads(s.site) else { return }
         // what came stays, also after *Stop*, a failure or a new round
         if !pending.isEmpty {
             try? await store.merge(pending)

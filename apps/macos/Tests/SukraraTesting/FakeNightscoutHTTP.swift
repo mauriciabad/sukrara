@@ -27,6 +27,8 @@ public final class FakeNightscoutHTTP: NightscoutHTTP {
     private let answer: @Sendable (Request) -> Answer?
     private let unanswered: any Error
     private let log = Mutex<[Request]>([])
+    /// Awaited before a request is answered: a test acts while the site is still thinking.
+    private let hold = Mutex<(@Sendable (Request) async -> Void)?>(nil)
 
     public init(
         unanswered: any Error = URLError(.cannotConnectToHost), answer: @escaping @Sendable (Request) -> Answer?
@@ -34,6 +36,8 @@ public final class FakeNightscoutHTTP: NightscoutHTTP {
         self.answer = answer
         self.unanswered = unanswered
     }
+
+    public func hold(_ until: (@Sendable (Request) async -> Void)?) { hold.withLock { $0 = until } }
 
     /// Every request so far, in order.
     public var requests: [Request] { log.withLock { $0 } }
@@ -43,6 +47,7 @@ public final class FakeNightscoutHTTP: NightscoutHTTP {
             method: request.httpMethod ?? "GET", url: request.url!, headers: request.allHTTPHeaderFields ?? [:],
             body: request.httpBody)
         log.withLock { $0.append(r) }
+        await hold.withLock({ $0 })?(r)
         guard let a = answer(r) else { throw unanswered }
         return a
     }
