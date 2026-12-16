@@ -778,6 +778,12 @@ throwaway data. Schema: `contracts/settings/settings.json`; `tools/check/run.sh`
       row opens its page and Back returns: Alerts ↔ Alert reliability, Alerts ↔ Readings, Metrics › Time-in-range rings → Readings, Graph's
       *Ranges* → Readings, Sensor ↔ Sensor end, Night alerts → Sensor end (wearer), and Sharing / Share with apps /
       Backup / Import and export link the other three (no Backup on a follower). TalkBack reads every link row.
+- [ ] What is greyed says why (#315, docs/SETTINGS.md §2), both apps, light and dark, English and Spanish, font size 1× and
+      2×, TalkBack and VoiceOver on once each. Turn off in turn: all alerts, one alert, night alerts, the last treatment, the
+      lock screen widget, the daily update check; open Nightscout and LibreView signed out; follow someone. On each page every
+      greyed thing has one written reason at most, above it or on it; a tap says it (Android a snackbar, in a dialog a toast;
+      Mac a popover, and the help tag on hover); a row with a page opens it. TalkBack: name, reason, *disabled*, and a double
+      tap says it too. Then *Save* with nothing typed (a treatment, a name, the site's address): the tap says what is missing.
 - [ ] A switch with its own options (owner 2026-11-14), light and dark, English and Spanish, wearer and follower: no
       row anywhere appears or disappears under a switch. Alerts › *Quiet times*: four two-target rows (switch + summary
       *For 1 h* / *Back in range within 20 min* / *Off*); the switch toggles without opening, the row opens the rule's

@@ -181,6 +181,40 @@ case_ "a trend arrow written by hand fails" fail trend apps/macos/Sources/Sukrar
 let up = \"↗\""
 case_ "minutes written by hand fail" fail durations apps/android/x/src/main/kotlin/app/mauri/sukrara/D.kt "$HDR
 fun d(m: Int) = \"\$m min\""
+KTUI="$HDR
+import androidx.compose.material3.Button"
+greykt=apps/android/x/src/main/kotlin/app/mauri/sukrara/G.kt
+case_ "a button greyed without a reason fails" fail greyed $greykt "$KTUI
+@Composable private fun Save(name: String) {
+    Button(
+        onClick = { save(name) },
+        enabled = name.isNotBlank(),
+    ) { Text(stringResource(R.string.save)) }
+}"
+case_ "a button greyed with its reason passes" pass greyed $greykt "$KTUI
+@Composable private fun Save(name: String) {
+    Greyable(greyedUnless(name.isNotBlank(), stringResource(R.string.needs_name)), Modifier.weight(1f)) { usable ->
+        Button(onClick = { save(name) }, enabled = usable) { Text(stringResource(R.string.save)) }
+    }
+}"
+case_ "a 'usable' that no Greyable gives fails" fail greyed $greykt "$KTUI
+@Composable private fun Save(usable: Boolean) = Button(onClick = {}, enabled = usable) {}"
+case_ "a composable that takes an enabled flag fails" fail greyed $greykt "$KTUI
+@Composable
+private fun Field(
+    name: String,
+    enabled: Boolean = true,
+) = Unit"
+case_ "a row greyed by hand (alpha) fails" fail greyed $greykt "$KTUI
+@Composable private fun Dim() = Box(Modifier.alpha(0.38f))"
+case_ "an empty reason fails" fail greyed $greykt "$KTUI
+@Composable private fun Row(on: Boolean) = SwitchRow(title, on, {}, greyed = greyedUnless(on, \"\"))"
+case_ "a back handler's enabled passes" pass greyed $greykt "$KTUI
+@Composable private fun Back(on: Boolean) = PageBackHandler(enabled = on) {}"
+case_ "a Mac control dimmed without a reason fails" fail greyed apps/macos/Sources/SukraraApp/G.swift "$HDR
+struct G: View { var body: some View { Toggle(title, isOn: value).disabled(!on) } }"
+case_ "a Mac control greyed with its reason passes" pass greyed apps/macos/Sources/SukraraApp/G.swift "$HDR
+struct G: View { var body: some View { Toggle(title, isOn: value).greyed(.unless(on, L10n.t(\"Needs alerts on\"))) } }"
 case_ "a cleartext URL in app Kotlin fails" fail cleartext apps/android/integrations/src/main/kotlin/app/mauri/sukrara/N.kt "$HDR
 val u = \"http://example.org\""
 case_ "a cleartext URL in Mac Swift fails" fail cleartext apps/macos/Sources/SukraraShare/N.swift "$HDR

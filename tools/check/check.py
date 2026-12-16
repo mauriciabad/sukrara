@@ -106,6 +106,13 @@ Checks
               (Kotlin, Swift), a minutes placeholder in strings.xml outside the duration_* keys, the Words duration
               formats used outside Durations. Logs and data are exempt (log calls, tests, a line marked
               '// duration-ok: <why>', allow.json 'durations_ok' files with the reason). Whole tree.
+  greyed      nothing is greyed without its reason (docs/SETTINGS.md §2; the owner, 2026-12-16: "users may not understand
+              why it is disabled"). Android: outside :core:designsystem, an `enabled =` given to anything but a gesture or
+              back handler (GREY_NOT_UI) is only the `usable` of a `Greyable(reason) { usable -> … }` around it; no
+              composable takes an `enabled: Boolean` (it takes `greyed: Greyed?`, the shared rows have nothing else), nor
+              fades itself (alpha 0.38, `alphaForEnabled`) or sets `disabled()`. Mac: `.disabled(` and `isEnabled =` only in
+              Greyed.swift: everything else is `.greyed(reason)`. An empty reason fails. What isn't a greyed control is in
+              allow.json 'greyed_ok' (path, a piece of the line, the reason). Whole tree.
   fixtures    the source fixtures are their generator's output: for each contracts/sources/<source>/generate.py whose
               folder changed, the folder at the change's revision is copied to a temp dir, the generator runs there
               (python3 -I) and every .json it writes must equal the committed one (edit the generator, never its
@@ -1071,6 +1078,121 @@ def check_durations(ch, rep):
                     break
 
 
+GREYED_MAC = MAC_SOURCES + "SukraraApp/Windows/Greyed.swift"
+GREYED_KT = ANDROID + "core/designsystem/src/main/kotlin/app/mauri/sukrara/designsystem/rows/Greyed.kt"
+# `enabled` of things nobody sees greyed: gestures, back and NFC handling
+GREY_NOT_UI = {"PageBackHandler", "BackHandler", "PredictiveBackHandler", "NfcReaderMode", "SwipeToDelete", "scrollable"}
+KT_GREY_LOOK = re.compile(r"\balpha\([^)]*\b0?\.3[0-9]*f|\balphaForEnabled\(|(?<![.\w])disabled\(\)")
+EMPTY_REASON = re.compile(r"\b(?:Greyed\(\s*(?:reason\s*[:=]\s*)?|greyedUnless\([^\n\"]*,\s*|\.unless\([^\n\"]*,\s*)\"\s*\"")
+
+
+def callee_of(text, k):
+    """The name called with the argument at text[k] (`Button` of `Button(a, enabled = b)`), '' when it isn't one, and
+    where its parenthesis is."""
+    depth = 0
+    for i in range(k - 1, -1, -1):
+        c = text[i]
+        if c in ")}]":
+            depth += 1
+        elif c in "({[":
+            if depth == 0:
+                m = re.search(r"(\w+)(?:<[^<>]*>)?\s*$", text[:i]) if c == "(" else None
+                return (m.group(1) if m else ""), i
+            depth -= 1
+    return "", 0
+
+
+def in_greyable(text, k):
+    """text[k] is inside the `{ usable -> … }` of a Greyable( … )."""
+    depth = 0
+    for i in range(k - 1, -1, -1):
+        c = text[i]
+        if c in ")}]":
+            depth += 1
+        elif c in "({[":
+            if depth:
+                depth -= 1
+            elif c == "{" and re.match(r"\{\s*usable\s*->", text[i:]):
+                head = text[:i].rstrip()
+                if head.endswith(")"):
+                    d = 0
+                    for j in range(len(head) - 1, -1, -1):
+                        d += (head[j] == ")") - (head[j] == "(")
+                        if d == 0:
+                            return bool(re.search(r"\bGreyable\s*$", head[:j]))
+    return False
+
+
+def check_greyed(ch, rep):
+    """greyed: see the module doc. Whole tree at the change's revision."""
+    ok = load("allow.json").get("greyed_ok", [])
+    used = set()
+
+    def bad(p, n, line, why):
+        for i, e in enumerate(ok):
+            if e["path"] == p and e["contains"] in line:
+                used.add(i)
+                return
+        rep.add("FAIL", "greyed", "%s:%d %s (%s).\nA greyed control says why (docs/SETTINGS.md §2)." % (p, n, why, line.strip()[:70]))
+
+    files = tree_files(ch)
+    for p in files:
+        lang = app_code(p)
+        if not lang or p in (GREYED_MAC, GREYED_KT):
+            continue
+        text = ch.blob(p) or ""
+        if lang == "swift":
+            if not p.startswith(MAC_SOURCES + "SukraraApp/"):
+                continue
+            for n, l in code_lines(text):
+                if re.search(r"\.disabled\(|\.isEnabled\s*=[^=]", l):
+                    bad(p, n, l, "dims a control without a reason: .greyed(.unless(usable, \"Needs …\"))")
+                if EMPTY_REASON.search(l):
+                    bad(p, n, l, "has an empty reason")
+            continue
+        if "androidx.compose" not in text:
+            continue
+        shared = p.startswith(ANDROID + "core/designsystem/")
+        code = code_lines(text)
+        joined, at = "", []
+        for n, l in code:
+            at.append((len(joined), n, l))
+            # strings emptied, so a bracket in one doesn't count (a ${…} template keeps its length out of it too)
+            joined += re.sub(r'"(?:[^"\\]|\\.)*"', '""', l) + "\n"
+
+        def where(k):
+            lo = [x for x in at if x[0] <= k][-1]
+            return lo[1], lo[2]
+
+        for m in re.finditer(r"\benabled:\s*(?:\(\w+\)\s*->\s*)?Boolean\b", joined):
+            name, i = callee_of(joined, m.start())
+            if name in GREY_NOT_UI or not re.search(r"@Composable\b(?:(?!\n[ \t]*\n)[\s\S])*\bfun\s[^(]*$", joined[:i]):
+                continue
+            n, l = where(m.start())
+            bad(p, n, l, "%s takes a Boolean: give it `greyed: Greyed?`" % name)
+        for m in re.finditer(r"\b(enabled|confirmEnabled)\s*=\s*(?=[^=\s])", joined):
+            name, i = callee_of(joined, m.start())
+            if not name or name in GREY_NOT_UI or (shared and m.group(1) == "enabled"):
+                continue
+            value = re.match(r"\w+(?=\s*[,)\n])", joined[m.end():])
+            if value and (value.group(0) == "true" or (value.group(0) == "usable" and in_greyable(joined, i))):
+                continue
+            if not joined[i + 1:m.start()].rstrip().endswith((",", "")) or re.search(r"\b(?:val|var)\s*$", joined[:m.start()]):
+                continue
+            n, l = where(m.start())
+            bad(p, n, l, "greys %s without a reason: Greyable(greyedUnless(…, \"Needs …\")) { usable -> … }, or the row's `greyed =`" % name)
+        for n, l in code:
+            if not shared and KT_GREY_LOOK.search(l):
+                bad(p, n, l, "greys by hand")
+            if EMPTY_REASON.search(l):
+                bad(p, n, l, "has an empty reason")
+    present = set(files)
+    for i, e in enumerate(ok):
+        if i not in used and e["path"] in present:
+            rep.add("FAIL", "greyed", "allow.json greyed_ok lists %s '%s', which isn't there any more: take it off the list."
+                    % (e["path"], e["contains"]))
+
+
 SETTINGS_SCHEMA = CONTRACTS + "settings/settings.json"
 SETTINGS_KT = ANDROID + "core/model/src/main/kotlin/app/mauri/sukrara/settings/SettingsSpec.kt"
 SETTINGS_SWIFT = MAC_SOURCES + "SukraraCore/Settings/SettingsSpec.swift"
@@ -1271,7 +1393,7 @@ def check_paths(ch, rep):
     present = set(files)
     named = [CLOCK_KT, CLOCK_SWIFT, DURATIONS_KT, DURATIONS_SWIFT, SETTINGS_SCHEMA, SETTINGS_KT, SETTINGS_SWIFT, ALERT_SPEC,
              SURFACES, CATALOG, NSC, GLOSSARY, "docs/FEATURES.md", "contracts/settings/durations.json", TREND_KT, TREND_SWIFT,
-             *TREND_ANGLE]
+             *TREND_ANGLE, GREYED_KT, GREYED_MAC]
     allow = load("allow.json")
     named += sorted(allow.get("durations_ok", {}))
     for key in ("sensor_rate_ok", "trend_annotate_ok", "trend_names_ok"):
@@ -1966,6 +2088,7 @@ def main(argv):
         check_states(ch, rep)
         check_reused(ch, rep)
         check_durations(ch, rep)
+        check_greyed(ch, rep)
         check_prerelease(ch, rep)
         check_rewritten(ch, rep)
         check_fixtures(ch, rep)
