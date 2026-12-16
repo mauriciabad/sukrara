@@ -1130,15 +1130,16 @@
     <string name="st_overview_pump">Active insulin, badges, the chart</string>
     <string name="st_pump_keywords">pump, insulin pump, active insulin, IOB, basal, drop, cookie, AAPS, Medtrum, EasyView</string>
     <string name="st_pump_medtrum" translatable="false">Medtrum EasyView</string>
-    <string name="st_pump_medtrum_none">Sign in to show a Medtrum pump</string>
+    <string name="st_pump_medtrum_withheld">Not on the card for now: Sukrara can\'t tell whose pump it is</string>
     <string name="st_pump_omnipod5" translatable="false">Omnipod 5</string>
     <string name="st_pump_omnipod5_on">Reading its notifications</string>
+    <string name="st_pump_omnipod5_withheld">Not on the card: the glucose shown is someone else\'s</string>
     <string name="st_pump_omnipod5_off">Read its notifications to show your pump</string>
     <string name="st_pump_user">I use an insulin pump</string>
     <string name="st_pump_user_off">On: the card shows your pump\'s active insulin, its state and its parts once its data comes to Sukrara.</string>
     <string name="st_pump_no_source">No pump linked yet: these settings apply once its data comes to Sukrara.</string>
     <!-- AAPS on this phone (docs/54 I3): its plugin's name as AAPS 4 shows it, untranslated -->
-    <string name="st_pump_aaps_off">Using AAPS? Turn on its External Companion Apps plugin: your pump shows here, even without internet.</string>
+    <string name="st_pump_aaps_off">Using AAPS? Turn on its External Companion Apps plugin: your pump shows here beside your own glucose, even without internet.</string>
     <string name="st_pump_aaps_on">Your pump comes from AAPS on this phone, through its External Companion Apps plugin.</string>
     <string name="st_pump_active">Active insulin</string>
     <string name="st_pump_shape">Shape</string>

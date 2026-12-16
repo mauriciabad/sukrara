@@ -62,6 +62,8 @@ class FollowerModule(
     private val forgetPump: suspend () -> Unit = {},
     /** THE wake-ups: a link that went quiet in the phone's sleep is looked at. */
     private val wakes: Wakes,
+    /** The wearer has no pump: the followed one leaves the hub. */
+    private val pumpGone: suspend () -> Unit = {},
 ) {
     private val crypto by lazy { SdkNostrCrypto() }
 
@@ -104,6 +106,7 @@ class FollowerModule(
             pumpHub = pumpHub,
             forgetPump = forgetPump,
             wakes = wakes,
+            pumpGone = pumpGone,
         )
     }
 }

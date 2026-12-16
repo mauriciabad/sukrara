@@ -575,7 +575,7 @@ class OwnerEngine(
         val from = Wire.hourOf(now) - PublishReadings.BACKFILL_HOURS * Wire.HOUR
         val hours = PumpWire.hours(st, from, until = now + PublishReadings.FUTURE_SLACK)
         publishReadings(readings.onPump(s, hours, st.source != null, now))
-        publish(pumpEvents.onPump(s, PumpWire.payload(st, now, p), now))
+        publish(pumpEvents.onPump(s, PumpWire.payload(st, now, p), now, st.withheld.isNotEmpty()))
     }
 
     private suspend fun refreshShared() {

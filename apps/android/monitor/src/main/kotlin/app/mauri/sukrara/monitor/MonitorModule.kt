@@ -14,6 +14,7 @@ import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.keep
 import app.mauri.sukrara.core.model.keptReading
+import app.mauri.sukrara.core.model.pump.PumpGlucose
 import app.mauri.sukrara.core.model.pump.PumpHub
 import app.mauri.sukrara.core.model.pump.PumpSource
 import app.mauri.sukrara.core.model.pump.PumpSourcing
@@ -95,6 +96,10 @@ class MonitorModule(
      * it speaks, null while it doesn't. Read only while the glucose is yours (her phone runs her pump).
      */
     val phonePumps: Flow<PumpSource?> = emptyFlow(),
+    /** Whose glucose shows and where from, as the pump hub's person rule reads it ([PumpHubImpl]); null = nobody's. */
+    pumpGlucose: Flow<PumpGlucose?> = flowOf(null),
+    /** A debug build's made-up pump, shown with anyone's glucose (release: none). */
+    madeUpPumps: Set<String> = emptySet(),
     /** What this phone read is lost (both copies of the source damaged): the starter says that nothing is monitored. */
     sourceLost: () -> Boolean = { false },
     /** THE wake-ups of what waits for something outside the phone: [SourceReadReceiver] and the screen coming on ring them. */
@@ -106,7 +111,7 @@ class MonitorModule(
     val hub: GlucoseHub get() = hubImpl
 
     /** THE pump hub, beside the glucose hub (docs/54 A2): the pump sources attach to it, every pump surface reads it. */
-    val pumpHubImpl = PumpHubImpl(scope, dispatchers, clock, log = { android.util.Log.w("Sukrara.pump", it) })
+    val pumpHubImpl = PumpHubImpl(scope, dispatchers, clock, pumpGlucose, madeUpPumps, log = { android.util.Log.w("Sukrara.pump", it) })
     val pumpHub: PumpHub get() = pumpHubImpl
 
     private val glucoseHistory = GlucoseHistory(clock, readings, hubImpl.state.map { it.recent }, historyChanges, rawReadings, historyOpen)

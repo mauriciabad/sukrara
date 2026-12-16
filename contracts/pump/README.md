@@ -164,6 +164,11 @@ family, where the algorithm runs, rank, its cadence and delay, Control-IQ's bolu
 `PumpHubImpl`, a `pump` flow beside the glucose hub; Mac `AppModel.pump`) keeps a `PumpFeed` per attached source,
 15 days of it, and reads one:
 
+- **Only the person's own pump** (`PumpPerson`; the rule, its cases and why: `../sources/sources.json` `pumps`,
+  `pumpKeying`, docs/44 "Whose pump"): a source is read, stored and picked only while it is known to be the person's
+  whose glucose shows. Another's, or one nobody can tell whose it is (EasyView), gives nothing, whatever its rank, and
+  fills nothing of the read one (kin, imports); Android's `PumpState.withheld` names it for the settings. A followed
+  wearer's source that says another pump model starts clean.
 - **Only what the source can say:** a dose-only source's rates go (its insulin is in the slots), a rate source's auto
   basal pulses go (they are in its rates: never both); without the split every automatic dose is basal (and a rate
   source then keeps none); no minus unless sent; no active insulin, live bolus or maximum unless sent.

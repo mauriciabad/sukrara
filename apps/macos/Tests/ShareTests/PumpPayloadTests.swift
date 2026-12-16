@@ -109,4 +109,19 @@ struct PumpPayloadTests {
         #expect(feed.pump(.none).isEmpty)
         #expect(feed.forget() == [.forget])
     }
+
+    /// An older version of the wearer's shares the pump of an EasyView account, which may be another person's: refused,
+    /// and its hours' rows never join the wearer's own pump.
+    @Test func aPumpNotKnownToBeTheWearersIsNoPump() throws {
+        let p = try PumpPayload.decode(Self.event)
+        var medtrum = p
+        medtrum.source?.id = "medtrum"
+        var feed = FollowerPumpFeed()
+        #expect(feed.rows(hour: 3600, PumpRows()).isEmpty)
+        #expect(feed.pump(medtrum) == [.detach])
+        #expect(feed.info == nil)
+        #expect(feed.rows(hour: 3600, PumpRows()).isEmpty)
+        #expect(feed.pump(p).count == 1)
+        #expect(feed.pump(medtrum) == [.detach])
+    }
 }

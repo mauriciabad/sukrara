@@ -26,6 +26,7 @@ import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.GlucoseUnit
 import app.mauri.sukrara.core.model.LifeSettings
 import app.mauri.sukrara.core.model.MaintenanceWindow
+import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.keep
@@ -140,6 +141,7 @@ import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -396,16 +398,25 @@ class IntegrationsModule(
 
     /**
      * The MiniMed source's pump for the pump hub (docs/54 I2): CareLink's pump data and the pump's alerts from MiniMed
-     * Mobile's notifications (#288), while [miniMedPumpOn].
+     * Mobile's notifications (#288), while [miniMedPumpOn]. MiniMed Mobile on this phone is this phone's person's pump:
+     * beside someone else's CareLink nothing of it is taken (its alerts of the last day stay stored).
      */
-    val miniMedPump: PumpSource by lazy { MiniMedPumpSource(careLinkChannel, miniMedSource.pumpAlarms, miniMedSource.pumpIob) }
+    val miniMedPump: PumpSource by lazy {
+        val mine = role.map { it?.person == Person.Yours }.distinctUntilChanged()
+        MiniMedPumpSource(
+            careLinkChannel,
+            mine.flatMapLatest { if (it) miniMedSource.pumpAlarms else flowOf(emptyList()) },
+            mine.flatMapLatest { if (it) miniMedSource.pumpIob else emptyFlow() },
+        )
+    }
 
     /** MiniMed is the source (CareLink may read): its pump feeds the hub. */
     val miniMedPumpOn: Flow<Boolean> = careLinkConfig.data.map { it != null }.distinctUntilChanged()
 
     /**
      * The Medtrum EasyView pump source (docs/54 I5): its follower account (the secure store) and, while signed in
-     * ([medtrumPumpOn]), its pump for the hub whatever the glucose source.
+     * ([medtrumPumpOn]), its pump for the hub. The account follows someone, and whether that is the person whose glucose
+     * shows isn't known: the hub doesn't read it ([app.mauri.sukrara.core.model.pump.PumpPerson]).
      */
     val medtrumPump =
         EasyViewPump(
@@ -424,7 +435,8 @@ class IntegrationsModule(
 
     /**
      * The Omnipod 5 reader (docs/54 I4, #292): while it's on (Settings › Insulin pump › Omnipod 5, `pump.omnipod5`),
-     * Omnipod 5's posts on this phone feed the hub whatever the glucose source.
+     * Omnipod 5's posts on this phone feed the hub while your glucose shows, wherever it comes from (it is this phone's
+     * person's pump: never on someone else's card).
      */
     val omnipod5 =
         Omnipod5Source(
@@ -437,6 +449,9 @@ class IntegrationsModule(
 
     /** The Omnipod 5 reader is on: its pump feeds the hub. */
     val omnipod5On: Flow<Boolean> = settings.flow(Omnipod5Settings.On).distinctUntilChanged()
+
+    /** Someone else's glucose shows: this phone's own pumps aren't shown beside it. */
+    private val someoneElses: Flow<Boolean> = role.map { it?.person == Person.Theirs }.distinctUntilChanged()
 
     private val turnOmnipod5: suspend (Boolean) -> Unit = { settings.set(Omnipod5Settings.On, it) }
 
@@ -774,7 +789,12 @@ class IntegrationsModule(
         get() = viewModelFactory { initializer { EasyViewViewModel(medtrumPump) { clock.now() } } }
 
     val omnipod5ViewModels: ViewModelProvider.Factory
-        get() = viewModelFactory { initializer { Omnipod5ViewModel(omnipod5, turnOmnipod5, miniMedPhone.access, context) { clock.now() } } }
+        get() =
+            viewModelFactory {
+                initializer {
+                    Omnipod5ViewModel(omnipod5, turnOmnipod5, miniMedPhone.access, context, someoneElses) { clock.now() }
+                }
+            }
 
     val tidepoolViewModels: ViewModelProvider.Factory
         get() = viewModelFactory { initializer { TidepoolViewModel(tidepool) { clock.now() } } }

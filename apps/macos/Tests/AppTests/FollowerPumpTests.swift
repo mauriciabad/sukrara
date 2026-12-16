@@ -46,4 +46,69 @@ import Testing
         #expect(model.cardData.pump == nil)
         await model.stop()
     }
+
+    nonisolated static func info(_ model: String = "minimed_780g") -> PumpSourceInfo {
+        PumpSourceInfo(
+            id: FollowerPumpFeed.sourceId, model: model, algorithm: .pump,
+            caps: PumpCaps(
+                liveRate: false, separatesAutoBoluses: false, sendsIob: true, sendsMinus: false, sendsMax: true,
+                liveBolus: true),
+            rank: .sukrara, everyS: 300, delayS: 90)
+    }
+
+    nonisolated static func update(_ t: Int64, iob: Double, model: String = "minimed_780g") -> PumpUpdate {
+        PumpUpdate(
+            status: PumpStatus(t: t, model: model, iob: PumpIob(units: iob, counts: .bolus, t: t)),
+            iob: [IobPoint(t: t, units: iob)])
+    }
+
+    /// Another wearer followed next, and a wearer whose older version shared a pump that wasn't theirs: neither's rows
+    /// are in the pump that shows, or in the stores, with another source's rows around.
+    @Test func theNextPumpStartsClean() async throws {
+        let dir = FileManager.default.temporaryDirectory.appending(path: "sukrara-follow-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let clock = FakeClock(Date(timeIntervalSince1970: TimeInterval(now)))
+        let plan = LaunchPlan(mode: .normal, services: .none, data: .user(home: URL(fileURLWithPath: "/Users/u")))
+        let store = PumpFileStore(directory: dir, clock: clock)
+        let id = FollowerPumpFeed.sourceId
+        try await store.attach(EasyViewPumpMap.info)
+        let model = AppModel(plan: plan, clock: clock, pumpStore: store)
+        await model.openPump()
+
+        func shows(_ units: Double) async {
+            for _ in 0..<500 where model.pump.status?.iob?.units != units {
+                try? await Task.sleep(for: .milliseconds(10))
+            }
+            #expect(model.pump.status?.iob?.units == units)
+            #expect(model.pump.iob.map(\.units) == [units])
+        }
+        model.apply(pump: .source(Self.info(), Self.update(now - 600, iob: 2.4)))
+        await shows(2.4)
+        model.apply(pump: .forget)
+        #expect(model.pump == .none)
+        model.apply(pump: .source(Self.info(), Self.update(now - 300, iob: 0.4)))
+        await shows(0.4)
+        // the same wearer, another pump
+        model.apply(pump: .detach)
+        model.apply(pump: .source(Self.info("omnipod_dash"), Self.update(now - 60, iob: 1.1, model: "omnipod_dash")))
+        await shows(1.1)
+        for _ in 0..<500 where try await store.rows(id)?.iob.count != 1 {
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(try await store.rows(id)?.iob.map(\.units) == [1.1])
+        await model.stop()
+    }
+
+    /// The follow's pump leaves with the follow as the source, at once.
+    @Test func anotherSourceTakesTheFollowedPumpOff() async {
+        let clock = FakeClock(Date(timeIntervalSince1970: TimeInterval(now)))
+        let plan = LaunchPlan(mode: .normal, services: .none, data: .user(home: URL(fileURLWithPath: "/Users/u")))
+        let model = AppModel(plan: plan, clock: clock)
+        model.apply(pump: .source(Self.info(), Self.update(now - 60, iob: 2.4)))
+        for _ in 0..<500 where model.pump.status == nil { try? await Task.sleep(for: .milliseconds(10)) }
+        model.sourceKind = .libreLinkUp
+        #expect(model.pump == .none)
+        #expect(model.cardData.pump == nil)
+        await model.stop()
+    }
 }

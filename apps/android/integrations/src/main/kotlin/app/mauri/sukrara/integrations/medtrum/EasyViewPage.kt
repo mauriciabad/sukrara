@@ -203,6 +203,13 @@ fun EasyViewContent(
     }
     SettingsIntro(stringResource(R.string.in_mt_intro))
     SettingsGroup {
+        // an EasyView account follows someone, and whether that is the person shown isn't known (`PumpPerson`): said
+        // before anyone signs in
+        InfoRow(
+            stringResource(R.string.in_pump_withheld),
+            summary = stringResource(R.string.in_mt_withheld),
+            icon = DsR.drawable.ds_ic_warning,
+        )
         ValueRow(
             stringResource(R.string.in_mt_account),
             view.email.ifEmpty { stringResource(R.string.in_mt_sign_in) },
@@ -220,7 +227,8 @@ fun EasyViewContent(
         } else if (view.signedIn && view.name.isNotEmpty()) {
             InfoRow(stringResource(R.string.in_mt_whose), summary = view.name, icon = DsR.drawable.ds_ic_dia_pump)
         }
-        if (view.email.isNotEmpty()) {
+        // nothing is asked of EasyView while its pump isn't shown: only a refused password is worth a word
+        if (view.email.isNotEmpty() && (!view.signedIn || view.health != OnlineHealth.Connecting)) {
             val text = easyViewStatusText(view, now)
             val health = if (!view.signedIn) OnlineHealth.SignedOut else view.health
             // the state changes by itself as calls come back: cross-fades, and TalkBack hears it once

@@ -1836,12 +1836,28 @@ also draw it from the synthetic pump (docs/DEVELOPMENT.md "The synthetic pump").
   AAPS's profile switch and running modes), and the parts' changes (a pod's site: 3 days). A source's rows are its
   site's (one source per site), ranked as an online service: a fresher pump on the phone wins. The first time it
   speaks, as for MiniMed, an install that never answered the pump question takes it as a yes.
+- **Whose pump** (both apps, 2026-12-16; the rule contracts/sources/sources.json `pumps`, `pumpKeying`, `relayed`;
+  Android `:core:model` `pump/PumpPerson`, Mac `SukraraCore` `PumpPerson`; docs/44 "Whose pump"): a pump shows only when
+  it is known to be the person's whose glucose shows. The pump that comes with the glucose source (CareLink, the
+  Nightscout site read now, a followed Sukrara) is that person's; a pump app on this phone (AAPS, Omnipod 5, MiniMed
+  Mobile's notifications) and imported pump history are yours, so they show beside your own glucose only; an account
+  that follows someone (EasyView) shows beside nobody's until Sukrara can ask. The pump hub is the one gate, so the card,
+  widgets, notification, Live Update, status bar, Mac menu bar, pump page, alerts and prompts, the high checklist, the
+  watch and followers never get another person's; a pump that isn't shown isn't stored either, and rows an earlier
+  version stored never show. **States and exits**: *shown*; *not shown* (the pump's row and page in Settings › Insulin pump say
+  *Not on the card* with the reason: someone else's glucose shows → Settings › Source is the exit, by itself once your own
+  shows; EasyView → none yet, the question waits for the source page's redesign); no glucose source → no pump. A change
+  of whose glucose, of the Nightscout site or of the source takes the other's pump off at once. A follower whose
+  wearer runs an older version that shares an EasyView pump shows no pump.
 - **A Medtrum patch pump through EasyView** (I5; Android `:core:data` `medtrum/EasyView` + `EasyViewPumpMap`,
   `:integrations` `medtrum/EasyViewPump` + `EasyViewPage`; Mac `SukraraCore` `EasyView` + `EasyViewPumpMap`,
   `SukraraShare` `EasyViewApi` + `EasyViewPumpSource`, `EasyViewRows`; contracts/sources/medtrum): Settings › Insulin
   pump › *Medtrum EasyView* signs in with an EasyView follower account (the one Medtrum's EasyFollow app uses; email,
   password, the server: *Europe and others* or *France*; the password is kept in the Android secure store / the Mac's
-  Keychain and sent only to Medtrum). While signed in, whatever the glucose source, Sukrara asks EasyView every 2 min (every 5 on a sleeping phone)
+  Keychain and sent only to Medtrum). **Its pump isn't shown for now** (docs/44 "Whose pump"): the account follows
+  someone, and Sukrara can't tell whether that is the person whose glucose shows, so nothing is asked of EasyView,
+  stored, shown, alerted on or shared; the page says *Not on the card* and why, before anyone signs in, and the row on
+  Settings › Insulin pump says it too. Once it is known whose pump it is, this is how it reads: Sukrara asks EasyView every 2 min (every 5 on a sleeping phone)
   (failures back off to 15 min, a 429 waits at least 10 min) for the people the account follows and reads the one
   with a pump (several: she picks *Whose pump*). Each answer gives the pump's last contact, its active insulin (said
   to count boluses), insulin left and the patch: a 3-day patch started its *remaining time* before its end (the pod
@@ -1904,7 +1920,7 @@ also draw it from the synthetic pump (docs/DEVELOPMENT.md "The synthetic pump").
   `omnipod/Omnipod5Read`, `:integrations` `omnipod/Omnipod5Source` + `Omnipod5Pump` + `Omnipod5Page`, the listener
   `MiniMedListener`; contracts/sources/omnipod5 `reader.json`): Settings › Insulin pump › *Omnipod 5* (the row shows
   while Omnipod 5 is installed or the reader is on) › *Read Omnipod 5's notifications* (`pump.omnipod5`, off by
-  default). While on, whatever the glucose source, Sukrara's notification access (the one MiniMed Mobile uses; the
+  default). While on and your own glucose shows, wherever it comes from, Sukrara's notification access (the one MiniMed Mobile uses; the
   listener now stays bound while either wants it) reads Omnipod 5's posts with the app's own words, loaded by resource
   name from the installed app in every language it carries (nothing of Omnipod's text is in Sukrara): the status line
   (`%1$s (IOB: %2$s U)`) gives the automation (Automated, Limited, Manual; Limited and Manual also as modes, the app's
@@ -1918,7 +1934,9 @@ also draw it from the synthetic pump (docs/DEVELOPMENT.md "The synthetic pump").
   post goes (or isn't showing at the listener's next connect); one that stops insulin (flow blocked, insulin stopped,
   an expired pod) shows the pump stopped (the red octagon, *Insulin flow blocked* / *Insulin stopped*) meanwhile. No rate, no automatic doses, no live bolus: the shape
   is neutral, *Automatic corrections* hidden. Ranked as an app on the phone (old after 6 min without a post). Every
-  post not read whole writes one diagnostic line (channel id, title, text, digits masked). Not yet seen with a real
+  post not read whole writes one diagnostic line (channel id, title, text, digits masked). While someone else's glucose
+  shows (a parent with their own Omnipod 5 following their child), its pump reaches nothing but this page, which says
+  *Not on the card* and why; their own glucose again brings it back. Not yet seen with a real
   Omnipod 5 (the US phone app; Europe's Controller can't run Sukrara). The first time it speaks, as for MiniMed, an
   install that never answered the pump question takes it as a yes. **States and exits**: *row hidden* (not installed,
   off) → appears once Omnipod 5 is installed; *off* → the switch turns it on (its pump on the card at the next post;
@@ -2257,7 +2275,7 @@ live pump source's data and has no state to leave; importing again changes nothi
 (Tidepool's and Tandem Source's) never count twice (the one reaching later shows, the other only before it), and it
 goes with a change of person like the readings. A blank CareLink answer (MiniMed Mobile offline) sends nothing: the pump data turns old and then
 lost by its own clock and comes back fresh with the next answer. A Safe Basal, Temp Target, suspend or *No delivery*
-ends at the first answer that no longer says it (also one the hub took late: answers are never dropped). Medtrum EasyView: signing in attaches its pump (a refused password
+ends at the first answer that no longer says it (also one the hub took late: answers are never dropped). Medtrum EasyView: *not on the card* for now, signed in or not ("Whose pump" above); signing in keeps the account (a refused password
 says so in the dialog and saves nothing; *Cancel* leaves the page as it was); EasyView refusing the saved password
 later signs out with *Sign in again* on the page, never retried by itself; EasyView not answering or no internet shows
 *Try again* (it also tries by itself); asked to wait says so and waits; nobody sharing a pump shows *Try again*;

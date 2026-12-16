@@ -50,7 +50,7 @@ public final class EasyViewModel {
     /// The pane's row summary: the person's name, else the email, else what signing in does.
     var summary: String {
         let s = current
-        if s.email.isEmpty { return L10n.t("Sign in to show a Medtrum pump") }
+        if s.email.isEmpty { return L10n.t("Not on the card for now") }
         return s.name.isEmpty ? s.email : s.name
     }
 
@@ -168,6 +168,12 @@ struct EasyViewSection: View {
                 ServiceLabel(L10n.t("Medtrum EasyView"), symbol: "cross.vial")
                 Text(model.summary)
             }
+            // an EasyView account follows someone, and whether that is the person shown isn't known (`PumpPerson`): said
+            // before anyone signs in
+            Notice(
+                L10n.t(
+                    "Not on the card for now: an EasyView account follows someone, and Sukrara can't tell yet if that's the person whose glucose you see. Another person's active insulin would be dangerous."
+                ), tone: .warning)
             if !s.email.isEmpty {
                 LabeledContent(L10n.t("Server")) { Text(EasyViewModel.serverName(s.server)) }
                 let pumps = s.people.filter(\.pump)

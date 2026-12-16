@@ -2033,11 +2033,19 @@ CareLink (`tools/carelink-probe/fake.py`) or a fake Nightscout site serving the 
       data*; with a Nightscout source of the same AAPS (a fake site) the site takes over, and while the broadcast is fresh
       the site's temporary target and SMBs still show, never twice. On a phone with AAPS: its plugin off → the page's
       line says to turn on *External Companion Apps*; on → the real broadcast does the same.
-- [ ] A Medtrum patch pump through EasyView (I5; a throwaway local fake EasyView answering the follower login and
+- [ ] **Whose pump** (docs/44; the emulator, synthetic data): someone else's glucose (a followed Sukrara or the fake
+      LibreLinkUp), then `OMNIPOD --ez reader true` + `OMNIPOD`, `AAPS …` and an EasyView sign-in (`MEDTRUM`): no active
+      insulin, pump state or pump icon on the card, a widget, the notification, the pump page or the watch, and the
+      log's hub line says no source; a followed wearer's own pump stays the one shown. Settings › Insulin pump: *Omnipod
+      5* and *Medtrum EasyView* say *Not on the card*, their pages why. Settings › Source › yours: the Omnipod 5 pump
+      comes by itself; back to someone else's: gone at once. EasyView's shows with neither. The Mac: an EasyView
+      account signed in, any source: no pump from it, the pane says why.
+- [ ] (Waits for the *whose pump* question: until then its pump is never shown, only the page and the sign-in can be walked.)
+      A Medtrum patch pump through EasyView (I5; a throwaway local fake EasyView answering the follower login and
       `/mobile/ajax/monitor?flag=monitor_list` with contracts/sources/medtrum's synthetic `pump_status`, times moved to
       now, never a real account; Android `MEDTRUM --es server http://127.0.0.1:<port>` + `adb reverse`; the Mac's
       pictures `EASYVIEW_PUMP=1 PUMP_CHART_OUT=<dir> swift test --filter EasyViewPumpRenders`): Settings › Insulin pump
-      shows *Medtrum EasyView* ("Sign in to show a Medtrum pump") whether or not a pump is linked. Its page: a wrong
+      shows *Medtrum EasyView* ("Not on the card for now…") whether or not a pump is linked. Its page: a wrong
       password says "EasyView refused the email or password" and saves nothing; the right one closes the dialog, names
       the person (*Whose pump*) and says "Last pump data just now"; the card's shape shows the active insulin without a
       rate line, the pod badge and insulin left (no *Automatic corrections* row on the pump page). The fake's code 69:

@@ -1156,6 +1156,11 @@ Sukrara's exported receiver turns it into a pump source of rank *app on the phon
 - **Not yet:** a follower sees AAPS's bolus without its share (sharing format 4 carries amounts only); a pod's
   reservoir from the broadcast is the number AAPS sends (its site badge waits for the Nightscout site's pod events).
 
+**Whose pump (2026-12-16, both apps):** a pump shows only beside its own person's glucose ([docs/44](44-external-sources.md#whose-pump)).
+I4's Omnipod 5 and I5's EasyView landed "whatever the glucose source": a parent following their child saw their own pump
+on the child's card. Omnipod 5 now shows beside your own glucose only, and EasyView's pump isn't shown until Sukrara
+asks whose it is.
+
 **I5, a Medtrum patch pump through EasyView (landed, both apps):** Settings › Insulin pump › *Medtrum EasyView* signs
 in with an EasyView follower account and, while signed in, the pump of the person it follows is a pump source whatever
 the glucose source ([contracts/sources/medtrum](../contracts/sources/medtrum/README.md): the calls, whose pump, the

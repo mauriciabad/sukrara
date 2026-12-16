@@ -38,7 +38,7 @@ import Testing
             var hub = PumpHub()
             hub.attach(read.info)
             hub.apply(read.update, from: read.info.id, now: now)
-            let state = hub.state(now)
+            let state = hub.state(now, glucose: PumpGlucose(source: .nightscout, site: read.info.id))
             let card = PumpCard.of(state, now: now, boluses: [])
             let readings = entries.compactMap { e -> GraphReading? in
                 guard let ms = (e["date"] as? NSNumber)?.doubleValue, let v = (e["sgv"] as? NSNumber)?.doubleValue

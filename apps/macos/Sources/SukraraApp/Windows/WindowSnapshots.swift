@@ -442,7 +442,7 @@
             let pumpInfo = SyntheticPump.info(.pump)
             hub.attach(pumpInfo)
             hub.apply(SyntheticPump.day(pumpNow, kind: .pump, states: []), from: pumpInfo.id, now: pumpNow)
-            let pumpState = hub.state(pumpNow)
+            let pumpState = hub.state(pumpNow, glucose: nil, madeUp: [pumpInfo.id])
             for (name, user, linked, height) in [
                 ("settings-pump-off", false, false, 360.0), ("settings-pump", true, true, 2000),
             ] {

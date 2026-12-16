@@ -457,6 +457,9 @@ hour at most every *Upload interval*).
   caps, cadence); each pump event is one update (the status replaced, its `rows` upserted) and each chunk's `p` one
   update covering its hour. It stores them like any source ([contracts/pump](../pump/README.md) "The stores") and
   keeps the newest event across restarts; a change of whose glucose forgets them.
+- A pump whose `src.id` can't be known to be the wearer's (`medtrum`, an account that follows someone:
+  [sources.json](../sources/sources.json) `relayed`) is taken as `{"v":4,"type":"pump"}`: a wearer on an older version
+  may send one. The wearer's phone never sends it, and says *no pump* at its start when it has such a source.
 - The card is the wearer's: the same renderer, struck by the pump's own age; the mirrored *Settings › Pump* rows
   ([Settings](#settings--v2-addition-2026-10-21-round-f28)) apply with *Settings from: Wearer*.
 - **Pump alarms** (docs/54 P2, [alerts SPEC](../alerts/SPEC.md) §8): the follower reads them from the newest pump

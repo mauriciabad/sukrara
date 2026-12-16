@@ -70,6 +70,36 @@ import Testing
         #expect(Set(keying.compactMap { $0["source"] as? String }) == Set(SourceKind.allCases.map(\.rawValue)))
     }
 
+    /// Whose pump (`PumpPerson`, sources.json `pumps`, `pumpKeying`, `relayed`; Android's PumpPersonContractTest).
+    @Test func aPumpShowsOnlyWithItsOwnPersonsGlucose() throws {
+        let doc = try json("sources/sources.json")
+        for p in try #require(doc["pumps"] as? [[String: Any]]) {
+            let id = try #require(p["id"] as? String)
+            #expect(PumpPerson.of(id)?.rawValue == p["of"] as? String, "\(id)")
+            #expect(PumpPerson.source(id)?.rawValue == p["source"] as? String, "\(id)")
+        }
+        #expect(PumpPerson.of("unknown") == nil)
+        var run = 0
+        for c in try #require(doc["pumpKeying"] as? [[String: Any]]) {
+            let name = c["name"] as? String ?? ""
+            let source = c["source"] as? String
+            // Android's own sources (the sensor, Juggluco on the phone) don't exist here
+            if let source, SourceKind(rawValue: source) == nil { continue }
+            run += 1
+            let glucose = source.flatMap(SourceKind.init(rawValue:)).map {
+                PumpGlucose(
+                    person: (c["person"] as? String).flatMap(Person.init(rawValue:)), source: $0,
+                    site: c["site"] as? String)
+            }
+            for id in c["shows"] as? [String] ?? [] { #expect(PumpPerson.shows(id, glucose), "\(name): \(id)") }
+            for id in c["hides"] as? [String] ?? [] { #expect(!PumpPerson.shows(id, glucose), "\(name): \(id)") }
+        }
+        #expect(run > 10)
+        let relayed = try #require(doc["relayed"] as? [String: [String]])
+        for id in relayed["takes"] ?? [] { #expect(PumpPerson.relayed(id), "\(id)") }
+        for id in relayed["refuses"] ?? [] { #expect(!PumpPerson.relayed(id), "\(id)") }
+    }
+
     @Test func everyReadingIdRanksAsTheContractSays() throws {
         let dedup = try json("sources/dedup.json")
         #expect(dedup["rank"] as? [String] == ReadingRank.Rank.allCases.map(\.name))

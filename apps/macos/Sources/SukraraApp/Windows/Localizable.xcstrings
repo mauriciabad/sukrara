@@ -401,18 +401,34 @@
         }
       }
     },
-    "Sign in to show a Medtrum pump" : {
+    "Not on the card for now" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sign in to show a Medtrum pump"
+            "value" : "Not on the card for now"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Inicia sesión para mostrar una bomba Medtrum"
+            "value" : "No se ve en la tarjeta por ahora"
+          }
+        }
+      }
+    },
+    "Not on the card for now: an EasyView account follows someone, and Sukrara can't tell yet if that's the person whose glucose you see. Another person's active insulin would be dangerous." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not on the card for now: an EasyView account follows someone, and Sukrara can't tell yet if that's the person whose glucose you see. Another person's active insulin would be dangerous."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ve en la tarjeta por ahora: una cuenta de EasyView sigue a alguien, y Sukrara aún no sabe si es la persona cuya glucosa ves. La insulina activa de otra persona sería peligrosa."
           }
         }
       }

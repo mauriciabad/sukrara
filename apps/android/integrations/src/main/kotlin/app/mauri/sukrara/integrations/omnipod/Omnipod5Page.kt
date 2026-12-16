@@ -61,6 +61,8 @@ class Omnipod5ViewModel(
     private val turn: suspend (Boolean) -> Unit,
     private val access: ListenerAccess,
     private val context: Context,
+    /** Someone else's glucose shows: this phone's own pump is read and never shown beside it (`PumpPerson`). */
+    val someoneElses: Flow<Boolean>,
     private val now: () -> Instant,
 ) : ViewModel() {
     val view: StateFlow<Omnipod5View> = source.view
@@ -95,9 +97,10 @@ fun Omnipod5Page(
     modifier: Modifier = Modifier,
 ) {
     val view by viewModel.view.collectAsStateWithLifecycle()
+    val someoneElses by viewModel.someoneElses.collectAsStateWithLifecycle(false)
     val actions = viewModel.actions()
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { actions.refresh() }
-    Omnipod5Content(view, viewModel.nowInstant(), actions, modifier)
+    Omnipod5Content(view, viewModel.nowInstant(), actions, modifier, someoneElses)
 }
 
 /** The reader's state in this page's words. */
@@ -153,8 +156,8 @@ private fun units(u: Double): String =
         .format(u)
 
 /**
- * Settings › Insulin pump › Omnipod 5 (docs/54 I4, #292): *Read Omnipod 5's notifications* (on: its pump on the card,
- * whatever the glucose source), and while on, what it read last (or why it can't: not installed, no access, a version
+ * Settings › Insulin pump › Omnipod 5 (docs/54 I4, #292): *Read Omnipod 5's notifications* (on: its pump on the card
+ * with your own glucose, wherever it comes from; *Not on the card* says why while someone else's shows), and while on, what it read last (or why it can't: not installed, no access, a version
  * it can't read, waiting), the alarm showing, the notification access (allow, or turn off on Android's page), *Open
  * Omnipod 5*. The footer says it isn't confirmed with a real Omnipod 5 yet.
  */
@@ -164,6 +167,7 @@ fun Omnipod5Content(
     now: Instant,
     actions: Omnipod5Actions,
     modifier: Modifier = Modifier,
+    someoneElses: Boolean = false,
 ) = Column(modifier) {
     val reduced = LocalReducedMotion.current
     SettingsIntro(stringResource(R.string.in_op5_intro))
@@ -177,6 +181,14 @@ fun Omnipod5Content(
     }
     if (view.on) {
         SettingsGroup {
+            // why the card doesn't show it: the pump here is this phone's person's, the glucose another's
+            if (someoneElses) {
+                InfoRow(
+                    stringResource(R.string.in_pump_withheld),
+                    summary = stringResource(R.string.in_op5_withheld),
+                    icon = DsR.drawable.ds_ic_warning,
+                )
+            }
             val text = omnipod5StatusText(view, now)
             // the state changes by itself as posts come: cross-fades, and TalkBack hears it once
             AnimatedContent(text, transitionSpec = { Motion.fadeThrough(reduced) }, label = "omnipod5-state") { t ->

@@ -397,6 +397,11 @@ data class PumpState(
     val attached: List<String> = emptyList(),
     /** The bolus details of the chosen source (its boluses' marks: delivered of programmed, extended, unconfirmed). */
     val boluses: List<PumpBolusDetail> = emptyList(),
+    /**
+     * Pump sources set up on this phone that aren't shown: not known to be the person's whose glucose shows
+     * ([PumpPerson]). Ids only, never their data.
+     */
+    val withheld: List<String> = emptyList(),
 ) {
     /** The link now; null = nothing heard yet. */
     fun link(now: Long): PumpLink? {

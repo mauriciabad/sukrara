@@ -8,7 +8,10 @@ import app.mauri.sukrara.core.model.DispatcherProvider
 import app.mauri.sukrara.core.model.Survived
 import app.mauri.sukrara.core.model.keep
 import app.mauri.sukrara.core.model.pump.PumpFeed
+import app.mauri.sukrara.core.model.pump.PumpGlucose
 import app.mauri.sukrara.core.model.pump.PumpHub
+import app.mauri.sukrara.core.model.pump.PumpPerson
+import app.mauri.sukrara.core.model.pump.PumpRank
 import app.mauri.sukrara.core.model.pump.PumpSource
 import app.mauri.sukrara.core.model.pump.PumpSourceInfo
 import app.mauri.sukrara.core.model.pump.PumpState
@@ -21,9 +24,14 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -38,12 +46,21 @@ import kotlinx.coroutines.withContext
  * the first unlock): then the sources attached when the app last ran are replayed (the card has its day before any source
  * speaks), and updates that came before are stored. A source attaching later starts from its stored rows; one that
  * detaches stays stored as history but no longer replays. [forget] empties the stores (a change of whose glucose).
+ *
+ * **Whose pump** ([PumpPerson], contracts/sources/sources.json `pumpKeying`): a source feeds the hub, is stored and is
+ * read only while it is known to be the person's whose glucose shows ([glucose]). An [attach] that isn't waits, its
+ * source not even collected, and starts by itself once it is; [PumpState.withheld] names it. This is the one gate: every
+ * surface, alert, prompt, the watch and the followers read [state].
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class PumpHubImpl(
     private val scope: CoroutineScope,
     dispatchers: DispatcherProvider,
     private val clock: Clock,
+    /** Whose glucose shows and where from; null = nobody's (no pump shows). */
+    glucose: Flow<PumpGlucose?>,
+    /** Made-up pumps shown with anyone's glucose: a debug build's synthetic one (release: none). */
+    private val madeUp: Set<String> = emptySet(),
     private val log: (String) -> Unit = {},
 ) : PumpHub {
     private val serial = dispatchers.default.limitedParallelism(1)
@@ -53,7 +70,15 @@ class PumpHubImpl(
     // serial dispatcher only, under [lock] across the store's suspensions
     private val lock = Mutex()
     private val feeds = LinkedHashMap<String, PumpFeed>()
+
+    /** Every [attach] running, waiting ones too. */
     private val jobs = HashMap<String, Job>()
+
+    /** The attached sources that feed the hub now (known to be the person's). */
+    private val feeding = HashSet<String>()
+
+    private val shownGlucose = glucose.distinctUntilChanged()
+    private val whose = MutableStateFlow<PumpGlucose?>(null)
 
     /** The pump stores once [open]ed. */
     private var store: PumpStore? = null
@@ -61,14 +86,24 @@ class PumpHubImpl(
     /** Updates that came before [open], per attached source: stored once the history opens. */
     private val pending = HashMap<String, MutableList<PumpUpdate>>()
 
-    /** Re-picks the source every [TICK_MS] while two or more are known. */
-    fun start(): Job =
-        scope.keep("pump hub", serial) {
+    private fun shows(id: String) = id in madeUp || PumpPerson.shows(id, whose.value)
+
+    /** Follows whose glucose shows, and re-picks the source every [TICK_MS] while two or more are known. */
+    fun start(): Job {
+        // another person's glucose: what isn't known to be theirs is gone before anything else runs
+        scope.keep("whose pump", serial, vital = true) {
+            shownGlucose.collect {
+                whose.value = it
+                publish()
+            }
+        }
+        return scope.keep("pump hub", serial) {
             while (true) {
                 delay(TICK_MS)
                 if (feeds.size > 1) publish()
             }
         }
+    }
 
     /**
      * The history is open with [store] (call once the phone was unlocked): the stored sources that were attached
@@ -82,10 +117,10 @@ class PumpHubImpl(
                 val now = now()
                 val stored = safe("attached") { store.attached() }.orEmpty()
                 for (info in stored) {
-                    if (info.id in jobs) continue
+                    if (info.id in feeding) continue
                     feeds[info.id] = replayed(info, now)
                 }
-                for (id in jobs.keys.toList()) {
+                for (id in feeding.toList()) {
                     val info = feeds.getValue(id).info
                     safe("attach $id") { store.attach(info) }
                     var f = replayed(info, now)
@@ -142,7 +177,7 @@ class PumpHubImpl(
                 store?.let { s -> safe("delete") { s.deleteAll() } }
                 for (id in feeds.keys.toList()) {
                     val info = feeds.getValue(id).info
-                    if (id in jobs) {
+                    if (id in feeding) {
                         feeds[id] = PumpFeed(info)
                         store?.let { s -> safe("attach $id") { s.attach(info) } }
                     } else {
@@ -165,7 +200,7 @@ class PumpHubImpl(
                 store?.let { s -> safe("delete $id") { s.delete(id) } }
                 pending -= id
                 val info = feeds[id]?.info
-                if (info != null && id in jobs) {
+                if (info != null && id in feeding) {
                     feeds[id] = PumpFeed(info)
                     store?.let { s -> safe("attach $id") { s.attach(info) } }
                 } else {
@@ -182,22 +217,51 @@ class PumpHubImpl(
     suspend fun detach(id: String) =
         withContext(serial) {
             lock.withLock {
-                if (id in jobs) return@withLock
+                if (id in feeding) return@withLock
                 feeds -= id
                 store?.let { s -> safe("detach $id") { s.detach(id) } }
                 publish()
             }
         }
 
-    /** [source] feeds the hub until the caller is cancelled; attaching the same id again replaces the first. */
+    /**
+     * [source] feeds the hub until the caller is cancelled, while it is known to be the person's whose glucose shows
+     * (else it waits, not collected); attaching the same id again replaces the first.
+     */
     override suspend fun attach(source: PumpSource) {
-        val info = source.info
-        val id = info.id
+        val id = source.info.id
         withContext(serial) {
             jobs[id]?.cancelAndJoin()
             val self = coroutineContext[Job]!!
+            jobs[id] = self
+            try {
+                whose
+                    .map { shows(id) }
+                    .distinctUntilChanged()
+                    .transformLatest {
+                        if (it) {
+                            feed(source)
+                            emit(Unit)
+                        } else {
+                            publish()
+                        }
+                    }.first() // the source ended
+            } finally {
+                if (jobs[id] === self) {
+                    jobs -= id
+                    publish()
+                }
+            }
+        }
+    }
+
+    /** [source]'s updates into the hub and the stores until cancelled; then it leaves the hub (its stored rows stay). */
+    private suspend fun feed(source: PumpSource) {
+        val info = source.info
+        val id = info.id
+        try {
             lock.withLock {
-                jobs[id] = self
+                feeding += id
                 val s = store
                 feeds[id] =
                     if (s != null) {
@@ -208,37 +272,44 @@ class PumpHubImpl(
                     }
                 publish()
             }
-            try {
-                source.updates.collect { u ->
-                    lock.withLock {
-                        feeds[id] = feeds.getValue(id).apply(u, now())
-                        publish()
-                        val s = store
-                        if (s == null) pending.getOrPut(id) { mutableListOf() } += u else safe("store $id") { s.store(info, u) }
-                    }
+            source.updates.collect { u ->
+                lock.withLock {
+                    feeds[id] = feeds.getValue(id).apply(u, now())
+                    publish()
+                    val s = store
+                    if (s == null) pending.getOrPut(id) { mutableListOf() } += u else safe("store $id") { s.store(info, u) }
                 }
-            } finally {
-                withContext(NonCancellable) {
-                    lock.withLock {
-                        if (jobs[id] === self) {
-                            jobs -= id
-                            feeds -= id
-                            pending -= id
-                            store?.let { s -> safe("detach $id") { s.detach(id) } }
-                            publish()
-                        }
-                    }
+            }
+        } finally {
+            withContext(NonCancellable) {
+                lock.withLock {
+                    feeding -= id
+                    feeds -= id
+                    pending -= id
+                    store?.let { s -> safe("detach $id") { s.detach(id) } }
+                    publish()
                 }
             }
         }
     }
 
-    /** [info]'s stored rows as the hub keeps them at [now]; an empty feed when none (or the store failed). */
+    /**
+     * [info]'s stored rows as the hub keeps them at [now]; an empty feed when none (or the store failed). A followed
+     * wearer's other pump (another model) starts clean, as it does on their own phone: one source of theirs carries every
+     * pump they ever shared, and an older version could share one that wasn't theirs.
+     */
     private suspend fun replayed(
         info: PumpSourceInfo,
         now: Long,
     ): PumpFeed {
-        val u = store?.let { s -> safe("replay ${info.id}") { s.replay(info.id, now) } } ?: return PumpFeed(info)
+        val s = store ?: return PumpFeed(info)
+        val u = safe("replay ${info.id}") { s.replay(info.id, now) } ?: return PumpFeed(info)
+        val was = u.status?.model
+        if (info.id == PumpPerson.FOLLOWED && was != null && info.model != null && was != info.model) {
+            safe("delete ${info.id}") { s.delete(info.id) }
+            safe("attach ${info.id}") { s.attach(info) }
+            return PumpFeed(info)
+        }
         return PumpFeed(info).apply(u, now)
     }
 
@@ -258,13 +329,18 @@ class PumpHubImpl(
 
     private fun now() = clock.now().epochSecond
 
-    /** What can't be worked out from the sources' data leaves the last state: it turns old by itself. */
+    /** What can't be worked out from the sources' data leaves the last state (the same person's): it turns old by itself. */
     @Suppress("TooGenericExceptionCaught")
     private fun publish() {
         try {
-            mutableState.value = PumpState.of(now(), feeds.values.toList())
+            val shown = PumpState.of(now(), feeds.values.filter { shows(it.info.id) })
+            val live = feeds.values.filter { it.info.rank != PumpRank.Imported }.map { it.info.id }
+            val withheld = if (whose.value == null) emptyList() else (live + jobs.keys).filterNot(::shows).distinct().sorted()
+            mutableState.value = shown.copy(withheld = withheld)
         } catch (e: Throwable) {
             Survived.report("pump hub", e)
+            // never another person's, whatever failed
+            if (mutableState.value.source?.let { shows(it.id) } == false) mutableState.value = PumpState.None
         }
     }
 

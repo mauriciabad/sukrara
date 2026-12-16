@@ -51,6 +51,7 @@ import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -235,17 +236,18 @@ class NightscoutSource(
 
     /**
      * The site's pump (docs/54 I1, [NsPump]): the source found from its `devicestatus` and treatments, null = none. Its
-     * description changes with the uploader told apart; the updates replay the newest to a hub that attaches late.
+     * description changes with the uploader told apart; the updates replay the newest to a hub that attaches late, each
+     * with its site's pump id: another site's last one is never given as this one's.
      */
     private val pumpInfo = MutableStateFlow<PumpSourceInfo?>(null)
-    private val pumpUpdates = MutableSharedFlow<PumpUpdate>(replay = 1, extraBufferCapacity = 8)
+    private val pumpUpdates = MutableSharedFlow<Pair<String, PumpUpdate>>(replay = 1, extraBufferCapacity = 8)
 
     override val pumps: Flow<PumpSource?> =
         pumpInfo.map { info ->
             info?.let {
                 object : PumpSource {
                     override val info = it
-                    override val updates: Flow<PumpUpdate> = pumpUpdates
+                    override val updates: Flow<PumpUpdate> = pumpUpdates.filter { (id, _) -> id == it.id }.map { (_, u) -> u }
                 }
             }
         }
@@ -787,7 +789,7 @@ class NightscoutSource(
             log("nightscout source: pump from ${read.uploader.id}")
             pumpInfo.value = info
         }
-        pumpUpdates.tryEmit(read.update)
+        pumpUpdates.tryEmit(info.id to read.update)
     }
 
     /**

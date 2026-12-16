@@ -213,12 +213,14 @@ class FollowerEngine(
     private val leaves: LeaveSender? = null,
     /** The wearer's pump to this phone's pump hub while hosted (PROTOCOL-v2 "Pump"). */
     pumpHub: PumpAttach = PumpAttach.None,
+    /** The wearer has no pump: a followed one only replayed at start leaves this phone's hub. */
+    pumpGone: suspend () -> Unit = {},
     /** Empties this phone's pump stores (a new wearer, or *Stop following* without keeping the history). */
     private val forgetPump: suspend () -> Unit = {},
     /** Wakes a sleeping phone when the wearer's readings stop coming ([checkLink]). */
     wakes: Wakes = Wakes.none { clock.now().toEpochMilli() },
 ) : ReadingSource {
-    private val pump = FollowerPump(pumpHub)
+    private val pump = FollowerPump(pumpHub, pumpGone)
     private val serial = dispatcher.limitedParallelism(1)
     private val lock = Mutex()
     private val events = EventFactory(crypto)

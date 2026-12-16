@@ -25,6 +25,8 @@ public struct FollowerPumpFeed: Equatable, Sendable {
     public static let sourceId = "sukrara"
     public private(set) var info: PumpSourceInfo?
     private var held: [PumpUpdate] = []
+    /// The wearer's newest event is a pump not known to be theirs: its hours' rows are dropped too.
+    private var refused = false
     /// At most this many hours of rows wait for the first pump event (a day of backfill).
     static let heldMax = 48
 
@@ -55,8 +57,11 @@ public struct FollowerPumpFeed: Equatable, Sendable {
 
     /// An accepted pump event (or, `restored`, the newest kept at start).
     public mutating func pump(_ p: PumpPayload) -> [FollowerPump] {
-        guard let new = Self.info(p) else {
-            let had = info != nil
+        // a pump the wearer's app can't say is theirs (`PumpPerson.relayed`: an older version shares one) is no pump here
+        refused = p.source.map { !PumpPerson.relayed($0.id) } ?? false
+        guard !refused, let new = Self.info(p) else {
+            // refused: also one this Mac's stores replayed from before this version leaves
+            let had = info != nil || refused
             info = nil
             held = []
             return had ? [.detach] : []
@@ -71,6 +76,7 @@ public struct FollowerPumpFeed: Equatable, Sendable {
 
     /// An accepted hour chunk's pump rows.
     public mutating func rows(hour: Int, _ r: PumpRows) -> [FollowerPump] {
+        guard !refused else { return [] }
         let u = Self.update(hour: hour, r)
         guard info != nil else {
             held.append(u)
@@ -84,6 +90,7 @@ public struct FollowerPumpFeed: Equatable, Sendable {
     public mutating func forget() -> [FollowerPump] {
         info = nil
         held = []
+        refused = false
         return [.forget]
     }
 }

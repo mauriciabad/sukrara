@@ -5,6 +5,7 @@ package app.mauri.sukrara.share.follower
 
 import app.mauri.sukrara.core.model.keep
 import app.mauri.sukrara.core.model.pump.PumpAlarmsNow
+import app.mauri.sukrara.core.model.pump.PumpPerson
 import app.mauri.sukrara.core.model.pump.PumpSource
 import app.mauri.sukrara.core.model.pump.PumpSourceInfo
 import app.mauri.sukrara.core.model.pump.PumpUpdate
@@ -34,14 +35,26 @@ fun interface PumpAttach {
  * The wearer's pump as one source of this phone's pump hub (PROTOCOL-v2 "Pump"): `sukrara`, rank `sukrara`, with the
  * wearer's source info. Each accepted pump event is one update and each chunk's `p` one update covering its hour
  * ([PumpWire]); a "no pump" event detaches it; a new source info attaches again under the same id (the hub replaces
- * it). Attached only while the follower is hosted ([start] / [stop]); chunk rows that come before any pump event wait in
+ * it). A pump the wearer's app can't say is theirs ([PumpPerson.relayed]: an older version shares one) is no pump here.
+ * Attached only while the follower is hosted ([start] / [stop]); chunk rows that come before any pump event wait in
  * memory for it. Not thread-safe: the follower engine calls it under its lock.
  */
-class FollowerPump(private val hub: PumpAttach) {
+class FollowerPump(
+    private val hub: PumpAttach,
+    /**
+     * The wearer has no pump: the hub lets go of the one it only replayed from its stores at start (an attached one leaves
+     * with its [PumpAttach.attach]).
+     */
+    private val gone: suspend () -> Unit = {},
+) {
     private var scope: CoroutineScope? = null
     private var info: PumpSourceInfo? = null
     private var updates: Channel<PumpUpdate>? = null
     private var job: Job? = null
+    private var leaving: Job? = null
+
+    /** The wearer's newest event is a pump not known to be theirs: its hours' rows are dropped too. */
+    private var refused = false
     private val waiting = ArrayDeque<PumpUpdate>()
     private val _alarms = MutableStateFlow<PumpAlarmsNow?>(null)
 
@@ -71,14 +84,20 @@ class FollowerPump(private val hub: PumpAttach) {
     /** Another person, or *Stop following*: their pump's alarms are no longer this phone's to ring. */
     fun forget() {
         _alarms.value = null
+        refused = false
     }
 
-    fun onPump(p: PumpPayload) {
+    fun onPump(payload: PumpPayload) {
+        refused = payload.src?.let { PumpPerson.relayed(it.id) } == false
+        val p = if (refused) PumpPayload() else payload
         _alarms.value = PumpWire.alarmsNow(p)
         val i = PumpWire.info(p)
         val u = PumpWire.update(p)
         if (i == null || u == null) {
             detach()
+            leaving = scope?.keep("followed pump gone") { gone() }
+            // rows that came before are that pump's too
+            waiting.clear()
             return
         }
         val out = if (i == info) updates else attach(i)
@@ -91,6 +110,7 @@ class FollowerPump(private val hub: PumpAttach) {
         hour: Long,
         rows: PumpRows,
     ) {
+        if (refused) return
         val u = PumpWire.update(hour, rows)
         val out = updates
         if (out != null) {
@@ -110,7 +130,12 @@ class FollowerPump(private val hub: PumpAttach) {
                 override val updates: Flow<PumpUpdate> = ch.receiveAsFlow()
             }
         // the hub replaces a source of the same id itself: the old attach ends there
-        job = s.keep("followed pump") { hub.attach(source) }
+        val before = leaving
+        job =
+            s.keep("followed pump") {
+                before?.join()
+                hub.attach(source)
+            }
         info = i
         updates = ch
         return ch

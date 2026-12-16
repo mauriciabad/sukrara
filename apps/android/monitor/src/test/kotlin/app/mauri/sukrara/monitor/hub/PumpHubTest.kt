@@ -3,12 +3,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.monitor.hub
 
+import app.mauri.sukrara.core.model.Person
+import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.pump.Automation
 import app.mauri.sukrara.core.model.pump.IobCounts
 import app.mauri.sukrara.core.model.pump.IobPoint
 import app.mauri.sukrara.core.model.pump.PumpAlgorithm
 import app.mauri.sukrara.core.model.pump.PumpAutomation
 import app.mauri.sukrara.core.model.pump.PumpCaps
+import app.mauri.sukrara.core.model.pump.PumpGlucose
 import app.mauri.sukrara.core.model.pump.PumpIob
 import app.mauri.sukrara.core.model.pump.PumpLink
 import app.mauri.sukrara.core.model.pump.PumpRank
@@ -22,7 +25,10 @@ import app.mauri.sukrara.core.testing.FakePumpStore
 import app.mauri.sukrara.core.testing.TestDispatchers
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -62,9 +68,15 @@ class PumpHubTest {
             ),
         )
 
-    private fun TestScope.hub(): PumpHubImpl {
+    /** The hub's own mechanics: every pump here counts as the person's (whose pump it is has its own tests below). */
+    private val anyones = setOf("minimed", "nightscout", "synthetic", "medtrum", "tidepool")
+
+    private fun TestScope.hub(
+        glucose: Flow<PumpGlucose?> = flowOf(null),
+        madeUp: Set<String> = anyones,
+    ): PumpHubImpl {
         val dispatchers = TestDispatchers(StandardTestDispatcher(testScheduler))
-        return PumpHubImpl(CoroutineScope(backgroundScope.coroutineContext + dispatchers.dispatcher), dispatchers, clock)
+        return PumpHubImpl(CoroutineScope(backgroundScope.coroutineContext + dispatchers.dispatcher), dispatchers, clock, glucose, madeUp)
             .also { it.start() }
     }
 
@@ -399,5 +411,130 @@ class PumpHubTest {
                 next.state.value.iob
                     .map { it.units },
             )
+        }
+
+    private val mine = PumpGlucose(Person.Yours, SourceKind.Sensor)
+    private val childs = PumpGlucose(Person.Theirs, SourceKind.Sukrara)
+
+    private fun shownUnits(hub: PumpHubImpl) =
+        hub.state.value.status
+            ?.iob
+            ?.units
+
+    /** A parent's own pump app and an EasyView account beside a followed child's relayed pump: the child's alone. */
+    @Test
+    fun aPumpThatIsNotKnownToBeThePersonsIsNeitherReadNorStored() =
+        runTest {
+            val glucose = MutableStateFlow<PumpGlucose?>(childs)
+            val hub = hub(glucose, emptySet())
+            val store = FakePumpStore()
+            hub.open(store)
+            val phone = pump("omnipod5", PumpRank.PhoneApp)
+            val account = pump("medtrum", PumpRank.Online)
+            val child = pump("sukrara", PumpRank.Sukrara)
+            for (p in listOf(phone, account, child)) backgroundScope.launch { hub.attach(p) }
+            runCurrent()
+            // the parent's outrank the relayed one, and would be read in its place
+            assertEquals(0, phone.emitted.subscriptionCount.value)
+            assertEquals(0, account.emitted.subscriptionCount.value)
+            child.emitted.emit(status(0.4))
+            runCurrent()
+            assertEquals(0.4, shownUnits(hub))
+            assertEquals(listOf("sukrara"), hub.state.value.attached)
+            assertEquals(listOf("medtrum", "omnipod5"), hub.state.value.withheld)
+            assertNull(store.rows("omnipod5"))
+
+            // their own glucose: the phone's pump, the child's gone; the account's still nobody's
+            glucose.value = mine
+            runCurrent()
+            assertNull(shownUnits(hub))
+            phone.emitted.emit(status(3.2))
+            runCurrent()
+            assertEquals(3.2, shownUnits(hub))
+            assertEquals(listOf("omnipod5"), hub.state.value.attached)
+            assertEquals(0, account.emitted.subscriptionCount.value)
+
+            // and back: nothing of theirs stays, the child's own comes back from its stored rows
+            glucose.value = childs
+            runCurrent()
+            assertEquals(0.4, shownUnits(hub))
+            assertEquals(listOf("sukrara"), hub.state.value.attached)
+            child.emitted.emit(status(0.3))
+            runCurrent()
+            assertEquals(0.3, shownUnits(hub))
+        }
+
+    /** What an earlier version stored and left attached (a signed-in EasyView, another site) isn't replayed on the card. */
+    @Test
+    fun storedRowsOfAnotherPersonsPumpNeverShow() =
+        runTest {
+            val store = FakePumpStore()
+            val rows = status(4.5).copy(iob = listOf(IobPoint(now() - 600, 4.5)))
+            for (id in listOf("medtrum", "nightscout:0000000b", "nightscout:0000000a")) {
+                val info = pump(id, PumpRank.Online).info.copy(system = "aaps")
+                store.attach(info)
+                store.store(info, if (id.endsWith('a')) status(1.0) else rows)
+            }
+            val hub = hub(flowOf(PumpGlucose(Person.Theirs, SourceKind.Nightscout, "nightscout:0000000a")), emptySet())
+            hub.open(store)
+            runCurrent()
+            assertEquals(listOf("nightscout:0000000a"), hub.state.value.attached)
+            assertEquals(1.0, shownUnits(hub))
+            // the other site's rows don't fill this one's history either (both AAPS: PumpKin)
+            assertEquals(emptyList<IobPoint>(), hub.state.value.iob)
+            assertEquals(listOf("medtrum", "nightscout:0000000b"), hub.state.value.withheld)
+        }
+
+    /** No source yet, or none any more (a follow just left): nobody's glucose, so no pump. */
+    @Test
+    fun noPumpWithoutAPerson() =
+        runTest {
+            val glucose = MutableStateFlow<PumpGlucose?>(null)
+            val hub = hub(glucose, emptySet())
+            val phone = pump("aaps", PumpRank.PhoneApp)
+            backgroundScope.launch { hub.attach(phone) }
+            runCurrent()
+            assertEquals(PumpState.None, hub.state.value)
+            assertEquals(0, phone.emitted.subscriptionCount.value)
+            glucose.value = mine
+            runCurrent()
+            phone.emitted.emit(status(2.0))
+            runCurrent()
+            assertEquals(2.0, shownUnits(hub))
+        }
+
+    /** The followed wearer's source says another pump: what an older version of theirs shared isn't this pump's history. */
+    @Test
+    fun aFollowedWearersOtherPumpStartsClean() =
+        runTest {
+            val store = FakePumpStore()
+            val was = pump("sukrara", PumpRank.Sukrara).info.copy(model = "medtrum_nano")
+            store.attach(was)
+            store.store(
+                was,
+                status(4.5).let { u ->
+                    u.copy(
+                        status = u.status!!.copy(model = "medtrum_nano"),
+                        iob =
+                            listOf(
+                                IobPoint(now() - 600, 4.5),
+                            ),
+                    )
+                },
+            )
+            store.detach("sukrara")
+            val hub = hub(flowOf(childs), emptySet())
+            hub.open(store)
+            val now = pump("sukrara", PumpRank.Sukrara)
+            backgroundScope.launch { hub.attach(now) }
+            runCurrent()
+            now.emitted.emit(status(0.4).copy(iob = listOf(IobPoint(now() - 30, 0.4))))
+            runCurrent()
+            assertEquals(
+                listOf(0.4),
+                hub.state.value.iob
+                    .map { it.units },
+            )
+            assertEquals(listOf(0.4), store.rows("sukrara")!!.iob.map { it.units })
         }
 }

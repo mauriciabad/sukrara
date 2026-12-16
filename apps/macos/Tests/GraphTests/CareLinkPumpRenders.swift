@@ -28,7 +28,7 @@ import Testing
             var hub = PumpHub()
             hub.attach(CareLinkPumpMap.info)
             if let u { hub.apply(u, from: CareLinkPumpMap.info.id, now: now) }
-            let state = hub.state(now)
+            let state = hub.state(now, glucose: PumpGlucose(source: .miniMed))
             let boluses = d.treatments.filter { $0.kind == .rapid }.map { (t: Int64($0.t), units: $0.amount) }
             let card = PumpCard.of(state, now: now, boluses: boluses)
             let readings = d.readings.map {

@@ -20,7 +20,8 @@
                     var hub = PumpHub()
                     hub.attach(p.info)
                     hub.apply(SyntheticPump.day(now, kind: kind, states: [state]), from: p.info.id, now: now)
-                    lines.append("\(kind.rawValue) \(state): " + SyntheticPump.describe(hub.state(now), now: now))
+                    let s = hub.state(now, glucose: nil, madeUp: [p.info.id])
+                    lines.append("\(kind.rawValue) \(state): " + SyntheticPump.describe(s, now: now))
                 }
             }
             let text = lines.joined(separator: "\n") + "\n"

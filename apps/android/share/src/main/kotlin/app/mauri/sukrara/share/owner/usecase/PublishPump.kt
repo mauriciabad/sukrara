@@ -19,15 +19,20 @@ class PublishPump(private val ctx: OwnerContext) {
     /** `created_at` of the last pump event published. */
     private var publishedAt = 0L
 
-    /** The pump changed: an event when it differs from the last one (null = nothing to say: keeps the last). */
+    /**
+     * The pump changed: an event when it differs from the last one (null = nothing to say: keeps the last). [withheld]:
+     * this phone has a pump source it doesn't show (not known to be the wearer's), which an earlier version may have
+     * shared: "no pump" is said once a run.
+     */
     fun onPump(
         s: OwnerState,
         new: PumpPayload?,
         now: Long,
+        withheld: Boolean = false,
     ): List<SignedEvent> {
         if (new == null || new == current) return emptyList()
         // "no pump" only once this run knew one: a start before the hub replayed its sources says nothing
-        if (new.none && current?.none != false) return emptyList()
+        if (new.none && current?.none != false && !withheld) return emptyList()
         current = new
         return listOf(event(s, now))
     }

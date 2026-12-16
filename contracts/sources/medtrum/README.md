@@ -49,6 +49,9 @@ needs them is unverified (Sukrara sends its own User-Agent).
 The account may follow several people. The one saved while the list has them; else the only person with a
 `pump_status`; else the person picks (several) or the page says nobody shares a pump (none).
 
+Whether that person is the one whose glucose shows, EasyView can't say: its pump isn't shown, asked for or stored until
+Sukrara asks whose it is (`../sources.json` `pumps`: `account`; docs/44 "Whose pump").
+
 ## The mapping (`pump.json`)
 
 | EasyView | Pump hub |

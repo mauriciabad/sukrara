@@ -1119,13 +1119,14 @@
     <string name="st_pump_title">Bomba de insulina</string>
     <string name="st_overview_pump">Insulina activa, insignias, el gráfico</string>
     <string name="st_pump_keywords">bomba, bomba de insulina, insulina activa, IOB, basal, gota, galleta, AAPS, Medtrum, EasyView</string>
-    <string name="st_pump_medtrum_none">Inicia sesión para mostrar una bomba Medtrum</string>
+    <string name="st_pump_medtrum_withheld">No se ve en la tarjeta por ahora: Sukrara no sabe de quién es la bomba</string>
     <string name="st_pump_omnipod5_on">Leyendo sus notificaciones</string>
+    <string name="st_pump_omnipod5_withheld">No se ve en la tarjeta: la glucosa es de otra persona</string>
     <string name="st_pump_omnipod5_off">Lee sus notificaciones para mostrar tu bomba</string>
     <string name="st_pump_user">Uso una bomba de insulina</string>
     <string name="st_pump_user_off">Activado: la tarjeta muestra la insulina activa de tu bomba, su estado y sus piezas cuando sus datos llegan a Sukrara.</string>
     <string name="st_pump_no_source">Aún no hay ninguna bomba enlazada: estos ajustes se aplican cuando sus datos llegan a Sukrara.</string>
-    <string name="st_pump_aaps_off">¿Usas AAPS? Activa su complemento External Companion Apps: tu bomba se verá aquí, incluso sin internet.</string>
+    <string name="st_pump_aaps_off">¿Usas AAPS? Activa su complemento External Companion Apps: tu bomba se verá aquí junto a tu propia glucosa, incluso sin internet.</string>
     <string name="st_pump_aaps_on">Tu bomba llega de AAPS en este teléfono, por su complemento External Companion Apps.</string>
     <string name="st_pump_active">Insulina activa</string>
     <string name="st_pump_shape">Forma</string>

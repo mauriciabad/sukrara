@@ -493,5 +493,11 @@ public struct PumpHub: Hashable, Sendable {
         order.removeAll { $0 == id }
     }
 
-    public func state(_ now: Int64) -> PumpState { PumpState.of(now, feeds: order.compactMap { feeds[$0] }) }
+    /// What every surface reads: only the pumps known to be the person's whose glucose shows (`PumpPerson`). `madeUp`: a
+    /// debug build's made-up pump, shown with anyone's.
+    public func state(_ now: Int64, glucose: PumpGlucose?, madeUp: Set<String> = []) -> PumpState {
+        PumpState.of(
+            now,
+            feeds: order.filter { madeUp.contains($0) || PumpPerson.shows($0, glucose) }.compactMap { feeds[$0] })
+    }
 }

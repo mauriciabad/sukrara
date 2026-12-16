@@ -70,6 +70,7 @@ public final class AppModel {
         didSet {
             guard nightscoutConfig != oldValue else { return }
             let wasMonitoring = monitoring
+            publishPump()  // another site is another person's pump: gone at once
             syncNightscout()
             applyTreatments()
             guard monitoring != wasMonitoring else { return }
@@ -143,6 +144,7 @@ public final class AppModel {
         didSet {
             guard sourceKind != oldValue else { return }
             let wasMonitoring = monitoring
+            publishPump()  // the pump that came with the other source leaves at once (`PumpPerson`)
             if let last = lastSnapshot { apply(last) } else { syncLan() }
             syncFollowsSomeoneElse()
             syncPumpArrows()
@@ -455,7 +457,14 @@ public final class AppModel {
             await after?.value
             if let store {
                 try? await store.attach(info)
-                let replay = try? await store.replay(id, now: self?.pumpNow ?? 0)
+                var replay = try? await store.replay(id, now: self?.pumpNow ?? 0)
+                // a followed wearer's other pump starts clean, as on their own phone: one source of theirs carries every
+                // pump they ever shared, and an older version could share one that wasn't theirs
+                if id == PumpPerson.followed, let was = replay?.status?.model, let model = info.model, was != model {
+                    _ = try? await store.take(id)
+                    try? await store.attach(info)
+                    replay = nil
+                }
                 guard let model = self, !Task.isCancelled else { return }
                 model.pumpHub.seed(info, replay, now: model.pumpNow)
                 model.publishPump()
@@ -545,8 +554,9 @@ public final class AppModel {
 
     @ObservationIgnored private var pumpMoves: Task<Void, Never>?
 
-    /// The Medtrum pump (docs/54 I5): EasyView's pump data feeds the hub while a follower account is signed in, each
-    /// update once, whatever the glucose source; signing out detaches it (its rows stay as history). Another person's
+    /// The Medtrum pump (docs/54 I5): EasyView's pump data feeds the hub while a follower account is signed in and its
+    /// pump is known to be the person's whose glucose shows (never yet: `PumpPerson`), each update once; signing out
+    /// detaches it (its rows stay as history). Another person's
     /// pump (the source's `personSeq`: whose is kept in its state, so across a restart and a sign-out too): the one
     /// before's rows go before the new one's replay and first update (Android's `PumpHubImpl.restart`).
     @ObservationIgnored private var easyViewPump: AsyncStream<PumpUpdate>.Continuation?
@@ -569,7 +579,7 @@ public final class AppModel {
             easyViewPersonSeq = snap.personSeq
             dropEasyViewPump()
         }
-        if !snap.signedIn {
+        if !snap.signedIn || !PumpPerson.shows(id, pumpGlucose) {
             if easyViewPump != nil {
                 easyViewPump?.finish()
                 easyViewPump = nil
@@ -707,10 +717,12 @@ public final class AppModel {
             if followsSource { alerts?.pumpAlarms(.noPump) }
         case .forget:
             followPump = nil
+            let old = pumpTasks[FollowerPumpFeed.sourceId]
             dropFollowPump()
             alerts?.setPumpFollowing(false)
-            // another person's pump: its rows go (Android's `PumpHubImpl.forget`), unless this Mac reads a pump of its own
-            if pumpHub.feeds.isEmpty, let store = pumpStore { Task { try? await store.removeAll() } }
+            // another person's pump: the followed one's rows go before the next one's replay (Android's
+            // `PumpHubImpl.forget`); the other sources' are their own people's
+            dropFollowRows(after: old)
         }
     }
 
@@ -729,8 +741,21 @@ public final class AppModel {
         guard followPumpSource == nil else { return }
         let source = FollowerPumpSource(info: pump.info)
         followPumpSource = source
-        attachPump(source)
+        attachPump(source, after: followDrop)
         source.send(pump.latest)
+    }
+
+    /// The followed wearer's rows being taken out of the stores: the source attached next replays after it.
+    @ObservationIgnored private var followDrop: Task<Void, Never>?
+
+    private func dropFollowRows(after old: Task<Void, Never>?) {
+        guard let store = pumpStore else { return }
+        let before = followDrop
+        followDrop = Task {
+            await before?.value
+            await old?.value
+            _ = try? await store.take(FollowerPumpFeed.sourceId)
+        }
     }
 
     private func dropFollowPump() {
@@ -751,8 +776,21 @@ public final class AppModel {
         }
     #endif
 
+    /// Whose glucose shows and where from, for THE rule of whose pump shows (`PumpPerson`): the Mac doesn't ask whose, so
+    /// only the pump that comes with the glucose is known to be that person's.
+    private var pumpGlucose: PumpGlucose {
+        let kind = sourceKind ?? .sukrara
+        guard kind == .nightscout, let site = nightscoutConfig?.site else { return PumpGlucose(source: kind) }
+        return PumpGlucose(source: kind, site: NightscoutPump.sourceId(root: NightscoutSite.parse(site).root))
+    }
+
     private func publishPump() {
-        let s = pumpHub.state(pumpNow)
+        #if DEBUG
+            let madeUp: Set<String> = [SyntheticPump.id]
+        #else
+            let madeUp: Set<String> = []
+        #endif
+        let s = pumpHub.state(pumpNow, glucose: pumpGlucose, madeUp: madeUp)
         guard s != pump else { return }
         pump = s
         // the widget draws the pump card too (docs/54 G7): its snapshot follows the hub; the reload policy decides
@@ -817,7 +855,9 @@ public final class AppModel {
                 })
         }
         if let easyView {
-            toEasyView { await $0.set(on: true) }
+            // EasyView is asked only for a pump this Mac may show; until then the account alone (Settings › Pump)
+            let on = PumpPerson.shows(EasyViewPumpMap.info.id, pumpGlucose)
+            toEasyView { await $0.set(on: on) }
             feeds.append(
                 Task { [weak self] in
                     for await snapshot in await easyView.snapshots() { self?.apply(easyView: snapshot) }

@@ -698,10 +698,14 @@
     <string name="in_mt_sign_in_wait">EasyView asked to wait: try again later</string>
     <string name="in_mt_footer">Read the way EasyFollow reads it. Boluses aren\'t shown: EasyView doesn\'t say which were automatic.</string>
     <!-- Settings › Insulin pump › Omnipod 5 (docs/54 I4, #292): Omnipod 5's notification read on this phone -->
+    <!-- A pump Sukrara reads and doesn't show, because it may be another person's -->
+    <string name="in_pump_withheld">Not on the card</string>
+    <string name="in_mt_withheld">An EasyView account follows someone, and Sukrara can\'t tell yet if that\'s the person whose glucose you see. Until it can, it doesn\'t show this pump: another person\'s active insulin would be dangerous.</string>
     <string name="in_op5_title" translatable="false">Omnipod 5</string>
     <string name="in_op5_intro">Shows your Omnipod 5 on the card from its notifications on this phone: the mode, active insulin and its alarms. Offline.</string>
+    <string name="in_op5_withheld">The pump on this phone is yours, and the card shows someone else\'s glucose.</string>
     <string name="in_op5_read">Read Omnipod 5\'s notifications</string>
-    <string name="in_op5_read_on">On: your pump shows on the card, wherever your glucose comes from.</string>
+    <string name="in_op5_read_on">On: your pump shows on the card beside your own glucose.</string>
     <string name="in_op5_read_off">Off: Sukrara doesn\'t look at Omnipod 5.</string>
     <string name="in_op5_state">Status</string>
     <string name="in_op5_state_missing">Omnipod 5 isn\'t on this phone</string>

@@ -51,6 +51,8 @@ import app.mauri.sukrara.core.model.orAgain
 import app.mauri.sukrara.core.model.pump.AapsSystem
 import app.mauri.sukrara.core.model.pump.PartBy
 import app.mauri.sukrara.core.model.pump.PartKind
+import app.mauri.sukrara.core.model.pump.PumpGlucose
+import app.mauri.sukrara.core.model.pump.PumpPerson
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.core.model.storage.TreatmentRecord
 import app.mauri.sukrara.core.model.storage.UploadHold
@@ -130,6 +132,7 @@ import app.mauri.sukrara.integrations.minimed.CareLinkState
 import app.mauri.sukrara.integrations.minimed.MiniMedApp
 import app.mauri.sukrara.integrations.minimed.MiniMedSourceState
 import app.mauri.sukrara.integrations.nightscout.NsState
+import app.mauri.sukrara.integrations.nightscout.site.NightscoutSite
 import app.mauri.sukrara.integrations.nightscout.site.NsPump
 import app.mauri.sukrara.integrations.nightscout.site.NsSourceConfig
 import app.mauri.sukrara.integrations.nightscout.site.NsSourceSettings
@@ -456,6 +459,19 @@ class AppGraph(
                 source.update { it.copy(nightscoutUrl = settings.url, nightscoutTreatments = settings.treatments) }
         }
 
+    /**
+     * Whose glucose shows and where from, for THE rule of whose pump shows ([app.mauri.sukrara.core.model.pump.PumpPerson]):
+     * a Nightscout site's pump is that site's person's alone.
+     */
+    private val pumpGlucose: Flow<PumpGlucose?> by lazy {
+        combine(spec, nightscoutSourceConfig.data) { s, site ->
+            s?.let {
+                val root = if (it.kind == SourceKind.Nightscout) NightscoutSite.parse(site.url).root else ""
+                PumpGlucose(it.person, it.kind, root.takeIf(String::isNotEmpty)?.let(NsPump::sourceId))
+            }
+        }.distinctUntilChanged()
+    }
+
     /** Whom the LibreLinkUp source reads, kept in [source] next to the answer. */
     val libreLinkUpConfig: LluSourceConfig =
         object : LluSourceConfig {
@@ -621,6 +637,8 @@ class AppGraph(
             historyOpen = unlocked,
             rawReadings = hubReadings,
             phonePumps = AapsFeed.pumps,
+            pumpGlucose = pumpGlucose,
+            madeUpPumps = BuildVariant.madeUpPumps,
             sourceLost = { data.sourceLost },
         )
     }
@@ -1409,6 +1427,7 @@ class AppGraph(
             pumpHub = PumpAttach(monitor.pumpHub::attach),
             forgetPump = monitor.pumpHubImpl::forget,
             wakes = wakes,
+            pumpGone = { monitor.pumpHubImpl.detach(PumpPerson.FOLLOWED) },
         )
     }
 
@@ -2148,7 +2167,8 @@ class AppGraph(
                         setup.setupStore.update(SetupMachine::completePump)
                     }
                 }
-                // Omnipod 5's notifications (docs/54 I4) feed the hub while the reader is on, whatever the glucose source
+                // each of these feeds the hub only while its pump is known to be the person's whose glucose shows (the hub's
+                // own rule, PumpPerson): Omnipod 5's notifications (docs/54 I4) while the reader is on
                 scope.keep("minimed pump") {
                     integrations.omnipod5On.collectLatest { on ->
                         if (on) {
@@ -2158,7 +2178,8 @@ class AppGraph(
                         }
                     }
                 }
-                // a Medtrum EasyView account (docs/54 I5) feeds the hub while signed in, whatever the glucose source
+                // a Medtrum EasyView account (docs/54 I5) while signed in: it follows someone, and whether that is the person
+                // shown isn't known, so the hub never reads it yet
                 scope.keep("minimed pump") {
                     integrations.medtrumPumpOn.collectLatest { on ->
                         if (on) {
@@ -2169,7 +2190,9 @@ class AppGraph(
                     }
                 }
                 scope.keep("minimed pump") {
-                    integrations.miniMedPumpOn.collectLatest { on ->
+                    // another person's MiniMed starts anew: nothing said of the one before is kept in between
+                    val person = spec.map { it?.person }
+                    combine(integrations.miniMedPumpOn, person, ::Pair).distinctUntilChanged().collectLatest { (on, _) ->
                         if (on) {
                             monitor.pumpHub.attach(integrations.miniMedPump)
                         } else {

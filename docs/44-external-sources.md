@@ -173,6 +173,7 @@ engine already speaks "own vs mirror", so only its mapping changes):
 | Alert role | person + source | `WEARER` | `FOLLOWER_MIRROR` from a Sukrara stream with *Settings from: Wearer*, else `FOLLOWER_OWN` |
 | *Settings from*, escalation, writer scope | source = a Sukrara stream | — | as today |
 | Treatment log owner | first-hand device | this device (two-way with a Nightscout site) | a Sukrara stream: the wearer's phone; else this device |
+| The pump on the card, in the alerts and shared (2026-12-16) | person + where the pump comes from ([below](#whose-pump)) | the source's own pump, this phone's pump apps, your imports | the source's own pump alone |
 
 | Source | Persons | Android | Mac | Treatments | Sensor life |
 |---|---|---|---|---|---|
@@ -199,6 +200,32 @@ from the Libre app: Abbott says the same email works for both apps ([FAQ](https:
 for: readings that belong to the current person (a person change deletes, confirmed; a source change keeps) with one
 reading per measurement across sources (rank sensor > phone app > network > online > imported, ±2 min as Import); the
 Mac's person, `Reading.source` and one store; setup with art. S: the copy fix.
+
+### Whose pump
+
+People act on active insulin, so one person's on another's glucose is dangerous. The rule (2026-12-16, both apps;
+`sources.json` `pumps`, `pumpKeying`, `relayed`; `PumpPerson`): **a pump shows only when it is known to be the person's
+whose glucose shows; not known = not shown, and the pump's page says why.** What says whose it is:
+
+| The pump comes from | Whose it is | Shows with |
+|---|---|---|
+| the glucose source itself: CareLink's (a care partner's patient included), the Nightscout site's, the followed Sukrara's | the same account, site or stream, so the same person's | that source alone; another site's pump is another person's |
+| an app on this phone: AAPS, Omnipod 5, MiniMed Mobile's notifications | the person's whose phone it is | your glucose only |
+| Import history (Tidepool, Tandem Source, CareLink's days) | yours | your glucose only |
+| a separate account: Medtrum EasyView | someone it follows; the account doesn't say whether that is the person shown | **nobody's, until Sukrara asks** |
+
+Checked against real cases: "the pump belongs to whose device it is" fails for CareLink care partners, Nightscout and
+EasyView (accounts, not devices); "EasyView is the followed person's" fails for an adult who made a follower account for
+their own pump, and for a parent who reads their own sensor and signed in to the child's. Two people followed one after
+the other: LibreLinkUp, CareLink and a follow delete the pump rows with the person; a Nightscout site has its own id.
+One gate, the pump hub: a pump that isn't shown is neither read nor stored, so no surface, alert, prompt, watch or
+follower gets it (a made-up debug pump is let through in debug builds only). A follower refuses an EasyView pump a wearer
+on an older version still shares, and a wearer who has one says *no pump*.
+
+Left out, with the reason: matching the names EasyView and the glucose source give (two people share a name, one person is
+spelled two ways); comparing EasyView's sensor glucose with the shown one (only Medtrum's own sensor sends it). A phone
+that controls someone else's pump (a parent's phone running the child's Omnipod 5 or AAPS) shows no pump beside the
+child's glucose: safe, and answered by the same question as EasyView's.
 
 ## Naming
 

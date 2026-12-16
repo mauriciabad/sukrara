@@ -117,6 +117,8 @@ data class PumpUi(
     val clockPrompt: Boolean = true,
     /** Omnipod 5's reader: on or off; null = no row (off, and Omnipod 5 isn't on this phone). */
     val omnipod5: Boolean? = null,
+    /** Omnipod 5's reader is on and its pump isn't shown: the glucose shown is someone else's (`PumpPerson`). */
+    val omnipod5Withheld: Boolean = false,
 ) {
     /** The pump's clock is known only through CareLink: the new-time-zone prompt's switch shows there. */
     val clock: Boolean get() = source?.id == "minimed"
@@ -212,6 +214,7 @@ class PumpViewModel(
                 medtrum = medtrum,
                 clockPrompt = clockPrompt,
                 omnipod5 = omnipod5,
+                omnipod5Withheld = "omnipod5" in state.withheld,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -393,7 +396,8 @@ fun PumpContent(
             NavigationRow(
                 stringResource(R.string.st_pump_medtrum),
                 actions.openMedtrum,
-                summary = ui.medtrum ?: stringResource(R.string.st_pump_medtrum_none),
+                // not on the card yet, signed in or not: whose pump the account follows isn't known (PumpPerson)
+                summary = stringResource(R.string.st_pump_medtrum_withheld),
                 icon = DsR.drawable.ds_ic_cloud,
             )
             // Omnipod 5 on this phone (docs/54 I4): its notifications, read once she turns it on; the row stays while on
@@ -401,7 +405,14 @@ fun PumpContent(
                 NavigationRow(
                     stringResource(R.string.st_pump_omnipod5),
                     actions.openOmnipod5,
-                    summary = stringResource(if (on) R.string.st_pump_omnipod5_on else R.string.st_pump_omnipod5_off),
+                    summary =
+                        stringResource(
+                            when {
+                                !on -> R.string.st_pump_omnipod5_off
+                                ui.omnipod5Withheld -> R.string.st_pump_omnipod5_withheld
+                                else -> R.string.st_pump_omnipod5_on
+                            },
+                        ),
                     icon = if (on) DsR.drawable.ds_ic_notifications else DsR.drawable.ds_ic_notifications_off,
                 )
             }

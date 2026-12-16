@@ -274,21 +274,42 @@ import Testing
         var hub = PumpHub()
         let mm = info("minimed", rank: .phoneApp)
         let ns = info("nightscout", rank: .online)
+        func state() -> PumpState { hub.state(now, glucose: nil, madeUp: ["minimed", "nightscout"]) }
         hub.attach(mm)
         hub.attach(ns)
-        #expect(hub.state(now).source?.id == "minimed")
+        #expect(state().source?.id == "minimed")
         hub.apply(PumpUpdate(status: PumpStatus(t: now - 600)), from: "minimed", now: now)
         hub.apply(PumpUpdate(status: PumpStatus(t: now - 60)), from: "nightscout", now: now)
         // MiniMed old, Nightscout fresh: Nightscout
-        #expect(hub.state(now).source?.id == "nightscout")
-        #expect(hub.state(now).attached == ["nightscout", "minimed"])
+        #expect(state().source?.id == "nightscout")
+        #expect(state().attached == ["nightscout", "minimed"])
         hub.detach("nightscout")
-        #expect(hub.state(now).source?.id == "minimed")
+        #expect(state().source?.id == "minimed")
         // the same id again starts empty
         hub.attach(mm)
-        #expect(hub.state(now).status == nil)
+        #expect(state().status == nil)
         hub.detach("minimed")
-        #expect(hub.state(now) == .none)
+        #expect(state() == .none)
+    }
+
+    /// Whose pump (`PumpPerson`): a feed that isn't known to be the person's is never read, alone or beside theirs, and
+    /// its rows never fill theirs.
+    @Test func anotherPersonsPumpIsNeverRead() {
+        var hub = PumpHub()
+        for (id, units) in [("medtrum", 4.5), ("nightscout:0000000b", 3.0), ("sukrara", 0.4)] {
+            hub.attach(info(id, rank: id == "sukrara" ? .sukrara : .online))
+            hub.apply(
+                PumpUpdate(
+                    status: PumpStatus(t: now - 60, iob: PumpIob(units: units, counts: .bolus, t: now - 60)),
+                    iob: [IobPoint(t: now - 60, units: units)]), from: id, now: now)
+        }
+        let child = hub.state(now, glucose: PumpGlucose(source: .sukrara))
+        #expect(child.status?.iob?.units == 0.4)
+        #expect(child.iob.map(\.units) == [0.4])
+        #expect(child.attached == ["sukrara"])
+        #expect(hub.state(now, glucose: PumpGlucose(source: .libreLinkUp)) == .none)
+        #expect(hub.state(now, glucose: PumpGlucose(source: .nightscout, site: "nightscout:0000000a")) == .none)
+        #expect(hub.state(now, glucose: nil) == .none)
     }
 
     @Test func theNewestActiveInsulinIsTheNumberNow() throws {

@@ -59,6 +59,9 @@ internal object BuildVariant {
     @Suppress("UNUSED_PARAMETER")
     fun omnipod5Fake(context: Context): String? = null
 
+    /** No pump is made up: each shows only with its own person's glucose. */
+    val madeUpPumps: Set<String> = emptySet()
+
     @Suppress("UNUSED_PARAMETER", "RedundantSuspendModifier")
     suspend fun hasWearerSource(graph: AppGraph): Boolean = false
 

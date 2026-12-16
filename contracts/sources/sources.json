@@ -33,7 +33,17 @@
     "the sensor's end (its time left), never its start; start = end - the wear setting; nothing said = a manual start.",
     "'start_every_s' (a source or a channel; absent = none) = how often its readings come, declared: the cadence a",
     "reading turns old by until its own readings show it (fewer than every_n reading times, contracts/graph/freshness",
-    "'stale'), so a 5-minute source right after setup isn't struck at 5 min. MiniMed's channels: 300."
+    "'stale'), so a 5-minute source right after setup isn't struck at 5 min. MiniMed's channels: 300.",
+    "'pumps' = whose pump each pump source (contracts/pump, by its id before ':') reads, 'of': 'source' = it comes with the",
+    "glucose source 'source' (the same account, site or stream), so it is the same person's; 'device' = an app on this",
+    "phone, so it is the person's whose phone it is: shown with your glucose only; 'import' = your own imported history;",
+    "'account' = a separate account that follows someone and can't say whether that is the person shown: shown with",
+    "nobody's glucose until Sukrara asks whose pump it is. An id not listed is shown with nobody's. 'pumpKeying' = which",
+    "pumps show, per (person, source): 'person' null = the Mac, which doesn't ask, so only a 'source' pump is ever known;",
+    "'source' null = no glucose source; 'site' = the pump id of the Nightscout site read now (another site's pump is",
+    "another person's). A pump that isn't shown reaches nothing: no card, widget, notification, menu bar, alert, prompt,",
+    "watch, export or follower, and it is neither asked for nor stored. 'relayed' = what a follower takes from the wearer's",
+    "pump event by its 'src' id: an 'account' pump isn't known to be the wearer's, so it is refused as *no pump*."
   ],
   "persons": ["yours", "theirs"],
   "sources": [
@@ -72,6 +82,36 @@
     {"source": "sukrara", "settingsFrom": "wearer", "owner": false, "stream": true, "alertRole": "FOLLOWER_MIRROR"},
     {"source": "sukrara", "settingsFrom": "custom", "owner": false, "stream": true, "alertRole": "FOLLOWER_OWN"}
   ],
+  "pumps": [
+    {"id": "minimed", "of": "source", "source": "miniMed"},
+    {"id": "nightscout", "of": "source", "source": "nightscout"},
+    {"id": "sukrara", "of": "source", "source": "sukrara"},
+    {"id": "aaps", "of": "device"},
+    {"id": "omnipod5", "of": "device"},
+    {"id": "medtrum", "of": "account"},
+    {"id": "tidepool", "of": "import"},
+    {"id": "tandem-source", "of": "import"},
+    {"id": "carelink", "of": "import"}
+  ],
+  "pumpKeying": [
+    {"name": "your own sensor: your phone's pump apps and your imports", "person": "yours", "source": "sensor", "site": null, "shows": ["aaps", "omnipod5", "tidepool", "tandem-source", "carelink"], "hides": ["minimed", "nightscout:0000000a", "sukrara", "medtrum", "unknown"]},
+    {"name": "a parent follows their child through Sukrara: the child's relayed pump, never the parent's", "person": "theirs", "source": "sukrara", "site": null, "shows": ["sukrara"], "hides": ["aaps", "omnipod5", "medtrum", "minimed", "nightscout:0000000a", "tidepool", "tandem-source", "carelink", "unknown"]},
+    {"name": "a parent follows their child on LibreLinkUp: no pump comes with it", "person": "theirs", "source": "libreLinkUp", "site": null, "shows": [], "hides": ["aaps", "omnipod5", "medtrum", "minimed", "nightscout:0000000a", "sukrara", "tidepool", "tandem-source", "carelink"]},
+    {"name": "your own LibreLinkUp", "person": "yours", "source": "libreLinkUp", "site": null, "shows": ["aaps", "omnipod5", "tidepool"], "hides": ["medtrum", "minimed", "sukrara"]},
+    {"name": "someone else's Juggluco on this phone", "person": "theirs", "source": "phoneApp", "site": null, "shows": [], "hides": ["aaps", "omnipod5", "medtrum"]},
+    {"name": "someone else's Nightscout site: that site's pump alone", "person": "theirs", "source": "nightscout", "site": "nightscout:0000000a", "shows": ["nightscout:0000000a"], "hides": ["nightscout:0000000b", "nightscout", "aaps", "omnipod5", "medtrum", "minimed"]},
+    {"name": "your Nightscout site beside your phone's AAPS", "person": "yours", "source": "nightscout", "site": "nightscout:0000000a", "shows": ["nightscout:0000000a", "aaps", "tidepool"], "hides": ["nightscout:0000000b", "medtrum"]},
+    {"name": "Nightscout picked, no site yet (the other person's was cleared)", "person": "yours", "source": "nightscout", "site": null, "shows": ["aaps"], "hides": ["nightscout:0000000a", "nightscout"]},
+    {"name": "a CareLink care partner's sign-in: the pump of the person it reads, never this phone's", "person": "theirs", "source": "miniMed", "site": null, "shows": ["minimed"], "hides": ["aaps", "omnipod5", "medtrum", "carelink", "sukrara"]},
+    {"name": "your own MiniMed", "person": "yours", "source": "miniMed", "site": null, "shows": ["minimed", "carelink", "omnipod5"], "hides": ["medtrum", "nightscout:0000000a", "sukrara"]},
+    {"name": "your other phone's Sukrara", "person": "yours", "source": "sukrara", "site": null, "shows": ["sukrara", "aaps", "omnipod5"], "hides": ["medtrum", "minimed"]},
+    {"name": "no source (a follow just left): nobody's glucose, no pump", "person": null, "source": null, "site": null, "shows": [], "hides": ["aaps", "omnipod5", "medtrum", "minimed", "sukrara", "tidepool"]},
+    {"name": "the Mac follows a Sukrara", "person": null, "source": "sukrara", "site": null, "shows": ["sukrara"], "hides": ["medtrum", "minimed", "nightscout:0000000a", "tidepool", "aaps"]},
+    {"name": "the Mac reads LibreLinkUp", "person": null, "source": "libreLinkUp", "site": null, "shows": [], "hides": ["medtrum", "minimed", "sukrara"]},
+    {"name": "the Mac reads a Nightscout site", "person": null, "source": "nightscout", "site": "nightscout:0000000a", "shows": ["nightscout:0000000a"], "hides": ["nightscout:0000000b", "medtrum", "sukrara"]},
+    {"name": "the Mac reads CareLink", "person": null, "source": "miniMed", "site": null, "shows": ["minimed"], "hides": ["medtrum", "carelink", "sukrara"]}
+  ],
+  "relayed": {"takes": ["minimed", "nightscout:0000000a", "aaps", "omnipod5", "a-source-of-a-newer-version"], "refuses": ["medtrum"]},
   "invalid": [
     {"person": "theirs", "source": "sensor", "why": "a sensor Sukrara reads is on this device's own person"}
   ]

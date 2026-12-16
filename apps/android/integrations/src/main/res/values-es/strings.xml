@@ -680,9 +680,12 @@
     <string name="in_mt_sign_in_wait">EasyView pidió esperar: inténtalo más tarde</string>
     <string name="in_mt_footer">Se lee como lo lee EasyFollow. Los bolos no se muestran: EasyView no dice cuáles fueron automáticos.</string>
     <!-- Ajustes › Bomba de insulina › Omnipod 5 (docs/54 I4, #292) -->
+    <string name="in_pump_withheld">No se ve en la tarjeta</string>
+    <string name="in_mt_withheld">Una cuenta de EasyView sigue a alguien, y Sukrara aún no sabe si es la persona cuya glucosa ves. Hasta que lo sepa no muestra esta bomba: la insulina activa de otra persona sería peligrosa.</string>
     <string name="in_op5_intro">Muestra tu Omnipod 5 en la tarjeta a partir de sus notificaciones en este teléfono: el modo, la insulina activa y sus alarmas. Sin internet.</string>
+    <string name="in_op5_withheld">La bomba de este móvil es tuya, y la tarjeta muestra la glucosa de otra persona.</string>
     <string name="in_op5_read">Leer las notificaciones de Omnipod 5</string>
-    <string name="in_op5_read_on">Activado: tu bomba se ve en la tarjeta, venga de donde venga tu glucosa.</string>
+    <string name="in_op5_read_on">Activado: tu bomba se ve en la tarjeta junto a tu propia glucosa.</string>
     <string name="in_op5_read_off">Desactivado: Sukrara no mira Omnipod 5.</string>
     <string name="in_op5_state">Estado</string>
     <string name="in_op5_state_missing">Omnipod 5 no está en este teléfono</string>

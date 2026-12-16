@@ -9,6 +9,7 @@ import app.mauri.sukrara.debug.DebugFakes
 import app.mauri.sukrara.debug.DebugRelays
 import app.mauri.sukrara.debug.FakeGarminConnect
 import app.mauri.sukrara.debug.SimulatorConnectIq
+import app.mauri.sukrara.debug.SyntheticPump
 import app.mauri.sukrara.debug.SyntheticSource
 import app.mauri.sukrara.integrations.garmin.ConnectIqPort
 import kotlinx.coroutines.withContext
@@ -54,6 +55,9 @@ internal object BuildVariant {
 
     /** The `OMNIPOD` command's stand-in for Omnipod 5: this build's own posts on its fake channel. */
     fun omnipod5Fake(context: Context): String? = context.packageName
+
+    /** The `PUMP` command's made-up pump shows with anyone's glucose. */
+    val madeUpPumps: Set<String> = setOf(SyntheticPump.ID)
 
     /** The `GARMIN_SIM` command's Connect IQ simulator instead of Garmin Connect, or null (release: always null). */
     fun connectIq(

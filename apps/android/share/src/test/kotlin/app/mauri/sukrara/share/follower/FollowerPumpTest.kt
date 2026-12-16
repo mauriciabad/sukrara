@@ -98,6 +98,28 @@ class FollowerPumpTest {
             p.stop()
         }
 
+    /** An older version of the wearer's shares the pump of an EasyView account, which may be another person's: refused. */
+    @Test fun aPumpNotKnownToBeTheWearersIsNoPump() =
+        runTest(UnconfinedTestDispatcher()) {
+            val hub = Hub()
+            var gone = 0
+            val p = FollowerPump(hub.attach) { gone++ }
+            val medtrum = pump().copy(src = PumpSrc("medtrum", "online", 120, 60, caps = listOf("iob")))
+            // also the newest one kept from before this version: what the hub replayed leaves
+            p.start(backgroundScope, medtrum)
+            assertTrue(hub.attached.isEmpty())
+            assertEquals(1, gone)
+            assertEquals(PumpWire.alarmsNow(PumpPayload()), p.alarms.value)
+            // its hours' rows never join the wearer's own pump
+            p.onPump(medtrum.copy(usual = 0.9))
+            p.onChunk(h, PumpRows(dose = listOf(WireDose(h + 60, 0.05, false))))
+            p.onPump(pump())
+            assertEquals(1, hub.attached.size)
+            assertEquals(listOf(1.2), hub.got.map { it.status?.iob?.units })
+            p.onPump(medtrum)
+            assertEquals(0, hub.live)
+        }
+
     @Test fun startingAgainBringsTheNewestEventBack() =
         runTest(UnconfinedTestDispatcher()) {
             val hub = Hub()
@@ -115,11 +137,13 @@ class FollowerPumpTest {
         runTest {
             var tries = 0
             val p =
-                FollowerPump {
-                    tries++
-                    if (tries == 1) error("hub")
-                    awaitCancellation()
-                }
+                FollowerPump(
+                    PumpAttach {
+                        tries++
+                        if (tries == 1) error("hub")
+                        awaitCancellation()
+                    },
+                )
             p.start(backgroundScope, pump())
             runCurrent()
             assertEquals(1, tries)

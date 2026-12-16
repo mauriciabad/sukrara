@@ -52,6 +52,7 @@ import app.mauri.sukrara.share.owner.OwnerIdentityStore
 import app.mauri.sukrara.share.owner.OwnerShareState
 import app.mauri.sukrara.share.owner.SeenWraps
 import app.mauri.sukrara.share.owner.usecase.CreateIdentity
+import app.mauri.sukrara.share.owner.usecase.PublishPump
 import app.mauri.sukrara.share.pump.PumpWire
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -189,6 +190,19 @@ class PumpLiveTest {
                     .rate.flow,
             )
             w.stop()
+        }
+
+    /**
+     * The wearer's phone was updated: the pump it shared isn't known to be theirs any more. It says "no pump" at its start,
+     * though this run never knew one; a phone with no pump source at all says nothing.
+     */
+    @Test fun aWithheldPumpIsSaidGoneAtTheStart() =
+        runTest {
+            val state = CreateIdentity(ctx)(Profile("Ana", null), NOW).state
+            for (withheld in listOf(false, true)) {
+                val said = PublishPump(ctx).onPump(state, PumpWire.payload(PumpState.None, NOW, params), NOW, withheld)
+                assertEquals(if (withheld) 1 else 0, said.size)
+            }
         }
 
     private companion object {

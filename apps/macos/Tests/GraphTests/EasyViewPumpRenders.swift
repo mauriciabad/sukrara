@@ -36,7 +36,7 @@ import Testing
                 now = t + 60
                 hub.apply(u, from: EasyViewPumpMap.info.id, now: now)
             }
-            let card = PumpCard.of(hub.state(now), now: now)
+            let card = PumpCard.of(hub.state(now, glucose: nil, madeUp: [EasyViewPumpMap.info.id]), now: now)
             let readings = stride(from: now - 6 * 3600, through: now - 60, by: 300).map { t in
                 GraphReading(t: TimeInterval(t), v: 135 + 35 * sin(Double(t % 21_600) / 21_600 * 2 * .pi))
             }
