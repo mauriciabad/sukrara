@@ -341,6 +341,10 @@ No pill for holding, a mode, a pause with time left, old data or a bolus: the sh
 
 ## Settings
 
+> **Changed by #315:** *Full at* became the shape's *Scale*; the badge format is the reservoir's and the battery's own; the
+> line's icons, the bands and insulin flowing became *Pump status line* (which statuses, and which also shade the graph), all
+> in Settings › Graph and *Active insulin shape*. What the apps do now: [FEATURES.md](FEATURES.md) "Insulin pump".
+
 | Where | Row | Options · default | Mirrored |
 |---|---|---|---|
 | Pump › Active insulin | *Shape* | drop · cookie (tiles drawn by the renderer, with a "How to read it" grid: active insulin across, the pump's delivery down) · drop | no (a person's own look) |

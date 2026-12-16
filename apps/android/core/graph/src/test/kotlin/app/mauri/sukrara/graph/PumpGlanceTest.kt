@@ -95,7 +95,7 @@ class PumpGlanceTest {
         state(OverrideKind.Paused).let {
             assertEquals(now - 1800, it.at)
             assertFalse(it.countdown)
-            assertEquals("Paused for", it.label)
+            assertEquals("Suspended", it.label)
         }
         state(OverrideKind.Stopped).let {
             assertEquals("Stopped for" to PumpGlance.Tone.DANGER, it.label to it.tone)
@@ -110,7 +110,9 @@ class PumpGlanceTest {
             assertEquals("Temp Target", it.word)
         }
         assertEquals("Ends in", state(OverrideKind.Less, end = now + 600).label)
-        assertEquals("Exercise for" to true, state(OverrideKind.Less).let { it.label to it.named })
+        // no name sent: what it does, too long here too
+        assertEquals("On for" to false, state(OverrideKind.Less).let { it.label to it.named })
+        assertEquals("Less insulin", state(OverrideKind.Less).word)
         assertEquals(PumpGlance.Tone.CAUTION, state(OverrideKind.More, end = now + 600, name = "Boost").tone)
         assertEquals("Boost ends in", state(OverrideKind.More, end = now + 600, name = "Boost").label)
         assertEquals("Sleep for", state(OverrideKind.Sleep).label)

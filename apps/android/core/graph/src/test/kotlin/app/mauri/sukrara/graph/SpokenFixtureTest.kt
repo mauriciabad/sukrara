@@ -8,7 +8,7 @@ import app.mauri.sukrara.core.model.GlucoseUnit
 import app.mauri.sukrara.core.model.SensorTiming
 import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.pump.OverrideKind
-import app.mauri.sukrara.core.model.pump.PumpUsual
+import app.mauri.sukrara.core.model.pump.PumpScale
 import app.mauri.sukrara.graph.Fixtures.bool
 import app.mauri.sukrara.graph.Fixtures.double
 import app.mauri.sukrara.graph.Fixtures.long
@@ -125,7 +125,7 @@ class SpokenFixtureTest {
                                 .orEmpty()
                                 .map { OverrideKind.of(it.str())!! }
                                 .toSet()
-                        val face = PumpFace.of(p, PumpShapeKind.DROP, now, PumpUsual.full(p.usual, null), shown, w)!!
+                        val face = PumpFace.of(p, PumpShapeKind.DROP, now, PumpScale().tip(p.usual), shown, w)!!
                         A11y.pumpShape(face, p, now, w)
                     } else if (state != null) {
                         A11y.pumpState(

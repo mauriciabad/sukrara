@@ -73,7 +73,7 @@ class CardWords private constructor(
 
     /**
      * A mode's word: the [name] her system sends, in this language when it is one of the systems' known words ("Temp
-     * Target" → "Obj. temporal"), her own names as they are; without one the kind's usual word (Boost, Exercise, Sleep).
+     * Target" → "Obj. temporal"), her own names as they are; without one what the kind does (More insulin, Less insulin, Sleep).
      */
     fun pumpMode(
         name: String?,
@@ -84,9 +84,9 @@ class CardWords private constructor(
         if (!name.isNullOrBlank()) return name
         return r.getString(
             when (kind) {
-                OverrideKind.More -> R.string.pump_mode_boost
+                OverrideKind.More -> R.string.pump_mode_more
                 OverrideKind.Sleep -> R.string.pump_mode_sleep
-                else -> R.string.pump_mode_exercise
+                else -> R.string.pump_mode_less
             },
         )
     }

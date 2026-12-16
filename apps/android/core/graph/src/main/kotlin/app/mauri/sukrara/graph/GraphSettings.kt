@@ -225,7 +225,14 @@ object GraphSettings {
             GraphPart.entries.filter { it != GraphPart.SENSOR }.map { k ->
                 val own = PartPlaces.getValue(k)
                 combine(settings.flow(Parts.getValue(k)), combine(own.values.map(settings::flow)) { it.toList() }) { app, places ->
-                    k to PartShow(app, own.keys.zip(places).mapNotNull { (p, o) -> PlaceOverride.of(o).on?.let { p to it } }.toMap())
+                    k to
+                        PartShow(
+                            app,
+                            own.keys
+                                .zip(places)
+                                .mapNotNull { (p, o) -> PlaceOverride.of(o).on?.let { p to it } }
+                                .toMap(),
+                        )
                 }
             },
         ) { all -> all.filter { it.second != PartShow() }.toMap() }

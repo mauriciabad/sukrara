@@ -48,7 +48,7 @@ data class PumpGlance(
     /**
      * A state with its own time (docs/50's slot rule as a metric): [end] = a state that ends, counted down live; else
      * [since] = one with no end, counted up; neither known = [word] as it is. [label] = the phrase over its timer
-     * ("Resumes in", "Paused for", "Exercise ends in"), every one written to fit a third of the card ([Slots.fits]);
+     * ("Resumes in", "Suspended", "Exercise ends in"), every one written to fit a third of the card ([Slots.fits]);
      * [word] = the state in short ("Paused", "Exercise"), for the title when the label can't name it ([named] false: the
      * bare "Ends in") or its metric gave way; [line] = the state in full for Android 16's second line ("Pump stopped",
      * "Temp Target 150", "Extended bolus +1.6u").

@@ -400,7 +400,7 @@ class LiveNotificationContentTest {
                 app.mauri.sukrara.core.model.pump.OverrideKind.Paused,
                 null,
                 now.epochSecond - 3700,
-                "Paused for",
+                "Suspended",
                 "Paused",
                 "Paused",
                 app.mauri.sukrara.graph.PumpGlance.Tone.PLAIN,

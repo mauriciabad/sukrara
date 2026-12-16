@@ -122,7 +122,7 @@ struct PumpSlotsFixtureTests {
         config.slots = (c["metrics"] as? [String])?.map { Self.named[$0]! }
         config.mainLeft = c.string("side") == "left"
         config.temporaryBefore = c.string("temporary") == "before"
-        config.pump.fullFixed = 1.2
+        config.pump.scale = PumpScale(auto: false, tipTimes: 0, tipExtra: 1.2)
         if let on = c["status"] as? [String] { config.pump.statuses = PumpLook.statuses(on.joined(separator: ",")) }
         var st = config.cardStyle(graph: nil)
         st.maxSlots = Int(c.number("count") ?? 3)

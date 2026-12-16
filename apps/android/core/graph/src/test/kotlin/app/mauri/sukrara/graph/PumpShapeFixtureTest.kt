@@ -5,7 +5,7 @@ package app.mauri.sukrara.graph
 
 import app.mauri.sukrara.core.model.pump.OverrideKind
 import app.mauri.sukrara.core.model.pump.PumpFlow
-import app.mauri.sukrara.core.model.pump.PumpUsual
+import app.mauri.sukrara.core.model.pump.PumpScale
 import app.mauri.sukrara.graph.Fixtures.bool
 import app.mauri.sukrara.graph.Fixtures.double
 import app.mauri.sukrara.graph.Fixtures.long
@@ -99,7 +99,7 @@ class PumpShapeFixtureTest {
                 k: String,
             ) = o[k].double()?.toFloat() ?: 0f
 
-            fun text(o: JsonObject) = PumpWords.Text(f(o, "width"), f(o, "cap"))
+            fun text(o: JsonObject) = PumpWords.Text(f(o, "width"), f(o, "cap"), f(o, "descent"))
             val u = c["under"]?.jsonObject
             val e = c["expect"]!!.jsonObject
             val w =
@@ -148,7 +148,7 @@ class PumpShapeFixtureTest {
         for (j in cases) {
             val name = j["name"].str()!!
             val p = card(j)
-            val full = PumpUsual.full(p.usual, j["fixed"].double())
+            val full = j["tipFixed"].double() ?: PumpScale().tip(p.usual)
             val shown = (j["shown"] as? JsonArray)?.map { OverrideKind.of(it.str())!! }?.toSet() ?: emptySet()
             val f = PumpFace.of(p, PumpShapeKind.of(j["kind"].str()), NOW, full, shown, words.getValue(j["locale"].str()!!))
             val e = j["expect"]

@@ -52,7 +52,7 @@
     <string name="pump_no_data">sin datos</string>
     <string name="pump_bolus_of">de %1$s</string>
     <string name="pump_ago">hace %1$s</string>
-    <string name="pump_slot_paused">en pausa</string>
+    <string name="pump_slot_paused">suspendida</string>
     <string name="pump_slot_limited">limitada</string>
     <string name="pump_slot_manual">manual</string>
     <string name="pump_slot_extended">extendido</string>
@@ -63,6 +63,8 @@
     <string name="pump_mode_exercise">Ejercicio</string>
     <string name="pump_mode_ease_off">Ease-off</string>
     <string name="pump_mode_sleep">Sueño</string>
+    <string name="pump_mode_more">Más insulina</string>
+    <string name="pump_mode_less">Menos insulina</string>
     <string name="pump_pill_delivery_stopped">Infusión detenida</string>
     <string name="pump_pill_flow_blocked">Flujo de insulina bloqueado</string>
     <string name="pump_pill_insulin_stopped">Insulina detenida</string>
@@ -170,8 +172,8 @@
         <item quantity="other">%1$d horas</item>
     </plurals>
     <string name="a11y_pump_stopped">Insulina detenida por la bomba</string>
-    <string name="a11y_pump_pause_over">Pausa terminada, insulina detenida</string>
-    <string name="a11y_pump_paused">Insulina en pausa</string>
+    <string name="a11y_pump_pause_over">Insulina aún suspendida</string>
+    <string name="a11y_pump_paused">Insulina suspendida</string>
     <string name="a11y_pump_bolus">Bolo en curso, %1$s de %2$s</string>
     <string name="a11y_pump_bolus_share">Bolo en curso, %1$s</string>
     <string name="a11y_pump_extended">Bolo extendido</string>
@@ -194,8 +196,8 @@
     <string name="a11y_pump_rate">%1$s por hora</string>
     <string name="a11y_pump_old">datos de la bomba antiguos</string>
     <string name="a11y_pump_no_data">Sin datos de la bomba</string>
-    <string name="a11y_floor_holding">la bomba retiene la insulina</string>
-    <string name="a11y_floor_paused">insulina en pausa</string>
+    <string name="a11y_floor_holding">basal a 0</string>
+    <string name="a11y_floor_paused">insulina suspendida</string>
     <string name="a11y_floor_stopped">insulina parada</string>
     <string name="a11y_floor_limited">automatización limitada</string>
     <string name="a11y_floor_manual">modo manual</string>
@@ -236,7 +238,7 @@
     <string name="live_active_insulin">Activa</string>
     <string name="live_no_pump_data">Sin datos</string>
     <string name="live_resumes_in">Se reanuda en</string>
-    <string name="live_paused_for">En pausa</string>
+    <string name="live_paused_for">Suspendida</string>
     <string name="live_stopped_for">Parada hace</string>
     <string name="live_ends_in">%1$s, fin en</string>
     <string name="live_ends">Termina en</string>

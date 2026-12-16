@@ -39,7 +39,18 @@ internal object GraphScenes {
             "graph-iob" to part(GraphPart.IOB, c),
             "line" to part(GraphPart.LINE, c),
             "line-zero" to part(GraphPart.LINE, look { it.copy(line = it.line + FloorKind.HOLDING) }),
-            "line-off" to part(GraphPart.LINE, c.copy(parts = mapOf(GraphPart.LINE to app.mauri.sukrara.graph.PartShow(app = false)))),
+            "line-off" to
+                part(
+                    GraphPart.LINE,
+                    c.copy(
+                        parts =
+                            mapOf(
+                                GraphPart.LINE to
+                                    app.mauri.sukrara.graph
+                                        .PartShow(app = false),
+                            ),
+                    ),
+                ),
             "left-sensor" to part(GraphPart.SENSOR, c),
             "left-set" to part(GraphPart.SET, c),
             "left-reservoir" to part(GraphPart.RESERVOIR, c),

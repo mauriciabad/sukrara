@@ -57,8 +57,8 @@
      "part": "slots",
      "slots": 2,
      "pump": true,
-     "en": "An octagon: the pump isn't working as usual. Grey is a pause, red a stop.",
-     "es": "Un octágono: la bomba no funciona como siempre. Gris es una pausa; rojo, una parada."
+     "en": "An octagon: the pump isn't working as usual. Grey is suspended, red is stopped.",
+     "es": "Un octágono: la bomba no funciona como siempre. Gris es suspendida; rojo, detenida."
     }
    ]
   },
@@ -205,16 +205,16 @@
      "part": "slots",
      "slots": 2,
      "pump": true,
-     "en": "Less insulin (exercise, Temp Target): violet, with its value.",
-     "es": "Menos insulina (ejercicio, objetivo temporal): violeta, con su valor."
+     "en": "Less insulin, such as Exercise or Temp Target: violet, with its value.",
+     "es": "Menos insulina, como Ejercicio u Objetivo temporal: violeta, con su valor."
     },
     {
      "id": "state-more",
      "part": "slots",
      "slots": 2,
      "pump": true,
-     "en": "More insulin (Boost, Pre-Meal): amber.",
-     "es": "Más insulina (Boost, Pre-Meal): ámbar."
+     "en": "More insulin, such as Eating Soon: amber.",
+     "es": "Más insulina, como Comiendo Pronto: ámbar."
     },
     {
      "id": "state-sleep",
@@ -299,24 +299,24 @@
      "part": "graph",
      "slots": 0,
      "pump": true,
-     "en": "The blue area is your active insulin over time.",
-     "es": "El área azul es tu insulina activa a lo largo del tiempo."
+     "en": "The blue area is the active insulin graph: how much was still working at each moment.",
+     "es": "El área azul es la gráfica de insulina activa: cuánta seguía haciendo efecto en cada momento."
     },
     {
      "id": "chart-floor",
      "part": "graph",
      "slots": 0,
      "pump": true,
-     "en": "Under it, a line marks what isn't usual: a pause, the pump holding back by itself, a mode.",
-     "es": "Debajo, una línea marca lo que no es habitual: una pausa, la bomba reteniendo insulina por sí sola, un modo."
+     "en": "Under it, the pump status line marks what isn't usual: insulin suspended or stopped, basal at 0, a mode.",
+     "es": "Debajo, la línea de estado marca lo que no es habitual: la insulina suspendida o detenida, la basal a 0, un modo."
     },
     {
      "id": "chart-bands",
      "part": "graph",
      "slots": 0,
      "pump": true,
-     "en": "Behind the curve, hatching is a pause and a tint is a mode.",
-     "es": "Tras la curva, el rayado es una pausa y el tinte, un modo."
+     "en": "Behind the curve, hatching is insulin suspended, dots are auto mode limited and a tint is a mode.",
+     "es": "Tras la curva, el rayado es insulina suspendida; los puntos, el modo automático limitado, y el tinte, un modo."
     },
     {
      "id": "chart-pump-marks",

@@ -103,13 +103,13 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
 - Shows a MiniMed 780G pump on the card (both apps, through CareLink, asked every 5 minutes; on the phone active insulin
   also comes from MiniMed Mobile's notification, so it stays current offline): active insulin as a drop that fills with it and
   the insulin going in now beside it (all automatic insulin over 30 min, 0 while the pump holds it back before a low),
-  your usual as its scale; SmartGuard, Safe Basal, a Temp Target, a suspend or a stopped pump in the header's slots and
-  as bands on the chart, the active-insulin area and the floor line under the chart, the reservoir, pump battery and
-  phone battery stacked on the sensor badge; *Enter BG* and *Delivery stopped* pills only when you must act. Boluses you
+  on a scale from your last 7 days or your own; SmartGuard, Safe Basal, a Temp Target, a suspend or a stopped pump in the
+  header's slots; under the graph, the active insulin graph and the pump status line, which also shades the graph; beside
+  it, the time left of the infusion set, the reservoir, the pump battery and the phone battery; *Enter BG* and *Delivery stopped* pills only when you must act. Boluses you
   gave stay read-only treatments with their exact amounts (and quiet highs as a logged dose); a bolus the pump can't say
   you gave shows as a pile of balls with "?" and never counts; automatic doses never become treatments and never quiet
-  an alert. Settings › Insulin pump changes the shape, the rate's window, the badges, mode names, the line's icons and
-  the bands. The people who follow you (phone or Mac) see the same pump card, struck by the pump's own age, and hear
+  an alert. Settings › Graph chooses what shows under and beside the graph, which statuses and how, with
+  its own for the widgets; Active insulin shape has the shape and its scale; Insulin pump the mode names. The people who follow you (phone or Mac) see the same pump card, struck by the pump's own age, and hear
   its alarms that stop insulin (delivery stopped, flow blocked, no insulin left), once each; insulin low, battery low,
   automation off and fingerstick needed if they turn them on. Your own phone never rings them again. On Android the
   pump's alerts also come from MiniMed Mobile's notifications (a blocked flow, low or empty reservoir, the battery,

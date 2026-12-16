@@ -69,7 +69,14 @@ internal enum class PartWords(
         R.string.st_iobgraph_note,
         DsR.drawable.ds_ic_dia_active_insulin,
     ),
-    Line(GraphPart.LINE, R.string.st_line, R.string.st_line_row, R.string.st_line, R.string.st_line_note, DsR.drawable.ds_ic_dia_pump_status),
+    Line(
+        GraphPart.LINE,
+        R.string.st_line,
+        R.string.st_line_row,
+        R.string.st_line,
+        R.string.st_line_note,
+        DsR.drawable.ds_ic_dia_pump_status,
+    ),
     Sensor(
         GraphPart.SENSOR,
         R.string.st_left_sensor,
@@ -357,7 +364,12 @@ private fun seeFrom(
         }
 
         GraphPart.SET -> {
-            SeeAlsoLink(stringResource(R.string.st_set_title), stringResource(R.string.st_left_set_see), Section.InfusionSet, actions.openSet)
+            SeeAlsoLink(
+                stringResource(R.string.st_set_title),
+                stringResource(R.string.st_left_set_see),
+                Section.InfusionSet,
+                actions.openSet,
+            )
         }
 
         else -> {

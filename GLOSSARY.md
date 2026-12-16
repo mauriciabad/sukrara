@@ -104,7 +104,7 @@ Glucose, its trend arrow, the metrics and the graph, drawn the same everywhere.
 _Avoid_: tile, dashboard · panel
 
 **Graph** · Gráfica:
-Glucose over the last hours.
+Glucose over the last hours. Any other graph says what it is of: *active insulin graph*.
 _Avoid_: **chart**, plot · **gráfico**
 
 **Mini graph** · Minigráfica:
@@ -377,8 +377,13 @@ _Avoid_: log, activity log, diagnostics · registro, registro de actividad, diag
 The device that gives insulin all day, with or without a tube.
 
 **Active insulin** · Insulina activa:
-Insulin already given that is still working, as the pump counts it.
+Insulin already given that is still working, as the pump counts it: one number, now. Its past is the *active insulin
+graph*.
 _Avoid_: insulin on board, IOB (fine in search and help) · insulina a bordo
+
+**Active insulin graph** · Gráfica de insulina activa:
+The blue area under the graph: the active insulin the pump sent at each moment of the hours shown. Never a forecast.
+_Avoid_: insulin curve, insulin history · curva de insulina, historial de insulina
 
 **Basal** · Basal:
 The insulin a pump gives little by little all day.
@@ -395,6 +400,11 @@ _Avoid_: insulin left, cartridge · insulina restante, depósito, cartucho
 _Avoid_: · pila
 
 ## Pump status
+
+**Pump status line** · Línea de estado:
+The line under the graph that shows when insulin was suspended or stopped and which mode was on. What it does to the
+graph above it is its **shading** · sombreado.
+_Avoid_: floor line, band · banda
 
 **Insulin suspended** · Insulina suspendida:
 A person told the pump to stop giving insulin.

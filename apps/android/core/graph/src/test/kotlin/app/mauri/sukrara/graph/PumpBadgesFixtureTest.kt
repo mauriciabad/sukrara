@@ -61,7 +61,8 @@ class PumpBadgesFixtureTest {
         c: JsonObject,
         w: CardWords,
     ): List<PumpBadges.Item> {
-        val all = PumpBadges.items(c["parts"]!!.jsonArray.map { part(it.jsonObject) }, w, BadgeFormat.of(c["format"].str()))
+        val format = BadgeFormat.of(c["format"].str())
+        val all = PumpBadges.items(c["parts"]!!.jsonArray.map { part(it.jsonObject) }, w, format, format)
         return c["room"].long()?.let { PumpBadges.pick(all, it.toInt()) } ?: all
     }
 
@@ -111,7 +112,19 @@ class PumpBadgesFixtureTest {
             val h = c["chart"]!!.jsonObject["h"].double()!!.toFloat()
             val ts = GlucoseGraph.textScale(c["fontScale"].double()?.toFloat() ?: 1f)
             val band = PumpArea.fits(h, 1f, ts)
-            val dent = PumpDent.of(items(c, en), 0f, h, c["lane1"].double()?.toFloat() ?: 0f, band, c["sensor"].str(), 1f, ts)
+            val dent =
+                PumpDent.of(
+                    items(c, en),
+                    0f,
+                    h,
+                    c["lane1"].double()?.toFloat() ?: 0f,
+                    PumpArea.Strip().takeIf {
+                        band
+                    },
+                    c["sensor"].str(),
+                    1f,
+                    ts,
+                )
             val e = c["expect"]!!.jsonObject
             assertEquals(name, e["band"].bool(), band)
             assertEquals(name, e["room"].long()!!.toInt(), dent.room)

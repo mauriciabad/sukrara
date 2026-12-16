@@ -410,7 +410,7 @@ enum PumpArea {
         return p.units
     }
 
-    /// What VoiceOver says of the band at `now`: "Active insulin 5.9 units, pump holding insulin back" (the series'
+    /// What VoiceOver says of the band at `now`: "Active insulin 5.9 units, basal at 0" (the series'
     /// value where it isn't past a gap, then the floor line's state now and an extended bolus going in); nil = nothing.
     static func spoken(
         _ card: PumpCard, now: Int64, window: Int64 = 3 * 3600, words w: CardWords, active said: Bool = true,
@@ -463,11 +463,11 @@ struct FloorWords: Sendable {
     }
 
     static let en = FloorWords(
-        percent: { "\($0)%" }, active: { "Active insulin \($0)" }, holding: "pump holding insulin back",
+        percent: { "\($0)%" }, active: { "Active insulin \($0)" }, holding: "basal at 0",
         paused: "insulin suspended", stopped: "insulin stopped", limited: "automation limited", manual: "manual mode",
         more: "more insulin", less: "less insulin", sleep: "sleep mode", extended: "extended bolus going in")
     static let es = FloorWords(
-        percent: { "\($0) %" }, active: { "Insulina activa \($0)" }, holding: "la bomba retiene la insulina",
+        percent: { "\($0) %" }, active: { "Insulina activa \($0)" }, holding: "basal a 0",
         paused: "insulina suspendida", stopped: "insulina parada", limited: "automatización limitada",
         manual: "modo manual",
         more: "más insulina", less: "menos insulina", sleep: "modo sueño", extended: "bolo extendido en curso")

@@ -229,7 +229,7 @@ class CardLayoutTest {
         graph: Boolean = true,
     ) = c.beside(
         CardStyle(
-            graph = if (graph) c.graphStyle(c.hours(p)) else null,
+            graph = if (graph) c.graphStyle(c.hours(p), p) else null,
             sensorTime = c.sensorTime(p),
             // a card without a chart still colours the value and the rings by the user's bands
             bands = c.bands,

@@ -58,7 +58,7 @@
     <string name="pump_bolus_of">of %1$s</string>
     <string name="pump_ago">%1$s ago</string>
     <!-- A pump state in a header slot (PumpSlots): its word under the time; a mode's own word when the pump sends none -->
-    <string name="pump_slot_paused">paused</string>
+    <string name="pump_slot_paused">suspended</string>
     <string name="pump_slot_limited">limited</string>
     <string name="pump_slot_manual">manual</string>
     <string name="pump_slot_extended">extended</string>
@@ -70,6 +70,8 @@
     <string name="pump_mode_exercise">Exercise</string>
     <string name="pump_mode_ease_off">Ease-off</string>
     <string name="pump_mode_sleep">Sleep</string>
+    <string name="pump_mode_more">More insulin</string>
+    <string name="pump_mode_less">Less insulin</string>
     <!-- The pump's action pills (only for something she must do on the pump) and their short words -->
     <string name="pump_pill_delivery_stopped">Delivery stopped</string>
     <string name="pump_pill_flow_blocked">Insulin flow blocked</string>
@@ -182,8 +184,8 @@
     </plurals>
     <!-- A pump state in a header slot, spoken (PumpSlots): the state, its detail, then its time -->
     <string name="a11y_pump_stopped">Insulin stopped by the pump</string>
-    <string name="a11y_pump_pause_over">Pause over, insulin stopped</string>
-    <string name="a11y_pump_paused">Insulin paused</string>
+    <string name="a11y_pump_pause_over">Insulin still suspended</string>
+    <string name="a11y_pump_paused">Insulin suspended</string>
     <!-- %1$s = delivered so far (3.0), %2$s = the dose with its unit (6.5 units) -->
     <string name="a11y_pump_bolus">Bolus going in, %1$s of %2$s</string>
     <!-- a bolus whose source says only its share (AAPS): "Bolus going in, 40%" -->
@@ -196,7 +198,7 @@
     <string name="a11y_pump_more">More insulin</string>
     <string name="a11y_pump_less">Less insulin</string>
     <string name="a11y_pump_sleep">Sleep</string>
-    <!-- %1$s = the state (Insulin paused), %2$s = its time left / since (40 min) -->
+    <!-- %1$s = the state (Insulin suspended), %2$s = its time left / since (40 min) -->
     <plurals name="a11y_pump_left">
         <item quantity="one">%1$s, %2$s left</item>
         <item quantity="other">%1$s, %2$s left</item>
@@ -211,8 +213,8 @@
     <string name="a11y_pump_rate">%1$s per hour</string>
     <string name="a11y_pump_old">old pump data</string>
     <string name="a11y_pump_no_data">No pump data</string>
-    <string name="a11y_floor_holding">pump holding insulin back</string>
-    <string name="a11y_floor_paused">insulin paused</string>
+    <string name="a11y_floor_holding">basal at 0</string>
+    <string name="a11y_floor_paused">insulin suspended</string>
     <string name="a11y_floor_stopped">insulin stopped</string>
     <string name="a11y_floor_limited">automation limited</string>
     <string name="a11y_floor_manual">manual mode</string>
@@ -256,7 +258,7 @@
     <string name="live_active_insulin">Active insulin</string>
     <string name="live_no_pump_data">No pump data</string>
     <string name="live_resumes_in">Resumes in</string>
-    <string name="live_paused_for">Paused for</string>
+    <string name="live_paused_for">Suspended</string>
     <string name="live_stopped_for">Stopped for</string>
     <!-- %1$s = the state's word (Exercise, Boost, Extended): over its countdown -->
     <string name="live_ends_in">%1$s ends in</string>

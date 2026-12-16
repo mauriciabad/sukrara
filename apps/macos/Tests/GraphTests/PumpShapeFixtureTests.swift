@@ -70,7 +70,9 @@ import UniformTypeIdentifiers
         for c in Self.list("fit") {
             let name = c.string("name")!, n = c.child("number"), e = c.child("expect")
             let u = c["under"] == nil ? nil : c.child("under")
-            func text(_ j: JSON) -> PumpWords.Text { .init(width: j.number("width")!, cap: j.number("cap")!) }
+            func text(_ j: JSON) -> PumpWords.Text {
+                .init(width: j.number("width")!, cap: j.number("cap")!, descent: j.number("descent") ?? 0)
+            }
             let f = PumpWords.fit(
                 radius: c.number("radius")!, margin: c.number("margin")!, gapMin: c.number("gapMin")!, number: text(n),
                 under: u.map {
@@ -96,7 +98,7 @@ import UniformTypeIdentifiers
                     p.rate = rate
                     guard
                         let face = PumpFace.of(
-                            p, kind: kind, now: Self.now, full: PumpUsual.full(usual: 0.57, fixed: nil), shown: shown,
+                            p, kind: kind, now: Self.now, full: PumpScale().tip(0.57), shown: shown,
                             words: .en)
                     else { continue }
                     for r in [15, 23, 32, 42] as [CGFloat] {
@@ -138,7 +140,7 @@ import UniformTypeIdentifiers
     @Test(arguments: list("faces")) func face(_ j: JSON) {
         let p = Self.card(j)
         let words: CardWords = j.string("locale") == "es" ? .es : .en
-        let full = PumpUsual.full(usual: p.usual, fixed: j.number("fixed"))
+        let full = j.number("tipFixed") ?? PumpScale().tip(p.usual)
         let shown = Set((j["shown"] as? [String] ?? []).map { OverrideKind(rawValue: $0)! })
         let f = PumpFace.of(
             p, kind: PumpShapeKind(rawValue: j.string("kind")!)!, now: Self.now, full: full, shown: shown, words: words)
@@ -195,7 +197,7 @@ import UniformTypeIdentifiers
     ) {
         guard
             let f = PumpFace.of(
-                p, kind: kind, now: PumpShapeFixtureTests.now, full: PumpUsual.full(usual: p.usual, fixed: nil),
+                p, kind: kind, now: PumpShapeFixtureTests.now, full: PumpScale().tip(p.usual),
                 shown: shown, words: .en)
         else { return }
         let k = PumpInks.of(f, peak: p.peak, ground: PumpRgb(pal.bg), pal)

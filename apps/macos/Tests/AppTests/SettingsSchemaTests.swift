@@ -49,7 +49,7 @@ import Testing
             t("graph.metricsCount.place", MacSettings.widgetMetricsCount),
             t("graph.metricsFit", MacSettings.metricsFit), t("graph.metricsSide", MacSettings.metricsSide),
             t("graph.temporaryPlace", MacSettings.temporaryPlace), t("pump.statusMetrics", MacSettings.pumpStatus),
-            // mirrored since sharing format 5, their panes come with #315's next steps
+            // mirrored since sharing format 5, its pane comes with #315's next step
             t("glucose.trendSame", MacSettings.trendSame), t("graph.iob", MacSettings.iobGraph),
             t("pump.line", MacSettings.pumpLine), t("pump.lineKinds", MacSettings.pumpLineKinds),
             t("pump.reservoirFormat", MacSettings.reservoirFormat),
@@ -58,6 +58,10 @@ import Testing
             n(MacSettings.tipTimes), n(MacSettings.tipDays), n(MacSettings.tipExtra),
             t("graph.sensorTime", MacSettings.sensorTime),
             t("graph.sensorTime.place", MacSettings.widgetSensorTime),
+            t("graph.setTime", MacSettings.setTime), t("graph.setTime.place", MacSettings.widgetSetTime),
+            t("graph.reservoir", MacSettings.reservoir), t("graph.reservoir.place", MacSettings.widgetReservoir),
+            t("graph.battery", MacSettings.battery), t("graph.battery.place", MacSettings.widgetBattery),
+            t("graph.iob.place", MacSettings.widgetIobGraph), t("pump.line.place", MacSettings.widgetPumpLine),
             t("follower.settingsFrom", MacSettings.settingsFrom), t("general.unit", MacSettings.unit),
             t("glucose.trend", MacSettings.trend), t("graph.arrowStyle", MacSettings.arrowStyle),
             t("setup.steps", MacSettings.setupSteps),
@@ -81,10 +85,7 @@ import Testing
             t("statusbar.macPillCorners", MacSettings.menubarPillCorners),
             t("pump.user", MacSettings.pumpUser), t("pump.shape", MacSettings.pumpShape),
             t("pump.rateCorrections", MacSettings.pumpCorrections), n(MacSettings.pumpWindow),
-            t("pump.rateFull", MacSettings.pumpFull), n(MacSettings.pumpFixed),
-            t("pump.badgeFormat", MacSettings.pumpBadges), t("pump.modeNames", MacSettings.pumpModeNames),
-            t("pump.lineIcons", MacSettings.pumpIcons), t("pump.lineIconKinds", MacSettings.pumpIconKinds),
-            t("pump.bands", MacSettings.pumpBands), t("pump.flow", MacSettings.pumpFlow),
+            t("pump.modeNames", MacSettings.pumpModeNames), t("pump.bands", MacSettings.pumpBands),
             t("pump.iobBeside", MacSettings.menubarPumpIob),
             t("pump.sets", MacSettings.pumpSets),
         ]
@@ -236,9 +237,8 @@ import Testing
             "markKind": MarkShow.kinds,
             "markPart": MarkShow.allParts,
             "pumpShape": PumpShapeKind.allCases.map(\.rawValue),
-            "pumpFull": ["usual", "fixed"],
             "pumpBadges": BadgeFormat.allCases.map(\.rawValue),
-            "pumpIcon": PumpLook.iconOptions.map(\.rawValue),
+            "pumpLine": PumpLook.lineOptions.map(\.rawValue),
             "pumpBand": PumpLook.bandOptions.map(\.rawValue),
             "pumpMode": PumpLook.modes.map(\.id),
             "alertRinger": AlertRinger.allCases.map(\.rawValue),
@@ -257,7 +257,7 @@ import Testing
         #expect(
             Self.rows["graph.metricsCount.place"]?["values"] as? [String] == ["same"] + Self.option("metricsCount"))
         #expect(Self.rows["general.unit"]?["values"] as? [String] == GlucoseUnit.allCases.map(\.rawValue))
-        #expect(MacSettings.pumpIconKinds.defaultValue == PumpLook.kindsText(PumpLook.icons))
+        #expect(MacSettings.pumpLineKinds.defaultValue == PumpLook.kindsText(PumpLook.lineDefaults))
         #expect(MacSettings.pumpBands.defaultValue == PumpLook.bandsText(PumpBands.defaults))
         #expect(Self.rows["graph.sensorTime.place"]?["values"] as? [String] == PlaceOverride.allCases.map(\.rawValue))
         // the places that can differ from the menu bar (docs/38): the widgets alone

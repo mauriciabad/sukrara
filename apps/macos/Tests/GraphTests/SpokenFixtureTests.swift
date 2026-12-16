@@ -77,7 +77,7 @@ import Testing
                 let shape = c.child("shape")
                 let p = PumpFixture.card(shape, now: Int64(now))
                 let shown = Set((shape["shown"] as? [String] ?? []).map { OverrideKind(rawValue: $0)! })
-                let full = PumpUsual.full(usual: p.usual, fixed: nil)
+                let full = PumpScale().tip(p.usual)
                 let face = PumpFace.of(p, kind: .drop, now: Int64(now), full: full, shown: shown, words: words)!
                 got = A11y.pumpShape(face, p, now: Int64(now), words: words)
             } else if c["state"] != nil {

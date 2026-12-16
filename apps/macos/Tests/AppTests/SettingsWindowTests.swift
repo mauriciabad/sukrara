@@ -81,12 +81,14 @@ import Testing
             // Pump
             g.pump.corrections = false
             g.pump.windowMin = 60
-            g.pump.fullFixed = 3
-            g.pump.badges = .time
+            g.pump.scale = PumpScale(auto: false, tipTimes: 0, tipExtra: 3)
+            g.pump.reservoir = .time
+            g.pump.battery = .units
             g.pump.modeNames = [.less: "Gym"]
-            g.pump.icons = []
-            g.pump.bands = []
-            g.pump.flow = true
+            g.pump.line = [.stopped]
+            g.pump.bands = [.stopped]
+            g.iobGraph = false
+            g.pumpLine = false
         }
         for change in Self.graphPane { change.make(m) }
         return m
@@ -127,6 +129,21 @@ import Testing
         // the other panes' settings still differ from the defaults, and there's nothing left to reset here
         #expect(m.rangesChanged && m.metricsChanged)
         #expect(!m.graphChanged)
+    }
+
+    /// A pump user's treatments start without their mute lines: resetting the graph or the treatments keeps them so.
+    @Test func resettingKeepsAPumpUsersMuteLinesOff() {
+        let m = model()
+        m.settingsFrom = .custom
+        m.pumpUser = true
+        #expect(!m.muteLines && !m.marksChanged && !m.graphChanged)
+        m.updateGraph { $0.marks = $0.marks.setting("rapid", "amount", false) }
+        #expect(m.marksChanged)
+        m.resetMarks()
+        #expect(!m.muteLines && !m.marksChanged)
+        m.addLine(150)
+        m.resetGraph()
+        #expect(!m.muteLines && !m.graphChanged)
     }
 
     /// The button is dimmed until something the Graph pane shows differs, and one reset puts each back.

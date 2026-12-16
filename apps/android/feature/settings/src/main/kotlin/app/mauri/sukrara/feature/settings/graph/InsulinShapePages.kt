@@ -248,7 +248,11 @@ internal fun ShapeGrid(
     val usual = data.usual ?: ShapeData.EXAMPLE.usual!!
     val longest = scale.tip(usual) ?: (2 * usual)
     val rows =
-        listOf(0.0 to R.string.st_shape_none, usual to R.string.st_shape_average, longest to R.string.st_shape_maximum).sortedBy { it.first }
+        listOf(
+            0.0 to R.string.st_shape_none,
+            usual to R.string.st_shape_average,
+            longest to R.string.st_shape_maximum,
+        ).sortedBy { it.first }
     Column(
         modifier.clearAndSetSemantics { contentDescription = spoken },
         verticalArrangement = Arrangement.spacedBy(6.dp),

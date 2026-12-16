@@ -1948,25 +1948,25 @@ CareLink (`tools/carelink-probe/fake.py`) or a fake Nightscout site serving the 
       animations* (Android) / *Reduce motion* (Mac) every change is immediate. No haptic. TalkBack / VoiceOver read the
       card in order: the value, the shape ("Active insulin 2.4 units, 0.8 units per hour"), each state, the parts, the
       chart's summary and its pump words, also in Spanish.
-- [ ] Settings › Insulin pump (S2): the goldens `apps/android/feature/settings` `pump-page-off-light`,
-      `pump-page-<theme>`, `pump-page-cookie-light`, `pump-line-light`, `pump-bands-dark` (`./gradlew
-      :feature:settings:testDebugUnitTest --tests '*PumpPageGoldenTest'`) and the Mac's `settings-pump-off`,
-      `settings-pump` (`sukrara-snap windows <dir>`), next to the prototype's `style-picker-<theme>`: the Shape tiles
-      and the *How to read it* grid drawn by the renderer (the selected tile outlined), *Full at*'s two choices each with
-      her shape, her usual and the pump's maximum (or "the source doesn't send it"), the badge formats' examples, mode
-      names, the line's icons and the bands with their icons; a follower on *Their settings* sees the mirrored rows
-      read-only, the shape and the menu bar / status bar switch still hers.
-- [ ] On the emulator (debug build) with the synthetic pump: Settings shows *Insulin pump* under the devices; walk the
-      page and change every row: the shape (the panel's shape changes at once), *Automatic corrections* and *Time
-      counted* (the rate under the number changes), *Full at* both ways (the point grows / shrinks; *A fixed rate* opens
-      the number dialog at twice her usual with her usual and the maximum under it), each badge format (the drop's badge
-      text), a mode name (`less`: the slot shows it; *Use the pump's word* puts the system's back), the line's icons
-      (all off, then one state), the bands (`less` off: no violet), insulin flowing, mute lines. Detach the pump (`PUMP
-      --ez on false`): the row stays while *I use an insulin pump* is on; turning it off hides the page's rows and,
-      after Back, the overview's row; the search ("pump") finds it again. TalkBack reads every row, the tiles as radio
-      buttons and the grid as one sentence. Light and dark.
+- [ ] The pump's settings (#315): the goldens `apps/android/feature/settings` `pump-page-*` and the graph's pages
+      (`GraphPagesGoldenTest`), the Mac's `settings-pump-off`, `settings-pump` (`sukrara-snap windows <dir>`); every page
+      whole, with and without a pump, light and dark, English, Spanish and the largest text, into
+      `build/outputs/roborazzi/graph` (`./gradlew :feature:settings:testDebugUnitTest --tests '*GraphGallery'`): the
+      status line's pictures tell apart in grey too, the shape's tiles have the card's number.
+- [ ] On the emulator (debug build) with the synthetic pump: Settings › Graph, every switch under *Under the graph* and
+      *Time left* changes the card at once (*Your data*), also from its own page; each place's own (*Widgets* off with the
+      app's on, and back to *Same as the app*); the notification's row of what goes under the graph is greyed and says why.
+      *Pump status line*: a status off leaves the line and its shading; a tap chooses *Only the line*; *Basal at 0* on shows
+      it. *Reservoir*: each of the four texts. *Reset graph settings* puts them all back and leaves the mute lines off.
+- [ ] *Active insulin shape* (from the main metric and from Insulin pump): the shape (the card's changes at once), *Time
+      averaged* and *Automatic corrections* (the rate under the number changes), *Scale* off: each number changes the value
+      above it and *How to read it*; a multiplier of 0 with no extra for the colour is refused (*At least 0.5u*); Automatic
+      on again puts its numbers back. A mode name (`less`: the slot shows it; *Use the pump's word* puts the system's back).
+      Detach the pump (`PUMP --ez on false`): the row stays while *I use an insulin pump* is on; turning it off hides the
+      page's rows, and the graph's and the shape's pages are greyed with the way to choose a pump. TalkBack reads every row,
+      the tiles as radio buttons and the grid as one sentence. Light and dark.
 - [ ] First run (debug build, a fresh install with your own sensor): after the sensor step *Do you use an insulin
-      pump?*; *Yes, I use one* shows Settings › Insulin pump and takes the mute lines off *Treatments on the graph*, *No*
+      pump?*; *Yes, I use one* shows Settings › Insulin pump and takes the mute lines off *Treatments*, *No*
       changes nothing; both go on to the alerts; *Skip* leaves no banner. An install that finished setup before isn't
       asked. The Mac: the same step after Follow / Connect (`sukrara-snap windows` → `setup-pump`), the Pump pane in
       the toolbar with its switch.
@@ -2005,7 +2005,7 @@ CareLink (`tools/carelink-probe/fake.py`) or a fake Nightscout site serving the 
       `pause`, `pause-open`, `stopped`, `bolus`, `extended`, `less`, `more` and `old`: the expanded card shows the
       glucose, active insulin over its rate (`0u/h` paused / stopped, "4.0 of 6.5u" for a bolus, "22m ago" old, "--" /
       *No pump data* lost), then the state counting by itself: down for one that ends (*Resumes in*, *Boost ends in*),
-      up for one that doesn't (*Paused for*, *Stopped for* in red, sport in blue, more insulin in yellow); a mode name
+      up for one that doesn't (*Suspended*, *Stopped for* in red, sport in blue, more insulin in yellow); a mode name
       too long for its third says *Ends in* and the title names it; past an hour the timer is `1:12:03`. Mute an alert:
       its countdown sits after the insulin (after a stop). TalkBack reads each label and value. In Spanish every label
       shows whole (*Se reanuda en*, *En pausa*, *Parada hace*). The chip shows the glucose alone.

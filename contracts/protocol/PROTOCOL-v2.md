@@ -302,15 +302,15 @@ per-place windows and sensor time, the alerts main switch) is per device and nev
   from the readings it has with this setting (the wire's `r` / `rate100` stay the sensor's own rate; `pump`, #289: the
   pump's own arrow when the readings are a pump's, which a follower tells from the source status's `src`, else
   `balanced`; an app that doesn't know it reads its default). Settings › Pump's mirrored
-  rows (docs/50 "Settings"): `pumpCorrections` (bool), `pumpWindow` (min: 15 / 30 / 60), `pumpFull` (`usual` /
-  `fixed`), `pumpFixed` (u/h), `pumpBadges` (`both` / `units` / `time` / `timeFirst`), `pumpModeNames` (a JSON object
-  as text, `{"less":"Gym"}`), `pumpIcons` (bool), `pumpIconKinds` and `pumpBands` (state ids comma-separated) and
-  `pumpFlow` (bool). Sent already, at their defaults, for #315's next steps (a phone stores and passes them on; nothing draws
-  from them yet): `trendSame` (`auto` / `on` / `off`: the parent of `trend` and `arrowStyle`, which lose their `pump` value
-  then; `auto` = on with a pump that sends its arrow), `iob`, `pumpLine`, `pumpScaleAuto` (bools), `pumpLineKinds` (state ids;
-  takes the place of `pumpIcons` and `pumpIconKinds`), `reservoirFormat` and `batteryFormat` (as `pumpBadges`, whose place they
-  take), `colourTimes`, `colourDays`, `colourExtra`, `tipTimes`, `tipDays`, `tipExtra` (numbers; they take the place of
-  `pumpFull` and `pumpFixed`). The shape, *I use an insulin pump* and active insulin in the menu bar are each device's own.
+  rows (docs/50 "Settings"): `pumpCorrections` (bool), `pumpWindow` (min: 15 / 30 / 60), `pumpModeNames` (a JSON object
+  as text, `{"less":"Gym"}`), `iob` and `pumpLine` (bools: the active insulin graph and the pump status line under the
+  graph), `pumpLineKinds` and `pumpBands` (the line's statuses and those that also shade the graph: state ids
+  comma-separated; insulin stopped always does both and isn't sent), `reservoirFormat` and `batteryFormat` (`both` /
+  `timeFirst` / `units` / `time`), `pumpScaleAuto` (bool) with `colourTimes`, `colourDays`, `colourExtra`, `tipTimes`,
+  `tipDays`, `tipExtra` (numbers, the shape's scale: contracts/pump "The scale"). Sent already, at its default, for #315's
+  next step (a phone stores and passes it on; nothing reads it yet): `trendSame` (`auto` / `on` / `off`: the parent of
+  `trend` and `arrowStyle`, which lose their `pump` value then; `auto` = on with a pump that sends its arrow).
+  The shape, *I use an insulin pump* and active insulin in the menu bar are each device's own.
 - `alerts`: the [alerts SPEC §3](../alerts/SPEC.md) shape with only `alerts.<kind>.{on, mgdl|rate, repeatMin}` for the 7
   kinds other than `no_data`, `muteAfterInsulin`, `muteFallingHigh`, `muteRisingLow` (#193), `muteAfterCarbs`
   (`{on, min}`), `persistence` (`{lowMin, highMin, marginMgdl}`, #37) and `night` (`{on, from, to, alerts.<kind>.{on,

@@ -9,7 +9,7 @@ import android.graphics.Paint
 import app.mauri.sukrara.core.model.GlucoseUnit
 import app.mauri.sukrara.core.model.pump.OverrideKind
 import app.mauri.sukrara.core.model.pump.PumpFlow
-import app.mauri.sukrara.core.model.pump.PumpUsual
+import app.mauri.sukrara.core.model.pump.PumpScale
 import app.mauri.sukrara.graph.stats.Bands
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
@@ -119,7 +119,7 @@ class PumpShapeShotsTest {
         pal: GraphPalette,
         shown: Set<OverrideKind> = emptySet(),
     ) {
-        val f = PumpFace.of(p, kind, now, PumpUsual.full(p.usual, null), shown, Scenes.words()) ?: return
+        val f = PumpFace.of(p, kind, now, PumpScale().tip(p.usual), shown, Scenes.words()) ?: return
         PumpShape.draw(cv, f, PumpInks.of(f, p.peak, PumpRgb.of(pal.bg), pal), cx, cy, r, d)
     }
 

@@ -235,10 +235,10 @@ object ExampleCard {
                 marks(words)
             } else {
                 lunch +
-                listOfNotNull(
-                    dose("c", TreatmentKind.RapidInsulin, 4.0, 38 * MIN).takeIf { treated && !withPump },
-                    dose("d", TreatmentKind.Carbs, 35.0, 38 * MIN).takeIf { treated },
-                )
+                    listOfNotNull(
+                        dose("c", TreatmentKind.RapidInsulin, 4.0, 38 * MIN).takeIf { treated && !withPump },
+                        dose("d", TreatmentKind.Carbs, 35.0, 38 * MIN).takeIf { treated },
+                    )
             }
         return CardModel(
             readings = readings,

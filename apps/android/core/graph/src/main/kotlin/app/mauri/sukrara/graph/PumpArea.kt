@@ -140,7 +140,27 @@ object PumpArea {
             if (under.line) PumpFloor.layout(chart.floor.filter { it.kind in line }, from, end, left, right, d) else emptyList()
         val value =
             if (under.area) {
-                drawArea(cv, card, chart, from, end, left, right, plotBottom, valuesX, areaRight, axisBottom, pal, ground, insulin, d, t, words, rec, dentX)
+                drawArea(
+                    cv,
+                    card,
+                    chart,
+                    from,
+                    end,
+                    left,
+                    right,
+                    plotBottom,
+                    valuesX,
+                    areaRight,
+                    axisBottom,
+                    pal,
+                    ground,
+                    insulin,
+                    d,
+                    t,
+                    words,
+                    rec,
+                    dentX,
+                )
             } else {
                 null
             }
@@ -342,12 +362,18 @@ object PumpArea {
         val soft = PumpRgb.of(pal.inkSoft)
         return when (k) {
             FloorKind.STOPPED -> PumpRgb.of(pal.low)
+
             FloorKind.PAUSED, FloorKind.HOLDING -> PumpTone.over(soft, if (dark) 0.7 else 0.8, g)
+
             // a person sets the basal: the ink, far from the suspended grey
             FloorKind.MANUAL -> PumpTone.over(PumpRgb.of(pal.ink), 0.75, g)
+
             FloorKind.LESS -> PumpTone.over(PumpRgb.of(less(dark)), if (dark) 0.9 else 0.8, g)
+
             FloorKind.MORE -> PumpTone.over(PumpRgb.of(more(dark)), 0.9, g)
+
             FloorKind.SLEEP -> PumpTone.over(PumpRgb.of(sleep(dark)), if (dark) 0.8 else 0.7, g)
+
             else -> soft
         }
     }
@@ -584,7 +610,7 @@ object PumpArea {
     }
 
     /**
-     * What TalkBack says of the band at [now]: "Active insulin 5.9 units, pump holding insulin back" (the series' value
+     * What TalkBack says of the band at [now]: "Active insulin 5.9 units, basal at 0" (the series' value
      * where it isn't past a gap, then the floor line's state now and an extended bolus going in); null = nothing.
      */
     fun spoken(

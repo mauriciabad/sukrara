@@ -187,28 +187,32 @@ import Testing
         s.set("cookie", for: MacSettings.pumpShape)
         s.set(false, for: MacSettings.pumpCorrections)
         s.setNumber(60, for: MacSettings.pumpWindow)
-        s.set("fixed", for: MacSettings.pumpFull)
-        s.setNumber(1.5, for: MacSettings.pumpFixed)
-        s.set("timeFirst", for: MacSettings.pumpBadges)
+        s.set(false, for: MacSettings.pumpScaleAuto)
+        s.setNumber(0, for: MacSettings.tipTimes)
+        s.setNumber(1.5, for: MacSettings.tipExtra)
+        s.set("timeFirst", for: MacSettings.reservoirFormat)
+        s.set("units", for: MacSettings.batteryFormat)
         s.set(#"{"less":"Gym"}"#, for: MacSettings.pumpModeNames)
-        s.set("paused,less", for: MacSettings.pumpIconKinds)
+        s.set("paused,less", for: MacSettings.pumpLineKinds)
         s.set("paused,sleep", for: MacSettings.pumpBands)
-        s.set(true, for: MacSettings.pumpFlow)
-        var l = GraphConfig.load(from: s, wearer: nil).pump
-        #expect(l.shape == .cookie && !l.corrections && l.windowMin == 60 && l.fullFixed == 1.5)
-        #expect(l.badges == .timeFirst && l.modeNames == [.less: "Gym"] && l.icons == [.paused, .less] && l.flow)
-        #expect(l.bands == [.paused, .stopped, .sleep], "paused takes the pump stopping along")
-        s.set(false, for: MacSettings.pumpIcons)
-        s.set("usual", for: MacSettings.pumpFull)
-        l = GraphConfig.load(from: s, wearer: nil).pump
-        #expect(l.icons.isEmpty && l.fullFixed == nil)
+        let l = GraphConfig.load(from: s, wearer: nil).pump
+        #expect(l.shape == .cookie && !l.corrections && l.windowMin == 60)
+        #expect(l.scale == PumpScale(auto: false, tipTimes: 0, tipExtra: 1.5))
+        #expect(l.reservoir == .timeFirst && l.battery == .units && l.modeNames == [.less: "Gym"])
+        #expect(
+            l.line == [.paused, .less, .stopped] && l.bands == [.paused, .sleep, .stopped], "stopped always shows")
+        // a part of the graph: the menu bar's, the widgets' own over it
+        s.set(false, for: MacSettings.pumpLine)
+        s.set("on", for: MacSettings.widgetPumpLine)
+        #expect(!GraphConfig.load(from: s, wearer: nil).pumpLine)
+        #expect(GraphConfig.load(from: s, wearer: nil, place: .widget).pumpLine)
         // a follower on Their settings: the wearer's mirrored rows, this Mac's own shape
         let f = InMemorySettingsStore()
         f.set("cookie", for: MacSettings.pumpShape)
         let w = WearerSettings(
-            json: #"{"graph":{"pumpWindow":15,"pumpBadges":"units","pumpFlow":true}}"#, wearer: "Ana")
-        let fl = GraphConfig.load(from: f, wearer: w).pump
-        #expect(fl.shape == .cookie && fl.windowMin == 15 && fl.badges == .units && fl.flow)
+            json: #"{"graph":{"pumpWindow":15,"reservoirFormat":"units","pumpLine":false}}"#, wearer: "Ana")
+        let fc = GraphConfig.load(from: f, wearer: w), fl = fc.pump
+        #expect(fl.shape == .cookie && fl.windowMin == 15 && fl.reservoir == .units && !fc.pumpLine)
     }
 
     @Test func everyKeyRoundTrips() {

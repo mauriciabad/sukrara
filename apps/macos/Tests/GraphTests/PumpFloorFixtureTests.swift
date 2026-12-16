@@ -96,8 +96,7 @@ import Testing
             let from = Self.t(w[0]), end = Self.t(w[1])
             let left = CGFloat(p[0].doubleValue), right = CGFloat(p[1].doubleValue)
             let drawn = PumpFloor.layout(
-                Self.segs(c["segments"]), from: from, end: end, left: left, right: right, d: 1,
-                flow: c.bool("flow") == true)
+                Self.segs(c["segments"]), from: from, end: end, left: left, right: right, d: 1)
             let want = c.expect["drawn"] as? [[Any]] ?? []
             #expect(drawn.count == want.count, "\(name): \(drawn)")
             for (d, e) in zip(drawn, want) {
@@ -125,11 +124,16 @@ import Testing
     @Test func band() {
         for c in Self.list("band") {
             let t = GlucoseGraph.textScale(CGFloat(c.number("fontScale")!))
-            #expect(PumpArea.fits(CGFloat(c.number("h")!), d: 1, t: t) == c.bool("fits"), "\(c.string("name") ?? "?")")
+            let under = PumpArea.Strip(area: c.bool("area") ?? true, line: c.bool("line") ?? true)
+            #expect(
+                PumpArea.fits(CGFloat(c.number("h")!), d: 1, t: t, under: under) == c.bool("fits"),
+                "\(c.string("name") ?? "?")")
         }
     }
 
     @Test func spoken() {
+        // basal at 0 is said once it is on her line
+        let every = PumpLook.lineDefaults.union([.holding])
         for (lang, w) in [("en", CardWords.en), ("es", CardWords.es)] {
             for c in Self.list("spoken") {
                 let chart = PumpChart(
@@ -141,7 +145,9 @@ import Testing
                     t: Self.now - Int64(c.number("age") ?? 0), iob: c.number("iobNow"), rate: nil, stale: 360,
                     chart: chart)
                 let want = (c.expect[lang] as? String)
-                #expect(PumpArea.spoken(card, now: Self.now, words: w) == want, "\(c.string("name") ?? "?") \(lang)")
+                #expect(
+                    PumpArea.spoken(card, now: Self.now, words: w, line: every) == want,
+                    "\(c.string("name") ?? "?") \(lang)")
             }
         }
     }

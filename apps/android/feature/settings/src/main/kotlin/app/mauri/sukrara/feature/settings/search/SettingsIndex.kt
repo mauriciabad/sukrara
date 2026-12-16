@@ -18,11 +18,11 @@ import app.mauri.sukrara.feature.settings.SettingsRoute
 import app.mauri.sukrara.feature.settings.graph.MetricSlot
 import app.mauri.sukrara.feature.settings.graph.PartWords
 import app.mauri.sukrara.feature.settings.graph.formatName
-import app.mauri.sukrara.graph.BadgeFormat
-import app.mauri.sukrara.graph.GraphPart
 import app.mauri.sukrara.feature.settings.quietFooter
 import app.mauri.sukrara.feature.settings.quietLengthTitle
 import app.mauri.sukrara.feature.settings.quietName
+import app.mauri.sukrara.graph.BadgeFormat
+import app.mauri.sukrara.graph.GraphPart
 import app.mauri.sukrara.core.designsystem.R as DsR
 
 /** Settings pages that belong to other features: the overview opens them ([SettingsSearchBar]'s `onOpenOther`). */
@@ -882,14 +882,19 @@ object SettingsIndex {
             )
             rows(
                 line,
-                null,
+                R.string.st_pstatus_others,
                 R.string.st_pstatus_more to R.string.st_pstatus_more_sub,
                 R.string.st_pstatus_sleep to R.string.st_pstatus_sleep_sub,
             )
             for (part in listOf(GraphPart.RESERVOIR, GraphPart.BATTERY)) {
                 val names = BadgeFormat.entries.map { formatName(it, part == GraphPart.RESERVOIR) to null }
                 rows(SettingsRoute.PartPage(part), R.string.st_part_shows, *names.toTypedArray())
-                link(SettingsRoute.PartPage(part), R.string.st_pump_title, SearchTarget.Page(SettingsRoute.Pump), R.string.st_left_pump_see_none)
+                link(
+                    SettingsRoute.PartPage(part),
+                    R.string.st_pump_title,
+                    SearchTarget.Page(SettingsRoute.Pump),
+                    R.string.st_left_pump_see_none,
+                )
             }
             val metricsPage = SearchTarget.Page(SettingsRoute.Metrics)
             link(SettingsRoute.PartPage(GraphPart.IOB), R.string.st_metrics_title, metricsPage, R.string.st_iobgraph_see)

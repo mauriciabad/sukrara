@@ -1,0 +1,17 @@
+{
+  "_about": [
+    "The scale of the active insulin shape (contracts/pump/README.md 'The scale'): Android PumpContractTest, Mac PumpTests.",
+    "'scale' = PumpScale's fields that differ from the automatic ones; typical = her typical daily peak, usual = her average",
+    "insulin rate (null = not known yet). expect: colour = the active insulin of the darkest colour, u; tip = the rate of the",
+    "longest tip, u/h (null = no scale yet)."
+  ],
+  "cases": [
+    {"name": "automatic: 2.5 x her typical peak, twice her average", "typical": 4.4, "usual": 0.8, "expect": {"colour": 11, "tip": 1.6}},
+    {"name": "automatic: her own values wait unused", "scale": {"colourTimes": 4, "tipExtra": 3}, "typical": 4, "usual": 1, "expect": {"colour": 10, "tip": 2}},
+    {"name": "under a day of data: no tip's scale yet", "typical": 5, "usual": null, "expect": {"colour": 12.5, "tip": null}},
+    {"name": "her own: a multiplier and an extra", "scale": {"auto": false, "colourTimes": 3, "colourExtra": 2, "tipTimes": 1.5, "tipExtra": 0.5}, "typical": 4.7, "usual": 0.6, "expect": {"colour": 16.1, "tip": 1.4}},
+    {"name": "a multiplier at 0: only the extra counts, with no data too", "scale": {"auto": false, "colourTimes": 0, "colourExtra": 8, "tipTimes": 0, "tipExtra": 2.5}, "typical": 5, "usual": null, "expect": {"colour": 8, "tip": 2.5}},
+    {"name": "never under 0.5 u and 0.05 u/h", "scale": {"auto": false, "colourTimes": 0.1, "tipTimes": 0.1}, "typical": 2, "usual": 0.2, "expect": {"colour": 0.5, "tip": 0.05}},
+    {"name": "a multiplier and an extra both at 0: no tip", "scale": {"auto": false, "tipTimes": 0}, "typical": 4, "usual": 0.8, "expect": {"colour": 10, "tip": null}}
+  ]
+}

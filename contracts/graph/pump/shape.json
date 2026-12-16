@@ -1,5 +1,5 @@
 {
- "about": "The active-insulin shape (docs/50 \"The active-insulin shape\", docs/54 G1), run by Android's PumpShapeFixtureTest (:core:graph) and the Mac's PumpShapeFixtureTests (GraphTests). tone: the log fill of active insulin v over the card's ground for her typical peak, its L*, the text picked by APCA (navy #02060D-ish or white) and the WCAG ratios / APCA Lc of the number and the line under it (floors: number >= 3:1, the rate >= 4.5:1 or Lc 60; each app also sweeps 0-15u). border: the low fill's border weight. fit: the words in the shape's text circle (README.md 'The words on the shape'): its radius, the margin kept to its edge, the least gap, the number's and the line's width and cap height in em (digits as zeros), the line's target and least size and whether it may go -> the sizes, the baselines and the icon's centre from the circle's centre (y-down). faces: a card (times in seconds before now; old from 300 s and lost from 3600 s, PumpFresh's defaults; flow and overrides are contracts/pump/model.json ids; bolus = [delivered, programmed]; extended = [seconds left, length]; iobAge = active insulin's own age when it is newer than the rest) with the shape kind, *Full at*'s fixed rate (else twice usual), the pump states a slot beside shows (shown) and the language -> what the shape shows (null = no shape).",
+ "about": "The active-insulin shape (docs/50 \"The active-insulin shape\", docs/54 G1), run by Android's PumpShapeFixtureTest (:core:graph) and the Mac's PumpShapeFixtureTests (GraphTests). tone: the log fill of active insulin v over the card's ground for her typical peak, its L*, the text picked by APCA (navy #02060D-ish or white) and the WCAG ratios / APCA Lc of the number and the line under it (floors: number >= 3:1, the rate >= 4.5:1 or Lc 60; each app also sweeps 0-15u). border: the low fill's border weight. fit: the words in the shape's text circle (README.md 'The words on the shape'): its radius, the margin kept to its edge, the least gap, the number's and the line's width and cap height in em (digits as zeros), what the number's decimal comma hangs under its baseline ('descent': the line keeps 0.05 of the radius from it), the line's target and least size and whether it may go -> the sizes, the baselines and the icon's centre from the circle's centre (y-down). faces: a card (times in seconds before now; old from 300 s and lost from 3600 s, PumpFresh's defaults; flow and overrides are contracts/pump/model.json ids; bolus = [delivered, programmed]; extended = [seconds left, length]; iobAge = active insulin's own age when it is newer than the rest) with the shape kind, the rate of her own scale's longest tip ('tipFixed', else the automatic one: twice usual), the pump states a slot beside shows (shown) and the language -> what the shape shows (null = no shape).",
  "grounds": {
   "light": "#FFFFFF",
   "dark": "#1C1C1E"
@@ -628,7 +628,7 @@
    "shown": []
   },
   {
-   "name": "Full at a fixed rate",
+   "name": "a scale of her own: the longest tip at 4 u/h",
    "card": {
     "iob": 2.4,
     "rate": 1,
@@ -636,7 +636,6 @@
     "age": 60,
     "flow": "flowing"
    },
-   "fixed": 4,
    "expect": {
     "outline": "drop",
     "level": 0.25,
@@ -651,7 +650,8 @@
    },
    "kind": "drop",
    "locale": "en",
-   "shown": []
+   "shown": [],
+   "tipFixed": 4
   },
   {
    "name": "no live rate: the neutral form, no rate line",
@@ -1637,6 +1637,54 @@
     "baseline": -2.464,
     "under": 4.404,
     "underBaseline": 2.464
+   }
+  },
+  {
+   "name": "6,2 in Spanish: the rate keeps clear of the comma",
+   "radius": 27.2,
+   "margin": 4.35,
+   "gapMin": 1.8,
+   "number": {
+    "width": 1.56,
+    "cap": 0.71,
+    "descent": 0.15
+   },
+   "under": {
+    "width": 2.75,
+    "cap": 0.71,
+    "target": 11.97,
+    "floor": 7,
+    "drop": true
+   },
+   "expect": {
+    "number": 25.265,
+    "baseline": 3.502,
+    "under": 11.97,
+    "underBaseline": 17.151
+   }
+  },
+  {
+   "name": "12,6 in Spanish: the same",
+   "radius": 27.2,
+   "margin": 4.35,
+   "gapMin": 1.8,
+   "number": {
+    "width": 2.24,
+    "cap": 0.71,
+    "descent": 0.15
+   },
+   "under": {
+    "width": 2.75,
+    "cap": 0.71,
+    "target": 11.97,
+    "floor": 7,
+    "drop": true
+   },
+   "expect": {
+    "number": 19.372,
+    "baseline": 4.386,
+    "under": 11.97,
+    "underBaseline": 17.151
    }
   }
  ]

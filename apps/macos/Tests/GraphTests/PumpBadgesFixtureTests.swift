@@ -23,8 +23,8 @@ import Testing
 
     static func items(_ c: JSON, _ w: CardWords) -> [PumpBadges.Item] {
         let parts = (c["parts"] as? [[String: Any]] ?? []).map(part)
-        let all = PumpBadges.items(
-            parts, words: w, format: BadgeFormat(stored: c["format"] as? String ?? "both"))
+        let format = BadgeFormat(stored: c["format"] as? String ?? "both")
+        let all = PumpBadges.items(parts, words: w, reservoir: format, battery: format)
         return c.number("room").map { PumpBadges.pick(all, room: Int($0)) } ?? all
     }
 
@@ -74,7 +74,8 @@ import Testing
             let ts = GlucoseGraph.textScale(CGFloat(c.number("fontScale") ?? 1))
             let band = PumpArea.fits(h, d: 1, t: ts)
             let dent = PumpDent.of(
-                Self.items(c, .en), minX: 0, maxY: h, lane1: CGFloat(c.number("lane1") ?? 0), band: band,
+                Self.items(c, .en), minX: 0, maxY: h, lane1: CGFloat(c.number("lane1") ?? 0),
+                under: band ? PumpArea.Strip() : nil,
                 sensor: c.string("sensor"), d: 1, ts: ts)
             let got =
                 "{\"band\": \(band), \"room\": \(dent.room), \"rows\": ["

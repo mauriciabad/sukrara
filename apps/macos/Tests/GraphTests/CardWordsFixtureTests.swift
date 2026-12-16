@@ -75,6 +75,8 @@ import Testing
         case "pump_mode_exercise": d.pump.modes["exercise"]
         case "pump_mode_ease_off": d.pump.modes["easeoff"]
         case "pump_mode_sleep": d.pump.modes["sleep"]
+        case "pump_mode_more": d.pump.modes["more"]
+        case "pump_mode_less": d.pump.modes["less"]
         case "pump_pill_delivery_stopped": d.pump.deliveryStopped
         case "pump_pill_flow_blocked": d.pump.flowBlocked
         case "pump_pill_insulin_stopped": d.pump.insulinStopped

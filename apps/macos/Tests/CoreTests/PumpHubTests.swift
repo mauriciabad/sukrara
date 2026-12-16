@@ -185,7 +185,7 @@ import Testing
             s.status = PumpStatus(t: at, usual: PumpTests.num(c["usual"]), peak: PumpTests.num(c["peak"]))
             s.doses = doses
             s.slots = PumpRate.slots(doses)
-            let n = s.now(at, params: PumpParams(fixedFull: PumpTests.num(c["fixedFull"])))!
+            let n = s.now(at, params: PumpParams(scale: Self.longestTip(PumpTests.num(c["tipFixed"]))))!
             let e = c["expect"] as! J
             #expect((n.usual == nil) == (e["usual"] is NSNull), "\(name)")
             PumpTests.near(PumpTests.num(e["usual"]), n.usual, name)
@@ -194,6 +194,11 @@ import Testing
             PumpTests.near(PumpTests.num(e["peak"]), n.peak, name)
             PumpTests.near(PumpTests.num(e["rate"]), n.rate.uh, name)
         }
+    }
+
+    /// A scale whose longest tip is `uh` u/h, whatever her usual is; nil = the automatic one.
+    static func longestTip(_ uh: Double?) -> PumpScale {
+        uh.map { PumpScale(auto: false, tipTimes: 0, tipExtra: $0) } ?? PumpScale()
     }
 
     @Test func mergeUpsertsByKeyCoversItsSpanAndKeepsFifteenDays() {
@@ -260,7 +265,8 @@ import Testing
         PumpTests.near(
             1, PumpState.of(now, feeds: [f]).now(now, params: PumpParams(corrections: false))!.rate.uh, "off")
         #expect(n.usual == nil && n.full == nil)
-        PumpTests.near(3, PumpState.of(now, feeds: [f]).now(now, params: PumpParams(fixedFull: 3))!.full, "fixed")
+        PumpTests.near(
+            3, PumpState.of(now, feeds: [f]).now(now, params: PumpParams(scale: Self.longestTip(3)))!.full, "fixed")
         #expect(n.peak == PumpPeak.untilWeek)
         // old data: the last rate known, struck; nothing heard → no PumpNow
         let old = PumpState.of(now + 1200, feeds: [f]).now(now + 1200)!

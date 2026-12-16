@@ -36,7 +36,7 @@ enum GuideText {
         case "rule-ring":
             "A ring ends: it shows the time left. A filled square doesn't: it shows the time since it began."
         case "rule-fill": "Blue fill is always active insulin: the more insulin, the deeper the blue."
-        case "rule-octagon": "An octagon: the pump isn't working as usual. Grey is a pause, red a stop."
+        case "rule-octagon": "An octagon: the pump isn't working as usual. Grey is suspended, red is stopped."
         case "value": "Your newest glucose, in its range's colour."
         case "arrow": "Where it's heading: the steeper the arrow, the faster."
         case "late": "After a minute and a half, the reading's time shows under it."
@@ -51,8 +51,8 @@ enum GuideText {
         case "shape-bolus": "A bolus going in: its ring fills up to the dose."
         case "shape-stopped": "Stopped by the pump: the label says what to fix."
         case "shape-old": "Grey and struck through: the pump's data is old."
-        case "state-less": "Less insulin (exercise, Temp Target): violet, with its value."
-        case "state-more": "More insulin (Boost, Pre-Meal): amber."
+        case "state-less": "Less insulin, such as Exercise or Temp Target: violet, with its value."
+        case "state-more": "More insulin, such as Eating Soon: amber."
         case "state-sleep": "Sleep: indigo."
         case "state-limited": "Automation limited, until it's back."
         case "state-manual": "Manual mode: the pump doesn't adjust insulin by itself."
@@ -62,9 +62,11 @@ enum GuideText {
         case "chart-treatments":
             "Triangles are insulin (hollow: long-acting), dots are carbs. The line is how long alerts stay quiet."
         case "chart-sensor": "The sensor's days left."
-        case "chart-insulin": "The blue area is your active insulin over time."
-        case "chart-floor": "Under it, a line marks what isn't usual: a pause, the pump holding back by itself, a mode."
-        case "chart-bands": "Behind the curve, hatching is a pause and a tint is a mode."
+        case "chart-insulin": "The blue area is the active insulin graph: how much was still working at each moment."
+        case "chart-floor":
+            "Under it, the pump status line marks what isn't usual: insulin suspended or stopped, basal at 0, a mode."
+        case "chart-bands":
+            "Behind the curve, hatching is insulin suspended, dots are auto mode limited and a tint is a mode."
         case "chart-pump-marks":
             "On the treatment row: balls are a bolus the pump didn't confirm, a plate a meal announced by size, an icon a pump alarm."
         case "chart-parts": "Your pump's parts over the sensor's days: battery, insulin left and the set's days."

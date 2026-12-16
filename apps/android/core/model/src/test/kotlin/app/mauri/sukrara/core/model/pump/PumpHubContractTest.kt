@@ -204,7 +204,7 @@ class PumpHubContractTest {
             fun num(o: JsonObject, key: String) = o[key]?.takeIf { it != JsonNull }?.jsonPrimitive?.double
             val st = PumpStatus(at, usual = num(c, "usual"), peak = num(c, "peak"))
             val state = PumpState(src, st, doses = doses, slots = PumpRate.slots(doses))
-            val n = state.now(at, PumpParams(fixedFull = num(c, "fixedFull"), zone = ZoneOffset.UTC))!!
+            val n = state.now(at, PumpParams(scale = longestTip(num(c, "tipFixed")), zone = ZoneOffset.UTC))!!
             val e = c.getValue("expect").jsonObject
             assertEquals(name, num(e, "usual"), n.usual)
             assertEquals(name, num(e, "full"), n.full)
@@ -247,7 +247,7 @@ class PumpHubContractTest {
         // under a day of data: no usual, no Full at unless fixed; before 7 days the typical peak is 5u
         assertNull(n.usual)
         assertNull(n.full)
-        assertEquals(3.0, PumpState.of(now, listOf(f)).now(now, PumpParams(fixedFull = 3.0))!!.full!!, 1e-9)
+        assertEquals(3.0, PumpState.of(now, listOf(f)).now(now, PumpParams(scale = longestTip(3.0)))!!.full!!, 1e-9)
         assertEquals(PumpPeak.UNTIL_WEEK, n.peak, 1e-9)
         // old data: the last rate known, struck; nothing heard → no PumpNow
         val old = PumpState.of(now + 1200, listOf(f)).now(now + 1200)!!
@@ -406,4 +406,7 @@ class PumpHubContractTest {
             assertEquals(name, pair(c, "expect"), st.iob?.let { listOf(it.units, (now - it.t).toDouble()) })
         }
     }
+
+    /** A scale whose longest tip is [uh] u/h, whatever her usual is; null = the automatic one. */
+    private fun longestTip(uh: Double?) = uh?.let { PumpScale(auto = false, tipTimes = 0.0, tipExtra = it) } ?: PumpScale()
 }

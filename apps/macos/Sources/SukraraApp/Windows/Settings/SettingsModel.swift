@@ -420,11 +420,6 @@ public final class SettingsModel {
         g.columnCrown = d.columnCrown
         g.gridHours = d.gridHours
         g.marks = startMarks
-        (g.iobGraph, g.pumpLine, g.setTime, g.reservoir, g.battery) = (true, true, true, true, true)
-        g.pump.line = d.pump.line
-        g.pump.bands = d.pump.bands
-        g.pump.reservoir = d.pump.reservoir
-        g.pump.battery = d.pump.battery
         g.lines = d.lines
         g.countdownHours = d.countdownHours
         return g
@@ -434,7 +429,7 @@ public final class SettingsModel {
         graph != graphPaneReset(graph) || !sensorTime
             || GraphPlace.allCases.contains {
                 placeHours($0) != $0.hours.format.default || sensorPlace($0) != nil
-            } || GraphPlace.parts.contains { PlaceOverride(stored: store.value($0.0)).own != nil }
+            }
     }
 
     /// "Reset All Graph Settings…" (after the confirmation): what the Graph pane shows back to its defaults, the
@@ -447,10 +442,7 @@ public final class SettingsModel {
             store.set(p.hours.format.default, for: p.hours.spec)
             store.set(PlaceOverride.same.rawValue, for: p.sensorTime)
         }
-        for (spec, _) in GraphPlace.parts { store.set(PlaceOverride.same.rawValue, for: spec) }
-        for spec in [MacSettings.sensorTime, MacSettings.setTime, MacSettings.reservoir, MacSettings.battery] {
-            store.set(true, for: spec)
-        }
+        store.set(true, for: MacSettings.sensorTime)
         revision += 1
     }
 

@@ -228,15 +228,21 @@ class PumpContractTest {
     fun `holding and the flow`() = rateCases("cases/holding.json")
 
     @Test
-    fun `her usual, full at and the daily dose`() {
+    fun `her usual and the daily dose`() {
         val d = doc("cases/usual.json")
         val now = d.getValue("now").jsonPrimitive.long
         for (c in d.cases("usual")) {
             val i = input(c, now)
-            val got = PumpUsual.uh(now, i.slots, i.intervals, c.opt("corrections")?.jsonPrimitive?.boolean ?: true)
+            val got =
+                PumpUsual.uh(
+                    now,
+                    i.slots,
+                    i.intervals,
+                    c.opt("corrections")?.jsonPrimitive?.boolean ?: true,
+                    c.opt("days")?.jsonPrimitive?.int ?: 7,
+                )
             near(c.name(), c.d("expect"), got)
         }
-        for (c in d.cases("full")) near(c.name(), c.d("expect"), PumpUsual.full(c.d("usual"), c.d("fixed")))
         for (c in d.cases("daily")) {
             val i = input(c, now)
             val boluses =
@@ -263,7 +269,36 @@ class PumpContractTest {
                 c.getValue("iob").jsonArray.map {
                     IobPoint(local(it.jsonArray[0].jsonPrimitive.content, zone), it.jsonArray[1].jsonPrimitive.double)
                 }
-            near(c.name(), c.d("expect"), PumpPeak.typical(iob, local(c.s("now")!!, zone), dayStart, zone))
+            near(
+                c.name(),
+                c.d("expect"),
+                PumpPeak.typical(
+                    iob,
+                    local(c.s("now")!!, zone),
+                    dayStart,
+                    zone,
+                    c.opt("days")?.jsonPrimitive?.int ?: 7,
+                ),
+            )
+        }
+    }
+
+    @Test
+    fun `the scale`() {
+        for (c in doc("cases/scale.json").cases()) {
+            val o = c.opt("scale")?.jsonObject
+            val start = PumpScale()
+            val s =
+                PumpScale(
+                    auto = o?.opt("auto")?.jsonPrimitive?.boolean ?: true,
+                    colourTimes = o?.d("colourTimes") ?: start.colourTimes,
+                    colourExtra = o?.d("colourExtra") ?: start.colourExtra,
+                    tipTimes = o?.d("tipTimes") ?: start.tipTimes,
+                    tipExtra = o?.d("tipExtra") ?: start.tipExtra,
+                )
+            val e = c.getValue("expect").jsonObject
+            near(c.name(), e.d("colour"), s.colour(c.d("typical")!!))
+            near(c.name(), e.d("tip"), s.tip(c.d("usual")))
         }
     }
 

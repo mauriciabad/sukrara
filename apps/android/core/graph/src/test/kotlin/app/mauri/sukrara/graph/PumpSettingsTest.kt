@@ -10,10 +10,12 @@ import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.TreatmentOrigin
 import app.mauri.sukrara.core.model.pump.AutoDose
 import app.mauri.sukrara.core.model.pump.OverrideKind
+import app.mauri.sukrara.core.model.pump.PartKind
 import app.mauri.sukrara.core.model.pump.PumpAlgorithm
 import app.mauri.sukrara.core.model.pump.PumpCaps
 import app.mauri.sukrara.core.model.pump.PumpRank
 import app.mauri.sukrara.core.model.pump.PumpRate
+import app.mauri.sukrara.core.model.pump.PumpScale
 import app.mauri.sukrara.core.model.pump.PumpSourceInfo
 import app.mauri.sukrara.core.model.pump.PumpState
 import app.mauri.sukrara.core.testing.InMemorySettingsRepository
@@ -64,45 +66,69 @@ class PumpSettingsTest {
             settings.set(p.Shape, "cookie")
             settings.set(p.Corrections, false)
             settings.set(p.Window, 60.0)
-            settings.set(p.Full, GraphSettings.Pump.FULL_FIXED)
-            settings.set(p.Fixed, 1.5)
-            settings.set(p.Badges, "timeFirst")
+            settings.set(p.ScaleAuto, false)
+            settings.set(p.TipTimes, 0.0)
+            settings.set(p.TipExtra, 1.5)
+            settings.set(p.ColourDays, 14.0)
+            settings.set(p.Reservoir, "timeFirst")
+            settings.set(p.Battery, "units")
             settings.set(p.ModeNames, """{"less":"Gym","more":" ","nope":"x"}""")
-            settings.set(p.IconKinds, "paused,less")
+            settings.set(p.Line, "paused,less")
             settings.set(p.Bands, "paused,sleep")
-            settings.set(p.Flow, true)
             val l = config().pump
             assertEquals(PumpShapeKind.COOKIE, l.shape)
             assertFalse(l.corrections)
             assertEquals(60, l.windowMin)
-            assertEquals(1.5, l.fullFixed!!, 1e-9)
-            assertEquals(BadgeFormat.TIME_FIRST, l.badges)
+            assertEquals(PumpScale(auto = false, colourDays = 14, tipTimes = 0.0, tipExtra = 1.5), l.scale)
+            assertEquals(BadgeFormat.TIME_FIRST, l.reservoir)
+            assertEquals(BadgeFormat.UNITS, l.battery)
             assertEquals(mapOf(OverrideKind.Less to "Gym"), l.modeNames)
-            assertEquals(setOf(FloorKind.PAUSED, FloorKind.LESS), l.icons)
-            assertEquals("paused takes the pump stopping along", setOf(FloorKind.PAUSED, FloorKind.STOPPED, FloorKind.SLEEP), l.bands)
-            assertTrue(l.flow)
-            settings.set(p.Icons, false)
-            assertEquals("icons off: none, the kinds kept", emptySet<FloorKind>(), config().pump.icons)
-            settings.set(p.Full, GraphSettings.Pump.FULL_USUAL)
-            assertEquals("the fixed rate is kept but not used", null, config().pump.fullFixed)
+            assertEquals("insulin stopped always shows", setOf(FloorKind.PAUSED, FloorKind.LESS, FloorKind.STOPPED), l.line)
+            assertEquals("and always shades", setOf(FloorKind.PAUSED, FloorKind.SLEEP, FloorKind.STOPPED), l.bands)
+        }
+
+    /** Each part of the graph is the app's, a place's own over it, and lands in that place's card. */
+    @Test fun eachPartIsThePlacesOwnOverTheApps() =
+        runTest {
+            assertEquals(emptyMap<GraphPart, PartShow>(), config().parts)
+            settings.set(GraphSettings.Parts.getValue(GraphPart.LINE), false)
+            settings.set(GraphSettings.PartPlaces.getValue(GraphPart.LINE).getValue(GraphPlace.WIDGETS), "on")
+            settings.set(GraphSettings.PartPlaces.getValue(GraphPart.SET).getValue(GraphPlace.NOTIFICATION), "off")
+            val c = config()
+            assertEquals(PartShow(app = false, own = mapOf(GraphPlace.WIDGETS to true)), c.part(GraphPart.LINE))
+            assertEquals("no line and no shading in the app", emptySet<FloorKind>(), c.graphStyle(3, GraphPlace.APP).pumpLine)
+            assertEquals(PumpLook.LINE, c.graphStyle(3, GraphPlace.WIDGETS).pumpLine)
+            assertFalse(PartKind.Site in c.graphStyle(3, GraphPlace.NOTIFICATION).pumpParts)
+            assertTrue(PartKind.Site in c.graphStyle(3, GraphPlace.APP).pumpParts)
+            for (k in GraphPart.entries) {
+                assertEquals(
+                    k.places,
+                    GraphSettings.PartPlaces
+                        .getValue(k)
+                        .keys
+                        .toList(),
+                )
+            }
         }
 
     @Test fun theOptionListsAreTheSchemas() {
         val o = app.mauri.sukrara.settings.SettingsSpec.OPTIONS
         assertEquals(o["pumpShape"], PumpShapeKind.entries.map { it.id })
-        assertEquals(o["pumpFull"], listOf(GraphSettings.Pump.FULL_USUAL, GraphSettings.Pump.FULL_FIXED))
         assertEquals(o["pumpBadges"], BadgeFormat.entries.map { it.id })
-        assertEquals(o["pumpIcon"], PumpLook.ICON_OPTIONS.map { it.id })
+        assertEquals(o["pumpLine"], PumpLook.LINE_OPTIONS.map { it.id })
         assertEquals(o["pumpBand"], PumpLook.BAND_OPTIONS.map { it.id })
         assertEquals(o["pumpMode"], PumpLook.MODES.keys.toList())
-        assertEquals("holding,paused,stopped,limited,manual,less,more,sleep", p.IconKinds.default)
-        assertEquals("less,more,paused,limited,manual", p.Bands.default)
+        assertEquals("paused,limited,manual,less,more,sleep", p.Line.default)
+        assertEquals("less,more,paused,limited,manual,holding", p.Bands.default)
     }
 
     @Test fun theStoredFormsGoBothWays() {
-        assertEquals(PumpBands.DEFAULTS, PumpLook.bands(PumpLook.bandsText(PumpBands.DEFAULTS)))
-        assertEquals("less,more,paused,limited,manual".split(',').toSet(), PumpLook.bandsText(PumpBands.DEFAULTS).split(',').toSet())
-        assertEquals(PumpLook.ICONS, PumpLook.kinds(PumpLook.kindsText(PumpLook.ICONS)))
+        assertEquals(PumpBands.DEFAULTS, PumpLook.kinds(PumpLook.bandsText(PumpBands.DEFAULTS)))
+        assertEquals(
+            "less,more,paused,limited,manual,holding".split(',').toSet(),
+            PumpLook.bandsText(PumpBands.DEFAULTS).split(',').toSet(),
+        )
+        assertEquals(PumpLook.LINE, PumpLook.kinds(PumpLook.kindsText(PumpLook.LINE)))
         val names = mapOf(OverrideKind.Less to "Gym \"A\"", OverrideKind.Sleep to "Night")
         assertEquals(names, PumpLook.modeNames(PumpLook.modeNamesText(names)))
         assertEquals("", PumpLook.modeNamesText(emptyMap()))
@@ -173,17 +199,14 @@ class PumpSettingsTest {
     @Test fun eachLookSettingChangesTheCard() =
         runTest {
             changesTheCard(p.Shape, "cookie")
-            settings.set(p.Full, GraphSettings.Pump.FULL_FIXED)
-            changesTheCard(p.Fixed, 0.6)
-            settings.set(p.Full, GraphSettings.Pump.FULL_USUAL)
-            settings.set(p.Fixed, 0.6)
-            changesTheCard(p.Full, GraphSettings.Pump.FULL_FIXED)
-            changesTheCard(p.Badges, "units")
             changesTheCard(p.ModeNames, """{"less":"Gym"}""")
-            changesTheCard(p.Icons, false)
-            changesTheCard(p.IconKinds, "paused")
+            changesTheCard(p.Reservoir, "units")
+            changesTheCard(p.Line, "paused")
             changesTheCard(p.Bands, "")
-            changesTheCard(p.Flow, true)
+            for (k in listOf(GraphPart.IOB, GraphPart.LINE, GraphPart.RESERVOIR)) changesTheCard(GraphSettings.Parts.getValue(k), false)
+            settings.set(p.ScaleAuto, false)
+            changesTheCard(p.TipTimes, 4.0)
+            changesTheCard(p.ColourExtra, 40.0)
             changesTheCard(GraphSettings.Marks, GraphSettings.pumpMarks(MarkShow.DEFAULT, pump = true).text)
         }
 
@@ -242,9 +265,10 @@ class PumpSettingsTest {
             settings.set(p.Window, 15.0)
             assertNotEquals("the time counted", base.rate.uh, rate(config()).rate.uh)
             settings.set(p.Window, 30.0)
-            settings.set(p.Full, GraphSettings.Pump.FULL_FIXED)
-            settings.set(p.Fixed, 3.0)
-            assertEquals("full at", 3.0, rate(config()).full!!, 1e-9)
+            settings.set(p.ScaleAuto, false)
+            settings.set(p.TipTimes, 0.0)
+            settings.set(p.TipExtra, 3.0)
+            assertEquals("the longest tip of her own", 3.0, rate(config()).full!!, 1e-9)
             assertEquals("twice her usual otherwise", 2 * base.usual!!, base.full!!, 1e-9)
             // the card the panel builds reads the same params
             val card = PumpCard.of(state, now, config().pumpParams().copy(zone = ZoneOffset.UTC))!!

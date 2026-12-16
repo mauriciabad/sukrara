@@ -141,19 +141,15 @@ import Testing
 
     @Test func holdingAndTheFlow() { Self.rateCases("cases/holding.json") }
 
-    @Test func herUsualFullAtAndTheDailyDose() {
+    @Test func herUsualAndTheDailyDose() {
         let d = Self.doc("cases/usual.json")
         let now = Int64(d["now"] as! Int)
         for c in d["usual"] as! [J] {
             let i = Self.input(c, now)
             let got = PumpUsual.uh(
-                now, slots: i.slots, intervals: i.intervals, corrections: c["corrections"] as? Bool ?? true)
+                now, slots: i.slots, intervals: i.intervals, corrections: c["corrections"] as? Bool ?? true,
+                days: c["days"] as? Int ?? 7)
             Self.near(Self.num(c["expect"]), got, c["name"] as! String)
-        }
-        for c in d["full"] as! [J] {
-            Self.near(
-                Self.num(c["expect"]), PumpUsual.full(usual: Self.num(c["usual"]), fixed: Self.num(c["fixed"])),
-                c["name"] as! String)
         }
         for c in d["daily"] as! [J] {
             let i = Self.input(c, now)
@@ -184,8 +180,24 @@ import Testing
                 IobPoint(t: Self.local($0[0] as! String, zone), units: Self.num($0[1])!)
             }
             let got = PumpPeak.typical(
-                iob, now: Self.local(c["now"] as! String, zone), dayStartMin: dayStart, zone: zone)
+                iob, now: Self.local(c["now"] as! String, zone), dayStartMin: dayStart, zone: zone,
+                days: c["days"] as? Int ?? 7)
             Self.near(Self.num(c["expect"]), got, c["name"] as! String)
+        }
+    }
+
+    @Test func theScale() {
+        for c in Self.doc("cases/scale.json")["cases"] as! [J] {
+            let o = c["scale"] as? J ?? [:], start = PumpScale(), name = c["name"] as! String
+            let s = PumpScale(
+                auto: o["auto"] as? Bool ?? true, colourTimes: Self.num(o["colourTimes"]) ?? start.colourTimes,
+                colourExtra: Self.num(o["colourExtra"]) ?? start.colourExtra,
+                tipTimes: Self.num(o["tipTimes"]) ?? start.tipTimes,
+                tipExtra: Self.num(o["tipExtra"]) ?? start.tipExtra)
+            let e = c["expect"] as! J
+            Self.near(Self.num(e["colour"]), s.colour(Self.num(c["typical"])!), name)
+            #expect((s.tip(Self.num(c["usual"])) == nil) == (e["tip"] is NSNull), "\(name)")
+            Self.near(Self.num(e["tip"]), s.tip(Self.num(c["usual"])), name)
         }
     }
 

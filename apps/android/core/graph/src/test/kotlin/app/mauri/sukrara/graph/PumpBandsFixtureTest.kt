@@ -17,6 +17,7 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -133,6 +134,42 @@ class PumpBandsFixtureTest {
             }
         }
     }
+
+    /** The line's colours over the card's ground (3:1 there at least), the marks over the ranges, the settings' tiles. */
+    @Test
+    fun lineMarksAndTiles() {
+        for ((theme, want) in root["line"]!!.jsonObject) {
+            val pal = GraphPalette.of(theme == "dark")
+            val ground = PumpRgb.of(pal.bg)
+            for ((id, hex) in want.jsonObject) {
+                val got = PumpArea.colour(kind(id), pal, ground)
+                assertTrue("$theme $id: ${got.argb.toUInt().toString(16)}", near(rgb(hex.str()), got))
+                assertTrue("$theme $id keeps 3:1", PumpTone.contrast(got, ground) >= 3.0)
+            }
+        }
+        assertEquals(root["marks"]!!.jsonObject["dots"].double()!!, PumpArea.DOTS_DP.toDouble(), 1e-6)
+        for ((theme, want) in root["tile"]!!.jsonObject) {
+            val pal = GraphPalette.of(theme == "dark")
+            assertEquals(
+                FloorKind.entries
+                    .filter { it != FloorKind.FLOWING }
+                    .map { it.id }
+                    .toSet(),
+                want.jsonObject.keys,
+            )
+            for ((id, e) in want.jsonObject) {
+                val (colour, alpha) = PumpPreview.tileGround(kind(id), pal)
+                assertTrue("$theme $id", near(rgb(e.jsonArray[0].str()), PumpRgb.of(colour)))
+                assertEquals("$theme $id", e.jsonArray[1].long()!!.toInt(), alpha)
+                assertNotEquals("never the range's green", pal.tight, colour)
+            }
+        }
+    }
+
+    private fun near(
+        a: PumpRgb,
+        b: PumpRgb,
+    ) = kotlin.math.abs(a.r - b.r) < 0.006 && kotlin.math.abs(a.g - b.g) < 0.006 && kotlin.math.abs(a.b - b.b) < 0.006
 
     /** [source] at [alpha] with [mode] over the opaque [backdrop], drawn by Android's canvas (Skia). */
     private fun platform(

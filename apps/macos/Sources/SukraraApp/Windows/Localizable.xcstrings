@@ -17557,18 +17557,18 @@
         }
       }
     },
-    "An octagon: the pump isn't working as usual. Grey is a pause, red a stop." : {
+    "An octagon: the pump isn't working as usual. Grey is suspended, red is stopped." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "An octagon: the pump isn't working as usual. Grey is a pause, red a stop."
+            "value" : "An octagon: the pump isn't working as usual. Grey is suspended, red is stopped."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un octágono: la bomba no funciona como siempre. Gris es una pausa; rojo, una parada."
+            "value" : "Un octágono: la bomba no funciona como siempre. Gris es suspendida; rojo, detenida."
           }
         }
       }
@@ -17845,34 +17845,34 @@
         }
       }
     },
-    "Less insulin (exercise, Temp Target): violet, with its value." : {
+    "Less insulin, such as Exercise or Temp Target: violet, with its value." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Less insulin (exercise, Temp Target): violet, with its value."
+            "value" : "Less insulin, such as Exercise or Temp Target: violet, with its value."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Menos insulina (ejercicio, objetivo temporal): violeta, con su valor."
+            "value" : "Menos insulina, como Ejercicio u Objetivo temporal: violeta, con su valor."
           }
         }
       }
     },
-    "More insulin (Boost, Pre-Meal): amber." : {
+    "More insulin, such as Eating Soon: amber." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "More insulin (Boost, Pre-Meal): amber."
+            "value" : "More insulin, such as Eating Soon: amber."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Más insulina (Boost, Pre-Meal): ámbar."
+            "value" : "Más insulina, como Comiendo Pronto: ámbar."
           }
         }
       }
@@ -18037,50 +18037,50 @@
         }
       }
     },
-    "The blue area is your active insulin over time." : {
+    "The blue area is the active insulin graph: how much was still working at each moment." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The blue area is your active insulin over time."
+            "value" : "The blue area is the active insulin graph: how much was still working at each moment."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El área azul es tu insulina activa a lo largo del tiempo."
+            "value" : "El área azul es la gráfica de insulina activa: cuánta seguía haciendo efecto en cada momento."
           }
         }
       }
     },
-    "Under it, a line marks what isn't usual: a pause, the pump holding back by itself, a mode." : {
+    "Under it, the pump status line marks what isn't usual: insulin suspended or stopped, basal at 0, a mode." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Under it, a line marks what isn't usual: a pause, the pump holding back by itself, a mode."
+            "value" : "Under it, the pump status line marks what isn't usual: insulin suspended or stopped, basal at 0, a mode."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Debajo, una línea marca lo que no es habitual: una pausa, la bomba reteniendo insulina por sí sola, un modo."
+            "value" : "Debajo, la línea de estado marca lo que no es habitual: la insulina suspendida o detenida, la basal a 0, un modo."
           }
         }
       }
     },
-    "Behind the curve, hatching is a pause and a tint is a mode." : {
+    "Behind the curve, hatching is insulin suspended, dots are auto mode limited and a tint is a mode." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Behind the curve, hatching is a pause and a tint is a mode."
+            "value" : "Behind the curve, hatching is insulin suspended, dots are auto mode limited and a tint is a mode."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tras la curva, el rayado es una pausa y el tinte, un modo."
+            "value" : "Tras la curva, el rayado es insulina suspendida; los puntos, el modo automático limitado, y el tinte, un modo."
           }
         }
       }

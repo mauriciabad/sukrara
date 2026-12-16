@@ -14,8 +14,9 @@ the pump's own numbers, never an active insulin or a dose of its own.
 | `model.json` | the enums (by id) and the fields of each type: status with a time per part, parts, delivery intervals, automatic doses per 5-min slot, the active-insulin series, modes, the bolus state, alarms, where the algorithm runs |
 | `cases/rate.json` | the rate the shape's point shows |
 | `cases/holding.json` | holding and the flow now (flowing · holding · paused · pause over · stopped) |
-| `cases/usual.json` | her usual, *Full at*, the average daily dose |
-| `cases/peak.json` | her typical peak (the fill's scale) |
+| `cases/usual.json` | her usual, the average daily dose |
+| `cases/peak.json` | her typical peak |
+| `cases/scale.json` | the scale: the darkest colour, the longest tip |
 | `cases/days.json` | a set's days left and its badge text and level |
 | `cases/timeleft.json` | insulin and battery time left and its text |
 | `cases/amounts.json` | active insulin and rates as written; doses exact |
@@ -67,13 +68,12 @@ What the point says is going in now, in u/h (`PumpRate`):
 
 A mode runs from its `start` (≤ now) until its `end`; a non-pause mode also stops at its set end.
 
-## Her usual, Full at, the daily dose
+## Her usual, the daily dose
 
-- **Her usual** = the automatic insulin of the last 7 days ÷ the hours it covers: 168 once 7 days exist, from the first
+- **Her usual** = the automatic insulin of the last 7 days (or the days her scale counts) ÷ the hours it covers: 168 once 7 days exist, from the first
   slot (with its 5 min) or interval inside the 7 days otherwise; **none under 24 h**. It counts what the rate counts:
   slots (`basal`, plus `bolus` unless corrections are off) and the intervals of kind scheduled, temp or automated
   (their delivered `units`, prorated to the part inside the 7 days, else `rate` × time).
-- **Full** = twice her usual, or *Full at*'s fixed rate; none when neither exists (the renderer draws the neutral form).
 - **The average daily dose** (insulin time left) = her boluses + all automatic insulin of the last 7 days, per covered
   day; none under a day.
 
@@ -81,7 +81,20 @@ A mode runs from its `start` (≤ now) until its `end`; a non-pause mode also st
 
 The median (the 4th of 7) of the highest active insulin of each of her last 7 whole days with data (days before today,
 within the last 14), at least 2 u; **5 u** until 7 such days exist. Days start at the end of THE night window, as set
-days do. The fill's log curve uses it (a = peak ÷ 10, top = 2.5 × peak: G1).
+days do. With other days counted (1 to 14, her scale's): the median of those, the mean of the two in the middle when they
+are even; 5 u until that many exist, or 7.
+
+## The scale
+
+What the shape's darkest colour and its longest tip (the cookie's deepest waves) mean (`PumpScale`, schema `pump.scaleAuto`
+and its six values): **multiplier × typical + extra**, the typical being her typical peak for the colour and her usual for
+the tip, each over the days counted.
+
+- **Automatic**: 2.5 × her typical peak and 2 × her usual, over 7 days. Turning it on puts the six values back to these.
+- With the multiplier at 0 only the extra counts: a fixed maximum, also before there is any data.
+- Never under 0.5 u and 0.05 u/h. No tip's scale while her usual isn't known and the multiplier needs it (the renderer
+  draws the neutral form).
+- The fill's log curve works from a peak: the darkest colour ÷ 2.5 (a = peak ÷ 10, top = 2.5 × peak: G1).
 
 ## Set days
 
@@ -183,10 +196,10 @@ family, where the algorithm runs, rank, its cadence and delay, Control-IQ's bolu
   history (rank `imported`) is never read on its own (below).
 - **What the renderer reads** (`PumpState.now(now, params)` → `PumpNow`): the link and its age, the rate and the flow
   (the rate's window at the last contact: old data shows the last rate known, struck; the flow by the clock), her
-  usual, *Full at*, her typical peak, the overrides, the running modes, the bolus, active insulin, the alarm. A status
+  usual, the scale, her typical peak, the overrides, the running modes, the bolus, active insulin, the alarm. A status
   that carries `usual` / `peak` (a follower's `sukrara` source: the wearer's Sukrara worked them out from a week the
   follower may not have, PROTOCOL-v2 "Pump") gives them as sent (`cases/hub.json` `said`). The
-  settings this needs (`PumpParams`: window 30 min, corrections on, *Full at* = twice her usual, the day from 07:00)
+  settings this needs (`PumpParams`: window 30 min, corrections on, the scale automatic, the day from 07:00)
   are defaults until S1 makes them settings.
 
 ## One pump, two sources

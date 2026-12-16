@@ -85,7 +85,6 @@ import app.mauri.sukrara.feature.settings.SettingsRoute
 import app.mauri.sukrara.feature.settings.SettingsScreen
 import app.mauri.sukrara.feature.settings.TestAlert
 import app.mauri.sukrara.feature.settings.graph.MetricSlot
-import app.mauri.sukrara.graph.GraphPart
 import app.mauri.sukrara.feature.settings.graph.WatchPage
 import app.mauri.sukrara.feature.settings.graph.WatchSettingsContent
 import app.mauri.sukrara.feature.settings.graph.WatchValueContent
@@ -109,6 +108,7 @@ import app.mauri.sukrara.feature.sharing.share.ProfilePage
 import app.mauri.sukrara.feature.sharing.share.ShareScreen
 import app.mauri.sukrara.feature.sharing.share.SharingScreen
 import app.mauri.sukrara.feature.sharing.share.SharingViewModel
+import app.mauri.sukrara.graph.GraphPart
 import app.mauri.sukrara.graph.WatchDisplay
 import app.mauri.sukrara.integrations.AppsPage
 import app.mauri.sukrara.integrations.DataFileRows

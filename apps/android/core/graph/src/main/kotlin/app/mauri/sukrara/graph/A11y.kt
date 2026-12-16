@@ -154,7 +154,10 @@ object A11y {
         val parts = listOfNotNull(first) + spoken + listOfNotNull(life?.let { sensorLeft(it.end - now, w) }) + badges
         // the chart's pump words after its summary; its active insulin only when no shape said it already
         val shape = slots.any { it is SlotItem.Pump }
-        val pump = style.graph?.let { g -> model.pump?.let { PumpArea.spoken(it, now, w, g.windowS, active = !shape && g.pumpArea, line = g.pumpLine) } }
+        val pump =
+            style.graph?.let { g ->
+                model.pump?.let { PumpArea.spoken(it, now, w, g.windowS, active = !shape && g.pumpArea, line = g.pumpLine) }
+            }
         return sentences(w, parts + listOfNotNull(style.graph?.let { chart(model, it) }, pump))
     }
 

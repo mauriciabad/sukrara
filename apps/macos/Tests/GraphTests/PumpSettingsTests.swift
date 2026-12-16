@@ -35,7 +35,7 @@ import Testing
 
     func changes(_ name: String, _ edit: (inout GraphConfig) -> Void) {
         var base = GraphConfig()
-        base.pump.fullFixed = nil
+        base.pump.line.insert(.holding)
         let before = pixels(base)
         var c = base
         edit(&c)
@@ -44,20 +44,22 @@ import Testing
 
     @Test func eachLookSettingChangesTheCard() {
         changes("shape") { $0.pump.shape = .cookie }
-        changes("full at") { $0.pump.fullFixed = 0.6 }
-        changes("badges") { $0.pump.badges = .units }
+        changes("the longest tip") { $0.pump.scale = PumpScale(auto: false, tipTimes: 0, tipExtra: 0.6) }
+        changes("the darkest colour") { $0.pump.scale = PumpScale(auto: false, colourTimes: 0, colourExtra: 40) }
+        changes("the reservoir's text") { $0.pump.reservoir = .units }
+        changes("no reservoir") { $0.reservoir = false }
+        changes("no active insulin graph") { $0.iobGraph = false }
+        changes("no status line") { $0.pumpLine = false }
         changes("mode names") { $0.pump.modeNames = [.less: "Gym"] }
-        changes("icons off") { $0.pump.icons = [] }
-        changes("one icon") { $0.pump.icons = [.paused] }
+        changes("one status on the line") { $0.pump.line = [.stopped, .paused] }
         changes("bands") { $0.pump.bands = [] }
-        changes("flow") { $0.pump.flow = true }
         changes("mute lines") { $0.marks = PumpLook.marks($0.marks, pump: true) }
     }
 
     @Test func theStoredFormsGoBothWays() {
-        #expect(PumpLook.bands(PumpLook.bandsText(PumpBands.defaults)) == PumpBands.defaults)
-        #expect(PumpLook.bandsText(PumpBands.defaults) == "less,more,paused,limited,manual")
-        #expect(PumpLook.kinds(PumpLook.kindsText(PumpLook.icons)) == PumpLook.icons)
+        #expect(PumpLook.kinds(PumpLook.bandsText(PumpBands.defaults)) == PumpBands.defaults)
+        #expect(PumpLook.bandsText(PumpBands.defaults) == "less,more,paused,limited,manual,holding")
+        #expect(PumpLook.kinds(PumpLook.kindsText(PumpLook.lineDefaults)) == PumpLook.lineDefaults)
         let names: [OverrideKind: String] = [.less: "Gym \"A\"", .sleep: "Night"]
         #expect(PumpLook.modeNames(PumpLook.modeNamesText(names)) == names)
         #expect(PumpLook.modeNamesText([:]) == "")
@@ -103,10 +105,10 @@ import Testing
         #expect(base.usual != rate(l).usual && base.rate.uh != rate(l).rate.uh, "corrections")
         l = PumpLook()
         l.windowMin = 15
-        #expect(base.rate.uh != rate(l).rate.uh, "the time counted")
+        #expect(base.rate.uh != rate(l).rate.uh, "the time averaged")
         l = PumpLook()
-        l.fullFixed = 3
-        #expect(rate(l).full == 3, "full at")
+        l.scale = PumpScale(auto: false, tipTimes: 0, tipExtra: 3)
+        #expect(rate(l).full == 3, "the longest tip")
         let usual = try #require(base.usual)
         #expect(abs((base.full ?? 0) - 2 * usual) < 1e-9, "twice her usual otherwise")
         // the card the app builds reads the same params

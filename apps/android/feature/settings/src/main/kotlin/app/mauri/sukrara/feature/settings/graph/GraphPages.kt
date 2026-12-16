@@ -5,22 +5,6 @@ package app.mauri.sukrara.feature.settings.graph
 
 import android.icu.text.ListFormatter
 import androidx.annotation.DrawableRes
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.runtime.remember
-import androidx.compose.ui.res.pluralStringResource
-import app.mauri.sukrara.core.model.AmountText
-import app.mauri.sukrara.core.model.TreatmentKind
-import app.mauri.sukrara.designsystem.rows.ActionRow
-import app.mauri.sukrara.feature.settings.OwnPreview
-import app.mauri.sukrara.feature.settings.PreviewNote
-import app.mauri.sukrara.feature.settings.SettingsPreview
-import app.mauri.sukrara.graph.BadgeFormat
-import app.mauri.sukrara.graph.CardWords
-import app.mauri.sukrara.graph.ExampleCard
-import app.mauri.sukrara.graph.FloorKind
-import app.mauri.sukrara.graph.GraphPart
-import app.mauri.sukrara.graph.PumpShapeKind
-import app.mauri.sukrara.graph.TreatmentKindMark
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -28,6 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -42,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -51,14 +37,18 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import app.mauri.sukrara.core.model.AmountText
+import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.pump.OverrideKind
 import app.mauri.sukrara.designsystem.dialog.Choice
 import app.mauri.sukrara.designsystem.dialog.ChoiceDialog
 import app.mauri.sukrara.designsystem.dialog.LocalGlucoseUnit
 import app.mauri.sukrara.designsystem.dialog.NumberDialog
 import app.mauri.sukrara.designsystem.dialog.NumberInput
+import app.mauri.sukrara.designsystem.rows.ActionRow
 import app.mauri.sukrara.designsystem.rows.CardRow
 import app.mauri.sukrara.designsystem.rows.DangerRow
 import app.mauri.sukrara.designsystem.rows.FooterText
@@ -83,20 +73,30 @@ import app.mauri.sukrara.designsystem.rows.greyedReadOnly
 import app.mauri.sukrara.designsystem.rows.greyedUnless
 import app.mauri.sukrara.designsystem.rows.onOffText
 import app.mauri.sukrara.designsystem.rows.placeSummary
+import app.mauri.sukrara.feature.settings.OwnPreview
+import app.mauri.sukrara.feature.settings.PreviewNote
 import app.mauri.sukrara.feature.settings.R
 import app.mauri.sukrara.feature.settings.SeeAlso
 import app.mauri.sukrara.feature.settings.SeeAlsoLink
 import app.mauri.sukrara.feature.settings.SettingsPage
+import app.mauri.sukrara.feature.settings.SettingsPreview
 import app.mauri.sukrara.feature.settings.glucoseLabeler
 import app.mauri.sukrara.feature.settings.numberLabeler
 import app.mauri.sukrara.feature.settings.search.Section
+import app.mauri.sukrara.graph.BadgeFormat
+import app.mauri.sukrara.graph.CardWords
+import app.mauri.sukrara.graph.ExampleCard
+import app.mauri.sukrara.graph.FloorKind
 import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.graph.GraphPalette
+import app.mauri.sukrara.graph.GraphPart
 import app.mauri.sukrara.graph.GraphPlace
 import app.mauri.sukrara.graph.GraphSettings
 import app.mauri.sukrara.graph.MarkShow
+import app.mauri.sukrara.graph.PumpShapeKind
 import app.mauri.sukrara.graph.RingSpec
 import app.mauri.sukrara.graph.SlotKind
+import app.mauri.sukrara.graph.TreatmentKindMark
 import app.mauri.sukrara.graph.stats.Band
 import app.mauri.sukrara.graph.stats.TirRange
 import app.mauri.sukrara.settings.NumberSpec
@@ -554,7 +554,6 @@ private fun GraphDialogs(
                 close,
             ) { actions.placeHours(dialog.place, it) }
         }
-
     }
 }
 

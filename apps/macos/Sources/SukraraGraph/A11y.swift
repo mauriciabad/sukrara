@@ -175,7 +175,7 @@ public struct CardWords: Sendable {
                 stoppedShort: "Stopped", blockedShort: "Blocked", enterBg: "Enter BG", enterBgShort: "BG",
                 limitedPill: "Automation limited", limitedShort: "Limited")),
         pump: PumpSpoken(
-            stopped: "Insulin stopped by the pump", pauseOver: "Suspension over, insulin stopped",
+            stopped: "Insulin stopped by the pump", pauseOver: "Insulin still suspended",
             paused: "Insulin suspended",
             extended: "Extended bolus", limited: "Automation limited", manual: "Manual mode", more: "More insulin",
             less: "Less insulin", sleep: "Sleep", bolus: { "Bolus going in, \($0) of \($1)" },
@@ -244,7 +244,7 @@ public struct CardWords: Sendable {
                 enterBg: "Introduce GS", enterBgShort: "GS", limitedPill: "Automatización limitada",
                 limitedShort: "Limitada")),
         pump: PumpSpoken(
-            stopped: "Insulina detenida por la bomba", pauseOver: "Pausa terminada, insulina detenida",
+            stopped: "Insulina detenida por la bomba", pauseOver: "Insulina aún suspendida",
             paused: "Insulina suspendida", extended: "Bolo extendido", limited: "Automatización limitada",
             manual: "Modo manual", more: "Más insulina", less: "Menos insulina", sleep: "Sueño",
             bolus: { "Bolo en curso, \($0) de \($1)" }, bolusShare: { "Bolo en curso, \($0)" },

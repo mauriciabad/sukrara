@@ -3,7 +3,7 @@
   "THE mode bands on a pump card's chart (docs/50 'The chart', docs/54 G4): Android PumpBandsFixtureTest, Mac",
   "PumpBandsFixtureTests. Times are s from `now`; kinds are the floor line's (FloorKind).",
   "rank: highest first; where states overlap the highest band switched on shows.",
-  "defaults: each band's renderer switch (GraphStyle.pumpBands) until S1 makes them settings.",
+  "defaults: each band's switch as Sukrara starts (pump.bands; only statuses on the line shade: GraphStyle.pumpLine).",
   "states: the hub's data (as floor.json 'segments') -> every state's own spans, overlapping, in rank order then",
   "time; holding is the floor line's (15 min and more, only where nothing else shows).",
   "resolve: states + switches (missing = default) -> the bands drawn, oldest first.",
@@ -12,7 +12,11 @@
   "blend: the W3C / PDF non-separable blend of `source` at `alpha` over an opaque `backdrop` (CGBlendMode and",
   "android.graphics.BlendMode give it within the pixel tests' tolerance); looks: each range row's colour inside a",
   "band [colour, opacity factor] (null = unchanged): hue for less / more, saturation to grey for a pause (x0.3) and",
-  "holding (60 %, x0.65); drawn at the row's own opacity times the factor, so it works on any background."
+  "holding (80 %, x0.45); drawn at the row's own opacity times the factor, so it works on any background.",
+  "marks: what is drawn over them: the distance between the line's dots while auto mode is limited (dp), holding's hatching",
+  "(every other line of the pause's), manual mode's even veil [colour, opacity] and sleep's tint (opacity).",
+  "line: each status's colour on the pump status line over the card's own ground; every one keeps 3:1 there.",
+  "tile: the ground of its picture in settings [colour, opacity 0-255] (PumpPreview.tile), never the range's green."
  ],
  "now": 1800000000,
  "rank": [
@@ -33,12 +37,12 @@
   "limited": true,
   "manual": true,
   "sleep": false,
-  "holding": false
+  "holding": true
  },
  "grid": {
   "paused": 0.3,
   "stopped": 0.3,
-  "holding": 0.65
+  "holding": 0.45
  },
  "states": [
   {
@@ -622,7 +626,7 @@
    ]
   },
   {
-   "name": "holding is off by default",
+   "name": "holding switched off",
    "states": [
     [
      "holding",
@@ -630,10 +634,13 @@
      -1500
     ]
    ],
-   "expect": []
+   "expect": [],
+   "switches": {
+    "holding": false
+   }
   },
   {
-   "name": "holding switched on: the half fade",
+   "name": "holding shades by default (once its line is on: GraphStyle.pumpLine)",
    "states": [
     [
      "holding",
@@ -641,9 +648,6 @@
      -1500
     ]
    ],
-   "switches": {
-    "holding": true
-   },
    "expect": [
     [
      "holding",
@@ -837,7 +841,7 @@
   {
    "blend": "hue",
    "backdrop": "#17A34A",
-   "source": "#B38600",
+   "source": "#9A7300",
    "alpha": 0.9,
    "expect": "#87750E"
   },
@@ -852,8 +856,8 @@
    "blend": "saturation",
    "backdrop": "#17A34A",
    "source": "#808080",
-   "alpha": 0.6,
-   "expect": "#4C8460"
+   "alpha": 0.8,
+   "expect": "#5E7A68"
   },
   {
    "blend": "hue",
@@ -865,7 +869,7 @@
   {
    "blend": "hue",
    "backdrop": "#6E9E1E",
-   "source": "#B38600",
+   "source": "#9A7300",
    "alpha": 0.9,
    "expect": "#9D8522"
   },
@@ -880,8 +884,8 @@
    "blend": "saturation",
    "backdrop": "#6E9E1E",
    "source": "#808080",
-   "alpha": 0.6,
-   "expect": "#7A8D5A"
+   "alpha": 0.8,
+   "expect": "#7E876E"
   },
   {
    "blend": "hue",
@@ -908,8 +912,8 @@
    "blend": "saturation",
    "backdrop": "#3DD47A",
    "source": "#808080",
-   "alpha": 0.6,
-   "expect": "#76B38F"
+   "alpha": 0.8,
+   "expect": "#8AA896"
   },
   {
    "blend": "hue",
@@ -936,8 +940,8 @@
    "blend": "saturation",
    "backdrop": "#8CC63F",
    "source": "#808080",
-   "alpha": 0.6,
-   "expect": "#9BB37D"
+   "alpha": 0.8,
+   "expect": "#A1AC91"
   },
   {
    "blend": "hue",
@@ -988,8 +992,8 @@
      0.3
     ],
     "holding": [
-     "#4C8460",
-     0.65
+     "#5E7A68",
+     0.45
     ]
    },
    "target": {
@@ -1010,8 +1014,8 @@
      0.3
     ],
     "holding": [
-     "#7A8D5A",
-     0.65
+     "#7E876E",
+     0.45
     ]
    }
   },
@@ -1034,8 +1038,8 @@
      0.3
     ],
     "holding": [
-     "#76B38F",
-     0.65
+     "#8AA896",
+     0.45
     ]
    },
    "target": {
@@ -1056,10 +1060,120 @@
      0.3
     ],
     "holding": [
-     "#9BB37D",
-     0.65
+     "#A1AC91",
+     0.45
     ]
    }
+  }
+ },
+ "line": {
+  "light": {
+   "stopped": "#D92D2A",
+   "paused": "#89898D",
+   "holding": "#89898D",
+   "limited": "#6B6B70",
+   "manual": "#555556",
+   "less": "#8A6AD0",
+   "more": "#A48119",
+   "sleep": "#7480C4"
+  },
+  "dark": {
+   "stopped": "#F0524F",
+   "paused": "#7A7A7F",
+   "holding": "#7A7A7F",
+   "limited": "#A3A3A8",
+   "manual": "#BCBCBD",
+   "less": "#B8A1E9",
+   "more": "#E8BE41",
+   "sleep": "#858CB4"
+  }
+ },
+ "marks": {
+  "dots": 4.8,
+  "holdingEvery": 2,
+  "manual": {
+   "light": [
+    "#1C1C1E",
+    0.07
+   ],
+   "dark": [
+    "#FFFFFF",
+    0.09
+   ]
+  },
+  "sleep": {
+   "light": 0.12,
+   "dark": 0.2
+  }
+ },
+ "tile": {
+  "light": {
+   "stopped": [
+    "#6B6B70",
+    60
+   ],
+   "paused": [
+    "#6B6B70",
+    60
+   ],
+   "holding": [
+    "#6B6B70",
+    60
+   ],
+   "limited": [
+    "#6B6B70",
+    23
+   ],
+   "manual": [
+    "#6B6B70",
+    52
+   ],
+   "less": [
+    "#6D45C4",
+    42
+   ],
+   "more": [
+    "#9A7300",
+    42
+   ],
+   "sleep": [
+    "#3949AB",
+    42
+   ]
+  },
+  "dark": {
+   "stopped": [
+    "#A3A3A8",
+    76
+   ],
+   "paused": [
+    "#A3A3A8",
+    76
+   ],
+   "holding": [
+    "#A3A3A8",
+    76
+   ],
+   "limited": [
+    "#A3A3A8",
+    23
+   ],
+   "manual": [
+    "#A3A3A8",
+    24
+   ],
+   "less": [
+    "#C9B0FF",
+    64
+   ],
+   "more": [
+    "#FFD045",
+    64
+   ],
+   "sleep": [
+    "#9FA8DA",
+    64
+   ]
   }
  }
 }

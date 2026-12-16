@@ -118,7 +118,7 @@ class SecondPlacesTest {
         // Sensor end's row says the place that differs and opens the same page as Graph's
         var opened = 0
         show { SensorEndContent(prefs, now, SensorEndActions(openSensorPlaces = { opened++ }), onBack = {}) }
-        compose.onNodeWithText("On on\u00A0widgets").performScrollTo().performClick()
+        compose.onNodeWithText("On on widgets", substring = true).performScrollTo().performClick()
         assertEquals(1, opened)
         assertTrue(runBlocking { GraphSettings.config(settings).first() }.sensorTime(GraphPlace.WIDGETS))
     }

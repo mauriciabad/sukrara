@@ -88,7 +88,7 @@ class WatchPagesTest {
     fun `a metric's row opens its page`() {
         page()
         compose.onNodeWithText("Second metric").performScrollTo().tap()
-        compose.onNodeWithText("Treatments on the graph").performScrollTo().tap()
+        compose.onNodeWithText("Treatments").performScrollTo().tap()
         assertEquals(listOf(WatchPage.Second, WatchPage.Marks), opened)
     }
 

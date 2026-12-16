@@ -80,10 +80,9 @@ import app.mauri.sukrara.feature.settings.graph.MetricsContent
 import app.mauri.sukrara.feature.settings.graph.MetricsOrderContent
 import app.mauri.sukrara.feature.settings.graph.MetricsScenes
 import app.mauri.sukrara.feature.settings.graph.MetricsShownContent
+import app.mauri.sukrara.feature.settings.graph.PartContent
 import app.mauri.sukrara.feature.settings.graph.PumpStatusContent
 import app.mauri.sukrara.feature.settings.graph.Reorder
-import app.mauri.sukrara.feature.settings.graph.PartContent
-import app.mauri.sukrara.graph.GraphPart
 import app.mauri.sukrara.feature.settings.graph.TimeShownContent
 import app.mauri.sukrara.feature.settings.graph.TirRingsContent
 import app.mauri.sukrara.feature.settings.lock.LockScreenContent
@@ -111,6 +110,7 @@ import app.mauri.sukrara.feature.settings.statusbar.NotificationPagePrefs
 import app.mauri.sukrara.feature.settings.statusbar.PlacementDialog
 import app.mauri.sukrara.feature.settings.statusbar.StatusBarContent
 import app.mauri.sukrara.graph.GraphConfig
+import app.mauri.sukrara.graph.GraphPart
 import app.mauri.sukrara.graph.GraphPlace
 import app.mauri.sukrara.graph.RingSpec
 import app.mauri.sukrara.graph.SlotKind
@@ -424,7 +424,8 @@ class SettingsGallery {
                     preview = OwnPreview({ SettingsFromNote(fromWearer, {}) }),
                 )
             },
-            "sensor-time" to { PartContent(GraphPart.SENSOR, GraphConfig(sensorPlace = mapOf(GraphPlace.WIDGETS to false)), GraphActions(), {}) },
+            "sensor-time" to
+                { PartContent(GraphPart.SENSOR, GraphConfig(sensorPlace = mapOf(GraphPlace.WIDGETS to false)), GraphActions(), {}) },
             "graph-marks" to { GraphMarksContent(GraphConfig(), GraphActions(), {}) },
             // the lock-screen widget: shown (the module runs), waiting for a System UI restart, off
             "lock-widget" to {

@@ -82,7 +82,7 @@ class PumpFloorFixtureTest {
             val end = t(w[1])
             val left = p[0].double()!!.toFloat()
             val right = p[1].double()!!.toFloat()
-            val drawn = PumpFloor.layout(segs(c["segments"]?.jsonArray), from, end, left, right, 1f, c["flow"].bool() == true)
+            val drawn = PumpFloor.layout(segs(c["segments"]?.jsonArray), from, end, left, right, 1f)
             val ex = c["expect"]!!.jsonObject
             val want = ex["drawn"]!!.jsonArray.map { it.jsonArray }
             assertEquals("$name count: $drawn", want.size, drawn.size)
@@ -111,7 +111,16 @@ class PumpFloorFixtureTest {
     fun band() {
         for (c in list("band")) {
             val t = GlucoseGraph.textScale(c["fontScale"].double()!!.toFloat())
-            assertEquals(c["name"].str(), c["fits"].bool(), PumpArea.fits(c["h"].double()!!.toFloat(), 1f, t))
+            assertEquals(
+                c["name"].str(),
+                c["fits"].bool(),
+                PumpArea.fits(
+                    c["h"].double()!!.toFloat(),
+                    1f,
+                    t,
+                    PumpArea.Strip(c["area"].bool() != false, c["line"].bool() != false),
+                ),
+            )
         }
     }
 
@@ -135,7 +144,7 @@ class PumpFloorFixtureTest {
                         chart = chart,
                     )
                 val want = (c["expect"] as JsonObject)[lang].str()
-                assertEquals("${c["name"].str()} $lang", want, PumpArea.spoken(card, now, w))
+                assertEquals("${c["name"].str()} $lang", want, PumpArea.spoken(card, now, w, line = PumpLook.LINE + FloorKind.HOLDING))
             }
         }
     }

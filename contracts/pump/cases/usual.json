@@ -3,7 +3,7 @@
     "Her usual (docs/50 'The rate', contracts/pump/README.md 'Her usual'): all automatic insulin of the last 7 days ÷ the",
     "hours they cover (168 once 7 days exist; under 24 h: none), counting what the rate counts (corrections off: basal",
     "only). A slot covers its 5 minutes; an interval counts its delivered units, else rate × its time in the 7 days.",
-    "'full': twice her usual, or the fixed rate. 'daily': the average daily dose (her boluses + all automatic insulin, per",
+    "'days': the days counted (7). 'daily': the average daily dose (her boluses + all automatic insulin, per",
     "covered day) that insulin time left uses. Times in minutes from now; slots / runs / intervals as in rate.json."
   ],
   "now": 1800000000,
@@ -18,13 +18,9 @@
     {"name": "a suspend counts nothing", "intervals": [{"kind": "scheduled", "start": -10080, "end": -600, "rate": 1.0}, {"kind": "suspended", "start": -600, "end": -480, "rate": 0, "why": "person"}, {"kind": "scheduled", "start": -480, "end": null, "rate": 1.0}], "expect": 0.9880952380952381},
     {"name": "an interval's delivered units win over rate × time", "intervals": [{"kind": "temp", "start": -10080, "end": 0, "rate": 1.0, "units": 84}], "expect": 0.5},
     {"name": "an interval that began before the 7 days counts its part inside", "intervals": [{"kind": "automated", "start": -20160, "end": null, "rate": 0.6}], "expect": 0.6},
+    {"name": "14 days counted: her scale's days", "days": 14, "runs": [{"from": -20155, "to": -10075, "basal": 0.2}, {"from": -10075, "to": 5, "basal": 0.1}], "expect": 1.8},
+    {"name": "3 days counted: what came before is out", "days": 3, "runs": [{"from": -10075, "to": -4315, "basal": 0.2}, {"from": -4315, "to": 5, "basal": 0.1}], "expect": 1.2},
     {"name": "nothing: no usual", "expect": null}
-  ],
-  "full": [
-    {"name": "twice her usual", "usual": 0.8, "fixed": null, "expect": 1.6},
-    {"name": "a fixed rate wins", "usual": 0.8, "fixed": 3.0, "expect": 3.0},
-    {"name": "a fixed rate with no usual yet", "usual": null, "fixed": 1.4, "expect": 1.4},
-    {"name": "no usual yet and no fixed rate: no scale", "usual": null, "fixed": null, "expect": null}
   ],
   "daily": [
     {"name": "7 days: automatic insulin plus her boluses, per day", "runs": [{"from": -10075, "to": 5, "basal": 0.1}], "boluses": [[-9000, 5], [-7500, 5], [-6000, 5], [-4500, 5], [-3000, 5], [-1500, 5], [-60, 5]], "expect": 33.8},

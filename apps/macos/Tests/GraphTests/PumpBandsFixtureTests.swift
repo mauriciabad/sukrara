@@ -39,6 +39,32 @@ import Testing
         }
     }
 
+    /// The line's colours over the card's ground (3:1 there at least) and the settings' tiles.
+    @Test func lineMarksAndTiles() {
+        func near(_ a: PumpRgb, _ b: PumpRgb) -> Bool {
+            abs(a.r - b.r) < 0.006 && abs(a.g - b.g) < 0.006 && abs(a.b - b.b) < 0.006
+        }
+        for (theme, want) in Self.root["line"] as! [String: [String: String]] {
+            let pal = GraphPalette.of(dark: theme == "dark"), ground = PumpRgb(pal.bg)
+            for (id, hex) in want {
+                let got = PumpArea.colour(FloorKind(rawValue: id)!, pal, ground)
+                #expect(near(Self.rgb(hex), got), "\(theme) \(id)")
+                #expect(PumpTone.contrast(got, ground) >= 3, "\(theme) \(id) keeps 3:1")
+            }
+        }
+        let marks = Self.root["marks"] as! [String: Any]
+        #expect(abs(PumpArea.dotsDp - CGFloat((marks["dots"] as! NSNumber).doubleValue)) < 1e-6)
+        for (theme, want) in Self.root["tile"] as! [String: [String: [Any]]] {
+            let pal = GraphPalette.of(dark: theme == "dark")
+            #expect(Set(want.keys) == Set(FloorKind.allCases.map(\.rawValue)).subtracting(["flowing"]))
+            for (id, e) in want {
+                let (colour, alpha) = PumpPreview.tileGround(FloorKind(rawValue: id)!, pal)
+                #expect(near(Self.rgb(e[0]), colour) && alpha == (e[1] as! NSNumber).intValue, "\(theme) \(id)")
+                #expect(!near(colour, PumpRgb(pal.tight)), "never the range's green")
+            }
+        }
+    }
+
     @Test func states() {
         let cases = Self.list("states")
         #expect(cases.count >= 10)

@@ -347,7 +347,7 @@
     ]
   },
   "said": {
-    "_about": "PumpState.now(now, PumpParams(fixedFull)) for a PumpState built directly: a dose-only source (every 300, delay 0, no caps), its status at `now` carrying `usual` / `peak` (a follower's `sukrara` source, PROTOCOL-v2 'Pump': taken as sent, whatever the rows say) or not (worked out from the rows: under a day, no usual; no active insulin, the 5u floor), and `doses` [t, u, bolus] grouped into slots (PumpRate.slots).",
+    "_about": "PumpState.now(now, PumpParams(scale)) for a PumpState built directly ('tipFixed' = a scale of her own whose longest tip is that rate): a dose-only source (every 300, delay 0, no caps), its status at `now` carrying `usual` / `peak` (a follower's `sukrara` source, PROTOCOL-v2 'Pump': taken as sent, whatever the rows say) or not (worked out from the rows: under a day, no usual; no active insulin, the 5u floor), and `doses` [t, u, bolus] grouped into slots (PumpRate.slots).",
     "now": 1800000000,
     "doses": [
       [
@@ -386,7 +386,7 @@
         "name": "sent usual and peak win",
         "usual": 0.8,
         "peak": 4.2,
-        "fixedFull": null,
+        "tipFixed": null,
         "expect": {
           "usual": 0.8,
           "full": 1.6,
@@ -395,10 +395,10 @@
         }
       },
       {
-        "name": "a fixed Full at still applies to a sent usual",
+        "name": "a fixed longest tip still applies to a sent usual",
         "usual": 0.8,
         "peak": 4.2,
-        "fixedFull": 3.0,
+        "tipFixed": 3.0,
         "expect": {
           "usual": 0.8,
           "full": 3.0,
@@ -410,7 +410,7 @@
         "name": "nothing sent: worked out from the rows",
         "usual": null,
         "peak": null,
-        "fixedFull": null,
+        "tipFixed": null,
         "expect": {
           "usual": null,
           "full": null,

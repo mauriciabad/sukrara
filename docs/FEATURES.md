@@ -2028,7 +2028,7 @@ also draw it from the synthetic pump (docs/DEVELOPMENT.md "The synthetic pump").
   with pump data the main slot, the rightmost, is a drop (the default) or a cookie: the number is the pump's own
   active insulin (2 decimals under 1u, 1 from 1u, the source's minus), the fill is that insulin on a log curve
   (her typical daily peak's scale, full at 2.5 × it), the point (drop) or the ruffle (cookie) is what goes in now
-  against *Full at* (twice her usual), and the line under the number is that rate ("0.57/h").
+  against its scale (twice her usual), and the line under the number is that rate ("0.57/h").
   Both are as large as the shape lets them (#315, `PumpWords`, contracts/graph README "The words on the shape"): a
   margin clear of the edge, less at a border and least in a bolus's ring, the number always the larger; a rate that
   would go under 7 dp goes. Text is navy or white by APCA, with WCAG floors (number 3:1, the line 4.5:1). States: 0u and a
@@ -2036,8 +2036,9 @@ also draw it from the synthetic pump (docs/DEVELOPMENT.md "The synthetic pump").
   slot, alone the grey octagon with ❙❙ or the red octagon with "stopped"); a mode alone its icon over the number;
   old data grey and struck with "22m ago"; no data one dashed ring with "--"; no live rate the neutral form with no
   rate line; a bolus alone the outside ring filling with "3.0 of 6.5u"; an extended bolus alone the outside ring with
-  its time left; iLet (no active insulin sent) no shape. Shape and *Full at* are settings (`pump.shape`,
-  `pump.rateFull` / `pump.rateFixed`; the page comes with S2).
+  its time left; iLet (no active insulin sent) no shape. The line under the number keeps clear of a Spanish decimal comma
+  (*6,2*). The shape and its scale are settings (`pump.shape`, `pump.scaleAuto` and its six values: *Active insulin
+  shape* below).
 - **The pump's states in the header slots** (G2, `PumpSlots` on both apps; contracts/graph/pump/slots.json): beside
   the shape, slot 2 shows the most important state, else her main metric (the 7-day ring) at full strength; slot 3
   (only where three fit: the 332×138 widget; the panel and the notification fit two) the second state, else the
@@ -2072,36 +2073,37 @@ also draw it from the synthetic pump (docs/DEVELOPMENT.md "The synthetic pump").
   restore it: the phone lost the pump, automation exited), grey. *Eat carbs* wins over them, the red ones win over
   *Take insulin*, and every one wins over a mute's countdown; a pill takes slot 3's room. None for holding, a mode, a
   pause with time left, a bolus or old data.
-- **The chart's active-insulin band and floor line** (G3, `PumpArea` / `PumpFloor` on both apps;
-  contracts/graph/pump/floor.json): under the plot, in a padding band of its own, the pump's active insulin as an
-  insulin-blue area drawn from its stored numbers (a gap in them stays a gap; scaled to the window's highest, at least
-  3u), with its value ("6.2u", the shape's number) in the values column at the band's level, under the lowest range
-  label (none once the pump's data is old: the shape strikes it and says how old). The band's floor is the floor line, which marks only what isn't normal, each stretch with its icon at its
-  start: the pump holding basal back for 15 min or more (a hollow capsule, the hollow ❙❙ with a sparkle; under 15 min
-  nothing), paused (grey, ❙❙), stopped by the pump or a pause past its end (red, the octagon), automation limited (grey
-  dots, the half-shield), manual (grey, the hand, a manual temp basal's "50%"), more insulin (amber, the rocket), less
-  insulin (violet, the runner), sleep (indigo, the moon); an extended bolus's slow part as a 2 dp insulin-blue stretch
-  from its ▼, a chevron at the plot's edge while it runs, a tick where it ended. A mode resuming after a pause inside
-  it shows no second icon. Insulin flowing normally is a thin line only with `pump.flow` (off); each state's icon
-  shows while `pump.lineIcons` and its kind in `pump.lineIconKinds` are on (all by default); a pump user's
-  treatments draw no mute line because the pump defaults take every kind's line off in *Treatments on the graph*
-  (`graph.marks`, docs/50). The band gives way
-  where the plot would drop under 56 dp (the 332×138 combined widget, the notification's chart; decided from the size
-  alone, floor.json `surfaces`): the shape keeps the number. Automatic doses are never marks. TalkBack / VoiceOver add
-  "Active insulin 6.2 units, pump holding insulin back" (and "extended bolus going in") after the chart's summary.
-  It goes back at most the hub's 15 days, whatever a stored row says: a suspend stamped years ago (a pump or a cloud with
-  a wrong clock) is left out of CareLink's answer and can never cost a piece per 5 minutes since then (#315, `PumpFuzzTest`).
-- **The chart's mode bands** (G4, `PumpBands` on both apps; contracts/graph/pump/bands.json): a pump state's time
-  tints the chart's background, the range areas and the hour grid, from the plot's top to the area's floor; never
-  the readings, the marks, the area or the floor line. Less insulin turns the range areas violet (a hue blend), with a
-  very faint violet outside them; more insulin the same in amber; a pause fades the range areas and the grid, with
-  faint hatching in each area's colour (red when the pump stopped itself; a pause past its end grey until its set end,
-  then red); automation limited and manual lay a fine hexagonal dot screen in each area's colour (no tint, no fade:
-  insulin still flows); sleep a faint indigo; the pump holding basal back half the pause's fade. Where states overlap
-  the highest shows: stopped, paused, limited, manual, more, less, sleep, holding. On by default: less, more, paused,
-  stopped, limited, manual; sleep and holding off (`pump.bands`, one setting per state, paused and stopped together). The
-  blends are computed on each range area's colour and drawn at its own opacity, so they look the same on any
-  background; a Mac tinted widget (a mask) gets a plain tint for less / more.
+- **The active insulin graph and the pump status line** (G3, `PumpArea` / `PumpFloor` on both apps;
+  contracts/graph/pump/floor.json): under the plot. The **active insulin graph** is an insulin-blue area drawn from the
+  pump's own stored numbers (a gap in them stays a gap; scaled to the window's highest, at least 3u), with its value
+  ("6.2u", the shape's number) in the values column at its level, under the lowest range label (none once the pump's data
+  is old: the shape strikes it and says how old). Nothing in it is calculated or predicted. The **pump status line** under
+  it marks only what isn't normal, each stretch with its icon at its start: suspended (grey, ❙❙), stopped by the pump or a
+  suspension past its end (red, the octagon), auto mode limited (grey round dots, the half-shield), manual (a solid line
+  in the ink, the hand, a manual temp basal's "50%"), more insulin (amber, the rocket), less insulin (violet, the runner),
+  sleep (indigo, the moon) and, once chosen, basal at 0 for 15 min or more (a hollow capsule, the hollow ❙❙ with a
+  sparkle); an extended bolus's slow part as a 2 dp insulin-blue stretch from its ▼, a chevron at the plot's edge while it
+  runs, a tick where it ended. Every colour keeps 3:1 on the card (bands.json `line`). A mode resuming after a suspension
+  inside it shows no second icon. Each of the two can be off (`graph.iob`, `pump.line`; the widgets have their own): what is
+  left takes only the room it needs. Insulin stopped always shows while the line is on; the other statuses are
+  `pump.lineKinds` (all but basal at 0). A pump user's treatments draw no mute line because the pump defaults take every
+  kind's line off in *Treatments* (`graph.marks`, docs/50). Both give way where the plot would drop under 56 dp (the
+  332×138 combined widget, the notification's graph; decided from the size alone, floor.json `surfaces`): the shape keeps
+  the number. Automatic doses are never marks. TalkBack / VoiceOver add "Active insulin 6.2 units, insulin suspended" (and
+  "extended bolus going in") after the chart's summary. It goes back at most the hub's 15 days, whatever a stored row says:
+  a suspend stamped years ago (a pump or a cloud with a wrong clock) is left out of CareLink's answer and can never cost a
+  piece per 5 minutes since then (#315, `PumpFuzzTest`).
+- **The status line's shading** (G4, `PumpBands` on both apps; contracts/graph/pump/bands.json): a status's time shades the
+  graph above the line, the range areas and the hour grid, from the plot's top to the line; never the readings, the marks,
+  the area or the line. Less insulin turns the range areas violet (a hue blend), with a very faint violet outside them;
+  more insulin the same in amber; a suspension fades the range areas and the grid, with faint hatching in each area's colour
+  (red when the pump stopped itself; a suspension past its end grey until its set end, then red); basal at 0 fades them
+  less, with every other line of that hatching; auto mode limited lays a fine hexagonal dot screen in each area's colour (no
+  tint, no fade: insulin still flows); manual mode an even grey veil with no dots (a person sets the basal, nothing is
+  missing); sleep a faint indigo. Where statuses overlap the highest shows: stopped, suspended, limited, manual, more, less,
+  sleep, basal at 0. Only a status on the line shades, and all do by default but sleep (`pump.bands`); insulin stopped
+  always does. The blends are computed on each range area's colour and drawn at its own opacity, so they look the same on
+  any background; a Mac tinted widget (a mask) gets a plain tint for less / more.
 - **The parts she looks after, stacked on the sensor badge** (G6, `PumpBadges` / `PumpDent` on both apps;
   contracts/graph/pump/badges.json, place.json `dent`): bottom up over the sensor badge in the chart's hour row, set D
   (or Pod A for a pod or patch) with its whole days ("3d" … "0d" on the due day in the warning colour, then "−1d",
@@ -2146,7 +2148,7 @@ also draw it from the synthetic pump (docs/DEVELOPMENT.md "The synthetic pump").
   stopped or held; a bolus going in "4.0 of 6.5u"; no live rate *Active insulin*; old pump data "22m ago"; none "--" /
   *No pump data*), which never gives way (a value too wide for three metrics leaves the glucose and the insulin), then
   slot 2's state as Android's own live timer: a state that ends counts down (*Resumes in*, *Boost ends in*), one that
-  doesn't counts up (*Paused for*, *Stopped for*, *Manual for*); a name too long for a third of the card gets the bare
+  doesn't counts up (*Suspended*, *Stopped for*, *Manual for*); a name too long for a third of the card gets the bare
   *Ends in* / *On for* and the title names it ("In range · Temp Target"), as it does when the state's metric has no
   room. From an hour on the timer is Android's chronometer ("1:12:03"; the post that switches it rides the pump's step,
   no ticking of Sukrara's). Colours are Android's semantic styles: a stop danger red, less insulin info blue, more
@@ -2162,32 +2164,40 @@ also draw it from the synthetic pump (docs/DEVELOPMENT.md "The synthetic pump").
   "Active insulin 2.4 units"; the system-icon placement doesn't show it), the Mac's status item after the value, its
   arrow and its sparkline in the bar's ink (struck while old, gone once lost; VoiceOver adds the same sentence); the
   switch is on Settings › Insulin pump (S2).
-- **Settings › Pump** (S1, contracts/settings/settings.json section `pump`; Android `GraphSettings.Pump` →
-  `GraphConfig.pump` (`PumpLook`), Mac `MacSettings.pump*` → `GraphConfig.pump`): the shape, *Automatic corrections*,
-  *Time counted* (15 / 30 / 60 min), *Full at* (twice her usual or a fixed rate), the badge format, her names for the
-  modes (a slot shows hers instead of her system's word when the mode has no value), the floor line's icons (all, and
-  one per state), the bands per state, insulin flowing, active insulin beside the glucose (S5 shows it) and *I use an
-  insulin pump* (whose yes takes every treatment's mute line off). Every card reads them through its config and the
-  pump logic through `PumpParams` (the day starting at `alerts.night.to`); the mirrored ones follow *Settings from*
-  (PROTOCOL-v2 "Settings").
-- **The Settings › Insulin pump page** (S2; Android `:feature:settings` `PumpPages`, Mac Settings › Pump `PumpPane`): on
-  Android a row under the devices (with the sensor and the pens) while a pump is linked or *I use an insulin pump* is
-  on, and always found by the settings search ("pump"); on the Mac a Pump pane in the settings toolbar (a settings
-  window's panes stay put). Without a pump linked the page starts with *I use an insulin pump* (off: that switch and
-  what it does, nothing else). Then: *Shape* as two tiles, the drop and the cookie drawn by the renderer at her own
-  numbers (`PumpPreview`, shared `PreviewTiles` on Android), with *How to read it* under them (the chosen shape across
-  active insulin 0 / 0.5 / 2 / 8u and down what the pump gives, none / low / usual / a lot, then a bolus, paused,
-  stopped and no data; one sentence for TalkBack / VoiceOver); *Automatic corrections* (only where the source tells
-  them apart; on: "Counted in the rate", "SMBs counted in the rate" for an AAPS-style source; off: "Basal only");
-  *Time counted* (15 / 30 /
-  60 min, the number dialog); *Full at*: *Twice your usual* (the rate, or "Needs a day of pump data") or *A fixed
-  rate*, each with her shape drawn at it; the fixed rate's dialog starts at twice her usual and says her usual and
-  the pump's maximum (or that the source doesn't send it); *Insulin and battery show* (both, amount, time left, time
-  first, each with its example); *Mode names* (less insulin, more insulin, sleep: hers, or the pump's word; a dialog
-  with *Use the pump's word*); the chart: *States on the line* (Android a page, the Mac a section: *Show icons*,
-  then each state with its icon), *Bands* (each state with its icon, paused and stopped together), *Insulin flowing*,
-  *Mute lines* (the same switch as *Treatments on the graph*'s lines, all kinds); *Active insulin beside the glucose*
-  (chip and status bar / menu bar; S5 shows it).
+- **The pump's settings** (S1, contracts/settings/settings.json `pump.*` and `graph.*`; Android `GraphSettings.Pump` →
+  `GraphConfig.pump` (`PumpLook`) and `GraphConfig.parts`, Mac `MacSettings` → `GraphConfig`): every card reads them
+  through its config and the pump logic through `PumpParams` (the day starting at `alerts.night.to`); the mirrored ones
+  follow *Settings from* (PROTOCOL-v2 "Settings"); what stands beside the graph, each place's own and the shape are each
+  device's.
+- **Settings › Graph** (#315; Android `GraphPages`, `GraphParts`, `StatusLinePage`; the Mac's pane follows): the preview on
+  top (*Example*, a made-up day with every status, or *Your data*), then *Ranges* (set in Readings), *Time shown*,
+  *Treatments*; **Under the graph**: *Active insulin graph* and *Pump status line*; **Time left**: *Sensor*, *Infusion set*,
+  *Reservoir*, *Pump battery*; *Beside the graph* (the time in range column and its crown); *Lines across the graph*. Each
+  thing under or beside the graph is a switch there and has a page with the same switch, what it shows and its places
+  (*Same as the app*, on, off). The notification's graph has no room for what goes under it: its row is greyed and says so.
+  - *Pump status line*: each status in a row with its picture (`PumpPreview.tile`: its own colour and marks, its icon, its
+    line; never the graph's green), what it means in the connected pump's word for its auto mode, and its switch; a tap
+    opens *Line and shading* or *Only the line*, each drawn. *Insulin stopped* is always on. What the connected pump never
+    sends is greyed under *On other pumps*.
+  - *Reservoir* and *Pump battery* also choose what they say, each choice as the card writes it: both, the time first, the
+    amount, the time.
+  - *Treatments*: per kind its mark, mute line, amount and how long ago, each with what the example's own treatment says.
+  - Without a pump everything is there: what needs one is greyed with the reason, opens, and its page starts with the way to
+    choose one. Resetting the graph or the treatments keeps a pump user's mute lines off (both apps).
+- **Active insulin shape** (#315; from a metric that shows it, and from Insulin pump; Android `InsulinShapePages`, Mac
+  Insulin Pump pane): drop or cookie, drawn by the renderer with the card's own number; *How to read it*, the shape across
+  active insulin and down the insulin rate (none, her average, the longest tip); *Scale*; *Time averaged* (15 / 30 / 60
+  min) and *Automatic corrections* for the rate under the number. **Scale** says what the darkest colour and the longest tip
+  (the cookie's deepest waves) mean: *Automatic* adapts them to her last 7 days (2.5 × her typical daily peak, twice her
+  average rate); off, each is a multiplier of that over 1 to 14 days plus an extra (a multiplier at 0: a fixed maximum),
+  with the value it makes shown, never under 0.5u and 0.05u/h. Turning Automatic on puts the numbers back to its own.
+- **Settings › Insulin pump** (S2; Android `PumpPages`, Mac `PumpPane`): on Android a row under the devices (with the sensor
+  and the pens) while a pump is linked or *I use an insulin pump* is on, and always found by the settings search ("pump");
+  on the Mac a pane in the settings toolbar. Without a pump linked it starts with *I use an insulin pump* (off: that switch
+  and what it does, nothing else). Then where its data comes from, the pump's clock, *Active insulin shape*, *Mode names*
+  (less insulin, more insulin, sleep: hers, or the pump's word; a dialog with *Use the pump's word*), *Active insulin beside
+  the glucose* (chip and status bar / menu bar); *See also* Graph and Infusion set. A mode that arrives without a name says
+  what it does: *More insulin*, *Less insulin*, *Sleep*.
 - **First run: *Do you use an insulin pump?*** (S2; Android `SetupStep.Pump`, Mac `SetupFlow.Step.pump`): her own
   glucose only, after the sensor (Android) or Follow / Connect (Mac) and before the alerts; *Yes, I use one* turns
   *I use an insulin pump* on (the page shows, every treatment's mute line goes); *No* changes nothing; both equal and

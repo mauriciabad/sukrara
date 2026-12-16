@@ -44,7 +44,7 @@ class MetricRoomTest {
             .LiveMetric("2.4u", "0.85u/h")
     private val paused =
         app.mauri.sukrara.graph
-            .LiveMetric(null, "Paused for", 100L, state = true)
+            .LiveMetric(null, "Suspended", 100L, state = true)
     private val stopped =
         app.mauri.sukrara.graph
             .LiveMetric(null, "Stopped for", 100L, tone = app.mauri.sukrara.graph.PumpGlance.Tone.DANGER, state = true)

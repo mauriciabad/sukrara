@@ -47,8 +47,8 @@ import app.mauri.sukrara.feature.settings.graph.PartRow
 import app.mauri.sukrara.feature.settings.search.Section
 import app.mauri.sukrara.graph.ClockText
 import app.mauri.sukrara.graph.GraphPart
-import app.mauri.sukrara.graph.PartShow
 import app.mauri.sukrara.graph.GraphSettings
+import app.mauri.sukrara.graph.PartShow
 import app.mauri.sukrara.settings.SettingsSpec
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted

@@ -104,6 +104,8 @@ import app.mauri.sukrara.feature.settings.follower.SettingsFromState
 import app.mauri.sukrara.feature.settings.graph.GraphActions
 import app.mauri.sukrara.feature.settings.graph.GraphContent
 import app.mauri.sukrara.feature.settings.graph.GraphMarksContent
+import app.mauri.sukrara.feature.settings.graph.GraphScenes
+import app.mauri.sukrara.feature.settings.graph.InsulinShapeContent
 import app.mauri.sukrara.feature.settings.graph.LastTreatmentContent
 import app.mauri.sukrara.feature.settings.graph.MetricContent
 import app.mauri.sukrara.feature.settings.graph.MetricSlot
@@ -111,14 +113,10 @@ import app.mauri.sukrara.feature.settings.graph.MetricsContent
 import app.mauri.sukrara.feature.settings.graph.MetricsOrderContent
 import app.mauri.sukrara.feature.settings.graph.MetricsScenes
 import app.mauri.sukrara.feature.settings.graph.MetricsShownContent
-import app.mauri.sukrara.feature.settings.graph.GraphScenes
-import app.mauri.sukrara.feature.settings.graph.InsulinShapeContent
 import app.mauri.sukrara.feature.settings.graph.PartContent
-import app.mauri.sukrara.feature.settings.graph.ScaleContent
-import app.mauri.sukrara.graph.GraphPart
-import app.mauri.sukrara.graph.PartShow
 import app.mauri.sukrara.feature.settings.graph.PumpHere
 import app.mauri.sukrara.feature.settings.graph.PumpStatusContent
+import app.mauri.sukrara.feature.settings.graph.ScaleContent
 import app.mauri.sukrara.feature.settings.graph.TimeShownContent
 import app.mauri.sukrara.feature.settings.graph.TirRingsContent
 import app.mauri.sukrara.feature.settings.lock.LockScreenContent
@@ -154,8 +152,10 @@ import app.mauri.sukrara.feature.settings.statusbar.NotificationPageActions
 import app.mauri.sukrara.feature.settings.statusbar.NotificationPagePrefs
 import app.mauri.sukrara.feature.settings.statusbar.StatusBarContent
 import app.mauri.sukrara.graph.GraphConfig
+import app.mauri.sukrara.graph.GraphPart
 import app.mauri.sukrara.graph.GraphPlace
 import app.mauri.sukrara.graph.MarkShow
+import app.mauri.sukrara.graph.PartShow
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -435,7 +435,9 @@ class SettingsIndexTest {
                 .map { part ->
                     Scene("graph's part ${part.name}", SearchTarget.Page(SettingsRoute.PartPage(part))) {
                         val own = PartShow(own = mapOf(GraphPlace.WIDGETS to false))
-                        PartContent(part, GraphConfig().with(part, own), GraphActions(), {}, pump = GraphScenes.PUMP)
+                        // every status is the pump's own or under On other pumps; a pump without words of its own: the plain ones
+                        val pump = GraphScenes.PUMP.copy(source = MetricsScenes.source("minimed", null))
+                        PartContent(part, GraphConfig().with(part, own), GraphActions(), {}, pump = pump)
                     }
                 }.toTypedArray(),
             Scene("insulin shape", SearchTarget.Page(SettingsRoute.InsulinShape)) {
@@ -607,6 +609,11 @@ class SettingsIndexTest {
             // the app's time shown as one-tap values (3 h … 24 h, Custom…): values, found by the page's own row
             scene == "time shown" -> {
                 row == string(DsR.string.ds_custom) || Regex("\\d+ h").matches(row)
+            }
+
+            // what the two highest values are now: a value, found by the numbers that make it
+            scene == "shape's scale" -> {
+                Regex("11u of active insulin|An insulin rate of .*").matches(row)
             }
 
             // the way to choose a pump, as Infusion set's: found as Insulin pump
