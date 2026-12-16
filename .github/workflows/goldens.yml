@@ -31,7 +31,8 @@ jobs:
         run: sudo apt-get install -y -qq webp > /dev/null
       - name: Record the goldens
         working-directory: apps/android
-        run: ./gradlew --no-daemon recordGoldens
+        # --continue: one run lists every failing test, not only the first module's (a run takes 15 minutes)
+        run: ./gradlew --no-daemon --continue recordGoldens
       # The full-size pictures: what the fingerprints were recorded from (verify failures point here for references)
       - name: The pictures, for the review
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

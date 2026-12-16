@@ -958,13 +958,13 @@ class SettingsGallery {
     @Composable
     private fun sensorLlu() = SensorSettingsContent(sensorLibreLinkUp, now, zone, SensorSettingsActions()) {}
 
-    /** Graph scrolled to the sensor time's row: the Time shown and Sensor time left rows together (docs/38). */
+    /** Graph scrolled to *Time left*: the sensor's, the set's, the reservoir's and the battery's rows together. */
     @Test fun graphPlaceRows() {
         var theme by mutableStateOf(false)
         compose.setContent { SukraraTheme(dark = theme, dynamic = false) { GraphContent(placesConfig, GraphActions(), {}) } }
         for (dark in listOf(false, true)) {
             theme = dark
-            compose.onNodeWithText("Sensor time left").performScrollTo()
+            compose.onNodeWithText("Until it ends").performScrollTo()
             compose.waitForIdle()
             compose.onRoot().captureRoboImage(
                 "build/outputs/roborazzi/settings-graph-place-rows-${if (dark) "dark" else "light"}-font1x.png",
