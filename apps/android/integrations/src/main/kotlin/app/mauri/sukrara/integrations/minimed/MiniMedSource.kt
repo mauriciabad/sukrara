@@ -36,6 +36,7 @@ import app.mauri.sukrara.core.model.pump.AlarmKind
 import app.mauri.sukrara.core.model.pump.IobPoint
 import app.mauri.sukrara.core.model.pump.PumpAlarm
 import app.mauri.sukrara.core.model.storage.StateStore
+import app.mauri.sukrara.core.model.wake.Wakes
 import app.mauri.sukrara.integrations.nightscout.site.NsSensor
 import app.mauri.sukrara.integrations.nightscout.site.NsSensorLife
 import kotlinx.coroutines.CancellationException
@@ -257,6 +258,8 @@ class MiniMedSource(
     private val onNews: (Long) -> Unit = {},
     /** Its picture or message changed, or a pump alert came or went: CareLink says what it means ([CareLinkChannel.changed]). */
     private val onChanged: (Long) -> Unit = {},
+    /** Wakes a sleeping phone to decide a post that waits for its double ([settle]). */
+    wakes: Wakes = Wakes.none { clock.now().toEpochMilli() },
 ) : ReadingSource,
     MiniMedFeed.Receiver {
     private sealed interface Event {
@@ -495,6 +498,7 @@ class MiniMedSource(
                     e?.let { handle(it) }
                     flush()
                     publish()
+                    settle()
                 } catch (x: CancellationException) {
                     throw x
                 } catch (x: Exception) {
@@ -709,6 +713,21 @@ class MiniMedSource(
         emit(slots.flush(clock.now().epochSecond))
     }
 
+    /** A glucose waiting for its post's double is decided within seconds also when the phone falls asleep first. */
+    private val settling =
+        wakes.slot {
+            events.trySend(Event.Refresh)
+            waiting.first { it == null }
+        }
+    private val waiting = MutableStateFlow<Long?>(null)
+
+    private fun settle() {
+        val t = slots.state.pending?.t
+        if (t == waiting.value) return
+        waiting.value = t
+        if (t == null) settling.cancel() else settling.plan(SETTLED_MS)
+    }
+
     private suspend fun emit(found: List<MiniMedSlots.Slot>) {
         val s = slots.state
         store.update {
@@ -868,6 +887,9 @@ class MiniMedSource(
     companion object {
         private const val TICK_MS = 30_000L
         private const val SETTLE_TICK_MS = 1_000L
+
+        /** When a waiting post is decided at the latest: a moment past [MiniMedSlots.SETTLE_S]. */
+        private const val SETTLED_MS = (MiniMedSlots.SETTLE_S + 2) * 1000
         private const val BUFFERED_BATCHES = 64
         private const val KEEP_CHECKS = 3
         private const val MAX_FAILED = 20

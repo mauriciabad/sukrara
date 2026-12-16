@@ -41,6 +41,7 @@ import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.core.model.storage.TreatmentsRepository
 import app.mauri.sukrara.core.model.storage.UploadHold
+import app.mauri.sukrara.core.model.wake.Wakes
 import app.mauri.sukrara.graph.GraphSettings
 import app.mauri.sukrara.integrations.broadcasts.BcState
 import app.mauri.sukrara.integrations.broadcasts.Broadcaster
@@ -243,8 +244,10 @@ class IntegrationsModule(
     miniMedPackage: String? = null,
     /** A debug build's fake CareLink (scheme to host:port, tools/carelink-probe/fake.py), null = Medtronic's hosts (release: always). */
     careLinkServer: Pair<String, String>? = null,
-    /** Wakes the phone for CareLink's next call at an epoch second, null = none (`AndroidAlarms.sourceRead`; [CareLinkChannel.wake]). */
-    careLinkAlarm: (Long?) -> Unit = {},
+    /** THE wake-ups: every internet source's calls on time on a sleeping phone. */
+    wakes: Wakes,
+    /** The highest low alert's limit now (mg/dL), null = none is on: near it a sleeping phone asks more often. */
+    lowLimit: () -> Int? = { null },
     /** A debug build's fake Tandem Source (scheme to host:port, the `TANDEM` command), null = Tandem's hosts (release: always). */
     tandemServer: Pair<String, String>? = null,
     /** The Medtrum pump source's mapping memory (typed state file `medtrum-pump`). */
@@ -332,6 +335,8 @@ class IntegrationsModule(
             // your own site: its missing days come back by themselves (#299)
             own = wearer,
             slots = historyImport::slotsPerHour,
+            wakes = wakes,
+            lowLimit = lowLimit,
         )
 
     /** The LibreLinkUp source's account (apart from THE LibreView account) and *Connect*. */
@@ -362,6 +367,8 @@ class IntegrationsModule(
                 } ?: LibreViewStatus.URL,
             ),
             maintenanceAhead,
+            wakes,
+            lowLimit,
         )
 
     /** MiniMed Mobile on this phone and Sukrara's notification access (the MiniMed source's channel, docs/51). */
@@ -384,7 +391,7 @@ class IntegrationsModule(
             dispatchers.io,
             anotherPerson = anotherCareLinkPerson,
             log = log,
-            alarm = careLinkAlarm,
+            wakes = wakes,
         )
 
     /**
@@ -408,6 +415,7 @@ class IntegrationsModule(
             clock,
             dispatchers.io,
             newPerson = { restartPump(EasyViewPumpMap.INFO.id) },
+            wakes = wakes,
             online = network::online,
         )
 
@@ -449,6 +457,7 @@ class IntegrationsModule(
             log = log,
             onNews = careLinkChannel::news,
             onChanged = careLinkChannel::changed,
+            wakes = wakes,
         ).also {
             MiniMedApp.extra = miniMedPackage
         }

@@ -14,6 +14,7 @@ import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.SourceProblem
 import app.mauri.sukrara.core.model.SourceStatus
+import app.mauri.sukrara.core.model.wake.Wakes
 import app.mauri.sukrara.core.testing.Contracts
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemorySecureStore
@@ -45,6 +46,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.time.Duration
 import java.time.Instant
 import java.time.ZoneOffset
 import java.util.concurrent.CopyOnWriteArrayList
@@ -160,8 +162,57 @@ class LibreLinkUpSourceTest {
             anotherPerson = { others++ },
             statusPage = LibreViewStatus(OkHttpClient(), "http://$host/api/v2/summary.json"),
             warn = { warned += it },
+            wakes = wakes,
+            lowLimit = { lowLimit },
         )
     }
+
+    /** The sleeping phone's alarm (ms from when it was set, null = none). */
+    private val alarm = MutableStateFlow<Long?>(null)
+    private val wakes = Wakes({ clock.now().toEpochMilli() }) { alarm.value = it }
+    private var lowLimit: Int? = null
+
+    /** Asks once more as the alarm rings after [inMs]; the next alarm. */
+    private suspend fun ring(inMs: Long): Long {
+        clock.advance(Duration.ofMillis(inMs))
+        wakes.rang()
+        return alarm.value!!
+    }
+
+    private fun graphs() = requests.count { it.path.orEmpty().endsWith("/graph") }
+
+    /** The alarm of the wait after a call (not the one that guards a call still running). */
+    private suspend fun planned() = withTimeout(10_000) { alarm.first { it != null && it != Wakes.GUARD_MS } }!!
+
+    @Test
+    fun `a sleeping phone is woken every 5 minutes for a reading a minute, sooner near a low, rarely once nothing answers`() =
+        runBlocking {
+            source().connect("owner@example.com", "pw")
+            val s = source()
+            val job = launch(Dispatchers.IO) { s.readings.collect {} }
+            val first = planned()
+            assertTrue("$first", first in 241_000L..300_000L)
+            val before = graphs()
+            assertTrue(ring(first) in 241_000L..300_000L)
+            assertEquals(before + 1, graphs())
+            job.cancel()
+            withTimeout(10_000) { alarm.first { it == null } }
+
+            // 112 mg/dL with the low alert at 105: the next minutes matter
+            clock.instant = now
+            lowLimit = 105
+            val again = source()
+            val job2 = launch(Dispatchers.IO) { again.readings.collect {} }
+            val near = planned()
+            assertTrue("$near", near in 60_000L..120_000L)
+
+            // LibreLinkUp down: soon, then less and less, and after an hour as rarely as the health check
+            graph = MockResponse().setResponseCode(500)
+            assertEquals(listOf(60_000L, 120_000L, 300_000L, 600_000L), listOf(ring(near), ring(60_000), ring(120_000), ring(300_000)))
+            repeat(6) { ring(600_000) }
+            assertEquals(900_000L, alarm.value)
+            job2.cancel()
+        }
 
     /** The heads-ups the source asked the app to post (one a window). */
     private val warned = CopyOnWriteArrayList<MaintenanceWindow>()

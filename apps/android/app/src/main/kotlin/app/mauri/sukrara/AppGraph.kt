@@ -54,6 +54,7 @@ import app.mauri.sukrara.core.model.pump.PartKind
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.core.model.storage.TreatmentRecord
 import app.mauri.sukrara.core.model.storage.UploadHold
+import app.mauri.sukrara.core.model.wake.Wakes
 import app.mauri.sukrara.designsystem.version.AppBuildInfo
 import app.mauri.sukrara.feature.home.HomeAction
 import app.mauri.sukrara.feature.home.MiniMedHome
@@ -520,6 +521,9 @@ class AppGraph(
 
     private fun jugglucoInstalled(): Boolean = app.packageManager.getLaunchIntentForPackage(JUGGLUCO_PACKAGE) != null
 
+    /** THE one wake-up of everything that waits for something outside the phone (the sources, the link, the sensor). */
+    private val wakes = Wakes(android.os.SystemClock::elapsedRealtime, AndroidAlarms(app)::sourceRead)
+
     val sensor: SensorModule by lazy {
         SensorModule(
             context = app,
@@ -586,6 +590,7 @@ class AppGraph(
             spec = spec,
             source = ::readingSource,
             readiness = ::sourceReadiness,
+            wakes = wakes,
             settings = followerSettings.settings,
             // before the unlock the treatments are locked away: the card shows none (they come at the unlock)
             treatments = recentTreatments,
@@ -1040,7 +1045,8 @@ class AppGraph(
             libreLinkUpServer = BuildVariant.libreLinkUpServer(app),
             miniMedPackage = BuildVariant.miniMedPackage(app),
             careLinkServer = BuildVariant.careLinkServer(app),
-            careLinkAlarm = { at -> AndroidAlarms(app).sourceRead(at, clock) },
+            wakes = wakes,
+            lowLimit = { runningAlertsNow?.lowLimit() },
             tandemServer = BuildVariant.tandemServer(app),
             easyViewServer = BuildVariant.easyViewServer(app),
             // a lost one only opens the modes and alarms said now again (the stored rows stay)

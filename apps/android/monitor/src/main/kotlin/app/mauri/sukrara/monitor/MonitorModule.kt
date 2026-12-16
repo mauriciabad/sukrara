@@ -4,6 +4,7 @@
 package app.mauri.sukrara.monitor
 
 import android.content.Context
+import android.os.SystemClock
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.DispatcherProvider
 import app.mauri.sukrara.core.model.GlucoseHub
@@ -19,6 +20,7 @@ import app.mauri.sukrara.core.model.pump.PumpSourcing
 import app.mauri.sukrara.core.model.storage.ReadingsRepository
 import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.core.model.storage.StateStore
+import app.mauri.sukrara.core.model.wake.Wakes
 import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.graph.stats.GlucosePoint
 import app.mauri.sukrara.monitor.hub.GlucoseHistory
@@ -95,6 +97,8 @@ class MonitorModule(
     val phonePumps: Flow<PumpSource?> = emptyFlow(),
     /** What this phone read is lost (both copies of the source damaged): the starter says that nothing is monitored. */
     sourceLost: () -> Boolean = { false },
+    /** THE wake-ups of what waits for something outside the phone: [SourceReadReceiver] and the screen coming on ring them. */
+    val wakes: Wakes = Wakes.none(SystemClock::elapsedRealtime),
 ) {
     val hubImpl = GlucoseHubImpl(scope, dispatchers, clock, readings, record, spec)
 
@@ -283,9 +287,6 @@ interface MonitorHost {
      * once the device-protected part is ([MonitorModule.ready]: the role and the hub).
      */
     suspend fun awaitMonitor()
-
-    /** The source's next call is due ([app.mauri.sukrara.monitor.service.AndroidAlarms.sourceRead]): returns when it ended. */
-    suspend fun readSource() = Unit
 }
 
 /** Home left for this long (rotation, a quick switch) keeps the month in memory. */

@@ -700,8 +700,9 @@ documented clocks and a test of a sleeping phone; her phone's own sleep wasn't m
 
 **Now** (Android; `CareLinkTimer`, poll.json `news`):
 
-- The wait is by the wall clock and an exact alarm wakes the phone for the call (`Wakeup.SourceRead`; a broadcast keeps it
-  awake until the call ends, 9 s at most; no wake lock of ours). A new reading in the notification moves the call to 15 s
+- An exact alarm wakes the phone for the call (a broadcast keeps it awake until the call ends, 9 s at most; no wake lock of
+  ours), since 2026-12-16 the one alarm every source shares (docs/44 "On a sleeping phone"): after an hour without an answer
+  every 15 min. A new reading in the notification moves the call to 15 s
   after it: CareLink has the answer, and the phone and its radio are awake for MiniMed Mobile's own upload. **Still 12
   calls an hour**, with a steady pump: what an awake phone always did.
 - **The notification's own active insulin** feeds the number and the graph, offline, about a minute after the pump. CareLink's copy of a

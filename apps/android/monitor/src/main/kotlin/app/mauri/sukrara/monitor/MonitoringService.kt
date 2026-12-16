@@ -275,7 +275,7 @@ class MonitoringService : Service() {
 
     /**
      * Unlock and screen on can't be declared in the manifest: registered while the service runs. An unlock may bring
-     * a sensor-end reminder forward; screen on redraws the glucose notification's card (not drawn while it's off); both,
+     * a sensor-end reminder forward; screen on asks the sources already due and redraws the glucose notification's card (not drawn while it's off); both,
      * and blur turning on or off, post it again on the ground System UI gives notifications there ([ShadeColor]: the
      * lock screen's and the unlocked shade's differ).
      */
@@ -294,6 +294,8 @@ class MonitoringService : Service() {
 
                         Intent.ACTION_SCREEN_ON -> {
                             m.repost()
+                            // what a sleeping phone left for later comes now: the glucose the person is about to look at
+                            scope.launch { m.wakes.rang() }
                         }
                     }
                 }

@@ -6,11 +6,13 @@ package app.mauri.sukrara.integrations.medtrum
 import app.mauri.sukrara.core.data.medtrum.EasyView
 import app.mauri.sukrara.core.model.OnlineHealth
 import app.mauri.sukrara.core.model.pump.ModeKind
+import app.mauri.sukrara.core.model.wake.Wakes
 import app.mauri.sukrara.core.testing.Contracts
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemorySecureStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -33,6 +35,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.net.URLDecoder
+import java.time.Duration
 import java.time.Instant
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
@@ -117,10 +120,43 @@ class EasyViewPumpTest {
             secure,
             EasyView(OkHttpClient(), "http", "127.0.0.1:${server.port}"),
             state,
-            FakeClock(Instant.ofEpochSecond(1752563600)),
+            clock,
             Dispatchers.IO,
             newPerson = { restarts.incrementAndGet() },
+            wakes = wakes,
         ) { true }
+
+    private val clock = FakeClock(Instant.ofEpochSecond(1752563600))
+
+    /** The sleeping phone's alarm (ms from when it was set, null = none). */
+    private val alarm = MutableStateFlow<Long?>(null)
+    private val wakes = Wakes({ clock.now().toEpochMilli() }) { alarm.value = it }
+
+    @Test
+    fun aSleepingPhoneIsWokenEvery5MinutesForThePump() =
+        runBlocking {
+            val p = pump()
+            p.signIn("ana@example.com", "right", "eu")
+            val job = launch(Dispatchers.IO) { p.updates.collect {} }
+            // the first call, and the sign-in's own
+            withTimeout(10_000) { while (cookiesSeen.size < 2) delay(10) }
+            withTimeout(10_000) { alarm.first { it == 300_000L } }
+            // another source's wake-up 2 min later asks it too: one radio, and from then on one wake-up for both
+            clock.advance(Duration.ofMinutes(2))
+            wakes.rang()
+            assertEquals(3, cookiesSeen.size)
+            assertEquals(300_000L, alarm.value)
+            clock.advance(Duration.ofMinutes(1))
+            wakes.rang()
+            assertEquals("not due yet", 3, cookiesSeen.size)
+            // signed out by EasyView: nothing is woken for what only the person can fix
+            password = "new"
+            cookie = "session=2"
+            clock.advance(Duration.ofMinutes(4))
+            wakes.rang()
+            assertEquals(null, alarm.value)
+            job.cancel()
+        }
 
     @Test
     fun signsInAndReadsThePump() =

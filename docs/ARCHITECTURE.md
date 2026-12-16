@@ -93,6 +93,13 @@ applies them.
 - Alarms: one `AndroidAlarms` (`monitor/service/`) sets every alarm (health check, freshness step, alert check, sensor
   end) through `AlarmPolicy`: protective checks `setExactAndAllowWhileIdle` (72 / h Doze quota with `USE_EXACT_ALARM`;
   inexact while-idle if exact alarms are refused), never `setAlarmClock` (it would become the phone's "next alarm").
+- **Waiting on a sleeping phone** (`:core:model` `wake/`): a coroutine's delay, a `Handler`'s and OkHttp's timers count the
+  CPU's uptime, which stops in sleep. A wait that a reading, an alert, the pump or a follower depends on uses `Wakes` (one
+  instance, `AppGraph`): `WakeTimer.await` in a polling loop, a `Slot` for a one-off. Each says when it is due and how long
+  a sleeping phone may leave it (`SleepPoll` for an internet source); one exact alarm (`SourceReadReceiver`, `Wakeup.SourceRead`)
+  covers them all and runs everything due, the phone awake until the rounds end (9 s at most; a round cut short is rung
+  again after 2 min). Never a wake-up for something that isn't needed asleep: a plain delay is right there.
+  `SleepingPhone` (`:core:testing`) simulates the sleep.
 - `AlertCheckReceiver` (the exact alarms only) → `AlertsModule.check()` (`runtime.tick()` from the saved record with
   the service dead, then `sensorEnd.check()`, each on its own) → `MonitorRestarter.restart()` (10's starter). Boot,
   update, clock / zone change reach the same check through `BootReceiver`, which starts the service once.

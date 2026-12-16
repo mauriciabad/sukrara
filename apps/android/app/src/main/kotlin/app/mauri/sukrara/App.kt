@@ -69,8 +69,6 @@ class App :
 
     override suspend fun awaitMonitor() = graph.awaitMonitor()
 
-    override suspend fun readSource() = graph.integrations.careLinkChannel.wake()
-
     /** Before anything else of the process, the providers included: what stops it is recorded, what can go on does. */
     override fun attachBaseContext(base: Context) {
         super.attachBaseContext(base)

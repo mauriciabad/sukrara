@@ -6,6 +6,7 @@ package app.mauri.sukrara.monitor.alerts
 import android.content.Context
 import android.util.Log
 import app.mauri.sukrara.alerts.AlertEvent
+import app.mauri.sukrara.alerts.AlertKind
 import app.mauri.sukrara.alerts.AlertSettings
 import app.mauri.sukrara.alerts.PumpSetNow
 import app.mauri.sukrara.alerts.SoundSettings
@@ -80,7 +81,7 @@ class AlertsModule(
     sensorEndRecord: StateStore<SensorEndMemory>,
     treatments: Flow<List<Treatment>>,
     val restarter: MonitorRestarter,
-    clock: Clock,
+    private val clock: Clock,
     /** The process scope: the readiness checklist shares its state there while a screen collects it. */
     scope: CoroutineScope,
     dispatchers: DispatcherProvider,
@@ -220,6 +221,22 @@ class AlertsModule(
     suspend fun highCheckOff() = store.updateSettings { it.copy(highCheck = false) }
 
     val controls: AlertControls get() = runtime
+
+    /** The rules this phone's alerts run with (null until the store answered). */
+    private val rulesNow: StateFlow<AlertSettings?> =
+        AlertMirror
+            .inUse(store.settings, wearerSettings)
+            .keptReading("alert rules")
+            .stateIn(scope, SharingStarted.Eagerly, null)
+
+    /** The highest limit a low or very low alert rings at now (mg/dL; the night's own in the night), null = none is on. */
+    fun lowLimit(): Int? {
+        val rules = rulesNow.value?.takeIf { it.on }?.at(clock.now().epochSecond, clock.zone) ?: return null
+        return listOf(AlertKind.LOW, AlertKind.VERY_LOW)
+            .map(rules::rule)
+            .filter { it.on }
+            .maxOfOrNull { it.threshold.toInt() }
+    }
 
     /**
      * THE alert checklist (home's reliability row, the settings Reliability page, the setup permission step): one

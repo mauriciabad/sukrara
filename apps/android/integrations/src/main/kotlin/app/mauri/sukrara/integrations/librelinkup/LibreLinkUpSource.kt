@@ -22,12 +22,13 @@ import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceStatus
 import app.mauri.sukrara.core.model.storage.StateStore
+import app.mauri.sukrara.core.model.wake.SleepPoll
+import app.mauri.sukrara.core.model.wake.Wakes
 import app.mauri.sukrara.integrations.nightscout.site.NetworkState
 import app.mauri.sukrara.integrations.nightscout.site.NsSensor
 import app.mauri.sukrara.integrations.nightscout.site.NsSensorLife
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ProducerScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -42,7 +43,6 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import java.time.Duration
 import java.time.Instant
@@ -320,6 +320,10 @@ class LibreLinkUpSource(
     private val statusPage: LibreViewStatus? = null,
     /** A maintenance window of the account's region begins in an hour: the one heads-up (the app posts it). */
     private val warn: (MaintenanceWindow) -> Unit = {},
+    /** Wakes a sleeping phone for the next call ([SleepPoll] says when). */
+    wakes: Wakes = Wakes.none { clock.now().toEpochMilli() },
+    /** The highest low alert's limit now (mg/dL), null = none is on: near it a sleeping phone asks more often. */
+    private val lowLimit: () -> Int? = { null },
 ) : ReadingSource {
     private val statusFlow = MutableStateFlow<SourceStatus>(SourceStatus.NotStarted)
     override val status: StateFlow<SourceStatus> = statusFlow.asStateFlow()
@@ -350,7 +354,7 @@ class LibreLinkUpSource(
         val answeredAt: Instant? = null,
     )
 
-    private val kicks = Channel<Unit>(Channel.CONFLATED)
+    private val timer = wakes.timer()
 
     /** The person the last call read (another one starts from nothing). */
     @Volatile private var lastPatient: String? = null
@@ -364,6 +368,9 @@ class LibreLinkUpSource(
     @Volatile private var liveNewestS: Long? = null
 
     @Volatile private var timing = LluPoll.Timing()
+
+    /** The glucose is near a low ([SleepPoll.near]). */
+    @Volatile private var near = false
 
     /** LibreLinkUp asked to wait (429): no call before this (epoch s), whatever kicks the loop; a new sign-in ends it. */
     @Volatile private var holdUntilS = 0L
@@ -442,9 +449,7 @@ class LibreLinkUpSource(
     val maintenanceAhead: Flow<MaintenanceWindow?> = view.map { it.ahead }.distinctUntilChanged()
 
     /** Ask now (a new sign-in, a person picked, *Try again*). */
-    fun kick() {
-        kicks.trySend(Unit)
-    }
+    fun kick() = timer.kick()
 
     /**
      * *Connect* (setup's Connect step, Settings › Source's *Sign in again*): signs in, reads whom the account follows
@@ -627,7 +632,7 @@ class LibreLinkUpSource(
             // a wear length chosen on the Sensor page applies at once (also one chosen before this subscribed: no drop)
             launch { life.distinctUntilChanged().collect { publish() } }
             try {
-                run(this)
+                timer.running { run(this@channelFlow) }
             } finally {
                 statusFlow.value = SourceStatus.NotStarted
             }
@@ -635,6 +640,7 @@ class LibreLinkUpSource(
 
     private suspend fun run(out: ProducerScope<List<Reading>>) {
         var failures = 0
+        val startedS = clock.now().epochSecond
         while (true) {
             val c =
                 try {
@@ -669,8 +675,20 @@ class LibreLinkUpSource(
             val wait = LluPoll.next(c.outcome, failures, c.retryAfterS, nowS, liveNewestS, timing.marginS, untilS)
             // asked to wait: nothing calls LibreLinkUp before then (each call may lengthen the lockout); a sign-in does
             holdUntilS = if (c.outcome == CallOutcome.RateLimited && wait != null) clock.now().epochSecond + wait else 0L
-            waitFor(wait)
+            // a kick (the network back, *Try again*, a pick) asks now, unless LibreLinkUp asked to wait longer
+            timer.await(wait, asleepS(wait, nowS, startedS, failures), held = { clock.now().epochSecond < holdUntilS }) { publish() }
         }
+    }
+
+    /** How long a sleeping phone may leave the next call ([SleepPoll]), on the sensor's minute. */
+    private fun asleepS(
+        planS: Long?,
+        nowS: Long,
+        startedS: Long,
+        failures: Int,
+    ): Long? {
+        val quietS = nowS - maxOf(live.value.newest?.epochSecond ?: 0, startedS)
+        return SleepPoll.waitS(planS, quietS, failures, near, stepS = LluPoll.CADENCE_S)
     }
 
     /**
@@ -701,19 +719,6 @@ class LibreLinkUpSource(
         if (store.data.first().warnedS == next.start.epochSecond) return
         store.update { it.copy(warnedS = next.start.epochSecond) }
         warn(next)
-    }
-
-    /** Waits [seconds] (null = until a kick), publishing the health as it ages on the way. */
-    private suspend fun waitFor(seconds: Long?) {
-        var left = (seconds ?: Long.MAX_VALUE / 1000) * 1000
-        while (left > 0) {
-            val step = minOf(left, TICK_MS)
-            val kicked = withTimeoutOrNull(step) { kicks.receive() } != null
-            // a kick (the network back, *Try again*, a pick) asks now, unless LibreLinkUp asked to wait longer
-            if (kicked && clock.now().epochSecond >= holdUntilS) return
-            if (!kicked) left -= step
-            publish()
-        }
     }
 
     private suspend fun publish() {
@@ -847,6 +852,7 @@ class LibreLinkUpSource(
                 sensorPt = g.sensor?.pt ?: st.sensorPt,
             )
         }
+        near = SleepPoll.near(g.readings, lowLimit())
         return Cycle(CallOutcome.Ok, newest, live = newestLive)
     }
 

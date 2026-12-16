@@ -30,6 +30,7 @@ import app.mauri.sukrara.core.model.pump.PumpFeed
 import app.mauri.sukrara.core.model.pump.PumpSpan
 import app.mauri.sukrara.core.model.pump.PumpUpdate
 import app.mauri.sukrara.core.model.storage.StateStore
+import app.mauri.sukrara.core.model.wake.Wakes
 import app.mauri.sukrara.integrations.nightscout.site.NetworkState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -242,8 +243,8 @@ class CareLinkChannel(
     /** Another person is about to be read than the one whose readings this phone holds: deletes theirs first (the app's). */
     private val anotherPerson: suspend () -> Unit = {},
     private val log: (String) -> Unit = {},
-    /** Wakes the phone at an epoch second for the next call ([wake] then), null = no more ([CareLinkTimer]). */
-    alarm: (Long?) -> Unit = {},
+    /** Wakes a sleeping phone for the next call ([CareLinkTimer]). */
+    wakes: Wakes = Wakes.none { clock.now().toEpochMilli() },
 ) {
     private data class Live(
         val outcome: CallOutcome? = null,
@@ -252,7 +253,7 @@ class CareLinkChannel(
     )
 
     private val live = MutableStateFlow(Live())
-    private val timer = CareLinkTimer(clock, alarm)
+    private val timer = CareLinkTimer(clock, wakes)
     private val out = Channel<List<Reading>>(BUFFERED_BATCHES, BufferOverflow.DROP_OLDEST)
     private val treatmentsOut = Channel<List<CareLinkTreatment>>(BUFFERED_BATCHES, BufferOverflow.DROP_OLDEST)
     private val goneOut = Channel<List<String>>(BUFFERED_BATCHES, BufferOverflow.DROP_OLDEST)
@@ -365,9 +366,6 @@ class CareLinkChannel(
 
     /** The notification's picture or message changed, or a pump alert came or went: CareLink says what it means. */
     fun changed(atS: Long) = timer.changed(atS)
-
-    /** The alarm rang ([alarm]): returns once the call it was for has ended. */
-    suspend fun wake() = timer.wake()
 
     /** Runs for the app's life: reads while MiniMed is the source and an account is signed in. */
     fun start(scope: CoroutineScope) {

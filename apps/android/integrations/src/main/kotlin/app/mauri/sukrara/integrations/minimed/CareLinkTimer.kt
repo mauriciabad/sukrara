@@ -5,23 +5,23 @@ package app.mauri.sukrara.integrations.minimed
 
 import app.mauri.sukrara.core.data.carelink.CareLinkPoll
 import app.mauri.sukrara.core.model.Clock
+import app.mauri.sukrara.core.model.wake.SleepPoll
+import app.mauri.sukrara.core.model.wake.Wakes
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * When the CareLink channel asks next (#315). It waits by the wall clock and has the phone woken for it ([alarm]): a
- * coroutine's delay runs on the CPU's uptime, which stops while the phone sleeps, so a 5-minute wait on a phone awake
- * a few seconds in each 5 minutes took 20 minutes or more. MiniMed Mobile's notification ([news], [changed]) brings the
+ * When the CareLink channel asks next (#315), on time on a sleeping phone ([Wakes]). MiniMed Mobile's notification ([news], [changed]) brings the
  * call forward to when CareLink has what it announced (poll.json `news`); it never adds one to a steady pump's 12 an
  * hour, and a change adds at most two, [CareLinkPoll.NEWS_CHANGES_H] times an hour.
  */
 internal class CareLinkTimer(
     private val clock: Clock,
-    /** One exact wake-up at this epoch second ([wake] is called then), replacing the last; null = none. */
-    private val alarm: (Long?) -> Unit,
+    wakes: Wakes,
 ) {
+    private val slot = wakes.slot(::wake)
     private val poke = Channel<Unit>(Channel.CONFLATED)
     private val rounds = MutableStateFlow(0L)
 
@@ -38,7 +38,18 @@ internal class CareLinkTimer(
     /** No call before this, whatever asks (a 429's wait). */
     private var holdS = 0L
 
+    /** The last answer (0 = none yet): an hour without one, the phone is woken for CareLink as rarely as it can be. */
+    private var answeredS = 0L
+
     private fun nowS() = clock.now().epochSecond
+
+    /** One exact wake-up at this epoch second, replacing the last; null = none. */
+    private fun alarm(at: Long?) {
+        if (at == null) return slot.cancel()
+        val inS = at - nowS()
+        val down = answeredS in 1..nowS() - SleepPoll.QUIET_S
+        slot.plan(inS * 1000, (if (down) maxOf(inS, SleepPoll.RARE_S) else inS) * 1000)
+    }
 
     /** Ask now (*Try again*, the network back), unless CareLink asked to wait. */
     fun ask() {
@@ -97,6 +108,8 @@ internal class CareLinkTimer(
             lastS = nowS()
             plannedS = NEVER
             now = false
+            if (answeredS == 0L) answeredS = lastS
+            slot.started()
         }
 
     /**
@@ -110,6 +123,7 @@ internal class CareLinkTimer(
     ) {
         synchronized(this) {
             holdS = if (outcome == CareLinkPoll.Outcome.RateLimited) atS ?: 0L else 0L
+            if (outcome == CareLinkPoll.Outcome.Ok) answeredS = nowS()
             movable = outcome == CareLinkPoll.Outcome.Ok || outcome == CareLinkPoll.Outcome.Network
             plannedS = atS ?: NEVER
             if (outcome == CareLinkPoll.Outcome.Ok && changeS in 1..lastS && plannedS != NEVER) {
@@ -140,11 +154,10 @@ internal class CareLinkTimer(
         }
     }
 
-    /** The alarm rang: the round it was set for runs, and this returns when it ended (the phone stays awake for it). */
-    suspend fun wake() {
+    /** The alarm rang: the round it was set for runs (also when the wall clock moved), and this returns when it ended. */
+    private suspend fun wake() {
         val before = rounds.value
-        val due = synchronized(this) { plannedS == NEVER || nowS() >= plannedS }
-        if (!due) return
+        synchronized(this) { if (plannedS != NEVER) now = true }
         poke.trySend(Unit)
         rounds.first { it > before }
     }
@@ -156,6 +169,7 @@ internal class CareLinkTimer(
             movable = false
             alarm(null)
         }
+        rounds.value += 1
     }
 
     private companion object {

@@ -960,7 +960,7 @@ min late, backfills; `contracts/sources/sources.json`); its readings are `nights
   /api/v1/entries/sgv.json`, 24 h back at the first call and after a gap, then only what's new, asked again right after
   the next reading should be there (one cadence after the newest + 45 s; every 30 s while it's overdue, every minute
   once it's 5 min overdue; failures back off 30 s → 5 min, a 429's Retry-After is honoured, a refused token waits 30
-  min or a new token: `contracts/sources/nightscout/poll.json`). Glucose entries only (no calibrations, finger sticks);
+  min or a new token: `contracts/sources/nightscout/poll.json`; asleep: *On a sleeping phone* below). Glucose entries only (no calibrations, finger sticks);
   the rate from the site's 5-minute delta; LO / HI as 39 / 401; this install's own upload is never read back (by its
   device name), another Sukrara's is (`entries.json`). https only, plain http only to the device itself (a local test
   site); redirects never followed; the access token is exchanged for a JWT (refreshed), an API secret goes as its
@@ -1102,7 +1102,8 @@ says the same of its site (*nothing arrives while your site is down*), as on the
   waits at least 10 min (or its Retry-After / lockout) and nothing (the network back, *Try again*) calls before then;
   a refused password is never retried by itself (the wait after each outcome: `poll.json` `after`, `LluPoll.next` on
   both apps). Whom the account follows is read again every 30 min, and at once when LibreLinkUp refuses the person's
-  graph (they may have stopped sharing). A sign-in or *Try again* asks for the graph once. https only, redirects never followed; the password and token live only in the
+  graph (they may have stopped sharing). A sign-in or *Try again* asks for the graph once. A sleeping phone is woken for
+  it every 5 min, every 2 near a low (*On a sleeping phone* below). https only, redirects never followed; the password and token live only in the
   Keystore (`source.libreLinkUpSecret`), apart from THE LibreView account.
 - **Its health, in words** (`contracts/sources/health.json`, with LibreLinkUp's own states; home's no-data reason
   *No readings from LibreLinkUp*, Settings › Source, the Connect step): *Live · last reading 1 min ago*, *Late*,
@@ -1552,8 +1553,8 @@ and `carelink` (ranked *online*: CareLink fills gaps and never replaces a stored
   with *Open Chrome settings* stands over the button (`BrowserAutofill`, docs/51 "Password managers") (a care partner following several people: *Whose glucose?*, a tap
   reads one) → *Waiting for the first reading from CareLink* → *Reading received · 288 readings from the last 24
   hours* (the check pops in with a confirm haptic). Tokens only in the Keystore (refreshed one at a time, the rotated
-  one written before use). It asks every 5 min on MiniMed Mobile's upload timing, also on a sleeping phone (#315: it
-  waits by the wall clock and an exact alarm wakes the phone for the call), 15 s after the notification's new reading, and
+  one written before use). It asks every 5 min on MiniMed Mobile's upload timing, also on a sleeping phone (#315:
+  *On a sleeping phone* below), 15 s after the notification's new reading, and
   once or twice more when the notification's picture or message changes or a pump alert comes or goes (at most 6 changes
   an hour; a 429's wait always stands). Its
   grid places the notification's slots, its sensor's end is the sensor's life (`maybeEnd`: start = end − *Lasts*).
@@ -1840,7 +1841,7 @@ also draw it from the synthetic pump (docs/DEVELOPMENT.md "The synthetic pump").
   `SukraraShare` `EasyViewApi` + `EasyViewPumpSource`, `EasyViewRows`; contracts/sources/medtrum): Settings › Insulin
   pump › *Medtrum EasyView* signs in with an EasyView follower account (the one Medtrum's EasyFollow app uses; email,
   password, the server: *Europe and others* or *France*; the password is kept in the Android secure store / the Mac's
-  Keychain and sent only to Medtrum). While signed in, whatever the glucose source, Sukrara asks EasyView every 2 min
+  Keychain and sent only to Medtrum). While signed in, whatever the glucose source, Sukrara asks EasyView every 2 min (every 5 on a sleeping phone)
   (failures back off to 15 min, a 429 waits at least 10 min) for the people the account follows and reads the one
   with a pump (several: she picks *Whose pump*). Each answer gives the pump's last contact, its active insulin (said
   to count boluses), insulin left and the patch: a 3-day patch started its *remaining time* before its end (the pod
@@ -4014,6 +4015,16 @@ tests `GlucoseHubTest`, `MonitorServiceLogicTest`).
 - Started from: opening the app, boot, app update, time / time-zone change, the **health check** (an exact wake-up
   every 15 min on the monotonic clock that restarts the service when there is something to monitor), the alert check, and the *Resume* notice. Nothing starts when setup isn't done or nothing is set up to monitor. Every
   start is logged with its outcome (`Sukrara.monitor: start (PackageReplaced): Started`, `… NotNeeded (Nothing)`).
+- **On a sleeping phone** (#315; `:core:model` `wake/Wakes`, `SleepPoll`; docs/44 *On a sleeping phone*, with the numbers):
+  a coroutine's delay stops while the phone sleeps, so everything that waits for something outside the phone goes
+  through one exact alarm, and what is due rides together. LibreLinkUp, Nightscout, CareLink and Medtrum EasyView are
+  asked every 5 min asleep; LibreLinkUp and a Nightscout site with a reading a minute every 2 min while the glucose is
+  within 10 mg/dL of the low alert's limit or falling to it; after a failure 1, 2, then 5 min later; every 15 min once
+  nothing new came for an hour. Never sooner than awake, and a 429's wait always stands. The screen coming on asks what
+  is due at once. The alarm stands in for the health check's. A MiniMed glucose that waits for its post's double is
+  decided within 7 s. Exact alarms refused (Android doesn't let
+  the person do it: `USE_EXACT_ALARM`): inexact ones, about 9 min apart, and the alert checklist says *Alarms and
+  reminders*.
 - **Nothing set up to read** (`MonitorStarter`, `Readiness.Nothing`: your sensor with no pairing, i.e. forgotten or
   chosen in Source before one is paired; Nightscout with no site; a stream not following anyone) is *Not monitoring*: a
   start (or the service, at the change) that finds it resets monitoring as *Forget this sensor* does, so home says *Not

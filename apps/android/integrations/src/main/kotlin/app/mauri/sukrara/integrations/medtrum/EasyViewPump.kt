@@ -17,9 +17,10 @@ import app.mauri.sukrara.core.model.pump.PumpUpdate
 import app.mauri.sukrara.core.model.storage.SecretUnreadableException
 import app.mauri.sukrara.core.model.storage.SecureStore
 import app.mauri.sukrara.core.model.storage.StateStore
+import app.mauri.sukrara.core.model.wake.SleepPoll
+import app.mauri.sukrara.core.model.wake.Wakes
 import app.mauri.sukrara.settings.SettingsSpec
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -30,7 +31,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -87,6 +87,8 @@ class EasyViewPump(
      * first update (`PumpHubImpl.restart`), so the one before's insulin, modes and parts never show as theirs.
      */
     private val newPerson: suspend () -> Unit = {},
+    /** Wakes a sleeping phone for the next call ([SleepPoll] says when): the pump's alarms reach the followers from here. */
+    wakes: Wakes = Wakes.none { clock.now().toEpochMilli() },
     private val online: () -> Boolean,
 ) : PumpSource {
     override val info: PumpSourceInfo = EasyViewPumpMap.INFO
@@ -105,7 +107,7 @@ class EasyViewPump(
     }
 
     private val mutex = Mutex()
-    private val kicks = Channel<Unit>(Channel.CONFLATED)
+    private val timer = wakes.timer()
     private val viewFlow = MutableStateFlow(EasyViewView())
     val view: StateFlow<EasyViewView> = viewFlow.asStateFlow()
 
@@ -165,7 +167,7 @@ class EasyViewPump(
                     val old = runCatching { read() }.getOrNull()?.takeIf { it.email.equals(e, ignoreCase = true) }
                     viewFlow.update { it.copy(health = OnlineHealth.Connecting, newest = null, pick = false, noPump = false) }
                     write(Stored(e, password, server, l.cookie, old?.uid, old?.name.orEmpty()))
-                    kicks.trySend(Unit)
+                    timer.kick()
                     EvSignIn.Done
                 }
 
@@ -195,7 +197,7 @@ class EasyViewPump(
 
     /** *Try again* now. */
     fun retry() {
-        kicks.trySend(Unit)
+        timer.kick()
     }
 
     /** Whose pump among the account's people. */
@@ -209,7 +211,7 @@ class EasyViewPump(
                     .orEmpty()
             write(s.copy(uid = uid, name = name))
         }
-        kicks.trySend(Unit)
+        timer.kick()
     }
 
     /** One round's result: what was said, and the update for the hub. */
@@ -221,12 +223,20 @@ class EasyViewPump(
 
     override val updates: Flow<PumpUpdate> =
         flow {
-            var failures = 0
-            while (true) {
-                val r = mutex.withLock { round() }
-                r.update?.let { emit(it) }
-                failures = if (r.outcome == "network" || r.outcome == "server") failures + 1 else 0
-                waitFor(EasyViewPoll.wait(r.outcome, failures, r.retryAfterS))
+            timer.running {
+                var failures = 0
+                var answeredS = clock.now().epochSecond
+                while (true) {
+                    val r = mutex.withLock { round() }
+                    r.update?.let { emit(it) }
+                    failures = if (r.outcome == "network" || r.outcome == "server") failures + 1 else 0
+                    val nowS = clock.now().epochSecond
+                    if (r.outcome == "ok") answeredS = nowS
+                    val wait = EasyViewPoll.wait(r.outcome, failures, r.retryAfterS)
+                    // a kick asks now (also mid-wait), unless EasyView asked to wait
+                    val limited = r.outcome == "rateLimited"
+                    timer.await(wait, SleepPoll.waitS(wait, nowS - answeredS, failures), held = { limited })
+                }
             }
         }
 
@@ -321,26 +331,9 @@ class EasyViewPump(
         )
     }
 
-    /** Waits [seconds] (null = until a kick); a kick asks now (also mid-wait), unless EasyView asked to wait. */
-    private suspend fun waitFor(seconds: Long?) {
-        val limited = viewFlow.value.health == OnlineHealth.RateLimited
-        if (seconds == null) {
-            kicks.receive()
-            return
-        }
-        val until = clock.now().epochSecond + seconds
-        while (true) {
-            val left = until - clock.now().epochSecond
-            if (left <= 0) return
-            val kicked = withTimeoutOrNull(minOf(left, TICK_S) * 1000) { kicks.receive() } != null
-            if (kicked && !limited) return
-        }
-    }
-
     companion object {
         /** The secure store's name (schema `pump.easyViewSecret`). */
         val NAME = SettingsSpec.Keys.EASY_VIEW_PUMP
-        private const val TICK_S = 30L
         private val json = Json { ignoreUnknownKeys = true }
     }
 }

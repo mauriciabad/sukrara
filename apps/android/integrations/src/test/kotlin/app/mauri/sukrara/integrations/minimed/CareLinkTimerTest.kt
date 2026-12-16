@@ -4,6 +4,7 @@
 package app.mauri.sukrara.integrations.minimed
 
 import app.mauri.sukrara.core.data.carelink.CareLinkPoll
+import app.mauri.sukrara.core.model.wake.Wakes
 import app.mauri.sukrara.core.testing.FakeClock
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -26,7 +27,8 @@ class CareLinkTimerTest {
     private val start = 1_800_000_000L
     private val clock = FakeClock(Instant.ofEpochSecond(start))
     private var alarm: Long? = null
-    private val timer = CareLinkTimer(clock) { alarm = it }
+    private val wakes = Wakes({ clock.now().toEpochMilli() }) { inMs -> alarm = inMs?.let { nowS() + it / 1000 } }
+    private val timer = CareLinkTimer(clock, wakes)
     private val calls = mutableListOf<Long>()
 
     private fun nowS() = clock.now().epochSecond
@@ -72,7 +74,7 @@ class CareLinkTimerTest {
             val ring = alarm?.takeIf { alarms && it > nowS() } ?: Long.MAX_VALUE
             val at = minOf(post, ring, until)
             clock.instant = Instant.ofEpochSecond(maxOf(at, nowS()))
-            if (at == ring) backgroundScope.launch { timer.wake() }
+            if (at == ring) backgroundScope.launch { wakes.rang() }
             if (at == post) {
                 if (posts) timer.news(post)
                 post += 300

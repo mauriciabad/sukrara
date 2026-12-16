@@ -75,7 +75,8 @@ source's.
 ## Polling (`poll.json`)
 
 Every 120 s; failures back off 120 → 300 → 600 → 900 s; 429 waits at least 600 s (Retry-After when longer);
-nobody with a pump: 900 s; refused: nothing until she signs in.
+nobody with a pump: 900 s; refused: nothing until she signs in. A sleeping Android phone is woken for it every 300 s, after
+failures as the backoff says, every 900 s once nothing answered for an hour (docs/44 "On a sleeping phone").
 
 ## What a real account must still confirm
 

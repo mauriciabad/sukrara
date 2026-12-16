@@ -148,6 +148,7 @@ class ManifestTest {
                 "app.mauri.sukrara.monitor.HealthCheckReceiver",
                 "app.mauri.sukrara.monitor.AlertCheckReceiver",
                 "app.mauri.sukrara.monitor.AlertActionReceiver",
+                "app.mauri.sukrara.monitor.SourceReadReceiver",
                 // Room's own, bound only with multi-instance invalidation (Sukrara doesn't enable it): never runs
                 "androidx.room.MultiInstanceInvalidationService",
             ),

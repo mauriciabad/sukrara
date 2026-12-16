@@ -143,13 +143,10 @@ class AndroidAlarms(
         }
 
     /**
-     * The wake-up of a source's next call at an epoch second (the CareLink channel's timer, #315), replacing the last;
-     * null cancels it. [SourceReadReceiver] runs the call and keeps the phone awake until it ended.
+     * THE one wake-up of [app.mauri.sukrara.core.model.wake.Wakes], [inMs] from now, replacing the last; null cancels it.
+     * [SourceReadReceiver] runs what is due and keeps the phone awake until it ended.
      */
-    fun sourceRead(
-        at: Long?,
-        clock: Clock,
-    ) {
+    fun sourceRead(inMs: Long?) {
         val pi =
             PendingIntent.getBroadcast(
                 context,
@@ -158,12 +155,7 @@ class AndroidAlarms(
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
         runCatching {
-            if (at == null) {
-                am.cancel(pi)
-            } else {
-                val inMs = (at * 1000 - clock.now().toEpochMilli()).coerceAtLeast(0)
-                set(Wakeup.SourceRead, SystemClock.elapsedRealtime() + inMs, pi)
-            }
+            if (inMs == null) am.cancel(pi) else set(Wakeup.SourceRead, SystemClock.elapsedRealtime() + inMs, pi)
         }.onFailure { Log.w(TAG, "source read not scheduled: ${it.javaClass.simpleName}") }
     }
 

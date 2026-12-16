@@ -11,7 +11,10 @@ enum class Wakeup {
     /** Every 15 min: restart the monitoring service if Android killed it. */
     HealthCheck,
 
-    /** A source's next call (CareLink, every 5 min): late, the glucose and the pump are old and a low rings late. */
+    /**
+     * What waits for something outside the phone (`Wakes`): an internet source's next call, a follower's link or a sensor gone
+     * quiet. Late, the glucose and the pump are old and a low rings late.
+     */
     SourceRead,
 
     /** Redraw the glucose surfaces at a freshness step (nobody needs it while the screen is off). */
@@ -42,8 +45,9 @@ enum class AlarmCall {
  * Checks that protect the person ([Wakeup.AlertCheck], [Wakeup.HealthCheck]) and a source's calls ([Wakeup.SourceRead])
  * are exact and allowed while idle. With
  * `USE_EXACT_ALARM` (granted at install, not revocable by the user) Android 12+ gives an app 72 such alarms an hour in
- * Doze (AOSP `AlarmManagerService` `allow_while_idle_quota`); the monitor needs at most ~4 health checks + ~12 alert
- * repeats + a sensor-end check + ~13 source calls an hour, so the health check never delays a no-data alarm. The "once per 9 minutes"
+ * Doze (AOSP `AlarmManagerService` `allow_while_idle_quota`); the monitor needs at most ~12 alert repeats + a sensor-end
+ * check + the sources' 12 an hour (30 near a low, `SleepPoll`; each stands in for a health check, 4 an hour without them),
+ * so nothing delays a no-data alarm. A source's every minute would use it up: 60 + 12. The "once per 9 minutes"
  * rule of older docs is the compat quota of apps without the exact permission (and of `setAndAllowWhileIdle`).
  *
  * `setAlarmClock` is deliberately not used: it would show an alarm icon and become the phone's "next alarm" on the lock

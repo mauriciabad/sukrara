@@ -22,6 +22,7 @@ import app.mauri.sukrara.core.model.minimed.MiniMedVocabulary
 import app.mauri.sukrara.core.model.pump.AlarmKind
 import app.mauri.sukrara.core.model.pump.IobPoint
 import app.mauri.sukrara.core.model.pump.PumpAlarm
+import app.mauri.sukrara.core.model.wake.Wakes
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemoryStateStore
 import kotlinx.coroutines.CoroutineDispatcher
@@ -168,6 +169,7 @@ class MiniMedSourceTest {
                 log = { logged += it },
                 onNews = { news += it },
                 onChanged = { changes += it },
+                wakes = wakes,
             )
         source.start(backgroundScope)
         val got = mutableListOf<Reading>()
@@ -187,6 +189,24 @@ class MiniMedSourceTest {
         r.source.posted(PKG, (r.phone as Phone).code, snap(clock.now(), views, pictures), vocab(r.phone.code))
         runCurrent()
     }
+
+    private var alarm: Long? = null
+    private val wakes = Wakes({ clock.now().toEpochMilli() }) { alarm = it }
+
+    /** The phone falls asleep right after MiniMed's post: its alarm decides the glucose, not the next post 5 minutes later. */
+    @Test
+    fun `a glucose that waits for its post's double wakes the sleeping phone seconds later`() =
+        runTest {
+            val r = run()
+            post(r, 65, value("120 mg/dL"))
+            assertEquals(emptyList<Reading>(), r.got)
+            assertEquals(7_000L, alarm)
+            clock.advance(Duration.ofSeconds(7))
+            backgroundScope.launch { wakes.rang() }
+            runCurrent()
+            assertEquals(listOf(120), r.got.map { it.mgdl })
+            assertEquals("decided: nothing left to wake for", null, alarm)
+        }
 
     private fun TestScope.settle(r: Run) {
         clock.advance(Duration.ofSeconds(6))

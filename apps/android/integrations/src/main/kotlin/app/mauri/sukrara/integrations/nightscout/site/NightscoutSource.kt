@@ -28,6 +28,8 @@ import app.mauri.sukrara.core.model.storage.SecretUnreadableException
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.core.model.storage.TreatmentRecord
 import app.mauri.sukrara.core.model.storage.TreatmentsRepository
+import app.mauri.sukrara.core.model.wake.SleepPoll
+import app.mauri.sukrara.core.model.wake.Wakes
 import app.mauri.sukrara.integrations.nightscout.NightscoutUploader
 import app.mauri.sukrara.integrations.nightscout.NsApi
 import app.mauri.sukrara.integrations.nightscout.NsAuth
@@ -37,7 +39,6 @@ import app.mauri.sukrara.integrations.nightscout.NsDocs
 import app.mauri.sukrara.integrations.nightscout.Outcome
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ProducerScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -55,7 +56,6 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -198,6 +198,10 @@ class NightscoutSource(
     private val slots: suspend (Instant, Instant) -> Map<Long, Int> = { _, _ -> emptyMap() },
     /** Between two pages of a read-back ([PAGE_PAUSE]; tests: none). */
     private val pagePause: Duration = PAGE_PAUSE,
+    /** Wakes a sleeping phone for the next call ([SleepPoll] says when). */
+    wakes: Wakes = Wakes.none { clock.now().toEpochMilli() },
+    /** The highest low alert's limit now (mg/dL), null = none is on: near it a sleeping phone asks more often. */
+    private val lowLimit: () -> Int? = { null },
 ) : ReadingSource,
     PumpSourcing {
     private val statusFlow = MutableStateFlow<SourceStatus>(SourceStatus.NotStarted)
@@ -281,7 +285,7 @@ class NightscoutSource(
     /** A history read-back ended having brought readings (stored by now): home reads its older days again. */
     val historyRead: Flow<Unit> = historyReadFlow
 
-    private val kicks = Channel<Unit>(Channel.CONFLATED)
+    private val timer = wakes.timer()
 
     /** The site the last call read (another one starts from nothing). */
     @Volatile private var lastRoot: String? = null
@@ -312,9 +316,7 @@ class NightscoutSource(
         }.distinctUntilChanged()
 
     /** Ask the site now (a treatment logged, a token saved, *Try again*). */
-    fun kick() {
-        kicks.trySend(Unit)
-    }
+    fun kick() = timer.kick()
 
     /**
      * *Bring back your history* (the person's ask: the row, home's tip): the next call reads back everything the site has
@@ -354,7 +356,7 @@ class NightscoutSource(
             launch { treatments.since(clock.now().minus(SYNC_WINDOW)).drop(1).collect { kick() } }
             launch { config.data.drop(1).collect { kick() } }
             try {
-                run(this)
+                timer.running { run(this@channelFlow) }
             } finally {
                 live.value = live.value.copy(running = false)
                 statusFlow.value = SourceStatus.NotStarted
@@ -367,6 +369,8 @@ class NightscoutSource(
         var previous: Instant? = null
         var retryAfter: Long? = null
         var refused = false
+        val startedS = clock.now().epochSecond
+        val asleep = SiteSleep()
         while (true) {
             val outcome =
                 try {
@@ -395,18 +399,19 @@ class NightscoutSource(
                 } else {
                     NsPoll.waitS(now, live.value.newest?.epochSecond, previous?.epochSecond, failures, retryAfter, refused)
                 }
+            val newest = live.value.newest?.epochSecond
+            val asleepS =
+                asleep.waitS(
+                    wait,
+                    now,
+                    newest,
+                    previous?.epochSecond,
+                    startedS,
+                    failures,
+                    low = SleepPoll.near(outcome.latest, lowLimit()),
+                )
             // the health moves on by itself between calls (live → late → no new readings): published on the way
-            waitFor(wait)
-        }
-    }
-
-    private suspend fun waitFor(seconds: Long) {
-        var left = seconds * 1000
-        while (left > 0) {
-            val step = minOf(left, TICK_MS)
-            if (withTimeoutOrNull(step) { kicks.receive() } != null) return
-            left -= step
-            publish()
+            timer.await(wait, asleepS) { publish() }
         }
     }
 
@@ -449,6 +454,8 @@ class NightscoutSource(
         val newest: Instant? = null,
         val previous: Instant? = null,
         val retryAfterS: Long? = null,
+        /** The newest readings in the answer. */
+        val latest: List<Reading> = emptyList(),
     )
 
     /** One call: the new entries (a backfill when due), then the treatments. */
@@ -482,19 +489,21 @@ class NightscoutSource(
         val window = if (s.treatments || pumpDue(site.root, now)) readWindow(client, now) else null
         if (s.treatments && window != null) syncTreatments(client, st, now, window)
         readPump(client, site.root, now, window)
-        return Cycle(CallOutcome.Ok, read.newest ?: known, read.previous)
+        return Cycle(CallOutcome.Ok, read.newest ?: known, read.previous, latest = read.latest)
     }
 
     /** What reading a range did: its outcome, the newest two readings (newest first pages), whether *Stop* ended it. */
     private data class RangeRead(
         val outcome: CallOutcome,
         val retryAfterS: Long? = null,
-        val newest: Instant? = null,
-        val previous: Instant? = null,
+        val latest: List<Reading> = emptyList(),
         val stopped: Boolean = false,
         /** Readings handed on. */
         val read: Int = 0,
-    )
+    ) {
+        val newest: Instant? get() = latest.lastOrNull()?.t
+        val previous: Instant? get() = latest.getOrNull(latest.size - 2)?.t
+    }
 
     /**
      * The site's entries in [from, [until]) (null: up to now), newest first, a page at a time, each page to [out]. A
@@ -510,8 +519,7 @@ class NightscoutSource(
         stoppable: Boolean = false,
         reached: suspend (Instant) -> Unit = {},
     ): RangeRead {
-        var newest: Instant? = null
-        var previous: Instant? = null
+        var latest = emptyList<Reading>()
         var upper: Long? = until?.toEpochMilli()
         var read = 0
         var pages = 0
@@ -541,10 +549,7 @@ class NightscoutSource(
             if (page.isNotEmpty()) {
                 out.send(page)
                 read += page.size
-                if (newest == null) {
-                    newest = page.last().t
-                    previous = page.getOrNull(page.size - 2)?.t
-                }
+                if (latest.isEmpty()) latest = page.takeLast(LATEST)
             }
             if ((raw?.size ?: 0) < PAGE) break
             // a full page of this install's own uploads (left out) still leads further back
@@ -559,7 +564,7 @@ class NightscoutSource(
             upper = oldest.toEpochMilli()
             reached(oldest)
         }
-        return RangeRead(CallOutcome.Ok, newest = newest, previous = previous, read = read)
+        return RangeRead(CallOutcome.Ok, latest = latest, read = read)
     }
 
     /**
@@ -895,6 +900,9 @@ class NightscoutSource(
 
         /** What the automatic fill looks after and settles (the last 90 days); the person's read-back reaches everything. */
         val PERIOD: Duration = HistoryImport.RECENT
+
+        /** The newest readings a call remembers: 15 minutes of a reading a minute. */
+        private const val LATEST = 16
 
         /** Where a read-back of everything starts (epoch s): before the site's first reading. */
         const val EVERYTHING_S = 1L

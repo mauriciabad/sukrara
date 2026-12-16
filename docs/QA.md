@@ -1745,6 +1745,11 @@ adb (a sideloaded APK: Developer options stay off, MiniMed's blocker can't fire)
       the fake's `mark square` → a call 15 s later (and one more about 75 s after the post while the answer is older than it),
       and `minimed shows:` in *Copy report*. CareLink `down=1` for 10 min with readings going on: active insulin and its graph follow the
       posts (`--es iob`), no rate and no mode beside it, never struck; `pump=suspend` before `down=1`: struck with the pause's age.
+- [ ] Any internet source on a phone that really sleeps (#315; docs/44 "On a sleeping phone"): a rooted emulator, the source signed
+      in to its fake at `10.0.2.2` (a suspended guest drops adb and `adb reverse`), then on the device: screen off,
+      `dumpsys battery unplug`, `dumpsys deviceidle force-idle`, `echo emulator_wake_lock > /sys/power/wake_unlock`. The
+      fake's log on the computer shows a call every 5 min (LibreLinkUp, Nightscout, EasyView, CareLink), every 2 near the
+      low alert's limit, a tenth of them once the fake is down for an hour; the screen on → a call within a second.
 - [ ] Sensor ended (`/_fake?sensor=ended`): *Open MiniMed Mobile* under the card opens the fake's page, from the card's pill and
       from *Replace sensor* on the notification too; without the fake (`MINIMED --es package off`) all three open Settings › Source or Sensor.
 
