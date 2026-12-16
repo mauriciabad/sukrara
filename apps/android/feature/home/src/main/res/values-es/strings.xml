@@ -366,10 +366,10 @@
     <string name="pump_source_aaps">AAPS en este teléfono</string>
     <string name="pump_parts">Partes</string>
     <string name="pump_settings">Ajustes de la bomba de insulina</string>
-    <!-- the card guide's tip (#303) -->
-    <string name="banner_guide_title">Aprende qué muestra la tarjeta</string>
-    <string name="banner_guide_text">Un ejemplo de cada marca de la tarjeta y la gráfica.</string>
-    <string name="banner_guide_action">Abrir guía</string>
+    <!-- the tip of What the symbols mean (#303) -->
+    <string name="banner_guide_title">Qué significa cada símbolo</string>
+    <string name="banner_guide_text">Todo lo que hay en tu tarjeta de glucosa y en la gráfica, con un ejemplo de cada cosa.</string>
+    <string name="banner_guide_action">Ver símbolos</string>
     <!-- The Pump page while the pump's clock is off this phone's (the new-time-zone prompt): %1$s = "6h", "5h 30m" -->
     <string name="pump_page_clock_behind">El reloj de tu bomba va %1$s atrasado respecto al móvil: pon en la bomba la hora del móvil</string>
     <string name="pump_page_clock_ahead">El reloj de tu bomba va %1$s adelantado respecto al móvil: pon en la bomba la hora del móvil</string>

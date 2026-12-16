@@ -2598,7 +2598,7 @@ row is the setting's name and value, its switch a switch; Back (Android) or Done
 
 - **Spoken sentence** (#25): TalkBack and VoiceOver hear one sentence for the glucose state on every surface, built once per platform by the renderer (Android `:core:graph` `A11y`, Mac `SukraraGraph` `A11y`) from the decisions the card draws, and pinned word for word in English and Spanish by `contracts/graph/spoken` (`card.json`, `slots.json`; Android `SpokenFixtureTest`, Mac `SpokenFixtureTests`). Most important first, the unit said once, no symbol read as punctuation (no arrow, `·` or `<`; Android accessibility and Apple's VoiceOver guidance: a short label, the key fact first): the value with its unit (*112 milligrams per decilitre*, *6.2 millimoles per litre*; *Below 40 …* / *Above 400 …* for LO / HI, *Below 2.2 millimoles per litre* in mmol/L), *old reading* when struck (then no trend), the trend in words, the range in words (the card's range word: *very low* … *extremely high*, *in range* inside it; not for LO / HI), the age (*just now*, *2 min ago*); without a value *Glucose: no readings yet*, *Glucose: no reading since 9:50*, *Sensor warming up, 40 min left*, *Sensor almost ready, waiting for the first reading* or *Sensor ended. Replace sensor*. Then what the status pill shows, where it is drawn: *Eat carbs*, *Take insulin*, *Low alerts muted after carbs, 10 min left*, *High alerts muted, 1 h left*, *Alerts muted until you turn it off* (es agrees with the time left: *queda 1 h*). Then each slot the card shows (*86% in range over 1 day*, *GMI 6.7% over 14 days*, *Average 141 over 1 day*, *Variability 37% over 1 day*, *Rapid insulin 4.5 units, 12 min ago*), the sensor's time left where the card shows it (hour row or countdown ring: *Sensor ends in 13 days*), and the chart summary (*Last 12 hours: 82% in range, 3% below, 15% above*). A card without a value (the graph widget) says its data's age as its pill does (*Glucose: last reading 9:50*, *…, old reading* from 5 min, *no reading since* from 20 min). Surfaces: Android home panel, home widgets, the notification card, the Quick Settings tile (its state: the glucose sentence; the subtitle stays `123 ↗`), the home pill's words; Mac menu bar title (glucose sentence only), dropdown card, widgets. In System UI (#159) the root status-bar icons and the LSPosed System UI text say it too, in the person's language, without the age and the pill's words (the status bar shows neither): System UI can't load the app's translations, so the app builds the words (`SystemUiWords`) and System UI only reads a language-neutral mark before them, by which the module recognises our icons: *Sukrara: 112 milligrams per decilitre, falling, in range* on the number, *Sukrara, falling* on the trend beside it (*old reading* when struck, *trend unknown* on the ring), *Sukrara. Glucose: no reading since 9:50* / *Sukrara. Sensor ended. Replace sensor* on a single icon; the module's text says the sentence for the face it shows (the app sends it for the face now and the ones it reaches without a new state: struck, no reading since, a warm-up's next minutes), and a short English line (*Glucose 120, high*) only for a face the app sent none for. Said on demand: *Read glucose aloud* (its own section). Not included: the text-only notification's title and text are what TalkBack reads there. The sentence has no state of its own: it follows the card's (value, struck, LO / HI, no readings, warming up, ended, each alert and mute), whose exits are in their sections.
 
-## Card guide (both apps)
+## What the symbols mean (both apps)
 
 #303. What every mark on the card and the graph means, for everyone: one picture and one sentence per mark. THE
 guide is `contracts/guide/guide.json` (sections, items, the card part each picture draws, *pump*, the English and
@@ -2614,32 +2614,32 @@ octagon means the pump isn't working as usual), *The value* (fresh, the arrow, i
 states*, *The graph* (dots and range bands, the % column, treatments and their mute lines, the sensor's days) and *Your
 pump on the graph* (the area, the floor line, the bands, the treatment row's pump marks, the parts). The pump's
 sections show only to a pump user (a pump chosen or linked, in a build that offers the pump). TalkBack
-and VoiceOver read each item as its sentence and each section title as a heading. Android: Settings › *Card guide*
-(*What every mark means*, above *About*; search: guide, legend, icons, marks…; `:feature:settings` `guide/GuidePage.kt`,
+and VoiceOver read each item as its sentence and each section title as a heading. Android: Settings › *What the symbols mean*
+(*Everything on your glucose card and graph*, above *About*; search: guide, legend, icons, marks…; `:feature:settings` `guide/GuidePage.kt`,
 `SettingsRoute.Guide`), a picture beside its sentence (the graph's above it), each settling in with a short scale and
 fade (none with reduced motion); goldens `guide-<item>-<theme>[-es]` (`:core:graph` `GuideShotsTest`, the website's
 copies) and `guide-page[-pump]-<theme>` (`GuidePageGoldenTest`).
-Mac: the *Card Guide* window (`Windows/Guide/GuideView.swift`, words in `GuideText.swift`, Spanish in the string
-catalog), from Help › *Card Guide* (the system Help menu, so its search finds it), the menu bar value's right-click
-*Card Guide…* and Settings › General's *Card Guide…* beside About; the small pictures share one column beside their
+Mac: the *What the Symbols Mean* window (`Windows/Guide/GuideView.swift`, words in `GuideText.swift`, Spanish in the string
+catalog), from Help › *What the Symbols Mean* (the system Help menu, so its search finds it), the menu bar value's right-click
+*What the Symbols Mean…* and Settings › General's *What the Symbols Mean…* beside About; the small pictures share one column beside their
 sentences, the graph's above theirs; they settle in with a short fade and scale (a fade only with Reduce Motion);
 `sukrara-snap windows` scenes `guide`, `guide-pump`, and `sukrara-snap card` writes every picture.
 
-**The tip** (Android: `BannerKind.LearnTheCard`; gallery `guide-banner`): *Learn what the card shows* · *One example of
-every mark on the card and the graph.* with *Open guide* and a close button, a day after Sukrara was first installed on
+**The tip** (Android: `BannerKind.LearnTheCard`; gallery `guide-banner`): *What the symbols mean* · *Everything on your glucose card and
+graph, with an example of each.* with *Show symbols* and a close button, a day after Sukrara was first installed on
 the phone (`PackageInfo.firstInstallTime`, `GUIDE_AFTER`; people who update see it too), below setup's next step, *Where
 should your alarms ring?*, the update check, the Garmin tip and the history tip, above the backup, widget, clinic, MiniMed and move tips; it waits
-while an alert is under way. Both roles. Mac: the same tip in the menu bar panel (the shared `Notice`, tone `tip`: *Open Guide* / *Not Now*), under every
+while an alert is under way. Both roles. Mac: the same tip in the menu bar panel (the shared `Notice`, tone `tip`: *Show Symbols* / *Not Now*), under every
 other notice and over *Add Treatment…*, a day after Sukrara was first used on this Mac (the creation date of its
 Application Support folder, which updates keep), with setup finished and the card showing, no alert under way and no
 other notice in the panel (the alert sources tip included; `GuideTip.shows`); either button closes it for good (schema `general.guideTipClosed`, Mac
 only: the Mac has no *Show closed tips*); `sukrara-snap shell` scene `panel-guide-tip`.
 
 **States and exits**: Android: *tip hidden* (under a day since the install, a higher banner, an alert under way, or
-closed) → *tip shown* → *Open guide* (the guide opens; the tip goes for good, as if closed: Back returns home without
+closed) → *tip shown* → *Show symbols* (the guide opens; the tip goes for good, as if closed: Back returns home without
 it) or close → snackbar *Undo* → *closed* → Settings › *Show closed tips* brings it back ([Closed tips](#closed-tips)).
 *Guide open* (from the tip, the settings row or search) → Back returns where it came from; nothing on it changes a
-setting. Reachable without the tip: Settings › *Card guide* and the settings search. Mac: *tip hidden* → *tip shown* → *Open Guide* (the window opens) or *Not Now* → *closed* for good; the guide stays
+setting. Reachable without the tip: Settings › *What the symbols mean* and the settings search. Mac: *tip hidden* → *tip shown* → *Show Symbols* (the window opens) or *Not Now* → *closed* for good; the guide stays
 reachable from Help, the right-click menu and Settings › General. *Window open* → close it (⌘W, its close button).
 
 ## Read glucose aloud
@@ -3515,7 +3515,7 @@ text and each button.
 ## Closed tips
 
 Android, both roles (`:feature:home` `banners/HomeBanners.kt` `BannerMemory`, typed state `home-banners`; tests
-`BannerSlotTest`). Home's info tips (*Keep Sukrara up to date*, *Your watch gets no glucose*, *Bring back 90 days from CareLink* (LibreView, Nightscout), *Learn what the card shows*, *Back up your account*, *Put your glucose on the home screen*, *Share your data
+`BannerSlotTest`). Home's info tips (*Keep Sukrara up to date*, *Your watch gets no glucose*, *Bring back 90 days from CareLink* (LibreView, Nightscout), *What the symbols mean*, *Back up your account*, *Put your glucose on the home screen*, *Share your data
 with your clinic*, *Finish setup*'s *Later*) and the Settings overview's *Keep Sukrara up to date* and *Share your data
 with your clinic* banners close into one memory (turning the update check off in About closes its tip too). Every close shows a snackbar *Tip closed. Settings › Show closed tips brings it back.* with *Undo* (es
 *Consejo cerrado…*, *Deshacer*), over home or the settings overview wherever it was closed; *Undo* puts the tip back at

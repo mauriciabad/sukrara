@@ -1262,10 +1262,10 @@
     <string name="st_pump_mode_reset">Use the pump\'s word</string>
     <string name="st_pump_iob">Active insulin beside the glucose</string>
     <string name="st_pump_iob_summary">In the chip and the status bar: 124 2.4u</string>
-    <!-- Settings › Card guide (#303): THE guide is contracts/guide/guide.json (GuideStringsTest) -->
-    <string name="st_guide_title">Card guide</string>
-    <string name="st_guide_keywords">help, guide, legend, what does it mean, marks, icons, symbols, colours</string>
-    <string name="st_guide_summary">What every mark means</string>
+    <!-- Settings › What the symbols mean (#303): THE guide is contracts/guide/guide.json (GuideStringsTest) -->
+    <string name="st_guide_title">What the symbols mean</string>
+    <string name="st_guide_keywords">help, card guide, legend, what does it mean, marks, icons, symbols, colours</string>
+    <string name="st_guide_summary">Everything on your glucose card and graph</string>
     <string name="st_guide_intro">Made-up examples, drawn as your card draws them.</string>
     <string name="st_guide_rules">How to read it</string>
     <string name="st_guide_rule_pill">A filled label under the value asks you to do something now.</string>

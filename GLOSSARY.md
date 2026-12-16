@@ -161,8 +161,9 @@ _Avoid_: band, tint · banda, tinte
 The small signs under the graph for what the pump was doing.
 _Avoid_: states on the line · estados en la línea
 
-**Card guide** · Guía de la tarjeta:
-The pages that say what every mark on the card means.
+**What the symbols mean** · Qué significa cada símbolo:
+The page with everything on the card and the graph, one example of each. On a button, *Show symbols* · *Ver símbolos*.
+_Avoid_: **card guide**, legend (fine in search) · **guía de la tarjeta**, leyenda
 
 ## Treatments
 

@@ -259,8 +259,8 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   With a MiniMed pump, the pump's own arrows by default, so Sukrara never says something else than the pump.
   Or the number of arrows like a MiniMed pump (one to three straight arrows by speed, none when steady), or 45° steps
   like a FreeStyle Libre.
-- A card guide: every mark on the card and the graph, one example each drawn by the app itself, with one sentence
-  (Settings › Card guide on Android, Help › Card Guide on the Mac, and on the website). New people are offered it on
+- What the symbols mean: everything on the card and the graph, one example each drawn by the app itself, with one sentence
+  (Settings › What the symbols mean on Android, Help › What the Symbols Mean on the Mac, and on the website). New people are offered it on
   home a day after installing.
 - [Planned]: Android Auto, Home Assistant, Pebble...
 

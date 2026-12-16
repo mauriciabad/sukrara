@@ -135,9 +135,9 @@ enum class BannerKind(val safety: Boolean) {
     BringBackHistory(safety = false),
 
     /**
-     * #303: the card guide (Settings › Card guide), once the app has been on this phone a day ([GUIDE_AFTER], from
+     * #303: the card guide (Settings › What the symbols mean), once the app has been on this phone a day ([GUIDE_AFTER], from
      * [HomeEnvironment.installedAt]): a day of the card's marks seen, setup's own tips first (Finish setup ranks above).
-     * *Open guide* opens it and the tip goes for good; close (Undo, Settings › *Show closed tips*). It waits while an
+     * *Show symbols* opens it and the tip goes for good; close (Undo, Settings › *Show closed tips*). It waits while an
      * alert is under way. Above the backup, widget and clinic tips: reading the card is what every person needs.
      */
     LearnTheCard(safety = false),

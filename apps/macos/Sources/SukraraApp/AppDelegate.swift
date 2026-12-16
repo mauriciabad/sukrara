@@ -236,7 +236,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         // the one-time Alert sources tip (SPEC §2): closed for good with Not Now
         model.ringsTipClosed = store.value(MacSettings.alertRingsTipClosed)
         model.onRingsTipClosed = { [weak self] in self?.store.set(true, for: MacSettings.alertRingsTipClosed) }
-        // the card guide's tip (#303): a day after the first use on this Mac, until Open Guide or Not Now
+        // the card guide's tip (#303): a day after the first use on this Mac, until Show Symbols or Not Now
         model.guideTipClosed = store.value(MacSettings.guideTipClosed)
         model.firstUse = GuideTip.firstUse(model.plan.data.paths)
         model.onGuideTipClosed = { [weak self] in self?.store.set(true, for: MacSettings.guideTipClosed) }
@@ -282,7 +282,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         fromPanel { $0.openAbout() }
     }
 
-    /// Help › Card Guide in the main menu.
+    /// Help › What the Symbols Mean in the main menu.
     @objc func showGuide(_ sender: Any?) {
         fromPanel { $0.openGuide() }
     }

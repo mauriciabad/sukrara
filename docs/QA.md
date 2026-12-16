@@ -2181,24 +2181,24 @@ CareLink (`tools/carelink-probe/fake.py`) or a fake Nightscout site serving the 
       CareLink) turns it back on. Changing the emulator's zone (Settings › System › Date & time) asks too. Spanish
       (*El reloj de tu bomba va 6 h atrasado*) and TalkBack.
 
-## Q35 Card guide
+## Q35 What the symbols mean
 
-The guide (#303, docs/FEATURES.md "Card guide (both apps)"); THE content is `contracts/guide/guide.json`. Automated
+The guide (#303, docs/FEATURES.md "What the symbols mean (both apps)"); THE content is `contracts/guide/guide.json`. Automated
 already: `GuideContractTest` / `GuideShotsTest` (`:core:graph`: every picture, light / dark, en / es), `GuideStringsTest`,
 `GuidePageGoldenTest` (`:feature:settings`), the tip's rule in `HomeViewModelTest`, the Mac's `GuideContractTests`.
 
-- [ ] Android: Settings › *Card guide* (the row above *About*, and search "guide", "legend", "icons") opens the page:
+- [ ] Android: Settings › *What the symbols mean* (the row above *About*, and search "guide", "legend", "icons") opens the page:
       the intro, *How to read it* first, every picture sharp at its size and none cut; light and dark (each picture
       follows the theme); a 2× font wraps the sentences and keeps the pictures whole; TalkBack reads each item as its
       sentence and each section title as a heading. With a pump (debug build, `PUMP --es state
       auto`): the pump's items and sections appear; off: none. Back returns where it came from.
 - [ ] Android tip: on a phone where Sukrara was installed over a day ago, with setup done and no higher tip, home shows
-      *Learn what the card shows*; *Open guide* opens the page and the tip is gone after Back; close → snackbar
+      *What the symbols mean*; *Show symbols* opens the page and the tip is gone after Back; close → snackbar
       *Undo* brings it back; closed → Settings › *Show closed tips* brings it back. Not while an alert is under way.
-- [ ] Mac: Help › *Card Guide* (and Help's search), the menu bar value's right-click *Card Guide…*, Settings › General
-      and the panel's tip open the Card Guide window (`sukrara-snap windows` → `guide`, `guide-pump`; `sukrara-snap
+- [ ] Mac: Help › *What the Symbols Mean* (and Help's search), the menu bar value's right-click *What the Symbols Mean…*, Settings › General
+      and the panel's tip open the *What the Symbols Mean* window (`sukrara-snap windows` → `guide`, `guide-pump`; `sukrara-snap
       shell` → `panel-guide-tip`); light and dark, VoiceOver reads each item as its sentence; the tip's *Not Now* and
-      *Open Guide* close it for good.
+      *Show Symbols* close it for good.
 - [ ] Website: `/guide/` and `/es/guide/` (Q29's widths and themes); the Features tile links there.
 - [ ] The pump on the Garmin watch (P3): the synthetic pump (`PUMP --es state more`) on a debug build with the watch
       app in the simulator (Connect IQ simulator link, docs/DEVELOPMENT.md): the glance and page 1 show the active insulin

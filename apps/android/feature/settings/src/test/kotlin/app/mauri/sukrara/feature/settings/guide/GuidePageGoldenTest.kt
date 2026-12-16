@@ -29,7 +29,7 @@ import java.util.Locale
 import java.util.TimeZone
 
 /**
- * Goldens of Settings › Card guide (#303; made-up examples): the whole page without a pump and with one, light and
+ * Goldens of Settings › What the symbols mean (#303; made-up examples): the whole page without a pump and with one, light and
  * dark, reduced motion, tall enough for every section.
  */
 @RunWith(RobolectricTestRunner::class)

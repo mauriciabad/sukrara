@@ -379,14 +379,14 @@ public final class AppModel {
         onQuietHidden?(quietHidden)
     }
 
-    /// The card guide's tip was closed (*Open Guide* or *Not Now*; schema `general.guideTipClosed`).
+    /// The card guide's tip was closed (*Show Symbols* or *Not Now*; schema `general.guideTipClosed`).
     var guideTipClosed = false
     /// When Sukrara was first used on this Mac (its data folder's creation: `GuideTip.firstUse`); nil = not known.
     var firstUse: Date?
     /// Stores `guideTipClosed` (the app's settings store).
     @ObservationIgnored var onGuideTipClosed: (() -> Void)?
 
-    /// *Open Guide* or *Not Now* on the panel's guide tip: it never shows again.
+    /// *Show Symbols* or *Not Now* on the panel's guide tip: it never shows again.
     func closeGuideTip() {
         guideTipClosed = true
         onGuideTipClosed?()

@@ -1,7 +1,7 @@
 {
  "about": [
   "THE card guide (#303): every mark of the card and the graph, one picture drawn by the renderer and one sentence each,",
-  "in reading order. Both apps show it (Android Settings › Card guide, GuideContractTest; Mac Help › Card Guide,",
+  "in reading order. Both apps show it (Android Settings › What the symbols mean, GuideContractTest; Mac Help › What the Symbols Mean,",
   "GuideContractTests) and the website's guide page is built from this file (website/src/pages/…/guide), its pictures",
   "copies of Android's GuideShotsTest goldens (website/src/assets/android/guide-<item>-<theme>.webp, refreshed by",
   "recordGoldens). Each app draws an item's example itself (Android Guide.kt, Mac Guide.swift: the same made-up data).",
@@ -11,8 +11,8 @@
   "(also what TalkBack / VoiceOver read for the picture). A section shows when one of its items does."
  ],
  "title": {
-  "en": "Card guide",
-  "es": "Guía de la tarjeta"
+  "en": "What the symbols mean",
+  "es": "Qué significa cada símbolo"
  },
  "sections": [
   {

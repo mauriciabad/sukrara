@@ -202,7 +202,7 @@ sealed interface SettingsRoute {
 
     data object About : SettingsRoute
 
-    /** Settings › Card guide (#303): what every mark on the card and the graph means; also home's guide tip. */
+    /** Settings › What the symbols mean (#303): what every mark on the card and the graph means; also home's guide tip. */
     data object Guide : SettingsRoute
 
     /** The threshold review (also the setup's "Review alert thresholds" step). */

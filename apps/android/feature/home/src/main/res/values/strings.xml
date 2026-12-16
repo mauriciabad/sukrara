@@ -402,10 +402,10 @@
     <string name="pump_source_tandem" translatable="false">Tandem Source</string>
     <string name="pump_parts">Parts</string>
     <string name="pump_settings">Insulin pump settings</string>
-    <!-- the card guide's tip (#303) -->
-    <string name="banner_guide_title">Learn what the card shows</string>
-    <string name="banner_guide_text">One example of every mark on the card and the graph.</string>
-    <string name="banner_guide_action">Open guide</string>
+    <!-- the tip of What the symbols mean (#303) -->
+    <string name="banner_guide_title">What the symbols mean</string>
+    <string name="banner_guide_text">Everything on your glucose card and graph, with an example of each.</string>
+    <string name="banner_guide_action">Show symbols</string>
     <!-- The Pump page while the pump's clock is off this phone's (the new-time-zone prompt): %1$s = "6h", "5h 30m" -->
     <string name="pump_page_clock_behind">Your pump\'s clock is %1$s behind this phone\'s: set its time to the phone\'s</string>
     <string name="pump_page_clock_ahead">Your pump\'s clock is %1$s ahead of this phone\'s: set its time to the phone\'s</string>

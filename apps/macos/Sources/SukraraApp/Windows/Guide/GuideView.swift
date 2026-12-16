@@ -5,12 +5,12 @@ import SukraraCore
 import SukraraGraph
 import SwiftUI
 
-/// The Card Guide window (#303, contracts/guide/guide.json): what every mark on the card and the graph means, the rules
+/// The *What the Symbols Mean* window (#303, contracts/guide/guide.json): what every mark on the card and the graph means, the rules
 /// first. Each item is a made-up example drawn by the renderer itself (surface `guide`: `Guide.image`) in the person's
 /// unit, ranges, arrow style and pump shape, on the card's ground in the window's light or dark, beside its one
 /// sentence (the graph's above it); VoiceOver reads the item as that sentence. The pump's sections only for a pump
 /// user. Reached from the Help menu, the menu bar value's right-click menu, Settings › General and the panel's tip;
-/// ⌘W closes it. Android's Settings › Card guide.
+/// ⌘W closes it. Android's Settings › What the symbols mean.
 struct GuideView: View {
     let app: AppModel
     let settings: SettingsModel

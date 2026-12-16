@@ -1247,8 +1247,8 @@ the reader's rule and cases are [contracts/sources/omnipod5](../contracts/source
 
 **H1, the card guide (landed, for everyone; the pump's items for pump users):** [`contracts/guide/guide.json`](../contracts/guide/guide.json)
 is THE guide: its sections, items (the card part each picture draws, its width, *pump*) and their sentences in English
-and Spanish. Android (Settings › *Card guide*, `:core:graph` `Guide`, `:feature:settings` `guide/GuidePage.kt`), the
-Mac (*Card Guide* window, `SukraraGraph` `Guide`) and the website (`/guide/`, `website/src/components/CardGuide.astro`,
+and Spanish. Android (Settings › *What the symbols mean*, `:core:graph` `Guide`, `:feature:settings` `guide/GuidePage.kt`), the
+Mac (*What the Symbols Mean* window, `SukraraGraph` `Guide`) and the website (`/guide/`, `website/src/components/CardGuide.astro`,
 reading guide.json through `@repo`) say the same; tests bind each app's code and words to it. Every picture is the
 renderer's own (a registered `guide` surface: value, slots or chart part) drawing a made-up example in the person's unit,
 ranges, arrow style and pump shape; the website shows copies of Android's goldens (`guide-<item>-<theme>[-es]`).
@@ -1264,9 +1264,9 @@ Decided for her:
 - **Made-up examples, said once:** the page starts with *Made-up examples, drawn as your card draws them.*, so no
   picture can be taken for her own data; the examples use the defaults for what a mark depends on (the % column on,
   rewards on), so a mark she turned off is still explained.
-- **The tip:** *Learn what the card shows* (*Open guide*, close) a day after Sukrara was installed, once setup's own
+- **The tip:** *What the symbols mean* (*Show symbols*, close) a day after Sukrara was installed, once setup's own
   tips are through (Finish setup ranks above it), never while an alert is under way, above the backup, widget and
-  clinic tips (reading the card matters more than those). *Open guide* closes it for good; a close is an ordinary
+  clinic tips (reading the card matters more than those). *Show symbols* closes it for good; a close is an ordinary
   closed tip (Undo, *Show closed tips*). People who update see it too: the guide is new to them as well.
 - **Not done:** "What's this?" on a mark (the chart's gestures already scroll and zoom it; left for a later round),
   the surfaces' own guides (widgets, notification, Live Update, menu bar, Garmin: the card is

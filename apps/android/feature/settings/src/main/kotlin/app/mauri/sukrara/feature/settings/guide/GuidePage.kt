@@ -47,11 +47,11 @@ import app.mauri.sukrara.graph.GraphPalette
 import app.mauri.sukrara.graph.Guide
 
 /**
- * Settings › Card guide (#303, contracts/guide/guide.json): what every mark on the card and the graph means, the rules
+ * Settings › What the symbols mean (#303, contracts/guide/guide.json): what every mark on the card and the graph means, the rules
  * first. Each item is a made-up example drawn by the renderer itself (surface `guide`: [Guide]) in the person's unit,
  * ranges, arrow style and pump shape, on the card's own ground in the theme's light or dark, with its one sentence;
  * TalkBack reads the item as that sentence. The pump's items show only to a pump user ([pump]). Reached from the
- * settings overview, its search and home's *Learn what the card shows* tip; Back leaves.
+ * settings overview, its search and home's *What the symbols mean* tip; Back leaves.
  */
 @Composable
 fun GuideContent(

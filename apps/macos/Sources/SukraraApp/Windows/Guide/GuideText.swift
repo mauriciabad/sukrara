@@ -3,11 +3,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Foundation
 
-/// The Card Guide window's words: THE guide's (contracts/guide/guide.json `en`, the Spanish in the String Catalog;
+/// The *What the Symbols Mean* window's words: THE guide's (contracts/guide/guide.json `en`, the Spanish in the String Catalog;
 /// GuideTextTests holds both to it). Looked up as they are (`L10n.raw`): a sentence may hold a "%".
 enum GuideText {
     /// The window's title, the Help menu's item and Settings › General's button (Mac title case).
-    static var title: String { L10n.t("Card Guide") }
+    static var title: String { L10n.t("What the Symbols Mean") }
     static var intro: String { L10n.raw("Made-up examples, drawn as your card draws them.") }
 
     /// A section's heading, in the window's language.

@@ -145,7 +145,7 @@ public enum MacSettings {
     public static let quietHidden = SettingSpec(key: SettingsSpec.Keys.quietHidden, defaultValue: "")
     /// The panel's one-time *Where should your alarms ring?* tip was closed (Not Now; contracts/alerts/SPEC.md §2).
     public static let alertRingsTipClosed = SettingSpec(key: SettingsSpec.Keys.alertRingsTipClosed, defaultValue: false)
-    /// The card guide's tip in the panel was closed (*Open Guide* or *Not Now*, schema `general.guideTipClosed`).
+    /// The card guide's tip in the panel was closed (*Show Symbols* or *Not Now*, schema `general.guideTipClosed`).
     public static let guideTipClosed = SettingSpec(key: SettingsSpec.Keys.guideTipClosed, defaultValue: false)
     /// Where it comes from (`SourceKind`: another Sukrara, or Juggluco on the home network); empty = not answered yet.
     public static let sourceKind = SettingSpec(key: SettingsSpec.Keys.sourceKind, defaultValue: "")

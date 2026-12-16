@@ -1721,7 +1721,7 @@ private fun banner(
             )
         }
 
-        // #303: the card guide, a day after the install; *Open guide* opens it and the tip goes for good
+        // #303: the card guide, a day after the install; *Show symbols* opens it and the tip goes for good
         BannerKind.LearnTheCard -> {
             Banner(
                 kind.name,

@@ -312,7 +312,7 @@
           "slots",
           "graph"
         ],
-        "size": "Settings › Card guide's pictures (contracts/guide), each one part in a box of its own: the value 176 x 64, the slots 64 dp each and 9 dp apart at 64 tall (up to 3: 210), the chart 328 x 132",
+        "size": "Settings › What the symbols mean's pictures (contracts/guide), each one part in a box of its own: the value 176 x 64, the slots 64 dp each and 9 dp apart at 64 tall (up to 3: 210), the chart 328 x 132",
         "sizes": [
           [
             328,
@@ -595,7 +595,7 @@
           "slots",
           "graph"
         ],
-        "size": "the Card Guide window's pictures (contracts/guide), each one part in a box of its own: the value 176 x 64, the slots 64 pt each and 9 pt apart at 64 tall (up to 3: 210), the chart 328 x 132",
+        "size": "the *What the Symbols Mean* window's pictures (contracts/guide), each one part in a box of its own: the value 176 x 64, the slots 64 pt each and 9 pt apart at 64 tall (up to 3: 210), the chart 328 x 132",
         "sizes": [
           [
             328,

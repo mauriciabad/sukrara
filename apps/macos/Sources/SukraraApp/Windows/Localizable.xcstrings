@@ -1,6 +1,54 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Everything on your glucose card and graph" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Everything on your glucose card and graph"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todo lo que hay en tu tarjeta de glucosa y en la gráfica"
+          }
+        }
+      }
+    },
+    "Everything on your glucose card and graph, with an example of each." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Everything on your glucose card and graph, with an example of each."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todo lo que hay en tu tarjeta de glucosa y en la gráfica, con un ejemplo de cada cosa."
+          }
+        }
+      }
+    },
+    "Show Symbols" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show Symbols"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver símbolos"
+          }
+        }
+      }
+    },
     "This Mac reads %@ now. If %@ is the same person's, the history on this Mac goes on with it. If it's someone else's, the history stays apart, and comes back if the first site is read again." : {
       "localizations" : {
         "en" : {
@@ -653,6 +701,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Su cuenta no tiene datos de bomba"
+          }
+        }
+      }
+    },
+    "What the symbols mean" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What the symbols mean"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qué significa cada símbolo"
+          }
+        }
+      }
+    },
+    "What the Symbols Mean" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What the Symbols Mean"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qué significa cada símbolo"
+          }
+        }
+      }
+    },
+    "What the Symbols Mean…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What the Symbols Mean…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qué significa cada símbolo…"
           }
         }
       }
@@ -17381,38 +17477,6 @@
         }
       }
     },
-    "Card Guide" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Card Guide"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Guía de la tarjeta"
-          }
-        }
-      }
-    },
-    "Card Guide…" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Card Guide…"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Guía de la tarjeta…"
-          }
-        }
-      }
-    },
     "Made-up examples, drawn as your card draws them." : {
       "localizations" : {
         "en" : {
@@ -17425,70 +17489,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ejemplos inventados, dibujados como los dibuja tu tarjeta."
-          }
-        }
-      }
-    },
-    "Learn what the card shows" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Learn what the card shows"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aprende qué muestra la tarjeta"
-          }
-        }
-      }
-    },
-    "One example of every mark on the card and the graph." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "One example of every mark on the card and the graph."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Un ejemplo de cada marca de la tarjeta y la gráfica."
-          }
-        }
-      }
-    },
-    "Open Guide" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Open Guide"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abrir guía"
-          }
-        }
-      }
-    },
-    "What every mark on the card and the graph means" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "What every mark on the card and the graph means"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Qué significa cada marca de la tarjeta y la gráfica"
           }
         }
       }

@@ -1572,7 +1572,7 @@ private fun route(
             backStack.push(SettingsKey.of(SettingsRoute.NightAlerts))
         }
 
-        // the guide tip (#303): Settings › Card guide, Back returns home
+        // the guide tip (#303): Settings › What the symbols mean, Back returns home
         HomeAction.OpenGuide -> {
             backStack.push(SettingsKey.of(SettingsRoute.Guide))
         }

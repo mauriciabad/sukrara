@@ -177,14 +177,15 @@ struct PanelView: View {
         }
     }
 
-    /// The card guide's tip (#303, `GuideTip`): *Open Guide* opens it, *Not Now* closes the tip; either is for good.
+    /// The card guide's tip (#303, `GuideTip`): *Show Symbols* opens it, *Not Now* closes the tip; either is for good.
     private func guideTip(_ links: PanelLinks) -> some View {
         Notice(
-            L10n.t("Learn what the card shows"), text: L10n.t("One example of every mark on the card and the graph."),
+            L10n.t("What the symbols mean"),
+            text: L10n.t("Everything on your glucose card and graph, with an example of each."),
             tone: .tip
         ) {
             HStack {
-                Button(L10n.t("Open Guide")) {
+                Button(L10n.t("Show Symbols")) {
                     model.closeGuideTip()
                     links.openGuide()
                 }
@@ -505,7 +506,7 @@ struct PanelLinks {
     /// The Pump page (the card's badges and shape, *Pump…*) and *Log Set Change*.
     var openPump: () -> Void = {}
     var logSetChange: () -> Void = {}
-    /// The Card Guide window (#303; the panel's guide tip).
+    /// The *What the Symbols Mean* window (#303; the panel's guide tip).
     var openGuide: () -> Void = {}
 }
 

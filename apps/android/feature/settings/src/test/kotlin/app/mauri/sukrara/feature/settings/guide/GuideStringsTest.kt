@@ -21,7 +21,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.util.Locale
 
-/** Settings › Card guide says THE guide's words (contracts/guide/guide.json `en` / `es`): its title and every sentence. */
+/** Settings › What the symbols mean says THE guide's words (contracts/guide/guide.json `en` / `es`): its title and every sentence. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class GuideStringsTest {

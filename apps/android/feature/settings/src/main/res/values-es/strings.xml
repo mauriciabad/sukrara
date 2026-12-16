@@ -1255,10 +1255,10 @@
     <string name="st_pump_mode_reset">Usar la de la bomba</string>
     <string name="st_pump_iob">Insulina activa junto a la glucosa</string>
     <string name="st_pump_iob_summary">En el chip y la barra de estado: 124 2,4u</string>
-    <!-- Settings › Card guide (#303): THE guide is contracts/guide/guide.json (GuideStringsTest) -->
-    <string name="st_guide_title">Guía de la tarjeta</string>
-    <string name="st_guide_keywords">ayuda, guía, leyenda, qué significa, marcas, iconos, símbolos, colores</string>
-    <string name="st_guide_summary">Qué significa cada marca</string>
+    <!-- Settings › What the symbols mean (#303): THE guide is contracts/guide/guide.json (GuideStringsTest) -->
+    <string name="st_guide_title">Qué significa cada símbolo</string>
+    <string name="st_guide_keywords">ayuda, guía de la tarjeta, card guide, leyenda, qué significa, marcas, iconos, símbolos, colores</string>
+    <string name="st_guide_summary">Todo lo que hay en tu tarjeta de glucosa y en la gráfica</string>
     <string name="st_guide_intro">Ejemplos inventados, dibujados como los dibuja tu tarjeta.</string>
     <string name="st_guide_rules">Cómo leerla</string>
     <string name="st_guide_rule_pill">Una etiqueta rellena bajo el valor te pide hacer algo ahora.</string>

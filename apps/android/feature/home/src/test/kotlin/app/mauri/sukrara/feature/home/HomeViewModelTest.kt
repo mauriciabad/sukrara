@@ -653,7 +653,7 @@ class HomeViewModelTest {
         assertEquals(BannerKind.NotBackedUp, HomeBanners.pick(null, env, false, 0, memory, day, alerting = true))
         // an install time not known: never
         assertEquals(BannerKind.NotBackedUp, HomeBanners.pick(null, env.copy(installedAt = null), false, 0, memory, day))
-        // closed (or opened: *Open guide* closes it too): gone until Show closed tips, which counts it
+        // closed (or opened: *Show symbols* closes it too): gone until Show closed tips, which counts it
         val closed = memory.dismiss(BannerKind.LearnTheCard, day)
         assertEquals(BannerKind.NotBackedUp, HomeBanners.pick(null, env, false, 0, closed, day))
         assertEquals(1, closed.closed)

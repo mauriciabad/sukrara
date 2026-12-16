@@ -64,7 +64,7 @@ or puts a setting back to its default. `contracts/README.md` will list both name
 | **Reactivar** (unmute) | dejar de silenciar (Android) | Short enough for a button |
 | **Sukrara**, feminine in Spanish | un Sukrara | *La app Sukrara* |
 
-Plain words of ours, with nothing like them outside: *card, ring, rewards, time in range column, mute line, card guide,
+Plain words of ours, with nothing like them outside: *card, ring, rewards, time in range column, mute line, what the symbols mean,
 status icons, old reading, pen read, take over the sensor, untested, late, how you appear, sharing identity, tell my
 followers, like an alarm, sound pack, alert reliability, fine-tuning, high that won't come down, pill, same as the app*.
 
