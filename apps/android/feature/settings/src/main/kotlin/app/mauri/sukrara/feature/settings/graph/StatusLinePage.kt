@@ -235,6 +235,16 @@ internal fun StatusTile(
     }
 }
 
+/** [kind]'s icon alone, in its own colour, by the renderer ([PumpPreview.icon]): the status said, not a part of the graph. */
+@Composable
+internal fun StatusIcon(
+    kind: FloorKind,
+    modifier: Modifier = Modifier,
+) {
+    val dark = MaterialTheme.colorScheme.surfaceBright.luminance() < 0.5f
+    Canvas(modifier) { drawIntoCanvas { PumpPreview.icon(it.nativeCanvas, kind, size.width, dark, density) } }
+}
+
 /** A wide piece of the graph with [kind] in its middle ([PumpPreview.stretch]), as wide as the dialog; decorative. */
 @Composable
 private fun StatusStretch(

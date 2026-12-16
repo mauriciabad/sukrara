@@ -125,6 +125,7 @@ enum class Section(
     Backup(DsR.drawable.ds_ic_backup, Category.Green),
     ImportExport(DsR.drawable.ds_ic_file_export, Category.Yellow),
     Advanced(DsR.drawable.ds_ic_code, Category.Grey),
+    Guides(DsR.drawable.ds_ic_menu_book, Category.Teal),
     Guide(DsR.drawable.ds_ic_help, Category.Purple),
     Help(DsR.drawable.ds_ic_help, Category.Purple),
     About(DsR.drawable.ds_ic_info, Category.Grey),
@@ -149,20 +150,38 @@ enum class Section(
                 is SearchTarget.Page -> {
                     when (SettingsIndex.path(target.route).first()) {
                         SettingsRoute.Reliability -> Reliability
+
                         SettingsRoute.SettingsFrom -> SettingsFrom
+
                         SettingsRoute.Readings -> Readings
+
                         SettingsRoute.Graph -> Graph
+
                         SettingsRoute.Metrics -> Metrics
+
                         SettingsRoute.StatusBar -> StatusBar
+
                         SettingsRoute.LockScreen -> LockScreen
-                        SettingsRoute.SensorEnd -> SensorEnd
+
+                        // inside Sensor
+                        SettingsRoute.SensorEnd -> Sensor
+
                         SettingsRoute.Pens -> Pens
+
                         SettingsRoute.Pump -> Pump
+
                         SettingsRoute.InfusionSet -> InfusionSet
+
                         SettingsRoute.ImportExport -> ImportExport
+
                         SettingsRoute.Advanced -> Advanced
+
                         SettingsRoute.About -> About
+
+                        SettingsRoute.Guides -> Guides
+
                         SettingsRoute.Help -> Help
+
                         else -> Alerts
                     }
                 }
@@ -219,11 +238,12 @@ object SettingsIndex {
             SettingsRoute.StatusBar -> R.string.st_statusbar_title
             SettingsRoute.SensorEnd -> R.string.st_sensorend_title
             SettingsRoute.About -> R.string.st_about_title
+            SettingsRoute.Guides -> R.string.st_guides_title
             SettingsRoute.Guide -> DsR.string.ds_guide_title
             SettingsRoute.Help -> R.string.st_help_title
             SettingsRoute.ThresholdReview -> R.string.st_review_title
             SettingsRoute.Advanced -> R.string.st_adv_title
-            SettingsRoute.Log -> R.string.st_adv_log
+            SettingsRoute.Log -> R.string.st_rep_activity
             SettingsRoute.SettingsFrom -> R.string.st_from_title
         }
 
@@ -280,7 +300,7 @@ object SettingsIndex {
             }
 
             SettingsRoute.Guide -> {
-                SettingsRoute.Help
+                SettingsRoute.Guides
             }
 
             SettingsRoute.PenDetection, is SettingsRoute.Pen -> {
@@ -315,8 +335,15 @@ object SettingsIndex {
     /** The pages the menus pass through to [route], the overview's row first: a result opens them all (Back walks up). */
     fun path(route: SettingsRoute): List<SettingsRoute> = generateSequence(route, ::parent).toList().reversed()
 
-    /** The titles along [path]: the breadcrumb down to [route] ("Alerts", "Night alerts"). */
-    private fun trail(route: SettingsRoute): List<Int> = path(route).map { checkNotNull(pageTitle(it)) { "$it has no page title" } }
+    /** Another feature's page that has [route]'s row: *Sensor end* is inside Sensor. Null: the overview, or a page of [path], has it. */
+    fun inside(route: SettingsRoute): OtherPage? = OtherPage.Sensor.takeIf { route == SettingsRoute.SensorEnd }
+
+    /** The titles along [path]: the breadcrumb down to [route] ("Alerts", "Night alerts"; "Sensor", "Sensor end"). */
+    private fun trail(route: SettingsRoute): List<Int> {
+        val pages = path(route)
+        val outer = if (inside(pages.first()) == OtherPage.Sensor) listOf(R.string.st_sensor) else emptyList()
+        return outer + pages.map { checkNotNull(pageTitle(it)) { "$it has no page title" } }
+    }
 
     /** [rows] of [route] in [group] (title to summary). */
     private fun MutableList<SearchEntry>.rows(
@@ -496,13 +523,11 @@ object SettingsIndex {
             add(overview(R.string.st_lock_title, R.string.st_overview_lock, SearchTarget.Page(SettingsRoute.LockScreen)))
             add(overview(R.string.st_source_title, R.string.st_source_summary, SearchTarget.Other(OtherPage.Source)))
             add(overview(R.string.st_sensor, R.string.st_sensor_summary, SearchTarget.Other(OtherPage.Sensor)))
-            add(overview(R.string.st_sensorend_title, R.string.st_overview_sensorend, SearchTarget.Page(SettingsRoute.SensorEnd)))
             add(
                 overview(
                     R.string.st_pens_title,
                     R.string.st_overview_pens,
                     SearchTarget.Page(SettingsRoute.Pens),
-                    pensOnly = true,
                     keywords = R.string.st_pens_keywords,
                 ),
             )
@@ -536,6 +561,14 @@ object SettingsIndex {
                 ),
             )
             add(overview(R.string.st_adv_title, R.string.st_adv_overview_summary, SearchTarget.Page(SettingsRoute.Advanced)))
+            add(
+                overview(
+                    R.string.st_guides_title,
+                    R.string.st_guides_summary,
+                    SearchTarget.Page(SettingsRoute.Guides),
+                    keywords = R.string.st_guides_keywords,
+                ),
+            )
             add(
                 overview(
                     R.string.st_help_title,
@@ -663,20 +696,19 @@ object SettingsIndex {
                     SearchTarget.Other(OtherPage.Sensor),
                     listOf(R.string.st_sensor),
                     SearchTarget.Other(OtherPage.Source),
-                    R.string.st_source_summary,
+                    R.string.st_sensor_see_source,
                     R.string.st_see_also,
                     highlight = null,
                 ),
             )
-            // Sensor ↔ Sensor end (docs/35 §7): its own overview row stays, and the Sensor page links to it
+            // Sensor › Sensor end (docs/35 §7): its row is on the Sensor page
             add(
                 SearchEntry(
                     R.string.st_sensorend_title,
                     SearchTarget.Other(OtherPage.Sensor),
                     listOf(R.string.st_sensor),
                     SearchTarget.Page(SettingsRoute.SensorEnd),
-                    R.string.st_sensorend_link_summary,
-                    R.string.st_see_also,
+                    R.string.st_overview_sensorend,
                     highlight = null,
                 ),
             )
@@ -698,7 +730,7 @@ object SettingsIndex {
                 add(SearchEntry(r.nameRes(), SearchTarget.Page(reliability), trail(reliability), summary = r.whyRes()))
             }
             rows(reliability, R.string.st_reliability_test_title, R.string.st_send_test to null)
-            link(reliability, R.string.st_alerts_title, SearchTarget.Page(SettingsRoute.Alerts))
+            link(reliability, R.string.st_alerts_title, SearchTarget.Page(SettingsRoute.Alerts), R.string.st_see_alerts)
 
             val alerts = SettingsRoute.Alerts
             rows(alerts, null, R.string.st_alerts_main to null, R.string.st_mute_all to null)
@@ -713,7 +745,7 @@ object SettingsIndex {
                 pumpOnly = true,
             )
             // the unexplained-high checklist's switch (SPEC §9), beside Alert sources
-            rows(alerts, null, R.string.st_high_check to R.string.st_high_check_summary, pumpOnly = true, seen = Seen.Wearer)
+            rows(alerts, null, R.string.st_high_check to R.string.st_high_check_summary, pumpOnly = true)
             // each alert's row opens its page
             for ((kind, group) in kindGroups) pageRow(SettingsRoute.AlertKindPage(kind), group)
             pageRow(SettingsRoute.NightAlerts, null, R.string.st_night_use_summary)
@@ -766,7 +798,7 @@ object SettingsIndex {
                     keywords = R.string.st_finetune_keywords,
                 ),
             )
-            link(alerts, R.string.st_reliability_title, SearchTarget.Page(SettingsRoute.Reliability))
+            link(alerts, R.string.st_reliability_title, SearchTarget.Page(SettingsRoute.Reliability), R.string.st_help_reliability_summary)
             link(alerts, R.string.st_readings_title, SearchTarget.Page(SettingsRoute.Readings), R.string.st_overview_readings)
             for (which in QuietKind.entries) {
                 rows(SettingsRoute.QuietRulePage(which), null, R.string.st_quiet_use to null, quietLengthTitle(which) to quietFooter(which))
@@ -823,7 +855,13 @@ object SettingsIndex {
             )
             for ((kind, group) in kindGroups) pageRow(SettingsRoute.NightKindPage(kind), group)
             // THE night also keeps the sensor reminders quiet: Night alerts links Sensor end (the wearer's phone)
-            link(SettingsRoute.NightAlerts, R.string.st_sensorend_title, SearchTarget.Page(SettingsRoute.SensorEnd), seen = Seen.Wearer)
+            link(
+                SettingsRoute.NightAlerts,
+                R.string.st_sensorend_title,
+                SearchTarget.Page(SettingsRoute.SensorEnd),
+                R.string.st_overview_sensorend,
+                seen = Seen.Wearer,
+            )
             for (kind in kindNames.keys) {
                 rows(
                     SettingsRoute.NightKindPage(kind),
@@ -876,7 +914,7 @@ object SettingsIndex {
             )
             rows(readings, null, R.string.st_ranges_reset to R.string.st_ranges_reset_summary)
             // the ranges aren't the alert levels (LibreLink keeps them apart too): Readings links Alerts
-            link(readings, R.string.st_alerts_title, SearchTarget.Page(SettingsRoute.Alerts))
+            link(readings, R.string.st_alerts_title, SearchTarget.Page(SettingsRoute.Alerts), R.string.st_see_alerts)
 
             val graph = SettingsRoute.Graph
             // the ranges colour the graph: a Ranges row atop opens them in Readings (docs/35 §7)
@@ -1149,6 +1187,14 @@ object SettingsIndex {
                 DsR.string.ds_reminder_add to null,
                 pumpOnly = true,
             )
+            // its time left on the graph, the same row as Graph's
+            link(
+                set,
+                R.string.st_left_set_title,
+                SearchTarget.Page(SettingsRoute.PartPage(GraphPart.SET)),
+                R.string.st_left_set_row,
+                group = R.string.st_on_graph,
+            )
             link(set, R.string.st_pump_title, SearchTarget.Page(SettingsRoute.Pump), R.string.st_set_see_pump)
             link(set, R.string.st_sensorend_title, SearchTarget.Page(SettingsRoute.SensorEnd), R.string.st_set_see_sensor_end)
             pageRow(SettingsRoute.AddSet, null, pumpOnly = true, seen = Seen.Wearer)
@@ -1291,7 +1337,7 @@ object SettingsIndex {
                 R.string.st_left_sensor_title,
                 SearchTarget.Page(SettingsRoute.PartPage(GraphPart.SENSOR)),
                 R.string.st_left_sensor_row,
-                group = R.string.st_sensorend_on_graph,
+                group = R.string.st_on_graph,
             )
             rows(sensorEnd, R.string.st_sensorend_after, R.string.st_sensorend_again to null)
             // the sensor's end in the calendar (the wearer's phone)
@@ -1303,8 +1349,8 @@ object SettingsIndex {
                 R.string.st_calendar_gcal_title to R.string.st_calendar_gcal_hint,
                 seen = Seen.Wearer,
             )
-            link(sensorEnd, R.string.st_sensor, SearchTarget.Other(OtherPage.Sensor), R.string.st_sensor_summary)
-            link(sensorEnd, R.string.st_night_title, SearchTarget.Page(SettingsRoute.NightAlerts))
+            link(sensorEnd, R.string.st_sensor, SearchTarget.Other(OtherPage.Sensor), R.string.st_sensor_summary_other)
+            link(sensorEnd, R.string.st_night_title, SearchTarget.Page(SettingsRoute.NightAlerts), R.string.st_see_night)
 
             val help = SettingsRoute.Help
             rows(
@@ -1324,8 +1370,11 @@ object SettingsIndex {
                     highlight = null,
                 ),
             )
-            pageRow(SettingsRoute.Guide, null, R.string.st_guide_summary, keywords = R.string.st_guide_keywords)
+            // the guide's own place is Guides: here a way to it
+            link(help, DsR.string.ds_guide_title, SearchTarget.Page(SettingsRoute.Guide), R.string.st_guide_summary, group = null)
             rows(help, null, R.string.st_help_not_medical to null)
+
+            pageRow(SettingsRoute.Guide, null, R.string.st_guide_summary, keywords = R.string.st_guide_keywords)
 
             val about = SettingsRoute.About
             rows(about, null, R.string.st_about_version to null)
@@ -1367,7 +1416,7 @@ object SettingsIndex {
             rows(advanced, R.string.st_adv_relays, R.string.st_adv_relays to null, R.string.st_adv_check_now to null)
             add(
                 SearchEntry(
-                    R.string.st_adv_log,
+                    R.string.st_rep_activity,
                     SearchTarget.Page(advanced),
                     trail(advanced),
                     SearchTarget.Page(SettingsRoute.Log),
@@ -1394,7 +1443,7 @@ object SettingsIndex {
             )
             link(files, R.string.st_sharing, SearchTarget.Other(OtherPage.Sharing), R.string.st_sharing_summary)
             link(files, R.string.st_apps, SearchTarget.Other(OtherPage.Apps), R.string.st_apps_summary)
-            link(files, R.string.st_backup_title, SearchTarget.Other(OtherPage.Backup), seen = Seen.Wearer)
+            link(files, R.string.st_backup_title, SearchTarget.Other(OtherPage.Backup), R.string.st_see_backup, seen = Seen.Wearer)
 
             val from = SettingsRoute.SettingsFrom
             rows(

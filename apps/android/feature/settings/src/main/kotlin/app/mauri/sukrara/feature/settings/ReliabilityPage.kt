@@ -138,7 +138,11 @@ internal fun ReliabilityContent(
             SettingsGroup(title = stringResource(R.string.st_reliability_test_title)) { ReliabilityTestRow(alerts, playback) }
         }
         FooterText(stringResource(R.string.st_reliability_footer))
-        SeeAlso(listOf(SeeAlsoLink(stringResource(R.string.st_alerts_title), null, Section.Alerts, openAlerts)))
+        SeeAlso(
+            listOf(
+                SeeAlsoLink(stringResource(R.string.st_alerts_title), stringResource(R.string.st_see_alerts), Section.Alerts, openAlerts),
+            ),
+        )
     }
 }
 

@@ -474,6 +474,10 @@ data class SettingsKey(
                 SettingsRoute.Help
             }
 
+            "guides" -> {
+                SettingsRoute.Guides
+            }
+
             "guide" -> {
                 SettingsRoute.Guide
             }
@@ -531,6 +535,7 @@ data class SettingsKey(
                 is SettingsRoute.SetBrand -> SettingsKey("setbrand", route.brand)
                 is SettingsRoute.OneSet -> SettingsKey("oneset", route.id)
                 SettingsRoute.CustomSet -> SettingsKey("customset")
+                SettingsRoute.Guides -> SettingsKey("guides")
                 SettingsRoute.Guide -> SettingsKey("guide")
                 SettingsRoute.Help -> SettingsKey("help")
             }

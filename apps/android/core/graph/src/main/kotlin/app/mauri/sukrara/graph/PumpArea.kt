@@ -469,44 +469,56 @@ object PumpArea {
         d: Float,
     ) {
         val gh = box.height()
-        val dark = pal.dark
-        val soft = PumpRgb.of(pal.inkSoft).argb
+        val ink = iconColour(kind, pal)
         when (kind) {
             FloorKind.HOLDING -> {
-                autoGlyph(cv, box, gh * 0.85f, soft, d)
+                autoGlyph(cv, box, gh * 0.85f, ink, d)
             }
 
             FloorKind.PAUSED -> {
-                icon(cv, OverrideKind.Paused, box, gh * 0.72f, soft)
+                icon(cv, OverrideKind.Paused, box, gh * 0.72f, ink)
             }
 
             FloorKind.STOPPED -> {
-                fit(cv, REPORT, box, gh * 0.86f, pal.low)
+                fit(cv, REPORT, box, gh * 0.86f, ink)
             }
 
             FloorKind.LIMITED -> {
-                icon(cv, OverrideKind.Limited, box, gh * 0.82f, soft)
+                icon(cv, OverrideKind.Limited, box, gh * 0.82f, ink)
             }
 
             FloorKind.MANUAL -> {
-                icon(cv, OverrideKind.Manual, box, gh * 0.82f, soft)
+                icon(cv, OverrideKind.Manual, box, gh * 0.82f, ink)
             }
 
             FloorKind.MORE -> {
-                icon(cv, OverrideKind.More, box, gh * 0.86f, more(dark))
+                icon(cv, OverrideKind.More, box, gh * 0.86f, ink)
             }
 
             FloorKind.LESS -> {
-                icon(cv, OverrideKind.Less, box, gh * 0.86f, less(dark))
+                icon(cv, OverrideKind.Less, box, gh * 0.86f, ink)
             }
 
             FloorKind.SLEEP -> {
-                icon(cv, OverrideKind.Sleep, box, gh * 0.8f, sleep(dark))
+                icon(cv, OverrideKind.Sleep, box, gh * 0.8f, ink)
             }
 
             FloorKind.FLOWING -> {}
         }
     }
+
+    /** [kind]'s icon's own colour, over the line and alone in Settings ([PumpPreview.icon]). */
+    internal fun iconColour(
+        kind: FloorKind,
+        pal: GraphPalette,
+    ): Int =
+        when (kind) {
+            FloorKind.STOPPED -> pal.low
+            FloorKind.MORE -> more(pal.dark)
+            FloorKind.LESS -> less(pal.dark)
+            FloorKind.SLEEP -> sleep(pal.dark)
+            else -> PumpRgb.of(pal.inkSoft).argb
+        }
 
     /** [k]'s Material icon, its ink fitted to [size] and centred in [box]. */
     private fun icon(

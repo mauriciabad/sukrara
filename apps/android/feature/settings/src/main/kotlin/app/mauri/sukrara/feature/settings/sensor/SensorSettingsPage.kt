@@ -61,6 +61,7 @@ import app.mauri.sukrara.designsystem.rows.NavigationRow
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import app.mauri.sukrara.designsystem.rows.SplitSwitchRow
 import app.mauri.sukrara.designsystem.rows.SwitchRow
+import app.mauri.sukrara.designsystem.rows.WORN_STATE
 import app.mauri.sukrara.designsystem.rows.WornCard
 import app.mauri.sukrara.designsystem.rows.WornState
 import app.mauri.sukrara.designsystem.rows.greyedUnless
@@ -215,6 +216,15 @@ fun SensorSettingsContent(
             TapsBlockedCard(BlockedTapsKind.Sensor, actions.allowTaps)
         }
         if (notices) SettingsGroup(content = rows)
+        // when it ends: its reminders and countdowns, with a page of their own; also before a sensor is paired
+        SettingsGroup {
+            NavigationRow(
+                stringResource(R.string.st_sensorend_title),
+                actions.openSensorEnd,
+                summary = stringResource(R.string.st_overview_sensorend),
+                icon = Section.SensorEnd.icon,
+            )
+        }
         // a Nightscout site: no sensor is paired or started on this phone, no LibreView account is needed
         val nightscout = state.spec?.kind == SourceKind.Nightscout
         if (state.source == SourceChoice.Libre3Direct && !nightscout && !state.pump) ThisPhoneGroup(state, actions)
@@ -269,15 +279,9 @@ fun SensorSettingsContent(
             listOf(
                 SeeAlsoLink(
                     stringResource(R.string.st_source_title),
-                    stringResource(R.string.st_source_summary),
+                    stringResource(R.string.st_sensor_see_source),
                     Section.Source,
                     actions.openSource,
-                ),
-                SeeAlsoLink(
-                    stringResource(R.string.st_sensorend_title),
-                    stringResource(R.string.st_sensorend_link_summary),
-                    Section.SensorEnd,
-                    actions.openSensorEnd,
                 ),
             ),
         )
@@ -345,7 +349,7 @@ internal fun WornRow(
     ) = WornState(
         text,
         color,
-    ) { Icon(painterResource(DsR.drawable.ds_ic_dia_sensor_left), contentDescription = null, Modifier.size(20.dp)) }
+    ) { Icon(painterResource(DsR.drawable.ds_ic_dia_sensor_left), contentDescription = null, Modifier.size(WORN_STATE)) }
     val now =
         when {
             none -> {
@@ -686,8 +690,8 @@ private fun SensorRows(
                     R.string.st_sensor_reading_from_direct
                 },
             ),
-        // the glucose drop: the sensor icon is the Sensor row's under it (no icon twice on a page)
-        icon = DsR.drawable.ds_ic_water_drop,
+        // Source's own icon, as everywhere
+        icon = DsR.drawable.ds_ic_input,
     )
     // the line on top already says these
     val said = state.stopped || state.state == SensorState.Ended || noSensor(state)

@@ -300,10 +300,14 @@ class SettingsIndexTest {
             Scene("alerts", SearchTarget.Page(SettingsRoute.Alerts)) {
                 AlertsSettingsContent(AlertsUi(AlertSettings(), AlertUiState()), null, clock, AlertsActions()) {}
             },
+            // a pump user's two rows stay without a pump, greyed
+            Scene("alerts, no pump", SearchTarget.Page(SettingsRoute.Alerts)) {
+                AlertsSettingsContent(AlertsUi(AlertSettings(), AlertUiState(), pumpRows = true), null, clock, AlertsActions()) {}
+            },
             // a follower's Alerts page: its own escalation switch instead of the wearer's two rows (#39)
             Scene("alerts (follower)", SearchTarget.Page(SettingsRoute.Alerts)) {
                 AlertsSettingsContent(
-                    AlertsUi(AlertSettings(), AlertUiState(), mirrored = true, follower = true, owner = false),
+                    AlertsUi(AlertSettings(), AlertUiState(), mirrored = true, follower = true, owner = false, pumpRows = true),
                     null,
                     clock,
                     AlertsActions(),
@@ -537,6 +541,16 @@ class SettingsIndexTest {
             },
             Scene("help", SearchTarget.Page(SettingsRoute.Help)) {
                 HelpContent(null, null, HelpActions({}, {}, {}, {}), java.time.Instant.EPOCH) {}
+            },
+            Scene("guides", SearchTarget.Page(SettingsRoute.Guides)) {
+                app.mauri.sukrara.feature.settings.guide
+                    .GuidesContent(
+                        true,
+                        app.mauri.sukrara.graph
+                            .GraphConfig(),
+                        {},
+                        {},
+                    )
             },
             Scene("card guide", SearchTarget.Page(SettingsRoute.Guide)) {
                 app.mauri.sukrara.feature.settings.guide

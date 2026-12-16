@@ -194,7 +194,7 @@ fun ReadingsContent(
         FooterText(stringResource(R.string.st_ranges_footer))
         SeeAlso(
             listOf(
-                SeeAlsoLink(stringResource(R.string.st_alerts_title), null, Section.Alerts, onAlerts),
+                SeeAlsoLink(stringResource(R.string.st_alerts_title), stringResource(R.string.st_see_alerts), Section.Alerts, onAlerts),
             ),
         )
     }

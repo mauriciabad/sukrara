@@ -27,6 +27,7 @@ import app.mauri.sukrara.feature.settings.graph.GraphActions
 import app.mauri.sukrara.feature.settings.graph.GraphContent
 import app.mauri.sukrara.feature.settings.graph.MetricSlot
 import app.mauri.sukrara.feature.settings.graph.TirRingsContent
+import app.mauri.sukrara.feature.settings.search.OtherPage
 import app.mauri.sukrara.feature.settings.search.SettingsIndex
 import app.mauri.sukrara.feature.settings.sensorend.SensorEndActions
 import app.mauri.sukrara.feature.settings.sensorend.SensorEndContent
@@ -238,18 +239,22 @@ class SecondPlacesTest {
         show {
             SettingsOverviewContent(true, AlertUiState(), AlertReadiness.Ready, clock, OverviewActions(pens = true)) {}
         }
-        for (title in listOf("Readings", "Graph", "Metrics", "Sensor end", "Import and export")) {
+        for (title in listOf("Readings", "Graph", "Metrics", "Sensor", "Import and export", "Guides")) {
             compose.onNodeWithText(title).performScrollTo()
         }
         compose.onNodeWithText("Export data").assertDoesNotExist()
+        // inside Sensor, and inside Guides
+        compose.onNodeWithText("Sensor end").assertDoesNotExist()
+        compose.onNodeWithText("What the symbols mean").assertDoesNotExist()
     }
 
     @Test
     fun `search opens the moved pages through their parents`() {
         assertEquals(listOf(SettingsRoute.Readings, SettingsRoute.TrendArrow), SettingsIndex.path(SettingsRoute.TrendArrow))
         assertEquals(listOf(SettingsRoute.Alerts, SettingsRoute.AlertsFineTuning), SettingsIndex.path(SettingsRoute.AlertsFineTuning))
-        // Sensor end keeps its own overview row (docs/35 §7): no parent page
+        // Sensor end is inside Sensor, another feature's page (docs/35 §7): that one opens first
         assertEquals(listOf(SettingsRoute.SensorEnd), SettingsIndex.path(SettingsRoute.SensorEnd))
+        assertEquals(OtherPage.Sensor, SettingsIndex.inside(SettingsRoute.SensorEnd))
         assertEquals(listOf(SettingsRoute.Metrics), SettingsIndex.path(SettingsRoute.Metrics))
         assertEquals(
             listOf(SettingsRoute.Metrics, SettingsRoute.MetricPage(MetricSlot.Second), SettingsRoute.TirRings),

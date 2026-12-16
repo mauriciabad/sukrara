@@ -225,9 +225,9 @@
     <string name="st_overview_alerts_on">Activadas · niveles, sonidos, Silenciar todo</string>
     <string name="st_overview_alerts_off">Desactivadas: nada te avisará</string>
     <string name="st_overview_reliability_problem">%1$d por arreglar</string>
-    <string name="st_overview_graph">Tiempo mostrado, tratamientos, tiempo restante, líneas</string>
+    <string name="st_overview_graph">Tiempo, tratamientos, estado de la bomba, líneas</string>
     <string name="st_sensor">Sensor</string>
-    <string name="st_sensor_summary">Sensor actual, su vida útil, LibreView</string>
+    <string name="st_sensor_summary">Su vida útil, recordatorios y LibreView</string>
     <string name="st_sharing">Compartir</string>
     <string name="st_sharing_summary">Seguidores y dispositivos</string>
     <string name="st_apps">Compartir con apps</string>
@@ -485,7 +485,7 @@
     <string name="st_sensorend_warmup">Cuenta atrás del calentamiento</string>
     <string name="st_sensorend_warmup_summary">La primera hora de un sensor nuevo, hasta su primera lectura</string>
     <string name="st_sensorend_after">Después del final</string>
-    <string name="st_sensorend_on_graph">En la gráfica</string>
+    <string name="st_on_graph">En la gráfica</string>
     <string name="st_sensorend_again">Recordar de nuevo</string>
     <string name="st_sensorend_again_off">Desactivado</string>
     <plurals name="st_sensorend_again_every">
@@ -612,6 +612,8 @@
     <string name="st_silenced_by_android">Silenciada en los ajustes de Android: abre Canal de notificación abajo para activar su sonido</string>
     <string name="st_pens_title">Plumas de insulina</string>
     <string name="st_overview_pens">NovoPen · acércala para registrar insulina</string>
+    <string name="st_pens_needs_nfc">Necesita NFC, y este móvil no lo tiene</string>
+    <string name="st_pens_needs_on">Necesita Leer plumas de insulina activado</string>
     <string name="st_pens_reading">Leer plumas de insulina</string>
     <string name="st_pens_reading_ask">Desactivado · pregunta cuando tocas una pluma</string>
     <string name="st_pens_reading_footer">Acerca la pluma a la parte trasera del móvil, desbloqueado, desde cualquier app: Sukrara registra la insulina inyectada y separa el purgado. Desactivado: acercar la pluma no hace nada; tus plumas y tratamientos se mantienen.</string>
@@ -821,9 +823,8 @@
     <string name="st_adv_check_now">Reconectar ahora</string>
     <string name="st_adv_checking">Reconectando con los relays</string>
     <string name="st_adv_diagnostics">Diagnóstico</string>
-    <string name="st_adv_log">Registro</string>
     <string name="st_adv_log_summary">Lo que ha hecho Sukrara últimamente, sin tus datos</string>
-    <string name="st_adv_log_empty">Aún no hay nada registrado</string>
+    <string name="st_adv_log_empty">Aún no hay nada</string>
     <string name="st_adv_identity">Identidad para compartir</string>
     <string name="st_adv_this_phone">Este teléfono</string>
     <string name="st_adv_identity_epoch">%1$s · clave %2$d</string>
@@ -935,6 +936,9 @@
     <string name="st_graph_ranges_summary">En rango %1$s–%2$s %3$s · en Lecturas</string>
     <string name="st_graph_keywords">Gráfico, líneas, horas, IOB, insulina a bordo, basal, suspendida</string>
     <string name="st_see_also">Ver también</string>
+    <string name="st_see_alerts">Niveles, sonidos, Silenciar todo</string>
+    <string name="st_see_night">Sus propios niveles y sonidos mientras duermes</string>
+    <string name="st_see_backup">Tus seguidores se quedan si cambias de móvil</string>
     <string name="st_finetune_title">Ajuste fino</string>
     <string name="st_finetune_summary">Espera cerca de un umbral, botones de la notificación</string>
     <string name="st_finetune_keywords">Avanzado, persistencia, margen, rebote, silenciar, relajar</string>
@@ -951,7 +955,6 @@
     <string name="st_files_footer">Archivos que creas o abres tú. Compartir y Compartir con apps envían tus datos en vivo; Copia de seguridad guarda tu identidad para compartir.</string>
     <string name="st_night_shared">La misma noche mantiene en silencio los recordatorios del sensor (Fin del sensor).</string>
     <string name="st_sensorend_night_footer">La misma noche que Alertas de noche: cambiarla aquí la cambia también allí.</string>
-    <string name="st_sensorend_link_summary">Cuándo termina este sensor, recordatorios, cuentas atrás</string>
     <string name="st_trend_alert_footer">Las alertas rápidas usan la flecha de tendencia: la misma elección que Lecturas › Flecha de tendencia.</string>
     <string name="st_finish_setup">Termina la configuración</string>
     <!-- Ajustes › Métricas (docs/39): lo que va junto al valor. Antes "Anillos" -->
@@ -1134,6 +1137,7 @@
     <string name="st_metrics_reset_all_text">Las métricas, cuáles se ven y en qué orden, el último tratamiento y el anillo de tiempo en rango vuelven a los valores predeterminados. Tus rangos se quedan.</string>
     <string name="st_source_title">Fuente</string>
     <string name="st_source_summary">De quién es la glucosa y de dónde viene</string>
+    <string name="st_sensor_see_source">Tu sensor y tu bomba, y cómo llegan</string>
     <string name="st_source_whose">De quién es la glucosa</string>
     <string name="st_source_none_yet">Ninguna todavía</string>
     <string name="st_source_not_chosen">Aún sin elegir</string>
@@ -1309,7 +1313,7 @@
         <item quantity="one">%1$s · queda cerca de %2$d hora</item>
         <item quantity="other">%1$s · quedan unas %2$d horas</item>
     </plurals>
-    <string name="st_sensor_summary_other">Sensor actual y su vida útil</string>
+    <string name="st_sensor_summary_other">Su vida útil y recordatorios</string>
     <string name="st_overview_pump_none">Aún sin elegir</string>
     <string name="st_overview_pump_held">%1$s · no se ve en la tarjeta</string>
     <string name="st_overview_pump_now">%1$s · ahora</string>
@@ -1327,6 +1331,9 @@
     <string name="st_pump_iob_summary">En el chip y la barra de estado: 124 2,4u</string>
     <!-- Settings › What the symbols mean (#303): THE guide is contracts/guide/guide.json (GuideStringsTest) -->
     <string name="st_guide_keywords">ayuda, guía de la tarjeta, card guide, leyenda, qué significa, marcas, iconos, símbolos, colores</string>
+    <string name="st_guides_title">Guías</string>
+    <string name="st_guides_summary">Aprende qué significa cada cosa</string>
+    <string name="st_guides_keywords">guía de la tarjeta, card guide, símbolos, leyenda, aprender, tutorial, cómo se lee, ayuda</string>
     <string name="st_guide_summary">Todo lo que hay junto a tu glucosa y en la gráfica</string>
     <string name="st_guide_intro">Ejemplos inventados, con tus unidades y rangos.</string>
     <string name="st_guide_rules">Cómo leerla</string>
@@ -1597,7 +1604,6 @@
     <string name="st_source_choose_theirs">Otra forma de recibir la glucosa de %1$s</string>
     <string name="st_source_choose_theirs_unnamed">Otra forma de recibir su glucosa</string>
     <string name="st_source_see_pump">Equipo de infusión, reservorio, batería, modos</string>
-    <string name="st_source_see_sensor">Sensor actual y su vida útil</string>
     <string name="st_source_see_sensor_named">El sensor de %1$s y su vida útil</string>
     <string name="st_source_import_summary">Desde LibreView, Tidepool, CareLink, Tandem o un archivo</string>
     <string name="st_source_removed">%1$s deja de verse</string>

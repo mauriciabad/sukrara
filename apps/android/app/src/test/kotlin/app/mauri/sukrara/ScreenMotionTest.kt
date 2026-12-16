@@ -89,6 +89,8 @@ class ScreenMotionTest {
                 SettingsRoute.Reliability,
                 SettingsRoute.StatusBar,
                 SettingsRoute.SensorEnd,
+                SettingsRoute.Guides,
+                SettingsRoute.Guide,
                 SettingsRoute.About,
                 SettingsRoute.ThresholdReview,
                 SettingsRoute.Advanced,

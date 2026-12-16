@@ -76,7 +76,7 @@ class ReadOnlyRowsTest {
         compose.setContent {
             SukraraTheme(dark = false, dynamic = false) { GraphContent(GraphConfig(), GraphActions(), {}, readOnly = true) }
         }
-        compose.onNodeWithText("Vertical lines every").assertIsNotEnabled()
+        compose.onNodeWithText("Vertical lines").assertIsNotEnabled()
         // Time shown opens its page, whose places are this phone's own (docs/38): the row stays enabled
         compose.onNodeWithText("Time shown").assertIsEnabled()
     }

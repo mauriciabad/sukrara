@@ -226,9 +226,9 @@
     <string name="st_overview_alerts_on">On · levels, sounds, Mute all</string>
     <string name="st_overview_alerts_off">Off: nothing will alert you</string>
     <string name="st_overview_reliability_problem">%1$d to fix</string>
-    <string name="st_overview_graph">Time shown, treatments, time left, lines</string>
+    <string name="st_overview_graph">Time shown, treatments, pump status, lines</string>
     <string name="st_sensor">Sensor</string>
-    <string name="st_sensor_summary">Current sensor, its life, LibreView</string>
+    <string name="st_sensor_summary">Its life, reminders and LibreView</string>
     <string name="st_sharing">Sharing</string>
     <string name="st_sharing_summary">Followers and devices</string>
     <string name="st_apps">Share with apps</string>
@@ -497,7 +497,7 @@
     <string name="st_sensorend_warmup_summary">A new sensor\'s first hour, until its first reading</string>
     <string name="st_sensorend_after">After the end</string>
     <!-- Sensor end: the group of the sensor time left row, which the graph shows (the row is Graph's too) -->
-    <string name="st_sensorend_on_graph">On the graph</string>
+    <string name="st_on_graph">On the graph</string>
     <string name="st_sensorend_again">Remind again</string>
     <string name="st_sensorend_again_off">Off</string>
     <plurals name="st_sensorend_again_every">
@@ -622,6 +622,8 @@
     <string name="st_silenced_by_android">Silenced in Android\'s settings: open Notification channel below to turn its sound on</string>
     <string name="st_pens_title">Insulin pens</string>
     <string name="st_overview_pens">NovoPen · tap to log insulin</string>
+    <string name="st_pens_needs_nfc">Needs NFC, which this phone doesn\'t have</string>
+    <string name="st_pens_needs_on">Needs Read insulin pens on</string>
     <string name="st_pens_reading">Read insulin pens</string>
     <string name="st_pens_reading_ask">Off · asks when you tap a pen</string>
     <string name="st_pens_reading_footer">Hold your pen to the back of the phone, unlocked, from any app: Sukrara logs the insulin you injected and keeps priming apart. Off: pen taps do nothing; your pens and treatments stay.</string>
@@ -828,9 +830,8 @@
     <string name="st_adv_check_now">Reconnect now</string>
     <string name="st_adv_checking">Reconnecting to the relays</string>
     <string name="st_adv_diagnostics">Diagnostics</string>
-    <string name="st_adv_log">Log</string>
     <string name="st_adv_log_summary">What Sukrara did lately, without your data</string>
-    <string name="st_adv_log_empty">Nothing logged yet</string>
+    <string name="st_adv_log_empty">Nothing yet</string>
     <string name="st_adv_identity">Sharing identity</string>
     <string name="st_adv_this_phone">This phone</string>
     <string name="st_adv_identity_epoch">%1$s · key %2$d</string>
@@ -934,6 +935,9 @@
     <string name="st_graph_ranges_summary">In range %1$s–%2$s %3$s · in Readings</string>
     <string name="st_graph_keywords">Chart, lines, hours, IOB, insulin on board, basal, bands, suspended</string>
     <string name="st_see_also">See also</string>
+    <string name="st_see_alerts">Levels, sounds, Mute all</string>
+    <string name="st_see_night">Their own levels and sounds while you sleep</string>
+    <string name="st_see_backup">Your followers stay if you change phones</string>
     <string name="st_finetune_title">Fine-tuning</string>
     <string name="st_finetune_summary">Waiting near a threshold, notification buttons</string>
     <string name="st_finetune_keywords">Advanced, persistence, margin, bounce, mute, relax</string>
@@ -950,7 +954,6 @@
     <string name="st_files_footer">Files you make or open yourself. Sharing and Share with apps send your data live; Backup keeps your sharing identity.</string>
     <string name="st_night_shared">The same night keeps the sensor reminders quiet (Sensor end).</string>
     <string name="st_sensorend_night_footer">The same night as Night alerts: changing it here changes it there too.</string>
-    <string name="st_sensorend_link_summary">When this sensor ends, reminders, countdowns</string>
     <string name="st_trend_alert_footer">The fast alerts use the trend arrow: the same choice as Readings › Trend arrow.</string>
     <!-- Settings overview: setup's optional steps still open (#181); the summary lists them -->
     <string name="st_finish_setup">Finish setup</string>
@@ -1135,6 +1138,7 @@
     <!-- Settings › Source (docs/44 Person × Source): whose glucose and where it comes from -->
     <string name="st_source_title">Source</string>
     <string name="st_source_summary">Whose glucose and where it comes from</string>
+    <string name="st_sensor_see_source">Your sensor and your pump, and how they arrive</string>
     <string name="st_source_whose">Whose glucose</string>
     <string name="st_source_none_yet">None yet</string>
     <string name="st_source_not_chosen">Not chosen yet</string>
@@ -1316,7 +1320,7 @@
         <item quantity="one">%1$s · about %2$d hour left</item>
         <item quantity="other">%1$s · about %2$d hours left</item>
     </plurals>
-    <string name="st_sensor_summary_other">Current sensor and its life</string>
+    <string name="st_sensor_summary_other">Its life and reminders</string>
     <string name="st_overview_pump_none">None chosen yet</string>
     <string name="st_overview_pump_held">%1$s · not on the card</string>
     <string name="st_overview_pump_now">%1$s · now</string>
@@ -1334,6 +1338,9 @@
     <string name="st_pump_iob_summary">In the chip and the status bar: 124 2.4u</string>
     <!-- Settings › What the symbols mean (#303): THE guide is contracts/guide/guide.json (GuideStringsTest) -->
     <string name="st_guide_keywords">help, card guide, legend, what does it mean, marks, icons, symbols, colours</string>
+    <string name="st_guides_title">Guides</string>
+    <string name="st_guides_summary">Learn what everything means</string>
+    <string name="st_guides_keywords">card guide, symbols, legend, learn, tutorial, how to read, help</string>
     <string name="st_guide_summary">Everything beside your glucose and on the graph</string>
     <string name="st_guide_intro">Made-up examples, with your units and ranges.</string>
     <string name="st_guide_rules">How to read it</string>
@@ -1617,7 +1624,6 @@
     <string name="st_source_choose_theirs">Another way to get %1$s\'s glucose</string>
     <string name="st_source_choose_theirs_unnamed">Another way to get their glucose</string>
     <string name="st_source_see_pump">Infusion set, reservoir, battery, modes</string>
-    <string name="st_source_see_sensor">Current sensor and its life</string>
     <string name="st_source_see_sensor_named">%1$s\'s sensor and its life</string>
     <string name="st_source_import_summary">From LibreView, Tidepool, CareLink, Tandem or a file</string>
     <string name="st_source_removed">%1$s stops showing</string>

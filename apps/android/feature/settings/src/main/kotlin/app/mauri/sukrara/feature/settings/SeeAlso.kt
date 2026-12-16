@@ -55,7 +55,10 @@ fun DataLinks(
                 SeeAlsoLink(stringResource(R.string.st_apps), stringResource(R.string.st_apps_summary), Section.Apps) {
                     open(DataPage.Apps)
                 },
-            DataPage.Backup to SeeAlsoLink(stringResource(R.string.st_backup_title), null, Section.Backup) { open(DataPage.Backup) },
+            DataPage.Backup to
+                SeeAlsoLink(stringResource(R.string.st_backup_title), stringResource(R.string.st_see_backup), Section.Backup) {
+                    open(DataPage.Backup)
+                },
             DataPage.Files to
                 SeeAlsoLink(stringResource(R.string.st_files_title), stringResource(R.string.st_overview_files), Section.ImportExport) {
                     open(DataPage.Files)

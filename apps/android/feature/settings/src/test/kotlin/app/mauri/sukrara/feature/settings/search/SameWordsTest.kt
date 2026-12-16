@@ -51,7 +51,11 @@ class SameWordsTest {
 
     /** The same door on two pages, opening the same page (docs/SETTINGS.md §5), with why it is on both. */
     private val sameDoor: Map<Int, String> =
-        mapOf(DsR.string.ds_report_problem to "Help and feedback has it, and About is where people look for it first")
+        mapOf(
+            DsR.string.ds_report_problem to "Help and feedback has it, and About is where people look for it first",
+            DsR.string.ds_guide_title to
+                "Guides is its place, and Help and feedback is where people look when a symbol says nothing to them",
+        )
 
     /** The page's kind: the route without its argument (one alert's page and another's are one kind). */
     private fun kind(on: SearchTarget): Any =

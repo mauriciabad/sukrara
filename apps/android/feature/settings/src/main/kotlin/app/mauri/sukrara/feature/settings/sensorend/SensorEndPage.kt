@@ -298,7 +298,7 @@ fun SensorEndContent(
         }
         // the sensor's time left on the graph: its home is here, Graph shows the same row; here its group says where it
         // shows (on Graph the page does)
-        SettingsGroup(title = stringResource(R.string.st_sensorend_on_graph)) {
+        SettingsGroup(title = stringResource(R.string.st_on_graph)) {
             PartRow(GraphPart.SENSOR, prefs.sensorTime, actions.setSensorTime, actions.openSensorPlaces, onItsPage = true)
         }
         SettingsGroup(title = stringResource(R.string.st_sensorend_after)) {
@@ -315,11 +315,16 @@ fun SensorEndContent(
             listOf(
                 SeeAlsoLink(
                     stringResource(R.string.st_sensor),
-                    stringResource(R.string.st_sensor_summary),
+                    stringResource(R.string.st_sensor_summary_other),
                     Section.Sensor,
                     actions.openSensor,
                 ),
-                SeeAlsoLink(stringResource(R.string.st_night_title), null, Section.Alerts, actions.openNight),
+                SeeAlsoLink(
+                    stringResource(R.string.st_night_title),
+                    stringResource(R.string.st_see_night),
+                    Section.Alerts,
+                    actions.openNight,
+                ),
             ),
         )
         val deleted = stringResource(DsR.string.ds_reminder_deleted)

@@ -17,6 +17,7 @@
         "card",
         "columns",
         "tile",
+        "icon",
         "stretch",
         "STRETCH_W",
         "STRETCH_H"

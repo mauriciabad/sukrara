@@ -56,7 +56,7 @@ import app.mauri.sukrara.core.designsystem.R as DsR
  * first. Each item is a made-up example drawn by the renderer itself (surface `guide`: [Guide]) in the person's unit,
  * ranges, arrow style and pump shape: a part of the card on the card's own ground with its one sentence, which TalkBack
  * reads, or a symbol in a row of its own, with the picture, the name and the words of its row in Graph and Metrics
- * settings. The pump's show only to a pump user ([pump]). Reached from Settings › Help and feedback, the search and home's
+ * settings. The pump's show only to a pump user ([pump]). Reached from Settings › Guides ([GuidesContent]), Help and feedback, the search and home's
  * *What the symbols mean* tip; Back leaves.
  */
 @Composable

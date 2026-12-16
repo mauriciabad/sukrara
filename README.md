@@ -260,7 +260,7 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   Or the number of arrows like a MiniMed pump (one to three straight arrows by speed, none when steady), or 45° steps
   like a FreeStyle Libre.
 - What the symbols mean: everything beside your glucose and on the graph, one example each drawn by the app itself
-  (Settings › Help and feedback › What the symbols mean on Android, Help › What the Symbols Mean on the Mac, and on the website). New people are offered it on
+  (Settings › Guides on Android, Help › What the Symbols Mean on the Mac, and on the website). New people are offered it on
   home a day after installing.
 - Help and feedback on Android: report a problem or suggest an idea by email, with what Sukrara did lately and the pictures
   you add (cover what you don't want to share). You see all of it before it goes, and it never holds a glucose value,

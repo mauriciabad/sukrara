@@ -42,6 +42,7 @@ import app.mauri.sukrara.designsystem.source.flow.FlowRow
 import app.mauri.sukrara.designsystem.source.labelRes
 import app.mauri.sukrara.designsystem.source.nameRes
 import app.mauri.sukrara.designsystem.source.service
+import app.mauri.sukrara.designsystem.source.sourceSummary
 import app.mauri.sukrara.designsystem.source.titleRes
 import app.mauri.sukrara.feature.settings.R
 import app.mauri.sukrara.feature.settings.StateStrip
@@ -230,36 +231,7 @@ private fun GlucoseRow(
                 stringResource(R.string.st_source_brings, what, age(latest, now))
             }
         }
-    val title =
-        when (spec.kind) {
-            SourceKind.Sensor -> {
-                n.sensorName ?: stringResource(R.string.st_sensor)
-            }
-
-            SourceKind.PhoneApp -> {
-                Service.Juggluco.name
-            }
-
-            SourceKind.MiniMed -> {
-                stringResource(
-                    if (spec.person ==
-                        Person.Yours
-                    ) {
-                        DsR.string.ds_pump_minimed
-                    } else {
-                        DsR.string.ds_source_carelink
-                    },
-                )
-            }
-
-            SourceKind.Sukrara -> {
-                theirSukrara(n, spec)
-            }
-
-            else -> {
-                stringResource(spec.titleRes(careLinkOnly))
-            }
-        }
+    val title = glucoseName(n, spec, careLinkOnly)
     // the line changes by itself as readings come and minutes pass: it cross-fades; no live region (TalkBack would speak
     // every minute while the page is open), the row reads it when focused
     AnimatedContent(text to stopped, transitionSpec = { Motion.fadeThrough(reduced) }, label = "source-glucose") { (t, warn) ->
@@ -280,6 +252,33 @@ private fun GlucoseRow(
             warning = warn,
         )
     }
+}
+
+/** What brings the glucose, by the name of its row: the sensor, the app, the account, the pump or the other Sukrara. */
+@Composable
+private fun glucoseName(
+    n: SourceNow,
+    spec: SourceSpec,
+    careLinkOnly: Boolean,
+): String =
+    when (spec.kind) {
+        SourceKind.Sensor -> n.sensorName ?: stringResource(R.string.st_sensor)
+        SourceKind.PhoneApp -> Service.Juggluco.name
+        SourceKind.MiniMed -> stringResource(if (spec.person == Person.Yours) DsR.string.ds_pump_minimed else DsR.string.ds_source_carelink)
+        SourceKind.Sukrara -> theirSukrara(n, spec)
+        else -> stringResource(spec.titleRes(careLinkOnly))
+    }
+
+/**
+ * The first page's *Source*: "MiniMed 780G", "Dexcom G7 / ONE+ · Omnipod 5" (a pump with a way of its own that is on the
+ * card), "Ana · LibreLinkUp"; null = nothing chosen yet.
+ */
+@Composable
+internal fun sourceNames(n: SourceNow): String? {
+    val spec = n.spec ?: return null
+    if (spec.person == Person.Theirs) return sourceSummary(spec, n.name)
+    val pump = n.pump?.takeIf { !n.together && n.held == null && !it.unread }
+    return listOfNotNull(glucoseName(n, spec, careLinkOnly = false), pump?.let { stringResource(it.nameRes) }).joinToString(" · ")
 }
 
 /** *Ana's Sukrara*, else *Sukrara on your other phone* / *Their Sukrara*. */
@@ -473,14 +472,14 @@ private fun Links(
                     }
 
                     // LibreView takes a Libre read here or by Juggluco alone
-                    !theirs && (n.sensorSource == SourceId.Libre3 || n.spec?.kind == SourceKind.PhoneApp) -> {
+                    n.libreView -> {
                         stringResource(
                             R.string.st_sensor_summary,
                         )
                     }
 
                     else -> {
-                        stringResource(R.string.st_source_see_sensor)
+                        stringResource(R.string.st_sensor_summary_other)
                     }
                 },
             leading = { SectionIcon(Section.Sensor) },
@@ -491,7 +490,6 @@ private fun Links(
             summary = stringResource(R.string.st_source_import_summary),
             leading = { SectionIcon(Section.ImportExport) },
             greyed = greyedUnless(!theirs, stringResource(DsR.string.ds_only_your_glucose)),
-            opensGreyed = false,
         )
     }
 }

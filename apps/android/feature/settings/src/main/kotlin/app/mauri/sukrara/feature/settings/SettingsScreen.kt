@@ -60,6 +60,8 @@ import app.mauri.sukrara.feature.settings.graph.ScaleContent
 import app.mauri.sukrara.feature.settings.graph.ShapeData
 import app.mauri.sukrara.feature.settings.graph.TimeShownContent
 import app.mauri.sukrara.feature.settings.graph.TirRingsContent
+import app.mauri.sukrara.feature.settings.guide.GuideContent
+import app.mauri.sukrara.feature.settings.guide.GuidesContent
 import app.mauri.sukrara.feature.settings.help.DraftRow
 import app.mauri.sukrara.feature.settings.help.HelpActions
 import app.mauri.sukrara.feature.settings.help.HelpContent
@@ -71,6 +73,7 @@ import app.mauri.sukrara.feature.settings.pens.PenPage
 import app.mauri.sukrara.feature.settings.pens.PenViewModel
 import app.mauri.sukrara.feature.settings.pens.PensContent
 import app.mauri.sukrara.feature.settings.pens.PensViewModel
+import app.mauri.sukrara.feature.settings.pens.pensGreyed
 import app.mauri.sukrara.feature.settings.pump.InsulinPumpActions
 import app.mauri.sukrara.feature.settings.pump.InsulinPumpContent
 import app.mauri.sukrara.feature.settings.pump.InsulinPumpViewModel
@@ -88,6 +91,7 @@ import app.mauri.sukrara.feature.settings.statusbar.androidNotification
 import app.mauri.sukrara.feature.settings.statusbar.openGlucoseChannelSettings
 import app.mauri.sukrara.feature.settings.statusbar.openLiveUpdateSettings
 import app.mauri.sukrara.graph.GraphPart
+import app.mauri.sukrara.graph.PartShow
 import app.mauri.sukrara.graph.PumpCard
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -220,10 +224,13 @@ sealed interface SettingsRoute {
 
     data object About : SettingsRoute
 
-    /** Settings › Help and feedback (#312): report a problem, suggest an idea, alert reliability, the card guide. */
+    /** Settings › Help and feedback (#312): report a problem, suggest an idea, alert reliability, what the symbols mean. */
     data object Help : SettingsRoute
 
-    /** Settings › Help and feedback › What the symbols mean (#303): what every mark on the card and the graph means; also home's guide tip. */
+    /** Settings › Guides: what teaches Sukrara, one card per guide. */
+    data object Guides : SettingsRoute
+
+    /** Settings › Guides › What the symbols mean (#303): what every mark on the card and the graph means; also Help's row and home's tip. */
     data object Guide : SettingsRoute
 
     /** The threshold review (also the setup's "Review alert thresholds" step). */
@@ -406,6 +413,10 @@ private fun SettingsPages(
                 about = OverviewAbout(deps.appVersion, (update as? UpdateState.Available)?.release?.version),
                 source = source,
                 sourceName = sourceName,
+                sourceNow = pumpNow?.from,
+                pump = pumpNow,
+                // until the source is known, the shorter summary: it is true of every sensor
+                ownSensor = pumpNow?.from?.libreView == true,
                 onBack = onBack,
             )
         }
@@ -438,6 +449,7 @@ private fun SettingsPages(
                         openQuiet = { q -> navigate(SettingsRoute.QuietRulePage(q)) },
                         setSeparate = vm::setSeparate,
                         openSources = { navigate(SettingsRoute.AlertSources) },
+                        openChoosePump = openChoosePump,
                     ),
                     header = { SettingsFromNote(from, { navigate(SettingsRoute.SettingsFrom) }) },
                     onBack = onBack,
@@ -511,7 +523,7 @@ private fun SettingsPages(
         SettingsRoute.AlertSources -> {
             val vm = alertsViewModel(deps)
             val ui by vm.ui.collectAsStateWithLifecycle()
-            ui?.let { AlertSourcesContent(it, vm::edit, onBack) }
+            ui?.let { AlertSourcesContent(it, vm::edit, onBack, openChoosePump = openChoosePump) }
         }
 
         is SettingsRoute.NightKindPage -> {
@@ -736,6 +748,14 @@ private fun SettingsPages(
         is SettingsRoute.OneSet,
         SettingsRoute.CustomSet,
         -> {
+            val settings = deps.settings
+            val scope = rememberCoroutineScope()
+            val time by remember(settings) {
+                app.mauri.sukrara.graph.GraphSettings
+                    .config(settings)
+                    .map { it.part(GraphPart.SET) }
+                    .distinctUntilChanged()
+            }.collectAsStateWithLifecycle(PartShow())
             deps.infusionSet?.let {
                 InfusionSetPages(
                     it,
@@ -744,6 +764,16 @@ private fun SettingsPages(
                     onBack,
                     openSensorEnd = { navigate(SettingsRoute.SensorEnd) },
                     openChoosePump = openChoosePump,
+                    time = time,
+                    setTime = { on ->
+                        scope.launch {
+                            settings.set(
+                                app.mauri.sukrara.graph.GraphSettings.Parts
+                                    .getValue(GraphPart.SET),
+                                on,
+                            )
+                        }
+                    },
                 )
             }
         }
@@ -780,7 +810,9 @@ private fun SettingsPages(
             )
         }
 
-        SettingsRoute.Guide -> {
+        SettingsRoute.Guides,
+        SettingsRoute.Guide,
+        -> {
             val pumpUser by remember(deps.settings) {
                 app.mauri.sukrara.graph.GraphSettings
                     .usesPump(deps.settings)
@@ -793,20 +825,30 @@ private fun SettingsPages(
                 app.mauri.sukrara.graph
                     .GraphConfig(),
             )
-            app.mauri.sukrara.feature.settings.guide
-                .GuideContent(deps.pumpOffered && (pumpUser || pumpLinked), config, onBack)
+            val pump = deps.pumpOffered && (pumpUser || pumpLinked)
+            if (route == SettingsRoute.Guides) {
+                GuidesContent(pump, config, { navigate(SettingsRoute.Guide) }, onBack)
+            } else {
+                GuideContent(pump, config, onBack)
+            }
         }
 
         SettingsRoute.Pens -> {
             val vm = viewModel { PensViewModel(deps.settings, deps.pens) }
             val ui by vm.ui.collectAsStateWithLifecycle()
-            ui?.let { PensContent(it, vm, onBack, { navigate(SettingsRoute.PenDetection) }) { s -> navigate(SettingsRoute.Pen(s)) } }
+            val source by deps.source.collectAsStateWithLifecycle(null)
+            ui?.let {
+                PensContent(it, vm, onBack, { navigate(SettingsRoute.PenDetection) }, pensGreyed(deps.pensAvailable(), source)) { s ->
+                    navigate(SettingsRoute.Pen(s))
+                }
+            }
         }
 
         SettingsRoute.PenDetection -> {
             val vm = viewModel { PensViewModel(deps.settings, deps.pens) }
             val ui by vm.ui.collectAsStateWithLifecycle()
-            ui?.let { PenDetectionContent(it, vm, onBack) }
+            val source by deps.source.collectAsStateWithLifecycle(null)
+            ui?.let { PenDetectionContent(it, vm, onBack, pensGreyed(deps.pensAvailable(), source)) }
         }
 
         is SettingsRoute.Pen -> {

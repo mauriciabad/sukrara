@@ -70,6 +70,10 @@ data class SourceNow(
     /** The pump comes with the glucose: one service brings both, so one row. */
     val together: Boolean get() = pump != null && pump.source != null && pump.source == kind
 
+    /** LibreView takes a Libre of this person's read here or by Juggluco, nothing else. */
+    val libreView: Boolean
+        get() = spec?.person == Person.Yours && (sensorSource == SourceId.Libre3 || kind == SourceKind.PhoneApp)
+
     /** The hub reads this pump's own source. */
     private val reads: Boolean get() = pump != null && pumpState.source?.let { PumpSystem.ofPump(it.id) } == pump
 

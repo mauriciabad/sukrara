@@ -17,8 +17,10 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
+import app.mauri.sukrara.core.data.settings.SettingsFrom
 import app.mauri.sukrara.core.model.AlertReadiness
 import app.mauri.sukrara.core.model.AlertUiState
+import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SystemClock
 import app.mauri.sukrara.core.model.pump.SetReminderConfig
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
@@ -27,6 +29,9 @@ import app.mauri.sukrara.feature.settings.OverviewAbout
 import app.mauri.sukrara.feature.settings.OverviewActions
 import app.mauri.sukrara.feature.settings.OverviewSharing
 import app.mauri.sukrara.feature.settings.SettingsOverviewContent
+import app.mauri.sukrara.feature.settings.follower.SettingsFromState
+import app.mauri.sukrara.feature.settings.source.SourceNow
+import app.mauri.sukrara.feature.settings.source.SourceScenes
 import app.mauri.sukrara.graph.ClockText
 import app.mauri.sukrara.graph.RoundedFont
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -110,23 +115,33 @@ class PumpGallery {
 
     private val overviews: Map<String, @Composable () -> Unit> =
         mapOf(
-            "pump-overview" to { Overview(PumpScenes.PUMP.copy(reminders = SetReminderConfig())) },
-            "pen-overview" to { Overview(PumpScenes.OFF) },
+            "pump-overview" to { Overview(PumpScenes.PUMP.copy(reminders = SetReminderConfig()), SourceScenes.M780G) },
+            "pen-overview" to { Overview(PumpScenes.OFF, SourceScenes.LIBRE3) },
+            "follower-overview" to { Overview(PumpScenes.HEADS.getValue("theirs"), SourceScenes.ANA) },
         )
 
     @Composable
-    private fun Overview(ui: InsulinPumpUi) =
+    private fun Overview(
+        ui: InsulinPumpUi,
+        from: SourceNow,
+    ) {
+        val wearer = from.spec?.kind != SourceKind.Sukrara
         SettingsOverviewContent(
             true,
             AlertUiState(),
             AlertReadiness.Ready,
             SystemClock,
-            OverviewActions(pens = true, pumpOffered = true, infusionSet = true, infusionSetPump = ui.usesPump),
-            sharing = OverviewSharing(name = "Alex", backup = BackupState.Saved),
+            OverviewActions(pens = wearer, pumpOffered = true, infusionSet = true, infusionSetPump = ui.usesPump),
+            sharing = OverviewSharing(name = "Alex", backup = BackupState.Saved, wearer = wearer),
+            settingsFrom = if (wearer) null else SettingsFromState(SettingsFrom.Wearer, "Ana", ui.now),
             about = OverviewAbout("0.26.0"),
+            source = from.spec,
+            sourceName = from.name,
+            sourceNow = from,
             pump = ui,
-            ownSensor = !ui.usesPump,
+            ownSensor = from.libreView,
         ) {}
+    }
 
     @Test
     @Config(qualifiers = "en-rGB-w411dp-h2250dp-xhdpi")

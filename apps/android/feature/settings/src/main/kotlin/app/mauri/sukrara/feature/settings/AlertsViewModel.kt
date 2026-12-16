@@ -39,12 +39,14 @@ data class AlertsUi(
     val separate: Boolean = false,
     /** This phone reads your glucose first-hand (`SourceSpec.owner`): it has followers to tell. */
     val owner: Boolean = true,
+    /** This build has the pump's settings: Settings › Alerts has a pump user's two rows, greyed where they can't be used. */
+    val pumpRows: Boolean = false,
     /**
-     * Settings › Alerts › *Alert sources* shows (SPEC §2): this phone's own alerts (not a follower's), in a build with
+     * Settings › Alerts › *Alert sources* can be used (SPEC §2): this phone's own alerts (not a follower's), in a build with
      * the pump's settings, while she uses a pump, one is linked or she answered (an answer always has its row).
      */
     val sources: Boolean = false,
-    /** The unexplained-high checklist's switch shows (SPEC §9): this phone's own alerts, while she uses a pump. */
+    /** The unexplained-high checklist's switch can be used (SPEC §9): this phone's own alerts, while she uses a pump. */
     val highCheck: Boolean = false,
 ) {
     /**
@@ -205,6 +207,7 @@ class AlertsViewModel(
                 )
             }.combine(pumpShown) { ui, pump ->
                 ui.copy(
+                    pumpRows = deps.pumpOffered,
                     sources = deps.pumpOffered && !ui.follower && (pump || ui.settings.rings.isNotEmpty()),
                     highCheck = deps.pumpOffered && !ui.follower && ui.owner && pump,
                 )

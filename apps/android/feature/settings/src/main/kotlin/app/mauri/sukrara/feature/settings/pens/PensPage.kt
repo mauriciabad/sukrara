@@ -34,6 +34,7 @@ import app.mauri.sukrara.core.data.settings.Setting
 import app.mauri.sukrara.core.model.PenInfo
 import app.mauri.sukrara.core.model.PenTaps
 import app.mauri.sukrara.core.model.PensPort
+import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.designsystem.dialog.NumberDialog
 import app.mauri.sukrara.designsystem.dialog.NumberInput
@@ -41,6 +42,8 @@ import app.mauri.sukrara.designsystem.nfc.AntennaArt
 import app.mauri.sukrara.designsystem.nfc.antennaSpot
 import app.mauri.sukrara.designsystem.rows.ActionRow
 import app.mauri.sukrara.designsystem.rows.FooterText
+import app.mauri.sukrara.designsystem.rows.Greyed
+import app.mauri.sukrara.designsystem.rows.GreyedBelow
 import app.mauri.sukrara.designsystem.rows.InfoRow
 import app.mauri.sukrara.designsystem.rows.MainSwitchRow
 import app.mauri.sukrara.designsystem.rows.NavigationRow
@@ -166,9 +169,21 @@ class PensViewModel(
     }
 }
 
+/** Why pens can't be used on this phone: only with your own glucose ([source]), and with NFC; null = they can ([usable]). */
+@Composable
+internal fun pensGreyed(
+    usable: Boolean,
+    source: SourceSpec?,
+): Greyed? =
+    when {
+        usable -> null
+        source?.owner == true -> Greyed(stringResource(R.string.st_pens_needs_nfc))
+        else -> Greyed(stringResource(DsR.string.ds_only_your_glucose))
+    }
+
 /**
- * Settings › Insulin pens (the wearer's phone with NFC): the *Read insulin pens* main switch (off with a note while
- * still *Ask*; off shows only what pens Sukrara reads),
+ * Settings › Insulin pens: the *Read insulin pens* main switch (off with a note while still *Ask*; off, what is below is
+ * greyed). Where pens can't be read ([why]: no NFC, someone else's glucose) all of it is greyed, with the reason under the switch:
  * *Notification after each read*, *Automatic detection* (its own page, [PenDetectionContent]), your pens, and which
  * pens work.
  */
@@ -178,6 +193,7 @@ fun PensContent(
     vm: PensViewModel,
     onBack: () -> Unit,
     openDetection: () -> Unit = {},
+    why: Greyed? = null,
     openPen: (String) -> Unit = {},
 ) {
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.refresh() }
@@ -192,7 +208,7 @@ fun PensContent(
     }
     SettingsPage(stringResource(R.string.st_pens_title), onBack) {
         // Android blocks the taps (reading Ask or On): every tap does nothing until allowed
-        if (ui.reading != "off" && ui.taps.blocked) TapsBlockedCard(BlockedTapsKind.Pen, vm::allowTaps)
+        if (why == null && ui.reading != "off" && ui.taps.blocked) TapsBlockedCard(BlockedTapsKind.Pen, vm::allowTaps)
         // where to touch: this phone's NFC antenna (its own spot when Android knows it)
         AntennaIntro()
         // the page's main switch (the PoC's, SPA MainSwitchPreference): On or Off; *Ask* (nobody chose yet: setup's
@@ -201,11 +217,11 @@ fun PensContent(
             stringResource(R.string.st_pens_reading),
             ui.reading == "on",
             vm::setOn,
-            note = if (ui.reading == "ask") stringResource(R.string.st_pens_reading_ask) else null,
+            note = if (why == null && ui.reading == "ask") stringResource(R.string.st_pens_reading_ask) else null,
+            greyed = why,
         )
-        // Off: the rest of the reading settings go (SPA's main switch), the pens stay reachable (their doses, Forget)
-        val on = ui.reading != "off"
-        if (on) {
+        // Off: the rest of the reading settings are greyed, the pens stay reachable (their doses, Forget)
+        GreyedBelow(why ?: greyedUnless(ui.reading != "off", stringResource(R.string.st_pens_needs_on))) {
             ReadingGroup(ui, vm::openNfc, vm::setNotify, vm::openNotify, openDetection)
         }
         FooterText(stringResource(R.string.st_pens_reading_footer))
@@ -213,22 +229,20 @@ fun PensContent(
         // turns that off, and Android tells no app which one is in front): a fact to know, not a state to fix
         if (ui.reading == "on" && ui.taps.juggluco) FooterText(stringResource(R.string.st_pens_juggluco))
         // no icons: a list of pens under its title (one pen icon on every row would tell nothing apart)
-        if (on || ui.pens.isNotEmpty()) {
-            SettingsGroup(title = stringResource(R.string.st_pens_yours)) {
-                if (ui.pens.isEmpty()) {
-                    InfoRow(
-                        stringResource(R.string.st_pens_none),
-                        summary = stringResource(R.string.st_pens_none_summary),
-                    )
-                }
-                for (p in ui.pens) NavigationRow(p.name, { openPen(p.serial) }, summary = penSummary(p))
+        SettingsGroup(title = stringResource(R.string.st_pens_yours), greyedAbove = why) {
+            if (ui.pens.isEmpty()) {
+                InfoRow(
+                    stringResource(R.string.st_pens_none),
+                    summary = stringResource(R.string.st_pens_none_summary),
+                )
             }
+            for (p in ui.pens) NavigationRow(p.name, { openPen(p.serial) }, summary = penSummary(p))
         }
         FooterText(stringResource(R.string.st_pens_supported))
     }
 }
 
-/** The pens page's settings while reading is on (or still *Ask*): NFC off, the read notification, Automatic detection. */
+/** The pens page's settings, for reading on (or still *Ask*): NFC off, the read notification, Automatic detection. */
 @Composable
 private fun ReadingGroup(
     ui: PensUi,
@@ -239,7 +253,7 @@ private fun ReadingGroup(
 ) {
     val label = numberLabeler()
     SettingsGroup {
-        if (ui.taps.nfcOff) {
+        if (ui.taps.nfcOff && ui.reading != "off") {
             NavigationRow(
                 stringResource(R.string.st_pens_nfc_off),
                 openNfc,
@@ -304,19 +318,22 @@ fun PenDetectionContent(
     ui: PensUi,
     vm: PensViewModel,
     onBack: () -> Unit,
+    why: Greyed? = null,
 ) {
     var editing by rememberSaveable { mutableStateOf(-1) }
     var resetting by rememberSaveable { mutableStateOf(false) }
     val label = numberLabeler()
     SettingsPage(stringResource(R.string.st_pens_detection), onBack) {
         SettingsIntro(stringResource(R.string.st_pens_detection_intro))
+        // as on the page that opens it
+        val grey = why ?: greyedUnless(ui.reading != "off", stringResource(R.string.st_pens_needs_on))
         for (g in DetectionGroups) {
-            SettingsGroup(title = stringResource(g.title)) {
+            SettingsGroup(title = stringResource(g.title), greyedAbove = grey) {
                 for (i in g.rules) ValueRow(stringResource(Rules[i].title), label(Rules[i].spec, ui.rules[i]), { editing = i })
             }
             FooterText(stringResource(g.footer))
         }
-        SettingsGroup {
+        SettingsGroup(greyedAbove = grey) {
             ActionRow(
                 stringResource(R.string.st_pens_reset),
                 { resetting = true },

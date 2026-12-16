@@ -7,7 +7,8 @@ owner has corrected each of these more than once. Read this before drawing or ch
 ## 1. Settings teach the app
 
 Many people learn what Sukrara does by looking through its settings, at their own pace. So every item has a short
-description that says what the thing is, not only its value, and a picture where it changes something visible.
+description that says what the thing is, not only its value, and a picture where it changes something visible. A link to
+another page (*See also*) says what is there. What needs more than a row is a guide, in *Settings › Guides*.
 
 - **Good:** *Like an alarm*: "Rings at alarm volume and opens over the lock screen".
 - **Bad:** *Time counted*: "30 min". Counted for what?
@@ -77,9 +78,10 @@ its inputs directly and never opens another one. A number in a text that nobody 
 it is a fact of someone else's ("CareLink keeps 90 days").
 
 **What a page is about comes first, its state of the moment second** (the owner, 2026-12-17). The top of Infusion set, Sensor
-and Insulin pump is one component (`WornHeader`): its drawing, what it is in large, below and smaller its state with the
-picture and the colour the card gives it, smallest a date or the data's age, then the page's one button. A state is never
-the headline, and never only coloured text.
+and Insulin pump is one component (`WornHeader`): its drawing, what it is in large, below and smaller its state with its
+own icon in its own colour, smallest a date or the data's age, then the page's one button. A state is never the headline,
+and never only coloured text. A pump state's background (its tile, line and shading) is only for the graph and for pages
+about the graph's parts: *Pump status line*, *What the symbols mean*.
 
 - **Good:** *Nightscout site*: address, token and *Test* in one dialog.
 - **Bad:** *New reminder*: its day and its time each open one more dialog. *Last treatment*: "shows for 4 h".

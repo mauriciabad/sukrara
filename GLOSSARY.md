@@ -657,6 +657,10 @@ Links at the foot of a page to other pages about the same thing.
 A card that suggests something and can be closed for good.
 _Avoid_: banner, hint · aviso, banner
 
+**Guides** · Guías:
+The page of *Settings* with what teaches Sukrara, each guide a card.
+_Avoid_: tutorials, tips (those are the suggestions on the home page) · tutoriales, consejos
+
 **Help and feedback** · Ayuda y comentarios:
 The page of *Settings* for telling the developer something, with *Alert reliability* and *What the symbols mean*.
 _Avoid_: support, contact · soporte, contacto

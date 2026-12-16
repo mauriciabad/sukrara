@@ -559,7 +559,7 @@ over nothing:
 - [ ] `SYNTHETIC --ez on true --ei warmupMin 20` → the warm-up countdown (bar filling, chip timer); at its end the
       first reading → "Sensor ready".
 - [ ] Swipe the countdown away: it doesn't come back for that sensor (also after the app restarts).
-- [ ] Settings → Sensor end: add / edit / delete a reminder (the sheet: *Days before* with − and + and the time, *Hours before* with one wheel and its keyboard; the bin, then *Undo*), countdown hours,
+- [ ] Settings → Sensor → Sensor end: add / edit / delete a reminder (the sheet: *Days before* with − and + and the time, *Hours before* with one wheel and its keyboard; the bin, then *Undo*), countdown hours,
       both switches; the card's countdown ring follows the hours. Spanish texts.
 - [ ] Follower role: none of these notifications.
 
@@ -773,14 +773,18 @@ throwaway data. Schema: `contracts/settings/settings.json`; `tools/check/run.sh`
       scrolled to the row, which flashes; each result has its section's icon and where it is in the accent colour.
 - [ ] Settings sections (#205, docs/35 §7), light and dark, English and Spanish, wearer and follower: the overview
       reads [Alerts · Alert reliability] [Settings from · Readings (drop) · Graph · Metrics] [Status bar & notification · Lock screen]
-      [Sensor · Sensor end (chequered flag) · Insulin pens] [Sharing · Share with apps · Backup · Import and export]
-      [Advanced · About]; each page's title is its row's. Search *ranges*, *mmol*, *rings*, *gmi*, *export*, *settings
+      [Sensor · Insulin pens · Insulin pump · Infusion set] [Sharing · Share with apps · Backup · Import and export]
+      [Advanced · Guides (open book) · Help and feedback · About]; without NFC, and following someone, *Insulin pens* is greyed
+      with why and still opens. Source, Insulin pump and Infusion set say what is in use now, the pump with its data's age.
+      Sensor › *Sensor end* (chequered flag) opens its page, also with no sensor paired; Back returns to Sensor, also from the
+      search (*sensor end*, *reminder*, *countdown*). *Guides* shows one big card, its picture sharp in light and dark; it opens
+      *What the symbols mean*, Back returns to Guides. Each page's title is its row's. Search *ranges*, *mmol*, *rings*, *gmi*, *export*, *settings
       file*, *margin*: each finds the page the row moved to and flashes the row. Alerts › *Fine-tuning* holds the waits
       and the notification buttons (*Reset fine-tuning* asks first). Falling fast's *Trend arrow* row and Readings ›
       Trend arrow show the same choice and change each other. Change *Bedtime* in Sensor end: Night alerts › *Starts*
       shows it (and back). Sensor end's *Sensor time left* rows and Graph's change each other. Every *See also*
       row opens its page and Back returns: Alerts ↔ Alert reliability, Alerts ↔ Readings, Time in range ring → Readings, Graph's
-      *Ranges* → Readings, Sensor ↔ Sensor end, Night alerts → Sensor end (wearer), and Sharing / Share with apps /
+      *Ranges* → Readings, Sensor end → Sensor, Night alerts → Sensor end (wearer), and Sharing / Share with apps /
       Backup / Import and export link the other three (no Backup on a follower). TalkBack reads every link row.
 - [ ] What is greyed says why (#315, docs/SETTINGS.md §2), both apps, light and dark, English and Spanish, font size 1× and
       2×, TalkBack and VoiceOver on once each. Turn off in turn: all alerts, one alert, night alerts, the last treatment, the
@@ -1316,7 +1320,7 @@ test password manager: create a vault, turn its *Educational hints* off, lock it
       is for the identity this phone already shares as. Nothing changed.* On a second emulator with the same password
       manager vault, setup's *Restore from password manager* takes it.
 - [ ] Owner's phone (TEST identity, after `tools/install.sh phone`): the same with the real password manager; if it
-      fails, Settings › Advanced › *Log* shows the `password manager:` line with the error's type and number.
+      fails, Settings › Advanced › *Recent activity* shows the `password manager:` line with the error's type and number.
 - [ ] TalkBack reads the row as a button (SPA's stock *double-tap to activate*), each card when it appears, its title
       as a heading; largest font and Spanish wrap the full-width buttons.
 
@@ -2055,7 +2059,7 @@ CareLink (`tools/carelink-probe/fake.py`) or a fake Nightscout site serving the 
       site badge says the type's days; *Undo* brings the late badge back. *Yesterday* and the calendar unfold in place, the wheel
       turns under a finger without dragging the sheet down (and the sheet still drags from its title), a later time says why
       and *Save* is off, the keyboard button's fields stay over the keyboard; *Last change* opens *Edit set change* with
-      the bin, then *Undo*. TalkBack: each wheel up and down, the cards as radio buttons, the new *Next change* said. The
+      the bin, then *Undo*. *On the graph* › *Set on the graph*: its switch and the one on Graph change each other. TalkBack: each wheel up and down, the cards as radio buttons, the new *Next change* said. The
       Mac: *Changed now*, its earlier times, *Undo*, *My Infusion Sets*' switches. With two sets the quick actions dialog's *Set* starts with the one used last. One due day everywhere: *Days it lasts* of the worn set
       to 2 (its page says the new day), then the set removed: the page, the badge, the reminder's time and a follower's card keep the same day. The quick actions dialog's *Set* (with a note) logs it; the treatment list shows "Set changed ·
       …" with the set icon, its edit sheet *Edit set change* changes the type and time, a swipe deletes it. The Mac
@@ -2192,7 +2196,8 @@ The guide (#303, docs/FEATURES.md "What the symbols mean (both apps)"); THE cont
 already: `GuideContractTest` / `GuideShotsTest` (`:core:graph`: every picture, light / dark, en / es), `GuideStringsTest`,
 `GuidePageGoldenTest` (`:feature:settings`), the tip's rule in `HomeViewModelTest`, the Mac's `GuideContractTests`.
 
-- [ ] Android: Settings › *Help and feedback* › *What the symbols mean* (and search "guide", "legend", "icons") opens the page:
+- [ ] Android: Settings › *Guides* › its card (also *Help and feedback* › *What the symbols mean*, and search "card guide", "guide",
+      "symbols", "legend", "icons") opens the page:
       the intro, *How to read it* first, every picture sharp at its size and none cut; light and dark (each picture
       follows the theme); a 2× font wraps the sentences and keeps the pictures whole; TalkBack reads each item as its
       words and each section title as a heading. Each symbol is a row with the picture, name and words of its row in

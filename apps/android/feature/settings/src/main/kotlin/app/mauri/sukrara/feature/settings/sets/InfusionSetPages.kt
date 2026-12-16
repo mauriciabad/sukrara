@@ -12,6 +12,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.mauri.sukrara.core.model.pump.PumpSets
 import app.mauri.sukrara.feature.settings.SettingsRoute
+import app.mauri.sukrara.graph.GraphPart
+import app.mauri.sukrara.graph.PartShow
 
 /** Settings › Infusion set and the pages of her sets, over [port]; nothing until her sets are read. */
 @Composable
@@ -22,6 +24,9 @@ fun InfusionSetPages(
     onBack: () -> Unit,
     openSensorEnd: () -> Unit,
     openChoosePump: () -> Unit,
+    /** The set's time left beside the graph, its switch and its page ([InfusionSetContent]). */
+    time: PartShow = PartShow(),
+    setTime: (Boolean) -> Unit = {},
 ) {
     val vm = viewModel { InfusionSetViewModel(port) }
     val state by vm.ui.collectAsStateWithLifecycle()
@@ -70,6 +75,8 @@ fun InfusionSetPages(
                     reminders = vm::setReminders,
                     refill = vm::answerRefill,
                     closeSameDay = vm::closeSameDay,
+                    setTime = setTime,
+                    openTime = { navigate(SettingsRoute.PartPage(GraphPart.SET)) },
                     openMySets = { navigate(SettingsRoute.MySets) },
                     openAddSet = { navigate(SettingsRoute.AddSet) },
                     openPump = { navigate(SettingsRoute.Pump) },
@@ -77,6 +84,7 @@ fun InfusionSetPages(
                     openSensorEnd = openSensorEnd,
                 ),
                 onBack,
+                time = time,
             )
         }
     }

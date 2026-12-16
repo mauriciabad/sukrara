@@ -35,6 +35,7 @@ import app.mauri.sukrara.designsystem.rows.titleRes
 import app.mauri.sukrara.designsystem.source.sourceSummary
 import app.mauri.sukrara.feature.settings.follower.SettingsFromState
 import app.mauri.sukrara.feature.settings.follower.settingsFromLabel
+import app.mauri.sukrara.feature.settings.pens.pensGreyed
 import app.mauri.sukrara.feature.settings.pump.InsulinPumpUi
 import app.mauri.sukrara.feature.settings.pump.pumpRowSummary
 import app.mauri.sukrara.feature.settings.pump.setRowSummary
@@ -43,7 +44,10 @@ import app.mauri.sukrara.feature.settings.search.RecentSearch
 import app.mauri.sukrara.feature.settings.search.SearchEntry
 import app.mauri.sukrara.feature.settings.search.Section
 import app.mauri.sukrara.feature.settings.search.SectionIcon
+import app.mauri.sukrara.feature.settings.search.SettingsIndex
 import app.mauri.sukrara.feature.settings.search.SettingsSearchBar
+import app.mauri.sukrara.feature.settings.source.SourceNow
+import app.mauri.sukrara.feature.settings.source.sourceNames
 import kotlinx.coroutines.launch
 import app.mauri.sukrara.core.designsystem.R as DsR
 
@@ -72,7 +76,7 @@ class OverviewActions(
     val restoreUpdatesBanner: () -> Unit = {},
     /** *Show closed tips*: home's and this page's closed tips can show again. */
     val restoreClosedTips: () -> Unit = {},
-    /** Settings › Insulin pens is offered (the wearer's phone with NFC). */
+    /** Settings › Insulin pens can be used (the wearer's phone with NFC); else its row is greyed. */
     val pens: Boolean = false,
     /** This build has Settings › Infusion set, and there is a pump for it ([infusionSetPump]; without one it is greyed). */
     val infusionSet: Boolean = false,
@@ -91,14 +95,28 @@ class OverviewActions(
     val openImport: () -> Unit = {},
     /** *Finish setup*: setup's optional steps still open. */
     val openFinishSetup: () -> Unit = {},
-)
+) {
+    /** Another feature's [page], for a search result on it or inside it. */
+    internal fun openOther(page: OtherPage) =
+        when (page) {
+            OtherPage.Source -> openSource()
+            OtherPage.SourceService -> openSourceService()
+            OtherPage.Sensor -> openSensor()
+            OtherPage.Sharing -> openSharing()
+            OtherPage.Apps -> openApps()
+            OtherPage.Profile -> openProfile()
+            OtherPage.Backup -> openBackup()
+            OtherPage.Export -> openExport()
+            OtherPage.Import -> openImport()
+        }
+}
 
 /**
  * The settings overview: *Share your data with your clinic* until set up, Mute all's state with Unmute, then one row per
  * page in the order of docs/35 (as AOSP Settings' homepage, `top_level_settings.xml`: groups of coloured icons, each
  * row titled as the page it opens): [Alerts · Alert reliability] [Source] [Settings from · Readings · Graph · Metrics] [Status
- * bar · Lock screen] [Sensor · Sensor end · Insulin pens · Insulin pump · Infusion set] [Sharing · Share with apps · Backup · Import and export]
- * [Show closed tips · Advanced · Help and feedback · About].
+ * bar · Lock screen] [Sensor · Insulin pens · Insulin pump · Infusion set] [Sharing · Share with apps · Backup · Import and export]
+ * [Show closed tips · Advanced · Guides · Help and feedback · About].
  */
 @Composable
 fun SettingsOverviewContent(
@@ -129,9 +147,11 @@ fun SettingsOverviewContent(
     /** What the phone runs on (the *Source* row's summary) and the name of the person a stream follows. */
     source: SourceSpec? = null,
     sourceName: String? = null,
+    /** Settings › Source's own state: the row names the sensor and the pump that arrive. */
+    sourceNow: SourceNow? = null,
     /** The pump and the set as Settings › Insulin pump knows them: what their rows say. */
     pump: InsulinPumpUi? = null,
-    /** The sensor is the wearer's own, read here: its page has LibreView. */
+    /** A Libre of this person's read here: its page has LibreView ([SourceNow.libreView]). */
     ownSensor: Boolean = true,
     onBack: () -> Unit,
 ) {
@@ -145,20 +165,11 @@ fun SettingsOverviewContent(
     SettingsPage(stringResource(R.string.st_settings_title), onBack, snackbar = snackbar) {
         SettingsSearchBar(
             // the menu's path: each page above the result first, so Back walks up as from the menus
-            onOpen = { path -> path.forEach(actions.open) },
-            onOpenOther = {
-                when (it) {
-                    OtherPage.Source -> actions.openSource()
-                    OtherPage.SourceService -> actions.openSourceService()
-                    OtherPage.Sensor -> actions.openSensor()
-                    OtherPage.Sharing -> actions.openSharing()
-                    OtherPage.Apps -> actions.openApps()
-                    OtherPage.Profile -> actions.openProfile()
-                    OtherPage.Backup -> actions.openBackup()
-                    OtherPage.Export -> actions.openExport()
-                    OtherPage.Import -> actions.openImport()
-                }
+            onOpen = { path ->
+                SettingsIndex.inside(path.first())?.let(actions::openOther)
+                path.forEach(actions.open)
             },
+            onOpenOther = actions::openOther,
             pens = actions.pens,
             pump = actions.pumpOffered,
             wearer = sharing.wearer,
@@ -287,7 +298,9 @@ fun SettingsOverviewContent(
             NavigationRow(
                 stringResource(R.string.st_source_title),
                 actions.openSource,
-                summary = source?.let { sourceSummary(it, sourceName) } ?: stringResource(R.string.st_source_not_chosen),
+                summary =
+                    sourceNow?.let { sourceNames(it) } ?: source?.let { sourceSummary(it, sourceName) }
+                        ?: stringResource(R.string.st_source_not_chosen),
                 leading = { SectionIcon(Section.Source) },
             )
         }
@@ -333,7 +346,7 @@ fun SettingsOverviewContent(
                 leading = { SectionIcon(Section.LockScreen) },
             )
         }
-        // the devices on the body: the sensor (and when it ends: its own row, also linked from Sensor) and the pens
+        // the devices on the body: the sensor (with when it ends inside), the pens, the pump and its set
         SettingsGroup {
             NavigationRow(
                 stringResource(R.string.st_sensor),
@@ -342,19 +355,12 @@ fun SettingsOverviewContent(
                 leading = { SectionIcon(Section.Sensor) },
             )
             NavigationRow(
-                stringResource(R.string.st_sensorend_title),
-                { actions.open(SettingsRoute.SensorEnd) },
-                summary = stringResource(R.string.st_overview_sensorend),
-                leading = { SectionIcon(Section.SensorEnd) },
+                stringResource(R.string.st_pens_title),
+                { actions.open(SettingsRoute.Pens) },
+                summary = stringResource(R.string.st_overview_pens),
+                greyed = pensGreyed(actions.pens, source),
+                leading = { SectionIcon(Section.Pens) },
             )
-            if (actions.pens) {
-                NavigationRow(
-                    stringResource(R.string.st_pens_title),
-                    { actions.open(SettingsRoute.Pens) },
-                    summary = stringResource(R.string.st_overview_pens),
-                    leading = { SectionIcon(Section.Pens) },
-                )
-            }
             // always there: without a pump it has *Choose pump*
             if (actions.pumpOffered) {
                 NavigationRow(
@@ -458,6 +464,12 @@ fun SettingsOverviewContent(
                         R.string.st_adv_overview_summary,
                     ),
                 leading = { SectionIcon(Section.Advanced) },
+            )
+            NavigationRow(
+                stringResource(R.string.st_guides_title),
+                { actions.open(SettingsRoute.Guides) },
+                summary = stringResource(R.string.st_guides_summary),
+                leading = { SectionIcon(Section.Guides) },
             )
             NavigationRow(
                 stringResource(R.string.st_help_title),

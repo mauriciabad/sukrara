@@ -44,7 +44,9 @@ import app.mauri.sukrara.designsystem.dialog.ChoiceDialog
 import app.mauri.sukrara.designsystem.dialog.NumberDialog
 import app.mauri.sukrara.designsystem.dialog.NumberInput
 import app.mauri.sukrara.designsystem.rows.FooterText
+import app.mauri.sukrara.designsystem.rows.Greyed
 import app.mauri.sukrara.designsystem.rows.GreyedBelow
+import app.mauri.sukrara.designsystem.rows.GreyedFix
 import app.mauri.sukrara.designsystem.rows.MainSwitchRow
 import app.mauri.sukrara.designsystem.rows.NavigationRow
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
@@ -85,7 +87,26 @@ class AlertsActions(
     val setSeparate: (Boolean) -> Unit = {},
     /** Settings › Alerts › Alert sources (SPEC §2): where her alarms ring, for a pump user. */
     val openSources: () -> Unit = {},
+    /** Settings › Source's *Choose pump*: the way out of the rows that need one. */
+    val openChoosePump: () -> Unit = {},
 )
+
+/**
+ * Why a pump user's row ([usable] false) is greyed: someone else's glucose shows, whose pump isn't this phone's, or there is
+ * no pump, with the way to choose one.
+ */
+@Composable
+internal fun pumpRowGreyed(
+    ui: AlertsUi,
+    usable: Boolean,
+    yours: Boolean,
+    openChoosePump: () -> Unit,
+): Greyed? =
+    when {
+        usable || !ui.pumpRows -> null
+        !yours -> Greyed(stringResource(DsR.string.ds_only_your_glucose))
+        else -> Greyed(stringResource(R.string.st_needs_pump), GreyedFix(stringResource(DsR.string.ds_choose_pump), openChoosePump))
+    }
 
 /** The alert rows' groups: lows, highs, rates, signal. */
 val KindGroups =
@@ -199,26 +220,35 @@ fun AlertsSettingsContent(
             )
         }
         AlertsLately(ui.alerts.lately, clock)
-        // a pump user's *Where should your alarms ring?* (SPEC §2 "Alert sources"): above the alerts it changes
-        if (ui.sources || ui.highCheck) {
+        // a pump user's *Where should your alarms ring?* (SPEC §2 "Alert sources"): above the alerts it changes; without a
+        // pump the two rows stay, greyed
+        if (ui.pumpRows || ui.sources || ui.highCheck) {
             SettingsGroup(greyedAbove = alertsOff) {
-                if (ui.sources) {
+                if (ui.pumpRows || ui.sources) {
+                    val why = pumpRowGreyed(ui, ui.sources, yours = !ui.follower, actions.openChoosePump)
                     NavigationRow(
                         stringResource(DsR.string.ds_rings_title),
                         actions.openSources,
-                        summary = ringsSummary(s.rings, rememberPumpApp()) ?: stringResource(DsR.string.ds_rings_not_chosen),
+                        summary =
+                            if (why == null) {
+                                ringsSummary(s.rings, rememberPumpApp()) ?: stringResource(DsR.string.ds_rings_not_chosen)
+                            } else {
+                                stringResource(R.string.st_ipump_alerts)
+                            },
                         icon = DsR.drawable.ds_ic_dia_pump,
+                        greyed = why,
                     )
                 }
                 // SPEC §9: a high that won't come down after her bolus asks her to check the set and ketones (its
                 // notification's *Turn off* lands here)
-                if (ui.highCheck) {
+                if (ui.pumpRows || ui.highCheck) {
                     SwitchRow(
                         stringResource(R.string.st_high_check),
                         s.highCheck,
                         { on -> actions.edit { it.copy(highCheck = on) } },
                         summary = stringResource(R.string.st_high_check_summary),
                         icon = DsR.drawable.ds_ic_hourglass_top,
+                        greyed = pumpRowGreyed(ui, ui.highCheck, yours = !ui.follower && ui.owner, actions.openChoosePump),
                     )
                 }
             }
@@ -371,7 +401,12 @@ fun AlertsSettingsContent(
         FooterText(stringResource(R.string.st_alerts_footer))
         SeeAlso(
             listOf(
-                SeeAlsoLink(stringResource(R.string.st_reliability_title), null, Section.Reliability, actions.openReliability),
+                SeeAlsoLink(
+                    stringResource(R.string.st_reliability_title),
+                    stringResource(R.string.st_help_reliability_summary),
+                    Section.Reliability,
+                    actions.openReliability,
+                ),
                 SeeAlsoLink(
                     stringResource(R.string.st_readings_title),
                     stringResource(R.string.st_overview_readings),

@@ -36,7 +36,7 @@ import org.robolectric.annotation.GraphicsMode
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [36], qualifiers = "en-rGB-w411dp-h2000dp-xxhdpi")
+@Config(sdk = [36], qualifiers = "en-rGB-w411dp-h2000dp-xxhdpi", shadows = [RoundIcons::class])
 class MetricsGallery {
     @get:Rule val compose = createComposeRule()
 

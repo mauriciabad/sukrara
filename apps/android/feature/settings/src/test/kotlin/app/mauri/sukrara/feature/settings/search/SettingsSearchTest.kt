@@ -147,7 +147,9 @@ class SettingsSearchTest {
         )
         assertEquals("Alerts › Quiet times", quiet.first { it.title == "Quiet lows after carbs" }.where)
         assertEquals(context.getString(R.string.st_pens_title), SettingsSearch.match("novopen", index()).first().title)
-        assertTrue(SettingsSearch.match("novopen", index(pens = false)).isEmpty())
+        // where pens can't be read: its greyed row alone, nothing of its page
+        val greyed = SettingsSearch.match("novopen", index(pens = false)).single()
+        assertEquals(SearchTarget.Page(SettingsRoute.Pens), greyed.target)
         assertEquals(context.getString(R.string.st_lock_time), SettingsSearch.match("timer", index()).first().title)
     }
 
@@ -209,6 +211,8 @@ class SettingsSearchTest {
                 SettingsRoute.Reliability,
                 SettingsRoute.StatusBar,
                 SettingsRoute.SensorEnd,
+                SettingsRoute.Guides,
+                SettingsRoute.Guide,
                 SettingsRoute.About,
                 SettingsRoute.ThresholdReview,
                 SettingsRoute.Advanced,
@@ -220,6 +224,24 @@ class SettingsSearchTest {
         // Export data and Import history are `:integrations`' rows on Import and export: the app's AppsSearch lists them
         val inApp = setOf(OtherPage.Export, OtherPage.Import)
         for (o in OtherPage.entries - inApp) assertTrue("$o has no search entry", SearchTarget.Other(o) in targets)
+    }
+
+    /** Sensor end is inside Sensor, What the symbols mean inside Guides (the owner, 2026-12-17): found under the old words. */
+    @Test
+    fun theMovedPagesAreFoundByTheirOldWords() {
+        for (word in listOf("sensor end", "reminder", "countdown")) {
+            val found = SettingsSearch.match(word, index()).filter { it.target == SearchTarget.Page(SettingsRoute.SensorEnd) }
+            assertEquals(word, 1, found.count { it.title == "Sensor end" })
+        }
+        assertEquals("Sensor", SettingsSearch.match("sensor end", index()).first { it.title == "Sensor end" }.where)
+        val bedtime = SettingsSearch.match("bedtime", index()).first { it.target == SearchTarget.Page(SettingsRoute.SensorEnd) }
+        assertEquals("Sensor › Sensor end › Night", bedtime.where)
+        for (word in listOf("card guide", "guide", "symbols", "legend")) {
+            val found = SettingsSearch.match(word, index()).map { it.target }
+            assertTrue(word, SearchTarget.Page(SettingsRoute.Guides) in found)
+            assertTrue(word, SearchTarget.Page(SettingsRoute.Guide) in found)
+        }
+        assertEquals(listOf(SettingsRoute.Guides, SettingsRoute.Guide), SettingsIndex.path(SettingsRoute.Guide))
     }
 
     /** #134: Profile and Backup are the wearer's rows, Settings from a follower's; pens only where pens are read. */
@@ -239,8 +261,10 @@ class SettingsSearchTest {
         val from = SearchTarget.Page(SettingsRoute.SettingsFrom)
         assertTrue(profile in wearer && backup in wearer && from !in wearer)
         assertTrue(profile !in follower && backup !in follower && from in follower)
-        assertFalse(SearchTarget.Page(SettingsRoute.Pens) in wearer)
-        assertTrue(SearchTarget.Page(SettingsRoute.Pens) in targets(pens = true, wearer = true))
+        // the pens' row is on every first page, greyed where they can't be read; what is on their page only where they can
+        assertTrue(SearchTarget.Page(SettingsRoute.Pens) in wearer && SearchTarget.Page(SettingsRoute.Pens) in follower)
+        assertFalse(SearchTarget.Page(SettingsRoute.PenDetection) in wearer)
+        assertTrue(SearchTarget.Page(SettingsRoute.PenDetection) in targets(pens = true, wearer = true))
     }
 
     /**

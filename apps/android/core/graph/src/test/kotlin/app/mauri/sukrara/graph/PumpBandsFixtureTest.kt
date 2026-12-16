@@ -166,6 +166,17 @@ class PumpBandsFixtureTest {
         }
     }
 
+    /** A status's icon alone (Settings › Insulin pump's top) on a settings card, light and dark: 3:1 at least. */
+    @Test
+    fun theIconAloneIsReadOnASettingsCard() {
+        for ((dark, card) in listOf(false to 0xFFFAF8FF.toInt(), true to 0xFF38393F.toInt())) {
+            for (k in FloorKind.entries - FloorKind.FLOWING) {
+                val ratio = PumpTone.contrast(PumpRgb.of(PumpArea.iconColour(k, GraphPalette.of(dark))), PumpRgb.of(card))
+                assertTrue("$k, dark $dark: $ratio", ratio >= 3.0)
+            }
+        }
+    }
+
     private fun near(
         a: PumpRgb,
         b: PumpRgb,

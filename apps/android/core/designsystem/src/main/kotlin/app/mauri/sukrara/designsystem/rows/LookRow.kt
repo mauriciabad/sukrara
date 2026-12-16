@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -139,8 +140,8 @@ fun WornHeader(
             verticalArrangement = Arrangement.spacedBy(4.dp),
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
-            // a long name in two even lines, never a last word alone
-            Text(title, style = MaterialTheme.typography.titleLarge.copy(lineBreak = LineBreak.Heading))
+            // a long name in two even lines, never a last word alone nor a brand cut in two ("FreeStyle Li-bre")
+            Text(title, style = MaterialTheme.typography.titleLarge.copy(lineBreak = LineBreak.Heading, hyphens = Hyphens.None))
             tag?.let { RowTag(it) }
         }
         state?.let { StateLine(it) }
@@ -188,5 +189,6 @@ fun WornCard(
     }
 }
 
-/** The size of the drawing in [WornHeader]. */
+/** The size of the drawing in [WornHeader], and of its state's icon. */
 val WORN_LOOK = 96.dp
+val WORN_STATE = 20.dp

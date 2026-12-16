@@ -27,6 +27,7 @@ fun AlertSourcesContent(
     edit: ((AlertSettings) -> AlertSettings) -> Unit,
     onBack: () -> Unit,
     app: PumpApp? = rememberPumpApp(),
+    openChoosePump: () -> Unit = {},
 ) {
     val context = LocalContext.current
     SettingsPage(stringResource(DsR.string.ds_rings_title), onBack) {
@@ -36,7 +37,10 @@ fun AlertSourcesContent(
             { r, on -> edit { it.copy(rings = if (on) it.rings + r else it.rings - r) } },
             app,
             onOpenApp = { context.openPage(PumpApps.notificationSettings(it.pkg)) },
-            greyed = greyedUnless(ui.settings.on, stringResource(R.string.st_needs_alerts)),
+            // without a pump nothing can be ticked: an unticked Sukrara would be silent with no pump to ring instead
+            greyed =
+                greyedUnless(ui.settings.on, stringResource(R.string.st_needs_alerts))
+                    ?: pumpRowGreyed(ui, ui.sources, yours = !ui.follower, openChoosePump),
         )
     }
 }

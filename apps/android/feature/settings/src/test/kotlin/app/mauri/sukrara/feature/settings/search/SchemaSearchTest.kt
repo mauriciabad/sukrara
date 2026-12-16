@@ -217,7 +217,7 @@ class SchemaSearchTest {
             "readings" to setOf(Section.Readings),
             "graph" to setOf(Section.Graph),
             "metrics" to setOf(Section.Metrics),
-            "sensor" to setOf(Section.SensorEnd, Section.Sensor),
+            "sensor" to setOf(Section.Sensor),
             "source" to setOf(Section.Source),
             "alerts" to setOf(Section.Alerts, Section.Reliability),
             "statusbar" to setOf(Section.StatusBar),

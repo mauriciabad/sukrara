@@ -134,7 +134,16 @@ fun NightAlertsContent(
         // THE night (docs/35 §7): the sensor reminders keep quiet in it too, and Sensor end edits the same hours
         openSensorEnd?.let { open ->
             FooterText(stringResource(R.string.st_night_shared))
-            SeeAlso(listOf(SeeAlsoLink(stringResource(R.string.st_sensorend_title), null, Section.SensorEnd, open)))
+            SeeAlso(
+                listOf(
+                    SeeAlsoLink(
+                        stringResource(R.string.st_sensorend_title),
+                        stringResource(R.string.st_overview_sensorend),
+                        Section.SensorEnd,
+                        open,
+                    ),
+                ),
+            )
         }
     }
     when (dialog) {

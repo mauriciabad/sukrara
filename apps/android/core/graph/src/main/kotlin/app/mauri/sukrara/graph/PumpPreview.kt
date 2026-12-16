@@ -172,6 +172,18 @@ object PumpPreview {
         PumpArea.floorIcon(cv, kind, at, pal, d)
     }
 
+    /**
+     * A status's own icon in its own colour, [s] px square ([d] px per dp), with nothing of the graph round it: where a
+     * status is said (Settings › Insulin pump's top), not shown as a part of the graph ([tile]).
+     */
+    fun icon(
+        cv: Canvas,
+        kind: FloorKind,
+        s: Float,
+        dark: Boolean,
+        d: Float,
+    ) = PumpArea.floorIcon(cv, kind, RectF(0f, 0f, s, s), GraphPalette.of(dark), d)
+
     /** Takes the marks away round [kind]'s icon at [at], [TILE_CLEAR_DP] wide. */
     private fun clear(
         cv: Canvas,

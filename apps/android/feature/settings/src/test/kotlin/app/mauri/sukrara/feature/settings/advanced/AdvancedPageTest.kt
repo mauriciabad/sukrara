@@ -82,7 +82,7 @@ class AdvancedPageTest {
             }
         }
         compose.onNodeWithText("Reconnect now").performScrollTo().performClick()
-        compose.onNodeWithText("Log").performScrollTo().performClick()
+        compose.onNodeWithText("Recent activity").performScrollTo().performClick()
         assertTrue(check == 1 && log == 1)
     }
 }

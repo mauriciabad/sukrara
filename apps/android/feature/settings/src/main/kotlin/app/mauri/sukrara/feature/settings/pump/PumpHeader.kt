@@ -13,7 +13,6 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import app.mauri.sukrara.core.model.Durations
 import app.mauri.sukrara.core.model.pump.Automation
 import app.mauri.sukrara.core.model.pump.OverrideKind
@@ -23,12 +22,13 @@ import app.mauri.sukrara.core.model.pump.PumpLink
 import app.mauri.sukrara.core.model.pump.PumpSystem
 import app.mauri.sukrara.core.model.pump.SetCatalog
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
+import app.mauri.sukrara.designsystem.rows.WORN_STATE
 import app.mauri.sukrara.designsystem.rows.WornCard
 import app.mauri.sukrara.designsystem.rows.WornState
 import app.mauri.sukrara.designsystem.source.nameRes
 import app.mauri.sukrara.feature.settings.R
 import app.mauri.sukrara.feature.settings.graph.PumpWords
-import app.mauri.sukrara.feature.settings.graph.StatusTile
+import app.mauri.sukrara.feature.settings.graph.StatusIcon
 import app.mauri.sukrara.feature.settings.source.PumpHeld
 import app.mauri.sukrara.graph.CardWords
 import app.mauri.sukrara.graph.ClockText
@@ -189,8 +189,8 @@ private fun stateName(
 
 /**
  * The top of Settings › Insulin pump (#315), the same card as Sensor's: the pump first (its drawing and its name), then,
- * smaller, what it does now and how old its data is. What isn't usual has its picture, the same as on Graph › Pump status
- * line ([StatusTile]); auto mode is only said. The card opens Settings › Source; when its data doesn't come or there is no
+ * smaller, what it does now and how old its data is. What isn't usual has its icon, in the colour it has over the graph's
+ * line ([StatusIcon]); auto mode is only said. The card opens Settings › Source; when its data doesn't come or there is no
  * pump, the reason and the one button that helps are on it. [rows]: what she looks after, in the same group, as Sensor's
  * facts are.
  */
@@ -242,7 +242,7 @@ internal fun PumpHeader(
     }
 }
 
-/** What the pump does now: a state that isn't usual with its picture; auto mode, or why nothing is known, in words. */
+/** What the pump does now: a state that isn't usual with its icon; auto mode, or why nothing is known, in words. */
 @Composable
 private fun pumpState(
     says: PumpSays,
@@ -256,7 +256,7 @@ private fun pumpState(
                 ?.takeIf { it > ui.now.epochSecond }
                 ?.let { words.until(ClockText.time(it, zone = ui.zone)) }
         return WornState(listOfNotNull(stateName(says.state, ui, words), end).joinToString(" ")) {
-            StatusTile(tileOf(says.state.kind), shaded = true, Modifier.size(28.dp))
+            StatusIcon(lineOf(says.state.kind), Modifier.size(WORN_STATE))
         }
     }
     val text =
@@ -270,8 +270,8 @@ private fun pumpState(
     return WornState(stringResource(text), quiet = says is PumpSays.Auto)
 }
 
-/** The status line's kind of a state beside the glucose: the two show the same picture. */
-private fun tileOf(kind: OverrideKind): FloorKind =
+/** The status line's kind of a state beside the glucose: the two have the same icon. */
+private fun lineOf(kind: OverrideKind): FloorKind =
     when (kind) {
         OverrideKind.Stopped, OverrideKind.PauseOver -> FloorKind.STOPPED
         OverrideKind.Paused -> FloorKind.PAUSED

@@ -18,6 +18,8 @@ import app.mauri.sukrara.designsystem.theme.SukraraTheme
 import app.mauri.sukrara.share.owner.OwnerShareState
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziComposeOptions
+import com.github.takahirom.roborazzi.RoborazziOptions
+import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.fontScale
 import com.github.takahirom.roborazzi.locale
@@ -111,6 +113,8 @@ class SourceListsGallery {
             }
         captureRoboImage(
             "build/outputs/roborazzi/source/$name-$lang-${if (dark) "dark" else "light"}.png",
+            // this module records no gallery by itself (only its goldens)
+            roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record),
             roborazziComposeOptions = options,
         ) {
             SukraraTheme(dark = dark, dynamic = false) {

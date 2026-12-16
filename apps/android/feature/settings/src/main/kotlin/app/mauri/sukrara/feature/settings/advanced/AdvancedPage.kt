@@ -340,7 +340,7 @@ fun AdvancedContent(
         }
         SettingsGroup(title = stringResource(R.string.st_adv_diagnostics)) {
             NavigationRow(
-                stringResource(R.string.st_adv_log),
+                stringResource(R.string.st_rep_activity),
                 actions.openLog,
                 summary = stringResource(R.string.st_adv_log_summary),
                 icon = DsR.drawable.ds_ic_receipt_long,
@@ -420,7 +420,7 @@ fun LogContent(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    SettingsPage(stringResource(R.string.st_adv_log), onBack, modifier) {
+    SettingsPage(stringResource(R.string.st_rep_activity), onBack, modifier) {
         if (lines == null) return@SettingsPage
         SettingsGroup {
             CardRow {

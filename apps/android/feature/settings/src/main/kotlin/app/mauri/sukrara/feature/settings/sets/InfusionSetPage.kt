@@ -66,6 +66,7 @@ import app.mauri.sukrara.designsystem.rows.SettingsHeader
 import app.mauri.sukrara.designsystem.rows.SwitchRow
 import app.mauri.sukrara.designsystem.rows.ValueRow
 import app.mauri.sukrara.designsystem.rows.WORN_LOOK
+import app.mauri.sukrara.designsystem.rows.WORN_STATE
 import app.mauri.sukrara.designsystem.rows.WornHeader
 import app.mauri.sukrara.designsystem.rows.WornState
 import app.mauri.sukrara.designsystem.rows.greyedBySwitch
@@ -77,9 +78,12 @@ import app.mauri.sukrara.feature.settings.R
 import app.mauri.sukrara.feature.settings.SeeAlso
 import app.mauri.sukrara.feature.settings.SeeAlsoLink
 import app.mauri.sukrara.feature.settings.SettingsPage
+import app.mauri.sukrara.feature.settings.graph.PartRow
 import app.mauri.sukrara.feature.settings.pump.ChoosePumpRow
 import app.mauri.sukrara.feature.settings.search.Section
 import app.mauri.sukrara.graph.ClockText
+import app.mauri.sukrara.graph.GraphPart
+import app.mauri.sukrara.graph.PartShow
 import app.mauri.sukrara.graph.SetText
 import app.mauri.sukrara.graph.pumpLevelColor
 import kotlinx.coroutines.delay
@@ -104,6 +108,9 @@ data class InfusionSetActions(
     val refill: (Boolean) -> Unit = {},
     /** The set-and-sensor hint's close, for that day (epoch day). */
     val closeSameDay: (Long) -> Unit = {},
+    /** The set's time left beside the graph, in the app ([InfusionSetContent]'s `time`), and its page. */
+    val setTime: (Boolean) -> Unit = {},
+    val openTime: () -> Unit = {},
     val openMySets: () -> Unit = {},
     val openAddSet: () -> Unit = {},
     val openPump: () -> Unit = {},
@@ -137,7 +144,8 @@ private fun whyGreyed(ui: InfusionSetUi): Why {
 
 /**
  * Settings › Infusion set (#315): the set she wears with its days, *Log change* (the sheet [SetChangeSheet]) and *Last
- * change* (the same sheet, to correct or delete it; every one has its *Undo*, [done]); *My infusion sets*; the reminders.
+ * change* (the same sheet, to correct or delete it; every one has its *Undo*, [done]); *My infusion sets*; the reminders;
+ * its time left beside the graph ([time], the same row as Graph's).
  * Without a pump it is greyed below the way to one; following someone, what is on their phone is.
  */
 @Composable
@@ -148,6 +156,7 @@ fun InfusionSetContent(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     zone: ZoneId = ZoneId.systemDefault(),
+    time: PartShow = PartShow(),
 ) {
     val grey = whyGreyed(ui)
     val snackbar = remember { SnackbarHostState() }
@@ -177,6 +186,9 @@ fun InfusionSetContent(
         GreyedBelow(grey.pump) {
             WornGroup(ui, grey, done, actions, zone)
             RemindersGroup(ui, grey, actions.reminders, zone, snackbar)
+            SettingsGroup(title = stringResource(R.string.st_on_graph)) {
+                PartRow(GraphPart.SET, time, actions.setTime, actions.openTime, onItsPage = true)
+            }
         }
         SeeAlso(
             listOf(
@@ -293,7 +305,7 @@ internal fun Worn(
     fun timeLeft(
         text: String,
         color: Color? = null,
-    ) = WornState(text, color) { Icon(painterResource(DsR.drawable.ds_ic_dia_set), contentDescription = null, Modifier.size(20.dp)) }
+    ) = WornState(text, color) { Icon(painterResource(DsR.drawable.ds_ic_dia_set), contentDescription = null, Modifier.size(WORN_STATE)) }
     WornHeader(
         if (usable) SetText.name(res, shown, ui.mine) else stringResource(R.string.st_set_yours),
         Modifier.testTag("set-days"),

@@ -321,7 +321,7 @@ AOSP Settings and SettingsLib SPA (vendored as `settingslib-spa`): the homepage'
 
 | Left out | Why |
 |---|---|
-| Sensor end as a subpage of Sensor only | §7: it keeps its own row and Sensor links to it |
+| Sensor end as a subpage of Sensor only | §7: it kept its own row and Sensor linked to it. **Since 2026-12-17 it is inside Sensor** (the owner: the first page is for whole things; the search and Sensor's summary say it is there) |
 | Moving the Mac's sensor countdown / time left to Readings | the Mac has no sensor page and §7 makes Graph its second place; Readings stays "how each reading is shown, judged and where it heads" |
 | The six ranges editable on Graph itself | a *Ranges* row atop Graph (the target in use) opens Readings: six band rows twice on two pages would double the longest page for a value people set once; the row is where they look, the editor is one tap away |
 | The card's arrow as a link to Trend arrow (§7 table) | the arrow is drawn by the one renderer on every surface; a tap target on it would change home's card for a settings shortcut. The trend is reachable from Readings and both fast alerts |
@@ -339,7 +339,7 @@ ids, stores and wire keys unchanged so a later one stays cheap.
 | "Glucose" section | **Readings / Lecturas** | Glucose isn't something you adjust; the section holds how each reading is shown (unit), judged (ranges) and where it heads (trend arrow). "Targets" reads like alert levels; "Ranges and units" leaves the arrow out. |
 | Readings icon (Android) | **a drop**, as on the Mac | `ds_ic_dia_range` looks like Graph's chart icon. |
 | "Graph" | **keep: Graph / Gráfica** | Native-English CGM apps say graph: Dexcom G7 "trend graph" ([guide](https://dexcompdf.s3.us-west-2.amazonaws.com/en-us/G7-CGM-Users-Guide.pdf)), LibreLink "glucose graph" ([manual](https://freestyleserver.com/Payloads/IFU/2024/q2/ART48521-101_rev-A.pdf)), xDrip+ "Graph Settings" ([docs](https://navid200.github.io/xDrip/docs/Display/Display.html)); only Loop says "Glucose Chart" ([displays](https://loopkit.github.io/loopdocs/loop-3/displays-v3/)). |
-| Sensor end | **its own row stays, and Sensor links to it** (both places, one page) | Keeping it as a subpage only would save an overview row but hide it from people who look for "when does my sensor end" at the top level; a row plus a link from Sensor serves both. Icon: **a chequered flag** (the finish), not an hourglass. |
+| Sensor end | **its own row stays, and Sensor links to it** (both places, one page); changed 2026-12-17: **a row of Sensor, not of the first page** | Keeping it as a subpage only would save an overview row but hide it from people who look for "when does my sensor end" at the top level; a row plus a link from Sensor serves both. Icon: **a chequered flag** (the finish), not an hourglass. |
 | Night | **one night setting**, editable from Alerts › Night alerts and from Sensor end | Two separate "nights" (alert night rules, quiet sensor reminders) can disagree; one time range, two entry points. |
 | Data pages | Sharing, Share with apps, Backup and a new page for Export data + Import history + Settings file (out of Advanced); each page's foot links the other three | The four looked alike; the split is live-to-people, live-to-apps, automatic copy, one-off files. The settings file isn't an advanced feature. |
 | The new page's name | **Import and export / Importar y exportar** (decided 2026-11-14) | "Files / Archivos" didn't convince the owner. |
