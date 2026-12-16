@@ -4,6 +4,7 @@
 import CoreGraphics
 import Foundation
 import SukraraCore
+import Synchronization
 
 /// The settings panes' example (#315, docs/SETTINGS.md "Previews are real"): a made-up day drawn by the renderer itself
 /// (surface `settings-example`) with the person's own settings, so a pane shows what each of its choices does whatever
@@ -106,9 +107,33 @@ public enum ExampleCard {
         }
         defer { if dim < 1 { ctx.endTransparencyLayer() } }
         return GlucoseCard.draw(
-            ctx, size: p.size, readings: data.readings, marks: data.marks, now: data.now, st, pal, surface: surface,
-            part: p.part, metricsOf: data.metrics, alerts: data.alerts)
+            ctx, size: p.size, readings: own == nil ? shown(config) : data.readings, marks: data.marks, now: data.now,
+            st, pal, surface: surface, part: p.part, metricsOf: own == nil ? metrics : data.metrics,
+            alerts: data.alerts)
     }
+
+    /// The readings the example's graph draws; the metrics count the rest (`metrics`).
+    private static func shown(_ config: GraphConfig) -> [GraphReading] {
+        Array(readings.suffix((config.hours + 1) * 12))
+    }
+
+    /// The example's numbers by window and ranges: a page draws the same few again and again.
+    private static func metrics(_ spec: RingSpec, _ bands: Bands) -> GlucoseMetrics {
+        let key = MetricsKey(
+            window: spec.window, bands: [bands.veryLow, bands.low, bands.tight, bands.high, bands.veryHigh])
+        if let known = counted.withLock({ $0[key] }) { return known }
+        let end = TimeInterval(now)
+        let m = GlucoseMetrics.of(readings, from: end - spec.window, to: end, bands: bands)
+        counted.withLock { $0[key] = m }
+        return m
+    }
+
+    private struct MetricsKey: Hashable {
+        let window: TimeInterval
+        let bands: [Int]
+    }
+
+    private static let counted = Mutex<[MetricsKey: GlucoseMetrics]>([:])
 
     /// The card's own inks on white; on the window's dark grey the panel's, whose grid is stronger.
     private static func palette(dark: Bool, contrast: Bool) -> GraphPalette {

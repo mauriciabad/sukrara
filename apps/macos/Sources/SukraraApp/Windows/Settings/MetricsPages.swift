@@ -14,10 +14,9 @@ struct MetricPage: View {
     let slot: MetricSlot
 
     var body: some View {
-        SettingPage(model: model, page: .metric(slot)) {
+        SettingPage(model: model, page: .metric(slot), note: note) {
             SettingsPreview(model: model, example: .card(pump: model.sendsIob), config: shown)
         } sections: {
-            if let note { PreviewNote(note) }
             KindSection(model: model, slot: slot)
             OnlyThisSection(model: model, slot: slot)
             LooksSection(model: model, slot: slot)
@@ -244,26 +243,22 @@ struct LastTreatmentPage: View {
             SettingsPreview(model: model, example: .card(pump: model.sendsIob, .treated))
         } sections: {
             Section {
-                Toggle(L10n.t("Show the last treatment"), isOn: model.graphValue(\.lastOn)).greyed(model.mirrored)
+                SwitchRow(
+                    L10n.t("Show the last treatment"), isOn: model.graphValue(\.lastOn), greyed: model.mirrored,
+                    says: false)
             } footer: {
                 Text(
                     L10n.t("How long ago it was and how much. The ring is what's left of its automatic mute.")
                 ).formFooter()
             }
             Section {
-                VStack(alignment: .leading, spacing: 2) {
-                    NumberSettingRow(
-                        label: L10n.t("Rapid insulin"), detail: L10n.t("About as long as it works"),
-                        format: SettingsSpec.rapidHours, value: hours(\.rapid)
-                    )
-                    .greyed(inPump ?? off)
-                    if let inPump { Text(inPump.reason).font(.callout).foregroundStyle(.secondary) }
-                }
+                NumberSettingRow(
+                    label: L10n.t("Rapid insulin"), detail: L10n.t("About as long as it works"),
+                    format: SettingsSpec.rapidHours, value: hours(\.rapid), greyed: inPump ?? off,
+                    says: inPump != nil)
                 NumberSettingRow(
                     label: L10n.t("Carbs"), detail: L10n.t("At most: a small amount shows for less time"),
-                    format: SettingsSpec.carbsHours, value: hours(\.carbs)
-                )
-                .greyed(off)
+                    format: SettingsSpec.carbsHours, value: hours(\.carbs), greyed: off)
             } header: {
                 GroupHeader(L10n.t("How long it shows"))
             } footer: {
@@ -379,13 +374,14 @@ struct MetricsOrderPage: View {
         let iob = model.sendsIob
         let picture = ExampleCard.Picture.header(pump: iob, iob ? .suspended : .treated)
         let fits = ExampleCard.fits(model.graph, pump: iob, surface: .settingsExample)
-        SettingPage(model: model, page: .metricsOrder) {
+        SettingPage(
+            model: model, page: .metricsOrder,
+            note: fits < MetricSlot.allCases.count
+                ? L10n.t("All of them, to see the order. The panel fits \(String(fits)).")
+                : L10n.t("All of them, to see the order.")
+        ) {
             SettingsPreview(model: model, example: picture, config: everything())
         } sections: {
-            PreviewNote(
-                fits < MetricSlot.allCases.count
-                    ? L10n.t("All of them, to see the order. The panel fits \(String(fits)).")
-                    : L10n.t("All of them, to see the order."))
             Section {
                 PictureChoice(
                     label: L10n.t("Main metric"),
@@ -448,14 +444,16 @@ struct TirRingPage: View {
     let model: SettingsModel
 
     var body: some View {
-        SettingPage(model: model, page: .ring) {
+        SettingPage(model: model, page: .ring, note: users) {
             SettingsPreview(model: model, example: .card(pump: model.sendsIob))
         } sections: {
-            PreviewNote(users)
             Section {
                 Picker(L10n.t("Number in the ring"), selection: model.graphValue(\.ringRange)) {
                     ForEach([TirRange.inRange, .tight], id: \.self) { r in
-                        RowLabel(r == .tight ? L10n.t("Very good") : L10n.t("In range"), span(r)).padding(.vertical, 2)
+                        RowLabel(
+                            r == .tight ? L10n.t("Very good") : L10n.t("In range"), span(r),
+                            dimmed: model.mirrored != nil
+                        ).padding(.vertical, 2)
                             .tag(r)
                     }
                 }

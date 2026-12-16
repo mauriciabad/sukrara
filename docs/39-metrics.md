@@ -83,7 +83,7 @@ on the live card (a renderer change on both platforms); a live card in the Mac p
   `RingSpec.on`, `CardStyle.maxSlots` (Android `Slots.MAX`, Mac `Slots.maxCount`), `GraphConfig.lastOn` /
   `lastWhere` with `lastPlace` derived. Android `MetricsPages.kt` (`MetricsContent`, `MetricContent`,
   `LastTreatmentContent`, `TirRingsContent`, routes `Metrics`, `MetricPage`, `LastTreatment`, `TirRings`, search
-  entries); Mac `MetricsPane.swift` (`MetricDetails`, `LastTreatmentDetails`, *Reset Metrics…*). PROTOCOL-v2
+  entries); Mac `MetricsPane.swift`, `MetricsPages.swift` (a page per thing since #315, *Reset Metrics…*). PROTOCOL-v2
   settings keys and the `settings-mirror` fixture; the widget snapshot version 3.
 - **Discarded**: `graph.ringCount` and `ringCount` (number), `ringWindow` (now `metricWindow`), `RingsContent`,
   `RingsPane.swift`, the slot dialogs, `widgetRings`, the `OFF` place of `graph.lastPlace`; no migration.

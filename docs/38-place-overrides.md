@@ -40,8 +40,8 @@ when more do, and no line is a bare number.
   only, `0` / `same` = Same as the app. Android `:core:designsystem` `PlaceSummary.kt`: `placeSummary` (pure, unit
   tested), `PlacesRow` (measures whether the one line fits), `PlacesSwitchRow`, `PlaceDialog` / `OnOffPlaceDialog`,
   and a wrapped line keeps its last two words together; the pages `TimeShownContent` / `SensorTimeContent`
-  (`SettingsRoute.PlacePage`). Mac `PlaceSettings.swift`: `PlaceSummary`, `PlaceSettingRow`, `SettingPage` (the page
-  over the pane, back button, ⌘[, Esc), `PlacePopUp` / `SwitchPlacePopUp` (quiet while following). The Mac has one
+  (`SettingsRoute.PlacePage`). Mac `PlaceSettings.swift`: `PlaceSummary`, `WidgetsSection`; its row and page are
+  every pane's (`SettingPages.swift`: `PageRow`, `SettingPage`, back button, ⌘[, Esc), `PlacePopUp` / `SwitchPlacePopUp` (quiet while following). The Mac has one
   place, so its line is one sentence (`%@ on widgets`).
 - **Discarded**: the *Default* + *Exceptions* rows, the Exceptions page, the Mac's *Edit…* sheet, `ExceptionsRow`,
   `OverrideDialog`, `PlaceExceptions.swift`, the App and menu bar places and their keys (`placeHoursApp`,

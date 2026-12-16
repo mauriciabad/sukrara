@@ -188,10 +188,9 @@ private struct PartSwitchSection: View {
 
     var body: some View {
         Section {
-            Toggle(
-                part.switchTitle, isOn: Binding(get: { model.shows(part) }, set: { model.show(part, $0) })
-            )
-            .greyed(needs ?? (part.own == nil ? model.mirrored : nil))
+            SwitchRow(
+                part.switchTitle, isOn: Binding(get: { model.shows(part) }, set: { model.show(part, $0) }),
+                greyed: needs ?? (part.own == nil ? model.mirrored : nil), says: false)
         } footer: {
             Text(part.note).formFooter()
         }
@@ -210,7 +209,7 @@ private struct PartWidgetsSection: View {
                 label: L10n.t("Widgets"), menuBar: model.shows(part),
                 own: Binding(get: { model.widgetsShow(part) }, set: { model.setWidgetsShow(part, $0) })
             )
-            .greyed(needs)
+            .greyedText(needs)
         }
     }
 }
@@ -264,6 +263,8 @@ private struct FormatSection: View {
     let needs: Greyed?
 
     var body: some View {
+        let greyed =
+            needs ?? model.mirrored ?? .bySwitch(model.shows(part == .insulin ? .reservoir : .battery))
         Section {
             Picker(
                 L10n.t("What it shows"),
@@ -276,13 +277,14 @@ private struct FormatSection: View {
                         Spacer()
                         BadgePicture(part: part, format: f)
                     }
+                    .opacity(greyed == nil ? 1 : 0.45)  // macOS dims the button alone
                     .padding(.vertical, 3)
                     .tag(f)
                 }
             }
             .pickerStyle(.radioGroup)
             .labelsHidden()
-            .greyed(needs ?? model.mirrored ?? .bySwitch(model.shows(part == .insulin ? .reservoir : .battery)))
+            .greyed(greyed)
         } header: {
             GroupHeader(L10n.t("What it shows"))
         }

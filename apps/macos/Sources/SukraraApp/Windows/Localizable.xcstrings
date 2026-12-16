@@ -2611,22 +2611,6 @@
         }
       }
     },
-    "Edit in Readings…" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Edit in Readings…"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Editar en Lecturas…"
-          }
-        }
-      }
-    },
     "Ends" : {
       "localizations" : {
         "en" : {
@@ -4805,22 +4789,6 @@
         }
       }
     },
-    "Sensor time left" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sensor time left"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tiempo restante del sensor"
-          }
-        }
-      }
-    },
     "Sensor warming up · ready at %@" : {
       "localizations" : {
         "en" : {
@@ -5189,22 +5157,6 @@
         }
       }
     },
-    "The person this Mac follows, and Juggluco on this network" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The person this Mac follows, and Juggluco on this network"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La persona a la que sigue este Mac, y Juggluco en esta red"
-          }
-        }
-      }
-    },
     "The phone that reads the sensor shares it here, with alerts, treatments and settings" : {
       "localizations" : {
         "en" : {
@@ -5217,22 +5169,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "El móvil que lee el sensor la comparte aquí, con las alertas, los tratamientos y los ajustes"
-          }
-        }
-      }
-    },
-    "The ranges a ring counts are in the Readings pane" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The ranges a ring counts are in the Readings pane"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Los rangos que cuenta un anillo están en el panel Lecturas"
           }
         }
       }
@@ -5281,22 +5217,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La misma elección que Lecturas › Flecha de tendencia: todas las flechas y la tendencia leída en voz alta también la siguen. %@"
-          }
-        }
-      }
-    },
-    "The six ranges are in the Readings pane" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The six ranges are in the Readings pane"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Los seis rangos están en el panel Lecturas"
           }
         }
       }
@@ -6597,22 +6517,6 @@
         }
       }
     },
-    "No treatments yet" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No treatments yet"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aún no hay tratamientos"
-          }
-        }
-      }
-    },
     "None" : {
       "localizations" : {
         "en" : {
@@ -7621,22 +7525,6 @@
         }
       }
     },
-    "Sukrara shows the glucose of someone you follow in the menu bar and alerts you when it's out of range." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sukrara shows the glucose of someone you follow in the menu bar and alerts you when it's out of range."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sukrara muestra en la barra de menús la glucosa de alguien a quien sigues y te avisa cuando sale del rango."
-          }
-        }
-      }
-    },
     "Sukrara starts when you log in, so the menu bar always shows the glucose." : {
       "localizations" : {
         "en" : {
@@ -7941,38 +7829,6 @@
         }
       }
     },
-    "They'll see this Mac as “%@”." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "They'll see this Mac as “%@”."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Verá este Mac como «%@»."
-          }
-        }
-      }
-    },
-    "This Mac's own thresholds and ranges are replaced by the defaults." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This Mac's own thresholds and ranges are replaced by the defaults."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Los umbrales y rangos propios de este Mac se sustituyen por los valores por defecto."
-          }
-        }
-      }
-    },
     "This invite doesn't match the link. Ask for a new invite on the phone." : {
       "localizations" : {
         "en" : {
@@ -8181,22 +8037,6 @@
         }
       }
     },
-    "Use defaults" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Use defaults"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Usar valores por defecto"
-          }
-        }
-      }
-    },
     "Use my own settings" : {
       "localizations" : {
         "en" : {
@@ -8209,22 +8049,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Usar mis propios ajustes"
-          }
-        }
-      }
-    },
-    "Use the default alerts and ranges?" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Use the default alerts and ranges?"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "¿Usar las alertas y rangos por defecto?"
           }
         }
       }
@@ -8501,22 +8325,6 @@
         }
       }
     },
-    "Add a line at" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Add a line at"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Añadir una línea en"
-          }
-        }
-      }
-    },
     "Amount" : {
       "localizations" : {
         "en" : {
@@ -8645,22 +8453,6 @@
         }
       }
     },
-    "Crown beside the graph when all of it is in range" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Crown beside the graph when all of it is in range"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Corona junto a la gráfica cuando toda está en rango"
-          }
-        }
-      }
-    },
     "Custom" : {
       "localizations" : {
         "en" : {
@@ -8673,22 +8465,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Personalizados"
-          }
-        }
-      }
-    },
-    "Dashed lines at these levels, up to six." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dashed lines at these levels, up to six."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Líneas discontinuas en estos niveles, hasta seis."
           }
         }
       }
@@ -8753,22 +8529,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "En uso"
-          }
-        }
-      }
-    },
-    "Last treatment" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Last treatment"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Último tratamiento"
           }
         }
       }
@@ -9013,22 +8773,6 @@
         }
       }
     },
-    "Reset All Graph Settings…" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Reset All Graph Settings…"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Restablecer todos los ajustes de la gráfica…"
-          }
-        }
-      }
-    },
     "Reset Order" : {
       "localizations" : {
         "en" : {
@@ -9141,22 +8885,6 @@
         }
       }
     },
-    "Reset all graph settings?" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Reset all graph settings?"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "¿Restablecer todos los ajustes de la gráfica?"
-          }
-        }
-      }
-    },
     "Rings" : {
       "localizations" : {
         "en" : {
@@ -9265,22 +8993,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tiempo en rango"
-          }
-        }
-      }
-    },
-    "Time in range distribution" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Time in range distribution"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Distribución del tiempo en rango"
           }
         }
       }
@@ -9477,22 +9189,6 @@
         }
       }
     },
-    "crown when all in range" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "crown when all in range"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "corona cuando todo está en rango"
-          }
-        }
-      }
-    },
     "nothing" : {
       "localizations" : {
         "en" : {
@@ -9505,22 +9201,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "nada"
-          }
-        }
-      }
-    },
-    "time in range distribution" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "time in range distribution"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "distribución del tiempo en rango"
           }
         }
       }
@@ -10385,22 +10065,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Registrado por alguien que te sigue"
-          }
-        }
-      }
-    },
-    "Logged by the pen" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Logged by the pen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Registrado por la pluma"
           }
         }
       }
@@ -12405,22 +12069,6 @@
         }
       }
     },
-    "While this Mac follows nobody, it can read glucose from Juggluco's web server on the same network (in Juggluco: Settings › Web server, with Local only off). Plain http on your home network only: readings travel unencrypted between the phone and this Mac." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "While this Mac follows nobody, it can read glucose from Juggluco's web server on the same network (in Juggluco: Settings › Web server, with Local only off). Plain http on your home network only: readings travel unencrypted between the phone and this Mac."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mientras este Mac no sigue a nadie, puede leer la glucosa del servidor web de Juggluco en la misma red (en Juggluco: Ajustes › Servidor web, con «Local only» desactivado). Solo http sin cifrar en tu red de casa: las lecturas viajan sin cifrar entre el móvil y este Mac."
-          }
-        }
-      }
-    },
     "Faster than %@ %@" : {
       "localizations" : {
         "en" : {
@@ -13013,22 +12661,6 @@
         }
       }
     },
-    "A metric shows once there's data for a quarter of its period. The menu bar and the widgets show them; a small widget shows fewer." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A metric shows once there's data for a quarter of its period. The menu bar and the widgets show them; a small widget shows fewer."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Una métrica se muestra cuando hay datos de una cuarta parte de su periodo. La barra de menús y los widgets las muestran; un widget pequeño muestra menos."
-          }
-        }
-      }
-    },
     "A ring of the time in each range" : {
       "localizations" : {
         "en" : {
@@ -13041,22 +12673,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Un anillo con el tiempo en cada rango"
-          }
-        }
-      }
-    },
-    "CV: how much glucose swings · goal %@ or less" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "CV: how much glucose swings · goal %@ or less"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "CV: cuánto oscila la glucosa · objetivo %@ o menos"
           }
         }
       }
@@ -13089,70 +12705,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Atenuada"
-          }
-        }
-      }
-    },
-    "Estimated A1c · goal under %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Estimated A1c · goal under %@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A1c estimada · objetivo por debajo del %@"
-          }
-        }
-      }
-    },
-    "Goal under %@ %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Goal under %@ %@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Objetivo por debajo de %@ %@"
-          }
-        }
-      }
-    },
-    "In range (%@)" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "In range (%@)"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "En rango (%@)"
-          }
-        }
-      }
-    },
-    "Last treatment details" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Last treatment details"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Detalles del último tratamiento"
           }
         }
       }
@@ -13285,22 +12837,6 @@
         }
       }
     },
-    "Second metric" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Second metric"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Segunda métrica"
-          }
-        }
-      }
-    },
     "Show the last treatment" : {
       "localizations" : {
         "en" : {
@@ -13333,54 +12869,6 @@
         }
       }
     },
-    "Shows to the left of the main metric, when there's room. A small widget shows fewer." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Shows to the left of the main metric, when there's room. A small widget shows fewer."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Va a la izquierda de la métrica principal, si cabe. Un widget pequeño muestra menos."
-          }
-        }
-      }
-    },
-    "The main metric sits at the right end, at full strength. In the sensor's last hours its countdown ring goes around it." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The main metric sits at the right end, at full strength. In the sensor's last hours its countdown ring goes around it."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La métrica principal va en el extremo derecho, con toda su intensidad. En las últimas horas del sensor, su anillo de cuenta atrás la rodea."
-          }
-        }
-      }
-    },
-    "The metrics, the last treatment and the time-in-range rings go back to their defaults. Your ranges stay." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The metrics, the last treatment and the time-in-range rings go back to their defaults. Your ranges stay."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Las métricas, el último tratamiento y los anillos de tiempo en rango vuelven a sus valores por defecto. Tus rangos se mantienen."
-          }
-        }
-      }
-    },
     "The ring's colours clockwise from 12 o'clock. Drag a range to move it, or Control-click it for Move Up and Move Down." : {
       "localizations" : {
         "en" : {
@@ -13393,38 +12881,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Los colores del anillo en el sentido del reloj desde las 12. Arrastra un rango para moverlo, o haz clic con Control para Subir y Bajar."
-          }
-        }
-      }
-    },
-    "The time shown, the lines, the time in range and crown beside the graph, the treatments on the graph and the sensor's ring and time left go back to their defaults, on the widgets too. Your ranges, trend arrow and metrics stay." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The time shown, the lines, the time in range and crown beside the graph, the treatments on the graph and the sensor's ring and time left go back to their defaults, on the widgets too. Your ranges, trend arrow and metrics stay."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El tiempo mostrado, las líneas, el tiempo en rango y la corona junto a la gráfica, los tratamientos en la gráfica y el anillo y el tiempo restante del sensor vuelven a sus valores por defecto, también en los widgets. Tus rangos, la flecha de tendencia y las métricas se mantienen."
-          }
-        }
-      }
-    },
-    "Third metric" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Third metric"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tercera métrica"
           }
         }
       }
@@ -13461,22 +12917,6 @@
         }
       }
     },
-    "Time-in-range rings" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Time-in-range rings"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Anillos de tiempo en rango"
-          }
-        }
-      }
-    },
     "Variability" : {
       "localizations" : {
         "en" : {
@@ -13489,22 +12929,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Variabilidad"
-          }
-        }
-      }
-    },
-    "Very good (%@)" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Very good (%@)"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Muy bien (%@)"
           }
         }
       }
@@ -17413,22 +16837,6 @@
         }
       }
     },
-    "%@ · charging" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ · charging"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ · cargando"
-          }
-        }
-      }
-    },
     "Pump…" : {
       "localizations" : {
         "en" : {
@@ -18485,22 +17893,6 @@
         }
       }
     },
-    "That line is there already" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "That line is there already"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Esa línea ya está"
-          }
-        }
-      }
-    },
     "Type the address" : {
       "localizations" : {
         "en" : {
@@ -18705,22 +18097,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ordena los valores de arriba"
-          }
-        }
-      }
-    },
-    "The time since your last rapid insulin or carbs, the amount, and a ring for the time its alerts stay quiet. A small amount of carbs shows for less time; long-acting insulin and notes don't show." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The time since your last rapid insulin or carbs, the amount, and a ring for the time its alerts stay quiet. A small amount of carbs shows for less time; long-acting insulin and notes don't show."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El tiempo desde tu última insulina rápida o hidratos, la cantidad y un anillo con el tiempo que sus alertas siguen en silencio. Si los hidratos son pocos, se ven menos tiempo; la insulina lenta y las notas no se muestran."
           }
         }
       }
@@ -23361,6 +22737,102 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ejercicio"
+          }
+        }
+      }
+    },
+    "Use defaults" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use defaults"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar valores por defecto"
+          }
+        }
+      }
+    },
+    "Use the default alerts and ranges?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use the default alerts and ranges?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Usar las alertas y rangos por defecto?"
+          }
+        }
+      }
+    },
+    "Logged by the pen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Logged by the pen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registrado por la pluma"
+          }
+        }
+      }
+    },
+    "While this Mac follows nobody, it can read glucose from Juggluco's web server on the same network (in Juggluco: Settings › Web server, with Local only off). Plain http on your home network only: readings travel unencrypted between the phone and this Mac." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "While this Mac follows nobody, it can read glucose from Juggluco's web server on the same network (in Juggluco: Settings › Web server, with Local only off). Plain http on your home network only: readings travel unencrypted between the phone and this Mac."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mientras este Mac no sigue a nadie, puede leer la glucosa del servidor web de Juggluco en la misma red (en Juggluco: Ajustes › Servidor web, con «Local only» desactivado). Solo http sin cifrar en tu red de casa: las lecturas viajan sin cifrar entre el móvil y este Mac."
+          }
+        }
+      }
+    },
+    "%@ · charging" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · charging"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · cargando"
+          }
+        }
+      }
+    },
+    "At least %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "At least %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Al menos %@"
           }
         }
       }

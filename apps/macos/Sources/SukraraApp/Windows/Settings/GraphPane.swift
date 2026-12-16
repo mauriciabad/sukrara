@@ -58,7 +58,7 @@ struct ResetSection: View {
         } footer: {
             HStack {
                 Spacer()
-                Button(label, role: .destructive, action: reset).greyed(why)
+                Button(label, role: .destructive, action: reset).greyedText(why)  // red stays red under .disabled
             }
         }
     }
@@ -230,9 +230,7 @@ private struct AddLineRow: View {
             NumberSettingRow(
                 label: L10n.t("Line"),
                 detail: L10n.t("Dashed, at the glucose you choose · up to \(String(SettingsSpec.line.maxItems))"),
-                format: SettingsSpec.line, value: $value
-            )
-            .greyed(greyed)
+                format: SettingsSpec.line, value: $value, greyed: greyed)
             Button(L10n.t("Add")) { add(value) }
                 .greyed(greyed ?? .unless(!existing.contains(Int(value)), L10n.t("That line is already there")))
         }

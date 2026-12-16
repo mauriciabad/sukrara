@@ -98,13 +98,15 @@ private struct SettingsPageView: View {
 struct SettingPage<Preview: View, Sections: View>: View {
     let model: SettingsModel
     let page: SettingsPage
+    /// One line about the preview, under it.
+    var note: String? = nil
     @ViewBuilder var preview: () -> Preview
     @ViewBuilder var sections: () -> Sections
 
     var body: some View {
         Form {
-            // the header is the section's, so it sits on the form's own background
-            PreviewSection {
+            // the page's header is the section's, so it sits on the form's own background
+            PreviewSection(note: note) {
                 PageHeader(title: page.title, back: model.back)
             } preview: {
                 preview()
@@ -322,8 +324,10 @@ struct PictureChoice<V: Hashable, Picture: View>: View {
     }
 
     private func row(_ o: PictureOption<V>) -> some View {
-        HStack(spacing: 10) {
-            if before { picture(o.value).opacity(o.greyed == nil ? 1 : 0.45).accessibilityHidden(true) }
+        // macOS dims the button alone
+        let dimmed = (o.greyed ?? greyed) != nil
+        return HStack(spacing: 10) {
+            if before { picture(o.value).opacity(dimmed ? 0.45 : 1).accessibilityHidden(true) }
             VStack(alignment: .leading, spacing: 2) {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 6) {
@@ -332,9 +336,9 @@ struct PictureChoice<V: Hashable, Picture: View>: View {
                     }
                     if let detail = o.detail { Text(detail).font(.callout).foregroundStyle(.secondary) }
                 }
-                .opacity(o.greyed == nil ? 1 : 0.45)
+                .opacity(dimmed ? 0.45 : 1)
                 if let why = o.greyed { Text(why.reason).font(.callout).foregroundStyle(.secondary) }
-                if !before { picture(o.value).padding(.top, 4).accessibilityHidden(true) }
+                if !before { picture(o.value).opacity(dimmed ? 0.45 : 1).padding(.top, 4).accessibilityHidden(true) }
             }
         }
         .fixedSize(horizontal: false, vertical: true)

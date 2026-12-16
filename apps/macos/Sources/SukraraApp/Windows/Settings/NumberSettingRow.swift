@@ -22,6 +22,9 @@ struct NumberSettingRow: View {
     let format: NumberSpec
     @Binding var value: Double
     var readOnly = false
+    /// Why it can't be changed: dimmed, its words too; `says`: the reason stands under the description.
+    var greyed: Greyed? = nil
+    var says = false
     /// What a value means, under the row ("Low: 56–69 mg/dL"): the value set, or while typing a valid one, that one.
     var span: ((Double) -> String?)? = nil
     /// A place that can follow the menu bar (docs/38): the menu bar's value. The format's `same_as_app` value is then the
@@ -42,6 +45,10 @@ struct NumberSettingRow: View {
     private var shownValue: Double { format.shown(value, unit) }
     private var isCustom: Bool { custom || !(shown.isPreset(shownValue) || shown.specialOf(shownValue) != nil) }
 
+    private var words: some View {
+        RowLabel(label, detail, reason: says ? greyed?.reason : nil, dimmed: greyed != nil)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             if readOnly {
@@ -49,10 +56,10 @@ struct NumberSettingRow: View {
                 LabeledContent {
                     ReadOnlyValue(value: Self.word(format, value, unit), source: source)
                 } label: {
-                    RowLabel(label, detail)
+                    words
                 }
             } else {
-                editor
+                editor.greyed(greyed)
             }
             if let refused { Text(refused).font(.caption).foregroundStyle(.red) }
             if let line = span?(spanValue) {
@@ -91,7 +98,7 @@ struct NumberSettingRow: View {
                 Picker(selection: choice) {
                     items
                 } label: {
-                    RowLabel(label, detail)
+                    words
                 }
                 .accessibilityValue(Self.spoken(format, value, unit))
             }
@@ -171,8 +178,13 @@ struct NumberSettingRow: View {
         case "until_turned_off": L10n.t("Until you turn it off")
         // whole hours of a format by halves without their decimal ("4 h" beside "2.5 h")
         case nil where f.unit == "h" && f.scale == 1 && v == v.rounded(): "\(Int(v)) \(f.unit)"
-        default: f.unit.isEmpty ? f.text(v) : "\(f.text(v)) \(f.unit)"
+        default: f.unit.isEmpty ? decimal(f.text(v)) : "\(decimal(f.text(v))) \(f.unit)"
         }
+    }
+
+    /// A number's text with the language's decimal mark ("2.5", es "2,5").
+    private static func decimal(_ text: String) -> String {
+        text.replacingOccurrences(of: ".", with: L10n.locale.decimalSeparator ?? ".")
     }
 
     /// A stored value as VoiceOver says it in `unit`: hours in full ("12 hours"), the rest as `word`.

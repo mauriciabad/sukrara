@@ -21,10 +21,11 @@ import Testing
                 caps: PumpCaps(
                     liveRate: true, separatesAutoBoluses: true, sendsIob: true, sendsMinus: false, sendsMax: false,
                     liveBolus: false), rank: .online, everyS: 300, delayS: 0)
-            var hub = PumpHub()
-            hub.attach(info)
-            let state = hub.state(0, glucose: nil)
-            m.pumpState = { state }
+            // its data has come
+            var state = PumpState.none
+            state.source = info
+            let here = state
+            m.pumpState = { here }
         }
         return m
     }

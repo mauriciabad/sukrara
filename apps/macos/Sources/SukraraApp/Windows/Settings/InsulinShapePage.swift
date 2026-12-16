@@ -48,6 +48,11 @@ struct InsulinShapePage: View {
         )
     }
 
+    /// An insulin rate as this page writes it, to the cent: "1.14u/h".
+    static func rate(_ uh: Double) -> String {
+        uh.formatted(.number.precision(.fractionLength(0...2)).locale(L10n.locale)) + "u/h"
+    }
+
     static func name(_ k: PumpShapeKind) -> String { k == .drop ? L10n.t("Drop") : L10n.t("Cookie") }
 
     var body: some View {
@@ -147,48 +152,45 @@ private struct HowToReadSection: View {
             (0, L10n.t("none")), (usual, L10n.t("your average")), (scale.tip(usual) ?? 2 * usual, L10n.t("maximum")),
         ].sorted { $0.0 < $1.0 }
         Section {
-        } header: {
-            VStack(alignment: .leading, spacing: 8) {
-                GroupHeader(L10n.t("How to read it"))
-                Grid(alignment: .center, horizontalSpacing: 4, verticalSpacing: 6) {
-                    GridRow {
-                        axis(drop ? L10n.t("Tip") : L10n.t("Waves"), L10n.t("insulin rate"), .leading)
-                            .gridColumnAlignment(.leading)
-                        axis(L10n.t("Colour"), L10n.t("active insulin"), .center).gridCellColumns(columns.count)
+            Grid(alignment: .center, horizontalSpacing: 4, verticalSpacing: 6) {
+                GridRow {
+                    axis(drop ? L10n.t("Tip") : L10n.t("Waves"), L10n.t("insulin rate"), .leading)
+                        .gridColumnAlignment(.leading)
+                    axis(L10n.t("Colour"), L10n.t("active insulin"), .center).gridCellColumns(columns.count)
+                }
+                GridRow {
+                    Color.clear.frame(width: 1, height: 1)
+                    ForEach(columns, id: \.self) { v in
+                        Text(PumpAmount.units(v, locale: L10n.locale)).font(.callout).foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity)
                     }
+                }
+                ForEach(rows, id: \.1) { r, word in
                     GridRow {
-                        Color.clear.frame(width: 1, height: 1)
+                        axis(InsulinShapePage.rate(r), word, .leading)
                         ForEach(columns, id: \.self) { v in
-                            Text(PumpAmount.units(v, locale: L10n.locale)).font(.callout).foregroundStyle(.secondary)
-                                .frame(maxWidth: .infinity)
-                        }
-                    }
-                    ForEach(rows, id: \.1) { r, word in
-                        GridRow {
-                            axis(PumpAmount.rate(r, locale: L10n.locale), word, .leading)
-                            ForEach(columns, id: \.self) { v in
-                                ShapePicture(
-                                    card: data.card(iob: v, rate: r), kind: shape, scale: scale, side: 54,
-                                    onGround: true)
-                            }
+                            ShapePicture(
+                                card: data.card(iob: v, rate: r), kind: shape, scale: scale, side: 54,
+                                onGround: true)
                         }
                     }
                 }
-                .fontWeight(.regular)
-                .padding(14)
-                .frame(maxWidth: .infinity)
-                .background(PreviewGround.color, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                .overlay { PreviewEdge() }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(
-                    drop
-                        ? L10n.t(
-                            "The more active insulin, the darker the drop. The higher the insulin rate, the longer its tip."
-                        )
-                        : L10n.t(
-                            "The more active insulin, the darker the cookie. The higher the insulin rate, the deeper its waves."
-                        ))
             }
+            .padding(14)
+            .frame(maxWidth: .infinity)
+            .background(PreviewGround.color, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay { PreviewEdge() }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(
+                drop
+                    ? L10n.t(
+                        "The more active insulin, the darker the drop. The higher the insulin rate, the longer its tip."
+                    )
+                    : L10n.t(
+                        "The more active insulin, the darker the cookie. The higher the insulin rate, the deeper its waves."
+                    ))
+        } header: {
+            GroupHeader(L10n.t("How to read it"))
         }
     }
 
@@ -239,18 +241,24 @@ private struct ScaleSections: View {
                 scale.used.colourTimes, PumpAmount.units(data.typical, locale: L10n.locale), scale.used.colourExtra,
                 { PumpAmount.units($0, locale: L10n.locale) }, L10n.t("your typical daily peak")),
             times: (SettingsSpec.colourTimes, \.colourTimes, L10n.t("Times your typical daily peak")),
-            days: \.colourDays, extra: (SettingsSpec.colourExtra, \.colourExtra), model: model, greyed: off)
+            days: \.colourDays, extra: (SettingsSpec.colourExtra, \.colourExtra),
+            typical: data.typical,
+            least: (PumpScale.colourLeast, PumpAmount.units(PumpScale.colourLeast, locale: L10n.locale)), model: model,
+            greyed: off)
         TopSection(
             title: drop ? L10n.t("Longest tip") : L10n.t("Deepest waves"),
-            value: tip.map { L10n.t("An insulin rate of \(PumpAmount.rate($0, locale: L10n.locale))") }
+            value: tip.map { L10n.t("An insulin rate of \(InsulinShapePage.rate($0))") }
                 ?? L10n.t("Needs a day of pump data"),
             made: data.usual.flatMap { u in
                 made(
-                    scale.used.tipTimes, PumpAmount.rate(u, locale: L10n.locale), scale.used.tipExtra,
-                    { PumpAmount.rate($0, locale: L10n.locale) }, L10n.t("your average insulin rate"))
+                    scale.used.tipTimes, InsulinShapePage.rate(u), scale.used.tipExtra,
+                    { InsulinShapePage.rate($0) }, L10n.t("your average insulin rate"))
             },
             times: (SettingsSpec.tipTimes, \.tipTimes, L10n.t("Times your average insulin rate")),
-            days: \.tipDays, extra: (SettingsSpec.tipExtra, \.tipExtra), model: model, greyed: off)
+            days: \.tipDays, extra: (SettingsSpec.tipExtra, \.tipExtra),
+            typical: data.usual ?? ExampleCard.rate,
+            least: (PumpScale.tipLeast, InsulinShapePage.rate(PumpScale.tipLeast)),
+            model: model, greyed: off)
     }
 
     /// "2.5 × 4.4u, your typical daily peak, + 2u"; "A fixed maximum" with the multiplier at 0.
@@ -273,33 +281,50 @@ private struct TopSection: View {
     let times: (format: NumberSpec, path: WritableKeyPath<PumpScale, Double>, detail: String)
     let days: WritableKeyPath<PumpScale, Int>
     let extra: (format: NumberSpec, path: WritableKeyPath<PumpScale, Double>)
+    /// What the multiplier counts, and the least the highest value can be.
+    let typical: Double
+    let least: (value: Double, text: String)
     let model: SettingsModel
     let greyed: Greyed?
 
     var body: some View {
         let scale = model.graph.pump.scale
+        let unused = Greyed.unless(scale[keyPath: times.path] > 0, L10n.t("Not used with the multiplier at 0"))
         Section {
             RowLabel(value, made)
-            row(L10n.t("Multiplier"), times.detail, times.format, number(times.path)).greyed(greyed)
+            row(
+                L10n.t("Multiplier"), times.detail, times.format, number(times.path), greyed,
+                refuse: tooLow(times.path))
             row(
                 L10n.t("Days counted"), L10n.t("With more days it changes more slowly"), SettingsSpec.scaleDays,
                 Binding(
                     get: { Double(scale[keyPath: days]) },
-                    set: { v in model.updatePump { $0.scale[keyPath: days] = Int(v.rounded()) } })
-            )
-            .greyed(greyed ?? .unless(scale[keyPath: times.path] > 0, L10n.t("Not used with the multiplier at 0")))
+                    set: { v in model.updatePump { $0.scale[keyPath: days] = Int(v.rounded()) } }),
+                greyed ?? unused, says: greyed == nil)
             row(
                 L10n.t("Extra"), L10n.t("Added on top. With the multiplier at 0, it's all that counts"), extra.format,
-                number(extra.path)
-            )
-            .greyed(greyed)
+                number(extra.path), greyed, refuse: tooLow(extra.path))
         } header: {
             GroupHeader(title)
         }
     }
 
-    private func row(_ label: String, _ detail: String, _ format: NumberSpec, _ value: Binding<Double>) -> some View {
-        NumberSettingRow(label: label, detail: detail, format: format, value: value)
+    private func row(
+        _ label: String, _ detail: String, _ format: NumberSpec, _ value: Binding<Double>, _ greyed: Greyed?,
+        says: Bool = false, refuse: ((Double) -> String?)? = nil
+    ) -> some View {
+        NumberSettingRow(
+            label: label, detail: detail, format: format, value: value, greyed: greyed, says: says, refuse: refuse)
+    }
+
+    /// Why a number can't be `path`'s: the highest value it makes would be too low.
+    private func tooLow(_ path: WritableKeyPath<PumpScale, Double>) -> (Double) -> String? {
+        { v in
+            var s = model.graph.pump.scale
+            s[keyPath: path] = v
+            let made = s[keyPath: times.path] * typical + s[keyPath: extra.path]
+            return made < least.value ? L10n.t("At least \(least.text)") : nil
+        }
     }
 
     private func number(_ path: WritableKeyPath<PumpScale, Double>) -> Binding<Double> {
@@ -322,9 +347,8 @@ private struct RateSection: View {
                 label: L10n.t("Time averaged"),
                 detail: L10n.t("Pumps give it little by little: more time, steadier"), format: SettingsSpec.rateWindow,
                 value: Binding(
-                    get: { Double(look.windowMin) }, set: { v in model.updatePump { $0.windowMin = Int(v.rounded()) } })
-            )
-            .greyed(needs ?? model.mirrored)
+                    get: { Double(look.windowMin) }, set: { v in model.updatePump { $0.windowMin = Int(v.rounded()) } }),
+                greyed: needs ?? model.mirrored)
             SwitchRow(
                 L10n.t("Automatic corrections"), L10n.t("They count in the rate, with the basal"),
                 isOn: Binding(get: { look.corrections }, set: { v in model.updatePump { $0.corrections = v } }),

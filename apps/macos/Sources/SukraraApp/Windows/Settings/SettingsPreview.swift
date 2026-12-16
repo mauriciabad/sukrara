@@ -106,40 +106,28 @@ private struct ExampleOrYours: View {
     }
 }
 
-/// The form's first section: the preview (on the window's own background, as System Settings' pictures are) under what
-/// stands above it (a page's header).
+/// The form's first section: what stands above it (a page's header), the preview with its choice, one line about it
+/// (`note`).
 struct PreviewSection<Header: View, Preview: View>: View {
+    var note: String? = nil
     @ViewBuilder var header: () -> Header
     @ViewBuilder var preview: () -> Preview
 
     var body: some View {
         Section {
-        } header: {
-            VStack(alignment: .leading, spacing: 0) {
-                header()
-                preview().fontWeight(.regular)
+            VStack(spacing: 10) {
+                preview()
+                if let note { Text(note).formFooter().padding(.horizontal, 10) }
             }
+        } header: {
+            header()
         }
     }
 }
 
 extension PreviewSection where Header == EmptyView {
-    init(@ViewBuilder preview: @escaping () -> Preview) {
-        self.init(header: { EmptyView() }, preview: preview)
-    }
-}
-
-/// A line about the preview above it.
-struct PreviewNote: View {
-    let text: String
-
-    init(_ text: String) { self.text = text }
-
-    var body: some View {
-        Section {
-        } header: {
-            Text(text).formFooter().fontWeight(.regular)
-        }
+    init(note: String? = nil, @ViewBuilder preview: @escaping () -> Preview) {
+        self.init(note: note, header: { EmptyView() }, preview: preview)
     }
 }
 

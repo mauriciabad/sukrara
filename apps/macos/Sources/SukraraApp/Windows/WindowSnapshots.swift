@@ -46,7 +46,9 @@
             let only = ProcessInfo.processInfo.environment["SUKRARA_SNAP_ONLY"]?.split(separator: ",").map(String.init)
             for (name, view) in scenes() where only.map({ $0.contains { name.hasPrefix($0) } }) ?? true {
                 for dark in [false, true] {
-                    for large in [false, true] {
+                    for large in ProcessInfo.processInfo.environment["SUKRARA_SNAP_ONE_SIZE"] == nil
+                        ? [false, true] : [false]
+                    {
                         let v =
                             view
                             .environment(\.colorScheme, dark ? .dark : .light)
@@ -605,11 +607,13 @@
             let now = Int64(Date().timeIntervalSince1970)
             var hub = PumpHub()
             var info = SyntheticPump.info(.pump)
-            info.model = "minimed_780g"
+            (info.id, info.model) = ("minimed", "minimed_780g")
+            info.caps.liveBolus = false
             hub.attach(info)
             hub.apply(SyntheticPump.day(now, kind: .pump, states: []), from: info.id, now: now)
             let pump = hub.state(now, glucose: nil, madeUp: [info.id])
             let readings = RealisticSynthetic.readings(until: TimeInterval(now) - 60, days: 31)
+            let counted = SlotNumbers.of(readings, now: TimeInterval(now), configs: [GraphConfig()])
             let pages: [(String, SettingsModel.Pane, SettingsPage?, CGFloat)] = [
                 ("graph", .graph, nil, 1560), ("graph-time-shown", .graph, .timeShown, 620),
                 ("graph-treatments", .graph, .treatments, 780), ("graph-active-insulin", .graph, .part(.iob), 780),
@@ -638,7 +642,7 @@
                         m.pumpState = { pump }
                     }
                     let card = CardData(
-                        readings: readings, now: TimeInterval(now),
+                        readings: readings, now: TimeInterval(now), slots: counted,
                         pump: hasPump ? PumpCard.of(pump, now: now, params: m.pumpParams()) : nil)
                     m.cardData = { card }
                     m.newestReading = { newest }

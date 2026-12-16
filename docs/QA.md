@@ -820,8 +820,9 @@ throwaway data. Schema: `contracts/settings/settings.json`; `tools/check/run.sh`
       pump everything is, under *Insulin pump*. *Last treatment*: 1 h of carbs: the metric goes an hour after a meal; off: it
       never shows. *Time in range ring*: *Very good* changes every ring's number, *Rewards* off drops the laurel, the colour
       order drags and resets. *Reset metrics* asks first. A follower in Wearer: the wearer's values, read-only. A widget's own
-      *Metrics: None* shows the glucose alone, *Up to 1* the main metric. Mac: the Metrics pane does the same with *Details…*
-      sheets (Done and Esc close them); outside Custom it is a read-only summary.
+      *Metrics: None* shows the glucose alone, *Up to 1* the main metric. Mac: the Metrics pane does the same, each
+      row opening its page in the pane (the back button, ⌘[ and Esc go back; a click on a pane closes them); a period another
+      metric has isn't taken and the row says so; outside Custom the pages open and what is mirrored is greyed.
 - [ ] The metrics beside the glucose (#315), a phone with a pump, the app, a 2×1 and a wide widget, the notification, the lock
       screen: suspend the pump: its square stands next to the main metric, active insulin stays; with active insulin as the
       second metric it stays too and the main one gives way. Wide widget: a third one shows. *Insulin stopped* shows whatever is
@@ -1975,6 +1976,8 @@ CareLink (`tools/carelink-probe/fake.py`) or a fake Nightscout site serving the 
       app's on, and back to *Same as the app*); the notification's row of what goes under the graph is greyed and says why.
       *Pump status line*: a status off leaves the line and its shading; a tap chooses *Only the line*; *Basal at 0* on shows
       it. *Reservoir*: each of the four texts. *Reset graph settings* puts them all back and leaves the mute lines off.
+      Mac: the same rows; a status's pop-up has *Line and Shading*, *Only the Line* and *Off*; VoiceOver reads a row's name,
+      value and description, and why a greyed one can't be used.
 - [ ] *Active insulin shape* (from the main metric and from Insulin pump): the shape (the card's changes at once), *Time
       averaged* and *Automatic corrections* (the rate under the number changes), *Scale* off: each number changes the value
       above it and *How to read it*; a multiplier of 0 with no extra for the colour is refused (*At least 0.5u*); Automatic

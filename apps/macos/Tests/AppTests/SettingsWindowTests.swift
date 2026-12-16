@@ -258,7 +258,7 @@ import Testing
         #expect(text { $0.setMetric(.third, .insulin, sendsIob: true) } == "TIR:2592000:1,TIR:604800:0,IOB:0:0")
         #expect(text { $0.setMetric(.main, .insulin, sendsIob: true) } == "IOB:0:0,TIR:604800:0,TIR:2592000:1")
         #expect(
-            text { $0.setMetric(.main, RingSpec.insulin.showing(.gmi), sendsIob: true) }
+            text { $0.setMetric(.main, GraphConfig.pumpSlots.showing(.gmi, at: .main), sendsIob: true) }
                 == "GMI:1209600:0,TIR:604800:0,TIR:2592000:1")
     }
 

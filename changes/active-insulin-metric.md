@@ -8,6 +8,6 @@ kind: feature
   place. Metrics you had chosen before start again from these (#315).
 - **Choose how many metrics show and in which order** (Settings › Metrics): none to three, fewer or smaller when they don't
   fit, the main one on the right or beside your glucose, which of your pump's statuses show and how long a treatment does.
-  On Android every choice shows how it looks, with an example or your own data (#315).
+  Every choice shows how it looks, with an example or your own data (#315).
 - **Update Sukrara on every phone and Mac that share glucose**: they now exchange more settings, and an older version says
   which one to update (#315).
