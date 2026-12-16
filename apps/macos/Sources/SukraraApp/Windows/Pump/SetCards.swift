@@ -26,9 +26,8 @@ struct SetCards: View {
                 }
             }
             if let add {
-                Button(action: add) { Image(systemName: "plus") }
+                Button(action: add) { Image(systemName: "plus").frame(width: 16, height: 22) }
                     .buttonBorderShape(.circle)
-                    .controlSize(.large)
                     .help(L10n.t("Add a Set…"))
                     .accessibilityLabel(L10n.t("Add a Set…"))
             }
