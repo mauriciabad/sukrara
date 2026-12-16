@@ -277,8 +277,18 @@ public enum LibreLinkUp {
     }
 
     static func point(_ m: [String: Any], live: Bool) -> LluGraph.Point? {
-        guard let t = time(text(m["FactoryTimestamp"])), let v = number(m["ValueInMgPerDl"]), v > 0, v.isFinite
-        else { return nil }
+        guard let t = time(text(m["FactoryTimestamp"])) else { return nil }
+        func marked(_ k: String) -> Bool {
+            (m[k] as? NSNumber).map { CFGetTypeID($0) == CFBooleanGetTypeID() && $0.boolValue } ?? false
+        }
+        var v = number(m["ValueInMgPerDl"]).flatMap { $0.isFinite ? $0 : nil } ?? 0
+        // its LO / HI marks count at the sensor's limits (a 40 marked low is below 40) or where the number is missing
+        if marked("isLow"), v <= Double(GlucoseRange.floor) {
+            v = Double(GlucoseRange.lo)
+        } else if marked("isHigh"), v >= Double(GlucoseRange.ceiling) || v <= 0 {
+            v = Double(GlucoseRange.hi)
+        }
+        guard v > 0 else { return nil }
         let rate = live ? int(m["TrendArrow"]).flatMap { arrowRate[$0] } : nil
         return LluGraph.Point(
             reading: Reading(t: Date(timeIntervalSince1970: t), mgdl: Int((v + 0.5).rounded(.down)), sensorRate: rate),

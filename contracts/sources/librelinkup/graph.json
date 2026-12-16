@@ -5,7 +5,8 @@
   "TrendArrow as a rate in mg/dL/min (1..5 = -2.5, -1.5, 0, 1.5, 2.5; else none: THE trend is still computed from the",
   "readings, contracts/trend); 'librelinkup-graph' = the graph's points (about every 5 min, 12 h back: they only fill",
   "gaps, dedup.json 'onlineHistory'). Times from FactoryTimestamp, which is UTC ('M/d/yyyy h:mm:ss AM'); the local",
-  "Timestamp is never read. ValueInMgPerDl rounded; 0 or none = skipped; LO / HI stay numbers here (the hub flags",
+  "Timestamp is never read. ValueInMgPerDl rounded; marked isLow at 40 or less or with no number = 39, marked isHigh at",
+  "400 or more or with no number = 401 (what it sends there isn't seen yet); else 0 or none = skipped; LO / HI stay numbers here (the hub flags",
   "them). 'sensor': the first of data.activeSensors[0].sensor and data.connection.sensor with a serial and a start",
   "('sn', 'a' epoch s): a new serial is a new sensor; its life uses contracts/sensor/life.json's defaults (warm-up,",
   "wear), as LibreLinkUp doesn't say how long it lasts. 'name' = the connection's first and last name."
@@ -500,7 +501,7 @@
     "readings": [
      [
       1795003140,
-      38,
+      39,
       "librelinkup",
       -1.5
      ]
@@ -564,9 +565,265 @@
     "readings": [
      [
       1795003140,
-      512,
+      401,
       "librelinkup",
       1.5
+     ]
+    ],
+    "sensor": {
+     "serial": "0D00ABC123",
+     "start": 1794744000
+    },
+    "name": "Alex Example"
+   }
+  },
+  {
+   "name": "the limit itself marked low: below it, LO",
+   "body": {
+    "status": 0,
+    "data": {
+     "connection": {
+      "id": "c-1",
+      "patientId": "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0",
+      "firstName": "Alex",
+      "lastName": "Example",
+      "sensor": {
+       "deviceId": "",
+       "sn": "0D00ABC123",
+       "a": 1794744000,
+       "w": 60,
+       "pt": 4
+      },
+      "glucoseMeasurement": {
+       "FactoryTimestamp": "11/18/2026 11:59:00 AM",
+       "Timestamp": "11/18/2026 12:59:00 PM",
+       "type": 1,
+       "ValueInMgPerDl": 40,
+       "MeasurementColor": 1,
+       "GlucoseUnits": 1,
+       "Value": 40,
+       "isHigh": false,
+       "isLow": true,
+       "TrendArrow": 2
+      }
+     },
+     "graphData": [],
+     "activeSensors": [
+      {
+       "sensor": {
+        "deviceId": "",
+        "sn": "0D00ABC123",
+        "a": 1794744000,
+        "w": 60,
+        "pt": 4
+       },
+       "device": {
+        "did": "synthetic-device",
+        "dtid": 40068
+       }
+      }
+     ]
+    }
+   },
+   "expect": {
+    "readings": [
+     [
+      1795003140,
+      39,
+      "librelinkup",
+      -1.5
+     ]
+    ],
+    "sensor": {
+     "serial": "0D00ABC123",
+     "start": 1794744000
+    },
+    "name": "Alex Example"
+   }
+  },
+  {
+   "name": "no number marked low: LO",
+   "body": {
+    "status": 0,
+    "data": {
+     "connection": {
+      "id": "c-1",
+      "patientId": "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0",
+      "firstName": "Alex",
+      "lastName": "Example",
+      "sensor": {
+       "deviceId": "",
+       "sn": "0D00ABC123",
+       "a": 1794744000,
+       "w": 60,
+       "pt": 4
+      },
+      "glucoseMeasurement": {
+       "FactoryTimestamp": "11/18/2026 11:59:00 AM",
+       "Timestamp": "11/18/2026 12:59:00 PM",
+       "type": 1,
+       "ValueInMgPerDl": 0,
+       "MeasurementColor": 1,
+       "GlucoseUnits": 1,
+       "Value": 0,
+       "isHigh": false,
+       "isLow": true,
+       "TrendArrow": 2
+      }
+     },
+     "graphData": [],
+     "activeSensors": [
+      {
+       "sensor": {
+        "deviceId": "",
+        "sn": "0D00ABC123",
+        "a": 1794744000,
+        "w": 60,
+        "pt": 4
+       },
+       "device": {
+        "did": "synthetic-device",
+        "dtid": 40068
+       }
+      }
+     ]
+    }
+   },
+   "expect": {
+    "readings": [
+     [
+      1795003140,
+      39,
+      "librelinkup",
+      -1.5
+     ]
+    ],
+    "sensor": {
+     "serial": "0D00ABC123",
+     "start": 1794744000
+    },
+    "name": "Alex Example"
+   }
+  },
+  {
+   "name": "no number marked high: HI",
+   "body": {
+    "status": 0,
+    "data": {
+     "connection": {
+      "id": "c-1",
+      "patientId": "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0",
+      "firstName": "Alex",
+      "lastName": "Example",
+      "sensor": {
+       "deviceId": "",
+       "sn": "0D00ABC123",
+       "a": 1794744000,
+       "w": 60,
+       "pt": 4
+      },
+      "glucoseMeasurement": {
+       "FactoryTimestamp": "11/18/2026 11:59:00 AM",
+       "Timestamp": "11/18/2026 12:59:00 PM",
+       "type": 1,
+       "ValueInMgPerDl": 0,
+       "MeasurementColor": 1,
+       "GlucoseUnits": 1,
+       "Value": 0,
+       "isHigh": true,
+       "isLow": true,
+       "TrendArrow": 2
+      }
+     },
+     "graphData": [],
+     "activeSensors": [
+      {
+       "sensor": {
+        "deviceId": "",
+        "sn": "0D00ABC123",
+        "a": 1794744000,
+        "w": 60,
+        "pt": 4
+       },
+       "device": {
+        "did": "synthetic-device",
+        "dtid": 40068
+       }
+      }
+     ]
+    }
+   },
+   "expect": {
+    "readings": [
+     [
+      1795003140,
+      39,
+      "librelinkup",
+      -1.5
+     ]
+    ],
+    "sensor": {
+     "serial": "0D00ABC123",
+     "start": 1794744000
+    },
+    "name": "Alex Example"
+   }
+  },
+  {
+   "name": "a number in the range marked low stays it",
+   "body": {
+    "status": 0,
+    "data": {
+     "connection": {
+      "id": "c-1",
+      "patientId": "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0",
+      "firstName": "Alex",
+      "lastName": "Example",
+      "sensor": {
+       "deviceId": "",
+       "sn": "0D00ABC123",
+       "a": 1794744000,
+       "w": 60,
+       "pt": 4
+      },
+      "glucoseMeasurement": {
+       "FactoryTimestamp": "11/18/2026 11:59:00 AM",
+       "Timestamp": "11/18/2026 12:59:00 PM",
+       "type": 1,
+       "ValueInMgPerDl": 62,
+       "MeasurementColor": 1,
+       "GlucoseUnits": 1,
+       "Value": 62,
+       "isHigh": false,
+       "isLow": true,
+       "TrendArrow": 2
+      }
+     },
+     "graphData": [],
+     "activeSensors": [
+      {
+       "sensor": {
+        "deviceId": "",
+        "sn": "0D00ABC123",
+        "a": 1794744000,
+        "w": 60,
+        "pt": 4
+       },
+       "device": {
+        "did": "synthetic-device",
+        "dtid": 40068
+       }
+      }
+     ]
+    }
+   },
+   "expect": {
+    "readings": [
+     [
+      1795003140,
+      62,
+      "librelinkup",
+      -1.5
      ]
     ],
     "sensor": {

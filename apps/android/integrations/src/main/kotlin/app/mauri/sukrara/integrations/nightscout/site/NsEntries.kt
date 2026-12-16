@@ -25,6 +25,9 @@ import kotlin.math.floor
 object NsEntries {
     private val json = Json { ignoreUnknownKeys = true }
 
+    /** Below this an `sgv` is a sensor's error code (Nightscout's `errorcodes`: 1 to 12) or nothing, never a LO. */
+    private const val FIRST_GLUCOSE = 13
+
     /** The readings of [body] (an entries array), oldest first, one per time; an unreadable body throws. */
     fun parse(
         body: String,
@@ -42,7 +45,7 @@ object NsEntries {
             ) {
                 continue
             }
-            val sgv = o.number("sgv") ?: continue
+            val sgv = o.number("sgv")?.takeIf { it >= FIRST_GLUCOSE } ?: continue
             val t = o.time() ?: continue
             val rate = o.number("delta")?.let { it / 5.0 }
             byTime.putIfAbsent(t.epochSecond, Reading(t, floor(sgv + 0.5).toInt(), rate, SourceId.Nightscout))

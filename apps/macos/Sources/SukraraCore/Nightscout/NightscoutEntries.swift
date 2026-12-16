@@ -24,6 +24,9 @@ public enum NightscoutEntries {
         public var reading: Reading { Reading(t: Date(timeIntervalSince1970: t), mgdl: mgdl, sensorRate: rate) }
     }
 
+    /// Below this an `sgv` is a sensor's error code (Nightscout's `errorcodes`: 1 to 12) or nothing, never a LO.
+    static let firstGlucose = 13
+
     /// `body` (the decoded JSON array) → entries oldest first, one per time (the first in the body stays).
     public static func parse(_ body: Any, device: String?) -> [Entry] {
         guard let list = body as? [[String: Any]] else { return [] }
@@ -33,7 +36,8 @@ public enum NightscoutEntries {
             let type = e["type"] as? String
             guard type == "sgv" || (type == nil && e["sgv"] != nil) else { continue }
             if let device, let d = e["device"] as? String, d == device || d.hasPrefix(device + " · ") { continue }
-            guard let t = time(e), let mgdl = number(e["sgv"]).map({ Int($0.rounded(.toNearestOrAwayFromZero)) })
+            guard let t = time(e), let mgdl = number(e["sgv"]).map({ Int($0.rounded(.toNearestOrAwayFromZero)) }),
+                mgdl >= firstGlucose
             else { continue }
             guard seen.insert(t).inserted else { continue }
             let rate = (e["delta"] as? NSNumber).flatMap { n -> Double? in

@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.core.data.libreview
 
+import app.mauri.sukrara.core.model.GlucoseRange
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SourceId
 import kotlinx.serialization.json.Json
@@ -395,7 +396,14 @@ class LibreLinkUp(
             live: Boolean,
         ): Reading? {
             val t = time(m.text("FactoryTimestamp")) ?: return null
-            val v = m.double("ValueInMgPerDl")?.takeIf { it > 0 && it.isFinite() } ?: return null
+            val sent = m.double("ValueInMgPerDl")?.takeIf { it.isFinite() } ?: 0.0
+            // its LO / HI marks count at the sensor's limits (a 40 marked low is below 40) or where the number is missing
+            val v =
+                when {
+                    m.bool("isLow") == true && sent <= GlucoseRange.FLOOR -> GlucoseRange.LO.toDouble()
+                    m.bool("isHigh") == true && (sent >= GlucoseRange.CEILING || sent <= 0) -> GlucoseRange.HI.toDouble()
+                    else -> sent.takeIf { it > 0 } ?: return null
+                }
             val rate = if (live) m.int("TrendArrow")?.let { ARROW_RATE[it] } else null
             return Reading(t, floor(v + 0.5).toInt(), rate, source)
         }

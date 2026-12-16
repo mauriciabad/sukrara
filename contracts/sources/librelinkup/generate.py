@@ -188,7 +188,13 @@ def pick(connections, account, person, saved):
 def reading(m, source, live):
     t = parse_time(m.get("FactoryTimestamp"))
     v = m.get("ValueInMgPerDl")
-    if t is None or not isinstance(v, (int, float)) or v <= 0:
+    v = v if isinstance(v, (int, float)) and not isinstance(v, bool) else 0
+    # its LO / HI marks count at the sensor's limits (a 40 marked low is below 40) or where the number is missing
+    if m.get("isLow") is True and v <= 40:
+        v = 39
+    elif m.get("isHigh") is True and (v >= 400 or v <= 0):
+        v = 401
+    if t is None or v <= 0:
         return None
     rate = ARROW_RATE.get(m.get("TrendArrow")) if live else None
     return [t, int(v + 0.5), source, rate]
@@ -423,6 +429,11 @@ G({"name": "rising quickly", "body": gbody((NOW - 60, 140, 5))})
 G({"name": "no arrow: no rate", "body": gbody((NOW - 60, 140, 0))})
 G({"name": "below the sensor's range: LO travels as its number, the hub flags it", "body": gbody((NOW - 60, 38, 2))})
 G({"name": "above the range", "body": gbody((NOW - 60, 512, 4))})
+for label, v, mark in (("the limit itself marked low: below it, LO", 40, "isLow"), ("no number marked low: LO", 0, "isLow"),
+                       ("no number marked high: HI", 0, "isHigh"), ("a number in the range marked low stays it", 62, "isLow")):
+    body = gbody((NOW - 60, v, 2))
+    body["data"]["connection"]["glucoseMeasurement"][mark] = True
+    G({"name": label, "body": body})
 G({"name": "a point without a time or a value is skipped",
    "body": {"status": 0, "data": {"connection": {"glucoseMeasurement": {"ValueInMgPerDl": 120}},
                                   "graphData": [{"FactoryTimestamp": "not a time", "ValueInMgPerDl": 100},
@@ -823,7 +834,8 @@ dump("graph.json", {"_about": [
     "TrendArrow as a rate in mg/dL/min (1..5 = -2.5, -1.5, 0, 1.5, 2.5; else none: THE trend is still computed from the",
     "readings, contracts/trend); 'librelinkup-graph' = the graph's points (about every 5 min, 12 h back: they only fill",
     "gaps, dedup.json 'onlineHistory'). Times from FactoryTimestamp, which is UTC ('M/d/yyyy h:mm:ss AM'); the local",
-    "Timestamp is never read. ValueInMgPerDl rounded; 0 or none = skipped; LO / HI stay numbers here (the hub flags",
+    "Timestamp is never read. ValueInMgPerDl rounded; marked isLow at 40 or less or with no number = 39, marked isHigh at",
+    "400 or more or with no number = 401 (what it sends there isn't seen yet); else 0 or none = skipped; LO / HI stay numbers here (the hub flags",
     "them). 'sensor': the first of data.activeSensors[0].sensor and data.connection.sensor with a serial and a start",
     "('sn', 'a' epoch s): a new serial is a new sensor; its life uses contracts/sensor/life.json's defaults (warm-up,",
     "wear), as LibreLinkUp doesn't say how long it lasts. 'name' = the connection's first and last name.",
