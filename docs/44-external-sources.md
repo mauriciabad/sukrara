@@ -229,6 +229,7 @@ on an older version still shares, and a wearer who has one says *no pump*.
 | Nightscout, another site (Android) | the earlier site's readings and treatments, its person's | asked whose it is: the same person's keeps everything, someone else's deletes first |
 | Nightscout, another site (Mac) | nothing mixed (kept per site), but a site that moved lost its history from view | the same question; the same person's goes on |
 | a site changed while it answers (both) | its late answer in the next one's history | dropped |
+| the person changes while an answer is being taken in (Android: CareLink, LibreLinkUp, Nightscout) | readings waiting for the hub, pump entries and a site's treatments stored one by one, after the delete; a CareLink round just starting took *whose account is it?* back | an answer is taken in whole before the delete, which then takes it too, or not at all |
 | *Yours* ↔ *Someone else's* with CareLink signed in (Android) | the sign-in went on reading the account's person as the other one | nothing is read until the person says whose the account is, also after a restart |
 | the same with LibreLinkUp (Android) | an account that follows one person was read again by itself | a tap picks them |
 | someone else's → someone else's from another source (Android) | two people's history together | *Is it the same person?* |

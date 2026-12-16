@@ -273,6 +273,12 @@ class CareLinkChannel(
      */
     private val pumpPending = AtomicReference<PumpUpdate?>(null)
     private val pumpKick = Channel<Unit>(Channel.CONFLATED)
+
+    /**
+     * Held while a round looks whose glucose it reads and hands on what it brought, and while the person is left
+     * ([leavePerson]): an answer is handed on before the person changes, and goes with the rest, or never.
+     */
+    private val handing = Mutex()
     private val waiting = store.data.map { it.confirm }.distinctUntilChanged()
     private val phaseFlow = MutableStateFlow<Int?>(null)
 
@@ -504,23 +510,38 @@ class CareLinkChannel(
         if (held != whose) {
             // the readings this phone holds are another person's: deleted before this one's arrive (never mixed)
             if (held.isNotEmpty()) anotherPerson()
-            // nor their pump update the hub hasn't taken yet
-            pumpPending.set(null)
-            store.update { CareLinkState(held = whose, patients = it.patients) }
+            // nor what the consumers haven't taken yet, and never over a person left meanwhile ([leavePerson])
+            handing.withLock {
+                if (store.data.first().confirm) return Cycle(null)
+                dropWaiting()
+                store.update { CareLinkState(held = whose, patients = it.patients) }
+            }
         }
         val body = CareLinkParse.displayBody(if (a.carePartner) CareLinkRole.CarePartner else CareLinkRole.Patient, a.username, patient)
         val r = account.call(a) { access -> account.api.post(a.region.cumulus + "/display/message", body, access) }
         if (r.call != CareLinkCall.Ok) return Cycle(outcomeOf(r.call), r.retryAfterS)
-        // another person picked while this call ran: the earlier person's answer is dropped, never stored as theirs
-        if (config.data
+        return handing.withLock { handOn(r.body, whose, patient, s.patient, first) }
+    }
+
+    /** With [handing]: what the answer [body] for [whose] brought, to the consumers and the state. */
+    private suspend fun handOn(
+        body: String,
+        whose: String,
+        patient: String?,
+        picked: String,
+        first: Boolean,
+    ): Cycle {
+        val st = store.data.first()
+        // another person while this call ran: the earlier person's answer is dropped, never stored as theirs
+        if (st.confirm || st.held != whose ||
+            config.data
                 .first()
                 ?.patient
-                .orEmpty() != s.patient || waiting.first()
+                .orEmpty() != picked
         ) {
             return Cycle(null)
         }
-        val st = store.data.first()
-        val d = CareLinkParse.display(r.body, st.sensor, st.clocks) ?: return Cycle(CareLinkPoll.Outcome.Ok)
+        val d = CareLinkParse.display(body, st.sensor, st.clocks) ?: return Cycle(CareLinkPoll.Outcome.Ok)
         val now = clock.now()
         // the whole 24 h at the run's first answer, else what's new (a backfill after the blank is newer than the newest);
         // a newest an older build placed in the future (a pump clock ahead of the phone's) holds nothing back
@@ -733,7 +754,14 @@ class CareLinkChannel(
      */
     suspend fun leavePerson() {
         val account = account.current()?.takeIf { !it.signedOut }
-        store.update { CareLinkState(patients = it.patients, confirm = account != null) }
+        handing.withLock {
+            store.update { CareLinkState(patients = it.patients, confirm = account != null) }
+            dropWaiting()
+        }
+    }
+
+    /** With [handing]: what was handed on and not taken yet goes. */
+    private fun dropWaiting() {
         pumpPending.set(null)
         while (out.tryReceive().isSuccess) Unit
         while (treatmentsOut.tryReceive().isSuccess) Unit

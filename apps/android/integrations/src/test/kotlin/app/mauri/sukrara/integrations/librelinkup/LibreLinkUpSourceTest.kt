@@ -10,6 +10,7 @@ import app.mauri.sukrara.core.model.LifeSettings
 import app.mauri.sukrara.core.model.MaintenanceWindow
 import app.mauri.sukrara.core.model.OnlineHealth
 import app.mauri.sukrara.core.model.Person
+import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.SourceProblem
@@ -20,7 +21,9 @@ import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemorySecureStore
 import app.mauri.sukrara.core.testing.InMemoryStateStore
 import app.mauri.sukrara.integrations.nightscout.site.NetworkState
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -779,5 +782,34 @@ class LibreLinkUpSourceTest {
                     .pending
                     ?.id,
             )
+        }
+
+    /** A batch the hub takes late (it is storing the one before) is the earlier person's: whom to read changed meanwhile. */
+    @Test
+    fun `what waits for the hub when the person changes never comes into the next one's history`() =
+        runBlocking {
+            val s = source()
+            s.connect("owner@example.com", "pw")
+            val got = CopyOnWriteArrayList<List<Reading>>()
+            val storing = CompletableDeferred<Unit>()
+            val job =
+                launch(Dispatchers.IO) {
+                    s.readings.collect {
+                        got += it
+                        storing.await()
+                    }
+                }
+            withTimeout(10_000) { while (got.isEmpty()) delay(20) }
+            val before = graphs()
+            s.kick()
+            withTimeout(10_000) { while (graphs() == before) delay(20) }
+            // the second batch is handed on and waits
+            delay(500)
+            config.set(LluSourceSettings())
+            s.forgetPick()
+            storing.complete(Unit)
+            delay(700)
+            job.cancel()
+            assertEquals(1, got.size)
         }
 }

@@ -372,6 +372,11 @@ class MiniMedSource(
 
     override val readings: Flow<List<Reading>> = out.receiveAsFlow()
 
+    /** Another person's glucose from now on: readings the hub hasn't taken yet go with the history, not into theirs. */
+    fun leavePerson() {
+        while (out.tryReceive().isSuccess) Unit
+    }
+
     override fun onBluetoothOn() = Unit
 
     override fun onBluetoothOff() = Unit

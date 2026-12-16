@@ -11,14 +11,17 @@ import app.mauri.sukrara.core.data.carelink.CareLinkTreatment
 import app.mauri.sukrara.core.model.OnlineHealth
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.storage.SecureStore
+import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.core.testing.Contracts
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemorySecureStore
 import app.mauri.sukrara.core.testing.InMemoryStateStore
 import app.mauri.sukrara.core.testing.InMemoryTreatmentsRepository
 import app.mauri.sukrara.integrations.nightscout.site.NetworkState
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -26,9 +29,13 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
@@ -54,6 +61,7 @@ import java.time.Instant
 import java.time.ZoneOffset
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * The CareLink channel against a fake CareLink (MockWebServer on loopback, the contract's synthetic answers, the way
@@ -94,6 +102,9 @@ class CareLinkChannelTest {
     @Volatile private var revoked = false
 
     @Volatile private var role = "PATIENT_OUS"
+
+    /** Called before an answer of display/message is sent. */
+    @Volatile private var onDisplay: () -> Unit = {}
 
     @Volatile private var payload: JsonObject = displayCase("an hour of readings").getValue("payload").jsonObject
 
@@ -221,6 +232,7 @@ class CareLinkChannelTest {
                                     request.getHeader("Authorization").orEmpty() to
                                         stored?.let { Regex("\"refresh\":\"([^\"]*)\"").find(it)?.groupValues?.get(1) }
                                 )
+                            onDisplay()
                             if (bearerOk(request)) json(200, payload.toString()) else json(401, "{}")
                         }
 
@@ -257,7 +269,7 @@ class CareLinkChannelTest {
 
     private fun channel(
         config: Config = Config(CareLinkSettings("ES")),
-        state: InMemoryStateStore<CareLinkState> = InMemoryStateStore(CareLinkState()),
+        state: StateStore<CareLinkState> = InMemoryStateStore(CareLinkState()),
     ): CareLinkChannel {
         secure = InMemorySecureStore()
         val api = CareLink(OkHttpClient(), "http" to "127.0.0.1:${server.port}")
@@ -497,6 +509,8 @@ class CareLinkChannelTest {
                 withTimeout(10_000) { state.data.first { it.held == "wearer_a/wearer_a" && it.newestS > 0 } }
                 // what it read and nobody took yet goes with the history
                 c.leavePerson()
+                // a call already going out may still reach CareLink; its answer is nobody's
+                delay(500)
                 val calls = seen.size
                 c.retry()
                 assertNull(withTimeoutOrNull(1_000) { c.readings.first() })
@@ -517,6 +531,95 @@ class CareLinkChannelTest {
                 assertTrue(c.view.first().connected)
             } finally {
                 scope.cancel()
+            }
+        }
+
+    /**
+     * The channel's state where another thread runs at the worst moment: [between] runs once, after the next read (or before
+     * the next change) has its value and before whoever asked goes on. What waits for that one to finish gets [WAIT_MS].
+     */
+    private class Meddled : StateStore<CareLinkState> {
+        val inner = InMemoryStateStore(CareLinkState())
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val atRead = AtomicReference<(suspend () -> Unit)?>(null)
+        val atUpdate = AtomicReference<(suspend () -> Unit)?>(null)
+
+        /** What ran between, finished. */
+        val done = CompletableDeferred<Unit>()
+
+        private suspend fun between(what: suspend () -> Unit) {
+            val job = scope.launch { what() }
+            // the round that is held here is being cancelled meanwhile: it goes on with what it has, as code that doesn't wait
+            withContext(NonCancellable) { withTimeoutOrNull(WAIT_MS) { job.join() } }
+            job.invokeOnCompletion { done.complete(Unit) }
+        }
+
+        override val data: Flow<CareLinkState> =
+            flow {
+                atRead.getAndSet(null)?.let {
+                    val read = inner.data.first()
+                    between(it)
+                    emit(read)
+                }
+                emitAll(inner.data)
+            }
+
+        override suspend fun update(transform: (CareLinkState) -> CareLinkState) {
+            atUpdate.getAndSet(null)?.let { between(it) }
+            inner.update(transform)
+        }
+
+        companion object {
+            const val WAIT_MS = 700L
+        }
+    }
+
+    /** Nothing of the person left is here, and nothing more is read. */
+    private suspend fun assertLeft(
+        c: CareLinkChannel,
+        state: Meddled,
+    ) {
+        withTimeout(10_000) { state.done.await() }
+        assertNull(withTimeoutOrNull(1_000) { c.readings.first() })
+        assertNull(withTimeoutOrNull(200) { c.treatments.first() })
+        assertNull(withTimeoutOrNull(200) { c.answers.first() })
+        assertNull(withTimeoutOrNull(200) { c.pumpUpdates.first() })
+        assertEquals(CareLinkState(confirm = true), state.inner.data.first())
+    }
+
+    /** The person changes just after an answer was found to be the right person's, before it is handed on (parsed). */
+    @Test
+    fun `an answer checked just before the person changed is never handed on`() =
+        runBlocking {
+            val state = Meddled()
+            try {
+                payload = displayCase("manual boluses and meals").getValue("payload").jsonObject
+                val c = channel(state = state)
+                signIn(c)
+                onDisplay = {
+                    onDisplay = {}
+                    state.atRead.set { c.leavePerson() }
+                }
+                c.start(state.scope)
+                assertLeft(c, state)
+            } finally {
+                state.scope.cancel()
+            }
+        }
+
+    /** The person changes just as a round writes down whose glucose it is about to read. */
+    @Test
+    fun `a round that starts as the person changes never takes the question back`() =
+        runBlocking {
+            val state = Meddled()
+            try {
+                val c = channel(state = state)
+                signIn(c)
+                state.atUpdate.set { c.leavePerson() }
+                c.start(state.scope)
+                assertLeft(c, state)
+            } finally {
+                state.scope.cancel()
             }
         }
 }

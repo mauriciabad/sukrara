@@ -687,6 +687,8 @@ class IntegrationsModule(
     suspend fun leavePerson(except: SourceKind? = null) {
         history.leavePerson()
         if (except != SourceKind.MiniMed) careLinkChannel.leavePerson()
+        miniMedSource.leavePerson()
+        careLinkTreatments.settle()
         if (except != SourceKind.LibreLinkUp) libreLinkUpSource.forgetPick()
         if (except != SourceKind.Nightscout) nightscoutSource.leavePerson()
     }

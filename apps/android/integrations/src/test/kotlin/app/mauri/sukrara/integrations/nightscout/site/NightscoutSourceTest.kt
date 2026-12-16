@@ -19,11 +19,14 @@ import app.mauri.sukrara.core.model.pump.AutoDose
 import app.mauri.sukrara.core.model.pump.PumpAlgorithm
 import app.mauri.sukrara.core.model.storage.ImportSource
 import app.mauri.sukrara.core.model.storage.TreatmentRecord
+import app.mauri.sukrara.core.model.storage.TreatmentsRepository
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemorySecureStore
 import app.mauri.sukrara.core.testing.InMemoryStateStore
 import app.mauri.sukrara.core.testing.InMemoryTreatmentsRepository
 import app.mauri.sukrara.integrations.nightscout.NsDocs
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -33,6 +36,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
@@ -177,6 +181,7 @@ class NightscoutSourceTest {
     private fun source(
         account: NightscoutAccount = account(),
         own: Boolean = false,
+        treatments: TreatmentsRepository = this.treatments,
     ) = NightscoutSource(
         config,
         account,
@@ -729,5 +734,79 @@ class NightscoutSourceTest {
             job.cancel()
             assertEquals(setOf(pulled), state.data.first().kept)
             assertFalse(treatments.get(pulled)!!.treatment.deleted)
+        }
+
+    private fun otherRoot() = if ("localhost" in root) root.replace("localhost", "127.0.0.1") else root.replace("127.0.0.1", "localhost")
+
+    /** A batch the hub takes late (it is storing the one before) is the earlier site's: the site changed meanwhile. */
+    @Test
+    fun `what waits for the hub when the site changes never comes into the next one's history`() =
+        runBlocking {
+            val a = connect()
+            entries = "[${entry(now.minusSeconds(60), 120)}]"
+            val s = source(a)
+            val got = CopyOnWriteArrayList<Reading>()
+            val storing = CompletableDeferred<Unit>()
+            val job =
+                launch(Dispatchers.IO) {
+                    s.readings.collect {
+                        got += it
+                        storing.await()
+                    }
+                }
+
+            fun reads() = requests.count { it.path.orEmpty().startsWith("/api/v1/entries") }
+            withTimeout(10_000) { while (got.isEmpty()) kotlinx.coroutines.delay(20) }
+            val before = reads()
+            s.kick()
+            withTimeout(10_000) { while (reads() == before) kotlinx.coroutines.delay(20) }
+            // the second batch is handed on and waits
+            kotlinx.coroutines.delay(500)
+            entries = "[]"
+            config.flow.value = NsSourceSettings(url = otherRoot())
+            storing.complete(Unit)
+            kotlinx.coroutines.delay(700)
+            job.cancel()
+            assertEquals(1, got.size)
+        }
+
+    /** The person changes while a site's treatments are being stored, one by one: none is stored after the delete. */
+    @Test
+    fun `treatments under way when the person changes are never stored after the delete`() =
+        runBlocking {
+            val a = connect()
+            siteTreatments =
+                (1..5).joinToString(",", "[", "]") {
+                    """{"_id":"c$it","eventType":"Carb Correction","carbs":1$it,"created_at":"${now.minusSeconds(600L * it)}"}"""
+                }
+            lateinit var s: NightscoutSource
+            val left = CompletableDeferred<Unit>()
+            val changes = CoroutineScope(Dispatchers.IO)
+            val changing =
+                object : TreatmentsRepository by treatments {
+                    var first = true
+
+                    override suspend fun upsertIfNewer(record: TreatmentRecord): Boolean {
+                        if (first) {
+                            first = false
+                            val change =
+                                changes.launch {
+                                    config.flow.value = NsSourceSettings(url = "")
+                                    s.leavePerson()
+                                    treatments.deleteAll()
+                                    left.complete(Unit)
+                                }
+                            withTimeoutOrNull(500) { change.join() }
+                        }
+                        return treatments.upsertIfNewer(record)
+                    }
+                }
+            s = source(a, treatments = changing)
+            val job = launch(Dispatchers.IO) { s.readings.collect { } }
+            withTimeout(10_000) { left.await() }
+            kotlinx.coroutines.delay(500)
+            job.cancel()
+            assertEquals(emptyList<TreatmentRecord>(), treatments.all)
+            assertEquals(NsSourceState(device = state.data.first().device), state.data.first())
         }
 }

@@ -38,6 +38,7 @@ import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -641,8 +642,9 @@ class LibreLinkUpSource(
 
     override fun onBluetoothOff() = Unit
 
+    /** Each batch with the person it is of: one the hub takes after whom to read changed isn't the next one's. */
     override val readings: Flow<List<Reading>> =
-        channelFlow {
+        channelFlow<Pair<String, List<Reading>>> {
             live.value = Live(online = network.online())
             liveNewestS = null
             timing = LluPoll.Timing()
@@ -656,9 +658,9 @@ class LibreLinkUpSource(
             } finally {
                 statusFlow.value = SourceStatus.NotStarted
             }
-        }
+        }.filter { (patient, _) -> config.data.first().patient == patient }.map { (_, batch) -> batch }
 
-    private suspend fun run(out: ProducerScope<List<Reading>>) {
+    private suspend fun run(out: ProducerScope<Pair<String, List<Reading>>>) {
         var failures = 0
         val startedS = clock.now().epochSecond
         while (true) {
@@ -822,7 +824,7 @@ class LibreLinkUpSource(
         }
 
     /** One call: the session, whom to read (now and then), then the graph. */
-    private suspend fun cycle(out: ProducerScope<List<Reading>>): Cycle {
+    private suspend fun cycle(out: ProducerScope<Pair<String, List<Reading>>>): Cycle {
         val patient = config.data.first().patient
         val session =
             when (val s = account.session()) {
@@ -860,10 +862,12 @@ class LibreLinkUpSource(
         val batch = g.readings.filter { it.t.isAfter(from) && !it.t.isAfter(now.plus(AHEAD)) }
         // another person picked while this call ran: the earlier person's answer is dropped, never stored as theirs
         if (config.data.first().patient != patient) return Cycle(null)
-        if (batch.isNotEmpty()) out.send(batch)
+        if (batch.isNotEmpty()) out.send(patient to batch)
         val newestLive = g.readings.filter { it.source == SourceId.LibreLinkUp }.maxOfOrNull { it.t }
         val newest = listOfNotNull(newestLive ?: g.readings.maxOfOrNull { it.t }, known).maxOrNull()
         store.update { st ->
+            // left meanwhile ([forgetPick]): nothing of theirs stays
+            if (st.held != patient) return@update st
             st.copy(
                 name = g.name.ifEmpty { st.name },
                 sensorSerial = g.sensor?.serial ?: st.sensorSerial,

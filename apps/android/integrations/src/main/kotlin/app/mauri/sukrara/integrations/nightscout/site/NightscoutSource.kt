@@ -56,6 +56,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -344,8 +346,9 @@ class NightscoutSource(
 
     override fun onBluetoothOff() = Unit
 
+    /** Each page with the site it is of: one the hub takes after the site changed isn't the next one's. */
     override val readings: Flow<List<Reading>> =
-        channelFlow {
+        channelFlow<Pair<String, List<Reading>>> {
             live.value = Live(running = true, online = network.online())
             knownSensor = store.data.first().sensorLife
             lifeNow = life.first()
@@ -368,9 +371,9 @@ class NightscoutSource(
                 statusFlow.value = SourceStatus.NotStarted
                 pumpInfo.value = null
             }
-        }
+        }.filter { (root, _) -> reads(root) }.map { (_, page) -> page }
 
-    private suspend fun run(out: ProducerScope<List<Reading>>) {
+    private suspend fun run(out: ProducerScope<Pair<String, List<Reading>>>) {
         var failures = 0
         var previous: Instant? = null
         var retryAfter: Long? = null
@@ -464,6 +467,9 @@ class NightscoutSource(
         val latest: List<Reading> = emptyList(),
     )
 
+    /** Held while a round stores the site's treatments, one by one ([syncTreatments]), and while the person is left. */
+    private val storing = Mutex()
+
     /** [root] is still the site to read: the site changed while a call was under way otherwise. */
     private suspend fun reads(root: String): Boolean = NightscoutSite.parse(config.data.first().url).root == root
 
@@ -472,7 +478,8 @@ class NightscoutSource(
      * sensor) goes with it, so the same site read again brings everything back.
      */
     suspend fun leavePerson() {
-        store.update { NsSourceState(device = it.device) }
+        // the treatments being stored first: the delete after this takes them too, and no more are
+        storing.withLock { store.update { NsSourceState(device = it.device) } }
         knownSensor = null
         pumpMemory = null
         pumpInfo.value = null
@@ -497,7 +504,7 @@ class NightscoutSource(
     }
 
     /** One call: the new entries (a backfill when due), then the treatments. */
-    private suspend fun cycle(out: ProducerScope<List<Reading>>): Cycle {
+    private suspend fun cycle(out: ProducerScope<Pair<String, List<Reading>>>): Cycle {
         val s = config.data.first()
         val site = NightscoutSite.parse(s.url)
         if (s.url.isEmpty() || site.problem != null) return Cycle(null)
@@ -557,7 +564,7 @@ class NightscoutSource(
         from: Instant,
         until: Instant?,
         ownDevice: String?,
-        out: ProducerScope<List<Reading>>,
+        out: ProducerScope<Pair<String, List<Reading>>>,
         stoppable: Boolean = false,
         reached: suspend (Instant) -> Unit = {},
     ): RangeRead {
@@ -591,7 +598,7 @@ class NightscoutSource(
             // another site meanwhile: this one's readings may be another person's
             if (!reads(root)) return RangeRead(CallOutcome.Ok, gone = true, read = read)
             if (page.isNotEmpty()) {
-                out.send(page)
+                out.send(root to page)
                 read += page.size
                 if (latest.isEmpty()) latest = page.takeLast(LATEST)
             }
@@ -623,7 +630,7 @@ class NightscoutSource(
         client: NsClient,
         root: String,
         ownDevice: String?,
-        out: ProducerScope<List<Reading>>,
+        out: ProducerScope<Pair<String, List<Reading>>>,
         now: Instant,
     ) {
         val st = store.data.first()
@@ -888,23 +895,27 @@ class NightscoutSource(
         val stamp = clock.now()
         val own = local.filter { it.id !in st.ledger.pulled }.mapTo(HashSet()) { it.id }
         val here = alreadyHere(plan.upsert.filter { e -> e.id !in own && local.none { it.id == e.id } }, from, to)
-        for (e in plan.upsert) {
-            if (e.id in here) continue
-            val pulled = e.id !in own
-            val stored =
-                Treatment(e.id, e.kind, e.amount, e.at, e.note, modifiedAt = stamp, deleted = false, origin = TreatmentOrigin.Phone)
-            treatments.upsertIfNewer(TreatmentRecord(stored, via = if (pulled) TreatmentRecord.FROM_NIGHTSCOUT else null))
-            ledger =
-                if (pulled) {
-                    ledger.copy(pulled = ledger.pulled + e.id)
-                } else {
-                    ledger.copy(pushed = ledger.pushed + (e.id to stamp.toEpochMilli()))
-                }
-        }
-        for (id in plan.delete) {
-            val rec = treatments.get(id) ?: continue
-            treatments.upsertIfNewer(rec.copy(treatment = rec.treatment.copy(deleted = true, modifiedAt = stamp)))
-            ledger = ledger.copy(pushed = ledger.pushed - id)
+        storing.withLock {
+            // another site, or nobody's, by now: these may be another person's
+            if (!reads(st.site)) return
+            for (e in plan.upsert) {
+                if (e.id in here) continue
+                val pulled = e.id !in own
+                val stored =
+                    Treatment(e.id, e.kind, e.amount, e.at, e.note, modifiedAt = stamp, deleted = false, origin = TreatmentOrigin.Phone)
+                treatments.upsertIfNewer(TreatmentRecord(stored, via = if (pulled) TreatmentRecord.FROM_NIGHTSCOUT else null))
+                ledger =
+                    if (pulled) {
+                        ledger.copy(pulled = ledger.pulled + e.id)
+                    } else {
+                        ledger.copy(pushed = ledger.pushed + (e.id to stamp.toEpochMilli()))
+                    }
+            }
+            for (id in plan.delete) {
+                val rec = treatments.get(id) ?: continue
+                treatments.upsertIfNewer(rec.copy(treatment = rec.treatment.copy(deleted = true, modifiedAt = stamp)))
+                ledger = ledger.copy(pushed = ledger.pushed - id)
+            }
         }
         if (!readOnly) {
             val zone = clock.zone
@@ -929,7 +940,7 @@ class NightscoutSource(
         // the ledger keeps what can still be in a window read
         val keep = treatments.changedSince(now.minus(LEDGER_KEEP)).mapTo(HashSet()) { it.treatment.id }
         ledger = NsSyncLedger(ledger.pulled.filterTo(HashSet()) { it in keep }, ledger.pushed.filterKeys { it in keep })
-        store.update { it.copy(ledger = ledger, readOnly = readOnly) }
+        store.update { if (it.site == st.site) it.copy(ledger = ledger, readOnly = readOnly) else it }
     }
 
     /** Settings › Source's *Treatments both ways* turned back on, or a new token: writes are tried again. */

@@ -21,6 +21,8 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.time.Duration
 import java.time.Instant
 
@@ -80,34 +82,42 @@ class CareLinkTreatments(
     /** What each answer covers in full ([mirror]). */
     private val answers: Flow<CareLinkAnswer> = emptyFlow(),
 ) {
+    /** Held while entries are stored or removed, many at a time. */
+    private val writing = Mutex()
+
+    /** Waits until what was being stored is: a delete after it deletes all of it, none is stored later. */
+    suspend fun settle() = writing.withLock { }
+
     fun start(scope: CoroutineScope) {
         scope.keep("carelink entries") {
             on.distinctUntilChanged().collectLatest { o ->
-                when (o) {
-                    true -> {
-                        // the imported ones first, so a live entry that has an imported twin replaces it
-                        unhideImported()
-                        store(kept.first().values.toList())
-                    }
+                writing.withLock {
+                    when (o) {
+                        true -> {
+                            // the imported ones first, so a live entry that has an imported twin replaces it
+                            unhideImported()
+                            store(kept.first().values.toList())
+                        }
 
-                    false -> {
-                        hide()
-                    }
+                        false -> {
+                            hide()
+                        }
 
-                    null -> {
-                        Unit
+                        null -> {
+                            Unit
+                        }
                     }
                 }
             }
         }
         scope.keep("carelink entries") {
-            fresh.collect { list -> if (on.first() == true) store(list) }
+            fresh.collect { list -> writing.withLock { if (on.first() == true) store(list) } }
         }
         scope.keep("carelink entries") {
-            gone.collect { ids -> remove(ids) }
+            gone.collect { ids -> writing.withLock { remove(ids) } }
         }
         scope.keep("carelink entries") {
-            answers.collect { a -> if (on.first() == true) mirror(a) }
+            answers.collect { a -> writing.withLock { if (on.first() == true) mirror(a) } }
         }
     }
 
