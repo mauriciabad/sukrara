@@ -3,12 +3,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.core.model
 
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -20,6 +23,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.io.IOException
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SurviveTest {
@@ -137,5 +144,61 @@ class SurviveTest {
             assertEquals(emptySet<String>(), Struggling.now.value)
             assertTrue(noted.size > 4)
             job.cancelAndJoin()
+        }
+
+    /**
+     * A test worker ran at a full core for half an hour and the restarting work was the first suspect (#315; it was
+     * Robolectric). Whatever the work fails with, at once and for good, and whatever pause it was given: an hour of it is
+     * some hundred tries at most, and none once it was cancelled.
+     */
+    @Test
+    fun `work that fails at once never spins`() =
+        runTest {
+            val failures = listOf({ error("no") }, { throw OutOfMemoryError() }, { throw CancellationException("from inside") })
+            for (fail in failures) {
+                for (vital in listOf(true, false)) {
+                    for (pause in listOf(null, Duration.ZERO)) {
+                        var tries = 0
+                        val work: suspend CoroutineScope.() -> Unit = {
+                            // a spin stops here, so the count below says so instead of the test hanging
+                            if (++tries > 10_000) awaitCancellation()
+                            fail()
+                        }
+                        val job =
+                            if (pause == null) {
+                                backgroundScope.keep("busy", vital = vital, block = work)
+                            } else {
+                                backgroundScope.keep("busy", vital = vital, first = pause, most = 30.seconds, block = work)
+                            }
+                        advanceTimeBy(1.hours)
+                        assertTrue("$tries tries in an hour", tries in 2..130)
+                        job.cancel()
+                        val then = tries
+                        advanceTimeBy(1.hours)
+                        assertEquals("cancelled: over", then, tries)
+                    }
+                }
+            }
+        }
+
+    @Test
+    fun `a stored flow that fails at once never spins`() =
+        runTest {
+            for (pause in listOf(15.seconds, Duration.ZERO)) {
+                var reads = 0
+                val job =
+                    backgroundScope.launch {
+                        flow<Int> {
+                            if (++reads > 10_000) awaitCancellation()
+                            error("no")
+                        }.keptReading("busy", every = pause) { 0 }.collect {}
+                    }
+                advanceTimeBy(1.minutes)
+                assertTrue("$reads reads in a minute", reads in 2..61)
+                job.cancel()
+                val then = reads
+                advanceTimeBy(1.hours)
+                assertEquals(then, reads)
+            }
         }
 }

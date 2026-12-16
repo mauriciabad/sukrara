@@ -551,7 +551,7 @@ dated in the year 2000. So:
   (*Your phone's storage is full*). `HubReadings`: a reading the history refuses waits in memory, the card and the alarms
   have it, and it goes in later. `LiveDao.flow`: a query that fails gives the last value, else none, and runs again.
 - *Long-lived work* is started with `keep(what) { … }` (`:core:model` `Survive.kt`), not `launch`: after a failure it is
-  noted and starts over, as at a process start, with a growing wait. A flow that must not fail its collectors ends with
+  noted and starts over, as at a process start, with a growing wait, never under a second (`SurviveTest`). A flow that must not fail its collectors ends with
   `keptReading(what) { fallback }`, never with `.catch { emit(…) }`: that ends the flow, and every later change is missed.
 - *Vital work* (readings, alerts or followers depend on it) is kept with `vital = true`: it waits at most 30 s, and after 3
   failures in a row it is in `Struggling` until it has worked for a minute, which the alert checklist shows as *Alerts may

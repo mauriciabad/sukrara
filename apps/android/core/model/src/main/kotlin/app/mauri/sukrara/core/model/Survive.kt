@@ -70,6 +70,9 @@ object Struggling {
 /** Failures in a row after which vital work counts as [Struggling]: about 15 s of trying. */
 private const val STRUGGLES = 3
 
+/** Nothing starts over sooner, whatever it was given: work that fails at once must never keep the phone busy. */
+private val LEAST = 1.seconds
+
 /** Kept work that ran this long after a failure works again. */
 private val SETTLED = 1.minutes
 
@@ -91,7 +94,7 @@ fun CoroutineScope.keep(
     block: suspend CoroutineScope.() -> Unit,
 ): Job =
     launch(context) {
-        var wait = first
+        var wait = first.coerceAtLeast(LEAST)
         var failures = 0
         try {
             while (true) {
@@ -104,7 +107,7 @@ fun CoroutineScope.keep(
                                 launch {
                                     delay(SETTLED)
                                     failures = 0
-                                    wait = first
+                                    wait = first.coerceAtLeast(LEAST)
                                     Struggling.done(what)
                                 }
                             }
@@ -173,7 +176,7 @@ fun <T> Flow<T>.keptReading(
                 if (cause is CancellationException) return@retryWhen false
                 Survived.report(what, cause)
                 if (!got && fallback != null) emit(fallback())
-                delay(every)
+                delay(every.coerceAtLeast(LEAST))
                 true
             },
         )
