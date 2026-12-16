@@ -269,6 +269,9 @@ class FollowerEngine(
     /** The Bluetooth link to the wearer's phone (Following page); following goes on over the internet in every state. */
     val nearbyStatus: StateFlow<NearbyStatus> = _nearbyStatus.asStateFlow()
 
+    /** When the wearer's phone said each of the last readings (its event's time) and what: an older event changes none. */
+    private val said = java.util.TreeMap<Long, Pair<Long, Int>>()
+
     @Volatile private var nearby: NearbyTransport? = null
 
     private var record: FollowerRecord? = null
@@ -1035,12 +1038,12 @@ class FollowerEngine(
                     }
 
                     is Item.Chunk -> {
-                        next = heard(next, item.chunk.readings, relay)
+                        next = heard(next, item.chunk.readings, relay, ev.createdAt)
                         item.chunk.pump?.let { pump.onChunk(item.chunk.hour, it) }
                     }
 
                     is Item.Live -> {
-                        item.live.reading?.let { next = heard(next, listOf(it), relay) }
+                        item.live.reading?.let { next = heard(next, listOf(it), relay, ev.createdAt) }
                         if (item.sensorChanged) {
                             next = next.copy(sensor = item.live.sensor)
                             _sensor.value = sensorState(item.live.sensor)
@@ -1136,11 +1139,20 @@ class FollowerEngine(
      * way they came [via]: `nearby` over Bluetooth, `relay` over the internet (one reading per measurement either way:
      * the rank rule keeps the first copy).
      */
-    private suspend fun heard(r: FollowerRecord, wire: List<WireReading>, via: String): FollowerRecord {
+    private suspend fun heard(r: FollowerRecord, wire: List<WireReading>, via: String, createdAt: Long): FollowerRecord {
         if (wire.isEmpty()) return r
         val source = if (via == NEARBY_VIA) SourceId.Nearby else SourceId.Relay
         val batch = wire.sortedBy { it.t }.map { Reading(Instant.ofEpochSecond(it.t), it.sgv, it.rate, source) }
-        sink?.send(batch)
+        // the wearer's phone may correct a reading: what it said last holds, whichever way came first
+        val news =
+            wire
+                .filterTo(
+                    HashSet(),
+                ) { w -> said[w.t].let { it == null || it.second == w.sgv || it.first <= createdAt } }
+                .map { it.t }
+        batch.filter { it.t.epochSecond in news }.takeIf { it.isNotEmpty() }?.let { sink?.send(it) }
+        for (w in wire) if (w.t in news) said[w.t] = maxOf(createdAt, said[w.t]?.first ?: 0) to w.sgv
+        while (said.size > SAID_KEPT) said.pollFirstEntry()
         val newest = batch.last().t
         val known = r.lastHeardAt ?: 0
         if (newest.epochSecond > known) {
@@ -1440,6 +1452,9 @@ class FollowerEngine(
         /** The wearer's readings come every minute to five; the next is overdue this long after it was due ([watchLink]). */
         private const val MIN_GAP_S = 60L
         private const val MAX_GAP_S = 300L
+
+        /** Readings [said] remembers: a day of one a minute. */
+        private const val SAID_KEPT = 1440
         const val OVERDUE_S = 120L
         const val CHECK_AGAIN_S = 300L
         private const val CHECK_WAIT_MS = 6_000L

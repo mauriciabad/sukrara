@@ -196,7 +196,14 @@ public struct AlertEngine: Sendable {
             r.at = min(r.at, t)
             // an older one (a late or backfilled reading) still fills the trend's window
             recent = TrendRate.keep(recent, r)
-            if context.latest.map({ r.at > $0.at }) ?? true { context.latest = r }
+            // the newest one sent again with another value (a corrected one: MiniMed's value from before, then the new
+            // one, at one time) is judged at once unless it would alert less (the next reading clears it); the episodes,
+            // their repeats and the Mutes go on
+            if context.latest.map({
+                r.at > $0.at || (r.at == $0.at && r.mgdl != $0.mgdl && !isMilder(r, than: $0, at: t))
+            }) ?? true {
+                context.latest = r
+            }
             sourceDelivered = true
         case .treatments(let list): context.treatments = list
         case .sensor(let s): context.sensor = s
@@ -233,6 +240,13 @@ public struct AlertEngine: Sendable {
             // every episode was quiet under Mute all, as when it ends at its time: the next match alerts at once
             for g in Array(episodes.keys) { episodes[g]?.liftPending = true }
         }
+    }
+
+    /// `r` would alert less than `was`, taken at the same time: no level kind, or a milder one of the same side.
+    private func isMilder(_ r: GlucoseSample, than was: GlucoseSample, at t: Date) -> Bool {
+        guard let had = Self.level(of: was, inForce, at: t) else { return false }
+        guard let has = Self.level(of: r, inForce, at: t) else { return true }
+        return has.side == had.side && has.severity < had.severity
     }
 
     // MARK: rules

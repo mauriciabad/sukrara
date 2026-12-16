@@ -201,6 +201,23 @@ class NightscoutUploaderTest {
         }
 
     @Test
+    fun `a reading corrected under its time goes up again with the new value`() =
+        runBlocking {
+            readings.upsert(listOf(reading(5).copy(mgdl = 72)))
+            setUpSite()
+            uploader.cycle()
+            requests.clear()
+            readings.upsert(listOf(reading(5).copy(mgdl = 52)))
+            uploader.cycle()
+            val post = requests.single { it.method == "POST" && it.path == "/api/v1/entries" }
+            val docs = Json.parseToJsonElement(post.body.readUtf8()).jsonArray
+            assertEquals(listOf("52"), docs.map { it.jsonObject["sgv"]!!.jsonPrimitive.content })
+            requests.clear()
+            uploader.cycle()
+            assertTrue(requests.none { it.method == "POST" && it.path == "/api/v1/entries" })
+        }
+
+    @Test
     fun `an API secret is sent only as its SHA-1 and never in a URL`() =
         runBlocking {
             readings.upsert(listOf(reading(5)))

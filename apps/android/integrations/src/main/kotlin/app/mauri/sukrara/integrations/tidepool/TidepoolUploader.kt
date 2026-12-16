@@ -17,6 +17,8 @@ import app.mauri.sukrara.core.model.storage.TreatmentsRepository
 import app.mauri.sukrara.core.model.storage.UploadHold
 import app.mauri.sukrara.designsystem.errors.Trouble
 import app.mauri.sukrara.designsystem.errors.UserErrors
+import app.mauri.sukrara.integrations.upload.CorrectedReadings
+import app.mauri.sukrara.integrations.upload.SentRanges
 import app.mauri.sukrara.integrations.upload.UploadLoop
 import app.mauri.sukrara.integrations.upload.UploadStatus
 import kotlinx.coroutines.CancellationException
@@ -130,6 +132,7 @@ class TidepoolUploader(
 
     /** When the last cycle read the whole window (in between, only the last hours are read). */
     private var fullScanMs = 0L
+    private val corrected = CorrectedReadings()
 
     val settingsFlow: Flow<TpSettings> = settings.flow(SETTING).map(::decode)
 
@@ -334,6 +337,7 @@ class TidepoolUploader(
                 emptyList()
             }
         if (full) fullScanMs = nowMs
+        rs = rs.copy(slots = SentRanges.without(rs.slots, corrected.of(rd).map { TidepoolData.slot(it.t) }))
         val records =
             if (s.treatments) {
                 treatments.changedSince(windowStart - Duration.ofDays(1)).filterNot {

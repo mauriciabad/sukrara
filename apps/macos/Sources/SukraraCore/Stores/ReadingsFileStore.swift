@@ -68,7 +68,11 @@ public actor ReadingsFileStore: ReadingsStoring {
         return lo
     }
 
-    public func merge(_ new: [Reading]) throws {
+    public func merge(_ new: [Reading]) throws { try add(new, correcting: false) }
+
+    public func correct(_ new: [Reading]) throws { try add(new, correcting: true) }
+
+    private func add(_ new: [Reading], correcting: Bool) throws {
         var open = try openPart()
         let boundary = Month(clock.now.addingTimeInterval(-Self.hotWindow)).start
         let sorted = new.sorted(by: { $0.t < $1.t })
@@ -81,9 +85,17 @@ public actor ReadingsFileStore: ReadingsStoring {
         let newer = sorted[split...]
         let from = newer.first.map { first in Self.firstIndex(in: open) { $0.t >= first.t } } ?? open.endIndex
         var known = Set(open[from...].map(\.t))
+        // a stored reading sent again with another value was corrected by its source: the new value holds
+        var corrected = false
+        for r in newer where correcting && known.contains(r.t) {
+            if let i = open[from...].firstIndex(where: { $0.t == r.t }), open[i].mgdl != r.mgdl {
+                open[i] = r
+                corrected = true
+            }
+        }
         let added = newer.filter { known.insert($0.t).inserted }
-        guard !added.isEmpty else { return }
-        let appendable = open.last.map { added[0].t > $0.t } ?? false
+        guard corrected || !added.isEmpty else { return }
+        let appendable = !corrected && (open.last.map { added[0].t > $0.t } ?? false)
         cache = nil  // the only copy: appending copies no month of readings (a failed write reads the file again)
         open.append(contentsOf: added)
         if appendable {

@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.integrations.upload
 
+import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.designsystem.errors.Trouble
 import kotlinx.coroutines.CancellationException
@@ -153,8 +154,35 @@ object SentRanges {
         return out
     }
 
+    /** [ranges] without [values]: they go up again. */
+    fun without(
+        ranges: List<Span>,
+        values: Collection<Long>,
+    ): List<Span> = if (values.isEmpty()) ranges else ranges(expand(ranges).apply { removeAll(values.toSet()) })
+
     fun expand(ranges: List<Span>): java.util.TreeSet<Long> =
         java.util.TreeSet<Long>().also { s ->
             for (r in ranges) for (x in r.first..r.last) s += x
         }
+}
+
+/**
+ * The newest readings as an uploader last looked at them, so one whose value is corrected under its time (MiniMed posts the
+ * value from before a reconnect first, seconds before the new one) goes up again: what went up is remembered by its
+ * minute alone. In memory: a correction comes within minutes.
+ */
+class CorrectedReadings {
+    private var seen: Map<Long, Int> = emptyMap()
+
+    /** Those of [now] that had another value the last time; then remembers [now]. */
+    fun of(now: List<Reading>): List<Reading> {
+        val before = seen
+        val newest = now.sortedBy { it.t }.takeLast(KEPT)
+        seen = newest.associate { it.t.epochSecond to it.mgdl }
+        return newest.filter { r -> before[r.t.epochSecond].let { it != null && it != r.mgdl } }
+    }
+
+    private companion object {
+        const val KEPT = 20
+    }
 }

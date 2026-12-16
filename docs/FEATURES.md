@@ -1498,7 +1498,9 @@ and `carelink` (ranked *online*: CareLink fills gaps and never replaces a stored
   pump's 5-min grid (`MiniMedSlots`, `slots.json`: a burst settles to its last post, the grid learnt from value changes
   and, until then, the one the first reading gives; a steady value is one reading a slot from the first reading on, the
   first post in the slot's window, active-insulin re-posts after it ignored; after a reconnect, when MiniMed posts the
-  value from before and the new one seconds later, the new one is the slot's at once and the older one goes a slot back;
+  value from before and the new one seconds later, the new one is the slot's at once and the older one goes a slot back
+  (the alerts judge it at once, followers get it live, the watch, Nightscout, Tidepool and Health Connect take the new
+  value);
   *Above 400* / *Below 40* as HI / LO); the
   pump's arrow is the reading's sensor
   rate (D3; THE trend stays computed). Outputs (`outputs.json` `minimed`): Nightscout, Health Connect, followers,

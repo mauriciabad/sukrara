@@ -18,7 +18,8 @@ import app.mauri.sukrara.share.owner.OwnerState
 import java.util.TreeMap
 
 /**
- * Readings to followers: a live event for each new reading younger than [LIVE_MAX_AGE]; hour chunks for
+ * Readings to followers: a live event for each new reading younger than [LIVE_MAX_AGE], and again when the newest one's
+ * value is corrected under its time; hour chunks for
  * every hour that changed — earlier hours at once, the current hour at most every [chunkEvery] (the upload interval,
  * [CHUNK_EVERY] by default) — with `created_at`
  * strictly increasing per hour. Keeps the last [BACKFILL_HOURS] in memory (what a new follower or a rotation gets).
@@ -54,8 +55,10 @@ class PublishReadings(private val ctx: OwnerContext) {
         for (r in new.sortedBy { it.t }) {
             val w = WireReading(r.t.epochSecond, r.mgdl, r.sensorRate)
             if (w.t < minT || w.t > now + FUTURE_SLACK) continue
-            if (readings.put(w.t, w) != w) dirty += Wire.hourOf(w.t)
-            if (w.t > newestLive && now - w.t < LIVE_MAX_AGE) {
+            val had = readings.put(w.t, w)
+            if (had != w) dirty += Wire.hourOf(w.t)
+            val corrected = w.t == newestLive && had != null && had.sgv != w.sgv
+            if ((w.t > newestLive || corrected) && now - w.t < LIVE_MAX_AGE) {
                 newestLive = w.t
                 out += live(s, LivePayload(w, sensor), now)
             }

@@ -78,6 +78,9 @@ public struct FollowerSession: Sendable {
     /// Event ids whose fate is final → when they may be forgotten (their expiry, at most a day) and when last seen.
     /// At most `seenLimit`: past it, the expired go first, then the least recently seen (down to 90 %).
     private var seen: [String: (until: Int, used: Int)] = [:]
+    /// When the wearer's phone said each of the last readings (its event's time) and what: an older event changes none.
+    private var said: [Int: (at: Int, sgv: Int)] = [:]
+    private static let saidKept = 1440
     private var seenClock = 0
     private let seenLimit: Int
     private var rekeyAskedAt: [String: Int] = [:]
@@ -327,7 +330,8 @@ public struct FollowerSession: Sendable {
                 return Outcome(.rejected("reading-in-future"))
             }
             var outcome = Outcome(.accepted("chunk"))
-            if !chunk.readings.isEmpty { outcome.deltas = [.readings(chunk.readings)] }
+            let news = news(chunk.readings, at: event.createdAt)
+            if !news.isEmpty { outcome.deltas = [.readings(news)] }
             if let rows = chunk.pump { outcome.deltas.append(.pumpRows(hour: chunk.hour, rows)) }
             return outcome
         }
@@ -427,8 +431,20 @@ public struct FollowerSession: Sendable {
             state.sensorCreatedAt = event.createdAt
             outcome.deltas.append(.sensor(live.sensor))
         }
-        if let reading = live.reading { outcome.deltas.append(.readings([reading])) }
+        let news = news(live.reading.map { [$0] } ?? [], at: event.createdAt)
+        if !news.isEmpty { outcome.deltas.append(.readings(news)) }
         return outcome
+    }
+
+    /// `readings` without those a newer event already said otherwise: the wearer's phone may correct a reading, and what
+    /// it said last holds, whichever way came first.
+    private mutating func news(_ readings: [WireReading], at createdAt: Int) -> [WireReading] {
+        let news = readings.filter { r in said[r.t].map { $0.sgv == r.sgv || $0.at <= createdAt } ?? true }
+        for r in news { said[r.t] = (max(createdAt, said[r.t]?.at ?? 0), r.sgv) }
+        if said.count > Self.saidKept + 60 {
+            for t in said.keys.sorted().prefix(said.count - Self.saidKept) { said[t] = nil }
+        }
+        return news
     }
 
     private mutating func receiveAlert(plain: String, now: Int) throws(PayloadError) -> Outcome {

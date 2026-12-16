@@ -259,7 +259,8 @@ the Libre 3 Plus says 15 days in its patch info; earlier when the sensor reporte
 end (start + the patch info's warm-up, 60 min). All three are left out when the owner knows no sensor. Juggluco as the
 owner's source gives the start only (`sgv.json?sensor=Y`): end = start + 15 days, warm-up 60 min.
 
-- Every reading's live event carries them. A new sensor has no readings for its warm-up, so the owner also publishes
+- Every reading's live event carries them. The newest reading corrected under its time (`t` again, another `sgv`) is sent
+  live again; of two events about one `t` the newer `created_at` holds, whichever way and order they come. A new sensor has no readings for its warm-up, so the owner also publishes
   a **reading-less live event** `{"v":4,"ss","se","sw"}` (same kind, envelope and expiry, relays and Bluetooth)
   whenever its sensor info changes (the first sensor it knows after starting, a new sensor, one that ended early; a
   sensor removed is `{"v":4}`) and every chunk tick (5 min) while the sensor warms up: from `ss` until the first

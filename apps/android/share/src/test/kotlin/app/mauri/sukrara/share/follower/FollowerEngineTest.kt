@@ -295,6 +295,32 @@ class FollowerEngineTest {
             assertEquals(Instant.ofEpochSecond(NOW - 30), links.last()?.lastHeardAt)
         }
 
+    /** The wearer's phone corrects its newest reading under one time; the older event may come last (two ways, two relays). */
+    @Test fun aCorrectedReadingHoldsWhicheverEventComesLast() =
+        runTest {
+            val e = engine()
+            val (wearer, published) = approve(joined(e))
+            deliverAll(published)
+            runCurrent()
+            val publisher = PublishReadings(ctx)
+
+            fun said(mgdl: Int, at: Long) =
+                publisher
+                    .onReadings(wearer, listOf(Reading(Instant.ofEpochSecond(NOW - 60), mgdl, null, SourceId.MiniMed)), at)
+                    .filter { it.kind == Wire.KIND_LIVE }
+            val old = said(72, NOW - 30)
+            val new = said(52, NOW)
+            deliverAll(old + new)
+            runCurrent()
+            assertEquals(listOf(72, 52), received.flatten().map { it.mgdl })
+            received.clear()
+            val later = said(50, NOW + 10)
+            val last = said(49, NOW + 20)
+            deliverAll(last + later)
+            runCurrent()
+            assertEquals("the older event changes nothing", listOf(49), received.flatten().map { it.mgdl })
+        }
+
     /**
      * The phone asleep: while the wearer's readings come nothing else wakes it; once they stop, the link is looked at, twice
      * more 5 minutes apart, then as rarely as the health check; the next reading starts it over.

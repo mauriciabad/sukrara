@@ -21,7 +21,8 @@ import kotlin.math.abs
  *   value from before, then the new one, and the newest is never dropped for an older one.
  *
  * The higher [Rank] wins: a lower stored reading goes when the higher one arrives, a lower incoming one is dropped; with
- * equal ranks what is stored first stays (relay and nearby carry the same reading). A source re-sending its own time
+ * equal ranks what is stored first stays (relay and nearby carry the same reading; another value at its very time is the
+ * wearer's phone correcting it, and counts). A source re-sending its own time
  * replaces itself, or goes when a better one has that measurement. Any other source's own readings never merge (a sensor reads every minute).
  *
  * A lower reading only fills gaps: between two higher-ranked ones at most [GAP] apart there is none to fill, whatever
@@ -143,10 +144,13 @@ object ReadingRank {
                 continue
             }
             // its own re-send replaces it whatever equal is near
-            if (own.isEmpty() && near.any { of(it.source) == of(r.source) }) continue
+            val equals = near.filter { of(it.source) == of(r.source) }
+            val corrects = of(r.source) == Rank.Sukrara && equals.any { it.t == r.t && it.mgdl != r.mgdl }
+            if (own.isEmpty() && equals.isNotEmpty() && !corrects) continue
             // a kept reading behind the fence: this one is the same measurement (or its re-send) and never replaces it
             if ((near + own).any(::kept)) continue
             near.filter { of(it.source) > of(r.source) }.forEach(::drop)
+            if (corrects) equals.filter { it.t == r.t }.forEach(::drop)
             for (o in own) {
                 pool[t]?.remove(o)
                 written.remove(o)

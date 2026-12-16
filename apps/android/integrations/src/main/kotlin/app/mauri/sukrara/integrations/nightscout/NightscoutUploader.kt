@@ -18,6 +18,8 @@ import app.mauri.sukrara.core.model.storage.UploadHold
 import app.mauri.sukrara.designsystem.errors.Trouble
 import app.mauri.sukrara.integrations.CurrentSensor
 import app.mauri.sukrara.integrations.nightscout.site.NightscoutSite
+import app.mauri.sukrara.integrations.upload.CorrectedReadings
+import app.mauri.sukrara.integrations.upload.SentRanges
 import app.mauri.sukrara.integrations.upload.UploadLoop
 import app.mauri.sukrara.integrations.upload.UploadStatus
 import kotlinx.coroutines.CoroutineDispatcher
@@ -130,6 +132,7 @@ class NightscoutUploader(
 
     /** When the last cycle planned over the whole 30-day window (in between, only the last hours are read). */
     private var fullScanMs = 0L
+    private val corrected = CorrectedReadings()
 
     val settingsFlow: Flow<NsSettings> = settings.flow(SETTING).map(::decode)
 
@@ -315,6 +318,7 @@ class NightscoutUploader(
             // imported history never goes up: Nightscout has it already or got it from the same place (counted twice)
             val rs = readings.range(start - Duration.ofMinutes(15), clock.now() + Duration.ofMinutes(1)).filterNot { it.imported }
             if (full) fullScanMs = nowMs
+            state = state.copy(minutes = SentRanges.without(state.minutes, corrected.of(rs).map { it.t.epochSecond / 60 }))
             val ts = treatments.changedSince(since - Duration.ofDays(1)).filterNot { it.imported || it.fromLink }
             state = NightscoutQueue.prune(state, ts.map { it.treatment.id }.toSet())
             val plan = NightscoutQueue.plan(rs, ts, sensor.first(), state, s.options, nowS, hold)

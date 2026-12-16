@@ -194,16 +194,26 @@ class AlertEngine(
     fun episodes(): Map<AlertGroup, Episode> = episodes.mapValues { it.value.copy() }
 
     /**
-     * A new reading (an older one than [last] only re-evaluates), then [evaluate]. A reading dated after [now] (a
-     * sensor or phone clock ahead) counts as taken now: otherwise it would hide every reading until the clock caught up.
+     * A new reading (an older one than [last] only re-evaluates), then [evaluate]. [last] sent again with another value
+     * (a corrected one: MiniMed's value from before, then the new one, at one time) is judged at once unless it would
+     * alert less ([milder]: the next reading clears it); the episodes, their repeats and the Mutes go on. A reading dated after [now] (a sensor or phone clock ahead) counts as
+     * taken now: otherwise it would hide every reading until the clock caught up.
      */
     fun reading(r: AlertReading, s: AlertSettings, d: Doses, now: Long): List<RuleAction> {
         val at = r.notAfter(now)
         // an older one (a late or backfilled reading) still fills the trend's window
         recent = Recent.keep(recent, at)
-        seed(at)
+        val was = last
+        if (was != null && was.t == at.t && was.mgdl != at.mgdl && !milder(at, was, inForce(s, now), now)) last = at else seed(at)
         sourceDelivered = true
         return evaluate(s, d, now)
+    }
+
+    /** [r] would alert less than [was], taken at the same time: no level kind, or a milder one of the same side. */
+    private fun milder(r: AlertReading, was: AlertReading, s: AlertSettings, now: Long): Boolean {
+        val had = Rules.levelOf(was, s, now) ?: return false
+        val has = Rules.levelOf(r, s, now) ?: return true
+        return has.side == had.side && has.severity < had.severity
     }
 
     /** The reading source started at [at] (null = none any more; the start already known changes nothing), then [evaluate]. */

@@ -769,7 +769,7 @@ public actor FollowerRuntime: FollowerService {
             guard generation == started else { return }
             switch delta {
             case .readings(let readings):
-                try? await stores.readings.merge(readings.map(Self.reading))
+                try? await stores.readings.correct(readings.map(Self.reading))
             case .sensor(let sensor):
                 try? await stores.sensor.save(
                     sensor.map { WearerSensor(start: $0.start, end: $0.end, warmupEnd: $0.warmupEnd) })

@@ -22,6 +22,12 @@ excluded from the interval -> (70, 55) is low [55,-Infinity) is very low"). So a
 (contracts/graph `range/bands.json`): every alert fires exactly where the card names its range. One function decides
 it on each platform (`AlertKind.reaches`).
 
+**A reading corrected under its time.** A source may send its newest reading again with another value for the same time
+(MiniMed Mobile after a reconnect: the value from before, then the new one). One that would alert more (a level kind where
+there was none, a more severe one, the other side) counts at once, as a new reading would; its episode, repeats and Mutes
+go on, and the same kind rings no second time. One that would alert less changes nothing by itself: the next reading
+clears the alert, as for readings that arrive out of order (`librelinkup.txt`; `online.txt` has both).
+
 **The source's start.** No data needs something to count from: the last reading, or the moment the reading source
 started (a sensor paired and connecting, Juggluco chosen or reached, a follow the wearer allowed), whichever is newer,
 until the source delivers its first reading; from then on its readings alone (a first reading that arrives already old

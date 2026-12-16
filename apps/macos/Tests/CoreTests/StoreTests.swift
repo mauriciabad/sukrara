@@ -30,6 +30,18 @@ struct StoreTests {
         #expect(await reopened.issue == nil)
     }
 
+    /// The wearer's phone corrected its newest reading (and an older one) under its time.
+    @Test func aCorrectedReadingReplacesTheOneAtItsTime() async throws {
+        let store = ReadingsFileStore(directory: directory, clock: clock)
+        try await store.correct([reading(2, 120), reading(1, 72)])
+        try await store.correct([reading(1, 52)])
+        #expect(try await store.load(since: .distantPast).map(\.mgdl) == [120, 52])
+        try await store.correct([reading(0, 50), reading(1, 53), reading(2, 120)])
+        try await store.correct([])
+        let reopened = ReadingsFileStore(directory: directory, clock: clock)
+        #expect(try await reopened.load(since: .distantPast).map(\.mgdl) == [120, 53, 50])
+    }
+
     @Test func olderReadingsAreInsertedInOrder() async throws {
         let store = ReadingsFileStore(directory: directory, clock: clock)
         try await store.merge([reading(0, 130)])

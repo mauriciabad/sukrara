@@ -82,6 +82,18 @@ class HealthConnectSyncTest {
             assertTrue(sync.status.first() is HcStatus.Written)
         }
 
+    @Test fun `a reading corrected under its time goes in again as a newer version of its record`() =
+        runBlocking {
+            readings.upsert(listOf(r(5), r(1, mgdl = 72)))
+            sync.setOn(true)
+            sync.pass()
+            readings.upsert(listOf(r(1, mgdl = 52)))
+            sync.pass()
+            sync.pass()
+            assertEquals(listOf(100 to false, 72 to false, 52 to true), health.written.map { it.mgdl to it.corrected })
+            assertEquals(health.written[1].clientId, health.written[2].clientId)
+        }
+
     @Test fun `a history copy cut short by a rate limit is finished later, not forgotten`() =
         runBlocking {
             // three weeks back: more than the one-day recheck window, more than one batch

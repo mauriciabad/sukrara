@@ -12,6 +12,7 @@ import app.mauri.sukrara.core.model.keep
 import app.mauri.sukrara.core.model.storage.ReadingsRepository
 import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.core.model.storage.StateStore
+import app.mauri.sukrara.integrations.upload.CorrectedReadings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -43,6 +44,8 @@ data class HcGlucose(
     /** Manufacturer and model of the sensor that measured it; null parts are left out. */
     val manufacturer: String?,
     val model: String?,
+    /** Its value was corrected after it went in: the same record, a newer version. */
+    val corrected: Boolean = false,
 )
 
 /** Health Connect refused a write: [code] is `HealthConnectException.errorCode` (rate limit, not allowed, …). */
@@ -150,6 +153,7 @@ class HealthConnectSync(
     private val recheck = MutableStateFlow(0)
     private val granted = MutableStateFlow(false)
     private val lock = Mutex()
+    private val corrections = CorrectedReadings()
 
     val status: Flow<HcStatus> =
         combine(on, role, store.data, granted) { o, r, st, g ->
@@ -188,9 +192,9 @@ class HealthConnectSync(
                     } else {
                         readings
                             .latest()
-                            .map { it?.t }
+                            .map { it?.t to it?.mgdl }
                             .distinctUntilChanged()
-                            .onStart { emit(null) }
+                            .onStart { emit(null to null) }
                     }
                 }
                 // a driver backfill lands as many upserts at once: one pass after it settles
@@ -258,9 +262,12 @@ class HealthConnectSync(
         // looks at all of it; then at the last day, where a reconnect's backfill lands: only minutes not written yet
         // go in (a new reading, or a gap the sensor filled)
         val from = if (!st.backfillDone) now - BACKFILL else now - RECHECK
+        val all = readings.range(from, now + MAX_AHEAD)
+        val again = corrections.of(all).mapTo(HashSet()) { it.t }
         val rows =
-            qualifying(readings.range(from, now + MAX_AHEAD), now)
-                .filter { !MinuteRuns.contains(st.written, it.t.epochSecond / 60) }
+            qualifying(all, now)
+                .filter { it.t in again || !MinuteRuns.contains(st.written, it.t.epochSecond / 60) }
+                .map { if (it.t in again) it.copy(corrected = true) else it }
         if (rows.isEmpty()) {
             if (!st.backfillDone) store.update { it.copy(backfillDone = true) }
             return

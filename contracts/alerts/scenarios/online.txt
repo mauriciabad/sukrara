@@ -52,3 +52,48 @@ scenario Above what the sensor measures: extremely high until a number below its
 10  glucose 401 age 2                    => Extremely high glucose
 15  glucose 295 age 2                    => clear extremely_high
 16
+
+# A newest reading whose value is corrected under its time: after a reconnect MiniMed Mobile posts the value from before
+# and the new one seconds later, for one time of the pump's. Here the reading taken at 4 comes again with another value.
+# One that would alert more counts at once. One that would alert less changes nothing by itself: the next reading clears
+# it, as with readings out of order (librelinkup.txt).
+
+scenario The newest reading corrected to a very low: judged at once, not at the next reading
+ 0  glucose 80
+ 5  glucose 72 age 1
+ 6  glucose 52 age 2    => Very low glucose
+ 7  glucose 50 age 3                         # corrected again within the range: no second ring
+ 8  glucose 50 age 4                         # sent again as it was: nothing
+11                      => Very low glucose  # its 5-min repeat, counted from the first ring
+12
+
+scenario A low corrected to a very low is the escalation it would be at a new reading
+ 0  glucose 80
+ 5  glucose 66 age 1    => Low glucose
+ 6  glucose 54 age 2    => clear low; Very low glucose
+ 7
+
+scenario The newest reading corrected back into range: the alert stays until the next reading, with no new ring
+ 0  glucose 80
+ 5  glucose 52 age 1    => Very low glucose
+ 6  glucose 75 age 2                         # taken at 4 too: nothing yet
+ 7  glucose 75 age 2    => clear very_low    # taken at 5
+ 8  glucose 75 age 0
+ 9
+
+scenario A Mute holds over a corrected reading
+ 0  glucose 80
+ 5  glucose 66 age 1    => Low glucose
+ 6  mute low 30         => clear low
+ 7  glucose 52 age 3
+ 8
+
+scenario Two values at one time are no fast change
+settings falling_fast=on rising_fast=on
+ 0  glucose 100
+ 5  glucose 100
+10  glucose 100
+15  glucose 98
+20  glucose 97 age 0
+21  glucose 80 age 1                         # one reading corrected: 17 mg/dL in 5 min, not in 1
+22

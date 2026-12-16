@@ -40,6 +40,17 @@ class PublishReadingsTest {
         assertEquals(listOf(100), ReadingsCodec.decodeChunk(decrypt(chunk.content)).readings.map { it.sgv })
     }
 
+    /** MiniMed's value from before a reconnect, then the new one at the same time: followers can't wait for the chunk. */
+    @Test fun theNewestReadingCorrectedGoesLiveAgain() {
+        publisher.onReadings(s, listOf(reading(now - 60, 72)), now - 30)
+        val out = live(publisher.onReadings(s, listOf(reading(now - 60, 52)), now))
+        assertEquals(listOf(52), out.map { it.reading!!.sgv })
+        assertTrue("the same again", live(publisher.onReadings(s, listOf(reading(now - 60, 52)), now + 5)).isEmpty())
+        // an older one corrected isn't now's: the chunk brings it
+        publisher.onReadings(s, listOf(reading(now - 1, 60)), now)
+        assertTrue(live(publisher.onReadings(s, listOf(reading(now - 60, 53), reading(now - 1, 60)), now + 6)).isEmpty())
+    }
+
     @Test fun anOldReadingIsNotLiveAndTheCurrentHourChunkIsPacedByTheTick() {
         val first = publisher.onReadings(s, listOf(reading(now - 900, 120)), now)
         assertTrue(first.none { it.kind == Wire.KIND_LIVE })

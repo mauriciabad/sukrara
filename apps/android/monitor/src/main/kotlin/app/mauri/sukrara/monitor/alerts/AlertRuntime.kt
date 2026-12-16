@@ -117,7 +117,9 @@ class AlertRuntime(
      */
     private var sourceStart: Long? = null
     private var who: String? = null
-    private var fedReadingAt: Long? = null
+
+    /** The last reading given to the machine: its time and value (the same one again is no news, another value is). */
+    private var fedReading: Pair<Long, Int>? = null
 
     /** The recent history (Settings › Alerts › Lately), oldest first, saved with the record. */
     private var notes: List<SavedNote> = emptyList()
@@ -251,7 +253,7 @@ class AlertRuntime(
             monitoring = false
             sensor = null
             sourceStart = null
-            fedReadingAt = null
+            fedReading = null
             failed.clear()
             notes = emptyList()
             muteAllSeen = 0
@@ -361,8 +363,8 @@ class AlertRuntime(
                 run(AlertInput.Sensor(window), now)
             }
             val newest = state.latest
-            if (newest != null && newest.t.epochSecond != fedReadingAt) {
-                fedReadingAt = newest.t.epochSecond
+            if (newest != null && (newest.t.epochSecond to newest.mgdl) != fedReading) {
+                fedReading = newest.t.epochSecond to newest.mgdl
                 run(AlertInput.Reading(readingOf(newest)), now)
             }
         }
@@ -566,7 +568,7 @@ class AlertRuntime(
         val m = AlertMachine(alertRole, effectiveSettings(alertRole), doses, newId, zone)
         machine = m
         val effects = m.start(saved, saved?.local?.last, sensor, now, elapsed())
-        fedReadingAt = saved?.local?.last?.t
+        fedReading = saved?.local?.last?.let { it.t to it.mgdl }
         // a machine that starts without a saved state of its role (a new role) learns when monitoring started
         val fresh = saved?.role != alertRole && sourceStart != null
         val source = if (fresh) m.handle(AlertInput.Source(sourceStart), now, elapsed()) else emptyList()

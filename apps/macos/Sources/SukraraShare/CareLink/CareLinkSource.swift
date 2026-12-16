@@ -712,7 +712,7 @@ public actor CareLinkSource: CareLinkSourcing {
                 let held = (try? await live.load(since: first.t.addingTimeInterval(-ReadingRank.slot))) ?? []
                 batch = ReadingRank.freshSlots(stored: held, incoming: batch)
             }
-            if !batch.isEmpty { try? await live.merge(batch) }
+            if !batch.isEmpty { try? await live.correct(batch) }
             guard gen == generation else { return Cycle(outcome: .ok) }
             if let sensor = d.sensor { s.sensor = sensor }
             // the pump's entries mirror the answer where it speaks: a stamp CareLink rewrote never leaves a copy

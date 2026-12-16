@@ -36,6 +36,10 @@ public actor InMemoryReadingsStore: ReadingsStoring {
         for reading in readings where byTime[reading.t] == nil { byTime[reading.t] = reading }
     }
 
+    public func correct(_ readings: [Reading]) {
+        for reading in readings where byTime[reading.t]?.mgdl != reading.mgdl { byTime[reading.t] = reading }
+    }
+
     public func removeAll() { byTime = [:] }
     public var issue: StoreIssue? { nil }
 }

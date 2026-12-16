@@ -147,6 +147,28 @@ struct AcceptanceRulesTests {
         #expect(follower.state.settingsU == 201)
     }
 
+    /// The wearer's phone corrects its newest reading under one time; an older event that comes last changes nothing.
+    @Test func aCorrectedReadingHoldsWhicheverEventComesLast() throws {
+        var follower = try session()
+        _ = follower.receive(v.event("key-1"), now: v.now)
+        _ = follower.receive(v.event("roster-1"), now: v.now)
+        func live(_ sgv: Int, at: Int) throws -> [FollowerSession.Delta] {
+            let body = "{\"v\":4,\"t\":\(v.now - 60),\"sgv\":\(sgv),\"r\":null,\"dev\":\"x\"}"
+            let content = try crypto.nip44Encrypt(body, from: v.secret("D"), to: v.pub("G1"))
+            let event = try crypto.sign(
+                kind: Wire.kindLive, content: content, tags: [["gk", Wire.gk(groupPublicKey: v.pub("G1"))]],
+                createdAt: at, with: v.secret("D"))
+            return follower.receive(event, now: v.now).deltas
+        }
+        func said(_ deltas: [FollowerSession.Delta]) -> [Int] {
+            deltas.flatMap { d in if case .readings(let rs) = d { rs.map(\.sgv) } else { [Int]() } }
+        }
+        #expect(said(try live(72, at: v.now - 30)) == [72])
+        #expect(said(try live(52, at: v.now - 6)) == [52])
+        #expect(said(try live(71, at: v.now - 20)) == [])
+        #expect(said(try live(52, at: v.now - 5)) == [52])
+    }
+
     @Test func readingInTheFutureIsRefusedBeforeTheSensorChanges() throws {
         var follower = try session()
         _ = follower.receive(v.event("key-1"), now: v.now)

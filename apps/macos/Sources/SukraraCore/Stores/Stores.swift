@@ -9,6 +9,9 @@ public protocol ReadingsStoring: Sendable {
     func load(since: Date) async throws -> [Reading]
     /// Adds readings; one per timestamp: the first reading stored for a `t` is kept (the sync fixtures' rule).
     func merge(_ readings: [Reading]) async throws
+    /// Adds readings from a source that may correct one (the wearer's phone, CareLink): another value at a stored `t`
+    /// replaces it.
+    func correct(_ readings: [Reading]) async throws
     /// Forgets every reading (unfollow: two people's history never mix).
     func removeAll() async throws
     /// The file was unreadable and moved aside (shown to the person).

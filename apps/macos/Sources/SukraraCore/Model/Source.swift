@@ -237,9 +237,15 @@ public enum ReadingRank {
                 continue
             }
             // its own re-send replaces it whatever equal is near
-            if !own, near.contains(where: { of($0.source) == of(r.source) }) { continue }
+            let equals = near.filter { of($0.source) == of(r.source) }
+            // relay and nearby carry the same reading: another value at its very time is the wearer's phone correcting it
+            let corrected =
+                of(r.source) == .sukrara && equals.contains { $0.t == r.t && $0.mgdl != r.mgdl }
+                ? equals.filter { $0.t == r.t } : []
+            if !own, !equals.isEmpty, corrected.isEmpty { continue }
             pool.removeAll { p in
                 (p.source == r.source && p.t == r.t) || (of(p.source) > of(r.source) && near.contains(p))
+                    || corrected.contains(p)
             }
             pool.append(r)
             // what filled a gap this one closes
