@@ -90,7 +90,10 @@ class SourceStoreTest {
         assertTrue(ana.shows())
         assertTrue(Json.decodeFromString<SourceRecord>(Json.encodeToString(ana)).shows())
         // the same person, through a site (*Same person*)
-        assertTrue(ana.with(SourceSpec(Person.Theirs, SourceKind.Nightscout)).shows())
+        val site = SourceSpec(Person.Theirs, SourceKind.Nightscout)
+        assertTrue(ana.with(site, samePerson = true).shows())
+        // the same source picked again
+        assertTrue(ana.with(SourceSpec(Person.Theirs, SourceKind.LibreLinkUp)).shows())
         val mine = ana.with(SourceSpec(Person.Yours, SourceKind.LibreLinkUp))
         val others =
             mapOf(
@@ -99,9 +102,17 @@ class SourceStoreTest {
                 "another someone else" to ana.forAnotherPerson(SourceKind.LibreLinkUp),
                 "a follow" to ana.with(SourceSpec.TheirSukrara),
                 "no source in between" to ana.with(null).with(SourceSpec(Person.Theirs, SourceKind.LibreLinkUp)),
+                "another source, nobody asked (nothing was stored yet)" to ana.with(site),
+                "another person of the account, nobody asked" to ana.maybeAnother(SourceKind.LibreLinkUp),
+                "*Same person* said of a follow" to ana.with(SourceSpec.TheirSukrara, samePerson = true),
                 "a source after none" to ana.copy(kind = null).with(SourceSpec(Person.Theirs, SourceKind.LibreLinkUp)),
             )
         for ((what, r) in others) assertFalse(what, r.shows())
+        // your own account is yours whichever it is, and a source not in use says nothing
+        val yours = SourceRecord.of(SourceSpec(Person.Yours, SourceKind.LibreLinkUp)).answerPump(mt, same = true)
+        assertTrue(yours.maybeAnother(SourceKind.LibreLinkUp).shows())
+        assertTrue(yours.with(SourceSpec(Person.Yours, SourceKind.Nightscout)).shows())
+        assertTrue(ana.maybeAnother(SourceKind.Nightscout).shows())
         val followed = SourceRecord.of(SourceSpec.TheirSukrara).answerPump(mt, same = true)
         assertTrue(followed.shows())
         assertFalse("left their Sukrara", followed.with(SourceSpec(Person.Theirs, SourceKind.Nightscout)).shows())

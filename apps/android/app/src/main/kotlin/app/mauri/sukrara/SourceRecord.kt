@@ -91,16 +91,28 @@ data class SourceRecord(
     /**
      * This record with [spec] as the answer, the source's own settings kept; another source or person clears the manual
      * start (it was that source's sensor: an old one coming back later would say *Sensor ended* and keep no data quiet).
+     * [samePerson] = the person said that someone else's glucose from [spec] is the same one's (*Is it the same person?*).
+     * Two people can be someone else, so without that yes, also when nothing was stored and nothing was asked, what was said of
+     * a pump is void: it is hidden and asked about again.
      */
-    fun with(spec: SourceSpec?): SourceRecord {
+    fun with(
+        spec: SourceSpec?,
+        samePerson: Boolean = false,
+    ): SourceRecord {
         val same = spec?.person?.id == person && spec?.kind?.id == kind
         val next = copy(person = spec?.person?.id, kind = spec?.kind?.id, manualStart = if (same) manualStart else 0)
-        // the same person for sure only from one of your sources to another, or between two accounts of someone else's the
-        // person answered for (*Is it the same person?*): a follow left or started names its own wearer
+        // a follow left or started names its own wearer, whatever was said
         val follow = !same && spec?.person == Person.Theirs && SourceKind.Sukrara.id in listOf(kind, spec.kind.id)
         val going = spec != null && person == spec.person.id && kind != null
-        return if (going && !follow) next else next.anotherShown()
+        val known = same || samePerson || spec?.person == Person.Yours
+        return if (going && known && !follow) next else next.anotherShown()
     }
+
+    /**
+     * This record once source [kind] reads another account, person or site, and nobody said whose: someone else's may be another
+     * someone's. Your own stays yours, and a source not in use says nothing of the glucose shown.
+     */
+    fun maybeAnother(kind: SourceKind): SourceRecord = if (spec == SourceSpec.of(Person.Theirs, kind)) anotherShown() else this
 
     /** This record with another person shown: what was said of a pump was said of the one before (nothing said: no id yet). */
     fun anotherShown(): SourceRecord = copy(shown = if (pumpWhose.isEmpty()) "" else newShown())

@@ -277,6 +277,9 @@ class SetupViewModel(
     /** The source waiting to connect is another someone else's: the history goes when it replaces the stored one. */
     private val leaving = saved.getMutableStateFlow(LEAVING, false)
 
+    /** *Same person* on *Is it the same person?*, kept until the source is stored. */
+    private val samePerson = saved.getMutableStateFlow(SAME_PERSON, false)
+
     /** The thresholds being edited on the alert step (null = the stored ones). */
     private val editing = MutableStateFlow<AlertSettings?>(null)
 
@@ -591,7 +594,12 @@ class SetupViewModel(
                 }
 
                 SourcePick.Store -> {
-                    act { storeSource(spec) }
+                    act {
+                        // nothing was asked about this one: an answer to a change left half way isn't its answer
+                        leaving.value = false
+                        samePerson.value = false
+                        storeSource(spec)
+                    }
                 }
 
                 SourcePick.Ask -> {
@@ -754,7 +762,9 @@ class SetupViewModel(
      */
     fun chooseSource(spec: SourceSpec) =
         act {
-            leaving.value = sourceChange.value?.takeIf { it.spec == spec }?.another == true
+            val change = sourceChange.value?.takeIf { it.spec == spec }
+            leaving.value = change?.another == true
+            samePerson.value = change?.whose != null && !change.another
             if (SetupMachine.switchesWhenConnected(spec, m.sources.stored.first(), connected(spec))) {
                 sourceChange.value = null
                 connecting.value = idOf(spec)
@@ -810,7 +820,9 @@ class SetupViewModel(
             m.resetAlerts()
             m.sources.leavePerson(spec.kind)
         }
-        m.sources.set(spec)
+        val same = samePerson.value
+        samePerson.value = false
+        m.sources.set(spec, same)
         person.value = null
         // the pump that waited for this source, or the one the source brings; another source picked apart keeps the pump
         val pump = pendingPump.value
@@ -1006,7 +1018,7 @@ class SetupViewModel(
                         return@launch
                     }
                     // nothing to lose, or another source is read until this one connects (it asked when it was picked)
-                    if (first is SiteConnectResult.Whose) m.site.connect(address, credential, SiteAnswer.Same) else first
+                    if (first is SiteConnectResult.Whose) m.site.connect(address, credential, SiteAnswer.Unasked) else first
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -1531,6 +1543,7 @@ class SetupViewModel(
         private const val REVIEWED = "setup.reviewed"
         private const val CONNECTING = "setup.connecting"
         private const val LEAVING = "setup.leaving"
+        private const val SAME_PERSON = "setup.same-person"
         private const val MINIMED_PICK = "setup.miniMedPick"
         private const val PUMP = "setup.pump"
 

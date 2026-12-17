@@ -33,6 +33,8 @@ class AppSiteSource(
     private val config: NsSourceConfig,
     /** The same person's site moved: its pump rows go on under the new address ([NsPump.sourceId]). */
     private val moved: suspend (from: String, to: String) -> Unit = { _, _ -> },
+    /** Another site is read and nobody said whose it is: what was said of a pump may have been of someone else. */
+    private val unasked: suspend () -> Unit = {},
 ) : SiteSourcePort {
     /** The site read for the person before a change of whose glucose, to confirm ("" = none). In memory only. */
     private val earlier = MutableStateFlow("")
@@ -81,8 +83,10 @@ class AppSiteSource(
                 whose.leave()
             } else if (other) {
                 source.moved(site.root)
-                moved(before.root, site.root)
+                // unasked, the pump before may be another person's: it isn't carried on
+                if (whose == SiteAnswer.Same) moved(before.root, site.root)
             }
+            if (before?.root != site.root && whose != SiteAnswer.Same) unasked()
             config.set(config.data.first().copy(url = site.root))
             source.retryWrites()
         }

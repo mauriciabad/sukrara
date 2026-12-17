@@ -73,8 +73,14 @@ interface SourcePort {
      */
     suspend fun leavePerson(next: SourceKind)
 
-    /** Stores [spec]; a person change deletes the previous person's readings and treatments, a source change keeps them. */
-    suspend fun set(spec: SourceSpec)
+    /**
+     * Stores [spec]; a person change deletes the previous person's readings and treatments, a source change keeps them.
+     * [same] = the person said that someone else's glucose from it is the same one's (*Is it the same person?*).
+     */
+    suspend fun set(
+        spec: SourceSpec,
+        same: Boolean = false,
+    )
 }
 
 /**

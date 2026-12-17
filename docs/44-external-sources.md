@@ -234,6 +234,7 @@ on an older version still shares, and a wearer who has one says *no pump*.
 | *Yours* ↔ *Someone else's* with CareLink signed in (Android) | the sign-in went on reading the account's person as the other one | nothing is read until the person says whose the account is, also after a restart |
 | the same with LibreLinkUp (Android) | an account that follows one person was read again by itself | a tap picks them |
 | someone else's → someone else's from another source (Android) | two people's history together | *Is it the same person?* |
+| the same with nothing stored yet, or another site, LibreLinkUp person or CareLink account of someone else's (Android) | nothing to ask about, so what was said of an EasyView pump or this phone's Omnipod 5 went on beside the next person's glucose | void without a *Same person* (`SourceRecord.with`, `maybeAnother`): hidden and asked again |
 | an import under way (Android) | its rows in the next person's history | it ends first |
 | LibreLinkUp signed out, then another account (Android) | the earlier person's history deleted unasked | asked, as while signed in |
 

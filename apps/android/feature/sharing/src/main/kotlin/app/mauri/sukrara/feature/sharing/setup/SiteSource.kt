@@ -66,6 +66,9 @@ sealed interface SiteAnswer {
     /** The same person's (the site moved): the history on this phone stays. */
     data object Same : SiteAnswer
 
+    /** Nobody was asked (no history to lose): the site is taken, and nothing said before holds for whoever it is. */
+    data object Unasked : SiteAnswer
+
     /** Someone else's: [leave] deletes the history of the person before, once the new site answered. */
     class Another(
         val leave: suspend () -> Unit,

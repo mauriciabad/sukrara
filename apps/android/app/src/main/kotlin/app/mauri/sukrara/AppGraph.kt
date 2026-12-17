@@ -560,7 +560,11 @@ class AppGraph(
 
             override val person: Flow<Person?> = source.data.map { it.spec?.person }.distinctUntilChanged()
 
-            override suspend fun set(settings: LluSourceSettings) = source.update { it.copy(libreLinkUpPatient = settings.patient) }
+            override suspend fun set(settings: LluSourceSettings) =
+                source.update { r ->
+                    val next = r.copy(libreLinkUpPatient = settings.patient)
+                    if (settings.patient == r.libreLinkUpPatient) next else next.maybeAnother(SourceKind.LibreLinkUp)
+                }
         }
 
     /**
@@ -582,7 +586,13 @@ class AppGraph(
                         }
                     }.distinctUntilChanged()
 
-            override suspend fun setPatient(patient: String) = source.update { it.copy(careLinkPatient = patient) }
+            override suspend fun setPatient(patient: String) =
+                source.update { r ->
+                    val next = r.copy(careLinkPatient = patient)
+                    if (patient == r.careLinkPatient) next else next.maybeAnother(SourceKind.MiniMed)
+                }
+
+            override suspend fun anotherAccount() = source.update { it.maybeAnother(SourceKind.MiniMed) }
 
             override suspend fun setCountry(country: String) = source.update { it.copy(careLinkCountry = country) }
 
@@ -1492,9 +1502,13 @@ class AppGraph(
 
     /** The Nightscout source's Connect step and *Bring back 90 days* (setup), and the site to confirm after a person change. */
     private val siteSource by lazy {
-        AppSiteSource(integrations.nightscoutAccount, integrations.nightscoutSource, nightscoutSourceConfig) { from, to ->
-            monitor.pumpHubImpl.moved(NsPump.sourceId(from), NsPump.sourceId(to))
-        }
+        AppSiteSource(
+            integrations.nightscoutAccount,
+            integrations.nightscoutSource,
+            nightscoutSourceConfig,
+            moved = { from, to -> monitor.pumpHubImpl.moved(NsPump.sourceId(from), NsPump.sourceId(to)) },
+            unasked = { source.update { it.maybeAnother(SourceKind.Nightscout) } },
+        )
     }
 
     /** A Sukrara stream: joins, the other phone's stream while the service runs, Stop following. */

@@ -82,12 +82,15 @@ class AppSources(
         left()
     }
 
-    override suspend fun set(spec: SourceSpec) {
+    override suspend fun set(
+        spec: SourceSpec,
+        same: Boolean,
+    ) {
         val before = running.first()
         val person = personBefore()
         val another = person != null && person != spec.person
         val was = store.data.first()
-        store.update { r -> r.with(spec).let { if (another) it.forAnotherPerson() else it } }
+        store.update { r -> r.with(spec, same).let { if (another) it.forAnotherPerson() else it } }
         if (another) {
             delete()
             anotherPerson(was, spec)

@@ -901,11 +901,28 @@ class SetupViewModelTest {
                 }
                 vm.chooseSource(careLink)
                 vm.ui.first { roles.role.value == careLink }
+                assertEquals("said to be the same one's", same, roles.same)
                 assertEquals(
                     if (same) listOf("source:theirs:miniMed") else listOf("reset", "leave:miniMed", "source:theirs:miniMed"),
                     events.filter { it != "start" },
                 )
             }
+        }
+
+    /** Nothing stored yet, so nothing is asked: nobody said that it is the same person, and what was said of a pump is void. */
+    @Test
+    fun `someone else's glucose from another source with no history isn't taken for the same person's`() =
+        runTest {
+            roles.held = null
+            record.update { SetupRecord(completed = SetupStep.entries.toSet()) }
+            roles.role.value = SourceSpec(Person.Theirs, SourceKind.LibreLinkUp)
+            val vm = vm(startAt = SetupStep.Source)
+            vm.ui.launchIn(backgroundScope)
+            vm.ui.first { it?.step == SetupStep.Source }
+            roles.same = true
+            vm.reviewSource(SourceSpec(Person.Theirs, SourceKind.MiniMed))
+            vm.ui.first { roles.role.value?.kind == SourceKind.MiniMed }
+            assertFalse(roles.same)
         }
 
     /** Your own glucose is yours wherever it comes from: nothing is asked. */

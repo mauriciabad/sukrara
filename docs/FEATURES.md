@@ -1933,7 +1933,9 @@ also draw it from the synthetic pump (docs/DEVELOPMENT.md "The synthetic pump").
   whose it is, so Sukrara **asks once, naming the person**: *Is this your pump?* / *Is this Ana's pump?* (`WhosePumpDialog`,
   #328), right after the sign-in, and *This EasyView account follows Lucía García.* The answer (schema `source.pumpWhose`)
   holds for that person, that account and whom it follows: another person shown, another account or another person
-  followed is asked again, and until then the pump is hidden, also after a restart. The same question covers a parent's
+  followed is asked again, and until then the pump is hidden, also after a restart. Someone else's glucose from another source,
+  account, person of an account or site is the same person's only once *Is it the same person?* says so: where nothing was
+  stored and nothing was asked, the answer is void (`SourceRecord.with`, `maybeAnother`). The same question covers a parent's
   phone that runs the child's Omnipod 5 or AAPS: picked beside the child's glucose it is asked, with yours as what it is
   otherwise; the child's pump never shows beside the parent's own glucose. An Omnipod 5 app removed and installed again may
   be another person's: what was said of it is void, the pump leaves the card and Sukrara asks again (the app's notifications

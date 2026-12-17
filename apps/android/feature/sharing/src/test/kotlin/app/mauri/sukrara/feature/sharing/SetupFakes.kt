@@ -58,7 +58,14 @@ class FakeRoles(
         held = null
     }
 
-    override suspend fun set(spec: SourceSpec) {
+    /** Whether the last source was said to be the same person's. */
+    var same = false
+
+    override suspend fun set(
+        spec: SourceSpec,
+        same: Boolean,
+    ) {
+        this.same = same
         events += "source:${spec.person.id}:${spec.kind.id}"
         role.value = spec
     }

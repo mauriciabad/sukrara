@@ -66,6 +66,9 @@ interface CareLinkConfig {
 
     suspend fun setPatient(patient: String)
 
+    /** The account was signed out, or another one signed in over it: whom it reads may be someone else. */
+    suspend fun anotherAccount() = Unit
+
     /** The *Region* row: the country discovery is asked with. */
     suspend fun setCountry(country: String) = Unit
 
@@ -718,6 +721,7 @@ class CareLinkChannel(
         // nothing is read until it's clear whose glucose this sign-in brings ([held]: another person waits for the OK)
         wait(true)
         withContext(NonCancellable) {
+            if (account.current()?.username.let { it != null && it != who.username }) config.anotherAccount()
             // the session it replaces ends at CareLink too
             account.current()?.takeIf { !it.signedOut }?.let(account::revoke)
             account.save(
@@ -868,6 +872,7 @@ class CareLinkChannel(
             wait(false)
             account.current()?.takeIf { !it.signedOut }?.let(account::revoke)
             account.forget()
+            config.anotherAccount()
             linksCheckedS = 0L
             store.update { it.copy(patients = emptyList()) }
             live.value = Live(online = network.online())

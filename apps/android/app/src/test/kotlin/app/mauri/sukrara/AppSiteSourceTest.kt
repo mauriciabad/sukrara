@@ -90,10 +90,16 @@ class AppSiteSourceTest {
                 life,
             )
         site =
-            AppSiteSource(account, source, config) { from, to ->
-                steps +=
-                    "moved:${from.substringAfter("//").substringBefore(':')}>${to.substringAfter("//").substringBefore(':')}"
-            }
+            AppSiteSource(
+                account,
+                source,
+                config,
+                moved = { from, to ->
+                    steps +=
+                        "moved:${from.substringAfter("//").substringBefore(':')}>${to.substringAfter("//").substringBefore(':')}"
+                },
+                unasked = { steps += "unasked" },
+            )
     }
 
     @After
@@ -114,7 +120,7 @@ class AppSiteSourceTest {
                 SiteConnectResult.Connected,
                 site.connect(leo, "leo-token-0123456789abcdef", SiteAnswer.Another { steps += "history goes" }),
             )
-            assertEquals(listOf("site:", "history goes", "site:localhost"), steps)
+            assertEquals(listOf("site:", "history goes", "unasked", "site:localhost"), steps)
         }
 
     @Test
@@ -141,5 +147,15 @@ class AppSiteSourceTest {
             steps.clear()
             assertEquals(SiteConnectResult.Connected, site.connect(leo, "new-token-0123456789abcdef", SiteAnswer.Same))
             assertEquals(listOf("site:", "moved:127.0.0.1>localhost", "site:localhost"), steps)
+        }
+
+    /** With no history nobody is asked whose the new site is: the pump of the one before isn't carried on to it. */
+    @Test
+    fun `another site nobody was asked about takes nothing said before`() =
+        runBlocking {
+            site.connect(ana, "ana-token-0123456789abcdef")
+            steps.clear()
+            assertEquals(SiteConnectResult.Connected, site.connect(leo, "leo-token-0123456789abcdef", SiteAnswer.Unasked))
+            assertEquals(listOf("site:", "unasked", "site:localhost"), steps)
         }
 }
