@@ -914,7 +914,10 @@ private fun SettingsPages(
             // the whole page at once: the widget's rows are there from the first frame
             val time = seconds
             val ui = widget
-            if (time != null && ui != null) LockScreenContent(time, vm::set, onBack, ui, vm.actions)
+            val example = exampleOf(deps)
+            if (time != null && ui != null && example != null) {
+                LockScreenContent(time, vm::set, onBack, ui, vm.actions, example.first, example.second)
+            }
         }
 
         SettingsRoute.Reliability -> {
@@ -1001,7 +1004,8 @@ private fun SettingsPages(
             val calendar by deps.sensorCalendar.state.collectAsStateWithLifecycle(null)
             val from by deps.settingsFrom.state.collectAsStateWithLifecycle(null)
             val look by deps.sensorLook.collectAsStateWithLifecycle(SensorLook.Other)
-            prefs?.let {
+            val example = exampleOf(deps)
+            prefs?.takeIf { example != null }?.let {
                 SensorEndContent(
                     it,
                     clock.now(),
@@ -1019,6 +1023,9 @@ private fun SettingsPages(
                     calendar = calendar?.let { c -> c to deps.sensorCalendar },
                     countdownReadOnly = from.readOnly,
                     countdownNote = { SettingsFromNote(from, { navigate(SettingsRoute.SettingsFrom) }) },
+                    config = example!!.first,
+                    pump = example.second,
+                    preview = OwnPreview(yours = cardOwn, choice = previewChoice),
                 )
             }
         }
@@ -1191,3 +1198,14 @@ private fun insulinPumpViewModel(deps: SettingsDeps) =
         deps.settingsFrom.state.map { it.readOnly },
         deps.sourceNow,
     )
+
+/**
+ * What the example on a page outside the graph's is drawn with: the graph's settings, and whether a pump sends its active
+ * insulin; null until they are read.
+ */
+@Composable
+private fun exampleOf(deps: SettingsDeps): Pair<app.mauri.sukrara.graph.GraphConfig, Boolean>? {
+    val config by viewModel { GraphViewModel(deps.settings) }.config.collectAsStateWithLifecycle()
+    val pump by deps.pump.collectAsStateWithLifecycle(null)
+    return config?.let { it to (pump?.source?.caps?.sendsIob == true) }
+}

@@ -7,9 +7,6 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BlurMaskFilter
-import android.graphics.Canvas
-import android.graphics.Paint
 import android.os.Bundle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -31,15 +28,12 @@ import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.provideContent
 import androidx.glance.layout.ContentScale
 import androidx.glance.layout.fillMaxSize
-import app.mauri.sukrara.core.model.LockBackground
 import app.mauri.sukrara.core.model.LockWidgetLink
 import app.mauri.sukrara.graph.A11y
 import app.mauri.sukrara.graph.CardSurface
-import app.mauri.sukrara.graph.GlucoseCard
-import app.mauri.sukrara.graph.GraphPalette
 import app.mauri.sukrara.graph.LockHole
+import app.mauri.sukrara.graph.LockWidgetArt
 import app.mauri.sukrara.graph.RoundedFont
-import app.mauri.sukrara.graph.lockWidgetBoxes
 import app.mauri.sukrara.graph.lockWidgetCardStyle
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -87,59 +81,18 @@ fun renderLockWidget(
     val density = metrics.density
     val maxPixels = metrics.widthPixels.toFloat() * metrics.heightPixels * LOCK_SHARE_OF_LIMIT
     val d = density * min(1f, sqrt(maxPixels / (wDp * density * hDp * density)))
-    val bmp =
-        Bitmap.createBitmap((wDp * d).roundToInt().coerceAtLeast(16), (hDp * d).roundToInt().coerceAtLeast(16), Bitmap.Config.ARGB_8888)
-    val canvas = Canvas(bmp)
-    val model = widgetModel(context, frame)
-    val style = lockWidgetCardStyle(frame.config)
-    val dark = frame.lock.appearance.dark(frame.dark)
-    // transparent: the halo of the chart's end dot takes the background colour
-    val palette = GraphPalette.of(dark).copy(bg = 0)
-    val fontScale = context.resources.configuration.fontScale
-    for ((part, box) in lockWidgetBoxes(bmp.width.toFloat(), bmp.height.toFloat(), hole, d, frame.lock.background.boxed)) {
-        canvas.save()
-        canvas.translate(box.left, box.top)
-        canvas.clipRect(0f, 0f, box.width(), box.height())
-        try {
-            GlucoseCard.draw(
-                canvas,
-                box.width(),
-                box.height(),
-                model,
-                style,
-                palette,
-                d,
-                CardSurface.LOCK_WIDGET,
-                part,
-                fontScale = fontScale,
-            )
-        } finally {
-            canvas.restore()
-        }
-    }
-    return if (frame.lock.background == LockBackground.SHADOW) withShadow(bmp, d, dark) else bmp
-}
-
-/**
- * Text protection without a box: a soft shadow around everything drawn (the content's alpha, blurred), like the one
- * System UI puts under the lock screen's clock. Dark behind light content, a white glow behind dark content.
- */
-private fun withShadow(
-    src: Bitmap,
-    d: Float,
-    dark: Boolean,
-): Bitmap {
-    val offset = IntArray(2)
-    val mask = src.extractAlpha(Paint().apply { maskFilter = BlurMaskFilter(5 * d, BlurMaskFilter.Blur.NORMAL) }, offset)
-    val out = Bitmap.createBitmap(src.width, src.height, Bitmap.Config.ARGB_8888)
-    val cv = Canvas(out)
-    val paint = Paint().apply { color = if (dark) 0x99000000.toInt() else 0xB3FFFFFF.toInt() }
-    // twice: the blur spreads the alpha thin, one pass is too faint behind thin lines
-    repeat(2) { cv.drawBitmap(mask, offset[0].toFloat(), offset[1].toFloat() + 0.5f * d, paint) }
-    cv.drawBitmap(src, 0f, 0f, null)
-    mask.recycle()
-    src.recycle()
-    return out
+    return LockWidgetArt.image(
+        (wDp * d).roundToInt().coerceAtLeast(16),
+        (hDp * d).roundToInt().coerceAtLeast(16),
+        d,
+        hole,
+        widgetModel(context, frame),
+        lockWidgetCardStyle(frame.config),
+        frame.lock,
+        frame.lock.appearance.dark(frame.dark),
+        CardSurface.LOCK_WIDGET,
+        fontScale = context.resources.configuration.fontScale,
+    )
 }
 
 /**

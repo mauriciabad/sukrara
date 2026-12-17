@@ -9,6 +9,7 @@ import android.graphics.Canvas
 import android.graphics.RectF
 import app.mauri.sukrara.core.graph.R
 import app.mauri.sukrara.core.model.GlucoseUnit
+import app.mauri.sukrara.core.model.LockLook
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.TreatmentOrigin
@@ -46,6 +47,9 @@ object ExampleCard {
 
         /** Nothing temporary, glucose high and rising: the status bar's page, where every colour is seen. */
         HIGH,
+
+        /** The sensor's last hours: it ends in 2 h, so its countdown ring shows. */
+        SENSOR_ENDS,
     }
 
     /** [Moment.RISING]'s trend, mg/dL/min: between ↗ and ↑, so each look of the arrow is told from the others. */
@@ -182,6 +186,35 @@ object ExampleCard {
         surface: CardSurface,
     ): String = A11y.card(model(p, words), style(p, config), surface)
 
+    /**
+     * The lock-screen widget with the example's day in [look] ([LockWidgetArt]), [LOCK_W] × [LOCK_H] dp at [d] px per dp
+     * around a centred lock icon; what is behind it ([LockWidgetArt.card]…) is the caller's.
+     */
+    fun lockWidget(
+        d: Float,
+        pump: Boolean,
+        look: LockLook,
+        dark: Boolean,
+        config: GraphConfig,
+        words: CardWords,
+        surface: CardSurface,
+    ): Bitmap =
+        LockWidgetArt.image(
+            (LOCK_W * d).roundToInt().coerceAtLeast(16),
+            (LOCK_H * d).roundToInt().coerceAtLeast(16),
+            d,
+            LockHole.centred(LOCK_W),
+            model(Card(pump), words),
+            lockWidgetCardStyle(config),
+            look,
+            dark,
+            surface,
+        )
+
+    /** The widget's size on a phone 411 dp wide (contracts/graph/surfaces `lock-widget`). */
+    const val LOCK_W = 380f
+    const val LOCK_H = 200f
+
     /** How many of [config]'s three metrics the app's card shows in a window [widthDp] wide, *Metrics shown* aside. */
     fun fits(
         widthDp: Float,
@@ -295,6 +328,7 @@ object ExampleCard {
                     )
             }
         val moment = (p as? Card)?.moment ?: (p as? Header)?.moment
+        val left = if (moment == Moment.SENSOR_ENDS) 2 * H else 9 * DAY
         return CardModel(
             readings =
                 when (moment) {
@@ -306,7 +340,7 @@ object ExampleCard {
             nowS = NOW,
             words = words,
             muteRule = { t -> if (t.kind == TreatmentKind.RapidInsulin) t.at.epochSecond + 2 * H else null },
-            sensor = SensorInfo(NOW - 6 * DAY, NOW + 9 * DAY),
+            sensor = SensorInfo(NOW - 15 * DAY + left, NOW + left),
             metricsOf = { spec, bands ->
                 metrics.getOrPut(spec.windowS to bands) {
                     app.mauri.sukrara.graph.stats.GlucoseMetrics

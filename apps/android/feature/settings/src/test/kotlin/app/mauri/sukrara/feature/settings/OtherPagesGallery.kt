@@ -17,13 +17,22 @@ import androidx.compose.ui.unit.Density
 import app.mauri.sukrara.alerts.AlertKind
 import app.mauri.sukrara.alerts.AlertSettings
 import app.mauri.sukrara.core.model.AlertUiState
+import app.mauri.sukrara.core.model.AppBuild
+import app.mauri.sukrara.core.model.LockAppearance
+import app.mauri.sukrara.core.model.LockBackground
+import app.mauri.sukrara.core.model.LockLook
+import app.mauri.sukrara.core.model.ModuleState
 import app.mauri.sukrara.core.model.PenCheck
 import app.mauri.sukrara.core.model.PenInfo
+import app.mauri.sukrara.core.model.SensorEndConfig
+import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SiteSet
 import app.mauri.sukrara.core.model.SourceSpec
+import app.mauri.sukrara.core.model.SystemAccessState
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.TreatmentOrigin
+import app.mauri.sukrara.core.model.UpdateState
 import app.mauri.sukrara.core.model.pump.MySet
 import app.mauri.sukrara.core.model.pump.PumpParams
 import app.mauri.sukrara.core.model.pump.PumpSets
@@ -35,14 +44,19 @@ import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemorySettingsRepository
 import app.mauri.sukrara.designsystem.alerts.PumpApp
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
-import app.mauri.sukrara.feature.settings.graph.RoundIcons
+import app.mauri.sukrara.feature.settings.graph.WatchSettingsContent
 import app.mauri.sukrara.feature.settings.guide.GuideContent
 import app.mauri.sukrara.feature.settings.guide.GuidesContent
+import app.mauri.sukrara.feature.settings.lock.LockScreenContent
+import app.mauri.sukrara.feature.settings.lock.LockWidgetUi
 import app.mauri.sukrara.feature.settings.pens.PenDetectionContent
 import app.mauri.sukrara.feature.settings.pens.PensContent
 import app.mauri.sukrara.feature.settings.pens.PensUi
 import app.mauri.sukrara.feature.settings.pens.PensViewModel
 import app.mauri.sukrara.feature.settings.pens.pensGreyed
+import app.mauri.sukrara.feature.settings.sensorend.SensorEndActions
+import app.mauri.sukrara.feature.settings.sensorend.SensorEndContent
+import app.mauri.sukrara.feature.settings.sensorend.SensorEndPrefs
 import app.mauri.sukrara.feature.settings.sets.AddSetContent
 import app.mauri.sukrara.feature.settings.sets.CustomSetContent
 import app.mauri.sukrara.feature.settings.sets.InfusionSetActions
@@ -52,9 +66,11 @@ import app.mauri.sukrara.feature.settings.sets.MySetsActions
 import app.mauri.sukrara.feature.settings.sets.MySetsContent
 import app.mauri.sukrara.feature.settings.sets.SetBrandContent
 import app.mauri.sukrara.feature.settings.sets.SetContent
+import app.mauri.sukrara.feature.settings.source.RoundIcons
 import app.mauri.sukrara.graph.ClockText
 import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.graph.RoundedFont
+import app.mauri.sukrara.graph.WatchDisplay
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.After
 import org.junit.Before
@@ -174,8 +190,33 @@ class OtherPagesGallery {
             "night" to { NightAlertsContent(night, {}, {}, openSensorEnd = {}) {} },
             "night-off" to { NightAlertsContent(alerts, {}, {}, openSensorEnd = {}) {} },
             "night-kind" to { NightKindContent(AlertKind.LOW, night, {}) {} },
+            // the lock screen's looks, each drawn by the widget's own code, and the same page without root
+            "lock" to { Lock(LockLook(), ModuleState.Active) },
+            "lock-light-card" to { Lock(LockLook(LockBackground.CARD, LockAppearance.LIGHT), ModuleState.Active, pump = true) },
+            "lock-no-root" to { Lock(LockLook(), ModuleState.Missing) },
+            // the example in a sensor's last hours: the ring of the last 8 h, and none yet with the last hour's
+            "sensor-end" to { SensorEnd(8) },
+            "sensor-end-1h" to { SensorEnd(1) },
+            "watch" to { WatchSettingsContent("Venu 3", GraphConfig(), WatchDisplay(), {}, {}, {}) },
+            "about" to { AboutContent("0.12.0", Distribution.GitHub, AppBuild.Release, UpdateState.Offline, null) {} },
             "quiet-insulin" to { QuietRuleContent(QuietKind.AfterInsulin, alerts, {}) {} },
             "quiet-falling" to { QuietRuleContent(QuietKind.FallingHigh, alerts, {}) {} },
+        )
+
+    @Composable
+    private fun Lock(
+        look: LockLook,
+        module: ModuleState,
+        pump: Boolean = false,
+    ) = LockScreenContent(20.0, {}, {}, LockWidgetUi(true, look, SystemAccessState(module = module)), pump = pump)
+
+    @Composable
+    private fun SensorEnd(hours: Int) =
+        SensorEndContent(
+            SensorEndPrefs(SensorEndConfig(), hours, SensorState.Active(now.plusSeconds(86_400 + 3600))),
+            now,
+            SensorEndActions(),
+            onBack = {},
         )
 
     private val symbols: Map<String, @Composable () -> Unit> =
@@ -225,5 +266,6 @@ class OtherPagesGallery {
 
     @Test
     @Config(qualifiers = "es-rES-w360dp-h3800dp-xhdpi")
-    fun largestText() = all("es-font2x", dark = false, 2f, setOf("set", "add-set", "alerts-pump", "night", "guides"), pages + symbols)
+    fun largestText() =
+        all("es-font2x", dark = false, 2f, setOf("set", "add-set", "alerts-pump", "night", "guides", "lock", "sensor-end"), pages + symbols)
 }

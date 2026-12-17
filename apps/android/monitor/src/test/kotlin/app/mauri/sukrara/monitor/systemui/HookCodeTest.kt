@@ -33,6 +33,7 @@ class HookCodeTest {
             "$systemUi/LockHide.kt",
             "$graph/BarParts.kt",
             "$graph/StatusInk.kt",
+            "$graph/LockWidgetArt.kt",
             "$graph/ClockText.kt",
             "$graph/Freshness.kt",
             "$graph/GlucoseCard.kt",

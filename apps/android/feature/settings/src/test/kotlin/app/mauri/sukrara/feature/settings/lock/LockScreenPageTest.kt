@@ -6,10 +6,15 @@ package app.mauri.sukrara.feature.settings.lock
 import android.content.Context
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -48,7 +53,7 @@ import org.robolectric.annotation.Config
 import app.mauri.sukrara.core.designsystem.R as DsR
 
 /**
- * Settings › Lock screen's widget (#66): on by default and visible as such, its look chosen in dialogs, the module's
+ * Settings › Lock screen's widget (#66): on by default and visible as such, its look picked by its picture, the module's
  * missing step as a card only where the page can fix it, and nothing for a phone without root or LSPosed.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -60,6 +65,9 @@ class LockScreenPageTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
 
     private fun text(id: Int) = context.getString(id)
+
+    /** A look's tile: its radio button. */
+    private fun look(name: Int) = compose.onNode(isSelectable() and hasText(text(name)))
 
     @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
 
@@ -145,11 +153,32 @@ class LockScreenPageTest {
             compose.waitForIdle()
             // greyed with the stored choice still on, like every greyed switch in Settings (not drawn off)
             compose.onNodeWithText(text(R.string.st_lock_hide)).assertIsNotEnabled().assertIsOn()
-            compose.onAllNodesWithText(text(DsR.string.ds_needs_switch)).assertCountEquals(3)
+            // TalkBack says why on the switch and on each of the five backgrounds and three appearances
+            compose.onAllNodesWithText(text(DsR.string.ds_needs_switch)).assertCountEquals(9)
             assertEquals(true, settings.flow(SurfaceSettings.LockHideNotification).first())
         }
 
-    @Test fun `on by default with frosted glass, chosen in dialogs, turned off with the switch`() =
+    /** The same page on a phone without root: the looks with their pictures, greyed, and why once. */
+    @Test fun `without root the page is there, greyed`() {
+        var module by mutableStateOf(SystemAccessState(module = ModuleState.Missing))
+        val set = mutableListOf<LockBackground>()
+        compose.setContent {
+            SukraraTheme {
+                LockScreenContent(20.0, {}, {}, LockWidgetUi(true, LockLook(), module), LockWidgetActions(setBackground = { set += it }))
+            }
+        }
+        // written once, above them; TalkBack says it on the switch and on each of the eight looks
+        compose.onAllNodesWithText(text(R.string.st_needs_root)).assertCountEquals(1 + 9)
+        look(R.string.st_lock_bg_card).assertIsNotEnabled()
+        // rooted, LSPosed or the module still to come: choosing ahead works, the switch's line says what it waits for
+        module = SystemAccessState(rootSeen = true, module = ModuleState.Missing)
+        compose.waitForIdle()
+        compose.onAllNodesWithText(text(R.string.st_needs_root)).assertCountEquals(0)
+        look(R.string.st_lock_bg_card).performClick()
+        assertEquals(listOf(LockBackground.CARD), set)
+    }
+
+    @Test fun `on by default with frosted glass, picked by its picture, turned off with the switch`() =
         runTest {
             val settings = InMemorySettingsRepository()
             val access = FakeAccess(ModuleState.Restart)
@@ -165,17 +194,18 @@ class LockScreenPageTest {
             compose.onNodeWithText(text(DsR.string.ds_access_restart_text)).assertExists()
             // the card's title and its button
             compose.onAllNodesWithText(text(DsR.string.ds_access_restart_title)).assertCountEquals(2)
-            compose.onNodeWithText(text(R.string.st_lock_bg_frosted)).assertExists()
-            compose.onNodeWithText(text(R.string.st_lock_look_auto)).assertExists()
+            // every look is on the page, the chosen ones selected
+            for (b in LockBackground.entries) look(lockBackgroundLabel(b)).assertIsEnabled()
+            look(R.string.st_lock_bg_frosted).assertIsSelected()
+            look(R.string.st_lock_look_auto).assertIsSelected()
             // Background › Shadow
-            compose.onNodeWithText(text(R.string.st_lock_background)).assertIsEnabled().performClick()
-            compose.onNodeWithText(text(R.string.st_lock_bg_shadow)).performClick()
+            look(R.string.st_lock_bg_shadow).performClick()
             compose.waitForIdle()
             assertEquals(LockBackground.SHADOW.key, settings.flow(SurfaceSettings.LockWidgetBackground).first())
             // Appearance › Dark
-            compose.onNodeWithText(text(R.string.st_lock_appearance)).performClick()
-            compose.onNodeWithText(text(R.string.st_lock_look_dark)).performClick()
+            look(R.string.st_lock_look_dark).performClick()
             compose.waitForIdle()
+            look(R.string.st_lock_look_dark).assertIsSelected()
             assertEquals(LockAppearance.DARK.key, settings.flow(SurfaceSettings.LockWidgetAppearance).first())
             // off: its rows say why they're off, the card goes
             compose.onNodeWithText(text(R.string.st_lock_widget)).performClick()
@@ -183,7 +213,7 @@ class LockScreenPageTest {
             assertEquals(false, settings.flow(SurfaceSettings.LockWidget).first())
             compose.onNodeWithText(text(R.string.st_lock_widget_off)).assertExists()
             compose.onNodeWithText(text(DsR.string.ds_access_restart_text)).assertDoesNotExist()
-            compose.onNodeWithText(text(R.string.st_lock_background)).assertIsNotEnabled()
+            look(R.string.st_lock_bg_shadow).assertIsSelected().assertIsNotEnabled()
             vm.refresh()
             assertEquals("back on the page: LSPosed is asked again", 1, access.refreshed)
             assertEquals("never su", 0, access.asked)

@@ -109,7 +109,8 @@ restarted after the install): the emulators have no LSPosed. Synthetic data or c
 - [ ] Screen on and locked: a new reading shows within a minute; at 5 min struck, at 20 min *No reading since …*.
 - [ ] Many notifications: the shelf (the pill with the overflow icons) stays above the fingerprint icon, never over the
       value.
-- [ ] Each *Background* (none, shadow, dim, card, frosted glass) on a busy wallpaper and each *Appearance*; switch the
+- [ ] Each *Background* (none, shadow, dim, card, frosted glass) on a busy wallpaper and each *Appearance*: the lock
+      screen looks as its picture on the page; switch the
       system's dark theme while locked: the tint and the picture follow at once.
 - [ ] Turn the widget off: gone from the lock screen at once; on again: back. Disable the module in LSPosed + restart
       System UI: gone, the switch says *On. Shows once the Sukrara LSPosed module runs in System UI*.

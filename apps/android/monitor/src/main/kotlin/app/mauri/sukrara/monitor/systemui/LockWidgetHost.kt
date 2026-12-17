@@ -12,10 +12,8 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Canvas
-import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Rect
-import android.graphics.Shader
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
@@ -30,11 +28,10 @@ import android.view.ViewTreeObserver
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.RemoteViews
-import androidx.core.graphics.ColorUtils
 import app.mauri.sukrara.core.model.LockBackground
 import app.mauri.sukrara.core.model.LockLook
 import app.mauri.sukrara.core.model.LockWidgetLink
-import app.mauri.sukrara.graph.GraphPalette
+import app.mauri.sukrara.graph.LockWidgetArt
 import java.lang.ref.WeakReference
 import java.lang.reflect.Field
 import java.lang.reflect.Method
@@ -257,7 +254,7 @@ internal class LockWidgetHost(
         @SuppressLint("DiscouragedApi")
         val radius =
             res.getIdentifier("notification_corner_radius", "dimen", SystemUi.PACKAGE).takeIf { it != 0 }?.let(res::getDimension)
-                ?: (28 * d)
+                ?: (LockWidgetArt.RADIUS_DP * d)
         val dark = dark(v.context)
         drawnDark = dark
         blur = if (look.background == LockBackground.FROSTED) blurDrawable(r, radius, dark) else null
@@ -286,7 +283,7 @@ internal class LockWidgetHost(
         dark: Boolean,
     ) = GradientDrawable().apply {
         cornerRadius = radius
-        setColor(ColorUtils.setAlphaComponent(if (dark) c.getColor(android.R.color.system_surface_container_high_dark) else LIGHT, 0xE0))
+        setColor(LockWidgetArt.card(dark, c.getColor(android.R.color.system_surface_container_high_dark)))
     }
 
     /**
@@ -304,9 +301,8 @@ internal class LockWidgetHost(
             val vri = View::class.java.getMethod("getViewRootImpl").invoke(r) ?: return null
             val dr = vri.javaClass.getMethod("createBackgroundBlurDrawable").invoke(vri) as Drawable
             val d = r.resources.displayMetrics.density
-            dr.javaClass.getMethod("setBlurRadius", Int::class.javaPrimitiveType).invoke(dr, (24 * d).toInt())
-            val tint = if (dark) 0x59000000 else ColorUtils.setAlphaComponent(LIGHT, 0x99)
-            dr.javaClass.getMethod("setColor", Int::class.javaPrimitiveType).invoke(dr, tint)
+            dr.javaClass.getMethod("setBlurRadius", Int::class.javaPrimitiveType).invoke(dr, (LockWidgetArt.BLUR_DP * d).toInt())
+            dr.javaClass.getMethod("setColor", Int::class.javaPrimitiveType).invoke(dr, LockWidgetArt.frost(dark))
             dr.javaClass.getMethod("setCornerRadius", Float::class.javaPrimitiveType).invoke(dr, radius)
             dr
         }.onFailure { log("lock screen widget: no blur: ${it.javaClass.simpleName}") }.getOrNull()
@@ -328,17 +324,7 @@ internal class LockWidgetHost(
             oldW: Int,
             oldH: Int,
         ) {
-            val rgb = if (dark) 0 else 0xFFFFFF
-            paint.shader =
-                LinearGradient(
-                    0f,
-                    0f,
-                    0f,
-                    h.toFloat(),
-                    intArrayOf(rgb, 0x4D000000 or rgb, 0x99000000.toInt() or rgb),
-                    floatArrayOf(0f, 0.35f, 1f),
-                    Shader.TileMode.CLAMP,
-                )
+            paint.shader = LockWidgetArt.dim(dark, h.toFloat())
         }
 
         override fun onDraw(cv: Canvas) {
@@ -379,7 +365,7 @@ internal class LockWidgetHost(
         }
         scrim?.let { s ->
             val slp = s.layoutParams as FrameLayout.LayoutParams
-            val sTop = (p.top - 64 * d).toInt()
+            val sTop = (p.top - LockWidgetArt.DIM_ABOVE_DP * d).toInt()
             if (slp.width != r.width || slp.height != r.height - sTop || slp.topMargin != sTop) {
                 slp.width = r.width
                 slp.height = r.height - sTop
@@ -659,9 +645,6 @@ internal class LockWidgetHost(
     companion object {
         /** Our host id inside System UI's uid (its hub uses its own): "SUK" in ASCII, as in the PoC. */
         const val HOST_ID = 0x53554B
-
-        /** The home widgets' light background (the light look's card and tint). */
-        val LIGHT: Int = GraphPalette.of(false).bg
     }
 }
 

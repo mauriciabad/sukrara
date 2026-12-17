@@ -93,7 +93,10 @@
         "MARKS", "RISING_RATE", "notification", "highLook", "HIGH_MGDL", "INSULIN",
         "IOB",
         "RATE",
-        "PEAK"
+        "PEAK",
+        "lockWidget",
+        "LOCK_W",
+        "LOCK_H"
       ],
       "Guide": [
         "draw",
@@ -331,7 +334,7 @@
         "parts": [
           "all"
         ],
-        "size": "The settings pages' example (docs/SETTINGS.md 'Previews are real'), a made-up day with the person's settings: the whole card 379 x 300; with the same style also its header alone 379 x 84 (500 x 74 with room for every metric) and one metric 64 x 64 as a row's picture; drawn at the width the page has, in proportion",
+        "size": "The settings pages' example (docs/SETTINGS.md 'Previews are real'), a made-up day with the person's settings: the whole card 379 x 300; with the same style also its header alone 379 x 84 (500 x 74 with room for every metric) and one metric 64 x 64 as a row's picture; the lock screen's looks (value, slots and chart in lock-widget's boxes, 380 x 200, by its own LockWidgetArt); drawn at the width the page has, in proportion",
         "sizes": [
           [
             379,

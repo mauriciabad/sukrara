@@ -11,6 +11,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -19,12 +20,11 @@ import app.mauri.sukrara.core.data.settings.SurfaceSettings
 import app.mauri.sukrara.core.model.LockAppearance
 import app.mauri.sukrara.core.model.LockBackground
 import app.mauri.sukrara.core.model.LockLook
+import app.mauri.sukrara.core.model.ModuleState
 import app.mauri.sukrara.core.model.SystemAccessPort
 import app.mauri.sukrara.core.model.SystemAccessState
 import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.designsystem.banner.NoticeDefaults
-import app.mauri.sukrara.designsystem.dialog.Choice
-import app.mauri.sukrara.designsystem.dialog.ChoiceDialog
 import app.mauri.sukrara.designsystem.dialog.NumberDialog
 import app.mauri.sukrara.designsystem.dialog.NumberInput
 import app.mauri.sukrara.designsystem.root.AccessProblem
@@ -32,14 +32,19 @@ import app.mauri.sukrara.designsystem.root.AccessRunner
 import app.mauri.sukrara.designsystem.root.AccessStepBanner
 import app.mauri.sukrara.designsystem.root.lockAccessStep
 import app.mauri.sukrara.designsystem.rows.FooterText
+import app.mauri.sukrara.designsystem.rows.GreyedBelow
 import app.mauri.sukrara.designsystem.rows.MainSwitchRow
+import app.mauri.sukrara.designsystem.rows.PreviewTile
+import app.mauri.sukrara.designsystem.rows.PreviewTiles
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import app.mauri.sukrara.designsystem.rows.SwitchRow
 import app.mauri.sukrara.designsystem.rows.ValueRow
 import app.mauri.sukrara.designsystem.rows.greyedBySwitch
+import app.mauri.sukrara.designsystem.rows.greyedUnless
 import app.mauri.sukrara.feature.settings.R
 import app.mauri.sukrara.feature.settings.SettingsPage
 import app.mauri.sukrara.feature.settings.numberLabeler
+import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.settings.SettingsSpec
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -132,29 +137,11 @@ fun lockBackgroundLabel(b: LockBackground): Int =
     }
 
 @StringRes
-private fun lockBackgroundSummary(b: LockBackground): Int =
-    when (b) {
-        LockBackground.NONE -> R.string.st_lock_bg_none_summary
-        LockBackground.SHADOW -> R.string.st_lock_bg_shadow_summary
-        LockBackground.DIM -> R.string.st_lock_bg_dim_summary
-        LockBackground.CARD -> R.string.st_lock_bg_card_summary
-        LockBackground.FROSTED -> R.string.st_lock_bg_frosted_summary
-    }
-
-@StringRes
 fun lockAppearanceLabel(a: LockAppearance): Int =
     when (a) {
         LockAppearance.AUTO -> R.string.st_lock_look_auto
         LockAppearance.LIGHT -> R.string.st_lock_look_light
         LockAppearance.DARK -> R.string.st_lock_look_dark
-    }
-
-@StringRes
-private fun lockAppearanceSummary(a: LockAppearance): Int =
-    when (a) {
-        LockAppearance.AUTO -> R.string.st_lock_look_auto_summary
-        LockAppearance.LIGHT -> R.string.st_lock_look_light_summary
-        LockAppearance.DARK -> R.string.st_lock_look_dark_summary
     }
 
 /** The widget's switch summary: what it is while it shows (or is off), else what it still needs. */
@@ -173,8 +160,6 @@ fun lockHideSummary(ui: LockWidgetUi): Int =
         ui.hide -> R.string.st_lock_hide_on
         else -> R.string.st_lock_hide_off
     }
-
-private enum class LockDialog { Background, Appearance, Time }
 
 /** The module's missing step with its fix, as a notice on the page. */
 @Composable
@@ -195,9 +180,10 @@ private fun LockAccessBanner(
 }
 
 /**
- * Settings › Lock screen: the lock-screen widget (*Lock screen widget*, *Hide the glucose notification*, *Background*,
- * *Appearance*, the module's missing step as a card above them) and *Add treatment over the lock screen* (*Time to save*: 10 / 20 / 30 / 60 s or
- * a custom 10–120 s).
+ * Settings › Lock screen: the lock-screen widget (*Lock screen widget*, *Hide the glucose notification*, *Background* and
+ * *Appearance* picked by their pictures, drawn with [config] and, with a [pump], its active insulin; the module's missing
+ * step as a card above them) and *Add treatment over the lock screen* (*Time to save*: 10 / 20 / 30 / 60 s or a custom
+ * 10–120 s). A phone without root has the same page, greyed: *Needs root*.
  */
 @Composable
 fun LockScreenContent(
@@ -206,8 +192,10 @@ fun LockScreenContent(
     onBack: () -> Unit,
     widget: LockWidgetUi,
     actions: LockWidgetActions = LockWidgetActions(),
+    config: GraphConfig = GraphConfig(),
+    pump: Boolean = false,
 ) {
-    var dialog by rememberSaveable { mutableStateOf<LockDialog?>(null) }
+    var choosingTime by rememberSaveable { mutableStateOf(false) }
     val label = numberLabeler()
     val spec = SettingsSpec.LOCK_TREATMENT_TIME
     SettingsPage(stringResource(R.string.st_lock_title), onBack) {
@@ -218,87 +206,71 @@ fun LockScreenContent(
             actions.setOn,
             note = stringResource(lockWidgetSummary(widget)),
         )
-        SettingsGroup(greyedAbove = greyedBySwitch(widget.on)) {
-            SwitchRow(
-                stringResource(R.string.st_lock_hide),
-                // the stored choice, greyed while the widget is off (like every greyed switch in Settings)
-                widget.hide,
-                actions.setHide,
-                summary = stringResource(lockHideSummary(widget)),
-                // hidden, not muted (notifications_off is the app's Mute)
-                icon = DsR.drawable.ds_ic_visibility_off,
-            )
-            ValueRow(
-                stringResource(R.string.st_lock_background),
-                stringResource(lockBackgroundLabel(widget.look.background)),
-                { dialog = LockDialog.Background },
-                icon = DsR.drawable.ds_ic_wallpaper,
-            )
-            ValueRow(
-                stringResource(R.string.st_lock_appearance),
-                stringResource(lockAppearanceLabel(widget.look.appearance)),
-                { dialog = LockDialog.Appearance },
-                icon = DsR.drawable.ds_ic_palette,
-            )
+        // LSPosed answered that it isn't there, and nothing else on the phone shows root
+        val root = widget.access.module != ModuleState.Missing || widget.access.rootSeen || widget.access.granted
+        val needsRoot = greyedUnless(root, stringResource(R.string.st_needs_root))
+        GreyedBelow(greyedBySwitch(widget.on)) {
+            SettingsGroup(greyed = needsRoot) {
+                SwitchRow(
+                    stringResource(R.string.st_lock_hide),
+                    // the stored choice, greyed while the widget is off (like every greyed switch in Settings)
+                    widget.hide,
+                    actions.setHide,
+                    summary = stringResource(lockHideSummary(widget)),
+                    // hidden, not muted (notifications_off is the app's Mute)
+                    icon = DsR.drawable.ds_ic_visibility_off,
+                )
+            }
+            SettingsGroup(title = stringResource(R.string.st_lock_background), greyedAbove = needsRoot) {
+                LookTiles(LockBackground.entries, widget.look.background, ::lockBackgroundLabel, actions.setBackground) {
+                    LockLookPicture(widget.look.copy(background = it), config, pump)
+                }
+            }
+            SettingsGroup(title = stringResource(R.string.st_lock_appearance), greyedAbove = needsRoot) {
+                LookTiles(LockAppearance.entries, widget.look.appearance, ::lockAppearanceLabel, actions.setAppearance) {
+                    LockLookPicture(widget.look.copy(appearance = it), config, pump)
+                }
+            }
+            FooterText(stringResource(R.string.st_lock_look_auto_note))
         }
         FooterText(stringResource(R.string.st_lock_widget_footer))
         SettingsGroup(title = stringResource(R.string.st_lock_treatment)) {
             ValueRow(
                 stringResource(R.string.st_lock_time),
                 label(spec, seconds),
-                { dialog = LockDialog.Time },
+                { choosingTime = true },
                 icon = DsR.drawable.ds_ic_timer,
                 description = stringResource(R.string.st_lock_time_what),
             )
         }
         FooterText(stringResource(R.string.st_lock_footer))
     }
-    when (dialog) {
-        LockDialog.Background -> {
-            ChoiceDialog(
-                stringResource(R.string.st_lock_background),
-                LockBackground.entries.map {
-                    Choice(
-                        stringResource(lockBackgroundLabel(it)),
-                        it,
-                        sub = stringResource(lockBackgroundSummary(it)),
-                    )
-                },
-                widget.look.background,
-                { dialog = null },
-                onChoose = actions.setBackground,
-            )
-        }
-
-        LockDialog.Appearance -> {
-            ChoiceDialog(
-                stringResource(R.string.st_lock_appearance),
-                LockAppearance.entries.map {
-                    Choice(
-                        stringResource(lockAppearanceLabel(it)),
-                        it,
-                        sub = stringResource(lockAppearanceSummary(it)),
-                    )
-                },
-                widget.look.appearance,
-                { dialog = null },
-                onChoose = actions.setAppearance,
-            )
-        }
-
-        LockDialog.Time -> {
-            NumberDialog(
-                stringResource(R.string.st_lock_time),
-                NumberInput(spec),
-                seconds,
-                { label(spec, it) },
-                { dialog = null },
-                onChoose = onSet,
-            )
-        }
-
-        null -> {
-            Unit
-        }
+    if (choosingTime) {
+        NumberDialog(
+            stringResource(R.string.st_lock_time),
+            NumberInput(spec),
+            seconds,
+            { label(spec, it) },
+            { choosingTime = false },
+            onChoose = onSet,
+        )
     }
 }
+
+/** Every look as a tile with its picture: two side by side, one with a large text (the names keep their words whole). */
+@Composable
+private fun <T> LookTiles(
+    looks: List<T>,
+    selected: T,
+    label: (T) -> Int,
+    onSelect: (T) -> Unit,
+    picture: @Composable (T) -> Unit,
+) = PreviewTiles(
+    looks.map { look -> PreviewTile(stringResource(label(look))) { picture(look) } },
+    looks.indexOf(selected),
+    { onSelect(looks[it]) },
+    pictureHeight = null,
+    perRow = if (LocalDensity.current.fontScale >= LARGE_TEXT) 1 else 2,
+)
+
+private const val LARGE_TEXT = 1.5f

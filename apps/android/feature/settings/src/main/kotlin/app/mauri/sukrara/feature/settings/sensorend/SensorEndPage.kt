@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -32,20 +33,25 @@ import app.mauri.sukrara.designsystem.rows.InfoRow
 import app.mauri.sukrara.designsystem.rows.LookImage
 import app.mauri.sukrara.designsystem.rows.SectionButton
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
+import app.mauri.sukrara.designsystem.rows.SettingsGroupTitle
 import app.mauri.sukrara.designsystem.rows.SwitchRow
 import app.mauri.sukrara.designsystem.rows.ValueRow
 import app.mauri.sukrara.designsystem.rows.greyedBySwitch
 import app.mauri.sukrara.designsystem.rows.greyedUnless
 import app.mauri.sukrara.designsystem.rows.showUndo
 import app.mauri.sukrara.feature.settings.AlertSettingsStore
+import app.mauri.sukrara.feature.settings.OwnPreview
 import app.mauri.sukrara.feature.settings.R
 import app.mauri.sukrara.feature.settings.SchemaPrefs
 import app.mauri.sukrara.feature.settings.SeeAlso
 import app.mauri.sukrara.feature.settings.SeeAlsoLink
 import app.mauri.sukrara.feature.settings.SettingsPage
+import app.mauri.sukrara.feature.settings.SettingsPreview
 import app.mauri.sukrara.feature.settings.graph.PartRow
 import app.mauri.sukrara.feature.settings.search.Section
 import app.mauri.sukrara.graph.ClockText
+import app.mauri.sukrara.graph.ExampleCard
+import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.graph.GraphPart
 import app.mauri.sukrara.graph.GraphSettings
 import app.mauri.sukrara.graph.PartShow
@@ -196,6 +202,10 @@ fun SensorEndContent(
     calendar: Pair<SensorCalendarState, SensorCalendarPort>? = null,
     countdownReadOnly: Boolean = false,
     countdownNote: @Composable () -> Unit = {},
+    /** The graph's settings and whether a pump sends active insulin: the example of the sensor's last hours. */
+    config: GraphConfig = GraphConfig(),
+    pump: Boolean = false,
+    preview: OwnPreview = OwnPreview(),
 ) {
     val c = prefs.config
     // null = closed; -1 = a new reminder
@@ -271,7 +281,15 @@ fun SensorEndContent(
             )
         }
         FooterText(stringResource(R.string.st_sensorend_night_footer))
-        SettingsGroup(title = stringResource(R.string.st_sensorend_countdowns)) {
+        val countdowns = stringResource(R.string.st_sensorend_countdowns)
+        SettingsGroup(title = countdowns) {
+            SettingsPreview(
+                ExampleCard.Card(pump, ExampleCard.Moment.SENSOR_ENDS),
+                config.copy(countdownHours = prefs.countdownHours),
+                preview,
+            )
+        }
+        SettingsGroup(Modifier.semantics { this[SettingsGroupTitle] = countdowns }) {
             SwitchRow(
                 stringResource(R.string.st_sensorend_countdown),
                 c.countdown,
