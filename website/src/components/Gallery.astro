@@ -2,20 +2,187 @@
 // Sukrara — https://github.com/mauriciabad/sukrara
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
-// A row of app pictures (lib/screens.ts) that wraps on narrow screens: <Gallery shots={[['card', 360], ['widget', 300]]} />
-import type { ScreenName } from '../lib/screens';
+/**
+ * App pictures (lib/screens.ts) together.
+ *   A row that wraps on narrow screens:
+ *     <Gallery shots={[['card', 360], ['widget', 300]]} />
+ *   Pages of an app, in groups, each with its page's name; on a phone each group is a strip to swipe. A picture opens
+ *   large in a dialog, where the arrows, the arrow keys or a swipe go through all of them:
+ *     <Gallery groups={[{ title: 'What you see', shots: ['setGraph', 'setMetrics'] }]} />
+ */
+import { SCREENS, type Screen, type ScreenName } from '../lib/screens';
+import DsIcon from './DsIcon.astro';
 import Screenshot from './Screenshot.astro';
 
 interface Props {
 	/** [picture, width in CSS pixels] */
-	shots: [ScreenName, number][];
+	shots?: [ScreenName, number][];
+	/** A group's title is left out when it's the only one. Every picture needs its `page` (lib/screens.ts). */
+	groups?: { title?: string; shots: ScreenName[] }[];
 }
-const { shots } = Astro.props;
+const { shots = [], groups } = Astro.props;
+const t = Astro.locals.t;
+const lang = Astro.locals.starlightRoute?.lang === 'es' ? 'es' : 'en';
+
+const pages = groups?.map(({ title, shots }) => ({
+	title,
+	shots: shots.map((name) => {
+		const { page, pictures } = SCREENS[name] as Screen;
+		if (!page) throw new Error(`<Gallery groups>: ${name} has no page name (lib/screens.ts)`);
+		return { name, page: page[lang], wide: pictures.en.light.width / pictures.en.light.height > 0.7 };
+	}),
+}));
 ---
 
-<div class="sk-gallery not-content">
-	{shots.map(([name, width]) => <Screenshot name={name} width={width} />)}
-</div>
+{
+	pages ? (
+		<div class="sk-pages not-content" data-pages>
+			{pages.map(({ title, shots }) => (
+				<section class:list={['sk-pages__group', { 'is-wide': shots.some((shot) => shot.wide) }]}>
+					{title && <h3>{title}</h3>}
+					<ul role="list">
+						{shots.map(({ name, page, wide }) => (
+							<li>
+								<figure>
+									<div class="sk-pages__shot">
+										<Screenshot
+											name={name}
+											width={wide ? 320 : 200}
+											widths={wide ? [320, 640, 930] : [200, 400, 822]}
+											sizes={wide ? '(max-width: 50rem) 72vw, 15rem' : '(max-width: 50rem) 40vw, 11rem'}
+										/>
+										<button
+											type="button"
+											aria-haspopup="dialog"
+											aria-label={t('site.gallery.enlarge', { page })}
+											data-page={page}
+										/>
+									</div>
+									<figcaption>{page}</figcaption>
+								</figure>
+							</li>
+						))}
+					</ul>
+				</section>
+			))}
+			<dialog class="sk-viewer">
+				<form method="dialog">
+					<button class="sk-viewer__button sk-viewer__close" aria-label={t('site.features.close')}>
+						<DsIcon name="close" size="1.5rem" />
+					</button>
+				</form>
+				<div class="sk-viewer__track" />
+				<div class="sk-viewer__bar">
+					<button type="button" class="sk-viewer__button" data-step="-1" aria-label={t('site.gallery.previous')}>
+						<DsIcon name="chevron_right" size="1.75rem" />
+					</button>
+					<p aria-live="polite">
+						<strong data-name />
+						<span data-count />
+					</p>
+					<button type="button" class="sk-viewer__button" data-step="1" aria-label={t('site.gallery.next')}>
+						<DsIcon name="chevron_right" size="1.75rem" />
+					</button>
+				</div>
+			</dialog>
+		</div>
+	) : (
+		<div class="sk-gallery not-content">
+			{shots.map(([name, width]) => (
+				<Screenshot name={name} width={width} />
+			))}
+		</div>
+	)
+}
+
+<script>
+	const still = matchMedia('(prefers-reduced-motion: reduce)');
+
+	for (const gallery of document.querySelectorAll<HTMLElement>('[data-pages]')) {
+		const dialog = gallery.querySelector('dialog')!;
+		const track = dialog.querySelector<HTMLElement>('.sk-viewer__track')!;
+		const name = dialog.querySelector('[data-name]')!;
+		const count = dialog.querySelector('[data-count]')!;
+		const buttons = [...gallery.querySelectorAll<HTMLButtonElement>('button[data-page]')];
+		let current = 0;
+		/** Where an arrow is taking the track: the pages it passes on the way aren't the current one. */
+		let target: number | undefined;
+
+		const show = (index: number) => {
+			current = index;
+			const page = buttons[index].dataset.page!;
+			dialog.setAttribute('aria-label', page);
+			name.textContent = page;
+			count.textContent = `${index + 1} / ${buttons.length}`;
+		};
+		const go = (index: number, behavior: ScrollBehavior) => {
+			target = (index + buttons.length) % buttons.length;
+			show(target);
+			track.scrollTo({ left: (track.children[target] as HTMLElement).offsetLeft, behavior });
+		};
+		/** From the last page to the first at once: not back through all of them. */
+		const step = (by: number) => {
+			const next = current + by;
+			go(next, still.matches || next < 0 || next >= buttons.length ? 'instant' : 'smooth');
+		};
+
+		/** The page's own pictures again, offered at the size they have here; until that one loads, the small one. */
+		const fill = () => {
+			const seen = new IntersectionObserver(
+				(entries) => {
+					for (const entry of entries) {
+						const index = [...track.children].indexOf(entry.target);
+						if (!entry.isIntersecting || (target !== undefined && index !== target)) continue;
+						target = undefined;
+						if (index !== current) show(index);
+					}
+				},
+				{ root: track, threshold: 0.6 },
+			);
+			for (const button of buttons) {
+				const slide = document.createElement('div');
+				slide.className = 'sk-viewer__slide';
+				for (const picture of button.parentElement!.querySelectorAll('picture')) {
+					const copy = picture.cloneNode(true) as HTMLPictureElement;
+					const [small, large] = [picture.querySelector('img')!, copy.querySelector('img')!];
+					const ratio = Number(small.getAttribute('width')) / Number(small.getAttribute('height'));
+					slide.style.setProperty('--ratio', String(ratio));
+					for (const source of copy.querySelectorAll<HTMLSourceElement | HTMLImageElement>('source, img')) {
+						source.sizes = ratio > 0.7 ? '40rem' : '26rem';
+					}
+					if (small.currentSrc) large.style.backgroundImage = `url("${small.currentSrc}")`;
+					slide.append(copy);
+				}
+				track.append(slide);
+				seen.observe(slide);
+			}
+		};
+
+		buttons.forEach((button, index) =>
+			button.addEventListener('click', () => {
+				dialog.showModal();
+				if (!track.children.length) fill();
+				go(index, 'instant');
+			}),
+		);
+		for (const button of dialog.querySelectorAll<HTMLButtonElement>('[data-step]')) {
+			button.addEventListener('click', () => step(Number(button.dataset.step)));
+		}
+		dialog.addEventListener('keydown', (event) => {
+			if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+			event.preventDefault();
+			step(event.key === 'ArrowLeft' ? -1 : 1);
+		});
+		// A swipe or a wheel takes over from an arrow.
+		for (const type of ['pointerdown', 'wheel']) {
+			track.addEventListener(type, () => (target = undefined), { passive: true });
+		}
+		// A click around the picture closes it, like Escape.
+		dialog.addEventListener('click', (event) => {
+			if (!(event.target as Element).closest('img, .sk-viewer__bar, form')) dialog.close();
+		});
+	}
+</script>
 
 <style>
 	.sk-gallery {
@@ -27,5 +194,220 @@ const { shots } = Astro.props;
 	.sk-gallery :global(img) {
 		max-width: 100%;
 		height: auto;
+	}
+
+	.sk-pages {
+		container-type: inline-size;
+		margin-block: 1.5rem;
+	}
+	.sk-pages__group + .sk-pages__group {
+		margin-top: 2rem;
+	}
+	.sk-pages h3 {
+		margin: 0 0 0.5rem;
+		font-size: var(--sl-text-h4);
+		line-height: var(--sl-line-height-headings);
+		color: var(--sl-color-white);
+	}
+	.sk-pages ul {
+		display: grid;
+		grid-auto-flow: column;
+		grid-auto-columns: minmax(0, 1fr);
+		gap: 1rem;
+		margin: 0;
+		/* Room for the outline and the lift, which the strip would cut. */
+		padding: 0.25rem;
+		margin-inline: -0.25rem;
+		list-style: none;
+	}
+	.sk-pages figure {
+		margin: 0;
+	}
+	.sk-pages figcaption {
+		margin-top: 0.5rem;
+		font-size: var(--sl-text-sm);
+		line-height: 1.3;
+		text-align: center;
+		text-wrap: balance;
+		color: var(--sl-color-gray-2);
+	}
+	.sk-pages__shot {
+		position: relative;
+		overflow: clip;
+		border: 1px solid var(--sk-surface-line);
+		border-radius: 1.1rem;
+		box-shadow: var(--sl-shadow-sm);
+		transition:
+			border-color 0.15s ease,
+			transform 0.2s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+	}
+	.is-wide .sk-pages__shot {
+		border-radius: 0.7rem;
+	}
+	.sk-pages__shot :global(img) {
+		display: block;
+		width: 100%;
+		height: auto;
+		border-radius: 0;
+		box-shadow: none;
+	}
+	/* Over the whole picture, which keeps its own alt text. */
+	.sk-pages__shot button {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		border: 0;
+		background: none;
+		cursor: zoom-in;
+	}
+	.sk-pages__shot button:focus-visible {
+		outline: none;
+	}
+	.sk-pages__shot:has(button:focus-visible) {
+		outline: 2px solid var(--sl-color-accent);
+		outline-offset: 2px;
+	}
+	@media (hover: hover) {
+		.sk-pages__shot:hover {
+			border-color: var(--sl-color-accent);
+			transform: translateY(-2px);
+		}
+	}
+	.sk-pages__shot:active {
+		transform: scale(0.98);
+	}
+	@media (scripting: none) {
+		.sk-pages__shot button {
+			display: none;
+		}
+	}
+
+	/* On a phone: each group a strip to swipe, edge to edge, the next page looking in. */
+	@container (max-width: 34rem) {
+		.sk-pages ul {
+			grid-auto-columns: 42%;
+			gap: 0.75rem;
+			margin-inline: calc(-1 * var(--sl-content-pad-x, 1rem));
+			padding-inline: var(--sl-content-pad-x, 1rem);
+			scroll-padding-inline: var(--sl-content-pad-x, 1rem);
+			overflow-x: auto;
+			overscroll-behavior-x: contain;
+			scroll-snap-type: x proximity;
+			scrollbar-width: thin;
+		}
+		.sk-pages .is-wide ul {
+			grid-auto-columns: 76%;
+		}
+		.sk-pages li {
+			scroll-snap-align: start;
+		}
+	}
+
+	.sk-viewer {
+		width: 100vw;
+		max-width: none;
+		height: 100dvh;
+		max-height: none;
+		margin: 0;
+		padding: 0;
+		border: 0;
+		background: none;
+		color: #fff;
+		overscroll-behavior: contain;
+	}
+	.sk-viewer::backdrop {
+		background: hsl(216 68% 6% / 0.92);
+		backdrop-filter: blur(8px);
+		overflow: hidden;
+		overscroll-behavior: contain;
+	}
+	@media (prefers-reduced-motion: no-preference) {
+		.sk-viewer[open] {
+			transition:
+				opacity 0.18s ease,
+				transform 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.1);
+		}
+		@starting-style {
+			.sk-viewer[open] {
+				opacity: 0;
+				transform: scale(0.94);
+			}
+		}
+	}
+	.sk-viewer__track {
+		position: relative;
+		display: flex;
+		height: calc(100% - 4rem);
+		overflow-x: auto;
+		overscroll-behavior-x: contain;
+		scroll-snap-type: x mandatory;
+		scrollbar-width: none;
+	}
+	.sk-viewer__track :global(.sk-viewer__slide) {
+		flex: 0 0 100%;
+		display: grid;
+		place-items: center;
+		padding: 1rem;
+		scroll-snap-align: center;
+		scroll-snap-stop: always;
+	}
+	.sk-viewer__track :global(img) {
+		display: block;
+		width: auto;
+		/* The whole picture on the screen, never larger than it's drawn. */
+		height: min(100dvh - 6rem, 54rem, min(100vw - 2rem, 40rem) / var(--ratio));
+		aspect-ratio: var(--ratio);
+		max-width: none;
+		border-radius: 1.25rem;
+		background: center / 100% 100% no-repeat;
+		box-shadow: 0 1.5rem 4rem hsl(216 68% 4% / 0.6);
+	}
+	.sk-viewer__button {
+		display: grid;
+		place-items: center;
+		width: 2.75rem;
+		height: 2.75rem;
+		padding: 0;
+		border: 0;
+		border-radius: 50%;
+		background: hsl(214 50% 22%);
+		color: inherit;
+		cursor: pointer;
+	}
+	.sk-viewer__button:hover {
+		background: hsl(213 45% 32%);
+	}
+	.sk-viewer__button:focus-visible {
+		outline: 2px solid #fff;
+		outline-offset: 2px;
+	}
+	.sk-viewer__close {
+		position: absolute;
+		z-index: 1;
+		top: 0.75rem;
+		inset-inline-end: 0.75rem;
+	}
+	[data-step='-1'] {
+		transform: scaleX(-1);
+	}
+	.sk-viewer__bar {
+		display: flex;
+		justify-content: center;
+		align-items: center;
+		gap: 0.75rem;
+		height: 4rem;
+		padding: 0 1rem 0.75rem;
+	}
+	.sk-viewer__bar p {
+		display: grid;
+		width: 15rem;
+		margin: 0;
+		line-height: 1.3;
+		text-align: center;
+	}
+	.sk-viewer__bar span {
+		font-size: var(--sl-text-xs);
+		font-variant-numeric: tabular-nums;
+		color: hsl(208 28% 82%);
 	}
 </style>

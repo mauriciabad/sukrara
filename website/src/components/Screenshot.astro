@@ -17,6 +17,10 @@ interface Props {
 	name: ScreenName;
 	/** The width it's shown at, in CSS pixels (it shrinks with the column). */
 	width: number;
+	/** The widths to offer, when it's shown at more than one (a <Gallery> enlarges it). Default: `width`, once and twice. */
+	widths?: number[];
+	/** How wide it is on each screen, when not `width`. */
+	sizes?: string;
 	/** Above the fold: load at once. */
 	eager?: boolean;
 	class?: string;
@@ -24,7 +28,7 @@ interface Props {
 	theme?: 'light' | 'dark';
 }
 
-const { name, width, eager = false, class: className, theme } = Astro.props;
+const { name, width, widths: offered, sizes, eager = false, class: className, theme } = Astro.props;
 const lang = Astro.locals.starlightRoute?.lang === 'es' ? 'es' : 'en';
 const screen = SCREENS[name];
 const pictures = ('es' in screen.pictures && lang === 'es' ? screen.pictures.es : undefined) ?? screen.pictures.en;
@@ -34,13 +38,13 @@ const round = 'round' in screen && screen.round;
 const common = {
 	alt: screen.alt[lang],
 	width,
-	sizes: `(max-width: ${width + 32}px) calc(100vw - 2rem), ${width}px`,
+	sizes: sizes ?? `(max-width: ${width + 32}px) calc(100vw - 2rem), ${width}px`,
 	loading: eager ? ('eager' as const) : ('lazy' as const),
 	decoding: 'async' as const,
 	formats: ['jxl', 'avif'] as const,
 	fallbackFormat: 'png' as const,
 };
-const widths = (src: ImageMetadata) => [width, Math.min(width * 2, src.width)];
+const widths = (src: ImageMetadata) => (offered ?? [width, width * 2]).map((w) => Math.min(w, src.width));
 
 const shown: { src: ImageMetadata; which: 'light' | 'dark'; hide?: string }[] =
 	!pictures.dark || theme === 'light'

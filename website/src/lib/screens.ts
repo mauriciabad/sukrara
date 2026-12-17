@@ -9,10 +9,12 @@
  *   - the example day's card, drawn by `sukrara-snap showcase` (website/src/assets/showcase);
  *   - Mac renders by `sukrara-snap` (website/src/assets/mac: how to render them again is in website/README.md);
  *   - Sukrara Aura renders by its reference implementation (website/src/assets/garmin, the same README);
+ *   - the pages of the apps' settings (lib/settings-screens.ts);
  *   - report pictures in docs/img.
  * A golden that's renamed or deleted fails the build here, never a broken picture on the site.
  */
 import type { ImageMetadata } from 'astro';
+import { SETTINGS_SCREENS } from './settings-screens';
 
 // The example day (website/README.md "Pictures"): the card of someone with a pen and of someone with a pump.
 import cardDark from '../assets/showcase/en/pen-card-dark.webp';
@@ -85,9 +87,12 @@ export interface Screen {
 	ground?: { light: string; dark: string };
 	/** A round watch screen: shown in a plain dark ring (no brand's bezel), the same in both themes. */
 	round?: true;
+	/** The app page it shows, by its title in the app: its caption in a <Gallery groups>. */
+	page?: Record<Lang, string>;
 }
 
 export const SCREENS = {
+	...SETTINGS_SCREENS,
 	card: {
 		pictures: { en: { light: cardLight, dark: cardDark }, es: { light: cardLightEs, dark: cardDarkEs } },
 		ground: { light: '#ffffff', dark: '#1c1c1e' },
