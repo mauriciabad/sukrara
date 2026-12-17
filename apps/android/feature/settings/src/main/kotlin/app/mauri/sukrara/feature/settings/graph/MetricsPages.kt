@@ -61,6 +61,7 @@ import app.mauri.sukrara.feature.settings.numberLabeler
 import app.mauri.sukrara.feature.settings.search.Section
 import app.mauri.sukrara.feature.settings.source.SourceNow
 import app.mauri.sukrara.graph.CardWords
+import app.mauri.sukrara.feature.settings.guide.RewardExamples
 import app.mauri.sukrara.graph.ExampleCard
 import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.graph.GraphPalette
@@ -706,9 +707,9 @@ fun TirRingsContent(
                 c.ringMarks,
                 { actions.bool(GraphSettings.RingMarks, it) },
                 summary = stringResource(R.string.st_tir_rewards_summary),
-                icon = DsR.drawable.ds_ic_crown,
                 readOnly = readOnly,
             )
+            CardRow { RewardExamples(c) }
         }
         val orderTitle = stringResource(R.string.st_tir_order)
         SettingsGroup(

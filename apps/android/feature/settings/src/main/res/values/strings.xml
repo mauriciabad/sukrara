@@ -1526,6 +1526,7 @@
     <string name="st_marks_point_summary">At the time of the treatment</string>
     <string name="st_marks_text">Text</string>
     <string name="st_marks_text_example">Walk</string>
+    <string name="st_graph_main">Glucose graph</string>
     <string name="st_graph_under">Under the graph</string>
     <string name="st_graph_left">Time left</string>
     <string name="st_graph_crown_summary">On the column, when all of it is in range</string>

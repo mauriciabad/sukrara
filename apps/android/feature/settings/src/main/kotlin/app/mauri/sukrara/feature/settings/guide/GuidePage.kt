@@ -38,6 +38,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.motion.Motion
+import app.mauri.sukrara.designsystem.rows.CardRow
 import app.mauri.sukrara.designsystem.rows.FooterText
 import app.mauri.sukrara.designsystem.rows.InfoRow
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
@@ -91,32 +92,61 @@ private fun SymbolRow(
     words: CardWords,
 ) {
     val resources = LocalResources.current
-    InfoRow(
-        itemName(resources, item.id),
-        summary = itemText(resources, item.id),
-        leading = {
-            val ground = MaterialTheme.colorScheme.surfaceBright
-            val contrast = highContrast()
-            Canvas(Modifier.size(Guide.size(item).first.dp)) {
-                drawIntoCanvas {
-                    val dark = ground.luminance() < 0.5f
-                    Guide.draw(
-                        it.nativeCanvas,
-                        item,
-                        size.width,
-                        size.height,
-                        density,
-                        config,
-                        words,
-                        dark,
-                        CardSurface.GUIDE,
-                        ground.toArgb(),
-                        contrast,
-                    )
-                }
-            }
-        },
-    )
+    val name = itemName(resources, item.id)
+    val text = itemText(resources, item.id)
+    if (item.row) {
+        InfoRow(name, summary = text)
+        CardRow { RowPicture(item, config, words) }
+    } else {
+        InfoRow(name, summary = text, leading = { SymbolPicture(item, config, words, 1f) })
+    }
+}
+
+/** The rewards of a time in range ring (70 » 90 » 95 » 100 %), as the guide shows them: under the *Rewards* switch. */
+@Composable
+internal fun RewardExamples(config: GraphConfig) {
+    RowPicture(Guide.ITEMS.first { it.id == "metric-rewards" }, config, CardWords.of(LocalResources.current))
+}
+
+/** An item's examples in a row, smaller when the room is narrower. Decorative: the row above says it in words. */
+@Composable
+private fun RowPicture(
+    item: Guide.Item,
+    config: GraphConfig,
+    words: CardWords,
+) = BoxWithConstraints(Modifier.fillMaxWidth().clearAndSetSemantics { }, contentAlignment = Alignment.Center) {
+    SymbolPicture(item, config, words, minOf(1f, maxWidth.value / Guide.size(item).first))
+}
+
+/** [item]'s example on the settings row's own ground, at [scale]. */
+@Composable
+private fun SymbolPicture(
+    item: Guide.Item,
+    config: GraphConfig,
+    words: CardWords,
+    scale: Float,
+) {
+    val ground = MaterialTheme.colorScheme.surfaceBright
+    val contrast = highContrast()
+    val (w, h) = Guide.size(item)
+    Canvas(Modifier.size((w * scale).dp, (h * scale).dp)) {
+        drawIntoCanvas {
+            val dark = ground.luminance() < 0.5f
+            Guide.draw(
+                it.nativeCanvas,
+                item,
+                size.width,
+                size.height,
+                density * scale,
+                config,
+                words,
+                dark,
+                CardSurface.GUIDE,
+                ground.toArgb(),
+                contrast,
+            )
+        }
+    }
 }
 
 /** One part of the card: its picture beside its sentence (under it when the picture is the graph), read as the sentence. */

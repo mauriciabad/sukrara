@@ -10,7 +10,7 @@ import SwiftUI
 /// unit, ranges, arrow style and pump shape, on the card's ground in the window's light or dark: a part of the card beside
 /// its one sentence (the graph's above it), or a symbol beside its name and what it means; VoiceOver reads the item as
 /// its words. The pump's only for a pump user. Reached from the Help menu, the menu bar value's right-click menu,
-/// Settings › General and the panel's tip; ⌘W closes it. Android's Settings › Help and feedback › Graph and metrics.
+/// Settings › General and the panel's tip; ⌘W closes it. Android's Settings › Guides › Graph and metrics.
 struct GuideView: View {
     let app: AppModel
     let settings: SettingsModel
@@ -72,15 +72,15 @@ private struct GuideItemRow: View {
         let sentence = GuideText.sentence(item.id) ?? ""
         let name = GuideText.name(item.id)
         Group {
-            if let name {
+            if let name, item.row {
+                VStack(alignment: .leading, spacing: 6) {
+                    words(name, sentence)
+                    GuidePicture(item: item, config: config, unit: unit, animate: animate)
+                }
+            } else if let name {
                 HStack(spacing: 12) {
                     GuidePicture(item: item, config: config, unit: unit, animate: animate)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(name)
-                        if !sentence.isEmpty {
-                            Text(sentence).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                        }
-                    }
+                    words(name, sentence)
                 }
             } else if item.part == .graph {
                 VStack(alignment: .leading, spacing: 8) {
@@ -99,6 +99,28 @@ private struct GuideItemRow: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel([name, sentence].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ". "))
+    }
+
+    private func words(_ name: String, _ sentence: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(name)
+            if !sentence.isEmpty {
+                Text(sentence).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+}
+
+/// The rewards of a time in range ring (70 » 90 » 95 » 100 %), as the guide shows them: under the *Rewards* switch.
+struct RewardExamples: View {
+    let config: GraphConfig
+    let unit: GlucoseUnit
+
+    var body: some View {
+        if let item = Guide.items.first(where: { $0.id == "metric-rewards" }) {
+            GuidePicture(item: item, config: config, unit: unit, animate: false)
+                .frame(maxWidth: .infinity)
+        }
     }
 }
 

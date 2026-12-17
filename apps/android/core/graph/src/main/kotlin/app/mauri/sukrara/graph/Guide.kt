@@ -4,6 +4,8 @@
 package app.mauri.sukrara.graph
 
 import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
 import app.mauri.sukrara.core.model.CardStatus
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
@@ -15,6 +17,7 @@ import app.mauri.sukrara.core.model.pump.OverrideKind
 import app.mauri.sukrara.core.model.pump.PartKind
 import app.mauri.sukrara.core.model.pump.PumpFlow
 import app.mauri.sukrara.core.model.pump.SiteLook
+import app.mauri.sukrara.graph.stats.Bands
 import app.mauri.sukrara.graph.stats.GlucosePoint
 import java.time.Instant
 import kotlin.math.PI
@@ -62,10 +65,13 @@ object Guide {
     data class Item(
         val id: String,
         val part: Part,
-        /** How many slots the picture holds (its width); 0 = the part's own width. */
+        /** How many slots the picture holds (its width); 0 = the part's own width. A symbol's: its examples ([row]). */
         val slots: Int = 0,
         val pump: Boolean = false,
     ) {
+        /** A symbol of several examples in a row, under its words (the rewards). */
+        val row: Boolean get() = part.symbol && slots > 0
+
         /** Which symbol: what its id says after its part ("status-paused": *paused*). */
         internal val key: String get() = id.substringAfter('-')
     }
@@ -77,6 +83,9 @@ object Guide {
         /** Every item is about a pump. */
         val pump: Boolean get() = items.all { it.pump }
     }
+
+    /** The shares of the rewards' rings: no reward yet, the laurel, the flowers, the crown ([TirMark]). */
+    val REWARDS = listOf(70, 90, 95, 100)
 
     /** The guide, in reading order: the rules first, then what the person sees from the value down. */
     val SECTIONS: List<Section> =
@@ -105,7 +114,7 @@ object Guide {
                 "slots",
                 listOf(
                     Item("metric-tir", Part.METRIC),
-                    Item("metric-rewards", Part.METRIC),
+                    Item("metric-rewards", Part.METRIC, slots = REWARDS.size),
                     Item("metric-gmi", Part.METRIC),
                     Item("metric-average", Part.METRIC),
                     Item("metric-cv", Part.METRIC),
@@ -192,14 +201,14 @@ object Guide {
 
     /**
      * A picture's size in dp (surfaces.json `guide`): the value, the slots (as wide as [Item.slots] slots), the chart; a
-     * symbol is a square the size of a settings row's picture.
+     * symbol is a square the size of a settings row's picture, the rewards a row of rings.
      */
     fun size(item: Item): Pair<Float, Float> =
         when (item.part) {
             Part.VALUE -> VALUE_W to VALUE_H
             Part.SLOTS -> slotsWidth(item.slots) to SLOTS_H
             Part.GRAPH -> WIDE_W to GRAPH_H
-            else -> SYMBOL to SYMBOL
+            else -> if (item.row) REWARD_W * item.slots + REWARD_GAP * (item.slots - 1) to REWARD_H else SYMBOL to SYMBOL
         }
 
     /** [n] slots side by side: 64 dp each, 9 dp apart (the renderer's slot and gap at [SLOTS_H]). */
@@ -214,6 +223,11 @@ object Guide {
     const val WIDE_W = 328f
     const val GRAPH_H = 132f
     private const val SYMBOL = 40f
+
+    /** A ring of the rewards with its laurel's room, and the arrow between two, dp. */
+    private const val REWARD_W = 60f
+    private const val REWARD_H = 50f
+    private const val REWARD_GAP = 12f
 
     /** A mark's half-size, an alarm's icon and a time left's height in a [SYMBOL], dp. */
     private const val MARK_R = 8f
@@ -244,20 +258,92 @@ object Guide {
             symbol(cv, item, w, h, d, words, dark, ground ?: GraphPalette.of(dark).bg, contrast)
             return null
         }
-        val ex = example(item.id, words)
         val base = GraphConfig(bands = config.bands, unit = config.unit, arrows = config.arrows)
         val st0 = base.appPanelStyle().copy(pumpShape = config.pump.shape, ground = ground)
-        val st = ex.style(st0, base)
         val pal = ExampleCard.palette(dark, ground)
+        if (item.row) return rewards(cv, h, d, words, st0, base, pal, surface)
+        val ex = example(item.id, words)
+        val st = ex.style(st0, base)
         if (!item.part.symbol) return GlucoseCard.draw(cv, w, h, ex.model, st, pal, d, surface, part)
         // a metric is the card's own slot, all of it in the symbol's square
-        val room = SLOT_W + if (item.id == "metric-rewards") LAUREL_ROOM else 0f
-        val k = SYMBOL / room
+        val k = SYMBOL / SLOT_W
         val saved = cv.save()
         cv.translate(0f, (h - SLOTS_H * k * d) / 2)
         val laid = GlucoseCard.draw(cv, w, SLOTS_H * k * d, ex.model, st, pal, d * k, surface, part)
         cv.restoreToCount(saved)
         return laid
+    }
+
+    /** [REWARDS], each a time in range ring as the card draws it, an arrow from one to the next; the last one's layout. */
+    private fun rewards(
+        cv: Canvas,
+        h: Float,
+        d: Float,
+        words: CardWords,
+        st0: CardStyle,
+        base: GraphConfig,
+        pal: GraphPalette,
+        surface: CardSurface,
+    ): CardLayout? {
+        val st = slotsOnly(listOf(RingSpec(86_400)))(st0, base)
+        val k = REWARD_W / (SLOT_W + LAUREL_ROOM)
+        val arrow =
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = pal.inkSoft
+                style = Paint.Style.STROKE
+                strokeWidth = 1.5f * d
+                strokeCap = Paint.Cap.ROUND
+                strokeJoin = Paint.Join.ROUND
+            }
+        var laid: CardLayout? = null
+        REWARDS.forEachIndexed { i, share ->
+            // a ring without a laurel needs no room for one: in the middle of its place
+            val laurel = share >= LAUREL_FROM
+            val room = SLOT_W + if (laurel) LAUREL_ROOM else 0f
+            val shift = if (laurel) LAUREL_SHIFT else 0f
+            val x = (REWARD_W + REWARD_GAP) * i
+            val saved = cv.save()
+            cv.translate((x + (REWARD_W - room * k) / 2 - shift * k) * d, (h - SLOTS_H * k * d) / 2)
+            laid = GlucoseCard.draw(cv, room * k * d, SLOTS_H * k * d, card(shared(share, base.bands), words), st, pal, d * k, surface, CardPart.SLOTS)
+            cv.restoreToCount(saved)
+            if (i > 0) {
+                val cx = (x - REWARD_GAP / 2) * d
+                val path =
+                    Path().apply {
+                        moveTo(cx - 2 * d, h / 2 - 4 * d)
+                        lineTo(cx + 2 * d, h / 2)
+                        lineTo(cx - 2 * d, h / 2 + 4 * d)
+                    }
+                cv.drawPath(path, arrow)
+            }
+        }
+        return laid
+    }
+
+    private const val LAUREL_FROM = 90
+
+    /** How far right of the middle of its room a ring with a laurel stands. */
+    private const val LAUREL_SHIFT = 7f
+
+    /** Readings every 5 min for 8 days, [share] % of each day in [bands]' range, the rest above it but for a few below. */
+    private fun shared(
+        share: Int,
+        bands: Bands,
+    ): List<GlucosePoint> {
+        val day = 288
+        val out = day * (100 - share) / 100
+        val mid = (bands.low + bands.high) / 2.0
+        val amp = (bands.high - bands.low) * 0.4
+        return (8 * day downTo 0).map { back ->
+            val i = back % day - 40
+            val v =
+                when (i) {
+                    in 0 until out / 6 -> bands.low - 4.0
+                    in out / 6 until out -> bands.high + 20.0
+                    else -> mid + amp * sin(2 * PI * back / 72)
+                }
+            GlucosePoint(ago(60 + back * 300L), Math.round(v).toInt(), if (back == 0) 0.2 else null)
+        }
     }
 
     /** A symbol drawn as its row in Graph settings draws it, or as the graph does: centred in [w] × [h] px. */
@@ -555,10 +641,6 @@ object Guide {
 
             "metric-iob" -> {
                 Example(card(readings(124), w, pump = pump(iob = 2.4, rate = 0.6)), slotsOnly())
-            }
-
-            "metric-rewards" -> {
-                Example(card(readings(132, lo = 92, hi = 176, periodH = 5.0), w), slotsOnly(GraphConfig.DEFAULT_SLOTS.take(1)))
             }
 
             "metric-last" -> {

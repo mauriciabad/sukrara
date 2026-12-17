@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.feature.settings
 
+import androidx.annotation.StringRes
 import android.graphics.Paint
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
@@ -164,14 +165,14 @@ internal fun ArrowStyleGroup(
         }
     SettingsGroup(Modifier.selectableGroup(), title = stringResource(R.string.st_arrow_style), greyedAbove = greyed) {
         for (a in ArrowStyle.entries) {
-            val (title, summary) =
+            val summary =
                 when (a) {
-                    ArrowStyle.TURNING -> R.string.st_arrow_style_turning to R.string.st_arrow_style_turning_summary
-                    ArrowStyle.STEPPED -> R.string.st_arrow_style_stepped to R.string.st_arrow_style_stepped_summary
-                    ArrowStyle.STACKED -> R.string.st_arrow_style_stacked to R.string.st_arrow_style_stacked_summary
+                    ArrowStyle.TURNING -> R.string.st_arrow_style_turning_summary
+                    ArrowStyle.STEPPED -> R.string.st_arrow_style_stepped_summary
+                    ArrowStyle.STACKED -> R.string.st_arrow_style_stacked_summary
                 }
             RadioRow(
-                stringResource(title),
+                stringResource(arrowStyleName(a)),
                 a == arrows,
                 { onChoose(a) },
                 summary = stringResource(summary),
@@ -187,3 +188,12 @@ internal fun ArrowStyleGroup(
         }
     }
 }
+
+/** *How the arrow looks*' choices by name. */
+@StringRes
+internal fun arrowStyleName(a: ArrowStyle): Int =
+    when (a) {
+        ArrowStyle.TURNING -> R.string.st_arrow_style_turning
+        ArrowStyle.STEPPED -> R.string.st_arrow_style_stepped
+        ArrowStyle.STACKED -> R.string.st_arrow_style_stacked
+    }

@@ -465,6 +465,7 @@ struct TirRingPage: View {
                         "Laurel from \(Percent.text(90)), flowers from \(Percent.text(95)), crown at \(Percent.text(100))"
                     ),
                     isOn: model.graphValue(\.ringMarks), greyed: model.mirrored, says: false)
+                RewardExamples(config: model.graph, unit: model.unit)
             }
             Section {
                 RingOrderList(order: model.graph.ringOrder) { o in model.updateGraph { $0.ringOrder = o } }

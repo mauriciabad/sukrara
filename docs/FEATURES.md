@@ -2273,8 +2273,9 @@ also draw it from the synthetic pump (docs/DEVELOPMENT.md "The synthetic pump").
   follow *Settings from* (PROTOCOL-v2 "Settings"); what stands beside the graph, each place's own and the shape are each
   device's.
 - **Settings › Graph** (#315; Android `GraphPages`, `GraphParts`, `StatusLinePage`; Mac `GraphPane`, `GraphPages`): the preview on
-  top (*Example*, a made-up day with every status, or *Your data*), then *Ranges* (set in Readings), *Time shown*,
-  *Treatments*; **Under the graph**: *Active insulin graph* and *Pump status line*; **Time left**: *Sensor*, *Infusion set*,
+  top (*Example*, a made-up day with every status, or *Your data*), then **Glucose graph**: *Ranges* (set in Readings) and
+  *Time shown*; **Under the graph**: *Active insulin graph*, *Pump status line* (without a pump these two are greyed, each
+  with its reason) and *Treatments*, which everyone has; **Time left**: *Sensor*, *Infusion set*,
   *Reservoir*, *Pump battery*; *Beside the graph* (the time in range column and its crown); *Lines across the graph*. Each
   thing under or beside the graph is a switch there and has a page with the same switch, what it shows and its places
   (*Same as the app*, on, off). The notification's graph has no room for what goes under it: its row is greyed and says so.
@@ -2625,7 +2626,8 @@ Wearer* shows the wearer's, read-only) but for the places' own and *When they do
   its right. TalkBack and VoiceOver say the main one first either way.
 - **Last treatment**: its switch, and how long rapid insulin and carbs show.
 - **Time-in-range rings**: *Number in the ring* (*In range* or *Very good*, each with the values it counts), *Rewards*
-  (laurel from 90 %, flowers from 95 %, crown at 100 %), *Colour order* (drag; Reset).
+  (laurel from 90 %, flowers from 95 %, crown at 100 %, with a ring of each under the switch: 70 » 90 » 95 » 100 %, drawn by
+  the renderer, `Guide.REWARDS`; the same row in the guide), *Colour order* (drag; Reset).
 - A metric shows once its period has data for a quarter of it. A metric hidden for want of readings says why in Settings › Metrics, never on
   the card (it stays glanceable): its row's summary adds *Needs more readings: 12 h of the last 7 days, 42 h needed*
   (the renderer's 25 %; hours up to three days, then days; Android `MetricNeed`, `MetricNeedTest`; the Mac's rows and
@@ -2732,7 +2734,7 @@ only: the Mac has no *Show closed tips*); `sukrara-snap shell` scene `panel-guid
 closed) → *tip shown* → *See examples* (the guide opens; the tip goes for good, as if closed: Back returns home without
 it) or close → snackbar *Undo* → *closed* → Settings › *Show closed tips* brings it back ([Closed tips](#closed-tips)).
 *Guide open* (from the tip, the settings row or search) → Back returns where it came from; nothing on it changes a
-setting. Reachable without the tip: Settings › *Guides* (its card opens the guide, Back returns to *Guides*, then to Settings), Settings › *Help and feedback* › *Graph and metrics* and the settings search (*guide*, *symbols*, *legend*). Mac: *tip hidden* → *tip shown* → *See Examples* (the window opens) or *Not Now* → *closed* for good; the guide stays
+setting. Reachable without the tip: Settings › *Guides* (its card opens the guide, Back returns to *Guides*, then to Settings), Settings › *Help and feedback* › *Guides* and the settings search (*guide*, *symbols*, *legend*). Mac: *tip hidden* → *tip shown* → *See Examples* (the window opens) or *Not Now* → *closed* for good; the guide stays
 reachable from Help, the right-click menu and Settings › General. *Window open* → close it (⌘W, its close button).
 
 ## Read glucose aloud
@@ -6238,7 +6240,7 @@ Every row is reachable with VoiceOver (the state line reads as one element).
 that goes first. Sukrara sends nothing by itself and never says *Sent*: it can't know. Also when Sukrara can't open.
 
 - **Where**: Settings › *Help and feedback* (above *About*; search: "support", "bug", "contact") has *Report a problem*,
-  *Suggest an idea*, *Alert reliability* and *Graph and metrics*. *Report a problem* is also the last row of a widget's settings
+  *Suggest an idea*, *Alert reliability* and *Guides*. *Report a problem* is also the last row of a widget's settings
   and of a watch's page (the place already chosen), on About, on the error cards whose only way on it is (*Report
   problem*), and Sukrara is in Android's share sheet for a picture (a screenshot of the widget, the notification or the
   lock screen). Touching and holding the app's icon offers *Help and feedback*; Android's App info offers *Additional

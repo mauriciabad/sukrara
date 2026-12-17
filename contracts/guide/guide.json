@@ -10,7 +10,8 @@
   "row of its own with its `name` (#315): metric (one metric beside the glucose), status (a pump status's tile: its line",
   "and shading, FloorKind), mark (a treatment's, MarkLook or kind), alarm (AlarmIcon), left (a time left): the id's end",
   "says which. A symbol's name and words are its row's in Settings › Graph or Metrics where it has one;",
-  "slots = how many slots the picture holds (its width: 64 dp each, 9 dp apart; 0 = the part's own width);",
+  "slots = how many slots the picture holds (its width: 64 dp each, 9 dp apart; 0 = the part's own width); a symbol with slots: that many",
+  "examples in a row under its words (the rewards' rings at 70, 90, 95 and 100 %, as under *Rewards* in settings);",
   "pump = the apps show it only to pump users (a pump chosen in Settings › Source, or linked), the website to all, tagged; en / es = its sentence",
   "(also what TalkBack / VoiceOver read for the picture; a symbol whose name says it all has none)."
  ],
@@ -145,7 +146,7 @@
     {
      "id": "metric-rewards",
      "part": "metric",
-     "slots": 0,
+     "slots": 4,
      "pump": false,
      "name": {
       "en": "Rewards",

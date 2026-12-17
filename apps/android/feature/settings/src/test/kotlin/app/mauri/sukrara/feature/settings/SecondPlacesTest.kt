@@ -27,6 +27,8 @@ import app.mauri.sukrara.feature.settings.graph.GraphActions
 import app.mauri.sukrara.feature.settings.graph.GraphContent
 import app.mauri.sukrara.feature.settings.graph.MetricSlot
 import app.mauri.sukrara.feature.settings.graph.TirRingsContent
+import app.mauri.sukrara.feature.settings.help.HelpActions
+import app.mauri.sukrara.feature.settings.help.HelpContent
 import app.mauri.sukrara.feature.settings.search.OtherPage
 import app.mauri.sukrara.feature.settings.search.SettingsIndex
 import app.mauri.sukrara.feature.settings.sensorend.SensorEndActions
@@ -251,6 +253,16 @@ class SecondPlacesTest {
         show { DataLinks(DataPage.Apps, wearer = true) {} }
         compose.onNodeWithText("Share with apps").assertDoesNotExist()
         compose.onNodeWithText("Import and export").assertExists()
+    }
+
+    @Test
+    fun `Help and feedback opens the guides, by their own name`() {
+        val opened = mutableListOf<String>()
+        val actions = HelpActions({}, {}, { opened += "reliability" }, { opened += "guides" })
+        show { HelpContent(null, null, actions, Instant.EPOCH) {} }
+        compose.onNodeWithText("Learn what everything means", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Guides").performScrollTo().performClick()
+        assertEquals(listOf("guides"), opened)
     }
 
     @Test

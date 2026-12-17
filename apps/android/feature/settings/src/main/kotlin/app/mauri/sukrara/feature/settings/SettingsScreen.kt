@@ -830,7 +830,7 @@ private fun SettingsPages(
                     report = { context.reportProblem() },
                     idea = context::suggestIdea,
                     reliability = { navigate(SettingsRoute.Reliability) },
-                    guide = { navigate(SettingsRoute.Guide) },
+                    guides = { navigate(SettingsRoute.Guides) },
                 ),
                 clock.now(),
                 onBack = onBack,

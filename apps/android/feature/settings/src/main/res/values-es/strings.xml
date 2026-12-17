@@ -1512,6 +1512,7 @@
     <string name="st_marks_point_summary">A la hora del tratamiento</string>
     <string name="st_marks_text">Texto</string>
     <string name="st_marks_text_example">Paseo</string>
+    <string name="st_graph_main">Gráfica de glucosa</string>
     <string name="st_graph_under">Bajo la gráfica</string>
     <string name="st_graph_left">Tiempo restante</string>
     <string name="st_graph_crown_summary">En la columna, si todo está en rango</string>

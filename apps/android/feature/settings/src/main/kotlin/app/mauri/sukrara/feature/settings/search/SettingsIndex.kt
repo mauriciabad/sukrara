@@ -130,7 +130,6 @@ enum class Section(
     ImportHistory(DsR.drawable.ds_ic_download, Category.Yellow),
     Advanced(DsR.drawable.ds_ic_code, Category.Grey),
     Guides(DsR.drawable.ds_ic_menu_book, Category.Teal),
-    Guide(DsR.drawable.ds_ic_menu_book, Category.Teal),
     Help(DsR.drawable.ds_ic_help, Category.Purple),
     About(DsR.drawable.ds_ic_info, Category.Grey),
     ;
@@ -958,13 +957,13 @@ object SettingsIndex {
                     SearchTarget.Page(graph),
                     trail(graph),
                     SearchTarget.Page(readings),
+                    group = R.string.st_graph_main,
                     highlight = null,
                 ),
             )
             // Time shown: the app's value and the places that differ; its page has them all (docs/38)
-            pageRow(SettingsRoute.TimeShown, null, keywords = R.string.st_places_keywords)
+            pageRow(SettingsRoute.TimeShown, R.string.st_graph_main, keywords = R.string.st_places_keywords)
             places(SettingsRoute.TimeShown)
-            pageRow(SettingsRoute.GraphMarks, null, R.string.st_marks_row)
             // what shows under and beside it: each row is its switch and opens its page
             for (w in PartWords.entries) {
                 val page = SettingsRoute.PartPage(w.part)
@@ -978,6 +977,8 @@ object SettingsIndex {
                 )
                 rows(page, null, (if (under) R.string.st_part_under else R.string.st_part_beside) to w.note)
                 places(page)
+                // the treatments stand under the graph too, after the pump's two
+                if (w == PartWords.Line) pageRow(SettingsRoute.GraphMarks, R.string.st_graph_under, R.string.st_marks_row)
             }
             val line = SettingsRoute.PartPage(GraphPart.LINE)
             rows(
@@ -1419,8 +1420,8 @@ object SettingsIndex {
                     highlight = null,
                 ),
             )
-            // the guide's own place is Guides: here a way to it
-            link(help, DsR.string.ds_guide_title, SearchTarget.Page(SettingsRoute.Guide), R.string.st_guide_summary, group = null)
+            // the guides' own place is the start page: here a way to them
+            link(help, R.string.st_guides_title, SearchTarget.Page(SettingsRoute.Guides), R.string.st_guides_summary, group = null)
             rows(help, null, R.string.st_help_not_medical to null)
 
             pageRow(SettingsRoute.Guide, null, R.string.st_guide_summary, keywords = R.string.st_guide_keywords)

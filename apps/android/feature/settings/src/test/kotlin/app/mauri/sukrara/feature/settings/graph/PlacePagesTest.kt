@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
@@ -15,6 +16,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -69,6 +71,21 @@ class PlacePagesTest {
         show { GraphContent(GraphConfig(placeHours = mapOf(GraphPlace.NOTIFICATION to 3, GraphPlace.WIDGETS to 6)), actions, {}) }
         compose.onNode(hasText("12 h in the\u00A0app", substring = true)).performScrollTo().performClick()
         assertEquals(2, opened)
+    }
+
+    @Test
+    fun `under the graph, treatments come last and work without a pump, the pump's two rows say what they need`() {
+        val opened = mutableListOf<String>()
+        show { GraphContent(GraphConfig(), GraphActions(openMarks = { opened += "marks" }), {}) }
+        compose.onNodeWithText("Glucose graph").assertExists()
+        val tops =
+            listOf("Ranges", "Time shown", "Under the graph", "Active insulin graph", "Pump status line", "Treatments", "Time left")
+                .map { compose.onNodeWithText(it).fetchSemanticsNode().positionInRoot.y }
+        assertEquals(tops.sorted(), tops)
+        // its two rows, and the set, the reservoir and the battery
+        compose.onAllNodesWithText("Needs an insulin pump", useUnmergedTree = true).assertCountEquals(5)
+        compose.onNodeWithText("Treatments").performScrollTo().performClick()
+        assertEquals(listOf("marks"), opened)
     }
 
     @Test

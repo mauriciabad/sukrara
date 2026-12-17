@@ -4,6 +4,9 @@
 package app.mauri.sukrara.feature.settings
 
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -86,5 +89,21 @@ class TrendArrowPageTest {
         option("Smooth").assertIsSelected().assertIsNotEnabled()
         parent("Same as your sensor's app").assertIsEnabled().performClick()
         assertEquals(listOf("same false"), did)
+    }
+
+    @Test
+    fun `Readings' row says how it is calculated and how it looks, or the parent alone`() {
+        var ui by mutableStateOf(TrendArrowUi())
+        var text = ""
+        compose.setContent { text = trendInUse(ui) }
+
+        fun says(it: TrendArrowUi): String {
+            ui = it
+            compose.waitForIdle()
+            return text
+        }
+        assertEquals("Balanced · Precise angle", says(TrendArrowUi()))
+        assertEquals("Quick · 45° steps", says(TrendArrowUi(TrendSame.Off, TrendSetting.Quick, ArrowStyle.STEPPED, pump = true)))
+        assertEquals("Same as your pump", says(TrendArrowUi(pump = true)))
     }
 }

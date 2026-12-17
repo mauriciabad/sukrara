@@ -44,6 +44,9 @@ public enum Guide {
             self.pump = pump
         }
 
+        /// A symbol of several examples in a row, under its words (the rewards).
+        public var row: Bool { part.symbol && slots > 0 }
+
         /// Which symbol: what its id says after its part ("status-paused": *paused*).
         var key: String { String(id.drop { $0 != "-" }.dropFirst()) }
     }
@@ -79,7 +82,7 @@ public enum Guide {
             id: "slots",
             items: [
                 Item("metric-tir", .metric),
-                Item("metric-rewards", .metric),
+                Item("metric-rewards", .metric, slots: rewardShares.count),
                 Item("metric-gmi", .metric),
                 Item("metric-average", .metric),
                 Item("metric-cv", .metric),
@@ -167,6 +170,10 @@ public enum Guide {
     public static let laurelRoom: CGFloat = 30
     public static let graphSize = CGSize(width: 328, height: 132)
     public static let symbolSide: CGFloat = 40
+    /// The shares of the rewards' rings: no reward yet, the laurel, the flowers, the crown (`TirMark`).
+    public static let rewardShares = [70, 90, 95, 100]
+    /// A ring of the rewards with its laurel's room, and the arrow between two, points.
+    private static let rewardW: CGFloat = 60, rewardH: CGFloat = 50, rewardGap: CGFloat = 12
     /// A mark's half-size, an alarm's icon and a time left's height in a symbol, points.
     private static let markR: CGFloat = 8, alarmSide: CGFloat = 18, leftH: CGFloat = 14
 
@@ -174,12 +181,14 @@ public enum Guide {
     public static func slotsWidth(_ n: Int) -> CGFloat { slotWidth * CGFloat(n) + slotGap * CGFloat(max(n - 1, 0)) }
 
     /// A picture's size in points (surfaces.json `guide`): the value, the slots (as wide as its slots), the chart; a symbol
-    /// is a square.
+    /// is a square, the rewards a row of rings.
     public static func size(_ item: Item) -> CGSize {
         switch item.part {
         case .value: valueSize
         case .slots: CGSize(width: slotsWidth(item.slots), height: slotsHeight)
         case .graph: graphSize
+        case _ where item.row:
+            CGSize(width: rewardW * CGFloat(item.slots) + rewardGap * CGFloat(item.slots - 1), height: rewardH)
         default: CGSize(width: symbolSide, height: symbolSide)
         }
     }
@@ -224,9 +233,10 @@ public enum Guide {
             symbol(ctx, item, size, words: words, pal)
             return nil
         }
-        let (data, st) = prepared(item, config: config, unit: unit, words: words)
+        if item.row { return rewards(ctx, size, config: config, unit: unit, words: words, pal, surface: surface) }
+        let (data, st) = prepared(example(item.id), config: config, unit: unit, words: words)
         // a metric is the card's own slot, all of it in the symbol's square
-        let slot = CGSize(width: slotWidth + (item.id == "metric-rewards" ? laurelRoom : 0), height: slotsHeight)
+        let slot = CGSize(width: slotWidth, height: slotsHeight)
         let box = item.part.symbol ? slot : size
         let k = item.part.symbol ? size.width / slot.width : 1
         ctx.saveGState()
@@ -236,6 +246,62 @@ public enum Guide {
         return GlucoseCard.draw(
             ctx, size: box, readings: data.readings, marks: data.marks, now: data.now, st, pal, surface: surface,
             part: part, metricsOf: data.metrics, alerts: data.alerts)
+    }
+
+    /// `rewardShares`, each a time in range ring as the card draws it, an arrow from one to the next; the last one's
+    /// layout.
+    private static func rewards(
+        _ ctx: CGContext, _ size: CGSize, config: GraphConfig, unit: GlucoseUnit, words: CardWords,
+        _ pal: GraphPalette, surface: CardSurface
+    ) -> CardLayout? {
+        let k = rewardW / (slotWidth + laurelRoom)
+        var laid: CardLayout?
+        for (i, share) in rewardShares.enumerated() {
+            let example = Example(
+                readings: shared(share, bands: config.bands), style: slotsOnly([RingSpec(window: 86_400)]))
+            let (data, st) = prepared(example, config: config, unit: unit, words: words)
+            // a ring without a laurel needs no room for one: in the middle of its place
+            let room = slotWidth + (share >= 90 ? laurelRoom : 0)
+            // one with a laurel stands right of the middle of its room
+            let shift: CGFloat = share >= 90 ? 7 : 0
+            let x = (rewardW + rewardGap) * CGFloat(i)
+            ctx.saveGState()
+            ctx.translateBy(x: x + (rewardW - room * k) / 2 - shift * k, y: (size.height - slotsHeight * k) / 2)
+            ctx.scaleBy(x: k, y: k)
+            laid = GlucoseCard.draw(
+                ctx, size: CGSize(width: room, height: slotsHeight), readings: data.readings, marks: data.marks,
+                now: data.now, st, pal, surface: surface, part: .slots, metricsOf: data.metrics, alerts: data.alerts)
+            ctx.restoreGState()
+            guard i > 0 else { continue }
+            let cx = x - rewardGap / 2, cy = size.height / 2
+            ctx.saveGState()
+            ctx.setStrokeColor(pal.inkSoft)
+            ctx.setLineWidth(1.5)
+            ctx.setLineCap(.round)
+            ctx.setLineJoin(.round)
+            ctx.addLines(between: [
+                CGPoint(x: cx - 2, y: cy - 4), CGPoint(x: cx + 2, y: cy), CGPoint(x: cx - 2, y: cy + 4),
+            ])
+            ctx.strokePath()
+            ctx.restoreGState()
+        }
+        return laid
+    }
+
+    /// Readings every 5 min for 8 days, `share` % of each day in `bands`' range, the rest above it but for a few below.
+    private static func shared(_ share: Int, bands: Bands) -> [GraphReading] {
+        let day = 288, out = day * (100 - share) / 100
+        let mid = Double(bands.low + bands.high) / 2, amp = Double(bands.high - bands.low) * 0.4
+        return (0...(8 * day)).reversed().map { back in
+            let v: Double =
+                switch back % day - 40 {
+                case 0..<(out / 6): Double(bands.low) - 4
+                case (out / 6)..<out: Double(bands.high) + 20
+                default: mid + amp * sin(2 * Double.pi * Double(back) / 72)
+                }
+            return GraphReading(
+                t: TimeInterval(ago(60 + Int64(back) * 300)), v: v.rounded(), rate: back == 0 ? 0.2 : nil)
+        }
     }
 
     /// A symbol drawn as its row in Settings › Pump draws it, or as the graph does: centred in `size`.
@@ -309,13 +375,12 @@ public enum Guide {
     }
 
     /// The example's data and its style: the app panel's with the person's ranges, arrows, pump shape and unit.
-    private static func prepared(_ item: Item, config: GraphConfig, unit: GlucoseUnit, words: CardWords) -> (
+    private static func prepared(_ ex: Example, config: GraphConfig, unit: GlucoseUnit, words: CardWords) -> (
         CardData, CardStyle
     ) {
         var base = GraphConfig()
         base.bands = config.bands
         base.arrows = config.drawnArrows
-        let ex = example(item.id)
         var st = base.cardStyle(graph: base.graphStyle())
         st.pumpShape = config.pump.shape
         st.arrows = config.drawnArrows
@@ -480,10 +545,6 @@ public enum Guide {
                 readings: readings(132, lo: 80, hi: 215), style: slotsOnly([RingSpec(window: 86_400, kind: .cv)]))
         case "metric-iob":
             return Example(readings: readings(124), pump: pump(iob: 2.4, rate: 0.6), style: slotsOnly())
-        case "metric-rewards":
-            return Example(
-                readings: readings(132, lo: 92, hi: 176, periodH: 5),
-                style: slotsOnly(Array(GraphConfig.defaultSlots.prefix(1))))
         case "metric-last":
             let rapid = mark("i", "rapid", 4.5, agoS: 2400), carbs = mark("c", "carbs", 45, agoS: 2400)
             var alerts = mutes([rapid, carbs])

@@ -2228,7 +2228,7 @@ The guide (#303, docs/FEATURES.md "Graph and metrics (both apps)"); THE content 
 already: `GuideContractTest` / `GuideShotsTest` (`:core:graph`: every picture, light / dark, en / es), `GuideStringsTest`,
 `GuidePageGoldenTest` (`:feature:settings`), the tip's rule in `HomeViewModelTest`, the Mac's `GuideContractTests`.
 
-- [ ] Android: Settings › *Guides* › its card (also *Help and feedback* › *Graph and metrics*, and search "guide",
+- [ ] Android: Settings › *Guides* › its card (also *Help and feedback* › *Guides*, and search "guide",
       "symbols", "legend", "icons") opens the page:
       the intro, *How to read it* first, every picture sharp at its size and none cut; light and dark (each picture
       follows the theme); a 2× font wraps the sentences and keeps the pictures whole; TalkBack reads each item as its

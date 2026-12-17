@@ -5,8 +5,8 @@ import SukraraCore
 import SukraraGraph
 import SwiftUI
 
-/// Graph (Android's Graph page, the same rows in the same order): the preview, the ranges in use with the way to Readings,
-/// the time shown and the treatments; what stands under the graph; the time left beside it; the column and its crown; the
+/// Graph (Android's Graph page, the same rows in the same order): the preview, the ranges in use with the way to Readings
+/// and the time shown; what stands under the graph, the treatments last; the time left beside it; the column and its crown; the
 /// lines across it. A part opens its page, where the widgets can have their own (docs/38). What needs a pump is greyed
 /// without one, and everything mirrored while the settings come from the wearer.
 struct GraphPane: View {
@@ -95,7 +95,8 @@ private struct GraphBasicsSection: View {
                 ].compactMap { $0 }.joined(separator: " · "),
                 spokenValue: NumberSettingRow.spoken(SettingsSpec.graphHours, Double(hours))
             ) { model.open(.timeShown) }
-            PageRow(SettingsPage.treatments.title, L10n.t("Their mark, amount and time")) { model.open(.treatments) }
+        } header: {
+            GroupHeader(L10n.t("Glucose graph"))
         }
     }
 
@@ -133,10 +134,12 @@ private struct UnderGraphSection: View {
     var body: some View {
         let needs = model.pumpNeeds
         Section {
-            PartRow(model: model, part: .iob, needs: needs, says: false)
-            PartRow(model: model, part: .line, needs: needs, says: false)
+            // only these two are about a pump: each says so
+            PartRow(model: model, part: .iob, needs: needs)
+            PartRow(model: model, part: .line, needs: needs)
+            PageRow(SettingsPage.treatments.title, L10n.t("Their mark, amount and time")) { model.open(.treatments) }
         } header: {
-            GroupHeader(L10n.t("Under the graph"), greyed: needs)
+            GroupHeader(L10n.t("Under the graph"))
         }
     }
 }

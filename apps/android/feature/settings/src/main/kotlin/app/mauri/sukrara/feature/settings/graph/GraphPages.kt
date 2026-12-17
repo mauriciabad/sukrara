@@ -293,10 +293,10 @@ fun bandName(
 }
 
 /**
- * Settings › Graph (#315, docs/35): the preview, then the ranges (set in Readings: they colour the graph), the time shown
- * and the treatments' marks; *Under the graph* (the active insulin graph, the pump status line) and *Time left* (the
- * sensor, the set, the reservoir, the battery), each a switch and a page of its own; *Beside the graph*; the lines
- * across it; Reset all once something differs. Without a pump what needs one is greyed and still opens. [readOnly] = a
+ * Settings › Graph (#315, docs/35): the preview, then *Glucose graph*: the ranges (set in Readings: they colour the graph)
+ * and the time shown; *Under the graph* (the active insulin graph, the pump status line, the treatments' marks) and *Time
+ * left* (the sensor, the set, the reservoir, the battery), their parts each a switch and a page of its own; *Beside the
+ * graph*; the lines across it; Reset all once something differs. Without a pump what needs one is greyed and still opens. [readOnly] = a
  * follower not in Custom (*Settings from*): the mirrored rows show the values in use; the places and the time left stay
  * this phone's own.
  */
@@ -317,7 +317,6 @@ fun GraphContent(
     }
     val label = numberLabeler()
     val glucose = glucoseLabeler()
-    val needs = pumpNeeds(pump, actions.openChoosePump)
     val row: @Composable (GraphPart, Greyed?, Boolean) -> Unit = { k, why, theirs ->
         PartRow(k, c.part(k), { actions.part(k, it) }, { actions.openPart(k) }, why, theirs)
     }
@@ -325,7 +324,7 @@ fun GraphContent(
         // without a pump, with a treatment just logged: what the graph shows of one
         val moment = if (pump.sendsIob) ExampleCard.Moment.CALM else ExampleCard.Moment.TREATED
         SettingsPreview(ExampleCard.Card(pump.sendsIob, moment), c, preview)
-        SettingsGroup {
+        SettingsGroup(title = stringResource(R.string.st_graph_main)) {
             NavigationRow(
                 stringResource(R.string.st_ranges_title),
                 actions.openReadings,
@@ -340,16 +339,17 @@ fun GraphContent(
                 actions.openTime,
                 icon = DsR.drawable.ds_ic_schedule,
             )
+        }
+        // only its first two rows are about a pump: each says so
+        SettingsGroup(title = stringResource(R.string.st_graph_under)) {
+            row(GraphPart.IOB, partNeeds(GraphPart.IOB, pump, actions), readOnly)
+            row(GraphPart.LINE, partNeeds(GraphPart.LINE, pump, actions), readOnly)
             NavigationRow(
                 stringResource(R.string.st_marks_title),
                 actions.openMarks,
                 summary = stringResource(R.string.st_marks_row),
                 icon = DsR.drawable.ds_ic_dia_insulin_rapid,
             )
-        }
-        SettingsGroup(title = stringResource(R.string.st_graph_under), greyed = needs) {
-            row(GraphPart.IOB, null, readOnly)
-            row(GraphPart.LINE, null, readOnly)
         }
         SettingsGroup(title = stringResource(R.string.st_graph_left)) {
             for (k in listOf(GraphPart.SENSOR, GraphPart.SET, GraphPart.RESERVOIR, GraphPart.BATTERY)) {

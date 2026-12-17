@@ -31,6 +31,7 @@ import app.mauri.sukrara.designsystem.rows.FooterText
 import app.mauri.sukrara.designsystem.rows.Greyed
 import app.mauri.sukrara.designsystem.rows.GreyedFix
 import app.mauri.sukrara.designsystem.rows.MainSwitchRow
+import app.mauri.sukrara.designsystem.rows.ONE_LINE_SEPARATOR
 import app.mauri.sukrara.designsystem.rows.RadioRow
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import app.mauri.sukrara.designsystem.rows.ValueRow
@@ -279,9 +280,13 @@ private fun trendChoiceSummary(
         },
     )
 
-/** What the trend arrow follows now, as the Readings row says it: the parent while it is on, else the calculation. */
+/**
+ * What the trend arrow follows now, as the Readings row says it: the parent while it is on, else how it is calculated and
+ * how it looks (*Balanced · Precise angle*).
+ */
 @Composable
-fun trendInUse(ui: TrendArrowUi): String = if (ui.on) sameTitle(ui.pump) else trendChoiceName(ui.own, ui.pump)
+fun trendInUse(ui: TrendArrowUi): String =
+    if (ui.on) sameTitle(ui.pump) else trendChoiceName(ui.own, ui.pump) + ONE_LINE_SEPARATOR + stringResource(arrowStyleName(ui.ownArrows))
 
 /**
  * *How the trend is calculated* as a row of the fast alerts' pages (docs/35 §7: a setting editable where people expect

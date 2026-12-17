@@ -26,6 +26,7 @@ import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import app.mauri.sukrara.designsystem.rows.ValueRow
 import app.mauri.sukrara.feature.settings.graph.PreviewCard
 import app.mauri.sukrara.feature.settings.search.Section
+import app.mauri.sukrara.graph.ArrowStyle
 import app.mauri.sukrara.graph.GraphSettings
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
@@ -77,9 +78,11 @@ class GraphPrefsViewModel(
             combine(SchemaPrefs.Bands.map { settings.flow(it) }) { it.toList() },
             settings.flow(GraphSettings.GlucoseUnitSetting),
             TrendReadings.same(settings),
-            TrendReadings.setting(settings),
+            combine(TrendReadings.setting(settings), settings.flow(GraphSettings.Arrows), ::Pair),
             pump,
-        ) { bands, unit, same, own, p -> GraphPrefs(bands, GlucoseUnit.of(unit), TrendArrowUi(same, own, pump = p)) }
+        ) { bands, unit, same, (own, look), p ->
+            GraphPrefs(bands, GlucoseUnit.of(unit), TrendArrowUi(same, own, ArrowStyle.of(look), pump = p))
+        }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun set(

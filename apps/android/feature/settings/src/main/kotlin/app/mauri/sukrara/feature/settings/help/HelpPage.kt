@@ -33,7 +33,7 @@ class HelpActions(
     val report: () -> Unit,
     val idea: () -> Unit,
     val reliability: () -> Unit,
-    val guide: () -> Unit,
+    val guides: () -> Unit,
 )
 
 /**
@@ -72,10 +72,10 @@ fun HelpContent(
                 leading = { SectionIcon(Section.Reliability) },
             )
             NavigationRow(
-                stringResource(DsR.string.ds_guide_title),
-                actions.guide,
-                summary = stringResource(R.string.st_guide_summary),
-                leading = { SectionIcon(Section.Guide) },
+                stringResource(R.string.st_guides_title),
+                actions.guides,
+                summary = stringResource(R.string.st_guides_summary),
+                leading = { SectionIcon(Section.Guides) },
             )
         }
         FooterText(stringResource(R.string.st_help_not_medical))

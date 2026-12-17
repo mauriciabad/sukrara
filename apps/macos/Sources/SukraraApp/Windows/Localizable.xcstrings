@@ -17589,6 +17589,22 @@
         }
       }
     },
+    "Glucose graph" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Glucose graph"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gráfica de glucosa"
+          }
+        }
+      }
+    },
     "Under the graph" : {
       "localizations" : {
         "en" : {
