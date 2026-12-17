@@ -132,7 +132,10 @@ class FakeAlarm : AlertAlarm {
 class AlertRig(val clock: FakeClock = FakeClock(Instant.ofEpochSecond(1_760_000_040L))) {
     val settingsRepo = InMemorySettingsRepository()
     val record = InMemoryStateStore(AlertRecord())
-    val store = AlertStateStore(settingsRepo, record)
+
+    /** The pump in use when *Alert sources* is answered. */
+    var pump = "miniMed"
+    val store = AlertStateStore(settingsRepo, record) { pump }
     val presenter = FakePresenter()
     val alarm = FakeAlarm()
     val highCheck = FakeHighCheck()
@@ -149,7 +152,7 @@ class AlertRig(val clock: FakeClock = FakeClock(Instant.ofEpochSecond(1_760_000_
     var locked = true
     private var ids = 0
 
-    fun runtime() =
+    fun runtime(ringsHold: (String, Long) -> Boolean = { _, _ -> true }) =
         AlertRuntime(
             store,
             treatments,
@@ -165,6 +168,7 @@ class AlertRig(val clock: FakeClock = FakeClock(Instant.ofEpochSecond(1_760_000_
             locked = { locked },
             highCheckPresenter = highCheck,
             log = { SentLog.line(it) },
+            ringsHold = ringsHold,
         )
 
     fun reading(mgdl: Int, at: Instant = clock.now()) = Reading(at, mgdl, null, SourceId.Libre3)

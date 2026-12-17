@@ -176,6 +176,8 @@ data class AlertSettings(
     val source: AlertSource = AlertSource.WEARER,
     /** Where her alarms ring (SPEC §2 "Alert sources"): each device's own, applied on her own devices only. */
     val rings: Set<AlertRinger> = emptySet(),
+    /** The pump [rings] was answered about (schema `alerts.ringsPump`, a `source.pump` id): for another one it doesn't count. */
+    val ringsPump: String = "",
     /** The unexplained-high checklist (SPEC §9): each device's own, never mirrored. */
     val highCheck: Boolean = true,
     /**

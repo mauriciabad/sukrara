@@ -70,6 +70,7 @@ object AlertSettingsCodec {
             }
             put("source", s.source.wire)
             put("rings", AlertRinger.wire(s.rings))
+            put("ringsPump", s.ringsPump)
             put("highCheck", s.highCheck)
         }
 
@@ -142,6 +143,7 @@ object AlertSettingsCodec {
                 ),
             source = AlertSource.entries.firstOrNull { it.wire == j.str("source") } ?: d.source,
             rings = j.str("rings")?.let(AlertRinger::parse) ?: d.rings,
+            ringsPump = j.str("ringsPump") ?: d.ringsPump,
             highCheck = j.bool("highCheck") ?: d.highCheck,
         )
     }

@@ -231,6 +231,8 @@ public struct AlertSettings: Equatable, Sendable {
     public var source = AlertSource.wearer
     /// Where her alarms ring (SPEC §2 "Alert sources"): each device's own, applied on her own devices only.
     public var rings: Set<AlertRinger> = []
+    /// The pump `rings` was answered about (schema `alerts.ringsPump`, a `source.pump` id): for another one it doesn't count.
+    public var ringsPump = ""
     /// The unexplained-high checklist (SPEC §9): each device's own, never mirrored.
     public var highCheck = true
     /// A fact of the device running the rules, never stored: this is the wearer's own phone's run. Only there may carbs
@@ -328,7 +330,7 @@ extension AlertSettings: Codable {
         case v, on, alerts, muteAfterInsulin, muteFallingHigh, muteRisingLow, muteAfterCarbs, sounds,
             notificationActions
         case persistence
-        case night, escalation, pump, source, rings, highCheck
+        case night, escalation, pump, source, rings, ringsPump, highCheck
     }
 
     private struct DynamicKey: CodingKey {
@@ -458,6 +460,7 @@ extension AlertSettings: Codable {
         if let p = root["pump"]?.string { pump = PumpAlertKind.decode(p) }
         if let s = root["source"]?.string.flatMap(AlertSource.init(rawValue:)) { source = s }
         if let r = root["rings"]?.string { rings = AlertRinger.parse(r) }
+        if let p = root["ringsPump"]?.string { ringsPump = p }
         if let h = root["highCheck"]?.bool { highCheck = h }
     }
 
@@ -483,6 +486,7 @@ extension AlertSettings: Codable {
         try c.encode(PumpAlertKind.encode(pump), forKey: .pump)
         try c.encode(source, forKey: .source)
         try c.encode(AlertRinger.wire(rings), forKey: .rings)
+        try c.encode(ringsPump, forKey: .ringsPump)
         try c.encode(highCheck, forKey: .highCheck)
     }
 

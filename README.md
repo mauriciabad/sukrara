@@ -139,7 +139,7 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
 - Asks a pump user where her alarms should ring (the pump, its app, Sukrara, any mix: in setup, in Settings › Alerts ›
   Alert sources and once on home when a pump is linked) and adapts: beside the pump Sukrara never rings like an alarm;
   without Sukrara it shows lows and highs without a sound. Very low, extremely high and no data always ring as set, and
-  followers get every alert. On Android a button opens the pump app's notification settings.
+  followers get every alert. With another pump it asks again, and while the pump's data doesn't arrive every alert rings as set. On Android a button opens the pump app's notification settings.
 - Logs a set change without opening Sukrara (both apps): the quick dialog from the widget, the notification, the tile or
   home has *Treatment* | *Set* for a pump user, *Set* with the days left; after a new reservoir it opens there. A change
   logged in the last 6 h is corrected or deleted in the same place. On the Mac, *Log Set Change* in the panel and the

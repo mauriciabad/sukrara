@@ -15,6 +15,8 @@ public final class AlertSettingsStore {
     public private(set) var settings: AlertSettings
     public private(set) var readError = false
     @ObservationIgnored private let store: any SettingsStoring
+    /// The pump in use now (a `source.pump` id, "" = none): an answer to *Where should your alarms ring?* is stored with it.
+    @ObservationIgnored var pumpNow: () -> String = { "" }
 
     public init(store: any SettingsStoring) {
         self.store = store
@@ -40,6 +42,9 @@ public final class AlertSettingsStore {
     public func update(_ change: (inout AlertSettings) -> Void) {
         var s = settings
         change(&s)
+        // whichever window made it (contracts/alerts/SPEC.md §2 "Alert sources"): the answer is about one pump
+        if s.rings != settings.rings { s.ringsPump = pumpNow() }
+        if s.rings.isEmpty { s.ringsPump = "" }
         settings = s
         store.set(s.encoded(), for: MacSettings.alerts)
         readError = false

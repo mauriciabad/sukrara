@@ -46,6 +46,13 @@ final class WindowCoordinator {
             appBuild: .current)
         settings.newestReading = { [weak model] in model?.newestReading }
         settings.cardData = { [weak model] in model?.cardData }
+        settings.alerts.pumpNow = { [weak model] in
+            guard let model, !model.followsSomeoneElse else { return "" }
+            return PumpSystem.inUse(
+                chosen: store.value(MacSettings.sourcePump), glucose: model.sourceKind, read: model.pump.source?.id)?
+                .rawValue ?? ""
+        }
+        settings.onRingsForgotten = { [weak model] in model?.ringsTipClosed = false }
         settings.pumpState = { [weak model] in model?.pump ?? .none }
         settings.followsSomeoneElse = { [weak model] in model?.followsSomeoneElse ?? false }
         settings.pumpParams = { [weak model] in model?.pumpParams ?? PumpParams() }

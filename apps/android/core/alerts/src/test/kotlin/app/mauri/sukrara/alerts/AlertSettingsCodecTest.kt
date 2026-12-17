@@ -154,7 +154,7 @@ class AlertSettingsCodecTest {
 
     /** SPEC §2 "Alert sources": the answer round-trips; unknown words are dropped; each preset rings as the table says. */
     @Test fun alertSourcesRoundTripAndRing() {
-        val s = AlertSettings(rings = setOf(AlertRinger.PUMP, AlertRinger.SUKRARA))
+        val s = AlertSettings(rings = setOf(AlertRinger.PUMP, AlertRinger.SUKRARA), ringsPump = "miniMed")
         assertEquals(s, AlertSettingsCodec.decode(AlertSettingsCodec.encode(s)))
         assertTrue(AlertSettingsCodec.encode(s).contains("\"rings\":\"pump,sukrara\""))
         assertEquals(setOf(AlertRinger.APP), AlertSettingsCodec.decode("""{"rings":"app,watch"}""")!!.rings)

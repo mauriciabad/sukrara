@@ -62,16 +62,32 @@ data class SavedSensor(val start: Long, val end: Long, val warmupEnd: Long) {
 class AlertStateStore(
     private val settingsRepo: SettingsRepository,
     private val record: StateStore<AlertRecord>,
+    /** The pump in use now (a `source.pump` id, "" = none): what an answer to *Where should your alarms ring?* is about. */
+    private val ringsPump: suspend () -> String = { "" },
 ) {
     val settings: Flow<AlertSettings> = settingsRepo.flow(SETTINGS).map { AlertSettingsCodec.decode(it) ?: AlertSettings() }
 
-    suspend fun setSettings(settings: AlertSettings) = settingsRepo.set(SETTINGS, AlertSettingsCodec.encode(settings))
+    suspend fun setSettings(settings: AlertSettings) = updateSettings { settings }
 
-    /** Changes the stored settings in one atomic edit (two screens editing at once never lose a change). */
-    suspend fun updateSettings(transform: (AlertSettings) -> AlertSettings) =
-        settingsRepo.update(
-            SETTINGS,
-        ) { stored -> AlertSettingsCodec.encode(transform(AlertSettingsCodec.decode(stored) ?: AlertSettings())) }
+    /**
+     * Changes the stored settings in one atomic edit (two screens editing at once never lose a change). An edit of where her
+     * alarms ring is stored with the pump it is about, whichever screen made it (SPEC §2 "Alert sources").
+     */
+    suspend fun updateSettings(transform: (AlertSettings) -> AlertSettings) {
+        val before = settings.first()
+        val pump = if (transform(before).rings != before.rings) ringsPump() else ""
+        settingsRepo.update(SETTINGS) { stored ->
+            val was = AlertSettingsCodec.decode(stored) ?: AlertSettings()
+            val next = transform(was)
+            AlertSettingsCodec.encode(
+                when {
+                    next.rings.isEmpty() -> next.copy(ringsPump = "")
+                    next.rings != was.rings -> next.copy(ringsPump = pump)
+                    else -> next
+                },
+            )
+        }
+    }
 
     suspend fun load(): AlertRecord = record.data.first()
 

@@ -158,7 +158,8 @@ import Testing
         #expect(
             Set(out.keys) == [
                 "v", "on", "alerts", "muteAfterInsulin", "muteFallingHigh", "muteRisingLow", "muteAfterCarbs", "sounds",
-                "notificationActions", "persistence", "night", "escalation", "pump", "source", "rings", "highCheck",
+                "notificationActions", "persistence", "night", "escalation", "pump", "source", "rings", "ringsPump",
+                "highCheck",
             ])
         let alerts = try #require(out["alerts"] as? [String: [String: Any]])
         #expect(Set(alerts.keys) == Set(AlertKind.allCases.map(\.rawValue)))
@@ -191,6 +192,7 @@ import Testing
         var s = AlertSettings()
         #expect(s.preset == .asSet)
         s.rings = [.pump, .sukrara]
+        s.ringsPump = "miniMed"
         #expect(AlertSettings.decode(s.encoded()) == s)
         #expect(String(data: s.encoded(), encoding: .utf8)?.contains("\"rings\":\"pump,sukrara\"") == true)
         #expect(AlertSettings.decode(Data(#"{"rings":"app,watch"}"#.utf8)).rings == [.app])

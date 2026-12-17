@@ -348,7 +348,9 @@ public final class AppModel {
     /// *Choose…* (Settings › Alerts) and *Not Now* (for good).
     var showsRingsTip: Bool {
         Self.ringsTip(
-            offered: SettingsModel.pumpOffered, closed: ringsTipClosed, linked: pump.source != nil,
+            offered: SettingsModel.pumpOffered, closed: ringsTipClosed,
+            // one Sukrara can't read rings too, and never links
+            linked: pump.source != nil || alarmPump?.unread == true,
             rings: followsSomeoneElse ? nil : alerts?.settings.rings)
     }
 
@@ -360,11 +362,36 @@ public final class AppModel {
         followMonitoring || (sourceKind == .miniMed && careLinkSnapshot.role == .carepartner)
     }
 
-    private func syncFollowsSomeoneElse() { alerts?.setFollowsSomeoneElse(followsSomeoneElse) }
+    private func syncFollowsSomeoneElse() {
+        alerts?.setFollowsSomeoneElse(followsSomeoneElse)
+        checkRings()
+    }
 
     /// The tip's rule: in a build with the pump, not closed, a pump linked, this Mac's alerts with no answer yet.
     static func ringsTip(offered: Bool, closed: Bool, linked: Bool, rings: Set<AlertRinger>?) -> Bool {
         offered && !closed && linked && rings?.isEmpty == true
+    }
+
+    /// The pump chosen as stored (schema `source.pump`; "" = not answered).
+    var pumpChosen = "" {
+        didSet { if pumpChosen != oldValue { checkRings() } }
+    }
+
+    /// The pump in use beside her own glucose, what *Alert sources* is answered about; nil = none, or someone else's glucose.
+    var alarmPump: PumpSystem? {
+        followsSomeoneElse ? nil : PumpSystem.inUse(chosen: pumpChosen, glucose: sourceKind, read: pump.source?.id)
+    }
+
+    /// *Where should your alarms ring?* was answered about another pump than the one in use: the answer goes and the panel asks
+    /// again (the app's settings). nil until the app has told the model its source, so a launch never takes an answer away.
+    @ObservationIgnored var onRingsStale: (() -> Void)? {
+        didSet { checkRings() }
+    }
+
+    /// However the pump in use changed (chosen, with the source, with whose glucose shows): an answer about another goes.
+    private func checkRings() {
+        guard let onRingsStale, let s = alerts?.settings, !s.rings.isEmpty else { return }
+        guard let pump = alarmPump, s.ringsPump == pump.rawValue else { return onRingsStale() }
     }
 
     /// *Not Now* on the tip: closed for good (choosing in Settings › Alerts ends it too).
@@ -433,7 +460,10 @@ public final class AppModel {
     /// THE pump hub's state (docs/54 A2; contracts/pump/README.md "The hub"): the chosen source's status and series.
     /// Every pump surface reads it, with `pump.now(…)` for the A1 logic at its own moment.
     private(set) var pump = PumpState.none {
-        didSet { feedHighCheck() }
+        didSet {
+            feedHighCheck()
+            if pump.source?.id != oldValue.source?.id { checkRings() }
+        }
     }
     /// Every attached pump source's feed (`attachPump`); `pump` is its pick.
     @ObservationIgnored private var pumpHub = PumpHub()

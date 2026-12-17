@@ -40,7 +40,7 @@ fun AlertSourcesContent(
             // without a pump nothing can be ticked: an unticked Sukrara would be silent with no pump to ring instead
             greyed =
                 greyedUnless(ui.settings.on, stringResource(R.string.st_needs_alerts))
-                    ?: pumpRowGreyed(ui, ui.sources, yours = !ui.follower, openChoosePump),
+                    ?: pumpRowGreyed(ui, ui.sources, yours = !ui.follower && ui.owner, openChoosePump),
         )
     }
 }

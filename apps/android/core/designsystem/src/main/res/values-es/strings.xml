@@ -448,8 +448,8 @@
     <string name="ds_rings_app_open">Abrir las notificaciones de %1$s</string>
     <string name="ds_rings_effect_unanswered">Hasta que elijas, Sukrara suena en cada alerta como la configuraste.</string>
     <string name="ds_rings_effect_as_set">Sukrara suena en cada alerta como la configuraste.</string>
-    <string name="ds_rings_effect_beside">Sukrara suena a su lado como una notificación, nunca como una alarma. Muy baja, extremadamente alta y sin datos siguen sonando como las configuraste.</string>
-    <string name="ds_rings_effect_quiet">Sukrara muestra las bajadas, las subidas y los cambios rápidos sin sonido. Muy baja, extremadamente alta y sin datos siguen sonando como las configuraste. Quienes te siguen reciben todas las alertas.</string>
+    <string name="ds_rings_effect_beside">Sukrara suena a su lado como una notificación, nunca como una alarma. Muy baja, extremadamente alta y sin datos siguen sonando como las configuraste. Si dejan de llegar datos de tu bomba, Sukrara suena en cada alerta como la configuraste.</string>
+    <string name="ds_rings_effect_quiet">Sukrara muestra las bajadas, las subidas y los cambios rápidos sin sonido. Muy baja, extremadamente alta y sin datos siguen sonando como las configuraste. Quienes te siguen reciben todas las alertas. Si dejan de llegar datos de tu bomba, Sukrara suena en cada alerta como la configuraste.</string>
     <string name="ds_rings_not_chosen">Sin elegir</string>
     <string name="ds_rings_kind_silent">Sin sonido (fuentes de alertas)</string>
     <string name="ds_no_page">Este teléfono no puede abrir esa pantalla</string>

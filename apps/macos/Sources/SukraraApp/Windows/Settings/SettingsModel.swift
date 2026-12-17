@@ -294,10 +294,22 @@ public final class SettingsModel {
                 PumpLook.marks(MarkShow.parseSettings(store.value(MacSettings.marks)), pump: pump != nil).settingsText,
                 for: MacSettings.marks)
         }
-        // no pump: her Alert sources answer goes too (SPEC §2: no preset outlives the row that shows it)
-        if pump == nil && !alerts.settings.rings.isEmpty { alerts.update { $0.rings = [] } }
+        // another pump, or none: where her alarms ring was said of the one before (SPEC §2 "Alert sources")
+        if pump == nil || alerts.settings.ringsPump != pump?.rawValue { forgetRings() }
         revision += 1
     }
+
+    /// Where her alarms ring was answered about another pump: every alert rings as set and the panel asks again, also when its
+    /// tip was closed for the pump before.
+    func forgetRings() {
+        guard !alerts.settings.rings.isEmpty else { return }
+        alerts.update { $0.rings = [] }
+        store.set(false, for: MacSettings.alertRingsTipClosed)
+        onRingsForgotten()
+    }
+
+    /// The panel's *Where should your alarms ring?* shows again (`AppModel.ringsTipClosed`).
+    @ObservationIgnored var onRingsForgotten: () -> Void = {}
 
     /// The active-insulin shape: a person's own look, never mirrored.
     public var pumpShape: PumpShapeKind {

@@ -462,8 +462,8 @@
     <string name="ds_rings_app_open">Open %1$s\'s notifications</string>
     <string name="ds_rings_effect_unanswered">Until you choose, Sukrara rings every alert as you set it.</string>
     <string name="ds_rings_effect_as_set">Sukrara rings every alert as you set it.</string>
-    <string name="ds_rings_effect_beside">Sukrara rings beside them as a notification, never like an alarm. Very low, extremely high and no data still ring as you set them.</string>
-    <string name="ds_rings_effect_quiet">Sukrara shows lows, highs and fast changes without a sound. Very low, extremely high and no data still ring as you set them. Your followers still get every alert.</string>
+    <string name="ds_rings_effect_beside">Sukrara rings beside them as a notification, never like an alarm. Very low, extremely high and no data still ring as you set them. If your pump\'s data stops, Sukrara rings every alert as you set it.</string>
+    <string name="ds_rings_effect_quiet">Sukrara shows lows, highs and fast changes without a sound. Very low, extremely high and no data still ring as you set them. Your followers still get every alert. If your pump\'s data stops, Sukrara rings every alert as you set it.</string>
     <string name="ds_rings_not_chosen">Not chosen</string>
     <string name="ds_rings_kind_silent">Without sound (Alert sources)</string>
     <string name="ds_no_page">This phone can’t open that screen</string>

@@ -62,11 +62,11 @@ struct AlertSourcesChoice: View {
         case .asSet: return L10n.t("Sukrara rings every alert as you set it.")
         case .beside:
             return L10n.t(
-                "Sukrara rings beside them as a notification, never like an alarm. Very low, extremely high and no data still ring as you set them."
+                "Sukrara rings beside them as a notification, never like an alarm. Very low, extremely high and no data still ring as you set them. If your pump's data stops, Sukrara rings every alert as you set it."
             )
         case .quiet:
             return L10n.t(
-                "Sukrara shows lows, highs and fast changes without a sound. Very low, extremely high and no data still ring as you set them. Your followers still get every alert."
+                "Sukrara shows lows, highs and fast changes without a sound. Very low, extremely high and no data still ring as you set them. Your followers still get every alert. If your pump's data stops, Sukrara rings every alert as you set it."
             )
         }
     }

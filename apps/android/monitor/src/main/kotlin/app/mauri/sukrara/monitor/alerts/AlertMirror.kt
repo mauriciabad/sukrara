@@ -41,6 +41,10 @@ object AlertMirror {
             // which of the wearer's pump alarms ring here is this phone's own (SPEC §8)
             pump = own.pump,
             source = own.source,
+            // where her alarms ring and the checklist are each phone's own answers (SPEC §2, §9)
+            rings = own.rings,
+            ringsPump = own.ringsPump,
+            highCheck = own.highCheck,
         )
     }
 

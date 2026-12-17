@@ -58,6 +58,7 @@ import app.mauri.sukrara.core.model.pump.PumpGlucose
 import app.mauri.sukrara.core.model.pump.PumpLink
 import app.mauri.sukrara.core.model.pump.PumpOf
 import app.mauri.sukrara.core.model.pump.PumpPerson
+import app.mauri.sukrara.core.model.pump.PumpRings
 import app.mauri.sukrara.core.model.pump.PumpState
 import app.mauri.sukrara.core.model.pump.PumpSystem
 import app.mauri.sukrara.core.model.pump.SetConfig
@@ -524,9 +525,47 @@ class AppGraph(
                     .map { (it as? FollowState.Following)?.source }
                     .distinctUntilChanged()
             },
-            none = { alerts.store.updateSettings { it.copy(rings = emptySet()) } },
+            changed = ::forgetRings,
         )
     }
+
+    /** The pump in use beside your own glucose, for [ringsHold]; null = none, or not known yet (then nothing holds). */
+    private val alarmPump = MutableStateFlow<PumpSystem?>(null)
+
+    /** Whether where the alarms ring, answered about [answeredFor], still holds (SPEC §2 "Alert sources"). */
+    private fun ringsHold(
+        answeredFor: String,
+        now: Long,
+    ) = PumpRings.holds(answeredFor, alarmPump.value, monitor.pumpHub.state.value, now)
+
+    /**
+     * Where the alarms ring was answered about another pump than [pump] ("" = none): the answer goes, every alert rings as set
+     * and home asks again, also when its tip was closed for the pump before.
+     */
+    private suspend fun forgetRings(pump: String) {
+        val stale = { s: AlertSettings -> s.rings.isNotEmpty() && (pump.isEmpty() || s.ringsPump != pump) }
+        if (!stale(alerts.store.settings.first())) return
+        alerts.store.updateSettings { if (stale(it)) it.copy(rings = emptySet()) else it }
+        askRingsAgain()
+    }
+
+    private suspend fun askRingsAgain() = home.bannerMemory.update { it.restore(BannerKind.AlertSources) }
+
+    /**
+     * However the pump in use changed (chosen, with the glucose's source, with the person shown, an earlier version's answer
+     * that names none): an answer about another one goes.
+     */
+    private suspend fun keepRings() =
+        combine(
+            pump.alarms,
+            alerts.store.settings
+                .map { it.rings to it.ringsPump }
+                .distinctUntilChanged(),
+        ) { p, _ -> p }
+            .collect {
+                alarmPump.value = PumpSystem.of(it)
+                forgetRings(it)
+            }
 
     /**
      * The person said whose pump source [pump] is ([PumpPerson]): the one's whose glucose shows ([same]) or someone else's,
@@ -537,6 +576,8 @@ class AppGraph(
         same: Boolean,
     ) {
         source.update { it.answerPump(pump, same) }
+        // an account's pump shows from this yes on: where the alarms ring was said of none, or of the person's before
+        if (same && PumpPerson.of(pump) == PumpOf.Account) forgetRings("")
         if (!same) monitor.pumpHubImpl.restart(pump)
     }
 
@@ -828,6 +869,8 @@ class AppGraph(
                         },
                     )
                 },
+            ringsPump = { pump.alarms.first() },
+            ringsHold = ::ringsHold,
         )
     }
 
@@ -973,8 +1016,18 @@ class AppGraph(
                     follower.engine,
                     shareOwner.crypto,
                     data.diagLog,
-                    // an imported alert settings value passes their codec (SPEC §3) or is refused
-                    data.settingsTransfer(mapOf("alerts:alerts" to { t -> AlertSettingsCodec.decode(t)?.let(AlertSettingsCodec::encode) })),
+                    // an imported alert settings value passes their codec (SPEC §3) or is refused; where the alarms ring was
+                    // said of the pump beside another phone, or an earlier one: asked again here
+                    data.settingsTransfer(
+                        mapOf(
+                            "alerts:alerts" to { t ->
+                                AlertSettingsCodec.decode(t)?.let { s ->
+                                    scope.launch { askRingsAgain() }
+                                    AlertSettingsCodec.encode(s.copy(rings = emptySet(), ringsPump = ""))
+                                }
+                            },
+                        ),
+                    ),
                     monitor.notification.counts,
                     { data.readings.spanOf(setOf(SourceId.Relay)).count },
                 )
@@ -1859,13 +1912,15 @@ class AppGraph(
                 if (!PUMP_OFFERED) {
                     flowOf(false)
                 } else {
-                    combine(spec, monitor.pumpHub.state.map { it.source != null }, alerts.store.settings.map { it.rings.isEmpty() }) {
-                        s,
-                        linked,
-                        open,
-                        ->
-                        s?.person == Person.Yours && linked && open
-                    }.distinctUntilChanged()
+                    combine(
+                        spec,
+                        monitor.pumpHub.state.map { it.source != null },
+                        // one Sukrara can't read rings too, and never links
+                        pump.system.map { it?.unread == true },
+                        alerts.store.settings.map { it.rings.isEmpty() },
+                    ) { s, linked, unread, open -> s?.owner == true && (linked || unread) && open }.distinctUntilChanged()
+                }
+            },
                 }
             },
             historyPlace = {
@@ -2303,6 +2358,7 @@ class AppGraph(
             monitorReady.await()
             // the follow and the setup record are readable now: what an unanswered install reads is decided again
             must("infer") { inferSource() }
+            step("alert sources") { scope.keep("alert sources", vital = true) { keepRings() } }
             sourceLost()
             step("root") { monitor.readyUnlocked() }
             step("known names") { KnownNames(this@AppGraph).start() }

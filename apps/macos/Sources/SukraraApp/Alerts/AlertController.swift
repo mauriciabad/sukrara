@@ -87,6 +87,9 @@ final class AlertController {
     /// The glucose this Mac alerts on is someone else's (`AppModel.followsSomeoneElse`): her *Alert sources* and the
     /// unexplained-high checklist are her own glucose's only (SPEC §2 "Alert sources", §9).
     @ObservationIgnored private(set) var followsSomeoneElse = false
+    /// Whether her *Alert sources* answer still holds (`PumpRings`): while its pump isn't the one in use or its data stopped,
+    /// every alert rings as set.
+    @ObservationIgnored var ringsHold: (AlertSettings) -> Bool = { _ in true }
 
     init(
         settings: AlertSettings, clock: any TimeSource, store: any AlertStateStoring, notifier: any AlertNotifying,
@@ -121,10 +124,10 @@ final class AlertController {
     var settings: AlertSettings { engine.settings }
 
     /// The settings an alert rings with here: her *Alert sources* only on her own glucose; following someone else every
-    /// alert rings as the rules decide (SPEC §2 "Alert sources"). The stored answer stays for when it is hers again.
+    /// alert rings as the rules decide (SPEC §2 "Alert sources"), and so with an answer that no longer holds (`ringsHold`).
     var ringSettings: AlertSettings {
         var s = engine.settings
-        if followsSomeoneElse { s.rings = [] }
+        if followsSomeoneElse || (!s.rings.isEmpty && !ringsHold(s)) { s.rings = [] }
         return s
     }
 

@@ -56,8 +56,8 @@ class AppPump(
     clinic: () -> Flow<FlowClinic>,
     /** What the followed phone says of its source. */
     other: () -> Flow<WearerSource?>,
-    /** No pump any more: what was set for one goes too (Alert sources, SPEC §2: no preset outlives its page). */
-    private val none: suspend () -> Unit = {},
+    /** Another pump was chosen (its id, "" = none): what was said of the one before goes too (Alert sources, SPEC §2). */
+    private val changed: suspend (String) -> Unit = {},
 ) {
     /** The stored answer ([PumpSystem.id], [PumpSystem.NONE], "" = not answered). */
     val chosen: Flow<String> = settings.flow(GraphSettings.Pump.System).distinctUntilChanged()
@@ -65,6 +65,13 @@ class AppPump(
     val system: Flow<PumpSystem?> =
         combine(chosen, spec, pump.map { it.source?.id }.distinctUntilChanged()) { c, s, read -> PumpSystem.inUse(c, s?.kind, read) }
             .distinctUntilChanged()
+
+    /**
+     * The pump in use beside your own glucose ([PumpSystem.id], "" = none, or someone else's glucose shows): what *Where should
+     * your alarms ring?* is answered about.
+     */
+    val alarms: Flow<String> =
+        combine(system, spec) { s, g -> s?.id?.takeIf { g?.owner == true }.orEmpty() }.distinctUntilChanged()
 
     /** Omnipod 5's notifications are read: it is chosen, and no pump that brings the glucose is in use still. */
     val omnipod5: Flow<Boolean> = combine(chosen, spec, ::omnipod).distinctUntilChanged()
@@ -153,7 +160,7 @@ class AppPump(
         val was = PumpSystem.of(chosen.first())
         GraphSettings.choosePump(settings, pump)
         removed.value = was.takeIf { pump == null }
-        if (pump == null) none()
+        if (pump == null || pump != was) changed(pump?.id.orEmpty())
     }
 
     /** *Undo* on *Omnipod 5 stops showing*. */

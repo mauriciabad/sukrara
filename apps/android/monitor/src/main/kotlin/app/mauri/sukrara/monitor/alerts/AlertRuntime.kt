@@ -99,11 +99,19 @@ class AlertRuntime(
     private val locked: () -> Boolean = { true },
     /** The unexplained-high checklist's notification (SPEC §9); null = not wired (it never asks). */
     private val highCheckPresenter: HighCheckPresenter? = null,
+    /**
+     * Whether where her alarms ring (SPEC §2 "Alert sources"), answered for a pump, still holds at a time (epoch s): while
+     * that pump isn't the one in use or its data stopped, nobody knows that it rings, so Sukrara rings as set.
+     */
+    private val ringsHold: (answeredFor: String, now: Long) -> Boolean = { _, _ -> true },
 ) : AlertControls {
     private val mutex = Mutex()
     private var started = false
     private var machine: AlertMachine? = null
     private var own = AlertSettings()
+
+    /** Whether the machine runs with her *Alert sources* ([ringsHold]), as [effectiveSettings] last said. */
+    private var ringsHeld = true
     private var wearer: AlertSettings? = null
     private var role: AlertSide? = null
     private var monitoring = false
@@ -593,8 +601,13 @@ class AlertRuntime(
 
     private suspend fun run(input: AlertInput, now: Long): List<AlertEffect> {
         val m = machine ?: return emptyList()
-        val effective = if (input is AlertInput.Settings) AlertInput.Settings(effectiveSettings()) else input
-        return applyAndSave(m, m.handle(effective, now, elapsed()), now, input)
+        if (input is AlertInput.Settings) {
+            return applyAndSave(m, m.handle(AlertInput.Settings(effectiveSettings()), now, elapsed()), now, input)
+        }
+        // her pump's data stopped or came back since the last input: this one already rings by it
+        val before =
+            if (held(now) != ringsHeld) m.handle(AlertInput.Settings(effectiveSettings()), now, elapsed()) else emptyList()
+        return applyAndSave(m, before + m.handle(input, now, elapsed()), now, input)
     }
 
     /**
@@ -1036,8 +1049,12 @@ class AlertRuntime(
             else -> AlertRole.FOLLOWER_OWN
         }
 
+    private fun held(now: Long) = own.rings.isEmpty() || ringsHold(own.ringsPump, now)
+
     private fun effectiveSettings(alertRole: AlertRole? = machine?.role): AlertSettings {
-        val base = if (alertRole == null || alertRole == AlertRole.WEARER) own else AlertMirror.effective(own, wearer)
+        ringsHeld = held(now())
+        val wearers = if (ringsHeld) own else own.copy(rings = emptySet())
+        val base = if (alertRole == null || alertRole == AlertRole.WEARER) wearers else AlertMirror.effective(own, wearer)
         if (monitoring) return base
         return base.withRule(AlertKind.NO_DATA, base.rule(AlertKind.NO_DATA).copy(on = false))
     }

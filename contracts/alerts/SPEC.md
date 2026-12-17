@@ -265,7 +265,7 @@ fatigue is why people turn alarms off (§1 "Waiting before the first alert"). So
   answer, never mirrored). A device that follows someone else never reads it and never asks it: a follower phone, and
   a Mac that follows another Sukrara (mirroring or on its own rules) or reads a MiniMed through a care partner's
   CareLink account (Settings › Alerts and the panel's tip don't show *Where should your alarms ring?* then; an answer
-  given before stays stored for when it shows her own glucose again). Why: a parent's Mac with *Your pump* ticked
+  given before is gone, as with another pump). Why: a parent's Mac with *Your pump* ticked
   would show the child's low, high and fast alerts without sound. The wearer's run for the followers, its `alert`
   events and the escalation (§4) never read it either, so a follower hears what the rules decide (followers' pump
   alarms: docs/50, P2). Every other Mac source may be her own (the Mac doesn't ask whose glucose), so it reads it.
@@ -273,9 +273,17 @@ fatigue is why people turn alarms off (§1 "Waiting before the first alert"). So
   ([AAPS preferences](https://androidaps.readthedocs.io/en/3.1/Configuration/Preferences.html)); Sukrara can't turn
   another app's alarms off, so beside each source she unticked the page says how (Android: a button opens that app's
   notification settings; the pump: its own menu), never more.
-- **Leaving it**: change the answer (Settings › Alerts › *Alert sources*); saying she no longer uses a pump (Settings ›
-  Pump's switch) clears it, so no preset outlives the page that shows it. Not answered = as set: an answer is never
-  assumed (docs/51 D6).
+- **About one pump** (`ringsPump`): she said what *this* pump does. Whenever the pump in use for her own glucose is another
+  one, none, not listed or another person's (chosen in Source, brought or taken by the glucose's source, with a change of
+  whose glucose, an EasyView account that follows someone else, an earlier version's answer that names no pump, a settings
+  file), the answer is gone: every alert rings as set, and home's tip (the Mac's panel) asks again, also when it was closed
+  for the pump before.
+- **Only while that pump is heard** (`PumpRings`, both apps): with its data old (struck where it shows) or missing, also right
+  after a start or before the first unlock, nobody knows that it rings, so every alert rings as set; the answer stays and
+  counts again with the next data. A pump Sukrara can't read (Tandem, not listed) has no data to stop: her word holds. When in
+  doubt, Sukrara rings.
+- **Leaving it**: change the answer (Settings › Alerts › *Alert sources*), or choose another pump or none. Not answered = as
+  set: an answer is never assumed (docs/51 D6).
 
 **Clear move in the readings** (#193; one function per platform, `TrendRate.clear` on Android and the Mac, both quiet
 rules; it reads the readings themselves, never the trend setting): the sensor's own rate lags by many minutes. On the owner's evening (#193, scenario `user.txt`) the values climbed 1–3
@@ -495,6 +503,7 @@ at once: no after-treatment pill, and the mute line and ring of the entries logg
     }},
   "source": "wearer",
   "rings": "",
+  "ringsPump": "",
   "highCheck": true
 }
 ```
@@ -526,6 +535,9 @@ at once: no after-treatment pill, and the mute line and ring of the entries logg
   setting: the engine keeps it (snapshot) on that device.
 - `rings` (§2 "Alert sources"; each device's own, never mirrored, read only on her own glucose): where her alarms ring, the words `pump`, `app`,
   `sukrara` comma-separated; `""` = not answered (every alert as set).
+- `ringsPump` (§2 "Alert sources"; beside `rings`, each device's own): the pump the answer is about, a `source.pump` id, stored with
+  every change of `rings`; `""` = none, or an answer from before it was stored (it counts for nothing). Never in a settings
+  file: an imported one brings no answer.
 - `highCheck` (§9; each device's own, never mirrored, read only on her own glucose): the unexplained-high checklist, on
   by default.
 - `source` (followers only): `"wearer"` (default) = alert exactly when the wearer's app does (mirror its `alert`

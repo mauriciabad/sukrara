@@ -43,6 +43,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         model.widgetGraph = GraphConfig.load(from: store, wearer: nil, place: .widget)
         model.setConfig = SetConfig(store: store)
         model.pumpUser = store.usesPump
+        model.pumpChosen = store.value(MacSettings.sourcePump)
         model.pumpAnswers = store.pumpAnswers
         model.onPumpAnswers = { [store] in store.pumpAnswers = $0 }
         if model.lan != nil || model.nightscout != nil {
@@ -252,6 +253,13 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         model.libreLinkUpConfig = libreLinkUpConfig
         model.careLinkConfig = careLinkConfig
         model.sensorLifeSettings = SensorLifeSettings(store: store)
+        model.alerts?.ringsHold = { [weak model] s in
+            guard let model else { return false }
+            return PumpRings.holds(
+                answeredFor: s.ringsPump, pump: model.alarmPump, read: model.pump,
+                now: Int64(Date().timeIntervalSince1970))
+        }
+        model.onRingsStale = { [weak windows] in windows?.settings.forgetRings() }
         model.run()
         if case .snapshot = model.plan.mode {} else { windows.showSetupIfFirstRun() }
         // after the first-run setup window: an invite link that launched the app opens its Follow step
@@ -437,6 +445,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         model.sensorLifeSettings = SensorLifeSettings(store: store)
         model.setConfig = SetConfig(store: store)
         model.pumpUser = store.usesPump
+        model.pumpChosen = store.value(MacSettings.sourcePump)
         shortcut?.set(on: store.value(MacSettings.readAloudShortcut))
     }
 

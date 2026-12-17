@@ -66,7 +66,7 @@ data class AlertsUi(
      * The settings as this phone's alerts ring with them (the kinds' summaries): her *Alert sources* only on her own
      * glucose (SPEC §2), so a follower's rows never say "without sound" for an answer left stored from before.
      */
-    val ringing: AlertSettings get() = if (follower) settings.copy(rings = emptySet()) else settings
+    val ringing: AlertSettings get() = if (follower || !owner) settings.copy(rings = emptySet()) else settings
 
     /** [kind]'s on / threshold / remind come from *Settings from* (read-only here). */
     fun mirrors(kind: AlertKind): Boolean = mirrored && kind != AlertKind.NO_DATA
@@ -208,7 +208,7 @@ class AlertsViewModel(
             }.combine(pumpShown) { ui, pump ->
                 ui.copy(
                     pumpRows = deps.pumpOffered,
-                    sources = deps.pumpOffered && !ui.follower && (pump || ui.settings.rings.isNotEmpty()),
+                    sources = deps.pumpOffered && !ui.follower && ui.owner && (pump || ui.settings.rings.isNotEmpty()),
                     highCheck = deps.pumpOffered && !ui.follower && ui.owner && pump,
                 )
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), null)

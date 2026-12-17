@@ -112,13 +112,17 @@ class AlertsModule(
     setCareActions: SetCareActions = NoSetActions,
     /** The wearer's pump set for the unexplained-high checklist (SPEC §9): null = not a pump wearer. */
     private val pumpSet: Flow<PumpSetNow?> = emptyFlow(),
+    /** The pump in use now (a `source.pump` id, "" = none): an answer to *Where should your alarms ring?* is stored with it. */
+    ringsPump: suspend () -> String = { "" },
+    /** Whether that answer still holds, given for that pump, at that time (epoch s): while it doesn't, Sukrara rings as set. */
+    ringsHold: (answeredFor: String, now: Long) -> Boolean = { _, _ -> true },
 ) {
     /** Every line to logcat too ([alertsLog]). */
     private val log: (String) -> Unit = alertsLog(diagLog)
 
     private val ctx = context.applicationContext
     private val alarms = AndroidAlarms(ctx)
-    val store = AlertStateStore(alertSettings, alertRecord)
+    val store = AlertStateStore(alertSettings, alertRecord, ringsPump)
     val soundPicker = AlertSoundPicker()
 
     /**
@@ -221,6 +225,7 @@ class AlertsModule(
             elapsed = { android.os.SystemClock.elapsedRealtime() / 1000 },
             locked = { runCatching { PhoneLock.now(ctx) }.getOrDefault(true) },
             highCheckPresenter = pumpCare,
+            ringsHold = ringsHold,
         )
 
     /** The checklist's *Turn off* (SPEC §9): its switch off; Settings › Alerts and the Pump page turn it on again. */

@@ -2061,7 +2061,9 @@ CareLink (`tools/carelink-probe/fake.py`) or a fake Nightscout site serving the 
       chosen*; a quieted alert's row says *Without sound (Alert sources)*); home's tip after `PUMP` attaches with no
       answer (*Choose* opens the page and the tip goes once answered; close, *Undo*, *Show closed tips*). With *the
       pump* only and a fake low: the low shows on the notification without sound or vibration, very low rings at
-      alarm volume, a follower rings both; *Choose pump* › *No pump* (Mac: *I use an insulin pump* off) clears the answer. TalkBack reads each
+      alarm volume, a follower rings both; *Choose pump* › *No pump* (Mac: *I use an insulin pump* off) clears the answer. Answer *Your pump*, close nothing, choose
+      another pump, none and *Pump not listed*: the boxes are empty each time, a fake low rings, home asks again (also when its
+      tip was closed before). Stop the synthetic pump's data and wait until its number is struck: the low rings. TalkBack reads each
       check box with its note; the Mac's Settings › Alerts section and the panel's tip (`SUKRARA_PUMP=auto`) the same
       with VoiceOver, in Spanish too.
 

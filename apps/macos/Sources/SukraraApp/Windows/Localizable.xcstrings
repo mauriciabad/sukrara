@@ -15637,22 +15637,6 @@
         }
       }
     },
-    "Sukrara rings beside them as a notification, never like an alarm. Very low, extremely high and no data still ring as you set them." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sukrara rings beside them as a notification, never like an alarm. Very low, extremely high and no data still ring as you set them."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sukrara suena a su lado como una notificación, nunca como una alarma. Muy baja, extremadamente alta y sin datos siguen sonando como las configuraste."
-          }
-        }
-      }
-    },
     "Sukrara rings every alert as you set it." : {
       "localizations" : {
         "en" : {
@@ -15665,22 +15649,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sukrara suena en cada alerta como la configuraste."
-          }
-        }
-      }
-    },
-    "Sukrara shows lows, highs and fast changes without a sound. Very low, extremely high and no data still ring as you set them. Your followers still get every alert." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sukrara shows lows, highs and fast changes without a sound. Very low, extremely high and no data still ring as you set them. Your followers still get every alert."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sukrara muestra las bajadas, las subidas y los cambios rápidos sin sonido. Muy baja, extremadamente alta y sin datos siguen sonando como las configuraste. Quienes te siguen reciben todas las alertas."
           }
         }
       }
@@ -24481,6 +24449,102 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cuánta queda, y para cuánto"
+          }
+        }
+      }
+    },
+    "Sukrara rings beside them as a notification, never like an alarm. Very low, extremely high and no data still ring as you set them. If your pump's data stops, Sukrara rings every alert as you set it." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara rings beside them as a notification, never like an alarm. Very low, extremely high and no data still ring as you set them. If your pump's data stops, Sukrara rings every alert as you set it."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara suena a su lado como una notificación, nunca como una alarma. Muy baja, extremadamente alta y sin datos siguen sonando como las configuraste. Si dejan de llegar datos de tu bomba, Sukrara suena en cada alerta como la configuraste."
+          }
+        }
+      }
+    },
+    "Sukrara shows lows, highs and fast changes without a sound. Very low, extremely high and no data still ring as you set them. Your followers still get every alert. If your pump's data stops, Sukrara rings every alert as you set it." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara shows lows, highs and fast changes without a sound. Very low, extremely high and no data still ring as you set them. Your followers still get every alert. If your pump's data stops, Sukrara rings every alert as you set it."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara muestra las bajadas, las subidas y los cambios rápidos sin sonido. Muy baja, extremadamente alta y sin datos siguen sonando como las configuraste. Quienes te siguen reciben todas las alertas. Si dejan de llegar datos de tu bomba, Sukrara suena en cada alerta como la configuraste."
+          }
+        }
+      }
+    },
+    "Choose your pump" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose your pump"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige tu bomba"
+          }
+        }
+      }
+    },
+    "Until you do, the insulin pump's settings and your infusion set stay off." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Until you do, the insulin pump's settings and your infusion set stay off."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hasta entonces, los ajustes de la bomba de insulina y tu equipo de infusión están desactivados."
+          }
+        }
+      }
+    },
+    "No Pump" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Pump"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin bomba"
+          }
+        }
+      }
+    },
+    "Use at least one letter" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use at least one letter"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usa al menos una letra"
           }
         }
       }

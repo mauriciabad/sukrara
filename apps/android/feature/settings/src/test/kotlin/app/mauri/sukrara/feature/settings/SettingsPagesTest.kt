@@ -130,6 +130,7 @@ class SettingsPagesTest {
             "alerts.rings",
             "alerts.highCheck",
             "alerts.thresholdsConfirmedAt",
+            "alerts.ringsPump",
             // Settings › Source (the app joins it: whose glucose and where from, setup's two steps in place)
             "source.person",
             "source.kind",

@@ -225,7 +225,7 @@ fun AlertsSettingsContent(
         if (ui.pumpRows || ui.sources || ui.highCheck) {
             SettingsGroup(greyedAbove = alertsOff) {
                 if (ui.pumpRows || ui.sources) {
-                    val why = pumpRowGreyed(ui, ui.sources, yours = !ui.follower, actions.openChoosePump)
+                    val why = pumpRowGreyed(ui, ui.sources, yours = !ui.follower && ui.owner, actions.openChoosePump)
                     NavigationRow(
                         stringResource(DsR.string.ds_rings_title),
                         actions.openSources,

@@ -2360,7 +2360,12 @@ also draw it from the synthetic pump (docs/DEVELOPMENT.md "The synthetic pump").
   insulin pump* with *Choose pump*, or *Only with your own glucose* while following someone, and so *High that won't come
   down*; the Mac hides them) and once on home / the Mac's panel when a pump is linked
   to her own glucose and she hasn't answered (*Where should your alarms ring?*: *Choose* opens the page, close / *Not
-  Now* for good). An alert her preset quiets says *Without sound (Alert sources)* in its row's summary.
+  Now* for good). An alert her preset quiets says *Without sound (Alert sources)* in its row's summary. The answer is about one
+  pump (`alerts.ringsPump`, stored with each tick; `PumpRings` on both apps): with another pump in use, none, one not listed or
+  another person's, however that came (chosen, with the glucose's source, with whose glucose shows, an EasyView account that
+  follows someone else, an update from before it was stored, an imported settings file), it is gone, every alert rings as set
+  and the tip asks again, also when it was closed for the pump before. While that pump's data is old or missing, every alert
+  rings as set too, and the answer counts again with the next data; a pump Sukrara can't read has no data to stop.
 
 - **The infusion set: *Set changed*, *Log change*, *My infusion sets* and their pages** (#315; THE catalogue
   contracts/pump/sets.json and the rules cases/sets.json; `tools/looks` draws the sets and makes both apps' code and
@@ -2523,8 +2528,9 @@ step), the title's state word leaves with the state, Android 16's second line go
 active insulin beside the glucose goes when *Active insulin beside the glucose* is turned off (Settings › Insulin pump; the Mac's Pump pane),
 when the pump data is lost or no pump is linked; the chip drops it as soon as the data is old. *Alert sources*: not chosen (every alert as set; nothing ticked), chosen (a preset in force): she sees it on its row's
 summary (the chosen sources), the page's line under the boxes and each quieted alert's summary; she changes it by
-ticking (each tick at once, unticking all = not chosen), and it leaves by unticking or by turning *I use an insulin
-pump* off (Settings › Pump: the answer is cleared, so no preset outlives the row that shows it). The setup step:
+ticking (each tick at once, unticking all = not chosen), and it leaves by unticking or with another pump or none (the Mac's
+*I use an insulin pump* off too): the tip asks again for the new one. On hold (the pump's data stopped): the line under the boxes
+says that every alert rings as set then; it ends by itself with the next data. The setup step:
 *Continue* (done, also with nothing ticked), *Back* (the Mac's *Skip* too: Finish Setup keeps it). The home tip: *Choose* (the
 page; it goes once she answers), close (for good; Android's *Undo* and Settings › *Show closed tips*), it goes by
 itself once answered; the Mac's *Choose…* (Settings › Alerts) / *Not Now* (for good). TalkBack reads each box as a
