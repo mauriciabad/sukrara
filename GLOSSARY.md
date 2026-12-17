@@ -594,6 +594,11 @@ _Avoid_: basic, persistent, ongoing notification
 **Chip** · Chip:
 Glucose in a small shape in Android's status bar, from a Live Update.
 
+**Root** · Root:
+A way some people unlock their Android phone so apps can change the system. Never needed for glucose or alerts. The switch
+is *Use root* · *Usar root*; an option without it says *Needs root* · *Necesita root*.
+_Avoid_: superuser · superusuario
+
 **Menu bar** · Barra de menús, **Panel** · Panel:
 The Mac's bar with the glucose in it, and the window that opens from it. A page of settings isn't a panel: it has a name,
 *Settings › Alerts*.

@@ -56,11 +56,15 @@ data class Greyed(
     val written: Boolean = true,
 )
 
-/** The snackbar's button for a [Greyed] thing: [label] starts with a verb (*Choose pump*), [onClick] opens the page. */
+/**
+ * The snackbar's button for a [Greyed] thing: [label] starts with a verb (*Choose pump*), [onClick] opens the page.
+ * [atOnce]: the tap itself opens it, for a reason that needs a page to explain it (root).
+ */
 @Immutable
 data class GreyedFix(
     val label: String,
     val onClick: () -> Unit,
+    val atOnce: Boolean = false,
 )
 
 /** [Greyed] for [reason] while not [usable]. Two reasons: `greyedUnless(a, …) ?: greyedUnless(b, …)`, the outer first. */
@@ -244,6 +248,7 @@ private fun say(
     snackbar: GreyedSnackbar?,
     haptics: Haptics,
 ) {
+    why.fix?.takeIf { it.atOnce }?.let { return it.onClick() }
     haptics.reject()
     if (snackbar?.show(why, view) == true) return
     // taps in a row show one toast, not a queue of them

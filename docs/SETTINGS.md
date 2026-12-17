@@ -37,7 +37,8 @@ written once, and a tap on any greyed thing says it:
 - **A tap** on a row that leads to a page opens it, but for the two whose page would have nothing to show: *Infusion set* without
   a pump, and *My infusion sets* for a follower (the list is on the wearer's phone). On anything else it says the reason: Android, a snackbar (a toast over a
   dialog or sheet, which would hide it); Mac, a small popover, and the help tag on hover. When it is fixed on another page,
-  one button goes there (*Choose pump*); it never changes a setting itself.
+  one button goes there (*Choose pump*); it never changes a setting itself. Only root opens its page at once: many people
+  don't know the word, and the page says what it is (`GreyedFix(atOnce = true)`, `rootNeeds`).
 - **Words:** what it needs, one line, no full stop, no "unavailable": *Needs an insulin pump*, *Only on an Android phone*,
   *Type a name*, *Nothing to reset*.
 - **TalkBack and VoiceOver** read it on every greyed thing, also where it isn't written.

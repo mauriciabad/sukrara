@@ -31,7 +31,10 @@ import app.mauri.sukrara.designsystem.rows.NavigationRow
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import app.mauri.sukrara.designsystem.rows.ValueRow
 import app.mauri.sukrara.feature.settings.R
+import app.mauri.sukrara.feature.settings.SeeAlso
+import app.mauri.sukrara.feature.settings.SeeAlsoLink
 import app.mauri.sukrara.feature.settings.SettingsPage
+import app.mauri.sukrara.feature.settings.search.Section
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
@@ -116,12 +119,17 @@ interface AdvancedPort {
 /** The settings file's name: `sukrara-settings-2026-10-28.json`. */
 internal fun settingsFileName(today: LocalDate): String = "sukrara-settings-$today.json"
 
-/** Settings › Advanced: relays with *Check now* (a snackbar says it), the log, the identity, the statistics. */
+/**
+ * Settings › Advanced: relays with *Check now* (a snackbar says it), the log, the identity, the statistics, and *See also*
+ * Root ([openRoot]) and Help and feedback ([openHelp]).
+ */
 @Composable
 fun AdvancedScreen(
     port: AdvancedPort,
     openLog: () -> Unit,
     onBack: () -> Unit,
+    openRoot: () -> Unit = {},
+    openHelp: () -> Unit = {},
 ) {
     val state by port.state.collectAsStateWithLifecycle(AdvancedState())
     val checking = stringResource(R.string.st_adv_checking)
@@ -141,6 +149,8 @@ fun AdvancedScreen(
                 }
             },
             openLog = openLog,
+            openRoot = openRoot,
+            openHelp = openHelp,
         ),
         snackbar,
         onBack,
@@ -296,6 +306,8 @@ private fun readSmall(input: java.io.InputStream): String {
 class AdvancedActions(
     val checkNow: () -> Unit = {},
     val openLog: () -> Unit = {},
+    val openRoot: () -> Unit = {},
+    val openHelp: () -> Unit = {},
 )
 
 /** Settings › Advanced: the relays with *Check now*, the log and the identity, the statistics. */
@@ -354,6 +366,12 @@ fun AdvancedContent(
             }
         }
         state.stats?.let { StatsGroup(it, state.follower) }
+        SeeAlso(
+            listOf(
+                SeeAlsoLink(stringResource(R.string.st_root), stringResource(R.string.st_root_summary), Section.Root, actions.openRoot),
+                SeeAlsoLink(stringResource(R.string.st_help_title), stringResource(R.string.st_help_summary), Section.Help, actions.openHelp),
+            ),
+        )
     }
 }
 

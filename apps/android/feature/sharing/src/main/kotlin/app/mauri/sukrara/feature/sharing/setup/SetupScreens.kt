@@ -1126,7 +1126,7 @@ private fun ColumnScope.RootStep(
     LaunchedEffect(auto) { if (auto) actions.checkRoot() }
     val haptics = rememberHaptics()
     LaunchedEffect(access.granted) { if (access.granted) haptics.confirm() }
-    StepCircle(DsR.drawable.ds_ic_key)
+    StepCircle(DsR.drawable.ds_ic_lock_open)
     StepHeader(stringResource(R.string.sh_setup_root_title), stringResource(R.string.sh_setup_root_body))
     when {
         access.granted -> {
@@ -1209,7 +1209,7 @@ private val SetupStep.icon: Int
         when (this) {
             SetupStep.Sets -> DsR.drawable.ds_ic_dia_set
             SetupStep.Updates -> DsR.drawable.ds_ic_update
-            SetupStep.Root -> DsR.drawable.ds_ic_key
+            SetupStep.Root -> DsR.drawable.ds_ic_lock_open
             SetupStep.Notification -> DsR.drawable.ds_ic_status_bar_notification
             SetupStep.Identity -> DsR.drawable.ds_ic_group
             SetupStep.Pens -> DsR.drawable.ds_ic_dia_pen

@@ -252,6 +252,7 @@ import Testing
             #expect(MarkShow.allParts.filter { MarkShow.defaults.has(kind, $0) } == Self.option("markDefault.\(kind)"))
             checked.formUnion(["markParts.\(kind)", "markDefault.\(kind)"])
         }
+        checked.insert("useRoot")  // Android's alone: there is no root on a Mac
         #expect(checked == Set(SettingsSpec.options.keys), "an option list without its Mac check")
         // the enum rows' own value lists
         #expect(Self.rows["settings.pane"]?["values"] as? [String] == SettingsModel.Pane.allCases.map(\.rawValue))

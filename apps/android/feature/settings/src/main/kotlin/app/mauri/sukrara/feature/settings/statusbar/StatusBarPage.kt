@@ -33,6 +33,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.mauri.sukrara.core.data.settings.HookPosition
 import app.mauri.sukrara.core.data.settings.NotificationStyleSettings
+import app.mauri.sukrara.core.data.settings.RootSettings
 import app.mauri.sukrara.core.data.settings.SurfaceSettings
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.GlucoseNotificationChannel
@@ -61,6 +62,7 @@ import app.mauri.sukrara.feature.settings.R
 import app.mauri.sukrara.feature.settings.SettingsPage
 import app.mauri.sukrara.feature.settings.graph.PumpHere
 import app.mauri.sukrara.feature.settings.graph.insulinNeeds
+import app.mauri.sukrara.feature.settings.root.rootNeeds
 import app.mauri.sukrara.feature.settings.showsYours
 import app.mauri.sukrara.graph.BarInsulin
 import app.mauri.sukrara.graph.BarParts
@@ -102,6 +104,8 @@ data class NotificationPagePrefs(
     val shows: BarText = BarText.GLUCOSE,
     /** The person's own glucose and active insulin now, for *Your data*. */
     val yours: BarScene = BarScene(null, null, null, GraphConfig()),
+    /** *Use root* is on (Settings › Advanced › Root). */
+    val useRoot: Boolean = true,
 ) {
     /** The card's settings in use: the unit, the ranges, the arrow's look. */
     val config: GraphConfig get() = yours.config
@@ -155,7 +159,8 @@ class StatusBarViewModel(
                 shows = BarText.of(shows),
                 yours = yours,
             )
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+        }.combine(RootSettings.on(settings, systemAccess.state)) { p, root -> p.copy(useRoot = root) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     val access: StateFlow<SystemAccessState> = systemAccess.state
 
@@ -235,6 +240,8 @@ class NotificationPageActions(
     val setShows: (BarText) -> Unit = {},
     /** Settings › Source's *Choose pump*: active insulin needs one. */
     val openChoosePump: () -> Unit = {},
+    /** Settings › Advanced › Root: what needs root, while it can't be used. */
+    val openRoot: () -> Unit = {},
     val allowLiveUpdates: () -> Unit = {},
     /** Android's page of the glucose notification's channel (where the person turns it on or off). */
     val openGlucoseChannel: () -> Unit = {},
@@ -339,7 +346,8 @@ fun StatusBarContent(
             )
         }
         Steps(style, android, access, busy, problem, actions)
-        GlucoseNotificationRows(style, actions.setStyle, offOffered = true)
+        val needsRoot = rootNeeds(prefs.useRoot, access, actions.openRoot)
+        GlucoseNotificationRows(style, actions.setStyle, offOffered = true, textNeeds = needsRoot)
         TextShows(style, shows, drawn, prefs.rootColor, insulin, roomy, actions.setShows)
         val shown = android.shown && style != NotificationStyle.Off
         val needsNotification = greyedUnless(shown, stringResource(R.string.st_bar_needs_notification))
@@ -352,7 +360,7 @@ fun StatusBarContent(
             insulin,
             actions.setIcon,
         )
-        TextRows(prefs, access, inText, actions)
+        TextRows(prefs, access, inText, needsRoot, actions)
         SettingsGroup(
             title = stringResource(R.string.st_statusbar_notification),
             greyed = greyedUnless(style != NotificationStyle.Off, stringResource(R.string.st_bar_chose_nothing)),
@@ -523,6 +531,7 @@ private fun TextRows(
     prefs: NotificationPagePrefs,
     access: SystemAccessState,
     inText: Boolean,
+    needsRoot: Greyed?,
     actions: NotificationPageActions,
 ) {
     val module = access.module.active
@@ -531,7 +540,8 @@ private fun TextRows(
     SettingsGroup(
         title = stringResource(DsR.string.ds_notif_style_root),
         greyed =
-            greyedUnless(inText, stringResource(R.string.st_bar_choose_text))
+            needsRoot
+                ?: greyedUnless(inText, stringResource(R.string.st_bar_choose_text))
                 ?: greyedUnless(access.granted, stringResource(R.string.st_needs_root)),
     ) {
         NavigationRow(
@@ -544,6 +554,8 @@ private fun TextRows(
                     else -> stringResource(R.string.st_root_needs_module, placement)
                 },
             icon = DsR.drawable.ds_ic_status_bar_notification,
+            // its page would say the same: the tap goes to Root
+            opensGreyed = needsRoot == null,
         )
         SwitchRow(
             stringResource(R.string.st_root_colour),

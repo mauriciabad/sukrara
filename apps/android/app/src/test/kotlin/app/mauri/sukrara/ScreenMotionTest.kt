@@ -96,6 +96,7 @@ class ScreenMotionTest {
                 SettingsRoute.ThresholdReview,
                 SettingsRoute.Advanced,
                 SettingsRoute.Log,
+                SettingsRoute.Root,
                 SettingsRoute.SettingsFrom,
             )
         routes.forEach { assertEquals(it.toString(), ScreenMotion.Page, screenMotion(SettingsKey.of(it))) }

@@ -18,6 +18,7 @@ import app.mauri.sukrara.core.data.libreview.email
 import app.mauri.sukrara.core.data.readings.HistoryFence
 import app.mauri.sukrara.core.data.readings.TrendReadings
 import app.mauri.sukrara.core.data.settings.MySetsSetting
+import app.mauri.sukrara.core.data.settings.RootSettings
 import app.mauri.sukrara.core.data.settings.SchemaSettings
 import app.mauri.sukrara.core.data.settings.SetReminderSettings
 import app.mauri.sukrara.core.data.settings.SettingsFrom
@@ -43,6 +44,7 @@ import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.Survived
+import app.mauri.sukrara.core.model.SystemAccessState
 import app.mauri.sukrara.core.model.SystemClock
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.flow.FlowClinic
@@ -1936,7 +1938,9 @@ class AppGraph(
                 sensor.source.detail
                     .map { d -> (d as? SensorStatus.Direct)?.profile?.takeUnless { it.verified }?.label }
                     .distinctUntilChanged(),
-            systemAccess = monitor.root.access.state,
+            // nothing to restart for while Use root is off
+            systemAccess =
+                combine(monitor.root.access.state, RootSettings.allowed(data.settings)) { a, root -> if (root) a else SystemAccessState() },
             build = BuildConfig.VERSION_CODE.toLong(),
             phoneAppLink = {
                 sensor.source.detail

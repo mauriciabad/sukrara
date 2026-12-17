@@ -234,6 +234,7 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
 - Home screen widget. You never need to open the app.
 - Lock screen widget with root. No need to unlock or touch the phone. The glucose notification steps aside while it
   shows; alerts and anything that needs you stay.
+- Root is never needed: Settings › Advanced › Root says what it is, whether your phone has it, and what it adds.
 - Persistent notification with the widget.
 - macOS companion app with glucose in the menu bar (as text, or a pill when very low or very high, its corners square,
   rounded or round; the arrow and a sparkline of the last hours on the side you pick, or either alone), alarms and widgets.

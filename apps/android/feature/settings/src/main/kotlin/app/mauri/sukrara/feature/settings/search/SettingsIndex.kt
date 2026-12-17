@@ -129,6 +129,9 @@ enum class Section(
     /** Not a row of the overview: the links to Import history, with the icon its own row has. */
     ImportHistory(DsR.drawable.ds_ic_download, Category.Yellow),
     Advanced(DsR.drawable.ds_ic_code, Category.Grey),
+
+    /** Not a row of the overview: Advanced's way to Root. */
+    Root(DsR.drawable.ds_ic_lock_open, Category.Grey),
     Guides(DsR.drawable.ds_ic_menu_book, Category.Teal),
     Help(DsR.drawable.ds_ic_help, Category.Purple),
     About(DsR.drawable.ds_ic_info, Category.Grey),
@@ -178,6 +181,8 @@ enum class Section(
                         SettingsRoute.ImportExport -> ImportExport
 
                         SettingsRoute.Advanced -> Advanced
+
+                        SettingsRoute.Root -> Root
 
                         SettingsRoute.About -> About
 
@@ -247,6 +252,7 @@ object SettingsIndex {
             SettingsRoute.Help -> R.string.st_help_title
             SettingsRoute.ThresholdReview -> R.string.st_review_title
             SettingsRoute.Advanced -> R.string.st_adv_title
+            SettingsRoute.Root -> R.string.st_root
             SettingsRoute.Log -> R.string.st_rep_activity
             SettingsRoute.SettingsFrom -> R.string.st_from_title
         }
@@ -299,7 +305,7 @@ object SettingsIndex {
                 SettingsRoute.Readings
             }
 
-            SettingsRoute.Log -> {
+            SettingsRoute.Log, SettingsRoute.Root -> {
                 SettingsRoute.Advanced
             }
 
@@ -1480,6 +1486,28 @@ object SettingsIndex {
             rows(advanced, R.string.st_adv_stats, R.string.st_adv_sent to null, seen = Seen.Wearer)
             rows(advanced, R.string.st_adv_stats, R.string.st_adv_received to null, seen = Seen.Follower)
             rows(advanced, R.string.st_adv_stats, R.string.st_adv_notification to null)
+            pageRow(SettingsRoute.Root, R.string.st_see_also, R.string.st_root_summary, keywords = R.string.st_root_keywords)
+            link(advanced, R.string.st_help_title, SearchTarget.Page(SettingsRoute.Help), R.string.st_help_summary)
+
+            // Root: its switch, what the phone has, and the ways to what needs it
+            val root = SettingsRoute.Root
+            rows(root, null, R.string.st_root_use to R.string.st_root_what, keywords = R.string.st_root_keywords)
+            rows(root, R.string.st_root_phone, R.string.st_root to null, R.string.st_root_module to R.string.st_root_module_what)
+            link(root, R.string.st_lock_widget, SearchTarget.Page(SettingsRoute.LockScreen), R.string.st_root_lock, group = R.string.st_root_needs)
+            link(
+                root,
+                DsR.string.ds_notif_style_root,
+                SearchTarget.Page(SettingsRoute.StatusBar),
+                DsR.string.ds_notif_style_root_summary,
+                group = R.string.st_root_needs,
+            )
+            link(
+                root,
+                R.string.st_root_placement,
+                SearchTarget.Page(SettingsRoute.Placement),
+                R.string.st_root_placement_what,
+                group = R.string.st_root_needs,
+            )
 
             // Import and export: Export data and Import history (`:integrations`' rows: the app's `AppsSearch`), the
             // settings file (out of Advanced: it isn't an advanced feature, docs/35 §7) and the other data pages

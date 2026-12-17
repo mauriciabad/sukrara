@@ -243,6 +243,7 @@ class SettingsSearchTest {
                 SettingsRoute.About,
                 SettingsRoute.ThresholdReview,
                 SettingsRoute.Advanced,
+                SettingsRoute.Root,
                 SettingsRoute.SettingsFrom,
             ) + AlertKind.entries.map(SettingsRoute::AlertKindPage) + AlertKind.entries.map(SettingsRoute::NightKindPage) +
                 QuietKind.entries.map(SettingsRoute::QuietRulePage)

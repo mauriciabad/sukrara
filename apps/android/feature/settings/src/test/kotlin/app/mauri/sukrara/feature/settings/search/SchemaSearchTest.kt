@@ -149,6 +149,7 @@ class SchemaSearchTest {
             put("statusbar.lockScreen", R.string.st_statusbar_lock_screen to page(SettingsRoute.StatusBar))
             put("statusbar.hookPosition", R.string.st_root_placement to page(SettingsRoute.StatusBar))
             put("statusbar.hookColor", R.string.st_root_colour to page(SettingsRoute.StatusBar))
+            put("root.use", R.string.st_root_use to page(SettingsRoute.Root))
             put("lock.widget", R.string.st_lock_widget to page(SettingsRoute.LockScreen))
             put("lock.hideNotification", R.string.st_lock_hide to page(SettingsRoute.LockScreen))
             put("lock.background", R.string.st_lock_background to page(SettingsRoute.LockScreen))
@@ -225,6 +226,7 @@ class SchemaSearchTest {
             // its shape is the metric's look, and active insulin beside the glucose the status bar's (the owner, #315)
             "pump" to setOf(Section.Metrics, Section.StatusBar, Section.Pump, Section.InfusionSet),
             "general" to setOf(Section.About, Section.SettingsFrom),
+            "advanced" to setOf(Section.Advanced, Section.Root),
         )
 
     private val schema =

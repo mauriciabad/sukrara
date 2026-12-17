@@ -33,6 +33,7 @@ import app.mauri.sukrara.core.designsystem.R
 import app.mauri.sukrara.core.model.NotificationStyle
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.motion.Motion
+import app.mauri.sukrara.designsystem.rows.Greyed
 import app.mauri.sukrara.designsystem.rows.RadioRow
 import app.mauri.sukrara.designsystem.rows.RowTag
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
@@ -67,6 +68,8 @@ fun GlucoseNotificationRows(
     onChoose: (NotificationStyle) -> Unit,
     modifier: Modifier = Modifier,
     offOffered: Boolean = false,
+    /** Why the text can't be chosen (Settings: root). */
+    textNeeds: Greyed? = null,
 ) {
     SettingsGroup(modifier.selectableGroup(), title = stringResource(R.string.ds_notif_style_heading)) {
         for (option in NotificationStyle.entries) {
@@ -77,6 +80,7 @@ fun GlucoseNotificationRows(
                 { onChoose(option) },
                 summary = stringResource(summaryOf(option)),
                 tag = if (option == NotificationStyle.Text) stringResource(R.string.ds_tag_root) else null,
+                greyed = textNeeds.takeIf { option == NotificationStyle.Text },
             )
         }
     }

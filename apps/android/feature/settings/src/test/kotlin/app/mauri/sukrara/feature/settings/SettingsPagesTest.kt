@@ -74,6 +74,8 @@ class SettingsPagesTest {
             "pump.line.place",
             // Settings › Lock screen
             "lock.treatmentTime",
+            // Settings › Advanced › Root
+            "root.use",
             "alerts.on",
             "alerts.kind.on",
             "alerts.threshold.very_low",

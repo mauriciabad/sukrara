@@ -78,6 +78,10 @@ import app.mauri.sukrara.feature.settings.pump.InsulinPumpActions
 import app.mauri.sukrara.feature.settings.pump.InsulinPumpContent
 import app.mauri.sukrara.feature.settings.pump.InsulinPumpViewModel
 import app.mauri.sukrara.feature.settings.pump.ModeNamesContent
+import app.mauri.sukrara.feature.settings.root.RootActions
+import app.mauri.sukrara.feature.settings.root.RootContent
+import app.mauri.sukrara.feature.settings.root.RootViewModel
+import app.mauri.sukrara.feature.settings.root.rootNeeds
 import app.mauri.sukrara.feature.settings.search.RecentSearch
 import app.mauri.sukrara.feature.settings.search.RecentSearches
 import app.mauri.sukrara.feature.settings.sensorend.SensorEndActions
@@ -245,6 +249,9 @@ sealed interface SettingsRoute {
 
     /** Settings › Advanced: settings file, relays, log, identity. */
     data object Advanced : SettingsRoute
+
+    /** Settings › Advanced › Root: *Use root*, what this phone has, and everything that needs it. */
+    data object Root : SettingsRoute
 
     /** Settings › Advanced › Log. */
     data object Log : SettingsRoute
@@ -916,7 +923,16 @@ private fun SettingsPages(
             val ui = widget
             val example = exampleOf(deps)
             if (time != null && ui != null && example != null) {
-                LockScreenContent(time, vm::set, onBack, ui, vm.actions, example.first, example.second)
+                LockScreenContent(
+                    time,
+                    vm::set,
+                    onBack,
+                    ui,
+                    vm.actions,
+                    example.first,
+                    example.second,
+                    openRoot = { navigate(SettingsRoute.Root) },
+                )
             }
         }
 
@@ -963,7 +979,16 @@ private fun SettingsPages(
             if (route == SettingsRoute.Placement && shown != null) {
                 val scene = BarScene.example(shown.config, pump.sendsIob)
                 val shows = if (pump.sendsIob) shown.shows else BarText.GLUCOSE
-                PlacementContent(shown.position, access.module.active, scene, shows, shown.rootColor, vm::setPosition, onBack)
+                PlacementContent(
+                    shown.position,
+                    access.module.active,
+                    scene,
+                    shows,
+                    shown.rootColor,
+                    vm::setPosition,
+                    onBack,
+                    needsRoot = rootNeeds(shown.useRoot, access) { navigate(SettingsRoute.Root) },
+                )
                 return
             }
             shown?.let {
@@ -983,6 +1008,7 @@ private fun SettingsPages(
                         setRootColor = vm::setRootColor,
                         setShows = vm::setShows,
                         openChoosePump = openChoosePump,
+                        openRoot = { navigate(SettingsRoute.Root) },
                         allowLiveUpdates = context::openLiveUpdateSettings,
                         openGlucoseChannel = context::openGlucoseChannelSettings,
                         checkRoot = vm::checkRoot,
@@ -1066,7 +1092,35 @@ private fun SettingsPages(
         }
 
         SettingsRoute.Advanced -> {
-            AdvancedScreen(deps.advanced, { navigate(SettingsRoute.Log) }, onBack)
+            AdvancedScreen(
+                deps.advanced,
+                openLog = { navigate(SettingsRoute.Log) },
+                onBack = onBack,
+                openRoot = { navigate(SettingsRoute.Root) },
+                openHelp = { navigate(SettingsRoute.Help) },
+            )
+        }
+
+        SettingsRoute.Root -> {
+            val vm = viewModel { RootViewModel(deps.settings, deps.systemAccess) }
+            val ui by vm.ui.collectAsStateWithLifecycle()
+            // the person may come back from their root manager or LSPosed
+            LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.refresh() }
+            ui?.let {
+                RootContent(
+                    it,
+                    RootActions(
+                        setOn = vm::setOn,
+                        checkRoot = vm::checkRoot,
+                        requestScope = vm::requestScope,
+                        restart = vm::restart,
+                        openLock = { navigate(SettingsRoute.LockScreen) },
+                        openStatusBar = { navigate(SettingsRoute.StatusBar) },
+                        openPlacement = { navigate(SettingsRoute.Placement) },
+                    ),
+                    onBack,
+                )
+            }
         }
 
         SettingsRoute.ImportExport -> {

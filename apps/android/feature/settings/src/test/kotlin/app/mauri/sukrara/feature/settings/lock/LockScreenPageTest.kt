@@ -167,8 +167,8 @@ class LockScreenPageTest {
                 LockScreenContent(20.0, {}, {}, LockWidgetUi(true, LockLook(), module), LockWidgetActions(setBackground = { set += it }))
             }
         }
-        // written once, above them; TalkBack says it on the switch and on each of the eight looks
-        compose.onAllNodesWithText(text(R.string.st_needs_root)).assertCountEquals(1 + 9)
+        // written once, under the widget's switch; TalkBack says it there, on the row below and on each of the eight looks
+        compose.onAllNodesWithText(text(R.string.st_needs_root)).assertCountEquals(1 + 10)
         look(R.string.st_lock_bg_card).assertIsNotEnabled()
         // rooted, LSPosed or the module still to come: choosing ahead works, the switch's line says what it waits for
         module = SystemAccessState(rootSeen = true, module = ModuleState.Missing)

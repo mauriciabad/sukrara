@@ -8,8 +8,8 @@ import app.mauri.sukrara.core.model.NotificationStyle
 import app.mauri.sukrara.core.model.storage.SettingsRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 
 /**
  * THE glucose notification choice ([NotificationStyle]) and its icon ([NotificationIcon]), read and written in one
@@ -19,7 +19,11 @@ object NotificationStyleSettings {
     /** The choice now. */
     fun flow(
         settings: SettingsRepository,
-    ): Flow<NotificationStyle> = settings.flow(SurfaceSettings.StatusShow).map { NotificationStyle.of(it) }
+    ): Flow<NotificationStyle> =
+        combine(settings.flow(SurfaceSettings.StatusShow), RootSettings.allowed(settings)) { key, root ->
+            // with Use root off the text can't show: the glucose is where it is for everyone, and the choice is kept
+            NotificationStyle.of(key).takeIf { root || it != NotificationStyle.Text } ?: NotificationStyle.DEFAULT
+        }.distinctUntilChanged()
 
     /** The icon the notification shows for [style] (one the style offers; the stored one when it does). */
     fun icon(
@@ -54,6 +58,8 @@ object NotificationStyleSettings {
                 settings.set(SurfaceSettings.NotifIcon, NotificationIcon.DEFAULT.key)
             }
         }
+        // choosing the text is asking for root (setup's step too)
+        if (style == NotificationStyle.Text) RootSettings.set(settings, true)
         settings.set(SurfaceSettings.StatusShow, style.key)
     }
 

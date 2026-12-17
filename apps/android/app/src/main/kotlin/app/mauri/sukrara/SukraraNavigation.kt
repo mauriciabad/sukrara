@@ -419,6 +419,10 @@ data class SettingsKey(
                 SettingsRoute.Log
             }
 
+            "root" -> {
+                SettingsRoute.Root
+            }
+
             "from" -> {
                 SettingsRoute.SettingsFrom
             }
@@ -528,6 +532,7 @@ data class SettingsKey(
                 SettingsRoute.ThresholdReview -> SettingsKey("review")
                 SettingsRoute.Advanced -> SettingsKey("advanced")
                 SettingsRoute.Log -> SettingsKey("log")
+                SettingsRoute.Root -> SettingsKey("root")
                 SettingsRoute.SettingsFrom -> SettingsKey("from")
                 SettingsRoute.Pump -> SettingsKey("pump")
                 SettingsRoute.ModeNames -> SettingsKey("modenames")

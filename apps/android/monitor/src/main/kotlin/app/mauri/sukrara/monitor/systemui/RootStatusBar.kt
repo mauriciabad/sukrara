@@ -11,6 +11,7 @@ import android.os.SystemClock
 import android.util.Log
 import app.mauri.sukrara.core.data.settings.HookPosition
 import app.mauri.sukrara.core.data.settings.NotificationStyleSettings
+import app.mauri.sukrara.core.data.settings.RootSettings
 import app.mauri.sukrara.core.data.settings.SurfaceSettings
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.GlucoseState
@@ -136,7 +137,7 @@ class RootStatusBar(
 
     /** The lock-screen widget's settings (Settings › Lock screen): on, and how it looks. */
     private val lockPrefs: Flow<LockPrefs> =
-        combine(settings.flow(SurfaceSettings.LockWidget), SurfaceSettings.lockLook(settings), ::LockPrefs)
+        combine(RootSettings.lockWidget(settings), SurfaceSettings.lockLook(settings), ::LockPrefs)
 
     fun start() {
         val ticks = merge(freshnessTicks, pokes, everyMinute()).onStart { emit(Unit) }
@@ -158,6 +159,10 @@ class RootStatusBar(
                         Log.w(TAG, "apply failed: ${e.javaClass.simpleName}")
                     }
                 }
+        }
+        scope.keep("use root") {
+            access.state.first { it.granted }
+            RootSettings.given(settings)
         }
         // only someone who turned the value on is asked for root (Magisk shows its prompt; KernelSU / APatch answer at once)
         scope.keep("root status bar") { if (prefs.first().on) runCatching { access.checkRoot() } }

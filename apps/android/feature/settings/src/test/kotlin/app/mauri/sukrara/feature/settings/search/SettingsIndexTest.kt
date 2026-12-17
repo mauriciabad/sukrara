@@ -132,6 +132,9 @@ import app.mauri.sukrara.feature.settings.pump.InsulinPumpContent
 import app.mauri.sukrara.feature.settings.pump.ModeNamesContent
 import app.mauri.sukrara.feature.settings.pump.PumpScenes
 import app.mauri.sukrara.feature.settings.repeatedRowIcons
+import app.mauri.sukrara.feature.settings.root.RootActions
+import app.mauri.sukrara.feature.settings.root.RootContent
+import app.mauri.sukrara.feature.settings.root.RootUi
 import app.mauri.sukrara.feature.settings.sensor.LibreViewSummary
 import app.mauri.sukrara.feature.settings.sensor.LifeRows
 import app.mauri.sukrara.feature.settings.sensor.OpenOnScan
@@ -581,6 +584,7 @@ class SettingsIndexTest {
                     AdvancedActions(),
                 ) {}
             },
+            Scene("root", SearchTarget.Page(SettingsRoute.Root)) { RootContent(RootUi(true), RootActions(), {}) },
             // Advanced › Log: the log's lines, no rows to find (its row on Advanced is)
             Scene("log", SearchTarget.Page(SettingsRoute.Log)) { LogContent(listOf("12:00 synthetic line"), {}) },
             Scene("settings from", SearchTarget.Page(SettingsRoute.SettingsFrom)) {

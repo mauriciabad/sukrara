@@ -4,6 +4,7 @@
 package app.mauri.sukrara.monitor
 
 import app.mauri.sukrara.core.data.settings.NotificationStyleSettings
+import app.mauri.sukrara.core.data.settings.RootSettings
 import app.mauri.sukrara.core.data.settings.SurfaceSettings
 import app.mauri.sukrara.core.model.NotificationIcon
 import app.mauri.sukrara.core.model.NotificationStyle
@@ -66,7 +67,7 @@ internal fun notificationInputsOf(
     }.combine(settings.flow(SurfaceSettings.LockScreen)) { inputs, lock -> inputs.copy(lockScreen = lock) }
         .combine(settings.flow(SurfaceSettings.Colorize)) { inputs, on -> inputs.copy(colorize = on) }
         // the `lock` store is credential-encrypted: before the first unlock it throws (nothing marked meanwhile)
-        .combine(SurfaceSettings.lockHide(settings).orWhileFailing(false, log)) { inputs, hide -> inputs.copy(lockHide = hide) }
+        .combine(RootSettings.lockHide(settings).orWhileFailing(false, log)) { inputs, hide -> inputs.copy(lockHide = hide) }
         .combine(storedHistory.onStart { emit(emptyList()) }) { inputs, stored -> inputs.copy(stored = stored) }
         .combine(olderHistory.onStart { emit(emptyList()) }) { inputs, older -> inputs.copy(older = older) }
         .combine(settings.flow(GraphSettings.Pump.IobBeside)) { inputs, shows -> inputs.copy(shows = BarText.of(shows)) }

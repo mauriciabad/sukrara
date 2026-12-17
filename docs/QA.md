@@ -91,6 +91,12 @@ screenshot goldens: fingerprints in each module's `goldens/`, re-recorded by `gh
   on return; remove the widget → the card is back; close → gone after a force-stop too (Settings › *Show closed tips*
   brings it back). Spanish wording fits.
 
+- [ ] *Use root* (Settings › Advanced › Root; also from a search for *root*): after an update it is on on a phone that had the
+      text or the module, off on one without root. Off with the text on and the widget showing: the text leaves the status
+      bar, the glucose notification comes back, the widget leaves the lock screen; on: both are back as they were. Without
+      root: Lock screen's switch, looks and *Hide the glucose notification*, and Status bar's text, placement and colour are
+      greyed, and a tap on each opens Root; an alert still rings.
+
 ## Q4 Lock screen widget
 
 The widget around the fingerprint icon needs a phone with root, LSPosed and the Sukrara module for System UI (System UI

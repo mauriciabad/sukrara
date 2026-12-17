@@ -24,6 +24,7 @@ import app.mauri.sukrara.designsystem.banner.NoticeDefaults
 import app.mauri.sukrara.designsystem.root.AccessProblem
 import app.mauri.sukrara.designsystem.root.AccessStepBanner
 import app.mauri.sukrara.designsystem.root.accessStep
+import app.mauri.sukrara.designsystem.rows.Greyed
 import app.mauri.sukrara.designsystem.rows.RadioRow
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import app.mauri.sukrara.designsystem.rows.greyedUnless
@@ -83,9 +84,11 @@ fun PlacementContent(
     onPick: (String) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Why root can't be used ([rootNeeds]); null = it can. */
+    needsRoot: Greyed? = null,
 ) {
     SettingsPage(stringResource(R.string.st_root_placement), onBack, modifier) {
-        SettingsGroup(Modifier.selectableGroup()) {
+        SettingsGroup(Modifier.selectableGroup(), greyed = needsRoot) {
             for (pos in HookPosition.ALL) {
                 val full = module || !HookPosition.needsModule(pos)
                 val icons = !full && HookPosition.isSystemIcons(pos)

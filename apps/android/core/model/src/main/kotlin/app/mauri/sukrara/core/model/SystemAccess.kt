@@ -29,6 +29,37 @@ enum class ModuleState {
     val active: Boolean get() = this == Active || this == Update
 
     val needsRestart: Boolean get() = this == Restart || this == Update
+
+    /** LSPosed has the Sukrara module on: the person set it up. */
+    val installed: Boolean get() = this != Checking && this != Missing
+}
+
+/**
+ * *Use root* (`root.use`, Settings › Advanced › Root): whether anything of Sukrara's may run with root. Alerts never need
+ * it. [Auto] = not chosen yet.
+ */
+enum class UseRoot(
+    val key: String,
+) {
+    Auto("auto"),
+    On("on"),
+    Off("off"),
+    ;
+
+    /** On now: not chosen, for who already uses root with Sukrara (the status bar [text] chosen, root given, its module on). */
+    fun isOn(
+        access: SystemAccessState,
+        text: Boolean,
+    ): Boolean =
+        when (this) {
+            Auto -> text || access.granted || access.module.installed
+            On -> true
+            Off -> false
+        }
+
+    companion object {
+        fun of(key: String?): UseRoot = entries.firstOrNull { it.key == key } ?: Auto
+    }
 }
 
 /**
@@ -67,6 +98,9 @@ data class SystemAccessState(
     val framework: String? = null,
 ) {
     val granted: Boolean get() = root == RootAccess.Granted
+
+    /** The phone shows root: Sukrara's, LSPosed or a `su` file (LSPosed still being asked: not a no yet). */
+    val phoneHasRoot: Boolean get() = granted || rootSeen || module != ModuleState.Missing
 }
 
 /** Root and the System UI module, for the status-bar page and the home card (`:monitor` implements it). */

@@ -1843,4 +1843,27 @@
     <string name="st_crash_update">Check for an update</string>
     <string name="st_crash_update_summary">It may already be fixed</string>
     <string name="st_crash_keep">Keep Sukrara installed. Uninstalling it or clearing its storage deletes your history, and what shows why it stopped.</string>
+    <!-- Settings › Advanced › Root (#315) -->
+    <string name="st_root">Root</string>
+    <string name="st_root_summary">For the lock screen widget and the status bar text</string>
+    <string name="st_root_use">Use root</string>
+    <string name="st_root_what">Some people unlock their phone to let apps change the system: that is root. Without it Sukrara does everything else, alerts included. If you don\'t know whether you have it, you don\'t need it.</string>
+    <string name="st_root_turn_on">Turn on Use root</string>
+    <string name="st_root_open">Open Root</string>
+    <string name="st_root_phone">On this phone</string>
+    <string name="st_root_found">Found</string>
+    <string name="st_root_yours">Sukrara can use it</string>
+    <string name="st_root_refused">Found, but Sukrara isn\'t allowed to use it</string>
+    <string name="st_root_none">Not found</string>
+    <string name="st_root_module">Sukrara\'s LSPosed module</string>
+    <string name="st_root_module_what">It puts Sukrara on the lock screen and in the status bar</string>
+    <string name="st_root_module_checking">One moment…</string>
+    <string name="st_root_module_none">Not found</string>
+    <string name="st_root_module_scope">On, but not for System UI</string>
+    <string name="st_root_module_restart">Works once System UI restarts</string>
+    <string name="st_root_module_on">Working</string>
+    <string name="st_root_needs">What uses it</string>
+    <string name="st_root_lock">Your glucose and graph around the fingerprint icon</string>
+    <string name="st_root_placement_what">Where the status bar text goes</string>
+    <string name="st_root_keywords">superuser, su, magisk, kernelsu, apatch, lsposed, xposed, rooted, unlock</string>
 </resources>

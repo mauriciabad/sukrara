@@ -1795,4 +1795,27 @@
     <string name="st_crash_update">Buscar una actualización</string>
     <string name="st_crash_update_summary">Puede que ya esté arreglado</string>
     <string name="st_crash_keep">No desinstales Sukrara ni borres sus datos: perderías tu historial y lo que explica el fallo.</string>
+    <!-- Settings › Advanced › Root (#315) -->
+    <string name="st_root">Root</string>
+    <string name="st_root_summary">Para el widget de la pantalla de bloqueo y el texto de la barra de estado</string>
+    <string name="st_root_use">Usar root</string>
+    <string name="st_root_what">Hay quien desbloquea su móvil para que las apps puedan cambiar el sistema: eso es root. Sin él, Sukrara hace todo lo demás, alertas incluidas. Si no sabes si lo tienes, no te hace falta.</string>
+    <string name="st_root_turn_on">Activa Usar root</string>
+    <string name="st_root_open">Abrir Root</string>
+    <string name="st_root_phone">En este móvil</string>
+    <string name="st_root_found">Encontrado</string>
+    <string name="st_root_yours">Sukrara puede usarlo</string>
+    <string name="st_root_refused">Encontrado, pero Sukrara no tiene permiso para usarlo</string>
+    <string name="st_root_none">No encontrado</string>
+    <string name="st_root_module">Módulo LSPosed de Sukrara</string>
+    <string name="st_root_module_what">Pone Sukrara en la pantalla de bloqueo y en la barra de estado</string>
+    <string name="st_root_module_checking">Un momento…</string>
+    <string name="st_root_module_none">No encontrado</string>
+    <string name="st_root_module_scope">Activado, pero no para System UI</string>
+    <string name="st_root_module_restart">Funciona cuando se reinicie System UI</string>
+    <string name="st_root_module_on">Funciona</string>
+    <string name="st_root_needs">Qué lo usa</string>
+    <string name="st_root_lock">Tu glucosa y tu gráfica alrededor del icono de la huella</string>
+    <string name="st_root_placement_what">Dónde va el texto de la barra de estado</string>
+    <string name="st_root_keywords">superusuario, su, magisk, kernelsu, apatch, lsposed, xposed, rooteado, desbloquear</string>
 </resources>

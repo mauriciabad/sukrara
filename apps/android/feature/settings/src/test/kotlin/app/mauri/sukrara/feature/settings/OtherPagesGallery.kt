@@ -24,6 +24,7 @@ import app.mauri.sukrara.core.model.LockLook
 import app.mauri.sukrara.core.model.ModuleState
 import app.mauri.sukrara.core.model.PenCheck
 import app.mauri.sukrara.core.model.PenInfo
+import app.mauri.sukrara.core.model.RootAccess
 import app.mauri.sukrara.core.model.SensorEndConfig
 import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SiteSet
@@ -54,6 +55,9 @@ import app.mauri.sukrara.feature.settings.pens.PensContent
 import app.mauri.sukrara.feature.settings.pens.PensUi
 import app.mauri.sukrara.feature.settings.pens.PensViewModel
 import app.mauri.sukrara.feature.settings.pens.pensGreyed
+import app.mauri.sukrara.feature.settings.root.RootActions
+import app.mauri.sukrara.feature.settings.root.RootContent
+import app.mauri.sukrara.feature.settings.root.RootUi
 import app.mauri.sukrara.feature.settings.sensorend.SensorEndActions
 import app.mauri.sukrara.feature.settings.sensorend.SensorEndContent
 import app.mauri.sukrara.feature.settings.sensorend.SensorEndPrefs
@@ -194,6 +198,12 @@ class OtherPagesGallery {
             "lock" to { Lock(LockLook(), ModuleState.Active) },
             "lock-light-card" to { Lock(LockLook(LockBackground.CARD, LockAppearance.LIGHT), ModuleState.Active, pump = true) },
             "lock-no-root" to { Lock(LockLook(), ModuleState.Missing) },
+            "root-none" to { RootContent(RootUi(false, SystemAccessState(module = ModuleState.Missing)), RootActions(), {}) },
+            "root-off" to { RootContent(RootUi(false, SystemAccessState(rootSeen = true, module = ModuleState.Missing)), RootActions(), {}) },
+            "root-asked-none" to {
+                RootContent(RootUi(true, SystemAccessState(RootAccess.Missing, module = ModuleState.Missing)), RootActions(), {})
+            },
+            "root-on" to { RootContent(RootUi(true, SystemAccessState(RootAccess.Granted, module = ModuleState.Active)), RootActions(), {}) },
             // the example in a sensor's last hours: the ring of the last 8 h, and none yet with the last hour's
             "sensor-end" to { SensorEnd(8) },
             "sensor-end-1h" to { SensorEnd(1) },
@@ -267,5 +277,5 @@ class OtherPagesGallery {
     @Test
     @Config(qualifiers = "es-rES-w360dp-h3800dp-xhdpi")
     fun largestText() =
-        all("es-font2x", dark = false, 2f, setOf("set", "add-set", "alerts-pump", "night", "guides", "lock", "sensor-end"), pages + symbols)
+        all("es-font2x", dark = false, 2f, setOf("root-off", "set", "add-set", "alerts-pump", "night", "guides", "lock", "sensor-end"), pages + symbols)
 }

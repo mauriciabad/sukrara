@@ -15,12 +15,12 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.mauri.sukrara.core.data.settings.RootSettings
 import app.mauri.sukrara.core.data.settings.SchemaSettings
 import app.mauri.sukrara.core.data.settings.SurfaceSettings
 import app.mauri.sukrara.core.model.LockAppearance
 import app.mauri.sukrara.core.model.LockBackground
 import app.mauri.sukrara.core.model.LockLook
-import app.mauri.sukrara.core.model.ModuleState
 import app.mauri.sukrara.core.model.SystemAccessPort
 import app.mauri.sukrara.core.model.SystemAccessState
 import app.mauri.sukrara.core.model.storage.SettingsRepository
@@ -40,10 +40,10 @@ import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import app.mauri.sukrara.designsystem.rows.SwitchRow
 import app.mauri.sukrara.designsystem.rows.ValueRow
 import app.mauri.sukrara.designsystem.rows.greyedBySwitch
-import app.mauri.sukrara.designsystem.rows.greyedUnless
 import app.mauri.sukrara.feature.settings.R
 import app.mauri.sukrara.feature.settings.SettingsPage
 import app.mauri.sukrara.feature.settings.numberLabeler
+import app.mauri.sukrara.feature.settings.root.rootNeeds
 import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.settings.SettingsSpec
 import kotlinx.coroutines.flow.SharingStarted
@@ -68,6 +68,8 @@ data class LockWidgetUi(
     val problem: AccessProblem? = null,
     /** *Hide the glucose notification* (`lock.hideNotification`): it steps aside on the lock screen while the widget shows. */
     val hide: Boolean = true,
+    /** *Use root* is on (Settings › Advanced › Root). */
+    val useRoot: Boolean = true,
 )
 
 /** What the widget's rows and its access card do. */
@@ -92,12 +94,17 @@ class LockScreenViewModel(
 
     val widget: StateFlow<LockWidgetUi?> =
         combine(
-            combine(settings.flow(SurfaceSettings.LockWidget), settings.flow(SurfaceSettings.LockHideNotification), ::Pair),
+            combine(
+                settings.flow(SurfaceSettings.LockWidget),
+                settings.flow(SurfaceSettings.LockHideNotification),
+                RootSettings.on(settings, systemAccess.state),
+                ::Triple,
+            ),
             SurfaceSettings.lockLook(settings),
             systemAccess.state,
             runner.busy,
             runner.problem,
-        ) { (on, hide), look, access, busy, problem -> LockWidgetUi(on, look, access, busy, problem, hide) }
+        ) { (on, hide, root), look, access, busy, problem -> LockWidgetUi(on, look, access, busy, problem, hide, root) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     val actions =
@@ -183,7 +190,8 @@ private fun LockAccessBanner(
  * Settings › Lock screen: the lock-screen widget (*Lock screen widget*, *Hide the glucose notification*, *Background* and
  * *Appearance* picked by their pictures, drawn with [config] and, with a [pump], its active insulin; the module's missing
  * step as a card above them) and *Add treatment over the lock screen* (*Time to save*: 10 / 20 / 30 / 60 s or a custom
- * 10–120 s). A phone without root has the same page, greyed: *Needs root*.
+ * 10–120 s; from the notification and the tile too, so it needs no root). Without root, or with *Use root* off, the
+ * widget's whole part is greyed and a tap on any of it opens Settings › Advanced › Root ([openRoot]).
  */
 @Composable
 fun LockScreenContent(
@@ -194,23 +202,23 @@ fun LockScreenContent(
     actions: LockWidgetActions = LockWidgetActions(),
     config: GraphConfig = GraphConfig(),
     pump: Boolean = false,
+    openRoot: () -> Unit = {},
 ) {
     var choosingTime by rememberSaveable { mutableStateOf(false) }
     val label = numberLabeler()
     val spec = SettingsSpec.LOCK_TREATMENT_TIME
     SettingsPage(stringResource(R.string.st_lock_title), onBack) {
-        LockAccessBanner(widget, actions)
+        val needsRoot = rootNeeds(widget.useRoot, widget.access, openRoot)
+        if (needsRoot == null) LockAccessBanner(widget, actions)
         MainSwitchRow(
             stringResource(R.string.st_lock_widget),
             widget.on,
             actions.setOn,
+            greyed = needsRoot,
             note = stringResource(lockWidgetSummary(widget)),
         )
-        // LSPosed answered that it isn't there, and nothing else on the phone shows root
-        val root = widget.access.module != ModuleState.Missing || widget.access.rootSeen || widget.access.granted
-        val needsRoot = greyedUnless(root, stringResource(R.string.st_needs_root))
-        GreyedBelow(greyedBySwitch(widget.on)) {
-            SettingsGroup(greyed = needsRoot) {
+        GreyedBelow(needsRoot ?: greyedBySwitch(widget.on)) {
+            SettingsGroup {
                 SwitchRow(
                     stringResource(R.string.st_lock_hide),
                     // the stored choice, greyed while the widget is off (like every greyed switch in Settings)
@@ -221,12 +229,12 @@ fun LockScreenContent(
                     icon = DsR.drawable.ds_ic_visibility_off,
                 )
             }
-            SettingsGroup(title = stringResource(R.string.st_lock_background), greyedAbove = needsRoot) {
+            SettingsGroup(title = stringResource(R.string.st_lock_background)) {
                 LookTiles(LockBackground.entries, widget.look.background, ::lockBackgroundLabel, actions.setBackground) {
                     LockLookPicture(widget.look.copy(background = it), config, pump)
                 }
             }
-            SettingsGroup(title = stringResource(R.string.st_lock_appearance), greyedAbove = needsRoot) {
+            SettingsGroup(title = stringResource(R.string.st_lock_appearance)) {
                 LookTiles(LockAppearance.entries, widget.look.appearance, ::lockAppearanceLabel, actions.setAppearance) {
                     LockLookPicture(widget.look.copy(appearance = it), config, pump)
                 }
