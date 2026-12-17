@@ -262,7 +262,7 @@ class MonitoringService : Service() {
                 arrows = inputs.config.arrows,
                 lockScreen = inputs.lockScreen,
                 lockHide = inputs.lockHide,
-                iobBeside = inputs.iobBeside,
+                shows = inputs.shows,
             )
         val content = m.notification.content(state, now, prefs, frame)
         // the one step alarm: the reading's and the sensor's steps, and the pump data's own (old, lost, a state's end, a

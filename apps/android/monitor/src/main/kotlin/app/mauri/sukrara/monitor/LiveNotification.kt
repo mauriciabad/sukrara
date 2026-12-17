@@ -29,14 +29,18 @@ import app.mauri.sukrara.core.model.NavTargets
 import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.Survived
 import app.mauri.sukrara.designsystem.alerts.AlertWords
+import app.mauri.sukrara.graph.BarParts
 import app.mauri.sukrara.graph.CardSurface
 import app.mauri.sukrara.graph.CardWords
+import app.mauri.sukrara.graph.ChipRoom
 import app.mauri.sukrara.graph.ClockText
 import app.mauri.sukrara.graph.Freshness
 import app.mauri.sukrara.graph.GlucoseCard
 import app.mauri.sukrara.graph.GlucoseLook
 import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.graph.LiveMetric
+import app.mauri.sukrara.graph.NotificationArt
+import app.mauri.sukrara.graph.NotificationCard
 import app.mauri.sukrara.graph.PumpCard
 import app.mauri.sukrara.graph.PumpGlance
 import app.mauri.sukrara.graph.StatusBadge
@@ -54,15 +58,12 @@ import app.mauri.sukrara.monitor.alerts.GlucoseAlertSink
 import app.mauri.sukrara.monitor.notify.AppActivities
 import app.mauri.sukrara.monitor.notify.CardFrame
 import app.mauri.sukrara.monitor.notify.Channels
-import app.mauri.sukrara.monitor.notify.ChipRoom
 import app.mauri.sukrara.monitor.notify.GlucoseAlert
 import app.mauri.sukrara.monitor.notify.LiveNotificationContent
 import app.mauri.sukrara.monitor.notify.LiveNotificationContent.Icon
 import app.mauri.sukrara.monitor.notify.LiveNotificationContent.Layout
 import app.mauri.sukrara.monitor.notify.LiveNotificationContent.Target
 import app.mauri.sukrara.monitor.notify.MetricRoom
-import app.mauri.sukrara.monitor.notify.NotificationArt
-import app.mauri.sukrara.monitor.notify.NotificationCard
 import app.mauri.sukrara.monitor.notify.NotificationIds
 import app.mauri.sukrara.monitor.notify.NotificationPrefs
 import app.mauri.sukrara.monitor.notify.PostCounts
@@ -76,6 +77,7 @@ import java.time.Instant
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import kotlin.math.abs
+import app.mauri.sukrara.core.graph.R as GraphR
 
 /**
  * The glucose notification (surface `notification-text`: title, Live Update chip, MetricStyle value and small icon;
@@ -557,17 +559,18 @@ class LiveNotification(
     }
 
     /**
-     * The chip's text as it fits ([ChipRoom]: one too wide isn't drawn at all): the glucose alone when active insulin
-     * doesn't fit beside it, a late reading's time without its day, then without AM / PM. Null: not even that fits.
+     * The chip's text as it fits ([ChipRoom]: one too wide isn't drawn at all): the glucose alone when there is no room for
+     * active insulin beside it at its widest (so it never comes and goes with a reading), a late reading's time without its day, then without AM / PM. Null: not even that fits.
      */
     internal fun chipText(
         content: LiveNotificationContent,
         now: Instant,
     ): String? {
         val full = resolve(content.chip ?: return null, now)
+        val roomy = content.chipWidest == null || ChipRoom.fit(context, listOf(content.chipWidest)) != null
         val at = content.readingAt?.takeIf { content.strike }?.let { ClockText.time(it.epochSecond) }
         val shorter = if (at != null) listOf(at, CLOCK_DIGITS.find(at)?.value) else listOf(content.look?.text)
-        return ChipRoom.fit(context, (listOf(full) + shorter.filterNotNull()).distinct())
+        return ChipRoom.fit(context, (listOfNotNull(full.takeIf { roomy }) + shorter.filterNotNull()).distinct())
     }
 
     /** Android 17's Live Update shows [content] as MetricStyle: a value in a promoted Live Update. */
@@ -966,6 +969,11 @@ class LiveNotification(
                     .createWithBitmap(ValueGlyphs.icon(content.look, content.arrows, trend = false))
             }
 
+            content.icon == Icon.INSULIN -> {
+                android.graphics.drawable.Icon
+                    .createWithBitmap(ValueGlyphs.insulinIcon(BarParts.amount(content.pump?.units ?: 0.0)))
+            }
+
             else -> {
                 android.graphics.drawable.Icon
                     .createWithResource(context, iconRes(content.icon))
@@ -1112,9 +1120,9 @@ class LiveNotification(
         /** A state's icon resource ([Icon.TREND] is drawn by the renderer instead). */
         fun iconRes(icon: Icon): Int =
             when (icon) {
-                Icon.TREND, Icon.NO_TREND, Icon.NUMBER, Icon.VALUE -> R.drawable.monitor_ic_no_trend
-                Icon.NO_READINGS -> R.drawable.monitor_ic_no_readings
-                Icon.SENSOR_ENDED -> R.drawable.monitor_ic_sensor_ended
+                Icon.TREND, Icon.NO_TREND, Icon.NUMBER, Icon.VALUE, Icon.INSULIN -> R.drawable.monitor_ic_no_trend
+                Icon.NO_READINGS -> GraphR.drawable.monitor_ic_no_readings
+                Icon.SENSOR_ENDED -> GraphR.drawable.monitor_ic_sensor_ended
                 Icon.APP -> app.mauri.sukrara.core.designsystem.R.drawable.ds_ic_status_sukrara
             }
     }

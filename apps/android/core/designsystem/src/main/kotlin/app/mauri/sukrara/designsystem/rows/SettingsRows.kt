@@ -627,7 +627,7 @@ fun RadioRow(
         if (picture == null || grey.usable) picture else ({ Box(Modifier.alphaForEnabled(false)) { picture() } })
     RowBox(title, modifier, grey) {
         CompositionLocalProvider(
-            LocalPreferenceTitleMark provides mark?.let { { RowTag(it) } },
+            LocalPreferenceTitleMark provides mark?.let { { Box(Modifier.alphaForEnabled(grey.usable)) { RowTag(it) } } },
             LocalPreferenceBelow provides below,
         ) {
             Radio2(
@@ -636,7 +636,7 @@ fun RadioRow(
                 grey.usable,
                 trailing =
                     when {
-                        tag != null -> ({ RowTag(tag) })
+                        tag != null -> ({ Box(Modifier.alphaForEnabled(grey.usable)) { RowTag(tag) } })
                         trailing != null -> ({ Box(Modifier.alphaForEnabled(grey.usable)) { trailing() } })
                         else -> null
                     },

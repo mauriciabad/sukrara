@@ -26,7 +26,7 @@ import kotlinx.serialization.json.Json
  */
 object SurfaceSettings {
     /**
-     * Settings › Status bar & notification: where the glucose shows in the status bar, and so what the glucose
+     * Settings › Status bar: where the glucose shows in the status bar, and so what the glucose
      * notification is ([app.mauri.sukrara.core.model.NotificationStyle], read through [NotificationStyleSettings]).
      */
     val StatusShow =

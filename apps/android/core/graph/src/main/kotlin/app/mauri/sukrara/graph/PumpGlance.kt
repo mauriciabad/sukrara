@@ -36,6 +36,8 @@ data class PumpGlance(
     val spoken: String,
     /** Every state with its own time, most important first; [state] = the first. */
     val states: List<State> = listOfNotNull(state),
+    /** Active insulin in units, as it came. */
+    val units: Double? = null,
 ) {
     /** The state of [kind] as a live timer; null = it has none (a bolus: active insulin's label counts it). */
     fun state(kind: OverrideKind): State? = states.firstOrNull { it.kind == kind }
@@ -84,6 +86,9 @@ data class PumpGlance(
 
     /** Active insulin beside the glucose (the chip, the status bar, the Mac menu bar): none with no data or none sent. */
     val beside: String? get() = iob.takeIf { fresh != Fresh.NONE }
+
+    /** Active insulin for the status bar's words and icon ([BarParts]); null = the source sends none. */
+    val insulin: BarInsulin? get() = iob?.let { BarInsulin(units.takeIf { fresh != Fresh.NONE }, old = fresh == Fresh.OLD) }
 
     /** Beside the glucose but old: struck where the place can strike, else left out (the chip). */
     val struck: Boolean get() = fresh == Fresh.OLD
@@ -162,7 +167,7 @@ data class PumpGlance(
                         if (fresh == Fresh.OLD) head + ", " + w.string(R.string.a11y_pump_old) else head
                     }
                 }
-            return PumpGlance(fresh, p.numberT, iob, label, bolus, states.firstOrNull(), spoken, states)
+            return PumpGlance(fresh, p.numberT, iob, label, bolus, states.firstOrNull(), spoken, states, p.iob)
         }
 
         private fun cap(

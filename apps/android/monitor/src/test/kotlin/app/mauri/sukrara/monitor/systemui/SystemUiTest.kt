@@ -13,9 +13,13 @@ import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.testing.trended
 import app.mauri.sukrara.graph.ArrowStyle
+import app.mauri.sukrara.graph.BarInsulin
+import app.mauri.sukrara.graph.BarParts
+import app.mauri.sukrara.graph.BarText
 import app.mauri.sukrara.graph.CardSurface
 import app.mauri.sukrara.graph.GlucoseCard
 import app.mauri.sukrara.graph.GlucoseLook
+import app.mauri.sukrara.graph.StatusInk
 import app.mauri.sukrara.graph.TrendAngle
 import app.mauri.sukrara.graph.stats.Bands
 import org.junit.After
@@ -145,7 +149,8 @@ class SystemUiTest {
     }
 
     @Test fun `every drawable a plan can name exists`() {
-        val res = java.io.File("src/main/res/drawable")
+        // the app has them all: ours, and the states' of the renderer
+        val res = listOf("src/main/res/drawable", "../core/graph/src/main/res/drawable").map { java.io.File(it) }
         val names = mutableSetOf<String>()
         for (v in 40..400) {
             names += "sb_n$v"
@@ -155,7 +160,7 @@ class SystemUiTest {
         names += SlotIcons.TREND_DRAWABLES
         names += SlotIcons.STACKED_DRAWABLES.filterNotNull()
         names += listOf("monitor_ic_no_readings", "monitor_ic_sensor_ended")
-        for (n in names) assertTrue("missing drawable $n", java.io.File(res, "$n.xml").isFile)
+        for (n in names) assertTrue("missing drawable $n", res.any { java.io.File(it, "$n.xml").isFile })
     }
 
     @Test fun `commands send the trend first, then the number, and remove what is gone`() {
@@ -256,20 +261,25 @@ class SystemUiTest {
         assertTrue(many.values.all { it.length == HookState.MAX_SPOKEN_CHARS })
     }
 
+    private fun sign(m: BarParts.Mark) = BarParts.Sign(m)
+
     @Test fun `the hook text follows the card's decision`() {
         GlucoseCard.faceObserver = { s, _ -> seen += s }
         val white = 0xFFFFFFFF.toInt()
         val fresh = HookText.of(HookText.face(hook(), nowS), true, null, white)
-        assertEquals(HookText.Render("138", false, 1f, white, HookText.Mark.ARROW, "Glucose 138", 1.2, 1), fresh)
+        assertEquals(
+            HookText.Render(BarParts(listOf(BarParts.Word("138"), sign(BarParts.Mark.ARROW))), white, "Glucose 138", 1.2, 1),
+            fresh,
+        )
         val struck = HookText.of(HookText.face(hook(ageS = 6 * 60), nowS), true, 0xFFFF0000.toInt(), white)
-        assertEquals(true, struck.strike)
-        assertEquals(0.5f, struck.alpha)
+        assertEquals(listOf(BarParts.Word("138", struck = true), sign(BarParts.Mark.RING)), struck.parts.parts)
         assertEquals(white, struck.color) // struck: never the range colour
-        assertEquals(HookText.Mark.RING, struck.mark)
-        assertEquals(HookText.Mark.NO_READINGS, HookText.of(HookText.face(hook(ageS = 25 * 60), nowS), true, null, white).mark)
-        assertEquals(HookText.Mark.FLAG, HookText.of(HookText.face(hook(ageS = 6 * 60, ended = true), nowS), true, null, white).mark)
+
+        fun parts(s: HookState) = HookText.of(HookText.face(s, nowS), true, null, white).parts.parts
+        assertEquals(listOf(sign(BarParts.Mark.NO_READINGS)), parts(hook(ageS = 25 * 60)))
+        assertEquals(listOf(sign(BarParts.Mark.ENDED)), parts(hook(ageS = 6 * 60, ended = true)))
         // past its end but still sending (#3): the value, as every surface shows it
-        assertEquals(HookText.Mark.ARROW, HookText.of(HookText.face(hook(ended = true), nowS), true, null, white).mark)
+        assertEquals(sign(BarParts.Mark.ARROW), parts(hook(ended = true)).last())
         val warm = HookText.face(hook(mgdl = 0, readyAt = nowS + 1800), nowS)
         assertEquals(GlucoseLook.State.WARMING_UP, warm.state)
         assertTrue(CardSurface.STATUS_HOOK in seen)
@@ -359,18 +369,20 @@ class SystemUiTest {
         h: HookState,
         ageS: Long = 60,
         iob: Double = 2.4,
-    ) = h.copy(iob = iob, pumpAtS = nowS - ageS, pumpStaleS = 600, pumpLostS = 3600)
+    ) = h.copy(shows = BarText.WITH_INSULIN, iob = iob, pumpAtS = nowS - ageS, pumpStaleS = 600, pumpLostS = 3600)
 
-    @Test fun `active insulin beside the value ages as the card's pump - struck when old, gone when lost`() {
-        assertNull("off or no pump", HookText.pump(hook(), nowS))
-        assertEquals("2.4u" to false, HookText.pump(withPump(hook()), nowS))
-        assertEquals("2.4u" to true, HookText.pump(withPump(hook(), ageS = 22 * 60), nowS))
-        assertNull(HookText.pump(withPump(hook(), ageS = 2 * 3600), nowS))
+    @Test fun `active insulin beside the value ages as the card's pump - struck when old, a dash when lost`() {
+        assertNull("not chosen, or no pump that sends it", HookText.insulin(hook(), nowS))
+        assertEquals(BarInsulin(null), HookText.insulin(hook().copy(shows = BarText.WITH_INSULIN), nowS))
+        assertEquals(BarInsulin(2.4), HookText.insulin(withPump(hook()), nowS))
+        assertEquals(BarInsulin(2.4, old = true), HookText.insulin(withPump(hook(), ageS = 22 * 60), nowS))
+        assertEquals(BarInsulin(null), HookText.insulin(withPump(hook(), ageS = 2 * 3600), nowS))
         // the module ages it on its own: fresh now, struck ten minutes later without a new state
         val s = withPump(hook(), ageS = 300)
-        assertEquals("2.4u" to true, HookText.pump(s, nowS + 300))
+        assertEquals(BarInsulin(2.4, old = true), HookText.insulin(s, nowS + 300))
         val said = s.copy(spoken = mapOf(HookText.SPOKEN_PUMP to "Active insulin 2.4 units", HookText.SPOKEN_PUMP_OLD to "old"))
-        assertEquals("Active insulin 2.4 units", HookText.pumpSpoken(said, struck = false))
-        assertEquals("old", HookText.pumpSpoken(said, struck = true))
+        assertEquals("Active insulin 2.4 units", HookText.pumpSpoken(said, BarInsulin(2.4)))
+        assertEquals("old", HookText.pumpSpoken(said, BarInsulin(2.4, old = true)))
+        assertNull(HookText.pumpSpoken(said, BarInsulin(null)))
     }
 }

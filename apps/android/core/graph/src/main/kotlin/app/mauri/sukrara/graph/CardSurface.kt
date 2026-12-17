@@ -48,7 +48,7 @@ enum class CardSurface(
     TREND_PREVIEW("trend-preview", Kind.GLYPH),
 
     /**
-     * Settings › Status bar & notification › *What the icon shows* (docs/36 §14): the newest value drawn as each
+     * Settings › Status bar › *What the icon shows* (docs/36 §14): the newest value drawn as each
      * notification icon, as the glucose notification draws it.
      */
     NOTIFICATION_ICON_PREVIEW("notification-icon-preview", Kind.GLYPH),

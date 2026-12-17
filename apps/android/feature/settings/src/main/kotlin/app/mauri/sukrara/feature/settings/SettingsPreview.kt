@@ -30,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
@@ -115,13 +116,14 @@ fun SettingsPreview(
 @Composable
 internal fun OwnPreview.showsYours(yoursGreyed: Greyed?): Boolean = (choice ?: ownChoice).yours && yoursGreyed == null
 
-/** What [SettingsPreview] is made of, for a picture of another kind: the note, the ground and the two buttons. */
+/** What [SettingsPreview] is made of, for a picture of another kind: the note, the ground (or [ground] false: it has its own) and the two buttons. */
 @Composable
 internal fun PreviewFrame(
     own: OwnPreview,
     modifier: Modifier = Modifier,
     yoursGreyed: Greyed? = null,
     padding: PaddingValues = PaddingValues(16.dp),
+    ground: Boolean = true,
     content: @Composable (yours: Boolean) -> Unit,
 ) {
     val choice = own.choice ?: own.ownChoice
@@ -132,8 +134,8 @@ internal fun PreviewFrame(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            PreviewGround(Modifier.fillMaxWidth()) {
-                Box(Modifier.padding(padding)) { content(yours) }
+            PreviewGround(Modifier.fillMaxWidth(), bare = !ground) {
+                Box(Modifier.padding(if (ground) padding else PaddingValues())) { content(yours) }
             }
             ExampleOrYours(yours, yoursGreyed) { choice.yours = it }
         }
@@ -181,17 +183,19 @@ private fun ExampleOrYours(
 /**
  * THE ground of a preview: white in light, as a widget's and what the renderer clears around its marks with; the page's
  * raised surface in dark. Outlined with Android's contrast at high: white on the light page is told apart by 1.2:1 only.
+ * [bare]: none of it, for a picture that has its own.
  */
 @Composable
 internal fun PreviewGround(
     modifier: Modifier = Modifier,
+    bare: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     Surface(
         modifier,
-        shape = RoundedCornerShape(28.dp),
-        color = previewGround(),
-        border = if (highContrast()) BorderStroke(1.dp, MaterialTheme.colorScheme.outline) else null,
+        shape = if (bare) RectangleShape else RoundedCornerShape(28.dp),
+        color = if (bare) Color.Transparent else previewGround(),
+        border = if (highContrast() && !bare) BorderStroke(1.dp, MaterialTheme.colorScheme.outline) else null,
         content = content,
     )
 }

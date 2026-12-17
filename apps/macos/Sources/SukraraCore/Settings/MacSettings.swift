@@ -124,7 +124,8 @@ public enum MacSettings {
     /// *My infusion sets*: a JSON list in her order (`SetConfig.json`), "" = none added; never mirrored.
     public static let pumpSets = SettingSpec(key: SettingsSpec.Keys.pumpSets, defaultValue: "")
     /// Active insulin beside the glucose in the menu bar ("124 2.4u"): this Mac's own.
-    public static let menubarPumpIob = SettingSpec(key: SettingsSpec.Keys.menubarPumpIob, defaultValue: false)
+    public static let menubarPumpIob = SettingSpec(
+        key: SettingsSpec.Keys.menubarPumpIob, defaultValue: BarText.glucose.rawValue)
     /// *Read Glucose Aloud* from any app with Control-Shift-Command-G (on by default; off when another app needs the keys).
     public static let readAloudShortcut = SettingSpec(key: SettingsSpec.Keys.readAloudShortcut, defaultValue: true)
     /// Let Sukrara through a Focus: alarm-level alerts post Time Sensitive (off by default; #184).

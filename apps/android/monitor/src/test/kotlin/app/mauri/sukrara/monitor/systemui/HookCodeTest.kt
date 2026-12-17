@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.monitor.systemui
 
+import app.mauri.sukrara.graph.StatusInk
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -27,9 +28,11 @@ class HookCodeTest {
             "$systemUi/IconFit.kt",
             "$systemUi/SlotIcons.kt",
             "$systemUi/TintFilter.kt",
-            "$systemUi/StatusInk.kt",
+            "$systemUi/BarTextView.kt",
             "$systemUi/LockWidgetHost.kt",
             "$systemUi/LockHide.kt",
+            "$graph/BarParts.kt",
+            "$graph/StatusInk.kt",
             "$graph/ClockText.kt",
             "$graph/Freshness.kt",
             "$graph/GlucoseCard.kt",

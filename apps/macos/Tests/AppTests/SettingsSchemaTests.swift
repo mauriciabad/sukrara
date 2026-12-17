@@ -226,6 +226,7 @@ import Testing
             "metricsCount": (0...Slots.maxCount).map(String.init),
             "metricsFit": ["fewer", "smaller"],
             "metricsSide": ["right", "left"],
+            "barText": BarText.allCases.map(\.rawValue),
             "temporaryPlace": ["after", "before"],
             "pumpMetric": PumpLook.statuses.map(\.rawValue),
             "trendSame": TrendSame.allCases.map(\.rawValue),

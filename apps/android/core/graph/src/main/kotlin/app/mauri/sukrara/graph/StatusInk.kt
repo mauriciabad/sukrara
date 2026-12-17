@@ -1,7 +1,7 @@
 // Sukrara — https://github.com/mauriciabad/sukrara
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
-package app.mauri.sukrara.monitor.systemui
+package app.mauri.sukrara.graph
 
 import app.mauri.sukrara.graph.stats.Band
 import app.mauri.sukrara.graph.stats.Bands
@@ -9,7 +9,7 @@ import app.mauri.sukrara.graph.stats.Bands
 /**
  * The range colours of the root status-bar value (#284), chosen by the status bar's own ink, not by the theme: System
  * UI draws white icons over anything it judges dark enough (a green wallpaper, a coloured app bar), so the colour can't
- * count on a dark ground the way the card's [app.mauri.sukrara.graph.GraphPalette.DARK] does (its very low red,
+ * count on a dark ground the way the card's [GraphPalette.DARK] does (its very low red,
  * `#C2413B`, was 1.1:1 on the owner's green wallpaper where white was 4.7:1).
  *
  * The rule: a colour is within [MAX_TO_INK] of the ink's luminance (WCAG contrast), so it keeps about half the contrast

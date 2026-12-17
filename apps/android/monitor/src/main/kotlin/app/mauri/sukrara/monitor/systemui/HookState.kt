@@ -11,6 +11,7 @@ import app.mauri.sukrara.core.model.LockAppearance
 import app.mauri.sukrara.core.model.LockBackground
 import app.mauri.sukrara.core.model.LockLook
 import app.mauri.sukrara.graph.ArrowStyle
+import app.mauri.sukrara.graph.BarText
 import app.mauri.sukrara.graph.TrendAngle
 import app.mauri.sukrara.graph.stats.Bands
 import app.mauri.sukrara.graph.stats.GlucosePoint
@@ -51,10 +52,11 @@ data class HookState(
     /** How the module and the slot icons draw the trend arrow (`graph.arrowStyle`). */
     val arrows: ArrowStyle = ArrowStyle.TURNING,
     /**
-     * Active insulin beside the value (`pump.iobBeside`, docs/50 "the chip, the status bar"): the pump's [iob] (null =
-     * off, no pump or none sent), its time [pumpAtS] and the ages it turns old ([pumpStaleS], struck) and lost
-     * ([pumpLostS], left out) at, so the module ages it as it ages the value ([HookText.pump]).
+     * *What the text shows* (`pump.iobBeside`, docs/50 "the chip, the status bar"): the glucose alone without a pump that
+     * sends active insulin. The pump's [iob] (null = no data), its time [pumpAtS] and the ages it turns old ([pumpStaleS],
+     * struck) and lost ([pumpLostS], a dash) at, so the module ages it as it ages the value ([HookText.insulin]).
      */
+    val shows: BarText = BarText.GLUCOSE,
     val iob: Double? = null,
     val pumpAtS: Long = 0,
     val pumpStaleS: Long = 0,
@@ -94,6 +96,7 @@ data class HookState(
             putBoolean(LOCK_WIDGET, lockWidget)
             putString(LOCK_BACKGROUND, lockLook.background.key)
             putString(LOCK_APPEARANCE, lockLook.appearance.key)
+            putString(SHOWS, shows.key)
             iob?.let {
                 putDouble(IOB, it)
                 putLong(PUMP_AT, pumpAtS)
@@ -123,6 +126,7 @@ data class HookState(
         private const val LOCK_WIDGET = "lockWidget"
         private const val LOCK_BACKGROUND = "lockBackground"
         private const val LOCK_APPEARANCE = "lockAppearance"
+        private const val SHOWS = "shows"
         private const val IOB = "iob"
         private const val PUMP_AT = "pumpAt"
         private const val PUMP_STALE = "pumpStale"
@@ -161,6 +165,7 @@ data class HookState(
                 iconsShown = b.getBoolean(ICONS_SHOWN, false),
                 unit = GlucoseUnit.of(b.getString(UNIT)),
                 arrows = ArrowStyle.of(b.getString(ARROWS)),
+                shows = BarText.of(b.getString(SHOWS)),
                 spoken = spoken(b.getStringArray(SPOKEN_KEYS), b.getStringArray(SPOKEN)),
                 lockWidget = b.getBoolean(LOCK_WIDGET, false),
                 lockLook = LockLook(LockBackground.of(b.getString(LOCK_BACKGROUND)), LockAppearance.of(b.getString(LOCK_APPEARANCE))),

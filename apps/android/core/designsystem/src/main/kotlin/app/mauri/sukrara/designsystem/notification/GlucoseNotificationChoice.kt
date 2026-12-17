@@ -56,17 +56,28 @@ fun GlucoseNotificationChoice(
 ) {
     Column(modifier.fillMaxWidth()) {
         Preview(style)
-        SettingsGroup(Modifier.selectableGroup(), title = stringResource(R.string.ds_notif_style_heading)) {
-            for (option in NotificationStyle.entries) {
-                if (option == NotificationStyle.Off && !offOffered && style != NotificationStyle.Off) continue
-                RadioRow(
-                    stringResource(titleOf(option)),
-                    option == style,
-                    { onChoose(option) },
-                    summary = stringResource(summaryOf(option)),
-                    tag = if (option == NotificationStyle.Text) stringResource(R.string.ds_tag_root) else null,
-                )
-            }
+        GlucoseNotificationRows(style, onChoose, offOffered = offOffered)
+    }
+}
+
+/** *Glucose in the status bar*, the choice alone: Settings › Status bar draws the real thing above it. */
+@Composable
+fun GlucoseNotificationRows(
+    style: NotificationStyle,
+    onChoose: (NotificationStyle) -> Unit,
+    modifier: Modifier = Modifier,
+    offOffered: Boolean = false,
+) {
+    SettingsGroup(modifier.selectableGroup(), title = stringResource(R.string.ds_notif_style_heading)) {
+        for (option in NotificationStyle.entries) {
+            if (option == NotificationStyle.Off && !offOffered && style != NotificationStyle.Off) continue
+            RadioRow(
+                stringResource(titleOf(option)),
+                option == style,
+                { onChoose(option) },
+                summary = stringResource(summaryOf(option)),
+                tag = if (option == NotificationStyle.Text) stringResource(R.string.ds_tag_root) else null,
+            )
         }
     }
 }

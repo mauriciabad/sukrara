@@ -7,11 +7,22 @@ import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import app.mauri.sukrara.core.data.settings.HookPosition
 import app.mauri.sukrara.core.data.settings.SurfaceSettings
@@ -26,6 +37,9 @@ import app.mauri.sukrara.designsystem.root.AccessStep
 import app.mauri.sukrara.designsystem.root.accessStep
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
 import app.mauri.sukrara.feature.settings.R
+import app.mauri.sukrara.feature.settings.graph.PumpHere
+import app.mauri.sukrara.graph.BarText
+import app.mauri.sukrara.graph.GraphConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -45,10 +59,11 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import app.mauri.sukrara.core.designsystem.R as DsR
 
 /**
- * docs/36 §11, §14: Settings › Status bar & notification is one choice (chip, notification icon, status bar text with
+ * docs/36 §11, §14: Settings › Status bar is one choice (chip, notification icon, status bar text with
  * root, nothing) and under it only the chosen one's rows, with the one step Android's settings still need. #178 still holds: the page never waits for root it never asked for; choosing
  * the status bar text is the request; each answer has its card and way out; the page asks again on its own only while
  * that choice is on and root isn't granted (back from the root manager).
@@ -144,52 +159,123 @@ class GlucoseNotificationPageTest {
         assertEquals(AccessStep.Restart, accessStep(granted.copy(module = ModuleState.Restart, asking = true), valueOn = true))
     }
 
-    @Test fun `each choice shows only its own rows`() {
+    /** The row whose title it is (a row's texts are its title, its line, its reason). */
+    private fun row(
+        title: Int,
+        line: Int? = null,
+    ) = compose.onNode(
+        SemanticsMatcher("titled ${text(title)}") {
+            it.config
+                .getOrNull(SemanticsProperties.Text)
+                ?.firstOrNull()
+                ?.text == text(title)
+        } and (isSelectable() or isToggleable() or hasClickAction()) and (line?.let { hasText(text(it)) } ?: hasAnyText),
+    )
+
+    private val hasAnyText = SemanticsMatcher.keyIsDefined(SemanticsProperties.Text)
+
+    /** A reason is on the page: written once, and said by every row it greys. */
+    private fun says(reason: Int) = compose.onAllNodesWithText(text(reason))[0].assertExists()
+
+    @Test fun `every row is always there, and what the choice doesn't have is greyed with why`() {
         val settings = InMemorySettingsRepository()
         val vm = StatusBarViewModel(settings, FakeAccess(RootAccess.Granted))
         show(vm, liveUpdates = false)
-        // the chip (default): Android's Live Updates switch while it's off; no graph, so no icon to pick or background
+        // the chip (default): Android's Live Updates switch while it's off; its icon is the trend, its notification Android's
         compose.onNodeWithText(text(R.string.st_statusbar_allow_live_updates)).assertExists()
-        compose.onNodeWithText(text(R.string.st_statusbar_icon_group)).assertDoesNotExist()
-        compose.onNodeWithText(text(R.string.st_statusbar_colorize)).assertDoesNotExist()
-        compose.onNodeWithText(text(R.string.st_root_placement)).assertDoesNotExist()
-        compose.onNodeWithText(text(R.string.st_statusbar_lock_screen)).assertExists()
+        says(R.string.st_bar_chip_icon)
+        row(R.string.st_statusbar_icon_trend).assertIsSelected().assertIsNotEnabled()
+        row(R.string.st_statusbar_colorize).assertIsNotEnabled()
+        says(R.string.st_bar_android_draws)
+        row(R.string.st_statusbar_lock_screen).assertIsEnabled()
+        row(R.string.st_root_colour).assertIsNotEnabled()
         compose.onNodeWithText(text(DsR.string.ds_notif_style_icon)).performClick()
         compose.waitForIdle()
         compose.onNodeWithText(text(R.string.st_statusbar_allow_live_updates)).assertDoesNotExist()
-        compose.onNodeWithText(text(R.string.st_statusbar_icon_group)).assertExists()
-        compose.onNodeWithText(text(R.string.st_statusbar_icon_app)).assertExists()
-        compose.onNodeWithText(text(R.string.st_statusbar_icon_none)).assertDoesNotExist()
-        compose.onNodeWithText(text(R.string.st_statusbar_colorize)).assertExists()
-        compose.onNodeWithText(text(DsR.string.ds_notif_style_root)).performClick()
+        row(R.string.st_statusbar_icon_value_trend).assertIsSelected().assertIsEnabled()
+        row(R.string.st_statusbar_icon_none).assertIsNotEnabled()
+        row(R.string.st_bar_glucose, R.string.st_bar_glucose_summary).assertIsNotEnabled()
+        row(R.string.st_statusbar_colorize).assertIsEnabled()
+        compose.onAllNodesWithText(text(DsR.string.ds_notif_style_root))[0].performClick()
         compose.waitForIdle()
         // hiding the icon only with the text, tagged Root
-        compose.onNodeWithText(text(R.string.st_statusbar_icon_none)).assertExists()
-        compose.onNodeWithText(text(R.string.st_root_placement)).assertExists()
-        compose.onNodeWithText(text(R.string.st_root_colour)).assertExists()
-        compose.onNodeWithText(text(R.string.st_statusbar_glucose_notification)).assertExists()
+        row(R.string.st_statusbar_icon_none).assertIsSelected().assertIsEnabled()
+        row(R.string.st_bar_glucose, R.string.st_bar_glucose_summary).assertIsEnabled()
         compose.onNodeWithText(text(DsR.string.ds_notif_style_off)).performClick()
         compose.waitForIdle()
-        compose.onNodeWithText(text(R.string.st_statusbar_icon_group)).assertDoesNotExist()
-        compose.onNodeWithText(text(R.string.st_statusbar_lock_screen)).assertDoesNotExist()
+        says(R.string.st_bar_chose_nothing)
+        row(R.string.st_statusbar_icon_none).assertIsSelected().assertIsNotEnabled()
+        row(R.string.st_statusbar_lock_screen).assertIsNotEnabled()
+    }
+
+    private fun shown(
+        shows: BarText,
+        style: NotificationStyle,
+        pump: PumpHere = PUMP,
+    ) {
+        val config = GraphConfig()
+        compose.setContent {
+            SukraraTheme(dark = false, dynamic = false) {
+                StatusBarContent(
+                    NotificationPagePrefs(
+                        style,
+                        NotificationIcon.DEFAULT,
+                        true,
+                        false,
+                        HookPosition.DEFAULT,
+                        true,
+                        true,
+                        shows,
+                        BarScene(null, null, null, config),
+                    ),
+                    AndroidNotification(liveUpdates = true, shown = true),
+                    SystemAccessState(root = RootAccess.Granted, module = ModuleState.Active),
+                    false,
+                    null,
+                    NotificationPageActions(),
+                    pump,
+                ) {}
+            }
+        }
+    }
+
+    @Test fun `with the chip the insulin first is greyed, and the glucose and active insulin is what it shows`() {
+        shown(BarText.INSULIN_FIRST, NotificationStyle.Chip)
+        row(R.string.st_bar_with_insulin).assertIsSelected().assertIsEnabled()
+        row(R.string.st_bar_insulin_first).assertIsNotEnabled()
+        says(R.string.st_bar_chip_first)
+    }
+
+    @Test fun `without a pump the text is the glucose, whatever was chosen`() {
+        shown(BarText.INSULIN_FIRST, NotificationStyle.Text, PumpHere())
+        row(R.string.st_bar_glucose, R.string.st_bar_glucose_summary).assertIsSelected()
+        row(R.string.st_bar_with_insulin).assertIsNotEnabled()
+        row(R.string.st_statusbar_icon_insulin).assertIsNotEnabled()
+    }
+
+    @Test
+    @Config(fontScale = 1.5f)
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `at a large text size the chip has no room for active insulin, and says so`() {
+        shown(BarText.WITH_INSULIN, NotificationStyle.Chip)
+        row(R.string.st_bar_glucose, R.string.st_bar_glucose_summary).assertIsSelected()
+        row(R.string.st_bar_with_insulin).assertIsNotEnabled()
+        says(R.string.st_bar_no_room)
     }
 
     @Test fun `Nothing asks for the one step in Android's settings until the notification is off`() {
-        val settings = InMemorySettingsRepository()
-        val vm = StatusBarViewModel(settings, FakeAccess(RootAccess.Missing))
+        val vm = StatusBarViewModel(InMemorySettingsRepository(), FakeAccess(RootAccess.Missing))
         vm.setStyle(NotificationStyle.Off)
         show(vm, shown = true)
         compose.onNodeWithText(text(R.string.st_statusbar_turn_off)).assertExists()
-        compose.onNodeWithText(text(R.string.st_statusbar_no_notification_footer)).assertExists()
     }
 
-    @Test fun `the notification off in Android under Nothing - no step, the alerts' footer`() {
+    @Test fun `the notification off in Android under Nothing - no step, its rows greyed`() {
         val vm = StatusBarViewModel(InMemorySettingsRepository(), FakeAccess(RootAccess.Missing))
         vm.setStyle(NotificationStyle.Off)
         show(vm, shown = false)
         compose.onNodeWithText(text(R.string.st_statusbar_turn_off)).assertDoesNotExist()
-        compose.onNodeWithText(text(R.string.st_statusbar_alerts)).assertDoesNotExist()
-        compose.onNodeWithText(text(R.string.st_statusbar_no_notification_footer)).assertExists()
+        row(R.string.st_statusbar_alerts).assertIsNotEnabled()
     }
 
     @Test fun `a choice that needs the notification while Android has it off asks to turn it on`() {
@@ -197,7 +283,7 @@ class GlucoseNotificationPageTest {
         vm.setStyle(NotificationStyle.Icon)
         show(vm, shown = false)
         compose.onNodeWithText(text(R.string.st_statusbar_turn_on)).assertExists()
-        compose.onNodeWithText(text(R.string.st_statusbar_icon_group)).assertDoesNotExist()
+        row(R.string.st_statusbar_icon_value, R.string.st_statusbar_icon_value_summary).assertIsNotEnabled()
     }
 
     @Test fun `alerts in the notification is the separate alerts setting the other way round`() =
@@ -206,7 +292,7 @@ class GlucoseNotificationPageTest {
             val vm = StatusBarViewModel(settings, FakeAccess(RootAccess.Missing))
             show(vm)
             compose.onNodeWithText(text(R.string.st_statusbar_alerts_on)).assertExists()
-            compose.onNodeWithText(text(R.string.st_statusbar_alerts)).performClick()
+            compose.onNodeWithText(text(R.string.st_statusbar_alerts)).performScrollTo().performClick()
             compose.waitForIdle()
             assertTrue(settings.flow(SurfaceSettings.SeparateAlerts).first())
             compose.onNodeWithText(text(R.string.st_statusbar_alerts_off)).assertExists()
@@ -222,7 +308,7 @@ class GlucoseNotificationPageTest {
             vm.refresh()
             assertEquals("back on the page with another choice: no su", 0, access.asked)
             assertEquals(1, access.refreshed)
-            compose.onNodeWithText(text(DsR.string.ds_notif_style_root)).performClick()
+            compose.onAllNodesWithText(text(DsR.string.ds_notif_style_root))[0].performClick()
             compose.waitForIdle()
             assertEquals("choosing it is the request", 1, access.asked)
             assertEquals(NotificationStyle.Text.key, settings.flow(SurfaceSettings.StatusShow).first())
@@ -233,8 +319,8 @@ class GlucoseNotificationPageTest {
             )
             // KernelSU hides su until Sukrara is allowed; LSPosed says root is there: how to allow it
             compose.onNodeWithText(text(DsR.string.ds_access_not_allowed_title)).assertExists()
-            // the group says why it is greyed, once, and its two rows to TalkBack
-            compose.onAllNodesWithText(text(R.string.st_needs_root)).assertCountEquals(3)
+            // the group says why it is greyed, once; its place (a page) still opens
+            compose.onAllNodesWithText(text(R.string.st_needs_root))[0].assertExists()
             // allowed in the root manager, then back: the page asks again by itself
             access.answer = RootAccess.Granted
             vm.refresh()
@@ -277,4 +363,9 @@ class GlucoseNotificationPageTest {
             vm.refresh()
             assertEquals(0, access.asked)
         }
+
+    private companion object {
+        /** A pump that sends its active insulin. */
+        val PUMP = PumpHere(user = true, source = app.mauri.sukrara.feature.settings.pump.PumpScenes.SOURCE)
+    }
 }

@@ -117,8 +117,8 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   Sukrara doesn't know stays a generic pump alarm.
   Android 17's Live Update shows active insulin with its rate and the pump's state as a live countdown
   (*Resumes in*) or count-up (*Paused for*, *Stopped for* in red); Android 16's adds active insulin after the glucose
-  and a line for a pause, a stop, a mode or a bolus. *Active insulin beside the glucose* puts it in the chip, the root
-  status bar text and the Mac's menu bar ("124 2.4u").
+  and a line for a pause, a stop, a mode or a bolus. The chip, the root status bar text (after the glucose or first) and
+  the Mac's menu bar can show it beside the glucose ("124 2.4u"), and the notification icon can be it.
 - Lists a pump user's treatments as the pump gave them (both apps): her pump's boluses read-only with a lock (a tap
   shows delivered of programmed and an extended bolus's two parts: *2.1 of 4u*, *3u now + 3u over 2h*), unconfirmed
   boluses as *1.5u?* with the pile of balls, automatic doses as one row per stretch (*Automatic: 9 doses, 2.4u*) that
@@ -227,9 +227,9 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
 
 ### Glucose always at a glance
 
-- Your glucose in the status bar as a Live Update chip, as the notification icon (value and trend, value, trend or
-  just Sukrara's icon) with the graph in the notification, or with root as text anywhere in the status bar (e.g. next
-  to the signal icons), its notification optional: one choice in setup and in Settings › Status bar & notification,
+- Your glucose in the status bar as a Live Update chip, as the notification icon (glucose and trend, glucose, trend,
+  active insulin or just Sukrara's icon) with the graph in the notification, or with root as text anywhere in the status bar (e.g. next
+  to the signal icons), its notification optional: one choice in setup and in Settings › Status bar,
   root checked and picked for you when the phone has it. Or nothing at all: monitoring and every alert keep working.
 - Home screen widget. You never need to open the app.
 - Lock screen widget with root. No need to unlock or touch the phone. The glucose notification steps aside while it

@@ -136,7 +136,7 @@ struct MenubarStyle: Equatable, Sendable {
         corners = Corners(rawValue: store.value(MacSettings.menubarPillCorners)) ?? .round
         color = store.value(MacSettings.menubarColor)
         trend = Trend(rawValue: store.value(MacSettings.menubarTrend)) ?? .arrowSparkRight
-        pumpIob = store.value(MacSettings.menubarPumpIob)
+        pumpIob = BarText(stored: store.value(MacSettings.menubarPumpIob)).insulin
     }
 
     /// The ranges the mixed style shows as a pill: the urgent ones.

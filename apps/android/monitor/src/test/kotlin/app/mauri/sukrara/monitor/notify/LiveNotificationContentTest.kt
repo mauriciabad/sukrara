@@ -17,8 +17,10 @@ import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.SourceStatus
 import app.mauri.sukrara.core.testing.Contracts
 import app.mauri.sukrara.core.testing.trended
+import app.mauri.sukrara.graph.BarText
 import app.mauri.sukrara.graph.CardSurface
 import app.mauri.sukrara.graph.GlucoseCard
+import app.mauri.sukrara.graph.PumpGlance
 import app.mauri.sukrara.graph.stats.Bands
 import app.mauri.sukrara.graph.stats.toPoint
 import app.mauri.sukrara.monitor.LiveNotification
@@ -379,18 +381,33 @@ class LiveNotificationContentTest {
 
     private fun pump(fresh: app.mauri.sukrara.graph.PumpGlance.Fresh = app.mauri.sukrara.graph.PumpGlance.Fresh.LIVE) =
         app.mauri.sukrara.graph
-            .PumpGlance(fresh, now.epochSecond, "2.4u", "0.85u/h", null, null, "Active insulin 2.4 units")
+            .PumpGlance(fresh, now.epochSecond, "2.4u", "0.85u/h", null, null, "Active insulin 2.4 units", units = 2.4)
 
     @Test
-    fun `the chip is glucose alone by default, and adds fresh active insulin when chosen`() {
+    fun `the chip is glucose alone by default, and adds active insulin when chosen`() {
         val on = NotificationPrefs(chip = true, promotionAllowed = true, pump = pump())
         assertEquals(UiText(R.string.monitor_chip_value, listOf("138")), content(state(), on).chip)
-        assertEquals(UiText(R.string.monitor_chip_value_pump, listOf("138", "2.4u")), content(state(), on.copy(iobBeside = true)).chip)
-        // the chip can't strike: old pump data is left out, and a struck value keeps its time alone
-        val old = on.copy(iobBeside = true, pump = pump(app.mauri.sukrara.graph.PumpGlance.Fresh.OLD))
-        assertEquals(UiText(R.string.monitor_chip_value, listOf("138")), content(state(), old).chip)
-        assertEquals(R.string.monitor_chip_stale, content(state(ageS = 8 * 60), on.copy(iobBeside = true)).chip?.res)
+        val chosen = on.copy(shows = BarText.WITH_INSULIN)
+        val both = content(state(), chosen)
+        assertEquals(UiText(R.string.monitor_chip_value, listOf("138 2.4u")), both.chip)
+        assertEquals("888 88.8u", both.chipWidest)
+        assertEquals("the chip's arrow goes first always", both.chip, content(state(), on.copy(shows = BarText.INSULIN_FIRST)).chip)
+        // the chip can't strike: old pump data, and none, are a dash; a struck value keeps its time alone
+        for (f in listOf(PumpGlance.Fresh.OLD, PumpGlance.Fresh.NONE)) {
+            assertEquals(UiText(R.string.monitor_chip_value, listOf("138 –")), content(state(), chosen.copy(pump = pump(f))).chip)
+        }
+        assertEquals("no pump", UiText(R.string.monitor_chip_value, listOf("138")), content(state(), chosen.copy(pump = null)).chip)
+        assertEquals(R.string.monitor_chip_stale, content(state(ageS = 8 * 60), chosen).chip?.res)
         assertEquals(pump(), content(state(), on).pump)
+    }
+
+    @Test
+    fun `the active insulin icon is the glucose without data from the pump now, never an old number`() {
+        val on = NotificationPrefs(chip = false, icon = NotificationIcon.Insulin, pump = pump())
+        assertEquals(LiveNotificationContent.Icon.INSULIN, content(state(), on).icon)
+        for (p in listOf(pump(PumpGlance.Fresh.OLD), pump(PumpGlance.Fresh.NONE), null)) {
+            assertEquals(LiveNotificationContent.Icon.NUMBER, content(state(), on.copy(pump = p)).icon)
+        }
     }
 
     @Test

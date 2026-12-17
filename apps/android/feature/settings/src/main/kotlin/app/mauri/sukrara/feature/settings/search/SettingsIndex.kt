@@ -236,6 +236,7 @@ object SettingsIndex {
             SettingsRoute.CustomSet -> R.string.st_set_custom
             SettingsRoute.Reliability -> R.string.st_reliability_title
             SettingsRoute.StatusBar -> R.string.st_statusbar_title
+            SettingsRoute.Placement -> R.string.st_root_placement
             SettingsRoute.SensorEnd -> R.string.st_sensorend_title
             SettingsRoute.About -> R.string.st_about_title
             SettingsRoute.Guides -> R.string.st_guides_title
@@ -309,6 +310,10 @@ object SettingsIndex {
 
             SettingsRoute.ModeNames -> {
                 SettingsRoute.Pump
+            }
+
+            SettingsRoute.Placement -> {
+                SettingsRoute.StatusBar
             }
 
             SettingsRoute.MySets -> {
@@ -519,7 +524,14 @@ object SettingsIndex {
                     keywords = R.string.st_metrics_keywords,
                 ),
             )
-            add(overview(R.string.st_statusbar_title, R.string.st_overview_statusbar, SearchTarget.Page(SettingsRoute.StatusBar)))
+            add(
+                overview(
+                    R.string.st_statusbar_title,
+                    R.string.st_overview_statusbar,
+                    SearchTarget.Page(SettingsRoute.StatusBar),
+                    keywords = R.string.st_bar_keywords,
+                ),
+            )
             add(overview(R.string.st_lock_title, R.string.st_overview_lock, SearchTarget.Page(SettingsRoute.LockScreen)))
             add(overview(R.string.st_source_title, R.string.st_source_summary, SearchTarget.Other(OtherPage.Source)))
             add(overview(R.string.st_sensor, R.string.st_sensor_summary, SearchTarget.Other(OtherPage.Sensor)))
@@ -1290,29 +1302,44 @@ object SettingsIndex {
             )
             rows(
                 statusBar,
-                R.string.st_statusbar_icon_group,
-                R.string.st_statusbar_icon_value_trend to null,
-                R.string.st_statusbar_icon_value to null,
-                R.string.st_statusbar_icon_trend to null,
-                R.string.st_statusbar_icon_app to null,
+                R.string.st_bar_text_group,
+                R.string.st_bar_glucose to R.string.st_bar_glucose_summary,
+                R.string.st_bar_with_insulin to R.string.st_bar_with_insulin_summary,
+                R.string.st_bar_insulin_first to R.string.st_bar_insulin_first_summary,
             )
             rows(
                 statusBar,
+                R.string.st_statusbar_icon_group,
+                R.string.st_statusbar_icon_value_trend to R.string.st_statusbar_icon_value_trend_summary,
+                R.string.st_statusbar_icon_value to R.string.st_statusbar_icon_value_summary,
+                R.string.st_statusbar_icon_trend to R.string.st_statusbar_icon_trend_summary,
+                R.string.st_statusbar_icon_insulin to R.string.st_statusbar_icon_insulin_summary,
+                R.string.st_statusbar_icon_app to R.string.st_statusbar_icon_app_summary,
+                R.string.st_statusbar_icon_none to R.string.st_statusbar_icon_none_summary,
+            )
+            pageRow(SettingsRoute.Placement, DsR.string.ds_notif_style_root)
+            rows(statusBar, DsR.string.ds_notif_style_root, R.string.st_root_colour to R.string.st_root_colour_summary)
+            rows(
+                statusBar,
                 R.string.st_statusbar_notification,
+                R.string.st_statusbar_glucose_notification to R.string.st_bar_in_android,
                 R.string.st_statusbar_colorize to R.string.st_statusbar_colorize_on,
                 R.string.st_statusbar_lock_screen to R.string.st_statusbar_lock_screen_on,
                 R.string.st_statusbar_alerts to R.string.st_statusbar_alerts_on,
             )
             rows(
-                statusBar,
+                SettingsRoute.Placement,
                 null,
-                R.string.st_root_colour to null,
-                R.string.st_root_placement to null,
+                R.string.st_root_pos_after_clock to null,
+                R.string.st_root_pos_before_clock to null,
+                R.string.st_root_pos_left_of_icons to R.string.st_root_pos_left_of_icons_summary,
+                R.string.st_root_pos_with_icons to R.string.st_root_pos_with_icons_summary,
+                R.string.st_root_pos_after_vpn to null,
+                R.string.st_root_pos_after_bluetooth to null,
+                R.string.st_root_pos_before_mobile to null,
+                R.string.st_root_pos_after_mobile to null,
+                R.string.st_root_pos_after_wifi to null,
             )
-            rows(statusBar, null, R.string.st_pump_iob to R.string.st_pump_iob_summary, pumpOnly = true)
-            // with the root text: the icon hidden, the notification's on / off (Android's)
-            rows(statusBar, R.string.st_statusbar_icon_group, R.string.st_statusbar_icon_none to null)
-            rows(statusBar, R.string.st_statusbar_notification, R.string.st_statusbar_glucose_notification to null)
 
             val sensorEnd = SettingsRoute.SensorEnd
             rows(sensorEnd, null, R.string.st_sensorend_current to null)

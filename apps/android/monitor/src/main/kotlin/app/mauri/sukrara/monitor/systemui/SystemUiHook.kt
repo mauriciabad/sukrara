@@ -21,22 +21,16 @@ import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.Settings
 import android.service.notification.StatusBarNotification
-import android.text.SpannableStringBuilder
-import android.text.Spanned
 import android.text.format.DateFormat
-import android.text.style.DynamicDrawableSpan
-import android.text.style.ForegroundColorSpan
-import android.text.style.ImageSpan
-import android.text.style.StrikethroughSpan
 import android.util.Log
 import android.util.TypedValue
-import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
 import app.mauri.sukrara.core.data.settings.HookPosition
 import app.mauri.sukrara.graph.ArrowStyle
+import app.mauri.sukrara.graph.BarParts
 import app.mauri.sukrara.graph.ClockText
 import app.mauri.sukrara.graph.GlucoseLook
 import app.mauri.sukrara.graph.TrendAngle
@@ -836,6 +830,7 @@ class SystemUiHook : XposedModule() {
             if (slot.bar == Bar.KEYGUARD) {
                 // status_icon_area: [system_icons_container (Compose icons), …]: first
                 val area = root.findGroup("status_icon_area") ?: return@safe
+                view.atEnd = true
                 view.setPadding(0, 0, pad, 0)
                 area.addView(view, 0, lp)
                 return@safe
@@ -843,6 +838,8 @@ class SystemUiHook : XposedModule() {
             val clock = root.findText("clock")
             val end = root.findGroup("status_bar_end_side_content")
             val pos = state.position
+            // only right of the clock does it start beside what it stands next to
+            view.atEnd = pos == HookPosition.BEFORE_CLOCK || (pos.startsWith(HookPosition.ICONS_PREFIX) && end != null)
             when {
                 pos == HookPosition.BEFORE_CLOCK && clock != null -> {
                     view.setPadding(0, 0, pad, 0)
@@ -949,7 +946,6 @@ class SystemUiHook : XposedModule() {
         ctx: Context,
     ) : TextView(ctx) {
         var reference: WeakReference<TextView>? = null
-        private val arrow = ArrowDrawable()
         private val ours = runCatching { ctx.createPackageContext(ourPkg, 0) }.getOrNull()
 
         // by name in the installed APK's resources: after an app update the ids compiled into this (older) code may
@@ -966,13 +962,12 @@ class SystemUiHook : XposedModule() {
 
         private var lastRefColor = 0
         private var followAlpha = 1f
-        private var staleAlpha = 1f
+
+        /** The clock or the icons it stands beside are at its end ([place]). */
+        var atEnd = false
 
         init {
-            gravity = Gravity.CENTER_VERTICAL
-            isSingleLine = true
-            includeFontPadding = false
-            compoundDrawablePadding = (ctx.resources.displayMetrics.density * 1).toInt()
+            BarTextView.prepare(this)
             // follow the clock: its light / dark tint and its fading (lock screen, heads-up notifications)
             viewTreeObserver.addOnPreDrawListener {
                 safe("predraw") {
@@ -985,7 +980,7 @@ class SystemUiHook : XposedModule() {
                     val a = if (ref.isShown) ref.alpha else 0f
                     if (a != followAlpha) {
                         followAlpha = a
-                        alpha = a * staleAlpha
+                        alpha = a
                     }
                 }
                 true
@@ -1005,6 +1000,7 @@ class SystemUiHook : XposedModule() {
                 val base = reference?.get()?.currentTextColor ?: currentTextColor
                 val now = nowS()
                 val look = HookText.face(st, now)
+                val insulin = HookText.insulin(st, now)
                 val v =
                     HookText.of(
                         look,
@@ -1012,64 +1008,41 @@ class SystemUiHook : XposedModule() {
                         HookText.rangeColor(st.mgdl, st.bands, base),
                         base,
                         HookText.range(st),
+                        insulin,
+                        st.shows,
+                        st.arrows,
                     )
-                text = v.text
-                paintFlags = if (v.strike) paintFlags or Paint.STRIKE_THRU_TEXT_FLAG else paintFlags and Paint.STRIKE_THRU_TEXT_FLAG.inv()
-                setTextColor(v.color)
-                staleAlpha = v.alpha
-                alpha = followAlpha * staleAlpha
-                val drawable: Drawable? =
-                    when (v.mark) {
-                        HookText.Mark.ARROW, HookText.Mark.RING -> {
-                            arrow.also {
-                                it.rate = if (v.mark == HookText.Mark.ARROW) v.rate else null
-                                it.band = if (v.mark == HookText.Mark.ARROW) v.band else null
+                setTextColor(base)
+                BarTextView.write(
+                    this,
+                    v.parts,
+                    BarParts.widest(st.unit, insulin, st.shows),
+                    v.color,
+                    base,
+                    atEnd,
+                ) { mark, color ->
+                    when (mark) {
+                        BarParts.Mark.ARROW, BarParts.Mark.RING -> {
+                            ArrowDrawable().also {
+                                it.rate = v.rate
+                                it.band = v.band
                                 it.arrows = st.arrows
-                                it.color = v.color
+                                it.color = color
                             }
                         }
 
-                        HookText.Mark.FLAG -> {
-                            flag?.also { it.setTint(v.color) }
+                        BarParts.Mark.ENDED -> {
+                            flag?.also { it.setTint(color) }
                         }
 
-                        HookText.Mark.NO_READINGS -> {
-                            noReadings?.also { it.setTint(v.color) }
-                        }
-
-                        HookText.Mark.NONE -> {
-                            null
+                        BarParts.Mark.NO_READINGS -> {
+                            noReadings?.also { it.setTint(color) }
                         }
                     }
-                val s = (textSize * if (v.mark == HookText.Mark.ARROW || v.mark == HookText.Mark.RING) 0.95f else 1.05f).toInt()
-                drawable?.setBounds(0, 0, s, s)
-                // active insulin beside a value (`pump.iobBeside`): after the value and its arrow, in the clock's colour,
-                // struck while old, left out once lost
-                val pump = HookText.pump(st, now)?.takeIf { look.state == GlucoseLook.State.VALUE }
-                if (pump == null) {
-                    setCompoundDrawables(null, null, drawable, null)
-                } else {
-                    setCompoundDrawables(null, null, null, null)
-                    paintFlags = paintFlags and Paint.STRIKE_THRU_TEXT_FLAG.inv()
-                    text =
-                        SpannableStringBuilder(v.text).apply {
-                            if (v.strike) setSpan(StrikethroughSpan(), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                            if (drawable != null) {
-                                append("\u2009")
-                                val at = length
-                                append("\uFFFC")
-                                setSpan(ImageSpan(drawable, DynamicDrawableSpan.ALIGN_CENTER), at, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                            }
-                            append(" ")
-                            val from = length
-                            append(pump.first)
-                            setSpan(ForegroundColorSpan(base), from, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                            if (pump.second) setSpan(StrikethroughSpan(), from, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                        }
                 }
                 // the app's sentence in the person's language (#159); the English line only for a face it sent none for
                 val said = HookText.spoken(st, look, now) ?: v.desc
-                contentDescription = listOfNotNull(said, pump?.let { HookText.pumpSpoken(st, it.second) }).joinToString(". ")
+                contentDescription = listOfNotNull(said, insulin?.let { HookText.pumpSpoken(st, it) }).joinToString(". ")
             }
     }
 

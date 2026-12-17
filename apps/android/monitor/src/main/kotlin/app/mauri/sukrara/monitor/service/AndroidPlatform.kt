@@ -29,6 +29,7 @@ import app.mauri.sukrara.monitor.notify.NotificationIds
 import app.mauri.sukrara.monitor.sensorend.SensorEndAlarm
 import java.time.Duration
 import java.time.Instant
+import app.mauri.sukrara.core.graph.R as GraphR
 
 private const val TAG = "Sukrara.monitor"
 
@@ -105,7 +106,7 @@ class AndroidStoppedNotice(
         val notification =
             Notification
                 .Builder(context, Channels.STATUS)
-                .setSmallIcon(R.drawable.monitor_ic_no_readings)
+                .setSmallIcon(GraphR.drawable.monitor_ic_no_readings)
                 .setContentTitle(context.getString(title))
                 .setContentText(context.getString(text))
                 .setStyle(Notification.BigTextStyle().bigText(context.getString(text)))

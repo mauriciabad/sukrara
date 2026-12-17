@@ -142,7 +142,7 @@ restarted after the install): the emulators have no LSPosed. Synthetic data or c
       *Closes in N seconds*, one announcement at 10 s. *Remove animations*: the ring steps per second.
 - [ ] No other app's notifications in the screenshots.
 
-## Q5 Status bar & notification
+## Q5 Status bar
 
 - [ ] Emulator: pull down the shade; collapsed (value + slots) and expanded (card) in light and dark.
 - [ ] Lock screen version (public/redacted) shows what the settings say.
@@ -152,7 +152,7 @@ restarted after the install): the emulators have no LSPosed. Synthetic data or c
 - [ ] A sensor past its end that keeps sending (#3; emulator, synthetic sensor ended a few minutes ago): the value with
   *Sensor ended · Replace sensor* under it; once the readings stop, *Sensor ended* with *Replace sensor*.
 - [ ] Live Update chip / status bar value if the change touched them (phone).
-- [ ] The glucose stays in the chip (#315; Android 17 emulator, *Chip* and *Active insulin beside the glucose* on, `SYNTHETIC
+- [ ] The glucose stays in the chip (#315; Android 17 emulator, *Chip* and *Glucose and active insulin*, `SYNTHETIC
   --ei level 124` and an `AAPS` with 12.5 units of active insulin, home screen): with `settings put system font_scale` 1.0, 1.15, 1.3, 1.5
   and 2.0 the chip says *124 12.5u* at 1.0 and *124* from then on, within seconds of the change, without a new reading;
   with `wm density 540` too at 2.0 the icon is the number with its arrow. Never the arrow alone.
@@ -184,18 +184,19 @@ restarted after the install): the emulators have no LSPosed. Synthetic data or c
       turned off in Android's settings during an alert: the alert shows as a notification of its own. Graph: the value smaller than the
       rings, two rings expanded and collapsed, no *Low* word beside a level alert's title, *Coloured background*
       keeps every pill legible (white / black on red).
-- [ ] Settings › Status bar & notification (docs/36 §11, §14; its overview icon the status bar with the shade pulled
-      down): the picture follows the choice (fade, cut with reduced motion; TalkBack reads it as one sentence);
-      *Chip*, *Notification icon*, *Status bar text* (a *Root* label at its end that TalkBack reads with the row),
-      *Nothing* are one radio group of equal rows; under it only the chosen one's rows (chip: *Allow Live
-      Updates* while refused; icon and text: *What the icon shows* with the newest value drawn as each icon, *None*
-      only with the text; text: root's card, *Placement*, *Colour by range*, *Glucose notification*), then
-      *Notification* with *Alerts in the notification* (flipping it flips Alerts › *Separate alert notifications*).
-      Light theme: the picture's notification is clearly outlined. Searching "chip", "status bar text" or "value and
-      trend" finds the row and flashes it. Spanish.
-- [ ] Each icon (emulator, synthetic sensor): *Value and trend*, *Value*, *Trend*, *Sukrara icon* each show in the status
-      bar as their picture on the page; with the text and the module (phone) *None* hides it while the value shows;
-      without the module *None* says so and the icon stays the value.
+- [ ] Settings › Status bar (#315; its overview icon the status bar with the shade pulled down): the phone's top follows every
+      choice and never moves the page; its chip, text, icon and notification look like the real ones next to them (Android
+      16 and 17, light and dark: the chip's shape is Android's); *Your data* shows your own. Every group is always there:
+      with *Chip* the icons are greyed with *Trend* picked, with *Notification icon* the text, with *Nothing* all but the
+      first. A tap on a greyed row says why. *Alerts in the notification* flips Alerts › *Separate alert notifications*.
+      Searching "chip", "notification", "placement" or "active insulin" finds its row. Spanish, largest text.
+- [ ] *What the text shows* (a pump that sends active insulin; text on a phone with root and the module, after a System UI
+      restart): *212 ↗ 6.2u* and *6.2u 212 ↗*, tight together, no gap. Watch it over some readings (*98 → 101*, *9.9u →
+      10.0u*): the clock and the icons beside it never move, after the clock and before the mobile signal. The pump's data
+      lost: *–*. The chip: *212 6.2u*; at a larger text size *212* alone, and the choice says *Not at your text size*.
+- [ ] Each icon (emulator, synthetic sensor): *Glucose and trend*, *Glucose*, *Trend*, *Active insulin* (with a pump; without
+      its data the glucose), *Sukrara icon* each show in the status bar as their picture on the page; with the text and the
+      module (phone) *None* hides it while the value shows; without the module *None* says so and the icon stays the value.
 - [ ] *Nothing* (Android 16 and 17): *Turn off the glucose notification* opens Android's *Glucose* switch; off and back →
       the row is gone, nothing of Sukrara's in the bar or the shade, the footer says alerts stand alone; monitoring keeps
       running (Quick Settings › *Active apps* lists Sukrara; readings keep arriving in the app and widgets); a low rings as
@@ -214,7 +215,7 @@ Phone with root + the LSPosed module (System UI restarted after the install), *S
 system-icon placement. Read-only checks; screenshots stay off the repo (health data).
 
 - [ ] Root for Sukrara (#178), fresh install, another choice: nothing asks for root until *Status bar text* is chosen
-      (Settings › Status bar & notification) or setup's *Yes, it's rooted*. Chosen with Sukrara not allowed in
+      (Settings › Status bar) or setup's *Yes, it's rooted*. Chosen with Sukrara not allowed in
       KernelSU: *Allow root for Sukrara* (Magisk: its prompt; Deny → *Root refused*). Allow it in the root manager's
       Superuser list and come back: the card goes by itself, the value shows, a confirm haptic. TalkBack reads the card.
 - [ ] `adb logcat -s LSPosedFramework Sukrara` after the System UI start: `icon fit hooks: 1`, no `icon fit … failed`.
@@ -223,7 +224,7 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
       Lock screen: the same order.
 - [ ] Without the module (module off in LSPosed, or emulator with root only): *Placement*
       reads "Before the mobile signal needs the LSPosed module. For now, it shows first among the system icons."; the
-      icons show leftmost; in the dialog the system-icon placements are selectable with that line, the clock ones are
+      icons show leftmost; on the Placement page the system-icon placements are selectable with that line, the clock ones are
       disabled; choosing *With the system icons* clears the note. Spanish too.
 - [ ] Fill the row (vibrate, Do Not Disturb, hotspot, alarm, Bluetooth on): other icons fold into the overflow dot from
       the left; number and arrow stay, at their placement.
@@ -539,7 +540,7 @@ over nothing:
   nothing that says to install another version. Searching "check again" or "install updates" finds nothing;
   "versions" finds *About the versions*. Android's Settings › Apps › Sukrara › Notifications has no *App updates*
   channel, and *Install unknown apps* doesn't list Sukrara.
-- [ ] The same app as the GitHub build otherwise: Settings › Status bar & notification has *Status bar text* (searching "root" finds its
+- [ ] The same app as the GitHub build otherwise: Settings › Status bar has *Status bar text* (searching "root" finds its
   rows) and setup has the *Root* step; a fresh install's alert checklist has no *Alarms and reminders* item (`USE_EXACT_ALARM` is granted at
   install).
 - [ ] The GitHub build's About says *<version> · GitHub version* with the same *About the versions* link and its update
@@ -553,7 +554,7 @@ over nothing:
 ## Q11 Sensor reminders and countdowns
 
 - [ ] Emulator (wearer): `SYNTHETIC --ez on true --ei endsInMin 300` → the end countdown in the shade (bar, timer);
-      with Settings › Status bar & notification › *Notification icon* chosen the status bar chip shows the timer. A reminder set in
+      with Settings › Status bar › *Notification icon* chosen the status bar chip shows the timer. A reminder set in
       Settings › Sensor end for a minute ahead → it shows then ("Sensor ends today at …"). `--ei endsInMin 1` →
       "Sensor ended" a minute later.
 - [ ] `SYNTHETIC --ez on true --ei warmupMin 20` → the warm-up countdown (bar filling, chip timer); at its end the
@@ -775,7 +776,7 @@ throwaway data. Schema: `contracts/settings/settings.json`; `tools/check/run.sh`
       walks up through Alerts to Settings; *battery*, *vary*, *garmin* open Alert reliability, Alerts, Share with apps
       scrolled to the row, which flashes; each result has its section's icon and where it is in the accent colour.
 - [ ] Settings sections (#205, docs/35 §7), light and dark, English and Spanish, wearer and follower: the overview
-      reads [Alerts · Alert reliability] [Settings from · Readings (drop) · Graph · Metrics] [Status bar & notification · Lock screen]
+      reads [Alerts · Alert reliability] [Settings from · Readings (drop) · Graph · Metrics] [Status bar · Lock screen]
       [Sensor · Insulin pens · Insulin pump · Infusion set] [Sharing · Share with apps · Backup · Import and export]
       [Advanced · Guides (open book) · Help and feedback · About]; without NFC, and following someone, *Insulin pens* is greyed
       with why and still opens. Source, Insulin pump and Infusion set say what is in use now, the pump with its data's age.
@@ -931,9 +932,9 @@ Every app change (CLAUDE.md *Complete flows*; user, 2026-10-21: "There's no way 
       *Your followers* keeps it on the row, *Not now* / *Start empty* don't. `PEN_TAGS --ez blocked false` (made-up NFC):
       *Insulin pens* → *Read my pens* turns Settings › Insulin pens' reading On; *I don't use a smart pen* leaves *Ask*.
       Dark mode and Spanish (*Paso opcional 1 de 3*, *Termina la configuración*); TalkBack reads each step's counter.
-- [ ] Setup's *Root* and *Status bar & notification* (docs/36 §11; GitHub build): *Root* asks *Is this phone rooted?*; *Yes,
+- [ ] Setup's *Root* and *Status bar* (docs/36 §11; GitHub build): *Root* asks *Is this phone rooted?*; *Yes,
       it's rooted* asks for root at once (Magisk's prompt; KernelSU not allowed → *Allow root for Sukrara* with *Check
-      again*); allowed and back → the walk goes on by itself to *Status bar & notification* with *Status bar text* picked
+      again*); allowed and back → the walk goes on by itself to *Status bar* with *Status bar text* picked
       and a confirm haptic; *It isn't rooted* → the chip stays picked. On a rooted phone with LSPosed the question is
       skipped and the check runs by itself. Google Play build: no *Root* step, two choices. Spanish, TalkBack.
 

@@ -153,7 +153,7 @@ class SettingsPagesTest {
             "pump.easyViewSecret",
             // Settings › Source › MiniMed Mobile (`:integrations`' MiniMedNotificationSwitch; the picker's two rows)
             "source.careLinkOnly",
-            // Settings › Status bar & notification and Settings › Sensor end
+            // Settings › Status bar and Settings › Sensor end
             "statusbar.show",
             "statusbar.colorize",
             "statusbar.notifIcon",

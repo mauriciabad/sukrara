@@ -84,13 +84,17 @@ import app.mauri.sukrara.feature.settings.sensorend.SensorEndActions
 import app.mauri.sukrara.feature.settings.sensorend.SensorEndContent
 import app.mauri.sukrara.feature.settings.sensorend.SensorEndViewModel
 import app.mauri.sukrara.feature.settings.sets.InfusionSetPages
+import app.mauri.sukrara.feature.settings.statusbar.BarScene
 import app.mauri.sukrara.feature.settings.statusbar.NotificationPageActions
+import app.mauri.sukrara.feature.settings.statusbar.PlacementContent
 import app.mauri.sukrara.feature.settings.statusbar.StatusBarContent
 import app.mauri.sukrara.feature.settings.statusbar.StatusBarViewModel
 import app.mauri.sukrara.feature.settings.statusbar.androidNotification
 import app.mauri.sukrara.feature.settings.statusbar.openGlucoseChannelSettings
 import app.mauri.sukrara.feature.settings.statusbar.openLiveUpdateSettings
+import app.mauri.sukrara.graph.BarText
 import app.mauri.sukrara.graph.GraphPart
+import app.mauri.sukrara.graph.NotificationPicture
 import app.mauri.sukrara.graph.PartShow
 import app.mauri.sukrara.graph.PumpCard
 import kotlinx.coroutines.CoroutineStart
@@ -195,6 +199,9 @@ sealed interface SettingsRoute {
     /** Settings › Insulin pump › Mode names. */
     data object ModeNames : SettingsRoute
 
+    /** Settings › Status bar › Placement. */
+    data object Placement : SettingsRoute
+
     /** Settings › Infusion set (#315): the one she wears, its changes and its reminders. */
     data object InfusionSet : SettingsRoute
 
@@ -273,6 +280,8 @@ fun SettingsScreen(
     preview: @Composable () -> Unit = {},
     /** The same card without its sides, for the pages that put it on a preview's ground ([OwnPreview.yours]). */
     ownPreview: @Composable (all: Boolean) -> Unit = {},
+    /** The person's glucose notification now (*Your data* on the Status bar page), on its range's colour or not. */
+    ownNotification: @Composable (coloured: Boolean) -> NotificationPicture? = { null },
     /** *Example* or *Your data* on every page, kept by the app while Settings is open. */
     previewChoice: PreviewChoice? = null,
     /** Import and export's data rows (Import history, Export data: `:integrations`' rows, drawn by the app). */
@@ -307,6 +316,7 @@ fun SettingsScreen(
             onReviewFinish,
             cardPreview,
             cardOwn,
+            ownNotification,
             previewChoice,
             dataRows,
             openSource,
@@ -335,6 +345,7 @@ private fun SettingsPages(
     onReviewFinish: (ThresholdReviewResult) -> Unit,
     cardPreview: @Composable () -> Unit,
     cardOwn: @Composable (Boolean) -> Unit,
+    ownNotification: @Composable (Boolean) -> NotificationPicture?,
     previewChoice: PreviewChoice?,
     dataRows: @Composable () -> Unit,
     openSource: () -> Unit,
@@ -924,8 +935,8 @@ private fun SettingsPages(
             )
         }
 
-        SettingsRoute.StatusBar -> {
-            val vm = viewModel { StatusBarViewModel(deps.settings, deps.systemAccess, deps.recent, deps.clock, deps.pumpArrows) }
+        SettingsRoute.StatusBar, SettingsRoute.Placement -> {
+            val vm = viewModel { StatusBarViewModel(deps.settings, deps.systemAccess, deps.recent, deps.clock, deps.pumpArrows, deps.pump) }
             val prefs by vm.prefs.collectAsStateWithLifecycle()
             val access by vm.access.collectAsStateWithLifecycle()
             val busy by vm.busy.collectAsStateWithLifecycle()
@@ -945,7 +956,14 @@ private fun SettingsPages(
                 android = context.androidNotification()
                 vm.refresh()
             }
-            prefs?.let {
+            val shown = prefs
+            if (route == SettingsRoute.Placement && shown != null) {
+                val scene = BarScene.example(shown.config, pump.sendsIob)
+                val shows = if (pump.sendsIob) shown.shows else BarText.GLUCOSE
+                PlacementContent(shown.position, access.module.active, scene, shows, shown.rootColor, vm::setPosition, onBack)
+                return
+            }
+            shown?.let {
                 StatusBarContent(
                     it,
                     android,
@@ -958,9 +976,9 @@ private fun SettingsPages(
                         setColorize = vm::setColorize,
                         setLockScreen = vm::setLockScreen,
                         setAlertsInside = vm::setAlertsInside,
-                        setPosition = vm::setPosition,
+                        openPlacement = { navigate(SettingsRoute.Placement) },
                         setRootColor = vm::setRootColor,
-                        setIobBeside = vm::setIobBeside,
+                        setShows = vm::setShows,
                         openChoosePump = openChoosePump,
                         allowLiveUpdates = context::openLiveUpdateSettings,
                         openGlucoseChannel = context::openGlucoseChannelSettings,
@@ -969,6 +987,9 @@ private fun SettingsPages(
                         restart = vm::restart,
                     ),
                     pump,
+                    // this phone's own settings: never a follower's note
+                    OwnPreview(choice = previewChoice),
+                    ownNotification,
                     onBack,
                 )
             }

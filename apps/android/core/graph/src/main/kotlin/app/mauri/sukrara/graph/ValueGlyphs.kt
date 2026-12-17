@@ -8,6 +8,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Rect
+import android.graphics.RectF
 import android.graphics.Typeface
 import kotlin.math.ceil
 import kotlin.math.min
@@ -145,6 +146,42 @@ object ValueGlyphs {
             Canvas(it).drawText(s, 0f, (pad - b.top).toFloat(), p)
         }
     }
+
+    /**
+     * Active insulin as an alpha-mask small icon (*What the icon shows*): the [amount] ("6.2") over a small drop, where
+     * the glucose icon has its arrow. The number is a little shorter than the glucose's, so a decimal comma clears the drop.
+     */
+    fun insulinIcon(
+        amount: String,
+        size: Int = 96,
+    ): Bitmap =
+        Bitmap.createBitmap(size, size, Bitmap.Config.ALPHA_8).also { bmp ->
+            val cv = Canvas(bmp)
+            val p =
+                Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
+                    textAlign = Paint.Align.CENTER
+                }
+            val h = size * 0.54f
+            p.textSize = h / 0.72f
+            p.textSize *= min(1f, size / p.measureText(amount))
+            cv.drawText(amount, size / 2f, h, p)
+            val box = size * 0.34f
+            val r = box * 0.36f
+            val x = size / 2f
+            val top = size - box
+            val cy = size - r
+            cv.drawPath(
+                Path().apply {
+                    moveTo(x, top)
+                    cubicTo(x + r * 0.35f, top + r * 0.6f, x + r, cy - r * 0.5f, x + r, cy)
+                    arcTo(RectF(x - r, cy - r, x + r, cy + r), 0f, 180f)
+                    cubicTo(x - r, cy - r * 0.5f, x - r * 0.35f, top + r * 0.6f, x, top)
+                    close()
+                },
+                p,
+            )
+        }
 
     /**
      * Alpha-mask small icon: the number fills the width, the arrow (or ring) underneath in [arrows]' style; struck at

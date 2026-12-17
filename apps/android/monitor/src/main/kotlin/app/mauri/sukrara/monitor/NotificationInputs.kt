@@ -12,6 +12,7 @@ import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.keptReading
 import app.mauri.sukrara.core.model.pump.PumpState
 import app.mauri.sukrara.core.model.storage.SettingsRepository
+import app.mauri.sukrara.graph.BarText
 import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.graph.GraphSettings
 import app.mauri.sukrara.graph.stats.GlucosePoint
@@ -68,7 +69,7 @@ internal fun notificationInputsOf(
         .combine(SurfaceSettings.lockHide(settings).orWhileFailing(false, log)) { inputs, hide -> inputs.copy(lockHide = hide) }
         .combine(storedHistory.onStart { emit(emptyList()) }) { inputs, stored -> inputs.copy(stored = stored) }
         .combine(olderHistory.onStart { emit(emptyList()) }) { inputs, older -> inputs.copy(older = older) }
-        .combine(settings.flow(GraphSettings.Pump.IobBeside)) { inputs, beside -> inputs.copy(iobBeside = beside) }
+        .combine(settings.flow(GraphSettings.Pump.IobBeside)) { inputs, shows -> inputs.copy(shows = BarText.of(shows)) }
         .distinctUntilChanged()
         // a failing store must never stop the foreground notification: it goes on as the card, then reads again
         .orWhileFailing(FALLBACK, log)
@@ -123,8 +124,8 @@ data class NotificationInputs(
     val lockHide: Boolean = false,
     /** The pump hub's state (docs/54 G7): the card is a pump card; set by the service from the hub. */
     val pump: PumpState = PumpState.None,
-    /** Active insulin beside the glucose in the chip (`pump.iobBeside`). */
-    val iobBeside: Boolean = false,
+    /** *What the text shows* in the chip (`pump.iobBeside`). */
+    val shows: BarText = BarText.GLUCOSE,
 ) {
     /** Without what a source or the stores may have given wrong: the glucose and its alert alone. */
     fun valueOnly() = copy(treatments = emptyList(), stored = emptyList(), older = emptyList(), pump = PumpState.None)

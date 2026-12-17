@@ -1,7 +1,7 @@
 // Sukrara — https://github.com/mauriciabad/sukrara
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
-package app.mauri.sukrara.monitor.notify
+package app.mauri.sukrara.graph
 
 import android.content.Context
 import android.graphics.Bitmap
@@ -11,55 +11,7 @@ import android.graphics.Paint
 import android.graphics.RectF
 import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.createBitmap
-import app.mauri.sukrara.core.model.GlucoseState
-import app.mauri.sukrara.core.model.Reading
-import app.mauri.sukrara.core.model.Treatment
-import app.mauri.sukrara.core.model.pump.PumpState
-import app.mauri.sukrara.graph.A11y
-import app.mauri.sukrara.graph.CardModel
-import app.mauri.sukrara.graph.CardPart
-import app.mauri.sukrara.graph.CardSurface
-import app.mauri.sukrara.graph.GlucoseCard
-import app.mauri.sukrara.graph.GlucoseLook
-import app.mauri.sukrara.graph.GraphConfig
-import app.mauri.sukrara.graph.GraphPalette
-import app.mauri.sukrara.graph.PumpCard
-import app.mauri.sukrara.graph.RoundedFont
-import app.mauri.sukrara.graph.notificationCardStyle
-import app.mauri.sukrara.graph.stats.GlucosePoint
-import app.mauri.sukrara.graph.stats.MetricsCache
-import app.mauri.sukrara.graph.stats.toPoint
-import java.time.Instant
 import kotlin.math.min
-
-/**
- * What the custom card draws besides the content: the hub state, the treatments, the graph settings, the theme, and the
- * stored days before the live window ([stored], for the slots' 7–30-day windows).
- */
-data class CardFrame(
-    val state: GlucoseState,
-    val treatments: List<Treatment>,
-    val config: GraphConfig,
-    val dark: Boolean,
-    val stored: List<Reading> = emptyList(),
-    /** The stored days before [stored] (up to 90): a metric set over more than 31 days counts them. */
-    val older: List<GlucosePoint> = emptyList(),
-    /** The pump hub's state (docs/54 G7): the card is a pump card; none = no pump. */
-    val pump: PumpState = PumpState.None,
-) {
-    /** The card's pump input at [now] (old pump data struck by its own age); null = no pump. */
-    fun pumpCard(now: Instant): PumpCard? = PumpCard.forCard(pump, now.epochSecond, treatments, config.pumpParams())
-
-    /** The stored days as points, mapped once per frame (they change hourly; the live window is joined per call). */
-    private val storedPoints by lazy { stored.map { it.toPoint() } }
-
-    /** The slots' numbers over the stored days and the live window, as home and the widgets count them. */
-    fun slots(now: Instant): MetricsCache {
-        val start = state.recent.firstOrNull()?.t
-        val older = if (start == null) storedPoints else storedPoints.filter { it.t < start.epochSecond }
-        return MetricsCache(older + state.recent.map { it.toPoint() }, now.epochSecond, this.older)
-    }
-}
 
 /** The custom card's pictures: the header row expanded and collapsed, and the chart on its rounded surface. */
 class NotificationArt(
@@ -68,6 +20,15 @@ class NotificationArt(
     val graph: Bitmap?,
     /** What TalkBack says for the card: the renderer's one sentence ([A11y.card]). */
     val description: String,
+)
+
+/**
+ * The glucose notification for the settings' picture of it: its [card], and the metrics Android's Live Update shows beside
+ * the glucose ([GlucoseCard.liveMetrics]: value to label).
+ */
+class NotificationPicture(
+    val card: NotificationArt,
+    val live: List<Pair<String, String>>,
 )
 
 /**
@@ -137,6 +98,29 @@ object NotificationCard {
         context.getColor(
             if (dark) android.R.color.system_surface_container_high_dark else android.R.color.system_surface_container_high_light,
         )
+
+    /** The notification for [model] as the settings picture it, [wDp] wide; [coloured] = *Coloured background*. */
+    fun picture(
+        context: Context,
+        model: CardModel,
+        config: GraphConfig,
+        coloured: Boolean,
+        dark: Boolean,
+        wDp: Float,
+    ): NotificationPicture {
+        val newest = model.readings.lastOrNull()?.takeIf { coloured }
+        val bg =
+            newest?.let {
+                background(GlucoseCard.face(it, model.nowS, null, CardSurface.NOTIFICATION, config.unit), it.sgv, config)
+            }
+        return NotificationPicture(
+            renderNotificationArt(context, model, config, bg, dark, wDp),
+            GlucoseCard.liveMetrics(model, notificationCardStyle(config), LIVE_METRICS).mapNotNull { m -> m.text?.let { it to m.label } },
+        )
+    }
+
+    /** Beside the glucose, in a Live Update's row of three. */
+    private const val LIVE_METRICS = 2
 
     /**
      * The card for [model] at [wDp] wide; [bg] = the range colour it is painted in (*Coloured background*), null =

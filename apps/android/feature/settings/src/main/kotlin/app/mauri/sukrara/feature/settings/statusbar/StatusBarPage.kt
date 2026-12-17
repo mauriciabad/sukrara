@@ -8,13 +8,27 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.provider.Settings
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.mauri.sukrara.core.data.settings.HookPosition
@@ -22,32 +36,40 @@ import app.mauri.sukrara.core.data.settings.NotificationStyleSettings
 import app.mauri.sukrara.core.data.settings.SurfaceSettings
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.GlucoseNotificationChannel
-import app.mauri.sukrara.core.model.GlucoseUnit
 import app.mauri.sukrara.core.model.NotificationIcon
 import app.mauri.sukrara.core.model.NotificationStyle
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SystemAccessPort
 import app.mauri.sukrara.core.model.SystemAccessState
+import app.mauri.sukrara.core.model.pump.PumpState
 import app.mauri.sukrara.core.model.storage.SettingSpec
 import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
-import app.mauri.sukrara.designsystem.notification.GlucoseNotificationChoice
+import app.mauri.sukrara.designsystem.notification.GlucoseNotificationRows
 import app.mauri.sukrara.designsystem.openPage
 import app.mauri.sukrara.designsystem.root.AccessProblem
 import app.mauri.sukrara.designsystem.root.AccessRunner
-import app.mauri.sukrara.designsystem.rows.FooterText
+import app.mauri.sukrara.designsystem.rows.Greyed
 import app.mauri.sukrara.designsystem.rows.NavigationRow
+import app.mauri.sukrara.designsystem.rows.RadioRow
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import app.mauri.sukrara.designsystem.rows.SwitchRow
-import app.mauri.sukrara.designsystem.rows.ValueRow
 import app.mauri.sukrara.designsystem.rows.greyedUnless
+import app.mauri.sukrara.feature.settings.OwnPreview
+import app.mauri.sukrara.feature.settings.PreviewFrame
 import app.mauri.sukrara.feature.settings.R
 import app.mauri.sukrara.feature.settings.SettingsPage
 import app.mauri.sukrara.feature.settings.graph.PumpHere
-import app.mauri.sukrara.feature.settings.graph.pumpNeeds
-import app.mauri.sukrara.graph.ArrowStyle
-import app.mauri.sukrara.graph.GlucoseLook
+import app.mauri.sukrara.feature.settings.graph.insulinNeeds
+import app.mauri.sukrara.feature.settings.showsYours
+import app.mauri.sukrara.graph.BarInsulin
+import app.mauri.sukrara.graph.BarParts
+import app.mauri.sukrara.graph.BarText
+import app.mauri.sukrara.graph.ChipRoom
+import app.mauri.sukrara.graph.ExampleCard
+import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.graph.GraphSettings
+import app.mauri.sukrara.graph.NotificationPicture
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -59,8 +81,9 @@ import kotlinx.coroutines.launch
 import app.mauri.sukrara.core.designsystem.R as DsR
 
 /**
- * Settings › Status bar & notification (docs/36 §11, §14): where the glucose shows in the status bar decides what the
- * glucose notification can be, so the one choice is here, and under it only the rows of the chosen one.
+ * Settings › Status bar (docs/36 §11, §14): where the glucose shows in the status bar decides what the glucose
+ * notification can be, so the one choice is here; what the text and the icon show, where the text goes and the
+ * notification's own rows are under it, greyed while the choice doesn't have them.
  */
 data class NotificationPagePrefs(
     val style: NotificationStyle,
@@ -75,13 +98,14 @@ data class NotificationPagePrefs(
     val rootColor: Boolean,
     /** Alerts ring in the glucose notification (*Separate alert notifications* off). */
     val alertsInside: Boolean,
-    /** The newest reading as the card shows it, for the icon picker's pictures; null without one. */
-    val look: GlucoseLook? = null,
-    /** How the pictures draw the arrow (`graph.arrowStyle`). */
-    val arrows: ArrowStyle = ArrowStyle.TURNING,
-    /** Active insulin beside the glucose in the chip and the text (`pump.iobBeside`). */
-    val iobBeside: Boolean = false,
-)
+    /** *What the text shows* in the chip and the text (`pump.iobBeside`), as stored. */
+    val shows: BarText = BarText.GLUCOSE,
+    /** The person's own glucose and active insulin now, for *Your data*. */
+    val yours: BarScene = BarScene(null, null, null, GraphConfig()),
+) {
+    /** The card's settings in use: the unit, the ranges, the arrow's look. */
+    val config: GraphConfig get() = yours.config
+}
 
 /**
  * What Android allows and shows now (re-read on resume: the person changes them in Android's settings):
@@ -99,15 +123,18 @@ class StatusBarViewModel(
     recent: Flow<List<Reading>> = flowOf(emptyList()),
     private val clock: Clock? = null,
     pump: Flow<Boolean> = flowOf(false),
+    pumpState: Flow<PumpState> = flowOf(PumpState()),
 ) : ViewModel() {
-    private val look: Flow<Pair<GlucoseLook?, ArrowStyle>> =
-        combine(
-            recent,
-            settings.flow(GraphSettings.GlucoseUnitSetting),
-            GraphSettings.arrows(settings, pump),
-        ) { readings, unit, arrows ->
-            clock?.let { NotificationIconPreview.look(readings, it.now(), GlucoseUnit.of(unit)) } to arrows
-        }.onStart { emit(null to ArrowStyle.TURNING) }
+    private val yours: Flow<BarScene> =
+        combine(recent, GraphSettings.config(settings, pump), pumpState) { readings, config, state ->
+            val now = clock?.now()
+            BarScene(
+                now?.let { NotificationIconPreview.look(readings, it, config.unit) },
+                readings.lastOrNull()?.mgdl,
+                now?.let { BarInsulin.of(state, it.epochSecond) },
+                config,
+            )
+        }.onStart { emit(BarScene(null, null, null, GraphConfig())) }
 
     val prefs: StateFlow<NotificationPagePrefs?> =
         combine(
@@ -115,8 +142,8 @@ class StatusBarViewModel(
             NotificationStyleSettings.iconFlow(settings),
             combine(settings.flow(SurfaceSettings.LockScreen), settings.flow(SurfaceSettings.Colorize), ::Pair),
             combine(settings.flow(SurfaceSettings.RootPosition), settings.flow(SurfaceSettings.RootColor), ::Pair),
-            combine(settings.flow(SurfaceSettings.SeparateAlerts), look, settings.flow(GraphSettings.Pump.IobBeside), ::Triple),
-        ) { style, icon, (lock, colorize), (position, color), (separate, look, iob) ->
+            combine(settings.flow(SurfaceSettings.SeparateAlerts), yours, settings.flow(GraphSettings.Pump.IobBeside), ::Triple),
+        ) { style, icon, (lock, colorize), (position, color), (separate, yours, shows) ->
             NotificationPagePrefs(
                 style,
                 icon,
@@ -125,9 +152,8 @@ class StatusBarViewModel(
                 position,
                 color,
                 alertsInside = !separate,
-                look = look.first,
-                arrows = look.second,
-                iobBeside = iob,
+                shows = BarText.of(shows),
+                yours = yours,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -189,8 +215,8 @@ class StatusBarViewModel(
 
     fun setRootColor(on: Boolean) = set(SurfaceSettings.RootColor, on)
 
-    fun setIobBeside(on: Boolean) {
-        viewModelScope.launch { settings.set(GraphSettings.Pump.IobBeside, on) }
+    fun setShows(shows: BarText) {
+        viewModelScope.launch { settings.set(GraphSettings.Pump.IobBeside, shows.key) }
     }
 
     /** *Alerts in the notification* (the same setting as Alerts › *Separate alert notifications*, the other way round). */
@@ -204,9 +230,9 @@ class NotificationPageActions(
     val setColorize: (Boolean) -> Unit = {},
     val setLockScreen: (Boolean) -> Unit = {},
     val setAlertsInside: (Boolean) -> Unit = {},
-    val setPosition: (String) -> Unit = {},
+    val openPlacement: () -> Unit = {},
     val setRootColor: (Boolean) -> Unit = {},
-    val setIobBeside: (Boolean) -> Unit = {},
+    val setShows: (BarText) -> Unit = {},
     /** Settings › Source's *Choose pump*: active insulin needs one. */
     val openChoosePump: () -> Unit = {},
     val allowLiveUpdates: () -> Unit = {},
@@ -261,15 +287,10 @@ fun Context.openGlucoseChannelSettings() {
 }
 
 /**
- * The page: the choice ([GlucoseNotificationChoice], shared with setup), then only what the chosen one has, then the
- * notification's own rows while Android shows it.
- * - The chip: *Allow Live Updates for Sukrara* while Android refuses it.
- * - The notification icon and the root text: *What the icon shows* ([NotificationIconPicker]).
- * - The root text: the one step root or the module is missing (the shared card), *Placement*, *Colour by range*, and
- *   *Glucose notification* (its on / off is Android's: the row opens it).
- * - *Nothing*, or a choice that needs the notification while Android has it off: the one step in Android's settings.
- * - The notification (while shown): *Coloured background* (not the chip), *Glucose on the lock screen* (#94), *Alerts
- *   in the notification*. Without it, a footer: every alert is a notification of its own.
+ * The page (#315): the phone's top with the choice made, the step Android or root still needs, and then every group, always
+ * there: where the glucose shows, what the text shows, what the icon shows, the text's place and colour, and the
+ * notification's own rows. What the choice in use doesn't have is greyed with why and keeps its stored value. *Your data*
+ * draws the person's own glucose, with their own notification ([ownNotification]).
  */
 @Composable
 fun StatusBarContent(
@@ -280,10 +301,13 @@ fun StatusBarContent(
     problem: AccessProblem?,
     actions: NotificationPageActions,
     pump: PumpHere = PumpHere(),
+    preview: OwnPreview = OwnPreview(),
+    ownNotification: @Composable (coloured: Boolean) -> NotificationPicture? = { null },
     onBack: () -> Unit,
 ) {
-    var choosing by remember { mutableStateOf(false) }
     val style = prefs.style
+    val chip = style == NotificationStyle.Chip
+    val inText = style == NotificationStyle.Text
     // root that works now after the choice asked for it: the one confirmation the person waited for
     val haptics = rememberHaptics()
     var wasAsking by remember { mutableStateOf(access.asking) }
@@ -291,101 +315,256 @@ fun StatusBarContent(
         if (wasAsking && !access.asking && access.granted) haptics.confirm()
         wasAsking = access.asking
     }
-    SettingsPage(stringResource(R.string.st_statusbar_title), onBack) {
-        GlucoseNotificationChoice(style, actions.setStyle, offOffered = true)
-        // the step Android's settings still need for the choice: the notification on, or off
+    val insulin = insulinNeeds(pump, actions.openChoosePump)
+    val roomy = chipHasRoom(prefs.config)
+    val shows =
         when {
-            style.needsNotification && !android.shown -> {
-                StepRow(R.string.st_statusbar_turn_on, R.string.st_statusbar_turn_on_summary, actions.openGlucoseChannel)
-            }
-
-            style == NotificationStyle.Off && android.shown -> {
-                StepRow(R.string.st_statusbar_turn_off, R.string.st_statusbar_turn_off_summary, actions.openGlucoseChannel)
-            }
-
-            style == NotificationStyle.Chip && !android.liveUpdates -> {
-                SettingsGroup {
-                    NavigationRow(
-                        stringResource(R.string.st_statusbar_allow_live_updates),
-                        actions.allowLiveUpdates,
-                        summary = stringResource(R.string.st_statusbar_allow_live_updates_summary),
-                        icon = DsR.drawable.ds_ic_tune,
-                    )
-                }
-            }
+            insulin != null -> BarText.GLUCOSE
+            chip && prefs.shows.insulin -> if (roomy) BarText.WITH_INSULIN else BarText.GLUCOSE
+            else -> prefs.shows
         }
-        // the chosen one's own rows (what the status bar shows)
-        if (style == NotificationStyle.Text) RootChoiceRows(prefs, access, busy, problem, actions) { choosing = true }
-        val shown = android.shown && style != NotificationStyle.Off
-        if (shown) NotificationIconPicker(style, prefs.icon, prefs.look, prefs.arrows, access.module.active, actions.setIcon)
-        // the pump's active insulin beside the glucose, where there is text (until *What the text shows*, #315 step 5)
-        SettingsGroup {
-            SwitchRow(
-                stringResource(R.string.st_pump_iob),
-                prefs.iobBeside,
-                actions.setIobBeside,
-                summary = stringResource(R.string.st_pump_iob_summary),
-                icon = DsR.drawable.ds_ic_dia_active_insulin,
-                greyed = pumpNeeds(pump, actions.openChoosePump),
+    val example = remember(prefs.config, pump.sendsIob) { BarScene.example(prefs.config, pump.sendsIob) }
+    val yours = preview.showsYours(null)
+    val scene = if (yours) prefs.yours else example
+    // the choices that need a pump they don't have are drawn with the example's insulin
+    val drawn = if (scene.insulin == null) scene.copy(insulin = BarInsulin(ExampleCard.INSULIN)) else scene
+    SettingsPage(stringResource(R.string.st_statusbar_title), onBack) {
+        PreviewFrame(preview, ground = false) { own ->
+            val coloured = prefs.colorize && !chip
+            PhoneTop(
+                BarChoice(style, shows, prefs.icon, prefs.position, prefs.rootColor),
+                scene,
+                coloured,
+                { if (own) ownNotification(coloured) else exampleNotification(prefs.config, pump.sendsIob, coloured) },
             )
         }
-        // the notification's own rows
-        SettingsGroup(title = stringResource(R.string.st_statusbar_notification)) {
-            if (style == NotificationStyle.Text) {
-                NavigationRow(
-                    stringResource(R.string.st_statusbar_glucose_notification),
-                    actions.openGlucoseChannel,
-                    summary =
-                        stringResource(
-                            if (android.shown) {
-                                R.string.st_statusbar_glucose_notification_on
-                            } else {
-                                R.string.st_statusbar_glucose_notification_off
-                            },
-                        ),
-                    icon = if (android.shown) DsR.drawable.ds_ic_notifications else DsR.drawable.ds_ic_notifications_off,
-                )
-            }
-            if (shown) NotificationRows(prefs, actions)
-        }
-        FooterText(
-            stringResource(if (shown) R.string.st_statusbar_footer else R.string.st_statusbar_no_notification_footer),
+        Steps(style, android, access, busy, problem, actions)
+        GlucoseNotificationRows(style, actions.setStyle, offOffered = true)
+        TextShows(style, shows, drawn, prefs.rootColor, insulin, roomy, actions.setShows)
+        val shown = android.shown && style != NotificationStyle.Off
+        val needsNotification = greyedUnless(shown, stringResource(R.string.st_bar_needs_notification))
+        NotificationIconPicker(
+            style,
+            prefs.icon,
+            drawn,
+            access.module.active,
+            if (chip) Greyed(stringResource(R.string.st_bar_chip_icon)) else needsNotification,
+            insulin,
+            actions.setIcon,
         )
+        TextRows(prefs, access, inText, actions)
+        SettingsGroup(
+            title = stringResource(R.string.st_statusbar_notification),
+            greyed = greyedUnless(style != NotificationStyle.Off, stringResource(R.string.st_bar_chose_nothing)),
+        ) {
+            NavigationRow(
+                stringResource(R.string.st_statusbar_glucose_notification),
+                actions.openGlucoseChannel,
+                summary =
+                    stringResource(
+                        if (inText && !android.shown) {
+                            R.string.st_statusbar_glucose_notification_off
+                        } else {
+                            R.string.st_bar_in_android
+                        },
+                    ),
+                icon = if (shown) DsR.drawable.ds_ic_notifications else DsR.drawable.ds_ic_notifications_off,
+                greyed =
+                    when (style) {
+                        NotificationStyle.Chip -> Greyed(stringResource(R.string.st_bar_always_chip))
+                        NotificationStyle.Icon -> Greyed(stringResource(R.string.st_bar_always_icon))
+                        else -> null
+                    },
+                opensGreyed = false,
+                trailing = { OpensAndroid(greyed = !inText) },
+            )
+            SwitchRow(
+                stringResource(R.string.st_statusbar_colorize),
+                prefs.colorize,
+                actions.setColorize,
+                summary = stringResource(R.string.st_statusbar_colorize_on),
+                icon = DsR.drawable.ds_ic_palette,
+                greyed = if (chip) Greyed(stringResource(R.string.st_bar_android_draws)) else needsNotification,
+            )
+            SwitchRow(
+                stringResource(R.string.st_statusbar_lock_screen),
+                prefs.lockScreen,
+                actions.setLockScreen,
+                summary =
+                    stringResource(
+                        if (prefs.lockScreen) R.string.st_statusbar_lock_screen_on else R.string.st_statusbar_lock_screen_off,
+                    ),
+                icon = DsR.drawable.ds_ic_screen_lock_portrait,
+                greyed = needsNotification,
+            )
+            // the same setting as Alerts › Separate alert notifications, worded for this page (a second place)
+            SwitchRow(
+                stringResource(R.string.st_statusbar_alerts),
+                prefs.alertsInside,
+                actions.setAlertsInside,
+                summary = stringResource(if (prefs.alertsInside) R.string.st_statusbar_alerts_on else R.string.st_statusbar_alerts_off),
+                icon = DsR.drawable.ds_ic_notifications_active,
+                greyed = needsNotification,
+            )
+        }
     }
-    if (choosing) PlacementDialog(prefs.position, access.module.active, { choosing = false }, actions.setPosition)
 }
 
-/** The glucose notification's own rows, while Android shows it. */
+/** The one step the choice still needs: the notification on or off in Android, Live Updates, root or the module. */
 @Composable
-private fun NotificationRows(
-    prefs: NotificationPagePrefs,
+private fun Steps(
+    style: NotificationStyle,
+    android: AndroidNotification,
+    access: SystemAccessState,
+    busy: Boolean,
+    problem: AccessProblem?,
     actions: NotificationPageActions,
 ) {
-    if (prefs.style != NotificationStyle.Chip) {
+    when {
+        style.needsNotification && !android.shown -> {
+            StepRow(R.string.st_statusbar_turn_on, R.string.st_statusbar_turn_on_summary, actions.openGlucoseChannel)
+        }
+
+        style == NotificationStyle.Off && android.shown -> {
+            StepRow(R.string.st_statusbar_turn_off, R.string.st_statusbar_turn_off_summary, actions.openGlucoseChannel)
+        }
+
+        style == NotificationStyle.Chip && !android.liveUpdates -> {
+            SettingsGroup {
+                NavigationRow(
+                    stringResource(R.string.st_statusbar_allow_live_updates),
+                    actions.allowLiveUpdates,
+                    summary = stringResource(R.string.st_statusbar_allow_live_updates_summary),
+                    icon = DsR.drawable.ds_ic_tune,
+                )
+            }
+        }
+
+        style == NotificationStyle.Text -> {
+            RootAccessCard(access, busy, problem, actions)
+        }
+    }
+}
+
+/**
+ * *What the text shows* in the chip and the status bar text, each choice drawn as it would be. The insulin needs a pump
+ * that sends it ([insulin] says why not); first, the status bar text; beside the glucose in the chip, room at this text
+ * size ([roomy]).
+ */
+@Composable
+private fun TextShows(
+    style: NotificationStyle,
+    shows: BarText,
+    scene: BarScene,
+    colour: Boolean,
+    insulin: Greyed?,
+    roomy: Boolean,
+    onChoose: (BarText) -> Unit,
+) {
+    val chip = style == NotificationStyle.Chip
+    val inText = style == NotificationStyle.Text
+    SettingsGroup(
+        Modifier.selectableGroup(),
+        title = stringResource(R.string.st_bar_text_group),
+        greyed = greyedUnless(chip || inText, stringResource(R.string.st_bar_needs_words)),
+    ) {
+        for (option in BarText.entries) {
+            val (title, summary) =
+                when (option) {
+                    BarText.GLUCOSE -> R.string.st_bar_glucose to R.string.st_bar_glucose_summary
+                    BarText.WITH_INSULIN -> R.string.st_bar_with_insulin to R.string.st_bar_with_insulin_summary
+                    BarText.INSULIN_FIRST -> R.string.st_bar_insulin_first to R.string.st_bar_insulin_first_summary
+                }
+            RadioRow(
+                stringResource(title),
+                option == shows,
+                { onChoose(option) },
+                summary = stringResource(summary),
+                greyed =
+                    when {
+                        !option.insulin -> null
+                        insulin != null -> insulin
+                        !chip -> null
+                        option == BarText.INSULIN_FIRST -> Greyed(stringResource(R.string.st_bar_chip_first))
+                        else -> greyedUnless(roomy, stringResource(R.string.st_bar_no_room))
+                    },
+                trailing = {
+                    AsDrawn {
+                        if (inText || option == BarText.INSULIN_FIRST) {
+                            BarTextPicture(scene, option, colour)
+                        } else {
+                            ChipPicture(scene, option.insulin)
+                        }
+                    }
+                },
+            )
+        }
+    }
+}
+
+/** A picture beside a choice: its text doesn't follow the text size, which the choice's own words need the room for. */
+@Composable
+private fun AsDrawn(content: @Composable () -> Unit) =
+    CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1f), content = content)
+
+/** Whether active insulin fits beside the glucose in the chip at this phone's text size, at its widest ([ChipRoom]). */
+@Composable
+private fun chipHasRoom(config: GraphConfig): Boolean {
+    val context = LocalContext.current
+    val configuration = LocalConfiguration.current
+    return remember(context, configuration, config.unit) {
+        ChipRoom.fit(context, listOf(BarParts.chipWidest(config.unit, BarInsulin(0.0)))) != null
+    }
+}
+
+/** The status bar text's own rows: its place (a page) and its colour. */
+@Composable
+private fun TextRows(
+    prefs: NotificationPagePrefs,
+    access: SystemAccessState,
+    inText: Boolean,
+    actions: NotificationPageActions,
+) {
+    val module = access.module.active
+    val placement = stringResource(placementLabel(prefs.position))
+    val waits = inText && access.granted && !module && HookPosition.needsModule(prefs.position)
+    SettingsGroup(
+        title = stringResource(DsR.string.ds_notif_style_root),
+        greyed =
+            greyedUnless(inText, stringResource(R.string.st_bar_choose_text))
+                ?: greyedUnless(access.granted, stringResource(R.string.st_needs_root)),
+    ) {
+        NavigationRow(
+            stringResource(R.string.st_root_placement),
+            actions.openPlacement,
+            summary =
+                when {
+                    !waits -> placement
+                    HookPosition.isSystemIcons(prefs.position) -> stringResource(R.string.st_root_needs_module_icons, placement)
+                    else -> stringResource(R.string.st_root_needs_module, placement)
+                },
+            icon = DsR.drawable.ds_ic_status_bar_notification,
+        )
         SwitchRow(
-            stringResource(R.string.st_statusbar_colorize),
-            prefs.colorize,
-            actions.setColorize,
-            summary = stringResource(R.string.st_statusbar_colorize_on),
-            icon = DsR.drawable.ds_ic_palette,
+            stringResource(R.string.st_root_colour),
+            prefs.rootColor,
+            actions.setRootColor,
+            summary = stringResource(R.string.st_root_colour_summary),
+            greyed = greyedUnless(module, stringResource(R.string.st_root_module_needed)),
+            icon = DsR.drawable.ds_ic_dia_range,
         )
     }
-    SwitchRow(
-        stringResource(R.string.st_statusbar_lock_screen),
-        prefs.lockScreen,
-        actions.setLockScreen,
-        summary = stringResource(if (prefs.lockScreen) R.string.st_statusbar_lock_screen_on else R.string.st_statusbar_lock_screen_off),
-        icon = DsR.drawable.ds_ic_screen_lock_portrait,
-    )
-    // the same setting as Alerts › Separate alert notifications, worded for this page (a second place)
-    SwitchRow(
-        stringResource(R.string.st_statusbar_alerts),
-        prefs.alertsInside,
-        actions.setAlertsInside,
-        summary = stringResource(if (prefs.alertsInside) R.string.st_statusbar_alerts_on else R.string.st_statusbar_alerts_off),
-        icon = DsR.drawable.ds_ic_notifications_active,
-    )
 }
+
+/** The row opens one of Android's own pages. */
+@Composable
+private fun OpensAndroid(greyed: Boolean) =
+    Icon(
+        painterResource(DsR.drawable.ds_ic_open_in_new),
+        null,
+        Modifier.padding(end = 16.dp).size(20.dp).alpha(if (greyed) 0.38f else 1f),
+        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 
 /** A step in Android's settings the choice still needs (opens the glucose notification's page there). */
 @Composable
@@ -396,55 +575,5 @@ private fun StepRow(
 ) {
     SettingsGroup {
         NavigationRow(stringResource(title), onClick, summary = stringResource(summary), icon = DsR.drawable.ds_ic_open_in_new)
-    }
-}
-
-/** Under the root choice: the missing step's card, *Placement*, *Colour by range*. */
-@Composable
-private fun RootChoiceRows(
-    prefs: NotificationPagePrefs,
-    access: SystemAccessState,
-    busy: Boolean,
-    problem: AccessProblem?,
-    actions: NotificationPageActions,
-    onPlacement: () -> Unit,
-) {
-    RootAccessCard(access, busy, problem, actions)
-    val root = access.granted
-    val module = access.module.active
-    val placement = stringResource(placementLabel(prefs.position))
-    val needsModule = stringResource(R.string.st_root_module_needed)
-    SettingsGroup(greyed = greyedUnless(root, stringResource(R.string.st_needs_root))) {
-        ValueRow(
-            stringResource(R.string.st_root_placement),
-            when {
-                app.mauri.sukrara.core.data.settings.HookPosition
-                    .needsModule(prefs.position) && root && !module -> {
-                    stringResource(
-                        if (app.mauri.sukrara.core.data.settings.HookPosition
-                                .isSystemIcons(prefs.position)
-                        ) {
-                            R.string.st_root_needs_module_icons
-                        } else {
-                            R.string.st_root_needs_module
-                        },
-                        placement,
-                    )
-                }
-
-                else -> {
-                    placement
-                }
-            },
-            onPlacement,
-            icon = DsR.drawable.ds_ic_align_horizontal_left,
-        )
-        SwitchRow(
-            stringResource(R.string.st_root_colour),
-            prefs.rootColor,
-            actions.setRootColor,
-            greyed = greyedUnless(module, needsModule),
-            icon = DsR.drawable.ds_ic_dia_range,
-        )
     }
 }

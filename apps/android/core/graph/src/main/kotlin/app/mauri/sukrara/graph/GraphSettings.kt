@@ -169,8 +169,8 @@ object GraphSettings {
         val Line = SchemaSettings.text("pump.lineKinds", PumpLook.kindsText(PumpLook.LINE))
         val Bands = SchemaSettings.text("pump.bands", PumpLook.bandsText(PumpBands.DEFAULTS))
 
-        /** Active insulin beside the glucose in the chip and the status bar (S5 shows it; each device's own). */
-        val IobBeside = SchemaSettings.bool("pump.iobBeside", default = false)
+        /** *What the text shows* in the chip and the status bar ([BarText]; each device's own). */
+        val IobBeside = SchemaSettings.text("pump.iobBeside", BarText.GLUCOSE.key, SettingsSpec.OPTIONS.getValue("barText").toSet())
 
         private fun format(id: String) =
             SchemaSettings.text(id, BadgeFormat.BOTH.id, SettingsSpec.OPTIONS.getValue("pumpBadges").toSet())

@@ -840,6 +840,9 @@ Update's rate. Kept with a point: the wire formats (Nightscout, LibreView, expor
 
 ## 14. Round 7: Status bar & notification, no notification, the arrow cut
 
+Since #315 the page is *Status bar*: one page with every group always there, greyed with why (FEATURES.md *Settings ›
+Status bar*); the placement is a page of its own, and the icon and the text can show active insulin.
+
 *2026-11-15, the owner on the build (Pixel 10 Pro, Android 17.1 `CP3A.261005.005`, rooted, LSPosed): the section's
 name and icon, the root option's style, the notification icon as a picker, the merge setting on the page, an option
 with no notification and nothing in the bar (alerts must still work), the notification optional with root; and "In the

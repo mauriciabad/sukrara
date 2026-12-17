@@ -307,8 +307,11 @@ public final class SettingsModel {
 
     /// Active insulin beside the glucose in the menu bar ("124 2.4u"): this Mac's own.
     public var menubarPumpIob: Bool {
-        get { _ = revision; return store.value(MacSettings.menubarPumpIob) }
-        set { store.set(newValue, for: MacSettings.menubarPumpIob); revision += 1 }
+        get { _ = revision; return BarText(stored: store.value(MacSettings.menubarPumpIob)).insulin }
+        set {
+            store.set((newValue ? BarText.withInsulin : .glucose).rawValue, for: MacSettings.menubarPumpIob)
+            revision += 1
+        }
     }
 
     /// Changes Settings › Pump's mirrored rows (Custom only), like the card's other settings.

@@ -704,8 +704,8 @@
     <string name="sh_setup_root_yes">Yes, it\'s rooted</string>
     <string name="sh_setup_root_no">It isn\'t rooted</string>
     <string name="sh_setup_root_granted">Sukrara has root.</string>
-    <string name="sh_setup_notification_title">Status bar &amp; notification</string>
-    <string name="sh_setup_notification_body">You can change it later in Settings › Status bar &amp; notification.</string>
+    <string name="sh_setup_notification_title">Status bar</string>
+    <string name="sh_setup_notification_body">You can change it later in Settings › Status bar.</string>
     <string name="sh_setup_sets_title">Which infusion sets do you use?</string>
     <string name="sh_setup_sets_body">Tap each one. Sukrara counts its days and reminds you to change it.</string>
     <string name="sh_setup_pens_title">Insulin pens</string>

@@ -559,8 +559,8 @@
     <string name="sh_setup_root_yes">Sí, tiene root</string>
     <string name="sh_setup_root_no">No tiene root</string>
     <string name="sh_setup_root_granted">Sukrara tiene root.</string>
-    <string name="sh_setup_notification_title">Barra de estado y notificación</string>
-    <string name="sh_setup_notification_body">Puedes cambiarlo más tarde en Ajustes › Barra de estado y notificación.</string>
+    <string name="sh_setup_notification_title">Barra de estado</string>
+    <string name="sh_setup_notification_body">Puedes cambiarlo más tarde en Ajustes › Barra de estado.</string>
     <string name="sh_setup_sets_title">¿Qué equipos de infusión usas?</string>
     <string name="sh_setup_sets_body">Toca cada uno. Sukrara cuenta sus días y te recuerda cambiarlo.</string>
     <string name="sh_setup_pens_title">Plumas de insulina</string>

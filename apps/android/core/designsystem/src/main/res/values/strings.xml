@@ -240,16 +240,16 @@
     <string name="ds_access_failed">Couldn\'t do it: %1$s</string>
     <string name="ds_notif_style_heading">Glucose in the status bar</string>
     <string name="ds_notif_style_chip">Chip</string>
-    <string name="ds_notif_style_chip_summary">Basic notification</string>
+    <string name="ds_notif_style_chip_summary">By the clock. Its notification has no graph</string>
     <string name="ds_notif_style_icon">Notification icon</string>
-    <string name="ds_notif_style_icon_summary">Notification with the graph</string>
+    <string name="ds_notif_style_icon_summary">Small, with the graph in the notification</string>
     <string name="ds_notif_style_root">Status bar text</string>
-    <string name="ds_notif_style_root_summary">Notification with the graph, or none</string>
+    <string name="ds_notif_style_root_summary">Where you choose, coloured by range</string>
     <string name="ds_notif_style_chip_preview">Preview: your glucose in a chip by the clock, and a basic notification</string>
     <string name="ds_notif_style_icon_preview">Preview: your glucose as the notification icon, and the notification with the graph</string>
     <string name="ds_notif_style_root_preview">Preview: your glucose as text in the status bar, and the notification with the graph</string>
     <string name="ds_notif_style_off">Nothing</string>
-    <string name="ds_notif_style_off_summary">No notification</string>
+    <string name="ds_notif_style_off_summary">No notification. Alerts still ring</string>
     <string name="ds_notif_style_off_preview">Preview: no glucose in the status bar, and no notification</string>
     <string name="ds_tag_root">Root</string>
     <!-- How readings travel (PathMark): TalkBack's words for the marks on the headers and the followers list -->

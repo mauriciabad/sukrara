@@ -60,7 +60,7 @@ class PumpSettingsTest {
             assertEquals(PumpBands.DEFAULTS, PumpLook().bands)
             assertEquals("not answered", "", settings.flow(p.System).first())
             assertFalse(GraphSettings.usesPump(settings).first())
-            assertFalse(settings.flow(p.IobBeside).first())
+            assertEquals(BarText.GLUCOSE.key, settings.flow(p.IobBeside).first())
         }
 
     @Test fun everySettingLandsInTheLook() =

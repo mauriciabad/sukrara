@@ -32,6 +32,7 @@ import app.mauri.sukrara.monitor.service.StartReason
 import app.mauri.sukrara.monitor.service.StartResult
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
+import app.mauri.sukrara.core.graph.R as GraphR
 
 /**
  * The locked boot's receiver (`directBootAware`, not exported): the locked boot, the *No data* alarm of a phone that
@@ -141,7 +142,7 @@ class AndroidLockedBootSurface(
         notice(
             R.string.monitor_locked_boot_title,
             R.string.monitor_locked_boot_text,
-            R.drawable.monitor_ic_no_readings,
+            GraphR.drawable.monitor_ic_no_readings,
         )
 
     override fun showMonitoring() =
@@ -179,7 +180,7 @@ class AndroidLockedBootSurface(
                 AlertChannels.id(ctx, AlertKind.NO_DATA, plan.alarm),
                 ctx.getString(R.string.monitor_locked_boot_alarm_title),
                 text,
-                R.drawable.monitor_ic_no_readings,
+                GraphR.drawable.monitor_ic_no_readings,
             ).setCategory(AlertCategory.of(plan.alarm, AlertCategory.Dnd.of(nm)))
                 .build()
         nm.notify(NotificationIds.LOCKED_BOOT, n)

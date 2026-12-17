@@ -155,9 +155,12 @@ import app.mauri.sukrara.feature.settings.sets.MySetsActions
 import app.mauri.sukrara.feature.settings.sets.MySetsContent
 import app.mauri.sukrara.feature.settings.sets.SetBrandContent
 import app.mauri.sukrara.feature.settings.statusbar.AndroidNotification
+import app.mauri.sukrara.feature.settings.statusbar.BarScene
 import app.mauri.sukrara.feature.settings.statusbar.NotificationPageActions
 import app.mauri.sukrara.feature.settings.statusbar.NotificationPagePrefs
+import app.mauri.sukrara.feature.settings.statusbar.PlacementContent
 import app.mauri.sukrara.feature.settings.statusbar.StatusBarContent
+import app.mauri.sukrara.graph.BarText
 import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.graph.GraphPart
 import app.mauri.sukrara.graph.GraphPlace
@@ -509,6 +512,9 @@ class SettingsIndexTest {
                     null,
                     NotificationPageActions(),
                 ) {}
+            },
+            Scene("status bar placement", SearchTarget.Page(SettingsRoute.Placement)) {
+                PlacementContent(HookPosition.DEFAULT, true, BarScene.example(GraphConfig(), true), BarText.GLUCOSE, true, {}, {})
             },
             Scene("sensor end", SearchTarget.Page(SettingsRoute.SensorEnd)) {
                 SensorEndContent(

@@ -227,8 +227,6 @@
     <string name="read_aloud_short">Read aloud</string>
     <string name="read_aloud_long">Read glucose aloud</string>
     <string name="read_aloud_unavailable">No text-to-speech voice for this language. Add one in Settings › Accessibility › Text-to-speech output.</string>
-    <!-- The chip with active insulin beside the glucose (pump.iobBeside): %1$s = the value, %2$s = active insulin ("124 2.4u") -->
-    <string name="monitor_chip_value_pump">%1$s %2$s</string>
     <!-- Android 16's Live Update with a pump: the title's active insulin after the value ("124 → · 2.4u"), and the second
          line during a special state: %1$s = the state ("Paused", "Exercise 150"), %2$s = a clock time -->
     <string name="monitor_pump_beside">%1$s · %2$s</string>

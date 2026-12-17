@@ -4,6 +4,7 @@
 package app.mauri.sukrara.monitor.systemui
 
 import app.mauri.sukrara.graph.GraphPalette
+import app.mauri.sukrara.graph.StatusInk
 import app.mauri.sukrara.graph.stats.Bands
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull

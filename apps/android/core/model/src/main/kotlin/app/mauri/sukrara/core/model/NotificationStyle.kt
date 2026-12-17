@@ -5,7 +5,7 @@ package app.mauri.sukrara.core.model
 
 /**
  * Where the glucose shows in the status bar, and so what the glucose notification can be (docs/36 §11, §14; Settings ›
- * Status bar & notification and setup's *Glucose notification* step): one choice, because a Live Update can't hold a
+ * Status bar and setup's *Glucose notification* step): one choice, because a Live Update can't hold a
  * graph, the root text makes the chip and the value icon redundant, and nothing in the bar means no notification.
  * [key] = the stored value (`statusbar.show`).
  */
@@ -40,7 +40,7 @@ enum class NotificationStyle(
 }
 
 /**
- * The glucose notification's icon in the status bar (`statusbar.notifIcon`, Settings › Status bar & notification):
+ * The glucose notification's icon in the status bar (`statusbar.notifIcon`, Settings › Status bar):
  * drawn by the renderer's glyphs ([app.mauri.sukrara.graph.ValueGlyphs]) except [App]. [None] is only with the root
  * text: the LSPosed module hides the icon while its own value shows (root alone can't hide one app's notification
  * icon); without the module the icon stays [ValueTrend], so the glucose never leaves the bar.
@@ -51,6 +51,9 @@ enum class NotificationIcon(
     ValueTrend("valueTrend"),
     Value("value"),
     Trend("trend"),
+
+    /** The pump's active insulin; without data from it now, [ValueTrend], never an old number. */
+    Insulin("iob"),
     App("app"),
     None("none"),
     ;
@@ -63,7 +66,7 @@ enum class NotificationIcon(
         /** The icons a [style] offers: the chip's icon is its arrow (none to pick); hiding it only with the root text. */
         fun offered(style: NotificationStyle): List<NotificationIcon> =
             when (style) {
-                NotificationStyle.Icon -> listOf(ValueTrend, Value, Trend, App)
+                NotificationStyle.Icon -> listOf(ValueTrend, Value, Trend, Insulin, App)
                 NotificationStyle.Text -> entries
                 NotificationStyle.Chip, NotificationStyle.Off -> emptyList()
             }

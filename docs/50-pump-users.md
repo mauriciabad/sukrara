@@ -360,7 +360,7 @@ No pill for holding, a mode, a pause with time left, old data or a bolus: the sh
 | Chart | insulin flowing as a line | off | yes |
 | Treatments on the graph | the mute line | off for pump users (set when a pump is linked) | yes |
 | Metrics beside the value | time in automation as a ring kind | available, not a default | yes |
-| Status bar & notification (Android) · Menu bar (Mac) | active insulin beside the glucose | off | no |
+| Status bar (Android) · Menu bar (Mac) | what the text shows: glucose, or active insulin after it or first | glucose | no |
 | Alerts › Alert sources | pump · official app · Sukrara · a mix, with presets | asked in setup | no |
 | Alerts | the unexplained-high prompt | on | — |
 | Following | pump alarms that sound | delivery stopped, flow blocked, no insulin on; device status, reminders off | no |

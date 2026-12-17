@@ -6,6 +6,7 @@ package app.mauri.sukrara.monitor.notify
 import android.app.KeyguardManager
 import android.content.Context
 import android.view.WindowManager
+import app.mauri.sukrara.graph.NotificationCard
 
 /**
  * The ground System UI gives a notification without a colour of its own, where the glucose notification shows now:

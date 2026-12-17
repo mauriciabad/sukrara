@@ -4,15 +4,21 @@
 package app.mauri.sukrara.feature.home
 
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.mauri.sukrara.graph.CardWords
+import app.mauri.sukrara.graph.NotificationCard
+import app.mauri.sukrara.graph.NotificationPicture
 import app.mauri.sukrara.graph.PumpCard
+import app.mauri.sukrara.graph.stats.toPoint
 
 /**
  * Home's panel as a live preview on the graph settings pages: the same card, the same readings and the same settings
@@ -51,3 +57,29 @@ fun PanelPreview(
         pillWords = pillWords(state, resources),
     )
 }
+
+/**
+ * The glucose notification's card of what home shows now ([NotificationCard], a phone's width), drawn again only when that
+ * changes: *Your data* on Settings › Status bar. [coloured] = on the range's colour. Null without a value.
+ */
+@Composable
+fun panelNotification(
+    viewModel: HomeViewModel,
+    coloured: Boolean,
+): NotificationPicture? {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val pump by viewModel.pump.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    return remember(pump, state.glucose, state.history, state.now, state.chartTreatments, state.config, coloured, dark) {
+        if (state.glucose.latest == null) return@remember null
+        val card = PumpCard.forCard(pump, state.now.epochSecond, state.chartTreatments, state.config.pumpParams())
+        val words = CardWords.of(context.resources)
+        val history = state.history.map { it.toPoint() }
+        val model = panelModel(state.glucose, history, state.chartTreatments, state.now, words, pump = card)
+        NotificationCard.picture(context, model, state.config, coloured, dark, NOTIFICATION_DP)
+    }
+}
+
+/** The notification's content column on a phone 411 dp wide. */
+private const val NOTIFICATION_DP = 291f

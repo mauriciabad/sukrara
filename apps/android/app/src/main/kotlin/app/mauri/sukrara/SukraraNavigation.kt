@@ -68,6 +68,7 @@ import app.mauri.sukrara.feature.home.HomeViewModel
 import app.mauri.sukrara.feature.home.PanelPreview
 import app.mauri.sukrara.feature.home.TreatmentHistoryScreen
 import app.mauri.sukrara.feature.home.banners.HistoryPlace
+import app.mauri.sukrara.feature.home.panelNotification
 import app.mauri.sukrara.feature.home.pump.PumpPage
 import app.mauri.sukrara.feature.home.pump.PumpViewModel
 import app.mauri.sukrara.feature.sensor.libreview.LibreViewSignInRoute
@@ -430,6 +431,10 @@ data class SettingsKey(
                 SettingsRoute.ModeNames
             }
 
+            "placement" -> {
+                SettingsRoute.Placement
+            }
+
             "timeshown" -> {
                 SettingsRoute.TimeShown
             }
@@ -526,6 +531,7 @@ data class SettingsKey(
                 SettingsRoute.SettingsFrom -> SettingsKey("from")
                 SettingsRoute.Pump -> SettingsKey("pump")
                 SettingsRoute.ModeNames -> SettingsKey("modenames")
+                SettingsRoute.Placement -> SettingsKey("placement")
                 SettingsRoute.TimeShown -> SettingsKey("timeshown")
                 SettingsRoute.InsulinShape -> SettingsKey("shape")
                 SettingsRoute.ShapeScale -> SettingsKey("scale")
@@ -1130,6 +1136,9 @@ fun SukraraNavigation(
                             // and the same on a preview's own ground: *Your data* beside *Example* (#315)
                             ownPreview = { all ->
                                 PanelPreview(viewModel(factory = HomeViewModel.factory(graph.home)), sides = 0.dp, all = all)
+                            },
+                            ownNotification = { coloured ->
+                                panelNotification(viewModel(factory = HomeViewModel.factory(graph.home)), coloured)
                             },
                             previewChoice = previewChoice,
                             // Import and export's Import history and Export data (`:integrations`' rows and state)

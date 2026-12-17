@@ -25,6 +25,7 @@ import app.mauri.sukrara.core.model.pump.PumpParams
 import app.mauri.sukrara.core.model.pump.PumpState
 import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.graph.ArrowStyle
+import app.mauri.sukrara.graph.BarText
 import app.mauri.sukrara.graph.CardSurface
 import app.mauri.sukrara.graph.CardWords
 import app.mauri.sukrara.graph.GlucoseCard
@@ -42,6 +43,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
@@ -197,14 +199,22 @@ class RootStatusBar(
 
     /** Active insulin beside the value: the pump's state and the card's pump settings, while the person chose it. */
     private data class PumpBeside(
+        val shows: BarText,
         val state: PumpState,
         val params: PumpParams,
     )
 
-    /** [PumpBeside] while `pump.iobBeside` is on (null: off, so no pump update wakes the status bar). */
+    /** [PumpBeside] while the text shows active insulin (null: it doesn't, so no pump update wakes the status bar). */
     private fun pumpInputs(): Flow<PumpBeside?> =
-        settings.flow(GraphSettings.Pump.IobBeside).flatMapLatest { on ->
-            if (on) combine(pump, graphConfig.map { it.pumpParams() }, ::PumpBeside) else flowOf(null)
+        settings.flow(GraphSettings.Pump.IobBeside).map(BarText::of).distinctUntilChanged().flatMapLatest { shows ->
+            if (shows.insulin) {
+                combine(
+                    pump,
+                    graphConfig.map { it.pumpParams() },
+                ) { p, params -> PumpBeside(shows, p, params) }
+            } else {
+                flowOf(null)
+            }
         }
 
     private suspend fun apply(input: Input) {
@@ -220,17 +230,24 @@ class RootStatusBar(
         val res = context.resources
 
         // active insulin beside the value, as the card's pump has it now (its age is the module's to judge)
-        val card = input.pump?.let { PumpCard.forCard(it.state, now, emptyList(), it.params) }?.takeIf { it.sendsIob && it.iob != null }
+        val beside =
+            input.pump?.takeIf {
+                it.state.source
+                    ?.caps
+                    ?.sendsIob == true
+            }
+        val card = beside?.let { PumpCard.forCard(it.state, now, emptyList(), it.params) }?.takeIf { it.iob != null }
 
         fun hook(iconsShown: Boolean) =
             hookState(input.state, input.prefs, input.bands, input.unit, input.lock, input.arrows)
-                .copy(iconsShown = iconsShown)
+                .copy(iconsShown = iconsShown, shows = beside?.shows ?: BarText.GLUCOSE)
                 .let { h -> card?.let { h.copy(iob = it.iob, pumpAtS = it.numberT, pumpStaleS = it.stale, pumpLostS = it.lost) } ?: h }
                 .let {
                     if (it.text) {
                         it.copy(
                             spoken =
-                                pumpSpoken(card, res, input.unit) + SystemUiWords.text(input.state, it, input.bands, now, res),
+                                pumpSpoken(card, beside != null, res, input.unit) +
+                                    SystemUiWords.text(input.state, it, input.bands, now, res),
                         )
                     } else {
                         it
@@ -261,17 +278,20 @@ class RootStatusBar(
         if (iconsShown != expected) sendHook(iconsShown)
     }
 
-    /** Active insulin's sentences for the module's text, fresh and old ([HookText.pumpSpoken]); none without it. */
+    /** Active insulin's sentences for the module's text, fresh, old and with no data ([HookText.pumpSpoken]); none unless it [shows]. */
     private fun pumpSpoken(
         card: PumpCard?,
+        shows: Boolean,
         res: android.content.res.Resources,
         unit: GlucoseUnit,
     ): Map<String, String> {
-        card ?: return emptyMap()
+        if (!shows) return emptyMap()
+        val none = HookText.SPOKEN_PUMP_NONE to res.getString(app.mauri.sukrara.core.graph.R.string.a11y_pump_no_data)
+        card ?: return mapOf(none)
         val w = CardWords.of(res)
         val fresh = GlucoseCard.pumpGlance(card, card.numberT, w, unit)?.spoken
         val old = GlucoseCard.pumpGlance(card, card.numberT + card.stale, w, unit)?.spoken
-        return listOfNotNull(fresh?.let { HookText.SPOKEN_PUMP to it }, old?.let { HookText.SPOKEN_PUMP_OLD to it }).toMap()
+        return listOfNotNull(fresh?.let { HookText.SPOKEN_PUMP to it }, old?.let { HookText.SPOKEN_PUMP_OLD to it }, none).toMap()
     }
 
     /** The icons were on screen after the last update. */

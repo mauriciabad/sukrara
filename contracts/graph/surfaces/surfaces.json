@@ -31,7 +31,7 @@
         "pumpGlance",
         "liveMetrics"
       ],
-      "ValueGlyphs": [
+      "ValueGlyphs": ["insulinIcon", 
         "arrow",
         "mark",
         "number",
@@ -90,7 +90,7 @@
         "Status",
         "LastLogged",
         "Moment",
-        "MARKS", "RISING_RATE",
+        "MARKS", "RISING_RATE", "notification", "highLook", "HIGH_MGDL", "INSULIN",
         "IOB",
         "RATE",
         "PEAK"
@@ -259,7 +259,7 @@
           ]
         ],
         "files": [
-          "apps/android/monitor/src/main/kotlin/app/mauri/sukrara/monitor/notify/NotificationCard.kt"
+          "apps/android/core/graph/src/main/kotlin/app/mauri/sukrara/graph/NotificationCard.kt"
         ]
       },
       {
@@ -433,7 +433,7 @@
           "apps/android/feature/settings/src/main/kotlin/app/mauri/sukrara/feature/settings/statusbar/NotificationIconPicker.kt"
         ],
         "entry": "NotificationIconPreview.look",
-        "what": "Settings › Status bar & notification › What the icon shows (docs/36 §14): the newest value as each notification icon (value and trend, value, trend), drawn by ValueGlyphs as the glucose notification draws it"
+        "what": "Settings › Status bar › What the icon shows (docs/36 §14): the newest value as each notification icon (value and trend, value, trend), drawn by ValueGlyphs as the glucose notification draws it"
       },
       {
         "id": "pen-glucose",

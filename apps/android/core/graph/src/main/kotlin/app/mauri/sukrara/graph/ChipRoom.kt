@@ -1,7 +1,7 @@
 // Sukrara — https://github.com/mauriciabad/sukrara
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
-package app.mauri.sukrara.monitor.notify
+package app.mauri.sukrara.graph
 
 import android.annotation.SuppressLint
 import android.content.Context
@@ -12,10 +12,6 @@ import android.hardware.display.DisplayManager
 import android.text.TextPaint
 import android.util.TypedValue
 import android.view.Display
-import app.mauri.sukrara.graph.ArrowStyle
-import app.mauri.sukrara.graph.GlucoseLook
-import app.mauri.sukrara.graph.ValueGlyphs
-import app.mauri.sukrara.monitor.systemui.SystemUi
 import kotlin.math.min
 
 /**
@@ -25,7 +21,7 @@ import kotlin.math.min
  * measures it, and a shorter one goes out when it wouldn't fit ([pick]). Widths in dp, checked on Android 17's emulator
  * at every text size.
  */
-internal object ChipRoom {
+object ChipRoom {
     /** System UI's limit on a phone (`ongoing_activity_chip_max_text_width`, Android 16 and 17); a tablet's is wider. */
     const val MAX = 74f
 
@@ -53,6 +49,8 @@ internal object ChipRoom {
 
     /** The chip's and the clock's text size. */
     private const val TEXT_SP = 14f
+
+    private const val SYSTEM_UI = "com.android.systemui"
 
     /** The first of [forms] (what the chip should say, down to the least it may say) no wider than [room]; null = none. */
     fun pick(
@@ -131,8 +129,8 @@ internal object ChipRoom {
         name: String,
     ): Float? =
         runCatching {
-            val res = context.packageManager.getResourcesForApplication(SystemUi.PACKAGE)
-            res.getDimension(res.getIdentifier(name, "dimen", SystemUi.PACKAGE)) / res.displayMetrics.density
+            val res = context.packageManager.getResourcesForApplication(SYSTEM_UI)
+            res.getDimension(res.getIdentifier(name, "dimen", SYSTEM_UI)) / res.displayMetrics.density
         }.getOrNull()
 
     /**

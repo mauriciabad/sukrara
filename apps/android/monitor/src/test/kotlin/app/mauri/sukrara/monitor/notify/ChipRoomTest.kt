@@ -15,6 +15,9 @@ import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.graph.ArrowStyle
+import app.mauri.sukrara.graph.BarParts
+import app.mauri.sukrara.graph.BarText
+import app.mauri.sukrara.graph.ChipRoom
 import app.mauri.sukrara.graph.ClockText
 import app.mauri.sukrara.graph.PumpGlance
 import app.mauri.sukrara.monitor.LiveNotification
@@ -44,7 +47,7 @@ import java.util.TimeZone
 class ChipRoomTest {
     private val ctx: Context get() = ApplicationProvider.getApplicationContext()
     private val scales = listOf(1f, 1.15f, 1.3f, 1.5f, 2f)
-    private val insulin = listOf(null, "0u", "0.0u", "0.4u", "10.0u", "2.4u", "25u", "0.25u", "12.5u", "28.5u", "−0.3u", "−1.2u")
+    private val insulin = listOf(null, 0.0, 0.04, 0.4, 10.0, 2.4, 25.0, 0.25, 12.5, 28.5, -0.3, -1.2)
     private val zone = TimeZone.getDefault()
     private val locale = Locale.getDefault()
 
@@ -69,7 +72,7 @@ class ChipRoomTest {
     private fun chip(
         mgdl: Int,
         unit: GlucoseUnit = GlucoseUnit.MGDL,
-        iob: String? = null,
+        iob: Double? = null,
         now: Instant = Instant.parse("2026-01-14T12:00:00Z"),
         ageS: Long = 30,
     ): String? {
@@ -82,8 +85,20 @@ class ChipRoomTest {
                 sensor = SensorState.Active(null),
                 monitoringStartedAt = now - Duration.ofHours(1),
             )
-        val pump = iob?.let { PumpGlance(PumpGlance.Fresh.LIVE, now.epochSecond, it, "0.85u/h", null, null, "") }
-        val prefs = NotificationPrefs(chip = true, promotionAllowed = true, unit = unit, pump = pump, iobBeside = iob != null)
+        val pump =
+            iob?.let {
+                PumpGlance(
+                    PumpGlance.Fresh.LIVE,
+                    now.epochSecond,
+                    BarParts.units(it),
+                    "0.85u/h",
+                    null,
+                    null,
+                    "",
+                    units = it,
+                )
+            }
+        val prefs = NotificationPrefs(chip = true, promotionAllowed = true, unit = unit, pump = pump, shows = BarText.WITH_INSULIN)
         return LiveNotification(ctx).chipText(LiveNotificationContent.from(state, now, LiveNotification::face, prefs), now)
     }
 
@@ -103,13 +118,10 @@ class ChipRoomTest {
                             assertTrue(what, scale >= 2f)
                             continue
                         }
-                        assertTrue(what, shown == alone || shown == "$alone $iob")
+                        val both = iob?.let { "$alone ${BarParts.units(it)}" } ?: alone
+                        assertTrue(what, shown == alone || shown == both)
                         assertTrue(what, width(shown) <= ChipRoom.MAX - ChipRoom.SLACK)
-                        if (scale ==
-                            1f
-                        ) {
-                            assertEquals("nothing goes at the default size", listOfNotNull(alone, iob).joinToString(" "), shown)
-                        }
+                        if (scale == 1f) assertEquals("nothing goes at the default size", both, shown)
                     }
                 }
             }
@@ -118,12 +130,13 @@ class ChipRoomTest {
 
     @Test fun `active insulin gives way, the glucose stays`() {
         RuntimeEnvironment.setFontScale(1.3f)
-        assertEquals("124", chip(124, iob = "12.5u"))
-        assertEquals("10.1", chip(182, GlucoseUnit.MMOL, "12.5u"))
-        assertEquals("LO", chip(39, iob = "0.25u"))
+        assertEquals("124", chip(124, iob = 12.5))
+        assertEquals("10.1", chip(182, GlucoseUnit.MMOL, 12.5))
+        assertEquals("LO", chip(39, iob = 0.25))
+        // without room for its widest it is never there: it doesn't come and go with a reading
         RuntimeEnvironment.setFontScale(1.15f)
-        assertEquals("124 2.4u", chip(124, iob = "2.4u"))
-        assertEquals("124", chip(124, iob = "12.5u"))
+        assertEquals("124", chip(124, iob = 2.4))
+        assertEquals("124", chip(124, iob = 12.5))
     }
 
     @Test fun `an old reading's time loses its day, then its AM or PM, never itself`() {
@@ -157,7 +170,7 @@ class ChipRoomTest {
         RuntimeEnvironment.setFontScale(2f)
         assertNull(chip(124))
         RuntimeEnvironment.setFontScale(1f)
-        assertEquals("124", chip(124, iob = "2.4u"))
+        assertEquals("124", chip(124, iob = 2.4))
     }
 
     @Test fun `the number as the icon keeps clear of the edges System UI cuts`() {

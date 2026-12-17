@@ -105,10 +105,12 @@ import app.mauri.sukrara.feature.settings.sensorend.SensorEndActions
 import app.mauri.sukrara.feature.settings.sensorend.SensorEndContent
 import app.mauri.sukrara.feature.settings.sensorend.SensorEndPrefs
 import app.mauri.sukrara.feature.settings.statusbar.AndroidNotification
+import app.mauri.sukrara.feature.settings.statusbar.BarScene
 import app.mauri.sukrara.feature.settings.statusbar.NotificationPageActions
 import app.mauri.sukrara.feature.settings.statusbar.NotificationPagePrefs
-import app.mauri.sukrara.feature.settings.statusbar.PlacementDialog
+import app.mauri.sukrara.feature.settings.statusbar.PlacementContent
 import app.mauri.sukrara.feature.settings.statusbar.StatusBarContent
+import app.mauri.sukrara.graph.BarText
 import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.graph.GraphPart
 import app.mauri.sukrara.graph.GraphPlace
@@ -627,8 +629,7 @@ class SettingsGallery {
                 )
             },
             "statusbar-root-placement" to {
-                notificationPage(prefs(NotificationStyle.Text), SystemAccessState(root = RootAccess.Granted, module = ModuleState.Missing))
-                PlacementDialog(HookPosition.DEFAULT, module = false, onClose = {}, onPick = {})
+                PlacementContent(HookPosition.DEFAULT, false, BarScene.example(GraphConfig(), false), BarText.GLUCOSE, true, {}, {})
             },
             "sensorend" to {
                 SensorEndContent(

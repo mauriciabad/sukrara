@@ -59,7 +59,7 @@ text), never by a lookalike. A card shows **example data**, marked as an example
 one tap shows **the person's own**. One shared component does this everywhere (Android `SettingsPreview` over `ExampleCard`). Choices of a look each show their look.
 
 - **Good:** *How the arrow looks*: each choice turns its own arrow, drawn by the renderer.
-- **Bad:** *Status bar & notification*: a sketched phone whose chip has another colour and arrow than the real one.
+- **Good:** *Status bar*: the phone's top, its words, colours and icons from the code the chip and the status bar use.
 
 ## 4. Switches
 

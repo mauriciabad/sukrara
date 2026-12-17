@@ -21,6 +21,7 @@ import app.mauri.sukrara.graph.CardWords
 import app.mauri.sukrara.graph.Freshness
 import app.mauri.sukrara.graph.GlucoseCard
 import app.mauri.sukrara.graph.GraphConfig
+import app.mauri.sukrara.graph.NotificationCard
 import app.mauri.sukrara.graph.PumpCard
 import app.mauri.sukrara.graph.RingSpec
 import app.mauri.sukrara.graph.cardModelOf

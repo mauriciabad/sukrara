@@ -3,10 +3,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.graph
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.RectF
 import app.mauri.sukrara.core.graph.R
+import app.mauri.sukrara.core.model.GlucoseUnit
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.TreatmentOrigin
@@ -41,10 +43,42 @@ object ExampleCard {
 
         /** Nothing temporary, glucose rising ([RISING_RATE]): the trend arrow's page. */
         RISING,
+
+        /** Nothing temporary, glucose high and rising: the status bar's page, where every colour is seen. */
+        HIGH,
     }
 
     /** [Moment.RISING]'s trend, mg/dL/min: between ↗ and ↑, so each look of the arrow is told from the others. */
     const val RISING_RATE = 2.4
+
+    /** [Moment.HIGH]'s glucose, trend and the pump's active insulin. */
+    const val HIGH_MGDL = 212
+    private const val HIGH_RATE = 1.5
+    const val INSULIN = 6.2
+
+    /** [Moment.HIGH]'s glucose as a place that writes it shows it ([surface], in [unit]). */
+    fun highLook(
+        surface: CardSurface,
+        unit: GlucoseUnit,
+    ): GlucoseLook = GlucoseCard.face(GlucosePoint(NOW - MIN, HIGH_MGDL, HIGH_RATE, TrendAngle.step(HIGH_RATE)), NOW, null, surface, unit)
+
+    /** The glucose notification of [Moment.HIGH] ([NotificationCard]), [wDp] wide; [colour] = *Coloured background*. */
+    fun notification(
+        context: Context,
+        pump: Boolean,
+        config: GraphConfig,
+        colour: Boolean,
+        dark: Boolean,
+        wDp: Float,
+    ): NotificationPicture =
+        NotificationCard.picture(
+            context,
+            model(Card(pump, Moment.HIGH), CardWords.of(context.resources)),
+            config,
+            colour,
+            dark,
+            wDp,
+        )
 
     /** One picture of the example. [pump]: with a pump that sends its active insulin. */
     sealed interface Picture
@@ -260,9 +294,14 @@ object ExampleCard {
                         dose("d", TreatmentKind.Carbs, 35.0, 38 * MIN).takeIf { treated },
                     )
             }
-        val rising = (p as? Card)?.moment == Moment.RISING || (p as? Header)?.moment == Moment.RISING
+        val moment = (p as? Card)?.moment ?: (p as? Header)?.moment
         return CardModel(
-            readings = if (rising) risingReadings else readings,
+            readings =
+                when (moment) {
+                    Moment.RISING -> risingReadings
+                    Moment.HIGH -> highReadings
+                    else -> readings
+                },
             treatments = treatments,
             nowS = NOW,
             words = words,
@@ -305,8 +344,22 @@ object ExampleCard {
         }
     }
 
-    private val risingReadings: List<GlucosePoint> by lazy {
-        readings.dropLast(1) + readings.last().copy(sgv = 162, rate = RISING_RATE, band = TrendAngle.step(RISING_RATE))
+    private val risingReadings: List<GlucosePoint> by lazy { endingWith(162, RISING_RATE) }
+
+    private val highReadings: List<GlucosePoint> by lazy { endingWith(HIGH_MGDL, HIGH_RATE) }
+
+    private fun endingWith(
+        mgdl: Int,
+        rate: Double,
+    ): List<GlucosePoint> {
+        val last = readings.last()
+        // the day's end turns towards it over 50 min, so the line gets there
+        val climb =
+            readings.dropLast(1).map {
+                val near = 1 - (last.t - it.t) / (50.0 * MIN)
+                if (near <= 0) it else it.copy(sgv = (it.sgv + (mgdl - last.sgv) * near).roundToInt())
+            }
+        return climb + last.copy(sgv = mgdl, rate = rate, band = TrendAngle.step(rate))
     }
 
     private fun dose(

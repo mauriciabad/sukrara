@@ -187,6 +187,35 @@ for n in 1...3 {
     write("sb_t_s\(n)_down", stacked(n, up: false))
 }
 
+// One width for as many digits (#315; the owner: nothing beside it moves with a reading): every number as wide as the
+// widest with as many digits, its spare room on its left, where the free part of the bar is; the arrow stays at its end.
+func number(_ s: String, _ attribute: String) -> Double? {
+    guard let r = s.range(of: attribute + #"="[0-9.]+"#, options: .regularExpression) else { return nil }
+    return Double(s[r].dropFirst(attribute.count + 2))
+}
+let viewport = "android:viewportWidth", shiftX = "android:translateX"
+for digits in [2, 3] {
+    let files = ((try? FileManager.default.contentsOfDirectory(atPath: outDir.path)) ?? [])
+        .filter { $0.range(of: "^sb_n[0-9]{\(digits)}\\.xml$", options: .regularExpression) != nil }
+        .map { ($0, try! String(contentsOf: outDir.appendingPathComponent($0), encoding: .utf8)) }
+    let widest = files.compactMap { number($0.1, viewport) }.max() ?? 0
+    for (file, xml) in files {
+        guard let w = number(xml, viewport), let x = number(xml, shiftX), w < widest else { continue }
+        write(String(file.dropLast(4)), xml.replacingOccurrences(of: "android:width=\"\(fmt(w))dp\"", with: "android:width=\"\(fmt(widest))dp\"")
+            .replacingOccurrences(of: "\(viewport)=\"\(fmt(w))\"", with: "\(viewport)=\"\(fmt(widest))\"")
+            .replacingOccurrences(of: "\(shiftX)=\"\(fmt(x))\"", with: "\(shiftX)=\"\(fmt(x + widest - w))\""))
+    }
+    print("\(digits) digits: \(files.count) numbers, \(fmt(widest)) dp wide")
+}
+
+/// Where a number's ink starts: its paths' leftmost point, moved by its group.
+func inkLeft(_ xml: String) -> Double {
+    let xs = xml.components(separatedBy: "pathData=\"").dropFirst().flatMap { d in
+        d.prefix { $0 != "\"" }.components(separatedBy: CharacterSet(charactersIn: "MLQCZHV ")).compactMap { Double($0.prefix { $0 != "," }) }
+    }
+    return (xs.min() ?? 0) + (number(xml, shiftX) ?? 0)
+}
+
 // Struck through: the number's own paths at half strength plus a bar across the digits' middle.
 let barH = 1.3, barY = (iconH - digitH) / 2 + digitH * 0.52 - barH / 2
 let names = ((try? FileManager.default.contentsOfDirectory(atPath: outDir.path)) ?? [])
@@ -195,9 +224,10 @@ for file in names.sorted() {
     var xml = try! String(contentsOf: outDir.appendingPathComponent(file), encoding: .utf8)
     guard let wr = xml.range(of: #"android:viewportWidth="([0-9.]+)""#, options: .regularExpression),
           let width = Double(xml[wr].dropFirst(#"android:viewportWidth=""#.count).dropLast()) else { continue }
+    let start = max(0, inkLeft(xml) - outer * 0.6)
     xml = xml.replacingOccurrences(of: "android:fillColor=\"#FFFFFFFF\" android:pathData",
                                    with: "android:fillColor=\"#FFFFFFFF\" android:fillAlpha=\"\(staleAlpha)\" android:pathData")
-    let bar = "    <path android:fillColor=\"#FFFFFFFF\" android:fillAlpha=\"\(staleAlpha)\" android:pathData=\"M\(fmt(outer * 0.4)),\(fmt(barY))H\(fmt(width - outer * 0.2))V\(fmt(barY + barH))H\(fmt(outer * 0.4))Z\"/>\n</vector>"
+    let bar = "    <path android:fillColor=\"#FFFFFFFF\" android:fillAlpha=\"\(staleAlpha)\" android:pathData=\"M\(fmt(start)),\(fmt(barY))H\(fmt(width - outer * 0.2))V\(fmt(barY + barH))H\(fmt(start))Z\"/>\n</vector>"
     xml = xml.replacingOccurrences(of: "</vector>", with: bar)
     let name = file == "sb_lo.xml" ? "sb_slo" : file == "sb_hi.xml" ? "sb_shi" : "sb_s" + file.dropFirst(4).dropLast(4)
     write(name, xml)

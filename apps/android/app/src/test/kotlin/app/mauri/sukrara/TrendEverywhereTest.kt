@@ -204,7 +204,7 @@ class TrendEverywhereTest {
             }
         out["trend preview"] =
             if (asked.isNotEmpty() && asked.all { it == CardSurface.TREND_PREVIEW }) preview.arrowText!! else "not its surface"
-        // Settings › Status bar & notification's icon picker: its own surface, the hub's arrow
+        // Settings › Status bar's icon picker: its own surface, the hub's arrow
         asked.clear()
         GlucoseCard.faceObserver = { surface, _ -> if (Thread.currentThread() == me) asked += surface }
         val iconPreview =

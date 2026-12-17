@@ -83,8 +83,10 @@ import Testing
     @Test func styleReadsTheStoredSwitch() {
         let store = InMemorySettingsStore()
         #expect(!MenubarStyle(store: store).pumpIob)
-        store.set(true, for: MacSettings.menubarPumpIob)
-        #expect(MenubarStyle(store: store).pumpIob)
+        for shown in ["after", "first"] {
+            store.set(shown, for: MacSettings.menubarPumpIob)
+            #expect(MenubarStyle(store: store).pumpIob)
+        }
     }
 
     @Test func glanceFollowsThePumpCard() {

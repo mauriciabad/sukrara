@@ -3,6 +3,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.monitor.systemui
 
+import app.mauri.sukrara.graph.ArrowStyle
+import app.mauri.sukrara.graph.BarInsulin
+import app.mauri.sukrara.graph.BarParts
+import app.mauri.sukrara.graph.BarText
 import app.mauri.sukrara.graph.CardSurface
 import app.mauri.sukrara.graph.Freshness
 import app.mauri.sukrara.graph.GlucoseCard
@@ -11,6 +15,7 @@ import app.mauri.sukrara.graph.PumpCard
 import app.mauri.sukrara.graph.PumpGlance
 import app.mauri.sukrara.graph.RangeState
 import app.mauri.sukrara.graph.SensorBadge
+import app.mauri.sukrara.graph.StatusInk
 import app.mauri.sukrara.graph.TrendMark
 import app.mauri.sukrara.graph.stats.Bands
 import java.util.Locale
@@ -23,16 +28,13 @@ import java.util.Locale
  * sent no sentence for (it runs in System UI, which can't load the app's translations).
  */
 object HookText {
-    /** The mark after the value: the arrow, the "no trend" ring, the sensor-ended flag, the "no readings" icon. */
-    enum class Mark { ARROW, RING, FLAG, NO_READINGS, NONE }
-
-    /** The value ([text], struck through, at [alpha]) and the [mark] after it, in [color]; [desc] for TalkBack. */
+    /**
+     * The glucose's [color] on the bar, its words for TalkBack ([desc]) and the trend its arrow turns by; what stands
+     * where is [parts] ([BarParts]: the chip and the settings' picture say the same).
+     */
     data class Render(
-        val text: String,
-        val strike: Boolean,
-        val alpha: Float,
+        val parts: BarParts,
         val color: Int,
-        val mark: Mark,
         val desc: String,
         val rate: Double? = null,
         val band: Int? = null,
@@ -70,10 +72,10 @@ object HookText {
         }
 
     /**
-     * The text for [look]: the value in its range colour (when [colorOn] and out of range) or [base] with its arrow /
-     * the "no trend" ring; struck through at half strength from 5 min; from 20 min no value, only the "no readings"
-     * icon; the flag once the sensor has ended; a warming-up sensor's time left where the number goes. [range] = the
-     * value's range ([HookText.range]), said to TalkBack.
+     * The text for [look] with active [insulin] as [shows] orders them: the value in its range colour (when [colorOn] and
+     * out of range) or [base] with its arrow / the "no trend" ring; struck through from 5 min; from 20 min no value, only
+     * the "no readings" icon; the flag once the sensor has ended; a warming-up sensor's time left where the number goes.
+     * [range] = the value's range ([HookText.range]), said to TalkBack.
      */
     fun of(
         look: GlucoseLook,
@@ -81,62 +83,68 @@ object HookText {
         rangeColor: Int?,
         base: Int,
         range: RangeState? = null,
-    ): Render =
-        when (look.state) {
+        insulin: BarInsulin? = null,
+        shows: BarText = BarText.GLUCOSE,
+        arrows: ArrowStyle = ArrowStyle.TURNING,
+    ): Render {
+        val parts = BarParts.of(look, insulin, shows, arrows)
+        return when (look.state) {
             GlucoseLook.State.WARMING_UP -> {
-                Render(look.warmup.orEmpty(), false, 1f, base, Mark.NONE, "Sensor warming up, ${look.warmup.orEmpty()}")
+                Render(parts, base, "Sensor warming up, ${look.warmup.orEmpty()}")
             }
 
             GlucoseLook.State.ENDED -> {
-                Render("", false, 1f, base, Mark.FLAG, "Sensor ended")
+                Render(parts, base, "Sensor ended")
             }
 
             GlucoseLook.State.NO_READINGS, GlucoseLook.State.NONE -> {
-                Render("", false, 1f, base, Mark.NO_READINGS, "No glucose readings")
+                Render(parts, base, "No glucose readings")
             }
 
             GlucoseLook.State.VALUE -> {
-                val text = checkNotNull(look.text)
                 Render(
-                    text,
-                    look.strike,
-                    if (look.strike) 0.5f else 1f,
+                    parts,
                     if (look.strike || !colorOn) base else rangeColor ?: base,
-                    if (look.trend == TrendMark.ARROW) Mark.ARROW else Mark.RING,
                     // the range in words for TalkBack, as the colour shows it (#26: never by colour alone)
-                    "Glucose $text" + if (look.strike) " (old)" else range?.let { ", " + it.key.replace('_', ' ') }.orEmpty(),
-                    look.rate,
-                    look.band,
+                    "Glucose ${look.text}" + if (look.strike) " (old)" else range?.let { ", " + it.key.replace('_', ' ') }.orEmpty(),
+                    look.rate.takeIf { look.trend == TrendMark.ARROW },
+                    look.band.takeIf { look.trend == TrendMark.ARROW },
                 )
             }
         }
+    }
 
-    /**
-     * Active insulin beside the value at [nowS] (`pump.iobBeside`), as every text place writes it ([PumpGlance]): its
-     * text and whether it is struck (old pump data); null = off, none, or lost (left out, as the value from 20 min).
-     */
-    fun pump(
+    /** Active insulin for the text at [nowS]: struck while old, a dash with no data; null = not chosen, or none sent. */
+    fun insulin(
         s: HookState,
         nowS: Long,
-    ): Pair<String, Boolean>? {
-        val iob = s.iob ?: return null
-        val card = PumpCard(t = s.pumpAtS, iob = iob, rate = null, stale = s.pumpStaleS, lost = s.pumpLostS)
-        return when (PumpGlance.fresh(card, nowS)) {
-            PumpGlance.Fresh.NONE -> null
-            PumpGlance.Fresh.OLD -> PumpGlance.units(iob, Locale.getDefault()) to true
-            PumpGlance.Fresh.LIVE -> PumpGlance.units(iob, Locale.getDefault()) to false
+    ): BarInsulin? {
+        if (!s.shows.insulin) return null
+        val iob = s.iob ?: return BarInsulin(null)
+        return when (PumpGlance.fresh(PumpCard(t = s.pumpAtS, iob = iob, rate = null, stale = s.pumpStaleS, lost = s.pumpLostS), nowS)) {
+            PumpGlance.Fresh.NONE -> BarInsulin(null)
+            PumpGlance.Fresh.OLD -> BarInsulin(iob, old = true)
+            PumpGlance.Fresh.LIVE -> BarInsulin(iob)
         }
     }
 
-    /** What TalkBack says of active insulin beside the value: the app's sentence, fresh or old; null = none sent. */
+    /** What TalkBack says of [insulin]: the app's sentence, fresh, old or with no data; null = none sent. */
     fun pumpSpoken(
         s: HookState,
-        struck: Boolean,
-    ): String? = s.spoken[if (struck) SPOKEN_PUMP_OLD else SPOKEN_PUMP]
+        insulin: BarInsulin,
+    ): String? =
+        s.spoken[
+            when {
+                insulin.units == null -> SPOKEN_PUMP_NONE
+                insulin.old -> SPOKEN_PUMP_OLD
+                else -> SPOKEN_PUMP
+            },
+        ]
 
     /** The keys of active insulin's sentences in [HookState.spoken]. */
     const val SPOKEN_PUMP = "pump"
     const val SPOKEN_PUMP_OLD = "pump:old"
+    const val SPOKEN_PUMP_NONE = "pump:none"
 
     /** The range of the state's value, for the words (null in range or without a value). */
     fun range(s: HookState): RangeState? = s.mgdl.takeIf { it > 0 }?.let { RangeState.of(it, s.bands) }

@@ -280,7 +280,7 @@ class SetupFlowTest {
         shows("Insulin pens")
         tap("Set up the rest")
         tap("It isn't rooted")
-        shows("Status bar & notification")
+        shows("Status bar")
         tap("Continue")
         shows(
             "With a smart insulin pen such as NovoPen 6 or NovoPen Echo Plus, hold it to the back of the phone after you inject: Sukrara logs the dose.",
@@ -388,7 +388,7 @@ class SetupFlowTest {
         port.answer = RootAccess.Granted
         tap("Check again")
         // root: the walk goes on, the status bar text already picked
-        shows("Status bar & notification")
+        shows("Status bar")
         compose.onNodeWithText("Status bar text").assertIsSelected()
         assertEquals(NotificationStyle.Text, runBlocking { module.notificationStyle.first() })
         // the person can still choose another one
@@ -406,7 +406,7 @@ class SetupFlowTest {
         walkTheEssentials()
         tap("Set up the rest")
         tap("It isn't rooted")
-        shows("Status bar & notification")
+        shows("Status bar")
         compose.onNodeWithText("Chip").assertIsSelected()
         assertEquals(true, SetupStep.Root in recorded().completed)
     }
@@ -418,7 +418,7 @@ class SetupFlowTest {
         host(open = true)
         walkTheEssentials()
         tap("Set up the rest")
-        shows("Status bar & notification")
+        shows("Status bar")
         assertEquals(1, port.asked)
         compose.onNodeWithText("Status bar text").assertIsSelected()
     }

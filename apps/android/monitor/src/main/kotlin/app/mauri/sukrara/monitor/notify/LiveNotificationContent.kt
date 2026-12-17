@@ -14,6 +14,8 @@ import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceProblem
 import app.mauri.sukrara.core.model.SourceStatus
 import app.mauri.sukrara.graph.ArrowStyle
+import app.mauri.sukrara.graph.BarParts
+import app.mauri.sukrara.graph.BarText
 import app.mauri.sukrara.graph.GlucoseLook
 import app.mauri.sukrara.graph.PumpGlance
 import app.mauri.sukrara.graph.RangeState
@@ -62,8 +64,8 @@ data class NotificationPrefs(
      * Android 16's line; null = no pump.
      */
     val pump: PumpGlance? = null,
-    /** Active insulin beside the glucose in the chip (`pump.iobBeside`, "124 2.4u"). */
-    val iobBeside: Boolean = false,
+    /** *What the text shows* in the chip (`pump.iobBeside`, "124 2.4u"). */
+    val shows: BarText = BarText.GLUCOSE,
 )
 
 /**
@@ -91,6 +93,8 @@ data class LiveNotificationContent(
     /** The Live Update chip's text ("138"; its icon is the arrow); null = icon only. */
     val chip: UiText?,
     val icon: Icon,
+    /** The widest [chip] gets with active insulin: without room for it the chip says the glucose alone; null without it. */
+    val chipWidest: String? = null,
     /** The trend's rate (mg/dL/min) the [Icon.TREND] arrow turns by and its band (doubled at ±3; contracts/trend). */
     val trendRate: Double? = null,
     val trendBand: Int? = null,
@@ -138,8 +142,11 @@ data class LiveNotificationContent(
      */
     val pumpLong: Boolean = false,
 ) {
-    /** [TREND] = the renderer's arrow for [trendRate]; [NUMBER] = the value and its trend, [VALUE] = the value alone; the others are the states' icons. */
-    enum class Icon { TREND, NO_TREND, NUMBER, VALUE, NO_READINGS, SENSOR_ENDED, APP }
+    /**
+     * [TREND] = the renderer's arrow for [trendRate]; [NUMBER] = the value and its trend, [VALUE] = the value alone,
+     * [INSULIN] = the pump's active insulin ([pump]); the others are the states' icons.
+     */
+    enum class Icon { TREND, NO_TREND, NUMBER, VALUE, INSULIN, NO_READINGS, SENSOR_ENDED, APP }
 
     enum class Layout {
         /** A promoted Live Update: the chip (arrow + value), MetricStyle expanded on Android 17. */
@@ -277,16 +284,14 @@ data class LiveNotificationContent(
         ): LiveNotificationContent {
             val reading = state.latest!!
             val live = prefs.chip && prefs.promotionAllowed && !prefs.rootValue
+            val insulin = prefs.pump?.insulin
+            // beside it when chosen; with no data from the pump, or old data a chip can't strike, a dash
+            val beside = insulin?.takeIf { prefs.shows.insulin && live && !look.strike }
             val chip =
                 when {
                     !live -> null
-
                     look.strike -> UiText(R.string.monitor_chip_stale, listOf(reading.t))
-
-                    // active insulin beside it when chosen and fresh: the chip can't strike an old one, so it goes
-                    besideChip(prefs) != null -> UiText(R.string.monitor_chip_value_pump, listOf(look.text!!, besideChip(prefs)!!))
-
-                    else -> UiText(R.string.monitor_chip_value, listOf(look.text!!))
+                    else -> UiText(R.string.monitor_chip_value, listOf(BarParts.chip(look.text!!, beside)))
                 }
             val trend = if (look.trend == TrendMark.ARROW) Icon.TREND else Icon.NO_TREND
             val icon =
@@ -303,6 +308,9 @@ data class LiveNotificationContent(
                             NotificationIcon.Value -> Icon.VALUE
 
                             NotificationIcon.Trend -> trend
+
+                            // never an old number, nor none: the glucose then
+                            NotificationIcon.Insulin -> if (insulin?.units != null && !insulin.old) Icon.INSULIN else Icon.NUMBER
 
                             NotificationIcon.App -> Icon.APP
                         }
@@ -328,6 +336,7 @@ data class LiveNotificationContent(
                     },
                 strike = look.strike,
                 chip = chip,
+                chipWidest = beside?.let { BarParts.chipWidest(prefs.unit, it) },
                 icon = icon,
                 trendRate = look.rate.takeIf { look.trend == TrendMark.ARROW },
                 trendBand = look.band.takeIf { look.trend == TrendMark.ARROW },
@@ -344,10 +353,6 @@ data class LiveNotificationContent(
                 hideUnderWidget = true,
             )
         }
-
-        /** Active insulin for the chip ("2.4u"): chosen (`pump.iobBeside`) and fresh; null otherwise. */
-        private fun besideChip(prefs: NotificationPrefs): String? =
-            prefs.pump?.takeIf { prefs.iobBeside && it.fresh == PumpGlance.Fresh.LIVE }?.beside
 
         /** Not monitoring: *Set up sensor* for your glucose; someone else's or a stream's tap opens the app (no button repeating it). */
         private fun notMonitoring(state: GlucoseState): LiveNotificationContent {
