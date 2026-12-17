@@ -4,6 +4,7 @@
 package app.mauri.sukrara.integrations.minimed
 
 import android.content.BroadcastReceiver
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -81,9 +82,14 @@ class MiniMedListener : NotificationListenerService() {
         s.launch {
             combine(MiniMedFeed.wanted, Omnipod5Feed.wanted) { m, o -> m == false && o == false }.filter { it }.first()
             android.util.Log.i(TAG, "not wanted: unbinding")
-            runCatching { requestUnbind() }
-            // Android says nothing after it (no onListenerDisconnected): whoever wants the listener next has to ask for it
-            // (ListenerKeeper). Said after the request, so that a rebind asked for right now comes after it
+            runCatching {
+                unbindForGood(
+                    { requestRebind(ComponentName(applicationContext, MiniMedListener::class.java)) },
+                    ::requestUnbind,
+                )
+            }
+            // Android may say nothing after it (no onListenerDisconnected): whoever wants the listener next has to ask for
+            // it (ListenerKeeper). Said after the request, so that a rebind asked for right now comes after it
             leave()
         }
         // the current value: MiniMed posts it again only at its next reading

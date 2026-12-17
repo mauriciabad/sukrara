@@ -28,7 +28,7 @@ import org.robolectric.Shadows.shadowOf
 /**
  * #315: whenever a source wants the notification listener and the access is on, it ends up bound, in whatever order
  * Android and the sources speak. [System] is what Android does: an unbind asked for snoozes the listener without a word,
- * and only a rebind wakes it.
+ * only a rebind wakes it, and an unbind of one that is snoozed already does nothing.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -46,15 +46,24 @@ class ListenerKeeperTest {
         var bound: Any? = null
 
         fun bind() {
-            if (!access || snoozed || bound != null) return
+            if (snoozed) return
+            bindAnyway()
+        }
+
+        /** 10 s after an update Android binds it by itself, without looking at the snooze (`reregisterService`). */
+        fun bindAnyway() {
+            if (!access || bound != null) return
             bound = Any().also { MiniMedFeed.joined(it) {} }
         }
 
         /** The listener's own unbind, as [MiniMedListener] does it. */
         fun unbind() {
             val l = bound ?: return
-            snoozed = true
-            bound = null
+            unbindForGood(::wake) {
+                if (!snoozed) bound = null
+                snoozed = true
+            }
+            // `requestUnbind()` hears nothing from then on, whatever Android did with it
             MiniMedFeed.left(l)
         }
 
@@ -64,7 +73,11 @@ class ListenerKeeperTest {
                 loses--
                 return
             }
-            // Android answers only for a snoozed listener
+            wake()
+        }
+
+        /** Android answers only for a snoozed listener. */
+        private fun wake() {
             if (!snoozed) return
             snoozed = false
             bind()
@@ -134,6 +147,23 @@ class ListenerKeeperTest {
             omnipod.value = true
             runCurrent()
             bound("one for the other")
+        }
+
+    /** The real update, on the emulator: bound and unbound, then bound again by Android 10 s later although snoozed. */
+    @Test
+    fun `bound again by the system while snoozed`() =
+        runTest {
+            system.bind()
+            start()
+            assertNull(system.bound)
+            advanceTimeBy(10_000)
+            system.bindAnyway()
+            runCurrent()
+            assertNull("unbound for good, not bound and deaf", system.bound)
+            assertFalse(MiniMedFeed.connected.value)
+            omnipod.value = true
+            runCurrent()
+            bound("Omnipod 5 chosen a minute later")
         }
 
     @Test

@@ -476,6 +476,7 @@ actually the same, simply displayed as 2 in the source picker"):
   - While MiniMed isn't the source: `requestUnbind()`. When it becomes the source: `requestRebind(component)`.
     Android snoozes the listener then without calling `onListenerDisconnected` (seen on Android 17, #315), so the
     listener itself says that it isn't bound any more (`MiniMedFeed.left`).
+  - Right before each `requestUnbind()`: `requestRebind(component)` (`unbindForGood`). Android binds a snoozed listener again by itself 10 s after an app update (`ManagedServices.reregisterService`) and then ignores a second unbind (`setComponentState`: already snoozed), so the service stays bound and deaf and every later rebind answers "already bound". Seen on the emulator at the update from 0.25.0 (#315).
 - **Rebind after process death or an update**:
   - `onListenerDisconnected` isn't called when the process dies, and `requestRebind` only undoes `requestUnbind`.
   - So at app start and on `MY_PACKAGE_REPLACED`: if access is granted but the listener is not connected, call `requestRebind`, again after 3 s, 12 s, 30 s and then each minute (`ListenerKeeper`). If it is still not connected after 15 s, toggle the component's enabled state (disabled → default), at most once per process.

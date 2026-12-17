@@ -11,6 +11,20 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
+ * The listener's own unbind, for good. Android ignores an unbind while the listener is snoozed (`ManagedServices
+ * .setComponentState`: the state doesn't change), and it binds a snoozed one by itself 10 s after an app update. The service
+ * would stay bound and deaf, and no later rebind would help, as it is "already bound" (#315). So a [rebind] first: it ends
+ * the snooze, and does nothing else while bound. Then the [unbind] counts.
+ */
+internal fun unbindForGood(
+    rebind: () -> Unit,
+    unbind: () -> Unit,
+) {
+    rebind()
+    unbind()
+}
+
+/**
  * Keeps the notification listener bound while a source wants it (docs/51 "Rebind after process death or an update"). Wanted,
  * not bound and the access allowed → a rebind at once, whatever made it so (the listener's own unbind, a process that starts
  * with it snoozed, the system's), and again after [WAITS] until it is bound: a request the system loses is only late. Still
