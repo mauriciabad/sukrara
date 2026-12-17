@@ -1,0 +1,7 @@
+Update every phone and Mac that shares glucose: until both sides have this version, this Mac gives no low or high alert.
+
+• With an insulin pump, the panel asks which one you use and where your alarms ring.
+• Settings redesigned: Graph, Metrics, Readings, Insulin Pump and Source show what they change, and Infusion Set has its own pane.
+• Choose what shows beside your glucose and on the graph, how many and in which order.
+• Log a set change beside your treatments, with your sets by name and picture.
+• Help › Graph and Metrics explains everything you see, one by one.

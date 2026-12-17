@@ -1,0 +1,7 @@
+Update every phone and Mac that shares glucose: until both sides have this version, followers get no low or high alert.
+• Pump? Answer on home which one you use and where your alarms ring.
+• Settings redesigned: every page shows what it changes.
+• Infusion sets with pictures, and reminders until you change them.
+• Choose your metrics, your graph and your status bar.
+• Log a set change from the widget.
+• Help and feedback: report a problem.

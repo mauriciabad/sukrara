@@ -1,0 +1,7 @@
+Actualiza todos los móviles y Macs que comparten glucosa: hasta que los dos tengan esta versión, este Mac no da alertas de baja ni de alta.
+
+• Con bomba de insulina, el panel pregunta cuál usas y dónde suenan tus alarmas.
+• Ajustes nuevos: Gráfica, Métricas, Lecturas, Bomba de insulina y Fuente muestran lo que cambian, y Equipo de infusión tiene su propia página.
+• Elige qué se ve junto a tu glucosa y en la gráfica, cuánto y en qué orden.
+• Registra un cambio de equipo junto a tus tratamientos, con tus equipos por su nombre y su dibujo.
+• Ayuda › Gráfica y métricas explica todo lo que ves, uno por uno.
