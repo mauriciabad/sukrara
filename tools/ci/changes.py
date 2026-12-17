@@ -7,10 +7,11 @@
 A push or a run started by hand is compared with the newest ancestor that already has a green Checks run of its own
 (push or workflow_dispatch, any branch), not with the push's `before`: a docs-only commit on top of a failed or
 still-running one still runs what that one changed, and a run of every commit in a row isn't needed for the next to be
-trusted. A commit that already has a green run (main fast-forwarded to it, its tag) needs nothing again: same commit,
-same tree, same workflow. One exception: main moved over Android changes still runs the Android jobs, because every
-branch reads main's caches (.github/actions/gradle) and only a run on main can save them. A pull request is compared with its base. No green ancestor among the last 300, or
-`full`: everything runs.
+trusted. A commit that already has a green run (main fast-forwarded to it; a second run of the same commit, which waits
+for the first: checks.yml's `concurrency`) needs nothing again: same commit, same tree, same workflow. One exception:
+main moved over Android changes still runs the Android jobs, because every branch reads main's caches
+(.github/actions/gradle) and only a run on main can save them. A pull request is compared with its base. No green
+ancestor among the last 300, or `full`: everything runs.
 
     tools/ci/changes.py            reads GITHUB_EVENT_NAME, GITHUB_REF, BEFORE, HEAD_SHA, PR_BASE, FULL, GITHUB_REPOSITORY, GITHUB_RUN_ID
 Tests: python3 tools/ci/test_changes.py (CI's rules job).
@@ -38,6 +39,9 @@ import sys
 #   words, settings), the brand assets (its icons), the reference renderer its screenshots are diffed against
 #   (tools/watchface: the tests draw their references, #254) and the CI setup it runs (tools/ci/garmin*,
 #   .github/actions/garmin).
+# - garmin-upload: the Connect IQ upload against its stand-in (5 minutes of headless Chrome): the script, its test and
+#   lock, the modules they import (test_changes.py checks that none is missing), the registries and listings the test
+#   copies, and the workflow, which holds the job's own recipe (uv's version, bsdtar).
 GROUPS = {
     "android": (["apps/android/", "contracts/", "tools/", "assets/", "website/src/assets/android/",
                  ".github/actions/gradle/"],
@@ -54,6 +58,12 @@ GROUPS = {
                 "tools/ci/garmin-sdk.sh", "tools/ci/garmin.lock", ".github/actions/garmin/"],
                ["apps/garmin/aura/CHANGELOG.md", "apps/garmin/app/CHANGELOG.md", "apps/garmin/field/CHANGELOG.md",
                 "apps/garmin/sdk/CHANGELOG.md", "contracts/apps/apps.json"]),
+    "garmin-upload": (["tools/release/garmin-upload.py", "tools/release/garmin-upload.py.lock",
+                       "tools/release/test_garmin_upload.py", "tools/release/release.py", "tools/release/stores.py",
+                       "tools/release/versions.py", "tools/formats/release_check.py", "contracts/apps/apps.json",
+                       "contracts/watchface/payload/apps.json", "apps/garmin/aura/store/listing.json",
+                       "apps/garmin/app/store/listing.json", "apps/garmin/field/store/listing.json",
+                       ".github/workflows/checks.yml"], []),
 }
 DEPTH = 300
 
@@ -73,7 +83,7 @@ def green_base(ancestors, green):
 
 
 def plan(event, head, green, ancestors, diff, pr_base="", full=False, main_before=""):
-    """{rules, android, mac, garmin: bool, base, range}. `diff(base)` lists the files changed from base to head.
+    """{rules and each group: bool, base, range}. `diff(base)` lists the files changed from base to head.
     `main_before`: where main was before this push to it."""
     everything = dict({name: True for name in GROUPS}, rules=True, base="", range="origin/main..%s" % head)
     if full:

@@ -6,7 +6,7 @@
 # Copyright (C) 2026 Maurici Abad
 # SPDX-License-Identifier: GPL-3.0-or-later
 """garmin-upload.py against a local stand-in of Garmin's developer site, in headless Google Chrome with a throwaway
-profile: uv run tools/release/test_garmin_upload.py (CI's rules job). Nothing leaves this computer.
+profile: uv run tools/release/test_garmin_upload.py (CI's garmin-upload job). Nothing leaves this computer.
 
 The stand-in copies what the script relies on from the store's own public page code (its update / edit pages' chunk and
 texts, read 2026-12-16): the ids, the button texts, the order of the requests (validate, then version, both on *Upload

@@ -547,6 +547,15 @@ class AppcastAndRunsTest(unittest.TestCase):
         self.assertEqual(release.pick_run([{"status": "completed", "conclusion": "failure"}]), "failure")
         self.assertEqual(release.pick_run([{"status": "completed", "conclusion": "failure"},
                                            {"status": "completed", "conclusion": "success"}]), "success")
+        # a commit's second run waits for its first (checks.yml: concurrency), and a third cancels the waiting one
+        done, cancelled = {"status": "completed"}, {"status": "completed", "conclusion": "cancelled"}
+        for first, then, state in [({"status": "in_progress"}, {"status": "pending"}, "pending"),
+                                   ({"status": "in_progress"}, cancelled, "pending"),
+                                   (dict(done, conclusion="success"), {"status": "pending"}, "success"),
+                                   (dict(done, conclusion="success"), cancelled, "success"),
+                                   (dict(done, conclusion="failure"), {"status": "in_progress"}, "pending"),
+                                   (dict(done, conclusion="failure"), cancelled, "failure")]:
+            self.assertEqual(release.pick_run([then, first]), state)
 
     def test_a_run_started_by_hand_counts_and_a_stuck_push_run_doesnt_block(self):
         stuck = {"event": "push", "status": "completed", "conclusion": "startup_failure"}

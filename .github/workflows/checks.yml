@@ -5,10 +5,11 @@
 # The trigger is never path-filtered (a skipped workflow leaves a required check pending forever): the `changes` job
 # decides which jobs run (tools/ci/changes.py: what changed since the newest commit with a green run; nothing for a
 # commit that already has one, e.g. main fast-forwarded to next's), and `gate` is the ONLY required check: it fails
-# unless every job that should have run passed.
+# unless every job that should have run passed. A tag starts no run: it names a commit its branch already checked.
 name: Checks
 on:
   push:
+    branches: ["**"]
   pull_request:
   workflow_dispatch:
     inputs:
@@ -18,11 +19,16 @@ on:
         default: false
 permissions:
   contents: read
-# A pull request's newer push cancels its older run. Pushes never wait for or cancel each other: every pushed commit
-# gets its own run at once (the release waits for its version commit's run, which must neither queue behind the run
-# before it nor be cancelled by the one after); a later commit's run covers what an unfinished one changed (changes.py).
+# A pull request's newer push cancels its older run. Pushes of different commits never wait for or cancel each other:
+# every pushed commit gets its own run at once (the release waits for its version commit's run, which must neither queue
+# behind the run before it nor be cancelled by the one after); a later commit's run covers what an unfinished one
+# changed (changes.py). The same commit is checked once at a time: a second run of it (pushed to next and to main,
+# started by hand) waits for the first, then finds it green and runs nothing, or runs what a failed one left. GitHub
+# keeps one waiting run per group and cancels it when a third comes: the newest takes its place and does the same.
+# Tags would do only that to each other and to main's run, which fills the Android caches: a release pushes main, then a
+# tag per app. `full` never waits: it runs every job whatever the others found.
 concurrency:
-  group: checks-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  group: checks-${{ github.event_name == 'pull_request' && github.ref || inputs.full && github.run_id || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 # The Garmin face's fixed set of cases (SPEC.md §10): the safety states, one case per dial, always-on, private,
 # Spanish. `garmin` runs it on the Descent Mk3i 43 mm inside the gate's timeout, `garmin-all` on every other watch of
@@ -46,6 +52,7 @@ jobs:
       mac: ${{ steps.plan.outputs.mac }}
       website: ${{ steps.plan.outputs.website }}
       garmin: ${{ steps.plan.outputs.garmin }}
+      garmin-upload: ${{ steps.plan.outputs.garmin-upload }}
       range: ${{ steps.plan.outputs.range }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -93,12 +100,6 @@ jobs:
         run: python3 tools/relay/test_relay.py
       - name: The release command's tests (the apps registry, change files, CHANGELOGs, notes, store request bodies; no network, no keys)
         run: python3 tools/release/test_release.py
-      # Chrome comes with the runner; Playwright is pinned in the script's own header (and, with hashes, in its .lock)
-      - name: The Connect IQ upload against a local stand-in of Garmin's pages (headless Chrome, nothing leaves the runner)
-        run: |
-          sudo apt-get install -y -qq --no-install-recommends libarchive-tools >/dev/null
-          pipx run uv==0.13.1 lock --check --script tools/release/garmin-upload.py
-          pipx run uv==0.13.1 run tools/release/test_garmin_upload.py
       - name: The shared formats' release check (a format change releases every app that speaks it, the watch apps first)
         run: python3 tools/formats/test_release_check.py
       # The independent Python reference (poc/spec/reference, frozen) with PROTOCOL-v2's rules: every sync sequence
@@ -107,6 +108,22 @@ jobs:
         run: python3 tools/protocol/sync_crosscheck.py
       - name: Scripts parse
         run: for f in tools/*.sh tools/*/*.sh; do bash -n "$f" || exit 1; done
+
+  # The release's upload to the Connect IQ store, only when the script or something it uses changed (changes.py): 5
+  # minutes of headless Chrome. Chrome comes with the runner; Playwright is pinned in the script's own header (and,
+  # with hashes, in its .lock).
+  garmin-upload:
+    needs: changes
+    if: needs.changes.outputs.garmin-upload == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: The Connect IQ upload against a local stand-in of Garmin's pages (nothing leaves the runner)
+        run: |
+          sudo apt-get install -y -qq --no-install-recommends libarchive-tools >/dev/null
+          pipx run uv==0.13.1 lock --check --script tools/release/garmin-upload.py
+          pipx run uv==0.13.1 run tools/release/test_garmin_upload.py
 
   # `./gradlew check` runs as two jobs side by side: `android` is all of it but Android Lint (`check -x lint`: unit +
   # contract tests, spotlessCheck, the screenshot goldens' verifyGoldens), `android-lint` is `lint`; together exactly
@@ -407,7 +424,7 @@ jobs:
     # The only required check. Passes only when every job either succeeded, or was skipped because `changes` said
     # it wasn't needed; a failed, cancelled or unexpectedly skipped job fails it.
     if: always()
-    needs: [changes, rules, android, android-lint, android-release, android-play, mac, website, garmin]
+    needs: [changes, rules, android, android-lint, android-release, android-play, mac, website, garmin, garmin-upload]
     runs-on: ubuntu-latest
     steps:
       - name: Every job that should have run passed
@@ -422,7 +439,7 @@ jobs:
           wanted = {"changes": True, "rules": out.get("rules") == "true", "android": android,
                     "android-lint": android, "android-release": android, "android-play": android,
                     "mac": out.get("mac") == "true", "website": out.get("website") == "true",
-                    "garmin": out.get("garmin") == "true"}
+                    "garmin": out.get("garmin") == "true", "garmin-upload": out.get("garmin-upload") == "true"}
           bad = []
           for job, should in wanted.items():
               r = needs.get(job, {}).get("result")

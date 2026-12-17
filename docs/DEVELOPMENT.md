@@ -35,16 +35,20 @@ own notes stay in [`poc/spikes/showcase-android/NEXT.md`](../poc/spikes/showcase
 | Release apps | `tools/release/release.py android mac` (`--dry-run`, `--from <step>`): [Release](#release) |
 | An app's version | `tools/release/version.sh android` → `<version> <versionCode>` (from `apps/android/VERSION`; `mac`: `apps/macos/VERSION`) |
 
-CI (`.github/workflows/checks.yml`) runs on every push, each push its own run at once (pushes never queue behind or
-cancel each other; a pull request's newer push cancels its older run). Its `changes` job (`tools/ci/changes.py`)
+CI (`.github/workflows/checks.yml`) runs on every push to a branch, each commit its own run at once (commits never queue
+behind or cancel each other; a pull request's newer push cancels its older run). One commit is checked once at a time: a
+second run of it (pushed to `next` and to `main`, started by hand) waits for the first, then finds it green and runs
+nothing; a third takes the waiting one's place, which shows as cancelled. Its `changes` job (`tools/ci/changes.py`)
 compares the commit with the newest ancestor that has a green run of its own, not with the push before: the rules
 run over that range, the Android jobs when `apps/android/` (but its `fastlane/` Play notes and CHANGELOG.md),
 `contracts/`, `tools/` or `assets/` changed in it, the Mac job when `apps/macos/` (but `VERSION`, CHANGELOG.md and the
 App Store notes), `contracts/` or `assets/` did (no Mac step reads `tools/`; `apps/macos/VERSION` reaches only the
 bundle, which the release gate builds and smokes), the `website` job (build + `website/scripts/check.mjs`) when
 `website/`, `docs/`, `assets/`, `contracts/` or `apps/` (but the VERSION files and CHANGELOGs) did (it publishes docs/,
-shows the Android pictures and checks every site URL the apps open); a CHANGELOG or a change file alone runs only the rules. The PoC has no build jobs: it is frozen. A commit
-that already has a green run (main fast-forwarded to next's commit, a tag) runs nothing again, except the Android jobs
+shows the Android pictures and checks every site URL the apps open); a CHANGELOG or a change file alone runs only the rules. The
+`garmin-upload` job (the Connect IQ upload against its stand-in, 5 minutes of headless Chrome) runs when the script, its
+test, its lock or something they use changed. The PoC has no build jobs: it is frozen. A commit
+that already has a green run (main fast-forwarded to next's commit) runs nothing again, except the Android jobs
 on main when it moved over Android changes (they fill the caches every branch reads). `gate` is the only
 required check. Android is four jobs side by side: `android` (`./gradlew check -x lint`, with the [screenshot goldens](#screenshot-goldens-android)),
 `android-lint` (`lint`; the two together are exactly `check`), `android-release` (the shrunk release APK keeps the
@@ -54,7 +58,7 @@ touches. A branch reads its own caches and main's, never next's (GitHub's rule);
 (`tools/ci/caches.py`) removes superseded ones, so they stay inside the repository's 10 GB. Reusing a task is only right while every file a task reads is one of its declared inputs: a
 test that reads a file directly (not through the classpath or `Contracts`) gets it from its module's `src/`
 (QualityConventionPlugin) or declares it in its build file (app, monitor, designsystem). `gh workflow run checks.yml
---ref next -f full=true` runs every job whatever changed. Every `uses:` is pinned to a
+--ref next -f full=true` runs every job whatever changed, at once. Every `uses:` is pinned to a
 commit SHA with its release tag in a comment (`actions/checkout@<sha> # v7.0.1`); Dependabot
 (`.github/dependabot.yml`) moves both weekly. Look a tag's SHA up with `gh api repos/<owner>/<action>/commits/<tag>
 --jq .sha`.
@@ -193,8 +197,9 @@ that's its next version, released with a change file):
    (`android`), the App Store notes (`mac`), each Garmin app's Connect IQ listing (`apps/garmin/<app>/store`), its
    What's New in both languages and the store key; `tools/check/strict`, the keys, `gh`; then every check in `RELEASE_CHECKS` (#262: the formats the apps
    share). A Checks run counts on any branch (the same commit is the same tree): the commit's push run or one started
-   by hand (`gh workflow run checks.yml --ref next` when the push run is stuck, e.g. in a GitHub Actions incident);
-   one green run is enough, a pull_request run doesn't count.
+   by hand (when the push run is stuck, e.g. in a GitHub Actions incident: `gh run cancel <its id>`, since a second run
+   of the same commit waits for the first, then `gh workflow run checks.yml --ref next`); one green run is enough, a
+   pull_request run doesn't count.
 2. `version`: per app its version source, its CHANGELOG entry, the change files consumed, and the files that link its
    release (`mentions` in apps.json: GARMIN-FACES.md's barrel link); one commit (*Release Sukrara for Android 0.18.0,
    …*), pushed to `next`. Its Checks run starts at once (it never queues behind the run before it), goes on while the

@@ -3,12 +3,16 @@
 # Copyright (C) 2026 Maurici Abad
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Tests of tools/ci/changes.py (which Checks jobs a run needs). No network, no git."""
+import ast
+import glob
 import os
 import sys
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import changes  # noqa: E402
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 
 DIFFS = {
     "docs": ["docs/FEATURES.md", "CHANGELOG.md", "README.md"],
@@ -26,7 +30,7 @@ DIFFS = {
 
 class Groups(unittest.TestCase):
     def test_groups(self):
-        none = {"android": False, "mac": False, "website": False, "garmin": False}
+        none = {"android": False, "mac": False, "website": False, "garmin": False, "garmin-upload": False}
         self.assertEqual(changes.groups(["CHANGELOG.md", "README.md"]), none)
         self.assertEqual(changes.groups(DIFFS["docs"]), dict(none, website=True))  # the site publishes docs/
         self.assertEqual(changes.groups(DIFFS["notes"]), none)  # the Play / App Store notes: no build reads them
@@ -52,6 +56,31 @@ class Groups(unittest.TestCase):
         self.assertEqual(changes.groups([".github/actions/garmin/action.yml"]), dict(none, garmin=True))
         self.assertEqual(changes.groups([".github/actions/gradle/save/action.yml"]), dict(none, android=True))
         self.assertEqual(changes.groups(["VERSIONS.md", ""]), none)  # a file prefix matches only itself
+        # the Connect IQ upload's test: its script, what that uses, its job's recipe; not the rest of the release tools
+        self.assertEqual(changes.groups(["tools/release/garmin-upload.py.lock"]),
+                         dict(none, android=True, **{"garmin-upload": True}))
+        self.assertEqual(changes.groups(["apps/garmin/app/store/listing.json"]),
+                         dict(none, website=True, garmin=True, **{"garmin-upload": True}))
+        self.assertEqual(changes.groups([".github/workflows/checks.yml"]), dict(none, **{"garmin-upload": True}))
+        self.assertEqual(changes.groups(["tools/release/mac-release.sh"]), dict(none, android=True))
+
+    def test_the_garmin_upload_group_has_every_module_its_script_and_test_import(self):
+        modules, seen = {}, set()
+        for path in glob.glob(os.path.join(ROOT, "tools/*/*.py")):
+            modules.setdefault(os.path.basename(path)[:-3], []).append(os.path.relpath(path, ROOT))
+        todo = ["tools/release/garmin-upload.py", "tools/release/test_garmin_upload.py"]
+        while todo:
+            path = todo.pop()
+            if path in seen:
+                continue
+            seen.add(path)
+            with open(os.path.join(ROOT, path), encoding="utf-8") as f:
+                for node in ast.walk(ast.parse(f.read())):
+                    names = [a.name for a in node.names] if isinstance(node, ast.Import) else \
+                        [node.module] if isinstance(node, ast.ImportFrom) else []
+                    todo += [p for name in names for p in modules.get(name, [])]
+        self.assertIn("tools/formats/release_check.py", seen)  # through release.py: the search follows imports
+        self.assertEqual([p for p in sorted(seen) if not changes.groups([p])["garmin-upload"]], [])
 
 
 class Plan(unittest.TestCase):
@@ -75,9 +104,9 @@ class Plan(unittest.TestCase):
 
     def test_an_already_green_commit_needs_nothing(self):
         d, seen = self.diff(DIFFS["android"])
-        p = changes.plan("push", "c3", {"c3"}, ["c2"], d)  # main fast-forwarded to next's green commit, or its tag
+        p = changes.plan("push", "c3", {"c3"}, ["c2"], d)  # main fast-forwarded to next's green commit
         self.assertEqual(seen, [])
-        self.assertEqual([p[k] for k in ["rules", "android", "mac", "website"]], [False] * 4)
+        self.assertEqual([p[k] for k in ["rules"] + list(changes.GROUPS)], [False] * 6)
 
     def test_main_moved_to_a_green_commit_runs_android_for_its_caches(self):
         for files, android in [(DIFFS["android"], True), (DIFFS["docs"], False)]:
@@ -90,7 +119,7 @@ class Plan(unittest.TestCase):
         d, _ = self.diff(DIFFS["docs"])
         for p in [changes.plan("push", "c3", set(), ["c2", "c1"], d),
                   changes.plan("workflow_dispatch", "c3", {"c3"}, ["c2"], d, full=True)]:
-            self.assertEqual([p[k] for k in ["rules", "android", "mac", "website"]], [True] * 4)
+            self.assertEqual([p[k] for k in ["rules"] + list(changes.GROUPS)], [True] * 6)
             self.assertEqual(p["range"], "origin/main..c3")
 
     def test_pull_request_against_its_base(self):
