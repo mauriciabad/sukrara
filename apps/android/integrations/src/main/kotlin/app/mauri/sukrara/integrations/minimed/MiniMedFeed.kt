@@ -10,6 +10,8 @@ import app.mauri.sukrara.core.model.minimed.MiniMedSnapshot
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.android.asCoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * The process-wide hand-off from [MiniMedListener] (bound by the system) to [MiniMedSource] (built by the app):
@@ -57,7 +59,31 @@ object MiniMedFeed {
         fun updated(pkg: String)
     }
 
-    val connected = MutableStateFlow(false)
+    private val bound = MutableStateFlow(false)
+
+    /** The listener is bound, so posts arrive. [joined] and [left] say it. */
+    val connected: StateFlow<Boolean> = bound.asStateFlow()
+
+    /** The listener bound now: an older one's late goodbye says nothing about it (main thread). */
+    private var listener: Any? = null
+
+    /** [by] is bound; [again] hands its current posts. */
+    fun joined(
+        by: Any,
+        again: () -> Unit,
+    ) {
+        listener = by
+        reread = again
+        bound.value = true
+    }
+
+    /** [by] isn't bound any more: it asked to be unbound (Android doesn't say so then), or the system ended it. */
+    fun left(by: Any) {
+        if (listener !== by) return
+        listener = null
+        reread = null
+        bound.value = false
+    }
 
     val wanted = MutableStateFlow<Boolean?>(null)
 
@@ -65,6 +91,7 @@ object MiniMedFeed {
 
     /** Hands the listener's current posts again (a receiver that came after the listener connected), null = not bound. */
     @Volatile var reread: (() -> Unit)? = null
+        private set
 
     private val thread: HandlerThread by lazy { HandlerThread("minimed").apply { start() } }
 

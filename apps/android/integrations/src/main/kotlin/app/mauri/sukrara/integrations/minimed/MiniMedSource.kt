@@ -367,8 +367,7 @@ class MiniMedSource(
     private val source = MutableStateFlow(false)
     private val careLinkOnly = MutableStateFlow(false)
     private val holds = MutableStateFlow(0)
-    private var wantedSince: Instant? = null
-    private var rebound = false
+    private val keeper = ListenerKeeper({ phone.accessGranted() }, phone.connected, { phone.rebind() }, { phone.toggle() })
 
     override val readings: Flow<List<Reading>> = out.receiveAsFlow()
 
@@ -402,6 +401,7 @@ class MiniMedSource(
 
     /** Look again now (a page resumed: access may have changed). */
     fun refresh() {
+        keeper.look()
         events.trySend(Event.Refresh)
     }
 
@@ -471,12 +471,10 @@ class MiniMedSource(
         scope.keep("minimed") {
             combine(source, holds) { s, h -> s || h > 0 }.distinctUntilChanged().collect { w ->
                 MiniMedFeed.wanted.value = w
-                wantedSince = if (w) clock.now() else null
-                rebound = false
-                if (w && phone.accessGranted() && !phone.connected.value) phone.rebind()
                 events.trySend(Event.Refresh)
             }
         }
+        scope.keep("minimed") { keeper.keep(MiniMedFeed.wanted.map { it == true }) }
         scope.keep("minimed") { phone.connected.collect { events.trySend(Event.Refresh) } }
         scope.keep("minimed") { phone.devOptions.collect { events.trySend(Event.Refresh) } }
         scope.keep("minimed") { careLink.health.collect { events.trySend(Event.Refresh) } }
@@ -865,31 +863,6 @@ class MiniMedSource(
                 messageLang = st.messageLang,
                 unit = GlucoseUnit.entries.firstOrNull { it.key == st.unit },
             )
-        if (!online) watchdog(access, connected, now)
-    }
-
-    /**
-     * The rebind the system doesn't do by itself (docs/51 "Rebind after process death or an update"): wanted, access
-     * granted, the listener not bound after [REBIND_AFTER] → ask for a rebind; still not after [TOGGLE_AFTER] → the
-     * component toggle, once per process.
-     */
-    private fun watchdog(
-        access: Boolean,
-        connected: Boolean,
-        now: Instant,
-    ) {
-        val since = wantedSince ?: return
-        if (!access || connected) {
-            wantedSince = now
-            return
-        }
-        val waited = Duration.between(since, now)
-        if (waited >= TOGGLE_AFTER) {
-            phone.toggle()
-        } else if (waited >= REBIND_AFTER && !rebound) {
-            rebound = true
-            phone.rebind()
-        }
     }
 
     companion object {
@@ -921,7 +894,5 @@ class MiniMedSource(
 
         /** How long a cleared alert stays in [pumpAlarms] (the hub keeps its own history). */
         const val ALERTS_KEEP_S = 86_400L
-        val REBIND_AFTER: Duration = Duration.ofSeconds(3)
-        val TOGGLE_AFTER: Duration = Duration.ofSeconds(15)
     }
 }

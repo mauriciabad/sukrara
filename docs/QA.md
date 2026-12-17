@@ -1559,7 +1559,8 @@ docs/44 Person × Source; FEATURES.md *Source*. Emulator / a dev Mac with synthe
 - [ ] Updated from 0.25.0 with a pump (Android; install 0.25.0, finish setup, turn on *I use an insulin pump* and Omnipod 5's
       reading, log a set change, then install the new build over it): home says *Choose your pump* within half a minute and has no
       close; *Choose pump* has Omnipod 5 first, ticked, nothing chosen until *Use Omnipod 5*; the set's reminder still comes; *No
-      pump* ends the notice and the reminders. The same with a Tandem (only the switch on): the notice says the pages stay off.
+      pump* ends the notice and the reminders. *Use Omnipod 5*: its next notification is read (active insulin within a minute), without
+      restarting Sukrara; the same after choosing another pump for 10 s and Omnipod 5 again. The same with a Tandem (only the switch on): the notice says the pages stay off.
 - [ ] The Mac's Settings › Source, each of: CareLink with a 780G, a Nightscout site with a pump, LibreLinkUp without one, a followed
       Sukrara, Juggluco on the network, nothing yet: the map and the rows say the same, a row opens its page, ⌘[ and Esc go
       back. *Choose Pump…* from Graph, Metrics, Infusion Set and Source opens the same sheet; *No pump* with CareLink goes on to *Choose

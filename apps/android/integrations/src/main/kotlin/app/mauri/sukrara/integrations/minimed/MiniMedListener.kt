@@ -15,6 +15,7 @@ import app.mauri.sukrara.core.model.omnipod.Omnipod5Post
 import app.mauri.sukrara.integrations.omnipod.Omnipod5App
 import app.mauri.sukrara.integrations.omnipod.Omnipod5Feed
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.combine
@@ -33,11 +34,14 @@ import java.time.Instant
  * *Notifications*, not *Real-time*; docs/51 E7), its alerting posts to the alert reader (#288: the pump's alerts). Callbacks run on the main thread and only hand off to MiniMed's looper,
  * where the layout is read ([MiniMedExtractor]) with MiniMed's words ([MiniMedVocabularyLoader]); [MiniMedSource] decides.
  * While neither MiniMed is the source nor the Omnipod 5 reader is on, the listener unbinds itself; the app rebinds it
- * ([ListenerAccess]). Read-only: it
+ * ([ListenerKeeper]). Read-only: it
  * never acts on, dismisses or snoozes a notification.
  */
 class MiniMedListener : NotificationListenerService() {
     private var scope: CoroutineScope? = null
+
+    /** [updates] is registered. */
+    private var receiving = false
 
     private val loader by lazy { MiniMedVocabularyLoader(applicationContext) }
 
@@ -59,7 +63,8 @@ class MiniMedListener : NotificationListenerService() {
 
     override fun onListenerConnected() {
         android.util.Log.i(TAG, "connected")
-        MiniMedFeed.connected.value = true
+        // bound again without a goodbye for the time before
+        end()
         registerReceiver(
             updates,
             IntentFilter().apply {
@@ -69,15 +74,20 @@ class MiniMedListener : NotificationListenerService() {
             },
             RECEIVER_NOT_EXPORTED,
         )
-        val s = CoroutineScope(SupervisorJob()).also { scope = it }
+        receiving = true
+        // on the main thread, as every callback: an unbind and a new connection never cross
+        val s = CoroutineScope(SupervisorJob() + Dispatchers.Main).also { scope = it }
         // not wanted (MiniMed isn't the source, the Omnipod 5 reader is off): unbind until the app asks again
         s.launch {
             combine(MiniMedFeed.wanted, Omnipod5Feed.wanted) { m, o -> m == false && o == false }.filter { it }.first()
             android.util.Log.i(TAG, "not wanted: unbinding")
-            requestUnbind()
+            runCatching { requestUnbind() }
+            // Android says nothing after it (no onListenerDisconnected): whoever wants the listener next has to ask for it
+            // (ListenerKeeper). Said after the request, so that a rebind asked for right now comes after it
+            leave()
         }
         // the current value: MiniMed posts it again only at its next reading
-        MiniMedFeed.reread = {
+        MiniMedFeed.joined(this) {
             val now = runCatching { activeNotifications }.getOrNull().orEmpty()
             now.forEach(::handle)
             // after the posts above (one looper, in order): an alert that went while unbound is over
@@ -91,16 +101,24 @@ class MiniMedListener : NotificationListenerService() {
 
     override fun onListenerDisconnected() {
         android.util.Log.i(TAG, "disconnected")
-        MiniMedFeed.connected.value = false
-        MiniMedFeed.reread = null
-        runCatching { unregisterReceiver(updates) }
+        leave()
+    }
+
+    /** Not bound any more: this listener's own end, also when it comes twice or after a newer one's start. */
+    private fun leave() {
+        MiniMedFeed.left(this)
+        end()
+    }
+
+    private fun end() {
+        if (receiving) runCatching { unregisterReceiver(updates) }
+        receiving = false
         scope?.cancel()
         scope = null
     }
 
     override fun onDestroy() {
-        MiniMedFeed.connected.value = false
-        scope?.cancel()
+        leave()
         super.onDestroy()
     }
 

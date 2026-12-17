@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -88,6 +89,8 @@ class Omnipod5SourceTest {
         override fun rebind() {
             rebinds++
         }
+
+        override fun toggle() = Unit
     }
 
     private class Run(
@@ -145,6 +148,27 @@ class Omnipod5SourceTest {
         assertTrue(i.caps.sendsIob)
         assertFalse(i.caps.liveRate || i.caps.separatesAutoBoluses || i.caps.sendsMinus || i.caps.liveBolus || i.caps.sendsMax)
     }
+
+    /** #315: the listener unbound itself while no pump was chosen, then Omnipod 5 was. */
+    @Test
+    fun `chosen while the listener isn't bound, it is asked for until it is`() =
+        runTest {
+            val r = run()
+            r.on.value = false
+            r.phone.bound.value = false
+            runCurrent()
+            r.phone.rebinds = 0
+            r.on.value = true
+            runCurrent()
+            assertEquals(1, r.phone.rebinds)
+            advanceTimeBy(20_000)
+            assertTrue("a lost request is asked again", r.phone.rebinds > 1)
+            r.phone.bound.value = true
+            runCurrent()
+            val asked = r.phone.rebinds
+            advanceTimeBy(600_000)
+            assertEquals(asked, r.phone.rebinds)
+        }
 
     /** Removed and installed again, another person may have set it up: said first, and nothing of the one before is left. */
     @Test

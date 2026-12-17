@@ -474,9 +474,11 @@ actually the same, simply displayed as 2 in the source picker"):
   - `onListenerConnected`: reads `activeNotifications` (the current value).
   - `onNotificationRemoved` for the status notification → `notPosting`.
   - While MiniMed isn't the source: `requestUnbind()`. When it becomes the source: `requestRebind(component)`.
+    Android snoozes the listener then without calling `onListenerDisconnected` (seen on Android 17, #315), so the
+    listener itself says that it isn't bound any more (`MiniMedFeed.left`).
 - **Rebind after process death or an update**:
   - `onListenerDisconnected` isn't called when the process dies, and `requestRebind` only undoes `requestUnbind`.
-  - So at app start and on `MY_PACKAGE_REPLACED`: if access is granted but the listener is not connected after 3 s, call `requestRebind`. If it is still not connected, toggle the component's enabled state (disabled → default), at most once per process.
+  - So at app start and on `MY_PACKAGE_REPLACED`: if access is granted but the listener is not connected, call `requestRebind`, again after 3 s, 12 s, 30 s and then each minute (`ListenerKeeper`). If it is still not connected after 15 s, toggle the component's enabled state (disabled → default), at most once per process.
   - MIUI / MagicOS may need auto-start; that is a QA note.
 - **Access revoked**: disconnected and not granted → `accessNeeded`.
   - With CareLink signed in: readings continue through CareLink, with a problem line.

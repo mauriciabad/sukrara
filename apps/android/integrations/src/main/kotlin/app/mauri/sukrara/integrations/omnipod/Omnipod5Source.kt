@@ -18,6 +18,7 @@ import app.mauri.sukrara.core.model.pump.PumpSourceInfo
 import app.mauri.sukrara.core.model.pump.PumpUpdate
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.integrations.minimed.ListenerAccess
+import app.mauri.sukrara.integrations.minimed.ListenerKeeper
 import app.mauri.sukrara.integrations.minimed.MiniMedFeed
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -31,6 +32,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -88,6 +90,8 @@ interface Omnipod5Phone {
     val worker: CoroutineDispatcher
 
     fun rebind()
+
+    fun toggle()
 }
 
 /** [Omnipod5Phone] on Android: the package manager, Sukrara's notification access, the listener's looper. */
@@ -119,6 +123,8 @@ class AndroidOmnipod5Phone(
     override val worker: CoroutineDispatcher get() = MiniMedFeed.dispatcher
 
     override fun rebind() = access.rebind()
+
+    override fun toggle() = access.toggle()
 }
 
 /**
@@ -180,6 +186,7 @@ class Omnipod5Source(
     private val viewFlow = MutableStateFlow(Omnipod5View())
     private val logged = LinkedHashSet<String>()
     private var wanted = false
+    private val keeper = ListenerKeeper({ phone.accessGranted() }, phone.connected, { phone.rebind() }, { phone.toggle() })
     private var words: Triple<String, Long, Omnipod5Words?>? = null
 
     val view: StateFlow<Omnipod5View> = viewFlow.asStateFlow()
@@ -209,6 +216,7 @@ class Omnipod5Source(
 
     /** Looks at the phone again (the page came back: the access may have changed). */
     fun refresh() {
+        keeper.look()
         events.trySend(Event.Refresh)
     }
 
@@ -219,12 +227,12 @@ class Omnipod5Source(
             on.distinctUntilChanged().collect { w ->
                 wanted = w
                 Omnipod5Feed.wanted.value = w
-                if (w && phone.accessGranted() && !phone.connected.value) phone.rebind()
                 // the posts showing now: the listener hands them again
                 if (w) MiniMedFeed.reread?.invoke()
                 events.trySend(Event.Refresh)
             }
         }
+        scope.keep("omnipod 5") { keeper.keep(Omnipod5Feed.wanted.map { it == true }) }
         scope.keep("omnipod 5") { phone.connected.collect { events.trySend(Event.Refresh) } }
         scope.keep("omnipod 5") {
             phone.installed()?.let { sameApp(it) }

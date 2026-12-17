@@ -1648,7 +1648,8 @@ and `carelink` (ranked *online*: CareLink fills gaps and never replaces a stored
   MiniMed Mobile* and *Its notifications* while it isn't posting, *Turn off developer options* while they are on; then
   *Sensor* and the *MiniMed CareLink* section (below). Another source in use, or the notification not read: *Also saved
   on this phone › Notification access · Turn off*. The listener unbinds itself while MiniMed
-  isn't the source, and is rebound after a restart or an update (`requestRebind`, then the component toggle). Its system pages (notification access, App info, Developer options, MiniMed's notifications) open in a task of their
+  isn't the source nor Omnipod 5 the pump, and is rebound as soon as one is, after a restart or an update too
+  (`ListenerKeeper`: `requestRebind`, again until it is bound, then the component toggle). Its system pages (notification access, App info, Developer options, MiniMed's notifications) open in a task of their
   own: Back returns to Sukrara.
 - **Sensor**: the pump reads it: Settings › Sensor says *Your pump reads this sensor. Start a new one with your pump and
   MiniMed Mobile.*, no *Pair new sensor*, no LibreView account; *Started* is yours to set (with *Lasts*), MiniMed's
