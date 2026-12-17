@@ -68,7 +68,7 @@ enum FlowTexts {
             "%1$@ gets the glucose and the pump, and sends both here, by Bluetooth or through the internet."
         case .otherNoGlucose: "%1$@ gets no glucose now."
         case .otherStopped: "%1$@ doesn't reach this device, so nothing arrives."
-        case .pumpHeld: "%1$@ isn't on the card."
+        case .pumpHeld: "%1$@ isn't shown."
         case .pumpLost: "%1$@ lost %2$@, so neither the glucose nor the pump arrive."
         case .pumpNothing: "Nothing arrives from %1$@."
         case .pumpOnline: "%1$@ sends its data to %2$@, and Sukrara reads it through %3$@."

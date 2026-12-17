@@ -978,7 +978,7 @@
     <string name="st_calendar_picked_sub">%1$s · se sincroniza con tus otros dispositivos</string>
     <string name="st_calendar_gcal_hint">Google Calendar → Ajustes → Gestionar cuentas → Sukrara</string>
     <string name="st_unit">Unidad de glucosa</string>
-    <string name="st_unit_footer">Todos los valores de glucosa se muestran y se escriben en esta unidad: la tarjeta, la gráfica, las notificaciones, las alertas, los widgets, la barra de estado y estos ajustes. Sukrara guarda los valores en mg/dL, así que cambiarla nunca cambia un umbral.</string>
+    <string name="st_unit_footer">Todos los valores de glucosa se muestran y se escriben en esta unidad: la app, las notificaciones, las alertas, los widgets, la barra de estado y estos ajustes. Sukrara guarda los valores en mg/dL, así que cambiarla nunca cambia un nivel de alerta.</string>
     <!-- la reorganización de los ajustes (#205, docs/35) -->
     <string name="st_readings_title">Lecturas</string>
     <string name="st_overview_readings">Unidad, rangos, flecha de tendencia</string>
@@ -998,7 +998,7 @@
     <string name="st_finetune_footer">Pocas veces hace falta: los valores predeterminados sirven a casi todos. La búsqueda encuentra cada fila de aquí.</string>
     <string name="st_files_title">Importar y exportar</string>
     <string name="st_overview_files">Exportar datos, importar historial, archivo de ajustes</string>
-    <!-- Settings overview › About: the version and what the page has (GitHub version: with its updater); one line on a phone (AboutSummaryTest) -->
+    <!-- Settings start page › About: the version and what the page has (GitHub version: with its updater); one line on a phone (AboutSummaryTest) -->
     <string name="st_overview_about_updates">%1$s · actualizaciones y enlaces</string>
     <string name="st_overview_about">%1$s · enlaces</string>
     <string name="st_files_keywords">Archivos, CSV, Nightscout, archivo de ajustes, Avanzado, Exportar</string>
@@ -1148,14 +1148,14 @@
     <string name="st_pstatus_limited_sub">%1$s está activado, pero no puede ajustarse a tu glucosa</string>
     <string name="st_pstatus_manual">Modo manual</string>
     <string name="st_pstatus_manual_sub">%1$s está desactivado: la basal la pones tú</string>
-    <string name="st_pstatus_less">Modo con menos insulina</string>
+    <string name="st_pstatus_less">Menos insulina</string>
     <string name="st_pstatus_less_sub">Como Ejercicio, Actividad u Objetivo temporal</string>
     <string name="st_pstatus_less_named">Un objetivo de glucosa más alto un rato, como en el deporte</string>
     <string name="st_pstatus_bolus">Bolo en curso</string>
     <string name="st_pstatus_bolus_sub">Cuánto ha entrado ya</string>
     <string name="st_pstatus_extended">Bolo extendido</string>
     <string name="st_pstatus_extended_sub">Cuánto queda por entrar</string>
-    <string name="st_pstatus_more">Modo con más insulina</string>
+    <string name="st_pstatus_more">Más insulina</string>
     <string name="st_pstatus_more_sub">Como Comiendo Pronto en AAPS</string>
     <string name="st_pstatus_sleep">Modo de sueño</string>
     <string name="st_pstatus_sleep_sub">Para la noche, como en las bombas Tandem</string>
@@ -1300,7 +1300,7 @@
     <string name="st_head_old">Sin datos nuevos</string>
     <string name="st_head_last">Últimos datos hace %1$s</string>
     <string name="st_head_waiting">Aún no llega nada de tu bomba</string>
-    <string name="st_head_held">No se ve en la tarjeta</string>
+    <string name="st_head_held">No se muestra</string>
     <string name="st_head_held_else">La glucosa que se ve es de otra persona</string>
     <string name="st_head_held_unknown">Sukrara no sabe de quién es la bomba</string>
     <string name="st_head_held_theirs">Es de otra persona</string>
@@ -1340,7 +1340,7 @@
     <string name="st_modes_sleep">Para la noche</string>
     <string name="st_modes_not_here">Tu %1$s no los tiene</string>
     <string name="st_modes_not_here_pump">Tu bomba no los tiene</string>
-    <string name="st_modes_footer">La tarjeta muestra tu nombre en lugar del de la bomba.</string>
+    <string name="st_modes_footer">Sukrara muestra tu nombre en lugar del de la bomba.</string>
     <string name="st_modes_footer_loop">Con Loop y Trio ya ves los nombres que diste allí a tus preajustes.</string>
     <string name="st_modes_name">Nombre</string>
     <string name="st_modes_letter">Usa al menos una letra</string>
@@ -1367,7 +1367,7 @@
     </plurals>
     <string name="st_sensor_summary_other">Su vida útil y recordatorios</string>
     <string name="st_overview_pump_none">Aún sin elegir</string>
-    <string name="st_overview_pump_held">%1$s · no se ve en la tarjeta</string>
+    <string name="st_overview_pump_held">%1$s · no se muestra</string>
     <string name="st_overview_pump_now">%1$s · ahora</string>
     <string name="st_overview_pump_ago">%1$s · hace %2$s</string>
     <string name="st_overview_set_reminder">%1$s · recordatorio %2$s</string>
@@ -1379,12 +1379,12 @@
     <string name="st_pump_window">Tiempo de la media</string>
     <string name="st_pump_mode_less">Menos insulina</string>
     <string name="st_pump_mode_more">Más insulina</string>
-    <!-- Settings › What the symbols mean (#303): THE guide is contracts/guide/guide.json (GuideStringsTest) -->
-    <string name="st_guide_keywords">ayuda, guía de la tarjeta, card guide, leyenda, qué significa, marcas, iconos, símbolos, colores</string>
+    <!-- Settings › Graph and metrics (#303): THE guide is contracts/guide/guide.json (GuideStringsTest) -->
+    <string name="st_guide_keywords">ayuda, guía, leyenda, qué significa, marcas, iconos, símbolos, colores</string>
     <string name="st_guides_title">Guías</string>
     <string name="st_guides_summary">Aprende qué significa cada cosa</string>
-    <string name="st_guides_keywords">guía de la tarjeta, card guide, símbolos, leyenda, aprender, tutorial, cómo se lee, ayuda</string>
-    <string name="st_guide_summary">Todo lo que hay junto a tu glucosa y en la gráfica</string>
+    <string name="st_guides_keywords">símbolos, leyenda, aprender, tutorial, cómo se lee, ayuda</string>
+    <string name="st_guide_summary">Tu glucosa, y todo lo que hay junto a ella y en la gráfica</string>
     <string name="st_guide_intro">Ejemplos inventados, con tus unidades y rangos.</string>
     <string name="st_guide_rules">Cómo leerla</string>
     <string name="st_guide_rule_pill">Una etiqueta rellena bajo el valor te pide hacer algo ahora.</string>
@@ -1635,10 +1635,10 @@
     <string name="st_source_pump_access">No se lee: permite el acceso a notificaciones</string>
     <string name="st_source_pump_waiting">Aún no ha llegado nada de la bomba</string>
     <string name="st_source_pump_stopped">Sin datos nuevos de la bomba: los últimos, %1$s</string>
-    <string name="st_source_held_not_said">No se ve en la tarjeta hasta que digas de quién es la bomba</string>
-    <string name="st_source_held_else">No se ve en la tarjeta: es de otra persona</string>
-    <string name="st_source_held_glucose">No se ve en la tarjeta: la glucosa es de otra persona</string>
-    <string name="st_source_held_own">No se ve en la tarjeta: Sukrara solo la lee con la glucosa de su propio sensor</string>
+    <string name="st_source_held_not_said">No se muestra hasta que digas de quién es la bomba</string>
+    <string name="st_source_held_else">No se muestra: es de otra persona</string>
+    <string name="st_source_held_glucose">No se muestra: la glucosa es de otra persona</string>
+    <string name="st_source_held_own">No se muestra: Sukrara solo la lee con la glucosa de su propio sensor</string>
     <string name="st_source_choose_pump_none">Su insulina activa y su estado, junto a tu glucosa</string>
     <string name="st_source_choose_pump_theirs">Su insulina activa y su estado, junto a la glucosa</string>
     <string name="st_source_choose_pump_together">Otra, o ninguna. Tu glucosa viene con esta</string>
@@ -1690,7 +1690,7 @@
     <!-- other words that find these rows in the settings search, never shown -->
     <string name="st_source_pump_keywords">MiniMed 780G, Omnipod 5, AAPS, AndroidAPS, Loop, Trio, Medtrum, EasyView, Tandem, t:slim, Mobi, bomba de insulina, sin bomba</string>
     <string name="st_source_source_keywords">de dónde viene, sensor, app, cuenta, Libre, Dexcom, Juggluco, LibreLinkUp, Nightscout, CareLink</string>
-    <string name="st_source_whose_keywords">EasyView, Omnipod 5, AAPS, no se ve en la tarjeta, bomba de otra persona</string>
+    <string name="st_source_whose_keywords">EasyView, Omnipod 5, AAPS, no se muestra, bomba de otra persona</string>
     <string name="st_connect_aaps_missing">AAPS no está en este móvil</string>
 
     <string name="st_help_title">Ayuda y comentarios</string>

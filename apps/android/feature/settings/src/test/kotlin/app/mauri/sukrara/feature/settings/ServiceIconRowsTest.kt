@@ -52,7 +52,7 @@ import java.time.ZoneOffset
 
 /**
  * #181 ("in settings we had app icons in some items, bring all of them back"): the settings rows that stand for
- * Juggluco show its own icon (the reading source's radio), as the PoC's did, and the overview's clinic banner shows LibreView's and Tidepool's. Review images:
+ * Juggluco show its own icon (the reading source's radio), as the PoC's did, and the start page's clinic banner shows LibreView's and Tidepool's. Review images:
  * build/outputs/roborazzi/icons-*.png.
  */
 @RunWith(RobolectricTestRunner::class)

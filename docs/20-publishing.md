@@ -548,7 +548,8 @@ consensus goals are self-care guidance). Judgement calls: *Messaging and Chat: N
 publishing feature; Play's IARC answer "users exchange text" is broader and stays as it is). *Infrequent* medical
 content would lower the rating but isn't true for this app. GlucoseBar is 16+ too.
 
-**Description (en-US)** (the Spanish text is in App Store Connect):
+**Description (en-US)** (the Spanish text is in App Store Connect; the two lines that said *card* changed on 2026-12-17, to
+paste there with the next version):
 
 ```text
 Sukrara shows the glucose of someone you look after in your Mac's menu bar, and alerts you when it goes too low or too high, changes fast, or stops arriving.
@@ -557,8 +558,8 @@ Sukrara for Mac follows a person who wears a glucose sensor and shares their rea
 
 Glucose at a glance
 • The value in its range colour, with its trend arrow, in the menu bar; struck through when it gets old.
-• Click it for the glucose card and a chart you can scroll back 31 days.
-• Desktop widgets with the same card.
+• Click it for the glucose, the metrics and a graph you can scroll back 31 days.
+• Desktop widgets with your glucose and the graph.
 • VoiceOver reads the value, trend and range in one sentence, and a keyboard shortcut reads the glucose aloud from any app.
 
 Alerts

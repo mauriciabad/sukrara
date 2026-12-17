@@ -26,7 +26,7 @@ import kotlinx.coroutines.launch
 /**
  * The GitHub version's suggestion to turn on the daily update check, which is opt-in (F-Droid's rule for updates that
  * bypass a store; docs/FEATURES.md › Updates (Android, GitHub version)): setup's *Keep Sukrara up to date* step, home's
- * banner and the Settings overview's. One answer for all three: *Turn on* sets the switch; *Not now* (any of them)
+ * banner and the Settings start page's. One answer for all three: *Turn on* sets the switch; *Not now* (any of them)
  * closes the tip in home's banner memory like every other tip (the snackbar's *Undo* and Settings › *Show closed tips*
  * bring it back); turning the switch off in Settings › About closes it too, so a deliberate *off* is never asked about
  * again. Only in a build with the updater (`AppGraph.updateSuggestion` is null in the Google Play build).
@@ -49,10 +49,10 @@ class UpdateSuggestion(
             emitAll(combine(checks, memory().data) { on, m -> choiceOf(on, m.dismissed(BannerKind.TurnOnUpdates, clock.now())) })
         }.distinctUntilChanged()
 
-    /** The Settings overview's banner: the same condition as home's. */
+    /** The Settings start page's banner: the same condition as home's. */
     val banner: Flow<Boolean> = choice.map { it == UpdateChoice.Open }
 
-    /** *Turn on* (home's or the overview's banner). */
+    /** *Turn on* (home's or the start page's banner). */
     fun turnOn() {
         scope.launch { settings.set(UpdateSettings.AutomaticChecks, true) }
     }
@@ -63,7 +63,7 @@ class UpdateSuggestion(
         close()
     }
 
-    /** *Not now* on the overview's banner (home's goes through its own memory, the same store). */
+    /** *Not now* on the start page's banner (home's goes through its own memory, the same store). */
     fun dismiss() {
         scope.launch { close() }
     }

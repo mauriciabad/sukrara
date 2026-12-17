@@ -83,7 +83,7 @@ it is a fact of someone else's ("CareLink keeps 90 days").
 and Insulin pump is one component (`WornHeader`): its drawing, what it is in large, below and smaller its state with its
 own icon in its own colour, smallest a date or the data's age, then the page's one button. A state is never the headline,
 and never only coloured text. A pump state's background (its tile, line and shading) is only for the graph and for pages
-about the graph's parts: *Pump status line*, *What the symbols mean*.
+about the graph's parts: *Pump status line*, *Graph and metrics*.
 
 - **Good:** *Nightscout site*: address, token and *Test* in one dialog.
 - **Bad:** *New reminder*: its day and its time each open one more dialog. *Last treatment*: "shows for 4 h".

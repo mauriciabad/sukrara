@@ -611,7 +611,7 @@ class SettingsIndexTest {
         row: String,
     ): Boolean =
         when {
-            // the wearer's profile row is titled with their name; the closed tips row is an action of the overview itself
+            // the wearer's profile row is titled with their name; the closed tips row is an action of the start page itself
             scene == "overview, wearer" -> {
                 row == "Alex" || row == string(R.string.st_show_closed_tips)
             }

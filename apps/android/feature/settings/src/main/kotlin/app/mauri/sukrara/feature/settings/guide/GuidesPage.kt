@@ -19,7 +19,7 @@ import app.mauri.sukrara.feature.settings.SettingsPage
 import app.mauri.sukrara.core.designsystem.R as DsR
 
 /**
- * Settings › Guides: what teaches Sukrara, one big card per guide, in a list. The first: *What the symbols mean*
+ * Settings › Guides: what teaches Sukrara, one big card per guide, in a list. The first: *Graph and metrics*
  * ([GuideContent]).
  */
 @Composable

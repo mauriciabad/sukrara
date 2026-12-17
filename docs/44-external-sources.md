@@ -568,7 +568,7 @@ Added:
   · works offline* / *From another Sukrara*, the sensor *Recommended*) → Follow someone / Connect Juggluco / Sensor. The
   wrong "reinstall" copy is gone. Mac: the same two steps (cards side by side, radio rows), *Connect Juggluco* in place
   of Follow when chosen.
-- **Settings › Source** (Android overview row after Alerts; Mac pane replacing *Following*): whose glucose, where from
+- **Settings › Source** (Android start page row after Alerts; Mac pane replacing *Following*): whose glucose, where from
   (each opens the step on its own), *Now*, the source's rows (Sensor link; Juggluco state and secret; the follow and
   *Settings from*); Settings › Sharing elsewhere says sharing is for your own glucose.
 - **Updates from before the question**: the device keeps reading what it's set up for (`inferredSource`: follow → their
@@ -1371,7 +1371,7 @@ brought the glucose asks for the new source before anything stops.
 - **Left out on the Mac, with the reason:** Omnipod 5, AAPS and a sensor by Bluetooth: only a phone reads them, so they are in the
   lists, greyed. EasyView's sign-in inside setup: whose pump it is can only be asked once a glucose arrives, so Source asks.
 - **Left out, with the reason:** a 780G's pump beside another maker's sensor (two live readers with their own sign-in and
-  retries; not known whether CareLink sends the pump's data then): it is said *not on the card*. The two MiniMed rows of the
+  retries; not known whether CareLink sends the pump's data then): it is said *not shown*. The two MiniMed rows of the
   old picker: one row, and *Read MiniMed Mobile's notification* on its page. CareLink's region on the pump's page: its own
   step asks it beside the sign-in, once. The uploader's name (*Loop*) on the map: the site's pump doesn't hand it on yet, so
   it says *Its app*.

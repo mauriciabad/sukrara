@@ -29,7 +29,7 @@ mirrored settings show, and the same organisation on both apps where the platfor
 
 ## 1. What exists
 
-**Android overview** (`SettingsOverview.kt`), group by group:
+**Android start page** (`SettingsOverview.kt`), group by group:
 
 - Profile (wearer only)
 - Mute all strip
@@ -55,7 +55,7 @@ What each page or pane holds today:
 | Sensor reminders and calendar | Sensor end (Android only) | — |
 | Glucose source, Juggluco | Sensor page (`source.source`, the secret) | General › Source (Juggluco on this network) |
 | Alerts | Alerts page: switch, kinds, night, escalation, review, quiet times, wait, notification actions, sounds; plus Alert reliability | Alerts pane: the same sections, plus Focus |
-| Settings from | an overview row (follower) | General, and atop every mirrored pane |
+| Settings from | a start page row (follower) | General, and atop every mirrored pane |
 | Search | yes (`search/SettingsIndex.kt`) | none (the schema says "a few panes") |
 
 Mismatches between the two apps:
@@ -84,7 +84,7 @@ so: "Used by the graph, the rings, the report and the menu bar colour".
 | First setup, after a clinic visit | unit, target range | "my numbers", not "how the graph looks" |
 | A night of false alarms | thresholds, quiet times, night alerts, wait before alerting | Alerts: the most visited page and the highest stakes |
 | "The arrow lied" (#204) | where the trend comes from, smoothing | "the arrow / the trend"; it also drives *Falling fast* / *Rising fast* |
-| A new sensor every 10–15 days | pairing, source, when it ends, reminders | Sensor (today Sensor end is a separate overview row next to it) |
+| A new sensor every 10–15 days | pairing, source, when it ends, reminders | Sensor (today Sensor end is a separate start page row next to it) |
 | Sharing with a partner or a parent | followers, apps, the clinic, backup | Sharing; for the follower, Settings from decides what they see |
 | Bored, making it theirs | graph, rings, status bar, lock screen | how it looks |
 | Travel | unit (another country's clinic), night window | Glucose, Alerts › Night alerts |
@@ -153,13 +153,13 @@ The schema's `section` becomes the screen section, the same on both apps.
 | 3 | `graph` | Graph / Gráfica | `ds_ic_monitoring`, purple | `chart.xyaxis.line` | The chart only: time shown (default + per place), lines, vertical lines, treatments on the graph, time in range distribution + crown. Live preview. |
 | 4 | `rings` | Rings / Anillos ("Rings and numbers beside the value, last treatment") | `ds_ic_donut_large`, purple | `circle.circle` | Ring count and slots, what a ring's centre counts, rewards, ring order, last treatment and its fallback. **Android gets its own page** (the Mac already has the pane). Live preview. |
 | 5 | `statusbar`, `lock` | Status bar / Barra de estado, Lock screen / Pantalla de bloqueo | unchanged | — | Android only, unchanged. |
-| 6 | `sensor` | Sensor / Sensor | `ds_ic_dia_sensor`, green | (no pane) | Android: the Sensor page, with **Sensor end as its subpage** (reminders, calendar, countdowns, `sensor.countdownHours`, and `graph.sensorTime.place` as a *Time left* group). One overview row fewer; "my sensor" is one place. |
+| 6 | `sensor` | Sensor / Sensor | `ds_ic_dia_sensor`, green | (no pane) | Android: the Sensor page, with **Sensor end as its subpage** (reminders, calendar, countdowns, `sensor.countdownHours`, and `graph.sensorTime.place` as a *Time left* group). One start page row fewer; "my sensor" is one place. |
 | 7 | `pens` | Insulin pens / Plumas de insulina | unchanged | — | Moves next to Sensor: both are devices on the body. |
 | 8 | `sharing`, `apps` | Sharing / Compartir, Share with apps / Compartir con apps | unchanged | — | Followed by Backup and Export. |
-| 9 | `general` | General / General | — | `gearshape` | Mac: Settings from, the read-aloud shortcut, open at login, updates, About, Quit. Android has no General page: updates stay in About, Settings from stays an overview row. |
+| 9 | `general` | General / General | — | `gearshape` | Mac: Settings from, the read-aloud shortcut, open at login, updates, About, Quit. Android has no General page: updates stay in About, Settings from stays a start page row. |
 | 10 | `advanced`, `about` | Advanced / Avanzado, About / Acerca de | unchanged | — | App-level and technical: settings file, relays, log. |
 
-**Android overview, new order** (each group in brackets):
+**Android start page, new order** (each group in brackets):
 
 - Search
 - Banner
@@ -237,7 +237,7 @@ The pattern doesn't change:
 | `graph.ringCount`, `graph.slots`, `graph.ringRange`, `graph.ringMarks`, `graph.ringOrder`, `graph.lastPlace`, `graph.lastElse` | graph → rings | Graph page → **Rings** page | stays in Rings |
 | `graph.sensorTime.place` | graph → sensor | Graph › Sensor → Sensor › Sensor end › Time left | Graph › Sensor → **Glucose** › Sensor (the Mac has no sensor page; a follower sees the wearer's sensor) |
 | `sensor.countdownHours` | graph → sensor | stays in Sensor end (now under Sensor) | Graph › Sensor → **Glucose** › Sensor |
-| `sensor.reminders`, `sensorCalendar.*` | sensor | overview row → Sensor › Sensor end | — |
+| `sensor.reminders`, `sensorCalendar.*` | sensor | start page row → Sensor › Sensor end | — |
 | `alerts.persistence.*`, `alerts.actions.*` | alerts | Alerts groups → Alerts › Fine-tuning | Alerts sections → *Fine-tuning…* sheet |
 | `source.jugglucoLan`, `source.jugglucoAddress`, `source.jugglucoSecret` (Mac) | general → source | — | General › Source → **Following** › Juggluco on this network (both answer "where does this Mac get glucose"; the owner decides) |
 | `widget.overrides` | graph → rings (or a `widgets` section) | stays in the widget's configure screen | — |
@@ -252,10 +252,10 @@ the protocol for no gain to the person.
 
 **Android**
 
-- **Pages**: overview → page → subpage. Back / predictive back goes up one level. Each page's title matches the row
+- **Pages**: start page → page → subpage. Back / predictive back goes up one level. Each page's title matches the row
   that opens it.
 - **Search**: a result opens through its parent pages (e.g. Sensor, then Sensor end), and Back walks up them to the
-  overview.
+  start page.
 - **Links from outside**: a notification or home link into Sensor end puts Sensor under it.
 - **Follower in Wearer mode**: the Glucose, Graph, Rings and Alerts rows are read-only, with the exit *Settings from*
   (switch to Custom).
@@ -300,7 +300,7 @@ the protocol for no gain to the person.
 
 Built in one round on both apps (#205), after the owner's review (§7, which wins over §4). Implementation reference:
 AOSP Settings and SettingsLib SPA (vendored as `settingslib-spa`): the homepage's groups of coloured icons
-(`top_level_settings.xml`) for the overview, a page's parents opened before it as a search result opens (Settings'
+(`top_level_settings.xml`) for the start page, a page's parents opened before it as a search result opens (Settings'
 `SubSettingLauncher` path; `SettingsIndex.path`), the search index as one declarative list with keywords
 (`BaseSearchIndexProvider`, `settings:keywords`) and SettingsIntelligence's ranks, the searched row flashed (SPA
 `HighlightBox`, Settings' `EXTRA_FRAGMENT_ARG_KEY` highlight), links between pages as rows that open the other screen
@@ -309,7 +309,7 @@ AOSP Settings and SettingsLib SPA (vendored as `settingslib-spa`): the homepage'
 | Built | Why |
 |---|---|
 | Schema: the `section` values follow the sections (`readings`, `rings`, `sensor`, `source`); `settings.pane` = general, following, alerts, readings, graph, rings | one grouping, written once, the same on both apps |
-| Android overview: [Alerts · Alert reliability] [Settings from · Readings · Graph · Rings] [Status bar · Lock screen] [Sensor · Sensor end · Insulin pens] [Sharing · Share with apps · Backup · Import and export] [tips · Advanced · About]; icons a drop (Readings), a donut (Rings), a chequered flag (Sensor end) | §4 and §7 |
+| Android start page: [Alerts · Alert reliability] [Settings from · Readings · Graph · Rings] [Status bar · Lock screen] [Sensor · Sensor end · Insulin pens] [Sharing · Share with apps · Backup · Import and export] [tips · Advanced · About]; icons a drop (Readings), a donut (Rings), a chequered flag (Sensor end) | §4 and §7 |
 | Readings (the old Ranges page, route `readings`): unit, Trend arrow, ranges, *See also* Alerts; Rings split off Graph with its own live preview and Reset all | §4, §7 |
 | Alerts › Fine-tuning (waits near a threshold, the notification buttons, *Reset fine-tuning*); Mac: a *Fine-tuning…* sheet | no global advanced mode |
 | Import and export (Export data, Import history, the settings file) out of Share with apps and Advanced; Sharing, Share with apps, Backup and Import and export each link the other three | §7 data pages |
@@ -339,7 +339,7 @@ ids, stores and wire keys unchanged so a later one stays cheap.
 | "Glucose" section | **Readings / Lecturas** | Glucose isn't something you adjust; the section holds how each reading is shown (unit), judged (ranges) and where it heads (trend arrow). "Targets" reads like alert levels; "Ranges and units" leaves the arrow out. |
 | Readings icon (Android) | **a drop**, as on the Mac | `ds_ic_dia_range` looks like Graph's chart icon. |
 | "Graph" | **keep: Graph / Gráfica** | Native-English CGM apps say graph: Dexcom G7 "trend graph" ([guide](https://dexcompdf.s3.us-west-2.amazonaws.com/en-us/G7-CGM-Users-Guide.pdf)), LibreLink "glucose graph" ([manual](https://freestyleserver.com/Payloads/IFU/2024/q2/ART48521-101_rev-A.pdf)), xDrip+ "Graph Settings" ([docs](https://navid200.github.io/xDrip/docs/Display/Display.html)); only Loop says "Glucose Chart" ([displays](https://loopkit.github.io/loopdocs/loop-3/displays-v3/)). |
-| Sensor end | **its own row stays, and Sensor links to it** (both places, one page); changed 2026-12-17: **a row of Sensor, not of the first page** | Keeping it as a subpage only would save an overview row but hide it from people who look for "when does my sensor end" at the top level; a row plus a link from Sensor serves both. Icon: **a chequered flag** (the finish), not an hourglass. |
+| Sensor end | **its own row stays, and Sensor links to it** (both places, one page); changed 2026-12-17: **a row of Sensor, not of the first page** | Keeping it as a subpage only would save a start page row but hide it from people who look for "when does my sensor end" at the top level; a row plus a link from Sensor serves both. Icon: **a chequered flag** (the finish), not an hourglass. |
 | Night | **one night setting**, editable from Alerts › Night alerts and from Sensor end | Two separate "nights" (alert night rules, quiet sensor reminders) can disagree; one time range, two entry points. |
 | Data pages | Sharing, Share with apps, Backup and a new page for Export data + Import history + Settings file (out of Advanced); each page's foot links the other three | The four looked alike; the split is live-to-people, live-to-apps, automatic copy, one-off files. The settings file isn't an advanced feature. |
 | The new page's name | **Import and export / Importar y exportar** (decided 2026-11-14) | "Files / Archivos" didn't convince the owner. |
@@ -357,7 +357,7 @@ ids, stores and wire keys unchanged so a later one stays cheap.
 | Sensor time left on the graph | Sensor end | Graph (a *Sensor countdown* row) | Sensor ↔ Sensor end |
 | Night | Alerts › Night alerts | Sensor end (reminders) | — |
 | Alert reliability | its own row | — | Alerts ↔ Alert reliability |
-| Settings from | overview row (Mac: General) | — | atop every mirrored page (exists) |
+| Settings from | start page row (Mac: General) | — | atop every mirrored page (exists) |
 | Sharing / Share with apps / Backup / the data page | own rows | — | each page's foot links the other three (as Sharing does today) |
 
 ### Icons
@@ -368,5 +368,5 @@ ids, stores and wire keys unchanged so a later one stays cheap.
 
 One round on both apps after #204 lands. Use the stock Android Settings app as the implementation reference
 (AOSP `packages/apps/Settings` and `frameworks/base/packages/SettingsLib`, incl. SettingsLib SPA, which the app already
-vendors): how it builds the overview, subpages, search index, highlighting a searched row, deep links into a page and
+vendors): how it builds the start page, subpages, search index, highlighting a searched row, deep links into a page and
 "also in" entry points.

@@ -988,7 +988,7 @@ class AppGraph(
 
     /**
      * The suggestion to turn the updater's daily check on (it is opt-in): setup's step, home's and the Settings
-     * overview's banner; null without an updater (the Google Play build).
+     * start page's banner; null without an updater (the Google Play build).
      */
     val updateSuggestion: UpdateSuggestion? by lazy {
         updates?.let { UpdateSuggestion(data.settings, { home.bannerMemory }, clock, scope) }

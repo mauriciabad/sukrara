@@ -70,6 +70,6 @@
                "apps/android/feature/settings/src/main/kotlin/app/mauri/sukrara/feature/settings/guide/*",
                "apps/macos/Sources/SukraraGraph/Guide.swift", "apps/macos/Sources/SukraraApp/Windows/Guide/*",
                "apps/macos/Sources/SukraraApp/Panel/GuideTip.swift", "website/src/components/CardGuide.astro"],
-     "qa": ["Q35 What the symbols mean"]}
+     "qa": ["Q35 Graph and metrics"]}
   ]
 }

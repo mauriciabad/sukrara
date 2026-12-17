@@ -181,7 +181,7 @@ class SettingsPagesTest {
             "pump.iobBeside",
             "pump.clockPrompt",
             "pump.clockApartMin",
-            // the overview's search: its recent queries
+            // the start page's search: its recent queries
             "settings.searchRecent",
             // Settings › About (the GitHub version's updater, #188)
             "update.automaticChecks",

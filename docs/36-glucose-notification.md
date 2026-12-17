@@ -734,7 +734,7 @@ screen*). Picture `v4-settings-glucose-notification` (chip and notification icon
 
 **The page.** Considered: keep it inside *Status bar* (the owner: someone looking for the notification won't look
 there); split it over *Status bar* and a *Notification* page (the two halves of one choice on two pages); **one page
-named for the thing people look for, *Glucose notification*** (the overview row and search: *Where your glucose shows
+named for the thing people look for, *Glucose notification*** (the start page row and search: *Where your glucose shows
 in the status bar*). Chosen: the last; *Status bar* is gone, its rows (root placement and colour, number icon, lock
 screen) are under the choice they belong to. The *Lock screen* page (the root lock-screen widget) stays its own.
 

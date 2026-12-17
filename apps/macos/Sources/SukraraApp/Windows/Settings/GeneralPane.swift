@@ -6,7 +6,7 @@ import SukraraShare
 import SwiftUI
 
 /// General: Settings from (with what's in use and Copy the wearer's settings…), the menu bar's look, the read-aloud shortcut, startup (open
-/// at login), Software Update (the version and which one, the updater in the GitHub version), About Sukrara, *What the Symbols Mean* and Quit.
+/// at login), Software Update (the version and which one, the updater in the GitHub version), About Sukrara, *Graph and Metrics* and Quit.
 /// The unit and the trend arrow are in Readings, Juggluco in Following. The medical-device reminder, the privacy policy
 /// and Sukrara on other devices are in the About window (`AboutView`).
 struct GeneralPane: View {
@@ -19,7 +19,7 @@ struct GeneralPane: View {
     var openFollow: () -> Void
     /// Opens the About window (nil when this run has none: renders).
     var openAbout: (() -> Void)? = nil
-    /// Opens the *What the Symbols Mean* window (nil when this run has none: renders).
+    /// Opens the *Graph and Metrics* window (nil when this run has none: renders).
     var openGuide: (() -> Void)? = nil
 
     var body: some View {
@@ -76,7 +76,7 @@ struct GeneralPane: View {
                             .help(L10n.t("The version, the privacy policy, the website and Sukrara on other devices"))
                     }
                     if let openGuide {
-                        Button(L10n.t("What the Symbols Mean…"), action: openGuide)
+                        Button(L10n.t("Graph and Metrics…"), action: openGuide)
                             .help(GuideText.summary)
                     }
                     Spacer()
@@ -333,7 +333,7 @@ struct SettingsView: View {
     var alerts: AlertController? = nil
     /// Opens the About window (nil when this run has none: renders).
     var openAbout: (() -> Void)? = nil
-    /// Opens the *What the Symbols Mean* window (nil when this run has none: renders).
+    /// Opens the *Graph and Metrics* window (nil when this run has none: renders).
     var openGuide: (() -> Void)? = nil
 
     var body: some View {

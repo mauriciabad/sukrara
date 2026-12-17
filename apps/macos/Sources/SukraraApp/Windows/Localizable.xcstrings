@@ -1,54 +1,6 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "Everything beside your glucose and on the graph" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Everything beside your glucose and on the graph"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Todo lo que hay junto a tu glucosa y en la gráfica"
-          }
-        }
-      }
-    },
-    "Everything beside your glucose and on the graph, with an example of each." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Everything beside your glucose and on the graph, with an example of each."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Todo lo que hay junto a tu glucosa y en la gráfica, con un ejemplo de cada cosa."
-          }
-        }
-      }
-    },
-    "Show Symbols" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Show Symbols"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ver símbolos"
-          }
-        }
-      }
-    },
     "This Mac reads %@ now. If %@ is the same person's, the history on this Mac goes on with it. If it's someone else's, the history stays apart, and comes back if the first site is read again." : {
       "localizations" : {
         "en" : {
@@ -637,54 +589,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Su cuenta no tiene datos de bomba"
-          }
-        }
-      }
-    },
-    "What the symbols mean" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "What the symbols mean"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Qué significa cada símbolo"
-          }
-        }
-      }
-    },
-    "What the Symbols Mean" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "What the Symbols Mean"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Qué significa cada símbolo"
-          }
-        }
-      }
-    },
-    "What the Symbols Mean…" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "What the Symbols Mean…"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Qué significa cada símbolo…"
           }
         }
       }
@@ -20693,22 +20597,6 @@
         }
       }
     },
-    "The pump stops showing until you sign in again. What it showed stays in the history." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The pump stops showing until you sign in again. What it showed stays in the history."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La bomba deja de verse hasta que vuelvas a iniciar sesión. Lo que mostró se queda en el historial."
-          }
-        }
-      }
-    },
     "This EasyView account follows %@." : {
       "localizations" : {
         "en" : {
@@ -21681,22 +21569,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ no llega a este dispositivo, así que no llega nada."
-          }
-        }
-      }
-    },
-    "%1$@ isn't on the card." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ isn't on the card."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ no se ve en la tarjeta."
           }
         }
       }
@@ -24501,34 +24373,34 @@
         }
       }
     },
-    "Mode with less insulin" : {
+    "Less Insulin" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mode with less insulin"
+            "value" : "Less Insulin"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Modo con menos insulina"
+            "value" : "Menos insulina"
           }
         }
       }
     },
-    "Mode with more insulin" : {
+    "More Insulin" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mode with more insulin"
+            "value" : "More Insulin"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Modo con más insulina"
+            "value" : "Más insulina"
           }
         }
       }
@@ -26129,6 +26001,134 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Este Mac aún no muestra la glucosa de nadie"
+          }
+        }
+      }
+    },
+    "Your glucose, and everything beside it and on the graph" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your glucose, and everything beside it and on the graph"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu glucosa, y todo lo que hay junto a ella y en la gráfica"
+          }
+        }
+      }
+    },
+    "Your glucose, and everything beside it and on the graph, with an example of each." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your glucose, and everything beside it and on the graph, with an example of each."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu glucosa, y todo lo que hay junto a ella y en la gráfica, con un ejemplo de cada cosa."
+          }
+        }
+      }
+    },
+    "See Examples" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "See Examples"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver ejemplos"
+          }
+        }
+      }
+    },
+    "The pump isn't shown until you sign in again. What it showed stays in the history." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The pump isn't shown until you sign in again. What it showed stays in the history."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La bomba no se muestra hasta que vuelvas a iniciar sesión. Lo que mostró se queda en el historial."
+          }
+        }
+      }
+    },
+    "Graph and metrics" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Graph and metrics"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gráfica y métricas"
+          }
+        }
+      }
+    },
+    "Graph and Metrics" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Graph and Metrics"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gráfica y métricas"
+          }
+        }
+      }
+    },
+    "Graph and Metrics…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Graph and Metrics…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gráfica y métricas…"
+          }
+        }
+      }
+    },
+    "%1$@ isn't shown." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ isn't shown."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ no se muestra."
           }
         }
       }

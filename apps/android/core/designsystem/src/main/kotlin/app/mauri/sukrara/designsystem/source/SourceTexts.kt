@@ -115,7 +115,7 @@ fun SourceKind.shortRes(): Int =
         SourceKind.Sukrara -> R.string.ds_source_short_sukrara
     }
 
-/** The Settings overview's *Source* summary: whose (the person's [name] when known) · where from. */
+/** The Settings start page's *Source* summary: whose (the person's [name] when known) · where from. */
 @Composable
 fun sourceSummary(
     spec: SourceSpec,

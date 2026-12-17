@@ -194,7 +194,7 @@ async function loadRepoDocs({ store, parseData, renderMarkdown, logger }: Loader
 	}
 }
 
-/** *What the symbols mean* (/guide/) takes its title and description from THE guide, as the apps' tests hold theirs to it. */
+/** *Graph and metrics* (/guide/) takes its title and description from THE guide, as the apps' tests hold theirs to it. */
 const GUIDE = readFileSync(join(ROOT, 'contracts/guide/guide.json'), 'utf8');
 const PAGES_OF_GUIDE: Record<string, 'en' | 'es'> = { guide: 'en', 'es/guide': 'es' };
 

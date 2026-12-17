@@ -111,7 +111,7 @@ class SettingsFromActions(
     val resetToDefault: (() -> Unit) -> Unit = {},
 )
 
-/** "Ana's settings" / "This phone's own" (the overview row's summary and the other pages' note). */
+/** "Ana's settings" / "This phone's own" (the start page row's summary and the other pages' note). */
 @Composable
 fun settingsFromLabel(s: SettingsFromState): String =
     when (s.from) {

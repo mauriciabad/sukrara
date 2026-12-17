@@ -97,12 +97,13 @@ _Avoid_: blood test, BG (only where the pump says it) · prueba de sangre, medid
 **Compression low** · Falsa baja por compresión:
 A low that isn't real, from lying on the sensor. Only in the docs.
 
-## The card
+## The overview
 
-**Card** · Tarjeta:
-Glucose, its trend arrow, the metrics and the graph, drawn the same everywhere. Only in the docs and the code. To a
-person, say what it shows: *your glucose*, *the graph*. Something that isn't on it is *Not shown* · *No se muestra*.
-_Avoid_: tile, dashboard · panel
+**Overview** · Vista general:
+Glucose, its trend arrow, the metrics and the graph, drawn the same everywhere. Our word for it in the docs and the
+code. To a person, say what it shows: *your glucose*, *the graph*. Only a text that has to mean all of it says
+*overview*.
+_Avoid_: card, tile, dashboard · tarjeta, panel
 
 **Graph** · Gráfica:
 Glucose over the last hours. Any other graph says what it is of: *active insulin graph*.
@@ -152,7 +153,7 @@ How long something still lasts: the sensor, the infusion set, the reservoir, the
 _Avoid_: remaining, life left · faltan
 
 **Countdown** · Cuenta atrás:
-A time left that changes by the minute, in the notification or on the card.
+A time left that changes by the minute, in the notification or on the overview.
 
 **Shading** · Sombreado:
 Colour over the graph while a pump status lasts.
@@ -162,9 +163,11 @@ _Avoid_: band, tint · banda, tinte
 The small signs under the graph for what the pump was doing.
 _Avoid_: states on the line · estados en la línea
 
-**What the symbols mean** · Qué significa cada símbolo:
-The page with everything beside the glucose and on the graph, one example of each. On a button, *Show symbols* · *Ver símbolos*.
-_Avoid_: **card guide**, legend (fine in search) · **guía de la tarjeta**, leyenda
+**Graph and metrics** · Gráfica y métricas:
+The guide to everything beside the glucose and on the graph, one example of each. On a button, *See examples* ·
+*Ver ejemplos*.
+_Avoid_: **card guide**, what the symbols mean, legend (fine in search) · **guía de la tarjeta**, qué significa cada
+símbolo, leyenda
 
 ## Treatments
 
@@ -287,9 +290,9 @@ _Avoid_: diagram, flow · diagrama, flujo
 **Its app** · Su app:
 The maker's app between a sensor or pump and Sukrara, when the map can't name it.
 
-**Not on the card** · No se ve en la tarjeta:
+**Not shown** · No se muestra:
 A pump that is chosen and that Sukrara doesn't show, with the reason. Never *off* or *error*: nothing is broken.
-_Avoid_: hidden, withheld · oculta
+_Avoid_: not on the card, hidden, withheld · no se ve en la tarjeta, oculta
 
 **Whose pump** · De quién es la bomba:
 The answer to *Is this Ana's pump?*, for a pump that can't say it.
@@ -469,6 +472,10 @@ Auto mode is off and a person sets the basal.
 A temporary change a person sets for a while, such as *Temp Target* · *Objetivo temporal*. It keeps the pump's name.
 _Avoid_: override, profile
 
+**Less insulin**, **More insulin** · Menos insulina, Más insulina:
+What a mode does, for a mode with no name of its own.
+_Avoid_: mode with less insulin · modo con menos insulina
+
 ## Infusion sets
 
 **Infusion set** · Equipo de infusión:
@@ -577,10 +584,11 @@ An alert and its repeats, from the first until glucose is back in range. Only in
 _Avoid_: cell phone, device · **teléfono**, smartphone, celular
 
 **Widget** · Widget:
-The card on the home screen, the lock screen or the Mac's desktop.
+What a person adds to the home screen, the lock screen or the Mac's desktop. It's a place: it shows the overview or a
+part of it. The app's home page, the notification and the Mac's panel aren't widgets.
 
 **Glucose notification** · Notificación de glucosa:
-The card that stays in the phone's notifications.
+The notification that stays on the phone with the glucose and the graph.
 _Avoid_: basic, persistent, ongoing notification
 
 **Chip** · Chip:
@@ -628,6 +636,10 @@ A value Sukrara lends to other watch faces.
 **Settings** · Ajustes:
 _Avoid_: preferences, options · configuración, preferencias
 
+**Settings start page** · Página inicial de Ajustes:
+The first page of *Settings*, with a row for each of the others.
+_Avoid_: overview, home page · vista general
+
 **Set up** · Configurar, **Setup** · Configuración:
 To make something work for the first time.
 
@@ -654,15 +666,15 @@ _Avoid_: mirror · copia
 Links at the foot of a page to other pages about the same thing.
 
 **Tip** · Consejo:
-A card that suggests something and can be closed for good.
+A suggestion in the app that can be closed for good.
 _Avoid_: banner, hint · aviso, banner
 
 **Guides** · Guías:
-The page of *Settings* with what teaches Sukrara, each guide a card.
+The page of *Settings* with what teaches Sukrara, one guide for each thing.
 _Avoid_: tutorials, tips (those are the suggestions on the home page) · tutoriales, consejos
 
 **Help and feedback** · Ayuda y comentarios:
-The page of *Settings* for telling the developer something, with *Alert reliability* and *What the symbols mean*.
+The page of *Settings* for telling the developer something, with *Alert reliability* and *Graph and metrics*.
 _Avoid_: support, contact · soporte, contacto
 
 **Report a problem** · Informar de un problema, **Suggest an idea** · Proponer una idea:

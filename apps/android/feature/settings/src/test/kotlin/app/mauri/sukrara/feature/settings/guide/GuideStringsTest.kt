@@ -23,7 +23,7 @@ import org.robolectric.annotation.Config
 import java.util.Locale
 import app.mauri.sukrara.core.designsystem.R as DsR
 
-/** Settings › What the symbols mean says THE guide's words (contracts/guide/guide.json `en` / `es`): its title, summary, first line and tip (home's too), every sentence and name. */
+/** Settings › Graph and metrics says THE guide's words (contracts/guide/guide.json `en` / `es`): its title, summary, first line and tip (home's too), every sentence and name. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class GuideStringsTest {

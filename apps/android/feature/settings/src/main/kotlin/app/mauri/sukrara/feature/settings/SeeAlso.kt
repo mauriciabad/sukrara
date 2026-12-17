@@ -10,7 +10,7 @@ import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import app.mauri.sukrara.feature.settings.search.Section
 import app.mauri.sukrara.feature.settings.search.SectionIcon
 
-/** One *See also* link: another page's [title] (its overview row's), what it holds, its section's icon, how to open it. */
+/** One *See also* link: another page's [title] (its start page row's), what it holds, its section's icon, how to open it. */
 class SeeAlsoLink(
     val title: String,
     val summary: String?,
@@ -20,7 +20,7 @@ class SeeAlsoLink(
 
 /**
  * The foot of a page: the pages people look for next to this one (docs/35 §7, "pages can link to each other"), each a
- * row with that page's own title and overview icon, so it reads as the same page wherever it is reached from. AOSP
+ * row with that page's own title and start page icon, so it reads as the same page wherever it is reached from. AOSP
  * Settings links pages the same way (a Preference that opens another screen; SettingsLib SPA's
  * `SettingsEntryBuilder.createLinkFrom`). The search index lists each link under its page (`SettingsIndex.link`).
  */

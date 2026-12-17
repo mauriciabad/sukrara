@@ -332,7 +332,7 @@ profile-driven (`core/SensorOutputs`, tests `BroadcastPayloadsTest`, `SensorOutp
 | Rule | Where |
 |---|---|
 | **An unverified family sends no local broadcast at all**: no xDrip+ `BgEstimate`, no LibreLink, no `glucodata.Minute`. Only a `verified` profile with a `broadcastLabel` broadcasts, and `SourceInfo` is that label (the Libre 3: `Libre3`). The reading's own `dev` tag (its family) decides, not a brand list | `SensorProfile.broadcastLabel`, `SensorOutputs.broadcastLabel`, `BroadcastPayloads.plan(…, sourceInfo)`, `AppBroadcasts.onReading` |
-| Settings → Share with apps → *Apps on this phone* says why: *Paused: Dexcom G7 / ONE+ support is untested*; the overview's app count is left out while paused | `ui/SettingsScreens.kt` `phoneAppsGroups` |
+| Settings → Share with apps → *Apps on this phone* says why: *Paused: Dexcom G7 / ONE+ support is untested*; the start page's app count is left out while paused | `ui/SettingsScreens.kt` `phoneAppsGroups` |
 | Health Connect names the reading's sensor: Abbott · FreeStyle Libre 3 (unchanged), else the brand and "<model> (untested)" (e.g. Dexcom · Dexcom G7 / ONE+ (untested)); nothing for an unknown tag | `bridge/HealthConnect.kt`, `SensorOutputs.healthConnectDevice` |
 
 The other outputs follow the same rule: Tidepool (each `cbg`'s `payload.sensor`), the Nightscout upload and the

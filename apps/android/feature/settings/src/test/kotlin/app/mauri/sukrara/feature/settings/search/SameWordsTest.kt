@@ -22,7 +22,7 @@ import app.mauri.sukrara.core.designsystem.R as DsR
  * another's are one kind (the page's name says which alert); Alerts and Night alerts are two.
  *
  * The same words on two kinds of page are fine only for different settings the page itself names ([differentSettings],
- * each with why). See also links (they open the other page) and the overview's rows (the pages) aren't rows of a setting.
+ * each with why). See also links (they open the other page) and the start page's rows (the pages) aren't rows of a setting.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])

@@ -562,7 +562,7 @@ data object NewSensorKey : NavKey
 @Serializable
 data object LibreViewSignInKey : NavKey
 
-/** Settings › Sensor (the settings overview's Sensor row; the new-sensor flow's "change it in Settings › Sensor"). */
+/** Settings › Sensor (the settings start page's Sensor row; the new-sensor flow's "change it in Settings › Sensor"). */
 @Serializable
 data object SensorSettingsKey : NavKey
 
@@ -1607,7 +1607,7 @@ private fun route(
             backStack.push(SettingsKey.of(SettingsRoute.NightAlerts))
         }
 
-        // the guide tip (#303): Settings › What the symbols mean, Back returns home
+        // the guide tip (#303): Settings › Graph and metrics, Back returns home
         HomeAction.OpenGuide -> {
             backStack.push(SettingsKey.of(SettingsRoute.Guide))
         }

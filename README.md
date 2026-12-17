@@ -28,7 +28,7 @@ The name is Catalan-ish: *sucre* (sugar) + *ara* (now).
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="website/src/assets/showcase/en/pen-card-dark.webp">
-    <img src="website/src/assets/showcase/en/pen-card-light.webp" width="380" alt="The glucose card of someone with an insulin pen: the value, its trend arrow, the last treatment, the time in range and the graph of a made-up day">
+    <img src="website/src/assets/showcase/en/pen-card-light.webp" width="380" alt="The glucose of someone with an insulin pen: the value, its trend arrow, the last treatment, the time in range and the graph of a made-up day">
   </picture>
   &nbsp;
   <picture>
@@ -100,7 +100,7 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   care partner account: CareLink alone. If your phone runs
   Sukrara, your Mac follows the phone instead (a second CareLink sign-in with the same login ends the first). The
   sign-in is Medtronic's own page: Sukrara never sees the password, and it never uploads anything to CareLink.
-- Shows a MiniMed 780G pump on the card (both apps, through CareLink, asked every 5 minutes; on the phone active insulin
+- Shows a MiniMed 780G pump (both apps, through CareLink, asked every 5 minutes; on the phone active insulin
   also comes from MiniMed Mobile's notification, so it stays current offline): active insulin as a drop that fills with it and
   the insulin going in now beside it (all automatic insulin over 30 min, 0 while the pump holds it back before a low),
   on a scale from your last 7 days or your own; SmartGuard, Safe Basal, a Temp Target, a suspend or a stopped pump in the
@@ -109,7 +109,7 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   gave stay read-only treatments with their exact amounts (and quiet highs as a logged dose); a bolus the pump can't say
   you gave shows as a pile of balls with "?" and never counts; automatic doses never become treatments and never quiet
   an alert. Settings › Graph chooses what shows under and beside the graph, which statuses and how, with
-  its own for the widgets; Active insulin shape has the shape and its scale; Insulin pump the mode names. The people who follow you (phone or Mac) see the same pump card, struck by the pump's own age, and hear
+  its own for the widgets; Active insulin shape has the shape and its scale; Insulin pump the mode names. The people who follow you (phone or Mac) see the same pump, struck by the pump's own age, and hear
   its alarms that stop insulin (delivery stopped, flow blocked, no insulin left), once each; insulin low, battery low,
   automation off and fingerstick needed if they turn them on. Your own phone never rings them again. On Android the
   pump's alerts also come from MiniMed Mobile's notifications (a blocked flow, low or empty reservoir, the battery,
@@ -129,9 +129,9 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   phone runs your child's, Sukrara asks whose it is (Android).
 - Puts the sensor and the pump on one page, Settings › Source (Android and Mac), with a small map of how both reach it, and
   lets you choose the pump first: it decides how your glucose can arrive.
-- Shows a Medtrum Nano on the card (Android and Mac) through an EasyView follower account, once you say whose pump it is: the
+- Shows a Medtrum Nano (Android and Mac) through an EasyView follower account, once you say whose pump it is: the
   account follows someone, and Sukrara asks by name.
-- Shows an Omnipod 5 on the card (Android) from the Omnipod 5 app's notifications on the same phone (Settings ›
+- Shows an Omnipod 5 (Android) from the Omnipod 5 app's notifications on the same phone (Settings ›
   Source › Choose pump), beside your own glucose, offline: its mode (Automated, Limited, Manual, Activity),
   active insulin and its alarms (blockage, pod error or expired, insulin low…), read with the app's own words in every
   language it ships. Built from Omnipod 5 4.1.0's texts and never tried with a real Omnipod 5: the
@@ -147,9 +147,9 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
 - Counts your infusion set's days (both apps): *Set* in that dialog, Settings › *Infusion set* (*Log change*, now or any day and time, with the day the next one is due, and
   the last one can be corrected) or the Mac's Pump page (*Changed now*, also 30 min / 1 h ago), all with *Undo*, resets the set badge on your phone and Mac. You pick the ones you use from a list of sets, pods and
   patches with drawings (your pump's first, a search, or a custom one with its name, days and look) and how many days each lasts you; setup on Android asks once. The Pump page, which opens from the
-  card's active insulin or its badges, also says where the pump data comes from, what active insulin counts and each
+  active insulin or the times left beside the graph, also says where the pump data comes from, what active insulin counts and each
   part's time left. A set change goes to Nightscout as a site change; a reservoir alone never restarts the set.
-- Shows your insulin pump on the card from a Nightscout site too (both apps, while it is the source) that AAPS, Loop,
+- Shows your insulin pump from a Nightscout site too (both apps, while it is the source) that AAPS, Loop,
   Trio, OpenAPS, tconnectsync (Tandem) or Glooko (Omnipod 5) fills: active insulin (a loop's below zero too) and what goes
   in now, the pump's modes with its own names and values, pauses and stops, insulin left, the set's or pod's days and
   the batteries. What the uploader doesn't send stays unknown, never guessed; the loop's own doses never quiet an alert.
@@ -259,8 +259,8 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   With a MiniMed pump, the pump's own arrows by default, so Sukrara never says something else than the pump; with a
   sensor, *Same as your sensor's app* shows the arrow you already know. Or your own: a precise angle, the number of arrows
   like a MiniMed pump (one to three straight arrows by speed, none when steady), or 45° steps like a FreeStyle Libre.
-- What the symbols mean: everything beside your glucose and on the graph, one example each drawn by the app itself
-  (Settings › Guides on Android, Help › What the Symbols Mean on the Mac, and on the website). New people are offered it on
+- Graph and metrics: your glucose, and everything beside it and on the graph, one example each drawn by the app itself
+  (Settings › Guides on Android, Help › Graph and Metrics on the Mac, and on the website). New people are offered it on
   home a day after installing.
 - Help and feedback on Android: report a problem or suggest an idea by email, with what Sukrara did lately and the pictures
   you add (cover what you don't want to share). You see all of it before it goes, and it never holds a glucose value,

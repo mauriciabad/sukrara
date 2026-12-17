@@ -325,7 +325,7 @@
     <string name="ds_source_means_offline">%1$s · works offline</string>
     <!-- Another Sukrara's summary outside setup's group (whose title says it): %1$s = what it brings -->
     <string name="ds_source_means_sukrara">%1$s · internet or Bluetooth nearby</string>
-    <!-- the Source row's summary on the Settings overview: whose · where from -->
+    <!-- the Source row's summary on the Settings start page: whose · where from -->
     <string name="ds_online_warming_up">Sensor warming up · ready at %1$s</string>
     <string name="ds_online_almost_ready">Sensor almost ready · waiting for the first reading</string>
     <string name="ds_online_connecting">Connecting…</string>
@@ -533,7 +533,7 @@
     <string name="ds_flow_say_pump_waiting">Nothing has arrived from %1$s yet.</string>
     <string name="ds_flow_say_pump_not_live">Nothing arrives live from %1$s.</string>
     <string name="ds_flow_say_pump_nothing">Nothing arrives from %1$s.</string>
-    <string name="ds_flow_say_pump_held">%1$s isn\'t on the card.</string>
+    <string name="ds_flow_say_pump_held">%1$s isn\'t shown.</string>
     <string name="ds_flow_say_nothing_through">Nothing arrives through %1$s.</string>
     <string name="ds_flow_say_clinic_glucose">Sukrara also sends the glucose to %1$s, where the clinic can see it.</string>
     <string name="ds_flow_say_clinic_treatments">Sukrara also sends the treatments to %1$s, where the clinic can see them.</string>
@@ -630,16 +630,16 @@
     <string name="ds_whose_pump_same">Same person</string>
     <string name="ds_whose_pump_else">Someone else\'s</string>
     <string name="ds_whose_pump_of">%1$s\'s</string>
-    <string name="ds_whose_pump_not_said">Not on the card until you say it</string>
-    <string name="ds_whose_pump_else_off">Someone else\'s: not on the card</string>
-    <string name="ds_whose_pump_yours_off">Yours: not on the card, the glucose is someone else\'s</string>
+    <string name="ds_whose_pump_not_said">Not shown until you say it</string>
+    <string name="ds_whose_pump_else_off">Someone else\'s: not shown</string>
+    <string name="ds_whose_pump_yours_off">Yours: not shown, the glucose is someone else\'s</string>
     <!-- A pump on its own page while it isn't on the card (WhosePumpGroup) -->
-    <string name="ds_not_on_card">Not on the card</string>
+    <string name="ds_not_on_card">Not shown</string>
     <string name="ds_not_on_card_account">An EasyView account follows someone. Until you say if that\'s the person whose glucose you see, this pump doesn\'t show: another person\'s active insulin would be dangerous.</string>
-    <string name="ds_not_on_card_person">This pump was another person\'s, and the card shows someone new. It doesn\'t show until you say whose it is.</string>
+    <string name="ds_not_on_card_person">You now see another person\'s glucose, and this pump was the last person\'s. It doesn\'t show until you say whose it is.</string>
     <string name="ds_not_on_card_else">You said it\'s someone else\'s: another person\'s active insulin beside this glucose would be dangerous.</string>
-    <string name="ds_not_on_card_glucose">The pump on this phone is yours, and the card shows someone else\'s glucose.</string>
-    <!-- Settings › Help and feedback › What the symbols mean: its title and home's tip about it, as contracts/guide/guide.json has them (GuideStringsTest) -->
-    <string name="ds_guide_title">What the symbols mean</string>
-    <string name="ds_guide_tip">Everything beside your glucose and on the graph, with an example of each.</string>
+    <string name="ds_not_on_card_glucose">The pump on this phone is yours, and the glucose you see is someone else\'s.</string>
+    <!-- Settings › Help and feedback › Graph and metrics: its title and home's tip about it, as contracts/guide/guide.json has them (GuideStringsTest) -->
+    <string name="ds_guide_title">Graph and metrics</string>
+    <string name="ds_guide_tip">Your glucose, and everything beside it and on the graph, with an example of each.</string>
 </resources>

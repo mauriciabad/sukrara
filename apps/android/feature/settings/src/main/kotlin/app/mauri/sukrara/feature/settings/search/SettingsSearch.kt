@@ -58,7 +58,7 @@ import app.mauri.sukrara.core.designsystem.R as DsR
 
 /**
  * A [SearchEntry] with its words in the current language: [where] is its breadcrumb (the pages down to the row, then
- * its group: "Alerts › Quiet times"; "Settings" for the overview's rows), [highlight] the row the opened page
+ * its group: "Alerts › Quiet times"; "Settings" for the start page's rows), [highlight] the row the opened page
  * flashes (null: the result is a page, opened at its top), [depth] how deep the row is (shallower first), [path] the
  * pages a page result opens through, [section] whose icon the result shows.
  */
@@ -130,7 +130,7 @@ object SettingsSearch {
                 item to rank
             }.sortedWith(compareBy<Pair<SearchItem, Int>> { it.second }.thenBy { it.first.depth }.thenBy { it.first.title })
             .map { it.first }
-            // a page is one result: the row that opens it (the overview's, or the page above's), never twice
+            // a page is one result: the row that opens it (the start page's, or the page above's), never twice
             .distinctBy { if (it.highlight == null) it.target else Triple(it.title, it.where, it.target) }
     }
 }
@@ -176,7 +176,7 @@ class RecentSearch(
 const val SEARCH_RESULTS_TAG = "settings-search-results"
 
 /**
- * Settings search, as stock Settings and the PoC have it: the search pill under the overview's title (Material 3
+ * Settings search, as stock Settings and the PoC have it: the search pill under the start page's title (Material 3
  * Expressive's contained SearchBar) opens the full-screen search (ExpandedFullScreenContainedSearchBar) with its back
  * arrow. Empty, it lists the [recent] searches (tap = search it again; *Clear* forgets them). Typing lists every row
  * this phone and build show ([pens], [wearer], [updater]) that matches, as SPA rows: the icon of its section, the

@@ -4,10 +4,10 @@
 import Foundation
 import SukraraCore
 
-/// THE rule of the panel's card guide tip (#303, *What the symbols mean*; Android's `BannerKind.LearnTheCard`):
+/// THE rule of the panel's card guide tip (#303, *Graph and metrics*; Android's `BannerKind.LearnTheCard`):
 /// one day after Sukrara was first used on this Mac (`after`; its data folder's creation date, which an update keeps),
 /// while the card shows, setup is done, no alert is under way and no other notice is in the panel (a fix always comes
-/// first: notices never stack between the person and their glucose). *Show Symbols* or *Not Now* closes it for good
+/// first: notices never stack between the person and their glucose). *See Examples* or *Not Now* closes it for good
 /// (`general.guideTipClosed`); the guide stays in the Help menu, the right-click menu and Settings › General.
 enum GuideTip {
     /// How long after the first use: a day of the card seen, setup's own steps first.

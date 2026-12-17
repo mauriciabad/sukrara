@@ -9,7 +9,7 @@ import Testing
 @testable import SukraraApp
 @testable import SukraraGraph
 
-/// The *What the Symbols Mean* window says THE guide's words (contracts/guide/guide.json, Android's GuideStringsTest the same): every
+/// The *Graph and Metrics* window says THE guide's words (contracts/guide/guide.json, Android's GuideStringsTest the same): every
 /// section's heading, symbol's name and item's sentence in English in the code, in Spanish in the String Catalog, the title's Spanish
 /// too; and the panel's guide tip follows its rule (`GuideTip`, Android's `BannerKind.LearnTheCard`).
 struct GuideTextTests {
@@ -89,7 +89,7 @@ struct GuideTextTests {
         g = f
         g.cardShown = false
         #expect(!GuideTip.shows(g, now: day))
-        // closed (Show Symbols or Not Now): for good; an unknown first use: never
+        // closed (See Examples or Not Now): for good; an unknown first use: never
         g = f
         g.closed = true
         #expect(!GuideTip.shows(g, now: day.addingTimeInterval(30 * 86_400)))

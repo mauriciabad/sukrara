@@ -52,12 +52,12 @@ import app.mauri.sukrara.graph.Guide
 import app.mauri.sukrara.core.designsystem.R as DsR
 
 /**
- * Settings › What the symbols mean (#303, contracts/guide/guide.json): what every mark on the card and the graph means, the rules
+ * Settings › Graph and metrics (#303, contracts/guide/guide.json): what every mark on the card and the graph means, the rules
  * first. Each item is a made-up example drawn by the renderer itself (surface `guide`: [Guide]) in the person's unit,
  * ranges, arrow style and pump shape: a part of the card on the card's own ground with its one sentence, which TalkBack
- * reads, or a symbol in a row of its own, with the picture, the name and the words of its row in Graph and Metrics
- * settings. The pump's show only to a pump user ([pump]). Reached from Settings › Guides ([GuidesContent]), Help and feedback, the search and home's
- * *What the symbols mean* tip; Back leaves.
+ * reads, or a symbol in a row of its own, with the picture, the name and the words of its row in Settings › Graph
+ * or Metrics. The pump's show only to a pump user ([pump]). Reached from Settings › Guides ([GuidesContent]), Help and feedback, the search and home's
+ * *Graph and metrics* tip; Back leaves.
  */
 @Composable
 fun GuideContent(
@@ -205,7 +205,7 @@ internal fun sectionTitle(id: String): Int =
         else -> error("no title for guide section $id")
     }
 
-/** A symbol's name, its row's in Graph and Metrics settings where it has one (guide.json's `name`, GuideStringsTest). */
+/** A symbol's name, its row's in Settings › Graph or Metrics where it has one (guide.json's `name`, GuideStringsTest). */
 internal fun itemName(
     res: Resources,
     id: String,

@@ -264,7 +264,7 @@ class SecondPlacesTest {
         compose.onNodeWithText("Export data").assertDoesNotExist()
         // inside Sensor, and inside Guides
         compose.onNodeWithText("Sensor end").assertDoesNotExist()
-        compose.onNodeWithText("What the symbols mean").assertDoesNotExist()
+        compose.onNodeWithText("Graph and metrics").assertDoesNotExist()
     }
 
     @Test

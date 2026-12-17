@@ -1,34 +1,34 @@
 {
  "about": [
-  "THE guide of *What the symbols mean* (#303): every mark beside the glucose and on the graph, in reading order: one picture",
+  "THE guide *Graph and metrics* (#303): the glucose, and every mark beside the glucose and on the graph, in reading order: one picture",
   "drawn by the renderer and what it means. title; summary = what the page is, on the rows that open it; intro = its first line in",
-  "the apps; tip = what home's and the Mac panel's tip say, and the website page's first line and description. Both apps show it (Android Settings › What the symbols mean, GuideContractTest; Mac Help › What the Symbols Mean,",
+  "the apps; tip = what home's and the Mac panel's tip say, and the website page's first line and description. Both apps show it (Android Settings › Guides › Graph and metrics, GuideContractTest; Mac Help › Graph and Metrics,",
   "GuideContractTests) and the website's guide page is built from this file (website/src/pages/…/guide), its pictures",
   "copies of Android's GuideShotsTest goldens (website/src/assets/android/guide-<item>-<theme>.webp, refreshed by",
   "recordGoldens). Each app draws an item's example itself (Android Guide.kt, Mac Guide.swift: the same made-up data).",
   "item: id; part = the card part the picture draws (value, slots, graph: surfaces.json 'guide'), or one symbol alone, a",
   "row of its own with its `name` (#315): metric (one metric beside the glucose), status (a pump status's tile: its line",
   "and shading, FloorKind), mark (a treatment's, MarkLook or kind), alarm (AlarmIcon), left (a time left): the id's end",
-  "says which. A symbol's name and words are its row's in Graph and Metrics settings where it has one;",
+  "says which. A symbol's name and words are its row's in Settings › Graph or Metrics where it has one;",
   "slots = how many slots the picture holds (its width: 64 dp each, 9 dp apart; 0 = the part's own width);",
   "pump = the apps show it only to pump users (a pump chosen in Settings › Source, or linked), the website to all, tagged; en / es = its sentence",
   "(also what TalkBack / VoiceOver read for the picture; a symbol whose name says it all has none)."
  ],
  "title": {
-  "en": "What the symbols mean",
-  "es": "Qué significa cada símbolo"
+  "en": "Graph and metrics",
+  "es": "Gráfica y métricas"
  },
  "summary": {
-  "en": "Everything beside your glucose and on the graph",
-  "es": "Todo lo que hay junto a tu glucosa y en la gráfica"
+  "en": "Your glucose, and everything beside it and on the graph",
+  "es": "Tu glucosa, y todo lo que hay junto a ella y en la gráfica"
  },
  "intro": {
   "en": "Made-up examples, with your units and ranges.",
   "es": "Ejemplos inventados, con tus unidades y rangos."
  },
  "tip": {
-  "en": "Everything beside your glucose and on the graph, with an example of each.",
-  "es": "Todo lo que hay junto a tu glucosa y en la gráfica, con un ejemplo de cada cosa."
+  "en": "Your glucose, and everything beside it and on the graph, with an example of each.",
+  "es": "Tu glucosa, y todo lo que hay junto a ella y en la gráfica, con un ejemplo de cada cosa."
  },
  "sections": [
   {

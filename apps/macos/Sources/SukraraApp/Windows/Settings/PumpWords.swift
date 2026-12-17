@@ -52,10 +52,10 @@ enum PumpWords: CaseIterable {
         case .manual: (L10n.t("Manual mode"), L10n.t("\(auto) is off: you set the basal"))
         case .less:
             less.map { ($0, L10n.t("A higher glucose goal for a while, as for exercise")) }
-                ?? (L10n.t("Mode with less insulin"), L10n.t("Such as Exercise, Activity or Temp Target"))
+                ?? (L10n.t("Less Insulin"), L10n.t("Such as Exercise, Activity or Temp Target"))
         case .bolus: (L10n.t("Bolus in progress"), L10n.t("How much has gone in so far"))
         case .extended: (L10n.t("Extended bolus"), L10n.t("How much is still to go in"))
-        case .more: (L10n.t("Mode with more insulin"), L10n.t("Such as Eating Soon on AAPS"))
+        case .more: (L10n.t("More Insulin"), L10n.t("Such as Eating Soon on AAPS"))
         default: (L10n.t("Sleep mode"), L10n.t("For the night, as on Tandem pumps"))
         }
     }

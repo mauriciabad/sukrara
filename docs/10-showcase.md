@@ -700,17 +700,17 @@ Sukrara widget inside SystemUI. Full report, rootless options and the fingerprin
 
 ## Settings like Android 16/17 (v0.11.13)
 
-<img src="img/settings/settings.webp" alt="Settings overview" width="250"> <img src="img/settings/search.webp" alt="Search results for alert" width="250"> <img src="img/settings/apps.webp" alt="Share with apps" width="250">
+<img src="img/settings/settings.webp" alt="Settings start page" width="250"> <img src="img/settings/search.webp" alt="Search results for alert" width="250"> <img src="img/settings/apps.webp" alt="Share with apps" width="250">
 
 Settings rebuilt after the system Settings app and its guidelines
 ([pattern](https://developer.android.com/design/ui/mobile/guides/patterns/settings),
 [AOSP](https://source.android.com/docs/core/settings/settings-guidelines)). Added:
 
-- **Overview → subpages** ("For 15 or more settings, group related settings under a subscreen"): profile, Alerts,
+- **Start page → subpages** ("For 15 or more settings, group related settings under a subscreen"): profile, Alerts,
   Glucose source, Share with people, Share with apps (LibreView, xDrip+ server, Nightscout, Nostr; the two link to
   each other), Graph, Status bar, Lock screen, Backup (also settings export / import / reset), Advanced (relays,
   log, link priority, experiments), About (version, source, the other apps from the latest release's files, an
-  update only when the release is newer). Coloured category icons on the overview, Material Symbols elsewhere (the
+  update only when the release is newer). Coloured category icons on the start page, Material Symbols elsewhere (the
   `material-icons` library is deprecated), brand marks from Simple Icons / the projects, scaled to the same 20 dp
   live area; one 40 dp icon column per group (AOSP `iconSpaceReserved`).
 - **Rows** are material3 1.5 `SegmentedListItem`s (expressive cards; needed Compose BOM 2026.09.00, AGP 9.1.1,
@@ -1062,7 +1062,7 @@ GlucoDataHandler 2.5; details, screenshots and the full tables: [docs/22](22-eco
 | Payloads, trend names, who-gets-what plan (wearer + direct source + allowed + declared), 55 s throttle | `bridge/BroadcastPayloads.kt`, `BroadcastPayloadsTest` |
 | Receiver discovery, per-app allow list, explicit sends | `bridge/AppBroadcasts.kt`, manifest `<queries>` |
 | Health Connect write (history on enable, then each reading; one record per minute, no duplicates) | `bridge/HealthConnect.kt`, manifest permission + rationale alias |
-| Settings groups *Apps on this phone* and *Health Connect*; overview summary | `ui/SettingsScreens.kt` |
+| Settings groups *Apps on this phone* and *Health Connect*; start page summary | `ui/SettingsScreens.kt` |
 | Hook into the wearer's fan-out | `wearer/WearerExtras.kt` |
 
 | Discarded | Why |
@@ -1237,7 +1237,7 @@ broadcasts (now on *Send glucose to apps*, also the changed, uninstalled and fol
 Connect IQ as rows under the xDrip+ server with its switch (Sukrara had only "read by Garmin Connect" in the server's
 summary, so the row the owner had looked for was gone too); Juggluco on Settings › Sensor's *Reading source* (the
 other option the phone symbol, as in the PoC) and on Insulin pens' *Juggluco also reads pens* (instead of a warning
-symbol); the clinic banner's pills on home and the Settings overview. New against the PoC: Import history's
+symbol); the clinic banner's pills on home and the Settings start page. New against the PoC: Import history's
 *Tidepool* and *LibreView* rows (the PoC had no import page), and symbols on the rows next to them that had none
 (*Send glucose to apps*, *Import history*, *Export data*), so the titles line up. The manifest's `<queries>` name
 Juggluco, xDrip+ and both Health Connect packages (allow.json, `ManifestTest`). The PoC's `AppIconsTest` is ported

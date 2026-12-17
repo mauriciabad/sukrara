@@ -978,7 +978,7 @@
     <string name="st_calendar_gcal_title" translatable="false">Google Calendar</string>
     <string name="st_calendar_gcal_hint">Google Calendar → Settings → Manage accounts → Sukrara</string>
     <string name="st_unit">Glucose unit</string>
-    <string name="st_unit_footer">Every glucose number is shown and typed in this unit: the card, the graph, notifications, alerts, widgets, the status bar and these settings. Sukrara keeps the values in mg/dL, so switching never changes a threshold.</string>
+    <string name="st_unit_footer">Every glucose number is shown and typed in this unit: the app, notifications, alerts, widgets, the status bar and these settings. Sukrara keeps the values in mg/dL, so switching never changes an alert level.</string>
     <!-- the settings reorganisation (#205, docs/35) -->
     <string name="st_readings_title">Readings</string>
     <string name="st_overview_readings">Unit, ranges, trend arrow</string>
@@ -998,7 +998,7 @@
     <string name="st_finetune_footer">Rarely needed: the defaults suit most people. Search finds every row here.</string>
     <string name="st_files_title">Import and export</string>
     <string name="st_overview_files">Export data, import history, settings file</string>
-    <!-- Settings overview › About: the version and what the page has (GitHub version: with its updater); one line on a phone (AboutSummaryTest) -->
+    <!-- Settings start page › About: the version and what the page has (GitHub version: with its updater); one line on a phone (AboutSummaryTest) -->
     <string name="st_overview_about_updates">%1$s · updates and links</string>
     <string name="st_overview_about">%1$s · links</string>
     <string name="st_files_keywords">Files, CSV, Nightscout, settings file, Advanced, Export</string>
@@ -1006,7 +1006,7 @@
     <string name="st_night_shared">The same night keeps the sensor reminders quiet (Sensor end).</string>
     <string name="st_sensorend_night_footer">The same night as Night alerts: changing it here changes it there too. Android doesn\'t share its Bedtime schedule with apps.</string>
     <string name="st_trend_alert_footer">The fast alerts use the trend arrow: the same choice as Readings › Trend arrow.</string>
-    <!-- Settings overview: setup's optional steps still open (#181); the summary lists them -->
+    <!-- Settings start page: setup's optional steps still open (#181); the summary lists them -->
     <string name="st_finish_setup">Finish setup</string>
     <!-- Settings › Metrics (docs/39): what sits beside the value. Once "Rings" -->
     <string name="st_metrics_title">Metrics</string>
@@ -1149,14 +1149,14 @@
     <string name="st_pstatus_limited_sub">%1$s is on but can\'t adjust to your glucose</string>
     <string name="st_pstatus_manual">Manual mode</string>
     <string name="st_pstatus_manual_sub">%1$s is off: you set the basal</string>
-    <string name="st_pstatus_less">Mode with less insulin</string>
+    <string name="st_pstatus_less">Less insulin</string>
     <string name="st_pstatus_less_sub">Such as Exercise, Activity or Temp Target</string>
     <string name="st_pstatus_less_named">A higher glucose goal for a while, as for exercise</string>
     <string name="st_pstatus_bolus">Bolus in progress</string>
     <string name="st_pstatus_bolus_sub">How much has gone in so far</string>
     <string name="st_pstatus_extended">Extended bolus</string>
     <string name="st_pstatus_extended_sub">How much is still to go in</string>
-    <string name="st_pstatus_more">Mode with more insulin</string>
+    <string name="st_pstatus_more">More insulin</string>
     <string name="st_pstatus_more_sub">Such as Eating Soon on AAPS</string>
     <string name="st_pstatus_sleep">Sleep mode</string>
     <string name="st_pstatus_sleep_sub">For the night, as on Tandem pumps</string>
@@ -1308,7 +1308,7 @@
     <string name="st_head_old">No new data</string>
     <string name="st_head_last">Last data %1$s ago</string>
     <string name="st_head_waiting">Nothing from your pump yet</string>
-    <string name="st_head_held">Not on the card</string>
+    <string name="st_head_held">Not shown</string>
     <string name="st_head_held_else">The glucose shown is someone else\'s</string>
     <string name="st_head_held_unknown">Sukrara can\'t tell whose pump it is</string>
     <string name="st_head_held_theirs">It\'s someone else\'s</string>
@@ -1348,7 +1348,7 @@
     <string name="st_modes_sleep">For the night</string>
     <string name="st_modes_not_here">Your %1$s doesn\'t have these</string>
     <string name="st_modes_not_here_pump">Your pump doesn\'t have these</string>
-    <string name="st_modes_footer">The card shows your name instead of the pump\'s.</string>
+    <string name="st_modes_footer">Sukrara shows your name instead of the pump\'s.</string>
     <string name="st_modes_footer_loop">With Loop and Trio you already see the names you gave your presets there.</string>
     <string name="st_modes_name">Name</string>
     <string name="st_modes_letter">Use at least one letter</string>
@@ -1375,7 +1375,7 @@
     </plurals>
     <string name="st_sensor_summary_other">Its life and reminders</string>
     <string name="st_overview_pump_none">None chosen yet</string>
-    <string name="st_overview_pump_held">%1$s · not on the card</string>
+    <string name="st_overview_pump_held">%1$s · not shown</string>
     <string name="st_overview_pump_now">%1$s · now</string>
     <string name="st_overview_pump_ago">%1$s · %2$s ago</string>
     <string name="st_overview_set_reminder">%1$s · reminder %2$s</string>
@@ -1387,12 +1387,12 @@
     <string name="st_pump_window">Time averaged</string>
     <string name="st_pump_mode_less">Less insulin</string>
     <string name="st_pump_mode_more">More insulin</string>
-    <!-- Settings › What the symbols mean (#303): THE guide is contracts/guide/guide.json (GuideStringsTest) -->
-    <string name="st_guide_keywords">help, card guide, legend, what does it mean, marks, icons, symbols, colours</string>
+    <!-- Settings › Graph and metrics (#303): THE guide is contracts/guide/guide.json (GuideStringsTest) -->
+    <string name="st_guide_keywords">help, guide, legend, what does it mean, marks, icons, symbols, colours</string>
     <string name="st_guides_title">Guides</string>
     <string name="st_guides_summary">Learn what everything means</string>
-    <string name="st_guides_keywords">card guide, symbols, legend, learn, tutorial, how to read, help</string>
-    <string name="st_guide_summary">Everything beside your glucose and on the graph</string>
+    <string name="st_guides_keywords">symbols, legend, learn, tutorial, how to read, help</string>
+    <string name="st_guide_summary">Your glucose, and everything beside it and on the graph</string>
     <string name="st_guide_intro">Made-up examples, with your units and ranges.</string>
     <string name="st_guide_rules">How to read it</string>
     <string name="st_guide_rule_pill">A filled label under the value asks you to do something now.</string>
@@ -1656,10 +1656,10 @@
     <string name="st_source_pump_access">Not read: allow notification access</string>
     <string name="st_source_pump_waiting">Nothing from the pump yet</string>
     <string name="st_source_pump_stopped">No new pump data: the last %1$s</string>
-    <string name="st_source_held_not_said">Not on the card until you say whose pump it is</string>
-    <string name="st_source_held_else">Not on the card: it\'s someone else\'s</string>
-    <string name="st_source_held_glucose">Not on the card: the glucose shown is someone else\'s</string>
-    <string name="st_source_held_own">Not on the card: Sukrara reads it only with its own sensor\'s glucose</string>
+    <string name="st_source_held_not_said">Not shown until you say whose pump it is</string>
+    <string name="st_source_held_else">Not shown: it\'s someone else\'s</string>
+    <string name="st_source_held_glucose">Not shown: the glucose is someone else\'s</string>
+    <string name="st_source_held_own">Not shown: Sukrara reads it only with its own sensor\'s glucose</string>
     <string name="st_source_choose_pump_none">Its active insulin and status, beside your glucose</string>
     <string name="st_source_choose_pump_theirs">Its active insulin and status, beside the glucose</string>
     <string name="st_source_choose_pump_together">Another one, or none. Your glucose comes with this one</string>
@@ -1716,7 +1716,7 @@
     <!-- other words that find these rows in the settings search, never shown -->
     <string name="st_source_pump_keywords">MiniMed 780G, Omnipod 5, AAPS, AndroidAPS, Loop, Trio, Medtrum, EasyView, Tandem, t:slim, Mobi, insulin pump, no pump</string>
     <string name="st_source_source_keywords">where it comes from, sensor, app, account, Libre, Dexcom, Juggluco, LibreLinkUp, Nightscout, CareLink</string>
-    <string name="st_source_whose_keywords">EasyView, Omnipod 5, AAPS, not on the card, someone else\'s pump</string>
+    <string name="st_source_whose_keywords">EasyView, Omnipod 5, AAPS, not shown, someone else\'s pump</string>
     <string name="st_connect_aaps_missing">AAPS isn\'t on this phone</string>
 
     <!-- Settings › Help and feedback (#312): its row, its page, the icon's shortcut -->

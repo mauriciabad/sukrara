@@ -65,7 +65,7 @@ interface SettingsDeps {
     val clock: Clock
 
     /**
-     * Settings › Insulin pump exists in this build (debug builds until a pump source ships, docs/54 I1): its overview
+     * Settings › Insulin pump exists in this build (debug builds until a pump source ships, docs/54 I1): its start page
      * row shows while she uses a pump or one is linked, its search rows always.
      */
     val pumpOffered: Boolean get() = false
@@ -113,16 +113,16 @@ interface SettingsDeps {
      */
     val pumpArrows: Flow<Boolean> get() = flowOf(false)
 
-    /** What the phone runs on (Settings › Source's overview row; docs/44 Person × Source). */
+    /** What the phone runs on (Settings › Source's row on the start page; docs/44 Person × Source). */
     val source: Flow<app.mauri.sukrara.core.model.SourceSpec?> get() = flowOf(null)
 
     /** The name of the person a Sukrara stream follows (the Source row's summary). */
     val sourceName: Flow<String?> get() = flowOf(null)
 
-    /** Which outputs Share with apps has on (the overview row's summary). */
+    /** Which outputs Share with apps has on (the start page row's summary). */
     val appsShared: Flow<Set<AppOutput>>
 
-    /** The features Android blocks (docs/40): the overview marks the row of the page that has the fix. */
+    /** The features Android blocks (docs/40): the start page marks the row of the page that has the fix. */
     val featureChecks: FeatureChecksSource get() = FeatureChecksSource.None
 
     /** The wearer's data doesn't go to their clinic yet and the banner wasn't dismissed (the same memory as home's). */
@@ -170,7 +170,7 @@ interface SettingsDeps {
     /** Settings › Advanced: relays, *Reconnect now*, the log, the identity and the settings file. */
     val advanced: AdvancedPort get() = AdvancedPort.None
 
-    /** The overview's Profile and Backup rows (the wearer's sharing). */
+    /** The start page's Profile and Backup rows (the wearer's sharing). */
     val overviewSharing: Flow<OverviewSharing> get() = flowOf(OverviewSharing())
 
     /** A follower's *Settings from* (Settings › Settings from); nothing on the wearer's phone. */
@@ -184,7 +184,7 @@ interface SettingsDeps {
 }
 
 /**
- * The overview's sharing rows: [wearer] (a follower has no profile or backup here), the profile [name] (null = not
+ * The start page's sharing rows: [wearer] (a follower has no profile or backup here), the profile [name] (null = not
  * set) and picture ([avatar]) and the identity's [backup].
  */
 data class OverviewSharing(
@@ -194,7 +194,7 @@ data class OverviewSharing(
     val backup: BackupState = BackupState.NoIdentity,
 )
 
-/** What the overview's Backup row says about the sharing identity. */
+/** What the start page's Backup row says about the sharing identity. */
 enum class BackupState {
     /** Somewhere besides this phone (password manager, a recovery code kept, or where it was restored from). */
     Saved,

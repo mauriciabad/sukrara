@@ -20,7 +20,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The daily update check is opt-in on Android: the suggestion (setup's step, home's and the overview's banner) asks
+ * The daily update check is opt-in on Android: the suggestion (setup's step, home's and the start page's banner) asks
  * until it is answered once — *Turn on*, *Not now*, or the switch turned off in About — and *Show closed tips* asks again.
  */
 class UpdateSuggestionTest {

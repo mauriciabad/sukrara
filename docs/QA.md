@@ -184,7 +184,7 @@ restarted after the install): the emulators have no LSPosed. Synthetic data or c
       turned off in Android's settings during an alert: the alert shows as a notification of its own. Graph: the value smaller than the
       rings, two rings expanded and collapsed, no *Low* word beside a level alert's title, *Coloured background*
       keeps every pill legible (white / black on red).
-- [ ] Settings › Status bar (#315; its overview icon the status bar with the shade pulled down): the phone's top follows every
+- [ ] Settings › Status bar (#315; its start page icon the status bar with the shade pulled down): the phone's top follows every
       choice and never moves the page; its chip, text, icon and notification look like the real ones next to them (Android
       16 and 17, light and dark: the chip's shape is Android's); *Your data* shows your own. Every group is always there:
       with *Chip* the icons are greyed with *Trend* picked, with *Notification icon* the text, with *Nothing* all but the
@@ -775,14 +775,14 @@ throwaway data. Schema: `contracts/settings/settings.json`; `tools/check/run.sh`
       the recent searches; *night* lists *Night alerts* once (Alerts), opening it shows Alerts › Night alerts and Back
       walks up through Alerts to Settings; *battery*, *vary*, *garmin* open Alert reliability, Alerts, Share with apps
       scrolled to the row, which flashes; each result has its section's icon and where it is in the accent colour.
-- [ ] Settings sections (#205, docs/35 §7), light and dark, English and Spanish, wearer and follower: the overview
+- [ ] Settings sections (#205, docs/35 §7), light and dark, English and Spanish, wearer and follower: the start page
       reads [Alerts · Alert reliability] [Settings from · Readings (drop) · Graph · Metrics] [Status bar · Lock screen]
       [Sensor · Insulin pens · Insulin pump · Infusion set] [Sharing · Share with apps · Backup · Import and export]
       [Advanced · Guides (open book) · Help and feedback · About]; without NFC, and following someone, *Insulin pens* is greyed
       with why and still opens. Source, Insulin pump and Infusion set say what is in use now, the pump with its data's age.
       Sensor › *Sensor end* (chequered flag) opens its page, also with no sensor paired; Back returns to Sensor, also from the
       search (*sensor end*, *reminder*, *countdown*). *Guides* shows one big card, its cover from edge to edge, in light and dark (TalkBack reads only the title and what it teaches); it opens
-      *What the symbols mean*, Back returns to Guides. Each page's title is its row's. Search *ranges*, *mmol*, *rings*, *gmi*, *export*, *settings
+      *Graph and metrics*, Back returns to Guides. Each page's title is its row's. Search *ranges*, *mmol*, *rings*, *gmi*, *export*, *settings
       file*, *margin*: each finds the page the row moved to and flashes the row. Alerts › *Fine-tuning* holds the waits
       and the notification buttons (*Reset fine-tuning* asks first). Falling fast's *Trend arrow* row and Readings ›
       Trend arrow show the same choice and change each other. Change *Bedtime* in Sensor end: Night alerts › *Starts*
@@ -873,7 +873,7 @@ throwaway data. Schema: `contracts/settings/settings.json`; `tools/check/run.sh`
       the page; the drop settles with a spring and a haptic tick per slot. TalkBack offers Move up / down / to top / to
       bottom. Mac: drag a row: the image is the row, a gap opens and the others slide; Escape returns it unchanged;
       Control-click → Move Up / Move Down. No position numbers on either.
-- [ ] Follower: overview *Settings from* = Wearer; Graph's mirrored rows are read-only and the places on its Time shown / Sensor time left pages stay editable; Alerts rows say
+- [ ] Follower: start page *Settings from* = Wearer; Graph's mirrored rows are read-only and the places on its Time shown / Sensor time left pages stay editable; Alerts rows say
       "Set by the wearer's app" and quiet times are hidden. Change a range on the wearer's emulator: the follower's
       graph follows within a minute. *Custom* → the rows appear; *Copy their settings* asks first, then copies.
 - [ ] Mac: the same choices per number (pop-up + *Custom…* field and stepper), Settings from in General, drag to
@@ -1355,7 +1355,7 @@ for monitoring; `--ei cycle 135` brings a low (an alert), `--ei cycle 0` ends it
   answered, then clear only the `settings` DataStore's `updateChecks` and the `home-banners` file): no setup walk for
   it; home shows *Keep Sukrara up to date* after any *Finish setup* banner, *Turn on* → the snackbar *Sukrara checks
   for updates once a day…*, the banner leaves and About's switch is on; turning it off in About doesn't bring the
-  banner back. *Not now* → *Tip closed* with *Undo* (brings it back). The Settings overview shows the same card at
+  banner back. *Not now* → *Tip closed* with *Undo* (brings it back). The Settings start page shows the same card at
   its top, before the clinic's.
 - [ ] The Google Play build (`:app:assemblePlayDebug`): no updates step (Step N of 7), no banner on home or Settings.
 
@@ -1551,7 +1551,7 @@ docs/44 Person × Source; FEATURES.md *Source*. Emulator / a dev Mac with synthe
       source step, which then starts with *With your Omnipod 5*.
 - [ ] Settings › Source, each of: a pen user, a 780G (also with MiniMed Mobile out of the pump's reach, and beside a Libre 3),
       an Omnipod 5 (also without the notification access), AAPS, a Nightscout site with a pump, Tandem, *Pump not listed*, a
-      followed Sukrara, nothing yet: the map and the rows say the same thing, nothing that isn't on the card looks in use,
+      followed Sukrara, nothing yet: the map and the rows say the same thing, nothing that isn't shown looks in use,
       TalkBack reads the map as one sentence and each row with its state, 2x text turns the map. *Choose pump* › *No pump*
       with an Omnipod 5: at once, *Undo*; with a 780G: *Choose source* says why, Back keeps the pump. The search finds
       *Choose pump*, *Choose source* and *Whose pump* (try "omnipod", "bomba").
@@ -2219,26 +2219,26 @@ CareLink (`tools/carelink-probe/fake.py`) or a fake Nightscout site serving the 
       CareLink) turns it back on. Changing the emulator's zone (Settings › System › Date & time) asks too. Spanish
       (*El reloj de tu bomba va 6 h atrasado*) and TalkBack.
 
-## Q35 What the symbols mean
+## Q35 Graph and metrics
 
-The guide (#303, docs/FEATURES.md "What the symbols mean (both apps)"); THE content is `contracts/guide/guide.json`. Automated
+The guide (#303, docs/FEATURES.md "Graph and metrics (both apps)"); THE content is `contracts/guide/guide.json`. Automated
 already: `GuideContractTest` / `GuideShotsTest` (`:core:graph`: every picture, light / dark, en / es), `GuideStringsTest`,
 `GuidePageGoldenTest` (`:feature:settings`), the tip's rule in `HomeViewModelTest`, the Mac's `GuideContractTests`.
 
-- [ ] Android: Settings › *Guides* › its card (also *Help and feedback* › *What the symbols mean*, and search "card guide", "guide",
+- [ ] Android: Settings › *Guides* › its card (also *Help and feedback* › *Graph and metrics*, and search "guide",
       "symbols", "legend", "icons") opens the page:
       the intro, *How to read it* first, every picture sharp at its size and none cut; light and dark (each picture
       follows the theme); a 2× font wraps the sentences and keeps the pictures whole; TalkBack reads each item as its
       words and each section title as a heading. Each symbol is a row with the picture, name and words of its row in
-      Graph and Metrics settings; the pump's appear with a pump (debug build, `PUMP
+      Settings › Graph or Metrics; the pump's appear with a pump (debug build, `PUMP
       --es state auto`), none without. Back returns where it came from.
 - [ ] Android tip: on a phone where Sukrara was installed over a day ago, with setup done and no higher tip, home shows
-      *What the symbols mean*; *Show symbols* opens the page and the tip is gone after Back; close → snackbar
+      *Graph and metrics*; *See examples* opens the page and the tip is gone after Back; close → snackbar
       *Undo* brings it back; closed → Settings › *Show closed tips* brings it back. Not while an alert is under way.
-- [ ] Mac: Help › *What the Symbols Mean* (and Help's search), the menu bar value's right-click *What the Symbols Mean…*, Settings › General
-      and the panel's tip open the *What the Symbols Mean* window (`sukrara-snap windows` → `guide`, `guide-pump`; `sukrara-snap
+- [ ] Mac: Help › *Graph and Metrics* (and Help's search), the menu bar value's right-click *Graph and Metrics…*, Settings › General
+      and the panel's tip open the *Graph and Metrics* window (`sukrara-snap windows` → `guide`, `guide-pump`; `sukrara-snap
       shell` → `panel-guide-tip`); light and dark, VoiceOver reads each item as its words; the tip's *Not Now* and
-      *Show Symbols* close it for good.
+      *See Examples* close it for good.
 - [ ] Website: `/guide/` and `/es/guide/` (Q29's widths and themes); the Features tile links there.
 - [ ] The pump on the Garmin watch (P3): the synthetic pump (`PUMP --es state more`) on a debug build with the watch
       app in the simulator (Connect IQ simulator link, docs/DEVELOPMENT.md): the glance and page 1 show the active insulin

@@ -158,7 +158,7 @@
     <string name="banner_backup_title">Not backed up</string>
     <string name="banner_backup_text">Save a backup so a new phone can take over your sensor and followers.</string>
     <string name="banner_backup_action">Back up</string>
-    <string name="banner_widget_title">Add the glucose widget</string>
+    <string name="banner_widget_title">Add a Sukrara widget</string>
     <string name="banner_widget_text">See your glucose on the home screen without opening the app.</string>
     <string name="banner_widget_action">Add widget</string>
     <string name="banner_widget_manual">Touch &amp; hold the home screen, then tap Widgets › Sukrara.</string>
@@ -409,8 +409,8 @@
     <!-- Sukrara crashed and works again (#312) -->
     <string name="banner_crash_title">Sukrara stopped at %1$s</string>
     <string name="banner_crash_text">It has worked again since %1$s. A report helps to fix it.</string>
-    <!-- the tip of What the symbols mean (#303) -->
-    <string name="banner_guide_action">Show symbols</string>
+    <!-- the tip of Graph and metrics (#303) -->
+    <string name="banner_guide_action">See examples</string>
     <!-- The Pump page while the pump's clock is off this phone's (the new-time-zone prompt): %1$s = "6h", "5h 30m" -->
     <string name="pump_page_clock_behind">Your pump\'s clock is %1$s behind this phone\'s: set its time to the phone\'s</string>
     <string name="pump_page_clock_ahead">Your pump\'s clock is %1$s ahead of this phone\'s: set its time to the phone\'s</string>

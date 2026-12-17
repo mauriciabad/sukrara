@@ -100,7 +100,7 @@ class SensorSettingsActions(
     val allowTaps: () -> Unit = {},
     val resume: () -> Unit = {},
     val setJugglucoSecret: (String) -> Unit = {},
-    /** Settings › Sensor end (docs/35 §7: its own overview row stays, and Sensor links to it). */
+    /** Settings › Sensor end (docs/35 §7: its own start page row stays, and Sensor links to it). */
     val openSensorEnd: () -> Unit = {},
     /** Settings › Source: where the glucose comes from (the sensor read here, or Juggluco) is chosen there. */
     val openSource: () -> Unit = {},

@@ -210,7 +210,7 @@ class SchemaSearchTest {
             "source.miniMedWear" to "Settings › Sensor's row for MiniMed isn't built yet",
         )
 
-    /** The pages a schema `section` may be on (the section of the overview row the page is under). */
+    /** The pages a schema `section` may be on (the section of the start page row the page is under). */
     private val sections: Map<String, Set<Section>> =
         mapOf(
             "readings" to setOf(Section.Readings),

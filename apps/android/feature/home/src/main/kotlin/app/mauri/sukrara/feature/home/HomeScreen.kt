@@ -1721,7 +1721,7 @@ private fun banner(
             )
         }
 
-        // #303: the card guide, a day after the install; *Show symbols* opens it and the tip goes for good
+        // #303: the card guide, a day after the install; *See examples* opens it and the tip goes for good
         BannerKind.StoppedOnce -> {
             val crash = state.crash ?: return null
             Banner(

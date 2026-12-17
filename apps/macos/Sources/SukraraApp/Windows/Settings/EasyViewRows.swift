@@ -234,7 +234,7 @@ private struct EasyViewSection: View {
                 Button(L10n.t("Sign Out"), role: .destructive) { model.signOut() }
                 Button(L10n.t("Cancel"), role: .cancel) { model.signingOut = false }
             } message: {
-                Text(L10n.t("The pump stops showing until you sign in again. What it showed stays in the history."))
+                Text(L10n.t("The pump isn't shown until you sign in again. What it showed stays in the history."))
             }
         }
     }

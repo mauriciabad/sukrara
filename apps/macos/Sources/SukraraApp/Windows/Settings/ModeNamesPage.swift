@@ -59,9 +59,9 @@ struct ModeNamesPage: View {
         let own = modes.filter { $0.kind == kind }.map(PumpPaneText.mode)
         if !own.isEmpty { return own.joined(separator: ", ") }
         return switch kind {
-        case .more: L10n.t("Mode with more insulin")
+        case .more: L10n.t("More Insulin")
         case .sleep: L10n.t("Sleep mode")
-        default: L10n.t("Mode with less insulin")
+        default: L10n.t("Less Insulin")
         }
     }
 

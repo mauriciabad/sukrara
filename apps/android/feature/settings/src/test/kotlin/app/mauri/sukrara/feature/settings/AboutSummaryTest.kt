@@ -32,7 +32,7 @@ import java.time.ZoneOffset
 
 /**
  * The owner, 2026-11-15: "In about button, we should also have a description, like updates, and links", then "the
- * about description is too long, i woudl like it was only 1 line". The overview's About row says the version and what
+ * about description is too long, i woudl like it was only 1 line". The start page's About row says the version and what
  * the page has (the updater only where the build has one), or the update found, on one line. Images go to
  * build/outputs/roborazzi (scratch, never committed).
  */

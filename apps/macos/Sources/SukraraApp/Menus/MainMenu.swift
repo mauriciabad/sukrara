@@ -4,7 +4,7 @@
 import AppKit
 
 /// The main menu an accessory app still needs while one of its windows is key: Settings… ⌘,, ⌘Q, ⌘W, ⌘H, the Edit
-/// menu, so text fields (Mute…, settings) get copy, paste, undo and select all, and Help with *What the Symbols Mean* (#303).
+/// menu, so text fields (Mute…, settings) get copy, paste, undo and select all, and Help with *Graph and Metrics* (#303).
 enum MainMenu {
     static func make() -> NSMenu {
         let main = NSMenu()

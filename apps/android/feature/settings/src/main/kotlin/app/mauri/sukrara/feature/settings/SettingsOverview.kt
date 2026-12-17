@@ -51,7 +51,7 @@ import app.mauri.sukrara.feature.settings.source.sourceNames
 import kotlinx.coroutines.launch
 import app.mauri.sukrara.core.designsystem.R as DsR
 
-/** Where the overview's rows lead. */
+/** Where the start page's rows lead. */
 class OverviewActions(
     val open: (SettingsRoute) -> Unit = {},
     /** Settings › Source: whose glucose and where it comes from (the app's page). */
@@ -112,7 +112,7 @@ class OverviewActions(
 }
 
 /**
- * The settings overview: *Share your data with your clinic* until set up, Mute all's state with Unmute, then one row per
+ * The settings start page: *Share your data with your clinic* until set up, Mute all's state with Unmute, then one row per
  * page in the order of docs/35 (as AOSP Settings' homepage, `top_level_settings.xml`: groups of coloured icons, each
  * row titled as the page it opens): [Alerts · Alert reliability] [Source] [Settings from · Readings · Graph · Metrics] [Status
  * bar · Lock screen] [Sensor · Insulin pens · Insulin pump · Infusion set] [Sharing · Share with apps · Backup · Import and export]
@@ -487,7 +487,7 @@ fun SettingsOverviewContent(
     }
 }
 
-/** About's row on the overview: the installed [version] ("" = unknown: no summary) and the [update] found, if any. */
+/** About's row on the start page: the installed [version] ("" = unknown: no summary) and the [update] found, if any. */
 data class OverviewAbout(
     val version: String = "",
     val update: String? = null,

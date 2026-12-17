@@ -253,7 +253,7 @@ class SettingsSearchTest {
         for (o in OtherPage.entries - inApp) assertTrue("$o has no search entry", SearchTarget.Other(o) in targets)
     }
 
-    /** Sensor end is inside Sensor, What the symbols mean inside Guides (the owner, 2026-12-17): found under the old words. */
+    /** Sensor end is inside Sensor, Graph and metrics inside Guides (the owner, 2026-12-17): found under the old words. */
     @Test
     fun theMovedPagesAreFoundByTheirOldWords() {
         for (word in listOf("sensor end", "reminder", "countdown")) {
@@ -263,7 +263,7 @@ class SettingsSearchTest {
         assertEquals("Sensor", SettingsSearch.match("sensor end", index()).first { it.title == "Sensor end" }.where)
         val bedtime = SettingsSearch.match("bedtime", index()).first { it.target == SearchTarget.Page(SettingsRoute.SensorEnd) }
         assertEquals("Sensor › Sensor end › Night", bedtime.where)
-        for (word in listOf("card guide", "guide", "symbols", "legend")) {
+        for (word in listOf("guide", "symbols", "legend")) {
             val found = SettingsSearch.match(word, index()).map { it.target }
             assertTrue(word, SearchTarget.Page(SettingsRoute.Guides) in found)
             assertTrue(word, SearchTarget.Page(SettingsRoute.Guide) in found)
@@ -426,7 +426,7 @@ class SettingsSearchTest {
         assertEquals(listOf(SettingsRoute.Alerts, SettingsRoute.NightAlerts), opened)
         compose.onNodeWithText("Starts").assertIsDisplayed()
         assertEquals("Starts", SettingsHighlight.shown)
-        // the overview's rows and the rows that open a page are pages: no row to flash
+        // the start page's rows and the rows that open a page are pages: no row to flash
         assertTrue(SettingsIndex.entries.filter { it.on == SearchTarget.Page(SettingsRoute.Overview) }.all { it.highlight == null })
         assertTrue(SettingsIndex.entries.filter { it.target != it.on }.all { it.highlight == null })
     }

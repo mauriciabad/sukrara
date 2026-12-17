@@ -323,7 +323,7 @@ private fun FollowService(
         onLeft = onLeftStream,
         embedded = true,
     )
-    // which settings and alerts apply: the stream's own row (the overview has it too)
+    // which settings and alerts apply: the stream's own row (the start page has it too)
     from?.let { f ->
         SettingsGroup {
             NavigationRow(

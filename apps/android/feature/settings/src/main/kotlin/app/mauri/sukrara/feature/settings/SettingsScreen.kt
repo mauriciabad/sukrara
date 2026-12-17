@@ -237,7 +237,7 @@ sealed interface SettingsRoute {
     /** Settings › Guides: what teaches Sukrara, one card per guide. */
     data object Guides : SettingsRoute
 
-    /** Settings › Guides › What the symbols mean (#303): what every mark on the card and the graph means; also Help's row and home's tip. */
+    /** Settings › Guides › Graph and metrics (#303): what every mark on the card and the graph means; also Help's row and home's tip. */
     data object Guide : SettingsRoute
 
     /** The threshold review (also the setup's "Review alert thresholds" step). */
@@ -1153,7 +1153,7 @@ private fun RateTrendRow(
 
 /**
  * The search's recent queries (`settings.searchRecent`), remembered and cleared on this phone only. A query is
- * remembered as its result opens another page: the write starts at once and finishes even though the overview leaves.
+ * remembered as its result opens another page: the write starts at once and finishes even though the start page leaves.
  */
 @Composable
 private fun recentSearches(deps: SettingsDeps): RecentSearch {

@@ -103,7 +103,7 @@ class FirstPageTest {
         show()
         compose.onNodeWithText("Guides").performScrollTo().performClick()
         compose.waitForIdle()
-        compose.onNodeWithText("What the symbols mean").assertIsDisplayed().performClick()
+        compose.onNodeWithText("Graph and metrics").assertIsDisplayed().performClick()
         assertEquals(listOf(SettingsRoute.Overview, SettingsRoute.Guides, SettingsRoute.Guide), stack.toList())
     }
 

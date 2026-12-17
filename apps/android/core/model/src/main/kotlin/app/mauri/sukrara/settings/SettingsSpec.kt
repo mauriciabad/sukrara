@@ -286,7 +286,7 @@ object SettingsSpec {
         SettingInfo("apps.nightscoutLan", "bool", null, false, null, "integrations:nightscoutServerLan", "", null, "android", "Phone-side local API", listOf()),
         SettingInfo("apps.libreviewInterval", "number", "libreViewInterval", false, null, "integrations:libreviewInterval", "", null, "android", "Only the wearer's phone uploads to the wearer's LibreView account", listOf()),
         SettingInfo("apps.libreview", "group", null, false, null, "integrations:libreview", "", null, "android", "Only the wearer's phone uploads to the wearer's LibreView account", listOf()),
-        SettingInfo("settings.searchRecent", "state", null, false, null, "settings:searchRecent", "", null, "android", "Android's settings overview has a search field; the Mac Settings window is a few panes without one", listOf()),
+        SettingInfo("settings.searchRecent", "state", null, false, null, "settings:searchRecent", "", null, "android", "Android's settings start page has a search field; the Mac Settings window is a few panes without one", listOf()),
         SettingInfo("apps.tidepool", "group", null, false, null, "integrations:tidepool", "", null, "android", "Tidepool upload runs on a phone (wearer, or a follower uploading the followed person's data); the Mac doesn't upload", listOf()),
         SettingInfo("apps.nightscoutUpload", "group", null, false, null, "integrations:nightscoutUpload", "", null, "android", "Only the wearer's phone uploads", listOf()),
         SettingInfo("apps.broadcasts", "group", null, false, null, "integrations:broadcastApps", "", null, "android", "Android inter-app broadcasts and Health Connect", listOf()),

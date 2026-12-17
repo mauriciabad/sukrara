@@ -92,16 +92,16 @@ export const SCREENS = {
 		pictures: { en: { light: cardLight, dark: cardDark }, es: { light: cardLightEs, dark: cardDarkEs } },
 		ground: { light: '#ffffff', dark: '#1c1c1e' },
 		alt: {
-			en: 'The glucose card: 108 mg/dL with its trend arrow, 6 units of insulin and 55 g of carbs 8 minutes ago, 93% of the last 7 days in range with its laurel, and the graph of the day: breakfast, a low treated with carbs, lunch and a small correction.',
-			es: 'La tarjeta de glucosa: 108 mg/dL con su flecha de tendencia, 6 unidades de insulina y 55 g de hidratos hace 8 minutos, un 93 % de los últimos 7 días en rango con su laurel y la gráfica del día: el desayuno, una baja tratada con hidratos, la comida y una pequeña corrección.',
+			en: '108 mg/dL with its trend arrow, 6 units of insulin and 55 g of carbs 8 minutes ago, 93% of the last 7 days in range with its laurel, and the graph of the day: breakfast, a low treated with carbs, lunch and a small correction.',
+			es: '108 mg/dL con su flecha de tendencia, 6 unidades de insulina y 55 g de hidratos hace 8 minutos, un 93 % de los últimos 7 días en rango con su laurel y la gráfica del día: el desayuno, una baja tratada con hidratos, la comida y una pequeña corrección.',
 		},
 	},
 	pumpCard: {
 		pictures: { en: { light: pumpLight, dark: pumpDark }, es: { light: pumpLightEs, dark: pumpDarkEs } },
 		ground: { light: '#ffffff', dark: '#1c1c1e' },
 		alt: {
-			en: 'The card with an insulin pump: 108 mg/dL and its trend arrow, 55 g of carbs 8 minutes ago, 6.2 units of active insulin with 0.3 units per hour going in, and the graph with the active insulin below it, a set change, a Temp Target and a pause during sport, three boluses, and the time left of the pump battery, the insulin, the infusion set and the sensor.',
-			es: 'La tarjeta con una bomba de insulina: 108 mg/dL y su flecha de tendencia, 55 g de hidratos hace 8 minutos, 6,2 unidades de insulina activa con 0,3 unidades por hora entrando, y la gráfica con la insulina activa debajo, un cambio de equipo, un objetivo temporal y una pausa durante el deporte, tres bolos y lo que les queda a la batería de la bomba, la insulina, el equipo de infusión y el sensor.',
+			en: 'With an insulin pump: 108 mg/dL and its trend arrow, 55 g of carbs 8 minutes ago, 6.2 units of active insulin with 0.3 units per hour going in, and the graph with the active insulin below it, a set change, a Temp Target and a pause during sport, three boluses, and the time left of the pump battery, the insulin, the infusion set and the sensor.',
+			es: 'Con una bomba de insulina: 108 mg/dL y su flecha de tendencia, 55 g de hidratos hace 8 minutos, 6,2 unidades de insulina activa con 0,3 unidades por hora entrando, y la gráfica con la insulina activa debajo, un cambio de equipo, un objetivo temporal y una pausa durante el deporte, tres bolos y lo que les queda a la batería de la bomba, la insulina, el equipo de infusión y el sensor.',
 		},
 	},
 	widget: {
@@ -135,8 +135,8 @@ export const SCREENS = {
 	home: {
 		pictures: { en: { light: home } },
 		alt: {
-			en: 'Home on the phone: the wearer with six followers, a banner to share with the clinic through LibreView or Tidepool, a backup reminder and the glucose card with Add treatment.',
-			es: 'El inicio en el móvil: quien lleva el sensor, con seis seguidores, un aviso para compartir con la consulta por LibreView o Tidepool, un recordatorio de copia de seguridad y la tarjeta de glucosa con Añadir tratamiento.',
+			en: 'Home on the phone: the wearer with six followers, a banner to share with the clinic through LibreView or Tidepool, a backup reminder, and the glucose and its graph with Add treatment.',
+			es: 'El inicio en el móvil: quien lleva el sensor, con seis seguidores, un aviso para compartir con la consulta por LibreView o Tidepool, un recordatorio de copia de seguridad, y la glucosa y su gráfica con Añadir tratamiento.',
 		},
 	},
 	lockscreen: {
@@ -166,8 +166,8 @@ export const SCREENS = {
 			es: { light: macPanelLightEs, dark: macPanelDarkEs },
 		},
 		alt: {
-			en: 'Sukrara for Mac: 108, its trend arrow and the last hours in the menu bar; its panel with the same card as the phone, Mute All Alerts, Nearby over Bluetooth, and Add Treatment, Treatments, Glucose Report and Settings.',
-			es: 'Sukrara para Mac: 108, su flecha de tendencia y las últimas horas en la barra de menús; su panel con la misma tarjeta que el móvil, Silenciar todas las alertas, Cerca por Bluetooth, y Añadir tratamiento, Tratamientos, Informe de glucosa y Ajustes.',
+			en: 'Sukrara for Mac: 108, its trend arrow and the last hours in the menu bar; its panel with the glucose and the graph as on the phone, Mute All Alerts, Nearby over Bluetooth, and Add Treatment, Treatments, Glucose Report and Settings.',
+			es: 'Sukrara para Mac: 108, su flecha de tendencia y las últimas horas en la barra de menús; su panel con la glucosa y la gráfica como en el móvil, Silenciar todas las alertas, Cerca por Bluetooth, y Añadir tratamiento, Tratamientos, Informe de glucosa y Ajustes.',
 		},
 	},
 	macReport: {

@@ -152,7 +152,7 @@ import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 import java.time.Instant
 
-/** Which outputs are on, for the settings overview's Share with apps summary. */
+/** Which outputs are on, for the settings start page's Share with apps summary. */
 data class AppsSummary(
     val nightscoutUpload: Boolean,
     val xdripServer: Boolean,

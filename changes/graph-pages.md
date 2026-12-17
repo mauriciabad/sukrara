@@ -11,6 +11,6 @@ kind: feature
   out more. Basal at 0 starts off the line: turn it on in Pump status line (#315).
 - **Set the scale of the active insulin shape** (#315): automatic, from your last 7 days, or your own darkest colour and
   longest tip.
-- The card says *suspended*, not *paused*, and a mode your pump sends without a name says *More insulin* or *Less insulin*
+- Sukrara says *suspended*, not *paused*, and a mode your pump sends without a name says *More insulin* or *Less insulin*
   (#315).
 - Resetting the graph or the treatments no longer turns the mute lines back on for someone with a pump (#315).

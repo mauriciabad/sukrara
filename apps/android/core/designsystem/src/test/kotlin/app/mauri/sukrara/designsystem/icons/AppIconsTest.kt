@@ -112,7 +112,7 @@ class AppIconsTest {
             .assertHeightIsEqualTo(SettingsDimension.appIconItemSize)
     }
 
-    /** The clinic banner's pills (home and the Settings overview) show LibreView's and Tidepool's own icons. */
+    /** The clinic banner's pills (home and the Settings start page) show LibreView's and Tidepool's own icons. */
     @Test
     fun bannerChoicesShowTheServiceIcons() {
         compose.setContent {

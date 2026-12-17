@@ -25,7 +25,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 
 /**
- * The hue of a settings overview row's icon (Android Settings' homepage categories): the glyph in the hue's tone 30
+ * The hue of a settings start page row's icon (Android Settings' homepage categories): the glyph in the hue's tone 30
  * on the device's icon shape in tone 90 (tone 80 in the dark theme), from the Material reference palettes.
  */
 enum class Category(

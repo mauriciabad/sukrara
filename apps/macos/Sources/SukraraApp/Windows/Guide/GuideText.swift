@@ -3,20 +3,20 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Foundation
 
-/// The *What the Symbols Mean* window's words: THE guide's (contracts/guide/guide.json `en`, the Spanish in the String Catalog;
+/// The *Graph and Metrics* window's words: THE guide's (contracts/guide/guide.json `en`, the Spanish in the String Catalog;
 /// GuideTextTests holds both to it). Looked up as they are (`L10n.raw`): a sentence may hold a "%".
 enum GuideText {
     /// The window's title, the Help menu's item and Settings › General's button (Mac title case).
-    static let titleEnglish = "What the Symbols Mean"
+    static let titleEnglish = "Graph and Metrics"
     static var title: String { L10n.raw(titleEnglish) }
     static let introEnglish = "Made-up examples, with your units and ranges."
     /// The window's first line.
     static var intro: String { L10n.raw(introEnglish) }
-    static let summaryEnglish = "Everything beside your glucose and on the graph"
+    static let summaryEnglish = "Your glucose, and everything beside it and on the graph"
     /// What the window is (Settings › General's button).
     static var summary: String { L10n.raw(summaryEnglish) }
-    static let tipTitleEnglish = "What the symbols mean"
-    static let tipEnglish = "Everything beside your glucose and on the graph, with an example of each."
+    static let tipTitleEnglish = "Graph and metrics"
+    static let tipEnglish = "Your glucose, and everything beside it and on the graph, with an example of each."
     /// The panel's tip about it.
     static var tipTitle: String { L10n.raw(tipTitleEnglish) }
     static var tip: String { L10n.raw(tipEnglish) }

@@ -19,14 +19,14 @@ import guide from '@repo/contracts/guide/guide.json';
 <FeatureGrid>
   <FeatureTile icon="status_bar_notification" title="Barra de estado" shot="statusBar" shotWidth={400}>Un chip de actualización en directo, un icono o, con root, texto junto al reloj. También con la insulina activa de tu bomba.</FeatureTile>
   <FeatureTile icon="widgets" title="Widgets de inicio" shot="widget">Glucosa, gráfica y tiempo en rango, sin abrir la app.</FeatureTile>
-  <FeatureTile icon="screen_lock_portrait" title="Pantalla de bloqueo" shot="lockscreen">Una tarjeta alrededor del sensor de huellas, con root. Sin la notificación repetida debajo.</FeatureTile>
-  <FeatureTile icon="notifications" title="Notificación">La tarjeta con su gráfica, también en la pantalla de bloqueo. O ninguna.</FeatureTile>
+  <FeatureTile icon="screen_lock_portrait" title="Pantalla de bloqueo" shot="lockscreen">Un widget alrededor del sensor de huellas, con root. Sin la notificación repetida debajo.</FeatureTile>
+  <FeatureTile icon="notifications" title="Notificación">Tu glucosa con su gráfica, también en la pantalla de bloqueo. O ninguna.</FeatureTile>
   <FeatureTile icon="trending_up" title="Una flecha de tendencia fiable">Calculada con tus lecturas, minutos antes que la del sensor. Con una bomba MiniMed, las flechas de la propia bomba.</FeatureTile>
   <FeatureTile icon="keyboard_double_arrow_up" title="Estilos de flecha">Como en tu bomba o en la app de tu sensor, o la tuya: un ángulo preciso, el número de flechas como en una bomba MiniMed, o pasos de 45° como en un FreeStyle Libre.</FeatureTile>
   <FeatureTile icon="donut_large" title="Junto a la glucosa" shot="card">Tres métricas a tu elección: la insulina activa de tu bomba, tiempo en rango, GMI, media o variabilidad. El estado de tu bomba y tu último tratamiento se les unen mientras duran, y tú dices cuántas se ven y en qué orden.</FeatureTile>
   <FeatureTile icon="dia_range" title="mg/dL o mmol/L">Tu unidad y tus propios rangos.</FeatureTile>
   <FeatureTile icon="volume_up" title="En voz alta">Tu glucosa leída en voz alta, desde un acceso directo.</FeatureTile>
-  <FeatureTile icon="help" title={guide.title.es}>{guide.tip.es} <a href="/es/guide/">Verlos</a></FeatureTile>
+  <FeatureTile icon="help" title={guide.title.es}>{guide.tip.es} <a href="/es/guide/">Ver ejemplos</a></FeatureTile>
 </FeatureGrid>
 
 ## Bomba de insulina
@@ -34,7 +34,7 @@ import guide from '@repo/contracts/guide/guide.json';
 <FeatureGrid>
   <FeatureTile icon="dia_pump" title="Qué bombas">MiniMed 780G y cualquier bomba que maneje AAPS, Loop, Trio u OpenAPS. Omnipod 5 en el mismo móvil, aún sin probar con uno real. Tandem, solo historial. <a href="/es/pumps/">Cómo se conecta cada una</a></FeatureTile>
   <FeatureTile icon="dia_insulin_rapid" title="Insulina activa" shot="pumpCard">Junto a tu glucosa, con la insulina que entra ahora, y como gráfica bajo la de glucosa. También en la barra de estado y la barra de menús, si quieres.</FeatureTile>
-  <FeatureTile icon="sync_alt" title="Lo que hace la bomba">El modo automático, los objetivos temporales y la insulina suspendida o detenida, en la tarjeta y en la Live Update.</FeatureTile>
+  <FeatureTile icon="sync_alt" title="Lo que hace la bomba">El modo automático, los objetivos temporales y la insulina suspendida o detenida, junto a tu glucosa y en la Live Update.</FeatureTile>
   <FeatureTile icon="timer" title="Equipo de infusión, reservorio, batería">Cuánto dura cada uno. Elige los equipos que usas de una lista con dibujos. Registra un cambio de equipo desde el widget, la notificación o la barra de menús, sin abrir Sukrara. Android te recuerda cuándo toca cambiarlo, y cada día hasta que lo cambies.</FeatureTile>
   <FeatureTile icon="receipt_long" title="Los bolos en tus tratamientos">De solo lectura, con lo que la bomba puso de verdad. Las dosis automáticas van aparte y nunca silencian una alerta.</FeatureTile>
   <FeatureTile icon="dia_high" title="Una alta que no baja">90 minutos después de tu bolo, Sukrara te pide una vez revisar el equipo de infusión y las cetonas. Nunca una dosis.</FeatureTile>
@@ -117,7 +117,7 @@ import guide from '@repo/contracts/guide/guide.json';
   <FeatureTile app="libreview" title="Tratamientos junto a la app Libre">Mientras la app Libre sube tu glucosa, Sukrara también envía tu insulina, carbohidratos y notas a LibreView, como un segundo dispositivo. Anota cada uno en una sola app.</FeatureTile>
   <FeatureTile icon="cloud" title="MiniMed CareLink">La glucosa, los bolos y las comidas de tu 780G, y tus últimos 90 días. También con MiniMed Mobile en un iPhone, o para seguir a alguien con una cuenta de cuidador. Sukrara nunca ve tu contraseña.</FeatureTile>
   <FeatureTile icon="dia_pump" title="Tandem Source">Recupera el historial de una t:slim X2 o Mobi: las lecturas de su sensor, los bolos y los hidratos. Las condiciones de Tandem no permiten otras apps, así que Sukrara te avisa antes.</FeatureTile>
-  <FeatureTile icon="dia_pump" title="Omnipod 5">En Android, con la app de Omnipod 5 en el mismo móvil, tu bomba aparece en la tarjeta junto a tu propia glucosa, a partir de sus notificaciones, sin internet: el modo, la insulina activa y sus alarmas, con las palabras de la propia app en cualquier idioma. Nunca probado con un Omnipod 5 real.</FeatureTile>
+  <FeatureTile icon="dia_pump" title="Omnipod 5">En Android, con la app de Omnipod 5 en el mismo móvil, tu bomba aparece junto a tu propia glucosa, a partir de sus notificaciones, sin internet: el modo, la insulina activa y sus alarmas, con las palabras de la propia app en cualquier idioma. Nunca probado con un Omnipod 5 real.</FeatureTile>
   <FeatureTile icon="dia_pump" title="De quién es la bomba">Cuando una cuenta o una app no puede decir de quién es la bomba (Medtrum EasyView, o el Omnipod 5 o el AAPS de tu hijo en tu móvil), Sukrara lo pregunta una vez, por su nombre. Hasta que respondas, no la muestra.</FeatureTile>
   <FeatureTile app="healthConnect" title="Health Connect">Escribe tu glucosa.</FeatureTile>
   <FeatureTile app="xdrip" title="xDrip+">Actúa como su API, para esferas de Garmin y más.</FeatureTile>
@@ -155,7 +155,7 @@ import guide from '@repo/contracts/guide/guide.json';
   <FeatureTile icon="visibility_off" title="Privada" face="modes-private">El valor solo mientras mantienes pulsada la pantalla, o cuando tienes que actuar.</FeatureTile>
   <FeatureTile icon="bedtime" title="Siempre activa y de noche" face="modes-night">La noche sigue al modo No molestar; la hora siempre legible.</FeatureTile>
   <FeatureTile icon="tune" title="Tus campos" face="fields-top-two">Dos arriba, dos abajo: tiempo en rango, último tratamiento o lo que tenga tu reloj (pasos, pulso, tiempo, sueño, entrenamiento…).</FeatureTile>
-  <FeatureTile icon="apps" title="Un widget y una app" watch="glance">La glucosa en los widgets del reloj; la tarjeta, su gráfica y tus números a un botón.</FeatureTile>
+  <FeatureTile icon="apps" title="Un widget y una app" watch="glance">La glucosa en los widgets del reloj; tu glucosa, su gráfica y tus números a un botón.</FeatureTile>
   <FeatureTile icon="dia_pump" title="Tu bomba en la muñeca" watch="appPump">La insulina activa y el modo de la bomba en el widget y la app, la insulina activa en el campo de tratamiento de Sukrara Aura; tachada o en gris cuando ya es antigua.</FeatureTile>
   <FeatureTile icon="widgets" title="En cualquier esfera" watch="complications">Complicaciones para las esferas que las admiten: glucosa, tendencia, las últimas 24 h, un acceso a Registrar.</FeatureTile>
   <FeatureTile icon="dia_insulin_rapid" title="Registra desde la muñeca" watch="amount">Insulina o hidratos en unas pulsaciones, con Deshacer. Se guarda en el reloj mientras el móvil está lejos.</FeatureTile>

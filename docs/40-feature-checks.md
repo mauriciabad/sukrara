@@ -71,7 +71,7 @@ if it is made. The fix is to make it at the right moment.
 ## In Sukrara
 
 - Android: `core/model/FeatureChecks.kt`, `app/AppFeatureChecks.kt`, `designsystem/rows/BlockedFeatures.kt`, home's
-  `BannerKind.FeatureBlocked`, the Settings overview rows, `sharing/NearbyRows.rememberAskNearby`, setup's
+  `BannerKind.FeatureBlocked`, the Settings start page rows, `sharing/NearbyRows.rememberAskNearby`, setup's
   `NearbyFollowRow`, `WriterSwitch`, `FollowerSheet`, `InviteRecord.writer` / `PendingRequest.writer`,
   `OwnerEngine.approve(…, writer)`.
 - Mac: `Panel/BlockedFeatures.swift` (panel row, `AppModel.blocked`), *Open Bluetooth Settings* in Settings › Following,

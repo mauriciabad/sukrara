@@ -26,7 +26,7 @@ import app.mauri.sukrara.graph.BadgeFormat
 import app.mauri.sukrara.graph.GraphPart
 import app.mauri.sukrara.core.designsystem.R as DsR
 
-/** Settings pages that belong to other features: the overview opens them ([SettingsSearchBar]'s `onOpenOther`). */
+/** Settings pages that belong to other features: the start page opens them ([SettingsSearchBar]'s `onOpenOther`). */
 enum class OtherPage { Source, SourceService, Sensor, Sharing, Apps, Profile, Backup, Export, Import }
 
 /** Where a search result leads: a settings page, or another feature's page. */
@@ -72,7 +72,7 @@ data class SearchEntry(
     @get:StringRes
     val page: Int get() = trail.last()
 
-    /** How deep the row is: the overview's rows 0, a page's rows 1, a page under a page 2 … (shallower ranks first). */
+    /** How deep the row is: the start page's rows 0, a page's rows 1, a page under a page 2 … (shallower ranks first). */
     val depth: Int get() = if (on == SearchTarget.Page(SettingsRoute.Overview)) 0 else trail.size
 
     /**
@@ -99,8 +99,8 @@ data class SearchEntry(
 }
 
 /**
- * A section of the overview (its row's icon): every result shows the icon of the section it is in, as stock
- * Settings' search does. The overview draws its rows with the same table, so the two can't differ.
+ * A section of the start page (its row's icon): every result shows the icon of the section it is in, as stock
+ * Settings' search does. The start page draws its rows with the same table, so the two can't differ.
  */
 enum class Section(
     @param:DrawableRes val icon: Int,
@@ -200,7 +200,7 @@ enum class Section(
  * on it is here with its group (and each entry is on its page, and its result flashes its row there).
  */
 object SettingsIndex {
-    /** The title of each page; null for the overview (its rows are the pages) and per-pen pages (no fixed rows). */
+    /** The title of each page; null for the start page (its rows are the pages) and per-pen pages (no fixed rows). */
     @StringRes
     fun pageTitle(route: SettingsRoute): Int? =
         when (route) {
@@ -252,7 +252,7 @@ object SettingsIndex {
             SettingsRoute.SettingsFrom -> R.string.st_from_title
         }
 
-    /** The page whose row opens [route] (null: the overview's): an alert's page is under Alerts. */
+    /** The page whose row opens [route] (null: the start page's): an alert's page is under Alerts. */
     fun parent(route: SettingsRoute): SettingsRoute? =
         when (route) {
             is SettingsRoute.AlertKindPage,
@@ -341,10 +341,10 @@ object SettingsIndex {
             }
         }
 
-    /** The pages the menus pass through to [route], the overview's row first: a result opens them all (Back walks up). */
+    /** The pages the menus pass through to [route], the start page's row first: a result opens them all (Back walks up). */
     fun path(route: SettingsRoute): List<SettingsRoute> = generateSequence(route, ::parent).toList().reversed()
 
-    /** Another feature's page that has [route]'s row: *Sensor end* is inside Sensor. Null: the overview, or a page of [path], has it. */
+    /** Another feature's page that has [route]'s row: *Sensor end* is inside Sensor. Null: the start page, or a page of [path], has it. */
     fun inside(route: SettingsRoute): OtherPage? = OtherPage.Sensor.takeIf { route == SettingsRoute.SensorEnd }
 
     /** The titles along [path]: the breadcrumb down to [route] ("Alerts", "Night alerts"; "Sensor", "Sensor end"). */
@@ -443,7 +443,7 @@ object SettingsIndex {
 
     private val overviewTrail = listOf(R.string.st_settings_title)
 
-    /** A row of the overview: a page; the result opens it at its top. */
+    /** A row of the start page: a page; the result opens it at its top. */
     private fun overview(
         title: Int,
         summary: Int?,
@@ -511,7 +511,7 @@ object SettingsIndex {
 
     val entries: List<SearchEntry> =
         buildList {
-            // the overview's rows: the pages themselves, in the overview's order (docs/35); a moved page's old name is
+            // the start page's rows: the pages themselves, in the start page's order (docs/35); a moved page's old name is
             // among its keywords, so muscle memory still finds it ("Ranges" → Readings, "Rings" → Metrics)
             add(overview(R.string.st_alerts_title, R.string.st_overview_alerts_on, SearchTarget.Page(SettingsRoute.Alerts)))
             add(overview(R.string.st_reliability_title, R.string.st_reliability_ready, SearchTarget.Page(SettingsRoute.Reliability)))
@@ -1408,7 +1408,7 @@ object SettingsIndex {
                 DsR.string.ds_report_problem to R.string.st_help_report_summary,
                 R.string.st_help_idea to R.string.st_help_idea_summary,
             )
-            // the same page as the overview's Alert reliability
+            // the same page as the start page's Alert reliability
             add(
                 SearchEntry(
                     R.string.st_reliability_title,
@@ -1512,6 +1512,6 @@ object SettingsIndex {
         }
 }
 
-/** A section's icon as the overview draws it (the coloured category icon, AOSP Settings' homepage icons). */
+/** A section's icon as the start page draws it (the coloured category icon, AOSP Settings' homepage icons). */
 @Composable
 fun SectionIcon(section: Section) = CategoryIcon(section.icon, section.color)

@@ -650,7 +650,7 @@
     <string name="in_import_err_tandem_signed_out">El inicio de sesión en Tandem no terminó. Inicia sesión otra vez: lo añadido se queda.</string>
     <string name="in_import_err_tandem_refused">Ahora mismo Tandem Source no deja que Sukrara descargue tu historial. Puede que Tandem lo haya cambiado: inténtalo otra vez tras una actualización de Sukrara.</string>
     <string name="in_import_err_tandem_unavailable">Tandem Source no responde. Lo añadido se queda: importa otra vez más tarde.</string>
-    <string name="in_mt_intro">Muestra una bomba de parche Medtrum en la tarjeta: su estado, la insulina activa, la insulina que queda y el tiempo del parche. Inicia sesión con una cuenta de seguidor de EasyView (la que usa EasyFollow).</string>
+    <string name="in_mt_intro">Muestra una bomba de parche Medtrum: su estado, la insulina activa, la insulina que queda y el tiempo del parche. Inicia sesión con una cuenta de seguidor de EasyView (la que usa EasyFollow).</string>
     <string name="in_mt_account">Cuenta</string>
     <string name="in_mt_sign_in">Iniciar sesión</string>
     <string name="in_mt_sign_in_again">Volver a iniciar sesión</string>
@@ -668,7 +668,7 @@
     <string name="in_mt_status_no_pump">Su cuenta no tiene datos de bomba</string>
     <string name="in_mt_sign_out">Cerrar sesión</string>
     <string name="in_mt_sign_out_title">¿Cerrar sesión en EasyView?</string>
-    <string name="in_mt_sign_out_text">La bomba deja la tarjeta hasta que vuelvas a iniciar sesión. Lo que mostró se queda en el historial.</string>
+    <string name="in_mt_sign_out_text">La bomba no se muestra hasta que vuelvas a iniciar sesión. Lo que mostró se queda en el historial.</string>
     <string name="in_mt_dialog_title">Iniciar sesión en EasyView</string>
     <string name="in_mt_email">Correo</string>
     <string name="in_mt_password">Contraseña</string>

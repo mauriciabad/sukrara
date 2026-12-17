@@ -25,7 +25,7 @@ import kotlin.math.sin
  * The card guide (#303, contracts/guide/guide.json): every mark of the card and chart, each drawn by the renderer
  * itself (surface `guide`) from a made-up example, in the person's unit, ranges, arrow style and pump shape, so the
  * picture is exactly what their card draws: a part of the card, or one symbol alone ([Part.symbol]), as its row in
- * Graph and Metrics settings shows it. The sections and items are guide.json's (GuideContractTest); the words are
+ * Settings › Graph or Metrics shows it. The sections and items are guide.json's (GuideContractTest); the words are
  * the screen's. The Mac's `Guide` the same.
  */
 object Guide {

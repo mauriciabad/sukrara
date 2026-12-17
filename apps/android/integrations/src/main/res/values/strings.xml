@@ -669,7 +669,7 @@
     <string name="in_import_err_tandem_refused">Tandem Source doesn\'t let Sukrara download your history right now. Tandem may have changed it: try again after a Sukrara update.</string>
     <string name="in_import_err_tandem_unavailable">Tandem Source isn\'t answering. What was added stays: import again later.</string>
     <string name="in_mt_title" translatable="false">Medtrum Nano</string>
-    <string name="in_mt_intro">Shows a Medtrum patch pump on the card: its state, active insulin, insulin left and the patch\'s time. Sign in with an EasyView follower account (the one EasyFollow uses).</string>
+    <string name="in_mt_intro">Shows a Medtrum patch pump: its state, active insulin, insulin left and the patch\'s time. Sign in with an EasyView follower account (the one EasyFollow uses).</string>
     <string name="in_mt_account">Account</string>
     <string name="in_mt_sign_in">Sign in</string>
     <string name="in_mt_sign_in_again">Sign in again</string>
@@ -687,7 +687,7 @@
     <string name="in_mt_status_no_pump">Their account has no pump data</string>
     <string name="in_mt_sign_out">Sign out</string>
     <string name="in_mt_sign_out_title">Sign out of EasyView?</string>
-    <string name="in_mt_sign_out_text">The pump leaves the card until you sign in again. What it showed stays in the history.</string>
+    <string name="in_mt_sign_out_text">The pump isn\'t shown until you sign in again. What it showed stays in the history.</string>
     <string name="in_mt_dialog_title">Sign in to EasyView</string>
     <string name="in_mt_email">Email</string>
     <string name="in_mt_password">Password</string>
