@@ -868,7 +868,17 @@ mirrors the wearer; every other → this device's own rules): today's wearers an
   unticked when a source is in use, so nobody swaps it by accident. Coming from a 780G nothing is ticked: the glucose
   needs a new source, and both change together once that connects. A 780G beside another maker's sensor isn't read yet
   (*Not yet: your pump brings its own glucose*). Beside someone else's glucose only Omnipod 5, AAPS and Medtrum can be
-  picked, and Sukrara asks whose the pump is; the rest is greyed (*Only with your own glucose*).
+  picked, and Sukrara asks whose the pump is; the rest is greyed (*Only with your own glucose*). A pump whose fresh data shows
+  while nobody answered is the answer, once (never Omnipod 5, which is read only once chosen, and never data of a past run), and
+  with none chosen Source names the pump whose data shows: it never says *no pump* beside its numbers (`PumpSystem.inUse`).
+- **Choose your pump** (home's notice, `BannerKind.ChoosePump`; Mac: the panel's, `showsPumpTip`): an update from 0.25.0 (Mac
+  0.22) starts without an answer, so while nobody answered, your own glucose shows, no pump's data does and the phone has signs of
+  one (`PumpSigns`: the old *I use an insulin pump* or Omnipod 5 switch, MiniMed as the source, an EasyView account, a pump kept
+  off the display, sets, a set change in the last month), home says it under the safety notices and above every tip, with what is
+  missing meanwhile. *Choose pump* opens the list; when the signs name one pump, it stands first there, ticked, with *Use Omnipod
+  5*: Sukrara never takes it by itself. The set's reminders go on meanwhile for someone who logged a set. **States and exits**:
+  *shown* (no close) → a pump, or *No pump* (the Mac's *No Pump* on the notice) → gone for good; gone by itself when a pump
+  speaks.
 - **A service's rows** (its page under Settings › Source; on the Mac in the pane): the sensor → Settings › Sensor (it
   keeps the physical sensor: pairing, life, LibreView; its *Glucose from* row leads here); Juggluco → its state
   (not installed, not answering: why, the rows under it being the way out; refused), *Open Juggluco*, *Bring back your

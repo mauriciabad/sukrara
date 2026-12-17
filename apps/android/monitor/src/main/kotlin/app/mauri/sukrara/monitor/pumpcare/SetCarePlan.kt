@@ -46,6 +46,8 @@ data class SetCareMemory(
     val clockAsked: String = "",
     val clockSeen: String = "",
     val clockApart: Long = 0,
+    /** She was told that the reminders stopped ([SetNotice.NO_DAYS]): once, until a set with its days is on again. */
+    val toldNoDays: Boolean = false,
 ) {
     /** The pump's clock as saved, for a check from the saved state alone. */
     val clock: PumpClockNow? get() = clockOffset?.let { PumpClockNow(it, clockT) }

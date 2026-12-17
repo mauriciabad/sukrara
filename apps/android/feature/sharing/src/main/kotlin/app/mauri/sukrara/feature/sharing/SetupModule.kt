@@ -267,7 +267,10 @@ class SetupModule(
     val pensAnswered: Flow<Boolean?> by lazy { pens?.answered ?: flowOf(null) }
 
     /** The pump step's and the infusion sets' facts ([SetupFacts.pump], [SetupFacts.sets]); null = no such steps in this build. */
-    val pumpFact: Flow<PumpFact?> by lazy { pump?.let { combine(it.chosen, it.sets, it.held, it.answered, ::PumpFact) } ?: flowOf(null) }
+    val pumpFact: Flow<PumpFact?> by lazy {
+        pump?.let { combine(it.chosen, it.sets, it.held, it.answered, it.suggested, ::PumpFact) }
+            ?: flowOf(null)
+    }
 
     /** The Garmin step's fact ([SetupFacts.garmin]): the switch while the step is offered, else null. */
     val garminFact: Flow<Boolean?> by lazy {
@@ -417,6 +420,7 @@ data class PumpFact(
     val sets: Boolean,
     val held: Boolean = false,
     val answered: Boolean = false,
+    val suggested: PumpSystem? = null,
 ) {
     val user: Boolean get() = system != null
 }
@@ -432,6 +436,8 @@ class SetupPump(
     /** It isn't on the card: whose it is isn't known, or it only comes with its own glucose. */
     val held: Flow<Boolean> = flowOf(false),
     val answered: Flow<Boolean> = flowOf(false),
+    /** Not answered, and this phone says which one it was (an earlier version read it): offered first, never chosen by itself. */
+    val suggested: Flow<PumpSystem?> = flowOf(null),
     val choose: suspend (PumpSystem?) -> Unit,
 )
 

@@ -4,6 +4,7 @@
 package app.mauri.sukrara.core.data
 
 import android.content.Context
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
@@ -54,6 +55,9 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
@@ -162,6 +166,18 @@ class DataModule(
     }
 
     val settings: SettingsRepository by lazy { DataStoreSettingsRepository(preferenceStores) }
+
+    /**
+     * A switch an earlier version kept in [store] under [key] and this one no longer has: whether it is still there and on.
+     * Only for what would go missing without a word; nothing is carried over from it.
+     */
+    fun earlierSwitch(
+        store: String,
+        key: String,
+    ): Flow<Boolean> =
+        flow { emitAll(preferenceStores.store(store).data) }
+            .map { it[booleanPreferencesKey(key)] == true }
+            .distinctUntilChanged()
 
     /** Settings › Advanced's settings file; [normalize] checks JSON values by `store:key` (the alert settings). */
     fun settingsTransfer(

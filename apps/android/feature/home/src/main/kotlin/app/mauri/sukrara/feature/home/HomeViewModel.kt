@@ -44,6 +44,7 @@ import app.mauri.sukrara.feature.home.banners.HistoryPlace
 import app.mauri.sukrara.feature.home.banners.HomeBanners
 import app.mauri.sukrara.feature.home.banners.HomeEnvironment
 import app.mauri.sukrara.feature.home.banners.MainMetric
+import app.mauri.sukrara.feature.home.banners.PumpTip
 import app.mauri.sukrara.feature.home.banners.SharingUpdateTip
 import app.mauri.sukrara.graph.GlucoseLook
 import app.mauri.sukrara.graph.GraphConfig
@@ -327,6 +328,8 @@ data class HomeUiState(
     val garminTip: GarminTip? = null,
     /** Where home's history tip brings your history back from ([BannerKind.BringBackHistory]). */
     val historyPlace: HistoryPlace? = null,
+    /** The pump an earlier version read ([BannerKind.ChoosePump]). */
+    val choosePump: PumpTip? = null,
     /** The app on a watch to update, or Sukrara ([BannerKind.GarminUpdate]). */
     val garminUpdate: GarminUpdateTip? = null,
     /** This phone's Sukrara is older than its followers' ([BannerKind.SharingUpdate]). */
@@ -454,6 +457,7 @@ class HomeViewModel(
                 libreAppStopped = env.libreAppStopped,
                 garminTip = env.garminShown(memory),
                 historyPlace = env.historyPlace,
+                choosePump = env.choosePump,
                 garminUpdate = env.garminUpdate,
                 sharingUpdate = env.sharingUpdate,
                 dataProblems = problems,

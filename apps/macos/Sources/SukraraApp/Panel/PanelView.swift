@@ -66,6 +66,7 @@ struct PanelView: View {
                     SetupRows(links: links, needsFollow: model.needsFollow && !linkAction)
                 }
                 if model.showsNotificationsWarning { notificationsWarning }
+                if model.showsPumpTip, let links { pumpTip(links) }
                 if model.showsRingsTip, let links { ringsTip(links) }
                 if let blocked = model.blocked.first { blockedWarning(blocked) }
                 if let failed = model.alerts?.failedSteps, !failed.isEmpty { alertNotShownWarning(failed) }
@@ -124,6 +125,24 @@ struct PanelView: View {
                         .strokeBorder(Color(nsColor: .separatorColor), lineWidth: 1)
                 }
             }
+    }
+
+    /// An update from before *Choose pump*: the pump question again, said once here until it is answered (*No Pump* too).
+    private func pumpTip(_ links: PanelLinks) -> some View {
+        Notice(
+            L10n.t("Choose your pump"),
+            text: L10n.t("Until you do, the insulin pump's settings and your infusion set stay off.")
+        ) {
+            HStack {
+                Button(L10n.t("Choose…")) { links.openSettingsPane(.pump) }
+                Button(L10n.t("No Pump")) {
+                    withAnimation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(duration: 0.35)) {
+                        links.setup.settings.usePump(nil)
+                    }
+                }
+            }
+        }
+        .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
     }
 
     /// A pump linked, Alert sources not answered (SPEC §2): once, *Choose…* opens Settings › Alerts, *Not Now* closes

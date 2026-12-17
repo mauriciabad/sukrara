@@ -478,6 +478,9 @@ sealed interface HomeAction {
      */
     data object ReadMiniMedMobile : HomeAction
 
+    /** Home's *Choose your pump*: Settings › Source › *Choose pump*. */
+    data object OpenChoosePump : HomeAction
+
     /** The Alert sources tip's *Choose*: Settings › Alerts › Alert sources (SPEC §2). */
     data object OpenAlertSources : HomeAction
 

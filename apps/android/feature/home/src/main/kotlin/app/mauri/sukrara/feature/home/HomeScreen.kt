@@ -140,6 +140,7 @@ import app.mauri.sukrara.designsystem.sharing.wearerSourceReason
 import app.mauri.sukrara.designsystem.source.maintenanceAheadText
 import app.mauri.sukrara.designsystem.source.maintenanceTitle
 import app.mauri.sukrara.designsystem.source.miniMedStateText
+import app.mauri.sukrara.designsystem.source.nameRes
 import app.mauri.sukrara.designsystem.state.StateKind
 import app.mauri.sukrara.designsystem.state.StateScreen
 import app.mauri.sukrara.feature.home.banners.BannerKind
@@ -1455,6 +1456,7 @@ private fun banner(
     // lacks glucose); the rest are tips
     val severity =
         when (kind) {
+            BannerKind.ChoosePump,
             BannerKind.TapsBlocked,
             BannerKind.FeatureBlocked,
             BannerKind.LibreAppStopped,
@@ -1776,6 +1778,25 @@ private fun banner(
                 if (pinnable) stringResource(R.string.banner_widget_action) else null,
                 open(HomeAction.AddWidget),
                 dismiss,
+                severity,
+            )
+        }
+
+        // no close: it ends once a pump, or *No pump*, is chosen
+        BannerKind.ChoosePump -> {
+            val pump = state.choosePump?.pump
+            Banner(
+                kind.name,
+                DsR.drawable.ds_ic_dia_pump,
+                stringResource(R.string.banner_pump_title),
+                if (pump == null) {
+                    stringResource(R.string.banner_pump_text)
+                } else {
+                    stringResource(R.string.banner_pump_text_read, stringResource(pump.nameRes))
+                },
+                stringResource(DsR.string.ds_choose_pump),
+                open(HomeAction.OpenChoosePump),
+                null,
                 severity,
             )
         }

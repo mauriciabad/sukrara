@@ -84,6 +84,15 @@ class SourceListsGallery {
         mapOf(
             "choose-pump-pen" to (1700 to ui(SetupStep.Pump, yours)),
             "choose-pump-omnipod" to (1700 to ui(SetupStep.Pump, yours, PumpSystem.Omnipod5)),
+            // an update that lost the pump: the one read before comes first, ticked, taken by its button
+            "choose-pump-suggested" to
+                (
+                    1900 to
+                        ui(
+                            SetupStep.Pump,
+                            yours,
+                        ).let { it.copy(facts = it.facts.copy(pumpAnswered = false, pumpSuggested = PumpSystem.Omnipod5)) }
+                ),
             "choose-pump-ana" to (1900 to ui(SetupStep.Pump, SourceSpec.TheirSukrara)),
             "setup-pump" to (1700 to ui(SetupStep.Pump, null, visit = false)),
             "choose-source-pen" to (1800 to ui(SetupStep.Source, yours, sensor = "libre3")),

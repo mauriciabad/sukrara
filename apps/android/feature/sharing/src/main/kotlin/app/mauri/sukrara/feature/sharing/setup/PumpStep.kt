@@ -4,7 +4,13 @@
 package app.mauri.sukrara.feature.sharing.setup
 
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.mauri.sukrara.core.model.Person
@@ -94,15 +100,32 @@ internal fun PumpList(
         summary: Int,
         tag: String? = null,
         title: Int = system.nameRes,
+        ticked: Boolean? = null,
     ) = PickRow(
         stringResource(title),
         { if (!u.busy) actions.pickPump(system) },
         summary = stringResource(summary),
         tag = tag,
         // one that isn't on the card never looks in use
-        inUse = used == system && !u.facts.pumpHeld && u.visit,
+        inUse = used == system && !u.facts.pumpHeld && u.visit && ticked == null,
+        selected = ticked,
     ) { system.picture?.let { LookImage(it.drawable, 40.dp) } ?: system.service?.let { ServiceIcon(it) } }
 
+    // the one an earlier version read here: ticked, and taken only by the button
+    val suggested = u.facts.pumpSuggested?.takeIf { u.visit && !u.facts.pumpAnswered && !theirs }
+    if (suggested != null) {
+        SettingsGroup {
+            when (suggested) {
+                PumpSystem.MiniMed -> row(suggested, R.string.sh_pump_minimed, ticked = true)
+                PumpSystem.Medtrum -> row(suggested, R.string.sh_pump_medtrum, ticked = true)
+                else -> row(suggested, R.string.sh_pump_omnipod5, untested, ticked = true)
+            }
+        }
+        Button(
+            { if (!u.busy) actions.pickPump(suggested) },
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).heightIn(min = 48.dp),
+        ) { Text(stringResource(R.string.sh_pump_use, stringResource(suggested.nameRes))) }
+    }
     SettingsGroup {
         PickRow(
             stringResource(if (u.visit) R.string.sh_pump_none else R.string.sh_setup_pump_no),

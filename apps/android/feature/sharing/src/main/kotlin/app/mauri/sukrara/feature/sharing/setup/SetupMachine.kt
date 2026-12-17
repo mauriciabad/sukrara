@@ -165,6 +165,8 @@ data class SetupFacts(
     val pumpHeld: Boolean = false,
     /** The pump was answered, *No pump* included. */
     val pumpAnswered: Boolean = false,
+    /** Not answered: the pump an earlier version read here, offered ticked on *Choose pump*; null = not known. */
+    val pumpSuggested: PumpSystem? = null,
     /** *My infusion sets* has one. */
     val sets: Boolean = false,
     /**

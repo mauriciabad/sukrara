@@ -75,6 +75,7 @@ import app.mauri.sukrara.feature.home.SensorApp
 import app.mauri.sukrara.feature.home.banners.BannerKind
 import app.mauri.sukrara.feature.home.banners.BlockedTaps
 import app.mauri.sukrara.feature.home.banners.HistoryPlace
+import app.mauri.sukrara.feature.home.banners.PumpTip
 import app.mauri.sukrara.feature.home.banners.SharingUpdateTip
 import app.mauri.sukrara.feature.sensor.SensorUiModule
 import app.mauri.sukrara.feature.settings.AlertPlayback
@@ -239,6 +240,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Duration
@@ -527,6 +529,46 @@ class AppGraph(
             },
             changed = ::forgetRings,
         )
+    }
+
+    /** What says that a pump is used here while none was chosen; null = one was (*No pump* too), or someone else's glucose shows. */
+    val pumpSigns: Flow<PumpSigns?> by lazy {
+        combine(
+            combine(pump.chosen, spec, ::Pair),
+            combine(data.earlierSwitch("graph", "pumpUser"), data.earlierSwitch("integrations", "pumpOmnipod5"), ::Pair),
+            combine(integrations.medtrumPump.view.map { it.signedIn }, monitor.pumpHub.state, ::Pair),
+            combine(mySets.map { it.isNotEmpty() }, data.treatments.since(clock.now().minusSeconds(SetCare.RECENT_S))) { mine, log ->
+                mine || PumpCard.siteEntries(log).any { !it.deleted }
+            },
+        ) { (chosen, s), (user, omnipod5), (easyView, read), sets ->
+            PumpSigns(
+                switched = user,
+                omnipod5 = omnipod5,
+                miniMed = s?.kind == SourceKind.MiniMed,
+                medtrum = easyView,
+                heard = read.status != null || read.withheld.isNotEmpty(),
+                sets = sets,
+            ).takeIf { chosen.isEmpty() && s?.owner == true && it.any }
+        }.distinctUntilChanged()
+    }
+
+    /**
+     * Home's *Choose your pump*: the signs without an answer, while no pump's data shows (a pump that speaks answers by itself,
+     * and has a moment to after a start).
+     */
+    private val pumpTip: Flow<PumpTip?> by lazy {
+        combine(
+            pumpSigns,
+            monitor.pumpHub.state
+                .map { it.status != null }
+                .distinctUntilChanged(),
+        ) { signs, shows ->
+            signs?.takeIf { !shows }?.let { PumpTip(it.pump) }
+        }.distinctUntilChanged()
+            .transformLatest { tip ->
+                if (tip != null) delay(PUMP_SPEAKS_MS)
+                emit(tip)
+            }
     }
 
     /** The pump in use beside your own glucose, for [ringsHold]; null = none, or not known yet (then nothing holds). */
@@ -875,7 +917,7 @@ class AppGraph(
     }
 
     /** What the set's reminders plan with: the wearer's set now (the card's), the pump's refills and insulin left. */
-    private fun setCareInputs(): Flow<SetCareInputs> =
+    internal fun setCareInputs(): Flow<SetCareInputs> =
         combine(
             monitor.hub.state
                 .map { it.spec?.owner == true }
@@ -884,11 +926,12 @@ class AppGraph(
             data.treatments.since(clock.now().minusSeconds(SetCare.RECENT_S)),
             graphConfig.map { it.pumpParams() }.distinctUntilChanged(),
             // the new-time-zone prompt: the pump's clock as CareLink last placed it (UTC − pump-local, negated)
-            combine(careLinkClock(), GraphSettings.usesPump(data.settings), ::Pair),
-        ) { owner, pump, tr, params, (pumpClock, user) ->
+            combine(careLinkClock(), pump.chosen.map { it == PumpSystem.NONE }.distinctUntilChanged(), ::Pair),
+        ) { owner, pump, tr, params, (pumpClock, none) ->
             val now = clock.now().epochSecond
-            // no pump (she says so, and none is linked): nothing to remind about; her changes stay in the log
-            val site = if (pump.source == null && !user) null else PumpCard.site(pump, now, params, PumpCard.siteEntries(tr))
+            // no pump (she says so, and none is linked): nothing to remind about; her changes stay in the log. Until she says
+            // anything (an update) the set she logged goes on being counted
+            val site = if (pump.source == null && none) null else PumpCard.site(pump, now, params, PumpCard.siteEntries(tr))
             SetCareInputs(
                 wearer = owner,
                 site = site,
@@ -1363,6 +1406,7 @@ class AppGraph(
                         sets = mySets.map { it.isNotEmpty() },
                         held = flow { emitAll(pump.now) }.map { it.held != null }.distinctUntilChanged(),
                         answered = pump.chosen.map { it.isNotEmpty() },
+                        suggested = flow { emitAll(pumpSigns) }.map { it?.pump }.distinctUntilChanged(),
                         choose = pump::choose,
                     )
                 } else {
@@ -1921,6 +1965,14 @@ class AppGraph(
                     ) { s, linked, unread, open -> s?.owner == true && (linked || unread) && open }.distinctUntilChanged()
                 }
             },
+            choosePump = {
+                if (PUMP_OFFERED) {
+                    flow {
+                        ready.await()
+                        emitAll(pumpTip)
+                    }
+                } else {
+                    flowOf(null)
                 }
             },
             historyPlace = {
@@ -2672,6 +2724,9 @@ class AppGraph(
 
         /** How long the pump hub may take to put a pump off the card. */
         const val OFF_CARD_MS = 5_000L
+
+        /** How long a pump may take to speak after a start before home asks which one is used. */
+        const val PUMP_SPEAKS_MS = 20_000L
 
         /** Settings › Insulin pump and setup's *Do you use an insulin pump?* exist (since the MiniMed source's pump, docs/54 I2). */
         val PUMP_OFFERED: Boolean = true

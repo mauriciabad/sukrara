@@ -101,6 +101,23 @@ class SetCareNotifierTest {
         notifier.check()
     }
 
+    /** After an update the pump comes a moment after the start: the set marked gone meanwhile still says it can't be reminded. */
+    @Test fun aSetWithNoDaysSaysSoWhenThePumpCameLate() =
+        runTest {
+            hub()
+            hub(null)
+            assertEquals(emptyList<String>(), shown)
+            val unknown = set3.copy(type = null, lifeDays = null)
+            repeat(2) { hub(unknown) }
+            hub(null)
+            hub(unknown)
+            assertEquals("once", listOf("set?"), shown)
+            // a set with its days, and then one without again: that is news
+            hub()
+            hub(unknown)
+            assertEquals(listOf("set?", "set?"), shown)
+        }
+
     /** A set with no days ends the reminders she counted on: it says so once, until a set with days is known again. */
     @Test fun aSetWithNoDaysSaysSoOnce() =
         runTest {

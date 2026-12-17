@@ -864,6 +864,7 @@
     <string name="sh_setup_pump_no">No</string>
     <!-- Settings › Source › Choose pump, and setup's pump step (#315) -->
     <string name="sh_pump_intro">Sukrara shows its active insulin and status. It never controls it.</string>
+    <string name="sh_pump_use">Use %1$s</string>
     <string name="sh_pump_none">No pump</string>
     <string name="sh_pump_none_means">You use pens, or no insulin</string>
     <string name="sh_pump_group_together">It brings your glucose too</string>

@@ -394,6 +394,15 @@ public final class AppModel {
         guard let pump = alarmPump, s.ringsPump == pump.rawValue else { return onRingsStale() }
     }
 
+    /// *I use an insulin pump* was on in an earlier version and this one doesn't know which pump it was (`AppDelegate`).
+    var pumpAsked = false
+
+    /// The panel's *Choose your pump*: an update from before `source.pump`, nobody answered since and no pump shows (one that
+    /// does answers by itself).
+    var showsPumpTip: Bool {
+        SettingsModel.pumpOffered && pumpAsked && pumpChosen.isEmpty && pump.source == nil && !followsSomeoneElse
+    }
+
     /// *Not Now* on the tip: closed for good (choosing in Settings › Alerts ends it too).
     func closeRingsTip() {
         ringsTipClosed = true
@@ -426,7 +435,7 @@ public final class AppModel {
         return GuideTip.shows(
             GuideTip.Facts(
                 firstUse: firstUse, closed: guideTipClosed, alerting: !(alerts?.ui.active.isEmpty ?? true),
-                otherNotice: showsNotificationsWarning || showsRingsTip || !blocked.isEmpty
+                otherNotice: showsNotificationsWarning || showsPumpTip || showsRingsTip || !blocked.isEmpty
                     || !(alerts?.failedSteps.isEmpty ?? true)
                     || update,
                 setupDone: setupDone, cardShown: notMonitoringReason == nil && noDataReason == nil), now: now)

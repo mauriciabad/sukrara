@@ -1555,6 +1555,10 @@ docs/44 Person × Source; FEATURES.md *Source*. Emulator / a dev Mac with synthe
       TalkBack reads the map as one sentence and each row with its state, 2x text turns the map. *Choose pump* › *No pump*
       with an Omnipod 5: at once, *Undo*; with a 780G: *Choose source* says why, Back keeps the pump. The search finds
       *Choose pump*, *Choose source* and *Whose pump* (try "omnipod", "bomba").
+- [ ] Updated from 0.25.0 with a pump (Android; install 0.25.0, finish setup, turn on *I use an insulin pump* and Omnipod 5's
+      reading, log a set change, then install the new build over it): home says *Choose your pump* within half a minute and has no
+      close; *Choose pump* has Omnipod 5 first, ticked, nothing chosen until *Use Omnipod 5*; the set's reminder still comes; *No
+      pump* ends the notice and the reminders. The same with a Tandem (only the switch on): the notice says the pages stay off.
 - [ ] Settings › Source: *Whose glucose* and *Choose source* open the steps alone (no *Step N of M*); *Whose
       glucose* → *Continue* → the source, Back → the cards again (the pick kept), Back → Settings › Source unchanged; a
       change says what changes (*Switch to …?*; from their Sukrara to Juggluco nothing about a sensor), a change of

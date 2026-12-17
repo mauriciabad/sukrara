@@ -357,6 +357,7 @@ class SetupViewModel(
                     pumpSystem = i.answers.pump?.system,
                     pumpHeld = i.answers.pump?.held == true,
                     pumpAnswered = i.answers.pump?.answered == true,
+                    pumpSuggested = i.answers.pump?.suggested,
                     sets = i.answers.pump?.sets == true,
                 )
             val steps = SetupMachine.steps(facts)

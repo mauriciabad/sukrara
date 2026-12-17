@@ -350,6 +350,9 @@
     <string name="reason_minimed_allow">Permitir</string>
     <string name="reason_minimed_open">Abrir MiniMed Mobile</string>
     <string name="reason_minimed_notifications">Sus notificaciones</string>
+    <string name="banner_pump_title">Elige tu bomba</string>
+    <string name="banner_pump_text">Hasta entonces, las páginas de la bomba de insulina están desactivadas.</string>
+    <string name="banner_pump_text_read">Hasta entonces, Sukrara no lee tu %1$s: ni su insulina activa, ni su estado, ni sus alarmas.</string>
     <string name="banner_rings_title">¿Dónde quieres que suenen tus alarmas?</string>
     <string name="banner_rings_text">Tu bomba, su app y Sukrara pueden sonar por la misma bajada. Elige dónde quieres oírla.</string>
     <string name="banner_rings_action">Elegir</string>

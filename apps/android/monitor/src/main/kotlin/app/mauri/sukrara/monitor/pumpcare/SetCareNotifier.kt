@@ -150,9 +150,10 @@ class SetCareNotifier(
                     // not forgotten: the pump's data may only be late (a start, a source away), then the same set is back
                     if (mem.known) presenter.cancel(SetNotice.REMINDER)
                     // a set is on, but not for how long (a change with no set chosen): the reminders she counted on stop,
-                    // so it says so, once
-                    if (mem.known && site != null && s.reminders.on) presenter.askSet()
-                    mem.copy(gone = true)
+                    // so it says so, once; also when the pump was heard a moment after the start, the set already marked gone
+                    val ask = mem.siteStart > 0 && site != null && s.reminders.on && !mem.toldNoDays
+                    if (ask) presenter.askSet()
+                    mem.copy(gone = true, toldNoDays = mem.toldNoDays || ask)
                 }
 
                 mem.siteStart <= 0 || abs(site.start - mem.siteStart) > PumpSets.SAME_CHANGE_S -> {
@@ -164,6 +165,7 @@ class SetCareNotifier(
                         type = site.type,
                         pod = site.look == SiteLook.Pod,
                         gone = false,
+                        toldNoDays = false,
                         since = now,
                         config = s.reminders.hashCode(),
                         lastSlot = 0,
@@ -176,7 +178,14 @@ class SetCareNotifier(
                 else -> {
                     // the same change told again (the pump's time for her tap, a time picked): the slots move with it
                     val same =
-                        mem.copy(siteStart = site.start, lifeDays = life, type = site.type, pod = site.look == SiteLook.Pod, gone = false)
+                        mem.copy(
+                            siteStart = site.start,
+                            lifeDays = life,
+                            type = site.type,
+                            pod = site.look == SiteLook.Pod,
+                            gone = false,
+                            toldNoDays = false,
+                        )
                     if (life == mem.lifeDays) {
                         same
                     } else {

@@ -44,6 +44,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         model.setConfig = SetConfig(store: store)
         model.pumpUser = store.usesPump
         model.pumpChosen = store.value(MacSettings.sourcePump)
+        // 0.22's switch, left behind by the update: only a reason to ask, never an answer
+        model.pumpAsked = services.defaults.bool(forKey: "pumpUser") /* settings-ok: 0.22's, no setting any more */
         model.pumpAnswers = store.pumpAnswers
         model.onPumpAnswers = { [store] in store.pumpAnswers = $0 }
         if model.lan != nil || model.nightscout != nil {

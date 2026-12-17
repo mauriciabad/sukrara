@@ -52,6 +52,7 @@ import app.mauri.sukrara.feature.home.banners.GarminTip
 import app.mauri.sukrara.feature.home.banners.GarminUpdateTip
 import app.mauri.sukrara.feature.home.banners.HistoryPlace
 import app.mauri.sukrara.feature.home.banners.HomeEnvironment
+import app.mauri.sukrara.feature.home.banners.PumpTip
 import app.mauri.sukrara.feature.home.banners.SharingUpdateTip
 import app.mauri.sukrara.feature.treatments.TreatmentLog
 import app.mauri.sukrara.graph.GraphConfig
@@ -145,6 +146,8 @@ class HomeModule(
     private val readMiniMedMobile: suspend () -> Unit = {},
     /** A pump is linked to your own glucose and Alert sources isn't answered (home's one-time tip, SPEC §2). */
     private val alertSourcesAsk: () -> Flow<Boolean> = { flowOf(false) },
+    /** Signs of a pump on this phone and none chosen (home's *Choose your pump*), else null. */
+    private val choosePump: () -> Flow<PumpTip?> = { flowOf(null) },
     /** When Sukrara was first installed on this phone (the guide tip, #303); null = not known. */
     private val installedAt: () -> Instant? = { null },
     /** The last crash when it is news (home's crash card, #312), checked on every resume; null = none. */
@@ -270,6 +273,7 @@ class HomeModule(
         scope.keep("home") { miniMedMobileUnread().collect { u -> env.update { it.copy(miniMedMobileUnread = u) } } }
         scope.keep("home") { historyPlace().collect { h -> env.update { it.copy(historyPlace = h) } } }
         scope.keep("home") { alertSourcesAsk().collect { a -> env.update { it.copy(alertSourcesAsk = a) } } }
+        scope.keep("home") { choosePump().collect { p -> env.update { it.copy(choosePump = p) } } }
         // Juggluco missing says so (not "no readings from the sensor"); else what its web server answers
         scope.keep("home") {
             combine(appInstalled, phoneAppLink()) { installed, link -> if (installed) link else PhoneAppProblem.Missing }

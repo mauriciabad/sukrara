@@ -1629,6 +1629,10 @@ private fun route(
             backStack.push(SettingsKey.of(SettingsRoute.Reliability))
         }
 
+        HomeAction.OpenChoosePump -> {
+            backStack.push(SetupStepRoute(SetupStep.Pump))
+        }
+
         HomeAction.OpenAlertSources -> {
             backStack.push(SettingsKey.of(SettingsRoute.AlertSources))
         }

@@ -15,6 +15,7 @@ import app.mauri.sukrara.core.model.MoveRules
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SensorConflict
 import app.mauri.sukrara.core.model.StorageTrouble
+import app.mauri.sukrara.core.model.pump.PumpSystem
 import app.mauri.sukrara.feature.home.MiniMedHome
 import app.mauri.sukrara.feature.home.PhoneAppProblem
 import app.mauri.sukrara.feature.home.SensorApp
@@ -57,6 +58,13 @@ enum class BannerKind(val safety: Boolean) {
      * can still be reported from Help and feedback). Below every safety notice, above the rest: it is news of today.
      */
     StoppedOnce(safety = false),
+
+    /**
+     * Nobody said which pump is used while this phone shows signs of one ([HomeEnvironment.choosePump]): an earlier version's
+     * switch, an account, sets, set changes. What Sukrara reads or counts for a pump is missing until then, so it stands above
+     * every tip; *Choose pump* opens the list (*No pump* is an answer too). It can't be closed: it ends with the answer.
+     */
+    ChoosePump(safety = false),
 
     /**
      * Pen reading is On and/or *Open Sukrara when you scan a sensor* is on, but Android blocks Sukrara's tag intents:
@@ -223,6 +231,8 @@ data class HomeEnvironment(
     val historyPlace: HistoryPlace? = null,
     /** A pump is linked to your own glucose and *Alert sources* isn't answered (SPEC §2): home asks once. */
     val alertSourcesAsk: Boolean = false,
+    /** Signs of a pump on this phone and no pump chosen; null = answered, its data shows, or nothing says there is one. */
+    val choosePump: PumpTip? = null,
     /** What keeps Sukrara from saving on this phone now; null = everything is saved. */
     val unsaved: StorageTrouble? = null,
     /** The last crash, if it was lately and Sukrara works again; null = none. */
@@ -253,6 +263,11 @@ data class HomeEnvironment(
         fun blockedKey(feature: BlockedFeature): String = "${BannerKind.FeatureBlocked.name}:${feature.name}"
     }
 }
+
+/** Home's *Choose your pump*: the [pump] an earlier version read (offered first in the list), null = which one isn't known. */
+data class PumpTip(
+    val pump: PumpSystem? = null,
+)
 
 /** The last crash for home's card: when it was, since when Sukrara works again, and its [kind] (the same fault twice). */
 data class CrashNews(
@@ -384,6 +399,7 @@ data class BannerMemory(
 private val KEYED =
     setOf(
         BannerKind.StoppedOnce,
+        BannerKind.ChoosePump,
         BannerKind.TapsBlocked,
         BannerKind.FeatureBlocked,
         BannerKind.LibreAppStopped,
@@ -462,6 +478,10 @@ object HomeBanners {
 
                     BannerKind.StoppedOnce -> {
                         env.crashKey?.let { !memory.dismissedKey(it) } == true
+                    }
+
+                    BannerKind.ChoosePump -> {
+                        env.choosePump != null
                     }
 
                     BannerKind.TapsBlocked -> {

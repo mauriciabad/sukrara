@@ -10,6 +10,7 @@ import app.mauri.sukrara.core.model.ModuleState
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.StorageTrouble
+import app.mauri.sukrara.core.model.pump.PumpSystem
 import app.mauri.sukrara.feature.home.Samples.NOW
 import app.mauri.sukrara.feature.home.banners.BannerKind
 import app.mauri.sukrara.feature.home.banners.BannerMemory
@@ -18,6 +19,7 @@ import app.mauri.sukrara.feature.home.banners.HistoryPlace
 import app.mauri.sukrara.feature.home.banners.HomeBanners
 import app.mauri.sukrara.feature.home.banners.HomeEnvironment
 import app.mauri.sukrara.feature.home.banners.MainMetric
+import app.mauri.sukrara.feature.home.banners.PumpTip
 import app.mauri.sukrara.feature.home.banners.SETUP_LATER
 import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.graph.RingSpec
@@ -172,6 +174,16 @@ class BannerSlotTest {
         assertEquals(1, closed.closed)
         assertEquals(BannerKind.ReadMiniMedMobile, pick(env = env, memory = closed.restoreAll()))
         assertNull(pick(env = HomeEnvironment(miniMedMobileUnread = false)))
+    }
+
+    @Test fun `an update that lost the pump asks for it until it is answered, below the safety notices`() {
+        val env = HomeEnvironment(choosePump = PumpTip(PumpSystem.Omnipod5), alertSourcesAsk = true, nextSetupStep = "Infusion sets")
+        assertEquals(BannerKind.ChoosePump, pick(env = env))
+        assertEquals(BannerKind.AlertsUnreliable, pick(readiness = broken, env = env))
+        assertEquals(BannerKind.MonitoringStopped, pick(env = env, stopped = true))
+        // it can't be closed: *No pump* is the way out
+        assertEquals(BannerKind.ChoosePump, pick(env = env, memory = BannerMemory().dismiss(BannerKind.ChoosePump, NOW)))
+        assertEquals(BannerKind.FinishSetup, pick(env = env.copy(choosePump = null)))
     }
 
     @Test fun `a pump linked after setup asks once where the alarms ring, until answered or closed for good`() {

@@ -41,12 +41,14 @@ import app.mauri.sukrara.core.model.SourceStatus
 import app.mauri.sukrara.core.model.StopReason
 import app.mauri.sukrara.core.model.StorageTrouble
 import app.mauri.sukrara.core.model.TreatmentKind
+import app.mauri.sukrara.core.model.pump.PumpSystem
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
 import app.mauri.sukrara.feature.home.Samples.NOW
 import app.mauri.sukrara.feature.home.banners.BannerKind
 import app.mauri.sukrara.feature.home.banners.CrashNews
 import app.mauri.sukrara.feature.home.banners.GarminUpdateTip
 import app.mauri.sukrara.feature.home.banners.HistoryPlace
+import app.mauri.sukrara.feature.home.banners.PumpTip
 import app.mauri.sukrara.feature.home.banners.SharingUpdateTip
 import app.mauri.sukrara.graph.CardSurface
 import app.mauri.sukrara.graph.RoundedFont
@@ -193,6 +195,9 @@ class HomeGallery {
             "crash-banner" to
                 ui(Samples.wearer(), banner = BannerKind.StoppedOnce)
                     .copy(crash = CrashNews(NOW.minusSeconds(480), NOW.minusSeconds(420), "a1")),
+            // an update that lost the pump: which one, and what is missing meanwhile
+            "choose-pump-banner" to
+                ui(Samples.wearer(), banner = BannerKind.ChoosePump).copy(choosePump = PumpTip(PumpSystem.Omnipod5)),
             "guide-banner" to ui(Samples.wearer(), banner = BannerKind.LearnTheCard),
             "updates-banner" to ui(Samples.wearer(), banner = BannerKind.TurnOnUpdates),
             // a watch app of another payload version: the update notice (the Garmin page's own); "Sukrara" is the watch app
