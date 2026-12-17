@@ -17,6 +17,7 @@ import app.mauri.sukrara.designsystem.dialog.NumberDialog
 import app.mauri.sukrara.designsystem.dialog.NumberInput
 import app.mauri.sukrara.designsystem.rows.CardRow
 import app.mauri.sukrara.designsystem.rows.FooterText
+import app.mauri.sukrara.designsystem.rows.MainSwitchRow
 import app.mauri.sukrara.designsystem.rows.OnOffPlaceDialog
 import app.mauri.sukrara.designsystem.rows.PlaceDialog
 import app.mauri.sukrara.designsystem.rows.ReadOnlyBecause
@@ -24,6 +25,7 @@ import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import app.mauri.sukrara.designsystem.rows.SettingsIntro
 import app.mauri.sukrara.designsystem.rows.SwitchRow
 import app.mauri.sukrara.designsystem.rows.ValueRow
+import app.mauri.sukrara.designsystem.rows.greyedReadOnly
 import app.mauri.sukrara.designsystem.rows.onOffText
 import app.mauri.sukrara.designsystem.support.ReportProblemGroup
 import app.mauri.sukrara.feature.settings.R
@@ -285,19 +287,17 @@ fun WatchValueContent(
     val following = own.at(page) == null
     val c = own.applyTo(app).copy(slots = app.metrics(sendsIob).mapIndexed { i, s -> own.slots[i] ?: s })
     val followRow: @Composable () -> Unit = {
-        SettingsGroup {
-            SwitchRow(
-                stringResource(R.string.st_same_as_app),
-                following,
-                { on -> set(own.following(page, on, app)) },
-                summary =
-                    when (page) {
-                        WatchPage.Main, WatchPage.Second, WatchPage.Third -> metricSummary(app.metrics(sendsIob)[page.ordinal])
-                        WatchPage.Marks -> marksSummary(app.marks)
-                        WatchPage.RingOrder -> null
-                    },
-            )
-        }
+        MainSwitchRow(
+            stringResource(R.string.st_same_as_app),
+            following,
+            { on -> set(own.following(page, on, app)) },
+            note =
+                when (page) {
+                    WatchPage.Main, WatchPage.Second, WatchPage.Third -> metricSummary(app.metrics(sendsIob)[page.ordinal])
+                    WatchPage.Marks -> marksSummary(app.marks)
+                    WatchPage.RingOrder -> null
+                },
+        )
     }
     val actions =
         GraphActions(
@@ -330,7 +330,9 @@ fun WatchValueContent(
                 val title = stringResource(R.string.st_tir_order)
                 SettingsPage(title, onBack, modifier) {
                     followRow()
-                    SettingsGroup(title = title) { CardRow { RingOrderList(c, actions.ringOrder, !following) } }
+                    SettingsGroup(title = title, greyedAbove = greyedReadOnly(following)) {
+                        CardRow { RingOrderList(c, actions.ringOrder, !following) }
+                    }
                     if (!following) FooterText(stringResource(R.string.st_tir_order_footer))
                 }
             }

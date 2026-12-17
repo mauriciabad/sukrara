@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.feature.settings
 
+import androidx.annotation.StringRes
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
@@ -77,6 +78,15 @@ fun QuietStrip(
     StateStrip(icon, text, listOf(exit), headline = true)
 }
 
+/** What sets [kind] off, as its row is titled: a glucose, how fast it moves, or how long without readings. */
+@StringRes
+fun thresholdTitle(kind: AlertKind): Int =
+    when {
+        kind.isLevel -> R.string.st_threshold
+        kind == AlertKind.NO_DATA -> R.string.st_threshold_time
+        else -> R.string.st_threshold_trend
+    }
+
 /** One alert's page: on, when it alerts, how often it reminds, like an alarm, its sound. */
 @Composable
 fun AlertKindContent(
@@ -115,7 +125,7 @@ fun AlertKindContent(
         val off = alertsOff ?: greyedBySwitch(rule.on)
         SettingsGroup(title = stringResource(R.string.st_alert_when), greyedAbove = off) {
             ValueRow(
-                stringResource(R.string.st_threshold),
+                stringResource(thresholdTitle(kind)),
                 withSpans(thresholdSentence(kind, rule.threshold), spanWords().text(RangeSpans.ofAlert(kind, ui.settings))),
                 { dialog = "threshold" },
                 icon = DsR.drawable.ds_ic_dia_range,
@@ -185,7 +195,7 @@ fun AlertKindContent(
 
             fun spans(v: Double) = RangeSpans.ofAlert(kind, AlertEdits.threshold(kind, v)(ui.settings))
             NumberDialog(
-                stringResource(R.string.st_threshold),
+                stringResource(thresholdTitle(kind)),
                 thresholdInput(ui.settings, kind),
                 rule.threshold,
                 { label(thresholdSpec, it) },

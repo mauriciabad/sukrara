@@ -652,7 +652,7 @@ fun GraphMarksContent(
             SettingsPreview(ExampleCard.Card(pump.sendsIob, ExampleCard.Moment.MARKS), c, preview)
         }
         PreviewNote(stringResource(R.string.st_marks_intro))
-        MarkGroups(c, actions, readOnly)
+        GreyedBelow(if (watch != null) greyedReadOnly(readOnly) else null) { MarkGroups(c, actions, readOnly && watch == null) }
         if (GraphSection.Marks.changed(c, pump.any) && !readOnly) {
             SettingsGroup {
                 ActionRow(

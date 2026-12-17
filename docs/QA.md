@@ -798,9 +798,9 @@ throwaway data. Schema: `contracts/settings/settings.json`; `tools/check/run.sh`
       tap says it too. Then *Save* with nothing typed (a treatment, a name, the site's address, a custom set) or a later
       time (a set change, a sensor's start), and setup's *Continue* without a set: the tap says what is missing.
 - [ ] A switch with its own options (owner 2026-11-14), light and dark, English and Spanish, wearer and follower: no
-      row anywhere appears or disappears under a switch. Alerts › *Quiet times*: four two-target rows (switch + summary
+      row anywhere appears or disappears under a switch. Alerts › *Automatic mute* (Mac: *Quiet times*): four two-target rows (switch + summary
       *For 1 h* / *Back in range within 20 min* / *Off*); the switch toggles without opening, the row opens the rule's
-      page (*Use this quiet time*, its length greyed while off, what it does); search *how long* / *back in range
+      page (*Use this automatic mute*, its length greyed while off, what it does); search *how long* / *back in range
       within* opens the rule's page with the row flashed, Back walks up through Alerts. Sharing › *Over Bluetooth
       nearby*: the same row (a warning row while Bluetooth is off or the permission is missing); its page has *Share over
       Bluetooth nearby*, the fix row, *Pair nearby* (greyed while off, an open pairing keeps its switch) and the devices
@@ -853,7 +853,7 @@ throwaway data. Schema: `contracts/settings/settings.json`; `tools/check/run.sh`
       Juggluco rows under the follow link. Falling fast *Details…* › *How the trend is calculated* and Readings › Trend arrow change each
       other; *Fine-tuning…* opens the sheet, Done and Esc close it, VoiceOver reads every row.
 - [ ] Every number row (Readings: the six ranges; Graph: time shown and the widgets' own, lines, vertical lines; Metrics: each metric's
-      period (a GMI from 7 days); Alerts: thresholds, remind, quiet times, Mute all custom; Fine-tuning: Mute…, Relax, the margin; Sensor countdown; Nostr / LibreView intervals) opens the
+      period (a GMI from 7 days); Alerts: levels, repeat, automatic mute, Mute all custom; Fine-tuning: Mute…, Relax, the margin; Sensor countdown; Nostr / LibreView intervals) opens the
       number dialog: specials + presets, *Custom* with the unit as suffix and "From … to …" under it; `0`, a value
       above the range and (rates) `1.55` are refused with that text in red; a valid typed value saves with OK and with
       the keyboard's Done (the dialog closes, the row shows it); a custom value shows as *Custom* + value.
@@ -1407,8 +1407,8 @@ watch; the watch shows the real value: check it against the phone, never photogr
 - [ ] Watch restart, phone restart, Garmin Connect swiped away: the face shows the last reading aging right away, and
       is current again by itself (push on reconnect, or its 5-minute fetch).
 - [ ] The main switch off: the row says "Off", the page's note "Your watch gets no readings from this phone", nothing
-      more reaches the face (it ages out); on again: current within a minute. *Send now* (an action button, a haptic)
-      sends at once. *Open Garmin Connect* opens it. Pick another face on the watch: within 11 minutes *Sukrara Aura*
+      more reaches the face (it ages out); on again: current within a minute. *Send* (an action button, a haptic)
+      sends at once. *Garmin Connect* opens it. Pick another face on the watch: within 11 minutes *Sukrara Aura*
       says "not in use"; back, "in use" after its next fetch.
 - [ ] *Other watch faces and data fields › xDrip+ server* opens the xDrip+ server page (also from Share with apps ›
       *Apps on this phone*): *Use xDrip+ server* on shows "Listening on 127.0.0.1:17580 · not asked yet", *Apps that
@@ -2065,12 +2065,12 @@ CareLink (`tools/carelink-probe/fake.py`) or a fake Nightscout site serving the 
       alarm), *Import history* › Tidepool, then the synthetic pump attached: the imported days before the pump's own
       data show their floor line (temp, suspend, automated), the dual wave's slow part, the alarm icon; nothing after
       the pump's first data; importing again changes nothing; the automated bolus is no treatment.
-- [ ] Alert sources (L2): the timelines `scenarios/sources.txt` pass on both apps (`./gradlew :core:alerts:test`,
+- [ ] Where alerts ring (L2; the Mac's *Alert sources*): the timelines `scenarios/sources.txt` pass on both apps (`./gradlew :core:alerts:test`,
       `swift test --filter ScenarioTests`): each preset's effect on every kind. On the emulator with the synthetic
-      pump: setup's pump step (*Yes, I use one* → *Where should your alarms ring?*: three boxes, the note beside an
-      unticked source, the line under them changing with each tick, *Continue*); Settings › Alerts › *Alert sources*
-      (its row's summary, the page, *Open …'s notifications* with MiniMed Mobile installed, unticking all = *Not
-      chosen*; a quieted alert's row says *Without sound (Alert sources)*); home's tip after `PUMP` attaches with no
+      pump: setup's pump step (*Yes, I use one* → *Where should your alerts ring?*: three boxes, the note beside an
+      unticked source, the line under them changing with each tick, *Continue*); Settings › Alerts › *Where alerts ring*
+      (its row's summary, the page, *…'s notifications* with MiniMed Mobile installed, unticking all = *Not
+      chosen*; a quieted alert's row says *Without sound (Where alerts ring)*); home's tip after `PUMP` attaches with no
       answer (*Choose* opens the page and the tip goes once answered; close, *Undo*, *Show closed tips*). With *the
       pump* only and a fake low: the low shows on the notification without sound or vibration, very low rings at
       alarm volume, a follower rings both; *Choose pump* › *No pump* clears the answer. Answer *Your pump*, close nothing, choose
@@ -2201,7 +2201,7 @@ CareLink (`tools/carelink-probe/fake.py`) or a fake Nightscout site serving the 
       on the emulator with the debug pump: a pump chosen in Source, a set logged 3 days ago (Pump page › *Pick a
       time…*), `SYNTHETIC --ei level 280` (a high that stays), *Add treatment* › rapid insulin 90 min ago: within a
       reading the *Pump care* notification *Still high after your bolus* (notification volume, never an alarm sound;
-      silent with *Alert sources* = the pump only) with the site / tubing or pod / ketones lines expanded and nothing about
+      silent with *Where alerts ring* = the pump only) with the site / tubing or pod / ketones lines expanded and nothing about
       a dose; *Set changed* logs a set (it goes); again with *Turn off*: Settings › Alerts › *High that won't come down*
       is off, on again from there; a swipe keeps it away for that high. A set logged yesterday (day 1), a falling 280
       or a high with only automatic doses never asks. The Mac (its own rules) asks the same

@@ -50,7 +50,12 @@ fun LookImage(
     @DrawableRes look: Int,
     size: Dp,
     modifier: Modifier = Modifier,
-) = Image(painterResource(look), contentDescription = null, modifier = modifier.size(size))
+) = Image(painterResource(look), contentDescription = null, modifier = modifier.size(size).testTag(lookTag(look)))
+
+/** The test tag of a [LookImage] (tests check which row carries which drawing). */
+fun lookTag(
+    @DrawableRes look: Int,
+) = "look:$look"
 
 /**
  * An option of a list told apart by its drawing (which sensor, which infusion set): a button, as [ChoiceRow], whose

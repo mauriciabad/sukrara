@@ -479,14 +479,17 @@ fun MetricContent(
                 )
             }
         }
-        SettingsGroup(title = stringResource(R.string.st_metric_only)) {
+        SettingsGroup(
+            title = stringResource(R.string.st_metric_only),
+            greyedAbove = if (watch != null) greyedReadOnly(readOnly) else null,
+        ) {
             ValueRow(
                 stringResource(R.string.st_metric_period),
                 if (insulin) "" else period(spec.windowS.toDouble()),
                 { choosing = true },
                 icon = DsR.drawable.ds_ic_schedule,
                 greyed = noPeriod,
-                readOnly = readOnly && !insulin,
+                readOnly = readOnly && !insulin && watch == null,
                 description = stringResource(R.string.st_metric_period_summary),
             )
             SwitchRow(
@@ -496,7 +499,7 @@ fun MetricContent(
                 summary = stringResource(R.string.st_metric_dimmed_summary),
                 icon = DsR.drawable.ds_ic_opacity,
                 greyed = noDim,
-                readOnly = readOnly && noDim == null,
+                readOnly = readOnly && noDim == null && watch == null,
             )
         }
         if (watch == null) LooksGroup(slot, all, c, actions)

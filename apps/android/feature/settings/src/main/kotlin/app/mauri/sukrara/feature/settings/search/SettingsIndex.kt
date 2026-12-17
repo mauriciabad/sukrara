@@ -21,6 +21,7 @@ import app.mauri.sukrara.feature.settings.graph.formatName
 import app.mauri.sukrara.feature.settings.quietFooter
 import app.mauri.sukrara.feature.settings.quietLengthTitle
 import app.mauri.sukrara.feature.settings.quietName
+import app.mauri.sukrara.feature.settings.thresholdTitle
 import app.mauri.sukrara.graph.BadgeFormat
 import app.mauri.sukrara.graph.GraphPart
 import app.mauri.sukrara.core.designsystem.R as DsR
@@ -124,9 +125,12 @@ enum class Section(
     Profile(DsR.drawable.ds_ic_account_circle, Category.Blue),
     Backup(DsR.drawable.ds_ic_backup, Category.Green),
     ImportExport(DsR.drawable.ds_ic_file_export, Category.Yellow),
+
+    /** Not a row of the overview: the links to Import history, with the icon its own row has. */
+    ImportHistory(DsR.drawable.ds_ic_download, Category.Yellow),
     Advanced(DsR.drawable.ds_ic_code, Category.Grey),
     Guides(DsR.drawable.ds_ic_menu_book, Category.Teal),
-    Guide(DsR.drawable.ds_ic_help, Category.Purple),
+    Guide(DsR.drawable.ds_ic_menu_book, Category.Teal),
     Help(DsR.drawable.ds_ic_help, Category.Purple),
     About(DsR.drawable.ds_ic_info, Category.Grey),
     ;
@@ -359,6 +363,7 @@ object SettingsIndex {
         seen: Seen = Seen.Everyone,
         updaterOnly: Boolean = false,
         pumpOnly: Boolean = false,
+        @StringRes keywords: Int? = null,
     ) {
         val on = SearchTarget.Page(route)
         val trail = trail(route)
@@ -370,6 +375,7 @@ object SettingsIndex {
                     trail,
                     summary = s,
                     group = group,
+                    keywords = keywords,
                     pensOnly = pensOnly,
                     seen = seen,
                     updaterOnly = updaterOnly,
@@ -492,6 +498,16 @@ object SettingsIndex {
             AlertKind.RISING_FAST to R.string.st_group_rates,
             AlertKind.NO_DATA to R.string.st_group_signal,
         )
+
+    /** What people also call an alert, its old name among them, so it is still found by it. */
+    @StringRes
+    private fun kindKeywords(kind: AlertKind): Int =
+        when (kind) {
+            AlertKind.VERY_LOW, AlertKind.LOW -> R.string.st_lows_keywords
+            AlertKind.FALLING_FAST, AlertKind.RISING_FAST -> R.string.st_fast_keywords
+            AlertKind.NO_DATA -> R.string.st_no_data_keywords
+            else -> R.string.st_highs_keywords
+        }
 
     val entries: List<SearchEntry> =
         buildList {
@@ -747,10 +763,10 @@ object SettingsIndex {
             val alerts = SettingsRoute.Alerts
             rows(alerts, null, R.string.st_alerts_main to null, R.string.st_mute_all to null)
             // a pump user's Alert sources (SPEC §2): its row, then its check boxes on its page
-            pageRow(SettingsRoute.AlertSources, null, pumpOnly = true)
+            pageRow(SettingsRoute.AlertSources, null, R.string.st_rings_what, R.string.st_rings_keywords, pumpOnly = true)
             rows(
                 SettingsRoute.AlertSources,
-                DsR.string.ds_rings_where,
+                null,
                 DsR.string.ds_rings_pump to null,
                 DsR.string.ds_rings_app to null,
                 DsR.string.ds_rings_sukrara to null,
@@ -759,7 +775,7 @@ object SettingsIndex {
             // the unexplained-high checklist's switch (SPEC §9), beside Alert sources
             rows(alerts, null, R.string.st_high_check to R.string.st_high_check_summary, pumpOnly = true)
             // each alert's row opens its page
-            for ((kind, group) in kindGroups) pageRow(SettingsRoute.AlertKindPage(kind), group)
+            for ((kind, group) in kindGroups) pageRow(SettingsRoute.AlertKindPage(kind), group, keywords = kindKeywords(kind))
             pageRow(SettingsRoute.NightAlerts, null, R.string.st_night_use_summary)
             rows(
                 alerts,
@@ -787,9 +803,11 @@ object SettingsIndex {
                 R.string.st_pump_alarm_pump_bg to R.string.st_pump_alarms_footer,
                 seen = Seen.Linked,
             )
-            pageRow(SettingsRoute.ThresholdReview, null)
+            pageRow(SettingsRoute.ThresholdReview, null, keywords = R.string.st_review_keywords)
             // each quiet rule's row opens its page: its switch and its length are there
-            for (which in QuietKind.entries) pageRow(SettingsRoute.QuietRulePage(which), R.string.st_quiet_title)
+            for (which in QuietKind.entries) {
+                pageRow(SettingsRoute.QuietRulePage(which), R.string.st_quiet_title, keywords = R.string.st_quiet_keywords)
+            }
             rows(
                 alerts,
                 R.string.st_sounds_title,
@@ -835,7 +853,8 @@ object SettingsIndex {
             // each alert's own page, so a hit opens that alert ("Remind every · Alerts › Low › Alert when")
             for (kind in kindNames.keys) {
                 val page = SettingsRoute.AlertKindPage(kind)
-                rows(page, R.string.st_alert_when, R.string.st_threshold to null, R.string.st_repeat to null)
+                rows(page, R.string.st_alert_when, thresholdTitle(kind) to null, keywords = R.string.st_level_keywords)
+                rows(page, R.string.st_alert_when, R.string.st_repeat to null, keywords = R.string.st_repeat_keywords)
                 rows(
                     page,
                     R.string.st_sound_title,
@@ -878,7 +897,7 @@ object SettingsIndex {
                 rows(
                     SettingsRoute.NightKindPage(kind),
                     R.string.st_alert_when,
-                    R.string.st_threshold to null,
+                    thresholdTitle(kind) to null,
                     R.string.st_repeat to null,
                     R.string.st_alarm to R.string.st_alarm_summary,
                 )
@@ -1142,7 +1161,7 @@ object SettingsIndex {
             rows(lock, R.string.st_lock_treatment, R.string.st_lock_treatment to null)
             rows(
                 lock,
-                R.string.st_root_group,
+                null,
                 R.string.st_lock_widget to R.string.st_lock_widget_on,
                 R.string.st_lock_hide to R.string.st_lock_hide_on,
                 R.string.st_lock_background to null,

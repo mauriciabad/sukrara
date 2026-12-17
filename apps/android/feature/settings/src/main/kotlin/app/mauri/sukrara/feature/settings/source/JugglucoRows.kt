@@ -14,6 +14,7 @@ import app.mauri.sukrara.designsystem.icons.Service
 import app.mauri.sukrara.designsystem.icons.ServiceIcon
 import app.mauri.sukrara.designsystem.openPage
 import app.mauri.sukrara.designsystem.rows.NavigationRow
+import app.mauri.sukrara.designsystem.rows.OpenRow
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import app.mauri.sukrara.feature.settings.R
 import app.mauri.sukrara.feature.settings.StateStrip
@@ -55,8 +56,8 @@ fun JugglucoRows(
     }
     if (open != null) {
         SettingsGroup {
-            NavigationRow(
-                stringResource(R.string.st_sensor_open_juggluco),
+            OpenRow(
+                stringResource(R.string.st_sensor_two_apps_who_juggluco),
                 { context.openPage(open) },
                 summary = stringResource(R.string.st_source_open_juggluco_summary),
                 leading = { ServiceIcon(Service.Juggluco) },

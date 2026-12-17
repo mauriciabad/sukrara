@@ -47,6 +47,7 @@ import app.mauri.sukrara.designsystem.rows.Greyed
 import app.mauri.sukrara.designsystem.rows.InfoRow
 import app.mauri.sukrara.designsystem.rows.LookImage
 import app.mauri.sukrara.designsystem.rows.NavigationRow
+import app.mauri.sukrara.designsystem.rows.OpenRow
 import app.mauri.sukrara.designsystem.rows.PickRow
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import app.mauri.sukrara.designsystem.rows.SettingsIntro
@@ -186,7 +187,7 @@ fun ConnectPumpContent(
                 stringResource(R.string.st_source_import),
                 actions.openImport,
                 summary = stringResource(R.string.st_connect_tandem_import),
-                leading = { SectionIcon(Section.ImportExport) },
+                leading = { SectionIcon(Section.ImportHistory) },
             )
         }
     }
@@ -436,19 +437,7 @@ private fun AapsSteps(
             summary = stringResource(R.string.st_connect_aaps_plugin_where),
             leading = { Number(2) },
         )
-        NavigationRow(
-            stringResource(R.string.st_connect_aaps_app),
-            actions.openApp,
-            leading = { ServiceIcon(Service.Aaps) },
-            trailing = {
-                Icon(
-                    painterResource(DsR.drawable.ds_ic_open_in_new),
-                    contentDescription = null,
-                    Modifier.padding(start = 8.dp).size(20.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            },
-        )
+        OpenRow(stringResource(R.string.st_connect_aaps_app), actions.openApp, leading = { ServiceIcon(Service.Aaps) })
     }
     // a pump held back isn't waited for: the group above says why it isn't on the card
     if (state.used && state.now.held == null) {

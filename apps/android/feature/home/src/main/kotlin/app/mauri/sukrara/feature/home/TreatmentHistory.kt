@@ -39,6 +39,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -130,12 +131,13 @@ fun TreatmentHistoryContent(
         floatingActionButton = {
             if (state.glucose.spec != null) {
                 val atTop by remember { derivedStateOf { list.firstVisibleItemIndex == 0 && list.firstVisibleItemScrollOffset == 0 } }
-                val label = stringResource(R.string.home_add_treatment)
+                // the + says the verb (docs/SETTINGS.md §7); TalkBack the whole action
+                val spoken = stringResource(R.string.home_add_treatment)
                 ExtendedFloatingActionButton(
                     onClick = { callbacks.onAction(HomeAction.AddTreatment) },
                     expanded = atTop,
-                    icon = { Icon(painterResource(R.drawable.home_ic_add), contentDescription = if (atTop) null else label) },
-                    text = { Text(label) },
+                    icon = { Icon(painterResource(R.drawable.home_ic_add), contentDescription = if (atTop) null else spoken) },
+                    text = { Text(stringResource(R.string.home_treatment), Modifier.semantics { contentDescription = spoken }) },
                 )
             }
         },

@@ -449,23 +449,24 @@
     <string name="ds_minimed_check_again">Check again</string>
     <string name="ds_minimed_reduced">Read from its text since MiniMed\'s update: Sukrara\'s arrow meanwhile.</string>
     <string name="ds_minimed_checking">Checking MiniMed Mobile %1$s…</string>
-    <string name="ds_minimed_open">Open MiniMed Mobile</string>
+    <string name="ds_open">Open</string>
+    <string name="ds_minimed_app" translatable="false">MiniMed Mobile</string>
     <!-- Alert sources (contracts/alerts/SPEC.md §2): where her alarms ring; setup's pump step and Settings › Alerts › Alert sources -->
-    <string name="ds_rings_title">Alert sources</string>
-    <string name="ds_rings_where">Where should your alarms ring?</string>
+    <string name="ds_rings_title">Where alerts ring</string>
+    <string name="ds_rings_where">Where should your alerts ring?</string>
     <string name="ds_rings_intro">Your pump, its app and Sukrara can all ring for the same low. Pick where you want to hear it, and Sukrara adapts.</string>
     <string name="ds_rings_pump">Your pump</string>
     <string name="ds_rings_app">Your pump\'s app</string>
     <string name="ds_rings_sukrara">Sukrara</string>
     <string name="ds_rings_pump_off">It rings until you turn its alerts off in its own menu. Its urgent low alarm usually can\'t be turned off.</string>
     <string name="ds_rings_app_off">It rings until you turn its notifications down.</string>
-    <string name="ds_rings_app_open">Open %1$s\'s notifications</string>
+    <string name="ds_rings_app_open">%1$s\'s notifications</string>
     <string name="ds_rings_effect_unanswered">Until you choose, Sukrara rings every alert as you set it.</string>
     <string name="ds_rings_effect_as_set">Sukrara rings every alert as you set it.</string>
     <string name="ds_rings_effect_beside">Sukrara rings beside them as a notification, never like an alarm. Very low, extremely high and no data still ring as you set them. If your pump\'s data stops, Sukrara rings every alert as you set it.</string>
     <string name="ds_rings_effect_quiet">Sukrara shows lows, highs and fast changes without a sound. Very low, extremely high and no data still ring as you set them. Your followers still get every alert. If your pump\'s data stops, Sukrara rings every alert as you set it.</string>
     <string name="ds_rings_not_chosen">Not chosen</string>
-    <string name="ds_rings_kind_silent">Without sound (Alert sources)</string>
+    <string name="ds_rings_kind_silent">Without sound (Where alerts ring)</string>
     <string name="ds_no_page">This phone can’t open that screen</string>
     <!-- The map of how the glucose and the pump reach Sukrara (FlowLine; contracts/sources/flow.json holds the same texts) -->
     <string name="ds_flow_sensor">Sensor</string>

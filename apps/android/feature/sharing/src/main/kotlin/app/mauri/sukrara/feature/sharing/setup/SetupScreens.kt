@@ -1215,7 +1215,7 @@ private val SetupStep.icon: Int
             SetupStep.Pens -> DsR.drawable.ds_ic_dia_pen
             SetupStep.Pump -> DsR.drawable.ds_ic_dia_pump
             SetupStep.Garmin -> DsR.drawable.ds_ic_watch
-            SetupStep.History -> DsR.drawable.ds_ic_history
+            SetupStep.History -> DsR.drawable.ds_ic_download
             else -> DsR.drawable.ds_ic_check
         }
 

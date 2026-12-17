@@ -7,6 +7,7 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
@@ -34,13 +35,12 @@ import app.mauri.sukrara.designsystem.rows.GreyedBelow
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import app.mauri.sukrara.designsystem.rows.ValueRow
 import app.mauri.sukrara.designsystem.rows.greyedUnless
-import app.mauri.sukrara.feature.settings.MetricPicture
 import app.mauri.sukrara.feature.settings.R
 import app.mauri.sukrara.feature.settings.SettingsPage
 import app.mauri.sukrara.feature.settings.graph.ChoosePumpRow
 import app.mauri.sukrara.feature.settings.graph.PumpHere
+import app.mauri.sukrara.feature.settings.graph.StatusIcon
 import app.mauri.sukrara.feature.settings.graph.pumpNeeds
-import app.mauri.sukrara.graph.ExampleCard
 import app.mauri.sukrara.graph.PumpLook
 import com.android.settingslib.spa.widget.dialog.SettingsDialog
 
@@ -168,7 +168,8 @@ fun ModeNamesContent(
                             } else {
                                 kindMeans(kind)
                             },
-                        leading = { ModePicture(ui, kind, modes.firstOrNull { it.kind == kind }) },
+                        // the state's own icon, as at the top of Insulin pump
+                        leading = { StatusIcon(lineOf(kind), Modifier.size(MODE_ICON)) },
                     )
                 }
             }
@@ -186,7 +187,7 @@ fun ModeNamesContent(
                             stringResource(m.title),
                             stringResource(m.where),
                             {},
-                            leading = { ModePicture(ui, m.kind, m, own = false) },
+                            leading = { StatusIcon(lineOf(m.kind), Modifier.size(MODE_ICON)) },
                         )
                     }
                 }
@@ -216,18 +217,6 @@ private fun notHere(
     } else {
         stringResource(R.string.st_modes_not_here, name)
     }
-
-/** The mode beside the glucose as the card writes it: her name once she gave one ([own]), else the pump's. */
-@Composable
-private fun ModePicture(
-    ui: InsulinPumpUi,
-    kind: OverrideKind,
-    mode: PumpModes?,
-    own: Boolean = true,
-) {
-    val names = if (own) ui.look.modeNames else emptyMap()
-    MetricPicture(ExampleCard.Status(kind, mode?.let { stringResource(it.title) }), ui.config.copy(pump = ui.look.copy(modeNames = names)))
-}
 
 /** Her name for a mode, typed; empty keeps the pump's, and one without a letter is refused ([PumpLook.isModeName]). */
 @Composable
@@ -266,6 +255,9 @@ private fun ModeNameDialog(
         }
     }
 }
+
+/** As big as a row's icon with a drawing, so the three signs are told apart. */
+private val MODE_ICON = 28.dp
 
 /** A slot is narrow: her names stay short (docs/50: "the system's word, short"). */
 private const val MAX_NAME = 16

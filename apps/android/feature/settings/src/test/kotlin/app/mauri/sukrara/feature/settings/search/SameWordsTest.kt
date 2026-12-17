@@ -42,7 +42,9 @@ class SameWordsTest {
             )) {
                 put(kind, "Alerts lists each alert, Night alerts each alert's night rule: the page says which")
             }
-            put(R.string.st_threshold, "an alert's threshold, and its night one on a page titled ‹alert› at night")
+            for (level in listOf(R.string.st_threshold, R.string.st_threshold_trend, R.string.st_threshold_time)) {
+                put(level, "an alert's level, and its night one on a page titled ‹alert› at night")
+            }
             put(R.string.st_repeat, "an alert's reminder, and its night one on a page titled ‹alert› at night")
             for (place in listOf(R.string.st_place_notification, R.string.st_place_widgets)) {
                 put(place, "a setting's page with its places (docs/38): the page is the setting, so it says which")

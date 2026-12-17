@@ -735,7 +735,7 @@ fun CareLinkPage(
                                 FillStatus.None -> R.string.in_carelink_history_summary
                             },
                         ),
-                    icon = DsR.drawable.ds_ic_history,
+                    icon = DsR.drawable.ds_ic_download,
                     onClickLabel = stringResource(R.string.in_import_open),
                 )
             }

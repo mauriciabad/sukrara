@@ -51,6 +51,7 @@ import app.mauri.sukrara.feature.settings.search.Section
 import app.mauri.sukrara.feature.settings.search.SectionIcon
 import app.mauri.sukrara.graph.CardWords
 import app.mauri.sukrara.graph.drawable
+import app.mauri.sukrara.graph.picture
 import java.time.Duration
 import java.time.Instant
 import app.mauri.sukrara.core.designsystem.R as DsR
@@ -241,12 +242,13 @@ private fun GlucoseRow(
             summary = t,
             leading = {
                 val look = n.sensorLook
-                if (spec.kind == SourceKind.Sensor &&
-                    look != null
-                ) {
-                    LookImage(look.drawable, 36.dp)
-                } else {
-                    SourceIcon(spec, careLinkOnly = careLinkOnly)
+                when {
+                    spec.kind == SourceKind.Sensor && look != null -> LookImage(look.drawable, 36.dp)
+
+                    // the row is named after the pump; someone else's is CareLink's
+                    spec.kind == SourceKind.MiniMed && spec.person == Person.Yours -> LookImage(PumpPicture.Minimed.drawable, 36.dp)
+
+                    else -> SourceIcon(spec, careLinkOnly = careLinkOnly)
                 }
             },
             warning = warn,
@@ -307,14 +309,10 @@ private fun PumpRow(
             stringResource(pump.nameRes),
             open,
             summary = t,
-            icon = DsR.drawable.ds_ic_dia_pump.takeIf { pump == PumpSystem.Other },
+            // its drawing; an app's or a site's own icon (AAPS, Nightscout)
             leading =
-                when (pump) {
-                    PumpSystem.Other -> null
-                    PumpSystem.Tandem -> ({ LookImage(PumpPicture.Tslim.drawable, 36.dp, dim) })
-                    PumpSystem.TandemMobi -> ({ LookImage(PumpPicture.Mobi.drawable, 36.dp, dim) })
-                    else -> pump.service?.let { s -> { ServiceIcon(s, dim) } }
-                },
+                pump.picture?.let { p -> { LookImage(p.drawable, 36.dp, dim) } }
+                    ?: pump.service?.let { s -> { ServiceIcon(s, dim) } },
             warning = w,
         )
     }
@@ -488,7 +486,7 @@ private fun Links(
             stringResource(R.string.st_source_import),
             actions.openImport,
             summary = stringResource(R.string.st_source_import_summary),
-            leading = { SectionIcon(Section.ImportExport) },
+            leading = { SectionIcon(Section.ImportHistory) },
             greyed = greyedUnless(!theirs, stringResource(DsR.string.ds_only_your_glucose)),
         )
     }

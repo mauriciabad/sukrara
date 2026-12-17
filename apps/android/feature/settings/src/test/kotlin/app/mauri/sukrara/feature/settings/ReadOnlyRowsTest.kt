@@ -48,7 +48,7 @@ class ReadOnlyRowsTest {
     @Test fun mirroredAlertShowsItsRulesReadOnly() {
         kindPage(AlertKind.LOW, mirrored = true)
         compose.onNodeWithText("Use the low alert").assertIsNotEnabled()
-        compose.onNodeWithText("Glucose").assertIsNotEnabled()
+        compose.onNodeWithText("Alert level").assertIsNotEnabled()
         compose.onNodeWithText("Like an alarm").assertIsEnabled()
     }
 
@@ -60,7 +60,7 @@ class ReadOnlyRowsTest {
 
     @Test fun customEditsEverything() {
         kindPage(AlertKind.LOW, mirrored = false)
-        compose.onNodeWithText("Glucose").assertIsEnabled()
+        compose.onNodeWithText("Alert level").assertIsEnabled()
     }
 
     @Test fun mirroredAlertsPageHasNoThresholdReview() {
@@ -69,7 +69,7 @@ class ReadOnlyRowsTest {
                 AlertsSettingsContent(AlertsUi(AlertSettings(), AlertUiState(), mirrored = true), null, clock, AlertsActions()) {}
             }
         }
-        assertEquals(0, compose.onAllNodesWithText("Review alert thresholds").fetchSemanticsNodes().size)
+        assertEquals(0, compose.onAllNodesWithText("Review alert levels").fetchSemanticsNodes().size)
     }
 
     @Test fun graphMirroredSectionsReadOnlyPerPlaceTimeEditable() {

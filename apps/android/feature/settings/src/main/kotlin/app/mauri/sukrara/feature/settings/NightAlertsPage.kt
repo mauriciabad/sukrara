@@ -194,7 +194,7 @@ fun NightKindContent(
         )
         SettingsGroup(title = stringResource(R.string.st_alert_when), greyedAbove = nightOff ?: greyedBySwitch(rule.on)) {
             ValueRow(
-                stringResource(R.string.st_threshold),
+                stringResource(thresholdTitle(kind)),
                 withSpans(
                     thresholdSentence(kind, rule.threshold),
                     spanWords().text(RangeSpans.ofAlert(kind, NightEdits.asRules(ui.settings))),
@@ -228,7 +228,7 @@ fun NightKindContent(
 
             fun spans(v: Double) = RangeSpans.ofAlert(kind, AlertEdits.threshold(kind, v)(night))
             NumberDialog(
-                stringResource(R.string.st_threshold),
+                stringResource(thresholdTitle(kind)),
                 thresholdInput(night, kind),
                 rule.threshold,
                 { label(spec, it) },

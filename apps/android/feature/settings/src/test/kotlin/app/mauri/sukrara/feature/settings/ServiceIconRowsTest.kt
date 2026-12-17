@@ -21,12 +21,14 @@ import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
+import app.mauri.sukrara.core.model.pump.PumpPicture
 import app.mauri.sukrara.core.model.pump.PumpSystem
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.designsystem.icons.Service
 import app.mauri.sukrara.designsystem.icons.serviceIconTag
 import app.mauri.sukrara.designsystem.rows.ROW_ICON_TAG
 import app.mauri.sukrara.designsystem.rows.ROW_TAG
+import app.mauri.sukrara.designsystem.rows.lookTag
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
 import app.mauri.sukrara.feature.settings.sensor.SensorSettingsContent
 import app.mauri.sukrara.feature.settings.sensor.SensorSettingsState
@@ -36,6 +38,7 @@ import app.mauri.sukrara.feature.settings.source.SourceActions
 import app.mauri.sukrara.feature.settings.source.SourceNow
 import app.mauri.sukrara.feature.settings.source.SourcePageContent
 import app.mauri.sukrara.feature.settings.source.SourcePageState
+import app.mauri.sukrara.graph.drawable
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -110,32 +113,31 @@ class ServiceIconRowsTest {
     }
 
     /**
-     * The owner: "the minimed and carelink don't show their respective icons": the source's row shows the app it is read
-     * from, MiniMed Mobile's for yours with its notification, CareLink's read through CareLink alone or someone else's.
+     * The owner (2026-12-17): a row named after a pump shows the pump's drawing, as a sensor's row the sensor's. Someone
+     * else's MiniMed is read from CareLink, and named so: CareLink's icon.
      */
     @Test
-    fun theSourcePageShowsMiniMedMobileOrCareLink() {
+    fun theSourcePageShowsYourPumpAndTheirCareLink() {
         source = SourceNow(SourceSpec(Person.Yours, SourceKind.MiniMed), pump = PumpSystem.MiniMed)
         sourcePage()
-        assertRowIcon("MiniMed 780G", serviceIconTag(Service.MiniMed))
-        careLinkOnly = true
-        compose.waitForIdle()
-        assertRowIcon("MiniMed 780G", serviceIconTag(Service.CareLink))
-        careLinkOnly = false
+        assertRowIcon("MiniMed 780G", lookTag(PumpPicture.Minimed.drawable))
         source = SourceNow(SourceSpec(Person.Theirs, SourceKind.MiniMed), pump = PumpSystem.MiniMed)
         compose.waitForIdle()
         assertRowIcon("MiniMed CareLink", serviceIconTag(Service.CareLink))
     }
 
-    /** A pump with a way of its own has its app's icon, also while it isn't on the card. */
+    /** A pump with a way of its own has its drawing, also while it isn't on the card; an app for many pumps its own icon. */
     @Test
-    fun theSourcePageShowsThePumpsOwnIcon() {
+    fun theSourcePageShowsThePumpsDrawing() {
         source = SourceNow(SourceSpec.YourSensor, pump = PumpSystem.Omnipod5)
         sourcePage()
-        assertRowIcon("Omnipod\u00A05", serviceIconTag(Service.Omnipod5))
+        assertRowIcon("Omnipod\u00A05", lookTag(PumpPicture.Pod.drawable))
         source = SourceNow(SourceSpec.YourSensor, pump = PumpSystem.Medtrum)
         compose.waitForIdle()
-        assertRowIcon("Medtrum Nano", serviceIconTag(Service.EasyPatch))
+        assertRowIcon("Medtrum Nano", lookTag(PumpPicture.PatchSmall.drawable))
+        source = SourceNow(SourceSpec.YourSensor, pump = PumpSystem.Aaps)
+        compose.waitForIdle()
+        assertRowIcon("AAPS", serviceIconTag(Service.Aaps))
     }
 
     @Test

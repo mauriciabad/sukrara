@@ -141,7 +141,7 @@
     <!-- Error: thresholds out of order -->
     <string name="sh_setup_alerts_order">Keep the order: very low below low, low below high, high below very high, very high below extremely high.</string>
     <!-- Button: confirm the alert thresholds -->
-    <string name="sh_setup_alerts_confirm">Confirm thresholds</string>
+    <string name="sh_setup_alerts_confirm">Confirm levels</string>
     <!-- Setup identity step: title -->
     <string name="sh_identity_title">Your followers</string>
     <!-- Setup identity step: explanation -->

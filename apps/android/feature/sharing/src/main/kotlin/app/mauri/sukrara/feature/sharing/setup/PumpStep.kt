@@ -18,7 +18,6 @@ import app.mauri.sukrara.core.model.flow.FlowList
 import app.mauri.sukrara.core.model.flow.FlowMap
 import app.mauri.sukrara.core.model.flow.FlowSource
 import app.mauri.sukrara.core.model.flow.FlowState
-import app.mauri.sukrara.core.model.pump.PumpPicture
 import app.mauri.sukrara.core.model.pump.PumpSystem
 import app.mauri.sukrara.designsystem.icons.ServiceIcon
 import app.mauri.sukrara.designsystem.rows.Greyed
@@ -32,6 +31,7 @@ import app.mauri.sukrara.designsystem.source.nameRes
 import app.mauri.sukrara.designsystem.source.service
 import app.mauri.sukrara.feature.sharing.R
 import app.mauri.sukrara.graph.drawable
+import app.mauri.sukrara.graph.picture
 import app.mauri.sukrara.core.designsystem.R as DsR
 
 /**
@@ -57,19 +57,6 @@ internal fun ChoosePumpPage(
     SettingsIntro(stringResource(R.string.sh_pump_intro))
     PumpList(u, actions)
 }
-
-/** The drawing of the pump a row is about; null = an app or a site for many pumps, which keeps its own icon. */
-internal val PumpSystem.picture: PumpPicture?
-    get() =
-        when (this) {
-            PumpSystem.MiniMed -> PumpPicture.Minimed
-            PumpSystem.Omnipod5 -> PumpPicture.Pod
-            PumpSystem.Medtrum -> PumpPicture.PatchSmall
-            PumpSystem.Tandem -> PumpPicture.Tslim
-            PumpSystem.TandemMobi -> PumpPicture.Mobi
-            PumpSystem.Other -> PumpPicture.Other
-            PumpSystem.Nightscout, PumpSystem.Aaps, PumpSystem.Sukrara -> null
-        }
 
 /**
  * The pumps, by what each does to the glucose (contracts/sources/sources.json `pumpSystems`), each group with its map; *No

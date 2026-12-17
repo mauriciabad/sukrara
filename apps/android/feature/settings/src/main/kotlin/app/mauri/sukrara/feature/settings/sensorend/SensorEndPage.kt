@@ -283,6 +283,7 @@ fun SensorEndContent(
                 stringResource(R.string.st_sensorend_countdown_hours),
                 pluralStringResource(R.plurals.st_sensorend_hours_before, prefs.countdownHours, prefs.countdownHours),
                 { choosingHours = true },
+                description = stringResource(R.string.st_sensorend_countdown_hours_what),
                 greyed = greyedBySwitch(c.countdown),
                 icon = DsR.drawable.ds_ic_schedule,
                 readOnly = countdownReadOnly,
@@ -306,6 +307,7 @@ fun SensorEndContent(
                 stringResource(R.string.st_sensorend_again),
                 againText(c.endedRepeatHours),
                 { choosingAgain = true },
+                description = stringResource(R.string.st_sensorend_again_what),
                 icon = DsR.drawable.ds_ic_repeat,
             )
         }

@@ -82,6 +82,8 @@ data class ActionButton(
     val text: String,
     val imageVector: ImageVector,
     val enabled: Boolean = true,
+    /** Sukrara: what TalkBack says instead of [text], where the icon says the verb. */
+    val spoken: String? = null,
     val onClick: () -> Unit,
 )
 
@@ -180,7 +182,8 @@ private fun ExpressiveActionButton(
         Text(
             text = actionButton.text,
             modifier = Modifier
-                .padding(horizontal = textHorizontalPadding),
+                .padding(horizontal = textHorizontalPadding)
+                .contentDescription(actionButton.spoken),
             style = textStyle,
             textAlign = TextAlign.Center,
         )

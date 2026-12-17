@@ -138,19 +138,46 @@ class SettingsSearchTest {
         assertTrue(
             quiet.map { it.title }.containsAll(
                 listOf(
-                    "Quiet highs after insulin",
-                    "Quiet lows after carbs",
-                    "Quiet highs falling back into range",
-                    "Quiet lows rising back into range",
+                    "Mute highs after insulin",
+                    "Mute lows after carbs",
+                    "Mute highs falling back into range",
+                    "Mute lows rising back into range",
                 ),
             ),
         )
-        assertEquals("Alerts › Quiet times", quiet.first { it.title == "Quiet lows after carbs" }.where)
+        assertEquals("Alerts › Automatic mute", quiet.first { it.title == "Mute lows after carbs" }.where)
         assertEquals(context.getString(R.string.st_pens_title), SettingsSearch.match("novopen", index()).first().title)
         // where pens can't be read: its greyed row alone, nothing of its page
         val greyed = SettingsSearch.match("novopen", index(pens = false)).single()
         assertEquals(SearchTarget.Page(SettingsRoute.Pens), greyed.target)
         assertEquals(context.getString(R.string.st_lock_time), SettingsSearch.match("timer", index()).first().title)
+    }
+
+    /** The alerts pages took the glossary's words (#315): what they were called still finds them. */
+    @Test
+    fun oldAlertWordsStillFind() {
+        for ((old, page) in mapOf(
+            "alert sources" to SettingsRoute.AlertSources,
+            "alert thresholds" to SettingsRoute.ThresholdReview,
+            "quiet times" to SettingsRoute.QuietRulePage(QuietKind.AfterInsulin),
+        )) {
+            assertTrue(old, SettingsSearch.match(old, index()).any { it.target == SearchTarget.Page(page) })
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "es")
+    fun oldAlertWordsStillFindInSpanish() {
+        for ((old, page) in mapOf(
+            "fuentes de alertas" to SettingsRoute.AlertSources,
+            "umbrales" to SettingsRoute.ThresholdReview,
+            "silencios" to SettingsRoute.QuietRulePage(QuietKind.AfterInsulin),
+            "bajo" to SettingsRoute.AlertKindPage(AlertKind.LOW),
+            "muy alto" to SettingsRoute.AlertKindPage(AlertKind.VERY_HIGH),
+            "bajando" to SettingsRoute.AlertKindPage(AlertKind.FALLING_FAST),
+        )) {
+            assertTrue(old, SettingsSearch.match(old, index()).any { it.target == SearchTarget.Page(page) })
+        }
     }
 
     /** A quiet rule's row opens its page; its length is found there, flashed, through Alerts › the rule. */
@@ -161,7 +188,7 @@ class SettingsSearchTest {
         assertEquals(null, carbs.highlight)
         val within = SettingsSearch.match("back in range within", index())
         val falling = within.first { it.target == SearchTarget.Page(SettingsRoute.QuietRulePage(QuietKind.FallingHigh)) }
-        assertEquals("Alerts › Quiet highs falling back into range", falling.where)
+        assertEquals("Alerts › Mute highs falling back into range", falling.where)
         assertEquals("Back in range within", falling.highlight)
         assertEquals(
             listOf(SettingsRoute.Alerts, SettingsRoute.QuietRulePage(QuietKind.FallingHigh)),
@@ -313,12 +340,12 @@ class SettingsSearchTest {
         for (t in both) assertTrue(t in play && t in full)
     }
 
-    /** #134: a hit on an alert's own row opens that alert's page ("Remind every · Alerts › Low › Alert when"). */
+    /** #134: a hit on an alert's own row opens that alert's page ("Repeat every · Alerts › Low › Alert when"). */
     @Test
     fun alertRowsOpenTheirAlert() {
         val hits = SettingsSearch.match("low remind", index())
         val low = hits.first { it.target == SearchTarget.Page(SettingsRoute.AlertKindPage(AlertKind.LOW)) }
-        assertEquals("Remind every", low.title)
+        assertEquals("Repeat every", low.title)
         assertEquals("Alerts › Low › Alert when", low.where)
         assertEquals(
             listOf(SettingsRoute.Alerts, SettingsRoute.AlertKindPage(AlertKind.LOW)),

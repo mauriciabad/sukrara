@@ -136,8 +136,8 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   active insulin and its alarms (blockage, pod error or expired, insulin low…), read with the app's own words in every
   language it ships. Built from Omnipod 5 4.1.0's texts and never tried with a real Omnipod 5: the
   Omnipod 5 app is the one to trust.
-- Asks a pump user where her alarms should ring (the pump, its app, Sukrara, any mix: in setup, in Settings › Alerts ›
-  Alert sources and once on home when a pump is linked) and adapts: beside the pump Sukrara never rings like an alarm;
+- Asks a pump user where her alerts should ring (the pump, its app, Sukrara, any mix: in setup, in Settings › Alerts ›
+  Where alerts ring and once on home when a pump is linked) and adapts: beside the pump Sukrara never rings like an alarm;
   without Sukrara it shows lows and highs without a sound. Very low, extremely high and no data always ring as set, and
   followers get every alert. With another pump it asks again, and while the pump's data doesn't arrive every alert rings as set. On Android a button opens the pump app's notification settings.
 - Logs a set change without opening Sukrara (both apps): the quick dialog from the widget, the notification, the tile or

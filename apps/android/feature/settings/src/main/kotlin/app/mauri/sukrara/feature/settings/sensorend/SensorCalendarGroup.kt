@@ -39,8 +39,10 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import app.mauri.sukrara.designsystem.appInfo
 import app.mauri.sukrara.designsystem.dialog.Choice
 import app.mauri.sukrara.designsystem.dialog.ChoiceDialog
+import app.mauri.sukrara.designsystem.icons.PackageIcon
 import app.mauri.sukrara.designsystem.openPage
 import app.mauri.sukrara.designsystem.rows.NavigationRow
+import app.mauri.sukrara.designsystem.rows.OpenRow
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import app.mauri.sukrara.designsystem.rows.SwitchRow
 import app.mauri.sukrara.designsystem.rows.ValueRow
@@ -178,11 +180,11 @@ fun SensorCalendarGroup(
         )
         if (state.on && state.own && state.googleCalendar) {
             val open = remember { context.packageManager.getLaunchIntentForPackage(GOOGLE_CALENDAR) }
-            NavigationRow(
+            OpenRow(
                 stringResource(R.string.st_calendar_gcal_title),
                 { open?.let(context::startActivity) },
                 summary = stringResource(R.string.st_calendar_gcal_hint),
-                icon = DsR.drawable.ds_ic_open_in_new,
+                leading = { PackageIcon(GOOGLE_CALENDAR) },
             )
         }
     }

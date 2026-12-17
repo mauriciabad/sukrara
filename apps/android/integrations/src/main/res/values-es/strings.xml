@@ -44,7 +44,7 @@
     <string name="in_garmin_intro">Sukrara en tu reloj Garmin muestra lo mismo que este móvil. Cada lectura le llega por Garmin Connect en segundos mientras el reloj está cerca.</string>
     <string name="in_garmin_switch">Enviar a Sukrara en tu reloj</string>
     <string name="in_garmin_off_note">Tu reloj no recibe lecturas de este móvil</string>
-    <string name="in_garmin_send_now">Enviar ahora</string>
+    <string name="in_garmin_send_now">Enviar</string>
     <string name="in_garmin_open_gcm">Abrir Garmin Connect</string>
     <string name="in_garmin_get_gcm">Instalar Garmin Connect</string>
     <string name="in_garmin_watches">Relojes</string>
@@ -313,13 +313,11 @@
     <string name="in_hc_denied">Health Connect no lo ha permitido · permite Sukrara en Health Connect y luego actívalo</string>
     <string name="in_hc_rate_limited">Activado · Health Connect ha pedido ir más despacio (%1$s) · se volverá a intentar más tarde</string>
     <string name="in_hc_failed">Activado · Health Connect ha rechazado la última escritura (error %1$d) · se volverá a intentar más tarde</string>
-    <string name="in_hc_open">Abrir Health Connect</string>
     <string name="in_hc_open_summary">Ver, compartir o borrar lo escrito</string>
     <string name="in_hc_open_off">Los registros ya escritos se quedan allí hasta que los borres</string>
     <string name="in_hc_open_allow">Permitir que Sukrara escriba la glucosa en sangre</string>
-    <string name="in_hc_follower">No se escribe nada con la glucosa de otra persona: Health Connect guarda tus propios datos de salud.</string>
     <string name="in_hc_follower_short">No con la glucosa de otra persona</string>
-    <string name="in_hc_unavailable">Health Connect no está disponible en este móvil (puede que esté desactivado en los ajustes de Android).</string>
+    <string name="in_hc_unavailable">Necesita Health Connect, que está desactivado o no está en este móvil</string>
     <string name="in_hc_unavailable_short">No disponible en este móvil</string>
     <string name="in_hc_footer">Al activarlo, primero entran los últimos 30 días. Cada minuto es un registro, así que nada se escribe dos veces. Las lecturas LO y HI no tienen número y se omiten. Al desactivarlo se deja de escribir; lo escrito se borra en Health Connect.</string>
     <string name="in_bc_loop_twice_title">AndroidAPS puede recibir cada lectura dos veces</string>
@@ -328,7 +326,7 @@
     <string name="in_nsapi_lan_group">En el Wi-Fi de casa</string>
     <string name="in_nsapi_lan_switch">También en este Wi-Fi</string>
     <string name="in_nsapi_lan_off">Desactivado · solo lo pueden leer las apps de este móvil</string>
-    <string name="in_nsapi_lan_needs_api">Activa primero compartir con las apps de este móvil</string>
+    <string name="in_nsapi_lan_needs_api">Necesita activado compartir con apps</string>
     <string name="in_nsapi_lan_starting">Iniciando…</string>
     <string name="in_nsapi_lan_on">Activado · http://%1$s:17581 para los dispositivos de este Wi-Fi</string>
     <string name="in_nsapi_lan_no_wifi">En pausa · el móvil no está en un Wi-Fi</string>
@@ -545,7 +543,6 @@
     <string name="in_nss_treatments_on">Los de Nightscout llegan aquí; los tuyos van allí</string>
     <string name="in_nss_treatments_read_only">Este token solo puede leer: tus tratamientos se quedan en este móvil. Un token con el rol careportal los envía.</string>
     <string name="in_nss_treatments_off">Del sitio solo llega la glucosa</string>
-    <string name="in_nss_open">Abrir Nightscout</string>
     <string name="in_nss_open_summary">Tu sitio en el navegador</string>
     <string name="in_nss_history">Recuperar tu historial</string>
     <string name="in_nss_history_summary">Todas las lecturas que tiene tu sitio, nunca dos veces</string>

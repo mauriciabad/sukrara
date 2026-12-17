@@ -451,6 +451,40 @@ fun NavigationRow(
 }
 
 /**
+ * Opens another app or a website: its name alone, its own icon, and the open icon at the row's end, which says the verb
+ * (docs/SETTINGS.md §7; TalkBack: "double tap to open").
+ */
+@Composable
+fun OpenRow(
+    title: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    summary: String? = null,
+    @DrawableRes icon: Int? = null,
+    greyed: Greyed? = null,
+    leading: (@Composable () -> Unit)? = null,
+) = NavigationRow(
+    title,
+    onClick,
+    modifier,
+    summary = summary,
+    icon = icon,
+    greyed = greyed,
+    // nothing to see in an app that isn't there
+    opensGreyed = false,
+    leading = leading,
+    onClickLabel = stringResource(R.string.ds_open),
+    trailing = {
+        Icon(
+            painterResource(R.drawable.ds_ic_open_in_new),
+            contentDescription = null,
+            Modifier.padding(start = 8.dp).size(20.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    },
+)
+
+/**
  * Does something right here (copy, show, bring back) instead of opening a screen: SPA's Preference. [onClickLabel] says
  * what a tap does when the title doesn't ("Copy", "Import": TalkBack "double tap to copy" instead of "to activate").
  * The caller confirms the result (a haptic, a changed summary). [warning] as in [NavigationRow] (a failed step whose
@@ -779,9 +813,10 @@ fun CheckboxRow(
     summary: String? = null,
     @DrawableRes icon: Int? = null,
     greyed: Greyed? = null,
+    leading: (@Composable () -> Unit)? = null,
 ) {
     val haptics = rememberHaptics()
-    val i = iconOf(icon, null)
+    val i = iconOf(icon, leading)
     val grey = rowGrey(greyed)
     RowBox(title, modifier, grey) {
         CheckboxPreference(
@@ -853,10 +888,14 @@ fun MainSwitchRow(
     }
 }
 
-/** One of [ActionButtonsRow]'s buttons: what it does ([text], short: "Send now"), its symbol and its action. */
+/**
+ * One of [ActionButtonsRow]'s buttons: what it does ([text], short: "Send"), its symbol and its action. [spoken]: the whole
+ * action for TalkBack where the symbol says the verb ("Open Garmin Connect" beside *Garmin Connect*).
+ */
 data class RowButton(
     val text: String,
     @DrawableRes val icon: Int,
+    val spoken: String? = null,
     val onClick: () -> Unit,
 )
 
@@ -878,7 +917,7 @@ fun ActionButtonsRow(
         CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
             ActionButtons(
                 buttons.mapIndexed { i, b ->
-                    ActionButton(b.text, vectors[i]) {
+                    ActionButton(b.text, vectors[i], spoken = b.spoken) {
                         haptics.confirm()
                         b.onClick()
                     }

@@ -36,6 +36,7 @@ import app.mauri.sukrara.core.model.flow.FlowPump
 import app.mauri.sukrara.core.model.flow.FlowSource
 import app.mauri.sukrara.core.model.flow.FlowState
 import app.mauri.sukrara.core.model.flow.FlowWhose
+import app.mauri.sukrara.core.model.pump.PumpPicture
 import app.mauri.sukrara.core.model.pump.PumpSystem
 import app.mauri.sukrara.designsystem.banner.NoticeCard
 import app.mauri.sukrara.designsystem.icons.Service
@@ -57,6 +58,7 @@ import app.mauri.sukrara.designsystem.source.titleRes
 import app.mauri.sukrara.feature.sharing.KeepFollowingDialog
 import app.mauri.sukrara.feature.sharing.LeaveLinkDialog
 import app.mauri.sukrara.feature.sharing.R
+import app.mauri.sukrara.graph.drawable
 import app.mauri.sukrara.protocol.follow.FollowStatus
 import app.mauri.sukrara.share.follower.FollowState
 import kotlinx.coroutines.delay
@@ -385,15 +387,14 @@ private fun YourSources(
     if (pump == null && reads != SourceKind.MiniMed) {
         SettingsGroup(title = stringResource(DsR.string.ds_pump_yours)) {
             FlowRow(FlowMap.of(state.copy(source = FlowSource.MiniMed, pump = FlowPump.MiniMed, clinic = FlowClinic())))
-            SourceRow(
-                u,
-                actions,
-                SourceKind.MiniMed,
-                Service.MiniMed,
+            // named after the pump: its drawing, as a sensor's row has the sensor's
+            PickRow(
                 stringResource(DsR.string.ds_pump_minimed),
-                stringResource(R.string.sh_source_minimed_means),
-                recommended.takeIf { miniMedHere },
-            )
+                { pick(u, actions, SourceSpec(Person.Yours, SourceKind.MiniMed)) },
+                summary = stringResource(R.string.sh_source_minimed_means),
+                tag = recommended.takeIf { miniMedHere },
+                inUse = inUse(u) == SourceKind.MiniMed,
+            ) { LookImage(PumpPicture.Minimed.drawable, 40.dp) }
         }
     }
     SettingsGroup(title = stringResource(R.string.sh_source_group_sukrara)) {

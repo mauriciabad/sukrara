@@ -32,7 +32,7 @@ import app.mauri.sukrara.designsystem.root.AccessRunner
 import app.mauri.sukrara.designsystem.root.AccessStepBanner
 import app.mauri.sukrara.designsystem.root.lockAccessStep
 import app.mauri.sukrara.designsystem.rows.FooterText
-import app.mauri.sukrara.designsystem.rows.GreyedBelow
+import app.mauri.sukrara.designsystem.rows.MainSwitchRow
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import app.mauri.sukrara.designsystem.rows.SwitchRow
 import app.mauri.sukrara.designsystem.rows.ValueRow
@@ -212,37 +212,34 @@ fun LockScreenContent(
     val spec = SettingsSpec.LOCK_TREATMENT_TIME
     SettingsPage(stringResource(R.string.st_lock_title), onBack) {
         LockAccessBanner(widget, actions)
-        SettingsGroup(title = stringResource(R.string.st_root_group)) {
+        MainSwitchRow(
+            stringResource(R.string.st_lock_widget),
+            widget.on,
+            actions.setOn,
+            note = stringResource(lockWidgetSummary(widget)),
+        )
+        SettingsGroup(greyedAbove = greyedBySwitch(widget.on)) {
             SwitchRow(
-                stringResource(R.string.st_lock_widget),
-                widget.on,
-                actions.setOn,
-                summary = stringResource(lockWidgetSummary(widget)),
-                icon = DsR.drawable.ds_ic_widgets,
+                stringResource(R.string.st_lock_hide),
+                // the stored choice, greyed while the widget is off (like every greyed switch in Settings)
+                widget.hide,
+                actions.setHide,
+                summary = stringResource(lockHideSummary(widget)),
+                // hidden, not muted (notifications_off is the app's Mute)
+                icon = DsR.drawable.ds_ic_visibility_off,
             )
-            GreyedBelow(greyedBySwitch(widget.on)) {
-                SwitchRow(
-                    stringResource(R.string.st_lock_hide),
-                    // the stored choice, greyed while the widget is off (like every greyed switch in Settings)
-                    widget.hide,
-                    actions.setHide,
-                    summary = stringResource(lockHideSummary(widget)),
-                    // hidden, not muted (notifications_off is the app's Mute)
-                    icon = DsR.drawable.ds_ic_visibility_off,
-                )
-                ValueRow(
-                    stringResource(R.string.st_lock_background),
-                    stringResource(lockBackgroundLabel(widget.look.background)),
-                    { dialog = LockDialog.Background },
-                    icon = DsR.drawable.ds_ic_wallpaper,
-                )
-                ValueRow(
-                    stringResource(R.string.st_lock_appearance),
-                    stringResource(lockAppearanceLabel(widget.look.appearance)),
-                    { dialog = LockDialog.Appearance },
-                    icon = DsR.drawable.ds_ic_palette,
-                )
-            }
+            ValueRow(
+                stringResource(R.string.st_lock_background),
+                stringResource(lockBackgroundLabel(widget.look.background)),
+                { dialog = LockDialog.Background },
+                icon = DsR.drawable.ds_ic_wallpaper,
+            )
+            ValueRow(
+                stringResource(R.string.st_lock_appearance),
+                stringResource(lockAppearanceLabel(widget.look.appearance)),
+                { dialog = LockDialog.Appearance },
+                icon = DsR.drawable.ds_ic_palette,
+            )
         }
         FooterText(stringResource(R.string.st_lock_widget_footer))
         SettingsGroup(title = stringResource(R.string.st_lock_treatment)) {
@@ -251,6 +248,7 @@ fun LockScreenContent(
                 label(spec, seconds),
                 { dialog = LockDialog.Time },
                 icon = DsR.drawable.ds_ic_timer,
+                description = stringResource(R.string.st_lock_time_what),
             )
         }
         FooterText(stringResource(R.string.st_lock_footer))

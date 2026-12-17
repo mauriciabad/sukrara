@@ -15,14 +15,16 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import app.mauri.sukrara.designsystem.icons.Service
+import app.mauri.sukrara.designsystem.icons.ServiceIcon
 import app.mauri.sukrara.designsystem.open
 import app.mauri.sukrara.designsystem.openPage
 import app.mauri.sukrara.designsystem.rows.FooterText
-import app.mauri.sukrara.designsystem.rows.InfoRow
-import app.mauri.sukrara.designsystem.rows.NavigationRow
+import app.mauri.sukrara.designsystem.rows.Greyed
+import app.mauri.sukrara.designsystem.rows.MainSwitchRow
+import app.mauri.sukrara.designsystem.rows.OpenRow
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import app.mauri.sukrara.designsystem.rows.SettingsIntro
-import app.mauri.sukrara.designsystem.rows.SwitchRow
 import app.mauri.sukrara.integrations.R
 import app.mauri.sukrara.integrations.ui.ago
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,6 +34,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.Instant
+import app.mauri.sukrara.core.designsystem.R as DsR
 
 data class HcUi(
     val on: Boolean,
@@ -114,9 +117,10 @@ fun HealthConnectPage(
 }
 
 /**
- * Settings › Share with apps › *Health Connect*: the switch (asks Health Connect's permission sheet when turned on),
- * what was last written or why nothing is, and the ways out: *Open Health Connect* to allow again or to see and delete
- * what was written, and the switch to stop (records already written stay).
+ * Settings › Share with apps › *Health Connect*: the main switch (asks Health Connect's permission sheet when turned on)
+ * with what was last written or why nothing is, and the ways out: *Health Connect* opens it, to allow again or to see and
+ * delete what was written, and the switch to stop (records already written stay). Greyed for someone else's glucose and
+ * without Health Connect.
  */
 @Composable
 fun HealthConnectContent(
@@ -126,24 +130,30 @@ fun HealthConnectContent(
     modifier: Modifier = Modifier,
 ) = Column(modifier) {
     SettingsIntro(stringResource(R.string.in_hc_intro))
-    if (ui.status == HcStatus.Follower || ui.status == HcStatus.Unavailable) {
-        val why = if (ui.status == HcStatus.Follower) R.string.in_hc_follower else R.string.in_hc_unavailable
-        SettingsGroup {
-            InfoRow(stringResource(why))
-            // left on from before (another role, Health Connect turned off since): it can still be turned off here
-            if (ui.on) SwitchRow(stringResource(R.string.in_hc_switch), true, { actions.setOn(false) })
+    // why it can't be turned on here; left on from before (another role, Health Connect turned off since), it can still be
+    // turned off
+    val why =
+        when (ui.status) {
+            HcStatus.Follower -> Greyed(stringResource(DsR.string.ds_only_your_glucose))
+            HcStatus.Unavailable -> Greyed(stringResource(R.string.in_hc_unavailable))
+            else -> null
         }
-        return@Column
-    }
-    SettingsGroup {
-        SwitchRow(
-            stringResource(R.string.in_hc_switch),
-            ui.on,
-            actions.setOn,
-            summary = if (ui.denied && !ui.on) stringResource(R.string.in_hc_denied) else healthStatusText(ui.status, now),
-        )
-        NavigationRow(
-            stringResource(R.string.in_hc_open),
+    MainSwitchRow(
+        stringResource(R.string.in_hc_switch),
+        ui.on,
+        actions.setOn,
+        greyed = why.takeIf { !ui.on },
+        note =
+            when {
+                why != null -> why.reason
+                ui.denied && !ui.on -> stringResource(R.string.in_hc_denied)
+                ui.on -> healthStatusText(ui.status, now)
+                else -> null
+            },
+    )
+    SettingsGroup(greyedAbove = why) {
+        OpenRow(
+            stringResource(R.string.in_hc_title),
             actions.openHealthConnect,
             summary =
                 stringResource(
@@ -153,6 +163,7 @@ fun HealthConnectContent(
                         else -> R.string.in_hc_open_summary
                     },
                 ),
+            leading = { ServiceIcon(Service.HealthConnect) },
         )
     }
     FooterText(stringResource(R.string.in_hc_footer))

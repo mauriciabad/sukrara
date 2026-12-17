@@ -52,7 +52,7 @@ fun JugglucoHistoryRow(
                         },
                     )
                 },
-            icon = DsR.drawable.ds_ic_history,
+            icon = DsR.drawable.ds_ic_download,
             onClickLabel =
                 stringResource(if (pulling != null) R.string.st_juggluco_history_stop_action else R.string.st_juggluco_history_action),
         )

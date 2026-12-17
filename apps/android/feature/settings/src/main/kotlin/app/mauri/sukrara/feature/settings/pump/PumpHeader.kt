@@ -271,7 +271,7 @@ private fun pumpState(
 }
 
 /** The status line's kind of a state beside the glucose: the two have the same icon. */
-private fun lineOf(kind: OverrideKind): FloorKind =
+internal fun lineOf(kind: OverrideKind): FloorKind =
     when (kind) {
         OverrideKind.Stopped, OverrideKind.PauseOver -> FloorKind.STOPPED
         OverrideKind.Paused -> FloorKind.PAUSED

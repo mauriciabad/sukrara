@@ -85,7 +85,7 @@ class AlertsActions(
     val openQuiet: (QuietKind) -> Unit = {},
     /** *Separate alert notifications* (docs/36). */
     val setSeparate: (Boolean) -> Unit = {},
-    /** Settings › Alerts › Alert sources (SPEC §2): where her alarms ring, for a pump user. */
+    /** Settings › Alerts › Where alerts ring (SPEC §2), for a pump user. */
     val openSources: () -> Unit = {},
     /** Settings › Source's *Choose pump*: the way out of the rows that need one. */
     val openChoosePump: () -> Unit = {},
@@ -130,7 +130,7 @@ fun kindSummary(
         } else {
             stringResource(R.string.st_repeat_every, numberLabel(SchemaPrefs.RepeatSpec, rule.repeatMin.toDouble()))
         }
-    // her Alert sources quiet it (SPEC §2): said instead of the sound it doesn't play
+    // her *Where alerts ring* quiets it (SPEC §2): said instead of the sound it doesn't play
     val sound =
         if (s.ring(kind) == AlertRing.SILENT) stringResource(DsR.string.ds_rings_kind_silent) else packName(s.sounds.soundOf(kind))
     return listOf(thresholdSentence(kind, rule.threshold), repeat, sound).joinToString(" · ")
@@ -233,7 +233,7 @@ fun AlertsSettingsContent(
                             if (why == null) {
                                 ringsSummary(s.rings, rememberPumpApp()) ?: stringResource(DsR.string.ds_rings_not_chosen)
                             } else {
-                                stringResource(R.string.st_ipump_alerts)
+                                stringResource(R.string.st_rings_what)
                             },
                         icon = DsR.drawable.ds_ic_dia_pump,
                         greyed = why,
@@ -513,7 +513,7 @@ fun ConfirmDialog(
     )
 }
 
-/** The rows of *Near a threshold* (SPEC §1 #37): the low and high waits and the margin, each one schema number. */
+/** The rows of *Near an alert level* (SPEC §1 #37): the low and high waits and the margin, each one schema number. */
 enum class WaitKind(
     val specId: String,
     @StringRes val title: Int,

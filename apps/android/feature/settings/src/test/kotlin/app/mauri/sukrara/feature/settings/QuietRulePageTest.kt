@@ -63,7 +63,7 @@ class QuietRulePageTest {
     @Test fun theRowOpensTheRulesPage() {
         var opened: QuietKind? = null
         alerts(AlertSettings()) { opened = it }
-        compose.onNodeWithText("Quiet lows after carbs").performScrollTo().performClick()
+        compose.onNodeWithText("Mute lows after carbs").performScrollTo().performClick()
         assertEquals(QuietKind.AfterCarbs, opened)
     }
 
@@ -79,21 +79,21 @@ class QuietRulePageTest {
     @Test fun pageHasItsMainSwitchAndLength() {
         var s = AlertSettings()
         page(s, QuietKind.AfterInsulin, edit = { s = it(s) })
-        compose.onNodeWithText("Use this quiet time").assertIsOn()
+        compose.onNodeWithText("Use this automatic mute").assertIsOn()
         compose.onNodeWithText("How long").assertIsEnabled()
-        compose.onNodeWithText("Use this quiet time").performClick()
+        compose.onNodeWithText("Use this automatic mute").performClick()
         assertEquals(false, s.afterInsulin.on)
     }
 
     @Test fun anOffRulesLengthIsGreyedNotHidden() {
         page(AlertEdits.quiet(QuietKind.FallingHigh) { it.copy(on = false) }(AlertSettings()), QuietKind.FallingHigh)
-        compose.onNodeWithText("Use this quiet time").assertIsOff()
+        compose.onNodeWithText("Use this automatic mute").assertIsOff()
         compose.onNodeWithText("Back in range within").assertIsNotEnabled()
     }
 
     @Test fun mirroredRuleIsReadOnly() {
         page(AlertSettings(), QuietKind.RisingLow, mirrored = true)
-        compose.onNodeWithText("Use this quiet time").assertIsNotEnabled()
+        compose.onNodeWithText("Use this automatic mute").assertIsNotEnabled()
         compose.onNodeWithText("Back in range within").assertIsNotEnabled()
     }
 }

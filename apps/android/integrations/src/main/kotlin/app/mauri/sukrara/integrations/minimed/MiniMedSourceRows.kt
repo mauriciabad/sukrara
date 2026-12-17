@@ -23,6 +23,7 @@ import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.motion.Motion
 import app.mauri.sukrara.designsystem.rows.InfoRow
 import app.mauri.sukrara.designsystem.rows.NavigationRow
+import app.mauri.sukrara.designsystem.rows.OpenRow
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import app.mauri.sukrara.designsystem.rows.SwitchRow
 import app.mauri.sukrara.designsystem.source.iconRes
@@ -164,7 +165,7 @@ private fun MiniMedChannelRows(
         when (page.channel) {
             MiniMedChannelState.NotPosting -> {
                 if (page.pkg != null) {
-                    NavigationRow(stringResource(DsR.string.ds_minimed_open), actions.openMiniMed, icon = DsR.drawable.ds_ic_open_in_new)
+                    OpenRow(stringResource(DsR.string.ds_minimed_app), actions.openMiniMed, leading = { ServiceIcon(Service.MiniMed) })
                     NavigationRow(
                         stringResource(R.string.in_minimed_notifications),
                         actions.openNotifications,

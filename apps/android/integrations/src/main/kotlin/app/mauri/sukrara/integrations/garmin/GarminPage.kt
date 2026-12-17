@@ -592,8 +592,9 @@ fun GarminContent(
                         )
                     } else {
                         RowButton(
-                            stringResource(R.string.in_garmin_open_gcm),
+                            stringResource(R.string.in_garmin_gcm),
                             DsR.drawable.ds_ic_open_in_new,
+                            spoken = stringResource(R.string.in_garmin_open_gcm),
                             onClick = actions.openGarminConnect,
                         )
                     },
@@ -706,7 +707,12 @@ fun GarminContent(
         } else {
             ActionButtonsRow(
                 listOf(
-                    RowButton(stringResource(R.string.in_garmin_get_gcm), DsR.drawable.ds_ic_download, onClick = actions.getGarminConnect),
+                    RowButton(
+                        stringResource(R.string.in_garmin_gcm),
+                        DsR.drawable.ds_ic_download,
+                        spoken = stringResource(R.string.in_garmin_get_gcm),
+                        onClick = actions.getGarminConnect,
+                    ),
                 ),
             )
         }

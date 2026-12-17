@@ -15,6 +15,7 @@ import android.view.WindowManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -31,6 +32,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -45,6 +47,7 @@ import app.mauri.sukrara.designsystem.rows.InfoRow
 import app.mauri.sukrara.designsystem.rows.MainSwitchRow
 import app.mauri.sukrara.designsystem.rows.NavigationRow
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
+import app.mauri.sukrara.designsystem.rows.SettingsHeader
 import app.mauri.sukrara.designsystem.rows.SettingsIntro
 import app.mauri.sukrara.designsystem.rows.SwitchRow
 import app.mauri.sukrara.designsystem.rows.greyedUnless
@@ -413,20 +416,22 @@ private fun LanGroup(
     actions: NsApiActions,
 ) {
     var confirm by rememberSaveable { mutableStateOf(false) }
-    SettingsGroup(title = stringResource(R.string.in_nsapi_lan_group)) {
-        SwitchRow(
-            stringResource(R.string.in_nsapi_lan_switch),
-            ui.lanOn,
-            { on -> if (on) confirm = true else actions.setLan(false) },
-            // turning it off always works; on needs the API (the row says why)
-            greyed = greyedUnless(ui.on || ui.lanOn, stringResource(R.string.in_nsapi_lan_needs_api)),
-            summary =
-                when {
-                    ui.lanOn -> lanStatusText(ui.lan, now)
-                    ui.lanRefused -> stringResource(R.string.in_nsapi_lan_refused)
-                    else -> stringResource(R.string.in_nsapi_lan_off)
-                },
-        )
+    SettingsHeader(stringResource(R.string.in_nsapi_lan_group), Modifier.padding(horizontal = 16.dp))
+    // the group's own main switch: its address, secret and permission are under it
+    MainSwitchRow(
+        stringResource(R.string.in_nsapi_lan_switch),
+        ui.lanOn,
+        { on -> if (on) confirm = true else actions.setLan(false) },
+        // turning it off always works; on needs the API
+        greyed = greyedUnless(ui.on || ui.lanOn, stringResource(R.string.in_nsapi_lan_needs_api)),
+        note =
+            when {
+                ui.lanOn -> lanStatusText(ui.lan, now)
+                ui.lanRefused -> stringResource(R.string.in_nsapi_lan_refused)
+                else -> stringResource(R.string.in_nsapi_lan_off)
+            },
+    )
+    SettingsGroup {
         if (ui.lanOn) {
             when (ui.lan) {
                 LanState.OtherWifi -> {

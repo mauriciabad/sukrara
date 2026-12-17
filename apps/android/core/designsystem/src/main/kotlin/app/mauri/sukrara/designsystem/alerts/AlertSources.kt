@@ -20,10 +20,10 @@ import app.mauri.sukrara.alerts.AlertRinger
 import app.mauri.sukrara.alerts.RingPreset
 import app.mauri.sukrara.core.designsystem.R
 import app.mauri.sukrara.core.model.MoveRules
-import app.mauri.sukrara.designsystem.rows.ActionRow
 import app.mauri.sukrara.designsystem.rows.CheckboxRow
 import app.mauri.sukrara.designsystem.rows.FooterText
 import app.mauri.sukrara.designsystem.rows.Greyed
+import app.mauri.sukrara.designsystem.rows.OpenRow
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -102,11 +102,11 @@ fun ringsEffect(rings: Set<AlertRinger>): String =
     )
 
 /**
- * *Where should your alarms ring?* (SPEC §2 "Alert sources", docs/50 "Alerts and prompts"): the pump, its app and
+ * *Where alerts ring* (SPEC §2 "Alert sources", docs/50 "Alerts and prompts"): the pump, its app and
  * Sukrara as check boxes, any mix; none = not answered (Sukrara as set). Beside a source she unticked, how to quiet it
  * (Sukrara can't): the pump's own menu, and the app's notification settings ([app] installed). Under it, what Sukrara
- * does. Each tick is saved at once ([onToggle]: applied to the stored answer, never to a stale copy); the same choice in setup's pump step and Settings › Alerts › Alert
- * sources (the one-time home tip opens the page).
+ * does. Each tick is saved at once ([onToggle]: applied to the stored answer, never to a stale copy); the same choice in setup's pump step and Settings › Alerts › Where
+ * alerts ring (the one-time home tip opens the page).
  */
 @Composable
 fun AlertSourcesChoice(
@@ -115,8 +115,8 @@ fun AlertSourcesChoice(
     app: PumpApp?,
     modifier: Modifier = Modifier,
     onOpenApp: (PumpApp) -> Unit = {},
-    /** The group's title; null where the page's own title already asks it (setup's step). */
-    title: String? = stringResource(R.string.ds_rings_where),
+    /** The group's title; null where the page's own title already says it. */
+    title: String? = null,
     greyed: Greyed? = null,
 ) {
     val answered = rings.isNotEmpty()
@@ -139,7 +139,7 @@ fun AlertSourcesChoice(
                 icon = R.drawable.ds_ic_smartphone,
             )
             if (answered && AlertRinger.APP !in rings && app != null) {
-                ActionRow(
+                OpenRow(
                     stringResource(R.string.ds_rings_app_open, app.label),
                     { onOpenApp(app) },
                     icon = R.drawable.ds_ic_notifications_off,

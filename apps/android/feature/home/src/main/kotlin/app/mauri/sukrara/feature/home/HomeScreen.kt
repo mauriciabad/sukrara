@@ -363,12 +363,13 @@ fun HomeContent(
             if (state.glucose.spec != null) {
                 // icon-only while a safety banner shows or the page is scrolled, so it never covers what matters
                 val expanded = safetyBanner == null && atTop
-                val label = stringResource(R.string.home_add_treatment)
+                // the + says the verb (docs/SETTINGS.md §7); TalkBack the whole action
+                val spoken = stringResource(R.string.home_add_treatment)
                 ExtendedFloatingActionButton(
                     onClick = { callbacks.onAction(HomeAction.AddTreatment) },
                     expanded = expanded,
-                    icon = { Icon(painterResource(R.drawable.home_ic_add), contentDescription = if (expanded) null else label) },
-                    text = { Text(label) },
+                    icon = { Icon(painterResource(R.drawable.home_ic_add), contentDescription = if (expanded) null else spoken) },
+                    text = { Text(stringResource(R.string.home_treatment), Modifier.semantics { contentDescription = spoken }) },
                 )
             }
         },
@@ -1703,7 +1704,7 @@ private fun banner(
             val place = state.historyPlace ?: return null
             Banner(
                 kind.name,
-                DsR.drawable.ds_ic_history,
+                DsR.drawable.ds_ic_download,
                 if (place == HistoryPlace.CareLink) {
                     stringResource(R.string.banner_history_title_carelink)
                 } else {
@@ -1741,7 +1742,7 @@ private fun banner(
         BannerKind.LearnTheCard -> {
             Banner(
                 kind.name,
-                DsR.drawable.ds_ic_help,
+                DsR.drawable.ds_ic_menu_book,
                 stringResource(DsR.string.ds_guide_title),
                 stringResource(DsR.string.ds_guide_tip),
                 stringResource(R.string.banner_guide_action),

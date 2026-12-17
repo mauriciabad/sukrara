@@ -34,6 +34,7 @@ import app.mauri.sukrara.designsystem.openPage
 import app.mauri.sukrara.designsystem.rows.FooterText
 import app.mauri.sukrara.designsystem.rows.InfoRow
 import app.mauri.sukrara.designsystem.rows.NavigationRow
+import app.mauri.sukrara.designsystem.rows.OpenRow
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import app.mauri.sukrara.designsystem.source.WhosePumpGroup
 import app.mauri.sukrara.designsystem.source.WhosePumpState
@@ -207,19 +208,7 @@ fun Omnipod5Content(
             warning = !view.access,
         )
         if (view.installed != null) {
-            NavigationRow(
-                stringResource(R.string.in_op5_open),
-                actions.openOmnipod,
-                leading = { ServiceIcon(Service.Omnipod5) },
-                trailing = {
-                    Icon(
-                        painterResource(DsR.drawable.ds_ic_open_in_new),
-                        contentDescription = null,
-                        Modifier.padding(start = 8.dp).size(20.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                },
-            )
+            OpenRow(stringResource(R.string.in_op5_open), actions.openOmnipod, leading = { ServiceIcon(Service.Omnipod5) })
         }
     }
     FooterText(stringResource(R.string.in_op5_footer))

@@ -11,6 +11,7 @@ import app.mauri.sukrara.feature.settings.QuietKind
 import app.mauri.sukrara.feature.settings.R
 import app.mauri.sukrara.feature.settings.SettingsRoute
 import app.mauri.sukrara.feature.settings.graph.PartWords
+import app.mauri.sukrara.feature.settings.thresholdTitle
 import app.mauri.sukrara.graph.GraphPart
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
@@ -104,8 +105,8 @@ class SchemaSearchTest {
             put("alerts.kind.on", R.string.st_kind_low to page(SettingsRoute.Alerts))
             for (k in listOf("very_low", "low", "high", "very_high", "extremely_high", "falling_fast", "rising_fast", "no_data")) {
                 val kind = checkNotNull(AlertKind.fromWire(k))
-                put("alerts.threshold.$k", R.string.st_threshold to page(SettingsRoute.AlertKindPage(kind)))
-                put("alerts.night.threshold.$k", R.string.st_threshold to page(SettingsRoute.NightKindPage(kind)))
+                put("alerts.threshold.$k", thresholdTitle(kind) to page(SettingsRoute.AlertKindPage(kind)))
+                put("alerts.night.threshold.$k", thresholdTitle(kind) to page(SettingsRoute.NightKindPage(kind)))
             }
             put("alerts.kind.repeat", R.string.st_repeat to page(SettingsRoute.AlertKindPage(low)))
             put("alerts.kind.alarm", R.string.st_alarm to page(SettingsRoute.AlertKindPage(low)))

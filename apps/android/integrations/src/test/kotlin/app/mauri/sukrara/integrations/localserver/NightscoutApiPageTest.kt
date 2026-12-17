@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -37,7 +38,8 @@ class NightscoutApiPageTest {
         page(NsApiUi(false, NsApiState.Off))
         compose.onNodeWithText("Share with apps on this phone").assertIsOff()
         compose.onNodeWithText("Also on this Wi-Fi").assertIsNotEnabled()
-        compose.onNodeWithText("Turn on sharing with apps on this phone first").assertExists()
+        // under the switch, and read by TalkBack with it
+        assertTrue(compose.onAllNodesWithText("Needs sharing with apps on").fetchSemanticsNodes().isNotEmpty())
         assertEquals(0, compose.onAllNodesWithText("Status").fetchSemanticsNodes().size)
     }
 

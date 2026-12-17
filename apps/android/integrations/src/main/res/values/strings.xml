@@ -45,7 +45,8 @@
     <string name="in_garmin_intro">Sukrara on your Garmin watch shows what this phone shows. Each reading reaches it through Garmin Connect within seconds while the watch is near.</string>
     <string name="in_garmin_switch">Send to Sukrara on your watch</string>
     <string name="in_garmin_off_note">Your watch gets no readings from this phone</string>
-    <string name="in_garmin_send_now">Send now</string>
+    <string name="in_garmin_send_now">Send</string>
+    <string name="in_garmin_gcm" translatable="false">Garmin Connect</string>
     <string name="in_garmin_open_gcm">Open Garmin Connect</string>
     <string name="in_garmin_get_gcm">Get Garmin Connect</string>
     <string name="in_garmin_watches">Watches</string>
@@ -317,13 +318,11 @@
     <string name="in_hc_denied">Health Connect didn\'t allow it · allow Sukrara in Health Connect, then turn this on</string>
     <string name="in_hc_rate_limited">On · Health Connect asked to slow down (%1$s) · trying again later</string>
     <string name="in_hc_failed">On · Health Connect refused the last write (error %1$d) · trying again later</string>
-    <string name="in_hc_open">Open Health Connect</string>
     <string name="in_hc_open_summary">See, share or delete what was written</string>
     <string name="in_hc_open_off">Records already written stay there until you delete them</string>
     <string name="in_hc_open_allow">Allow Sukrara to write blood glucose</string>
-    <string name="in_hc_follower">Nothing is written for someone else\'s glucose: Health Connect holds your own health records.</string>
     <string name="in_hc_follower_short">Not for someone else\'s glucose</string>
-    <string name="in_hc_unavailable">Health Connect isn\'t available on this phone (it may be turned off in Android settings).</string>
+    <string name="in_hc_unavailable">Needs Health Connect, which is off or not on this phone</string>
     <string name="in_hc_unavailable_short">Not available on this phone</string>
     <string name="in_hc_footer">When you turn it on, the last 30 days go in first. Each minute is one record, so nothing is written twice. LO and HI readings have no number and are left out. Turning it off stops writing; delete what was written in Health Connect.</string>
     <string name="in_bc_loop_twice_title">AndroidAPS may get each reading twice</string>
@@ -332,7 +331,7 @@
     <string name="in_nsapi_lan_group">On your home Wi-Fi</string>
     <string name="in_nsapi_lan_switch">Also on this Wi-Fi</string>
     <string name="in_nsapi_lan_off">Off · only apps on this phone can read it</string>
-    <string name="in_nsapi_lan_needs_api">Turn on sharing with apps on this phone first</string>
+    <string name="in_nsapi_lan_needs_api">Needs sharing with apps on</string>
     <string name="in_nsapi_lan_starting">Starting…</string>
     <string name="in_nsapi_lan_on">On · http://%1$s:17581 for devices on this Wi-Fi</string>
     <string name="in_nsapi_lan_no_wifi">Paused · the phone isn\'t on Wi-Fi</string>
@@ -558,7 +557,6 @@
     <string name="in_nss_treatments_on">Nightscout’s arrive here; yours go there</string>
     <string name="in_nss_treatments_read_only">This token can only read: your treatments stay on this phone. A token with the careportal role sends them.</string>
     <string name="in_nss_treatments_off">Only glucose comes from the site</string>
-    <string name="in_nss_open">Open Nightscout</string>
     <string name="in_nss_open_summary">Your site in the browser</string>
     <string name="in_nss_history">Bring back your history</string>
     <string name="in_nss_history_summary">Every reading your site has, never twice</string>

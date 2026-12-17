@@ -43,7 +43,7 @@ class AlertThresholdRowsTest {
         for (line in listOf("At or below 55", "Below 70", "At or above 180", "Off", "At or above 300", "After 20 min")) {
             compose.onNodeWithText(line).performScrollTo().assertExists()
         }
-        compose.onNodeWithText("Confirm thresholds").performScrollTo().assertExists()
+        compose.onNodeWithText("Confirm levels").performScrollTo().assertExists()
         listOf("In range", "mg/dL", "Low:", "Very low:", "No reading", "Off (", "Use these").forEach(::gone)
     }
 
@@ -55,7 +55,7 @@ class AlertThresholdRowsTest {
         for (line in listOf("Hasta 55", "Por debajo de 70", "A partir de 180", "Desactivada", "A partir de 300", "Tras 20 min")) {
             compose.onNodeWithText(line).performScrollTo().assertExists()
         }
-        compose.onNodeWithText("Confirmar umbrales").performScrollTo().assertExists()
-        listOf("En rango", "mg/dL", "Bajo:", "Sin lecturas", "Usar estos").forEach(::gone)
+        compose.onNodeWithText("Confirmar niveles").performScrollTo().assertExists()
+        listOf("En rango", "mg/dL", "Baja:", "Sin lecturas", "Usar estos").forEach(::gone)
     }
 }

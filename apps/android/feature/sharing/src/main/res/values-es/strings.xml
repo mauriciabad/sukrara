@@ -88,8 +88,8 @@
     <string name="sh_setup_alerts_body">No se guarda nada hasta que confirmes.</string>
     <string name="sh_setup_alerts_carelink">La bomba y MiniMed Mobile también avisan. Las alertas de Sukrara llegan como 2 min después.</string>
     <string name="sh_setup_alerts_minimed">Tu bomba y MiniMed Mobile también avisan. Las alertas de Sukrara llegan como 1 min después.</string>
-    <string name="sh_setup_alerts_order">Mantén el orden: muy bajo por debajo de bajo, bajo por debajo de alto, alto por debajo de muy alto, muy alto por debajo de extremadamente alto.</string>
-    <string name="sh_setup_alerts_confirm">Confirmar umbrales</string>
+    <string name="sh_setup_alerts_order">Mantén el orden: muy baja por debajo de baja, baja por debajo de alta, alta por debajo de muy alta, muy alta por debajo de extremadamente alta.</string>
+    <string name="sh_setup_alerts_confirm">Confirmar niveles</string>
     <string name="sh_identity_title">Tus seguidores</string>
     <string name="sh_identity_body">Recupera a tus seguidores con tu código de recuperación o empieza de cero con invitaciones nuevas.</string>
     <string name="sh_identity_sharing">Compartir está configurado. Seguidores: %1$d.</string>
