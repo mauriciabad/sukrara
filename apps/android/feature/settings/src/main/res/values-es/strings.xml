@@ -1329,6 +1329,7 @@
     <string name="st_modes_footer">La tarjeta muestra tu nombre en lugar del de la bomba.</string>
     <string name="st_modes_footer_loop">Con Loop y Trio ya ves los nombres que diste allí a tus preajustes.</string>
     <string name="st_modes_name">Nombre</string>
+    <string name="st_modes_letter">Usa al menos una letra</string>
     <string name="st_modes_empty">Vacío, conserva el nombre de la bomba</string>
     <string name="st_modes_save">Guardar</string>
     <string name="st_mode_temp_target">Objetivo temporal</string>

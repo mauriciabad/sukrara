@@ -55,6 +55,7 @@ import app.mauri.sukrara.core.model.pump.MySet
 import app.mauri.sukrara.core.model.pump.PartBy
 import app.mauri.sukrara.core.model.pump.PartKind
 import app.mauri.sukrara.core.model.pump.PumpGlucose
+import app.mauri.sukrara.core.model.pump.PumpLink
 import app.mauri.sukrara.core.model.pump.PumpOf
 import app.mauri.sukrara.core.model.pump.PumpPerson
 import app.mauri.sukrara.core.model.pump.PumpState
@@ -2313,26 +2314,20 @@ class AppGraph(
             // it (its stored rows stay as history until a change of whose glucose)
             step("minimed pump") {
                 // a 780G is a pump, and so is a Nightscout site's (docs/54 I1) and AAPS's on the phone (I3): the first time
-                // a real pump speaks, if she never answered *Do you use an insulin pump?*, Sukrara takes it as a yes once
-                // (the pump defaults: the treatments' mute lines off) and the question is done
+                // a real pump speaks while nobody answered *Do you use an insulin pump?* (*No pump* is an answer), Sukrara takes
+                // it as a yes once (the pump defaults: the treatments' mute lines off) and the question is done. What the
+                // store replays at a start speaks for no pump, so only fresh data counts; Omnipod 5 is read once chosen
                 scope.keep("minimed pump") {
                     val spoke =
                         monitor.pumpHub.state
-                            .first { s ->
-                                s.status != null &&
-                                    s.source
-                                        ?.id
-                                        ?.let(PumpSystem::ofPump)
-                                        .let { it != null && it != PumpSystem.Sukrara }
-                            }.source!!
-                            .id
-                    val answered =
-                        SetupStep.Pump in
-                            setup.setupStore.data
-                                .first()
-                                .completed
-                    if (!answered && pump.chosen.first().isEmpty()) {
-                        pump.choose(PumpSystem.ofPump(spoke))
+                            .mapNotNull { s ->
+                                s.source
+                                    ?.takeIf { s.link(clock.now().epochSecond) == PumpLink.Fresh }
+                                    ?.let { PumpSystem.ofPump(it.id) }
+                                    ?.takeIf { it != PumpSystem.Sukrara && it != PumpSystem.Omnipod5 }
+                            }.first()
+                    if (pump.chosen.first().isEmpty()) {
+                        pump.choose(spoke)
                         setup.setupStore.update(SetupMachine::completePump)
                     }
                 }

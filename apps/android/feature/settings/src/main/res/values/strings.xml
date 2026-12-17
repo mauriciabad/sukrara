@@ -1336,6 +1336,7 @@
     <string name="st_modes_footer">The card shows your name instead of the pump\'s.</string>
     <string name="st_modes_footer_loop">With Loop and Trio you already see the names you gave your presets there.</string>
     <string name="st_modes_name">Name</string>
+    <string name="st_modes_letter">Use at least one letter</string>
     <string name="st_modes_empty">Empty, it keeps the pump\'s name</string>
     <string name="st_modes_save">Save</string>
     <string name="st_mode_temp_target">Temp Target</string>

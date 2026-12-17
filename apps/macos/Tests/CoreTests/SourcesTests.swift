@@ -138,6 +138,15 @@ import Testing
             #expect(PumpSystem.of(pump: p["id"] as? String ?? "") != nil)
         }
         #expect(PumpSystem.of(pump: "medtrum:0000000a") == .medtrum)
+        // the one in use: with the glucose, else the one chosen, else the one whose data shows (never "no pump" then)
+        #expect(PumpSystem.inUse(chosen: "omnipod5", glucose: .miniMed, read: "minimed") == .miniMed)
+        #expect(PumpSystem.inUse(chosen: "miniMed", glucose: .libreLinkUp, read: nil) == .miniMed)
+        #expect(PumpSystem.inUse(chosen: "", glucose: .nightscout, read: "nightscout:0000000a") == .nightscout)
+        #expect(PumpSystem.inUse(chosen: "", glucose: .libreLinkUp, read: "medtrum:0000000a") == .medtrum)
+        #expect(PumpSystem.inUse(chosen: "omnipod5", glucose: .sukrara, read: "sukrara") == .sukrara)
+        for none in ["", PumpSystem.none] {
+            #expect(PumpSystem.inUse(chosen: none, glucose: .libreLinkUp, read: nil) == nil)
+        }
         let id = EasyViewPumpMap.id(email: " Ana@Example.com", uid: "70002")
         #expect(id == EasyViewPumpMap.id(email: "ana@example.com", uid: "70002"))
         #expect(id != EasyViewPumpMap.id(email: "ana@example.com", uid: "70003"))

@@ -118,6 +118,9 @@ class PumpPersonContractTest {
         assertEquals(PumpSystem.Aaps, PumpSystem.inUse("aaps", SourceKind.Nightscout, "aaps"))
         assertEquals(PumpSystem.Sukrara, PumpSystem.inUse("omnipod5", SourceKind.Sukrara, "sukrara"))
         assertEquals(PumpSystem.Omnipod5, PumpSystem.inUse("omnipod5", SourceKind.Sukrara, null))
+        // its data shows and nobody chose it (an update from before the question): never "no pump"
+        assertEquals(PumpSystem.Aaps, PumpSystem.inUse("", SourceKind.Sensor, "aaps"))
+        assertEquals(PumpSystem.Medtrum, PumpSystem.inUse("", SourceKind.Sukrara, "medtrum:0000000a"))
         for (none in listOf("", PumpSystem.NONE)) assertNull(PumpSystem.inUse(none, SourceKind.Sensor, null))
     }
 }

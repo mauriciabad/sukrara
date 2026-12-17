@@ -92,7 +92,10 @@ struct ModeNamesPage: View {
             ? L10n.t("The only mode of your \(PumpPaneText.name(model.pumpModel, whose: nil))") : Self.means(kind)
         return LabeledContent {
             if model.editable {
-                TextInput(label: title, text: name(kind)).multilineTextAlignment(.leading).frame(width: 180)
+                ModeNameField(label: title, stored: model.graph.pump.modeNames[kind] ?? "") { v in
+                    model.updatePump { $0.modeNames[kind] = v }
+                }
+                .frame(width: 180)
             } else {
                 ReadOnlyValue(
                     value: model.graph.pump.modeNames[kind] ?? L10n.t("As on your pump"), source: model.mirrorSource)
@@ -102,13 +105,6 @@ struct ModeNamesPage: View {
                 picture(kind, modes.first { $0.kind == kind }, names: model.graph.pump.modeNames)
             }
         }
-    }
-
-    private func name(_ kind: OverrideKind) -> Binding<String> {
-        Binding(
-            get: { model.graph.pump.modeNames[kind] ?? "" },
-            // a slot is narrow: her names stay short
-            set: { v in model.updatePump { $0.modeNames[kind] = String(v.prefix(16)) } })
     }
 
     private func other(_ mode: PumpNamedMode) -> some View {
@@ -143,5 +139,43 @@ struct ModeNamesPage: View {
             return L10n.t("Your pump doesn't have these")
         }
         return L10n.t("Your \(name) doesn't have these")
+    }
+}
+
+/// Her name for a mode, saved as it is typed; one without a letter isn't kept and says why (`PumpLook.isModeName`).
+private struct ModeNameField: View {
+    let label: String
+    let stored: String
+    let save: (String) -> Void
+    @State private var typed = ""
+
+    private static func refused(_ text: String) -> Bool {
+        !text.allSatisfy(\.isWhitespace) && !PumpLook.isModeName(text)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            TextInput(
+                label: label,
+                text: Binding(
+                    get: { typed },
+                    set: { v in
+                        // a slot is narrow: her names stay short
+                        let name = String(v.prefix(16))
+                        typed = name
+                        if !Self.refused(name) { save(name) }
+                    })
+            )
+            .multilineTextAlignment(.leading)
+            if Self.refused(typed) {
+                Text(L10n.t("Use at least one letter"))
+                    .font(.callout)
+                    .foregroundStyle(.red)
+            }
+        }
+        .onAppear { typed = stored }
+        .onChange(of: stored) { _, v in
+            if v != typed.trimmingCharacters(in: .whitespaces), !Self.refused(typed) { typed = v }
+        }
     }
 }

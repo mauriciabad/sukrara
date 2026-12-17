@@ -81,8 +81,15 @@ class AppPump(
     val medtrum: Flow<Boolean> = chosen.map { it.isEmpty() || it == PumpSystem.Medtrum.id }.distinctUntilChanged()
 
     val whose: Flow<WhosePumpState?> by lazy {
-        combine(system, glucose, easyView(), hub.map { it.name }.distinctUntilChanged()) { s, g, account, name ->
+        combine(
+            combine(system, chosen, ::Pair),
+            glucose,
+            easyView(),
+            hub.map { it.name }.distinctUntilChanged(),
+        ) { (used, answer), g, account, name ->
             val person = g?.person ?: return@combine null
+            // signed in to EasyView and no pump chosen yet (an update): its question comes all the same
+            val s = used ?: PumpSystem.Medtrum.takeIf { answer.isEmpty() && account.pump != null }
             val (id, follows) =
                 when (s) {
                     PumpSystem.Medtrum -> (account.pump ?: return@combine null) to account.name

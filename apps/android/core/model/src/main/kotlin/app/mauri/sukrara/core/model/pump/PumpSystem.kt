@@ -56,10 +56,10 @@ enum class PumpSystem(
         fun ofPump(pump: String): PumpSystem? = entries.firstOrNull { pump.substringBefore(':') in it.pumps }
 
         /**
-         * The pump in use: the one that comes with the glucose ([glucose]: MiniMed's, a followed Sukrara's, the site's when
-         * nothing else was chosen: [read], the hub's source) or the one chosen ([chosen], the stored answer). One that brings
-         * its own glucose stays in use beside another source's, and isn't on the card then ([apart]). null = none, or not
-         * answered.
+         * The pump in use: the one that comes with the glucose ([glucose]: MiniMed's, a followed Sukrara's), the one chosen
+         * ([chosen], the stored answer), or with none chosen the one that shows ([read], the hub's source): while a pump's data
+         * shows, no page says there is none. One that brings its own glucose stays in use beside another source's, and isn't on
+         * the card then ([apart]). null = none, or not answered.
          */
         fun inUse(
             chosen: String,
@@ -70,9 +70,8 @@ enum class PumpSystem(
             val stored = of(chosen)?.takeIf { it != Sukrara }
             return when (glucose) {
                 SourceKind.MiniMed -> MiniMed
-                SourceKind.Sukrara -> Sukrara.takeIf { speaking == it } ?: stored
-                SourceKind.Nightscout -> stored ?: speaking
-                else -> stored
+                SourceKind.Sukrara -> Sukrara.takeIf { speaking == it } ?: stored ?: speaking
+                else -> stored ?: speaking
             }
         }
     }

@@ -65,6 +65,9 @@ import Testing
         #expect(PumpLook.modeNamesText([:]) == "")
         #expect(PumpLook.modeNames("not json") == [:])
         #expect(PumpLook.modeNames(#"{"less":"Gym","more":" ","nope":"x"}"#) == [.less: "Gym"])
+        // a number beside the glucose reads as a glucose, a goal or insulin: never a name, also from a wearer's phone
+        #expect(PumpLook.modeNames(#"{"less":"120","more":"5.5","sleep":"2nd shift"}"#) == [.sleep: "2nd shift"])
+        #expect(PumpLook.modeNamesText([.less: "120"]) == "")
         let m = PumpLook.marks(.defaults, pump: true)
         #expect(MarkShow.kinds.allSatisfy { !m.has($0, MarkShow.line) } && m.has("rapid", MarkShow.point))
         #expect(PumpLook.marks(m, pump: false) == .defaults)

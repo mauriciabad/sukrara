@@ -166,12 +166,12 @@ final class WindowCoordinator {
     /// A CareLink snapshot while MiniMed is the source: the treatment windows show the pump's manual boluses and meals
     /// read-only (*From your pump*) beside this Mac's own log.
     /// A pump source spoke (the MiniMed source's pump, docs/54 I2; a Nightscout site's, I1): a pump is linked, so if she
-    /// never answered *Do you use an insulin pump?* Sukrara takes it as a yes once (the pump defaults: the treatments'
-    /// mute lines off) and the question is done.
+    /// never answered *Do you use an insulin pump?* (*No* is an answer), or never said which, Sukrara takes it as that pump once
+    /// (the pump defaults: the treatments' mute lines off) and the question is done.
     private func usePumpOnFirstLink(_ spoke: PumpSystem?) {
-        guard SettingsModel.pumpOffered, let spoke, !settings.pumpUser else { return }
+        guard SettingsModel.pumpOffered, let spoke else { return }
+        guard ["", PumpSystem.other.rawValue].contains(settings.store.value(MacSettings.sourcePump)) else { return }
         var flow = SetupFlow(store: settings.store)
-        guard flow.states[.pump] != .done else { return }
         settings.usePump(spoke)
         flow.complete(.pump)
         flow.save(to: settings.store)

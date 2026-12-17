@@ -135,6 +135,10 @@ class PumpSettingsTest {
         assertEquals(names, PumpLook.modeNames(PumpLook.modeNamesText(names)))
         assertEquals("", PumpLook.modeNamesText(emptyMap()))
         assertEquals(emptyMap<OverrideKind, String>(), PumpLook.modeNames("not json"))
+        // a number beside the glucose reads as a glucose, a goal or insulin: never a name, also from a wearer's phone
+        val numbers = """{"less":"120","more":"5.5","sleep":"2nd shift"}"""
+        assertEquals(mapOf(OverrideKind.Sleep to "2nd shift"), PumpLook.modeNames(numbers))
+        assertEquals("", PumpLook.modeNamesText(mapOf(OverrideKind.Less to "120")))
     }
 
     /** Yes to the pump takes every treatment's mute line off; no puts them back as Sukrara starts them. */

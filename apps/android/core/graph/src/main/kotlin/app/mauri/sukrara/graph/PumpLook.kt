@@ -112,20 +112,26 @@ data class PumpLook(
         /** The renderer's bands as stored. */
         fun bandsText(bands: Set<FloorKind>): String = BAND_OPTIONS.filter { it in bands }.joinToString(",") { it.id }
 
-        /** `pump.modeNames` (`{"less":"Gym"}`) as names by kind; blank names and unknown modes are left out. */
+        /**
+         * Whether [text] can be a mode's name: it has a letter. "120" or "5.5" beside the glucose reads as a glucose, a goal or
+         * insulin, also on a follower's phone.
+         */
+        fun isModeName(text: String): Boolean = text.any(Char::isLetter)
+
+        /** `pump.modeNames` (`{"less":"Gym"}`) as names by kind; what is no name ([isModeName]) and unknown modes are left out. */
         fun modeNames(text: String): Map<OverrideKind, String> {
             val o = runCatching { Json.parseToJsonElement(text) as? JsonObject }.getOrNull() ?: return emptyMap()
             return o.entries
                 .mapNotNull { (id, v) ->
                     val kind = MODES[id] ?: return@mapNotNull null
                     val name = runCatching { v.jsonPrimitive.contentOrNull }.getOrNull()?.trim()
-                    if (name.isNullOrEmpty()) null else kind to name
+                    if (name == null || !isModeName(name)) null else kind to name
                 }.toMap()
         }
 
         /** Names by kind as stored, in the options' order; "" = none. */
         fun modeNamesText(names: Map<OverrideKind, String>): String {
-            val kept = MODES.entries.mapNotNull { (id, k) -> names[k]?.trim()?.takeIf { it.isNotEmpty() }?.let { id to JsonPrimitive(it) } }
+            val kept = MODES.entries.mapNotNull { (id, k) -> names[k]?.trim()?.takeIf(::isModeName)?.let { id to JsonPrimitive(it) } }
             return if (kept.isEmpty()) "" else JsonObject(kept.toMap()).toString()
         }
     }

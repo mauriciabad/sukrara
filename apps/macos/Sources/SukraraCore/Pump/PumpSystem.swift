@@ -55,4 +55,20 @@ public enum PumpSystem: String, CaseIterable, Sendable {
         let base = String(pump.prefix { $0 != ":" })
         return allCases.first { $0.pumps.contains(base) }
     }
+
+    /// Nothing of it arrives live: only its infusion set counts.
+    public var unread: Bool { self == .tandem || self == .tandemMobi || self == .other }
+
+    /// The pump in use: the one that comes with the glucose (`glucose`: MiniMed's, a followed Sukrara's), the one chosen
+    /// (`chosen`, the stored answer), or with none chosen the one that shows (`read`, the hub's source). nil = none, or not
+    /// answered. Android's the same.
+    public static func inUse(chosen: String, glucose: SourceKind?, read: String?) -> PumpSystem? {
+        let speaking = read.flatMap { of(pump: $0) }
+        let stored = PumpSystem(rawValue: chosen).flatMap { $0 == .sukrara ? nil : $0 }
+        switch glucose {
+        case .miniMed: return .miniMed
+        case .sukrara where speaking == .sukrara: return .sukrara
+        default: return stored ?? speaking
+        }
+    }
 }

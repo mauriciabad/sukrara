@@ -101,14 +101,20 @@ public struct PumpLook: Equatable, Sendable, Codable {
         bandOptions.filter(bands.contains).map(\.rawValue).joined(separator: ",")
     }
 
-    /// `pump.modeNames` (`{"less":"Gym"}`) as names by kind; blank names and unknown modes are left out.
+    /// Whether `text` can be a mode's name: it has a letter. "120" or "5.5" beside the glucose reads as a glucose, a goal or
+    /// insulin (Android's `PumpLook.isModeName`).
+    public static func isModeName(_ text: String) -> Bool { text.contains(where: \.isLetter) }
+
+    /// `pump.modeNames` (`{"less":"Gym"}`) as names by kind; what is no name (`isModeName`) and unknown modes are left out.
     public static func modeNames(_ text: String) -> [OverrideKind: String] {
         guard let data = text.data(using: .utf8),
             let o = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
         else { return [:] }
         var out: [OverrideKind: String] = [:]
         for (id, kind) in modes {
-            if let name = (o[id] as? String)?.trimmingCharacters(in: .whitespaces), !name.isEmpty { out[kind] = name }
+            if let name = (o[id] as? String)?.trimmingCharacters(in: .whitespaces), isModeName(name) {
+                out[kind] = name
+            }
         }
         return out
     }
@@ -117,7 +123,7 @@ public struct PumpLook: Equatable, Sendable, Codable {
     public static func modeNamesText(_ names: [OverrideKind: String]) -> String {
         var o: [String: String] = [:]
         for (id, kind) in modes {
-            if let n = names[kind]?.trimmingCharacters(in: .whitespaces), !n.isEmpty { o[id] = n }
+            if let n = names[kind]?.trimmingCharacters(in: .whitespaces), isModeName(n) { o[id] = n }
         }
         guard !o.isEmpty, let data = try? JSONSerialization.data(withJSONObject: o, options: [.sortedKeys]) else {
             return ""

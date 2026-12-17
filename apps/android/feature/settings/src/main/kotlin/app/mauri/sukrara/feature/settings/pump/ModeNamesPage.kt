@@ -33,6 +33,7 @@ import app.mauri.sukrara.designsystem.rows.Greyed
 import app.mauri.sukrara.designsystem.rows.GreyedBelow
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import app.mauri.sukrara.designsystem.rows.ValueRow
+import app.mauri.sukrara.designsystem.rows.greyedUnless
 import app.mauri.sukrara.feature.settings.MetricPicture
 import app.mauri.sukrara.feature.settings.R
 import app.mauri.sukrara.feature.settings.SettingsPage
@@ -40,6 +41,7 @@ import app.mauri.sukrara.feature.settings.graph.ChoosePumpRow
 import app.mauri.sukrara.feature.settings.graph.PumpHere
 import app.mauri.sukrara.feature.settings.graph.pumpNeeds
 import app.mauri.sukrara.graph.ExampleCard
+import app.mauri.sukrara.graph.PumpLook
 import com.android.settingslib.spa.widget.dialog.SettingsDialog
 
 /**
@@ -227,7 +229,7 @@ private fun ModePicture(
     MetricPicture(ExampleCard.Status(kind, mode?.let { stringResource(it.title) }), ui.config.copy(pump = ui.look.copy(modeNames = names)))
 }
 
-/** Her name for a mode, typed; empty keeps the pump's. */
+/** Her name for a mode, typed; empty keeps the pump's, and one without a letter is refused ([PumpLook.isModeName]). */
 @Composable
 private fun ModeNameDialog(
     title: String,
@@ -236,6 +238,8 @@ private fun ModeNameDialog(
     onClose: () -> Unit,
 ) {
     var typed by rememberSaveable { mutableStateOf(current) }
+    val needs = stringResource(R.string.st_modes_letter)
+    val refused = typed.isNotBlank() && !PumpLook.isModeName(typed)
     val save = {
         onSave(typed)
         onClose()
@@ -247,14 +251,16 @@ private fun ModeNameDialog(
                 { typed = it.take(MAX_NAME) },
                 label = { Text(stringResource(R.string.st_modes_name)) },
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).testTag("mode-name"),
-                supportingText = { Text(stringResource(R.string.st_modes_empty)) },
+                isError = refused,
+                supportingText = { Text(if (refused) needs else stringResource(R.string.st_modes_empty)) },
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { save() }),
+                keyboardActions = KeyboardActions(onDone = { if (!refused) save() }),
             )
             DialogButtons(
                 dismiss = stringResource(R.string.st_cancel),
                 onDismiss = onClose,
                 confirm = stringResource(R.string.st_modes_save),
+                confirmGreyed = greyedUnless(!refused, needs),
                 onConfirm = save,
             )
         }

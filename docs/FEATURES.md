@@ -2282,7 +2282,8 @@ also draw it from the synthetic pump (docs/DEVELOPMENT.md "The synthetic pump").
   - *Mode names*: one row per kind of mode the connected pump has, by the pump's own name, with the ring the card draws;
     below, greyed, the modes of the other pumps, each saying which pump has it. A name belongs to the kind (less, more,
     sleep), so it stays when another pump comes; it shows on the card in place of the pump's word and of the mode's
-    value, and an empty one keeps the pump's. AAPS's modes are AAPS's, whatever pump it drives; Loop's and Trio's presets
+    value, and an empty one keeps the pump's. It needs a letter (*Use at least one letter*; both apps): "120" beside the
+    glucose would read as a glucose or a goal; one without a letter from a wearer's phone isn't shown. AAPS's modes are AAPS's, whatever pump it drives; Loop's and Trio's presets
     arrive with the names she gave them there.
   - A pump chosen in Source and not on the card: its name as *Choose pump* has it, *Not on the card* and why (whose it is
     isn't said, it's someone else's, the glucose shown is someone else's, it is read only with its own sensor's glucose). One
