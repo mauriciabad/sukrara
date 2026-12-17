@@ -197,7 +197,7 @@ fun LibreLinkUpSourceRows(
                         pluralStringResource(DsR.plurals.ds_days, days, days),
                         s.id,
                     ),
-                icon = DsR.drawable.ds_ic_calendar_month,
+                icon = DsR.drawable.ds_ic_dia_sensor,
             )
         }
     }
@@ -206,7 +206,7 @@ fun LibreLinkUpSourceRows(
             InfoRow(
                 stringResource(R.string.in_llu_upload),
                 summary = stringResource(R.string.in_llu_upload_summary),
-                icon = DsR.drawable.ds_ic_cloud_upload,
+                leading = { ServiceIcon(Service.LibreView) },
             )
             NavigationRow(
                 stringResource(R.string.in_llu_take_over),
@@ -222,7 +222,7 @@ fun LibreLinkUpSourceRows(
                 stringResource(R.string.in_llu_sign_out),
                 { signingOut = true },
                 summary = stringResource(R.string.in_llu_sign_out_summary),
-                icon = DsR.drawable.ds_ic_person_remove,
+                icon = DsR.drawable.ds_ic_logout,
             )
         }
     }

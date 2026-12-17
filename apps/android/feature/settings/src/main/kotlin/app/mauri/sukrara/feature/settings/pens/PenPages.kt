@@ -406,7 +406,7 @@ fun PenPage(
                 stringResource(R.string.st_pen_insulin),
                 kindLabel,
                 { choosingKind = true },
-                icon = DsR.drawable.ds_ic_dia_insulin_rapid,
+                icon = if (pen.kind == "long") DsR.drawable.ds_ic_dia_insulin_long else DsR.drawable.ds_ic_dia_insulin_rapid,
             )
             pen.review?.takeIf { vm.now() - it.at < REVIEW_SHOWN_S }?.let { r ->
                 NavigationRow(

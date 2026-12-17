@@ -20,6 +20,7 @@ import app.mauri.sukrara.alerts.AlertRinger
 import app.mauri.sukrara.alerts.RingPreset
 import app.mauri.sukrara.core.designsystem.R
 import app.mauri.sukrara.core.model.MoveRules
+import app.mauri.sukrara.designsystem.icons.PackageIcon
 import app.mauri.sukrara.designsystem.rows.CheckboxRow
 import app.mauri.sukrara.designsystem.rows.FooterText
 import app.mauri.sukrara.designsystem.rows.Greyed
@@ -137,6 +138,8 @@ fun AlertSourcesChoice(
                 toggle(AlertRinger.APP),
                 summary = if (answered && AlertRinger.APP !in rings) stringResource(R.string.ds_rings_app_off) else null,
                 icon = R.drawable.ds_ic_smartphone,
+                // the app named in the row by its own icon
+                leading = app?.let { { PackageIcon(it.pkg) } },
             )
             if (answered && AlertRinger.APP !in rings && app != null) {
                 OpenRow(

@@ -143,7 +143,7 @@ fun ReadingsContent(
     SettingsPage(stringResource(R.string.st_readings_title), onBack) {
         PreviewCard(preview)
         SettingsGroup {
-            ValueRow(stringResource(R.string.st_unit), prefs.unit.symbol, { choosingUnit = true }, icon = DsR.drawable.ds_ic_tune)
+            ValueRow(stringResource(R.string.st_unit), prefs.unit.symbol, { choosingUnit = true }, icon = DsR.drawable.ds_ic_straighten)
         }
         FooterText(stringResource(R.string.st_unit_footer))
         SettingsGroup {

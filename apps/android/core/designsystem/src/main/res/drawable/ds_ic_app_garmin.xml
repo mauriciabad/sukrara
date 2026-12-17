@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sukrara — https://github.com/mauriciabad/sukrara
+     Copyright (C) 2026 Maurici Abad
+     SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Garmin Connect's app icon (Garmin; its name and blue ring on dark grey), for when Garmin Connect isn't installed
+     (otherwise designsystem's AppIcons loads the app's own). ds_ic_app_garmin_art is the square icon its App Store
+     listing (apps.apple.com/app/id583446403) publishes, unchanged, scaled to 288 px; it fills the 72 dp visible area of
+     the 108 dp adaptive canvas. Only on the rows that name Garmin (docs/10-showcase.md "Service and app icons"). -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background>
+        <color android:color="#494848"/>
+    </background>
+    <foreground>
+        <inset android:drawable="@drawable/ds_ic_app_garmin_art" android:inset="16.667%"/>
+    </foreground>
+</adaptive-icon>

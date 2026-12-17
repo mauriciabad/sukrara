@@ -86,6 +86,15 @@ enum class Service(
     // the Libre app that sends to LibreLinkUp: many packages, so the caller names the installed one ([PackageIcon])
     LibreApp(emptyList(), R.drawable.ds_ic_app_libre3),
 
+    // Garmin Connect, for the watches' row
+    Garmin(listOf("com.garmin.android.apps.connectmobile"), R.drawable.ds_ic_app_garmin),
+
+    // Tandem's site a t:slim's or a Mobi's history is downloaded from
+    TandemSource(emptyList(), R.drawable.ds_ic_app_tandem_source),
+
+    // Sukrara's pages on GitHub (the code, the releases)
+    GitHub(emptyList(), R.drawable.ds_ic_app_github),
+
     // another Sukrara (the wearer's phone a follower reads): this app's own launcher icon
     Sukrara(emptyList(), null),
 }

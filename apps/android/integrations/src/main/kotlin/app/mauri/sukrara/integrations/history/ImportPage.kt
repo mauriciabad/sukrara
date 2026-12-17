@@ -553,7 +553,7 @@ fun ImportContent(
                 stringResource(R.string.in_tandem_title),
                 { tandem = true },
                 summary = stringResource(R.string.in_import_tandem_summary),
-                icon = DsR.drawable.ds_ic_dia_pump,
+                leading = { ServiceIcon(Service.TandemSource) },
             )
         }
     }

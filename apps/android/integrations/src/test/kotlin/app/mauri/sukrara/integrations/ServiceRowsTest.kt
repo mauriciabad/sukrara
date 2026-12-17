@@ -34,6 +34,7 @@ import app.mauri.sukrara.integrations.history.ImportActions
 import app.mauri.sukrara.integrations.history.ImportContent
 import app.mauri.sukrara.integrations.history.ImportState
 import app.mauri.sukrara.integrations.history.ImportUi
+import app.mauri.sukrara.integrations.history.TandemRegion
 import app.mauri.sukrara.integrations.librelinkup.LibreLinkUpSourceActions
 import app.mauri.sukrara.integrations.librelinkup.LibreLinkUpSourceRows
 import app.mauri.sukrara.integrations.librelinkup.LluSourceView
@@ -116,7 +117,7 @@ class ServiceRowsTest {
         assertRowIcon("Tidepool", serviceIconTag(Service.Tidepool))
         assertRowIcon("Nightscout upload", serviceIconTag(Service.Nightscout))
         assertRowIcon("xDrip+ server", serviceIconTag(Service.Xdrip))
-        assertRowIcon("Garmin", packageIconTag("com.garmin.android.apps.connectmobile"))
+        assertRowIcon("Garmin", serviceIconTag(Service.Garmin))
         assertRowIcon("Health Connect", serviceIconTag(Service.HealthConnect))
         assertRowIcon("Nightscout API on this phone", serviceIconTag(Service.Nightscout))
         assertRowSymbol("Send glucose to apps")
@@ -199,11 +200,13 @@ class ServiceRowsTest {
 
     @Test
     fun importAccountsShowTheirIcons() {
-        show { ImportContent(ImportUi(true, ImportState.Idle, tidepoolSignedIn = false), ImportActions()) }
+        show { ImportContent(ImportUi(true, ImportState.Idle, tidepoolSignedIn = false, tandem = TandemRegion.of("ES")), ImportActions()) }
         assertRowIcon("Tidepool", serviceIconTag(Service.Tidepool))
         assertRowIcon("LibreView", serviceIconTag(Service.LibreView))
         // CareLink's own (CareLink Connect's when installed), not MiniMed Mobile's
         assertRowIcon("CareLink", serviceIconTag(Service.CareLink))
+        assertRowIcon("Tandem Source", serviceIconTag(Service.TandemSource))
+        capture("import")
     }
 
     /** The LibreLinkUp source's account is LibreLinkUp's: its own app icon, not LibreView's (the clinic's site). */

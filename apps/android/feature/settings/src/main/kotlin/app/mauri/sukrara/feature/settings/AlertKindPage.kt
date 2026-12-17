@@ -282,7 +282,7 @@ private fun TryOutGroup(
                 stringResource(R.string.st_channel_settings),
                 { context.openChannelSettings(channel) },
                 summary = stringResource(R.string.st_channel_settings_summary),
-                icon = DsR.drawable.ds_ic_tune,
+                icon = DsR.drawable.ds_ic_notification_settings,
             )
         }
     }

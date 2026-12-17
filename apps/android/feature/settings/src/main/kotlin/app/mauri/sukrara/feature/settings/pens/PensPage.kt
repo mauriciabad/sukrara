@@ -289,7 +289,7 @@ private fun ReadingGroup(
                     label(Rules[0].spec, ui.rules[0]),
                     label(Rules[2].spec, ui.rules[2]),
                 ),
-            icon = DsR.drawable.ds_ic_tune,
+            icon = DsR.drawable.ds_ic_search_check,
         )
     }
 }

@@ -28,9 +28,11 @@ import app.mauri.sukrara.designsystem.rows.ValueRow
 import app.mauri.sukrara.designsystem.rows.greyedReadOnly
 import app.mauri.sukrara.designsystem.rows.onOffText
 import app.mauri.sukrara.designsystem.support.ReportProblemGroup
+import app.mauri.sukrara.feature.settings.MetricPicture
 import app.mauri.sukrara.feature.settings.R
 import app.mauri.sukrara.feature.settings.SettingsPage
 import app.mauri.sukrara.feature.settings.numberLabeler
+import app.mauri.sukrara.graph.ExampleCard
 import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.graph.MarkShow
 import app.mauri.sukrara.graph.RingSpec
@@ -134,7 +136,7 @@ fun WatchSettingsContent(
             }
             ValueRow(stringResource(R.string.st_last), own.lastOn?.let { onOffText(it) } ?: same, {
                 dialog = WatchDialog.Last
-            }, icon = DsR.drawable.ds_ic_history)
+            }, leading = { MetricPicture(ExampleCard.LastLogged(pump = false), app) })
         }
         SettingsGroup(title = stringResource(R.string.st_tir_title)) {
             ValueRow(
@@ -164,13 +166,13 @@ fun WatchSettingsContent(
                 stringResource(R.string.st_marks_title),
                 own.marks?.let { marksSummary(it) } ?: same,
                 { open(WatchPage.Marks) },
-                icon = DsR.drawable.ds_ic_edit_note,
+                icon = DsR.drawable.ds_ic_dia_insulin_rapid,
             )
             ValueRow(
                 stringResource(R.string.st_graph_side),
                 own.side?.let { onOffText(it) } ?: same,
                 { dialog = WatchDialog.Side },
-                icon = DsR.drawable.ds_ic_align_horizontal_left,
+                icon = DsR.drawable.ds_ic_range_column,
             )
         }
         SettingsGroup(title = stringResource(R.string.st_watch_numbers)) {

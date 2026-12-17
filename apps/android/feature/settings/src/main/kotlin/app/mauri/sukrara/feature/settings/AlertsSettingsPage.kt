@@ -235,7 +235,7 @@ fun AlertsSettingsContent(
                             } else {
                                 stringResource(R.string.st_rings_what)
                             },
-                        icon = DsR.drawable.ds_ic_dia_pump,
+                        icon = DsR.drawable.ds_ic_phonelink_ring,
                         greyed = why,
                     )
                 }

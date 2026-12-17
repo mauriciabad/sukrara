@@ -32,6 +32,8 @@ import app.mauri.sukrara.designsystem.dialog.NumberDialog
 import app.mauri.sukrara.designsystem.dialog.NumberInput
 import app.mauri.sukrara.designsystem.errors.UserErrors
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
+import app.mauri.sukrara.designsystem.icons.Service
+import app.mauri.sukrara.designsystem.icons.ServiceIcon
 import app.mauri.sukrara.designsystem.rows.FooterText
 import app.mauri.sukrara.designsystem.rows.Greyable
 import app.mauri.sukrara.designsystem.rows.Greyed
@@ -196,7 +198,7 @@ fun LibreViewContent(
             },
             actions.openAccount,
             greyed = greyedUnless(wearer, stringResource(R.string.in_status_follower)),
-            icon = DsR.drawable.ds_ic_account_circle,
+            leading = { ServiceIcon(Service.LibreView) },
         )
     }
     // the page's main switch (SPA MainSwitchPreference); while it can't be turned on, the page says why

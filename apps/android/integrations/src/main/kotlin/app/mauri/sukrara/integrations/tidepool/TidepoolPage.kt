@@ -256,6 +256,7 @@ fun TidepoolContent(
                 stringResource(R.string.in_tp_sign_out_text),
                 stringResource(R.string.in_tp_sign_out),
                 actions.signOut,
+                icon = DsR.drawable.ds_ic_logout,
             )
         }
     }

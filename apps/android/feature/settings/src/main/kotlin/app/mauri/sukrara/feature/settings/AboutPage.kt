@@ -18,6 +18,8 @@ import app.mauri.sukrara.core.model.AppBuild
 import app.mauri.sukrara.core.model.UpdateFailure
 import app.mauri.sukrara.core.model.UpdateRelease
 import app.mauri.sukrara.core.model.UpdateState
+import app.mauri.sukrara.designsystem.icons.Service
+import app.mauri.sukrara.designsystem.icons.ServiceIcon
 import app.mauri.sukrara.designsystem.rows.ActionRow
 import app.mauri.sukrara.designsystem.rows.CardRow
 import app.mauri.sukrara.designsystem.rows.FooterText
@@ -175,7 +177,7 @@ fun AboutContent(
             }, summary = stringResource(R.string.st_help_report_summary), icon = DsR.drawable.ds_ic_bug_report)
             NavigationRow(stringResource(R.string.st_source_code), {
                 context.openUrl(ProjectLinks.REPO_URL)
-            }, summary = stringResource(R.string.st_license), icon = DsR.drawable.ds_ic_code)
+            }, summary = stringResource(R.string.st_license), leading = { ServiceIcon(Service.GitHub) })
             NavigationRow(stringResource(R.string.st_privacy), {
                 context.openUrl(PRIVACY_URL)
             }, summary = stringResource(R.string.st_privacy_summary), icon = DsR.drawable.ds_ic_privacy)
@@ -221,7 +223,7 @@ private fun UpdateRows(
             NavigationRow(
                 stringResource(R.string.st_update_offline_summary),
                 { context.openUrl(ProjectLinks.RELEASES_URL) },
-                icon = DsR.drawable.ds_ic_public,
+                leading = { ServiceIcon(Service.GitHub) },
             )
         }
 
@@ -296,7 +298,7 @@ private fun UpdateRows(
             stringResource(R.string.st_update_notes),
             { context.openUrl(r.notesUrl) },
             summary = stringResource(R.string.st_update_notes_summary),
-            icon = DsR.drawable.ds_ic_receipt_long,
+            leading = { ServiceIcon(Service.GitHub) },
         )
     }
 }

@@ -142,7 +142,7 @@ private enum class ActionLength(
     Mute("alerts.actions.muteMin", R.string.st_action_mute, DsR.drawable.ds_ic_notifications_off),
     Relax("alerts.actions.relaxMin", R.string.st_action_relax, DsR.drawable.ds_ic_snooze),
     BackMgdl("alerts.actions.backMgdl", R.string.st_action_back_mgdl, DsR.drawable.ds_ic_trending_down),
-    BackMin("alerts.actions.backMin", R.string.st_action_back_min, DsR.drawable.ds_ic_repeat),
+    BackMin("alerts.actions.backMin", R.string.st_action_back_min, DsR.drawable.ds_ic_timer),
     ;
 
     fun value(s: AlertSettings): Int =

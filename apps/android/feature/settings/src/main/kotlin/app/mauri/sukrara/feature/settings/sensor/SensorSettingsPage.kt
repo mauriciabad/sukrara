@@ -1017,7 +1017,7 @@ private fun AccountGroup(
                 stringResource(R.string.st_sensor_sign_in),
                 actions.signIn,
                 summary = stringResource(R.string.st_sensor_signed_out_text),
-                icon = DsR.drawable.ds_ic_account_circle,
+                leading = { ServiceIcon(Service.LibreView) },
             )
         } else {
             // THE account screen (shared with the LibreView upload): who is signed in, *Sign out*, or the sign-in again
@@ -1025,7 +1025,7 @@ private fun AccountGroup(
                 stringResource(if (account.signInAgain) R.string.st_sensor_sign_in_again else R.string.st_sensor_signed_in_as),
                 actions.signIn,
                 summary = account.email.ifEmpty { null },
-                icon = DsR.drawable.ds_ic_account_circle,
+                leading = { ServiceIcon(Service.LibreView) },
             )
             account.receiverId?.let {
                 InfoRow(

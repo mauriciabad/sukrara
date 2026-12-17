@@ -109,7 +109,7 @@ enum class Section(
     Alerts(DsR.drawable.ds_ic_notifications, Category.Red),
     Reliability(DsR.drawable.ds_ic_fact_check, Category.Red),
     Source(DsR.drawable.ds_ic_input, Category.Green),
-    SettingsFrom(DsR.drawable.ds_ic_tune, Category.Blue),
+    SettingsFrom(DsR.drawable.ds_ic_manage_accounts, Category.Blue),
     Readings(DsR.drawable.ds_ic_water_drop, Category.Purple),
     Graph(DsR.drawable.ds_ic_monitoring, Category.Purple),
     Metrics(DsR.drawable.ds_ic_speed, Category.Purple),

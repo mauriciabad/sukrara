@@ -21,5 +21,6 @@
         <package android:name="info.nightscout.androidaps" />
         <package android:name="info.nightscout.aapspumpcontrol" />
         <package android:name="com.dexcom.g7" />
+        <package android:name="com.garmin.android.apps.connectmobile" />
     </queries>
 </manifest>

@@ -305,7 +305,7 @@ fun EasyViewContent(
                 stringResource(R.string.in_mt_sign_out_text),
                 stringResource(R.string.in_mt_sign_out),
                 actions.signOut,
-                icon = DsR.drawable.ds_ic_person_remove,
+                icon = DsR.drawable.ds_ic_logout,
             )
         }
     }
