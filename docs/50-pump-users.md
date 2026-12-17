@@ -1038,7 +1038,7 @@ per preset in `scenarios/sources.txt`. Decided for her:
   asks nor applies it (review, 2026-12-14: a parent's Mac with *Your pump* ticked would have shown the child's lows
   without sound), as a follower phone never does; the followers' run, the `alert` events and the escalation never read it (followers' pump alarms are P2's,
   "Followers" above). The rules don't change: episodes, repeats, quiet rules, headlines, history.
-- **No preset outlives its row:** choosing *No pump* (Mac: *I use an insulin pump* off) clears the answer; the row shows while she uses a
+- **No preset outlives its row:** choosing *No pump* clears the answer; the row shows while she uses a
   pump, one is linked or an answer exists, and each quieted alert's own summary says *Without sound (Alert sources)*.
 - **Dropped:** a separate "silence very low too" switch (noise, and the escalation problem above); checking whether the
   app she ticked is installed before quieting Sukrara (left: the pump rings anyway, and the page names the app it

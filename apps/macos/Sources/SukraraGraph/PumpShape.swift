@@ -490,10 +490,14 @@ enum PumpWords {
     /// a 0, so a size never moves with the digits.
     struct Text {
         var width, cap, descent: CGFloat
+        /// The same at small sizes: the Mac's system font has another design up to 17 pt, whose comma hangs lower, and mixes
+        /// the two up to 28 pt (measured; Android's font has one design).
+        var smallDescent: CGFloat
         init(width: CGFloat, cap: CGFloat, descent: CGFloat = 0) {
             self.width = width
             self.cap = cap
             self.descent = descent
+            smallDescent = descent
         }
         init(_ s: String, _ weight: NSFont.Weight) {
             let f = Ink.font(100, weight)
@@ -501,6 +505,13 @@ enum PumpWords {
             cap = CTFontGetCapHeight(f) / 100
             // a digit's own overshoot doesn't count
             descent = max(0, -Ink.bounds(s, f).minY - overshoot) / 100
+            let small = Ink.bounds(s, Ink.font(16, weight)).minY * 100 / 16
+            smallDescent = descent == 0 ? 0 : max(0, -small - overshoot) / 100
+        }
+
+        /// What hangs under the baseline at `size`, in em.
+        func hangs(_ size: CGFloat) -> CGFloat {
+            descent + (smallDescent - descent) * min(max((28 - size) / 11, 0), 1)
         }
     }
     /// The line under the number keeps this far (of the radius) from the number's decimal comma.
@@ -536,7 +547,7 @@ enum PumpWords {
             guard row(n * number.width / 2, n * number.cap) else { return nil }
             let base = y
             if u > 0, let under {
-                y += max(gap, n * number.descent + clear * R)
+                y += max(gap, n * number.hangs(n) + clear * R)
                 guard row(u * under.text.width / 2, u * under.text.cap) else { return nil }
             }
             guard lo <= hi else { return nil }

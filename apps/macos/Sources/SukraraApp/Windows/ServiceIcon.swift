@@ -32,6 +32,8 @@ enum AppService: String, CaseIterable {
     case easyPatch
     /// EasyView, the account Sukrara reads a Medtrum Nano from (EasyFollow's icon).
     case easyView
+    /// AAPS, which only a phone can read: in the list of pumps, greyed.
+    case aaps
 
     /// The file in `Resources/ServiceIcons` (nil: Sukrara, the app's own icon).
     var file: (name: String, ext: String)? {
@@ -44,6 +46,7 @@ enum AppService: String, CaseIterable {
         case .libreApp: ("libreapp", "png")
         case .easyPatch: ("easypatch", "png")
         case .easyView: ("easyview", "png")
+        case .aaps: ("aaps", "png")
         case .sukrara: nil
         }
     }

@@ -15,8 +15,11 @@ public final class SourceChoiceModel {
     @ObservationIgnored var following: () -> Bool = { false }
     /// The answer changed: the app model reads it again.
     @ObservationIgnored var changed: () -> Void = {}
-    /// Settings › Source: an online source picked that waits to connect (#267), its Connect under the picker.
+    /// An online source picked that waits to connect (#267), on its own page (`SettingsPage.connect`).
     var pending: SourceKind?
+    /// The pump chosen with the next source (`source.pump`'s values), stored together with it.
+    @ObservationIgnored var pendingPump: String?
+    @ObservationIgnored var takePump: (String) -> Void = { _ in }
     private var revision = 0
 
     init(store: any SettingsStoring) {
@@ -39,6 +42,10 @@ public final class SourceChoiceModel {
             store.set(SettingsFrom.wearer.rawValue, for: MacSettings.settingsFrom)
         }
         spec.store(in: store)
+        if let pump = pendingPump {
+            pendingPump = nil
+            takePump(pump)
+        }
         revision += 1
         NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
         changed()
@@ -46,8 +53,8 @@ public final class SourceChoiceModel {
 
     /// Whether picking `picked` in Settings › Source waits until it connects before it replaces `running` (#267,
     /// Android's `SetupMachine.switchesWhenConnected`): an online source not set up yet (no Nightscout site saved, no
-    /// LibreLinkUp person read). Its Connect shows under the picker meanwhile and the source in use keeps running;
-    /// picking the one in use again drops it.
+    /// LibreLinkUp person read). Its Connect has a page of its own meanwhile and the source in use keeps running; leaving
+    /// the page drops it.
     static func switchesWhenConnected(picked: SourceKind, running: SourceKind?, connected: Bool) -> Bool {
         guard let running, running != picked, !connected else { return false }
         return picked == .nightscout || picked == .libreLinkUp || picked == .miniMed
@@ -70,30 +77,14 @@ public final class SourceChoiceModel {
         }
     }
 
-    /// How the picker groups the sources: by what the person feels (docs/44 "Setup").
-    static func groupName(_ g: SourceGroup) -> String {
-        switch g {
-        case .offline: L10n.t("On this Mac · works offline")
-        case .network: L10n.t("On this network · works offline")
-        case .online: L10n.t("Online · needs internet")
-        case .sukrara: L10n.t("From another Sukrara · internet or Bluetooth nearby")
-        }
-    }
-
+    /// What it brings, in the list of sources.
     static func means(_ kind: SourceKind) -> String {
         switch kind {
-        case .sukrara:
-            L10n.t("The phone that reads the sensor shares it here, with alerts, treatments and settings")
-        case .lanJuggluco:
-            L10n.t("Juggluco on a phone on this Wi-Fi reads the sensor; Sukrara reads Juggluco")
-        case .nightscout:
-            L10n.t("Glucose and treatments from a site · about 2 min late · nothing arrives while the site is down")
-        case .libreLinkUp:
-            L10n.t(
-                "The Libre app shares with a LibreLinkUp account · about 30 s late · nothing arrives while Abbott's LibreView is down, maintenance included · may stop working any day"
-            )
-        case .miniMed:
-            L10n.t("Glucose, boluses and meals · about 2 min late · nothing arrives while CareLink is down")
+        case .sukrara: L10n.t("Glucose, pump, treatments and alerts")
+        case .lanJuggluco: L10n.t("Only glucose, from Libre 2 and the other sensors it reads")
+        case .nightscout: L10n.t("Glucose and treatments, about 2 min late. The pump too, if it has one")
+        case .libreLinkUp: L10n.t("Only glucose, from the Libre app, about 30 s late")
+        case .miniMed: L10n.t("Glucose and pump of a MiniMed 780G, about 2 min late")
         }
     }
 }
@@ -119,263 +110,229 @@ struct ChoiceCardMotion: ViewModifier {
     }
 }
 
-/// The sources, one button each with what it brings, grouped by what the person feels (*On this network · works
-/// offline*, *Online · needs internet*, *From another Sukrara · internet or Bluetooth nearby*): setup's source step
-/// (without another Sukrara when the Mac reads it itself) and Settings › Source. A click acts (#267: no *Continue*;
-/// Android's `ChoiceRow`): the source in use says *In use* with a check in the text's colour that pops in, one waiting
-/// to connect says *Connecting…*. VoiceOver: a button with its state; a trackpad tap confirms; Space presses.
-struct SourceKindChoice: View {
-    /// The source in use (nil = none).
-    var inUse: SourceKind?
-    /// A source picked that waits to connect (Settings › Source).
-    var pending: SourceKind? = nil
-    /// The sources offered (nil = every one).
-    var only: Set<SourceKind>? = nil
-    var pick: (SourceKind) -> Void
+/// Where an online source's Connect shows (`NightscoutConnect`, `LibreLinkUpConnect`, `CareLinkConnect`): setup's step
+/// (its text, then its fields in a columns form, the service's note under them), or Settings › Source's page of a source
+/// that waits to connect: rows of the section the page gives it, the note in that section's footer.
+enum ConnectPlace { case setup, settings }
+
+/// Settings › Source (#315, docs/44 "The model"; Android `SourcePageContent`): *Whose Glucose*, then the sensor and the pump as
+/// one thing: the map of how they reach this Mac and a row per service with what it brings and its age, each opening
+/// that service's page; *Choose Pump…* and *Choose Source…* (one sheet, Cancel changes nothing); what this Mac keeps for
+/// sources not in use; *See also*. All of it from `SourceNow`, the hubs' own answers. A pump that can't say whose it is asks
+/// here too.
+struct SourcePane: View {
+    @Bindable var model: SettingsModel
+    /// An unanswered Mac's *Answer…*: setup's two steps, preselected (nil in renders).
+    var answer: (() -> Void)? = nil
 
     var body: some View {
-        let kinds = SourceKind.offeredCases.filter { only?.contains($0) ?? true }
-        VStack(alignment: .leading, spacing: 10) {
-            ForEach(SourceGroup.allCases.filter { g in kinds.contains { $0.group == g } }, id: \.self) { group in
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(SourceChoiceModel.groupName(group).uppercased())
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                        .accessibilityAddTraits(.isHeader)
-                    ForEach(kinds.filter { $0.group == group }, id: \.self) { kind in
-                        SourceKindRow(
-                            kind: kind, state: kind == pending ? .connecting : kind == inUse ? .inUse : nil
-                        ) { pick(kind) }
-                    }
+        PagedPane(model: model) {
+            Form {
+                notices
+                Section { WhoseGlucoseRow(now: model.sourceNow()) }
+                SensorAndPumpSection(model: model)
+                ChoosersSection(model: model)
+                // what this Mac holds for sources it doesn't read now, each removable (Appendix G finding 12)
+                AlsoSavedRows(model: model.alsoSaved)
+                SeeAlsoSection(links: [
+                    .pane(.pump, L10n.t("Reservoir, battery and your names for its modes"), model),
+                    .pane(.infusionSet, L10n.t("Its days and your sets"), model),
+                ])
+            }
+            .formStyle(.grouped)
+        }
+        .onAppear(perform: model.alsoSaved.load)
+        // what waited is dropped when the pane goes
+        .onDisappear {
+            model.source.pending = nil
+            model.source.pendingPump = nil
+            model.removedPump = nil
+        }
+        .onChange(of: model.source.running?.kind) { model.alsoSaved.load() }
+        // the source waiting connected: it replaces the one in use now (one person, one link: asked first)
+        .onChange(of: model.source.pending.map(model.connected) ?? false) { _, isConnected in
+            if isConnected { model.pendingConnected() }
+        }
+        .modifier(LeaveLinkPresenter(model: model.leave, origin: .settings))
+        .modifier(PumpWhoseAlert(model: model, quiet: !model.pages.isEmpty, asking: .constant(false)))
+    }
+
+    @ViewBuilder private var notices: some View {
+        let running = model.source.running
+        // PROTOCOL-v2 "Leave" still on its way after this Mac left a link for another source (or none): said until it goes
+        // (with the link the follow's rows say it)
+        if running?.stream != true, let untold = model.follow.untoldLeave {
+            Section {
+                Label(FollowingRows.untoldText(untold), systemImage: "paperplane").foregroundStyle(.secondary)
+            }
+        }
+        if running == nil {
+            Section {
+                HStack(alignment: .firstTextBaseline) {
+                    Label(
+                        L10n.t("No source: Sukrara reads nothing until you pick where the glucose comes from."),
+                        systemImage: "info.circle")
+                    Spacer()
+                    if let answer { Button(L10n.t("Answer…"), action: answer) }
                 }
             }
         }
     }
 }
 
-/// One source of `SourceKindChoice`: its icon, title and what it brings, its state at the end.
-private struct SourceKindRow: View {
-    enum State { case inUse, connecting }
-    let kind: SourceKind
-    let state: State?
-    let action: () -> Void
+/// *Whose Glucose*: the person as the source in use says it. The Mac doesn't ask (the owner, 2026-11-18), so nothing is chosen
+/// here: another account, site or phone is another person.
+private struct WhoseGlucoseRow: View {
+    let now: SourceNow
+
+    var body: some View {
+        let whose = SourceWords.whose(now)
+        LabeledContent {
+            Text(whose.value).textSelection(.enabled)
+        } label: {
+            RowLabel(title: L10n.t("Whose Glucose"), detail: whose.detail) {
+                Image(systemName: "person.crop.circle").font(.title2).frame(width: 34)
+            }
+        }
+    }
+}
+
+/// The map, then a row per service in use.
+private struct SensorAndPumpSection: View {
+    let model: SettingsModel
+
+    var body: some View {
+        Section {
+            TimelineView(.periodic(from: .now, by: 30)) { _ in
+                let now = model.sourceNow()
+                FlowLine(picture: FlowMap.of(now.flow(Int64(Date().timeIntervalSince1970))))
+                    .frame(maxWidth: .infinity)
+            }
+            TimelineView(.periodic(from: .now, by: 30)) { _ in GlucoseRow(model: model, now: model.sourceNow()) }
+            if let pump = model.sourceNow().pump, !model.sourceNow().together, pump != .sukrara {
+                TimelineView(.periodic(from: .now, by: 30)) { _ in
+                    PumpRow(model: model, now: model.sourceNow(), pump: pump)
+                }
+            }
+        } header: {
+            Text(L10n.t("Sensor and Pump"))
+        }
+    }
+}
+
+/// The service that brings the glucose (and the pump, when they come together).
+private struct GlucoseRow: View {
+    let model: SettingsModel
+    let now: SourceNow
+
+    var body: some View {
+        if let kind = now.kind {
+            let line = SourceWords.glucose(now, at: Date(), why: model.glucoseWhy(now))
+            ServiceRow(title: SourceWords.title(now, kind), line: line) {
+                model.open(.service(kind))
+            } picture: {
+                SourceIcon(kind: kind)
+            }
+        }
+    }
+}
+
+/// The pump with a way of its own. One that doesn't show is dimmed: it never looks in use.
+private struct PumpRow: View {
+    let model: SettingsModel
+    let now: SourceNow
+    let pump: PumpSystem
+
+    var body: some View {
+        ServiceRow(title: pump.title, line: SourceWords.pump(now, at: Date())) {
+            switch pump {
+            case .medtrum: model.open(.medtrum)
+            // read only as the glucose's source: there it is chosen
+            case .miniMed, .nightscout: model.choose(.source)
+            // nothing of it arrives: its set is what Sukrara keeps
+            default: model.pane = .infusionSet
+            }
+        } picture: {
+            PumpPictureView(pump: pump).opacity(now.held != nil || pump.unread ? 0.5 : 1)
+        }
+    }
+}
+
+/// A service in use: its icon, its name, what it brings and how fresh that is (what stopped, in red), a chevron.
+private struct ServiceRow<Picture: View>: View {
+    let title: String
+    let line: SourceWords.Line
+    let open: () -> Void
+    @ViewBuilder var picture: () -> Picture
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        Button {
-            NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
-            action()
-        } label: {
-            // the app's or service's own icon, as Android's source rows (SourceIcon)
+        Button(action: open) {
             HStack(spacing: 10) {
-                SourceIcon(kind: kind)
+                picture().frame(width: 34, height: 34).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(SourceChoiceModel.title(kind))
-                    Text(SourceChoiceModel.means(kind)).font(.caption).foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                    Text(title)
+                    Text(line.text).font(.callout)
+                        .foregroundStyle(line.broken ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary))
+                        .contentTransition(reduceMotion ? .identity : .numericText())
                 }
+                .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 8)
-                switch state {
-                case .inUse:
-                    Label(L10n.t("In use"), systemImage: "checkmark")
-                        .font(.callout)
-                        .transition(reduceMotion ? .opacity : .scale(scale: 0.4).combined(with: .opacity))
-                case .connecting:
-                    Text(L10n.t("Connecting…")).font(.callout).foregroundStyle(.secondary)
-                case nil:
-                    EmptyView()
-                }
+                Image(systemName: "chevron.right").font(.callout.weight(.semibold)).foregroundStyle(.tertiary)
             }
-            .padding(.vertical, 5)
-            .padding(.horizontal, 8)
-            .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .background(
-            RoundedRectangle(cornerRadius: 8)
-                .fill(state == nil ? Color.clear : Color.secondary.opacity(0.08))
-        )
-        .animation(reduceMotion ? nil : .spring(duration: 0.35, bounce: 0.35), value: state)
+        .animation(reduceMotion ? nil : .snappy, value: line)
         .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(state == .inUse ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAddTraits(.isButton)
     }
 }
 
-/// Where an online source's Connect shows (`NightscoutConnect`, `LibreLinkUpConnect`, `CareLinkConnect`): setup's step
-/// (its text, then its fields in a columns form, the service's note under them), or Settings › Source while the source
-/// picked waits to connect: rows of the section the pane gives it, inset and spaced as every other section's, the note in
-/// that section's footer (#216: a form nested in the pane's grouped form drew outside the sections, at the window's
-/// edge).
-enum ConnectPlace { case setup, settings }
-
-/// Settings › Source: where the glucose comes from (rows that act on click, #267), then that source's own rows: the
-/// person this Mac follows (Follow…, the waiting code, Stop following…, Reconnect Now), Juggluco on this network
-/// (its state, address and secret), a Nightscout site (how it's going, site, token, treatments both ways) or LibreLinkUp
-/// (how it's going, account, whose glucose, sign out), then *Sensor*: the start and length where the source doesn't
-/// say them (`SensorLifeRows`). A change applies at once (nothing to delete on the Mac: the readings are each
-/// source's own store), except an online source not set up yet: it waits under the picker with its Connect and
-/// replaces the source in use once it connects (`SourceChoiceModel.switchesWhenConnected`); the one in use again drops it.
-struct SourcePane: View {
-    @Bindable var model: SettingsModel
-    var openFollow: () -> Void
-    var reconnect: (() -> Void)?
-    /// An unanswered Mac's *Answer…*: setup's two steps, preselected (nil in renders).
-    var answer: (() -> Void)? = nil
-    /// An online source picked that waits to connect (#267).
-    private var pending: SourceKind? {
-        get { model.source.pending }
-        nonmutating set { model.source.pending = newValue }
-    }
-
-    /// `kind`'s site or account is set up: picking it is connecting it.
-    private func connected(_ kind: SourceKind) -> Bool {
-        switch kind {
-        case .nightscout: !model.nightscout.site.isEmpty
-        case .libreLinkUp: !model.libreLinkUp.patient.isEmpty
-        case .sukrara, .lanJuggluco: true
-        case .miniMed: model.careLink.connected
-        }
-    }
-
-    /// A click in the picker: the one in use drops what waits; an online source not set up waits for its Connect;
-    /// any other applies (or asks *Keep following?* first: one person, one link).
-    private func pick(_ kind: SourceKind, running: SourceKind?) {
-        if kind == running {
-            pending = nil
-        } else if SourceChoiceModel.switchesWhenConnected(picked: kind, running: running, connected: connected(kind)) {
-            pending = kind
-        } else {
-            pending = nil
-            model.leave.pick(kind, from: .settings)
-        }
-    }
+/// *Choose Pump…*, first (it decides how the glucose can arrive), and *Choose Source…*; a pump just taken off with its way
+/// back.
+private struct ChoosersSection: View {
+    let model: SettingsModel
 
     var body: some View {
-        let choice = model.source
-        let running = choice.running
-        Form {
-            // PROTOCOL-v2 "Leave" still on its way after this Mac left a link for another source (or none): said
-            // until it goes (with the link the follow's rows say it)
-            if running?.stream != true, let untold = model.follow.untoldLeave {
-                Section {
-                    Label(FollowingRows.untoldText(untold), systemImage: "paperplane")
-                        .foregroundStyle(.secondary)
+        let now = model.sourceNow()
+        Section {
+            if let removed = model.removedPump {
+                HStack {
+                    Label(L10n.t("\(removed.title) stops showing"), systemImage: "checkmark.circle")
+                    Spacer()
+                    Button(L10n.t("Undo"), action: model.undoRemovedPump)
                 }
             }
-            if running == nil {
-                Section {
-                    HStack(alignment: .firstTextBaseline) {
-                        Label(
-                            L10n.t("No source: Sukrara reads nothing until you pick where the glucose comes from."),
-                            systemImage: "info.circle")
-                        Spacer()
-                        if let answer { Button(L10n.t("Answer…"), action: answer) }
-                    }
-                }
-                Section {
-                    SourceKindChoice(inUse: nil) { model.leave.pick($0, from: .settings) }
-                } header: {
-                    Text(L10n.t("Where it comes from"))
-                }
+            ChoosePumpRow(model: model, detail: pump(now), brands: now.pump == nil, greyed: comes(now))
+            ChooserRow(title: L10n.t("Source"), detail: source(now), button: L10n.t("Choose Source…")) {
+                model.choose(.source)
             }
-            if let running {
-                Section {
-                    // another source picked while following asks first (one person, one link)
-                    SourceKindChoice(inUse: running.kind, pending: pending) { pick($0, running: running.kind) }
-                } header: {
-                    Text(L10n.t("Where it comes from"))
-                }
-                if let pending {
-                    // the source picked connects here; the one in use keeps running until it does
-                    Section {
-                        switch pending {
-                        case .nightscout: NightscoutConnect(model: model.nightscout, place: .settings)
-                        case .libreLinkUp: LibreLinkUpConnect(model: model.libreLinkUp, place: .settings)
-                        case .miniMed: CareLinkConnect(model: model.careLink, place: .settings)
-                        case .sukrara, .lanJuggluco: EmptyView()
-                        }
-                    } header: {
-                        Text(SourceChoiceModel.title(pending))
-                    } footer: {
-                        // the service's own note, as its section says it once connected, then what waits
-                        VStack(alignment: .leading, spacing: 6) {
-                            switch pending {
-                            case .libreLinkUp: Text(LibreLinkUpNote.text).formFooter()
-                            case .miniMed: Text(CareLinkNote.text).formFooter()
-                            case .nightscout, .sukrara, .lanJuggluco: EmptyView()
-                            }
-                            Text(
-                                L10n.t(
-                                    "Nothing changes until this connects: the glucose keeps coming from \(SourceChoiceModel.title(running.kind))."
-                                )
-                            )
-                            .formFooter()
-                        }
-                    }
-                }
-                switch running.kind {
-                case .sukrara:
-                    Section {
-                        FollowingRows(
-                            follow: model.follow, openFollow: openFollow,
-                            stopFollowing: { model.leave.stopFollowing(from: .settings) })
-                    }
-                    if case .following = model.follow.status, let reconnect {
-                        Section {
-                            HStack {
-                                Spacer()
-                                Button(L10n.t("Reconnect Now"), action: reconnect)
-                                    .help(L10n.t("Reconnect over the internet and to the phone over Bluetooth now"))
-                            }
-                        }
-                    }
-                case .lanJuggluco:
-                    Section {
-                        JugglucoRows(model: model.juggluco)
-                    } header: {
-                        Text(verbatim: "Juggluco")
-                    } footer: {
-                        Text(
-                            L10n.t(
-                                "In Juggluco: Settings › Web server, with Local only off. Plain http on your home network only: readings travel unencrypted between the phone and this Mac."
-                            )
-                        )
-                        .formFooter()
-                    }
-                    .onAppear(perform: model.juggluco.load)
-                    .onDisappear {
-                        model.juggluco.saveAddress()
-                        model.juggluco.saveSecret()
-                    }
-                    if model.juggluco.available() { Section { JugglucoHistoryRow(model: model.juggluco) } }
-                case .nightscout:
-                    NightscoutRows(model: model.nightscout)
-                        .onAppear(perform: model.nightscout.load)
-                case .libreLinkUp:
-                    LibreLinkUpRows(model: model.libreLinkUp)
-                case .miniMed:
-                    CareLinkRows(model: model.careLink)
-                }
-                // the sensor's start and length where the source doesn't say them (docs/44 decision 10)
-                if running.kind.wear != nil {
-                    SensorLifeRows(model: model.sensorLife, kind: running.kind)
-                }
-            }
-            // what this Mac holds for sources it doesn't read now, each removable (Appendix G finding 12)
-            AlsoSavedRows(model: model.alsoSaved)
         }
-        .formStyle(.grouped)
-        .onAppear(perform: model.alsoSaved.load)
-        // what waited is dropped when the pane goes, as a click on the source in use does
-        .onDisappear { pending = nil }
-        .onChange(of: running?.kind) { model.alsoSaved.load() }
-        // the source waiting connected: it replaces the one in use now (one person, one link: asked first)
-        .onChange(of: pending.map(connected) ?? false) { _, isConnected in
-            guard isConnected, let kind = pending else { return }
-            pending = nil
-            model.leave.pick(kind, from: .settings)
+    }
+
+    /// Their pump comes with their glucose.
+    private func comes(_ now: SourceNow) -> Greyed? {
+        guard now.kind == .sukrara, now.together, now.pumpAt != nil else { return nil }
+        return Greyed(
+            reason: now.name.map { L10n.t("Comes with \($0)'s glucose") } ?? L10n.t("Comes with their glucose"))
+    }
+
+    private func pump(_ now: SourceNow) -> String {
+        if now.pump == nil || now.kind == .sukrara {
+            return L10n.t("Its active insulin and status, beside the glucose")
         }
-        .modifier(LeaveLinkPresenter(model: model.leave, origin: .settings))
+        return now.together
+            ? L10n.t("Another one, or none. The glucose comes with this one") : L10n.t("Another one, or none")
+    }
+
+    private func source(_ now: SourceNow) -> String {
+        switch now.kind {
+        case nil: L10n.t("A phone, an app or an online account")
+        case .sukrara: now.name.map { L10n.t("Another way to get \($0)'s glucose") } ?? L10n.t("Another way to get it")
+        case .nightscout where now.together: L10n.t("Nightscout brings the glucose and the pump")
+        case .miniMed where now.together: L10n.t("The pump brings the glucose")
+        default: L10n.t("Another phone, app or account")
+        }
     }
 }

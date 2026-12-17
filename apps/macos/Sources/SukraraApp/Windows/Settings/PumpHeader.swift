@@ -12,8 +12,10 @@ enum PumpSays: Equatable {
     case none
     /// She has one; nothing says where its data comes from.
     case noSource
-    /// Set up here and not shown: whose it is isn't known (`PumpPerson`). Its model id.
-    case held(model: String)
+    /// Chosen and not shown, for a reason Settings › Source says (`SourceNow.held`).
+    case held
+    /// Sukrara can't read it: its infusion set still counts.
+    case unread
     /// Its source is there and hasn't said anything yet.
     case waiting
     /// Nothing new for this long (s): what it does now isn't known.
@@ -25,16 +27,16 @@ enum PumpSays: Equatable {
     /// Its data arrives and says no more.
     case arrives(Int64)
 
-    /// Medtrum EasyView's account can't say whose pump it follows.
-    static let medtrum = "medtrum_nano"
-
     /// A bolus comes and goes in minutes and is on the card; the pane says the states that last.
     private static let passing: Set<OverrideKind> = [.bolus, .extended, .treatment]
 
-    /// `held`: the model id of a pump signed in here that isn't shown.
-    static func of(_ pump: PumpState, card: PumpCard?, user: Bool, held: String?, now: Int64) -> PumpSays {
+    /// `chosen`: the pump as Settings › Source knows it, which says why nothing of it is here.
+    static func of(_ pump: PumpState, card: PumpCard?, user: Bool, chosen: SourceNow = SourceNow(), now: Int64)
+        -> PumpSays
+    {
         guard pump.source != nil else {
-            if let held { return .held(model: held) }
+            if chosen.held != nil { return .held }
+            if chosen.pump?.unread == true { return .unread }
             return user ? .noSource : .none
         }
         guard let status = pump.status else { return .waiting }
@@ -148,15 +150,13 @@ extension SettingsModel {
 
     /// What the pane's top says now.
     func pumpSays(now: Int64) -> PumpSays {
-        // EasyView's pump never shows while nothing says whose it is (contracts/sources `pumps`)
-        let held = easyView.current.email.isEmpty ? nil : PumpSays.medtrum
-        return .of(pumpState(), card: pumpCard(), user: pumpUser, held: held, now: now)
+        .of(pumpState(), card: pumpCard(), user: pumpUser, chosen: sourceNow(), now: now)
     }
 }
 
 /// A status's icon in its own colour, without the graph's ground and line (the owner: they only make sense for the graph), as
 /// large as the infusion set's beside its days left.
-private struct StatusIcon: View {
+struct StatusIcon: View {
     let kind: FloorKind
     @Environment(\.colorScheme) private var scheme
     @Environment(\.displayScale) private var scale
@@ -183,10 +183,13 @@ struct PumpHeader: View {
 
     private func content(_ now: Int64) -> some View {
         let says = model.pumpSays(now: now)
-        let id = if case .held(let held) = says { held } else { model.pumpModel }
+        // nothing of it is here: it is the one chosen
+        let chosen = model.pumpState().source == nil ? model.sourceNow().pump : nil
         return WornHeader(
-            picture: PumpCatalog.look(of: id).image,
-            headline: says == .none ? L10n.t("No Insulin Pump") : PumpPaneText.name(id, whose: model.pumpWhose),
+            picture: (chosen?.drawing ?? PumpCatalog.look(of: model.pumpModel)).image,
+            headline: says == .none
+                ? L10n.t("No Insulin Pump")
+                : chosen?.title ?? PumpPaneText.name(model.pumpModel, whose: model.pumpWhose),
             detail: detail(says)
         ) {
             state(says)
@@ -200,7 +203,8 @@ struct PumpHeader: View {
         switch says {
         case .none: L10n.t("This page needs one")
         case .noSource: L10n.t("Choose where its data comes from")
-        case .held: L10n.t("Sukrara can't tell whose pump it is")
+        case .unread: L10n.t("It still counts your infusion set's days")
+        case .held: SourceWords.reason(model.sourceNow())
         case .waiting: nil
         case .old(let age): L10n.t("Last data \(PumpPaneText.age(age)) ago")
         case .doing(_, let age), .auto(let age), .arrives(let age): PumpPaneText.updated(age)
@@ -212,6 +216,7 @@ struct PumpHeader: View {
         case .none, .arrives: EmptyView()
         case .noSource, .waiting: WornState(L10n.t("Nothing from your pump yet"))
         case .held: WornState(L10n.t("Not shown"))
+        case .unread: WornState(L10n.t("Sukrara can't read it"))
         case .old: WornState(L10n.t("No new data"))
         case .doing(let state, _):
             WornState(text: doing(state)) {
@@ -230,11 +235,10 @@ struct PumpHeader: View {
 
     @ViewBuilder private func action(_ says: PumpSays) -> some View {
         switch says {
-        case .none, .noSource: Button(L10n.t("Choose Pump…")) { model.pane = .source }
+        case .none: Button(L10n.t("Choose Pump…")) { model.choose(.pump) }
+        case .noSource: Button(L10n.t("Choose Source…")) { model.choose(.source) }
         case .waiting, .old: Button(L10n.t("Check Source…")) { model.pane = .source }
-        // its own account's rows stand under the pump's
-        case .held: EmptyView()
-        case .doing, .auto, .arrives: Button(L10n.t("Source…")) { model.pane = .source }
+        case .held, .unread, .doing, .auto, .arrives: Button(L10n.t("Source…")) { model.pane = .source }
         }
     }
 }

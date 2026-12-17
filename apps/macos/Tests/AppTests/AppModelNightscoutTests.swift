@@ -282,9 +282,11 @@ import Testing
         #expect(yes.flow.current == .follow && settings.source.stored == .sukrara)
         yes.back()
         #expect(yes.flow.current == .phone)
-        // changing the answer to no asks the source, though yes had completed its step
+        // changing the answer to no asks the pump, then the source, though yes had completed its step
         yes.pickedPhone = false
         yes.choosePhone()
+        #expect(yes.flow.current == .pump)
+        yes.answerPump(nil)
         #expect(yes.flow.current == .source)
 
         let settings2 = SettingsModel(
@@ -293,8 +295,9 @@ import Testing
         no.complete(.welcome)
         no.pickedPhone = false
         no.choosePhone()
+        #expect(no.flow.current == .pump)
+        no.answerPump(nil)
         #expect(no.flow.current == .source && no.pickedKind == .nightscout)
-        #expect(!no.onlineKinds.contains(.sukrara))
         no.chooseSource()
         #expect(no.flow.current == .follow && no.runningKind == .nightscout)
         no.back()

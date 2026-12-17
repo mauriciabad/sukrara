@@ -39,7 +39,9 @@
                 store: store, follow: FollowModel(status: .notFollowing, actions: nil, macName: "Mac"), wearer: wearer,
                 version: "0.12.0")
             if user { m.pumpUser = true }
+            app.takePump(from: store)
             m.pumpState = { app.pump }
+            m.sourceNow = { app.sourceNow }
             m.cardData = { app.cardData }
             m.pumpParams = { app.pumpParams }
             m.followsSomeoneElse = { theirs }

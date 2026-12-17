@@ -485,6 +485,7 @@ struct CareLinkConfirm: ViewModifier {
 /// out), whose glucose (a care partner account), *Sign Out of CareLink…* (confirmed).
 struct CareLinkRows: View {
     @Bindable var model: CareLinkModel
+    let back: () -> Void
 
     var body: some View {
         let snap = model.snapshot()
@@ -532,7 +533,7 @@ struct CareLinkRows: View {
                 }
             }
         } header: {
-            Text(verbatim: "MiniMed CareLink")
+            PageHeader(title: SourceChoiceModel.title(.miniMed), service: .careLink, back: back)
         } footer: {
             Text(CareLinkNote.text).formFooter()
         }

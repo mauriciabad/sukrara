@@ -71,10 +71,22 @@ public final class SettingsModel {
         didSet {
             store.set(pane.rawValue, for: MacSettings.settingsPane)
             pages = []  // a pane opens at its top level
+            pumpNotNow = nil
         }
     }
     /// The pages open in the pane, the one shown last (its row's chevron; back: ⌘[ / Esc); empty = the pane itself.
-    var pages: [SettingsPage] = []
+    var pages: [SettingsPage] = [] { didSet { pagesChanged() } }
+    /// The list open over the window: *Choose Pump…* or *Choose Source…*; nil = none.
+    var chooser: PumpOrSource?
+    /// The pump in use brought the glucose and another was chosen, or none: the glucose needs a new source first, and
+    /// nothing changes until it connects.
+    var leaving: PumpSystem?
+    /// Medtrum was picked and nobody is signed in to EasyView yet: it is the pump once they are.
+    var addingMedtrum = false
+    /// *Is this Ana's pump?* closed without an answer: it isn't asked again by itself while the pane is open.
+    var pumpNotNow: AccountPump?
+    /// A pump just taken off with *No pump*, until its *Undo* goes.
+    var removedPump: PumpSystem?
     /// *Example* or *Your Data* on every pane's preview: one choice for all of them while the window is open, never
     /// stored: Settings opens on the example (Android `PreviewChoice`).
     var previewsYours = false
@@ -114,6 +126,8 @@ public final class SettingsModel {
         pane = Pane(rawValue: store.value(MacSettings.settingsPane)) ?? .general
         leave.settings = self
         alsoSaved.settings = self
+        source.takePump = { [weak self] in self?.usePump(PumpSystem(rawValue: $0)) }
+        easyView.signedIn = { [weak self] in self?.signedInToEasyView() }
     }
 
     // MARK: Settings from
@@ -265,6 +279,10 @@ public final class SettingsModel {
 
     /// The pump hub's state now (`AppModel.pump`): the source linked, her usual, the pump's maximum, her shape.
     @ObservationIgnored public var pumpState: () -> PumpState = { .none }
+    /// The glucose and the pump as they arrive (`AppModel.sourceNow`); an empty one in a render that shows none.
+    @ObservationIgnored var sourceNow: () -> SourceNow = { SourceNow() }
+    /// *Is this Ana's pump?* answered, about the question that was on screen (`AppModel.answerPump`).
+    @ObservationIgnored var answerPump: (_ asked: AccountPump, _ same: Bool) -> Void = { _, _ in }
     /// The glucose this Mac shows is someone else's (`AppModel.followsSomeoneElse`): Settings › Alerts doesn't show
     /// *Where should your alarms ring?* nor the unexplained-high checklist then (contracts/alerts/SPEC.md §2, §9).
     @ObservationIgnored public var followsSomeoneElse: () -> Bool = { false }
@@ -277,12 +295,15 @@ public final class SettingsModel {
     /// The pump logic's settings in use (the day from the alert settings' night end), for her usual and her shape.
     @ObservationIgnored public var pumpParams: () -> PumpParams = { PumpParams() }
 
-    /// *I use an insulin pump* (each device's own; schema `source.pump`). Which pump isn't asked here yet: one that speaks,
-    /// or Settings › Source, says it.
+    /// They use a pump (each device's own; schema `source.pump`): one was chosen. Set without saying which: one Sukrara
+    /// can't name.
     public var pumpUser: Bool {
         get { _ = revision; return store.usesPump }
         set { usePump(newValue ? store.pumpSystem ?? .other : nil) }
     }
+
+    /// The stored pump changed (`AppModel.takePump`): one taken off leaves at once.
+    @ObservationIgnored var pumpChanged: () -> Void = {}
 
     /// The pump used (nil = no pump). The first one takes the treatments' mute lines off this Mac's own *Treatments on the
     /// graph*, none puts them back (the pump defaults, `PumpLook.marks`).
@@ -294,6 +315,7 @@ public final class SettingsModel {
                 PumpLook.marks(MarkShow.parseSettings(store.value(MacSettings.marks)), pump: pump != nil).settingsText,
                 for: MacSettings.marks)
         }
+        pumpChanged()
         // another pump, or none: where her alarms ring was said of the one before (SPEC §2 "Alert sources")
         if pump == nil || alerts.settings.ringsPump != pump?.rawValue { forgetRings() }
         revision += 1

@@ -127,10 +127,10 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
 - Shows a pump only beside its own person's glucose: the one that comes with the glucose (CareLink, Nightscout, a
   followed Sukrara), or your phone's own pump apps beside your own. Following your child never shows your pump; when your
   phone runs your child's, Sukrara asks whose it is (Android).
-- Puts the sensor and the pump on one page, Settings › Source (Android), with a small map of how both reach your phone, and
+- Puts the sensor and the pump on one page, Settings › Source (Android and Mac), with a small map of how both reach it, and
   lets you choose the pump first: it decides how your glucose can arrive.
-- Shows a Medtrum Nano on the card (Android) through an EasyView follower account, once you say whose pump it is: the
-  account follows someone, and Sukrara asks by name. On the Mac it can be signed in to but not shown yet.
+- Shows a Medtrum Nano on the card (Android and Mac) through an EasyView follower account, once you say whose pump it is: the
+  account follows someone, and Sukrara asks by name.
 - Shows an Omnipod 5 on the card (Android) from the Omnipod 5 app's notifications on the same phone (Settings ›
   Source › Choose pump), beside your own glucose, offline: its mode (Automated, Limited, Manual, Activity),
   active insulin and its alarms (blockage, pod error or expired, insulin low…), read with the app's own words in every

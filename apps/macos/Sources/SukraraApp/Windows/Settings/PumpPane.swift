@@ -18,19 +18,13 @@ struct PumpPane: View {
     }
 
     private var pane: some View {
-        let source = model.pumpState().source
         let needs = model.pumpNeeds
         return Form {
             SettingsFromSection(model: model)
-            if source == nil {
-                Section { Toggle(L10n.t("I use an insulin pump"), isOn: $model.pumpUser) }
-            }
             Section {
                 PumpHeader(model: model)
                 parts(needs)
             }
-            // until #315 step 6 asks which pump: the account of a pump that doesn't come with the glucose
-            if source == nil || source?.id == EasyViewPumpMap.info.id { EasyViewSection(model: model.easyView) }
             Section {
                 PageRow(
                     title: SettingsPage.modeNames.title, detail: ModeNamesPage.summary(model), greyed: needs,

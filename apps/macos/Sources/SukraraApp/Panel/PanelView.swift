@@ -134,7 +134,10 @@ struct PanelView: View {
             text: L10n.t("Until you do, the insulin pump's settings and your infusion set stay off.")
         ) {
             HStack {
-                Button(L10n.t("Choose…")) { links.openSettingsPane(.pump) }
+                Button(L10n.t("Choose…")) {
+                    links.openSettingsPane(.source)
+                    links.setup.settings.choose(.pump)
+                }
                 Button(L10n.t("No Pump")) {
                     withAnimation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(duration: 0.35)) {
                         links.setup.settings.usePump(nil)

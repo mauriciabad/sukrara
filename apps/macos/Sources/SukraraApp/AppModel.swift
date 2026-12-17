@@ -372,11 +372,6 @@ public final class AppModel {
         offered && !closed && linked && rings?.isEmpty == true
     }
 
-    /// The pump chosen as stored (schema `source.pump`; "" = not answered).
-    var pumpChosen = "" {
-        didSet { if pumpChosen != oldValue { checkRings() } }
-    }
-
     /// The pump in use beside her own glucose, what *Alert sources* is answered about; nil = none, or someone else's glucose.
     var alarmPump: PumpSystem? {
         followsSomeoneElse ? nil : PumpSystem.inUse(chosen: pumpChosen, glucose: sourceKind, read: pump.source?.id)
@@ -617,7 +612,7 @@ public final class AppModel {
     private func syncEasyViewPump() {
         let snap = easyViewSnapshot
         let id = snap.pumpId
-        if id != easyViewPumpId || id == nil || !PumpPerson.shows(id!, pumpGlucose) {
+        if id != easyViewPumpId || id == nil || !PumpPerson.shows(id!, hubGlucose) {
             if easyViewPump != nil {
                 easyViewPump?.finish()
                 easyViewPump = nil
@@ -629,7 +624,7 @@ public final class AppModel {
             easyViewPersonSeq = snap.personSeq
             dropEasyViewPumps(but: id)
         }
-        guard let id, PumpPerson.shows(id, pumpGlucose) else { return }
+        guard let id, PumpPerson.shows(id, hubGlucose) else { return }
         if easyViewPump == nil {
             let (stream, cont) = AsyncStream.makeStream(of: PumpUpdate.self)
             easyViewPump = cont
@@ -665,11 +660,46 @@ public final class AppModel {
         }
     }
 
+    /// The pump chosen (schema `source.pump`: "" = not answered, `none` = no pump): EasyView's is read only while it is
+    /// Medtrum, or nothing is answered (Android `AppPump.medtrum`); another one chosen, or none, takes it away at once.
+    var pumpChosen = "" {
+        didSet {
+            guard pumpChosen != oldValue else { return }
+            whosePumpChanged()
+            checkRings()
+        }
+    }
+
+    /// The pump chosen and what was said of one, as `store` has them; an answer given goes back to it.
+    func takePump(from store: any SettingsStoring) {
+        pumpUser = store.usesPump
+        pumpAnswers = store.pumpAnswers
+        pumpChosen = store.value(MacSettings.sourcePump)
+        onPumpAnswers = { store.pumpAnswers = $0 }
+    }
+
+    /// What the pump hub is told: `pumpGlucose`, where nothing said of an account's pump counts while another pump is chosen,
+    /// or none. So what the stores replay of it stays hidden too.
+    private var hubGlucose: PumpGlucose {
+        var g = pumpGlucose
+        if !pumpChosen.isEmpty, pumpChosen != PumpSystem.medtrum.rawValue {
+            g.answers = g.answers.filter { PumpPerson.of($0.key) != .account }
+        }
+        return g
+    }
+
     /// What was said of a pump that can't say whose it is (schema `source.pumpWhose`), by its id; `onPumpAnswers` keeps it.
-    @ObservationIgnored var pumpAnswers: [String: WhosePump] = [:] {
+    var pumpAnswers: [String: WhosePump] = [:] {
         didSet { if pumpAnswers != oldValue { whosePumpChanged() } }
     }
     @ObservationIgnored var onPumpAnswers: (([String: WhosePump]) -> Void)?
+
+    /// The answer to a question that was on screen: it holds only while it is still the question. Another account, or
+    /// another person's glucose since it was asked, is another question.
+    func answerPump(_ asked: AccountPump, same: Bool) {
+        guard let now = accountPump, now.id == asked.id, now.shown == asked.shown else { return }
+        answerPump(asked.id, same: same)
+    }
 
     /// Somebody said whose pump `id` is: the person's whose glucose shows (`same`) or someone else's, whose rows go. Nothing
     /// is kept while this Mac can't tell whose glucose it reads.
@@ -685,7 +715,7 @@ public final class AppModel {
     private func whosePumpChanged() {
         publishPump()
         syncEasyViewPump()
-        let on = easyViewSnapshot.pumpId.map { PumpPerson.shows($0, pumpGlucose) } ?? false
+        let on = easyViewSnapshot.pumpId.map { PumpPerson.shows($0, hubGlucose) } ?? false
         toEasyView { await $0.set(on: on) }
     }
 
@@ -868,6 +898,79 @@ public final class AppModel {
         }
     }
 
+    /// The pump EasyView's account reads, beside the person shown now; nil = not signed in, or nobody picked yet.
+    var accountPump: AccountPump? {
+        guard let id = easyViewSnapshot.pumpId else { return nil }
+        let g = pumpGlucose
+        return AccountPump(
+            id: id, follows: easyViewSnapshot.name.isEmpty ? nil : easyViewSnapshot.name, shown: g.shown,
+            shownName: shownName, site: shownSite, said: PumpPerson.said(id, g))
+    }
+
+    /// The name of the person shown, as their source says it.
+    private var shownName: String? {
+        let name: String? =
+            switch runningKind {
+            case .sukrara: linkName
+            case .libreLinkUp: libreLinkUpSnapshot.name
+            case .miniMed: careLinkSnapshot.name
+            case .nightscout, .lanJuggluco, nil: nil
+            }
+        return name?.isEmpty == false ? name : nil
+    }
+
+    private var shownSite: String? {
+        guard sourceKind == .nightscout, let site = nightscoutConfig?.site else { return nil }
+        return NightscoutSite.parse(site).host
+    }
+
+    /// What this Mac reads: the answer, else whom it follows; nil = nothing.
+    private var runningKind: SourceKind? { sourceKind ?? (link == .notFollowing ? nil : .sukrara) }
+
+    /// The glucose and the pump as they arrive now, for Settings › Source (`SourceNow`: the hubs' answers, never a choice).
+    var sourceNow: SourceNow {
+        let kind = runningKind
+        let at = clock.now
+        var n = SourceNow(kind: kind, name: shownName, site: shownSite, pumpState: pump, account: accountPump)
+        n.pump = .inUse(chosen: pumpChosen, glucose: kind, read: pump.source?.id)
+        func online(_ readings: [Reading], _ health: SourceHealth.State) {
+            n.latest = readings.last?.t
+            n.glucose = SourceNow.glucose(health: health, hasReadings: !readings.isEmpty)
+        }
+        switch kind {
+        case nil: break
+        case .nightscout:
+            online(
+                nightscoutSnapshot.readings, nightscoutConfig == nil ? .connecting : nightscoutSnapshot.health(at: at))
+        case .libreLinkUp: online(libreLinkUpSnapshot.readings, libreLinkUpSnapshot.health(at: at))
+        case .miniMed: online(careLinkSnapshot.readings, careLinkSnapshot.health(at: at))
+        case .lanJuggluco:
+            let newest = lanSnapshot.readings.last?.t
+            let state: SourceHealth.State =
+                switch lanSnapshot.state {
+                case .off, .looking: newest == nil ? .connecting : .noNewReadings
+                case .connected: Self.silent(newest, at) ? .noNewReadings : .live
+                case .notFound, .unreachable, .unauthorized, .refused, .localNetworkDenied: .unreachable
+                }
+            online(lanSnapshot.readings, state)
+        case .sukrara:
+            let newest = followMonitoring ? newestReading?.t : nil
+            n.latest = newest
+            n.otherSource = wearerStatus.flatMap { FlowSource(rawValue: $0.src) }
+            if case .following = link {
+                n.glucose = newest == nil ? .waiting : Self.silent(newest, at) ? .broken : .works
+                // the phone is heard, and its own source gives nothing: that is what stopped
+                if n.glucose != .works, case .source(let s, _) = wearerQuiet, s.problem { n.otherStopped = true }
+            }
+        }
+        return n
+    }
+
+    /// Nothing new for so long that something is wrong (`SourceHealth.silentAfter`).
+    private static func silent(_ newest: Date?, _ now: Date) -> Bool {
+        newest.map { now.timeIntervalSince($0) > SourceHealth.silentAfter } ?? true
+    }
+
     /// The last person `whosePumpChanged` ran for.
     @ObservationIgnored private var pumpShown: String?
 
@@ -885,7 +988,7 @@ public final class AppModel {
         #else
             let madeUp: Set<String> = []
         #endif
-        let s = pumpHub.state(pumpNow, glucose: pumpGlucose, madeUp: madeUp)
+        let s = pumpHub.state(pumpNow, glucose: hubGlucose, madeUp: madeUp)
         guard s != pump else { return }
         pump = s
         // the widget draws the pump card too (docs/54 G7): its snapshot follows the hub; the reload policy decides

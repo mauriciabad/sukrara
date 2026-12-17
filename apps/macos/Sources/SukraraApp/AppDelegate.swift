@@ -42,12 +42,9 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         model.menubarStyle = MenubarStyle(store: store)
         model.widgetGraph = GraphConfig.load(from: store, wearer: nil, place: .widget)
         model.setConfig = SetConfig(store: store)
-        model.pumpUser = store.usesPump
-        model.pumpChosen = store.value(MacSettings.sourcePump)
+        model.takePump(from: store)
         // 0.22's switch, left behind by the update: only a reason to ask, never an answer
         model.pumpAsked = services.defaults.bool(forKey: "pumpUser") /* settings-ok: 0.22's, no setting any more */
-        model.pumpAnswers = store.pumpAnswers
-        model.onPumpAnswers = { [store] in store.pumpAnswers = $0 }
         if model.lan != nil || model.nightscout != nil {
             secrets = services.secrets
             lanSecret = JugglucoModel.secret(secrets)
@@ -126,7 +123,6 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.nightscoutSecret = secret
             self?.settingsChanged()
         }
-        model.onNightscout = { [weak windows] snapshot in windows?.apply(nightscout: snapshot) }
         let libreLinkUp = windows.settings.libreLinkUp
         libreLinkUp.available = { [weak model] in model?.libreLinkUp != nil }
         libreLinkUp.snapshot = { [weak model] in model?.libreLinkUpSnapshot ?? .off }
@@ -144,24 +140,11 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         careLink.finish = { [weak model] callback in await model?.finishCareLink(callback: callback) }
         careLink.recheckSource = { [weak model] saved in await model?.recheckCareLink(saved: saved) }
         careLink.signOutSource = { [weak model] in model?.signOutCareLink() }
-        let easyView = windows.settings.easyView
-        easyView.available = { [weak model] in model?.easyView != nil }
-        easyView.snapshot = { [weak model] in model?.easyViewSnapshot ?? .off }
-        easyView.signIn = { [weak model] email, password, server in
-            await model?.connectEasyView(email: email, password: password, server: server)
-        }
-        easyView.pickSource = { [weak model] uid in model?.pickEasyView(uid) }
-        easyView.retry = { [weak model] in model?.retryEasyView() }
-        easyView.signOutSource = { [weak model] in model?.signOutEasyView() }
-        model.onEasyView = { [weak windows] snapshot in windows?.apply(easyView: snapshot) }
         windows.settings.need = { [weak model] window in model?.slots?.need(window) }
         let alsoSaved = windows.settings.alsoSaved
         alsoSaved.keptNotShown = { [weak model] in model?.keptNotShown() ?? [] }
         alsoSaved.deleteKept = { [weak model] id in model?.deleteKept(id) }
         alsoSaved.forgetNightscoutSource = { [weak model] in await model?.forgetNightscout() }
-        model.onLibreLinkUp = { [weak windows] snapshot in windows?.apply(libreLinkUp: snapshot) }
-        model.onCareLink = { [weak windows] snapshot in windows?.apply(careLink: snapshot) }
-        model.onLan = { [weak windows] snapshot in windows?.apply(lan: snapshot) }
         // a Mac updated with a live follow behind another source: asked in Settings › Source, never left unasked
         model.onFollowBehind = { [weak windows] inUse in
             windows?.settings.leave.askBehind(inUse)
@@ -446,8 +429,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         model.careLinkConfig = careLinkConfig
         model.sensorLifeSettings = SensorLifeSettings(store: store)
         model.setConfig = SetConfig(store: store)
-        model.pumpUser = store.usesPump
-        model.pumpChosen = store.value(MacSettings.sourcePump)
+        model.takePump(from: store)
         shortcut?.set(on: store.value(MacSettings.readAloudShortcut))
     }
 

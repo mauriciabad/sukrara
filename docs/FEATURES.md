@@ -762,7 +762,7 @@ mirrors the wearer; every other → this device's own rules): today's wearers an
   With a pump, what goes with it comes first (*With your Omnipod 5*: a Dexcom Sukrara reads, or a Libre 2 Plus / 3 Plus
   through LibreLinkUp, both *Untested*; *With your MiniMed 780G*: your pump's sensor). *Recommended*: the Libre 3, or the
   780G while MiniMed Mobile is on this phone. Someone else's: *Their Sukrara*, CareLink, Nightscout, LibreLinkUp, Juggluco,
-  each saying whether their pump comes too. The Mac keeps `SourceKindChoice`'s rows until its pane is redrawn. A tap acts (#267, `SetupMachine.pick`;
+  each saying whether their pump comes too. The Mac's list is under *Choose Source…*, below. A tap acts (#267, `SetupMachine.pick`;
   WCAG 3.2.2: rows are buttons, not radio buttons that navigate; a tick, the ripple, the next step slides in on the
   shared axis, a fade with reduced motion; TalkBack / VoiceOver: *LibreLinkUp, In use, …, button*). The source in use
   says **In use** with a check in the text's colour (it pops in) and goes on to its own step (Connect or status;
@@ -856,7 +856,22 @@ mirrors the wearer; every other → this device's own rules): today's wearers an
   Settings › Sensor; Juggluco, a site, LibreLinkUp, MiniMed and a followed Sukrara have their own, with the rows below;
   a pump its own). A pump that isn't on the card is dimmed, says why, has no age, and its way ends at the crossed-out eye.
   Then **Choose pump** and **Choose source** (setup's lists as pages), *Also saved on this phone*, *See also* (Insulin
-  pump, Sensor, Import history). The Mac's pane keeps its rows until its step.
+  pump, Sensor, Import history).
+- **Settings › Source on the Mac** (#315; `SourcePane` from `AppModel.sourceNow`, `SourceNow`, `SourcePaneTests` through the app's own
+  wiring): the same thing with the Mac's parts. *Whose Glucose*: the person as the source in use names them (*Ana*, a site's
+  address); the Mac doesn't ask, and Juggluco on the network doesn't say (*Not known*). *Sensor and Pump*: the map, then a row per
+  service with its icon, or the pump's drawing, what it brings and its age; what stopped in red, in that source's words. A row opens
+  its page in the pane (`SettingsPage.service`, `.medtrum`): how it's going, the account or address, whose glucose, history, the
+  sensor's start and length, *Sign Out*. **Choose Pump…** and **Choose Source…** are one sheet (`ChooserSheet`) with the same groups and
+  maps: a click acts, *Cancel* changes nothing. What only a phone can read (a sensor by Bluetooth, Omnipod 5's
+  notifications, AAPS) is there, greyed: *Only on an Android phone*. Following a Sukrara, their pump comes with it, so only an
+  EasyView account can be added.
+  **States and exits**: *no source* → *Answer…* (setup) or either button. *An online source not set up yet* → its own page waits
+  until it connects, the one in use goes on; back drops it. *The pump brought the glucose* and another, or none, is chosen → *Choose
+  Source*, saying so: nothing changes until that connects, then both change at once. *No pump* with the glucose apart → at once, with
+  *Undo*. *Medtrum Nano* → its page asks to sign in, and it is the pump from then on. *Not shown* (dimmed, never red) → its page says
+  why. An EasyView account left behind by another pump → *Also saved on this Mac* › *Sign Out…*. Every page that needs a pump starts
+  with *Choose Pump…* (`ChoosePumpSection`), which opens the same sheet over that page.
 - **Choose pump** (Android; `PumpList`, `ChoosePumpPage`; contracts/sources/sources.json `pumpSystems`, schema `source.pump`,
   `PumpSystem`): *No pump*, then three groups by what the pump does to the glucose, each with its map. *It brings your
   glucose too*: MiniMed 780G, *Loop, Trio* (a Nightscout site). *Your glucose comes separately*: Omnipod 5, AAPS, Medtrum
@@ -879,7 +894,7 @@ mirrors the wearer; every other → this device's own rules): today's wearers an
   5*: Sukrara never takes it by itself. The set's reminders go on meanwhile for someone who logged a set. **States and exits**:
   *shown* (no close) → a pump, or *No pump* (the Mac's *No Pump* on the notice) → gone for good; gone by itself when a pump
   speaks.
-- **A service's rows** (its page under Settings › Source; on the Mac in the pane): the sensor → Settings › Sensor (it
+- **A service's rows** (its page under Settings › Source, on both apps): the sensor → Settings › Sensor (it
   keeps the physical sensor: pairing, life, LibreView; its *Glucose from* row leads here); Juggluco → its state
   (not installed, not answering: why, the rows under it being the way out; refused), *Open Juggluco*, *Bring back your
   history* (Android) / *History* (Mac) and the API secret; another Sukrara → the follow (who, waiting with its code,
@@ -1958,8 +1973,11 @@ also draw it from the synthetic pump (docs/DEVELOPMENT.md "The synthetic pump").
   glucose; *it brings its own glucose and the glucose comes from elsewhere* (a 780G beside a Libre 3) → hidden, *Choose
   source* › your pump's sensor; no glucose source → no pump. A change of whose glucose, of the Nightscout site or of the
   source takes the other's pump off at once. A follower whose wearer runs an older version that shares an EasyView pump
-  nobody was asked about shows no pump. The Mac has the rule; its question comes with its Source pane, so an EasyView pump
-  stays hidden there until then.
+  nobody was asked about shows no pump. The Mac asks the same, once by itself on Source or the pump's page (an alert whose
+  Return and Escape both leave it hidden) and any time from *Whose Pump*; it names the person as their source does, or the
+  site, and never says *yours*. EasyView's pump shows there only while Medtrum is the pump chosen. An answer counts only for the
+  question on screen: another person or account since then takes none. Juggluco on the network doesn't say whose glucose it
+  sends: nothing is asked, and the pump stays hidden (*Not shown: Juggluco doesn't say whose glucose it sends*).
 - **A Medtrum patch pump through EasyView** (I5; Android `:core:data` `medtrum/EasyView` + `EasyViewPumpMap`,
   `:integrations` `medtrum/EasyViewPump` + `EasyViewPage`; Mac `SukraraCore` `EasyView` + `EasyViewPumpMap`,
   `SukraraShare` `EasyViewApi` + `EasyViewPumpSource`, `EasyViewRows`; contracts/sources/medtrum): Settings › Source ›
@@ -2307,10 +2325,10 @@ also draw it from the synthetic pump (docs/DEVELOPMENT.md "The synthetic pump").
   each kind of mode her pump has (empty: the pump's name; the name stays when another pump comes), and below, dimmed, the modes of
   the other pumps Sukrara reads, each saying which pump has it (contracts/pump/words.json `modes`). Its look on the card is in Metrics
   and Graph, its active insulin in the menu bar in General › Menu bar.
-  **States and exits**: no pump: *No Insulin Pump · This page needs one*, the switch *I use an insulin pump* and *Choose Pump…*; the
+  **States and exits**: no pump: *No Insulin Pump · This page needs one* and *Choose Pump…*; the
   rest greyed, its pages still open. *Nothing from your pump yet* (no source: *Choose Pump…*; one that hasn't spoken: *Check
-  Source…*) and *No new data · Last data 25 min ago* (*Check Source…*) → the next data. *Not shown* (Medtrum EasyView signed in:
-  Sukrara can't tell whose pump it is) → its rows under it. A part the pump never sends is greyed: *Your pump doesn't send this*.
+  Source…*) and *No new data · Last data 25 min ago* (*Check Source…*) → the next data. *Not shown*, and why (nobody
+  said whose it is, it's someone else's…) → *Source…*. *Sukrara can't read it* (a Tandem, one not listed) → *Infusion Set* works. A part the pump never sends is greyed: *Your pump doesn't send this*.
 - **Settings › Infusion Set on the Mac** (#315; `InfusionSetPane`, `InfusionSetModel`, `InfusionSetPaneTests`): the set she wears with
   its drawing and name; under it *5 days left* (or *Due today*, *2 days late*) with the icon and colour it has beside the graph, and
   *Change it on Mon 21 Dec* / *It was due on …*; *Log Change…* opens the treatment window on its set side, *Last Change*'s *Edit…* the
@@ -2326,8 +2344,8 @@ also draw it from the synthetic pump (docs/DEVELOPMENT.md "The synthetic pump").
   Android: after *Whose glucose* and before the source, because the pump decides how the glucose can arrive; *Choose pump*'s
   own list, *No* first. A 780G or a site goes on to connect it (pump and glucose at once); another is stored, its page opens
   with what it needs, and the source step follows with what goes with it first. A first pump takes every treatment's mute
-  line off; where her alarms ring is asked on the alert step. Mac: after Follow / Connect and before the alerts, *Yes, I use
-  one* / *No*. Final; an install that finished setup before the question isn't asked.
+  line off; where her alarms ring is asked on the alert step. Mac: the same list before the source, for a Mac that
+  reads the glucose itself (a followed phone brings its own pump); a pump then asks where her alarms ring. Final; an install that finished setup before the question isn't asked.
 - **Followers see the wearer's pump card** (P1, sharing format 4, PROTOCOL-v2 "Pump"): the wearer's phone sends what
   its pump hub reads: one replaceable `pump` event (the source and its cadence, where the algorithm runs, active
   insulin with what it counts, automation and delivery with the reported basal rate, the modes running, each part's
@@ -2495,8 +2513,8 @@ Nightscout site, if it is the source, takes over), no data after an hour; quiet 
 → it leaves the hub and the card, and comes back with the next broadcast. A follower sees the bolus without its
 share (the sharing format carries none: no ring).
 Settings › Insulin pump: its row is always there; without a pump its top says so with *Choose pump* (Source's; *No pump*
-there ends it); the header's card and its button lead to Source from every state; the Mac's pane is always in the
-toolbar, with *I use an insulin pump* while none is linked; every row changes back the way it changed, a mode's name emptied is the pump's
+there ends it); the header's card and its button lead to Source from every state; the Mac's panes are always in the
+toolbar, with *Choose Pump…* while there is none; every row changes back the way it changed, a mode's name emptied is the pump's
 again, the dialogs *Cancel*;
 a follower on *Their settings* sees the mirrored rows read-only (Settings from › This device's own changes them).
 The setup question's answer is the same switch. On a follower the card is the wearer's and so are its
@@ -2552,7 +2570,7 @@ follower phone or a Mac following someone else, whose switch isn't shown, and on
 new set now: it goes; the set change has the lists' *Undo*), *Turn off* (the switch off; Settings › Alerts turns it
 on again), a swipe / dismissal (away for the rest of that high, a restart too), the high ending (a reading under the
 high alert's threshold: it goes by itself and may ask again in a later high), a set change from any place, the alerts
-switch off or no pump chosen any more (Mac: *I use an insulin pump* off). Mute all holds it (it asks when Mute all ends, if still true); a restart
+switch off or no pump chosen any more (both apps). Mute all holds it (it asks when Mute all ends, if still true); a restart
 shows it again without sound while it is up. Without the notification: the switch in Settings › Alerts (TalkBack /
 VoiceOver read it as a switch with its summary); the checklist itself is the notification's (expanded on Android).
 A follower never gets it, and a Mac that mirrors her phone leaves it to the phone.
@@ -2810,12 +2828,12 @@ about 7 min and reads a third of how fast glucose moves: on 2026-11-14 it said �
   `card-stepped-*` / `glyphs-stepped`, `sukrara-snap` card states `stepped-*` and shell `menubar-stepped`). On the home card the
   arrows grow in and shrink away one by one with the turning arrow's spring (none with reduced motion). On the
   *Trend arrow* page, under the parent.
-  Each choice shows its live preview, the renderer's mark following one rate that sweeps continuously, the three in
+  On the Mac each choice shows the preview's own moment, the example or her newest reading, in its look. On Android each shows its live preview, the renderer's mark following one rate that sweeps continuously, the three in
   step: steady → rising very fast (3.6 mg/dL/min) → steady → falling very fast → steady every 8 s, a sine so it eases
-  into each turn (Android `ArrowSweep`, Mac `ArrowSweep`). *Precise angle* turns smoothly with it; *45° steps*
+  into each turn (`ArrowSweep`). *Precise angle* turns smoothly with it; *45° steps*
   snaps and *Number of arrows* change count where the card would, the band taken by `TrendRate.bands` (0.2 hysteresis,
   2-min hold for the doubled arrow) at readings 24 s apart, the sweep standing for 96 min. Only the canvas redraws each
-  frame; it stops off screen (Android: when the page leaves or the app stops; Mac: when the window can't be seen).
+  frame; it stops off screen (when the page leaves or the app stops).
   Still at 2.4 mg/dL/min rising (between the steps' ↗ and ↑, two arrows) with Reduce Motion and while greyed. The page's
   own card preview follows the choice.
   Garmin apps keep the turning arrow (their own renderers; not part of this setting yet).

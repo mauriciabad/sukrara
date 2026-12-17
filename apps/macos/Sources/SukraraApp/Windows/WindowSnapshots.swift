@@ -96,6 +96,23 @@
                 let rep = frame.bitmapImageRepForCachingDisplay(in: frame.bounds)
             else { throw SnapError.render }
             frame.cacheDisplay(in: frame.bounds, to: rep)
+            // a question over it (an alert is a window of its own), in its place
+            if let sheet = window.attachedSheet, let alert = sheet.contentView?.superview ?? sheet.contentView,
+                let over = alert.bitmapImageRepForCachingDisplay(in: alert.bounds)
+            {
+                alert.cacheDisplay(in: alert.bounds, to: over)
+                NSGraphicsContext.saveGraphicsState()
+                NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+                NSColor.black.withAlphaComponent(0.25).setFill()
+                CGRect(origin: .zero, size: frame.bounds.size).fill(using: .sourceOver)
+                let origin = CGPoint(
+                    x: (frame.bounds.width - alert.bounds.width) / 2, y: (frame.bounds.height - alert.bounds.height) / 2
+                )
+                over.draw(
+                    in: CGRect(origin: origin, size: alert.bounds.size), from: .zero, operation: .sourceOver,
+                    fraction: 1, respectFlipped: false, hints: nil)
+                NSGraphicsContext.restoreGraphicsState()
+            }
             guard let data = rep.representation(using: .png, properties: [:]) else { throw SnapError.render }
             return data
         }
@@ -293,6 +310,7 @@
                 if fill == .running { lan.bringingBackTo = Date().addingTimeInterval(-700 * 86_400) }
                 m.juggluco.snapshot = { lan }
                 m.pane = .source
+                m.pages = [.service(.lanJuggluco)]
                 out.append(
                     (
                         "settings-source-juggluco-\(name)",
@@ -408,13 +426,11 @@
                 ("settings-general-greyed", .general, greyed, 780),
                 ("settings-readings", .readings, own, 1300),
                 ("settings-readings-wearer", .readings, fromWearer, 1200),
-                (("settings-source", .source, own, 760)),
             ] {
                 model.pane = pane
                 let m = SettingsModel(store: model.store, follow: model.follow, wearer: model.wearer, version: "0.12.0")
                 m.pane = pane
                 m.newestReading = { trendApp.newestReading }
-                m.source.following = { true }  // these scenes follow Marta
                 out.append(
                     (
                         name,
@@ -426,9 +442,11 @@
                     ))
             }
             out += pumpPaneScenes()
+            out += sourceScenes(follow: following)
             // following nobody: Follow… and Scan QR Code…
             let nobody = SettingsModel(store: scratch(), follow: follow(.notFollowing), version: "0.12.0")
             nobody.pane = .source
+            nobody.pages = [.service(.sukrara)]
             out.append(
                 (
                     "settings-following-none",
@@ -637,8 +655,7 @@
             return out
         }
 
-        /// Settings › Source while an online source picked waits to connect (#267): its Connect in its own section under
-        /// the picker, the glucose still coming from Sukrara on a phone (Marta followed). Nightscout (the form, a
+        /// Settings › Source while an online source picked waits to connect (#267): its Connect on its own page, the glucose still coming from Sukrara on a phone (Marta followed). Nightscout (the form, a
         /// pasted address's problem), LibreLinkUp (the form, refused), MiniMed CareLink (signed out, signing in, refused, choose).
         /// The Pump page (S3) over the synthetic pump with a late set, and a pump user's quick actions window (#315) on
         /// each side: one set, several, none, a change just logged, with a new reservoir.
@@ -755,6 +772,7 @@
                 return m
             }
             func add(_ name: String, _ m: SettingsModel, _ kind: SourceKind) {
+                m.pages = [.connect(kind)]
                 m.source.pending = kind
                 out.append(
                     (
@@ -888,6 +906,7 @@
                     }
                 }
                 m.pane = .source
+                m.pages = [.service(.miniMed)]
                 out.append(
                     (
                         "settings-source-carelink-\(name)",
@@ -983,6 +1002,7 @@
                 }
                 if snapshot.signInAgain { m.libreLinkUp.emailDraft = snapshot.email }
                 m.pane = .source
+                m.pages = [.service(.libreLinkUp)]
                 out.append(
                     (
                         "settings-source-librelinkup-\(name)",
@@ -1069,6 +1089,7 @@
                 m.nightscout.available = { true }
                 m.nightscout.hasSecret = true
                 m.pane = .source
+                m.pages = [.service(.nightscout)]
                 out.append(
                     (
                         "settings-source-nightscout-\(name)",
@@ -1093,6 +1114,7 @@
                 m.sensorLife.now = { now }
                 if name == "picking" { m.sensorLife.pick() }
                 m.pane = .source
+                m.pages = [.service(.nightscout)]
                 out.append(
                     (
                         "settings-source-nightscout-\(name)",

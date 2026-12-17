@@ -327,16 +327,9 @@ import Testing
         #expect(AppModel.libreLinkUpWait(none, now: now) == .libreLinkUp(.notShared))
     }
 
-    @Test func theSourceStepOffersLibreLinkUpOnline() {
-        let settings = SettingsModel(
-            store: scratchStore(), follow: FollowModel(status: .notFollowing, actions: nil), version: "t")
-        let no = SetupModel(settings: settings)
-        #expect(no.onlineKinds.contains(.libreLinkUp))
+    @Test func theListSaysWhatLibreLinkUpBrings() {
         #expect(SourceKind.libreLinkUp.group == .online)
         #expect(SourceChoiceModel.title(.libreLinkUp) == "LibreLinkUp")
-        #expect(
-            SourceChoiceModel.means(.libreLinkUp)
-                == "The Libre app shares with a LibreLinkUp account · about 30 s late · nothing arrives while Abbott's LibreView is down, maintenance included · may stop working any day"
-        )
+        #expect(SourceChoiceModel.means(.libreLinkUp) == "Only glucose, from the Libre app, about 30 s late")
     }
 }

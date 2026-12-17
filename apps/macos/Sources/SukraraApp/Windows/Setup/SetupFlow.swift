@@ -4,15 +4,15 @@
 import Foundation
 import SukraraCore
 
-/// The Mac's first-run walk as a pure state machine: Welcome → Do you have Sukrara on your phone? → Source (only when
-/// the Mac reads it itself) → Follow (or Connect Juggluco / Nightscout / LibreLinkUp) → Alerts (thresholds confirmed
-/// explicitly) → Notifications → Open at login → Done. The Mac doesn't ask whose glucose (the owner, 2026-11-18). A Mac
+/// The Mac's first-run walk as a pure state machine: Welcome → Do you have Sukrara on your phone? → Do you use an insulin
+/// pump? → Source (both only when the Mac reads it itself: the pump decides how the glucose can arrive, and a followed
+/// phone brings its own) → Follow (or Connect Juggluco / Nightscout / LibreLinkUp) → Alerts (thresholds confirmed explicitly) → Notifications → Open at login → Done. The Mac doesn't ask whose glucose (the owner, 2026-11-18). A Mac
 /// that finished setup before the source question existed has it unfinished: the panel's *Finish Setup…* asks it.
 /// Every step but the source's two can be skipped; a skipped step keeps "Finish setup" visible in the panel until it's
 /// done. The step states persist under the schema key `setup.steps`.
 public struct SetupFlow: Equatable, Sendable {
     public enum Step: String, CaseIterable, Codable, Sendable {
-        case welcome, phone, source, follow, pump, alerts, notifications, openAtLogin
+        case welcome, phone, pump, source, follow, alerts, notifications, openAtLogin
     }
 
     /// The walk's steps in this build: *Do you use an insulin pump?* only where Settings › Pump exists
@@ -43,8 +43,8 @@ public struct SetupFlow: Equatable, Sendable {
         Self.steps.filter { $0 != .welcome && states[$0] != .done && !Self.passed($0, states) }
     }
 
-    /// A step added after people finished the walk (*Do you use an insulin pump?*) that a later step's answer went
-    /// past: never asked again (Android's `SetupMachine.passed`); Settings › Pump's switch answers it.
+    /// *Do you use an insulin pump?*, which a later step's answer went past (a followed phone brings its own; people who
+    /// finished the walk before it existed): not asked (Android's `SetupMachine.passed`); *Choose Pump…* answers it.
     static func passed(_ step: Step, _ states: [Step: StepState]) -> Bool {
         guard step == .pump, states[step] == nil, let i = steps.firstIndex(of: step) else { return false }
         return steps.dropFirst(i + 1).contains { states[$0] != nil }
@@ -80,7 +80,7 @@ public struct SetupFlow: Equatable, Sendable {
         if !(state == .skipped && states[step] == .done) { states[step] = state }
         let order = Self.steps
         guard let i = order.firstIndex(of: step) else { return }
-        current = order.dropFirst(i + 1).first { states[$0] != .done }
+        current = order.dropFirst(i + 1).first { states[$0] != .done && !Self.passed($0, states) }
     }
 
     // MARK: Persistence (`setup.steps`)

@@ -102,25 +102,22 @@ struct ModeNamesPage: View {
             }
         } label: {
             RowLabel(title: title, detail: detail) {
-                picture(kind, modes.first { $0.kind == kind }, names: model.graph.pump.modeNames)
+                picture(kind)
             }
         }
     }
 
     private func other(_ mode: PumpNamedMode) -> some View {
         RowLabel(title: PumpPaneText.mode(mode), detail: Self.whose(mode), dimmed: true) {
-            picture(mode.kind, mode, names: [:])
+            picture(mode.kind)
         }
         .accessibilityElement(children: .combine)
         .accessibilityHint(L10n.t("not available"))
     }
 
-    /// The mode beside the glucose as it shows there: her name once she gave one, else the pump's.
-    private func picture(_ kind: OverrideKind, _ mode: PumpNamedMode?, names: [OverrideKind: String]) -> some View {
-        var config = model.graph
-        config.pump.modeNames = names
-        return ExamplePicture(
-            picture: .status(kind, name: mode.map(PumpPaneText.mode)), config: config, unit: model.unit, width: 36)
+    /// The mode's own icon in its own colour, as the Insulin Pump pane's top has it.
+    @ViewBuilder private func picture(_ kind: OverrideKind) -> some View {
+        if let status = PumpPaneText.floor(kind) { StatusIcon(kind: status).frame(width: 24, height: 24) }
     }
 
     private static func whose(_ mode: PumpNamedMode) -> String {

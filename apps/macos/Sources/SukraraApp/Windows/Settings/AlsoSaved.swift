@@ -16,6 +16,8 @@ public final class AlsoSavedModel {
         case libreLinkUp(email: String)
         /// MiniMed's CareLink sign-in (its username): *Sign Out…* (the session ends at CareLink too).
         case careLink(username: String)
+        /// The EasyView account (its email) of a Medtrum pump that isn't the one in use: *Sign Out…*.
+        case easyView(email: String)
         /// A Nightscout site (its host) and its token: *Forget…*.
         case nightscout(host: String)
         /// Juggluco's address (or "" with only the API secret): *Forget…*.
@@ -27,6 +29,7 @@ public final class AlsoSavedModel {
             switch self {
             case .libreLinkUp: "libreLinkUp"
             case .careLink: "careLink"
+            case .easyView: "easyView"
             case .nightscout: "nightscout"
             case .juggluco: "juggluco"
             case .kept(let info): "kept-\(info.id)"
@@ -63,6 +66,11 @@ public final class AlsoSavedModel {
         if running != .libreLinkUp, !email.isEmpty { out.append(.libreLinkUp(email: email)) }
         let username = settings.careLink.snapshot().username
         if running != .miniMed, !username.isEmpty { out.append(.careLink(username: username)) }
+        let pumps = settings.easyView.current.email
+        let chosen = settings.store.value(MacSettings.sourcePump)
+        if !pumps.isEmpty, !chosen.isEmpty, chosen != PumpSystem.medtrum.rawValue {
+            out.append(.easyView(email: pumps))
+        }
         let site = settings.nightscout.site
         if running != .nightscout, !site.isEmpty || nightscoutSecret {
             out.append(.nightscout(host: NightscoutSite.parse(site).host))
@@ -81,6 +89,7 @@ public final class AlsoSavedModel {
         switch item {
         case .libreLinkUp: settings.libreLinkUp.signOut()
         case .careLink: settings.careLink.signOut()
+        case .easyView: settings.easyView.signOut()
         case .nightscout:
             settings.nightscout.forget()
             await forgetNightscoutSource()
@@ -118,6 +127,13 @@ public final class AlsoSavedModel {
                 L10n.t("Sign out of CareLink?"),
                 L10n.t(
                     "Sukrara ends its CareLink session and forgets the sign-in on this Mac. The account stays as it is in CareLink."
+                ), L10n.t("Sign Out"), false
+            )
+        case .easyView:
+            (
+                L10n.t("Sign out of EasyView?"),
+                L10n.t(
+                    "Sukrara forgets this account's sign-in on this Mac. The account and whom it follows stay as they are in EasyView."
                 ), L10n.t("Sign Out"), false
             )
         case .nightscout:
@@ -185,6 +201,8 @@ struct AlsoSavedRows: View {
             line(username, button: L10n.t("Sign Out…"), item: item) {
                 ServiceLabel("MiniMed CareLink", service: .careLink)
             }
+        case .easyView(let email):
+            line(email, button: L10n.t("Sign Out…"), item: item) { ServiceLabel("EasyView", service: .easyView) }
         case .nightscout(let host):
             line(host, button: L10n.t("Forget…"), item: item) {
                 ServiceLabel("Nightscout", service: AppService.of(.nightscout))

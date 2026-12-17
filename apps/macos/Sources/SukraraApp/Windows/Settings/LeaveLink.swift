@@ -88,6 +88,7 @@ public final class LeaveLinkModel {
     func keepFollowing() {
         askingKeepFollowing = false
         picked = nil
+        settings?.source.pendingPump = nil
         if behind { settings?.source.choose(.sukrara) }
         behind = false
     }
@@ -114,6 +115,7 @@ public final class LeaveLinkModel {
     func cancel() {
         askingLeave = false
         picked = nil
+        settings?.source.pendingPump = nil
         // a follow found behind the source in use: *Cancel* in the leave questions keeps following, as the question's
         // default does (it stays asked until answered)
         if behind { settings?.source.choose(.sukrara) }

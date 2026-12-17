@@ -21,15 +21,14 @@ struct TrendArrowSection: View {
         // on with no arrow arriving: the calculation that stands in for it is the one picked below, and the line says so
         let missing = same && !model.arrowArrives()
         let shown = missing ? model.trend : model.usedTrend
+        let sample =
+            (model.previewsYours ? newest.map { TrendPreview.Sample($0, setting: shown, unit: model.unit) } : nil)
+            ?? .example(shown, unit: model.unit)
         PreviewSection {
             GroupHeader(L10n.t("Trend Arrow"), greyed: theirs).padding(.bottom, 8)
         } preview: {
             PreviewFrame(model: model, yoursGreyed: .unless(newest != nil, L10n.t("No readings yet"))) {
-                let sample =
-                    model.previewsYours
-                    ? newest.map { TrendPreview.Sample($0, setting: shown, unit: model.unit) } : nil
-                TrendPreview(
-                    sample: sample ?? .example(shown, unit: model.unit), unit: model.unit, arrows: model.arrows)
+                TrendPreview(sample: sample, unit: model.unit, arrows: model.arrows)
             }
         }
         Section {
@@ -60,7 +59,11 @@ struct TrendArrowSection: View {
                             value: a, title: Self.name(a), detail: Self.line(a),
                             mark: a == .standard ? L10n.t("Recommended") : nil)
                     }, selection: $model.arrows, greyed: under, before: true
-                ) { ArrowStylePreview(arrows: $0) }
+                ) { a in
+                    // the moment the preview shows, in each look
+                    TrendMark(look: TrendPreview.look(sample.reading, unit: model.unit), arrows: a, size: 22)
+                        .frame(width: 26, height: 26)
+                }
             }
         } footer: {
             Text(
@@ -188,7 +191,7 @@ struct TrendPreview: View {
                     Text(text).font(.system(size: 34, weight: .bold, design: .rounded)).fontWeight(.bold)
                         .monospacedDigit()
                         .strikethrough(look.strike)
-                    arrow(look)
+                    TrendMark(look: look, arrows: arrows, size: 26)
                 }
                 .foregroundStyle(look.strike ? .secondary : .primary)
             }
@@ -203,18 +206,6 @@ struct TrendPreview: View {
                 Self.data(sample.reading, now: Date()), unit: unit, surface: .trendPreview, config: GraphConfig())
                 + ". "
                 + sample.line)
-    }
-
-    /// The card's arrow in the *Arrow style* (`ArrowMark`), or the "no trend" ring.
-    @ViewBuilder private func arrow(_ look: GlucoseLook) -> some View {
-        let size: CGFloat = 26
-        if look.trend == .arrow, let rate = look.rate, let band = look.band {
-            ArrowMark(rate: rate, band: band, arrows: arrows, size: size)
-        } else if look.trend != nil,
-            let cg = GlucoseCard.trendImage(rate: nil, band: nil, arrows: arrows, size: size, scale: 2, color: .black)
-        {
-            Image(decorative: cg, scale: 2).renderingMode(.template)
-        }
     }
 
     /// `r` as the card's data now, and its look as the card shows it.
@@ -262,16 +253,31 @@ struct TrendPreview: View {
     }
 }
 
+/// The arrow of `look` in a look of its own (`ArrowMark`), or the "no trend" ring.
+private struct TrendMark: View {
+    let look: GlucoseLook
+    let arrows: ArrowStyle
+    let size: CGFloat
+
+    var body: some View {
+        if look.trend == .arrow, let rate = look.rate, let band = look.band {
+            ArrowMark(rate: rate, band: band, arrows: arrows, size: size)
+        } else if look.trend != nil,
+            let cg = GlucoseCard.trendImage(rate: nil, band: nil, arrows: arrows, size: size, scale: 2, color: .black)
+        {
+            Image(decorative: cg, scale: 2).renderingMode(.template)
+        }
+    }
+}
+
 /// THE trend mark of `rate` and `band` in `arrows`' style as the card draws it (`GlucoseCard.trendImage`), `size`
 /// points square, in the text's colour: Sukrara's arrow turns to the new angle with a short spring (in steps: to the
-/// band's angle; `follows`: a rate that already moves continuously, drawn as it is), the stacked arrows grow in and
-/// out; Reduce Motion: drawn still.
+/// band's angle), the stacked arrows grow in and out; Reduce Motion: drawn still.
 struct ArrowMark: View {
     let rate: Double
     let band: Int
     let arrows: ArrowStyle
     let size: CGFloat
-    var follows = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -281,9 +287,7 @@ struct ArrowMark: View {
             if let cg = GlucoseCard.trendImage(rate: 0, band: band, arrows: .turning, size: size, color: .black) {
                 Image(decorative: cg, scale: 2).renderingMode(.template)
                     .rotationEffect(.degrees(deg))
-                    .animation(
-                        reduceMotion || (follows && arrows == .turning) ? nil : .spring(duration: 0.3, bounce: 0),
-                        value: deg)
+                    .animation(reduceMotion ? nil : .spring(duration: 0.3, bounce: 0), value: deg)
             }
         case .stacked:
             ZStack {
@@ -297,67 +301,5 @@ struct ArrowMark: View {
             .frame(width: size, height: size)
             .animation(reduceMotion ? nil : .spring(duration: 0.3, bounce: 0.2), value: TrendAngle.stack(band: band))
         }
-    }
-}
-
-/// The style previews' sweep: one rate moving continuously, `peak · sin(2π · phase)` over `period` (a sine, so it eases
-/// into each turn): steady → rising very fast → steady → falling very fast → steady. Its band is what the card would show
-/// for it (`TrendRate.bands`: the 0.2 hysteresis and the 2-min hold for ±3) at `readings` readings `readingS` apart per
-/// sweep (it stands for 96 min of readings), so *45° steps* and *Number of arrows* change exactly where the card
-/// would while Sukrara's arrow turns smoothly. Reduce Motion: still at `still` (rising fast, between the steps' ↗ and
-/// ↑). Android's ArrowSweep.
-enum ArrowSweep {
-    static let period: TimeInterval = 8
-    static let peak = 3.6
-    static let still = 2.4
-    static let readings = 240
-    static let readingS: TimeInterval = 24
-
-    /// The sweep's phase at `date` (cycles, 0 ..< 1): from the clock, so every preview is in step.
-    static func phase(_ date: Date) -> Double {
-        date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: period) / period
-    }
-
-    /// The rate at `phase` (cycles; only its fraction counts), mg/dL/min.
-    static func rate(_ phase: Double) -> Double { peak * sin(2 * .pi * phase) }
-
-    /// The card's band at each reading of one sweep (the second of two, so the hysteresis carries over its start).
-    static let bands: [Int] = {
-        let n = 2 * readings
-        let ts = (0..<n).map { TimeInterval($0) * readingS }
-        let rates = (0..<n).map { Optional(rate(Double($0) / Double(readings))) }
-        return TrendRate.bands(ts: ts, rates: rates).suffix(readings).map { $0 ?? 0 }
-    }()
-
-    /// The band at `phase`: the newest reading's.
-    static func band(_ phase: Double) -> Int {
-        bands[max(0, min(readings - 1, Int((phase - phase.rounded(.down)) * Double(readings))))]
-    }
-}
-
-/// A style's live preview: the mark following the `ArrowSweep`, every preview in step (the clock picks the phase), each
-/// frame drawn by THE renderer; paused while its window can't be seen; Reduce Motion: still, rising fast.
-struct ArrowStylePreview: View {
-    let arrows: ArrowStyle
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var visible = true
-
-    var body: some View {
-        Group {
-            if reduceMotion {
-                ArrowMark(
-                    rate: ArrowSweep.still, band: TrendRate.plainBand(ArrowSweep.still), arrows: arrows, size: 22)
-            } else {
-                TimelineView(.animation(minimumInterval: 1.0 / 60, paused: !visible)) { t in
-                    let phase = ArrowSweep.phase(t.date)
-                    ArrowMark(
-                        rate: ArrowSweep.rate(phase), band: ArrowSweep.band(phase), arrows: arrows, size: 22,
-                        follows: true)
-                }
-            }
-        }
-        .frame(width: 26, height: 26)
-        .background(WindowVisibility { visible = $0 })
-        .accessibilityHidden(true)
     }
 }

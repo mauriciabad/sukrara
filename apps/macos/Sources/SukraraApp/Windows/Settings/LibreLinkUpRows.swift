@@ -488,6 +488,7 @@ struct LibreLinkUpConfirm: ViewModifier {
 /// whose glucose, *Sign Out of LibreLinkUp…* (confirmed). The password is never shown.
 struct LibreLinkUpRows: View {
     @Bindable var model: LibreLinkUpModel
+    let back: () -> Void
 
     var body: some View {
         let snap = model.snapshot()
@@ -537,7 +538,7 @@ struct LibreLinkUpRows: View {
                 }
             }
         } header: {
-            Text(verbatim: "LibreLinkUp")
+            PageHeader(title: SourceChoiceModel.title(.libreLinkUp), service: .libreLinkUp, back: back)
         } footer: {
             Text(LibreLinkUpNote.text).formFooter()
         }

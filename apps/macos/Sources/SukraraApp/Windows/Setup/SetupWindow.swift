@@ -60,15 +60,19 @@ public final class SetupModel {
             pickedKind = settings.source.running.map(\.kind).flatMap { $0 == .sukrara ? nil : $0 } ?? .nightscout
         }
         complete(.phone)
-        // no: the sources this Mac reads itself, also when an earlier yes completed the source step
-        flow.open(.source)
+        // no: which pump, then the sources this Mac reads itself, also when an earlier yes completed the source step
+        ringing = false
+        flow.open(SettingsModel.pumpOffered ? .pump : .source)
     }
 
-    /// Back, over the source step when the phone is followed (it was answered by the first question).
-    func back() { flow.back(over: phone == true ? [.source] : []) }
-
-    /// The sources the source step offers: those this Mac reads itself (another Sukrara is the first question's yes).
-    var onlineKinds: Set<SourceKind> { Set(SourceKind.offeredCases.filter { $0 != .sukrara }) }
+    /// Back, over the pump and the source steps when the phone is followed (the first question answered both).
+    func back() {
+        if flow.current == .pump, ringing {
+            ringing = false
+        } else {
+            flow.back(over: phone == true ? [.source, .pump] : [])
+        }
+    }
 
     func complete(_ s: SetupFlow.Step) { flow.complete(s); flow.save(to: store) }
 
@@ -85,13 +89,31 @@ public final class SetupModel {
 
     /// The source the walk goes on with (the follow step becomes Connect Juggluco for Juggluco).
     var runningKind: SourceKind { settings.source.running?.kind ?? pickedKind }
-    func skip(_ s: SetupFlow.Step) { flow.skip(s); flow.save(to: store) }
+    func skip(_ s: SetupFlow.Step) {
+        flow.skip(s)
+        // the source was completed by an earlier yes on the phone: it is asked again
+        if s == .pump { flow.open(.source) }
+        flow.save(to: store)
+    }
 
-    /// *Yes, I use one* / *No* on *Do you use an insulin pump?*: stored with the pump defaults. *No* is the step done;
-    /// *Yes* asks where her alarms ring next, on the same step (contracts/alerts/SPEC.md §2; *Continue* is done).
-    func answerPump(_ yes: Bool) {
-        settings.pumpUser = yes
-        if !yes { complete(.pump) }
+    /// Where her alarms ring, the pump step's second half.
+    var ringing = false
+
+    /// *Do you use an insulin pump?*, a pump of the list or *No*: stored with the pump defaults. *No* goes on to the source;
+    /// a pump asks where her alarms ring first, on the same step (contracts/alerts/SPEC.md §2; *Continue* goes on).
+    func answerPump(_ pump: PumpSystem?) {
+        settings.usePump(pump)
+        if pump == nil { pumpDone() } else { ringing = true }
+    }
+
+    /// On from the pump: one that brings the glucose is its source too, any other goes on to the sources.
+    func pumpDone() {
+        ringing = false
+        complete(.pump)
+        flow.open(.source)
+        guard let kind = settings.store.pumpSystem?.source else { return }
+        pickedKind = kind
+        chooseSource()
     }
 
     /// The Open at login step's primary action: asks macOS, and the step is done only once Sukrara is a login item.
@@ -139,7 +161,7 @@ public final class SetupModel {
     }
 }
 
-/// First-run setup: Welcome → Follow → Alerts (thresholds checked, changed, confirmed) → Notifications → Open at
+/// First-run setup: Welcome → Pump → Source → Follow → Alerts (thresholds checked, changed, confirmed) → Notifications → Open at
 /// login → Done.
 /// Every step has Back and, but the source's two, Skip; closing the window leaves "Finish setup" in the panel.
 public struct SetupView: View {
@@ -169,11 +191,11 @@ public struct SetupView: View {
                     }
                 case .source:
                     page(.source, L10n.t("Where does the glucose come from?")) {
-                        SourceKindChoice(
-                            inUse: model.settings.source.stored?.kind, only: model.phone ? nil : model.onlineKinds
-                        ) { kind in
-                            model.pickedKind = kind
-                            model.chooseSource()
+                        list {
+                            SourceChoices(now: answered, withoutSukrara: !model.phone) { kind in
+                                model.pickedKind = kind
+                                model.chooseSource()
+                            }
                         }
                     }
                 case .follow:
@@ -202,8 +224,8 @@ public struct SetupView: View {
                         page(.follow, L10n.t("Follow someone"), service: .sukrara) { FollowStep(follow: model.follow) }
                     }
                 case .pump:
-                    if model.settings.pumpUser {
-                        // after a yes: where her alarms ring (each tick saved; Continue is the step done)
+                    if model.ringing {
+                        // after a pump: where her alarms ring (each tick saved; Continue is the step done)
                         page(.pump, L10n.t("Where should your alarms ring?")) {
                             Text(
                                 L10n.t(
@@ -215,14 +237,12 @@ public struct SetupView: View {
                         }
                     } else {
                         page(.pump, L10n.t("Do you use an insulin pump?")) {
-                            Text(
-                                L10n.t(
-                                    "Sukrara then shows its active insulin, what it's doing and its parts beside your glucose. Settings › Pump changes it later."
-                                ))
-                            // the answer acts on click, both equal (#267): saying no costs nothing
-                            HStack {
-                                Button(L10n.t("Yes, I use one")) { model.answerPump(true) }
-                                Button(L10n.t("No")) { model.answerPump(false) }
+                            Text(L10n.t("Sukrara shows its active insulin and status. It never controls it."))
+                            // the answer acts on click (#267): saying no costs nothing
+                            list {
+                                PumpChoices(
+                                    now: answered, answered: model.flow.states[.pump] == .done, asking: true,
+                                    pick: model.answerPump)
                             }
                         }
                     }
@@ -268,6 +288,19 @@ public struct SetupView: View {
 
     /// How far a step slides in (points): enough to read the direction, short enough to stay quick.
     static let stepSlide: CGFloat = 40
+
+    /// Settings › Source's lists in a step, scrolling inside the window.
+    private func list(@ViewBuilder _ sections: () -> some View) -> some View {
+        Form(content: sections).formStyle(.grouped).scrollContentBackground(.hidden).frame(height: 460)
+            .padding(.horizontal, -16)
+    }
+
+    /// What was answered so far, for the lists: nothing arrives yet.
+    private var answered: SourceNow {
+        SourceNow(
+            kind: model.settings.source.stored?.kind,
+            pump: model.flow.states[.pump] == .done ? model.settings.store.pumpSystem : nil)
+    }
 
     private var welcome: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -379,7 +412,7 @@ public struct SetupView: View {
                 }
                 // the source's two questions act on click (#267): no Continue. One default button per window: on
                 // Follow someone, Return belongs to the invite link's Continue until the follow is done
-                if step != .phone && step != .source && (step != .pump || model.settings.pumpUser) {
+                if step != .phone && step != .source && (step != .pump || model.ringing) {
                     Button(primaryTitle(step)) { Task { await primary(step) } }
                         .keyboardShortcut(step == .follow && !followDone ? nil : .defaultAction)
                         .greyed(
@@ -432,6 +465,7 @@ public struct SetupView: View {
             if await model.requestNotifications() { model.complete(s) } else { model.skip(s) }
         case .openAtLogin: model.openAtLogin()
         case .alerts: model.confirmThresholds()
+        case .pump: model.pumpDone()
         default: model.complete(s)
         }
     }

@@ -71,7 +71,7 @@ import Testing
         let pen = model()
         #expect(pen.pumpNeeds?.fix != nil && pen.insulinNeeds?.fix != nil)
         pen.pumpNeeds?.fix?.open()
-        #expect(pen.pane == .pump)
+        #expect(pen.chooser == .pump)
         pen.pumpUser = true
         #expect(pen.pumpNeeds != nil && pen.pumpNeeds?.fix == nil)
         let pump = model(pump: "minimed")

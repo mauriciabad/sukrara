@@ -344,7 +344,8 @@ struct SettingsView: View {
                     model: model, loginItem: loginItem, updates: updates, openFollow: openFollow,
                     openAbout: openAbout, openGuide: openGuide)
             case .source:
-                SourcePane(model: model, openFollow: openFollow, reconnect: reconnect, answer: answerSource)
+                SourcePane(model: model, answer: answerSource)
+                    .environment(\.sourceDoors, SourceDoors(openFollow: openFollow, reconnect: reconnect))
             case .alerts: AlertsRangesPane(model: model, controller: alerts)
             case .readings: ReadingsPane(model: model)
             case .graph: GraphPane(model: model)
@@ -354,6 +355,10 @@ struct SettingsView: View {
             }
         }
         .id(model.pane)  // each pane starts at its top
+        // *Choose Pump…* opens over whichever pane asked
+        .sheet(isPresented: Binding(get: { model.chooser != nil }, set: { if !$0 { model.stopChoosing() } })) {
+            ChooserSheet(model: model).frame(height: 620)
+        }
         .environment(\.glucoseUnit, model.unit)
         .frame(minWidth: 560, minHeight: 360)
     }

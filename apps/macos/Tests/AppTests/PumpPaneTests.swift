@@ -20,7 +20,7 @@ import Testing
         hub.apply(SyntheticPump.day(Self.now, kind: .pump, states: states), from: info.id, now: Self.now)
         let at = Self.now + age
         let pump = hub.state(at, glucose: nil, madeUp: [info.id])
-        return .of(pump, card: PumpCard.of(pump, now: at), user: user, held: nil, now: at)
+        return .of(pump, card: PumpCard.of(pump, now: at), user: user, now: at)
     }
 
     @Test func thePumpFirstThenWhatItDoesNow() {
@@ -35,12 +35,12 @@ import Testing
         // a source that hasn't spoken
         var waiting = PumpState()
         waiting.source = SyntheticPump.info(.pump)
-        #expect(PumpSays.of(waiting, card: nil, user: true, held: nil, now: Self.now) == .waiting)
-        // no source: a pump signed in here that can't show, one she says she has, none
-        func none(_ user: Bool, _ held: String?) -> PumpSays {
-            .of(.none, card: nil, user: user, held: held, now: Self.now)
+        #expect(PumpSays.of(waiting, card: nil, user: true, now: Self.now) == .waiting)
+        // no source: one chosen here that doesn't show, one Sukrara can't read, one nothing has come from, none
+        func none(_ user: Bool, _ chosen: PumpSystem?) -> PumpSays {
+            .of(.none, card: nil, user: user, chosen: SourceNow(kind: .libreLinkUp, pump: chosen), now: Self.now)
         }
-        #expect(none(true, PumpSays.medtrum) == .held(model: "medtrum_nano"))
+        #expect(none(true, .medtrum) == .held && none(true, .tandem) == .unread)
         #expect(none(true, nil) == .noSource)
         #expect(none(false, nil) == PumpSays.none)
     }

@@ -56,12 +56,10 @@ public enum PumpSystem: String, CaseIterable, Sendable {
         return allCases.first { $0.pumps.contains(base) }
     }
 
-    /// Nothing of it arrives live: only its infusion set counts.
-    public var unread: Bool { self == .tandem || self == .tandemMobi || self == .other }
-
     /// The pump in use: the one that comes with the glucose (`glucose`: MiniMed's, a followed Sukrara's), the one chosen
     /// (`chosen`, the stored answer), or with none chosen the one that shows (`read`, the hub's source). nil = none, or not
-    /// answered. Android's the same.
+    /// answered. One that brings its own glucose stays in use beside another source's, and doesn't show then (`apart`).
+    /// Android's the same.
     public static func inUse(chosen: String, glucose: SourceKind?, read: String?) -> PumpSystem? {
         let speaking = read.flatMap { of(pump: $0) }
         let stored = PumpSystem(rawValue: chosen).flatMap { $0 == .sukrara ? nil : $0 }
@@ -71,4 +69,13 @@ public enum PumpSystem: String, CaseIterable, Sendable {
         default: return stored ?? speaking
         }
     }
+
+    /// Sukrara can't read it: nothing of it arrives live, its infusion set counts.
+    public var unread: Bool { self == .tandem || self == .tandemMobi || self == .other }
+
+    /// Only a phone can read it: its app's notifications, or its broadcast (sources.json `pumps`: an app of the phone).
+    public var phoneOnly: Bool { self == .omnipod5 || self == .aaps }
+
+    /// It brings its own glucose and `glucose` comes from elsewhere: Sukrara reads it only as the glucose's source.
+    public func apart(_ glucose: SourceKind?) -> Bool { source != nil && source != glucose }
 }

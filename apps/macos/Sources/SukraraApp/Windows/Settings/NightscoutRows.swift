@@ -319,6 +319,7 @@ struct NightscoutFields: View {
 /// Settings › Source with Nightscout: how it's going, the site and token, treatments both ways, Open Nightscout.
 struct NightscoutRows: View {
     @Bindable var model: NightscoutModel
+    let back: () -> Void
 
     var body: some View {
         Section {
@@ -329,7 +330,7 @@ struct NightscoutRows: View {
             }
             NightscoutFields(model: model)
         } header: {
-            Text(verbatim: "Nightscout")
+            PageHeader(title: SourceChoiceModel.title(.nightscout), service: .nightscout, back: back)
         }
         .confirmationDialog(
             L10n.t("Is it the same person?"),

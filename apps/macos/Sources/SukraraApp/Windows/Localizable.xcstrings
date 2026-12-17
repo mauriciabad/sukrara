@@ -3059,22 +3059,6 @@
         }
       }
     },
-    "From another Sukrara · internet or Bluetooth nearby" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "From another Sukrara · internet or Bluetooth nearby"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Desde otro Sukrara · por internet o Bluetooth cerca"
-          }
-        }
-      }
-    },
     "From any app: the value, its trend and how old it is, in VoiceOver's voice when VoiceOver is on. Turn it off if another app uses these keys. Read Glucose Aloud is also in the menu bar value's right-click menu." : {
       "localizations" : {
         "en" : {
@@ -3151,38 +3135,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Alertas de glucosa"
-          }
-        }
-      }
-    },
-    "Glucose, boluses and meals · about 2 min late · nothing arrives while CareLink is down" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Glucose, boluses and meals · about 2 min late · nothing arrives while CareLink is down"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Glucosa, bolos y comidas · unos 2 min tarde · no llega nada mientras CareLink no funcione"
-          }
-        }
-      }
-    },
-    "Glucose and treatments from a site · about 2 min late · nothing arrives while the site is down" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Glucose and treatments from a site · about 2 min late · nothing arrives while the site is down"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Glucosa y tratamientos de un sitio · unos 2 min de retraso · no llega nada mientras el sitio no funciona"
           }
         }
       }
@@ -4340,54 +4292,6 @@
         }
       }
     },
-    "On this Mac · works offline" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "On this Mac · works offline"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "En este Mac · sin internet"
-          }
-        }
-      }
-    },
-    "On this network · works offline" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "On this network · works offline"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "En esta red · sin internet"
-          }
-        }
-      }
-    },
-    "Online · needs internet" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Online · needs internet"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "En línea · necesita internet"
-          }
-        }
-      }
-    },
     "Open Nightscout" : {
       "localizations" : {
         "en" : {
@@ -4949,22 +4853,6 @@
         }
       }
     },
-    "The Libre app shares with a LibreLinkUp account · about 30 s late · nothing arrives while Abbott's LibreView is down, maintenance included · may stop working any day" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The Libre app shares with a LibreLinkUp account · about 30 s late · nothing arrives while Abbott's LibreView is down, maintenance included · may stop working any day"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La app Libre comparte con una cuenta de LibreLinkUp · unos 30 s tarde · no llega nada mientras LibreView de Abbott no funciona, mantenimiento incluido · puede dejar de funcionar cualquier día"
-          }
-        }
-      }
-    },
     "The next source continues it: for when it reads the same person." : {
       "localizations" : {
         "en" : {
@@ -4977,22 +4865,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La siguiente fuente lo continúa: para cuando lea a la misma persona."
-          }
-        }
-      }
-    },
-    "The phone that reads the sensor shares it here, with alerts, treatments and settings" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The phone that reads the sensor shares it here, with alerts, treatments and settings"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El móvil que lee el sensor la comparte aquí, con las alertas, los tratamientos y los ajustes"
           }
         }
       }
@@ -12693,22 +12565,6 @@
         }
       }
     },
-    "Juggluco on a phone on this Wi-Fi reads the sensor; Sukrara reads Juggluco" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Juggluco on a phone on this Wi-Fi reads the sensor; Sukrara reads Juggluco"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Juggluco, en un móvil de esta wifi, lee el sensor y Sukrara lee Juggluco"
-          }
-        }
-      }
-    },
     "Where it comes from" : {
       "localizations" : {
         "en" : {
@@ -15221,22 +15077,6 @@
         }
       }
     },
-    "I use an insulin pump" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "I use an insulin pump"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Uso una bomba de insulina"
-          }
-        }
-      }
-    },
     "Less insulin" : {
       "localizations" : {
         "en" : {
@@ -15349,22 +15189,6 @@
         }
       }
     },
-    "Sukrara then shows its active insulin, what it's doing and its parts beside your glucose. Settings › Pump changes it later." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sukrara then shows its active insulin, what it's doing and its parts beside your glucose. Settings › Pump changes it later."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sukrara muestra entonces su insulina activa, lo que está haciendo y sus piezas junto a tu glucosa. Ajustes › Bomba lo cambia luego."
-          }
-        }
-      }
-    },
     "Time first" : {
       "localizations" : {
         "en" : {
@@ -15393,22 +15217,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tiempo restante"
-          }
-        }
-      }
-    },
-    "Yes, I use one" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Yes, I use one"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sí, uso una"
           }
         }
       }
@@ -18725,22 +18533,6 @@
         }
       }
     },
-    "Sukrara can't tell whose pump it is" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sukrara can't tell whose pump it is"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sukrara no sabe de quién es la bomba"
-          }
-        }
-      }
-    },
     "No new data" : {
       "localizations" : {
         "en" : {
@@ -20277,66 +20069,834 @@
         }
       }
     },
-    "Not shown for now" : {
+    "Not shown until you say whose pump it is" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Not shown for now"
+            "value" : "Not shown until you say whose pump it is"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se muestra por ahora"
+            "value" : "No se muestra hasta que digas de quién es la bomba"
           }
         }
       }
     },
-    "Not shown for now: an EasyView account follows someone, and Sukrara can't tell yet if that's the person whose glucose you see. Another person's active insulin would be dangerous." : {
+    "Not shown until you sign in to EasyView" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Not shown for now: an EasyView account follows someone, and Sukrara can't tell yet if that's the person whose glucose you see. Another person's active insulin would be dangerous."
+            "value" : "Not shown until you sign in to EasyView"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se muestra por ahora: una cuenta de EasyView sigue a alguien, y Sukrara aún no sabe si es la persona cuya glucosa ves. La insulina activa de otra persona sería peligrosa."
+            "value" : "No se muestra hasta que inicies sesión en EasyView"
           }
         }
       }
     },
-    "Shows a Medtrum patch pump beside your glucose: its state, active insulin, insulin left and the patch's time. Sign in with an EasyView follower account (the one EasyFollow uses)." : {
+    "Not shown: Juggluco doesn't say whose glucose it sends" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Shows a Medtrum patch pump beside your glucose: its state, active insulin, insulin left and the patch's time. Sign in with an EasyView follower account (the one EasyFollow uses)."
+            "value" : "Not shown: Juggluco doesn't say whose glucose it sends"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Muestra una bomba de parche Medtrum junto a tu glucosa: su estado, la insulina activa, la insulina que queda y el tiempo del parche. Inicia sesión con una cuenta de seguidor de EasyView (la que usa EasyFollow)."
+            "value" : "No se muestra: Juggluco no dice de quién es la glucosa que envía"
           }
         }
       }
     },
-    "The pump isn't shown until you sign in again. What it showed stays in the history." : {
+    "Not shown: Sukrara reads it only with its own sensor's glucose" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The pump isn't shown until you sign in again. What it showed stays in the history."
+            "value" : "Not shown: Sukrara reads it only with its own sensor's glucose"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La bomba no se muestra hasta que vuelvas a iniciar sesión. Lo que mostró se queda en el historial."
+            "value" : "No se muestra: Sukrara solo la lee con la glucosa de su propio sensor"
+          }
+        }
+      }
+    },
+    "Not shown: it's someone else's" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not shown: it's someone else's"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se muestra: es de otra persona"
+          }
+        }
+      }
+    },
+    "Not shown: this Mac shows nobody's glucose yet" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not shown: this Mac shows nobody's glucose yet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se muestra: este Mac aún no muestra la glucosa de nadie"
+          }
+        }
+      }
+    },
+    "Nothing from the pump yet" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing from the pump yet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún no ha llegado nada de la bomba"
+          }
+        }
+      }
+    },
+    "Nothing new: last glucose %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing new: last glucose %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada nuevo: última glucosa %@"
+          }
+        }
+      }
+    },
+    "Only glucose, from Libre 2 and the other sensors it reads" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only glucose, from Libre 2 and the other sensors it reads"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo glucosa, del Libre 2 y los demás sensores que lee"
+          }
+        }
+      }
+    },
+    "Only glucose, from the Libre app, about 30 s late" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only glucose, from the Libre app, about 30 s late"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo glucosa, desde la app Libre, con unos 30 s de retraso"
+          }
+        }
+      }
+    },
+    "Only on an Android phone" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only on an Android phone"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo en un móvil Android"
+          }
+        }
+      }
+    },
+    "Only the glucose arrives" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only the glucose arrives"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo llega la glucosa"
+          }
+        }
+      }
+    },
+    "Or any pump the Nightscout site shows" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Or any pump the Nightscout site shows"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O cualquier bomba que muestre el sitio de Nightscout"
+          }
+        }
+      }
+    },
+    "Pump not listed" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pump not listed"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu bomba no está en la lista"
+          }
+        }
+      }
+    },
+    "Reservoir, battery and your names for its modes" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reservoir, battery and your names for its modes"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reservorio, batería y tus nombres para sus modos"
+          }
+        }
+      }
+    },
+    "Same person" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Same person"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La misma persona"
+          }
+        }
+      }
+    },
+    "Sensor and Pump" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sensor and Pump"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sensor y bomba"
+          }
+        }
+      }
+    },
+    "Sign Out of EasyView…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign Out of EasyView…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerrar sesión en EasyView…"
+          }
+        }
+      }
+    },
+    "Sign in with an EasyView follower account (the one EasyFollow uses). Sukrara shows the pump's state, active insulin, insulin left and the patch's time." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in with an EasyView follower account (the one EasyFollow uses). Sukrara shows the pump's state, active insulin, insulin left and the patch's time."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inicia sesión con una cuenta de seguidor de EasyView (la que usa EasyFollow). Sukrara muestra el estado de la bomba, la insulina activa, la insulina que queda y el tiempo del parche."
+          }
+        }
+      }
+    },
+    "Someone Else's" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Someone Else's"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De otra persona"
+          }
+        }
+      }
+    },
+    "Sukrara can't tell whose glucose this Mac shows" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara can't tell whose glucose this Mac shows"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara no sabe de quién es la glucosa que muestra este Mac"
+          }
+        }
+      }
+    },
+    "Sukrara doesn't read it, but counts your infusion set's days" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara doesn't read it, but counts your infusion set's days"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara no la lee, pero cuenta los días de tu equipo de infusión"
+          }
+        }
+      }
+    },
+    "Sukrara forgets this account's sign-in on this Mac. The account and whom it follows stay as they are in EasyView." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara forgets this account's sign-in on this Mac. The account and whom it follows stay as they are in EasyView."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara olvida el inicio de sesión de esta cuenta en este Mac. La cuenta y a quién sigue se quedan como están en EasyView."
+          }
+        }
+      }
+    },
+    "Sukrara reads it from its EasyView account, and asks whose pump it is before it shows." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara reads it from its EasyView account, and asks whose pump it is before it shows."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara la lee desde su cuenta de EasyView, y pregunta de quién es la bomba antes de mostrarla."
+          }
+        }
+      }
+    },
+    "Sukrara reads the sensor" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara reads the sensor"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara lee el sensor"
+          }
+        }
+      }
+    },
+    "Sukrara shows its active insulin and status. It never controls it." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara shows its active insulin and status. It never controls it."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara muestra su insulina activa y su estado. Nunca la controla."
+          }
+        }
+      }
+    },
+    "Sukrara still counts your infusion set's days" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara still counts your infusion set's days"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara cuenta igualmente los días de tu equipo de infusión"
+          }
+        }
+      }
+    },
+    "The account follows" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The account follows"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La cuenta sigue a"
+          }
+        }
+      }
+    },
+    "The account's" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The account's"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La de la cuenta"
+          }
+        }
+      }
+    },
+    "The glucose came with your %@. Choose where it comes from now: nothing changes until it connects." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The glucose came with your %@. Choose where it comes from now: nothing changes until it connects."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La glucosa venía con tu %@. Elige de dónde viene ahora: nada cambia hasta que conecte."
+          }
+        }
+      }
+    },
+    "The glucose comes separately" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The glucose comes separately"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La glucosa llega por separado"
+          }
+        }
+      }
+    },
+    "The person CareLink shows" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The person CareLink shows"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La persona que muestra CareLink"
+          }
+        }
+      }
+    },
+    "The person this site is for" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The person this site is for"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La persona de este sitio"
+          }
+        }
+      }
+    },
+    "The person whose Sukrara you follow" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The person whose Sukrara you follow"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La persona cuya Sukrara sigues"
+          }
+        }
+      }
+    },
+    "The person you read on LibreLinkUp" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The person you read on LibreLinkUp"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La persona que lees en LibreLinkUp"
+          }
+        }
+      }
+    },
+    "The pump brings the glucose" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The pump brings the glucose"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La bomba trae la glucosa"
+          }
+        }
+      }
+    },
+    "The pump shows beside %@'s glucose only if it's the same person's: another person's active insulin would be dangerous." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The pump shows beside %@'s glucose only if it's the same person's: another person's active insulin would be dangerous."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La bomba se ve junto a la glucosa de %@ solo si es de la misma persona: la insulina activa de otra persona sería peligrosa."
+          }
+        }
+      }
+    },
+    "The pump shows beside the glucose from %@ only if it's the same person's: another person's active insulin would be dangerous." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The pump shows beside the glucose from %@ only if it's the same person's: another person's active insulin would be dangerous."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La bomba se ve junto a la glucosa de %@ solo si es de la misma persona: la insulina activa de otra persona sería peligrosa."
+          }
+        }
+      }
+    },
+    "The pump shows beside the glucose only if it's the same person's: another person's active insulin would be dangerous." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The pump shows beside the glucose only if it's the same person's: another person's active insulin would be dangerous."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La bomba se ve junto a la glucosa solo si es de la misma persona: la insulina activa de otra persona sería peligrosa."
+          }
+        }
+      }
+    },
+    "The pump stops showing until you sign in again. What it showed stays in the history." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The pump stops showing until you sign in again. What it showed stays in the history."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La bomba deja de verse hasta que vuelvas a iniciar sesión. Lo que mostró se queda en el historial."
+          }
+        }
+      }
+    },
+    "This EasyView account follows %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This EasyView account follows %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta cuenta de EasyView sigue a %@."
+          }
+        }
+      }
+    },
+    "This EasyView account follows someone." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This EasyView account follows someone."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta cuenta de EasyView sigue a alguien."
+          }
+        }
+      }
+    },
+    "This Mac shows nobody's glucose yet. Once it does, Sukrara asks if this is their pump." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This Mac shows nobody's glucose yet. Once it does, Sukrara asks if this is their pump."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este Mac aún no muestra la glucosa de nadie. Cuando lo haga, Sukrara pregunta si es su bomba."
+          }
+        }
+      }
+    },
+    "Waiting for them to allow this Mac" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waiting for them to allow this Mac"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esperando a que permita este Mac"
+          }
+        }
+      }
+    },
+    "Where the glucose comes from. Each one says if the pump comes too." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Where the glucose comes from. Each one says if the pump comes too."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De dónde viene la glucosa. Cada una dice si la bomba viene también."
+          }
+        }
+      }
+    },
+    "Whose Glucose" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Whose Glucose"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De quién es la glucosa"
+          }
+        }
+      }
+    },
+    "Whose Pump" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Whose Pump"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De quién es la bomba"
+          }
+        }
+      }
+    },
+    "With its own sensor: Instinct, Simplera Sync or Guardian 4" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "With its own sensor: Instinct, Simplera Sync or Guardian 4"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con su propio sensor: Instinct, Simplera Sync o Guardian 4"
+          }
+        }
+      }
+    },
+    "With your %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "With your %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con tu %@"
+          }
+        }
+      }
+    },
+    "You said it's someone else's: another person's active insulin beside this glucose would be dangerous." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You said it's someone else's: another person's active insulin beside this glucose would be dangerous."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dijiste que es de otra persona: la insulina activa de otra persona junto a esta glucosa sería peligrosa."
+          }
+        }
+      }
+    },
+    "You use pens, or no insulin" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You use pens, or no insulin"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usas plumas, o no usas insulina"
+          }
+        }
+      }
+    },
+    "Someone else's" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Someone else's"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De otra persona"
           }
         }
       }
@@ -24737,6 +25297,838 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Al menos %@"
+          }
+        }
+      }
+    },
+    "%@ stops showing" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ stops showing"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ deja de verse"
+          }
+        }
+      }
+    },
+    "%@'s" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@'s"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De %@"
+          }
+        }
+      }
+    },
+    "A phone, an app or an online account" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A phone, an app or an online account"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un móvil, una app o una cuenta online"
+          }
+        }
+      }
+    },
+    "An EasyView account follows someone. Until you say if that's the person whose glucose you see, this pump doesn't show: another person's active insulin would be dangerous." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An EasyView account follows someone. Until you say if that's the person whose glucose you see, this pump doesn't show: another person's active insulin would be dangerous."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una cuenta de EasyView sigue a alguien. Hasta que digas si es la persona cuya glucosa ves, esta bomba no se muestra: la insulina activa de otra persona sería peligrosa."
+          }
+        }
+      }
+    },
+    "An app on this network · works offline" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An app on this network · works offline"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una app de esta red · sin internet"
+          }
+        }
+      }
+    },
+    "An online account · needs internet" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An online account · needs internet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una cuenta online · necesita internet"
+          }
+        }
+      }
+    },
+    "Another Sukrara" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Another Sukrara"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otra Sukrara"
+          }
+        }
+      }
+    },
+    "Another one, or none" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Another one, or none"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otra, o ninguna"
+          }
+        }
+      }
+    },
+    "Another one, or none. The glucose comes with this one" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Another one, or none. The glucose comes with this one"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otra, o ninguna. La glucosa viene con esta"
+          }
+        }
+      }
+    },
+    "Another phone, app or account" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Another phone, app or account"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otro móvil, app o cuenta"
+          }
+        }
+      }
+    },
+    "Another sensor" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Another sensor"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otro sensor"
+          }
+        }
+      }
+    },
+    "Another way to get %@'s glucose" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Another way to get %@'s glucose"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otra forma de recibir la glucosa de %@"
+          }
+        }
+      }
+    },
+    "Another way to get it" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Another way to get it"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otra forma de recibirla"
+          }
+        }
+      }
+    },
+    "Any other pump" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Any other pump"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cualquier otra bomba"
+          }
+        }
+      }
+    },
+    "Choose Pump" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose Pump"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elegir bomba"
+          }
+        }
+      }
+    },
+    "Choose Source" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose Source"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elegir fuente"
+          }
+        }
+      }
+    },
+    "Choose Source…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose Source…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elegir fuente…"
+          }
+        }
+      }
+    },
+    "Comes from the phone you follow" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comes from the phone you follow"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Viene del móvil que sigues"
+          }
+        }
+      }
+    },
+    "Comes with %@'s glucose" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comes with %@'s glucose"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Viene con la glucosa de %@"
+          }
+        }
+      }
+    },
+    "Comes with their glucose" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comes with their glucose"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Viene con su glucosa"
+          }
+        }
+      }
+    },
+    "Connect your site" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connect your site"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conecta tu sitio"
+          }
+        }
+      }
+    },
+    "Dana, Omnipod DASH, Medtrum and others" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dana, Omnipod DASH, Medtrum and others"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dana, Omnipod DASH, Medtrum y otras"
+          }
+        }
+      }
+    },
+    "Every 5 min, offline, beside the Dexcom app" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Every 5 min, offline, beside the Dexcom app"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cada 5 min, sin internet, junto a la app de Dexcom"
+          }
+        }
+      }
+    },
+    "Every minute, offline, no other app" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Every minute, offline, no other app"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cada minuto, sin internet ni otra app"
+          }
+        }
+      }
+    },
+    "From its EasyView account, needs internet" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From its EasyView account, needs internet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desde su cuenta de EasyView, necesita internet"
+          }
+        }
+      }
+    },
+    "From its app's notifications" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From its app's notifications"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desde las notificaciones de su app"
+          }
+        }
+      }
+    },
+    "Glucose" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Glucose"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Glucosa"
+          }
+        }
+      }
+    },
+    "Glucose and pump" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Glucose and pump"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Glucosa y bomba"
+          }
+        }
+      }
+    },
+    "Glucose and pump of a MiniMed 780G, about 2 min late" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Glucose and pump of a MiniMed 780G, about 2 min late"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Glucosa y bomba de una MiniMed 780G, con unos 2 min de retraso"
+          }
+        }
+      }
+    },
+    "Glucose and treatments, about 2 min late. The pump too, if it has one" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Glucose and treatments, about 2 min late. The pump too, if it has one"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Glucosa y tratamientos, con unos 2 min de retraso. También la bomba, si la tiene"
+          }
+        }
+      }
+    },
+    "Glucose, pump, treatments and alerts" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Glucose, pump, treatments and alerts"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Glucosa, bomba, tratamientos y alertas"
+          }
+        }
+      }
+    },
+    "Is this %@'s pump?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Is this %@'s pump?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Es la bomba de %@?"
+          }
+        }
+      }
+    },
+    "It brings the glucose too" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It brings the glucose too"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "También trae la glucosa"
+          }
+        }
+      }
+    },
+    "It's %@'s" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It's %@'s"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es de %@"
+          }
+        }
+      }
+    },
+    "Its active insulin and status, beside the glucose" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Its active insulin and status, beside the glucose"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Su insulina activa y su estado, junto a la glucosa"
+          }
+        }
+      }
+    },
+    "Its source says whose it is" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Its source says whose it is"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Su fuente dice de quién es"
+          }
+        }
+      }
+    },
+    "Juggluco doesn't say whose glucose it sends" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Juggluco doesn't say whose glucose it sends"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Juggluco no dice de quién es la glucosa que envía"
+          }
+        }
+      }
+    },
+    "Juggluco on this network doesn't say whose glucose it sends, so Sukrara can't tell if this pump is that person's. Another person's active insulin would be dangerous." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Juggluco on this network doesn't say whose glucose it sends, so Sukrara can't tell if this pump is that person's. Another person's active insulin would be dangerous."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Juggluco en esta red no dice de quién es la glucosa que envía, así que Sukrara no sabe si esta bomba es de esa persona. La insulina activa de otra persona sería peligrosa."
+          }
+        }
+      }
+    },
+    "Nightscout brings the glucose and the pump" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nightscout brings the glucose and the pump"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nightscout trae la glucosa y la bomba"
+          }
+        }
+      }
+    },
+    "No glucose yet" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No glucose yet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún no hay glucosa"
+          }
+        }
+      }
+    },
+    "No new glucose: the last one %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No new glucose: the last one %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin glucosa nueva: la última, %@"
+          }
+        }
+      }
+    },
+    "No new pump data: the last %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No new pump data: the last %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin datos nuevos de la bomba: los últimos, %@"
+          }
+        }
+      }
+    },
+    "No pump" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No pump"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin bomba"
+          }
+        }
+      }
+    },
+    "Nobody's yet" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nobody's yet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De nadie todavía"
+          }
+        }
+      }
+    },
+    "Not known yet" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not known yet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún no se sabe"
+          }
+        }
+      }
+    },
+    "Not said yet" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not said yet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin decir todavía"
+          }
+        }
+      }
+    },
+    "It still counts your infusion set's days" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It still counts your infusion set's days"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuenta igualmente los días de tu equipo de infusión"
+          }
+        }
+      }
+    },
+    "It's someone else's" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It's someone else's"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es de otra persona"
+          }
+        }
+      }
+    },
+    "Say whose pump it is" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Say whose pump it is"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Di de quién es la bomba"
+          }
+        }
+      }
+    },
+    "Sukrara can't read it" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara can't read it"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara no puede leerla"
+          }
+        }
+      }
+    },
+    "Sukrara reads it only with its own sensor's glucose" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara reads it only with its own sensor's glucose"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara solo la lee con la glucosa de su propio sensor"
+          }
+        }
+      }
+    },
+    "This Mac shows nobody's glucose yet" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This Mac shows nobody's glucose yet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este Mac aún no muestra la glucosa de nadie"
           }
         }
       }

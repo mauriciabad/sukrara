@@ -54,6 +54,8 @@ final class WindowCoordinator {
         }
         settings.onRingsForgotten = { [weak model] in model?.ringsTipClosed = false }
         settings.pumpState = { [weak model] in model?.pump ?? .none }
+        settings.sourceNow = { [weak model] in model?.sourceNow ?? SourceNow() }
+        settings.answerPump = { [weak model] asked, same in model?.answerPump(asked, same: same) }
         settings.followsSomeoneElse = { [weak model] in model?.followsSomeoneElse ?? false }
         settings.pumpParams = { [weak model] in model?.pumpParams ?? PumpParams() }
         settings.pumpArrows = { [weak model] in model?.pumpArrows ?? false }
@@ -91,10 +93,31 @@ final class WindowCoordinator {
         leave.leave = { [weak model] keep in await model?.leaveLink(keepHistory: keep) }
         leave.left = { [weak setup] picked, origin in if origin == .setup { setup?.leftLink(picked) } }
         adapter?.leave = { [weak model] keep in await model?.leaveLink(keepHistory: keep) }
+        connectSources()
         adapter?.willJoin = { [weak settings] in
             guard let settings, settings.source.running?.kind != .sukrara else { return }
             settings.source.choose(.sukrara)
         }
+    }
+
+    /// What each source says reaches the windows, and the pump chosen or answered for reaches the model at once.
+    private func connectSources() {
+        model.onNightscout = { [weak self] in self?.apply(nightscout: $0) }
+        model.onLibreLinkUp = { [weak self] in self?.apply(libreLinkUp: $0) }
+        model.onCareLink = { [weak self] in self?.apply(careLink: $0) }
+        model.onLan = { [weak self] in self?.apply(lan: $0) }
+        model.onEasyView = { [weak self] in self?.apply(easyView: $0) }
+        let easyView = settings.easyView
+        easyView.available = { [weak model] in model?.easyView != nil }
+        easyView.snapshot = { [weak model] in model?.easyViewSnapshot ?? .off }
+        easyView.signIn = { [weak model] email, password, server in
+            await model?.connectEasyView(email: email, password: password, server: server)
+        }
+        easyView.pickSource = { [weak model] uid in model?.pickEasyView(uid) }
+        easyView.retry = { [weak model] in model?.retryEasyView() }
+        easyView.signOutSource = { [weak model] in model?.signOutEasyView() }
+        settings.pumpChanged = { [weak model, store] in model?.takePump(from: store) }
+        model.takePump(from: store)
     }
 
     static var version: String {
@@ -172,23 +195,22 @@ final class WindowCoordinator {
 
     /// A CareLink snapshot while MiniMed is the source: the treatment windows show the pump's manual boluses and meals
     /// read-only (*From your pump*) beside this Mac's own log.
-    /// A pump source spoke (the MiniMed source's pump, docs/54 I2; a Nightscout site's, I1): a pump is linked, so if she
-    /// never answered *Do you use an insulin pump?* (*No* is an answer), or never said which, Sukrara takes it as that pump once
-    /// (the pump defaults: the treatments' mute lines off) and the question is done.
+    /// A pump source spoke (the MiniMed source's pump, docs/54 I2; a Nightscout site's, I1): a pump is linked, so while
+    /// nobody has said which pump they use, Sukrara takes it as the answer once (the pump defaults: the treatments'
+    /// mute lines off) and setup's question is done. *No pump* is an answer too, and so is *Another pump* (Android the same).
     private func usePumpOnFirstLink(_ spoke: PumpSystem?) {
-        guard SettingsModel.pumpOffered, let spoke else { return }
-        guard ["", PumpSystem.other.rawValue].contains(settings.store.value(MacSettings.sourcePump)) else { return }
-        var flow = SetupFlow(store: settings.store)
+        guard SettingsModel.pumpOffered, let spoke, settings.store.value(MacSettings.sourcePump).isEmpty else { return }
         settings.usePump(spoke)
+        var flow = SetupFlow(store: settings.store)
         flow.complete(.pump)
         flow.save(to: settings.store)
     }
 
-    /// An EasyView snapshot (the Medtrum pump, docs/54 I5): Settings › Pump redraws; its first pump data takes the pump
-    /// question as a yes once, as the other pump sources do.
+    /// An EasyView snapshot (the Medtrum pump, docs/54 I5): Settings › Source redraws. An account signed in answers which pump
+    /// they use: its pump says nothing until somebody says whose it is, and that is asked of the pump in use alone.
     func apply(easyView snapshot: EasyViewSnapshot) {
         settings.easyView.revision += 1
-        usePumpOnFirstLink(snapshot.pump?.status == nil ? nil : .medtrum)
+        usePumpOnFirstLink(snapshot.signedIn ? .medtrum : nil)
     }
 
     func apply(careLink snapshot: CareLinkSnapshot) {

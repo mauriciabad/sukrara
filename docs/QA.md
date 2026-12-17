@@ -1559,6 +1559,14 @@ docs/44 Person × Source; FEATURES.md *Source*. Emulator / a dev Mac with synthe
       reading, log a set change, then install the new build over it): home says *Choose your pump* within half a minute and has no
       close; *Choose pump* has Omnipod 5 first, ticked, nothing chosen until *Use Omnipod 5*; the set's reminder still comes; *No
       pump* ends the notice and the reminders. The same with a Tandem (only the switch on): the notice says the pages stay off.
+- [ ] The Mac's Settings › Source, each of: CareLink with a 780G, a Nightscout site with a pump, LibreLinkUp without one, a followed
+      Sukrara, Juggluco on the network, nothing yet: the map and the rows say the same, a row opens its page, ⌘[ and Esc go
+      back. *Choose Pump…* from Graph, Metrics, Infusion Set and Source opens the same sheet; *No pump* with CareLink goes on to *Choose
+      Source*, *Cancel* leaves everything. An online source not set up: its page, back, nothing changed; signed in: both change at once.
+- [ ] The Mac's EasyView (a synthetic account): signed in from *Choose Pump…* › *Medtrum Nano*, *Is this Ana's pump?* comes by itself
+      and Return, Escape and *Cancel* leave it hidden; the yes shows it in the panel; *Someone Else's* hides it; another LibreLinkUp
+      person, another account or *No pump* takes it off at once; with Juggluco on the network nothing is asked. VoiceOver reads the
+      map as one sentence, the rows with their state, the question whole.
 - [ ] Settings › Source: *Whose glucose* and *Choose source* open the steps alone (no *Step N of M*); *Whose
       glucose* → *Continue* → the source, Back → the cards again (the pick kept), Back → Settings › Source unchanged; a
       change says what changes (*Switch to …?*; from their Sukrara to Juggluco nothing about a sensor), a change of
@@ -2042,11 +2050,11 @@ CareLink (`tools/carelink-probe/fake.py`) or a fake Nightscout site serving the 
       modes; nothing for `auto` and `holding`.
 - [ ] The Mac's Insulin Pump and Infusion Set panes (#315; `sukrara-snap windows` with `SUKRARA_SNAP_ONLY=settings-pump,settings-mode,settings-set,sets`,
       light, dark, `windows-es`), then the test build with `SUKRARA_PUMP=auto`, `pause`, `stopped`, `lost`, `set-late`: the pump's name in
-      large, its state under it with its icon in its own colour (no ground, no line), never the other way round and never in red; *Source…*, *Check Source…* and *Choose
-      Pump…* open Source. Reservoir and Pump Battery open their pages and Back (⌘[, Esc) returns. *Mode Names*: type *Gym*, start a
+      large, its state under it with its icon in its own colour (no ground, no line), never the other way round and never in red; *Source…*, *Check Source…* open Source; *Choose
+      Pump…* opens the list. Reservoir and Pump Battery open their pages and Back (⌘[, Esc) returns. *Mode Names*: type *Gym*, start a
       mode: the card says it; empty it: the pump's name. Infusion Set: + adds and takes out, the search finds *mio* and says when
       nothing matches, a custom set with a name; select a set and press −, ⌫, then ⌘Z; a double-click opens it and *Days it lasts* moves
-      the day it is due; *Log Change…* opens the window on *Set*, *Edit…* on that change. *I use an insulin pump* off: every pane still
+      the day it is due; *Log Change…* opens the window on *Set*, *Edit…* on that change. *Choose Pump…* › *No pump*: every pane still
       opens, greyed, and a click says what it needs. VoiceOver: each header as one sentence, the list's rows with *In Use*.
 - [ ] Settings › Insulin pump › *Active insulin beside the glucose* on (the Mac: General › Menu bar › *Active insulin*; each its own): the chip "124 2.4u" (glucose alone again when the pump data is old), the System UI module's text "124 ↗ 2.4u"
       (struck when old, gone when lost; TalkBack adds the active insulin), the Mac's menu bar "124 ↗ ⌇ 2.4u" in every
@@ -2065,7 +2073,7 @@ CareLink (`tools/carelink-probe/fake.py`) or a fake Nightscout site serving the 
       chosen*; a quieted alert's row says *Without sound (Alert sources)*); home's tip after `PUMP` attaches with no
       answer (*Choose* opens the page and the tip goes once answered; close, *Undo*, *Show closed tips*). With *the
       pump* only and a fake low: the low shows on the notification without sound or vibration, very low rings at
-      alarm volume, a follower rings both; *Choose pump* › *No pump* (Mac: *I use an insulin pump* off) clears the answer. Answer *Your pump*, close nothing, choose
+      alarm volume, a follower rings both; *Choose pump* › *No pump* clears the answer. Answer *Your pump*, close nothing, choose
       another pump, none and *Pump not listed*: the boxes are empty each time, a fake low rings, home asks again (also when its
       tip was closed before). Stop the synthetic pump's data and wait until its number is struck: the low rings. TalkBack reads each
       check box with its note; the Mac's Settings › Alerts section and the panel's tip (`SUKRARA_PUMP=auto`) the same
@@ -2196,7 +2204,7 @@ CareLink (`tools/carelink-probe/fake.py`) or a fake Nightscout site serving the 
       silent with *Alert sources* = the pump only) with the site / tubing or pod / ketones lines expanded and nothing about
       a dose; *Set changed* logs a set (it goes); again with *Turn off*: Settings › Alerts › *High that won't come down*
       is off, on again from there; a swipe keeps it away for that high. A set logged yesterday (day 1), a falling 280
-      or a high with only automatic doses never asks. The Mac (`I use an insulin pump`, its own rules) asks the same
+      or a high with only automatic doses never asks. The Mac (its own rules) asks the same
       with *Set Changed* / *Turn Off*; mirroring her phone it doesn't. Spanish, TalkBack and VoiceOver read the switch
       and the notification.
 - [ ] The set-and-sensor hint (L3, Android): `SYNTHETIC --ei endsInMin N` so the sensor ends on the set's due day

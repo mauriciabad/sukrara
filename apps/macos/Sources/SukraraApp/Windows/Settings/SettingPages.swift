@@ -12,6 +12,13 @@ import SwiftUI
 
 /// A page inside a pane. Any pane can open any of them: a setting has one page and several doors (docs/SETTINGS.md §5).
 enum SettingsPage: Hashable, Sendable {
+    // Source
+    /// The service that brings the glucose: how it's going, its account, whose glucose, *Sign Out*.
+    case service(SourceKind)
+    /// One picked that waits until it connects.
+    case connect(SourceKind)
+    /// A Medtrum Nano, read from EasyView.
+    case medtrum
     // Graph
     case timeShown, treatments
     case part(GraphPart)
@@ -26,6 +33,8 @@ enum SettingsPage: Hashable, Sendable {
     /// The page's name, its rows' too.
     var title: String {
         switch self {
+        case .service(let kind), .connect(let kind): SourceChoiceModel.title(kind)
+        case .medtrum: PumpSystem.medtrum.title
         case .timeShown: L10n.t("Time Shown")
         case .treatments: L10n.t("Treatments")
         case .part(let part): part.pageTitle
@@ -82,6 +91,9 @@ private struct SettingsPageView: View {
 
     var body: some View {
         switch page {
+        case .service(let kind): ServicePage(model: model, kind: kind)
+        case .connect(let kind): ConnectPage(model: model, kind: kind)
+        case .medtrum: MedtrumPage(model: model)
         case .timeShown: TimeShownPage(model: model)
         case .treatments: TreatmentsPage(model: model)
         case .part(.line): StatusLinePage(model: model)
@@ -122,8 +134,12 @@ struct SettingPage<Preview: View, Sections: View>: View {
     }
 }
 
-private struct PageHeader: View {
+/// The back button and the page's name (with its service's icon, or its pump's drawing); ⌘[ and Esc go back too.
+struct PageHeader: View {
     let title: String
+    var service: AppService? = nil
+    /// A page about a pump has its drawing.
+    var pump: PumpSystem? = nil
     let back: () -> Void
     @AccessibilityFocusState private var titleFocused: Bool
 
@@ -137,6 +153,8 @@ private struct PageHeader: View {
             .keyboardShortcut("[", modifiers: .command)
             .help(L10n.t("Back"))
             .accessibilityLabel(L10n.t("Back"))
+            if let service { ServiceIcon(service: service) }
+            if let drawing = pump?.drawing { DrawnPicture(image: drawing.image, side: 24) }
             Text(title)
                 .font(.title3.weight(.semibold))
                 .accessibilityAddTraits(.isHeader)
@@ -428,15 +446,15 @@ extension SettingsModel {
     /// They have a pump, whether or not its data comes.
     var hasPump: Bool { pumpUser || pumpState().source != nil }
 
-    /// Why what needs a pump's data is greyed (docs/SETTINGS.md §2; Android `pumpNeeds`): no pump, with the way to the
-    /// Insulin Pump pane, or one whose data doesn't come; nil = it comes.
+    /// Why what needs a pump's data is greyed (docs/SETTINGS.md §2; Android `pumpNeeds`): no pump, with the way to choose
+    /// one, or one whose data doesn't come; nil = it comes.
     var pumpNeeds: Greyed? {
         guard pumpState().source == nil else { return nil }
         return pumpUser
             ? Greyed(reason: L10n.t("Sukrara has no data from your pump"))
             : Greyed(
                 reason: L10n.t("Needs an insulin pump"),
-                fix: .init(label: L10n.t("Choose Pump…")) { [weak self] in self?.pane = .pump })
+                fix: .init(label: L10n.t("Choose Pump…")) { [weak self] in self?.choose(.pump) })
     }
 
     /// Why active insulin can't be used: `pumpNeeds`, or a pump that doesn't send it.
@@ -449,20 +467,53 @@ extension SettingsModel {
     var pumpName: String? { pumpState().source?.model.flatMap { SetCatalog.pumps[$0] } }
 }
 
-/// THE first row of a page that needs a pump, without one: it opens Insulin Pump, whose switch turns the pump on (until
-/// #315 step 6: *Choose Pump* in Source). With a pump whose data doesn't come it says that instead.
+/// THE first row of a page that needs a pump (Android `ChoosePumpRow`): without one, *Choose Pump…* with the pumps Sukrara
+/// reads on a Mac; with one whose data doesn't come, that pump as Settings › Source says it, which opens it there.
 struct ChoosePumpSection: View {
     let model: SettingsModel
 
     var body: some View {
         if model.pumpState().source == nil {
             Section {
-                PageRow(
-                    L10n.t("Insulin Pump"),
-                    model.pumpUser ? L10n.t("Sukrara has no data from your pump") : L10n.t("This page needs one")
-                ) { model.pane = .pump }
+                if let line = SourceWords.pumpLine(model.sourceNow(), at: Date()) {
+                    PageRow(L10n.t("Insulin Pump"), line) { model.pane = .source }
+                } else if model.pumpUser {
+                    PageRow(L10n.t("Insulin Pump"), L10n.t("Sukrara has no data from your pump")) {
+                        model.pane = .source
+                    }
+                } else {
+                    ChoosePumpRow(model: model, detail: L10n.t("This page needs one"))
+                }
             }
         }
+    }
+}
+
+/// *Choose Pump…*, wherever it is: one line about it, and with no pump yet the ones Sukrara reads on a Mac.
+struct ChoosePumpRow: View {
+    let model: SettingsModel
+    let detail: String
+    var brands = true
+    var greyed: Greyed? = nil
+
+    var body: some View {
+        ChooserRow(
+            title: L10n.t("Insulin Pump"), detail: detail, button: L10n.t("Choose Pump…"), greyed: greyed
+        ) {
+            model.choose(.pump)
+        } trailing: {
+            if brands { PumpBrands() }
+        }
+    }
+}
+
+/// The pumps a Mac shows live, so people see there is something here for them; decorative (the row says the rest).
+struct PumpBrands: View {
+    var body: some View {
+        HStack(spacing: -4) {
+            ForEach([AppService.miniMed, .nightscout, .easyPatch], id: \.self) { ServiceIcon(service: $0) }
+        }
+        .accessibilityHidden(true)
     }
 }
 

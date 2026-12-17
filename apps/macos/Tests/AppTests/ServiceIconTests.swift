@@ -38,8 +38,8 @@ import Testing
         #expect(AppService.of(.libreLinkUp) == .libreLinkUp)
         #expect(AppService.of(.sukrara) == .sukrara)
         #expect(AppService.of(.miniMed) == .careLink)
-        // the rest stand on the map of how the glucose arrives
-        let map: Set<AppService> = [.miniMed, .libreApp, .easyPatch, .easyView]
+        // the rest stand on the map of how the glucose arrives, and AAPS in the list of pumps
+        let map: Set<AppService> = [.miniMed, .libreApp, .easyPatch, .easyView, .aaps]
         #expect(Set(SourceKind.allCases.map(AppService.of)) == Set(AppService.allCases).subtracting(map))
     }
 }

@@ -223,21 +223,29 @@ public actor EasyViewPumpSource: EasyViewSourcing {
     }
 
     /// Whom the account follows, read once after a sign-in while the pump isn't (nobody said whose it is): the question
-    /// names them.
+    /// names them. `health` says what is missing for it: nobody with a pump, several, no answer (*Try Again*); else it is
+    /// off, as nothing is read.
     private func names() async {
         guard var a = try? account(), let cookie = a.cookie else { return }
         let gen = generation
-        let (o, body, _) = await status(server: a.server, cookie: cookie)
-        guard gen == generation, o == .ok, let body else { return }
-        var s = current
-        s.people = EasyView.people(body)
-        if let uid = EasyView.pick(s.people, saved: a.uid) {
+        let (o, body, retry) = await status(server: a.server, cookie: cookie)
+        guard gen == generation else { return }
+        guard o == .ok, let body else {
+            if o == .rateLimited { hold(retry) }
+            _ = failed(o == .refused || o == .expired ? .server : o, retry: retry, account: a)
+            return
+        }
+        let people = EasyView.people(body)
+        if let uid = EasyView.pick(people, saved: a.uid) {
             a.uid = uid
-            a.name = s.people.first { $0.uid == uid }?.name
+            a.name = people.first { $0.uid == uid }?.name
             save(a)
         }
-        publish(s)
         publishAccount()
+        var s = current
+        s.people = people
+        s.health = !s.picked.isEmpty ? .off : people.filter(\.pump).count > 1 ? .choose : .notShared
+        publish(s)
     }
 
     public func pick(_ uid: String) async {
@@ -252,6 +260,7 @@ public actor EasyViewPumpSource: EasyViewSourcing {
     public func retry() async {
         if let holdUntil, clock.now < holdUntil { return }
         restart()
+        if !on { await names() }
     }
 
     /// The account goes; whose pump and the memory stay (`state.json`): signing in again ends a pause or stop that was

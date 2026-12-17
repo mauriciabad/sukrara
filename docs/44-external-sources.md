@@ -1365,7 +1365,11 @@ brought the glucose asks for the new source before anything stops.
 - **Added** (Android): `source.pump` (one answer, replaces *I use an insulin pump* and Omnipod 5's switch), `pumpSystems` in
   sources.json, Settings › Source with its map, *Choose pump*, *Choose source*, a page per pump and per service, setup's pump
   question before the source, whose pump ([above](#whose-pump)), the pumps' catalogue and drawings (`contracts/pump/pumps.json`).
-  The Mac has the contract, the rule with its tests, `source.pump` behind its switch, and its pane later.
+- **Added** (the Mac): Settings › Source with the same map, rows and lists, a page per service, setup's pump question before the
+  source, and the question about an EasyView pump, by the name of the person the source gives (else the site's address).
+  *Whose Glucose* is only said there, never asked: it is the source's to say.
+- **Left out on the Mac, with the reason:** Omnipod 5, AAPS and a sensor by Bluetooth: only a phone reads them, so they are in the
+  lists, greyed. EasyView's sign-in inside setup: whose pump it is can only be asked once a glucose arrives, so Source asks.
 - **Left out, with the reason:** a 780G's pump beside another maker's sensor (two live readers with their own sign-in and
   retries; not known whether CareLink sends the pump's data then): it is said *not on the card*. The two MiniMed rows of the
   old picker: one row, and *Read MiniMed Mobile's notification* on its page. CareLink's region on the pump's page: its own

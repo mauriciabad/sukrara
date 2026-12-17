@@ -7,7 +7,7 @@ import SukraraCore
 import SukraraShare
 import SwiftUI
 
-/// Settings › Pump › Medtrum EasyView (docs/54 I5; the account in the Keychain `pump.easyViewSecret`, which only the
+/// Settings › Source › Medtrum Nano (docs/54 I5; the account in the Keychain `pump.easyViewSecret`, which only the
 /// source reads and writes): sign in with an EasyView follower account, whose pump, how it's going and its way out,
 /// sign out. Android's `EasyViewPage` with the same words (`in_mt_*`).
 @Observable
@@ -21,6 +21,8 @@ public final class EasyViewModel {
             { _, _, _ in nil }
     @ObservationIgnored var pickSource: (_ uid: String) -> Void = { _ in }
     @ObservationIgnored var retry: () -> Void = {}
+    /// The account was accepted (`SettingsModel.signedInToEasyView`).
+    @ObservationIgnored var signedIn: () -> Void = {}
     @ObservationIgnored var signOutSource: () -> Void = {}
     /// "Now" for the status line (tests and snapshots pin it).
     @ObservationIgnored var now: () -> Date = Date.init
@@ -47,13 +49,6 @@ public final class EasyViewModel {
         return snapshot()
     }
 
-    /// The pane's row summary: the person's name, else the email, else what signing in does.
-    var summary: String {
-        let s = current
-        if s.email.isEmpty { return L10n.t("Not shown for now") }
-        return s.name.isEmpty ? s.email : s.name
-    }
-
     /// *Sign In* / *Sign In Again*: the sheet, the saved email and server filled in.
     func open() {
         let s = current
@@ -77,6 +72,7 @@ public final class EasyViewModel {
             haptic(true)
             passwordDraft = ""
             signingIn = false
+            signedIn()
         } else if answer != nil {
             haptic(false)
         }
@@ -114,7 +110,7 @@ struct EasyViewStatus: Equatable {
     var action: Action?
 
     static func of(_ s: EasyViewSnapshot, now: Date) -> EasyViewStatus? {
-        switch s.health {
+        switch s.signInAgain && s.health == .off ? .signedOut : s.health {
         case .off: return nil
         case .connecting: return EasyViewStatus(text: L10n.t("Connecting…"), symbol: "arrow.triangle.2.circlepath")
         case .live:
@@ -149,8 +145,23 @@ struct EasyViewStatus: Equatable {
     }
 }
 
-/// The Medtrum EasyView section of Settings › Pump: always there (a Medtrum is one way the pump comes to Sukrara).
-struct EasyViewSection: View {
+/// Settings › Source › *Medtrum Nano*: whether the pump shows and whose it is (`PumpWhoseSection`), the EasyView account it
+/// is read from, whom that follows, how it's going and its way out (*Sign Out…*, confirmed).
+struct MedtrumPage: View {
+    let model: SettingsModel
+
+    var body: some View {
+        Form {
+            PumpWhoseSection(model: model) {
+                PageHeader(title: SettingsPage.medtrum.title, pump: .medtrum, back: model.back)
+            }
+            EasyViewSection(model: model.easyView)
+        }
+        .formStyle(.grouped)
+    }
+}
+
+private struct EasyViewSection: View {
     @Bindable var model: EasyViewModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -159,25 +170,22 @@ struct EasyViewSection: View {
         Section {
             LabeledContent {
                 if s.email.isEmpty {
-                    Button(L10n.t("Sign In")) { model.open() }
+                    Button(L10n.t("Sign In…")) { model.open() }
                         .greyed(
                             .unless(model.available(), L10n.t("Not available in this run (development or test build)."))
                         )
                 } else {
-                    Text(s.email).foregroundStyle(.secondary)
+                    Text(s.email).foregroundStyle(.secondary).textSelection(.enabled)
                 }
             } label: {
-                ServiceLabel(L10n.t("Medtrum EasyView"), symbol: "cross.vial")
-                Text(model.summary)
+                ServiceLabel(L10n.t("Account"), service: .easyView)
             }
-            // an EasyView account follows someone, and whether that is the person shown isn't known (`PumpPerson`): said
-            // before anyone signs in
-            Notice(
-                L10n.t(
-                    "Not shown for now: an EasyView account follows someone, and Sukrara can't tell yet if that's the person whose glucose you see. Another person's active insulin would be dangerous."
-                ), tone: .warning)
             if !s.email.isEmpty {
-                LabeledContent(L10n.t("Server")) { Text(EasyViewModel.serverName(s.server)) }
+                LabeledContent {
+                    Text(EasyViewModel.serverName(s.server))
+                } label: {
+                    ServiceLabel(L10n.t("Server"), symbol: "globe")
+                }
                 let pumps = s.people.filter(\.pump)
                 if pumps.count > 1 {
                     Picker(selection: Binding(get: { s.picked }, set: { model.pickSource($0) })) {
@@ -186,44 +194,26 @@ struct EasyViewSection: View {
                         }
                         ForEach(pumps, id: \.uid) { p in Text(p.name.isEmpty ? p.uid : p.name).tag(p.uid) }
                     } label: {
-                        ServiceLabel(L10n.t("Whose pump"), symbol: "person.crop.circle")
+                        ServiceLabel(L10n.t("The account follows"), symbol: "person.crop.circle")
                     }
                 } else if !s.name.isEmpty {
-                    LabeledContent(L10n.t("Whose pump")) { Text(s.name) }
-                }
-                if let status = EasyViewStatus.of(s, now: model.now()) {
-                    TimelineView(.periodic(from: .now, by: 30)) { _ in
-                        let status = EasyViewStatus.of(model.current, now: model.now()) ?? status
-                        HStack(alignment: .firstTextBaseline) {
-                            Label(status.text, systemImage: status.symbol)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .id(status.symbol)
-                                .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .leading)))
-                            Spacer()
-                            switch status.action {
-                            case .signIn: Button(L10n.t("Sign In Again")) { model.open() }
-                            case .tryAgain: Button(L10n.t("Try Again"), action: model.retry)
-                            case nil: EmptyView()
-                            }
-                        }
-                        .animation(
-                            reduceMotion ? .easeInOut(duration: 0.2) : .spring(duration: 0.35), value: status
-                        )
-                        .accessibilityElement(children: .combine)
-                        .onChange(of: status.symbol) { _, _ in
-                            AccessibilityNotification.Announcement(status.text).post()
-                        }
+                    LabeledContent {
+                        Text(s.name)
+                    } label: {
+                        ServiceLabel(L10n.t("The account follows"), symbol: "person.crop.circle")
                     }
                 }
-                Button(L10n.t("Sign Out"), role: .destructive) { model.signingOut = true }
+                if let status = EasyViewStatus.of(s, now: model.now()) {
+                    EasyViewStatusRow(model: model, status: status)
+                }
             }
         } header: {
-            Text(L10n.t("Medtrum EasyView"))
+            Text(verbatim: "EasyView")
         } footer: {
             VStack(alignment: .leading, spacing: 4) {
                 Text(
                     L10n.t(
-                        "Shows a Medtrum patch pump beside your glucose: its state, active insulin, insulin left and the patch's time. Sign in with an EasyView follower account (the one EasyFollow uses)."
+                        "Sign in with an EasyView follower account (the one EasyFollow uses). Sukrara shows the pump's state, active insulin, insulin left and the patch's time."
                     ))
                 Text(
                     L10n.t(
@@ -233,11 +223,49 @@ struct EasyViewSection: View {
             .formFooter()
         }
         .sheet(isPresented: $model.signingIn) { EasyViewSignIn(model: model) }
-        .confirmationDialog(L10n.t("Sign out of EasyView?"), isPresented: $model.signingOut) {
-            Button(L10n.t("Sign Out"), role: .destructive) { model.signOut() }
-            Button(L10n.t("Cancel"), role: .cancel) { model.signingOut = false }
-        } message: {
-            Text(L10n.t("The pump isn't shown until you sign in again. What it showed stays in the history."))
+        if !s.email.isEmpty {
+            Section {
+                HStack {
+                    Spacer()
+                    Button(L10n.t("Sign Out of EasyView…")) { model.signingOut = true }
+                }
+            }
+            .confirmationDialog(L10n.t("Sign out of EasyView?"), isPresented: $model.signingOut) {
+                Button(L10n.t("Sign Out"), role: .destructive) { model.signOut() }
+                Button(L10n.t("Cancel"), role: .cancel) { model.signingOut = false }
+            } message: {
+                Text(L10n.t("The pump stops showing until you sign in again. What it showed stays in the history."))
+            }
+        }
+    }
+}
+
+/// How the account is doing, with the one action that helps; read once by VoiceOver when it changes.
+private struct EasyViewStatusRow: View {
+    let model: EasyViewModel
+    let status: EasyViewStatus
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 30)) { _ in
+            let status = EasyViewStatus.of(model.current, now: model.now()) ?? status
+            HStack(alignment: .firstTextBaseline) {
+                Label(status.text, systemImage: status.symbol)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .id(status.symbol)
+                    .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .leading)))
+                Spacer()
+                switch status.action {
+                case .signIn: Button(L10n.t("Sign In Again")) { model.open() }
+                case .tryAgain: Button(L10n.t("Try Again"), action: model.retry)
+                case nil: EmptyView()
+                }
+            }
+            .animation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(duration: 0.35), value: status)
+            .accessibilityElement(children: .combine)
+            .onChange(of: status.symbol) { _, _ in
+                AccessibilityNotification.Announcement(status.text).post()
+            }
         }
     }
 }
