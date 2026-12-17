@@ -964,7 +964,7 @@ class SettingsGallery {
         compose.setContent { SukraraTheme(dark = theme, dynamic = false) { GraphContent(placesConfig, GraphActions(), {}) } }
         for (dark in listOf(false, true)) {
             theme = dark
-            compose.onNodeWithText("Until it ends").performScrollTo()
+            compose.onNodeWithText("Sensor").performScrollTo()
             compose.waitForIdle()
             compose.onRoot().captureRoboImage(
                 "build/outputs/roborazzi/settings-graph-place-rows-${if (dark) "dark" else "light"}-font1x.png",
