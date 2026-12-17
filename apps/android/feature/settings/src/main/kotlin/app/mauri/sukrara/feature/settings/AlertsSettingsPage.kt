@@ -220,7 +220,7 @@ fun AlertsSettingsContent(
             )
         }
         AlertsLately(ui.alerts.lately, clock)
-        // a pump user's *Where should your alarms ring?* (SPEC §2 "Alert sources"): above the alerts it changes; without a
+        // a pump user's *Where should your alerts ring?* (SPEC §2 "Alert sources"): above the alerts it changes; without a
         // pump the two rows stay, greyed
         if (ui.pumpRows || ui.sources || ui.highCheck) {
             SettingsGroup(greyedAbove = alertsOff) {

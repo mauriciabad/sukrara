@@ -385,7 +385,7 @@
     <string name="banner_pump_title">Choose your pump</string>
     <string name="banner_pump_text">Until you do, the insulin pump pages stay off.</string>
     <string name="banner_pump_text_read">Until you do, Sukrara doesn\'t read your %1$s: no active insulin, status or alarms from it.</string>
-    <string name="banner_rings_title">Where should your alarms ring?</string>
+    <string name="banner_rings_title">Where should your alerts ring?</string>
     <string name="banner_rings_text">Your pump, its app and Sukrara can all ring for the same low. Choose where you want to hear it.</string>
     <string name="banner_rings_action">Choose</string>
     <!-- the Pump page (docs/50 "Badges and parts", S3) -->

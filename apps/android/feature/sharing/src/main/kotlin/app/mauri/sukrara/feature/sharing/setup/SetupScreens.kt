@@ -310,7 +310,7 @@ data class SetupActions(
     val setUpRest: () -> Unit = {},
     /** A tap in the pump list (null = *No pump*). */
     val pickPump: (PumpSystem?) -> Unit = {},
-    /** A tick on *Where should your alarms ring?* on the alert step (saved at once). */
+    /** A tick on *Where should your alerts ring?* on the alert step (saved at once). */
     val setRing: (app.mauri.sukrara.alerts.AlertRinger, Boolean) -> Unit = { _, _ -> },
     /** *Read my pens* / *I don't use a smart pen* on the pens step. */
     val readPens: () -> Unit = {},

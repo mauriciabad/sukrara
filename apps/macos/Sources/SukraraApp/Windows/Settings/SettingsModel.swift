@@ -284,7 +284,7 @@ public final class SettingsModel {
     /// *Is this Ana's pump?* answered, about the question that was on screen (`AppModel.answerPump`).
     @ObservationIgnored var answerPump: (_ asked: AccountPump, _ same: Bool) -> Void = { _, _ in }
     /// The glucose this Mac shows is someone else's (`AppModel.followsSomeoneElse`): Settings › Alerts doesn't show
-    /// *Where should your alarms ring?* nor the unexplained-high checklist then (contracts/alerts/SPEC.md §2, §9).
+    /// *Where should your alerts ring?* nor the unexplained-high checklist then (contracts/alerts/SPEC.md §2, §9).
     @ObservationIgnored public var followsSomeoneElse: () -> Bool = { false }
     /// The pump as the card has it: its states, its parts with their time left; nil = nothing heard of one.
     func pumpCard() -> PumpCard? {
@@ -330,7 +330,7 @@ public final class SettingsModel {
         onRingsForgotten()
     }
 
-    /// The panel's *Where should your alarms ring?* shows again (`AppModel.ringsTipClosed`).
+    /// The panel's *Where should your alerts ring?* shows again (`AppModel.ringsTipClosed`).
     @ObservationIgnored var onRingsForgotten: () -> Void = {}
 
     /// The active-insulin shape: a person's own look, never mirrored.

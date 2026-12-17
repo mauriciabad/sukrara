@@ -1011,7 +1011,7 @@ tconnectsync's [event models](https://github.com/jwoglom/tconnectsync/blob/96627
 - **Left:** a bolus Sukrara also got through Nightscout (tconnectsync stamps it at its end, Sukrara at its start) may
   count twice when the two are over 2 minutes apart; the Mac reads none of it (no Import history).
 
-**L2, alert sources (landed; reaches people with MiniMed since I2):** *Where should your alarms ring?* on both
+**L2, alert sources (landed; reaches people with MiniMed since I2):** *Where should your alerts ring?* on both
 apps (setup's pump step after a yes, Settings › Alerts › *Alert sources*, a one-time home / panel tip when a pump is
 linked to her own glucose unanswered), presets in [SPEC](../contracts/alerts/SPEC.md) §2 "Alert sources", one timeline
 per preset in `scenarios/sources.txt`. Decided for her:

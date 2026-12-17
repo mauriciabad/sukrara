@@ -112,7 +112,7 @@ class AlertsModule(
     setCareActions: SetCareActions = NoSetActions,
     /** The wearer's pump set for the unexplained-high checklist (SPEC §9): null = not a pump wearer. */
     private val pumpSet: Flow<PumpSetNow?> = emptyFlow(),
-    /** The pump in use now (a `source.pump` id, "" = none): an answer to *Where should your alarms ring?* is stored with it. */
+    /** The pump in use now (a `source.pump` id, "" = none): an answer to *Where should your alerts ring?* is stored with it. */
     ringsPump: suspend () -> String = { "" },
     /** Whether that answer still holds, given for that pump, at that time (epoch s): while it doesn't, Sukrara rings as set. */
     ringsHold: (answeredFor: String, now: Long) -> Boolean = { _, _ -> true },

@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Foundation
 
-/// Whether an answer to *Where should your alarms ring?* still counts (contracts/alerts/SPEC.md §2 "Alert sources"; Android's
+/// Whether an answer to *Where should your alerts ring?* still counts (contracts/alerts/SPEC.md §2 "Alert sources"; Android's
 /// the same). It was about one pump: with another one, none, or one whose data stopped, nobody knows that the pump rings, so
 /// Sukrara rings as set.
 public enum PumpRings {

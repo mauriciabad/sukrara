@@ -226,7 +226,7 @@ public struct SetupView: View {
                 case .pump:
                     if model.ringing {
                         // after a pump: where her alarms ring (each tick saved; Continue is the step done)
-                        page(.pump, L10n.t("Where should your alarms ring?")) {
+                        page(.pump, L10n.t("Where should your alerts ring?")) {
                             Text(
                                 L10n.t(
                                     "Your pump, its app and Sukrara can all ring for the same low. Pick where you want to hear it, and Sukrara adapts."
@@ -452,7 +452,7 @@ public struct SetupView: View {
 
     private func primaryTitle(_ s: SetupFlow.Step) -> String {
         switch s {
-        case .alerts: L10n.t("Confirm thresholds")
+        case .alerts: L10n.t("Confirm Levels")
         case .notifications: L10n.t("Allow…")
         case .openAtLogin: model.loginItem?.status == .on ? L10n.t("Continue") : L10n.t("Open at login")
         default: L10n.t("Continue")

@@ -1374,7 +1374,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Avisarme, también si he silenciado aquí, si nadie la responde en su teléfono: «Muy baja · sin respuesta»."
+            "value" : "Avisarme, también si he silenciado aquí, si nadie la responde en su móvil: «Muy baja · sin respuesta»."
           }
         }
       }
@@ -2659,18 +2659,18 @@
         }
       }
     },
-    "Fine-tuning: the waits near a threshold and the notification's buttons" : {
+    "Fine-tuning: the waits near an alert level and the notification's buttons" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fine-tuning: the waits near a threshold and the notification's buttons"
+            "value" : "Fine-tuning: the waits near an alert level and the notification's buttons"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ajuste fino: las esperas cerca de un umbral y los botones de la notificación"
+            "value" : "Ajuste fino: las esperas cerca de un nivel de alerta y los botones de la notificación"
           }
         }
       }
@@ -3502,7 +3502,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mantén el orden: muy bajo por debajo de bajo, bajo por debajo de alto, alto por debajo de muy alto, muy alto por debajo de extremadamente alto."
+            "value" : "Mantén el orden: muy baja por debajo de baja, baja por debajo de alta, alta por debajo de muy alta, muy alta por debajo de extremadamente alta."
           }
         }
       }
@@ -5317,34 +5317,34 @@
         }
       }
     },
-    "Waits near a threshold: lows %@, highs %@ · Mute %@" : {
+    "Waits near an alert level: lows %@, highs %@ · Mute %@" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Waits near a threshold: lows %@, highs %@ · Mute %@"
+            "value" : "Waits near an alert level: lows %@, highs %@ · Mute %@"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Esperas cerca de un umbral: bajas %@, altas %@ · Silenciar %@"
+            "value" : "Esperas cerca de un nivel de alerta: bajas %@, altas %@ · Silenciar %@"
           }
         }
       }
     },
-    "When to alert, night alerts, quiet times, sounds and fine-tuning" : {
+    "When to alert, night alerts, automatic mute, sounds and fine-tuning" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "When to alert, night alerts, quiet times, sounds and fine-tuning"
+            "value" : "When to alert, night alerts, automatic mute, sounds and fine-tuning"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cuándo avisar, alertas de noche, silencios, sonidos y ajuste fino"
+            "value" : "Cuándo avisar, alertas de noche, silencio automático, sonidos y ajuste fino"
           }
         }
       }
@@ -5365,18 +5365,18 @@
         }
       }
     },
-    "Near a threshold" : {
+    "Near an Alert Level" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Near a threshold"
+            "value" : "Near an Alert Level"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cerca de un umbral"
+            "value" : "Cerca de un nivel de alerta"
           }
         }
       }
@@ -5525,18 +5525,18 @@
         }
       }
     },
-    "Other thresholds, reminders and alarms every night. Very low always alerts at night. The quiet times, the waits near a threshold, the notification's buttons and the sounds are the same day and night." : {
+    "Their own levels, repeats and sound for the hours you sleep. Very low always alerts at night. Automatic mute, the waits near an alert level, the notification's buttons and the sounds are the same day and night." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Other thresholds, reminders and alarms every night. Very low always alerts at night. The quiet times, the waits near a threshold, the notification's buttons and the sounds are the same day and night."
+            "value" : "Their own levels, repeats and sound for the hours you sleep. Very low always alerts at night. Automatic mute, the waits near an alert level, the notification's buttons and the sounds are the same day and night."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Otros umbrales, avisos y alarmas cada noche. La alerta de muy baja siempre suena de noche. Los silencios, las esperas cerca de un umbral, los botones de la notificación y los sonidos son los mismos de día y de noche."
+            "value" : "Niveles, repeticiones y sonido propios para las horas en que duermes. La alerta de muy baja siempre suena de noche. El silencio automático, las esperas cerca de un nivel de alerta, los botones de la notificación y los sonidos son los mismos de día y de noche."
           }
         }
       }
@@ -6581,82 +6581,82 @@
         }
       }
     },
-    "Quiet after carbs" : {
+    "Mute lows after carbs" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Quiet after carbs"
+            "value" : "Mute lows after carbs"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Silenciar tras los hidratos"
+            "value" : "Silenciar bajas tras los hidratos"
           }
         }
       }
     },
-    "Quiet after insulin" : {
+    "Mute highs after insulin" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Quiet after insulin"
+            "value" : "Mute highs after insulin"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Silenciar tras la insulina"
+            "value" : "Silenciar altas tras la insulina"
           }
         }
       }
     },
-    "Quiet times" : {
+    "Automatic Mute" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Quiet times"
+            "value" : "Automatic Mute"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Silencios"
+            "value" : "Silencio automático"
           }
         }
       }
     },
-    "Quiet highs falling back into range" : {
+    "Mute highs falling back into range" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Quiet highs falling back into range"
+            "value" : "Mute highs falling back into range"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Silenciar glucosa alta que baja hacia el rango"
+            "value" : "Silenciar altas que bajan al rango"
           }
         }
       }
     },
-    "Quiet lows rising back into range" : {
+    "Mute lows rising back into range" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Quiet lows rising back into range"
+            "value" : "Mute lows rising back into range"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Silenciar glucosa baja que sube hacia el rango"
+            "value" : "Silenciar bajas que suben al rango"
           }
         }
       }
@@ -6757,18 +6757,18 @@
         }
       }
     },
-    "Repeat" : {
+    "Repeat Every" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Repeat"
+            "value" : "Repeat Every"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Repetir"
+            "value" : "Repetir cada"
           }
         }
       }
@@ -7525,18 +7525,18 @@
         }
       }
     },
-    "Threshold" : {
+    "Alert Level" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Threshold"
+            "value" : "Alert Level"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Umbral"
+            "value" : "Nivel de alerta"
           }
         }
       }
@@ -8485,18 +8485,18 @@
         }
       }
     },
-    "This Mac's ranges, trend arrow, graph, rings, lines, last treatment, sensor countdown, pump display, alert rules and quiet rules go back to Sukrara's defaults. Sounds, the no-data alert, Mute all and the notification's buttons stay." : {
+    "This Mac's ranges, trend arrow, graph, rings, lines, last treatment, sensor countdown, pump display, alert rules and automatic mute go back to Sukrara's defaults. Sounds, the no-data alert, Mute all and the notification's buttons stay." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This Mac's ranges, trend arrow, graph, rings, lines, last treatment, sensor countdown, pump display, alert rules and quiet rules go back to Sukrara's defaults. Sounds, the no-data alert, Mute all and the notification's buttons stay."
+            "value" : "This Mac's ranges, trend arrow, graph, rings, lines, last treatment, sensor countdown, pump display, alert rules and automatic mute go back to Sukrara's defaults. Sounds, the no-data alert, Mute all and the notification's buttons stay."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Los rangos, la flecha de tendencia, la gráfica, los anillos, las líneas, el último tratamiento, la cuenta atrás del sensor, cómo se ve la bomba, las reglas de alerta y las de silencio de este Mac vuelven a los predeterminados de Sukrara. Los sonidos, la alerta sin datos, Silenciar todas las alertas y los botones de la notificación se mantienen."
+            "value" : "Los rangos, la flecha de tendencia, la gráfica, los anillos, las líneas, el último tratamiento, la cuenta atrás del sensor, cómo se ve la bomba, las reglas de alerta y el silencio automático de este Mac vuelven a los predeterminados de Sukrara. Los sonidos, la alerta sin datos, Silenciar todas las alertas y los botones de la notificación se mantienen."
           }
         }
       }
@@ -10661,18 +10661,18 @@
         }
       }
     },
-    "Mute and Remind less end once the value is back inside the threshold by this margin for this long." : {
+    "Mute and Remind less end once the value is back inside the alert level by this margin for this long." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mute and Remind less end once the value is back inside the threshold by this margin for this long."
+            "value" : "Mute and Remind less end once the value is back inside the alert level by this margin for this long."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Silenciar y Avisar menos terminan cuando el valor vuelve dentro del umbral por este margen durante este tiempo."
+            "value" : "Silenciar y Avisar menos terminan cuando el valor vuelve dentro del nivel de alerta por este margen durante este tiempo."
           }
         }
       }
@@ -11941,18 +11941,18 @@
         }
       }
     },
-    "Confirm thresholds" : {
+    "Confirm Levels" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Confirm thresholds"
+            "value" : "Confirm Levels"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Confirmar umbrales"
+            "value" : "Confirmar niveles"
           }
         }
       }
@@ -12069,12 +12069,12 @@
         }
       }
     },
-    "Rapid insulin you log keeps every high and rising fast alert quiet while it starts working. If glucose is still high after that, it alerts at once." : {
+    "Rapid insulin you log mutes every high and rising fast alert while it starts working. If glucose is still high after that, it alerts at once." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rapid insulin you log keeps every high and rising fast alert quiet while it starts working. If glucose is still high after that, it alerts at once."
+            "value" : "Rapid insulin you log mutes every high and rising fast alert while it starts working. If glucose is still high after that, it alerts at once."
           }
         },
         "es" : {
@@ -12085,12 +12085,12 @@
         }
       }
     },
-    "Carbs you log keep low and falling fast alerts quiet while they work, and very low too on the phone that gets your glucose. A phone or Mac that follows you still alerts on a very low." : {
+    "Carbs you log mute low and falling fast alerts while they work, and very low too on the phone that gets your glucose. A phone or Mac that follows you still alerts on a very low." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Carbs you log keep low and falling fast alerts quiet while they work, and very low too on the phone that gets your glucose. A phone or Mac that follows you still alerts on a very low."
+            "value" : "Carbs you log mute low and falling fast alerts while they work, and very low too on the phone that gets your glucose. A phone or Mac that follows you still alerts on a very low."
           }
         },
         "es" : {
@@ -15408,7 +15408,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sonará en tu teléfono hasta que bajes allí sus notificaciones."
+            "value" : "Sonará en tu móvil hasta que bajes allí sus notificaciones."
           }
         }
       }
@@ -15477,18 +15477,18 @@
         }
       }
     },
-    "Where should your alarms ring?" : {
+    "Where should your alerts ring?" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Where should your alarms ring?"
+            "value" : "Where should your alerts ring?"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "¿Dónde quieres que suenen tus alarmas?"
+            "value" : "¿Dónde quieres que suenen tus alertas?"
           }
         }
       }
@@ -15557,18 +15557,18 @@
         }
       }
     },
-    "without sound (Alert sources)" : {
+    "without sound (Where Alerts Ring)" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "without sound (Alert sources)"
+            "value" : "without sound (Where Alerts Ring)"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "sin sonido (fuentes de alertas)"
+            "value" : "sin sonido (Dónde suenan las alertas)"
           }
         }
       }

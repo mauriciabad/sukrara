@@ -152,7 +152,7 @@ struct PanelView: View {
     /// it for good.
     private func ringsTip(_ links: PanelLinks) -> some View {
         Notice(
-            L10n.t("Where should your alarms ring?"),
+            L10n.t("Where should your alerts ring?"),
             text: L10n.t(
                 "Your pump, its app and Sukrara can all ring for the same low. Choose where you want to hear it.")
         ) {

@@ -62,7 +62,7 @@ data class SavedSensor(val start: Long, val end: Long, val warmupEnd: Long) {
 class AlertStateStore(
     private val settingsRepo: SettingsRepository,
     private val record: StateStore<AlertRecord>,
-    /** The pump in use now (a `source.pump` id, "" = none): what an answer to *Where should your alarms ring?* is about. */
+    /** The pump in use now (a `source.pump` id, "" = none): what an answer to *Where should your alerts ring?* is about. */
     private val ringsPump: suspend () -> String = { "" },
 ) {
     val settings: Flow<AlertSettings> = settingsRepo.flow(SETTINGS).map { AlertSettingsCodec.decode(it) ?: AlertSettings() }

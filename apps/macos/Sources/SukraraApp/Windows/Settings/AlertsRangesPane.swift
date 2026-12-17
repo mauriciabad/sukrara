@@ -8,10 +8,10 @@ import SwiftUI
 
 /// Alerts: alerts on/off; each kind as a row with its summary and Details… (threshold, repeat, its sound with ▶, Like
 /// an alarm, Send Test Alert; the fast ones also the trend arrow, the same setting as Readings'); the way to the ranges
-/// (Readings), kept apart from these levels; the quiet times; the sound pack with ▶ and Different sound each time;
-/// Notification Settings…; Fine-tuning… (the waits near a threshold, #37, and what the notification's buttons offer);
+/// (Readings), kept apart from these levels; Automatic Mute; the sound pack with ▶ and Different sound each time;
+/// Notification Settings…; Fine-tuning… (the waits near an alert level, #37, and what the notification's buttons offer);
 /// and what is quiet right now with its ways out. The mirrored
-/// rules (each kind's on / threshold / repeat but no data's, the quiet times) are read-only outside Custom; what
+/// rules (each kind's on / threshold / repeat but no data's, Automatic Mute) are read-only outside Custom; what
 /// isn't mirrored (alerts on/off, no data, sounds, Like an alarm, the notification's buttons) is this Mac's.
 struct AlertsRangesPane: View {
     @Bindable var model: SettingsModel
@@ -49,7 +49,7 @@ struct AlertsRangesPane: View {
                 }
             }
             if let controller { ActiveNowSection(alerts: controller) }
-            // a pump user's *Where should your alarms ring?* (SPEC §2 "Alert sources"): this Mac's own answer, asked only
+            // a pump user's *Where should your alerts ring?* (SPEC §2 "Alert sources"): this Mac's own answer, asked only
             // on her own glucose (following someone else it isn't applied)
             let hers = !model.followsSomeoneElse()
             if SettingsModel.pumpOffered && hers
@@ -58,7 +58,7 @@ struct AlertsRangesPane: View {
                 Section {
                     AlertSourcesChoice(rings: model.alerts.settings.rings) { r in model.alerts.update { $0.rings = r } }
                 } header: {
-                    Text(L10n.t("Where should your alarms ring?"))
+                    Text(L10n.t("Where should your alerts ring?"))
                 }
             }
             // SPEC §9: a high that won't come down after her bolus asks her to check the set and ketones (its
@@ -94,7 +94,7 @@ struct AlertsRangesPane: View {
             // SPEC §8: the wearer's pump alarms that ring here, this Mac's own (never mirrored), while it follows someone
             if model.linkSource { theirPumpSection }
             // each quiet rule: its switch and what it is set to; Details… opens its length and what it does
-            Section(L10n.t("Quiet times")) {
+            Section(L10n.t("Automatic Mute")) {
                 ForEach(QuietRuleKind.allCases, id: \.self) { quietRow($0) }
             }
             Section(L10n.t("Sounds")) {
@@ -143,7 +143,7 @@ struct AlertsRangesPane: View {
                     Spacer()
                     Button(L10n.t("Fine-tuning…")) { fineTuning = true }
                         .accessibilityLabel(
-                            L10n.t("Fine-tuning: the waits near a threshold and the notification's buttons"))
+                            L10n.t("Fine-tuning: the waits near an alert level and the notification's buttons"))
                 }
             }
         }
@@ -254,7 +254,7 @@ struct AlertsRangesPane: View {
         } footer: {
             Text(
                 L10n.t(
-                    "Other thresholds, reminders and alarms every night. Very low always alerts at night. The quiet times, the waits near a threshold, the notification's buttons and the sounds are the same day and night."
+                    "Their own levels, repeats and sound for the hours you sleep. Very low always alerts at night. Automatic mute, the waits near an alert level, the notification's buttons and the sounds are the same day and night."
                 )
             )
             .formFooter()
@@ -330,7 +330,7 @@ struct AlertsRangesPane: View {
         return [
             r.on ? nil : L10n.t("Off"), when, repeats,
             ring == .silent
-                ? L10n.t("without sound (Alert sources)") : pack == "none" ? L10n.t("silent") : packName(pack),
+                ? L10n.t("without sound (Where Alerts Ring)") : pack == "none" ? L10n.t("silent") : packName(pack),
             ring == .alarm ? L10n.t("like an alarm") : nil,
         ]
         .compactMap { $0 }
@@ -440,10 +440,10 @@ enum QuietRuleKind: String, CaseIterable, Identifiable {
 
     var name: String {
         switch self {
-        case .afterInsulin: L10n.t("Quiet after insulin")
-        case .afterCarbs: L10n.t("Quiet after carbs")
-        case .fallingHigh: L10n.t("Quiet highs falling back into range")
-        case .risingLow: L10n.t("Quiet lows rising back into range")
+        case .afterInsulin: L10n.t("Mute highs after insulin")
+        case .afterCarbs: L10n.t("Mute lows after carbs")
+        case .fallingHigh: L10n.t("Mute highs falling back into range")
+        case .risingLow: L10n.t("Mute lows rising back into range")
         }
     }
 
@@ -455,11 +455,11 @@ enum QuietRuleKind: String, CaseIterable, Identifiable {
         switch self {
         case .afterInsulin:
             L10n.t(
-                "Rapid insulin you log keeps every high and rising fast alert quiet while it starts working. If glucose is still high after that, it alerts at once."
+                "Rapid insulin you log mutes every high and rising fast alert while it starts working. If glucose is still high after that, it alerts at once."
             )
         case .afterCarbs:
             L10n.t(
-                "Carbs you log keep low and falling fast alerts quiet while they work, and very low too on the phone that gets your glucose. A phone or Mac that follows you still alerts on a very low."
+                "Carbs you log mute low and falling fast alerts while they work, and very low too on the phone that gets your glucose. A phone or Mac that follows you still alerts on a very low."
             )
         case .fallingHigh:
             L10n.t(
@@ -559,7 +559,7 @@ struct AlertDetails: View {
                         let format = SettingsSpec.numbers[number]
                     {
                         NumberSettingRow(
-                            label: L10n.t("Threshold"), format: format,
+                            label: L10n.t("Alert Level"), format: format,
                             value: Binding(
                                 get: { shown.threshold }, set: { v in model.alerts.update { $0[kind].threshold = v } }),
                             readOnly: readOnly,
@@ -572,7 +572,7 @@ struct AlertDetails: View {
                             })
                     }
                     NumberSettingRow(
-                        label: L10n.t("Repeat"), format: SettingsSpec.alertRepeat,
+                        label: L10n.t("Repeat Every"), format: SettingsSpec.alertRepeat,
                         value: Binding(
                             get: { Double(shown.repeatMin) },
                             set: { v in model.alerts.update { $0[kind].repeatMin = Int(v) } }),
@@ -703,7 +703,7 @@ private struct NightDetails: View {
                         let format = SettingsSpec.numbers[number]
                     {
                         NumberSettingRow(
-                            label: L10n.t("Threshold"), format: format,
+                            label: L10n.t("Alert Level"), format: format,
                             value: Binding(
                                 get: { shown.threshold },
                                 set: { v in model.alerts.update { $0.night[kind].threshold = v } }),
@@ -719,7 +719,7 @@ private struct NightDetails: View {
                         .greyed(off)
                     }
                     NumberSettingRow(
-                        label: L10n.t("Repeat"), format: SettingsSpec.alertRepeat,
+                        label: L10n.t("Repeat Every"), format: SettingsSpec.alertRepeat,
                         value: Binding(
                             get: { Double(shown.repeatMin) },
                             set: { v in model.alerts.update { $0.night[kind].repeatMin = Int(v) } }),
@@ -761,7 +761,7 @@ struct FineTuning: View {
                     waitRow(L10n.t("High alerts wait"), SettingsSpec.persistHigh, \.highMin)
                     waitRow(L10n.t("Ignore bounces within"), SettingsSpec.persistMargin, \.marginMgdl)
                 } header: {
-                    Text(L10n.t("Near a threshold"))
+                    Text(L10n.t("Near an Alert Level"))
                 } footer: {
                     Text(
                         L10n.t(
@@ -803,7 +803,7 @@ struct FineTuning: View {
                 } footer: {
                     Text(
                         L10n.t(
-                            "Mute and Remind less end once the value is back inside the threshold by this margin for this long."
+                            "Mute and Remind less end once the value is back inside the alert level by this margin for this long."
                         )
                     )
                     .formFooter()
@@ -816,15 +816,15 @@ struct FineTuning: View {
         .frame(width: 480, height: 600)
     }
 
-    /// "Waits near a threshold: lows Off, highs 15 min · Mute 30 min": what the sheet holds, on its row in the pane.
+    /// "Waits near an alert level: lows Off, highs 15 min · Mute 30 min": what the sheet holds, on its row in the pane.
     static func summary(_ s: AlertSettings) -> String {
         let low = NumberSettingRow.word(SettingsSpec.persistLow, Double(s.persistence.lowMin))
         let high = NumberSettingRow.word(SettingsSpec.persistHigh, Double(s.persistence.highMin))
         let mute = NumberSettingRow.word(SettingsSpec.actionMute, Double(s.notificationActions.muteMin))
-        return L10n.t("Waits near a threshold: lows \(low), highs \(high) · Mute \(mute)")
+        return L10n.t("Waits near an alert level: lows \(low), highs \(high) · Mute \(mute)")
     }
 
-    /// One row of *Near a threshold* (SPEC §1 #37): read-only while the wearer's rules apply.
+    /// One row of *Near an Alert Level* (SPEC §1 #37): read-only while the wearer's rules apply.
     private func waitRow(
         _ label: String, _ format: NumberSpec, _ path: WritableKeyPath<PersistenceSettings, Int>
     ) -> some View {

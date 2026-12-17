@@ -165,7 +165,7 @@ struct SettingsFromPicker: View {
                     } message: {
                         Text(
                             L10n.t(
-                                "This Mac's ranges, trend arrow, graph, rings, lines, last treatment, sensor countdown, pump display, alert rules and quiet rules go back to Sukrara's defaults. Sounds, the no-data alert, Mute all and the notification's buttons stay."
+                                "This Mac's ranges, trend arrow, graph, rings, lines, last treatment, sensor countdown, pump display, alert rules and automatic mute go back to Sukrara's defaults. Sounds, the no-data alert, Mute all and the notification's buttons stay."
                             ))
                     }
             }

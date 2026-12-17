@@ -143,7 +143,7 @@ public enum MacSettings {
     public static let menubarTrend = SettingSpec(key: SettingsSpec.Keys.menubarTrend, defaultValue: "arrowSparkRight")
     /// The quiet-alerts warning hidden for what was off then (`QuietWarning`, comma-separated); empty = not hidden.
     public static let quietHidden = SettingSpec(key: SettingsSpec.Keys.quietHidden, defaultValue: "")
-    /// The panel's one-time *Where should your alarms ring?* tip was closed (Not Now; contracts/alerts/SPEC.md §2).
+    /// The panel's one-time *Where should your alerts ring?* tip was closed (Not Now; contracts/alerts/SPEC.md §2).
     public static let alertRingsTipClosed = SettingSpec(key: SettingsSpec.Keys.alertRingsTipClosed, defaultValue: false)
     /// The card guide's tip in the panel was closed (*Show Symbols* or *Not Now*, schema `general.guideTipClosed`).
     public static let guideTipClosed = SettingSpec(key: SettingsSpec.Keys.guideTipClosed, defaultValue: false)

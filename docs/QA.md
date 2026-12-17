@@ -386,8 +386,8 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
       glucose* rings; about 10 min later, rising, its repeat doesn't come and Active now / the home sheet say *Low
       alerts muted while rising back into range* with **Alert me anyway** (es *… mientras sube hacia el rango*);
       `SYNTHETIC --ez frozen true`: within 2.5 min of the last reading the low that came due rings at once. Settings ›
-      Alerts: *Quiet highs falling back into range* and *Quiet lows rising back into range* side by side, each with *Back
-      in range within*; off → the repeats come every 5 min. Mac Settings › Alerts › Quiet times shows the same pair.
+      Alerts: *Mute highs falling back into range* and *Mute lows rising back into range* side by side, each with *Back
+      in range within*; off → the repeats come every 5 min. Mac Settings › Alerts › Automatic Mute shows the same pair.
 - [ ] Emulator: `SYNTHETIC --ei cycle 135` (45 mg/dL now) and `--ei cycle 45` (215 mg/dL): real alerts through the
       rules; notification text, channel, sound, repeat.
 - [ ] Grouping (Android 16 / 17 emulators, chip on and off): `SYNTHETIC --ez on true --ei warmupMin 10` + `ALERTS --es
@@ -798,7 +798,7 @@ throwaway data. Schema: `contracts/settings/settings.json`; `tools/check/run.sh`
       tap says it too. Then *Save* with nothing typed (a treatment, a name, the site's address, a custom set) or a later
       time (a set change, a sensor's start), and setup's *Continue* without a set: the tap says what is missing.
 - [ ] A switch with its own options (owner 2026-11-14), light and dark, English and Spanish, wearer and follower: no
-      row anywhere appears or disappears under a switch. Alerts › *Automatic mute* (Mac: *Quiet times*): four two-target rows (switch + summary
+      row anywhere appears or disappears under a switch. Alerts › *Automatic mute*: four two-target rows (switch + summary
       *For 1 h* / *Back in range within 20 min* / *Off*); the switch toggles without opening, the row opens the rule's
       page (*Use this automatic mute*, its length greyed while off, what it does); search *how long* / *back in range
       within* opens the rule's page with the row flashed, Back walks up through Alerts. Sharing › *Over Bluetooth
@@ -2065,7 +2065,7 @@ CareLink (`tools/carelink-probe/fake.py`) or a fake Nightscout site serving the 
       alarm), *Import history* › Tidepool, then the synthetic pump attached: the imported days before the pump's own
       data show their floor line (temp, suspend, automated), the dual wave's slow part, the alarm icon; nothing after
       the pump's first data; importing again changes nothing; the automated bolus is no treatment.
-- [ ] Where alerts ring (L2; the Mac's *Alert sources*): the timelines `scenarios/sources.txt` pass on both apps (`./gradlew :core:alerts:test`,
+- [ ] Where alerts ring (L2): the timelines `scenarios/sources.txt` pass on both apps (`./gradlew :core:alerts:test`,
       `swift test --filter ScenarioTests`): each preset's effect on every kind. On the emulator with the synthetic
       pump: setup's pump step (*Yes, I use one* → *Where should your alerts ring?*: three boxes, the note beside an
       unticked source, the line under them changing with each tick, *Continue*); Settings › Alerts › *Where alerts ring*

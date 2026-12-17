@@ -4,7 +4,7 @@
 import SukraraAlerts
 import SwiftUI
 
-/// *Where should your alarms ring?* (contracts/alerts/SPEC.md §2 "Alert sources", docs/50 "Alerts and prompts"): the
+/// *Where should your alerts ring?* (contracts/alerts/SPEC.md §2 "Alert sources", docs/50 "Alerts and prompts"): the
 /// pump, its app and Sukrara as check boxes, any mix, each saved at once; none = not chosen (Sukrara as set). Beside a
 /// source she unticked, how to quiet it (Sukrara can't; the Mac only says it); under it, what Sukrara does. Settings ›
 /// Alerts and the setup window's pump step show the same.

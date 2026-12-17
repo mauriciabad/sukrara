@@ -15,7 +15,7 @@ public final class AlertSettingsStore {
     public private(set) var settings: AlertSettings
     public private(set) var readError = false
     @ObservationIgnored private let store: any SettingsStoring
-    /// The pump in use now (a `source.pump` id, "" = none): an answer to *Where should your alarms ring?* is stored with it.
+    /// The pump in use now (a `source.pump` id, "" = none): an answer to *Where should your alerts ring?* is stored with it.
     @ObservationIgnored var pumpNow: () -> String = { "" }
 
     public init(store: any SettingsStoring) {

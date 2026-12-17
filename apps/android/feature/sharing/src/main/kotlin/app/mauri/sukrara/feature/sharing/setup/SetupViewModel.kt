@@ -1329,7 +1329,7 @@ class SetupViewModel(
         }
     }
 
-    /** A tick on *Where should your alarms ring?* (SPEC §2 "Alert sources"): saved at once, as in Settings. */
+    /** A tick on *Where should your alerts ring?* (SPEC §2 "Alert sources"): saved at once, as in Settings. */
     fun setRing(
         r: app.mauri.sukrara.alerts.AlertRinger,
         on: Boolean,

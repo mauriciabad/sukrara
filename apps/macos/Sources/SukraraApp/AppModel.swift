@@ -339,7 +339,7 @@ public final class AppModel {
     /// The panel's notifications warning: notifications off, or turned down in a way the person didn't hide.
     var showsNotificationsWarning: Bool { notificationPermission.needsAttention(hidden: quietHidden) }
 
-    /// The panel's one-time *Where should your alarms ring?* tip was closed (schema `alerts.ringsTipClosed`).
+    /// The panel's one-time *Where should your alerts ring?* tip was closed (schema `alerts.ringsTipClosed`).
     var ringsTipClosed = false
     /// Stores that it was closed (the app's settings store).
     @ObservationIgnored var onRingsTipClosed: (() -> Void)?
@@ -377,7 +377,7 @@ public final class AppModel {
         followsSomeoneElse ? nil : PumpSystem.inUse(chosen: pumpChosen, glucose: sourceKind, read: pump.source?.id)
     }
 
-    /// *Where should your alarms ring?* was answered about another pump than the one in use: the answer goes and the panel asks
+    /// *Where should your alerts ring?* was answered about another pump than the one in use: the answer goes and the panel asks
     /// again (the app's settings). nil until the app has told the model its source, so a launch never takes an answer away.
     @ObservationIgnored var onRingsStale: (() -> Void)? {
         didSet { checkRings() }

@@ -264,7 +264,7 @@ fatigue is why people turn alarms off (§1 "Waiting before the first alert"). So
 - **Her own glucose only**: the wearer's own phone (its own run) and a Mac that shows her own glucose (each its own
   answer, never mirrored). A device that follows someone else never reads it and never asks it: a follower phone, and
   a Mac that follows another Sukrara (mirroring or on its own rules) or reads a MiniMed through a care partner's
-  CareLink account (Settings › Alerts and the panel's tip don't show *Where should your alarms ring?* then; an answer
+  CareLink account (Settings › Alerts and the panel's tip don't show *Where should your alerts ring?* then; an answer
   given before is gone, as with another pump). Why: a parent's Mac with *Your pump* ticked
   would show the child's low, high and fast alerts without sound. The wearer's run for the followers, its `alert`
   events and the escalation (§4) never read it either, so a follower hears what the rules decide (followers' pump
