@@ -82,8 +82,7 @@ class GraphPrefsViewModel(
             pump,
         ) { bands, unit, same, (own, look), p ->
             GraphPrefs(bands, GlucoseUnit.of(unit), TrendArrowUi(same, own, ArrowStyle.of(look), pump = p))
-        }
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun set(
         setting: Setting<Double>,

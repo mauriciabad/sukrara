@@ -80,7 +80,12 @@ class PlacePagesTest {
         compose.onNodeWithText("Glucose graph").assertExists()
         val tops =
             listOf("Ranges", "Time shown", "Under the graph", "Active insulin graph", "Pump status line", "Treatments", "Time left")
-                .map { compose.onNodeWithText(it).fetchSemanticsNode().positionInRoot.y }
+                .map {
+                    compose
+                        .onNodeWithText(it)
+                        .fetchSemanticsNode()
+                        .positionInRoot.y
+                }
         assertEquals(tops.sorted(), tops)
         // its two rows, and the set, the reservoir and the battery
         compose.onAllNodesWithText("Needs an insulin pump", useUnmergedTree = true).assertCountEquals(5)

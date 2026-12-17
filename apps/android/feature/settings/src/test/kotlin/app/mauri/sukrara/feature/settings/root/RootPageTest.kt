@@ -30,8 +30,8 @@ import app.mauri.sukrara.core.model.RootAccess
 import app.mauri.sukrara.core.model.SystemAccessPort
 import app.mauri.sukrara.core.model.SystemAccessState
 import app.mauri.sukrara.core.model.UseRoot
-import app.mauri.sukrara.designsystem.theme.SukraraTheme
 import app.mauri.sukrara.core.testing.InMemorySettingsRepository
+import app.mauri.sukrara.designsystem.theme.SukraraTheme
 import app.mauri.sukrara.feature.settings.advanced.AdvancedActions
 import app.mauri.sukrara.feature.settings.advanced.AdvancedContent
 import app.mauri.sukrara.feature.settings.advanced.AdvancedState
@@ -161,7 +161,9 @@ class RootPageTest {
     @Test fun `without root it says so, and what uses it still opens`() {
         var opened = 0
         compose.setContent {
-            SukraraTheme(dynamic = false) { RootContent(RootUi(true, none.copy(root = RootAccess.Missing)), RootActions(openLock = { opened++ }), {}) }
+            SukraraTheme(
+                dynamic = false,
+            ) { RootContent(RootUi(true, none.copy(root = RootAccess.Missing)), RootActions(openLock = { opened++ }), {}) }
         }
         // the card with the way out, and the reason over what uses it
         compose.onNodeWithText("Root needed").assertExists()

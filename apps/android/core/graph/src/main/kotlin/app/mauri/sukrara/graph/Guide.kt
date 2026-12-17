@@ -304,7 +304,18 @@ object Guide {
             val x = (REWARD_W + REWARD_GAP) * i
             val saved = cv.save()
             cv.translate((x + (REWARD_W - room * k) / 2 - shift * k) * d, (h - SLOTS_H * k * d) / 2)
-            laid = GlucoseCard.draw(cv, room * k * d, SLOTS_H * k * d, card(shared(share, base.bands), words), st, pal, d * k, surface, CardPart.SLOTS)
+            laid =
+                GlucoseCard.draw(
+                    cv,
+                    room * k * d,
+                    SLOTS_H * k * d,
+                    card(shared(share, base.bands), words),
+                    st,
+                    pal,
+                    d * k,
+                    surface,
+                    CardPart.SLOTS,
+                )
             cv.restoreToCount(saved)
             if (i > 0) {
                 val cx = (x - REWARD_GAP / 2) * d

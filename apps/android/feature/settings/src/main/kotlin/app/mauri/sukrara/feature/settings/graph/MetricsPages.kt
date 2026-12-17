@@ -57,11 +57,11 @@ import app.mauri.sukrara.feature.settings.SeeAlso
 import app.mauri.sukrara.feature.settings.SeeAlsoLink
 import app.mauri.sukrara.feature.settings.SettingsPage
 import app.mauri.sukrara.feature.settings.SettingsPreview
+import app.mauri.sukrara.feature.settings.guide.RewardExamples
 import app.mauri.sukrara.feature.settings.numberLabeler
 import app.mauri.sukrara.feature.settings.search.Section
 import app.mauri.sukrara.feature.settings.source.SourceNow
 import app.mauri.sukrara.graph.CardWords
-import app.mauri.sukrara.feature.settings.guide.RewardExamples
 import app.mauri.sukrara.graph.ExampleCard
 import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.graph.GraphPalette

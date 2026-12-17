@@ -369,7 +369,12 @@ fun AdvancedContent(
         SeeAlso(
             listOf(
                 SeeAlsoLink(stringResource(R.string.st_root), stringResource(R.string.st_root_summary), Section.Root, actions.openRoot),
-                SeeAlsoLink(stringResource(R.string.st_help_title), stringResource(R.string.st_help_summary), Section.Help, actions.openHelp),
+                SeeAlsoLink(
+                    stringResource(R.string.st_help_title),
+                    stringResource(R.string.st_help_summary),
+                    Section.Help,
+                    actions.openHelp,
+                ),
             ),
         )
     }

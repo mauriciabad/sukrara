@@ -199,11 +199,13 @@ class OtherPagesGallery {
             "lock-light-card" to { Lock(LockLook(LockBackground.CARD, LockAppearance.LIGHT), ModuleState.Active, pump = true) },
             "lock-no-root" to { Lock(LockLook(), ModuleState.Missing) },
             "root-none" to { RootContent(RootUi(false, SystemAccessState(module = ModuleState.Missing)), RootActions(), {}) },
-            "root-off" to { RootContent(RootUi(false, SystemAccessState(rootSeen = true, module = ModuleState.Missing)), RootActions(), {}) },
+            "root-off" to
+                { RootContent(RootUi(false, SystemAccessState(rootSeen = true, module = ModuleState.Missing)), RootActions(), {}) },
             "root-asked-none" to {
                 RootContent(RootUi(true, SystemAccessState(RootAccess.Missing, module = ModuleState.Missing)), RootActions(), {})
             },
-            "root-on" to { RootContent(RootUi(true, SystemAccessState(RootAccess.Granted, module = ModuleState.Active)), RootActions(), {}) },
+            "root-on" to
+                { RootContent(RootUi(true, SystemAccessState(RootAccess.Granted, module = ModuleState.Active)), RootActions(), {}) },
             // the example in a sensor's last hours: the ring of the last 8 h, and none yet with the last hour's
             "sensor-end" to { SensorEnd(8) },
             "sensor-end-1h" to { SensorEnd(1) },
@@ -277,5 +279,11 @@ class OtherPagesGallery {
     @Test
     @Config(qualifiers = "es-rES-w360dp-h3800dp-xhdpi")
     fun largestText() =
-        all("es-font2x", dark = false, 2f, setOf("root-off", "set", "add-set", "alerts-pump", "night", "guides", "lock", "sensor-end"), pages + symbols)
+        all(
+            "es-font2x",
+            dark = false,
+            2f,
+            setOf("root-off", "set", "add-set", "alerts-pump", "night", "guides", "lock", "sensor-end"),
+            pages + symbols,
+        )
 }

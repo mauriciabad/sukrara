@@ -1493,7 +1493,13 @@ object SettingsIndex {
             val root = SettingsRoute.Root
             rows(root, null, R.string.st_root_use to R.string.st_root_what, keywords = R.string.st_root_keywords)
             rows(root, R.string.st_root_phone, R.string.st_root to null, R.string.st_root_module to R.string.st_root_module_what)
-            link(root, R.string.st_lock_widget, SearchTarget.Page(SettingsRoute.LockScreen), R.string.st_root_lock, group = R.string.st_root_needs)
+            link(
+                root,
+                R.string.st_lock_widget,
+                SearchTarget.Page(SettingsRoute.LockScreen),
+                R.string.st_root_lock,
+                group = R.string.st_root_needs,
+            )
             link(
                 root,
                 DsR.string.ds_notif_style_root,
