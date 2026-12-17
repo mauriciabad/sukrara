@@ -339,7 +339,7 @@ Sukrara reads and shows a pump; it never controls one. What you'll see, pump by 
 | MiniMed 780G | CareLink | Android, Mac | Yes, on Android |
 | Any pump AAPS runs | AAPS on the same phone | Android | Not yet |
 | Any pump Loop, Trio, AAPS or OpenAPS runs | your Nightscout site, as the glucose source too | Android, Mac | Not yet |
-| Medtrum TouchCare Nano | an EasyView follower account | Android | Not yet |
+| Medtrum TouchCare Nano | an EasyView follower account | Android, Mac | Not yet |
 | Tandem t:slim X2, Mobi (history only) | Tandem Source (Android), or Nightscout with tconnectsync | Android, Mac | Not yet |
 | Omnipod 5 | the Omnipod 5 app's notifications, on the same phone | Android | Not yet |
 | Omnipod 5 (history only) | Nightscout with Glooko | Android, Mac | Not yet |
