@@ -17,9 +17,12 @@ import app.mauri.sukrara.core.model.AlertReadiness
 import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
+import app.mauri.sukrara.core.model.pump.PumpPicture
 import app.mauri.sukrara.designsystem.icons.Service
 import app.mauri.sukrara.designsystem.icons.serviceIconTag
 import app.mauri.sukrara.designsystem.rows.ROW_TAG
+import app.mauri.sukrara.designsystem.rows.lookTag
+import app.mauri.sukrara.graph.drawable
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Rule
 import org.junit.Test
@@ -97,19 +100,20 @@ class ConnectStepIconTest {
     }
 
     /**
-     * The picker's MiniMed rows show the app each reads (the owner: "the minimed and carelink don't show their
-     * respective icons"): yours is one row, *MiniMed 780G*, MiniMed Mobile's (CareLink stands on the map over it);
-     * someone else's (CareLink alone) CareLink's.
+     * The picker's MiniMed rows: yours is named after the pump, *MiniMed 780G*, and has its drawing (#315; CareLink stands
+     * on the map over it); someone else's is read from CareLink alone and has CareLink's icon.
      */
     @Test
-    fun pickerShowsMiniMedMobileAndCareLink() {
+    fun pickerShowsThePumpAndCareLink() {
         var person by mutableStateOf(Person.Yours)
         compose.setContent { SetupContent(ui(SourceKind.Sensor, SetupStep.Source).copy(person = person), SetupActions()) }
-        assertRowIcons(Service.MiniMed, 1)
+        assertRowIcons(Service.MiniMed, 0)
         assertRowIcons(Service.CareLink, 0)
+        assertRowTags(lookTag(PumpPicture.Minimed.drawable), 1)
         person = Person.Theirs
         compose.waitForIdle()
         assertRowIcons(Service.MiniMed, 0)
+        assertRowTags(lookTag(PumpPicture.Minimed.drawable), 0)
         assertRowIcons(Service.CareLink, 1)
     }
 
@@ -117,7 +121,12 @@ class ConnectStepIconTest {
     private fun assertRowIcons(
         service: Service,
         count: Int,
+    ) = assertRowTags(serviceIconTag(service), count)
+
+    private fun assertRowTags(
+        tag: String,
+        count: Int,
     ) = compose
-        .onAllNodes(hasTestTag(serviceIconTag(service)) and hasAnyAncestor(hasTestTag(ROW_TAG)), useUnmergedTree = true)
+        .onAllNodes(hasTestTag(tag) and hasAnyAncestor(hasTestTag(ROW_TAG)), useUnmergedTree = true)
         .assertCountEquals(count)
 }

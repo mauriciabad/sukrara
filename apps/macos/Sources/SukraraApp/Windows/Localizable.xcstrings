@@ -8069,6 +8069,22 @@
         }
       }
     },
+    "Last treatment" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last treatment"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Último tratamiento"
+          }
+        }
+      }
+    },
     "Lines across the graph" : {
       "localizations" : {
         "en" : {

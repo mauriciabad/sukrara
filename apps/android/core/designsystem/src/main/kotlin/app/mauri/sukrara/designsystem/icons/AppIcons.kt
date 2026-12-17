@@ -17,13 +17,19 @@ import android.os.Process
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import androidx.core.graphics.drawable.toBitmap
 import app.mauri.sukrara.core.designsystem.R
 import com.android.settingslib.spa.framework.compose.rememberDrawablePainter
 import com.android.settingslib.spa.framework.theme.SettingsDimension
@@ -240,3 +246,22 @@ fun PackageIcon(
     pkg: String,
     modifier: Modifier = Modifier,
 ) = AppIconImage(pkg, packageIconTag(pkg), modifier) { AppIcons.forPackageOrDefault(it, pkg) }
+
+/**
+ * Sukrara's own launcher icon as Android puts it on a notification, round and 40 dp: only for a drawing of one
+ * (Settings › Status bar), drawn at once as the rest of it is.
+ */
+@Composable
+fun NotificationAppIcon(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val icon =
+        remember(context) {
+            context.applicationInfo
+                .loadIcon(context.packageManager)
+                .toBitmap(NOTIFICATION_ICON_PX, NOTIFICATION_ICON_PX)
+                .asImageBitmap()
+        }
+    Image(icon, null, modifier.size(40.dp).clip(CircleShape))
+}
+
+private const val NOTIFICATION_ICON_PX = 160

@@ -68,11 +68,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import androidx.core.graphics.drawable.toBitmap
 import app.mauri.sukrara.core.data.settings.HookPosition
 import app.mauri.sukrara.core.model.GlucoseUnit
 import app.mauri.sukrara.core.model.NotificationIcon
 import app.mauri.sukrara.core.model.NotificationStyle
+import app.mauri.sukrara.designsystem.icons.NotificationAppIcon
 import app.mauri.sukrara.feature.settings.R
 import app.mauri.sukrara.graph.ArrowStyle
 import app.mauri.sukrara.graph.BarInsulin
@@ -452,27 +452,11 @@ private fun NotificationGround(
             .background(ground)
             .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 16.dp),
     ) {
-        AppIcon()
+        NotificationAppIcon()
         Spacer(Modifier.width(16.dp))
         Box(Modifier.weight(1f)) { content(ink) }
     }
 }
-
-/** The app's own launcher icon, round as Android puts it on a notification. */
-@Composable
-private fun AppIcon() {
-    val context = LocalContext.current
-    val icon =
-        remember(context) {
-            context.applicationInfo
-                .loadIcon(context.packageManager)
-                .toBitmap(ICON_PX, ICON_PX)
-                .asImageBitmap()
-        }
-    Image(icon, null, Modifier.size(40.dp).clip(CircleShape))
-}
-
-private const val ICON_PX = 160
 
 /** Android 17's Live Update: the range's word, then the glucose and the card's other [metrics] (value to label). */
 @Composable
