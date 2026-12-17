@@ -81,7 +81,7 @@ class AndroidStoppedNotice(
             NotificationIds.KEEPS_STOPPING,
             Notification
                 .Builder(context, Channels.STATUS)
-                .setSmallIcon(R.drawable.monitor_ic_no_readings)
+                .setSmallIcon(GraphR.drawable.monitor_ic_no_readings)
                 .setContentTitle(context.getString(R.string.monitor_lost_title))
                 .setContentText(text)
                 .setStyle(Notification.BigTextStyle().bigText(text))
