@@ -3,6 +3,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.monitor.hub
 
+import app.mauri.sukrara.core.model.AlertUiState
+import app.mauri.sukrara.core.model.CardStatus
 import app.mauri.sukrara.core.model.LinkState
 import app.mauri.sukrara.core.model.NotMonitoringReason
 import app.mauri.sukrara.core.model.Person
@@ -99,6 +101,29 @@ class GlucoseHubTest {
                     ?.mgdl,
             )
             assertEquals(clock.now().toEpochMilli(), record.data.first().startedAtEpochMs)
+        }
+
+    /** #315: the high alert goes on; only the pill that asks for insulin goes, and comes back by itself. */
+    @Test
+    fun `no Take insulin while a pump is used that nothing is heard of`() =
+        runTest {
+            val hub = hub()
+            val take = CardStatus.Needed(lowSide = false)
+
+            fun status() = hub.state.value.alerts.status
+            hub.setAlerts(AlertUiState(firingKinds = setOf("high"), status = take))
+            assertEquals(take, status())
+            hub.setPumpUnheard(true)
+            assertEquals(CardStatus.None, status())
+            assertEquals(setOf("high"), hub.state.value.alerts.firingKinds)
+            for (other in listOf(CardStatus.Needed(lowSide = true), CardStatus.Paused(lowSide = false, until = 9))) {
+                hub.setAlerts(AlertUiState(status = other))
+                assertEquals(other, status())
+            }
+            hub.setAlerts(AlertUiState(status = take))
+            assertEquals(CardStatus.None, status())
+            hub.setPumpUnheard(false)
+            assertEquals(take, status())
         }
 
     @Test

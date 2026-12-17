@@ -1559,7 +1559,8 @@ docs/44 Person × Source; FEATURES.md *Source*. Emulator / a dev Mac with synthe
 - [ ] Updated from 0.25.0 with a pump (Android; install 0.25.0, finish setup, turn on *I use an insulin pump* and Omnipod 5's
       reading, log a set change, then install the new build over it): home says *Choose your pump* within half a minute and has no
       close; *Choose pump* has Omnipod 5 first, ticked, nothing chosen until *Use Omnipod 5*; the set's reminder still comes; *No
-      pump* ends the notice and the reminders. *Use Omnipod 5*: its next notification is read (active insulin within a minute), without
+      pump* ends the notice and the reminders. Until the answer a high shows no *Take insulin* (home, the widget, the
+      notification, the watch). *Use Omnipod 5*: its next notification is read (active insulin within a minute), without
       restarting Sukrara; the same after choosing another pump for 10 s and Omnipod 5 again. The same with a Tandem (only the switch on): the notice says the pages stay off.
 - [ ] The Mac's Settings › Source, each of: CareLink with a 780G, a Nightscout site with a pump, LibreLinkUp without one, a followed
       Sukrara, Juggluco on the network, nothing yet: the map and the rows say the same, a row opens its page, ⌘[ and Esc go
@@ -1948,7 +1949,7 @@ CareLink (`tools/carelink-probe/fake.py`) or a fake Nightscout site serving the 
       per badge after the sensor's.
 - [ ] *Take insulin* and automatic doses (L1): with the glucose high (a fake source above 180) and the synthetic pump
       `auto`, the high alert rings and the card shows no *Take insulin* (TalkBack / VoiceOver don't say it either);
-      `manual`, `limited`, `pause`, `old` and no pump (`--ez on false`) bring it back; `enter-bg` shows *Enter BG*.
+      `old` shows none either; `manual`, `limited`, `pause` and no pump (`--ez on false`) bring it back; `enter-bg` shows *Enter BG*.
       A rapid dose logged meanwhile shows its countdown pill on every state. The timelines `scenarios/pump.txt` pass
       on both apps (automatic doses ring, a pump bolus quiets 60 min).
 - [ ] The treatment row's pump marks (G5): the goldens `pump-marks-<theme>` and `treatment-icons-<theme>`

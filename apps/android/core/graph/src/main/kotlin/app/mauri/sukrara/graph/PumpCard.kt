@@ -59,7 +59,7 @@ enum class PumpShapeKind(
  * which it is old (struck, "22m ago": [PumpFresh.staleAfterS]); [lost] = the age from which the shape says "no data"
  * ([PumpFresh.lostAfterS]); [chart] = what the chart draws under its plot ([PumpChart]: the stored active insulin, the
  * floor line; null = none); [automation] = the automation level the source said (null = it says none) and
- * [automationT] its own time (null = [t]): while it is automatic and fresh the pump corrects highs itself, so the card
+ * [automationT] its own time (null = [t]): while it is automatic, or old, the pump corrects highs itself or may, so the card
  * hides *Take insulin* ([StatusBadge.card]); [parts] = the parts she looks after (the badge stack over the sensor
  * badge, [PumpBadges]); [iobT] = active insulin's own time when it came after the rest (null = [t]: [numberT]).
  */

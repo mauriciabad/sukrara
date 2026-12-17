@@ -748,6 +748,9 @@ Tidepool import):** automatic doses never quiet an alert and *Take insulin* hide
   Source*, Tidepool's `subType`): a bolus missing from the chart costs her less than a high silenced by a dose she
   never gave. Nightscout only flags the loop's doses, so an unflagged one is hers (else every xDrip+ or careportal
   bolus would be lost).
+- ***Take insulin* with old or no pump data (#315): hidden**, the other way round from the line below. A pump that corrected
+  when last heard most likely still does, and a dose on top of its own is a double one; *High* without the pill only
+  leaves the advice out.
 - ***Take insulin* hides only while the pump corrects now:** automation automatic, its state fresh by the source's
   cadence (its own time, else the status's), insulin flowing or held. Limited shows it (Safe Basal, Omnipod 5 Limited:
   no auto corrections), as do manual, off, unknown, a pause and old data: hiding an action on an old or guessed state

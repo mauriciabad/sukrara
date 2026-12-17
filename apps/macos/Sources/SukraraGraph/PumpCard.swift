@@ -138,7 +138,7 @@ public struct PumpCard: Sendable, Equatable, Codable {
     /// What the chart draws under its plot (`PumpChart`: the stored active insulin, the floor line); nil = none.
     public var chart: PumpChart?
     /// The automation level the source said (nil = it says none) and its own time (nil = `t`): while it is automatic
-    /// and fresh the pump corrects highs itself, so the card hides *Take insulin* (`StatusBadge.card`).
+    /// or old the pump corrects highs itself or may, so the card hides *Take insulin* (`StatusBadge.card`).
     public var automation: Automation?
     public var automationT: Int64?
     /// The parts she looks after (the badge stack over the sensor badge, `PumpBadges`).

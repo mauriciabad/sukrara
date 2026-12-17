@@ -2161,11 +2161,14 @@ also draw it from the synthetic pump (docs/DEVELOPMENT.md "The synthetic pump").
   high rings and repeats while the pump corrects; a bolus she gave on the pump is a read-only treatment and quiets
   highs for 60 min like rapid insulin she logs ("still high after insulin" counts only those). A delivery type Sukrara
   doesn't know counts as automatic (never silences by a guess).
-- ***Take insulin* hidden while the pump is automatic** (L1, `StatusBadge.automatic`; contracts/graph/status.json): the
-  high alert still rings, but the card's pill doesn't ask for insulin while the pump's automation is automatic (fresh
-  by the source's cadence, insulin flowing or held), since the pump corrects by itself; the pump's own pill (*Enter
-  BG*) takes the place. It shows as always in manual, automation limited (Safe Basal: no auto corrections), off,
-  unknown, while paused, on old pump data or an old automation state, and with no pump. *Eat carbs*, a mute's
+- ***Take insulin* hidden while the pump is automatic, or may be** (L1, `StatusBadge.automatic`; contracts/graph/status.json):
+  the high alert still rings, but the card's pill doesn't ask for insulin while the pump's automation is automatic
+  (insulin flowing or held), since the pump corrects by itself; the pump's own pill (*Enter BG*) takes the place. The same
+  while nobody knows (#315: a dose on top of the pump's own would be a double one): the pump's data or its automation
+  state is old, whatever it said last, or a pump is used that nothing is heard of (chosen and not read, or home's *Choose
+  your pump* is open; followed, a set change in the last month's log). It shows as always while fresh data says manual,
+  automation limited (Safe Basal: no auto corrections), off, unknown or a pause, and without any sign of a pump; after a
+  restart of the phone only once it is unlocked (the signs can't be read before). *Eat carbs*, a mute's
   countdown and a bolus's countdown are unchanged.
 - **The pump's action pills** (G2, `StatusBadge.pump`; contracts/graph/status.json): only for something she must do on
   the pump: *Insulin flow blocked* (an occlusion) and *Delivery stopped* (the pump stopped itself), *Insulin stopped* (a
@@ -2526,9 +2529,9 @@ else (forgotten with the readings); old / no data leave when the wearer's phone 
 › *Their pump*) or the alerts switch is turned off, when the wearer's pump goes away, on *Stop following* or following
 someone else; a swipe or click takes it away until a new alarm rings; Mute all holds it until it ends (then it rings);
 old pump data keeps it as it was (the card says the data's age) until fresh data decides. Its real way out is on the
-wearer's pump. *Take insulin* is hidden only while the pump says it is
-automatic and that is fresh: it comes back by itself when automation leaves automatic (manual, limited, off), insulin
-pauses or stops, or the pump data or its automation state gets old; the high alert itself rings throughout and keeps its
+wearer's pump. *Take insulin* is hidden while the pump says it is
+automatic, its data is old or nothing is heard of it: it comes back by itself when fresh data says that automation left
+automatic (manual, limited, off) or that insulin paused or stopped, and with *No pump*; the high alert itself rings throughout and keeps its
 Mute / Remind less / Treatment exits. A bolus she gave on the pump quiets highs as a logged dose (its countdown pill;
 *Unmute* / *Alert me anyway* lift it); automatic doses have no quiet to leave. A badge's warning or error leaves when the part changes: a new set or pod (the pump's
 change event, or a set change logged from any of its places), a full reservoir, a charged or new battery; a

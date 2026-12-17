@@ -8,6 +8,8 @@ import androidx.test.core.app.ApplicationProvider
 import app.mauri.sukrara.alerts.AlertRinger
 import app.mauri.sukrara.alerts.AlertSettings
 import app.mauri.sukrara.core.data.medtrum.EasyViewPumpMap
+import app.mauri.sukrara.core.model.AlertUiState
+import app.mauri.sukrara.core.model.CardStatus
 import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.SiteSet
@@ -244,6 +246,58 @@ class PumpAnswersTest {
             assertNotNull(withTimeout(10_000) { graph.setCareInputs().first { it.site != null } }.site)
             graph.pump.choose(null)
             assertNull(withTimeout(10_000) { graph.setCareInputs().first { it.site == null } }.site)
+        }
+
+    /** An automatic pump nothing is heard of may be correcting the high: no surface asks for insulin on top (#315). */
+    @Test
+    fun `never Take insulin while a pump may be used that nothing is heard of`() =
+        runBlocking {
+            suspend fun unheard(
+                why: String,
+                want: Boolean,
+            ) = assertEquals(why, want, withTimeout(10_000) { graph.pumpUnheard.first { it == want } })
+
+            val high = AlertUiState(status = CardStatus.Needed(lowSide = false))
+
+            suspend fun pill(want: CardStatus) {
+                graph.monitor.hubImpl.setAlerts(high)
+                withTimeout(10_000) {
+                    graph.monitor.hub.state
+                        .first { it.alerts.status == want }
+                }
+            }
+            updated("graph:pumpUser", "integrations:pumpOmnipod5")
+            reads(Person.Yours, SourceKind.LibreLinkUp)
+            graph.ready.await()
+            unheard("home asks which pump", true)
+            pill(CardStatus.None)
+            graph.pump.choose(PumpSystem.Omnipod5)
+            unheard("chosen, nothing read yet", true)
+            pill(CardStatus.None)
+            graph.pump.choose(null)
+            unheard("*No pump*", false)
+            pill(high.status)
+            graph.pump.choose(PumpSystem.Tandem)
+            unheard("one Sukrara can't read", true)
+        }
+
+    @Test
+    fun `Take insulin stays for a pen user, and goes for a followed person whose sets are in the log`() =
+        runBlocking {
+            updated()
+            reads(Person.Yours, SourceKind.LibreLinkUp)
+            graph.ready.await()
+            assertFalse(withTimeout(10_000) { graph.pumpUnheard.first() })
+            graph.monitor.hubImpl.setAlerts(AlertUiState(status = CardStatus.Needed(lowSide = false)))
+            withTimeout(10_000) {
+                graph.monitor.hub.state
+                    .first { it.alerts.status == CardStatus.Needed(lowSide = false) }
+            }
+            reads(Person.Theirs, SourceKind.LibreLinkUp)
+            delay(300)
+            assertFalse(graph.pumpUnheard.first())
+            setYesterday()
+            assertTrue(withTimeout(10_000) { graph.pumpUnheard.first { it } })
         }
 
     private fun aaps(ageS: Long) =

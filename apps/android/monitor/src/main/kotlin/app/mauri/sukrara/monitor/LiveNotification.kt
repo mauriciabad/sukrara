@@ -489,7 +489,7 @@ class LiveNotification(
         countdown: Boolean,
     ): String? {
         val status = frame?.state?.alerts?.status ?: return null
-        // no *Take insulin* while an automatic pump corrects the high itself, as the card (docs/50 L1, docs/54 G7)
+        // no *Take insulin* while an automatic pump corrects the high itself, or may, as the card (docs/50 L1, docs/54 G7)
         if (status is CardStatus.Needed && !status.lowSide && StatusBadge.automatic(frame.pumpCard(now), now.epochSecond)) return null
         val look = StatusBadge.look(status, now.epochSecond, CardWords.of(context.resources)) ?: return null
         return when {

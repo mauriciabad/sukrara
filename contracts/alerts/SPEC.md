@@ -229,7 +229,8 @@ only the types she gives are boluses, so an unknown or missing type never quiets
 chart costs her less than a high silenced by a dose she never gave). Nightscout flags only the loop's doses (`isSMB`,
 `type: SMB`, an `SMB` / `Temp Basal` / `Temporary Basal` event, `automatic: true`, tconnectsync's *Automatic Bolus*
 words), so a dose without a flag is hers. The alerts themselves don't change with a pump: a high still rings while the
-pump corrects (the card hides *Take insulin* then, contracts/graph/status.json, but the alert is the same). Timelines:
+pump corrects (the card hides *Take insulin* then, and while a pump is used that may correct and whose data is missing or
+old: contracts/graph/status.json; the alert is the same). Timelines:
 `scenarios/pump.txt`.
 
 **Alert sources** (#290, docs/50 "Alerts and prompts", docs/54 L2; timelines `scenarios/sources.txt`). A pump user

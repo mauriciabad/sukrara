@@ -94,18 +94,22 @@ enum StatusBadge {
         return nil
     }
 
-    /// Whether `p`'s pump corrects highs by itself at `now` (contracts/alerts/SPEC.md §2 "Automatic doses"; docs/50
-    /// "Pills: only for actions"): its automation is *automatic*, said within the source's freshness (the automation's
-    /// own time, else the status's), and insulin flows or the algorithm holds it. Limited (Safe Basal), manual, off,
-    /// unknown, a pause or a stop, old data and no pump: it doesn't, so *Take insulin* shows as it always did.
+    /// Whether `p`'s pump corrects highs by itself at `now`, or could and nobody knows (contracts/alerts/SPEC.md §2
+    /// "Automatic doses"; docs/50 "Pills: only for actions"): its automation is *automatic* and insulin flows or the
+    /// algorithm holds it; or its data, or only its automation's, is older than the source's freshness, whatever it said
+    /// last (a dose on top of the pump's own would be a double one, #315). Fresh data that says limited (Safe Basal),
+    /// manual, off, unknown, a pause or a stop: it doesn't, so *Take insulin* shows. No card (`p` nil): the app answers for
+    /// a pump nothing is heard of (`AppModel.pumpUnheard`).
     static func automatic(_ p: PumpCard?, now: TimeInterval) -> Bool {
-        guard let p, p.automation == .automatic, PumpSlots.live(p, now: Int64(now)) else { return false }
-        return Int64(now) - (p.automationT ?? p.t) < p.stale && (p.flow == .flowing || p.flow == .holding)
+        guard let p else { return false }
+        guard PumpSlots.live(p, now: Int64(now)) else { return true }
+        guard p.flow == .flowing || p.flow == .holding, let said = p.automation, said != .unknown else { return false }
+        return Int64(now) - (p.automationT ?? p.t) >= p.stale || said == .automatic
     }
 
     /// The card's one pill: an alert's (`look` of `s`) or the pump's (`pump`). By what she must do first: *Eat carbs*,
-    /// then the pump's red pills (insulin isn't going in), then *Take insulin* (never while the pump corrects by itself:
-    /// `automatic`), then the pump's grey ones, then a mute's countdown.
+    /// then the pump's red pills (insulin isn't going in), then *Take insulin* (never while the pump corrects by itself,
+    /// or may: `automatic`), then the pump's grey ones, then a mute's countdown.
     static func card(_ s: AlertStatus, pump p: PumpCard?, now: TimeInterval, words w: CardWords) -> Look? {
         var take = false
         if case .needed(let k) = s.current(at: now), k != .low { take = true }

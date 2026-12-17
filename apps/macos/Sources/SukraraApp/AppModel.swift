@@ -1817,7 +1817,25 @@ public final class AppModel {
 
     /// The card's alert decision: the engine's state, or while mirroring the wearer's alerts the same rules over the
     /// latest reading (this Mac's engine then runs only no data).
-    private var cardAlerts: CardAlerts {
+    var cardAlerts: CardAlerts {
+        var shown = decidedAlerts
+        if shown.status == .needed(.high), pumpUnheard { shown.status = .none }
+        return shown
+    }
+
+    /// A pump is used by the person whose glucose shows (chosen, or only signs of one: the update's question, a set change in
+    /// the log) and nothing is heard of it: it may correct highs by itself, so no surface asks for insulin
+    /// (contracts/alerts/SPEC.md §2 "Automatic doses"; with data the renderer answers, `StatusBadge.automatic`). Android's
+    /// `AppGraph.pumpUnheard`.
+    var pumpUnheard: Bool {
+        guard pump.source == nil || pump.status == nil else { return false }
+        if alarmPump != nil || showsPumpTip { return true }
+        guard followsSomeoneElse || pumpChosen != PumpSystem.none else { return false }
+        let from = Int64(now.timeIntervalSince1970) - 31 * 86_400
+        return siteEntries.contains { !$0.deleted && $0.t >= from }
+    }
+
+    private var decidedAlerts: CardAlerts {
         guard let alerts, alerts.mirroring else {
             return CardAlertsMapping.of(
                 alerts?.ui ?? .idle, settings: alerts?.settings, marks: marks, now: now, shown: graph.lastShown)

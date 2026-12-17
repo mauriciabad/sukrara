@@ -168,25 +168,30 @@ object StatusBadge {
     }
 
     /**
-     * Whether [p]'s pump corrects highs by itself at [now] (contracts/alerts/SPEC.md §2 "Automatic doses"; docs/50
-     * "Pills: only for actions"): its automation is *automatic*, said within the source's freshness (the automation's
-     * own time, else the status's), and insulin flows or the algorithm holds it. Limited (Safe Basal), manual, off,
-     * unknown, a pause or a stop, old data and no pump: it doesn't, so *Take insulin* shows as it always did.
+     * Whether [p]'s pump corrects highs by itself at [now], or could and nobody knows (contracts/alerts/SPEC.md §2
+     * "Automatic doses"; docs/50 "Pills: only for actions"): its automation is *automatic* and insulin flows or the
+     * algorithm holds it; or its data, or only its automation's, is older than the source's freshness, whatever it said last
+     * (a dose on top of the pump's own would be a double one, #315). Fresh data that says limited (Safe Basal), manual, off,
+     * unknown, a pause or a stop: it doesn't, so *Take insulin* shows. No card ([p] null): the hub answers for a pump
+     * nothing is heard of (`GlucoseHubImpl.setPumpUnheard`).
      */
     fun automatic(
         p: PumpCard?,
         now: Long,
     ): Boolean =
-        p != null &&
-            p.automation == Automation.Automatic &&
-            PumpSlots.live(p, now) &&
-            now - (p.automationT ?: p.t) < p.stale &&
-            (p.flow == PumpFlow.Flowing || p.flow == PumpFlow.Holding)
+        when {
+            p == null -> false
+            !PumpSlots.live(p, now) -> true
+            p.flow != PumpFlow.Flowing && p.flow != PumpFlow.Holding -> false
+            p.automation == null || p.automation == Automation.Unknown -> false
+            now - (p.automationT ?: p.t) >= p.stale -> true
+            else -> p.automation == Automation.Automatic
+        }
 
     /**
      * The card's one pill: an alert's ([look] of [s]) or the pump's ([pump]). By what she must do first: *Eat carbs*,
-     * then the pump's red pills (insulin isn't going in), then *Take insulin* (never while the pump corrects by itself:
-     * [automatic]), then the pump's grey ones, then a mute's countdown.
+     * then the pump's red pills (insulin isn't going in), then *Take insulin* (never while the pump corrects by itself, or
+     * may: [automatic]), then the pump's grey ones, then a mute's countdown.
      */
     fun card(
         s: CardStatus,

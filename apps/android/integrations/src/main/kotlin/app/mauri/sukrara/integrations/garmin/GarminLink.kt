@@ -5,6 +5,7 @@ package app.mauri.sukrara.integrations.garmin
 
 import app.mauri.sukrara.core.data.settings.SchemaSettings
 import app.mauri.sukrara.core.data.settings.SurfaceSettings
+import app.mauri.sukrara.core.model.CardStatus
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.GlucoseUnit
@@ -19,6 +20,7 @@ import app.mauri.sukrara.graph.CardWords
 import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.graph.GraphSettings
 import app.mauri.sukrara.graph.PumpCard
+import app.mauri.sukrara.graph.StatusBadge
 import app.mauri.sukrara.graph.WatchDisplay
 import app.mauri.sukrara.graph.stats.Bands
 import app.mauri.sukrara.graph.stats.GlucoseMetrics
@@ -579,13 +581,14 @@ class GarminLink(
         val share = tir.inRange.takeIf { tir.coverage >= TIR_COVERAGE }
         // the pump as the card has it: its active insulin, its age and its state in the card's words
         val nowS = now.epochSecond
-        val pump =
-            words()?.let { w ->
-                WatchPump.of(PumpCard.forCard(d.pump, nowS, t, d.graph.pumpParams()), nowS, unit, w, d.graph.pump.modeNames)
-            }
+        val card = PumpCard.forCard(d.pump, nowS, t, d.graph.pumpParams())
+        val pump = words()?.let { w -> WatchPump.of(card, nowS, unit, w, d.graph.pump.modeNames) }
+        // the wrist's *Insulin* pill goes as the card's does, while the pump corrects the high itself, or may
+        val take = g.alerts.status == CardStatus.Needed(lowSide = false)
+        val shown = if (take && StatusBadge.automatic(card, nowS)) g.copy(alerts = g.alerts.copy(status = CardStatus.None)) else g
         val i =
             PayloadInputs(
-                g,
+                shown,
                 t,
                 now,
                 unit,

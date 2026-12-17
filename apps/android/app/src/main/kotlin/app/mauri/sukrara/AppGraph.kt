@@ -553,6 +553,24 @@ class AppGraph(
     }
 
     /**
+     * A pump is used by the person whose glucose shows (chosen, or only signs of one; followed, a set change in the log or a
+     * pump nobody said is theirs) and the hub has nothing of it: no surface says *Take insulin* then
+     * ([GlucoseHubImpl.setPumpUnheard][app.mauri.sukrara.monitor.hub.GlucoseHubImpl.setPumpUnheard]).
+     */
+    val pumpUnheard: Flow<Boolean> by lazy {
+        combine(
+            pump.system,
+            pumpSigns,
+            spec,
+            monitor.pumpHub.state,
+            data.treatments.since(clock.now().minusSeconds(SetCare.RECENT_S)),
+        ) { used, signs, s, read, log ->
+            val theirs = s?.owner == false && (read.withheld.isNotEmpty() || PumpCard.siteEntries(log).any { !it.deleted })
+            (read.source == null || read.status == null) && (used != null || signs != null || theirs)
+        }.distinctUntilChanged()
+    }
+
+    /**
      * Home's *Choose your pump*: the signs without an answer, while no pump's data shows (a pump that speaks answers by itself,
      * and has a moment to after a start).
      */
@@ -2346,6 +2364,8 @@ class AppGraph(
      */
     val monitorReady: Deferred<Unit> =
         scope.async(dispatchers.io, CoroutineStart.LAZY) {
+            // until the pump's answer and its signs are read (below, after the unlock) it may be one that corrects by itself
+            monitor.hubImpl.setPumpUnheard(true)
             must("source") { source.heal() }
             // never left undecided: [spec] waits for it
             try {
@@ -2411,6 +2431,7 @@ class AppGraph(
             // the follow and the setup record are readable now: what an unanswered install reads is decided again
             must("infer") { inferSource() }
             step("alert sources") { scope.keep("alert sources", vital = true) { keepRings() } }
+            step("pump unheard") { scope.keep("pump unheard", vital = true) { pumpUnheard.collect(monitor.hubImpl::setPumpUnheard) } }
             sourceLost()
             step("root") { monitor.readyUnlocked() }
             step("known names") { KnownNames(this@AppGraph).start() }

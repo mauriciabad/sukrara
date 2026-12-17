@@ -4,6 +4,7 @@
 package app.mauri.sukrara.monitor.hub
 
 import app.mauri.sukrara.core.model.AlertUiState
+import app.mauri.sukrara.core.model.CardStatus
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.ClockBehind
 import app.mauri.sukrara.core.model.DispatcherProvider
@@ -166,7 +167,36 @@ class GlucoseHubImpl(
 
     override fun setSensor(sensor: SensorState) = onSourceSensor(sensor)
 
-    override fun setAlerts(alerts: AlertUiState) = mutableState.update { it.copy(alerts = alerts) }
+    /** The alert runtime's own answer; the state shows it through [shown]. */
+    private val alertsSaid = MutableStateFlow(AlertUiState())
+
+    private val pumpUnheard = MutableStateFlow(false)
+
+    override fun setAlerts(alerts: AlertUiState) {
+        alertsSaid.value = alerts
+        mutableState.update { it.copy(alerts = shown()) }
+    }
+
+    /**
+     * A pump is used here and nothing is heard of it (none chosen yet after an update, its data never came): it may correct
+     * highs by itself, so no surface asks for insulin (contracts/alerts/SPEC.md §2 "Automatic doses"; with data the renderer
+     * answers, `StatusBadge.automatic`). The alerts themselves ring as always.
+     */
+    fun setPumpUnheard(on: Boolean) {
+        pumpUnheard.value = on
+        mutableState.update { it.copy(alerts = shown()) }
+    }
+
+    private fun shown(): AlertUiState =
+        alertsSaid.value.let {
+            if (pumpUnheard.value &&
+                it.status == CardStatus.Needed(lowSide = false)
+            ) {
+                it.copy(status = CardStatus.None)
+            } else {
+                it
+            }
+        }
 
     /** The follower engine's link: the state shows it (and its wearer's name) only while a stream is the source. */
     override fun setLink(link: LinkState?) {

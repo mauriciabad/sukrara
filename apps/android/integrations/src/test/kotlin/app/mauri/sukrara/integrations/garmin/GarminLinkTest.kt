@@ -15,6 +15,10 @@ import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.TreatmentOrigin
 import app.mauri.sukrara.core.model.TreatmentQuiet
+import app.mauri.sukrara.core.model.pump.Automation
+import app.mauri.sukrara.core.model.pump.PumpAutomation
+import app.mauri.sukrara.core.model.pump.PumpState
+import app.mauri.sukrara.core.model.pump.PumpStatus
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.core.model.storage.TreatmentRecord
 import app.mauri.sukrara.core.testing.FakeClock
@@ -31,6 +35,7 @@ import app.mauri.sukrara.graph.id
 import app.mauri.sukrara.graph.muteRuleOf
 import app.mauri.sukrara.integrations.localserver.HttpAnswer
 import app.mauri.sukrara.integrations.localserver.HttpRequest
+import app.mauri.sukrara.integrations.omnipod.Omnipod5Pump
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -130,6 +135,7 @@ class GarminLinkTest {
         key: WatchKey? = null,
         own: Map<Long, WatchDisplay> = emptyMap(),
         memory: WatchSettingsStore? = null,
+        pump: PumpState = PumpState(),
     ): GarminLink {
         val d = StandardTestDispatcher(testScheduler)
         return GarminLink(
@@ -145,6 +151,7 @@ class GarminLinkTest {
             key = key,
             watchDisplays = flowOf(own),
             memory = memory,
+            pump = flowOf(pump),
         ).also { it.start(backgroundScope) }
     }
 
@@ -418,6 +425,26 @@ class GarminLinkTest {
             settle()
             assertEquals(2, port.sent.size)
             assertEquals("needed", (port.sent[1]["st"] as Map<*, *>)["k"])
+        }
+
+    /** The wrist's *Insulin* pill goes as the card's *Take insulin* does (#315). */
+    @Test
+    fun noInsulinAskedOnTheWristWhileThePumpMayCorrect() =
+        runTest {
+            fun sent(
+                automation: Automation,
+                ageS: Long,
+            ): Any? {
+                val t = clock.now().epochSecond - ageS
+                val pump = PumpState(source = Omnipod5Pump.INFO, status = PumpStatus(t, automation = PumpAutomation(automation, t = t)))
+                val port = FakePort()
+                link(port, MutableStateFlow(state(-30L to 202).copy(alerts = AlertUiState(status = CardStatus.Needed(false)))), pump = pump)
+                settle()
+                return port.sent.last()["st"]
+            }
+            assertNull("automatic", sent(Automation.Automatic, 60))
+            assertNull("old", sent(Automation.Manual, 7_200))
+            assertEquals("needed", (sent(Automation.Manual, 60) as Map<*, *>)["k"])
         }
 
     @Test

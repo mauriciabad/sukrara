@@ -94,4 +94,22 @@ import Testing
         m.pumpChosen = PumpSystem.none
         #expect(!m.showsPumpTip)
     }
+
+    /// An automatic pump nothing is heard of may be correcting the high: never *Take insulin* on top (#315).
+    @Test func noInsulinAskedWhileAPumpIsUnheard() {
+        let c = controller(AlertSettings())
+        let m = model(c)
+        m.sourceKind = .libreLinkUp
+        c.reading(Reading(t: clock.now, mgdl: 202, sensorRate: 0))
+        #expect(m.cardAlerts.status == .needed(.high), "no sign of a pump")
+        m.pumpAsked = true
+        #expect(m.cardAlerts.status == .none, "the panel asks which pump")
+        m.pumpChosen = PumpSystem.omnipod5.rawValue
+        #expect(m.cardAlerts.status == .none, "chosen, and only a phone reads it")
+        m.pumpChosen = PumpSystem.none
+        #expect(m.cardAlerts.status == .needed(.high), "No Pump")
+        c.reading(Reading(t: clock.now, mgdl: 60, sensorRate: 0))
+        m.pumpChosen = PumpSystem.omnipod5.rawValue
+        #expect(m.cardAlerts.status == .needed(.low), "Eat carbs as always")
+    }
 }
