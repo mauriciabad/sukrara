@@ -142,7 +142,7 @@ object A11y {
                 GlucoseCard.sensorSpot(style, s, fr) == SensorSpot.GRAPH ||
                     (
                         s.warmup == null && !s.ended && slots.isNotEmpty() &&
-                            SensorLife.countdownFraction(s.end, now, model.countdownHours) != null
+                            SensorLife.countdownFraction(s.end, now, style.countdownHours) != null
                     )
             }
         // the pump's parts where the chart's hour row shows their stack: one sentence per badge, after the sensor's

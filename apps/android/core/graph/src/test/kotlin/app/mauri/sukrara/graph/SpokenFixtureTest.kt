@@ -83,6 +83,7 @@ class SpokenFixtureTest {
                     value = card?.get("value").bool() ?: true,
                     badge = card?.get("badge").bool() ?: true,
                     sensorTime = card?.get("sensorTime").bool() ?: false,
+                    countdownHours = card?.get("countdownHours").long()?.toInt() ?: SensorLife.DEFAULT_COUNTDOWN_HOURS,
                     bands = Bands(),
                     unit = GlucoseUnit.of(c["unit"].str()),
                 )
@@ -96,7 +97,6 @@ class SpokenFixtureTest {
                         words = Scenes.words(locale),
                         status = status(c["status"].str()),
                         sensor = sensor,
-                        countdownHours = card?.get("countdownHours").long()?.toInt() ?: SensorLife.DEFAULT_COUNTDOWN_HOURS,
                         pump = pump,
                     )
                 val time = latest?.let { Freshness.timeText(it.t, now) }.orEmpty()

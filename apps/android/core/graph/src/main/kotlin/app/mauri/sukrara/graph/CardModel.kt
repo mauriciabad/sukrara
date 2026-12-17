@@ -20,7 +20,7 @@ import kotlin.math.abs
  * (alerts, sensor, settings). [readings] oldest or newest first (the renderer sorts nothing it doesn't need);
  * [status] = the alert answer behind the badge (precomputed from `:core:alerts`); [muteRule] = how long each treatment
  * mutes alerts (the chart's mute lines and the last-treatment ring; null = none); [sensor] = the wearer's sensor
- * (null = nothing known); [countdownHours] = the sensor countdown window; [words] = the phone's language.
+ * (null = nothing known); [words] = the phone's language.
  */
 data class CardModel(
     val readings: List<GlucosePoint>,
@@ -30,7 +30,6 @@ data class CardModel(
     val status: CardStatus = CardStatus.None,
     val muteRule: MuteRule? = null,
     val sensor: SensorInfo? = null,
-    val countdownHours: Int = SensorLife.DEFAULT_COUNTDOWN_HOURS,
     /** The report numbers of a slot's window; the default computes them from [readings]. */
     val metricsOf: ((RingSpec, Bands) -> GlucoseMetrics)? = null,
     /** The source waits for LibreView's maintenance to end (contracts/graph/layout/scenes.json `pause`); null = it doesn't. */

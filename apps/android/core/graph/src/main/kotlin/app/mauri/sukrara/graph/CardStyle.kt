@@ -199,6 +199,8 @@ data class CardStyle(
     val badge: Boolean = true,
     /** The sensor's time left on this card; warm-up and ended show regardless. */
     val sensorTime: Boolean,
+    /** The sensor's last hours, when its countdown ring goes around the first metric (`sensor.countdownHours`). */
+    val countdownHours: Int = SensorLife.DEFAULT_COUNTDOWN_HOURS,
     /** Slots drawn as discs of this colour (on a coloured surface: the notification); null = none. */
     val slotDisc: Int? = null,
     /** The value in this colour instead of its range colour (a surface whose own colour already says the range). */

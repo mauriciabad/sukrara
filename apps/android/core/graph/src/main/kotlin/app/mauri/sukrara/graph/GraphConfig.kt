@@ -122,6 +122,8 @@ data class GraphConfig(
     val appSensorTime: Boolean = true,
     /** The places in [GraphPlace.OWN] with their own (`graph.sensorTime.place` On / Off); absent = [appSensorTime]. */
     val sensorPlace: Map<GraphPlace, Boolean> = emptyMap(),
+    /** How long before the sensor's end its countdown ring shows (`sensor.countdownHours`). */
+    val countdownHours: Int = SettingsSpec.COUNTDOWN_HOURS.default.toInt(),
     /** The graph's other parts that aren't as they start (the sensor's: [appSensorTime]); read with [part]. */
     val parts: Map<GraphPart, PartShow> = emptyMap(),
     val marks: MarkShow = MarkShow.DEFAULT,
@@ -192,6 +194,7 @@ data class GraphConfig(
         mainLeft = mainLeft,
         temporaryBefore = temporaryBefore,
         pumpStatuses = pump.statuses,
+        countdownHours = countdownHours,
     )
 
     fun graphStyle(

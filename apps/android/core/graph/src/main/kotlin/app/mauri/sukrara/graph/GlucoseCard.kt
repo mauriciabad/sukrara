@@ -62,7 +62,7 @@ object GlucoseCard {
         val graph = st.graph?.takeIf { fr.showGraph }?.let { g -> view?.spanS?.let { g.copy(windowS = it) } ?: g }
         val bands = st.bands.sane()
         val spot = sensorSpot(st, sl, fr)
-        val countdown = SensorBadge.ring(sl, model.sensor, nowS, model.countdownHours)
+        val countdown = SensorBadge.ring(sl, model.sensor, nowS, st.countdownHours)
         val value = ValueFace(model, fr, bands, pal, d, sl, rec, motion)
         // the pill under the value: an alert's or the pump's (a pump card's third slot gives way to it)
         val look = if (st.badge) StatusBadge.card(model.status, model.pump, nowS, model.words) else null

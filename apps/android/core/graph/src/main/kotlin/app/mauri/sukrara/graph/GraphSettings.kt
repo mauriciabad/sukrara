@@ -7,6 +7,7 @@ import app.mauri.sukrara.core.data.readings.TrendReadings
 import app.mauri.sukrara.core.data.settings.MySetsSetting
 import app.mauri.sukrara.core.data.settings.SchemaSettings
 import app.mauri.sukrara.core.data.settings.Setting
+import app.mauri.sukrara.core.data.settings.SurfaceSettings
 import app.mauri.sukrara.core.model.GlucoseUnit
 import app.mauri.sukrara.core.model.pump.PumpScale
 import app.mauri.sukrara.core.model.pump.PumpSystem
@@ -300,7 +301,10 @@ object GraphSettings {
                     .mapNotNull { (p, o) -> PlaceOverride.of(o).on?.let { p to it } }
                     .toMap()
             }
-        val sensor = combine(settings.flow(SensorTime), sensorOwn) { app, own -> app to own }
+        val sensor =
+            combine(settings.flow(SensorTime), sensorOwn, settings.flow(SurfaceSettings.CountdownHours)) { app, own, last ->
+                Triple(app, own, last.toInt())
+            }
         val places = combine(hours, sensor, settings.flow(GlucoseUnitSetting)) { h, s, u -> Triple(h, s, GlucoseUnit.of(u)) }
         return combine(
             bands,
@@ -337,6 +341,7 @@ object GraphSettings {
                 lastShown = e.second,
                 appSensorTime = sensor.first,
                 sensorPlace = sensor.second,
+                countdownHours = sensor.third,
                 parts = parts,
                 marks = MarkShow.parse(t[3]),
                 unit = unit,

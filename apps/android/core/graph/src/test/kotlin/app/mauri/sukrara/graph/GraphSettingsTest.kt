@@ -3,7 +3,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.graph
 
+import android.graphics.Bitmap
 import app.mauri.sukrara.core.data.readings.TrendReadings
+import app.mauri.sukrara.core.data.settings.SurfaceSettings
 import app.mauri.sukrara.core.model.TrendSame
 import app.mauri.sukrara.core.model.pump.OverrideKind
 import app.mauri.sukrara.core.testing.Contracts
@@ -95,6 +97,36 @@ class GraphSettingsTest {
             assertEquals("a widget's own", 3, widgetCardStyle(CardSurface.WIDGET_VALUE, c, PlaceOverrides(slots = 3)).maxSlots)
             assertFalse(c.side || c.columnCrown || c.ringMarks)
             assertEquals(TirRange.TIGHT, c.ringRange)
+        }
+
+    /** *Countdown starts* moves the card's ring too: the ring of a sensor 5 h from its end shows with 8 h, not with 4. */
+    @Test fun theCountdownRingFollowsItsHours() =
+        runTest {
+            val model =
+                CardModel(
+                    // a week of them: a ring shows only over enough readings
+                    readings = (0..8 * 288).map { GlucosePoint(now - it * 300L, 110, 0.0) },
+                    treatments = emptyList(),
+                    nowS = now,
+                    words = Scenes.words(),
+                    sensor = SensorInfo(now - 10 * 86_400, now + 5 * 3_600),
+                )
+
+            suspend fun draw(style: (GraphConfig) -> CardStyle): Bitmap {
+                val st = style(GraphSettings.config(settings).first())
+                return GlucoseCard.image(379f, 300f, 2f, model, st, GraphPalette.of(false), CardSurface.TEST)
+            }
+            val styles =
+                listOf<(GraphConfig) -> CardStyle>(
+                    { it.appPanelStyle() },
+                    { widgetCardStyle(CardSurface.WIDGET_COMBINED, it) },
+                    { notificationCardStyle(it) },
+                    { lockWidgetCardStyle(it) },
+                )
+            val ring = styles.map { draw(it) }
+            settings.set(SurfaceSettings.CountdownHours, 4.0)
+            assertEquals(4, GraphSettings.config(settings).first().countdownHours)
+            for ((i, style) in styles.withIndex()) assertFalse("style $i", ring[i].sameAs(draw(style)))
         }
 
     /** #315: not chosen = by the pump; a text that isn't exactly three metrics (an older app's too) reads the same. */
