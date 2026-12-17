@@ -149,7 +149,7 @@ case_ "an infusion set drawing edited by hand fails" fail looks apps/android/cor
 case_ "a Stepper in a Mac settings pane fails" fail settings apps/macos/Sources/SukraraApp/Windows/Settings/X.swift "$HDR
 let s = Stepper(\"x\", value: \$v, in: 1...9)"
 case_ "a Mac setting's label in a second settings file fails" fail reused apps/macos/Sources/SukraraApp/Windows/Settings/X.swift "$HDR
-let t = Toggle(L10n.t(\"Time in range distribution\"), isOn: \$on)"
+let t = Toggle(L10n.t(\"Vertical lines\"), isOn: \$on)"
 case_ "a Mac setting's own label in one file passes" pass reused apps/macos/Sources/SukraraApp/Windows/Settings/X.swift "$HDR
 let t = Toggle(L10n.t(\"A label nobody else writes\"), isOn: \$on)"
 case_ "the sensor's own rate read by a surface fails" fail trend apps/android/x/src/main/kotlin/app/mauri/sukrara/T.kt "$HDR

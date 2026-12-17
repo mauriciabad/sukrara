@@ -21,7 +21,8 @@
 #   nothing) the build's R8 mapping lists no DebugReceiver / DebugFakes / DebugRelays / Synthetic* class
 # - cleartext only to loopback: the network security config is src/main's, not the debug one (+ 10.0.2.2, a test relay)
 # - no exported component without a permission except the launcher activity, the alert sound provider and widgets
-#   (the home widgets' and the lock-screen widget's receivers), and AAPS's pump broadcast receiver
+#   (the home widgets' and the lock-screen widget's receivers), AAPS's pump broadcast receiver, and two doors to Help and
+#   feedback that Android itself opens
 # - every alert sound of contracts/alerts/sounds/android survived resource shrinking (verify-sounds.sh)
 # - the uses-permission list and the <queries> entries are exactly tools/check/allow.json `permissions` / `queries`
 #   (#36: a new library or module permission fails until the list says why)
@@ -173,6 +174,9 @@ else bad "network security config: base cleartext '${nsc_base:-?}', cleartext ho
 # answers only a probe in progress with a 1×1 transparent PNG and takes no writes), and AAPS's pump broadcast receiver
 # (AAPS sends it by package and holds no permission Sukrara could ask; it takes it only while AAPS is installed, reads
 # only typed pump extras, range-checked, and only draws the pump: docs/54 I3).
+# .help.SharePicture is Sukrara in Android's share sheet for a picture, .help.AppInfoSettings is App info's "Additional
+# settings in the app" (#312): whoever opens them holds no permission Sukrara could ask. They open a page the person sees:
+# the first takes one picture by its content:// address, shows it to be covered, and nothing is sent without the person.
 # Anything else exported needs a permission.
 allowed_open='app.mauri.sukrara.MainActivity
 app.mauri.sukrara.monitor.AlertSoundProvider
@@ -183,6 +187,8 @@ app.mauri.sukrara.widgets.LockWidgetReceiver
 app.mauri.sukrara.widgets.WidgetConfigActivity
 app.mauri.sukrara.widgets.ProbeProvider
 app.mauri.sukrara.integrations.aaps.AapsReceiver
+app.mauri.sukrara.help.AppInfoSettings
+app.mauri.sukrara.help.SharePicture
 io.github.libxposed.service.XposedProvider'
 open_components="$(printf '%s\n' "$manifest" | awk '
   function flush() { if (comp != "" && exported && !perm) print comp; comp = "" }
