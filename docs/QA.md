@@ -781,7 +781,7 @@ throwaway data. Schema: `contracts/settings/settings.json`; `tools/check/run.sh`
       [Advanced · Guides (open book) · Help and feedback · About]; without NFC, and following someone, *Insulin pens* is greyed
       with why and still opens. Source, Insulin pump and Infusion set say what is in use now, the pump with its data's age.
       Sensor › *Sensor end* (chequered flag) opens its page, also with no sensor paired; Back returns to Sensor, also from the
-      search (*sensor end*, *reminder*, *countdown*). *Guides* shows one big card, its picture sharp in light and dark; it opens
+      search (*sensor end*, *reminder*, *countdown*). *Guides* shows one big card, its cover from edge to edge, in light and dark (TalkBack reads only the title and what it teaches); it opens
       *What the symbols mean*, Back returns to Guides. Each page's title is its row's. Search *ranges*, *mmol*, *rings*, *gmi*, *export*, *settings
       file*, *margin*: each finds the page the row moved to and flashes the row. Alerts › *Fine-tuning* holds the waits
       and the notification buttons (*Reset fine-tuning* asks first). Falling fast's *Trend arrow* row and Readings ›

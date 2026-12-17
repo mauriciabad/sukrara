@@ -534,22 +534,26 @@ fun InfoRow(
 /**
  * Free content (a slider, chips, a field) as one row of a group: the surface and corners SPA gives its own rows in a
  * category, with SPA's item padding. [title]: the row's name for the settings search, which flashes it like a row
- * ([SettingsHighlight]).
+ * ([SettingsHighlight]). [cover]: a picture above the content, from edge to edge.
  */
 @Composable
 fun CardRow(
     modifier: Modifier = Modifier,
     title: String? = null,
+    cover: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val shape = SettingsShape.CornerExtraSmall2
     val color = MaterialTheme.colorScheme.surfaceBright
     val column: @Composable (Modifier) -> Unit = { m ->
-        Column(
-            m.padding(SettingsDimension.itemPadding),
-            verticalArrangement = Arrangement.spacedBy(SettingsSpace.extraSmall2),
-            content = content,
-        )
+        Column(m) {
+            cover?.invoke()
+            Column(
+                Modifier.fillMaxWidth().padding(SettingsDimension.itemPadding),
+                verticalArrangement = Arrangement.spacedBy(SettingsSpace.extraSmall2),
+                content = content,
+            )
+        }
     }
     if (title == null) {
         column(modifier.fillMaxWidth().clip(shape).background(color))

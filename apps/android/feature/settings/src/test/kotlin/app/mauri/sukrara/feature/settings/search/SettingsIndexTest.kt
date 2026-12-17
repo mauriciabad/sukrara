@@ -550,13 +550,7 @@ class SettingsIndexTest {
             },
             Scene("guides", SearchTarget.Page(SettingsRoute.Guides)) {
                 app.mauri.sukrara.feature.settings.guide
-                    .GuidesContent(
-                        true,
-                        app.mauri.sukrara.graph
-                            .GraphConfig(),
-                        {},
-                        {},
-                    )
+                    .GuidesContent({}, {})
             },
             Scene("card guide", SearchTarget.Page(SettingsRoute.Guide)) {
                 app.mauri.sukrara.feature.settings.guide

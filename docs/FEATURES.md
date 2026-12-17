@@ -2682,7 +2682,9 @@ infusion set, reservoir, pump battery). The pump's show only to a pump user (a p
 pump), on the website to everyone; a text says *Auto
 mode*, never one pump's name for it. TalkBack and VoiceOver read each item as its words and each section title as a
 heading. Android: Settings › *Guides* (*Learn what everything means*; `GuidesPage.kt`, `SettingsRoute.Guides`: one big card per
-guide in a list, this one under the made-up day it explains, drawn by the renderer with the person's settings) › *What the
+guide in a list, its cover from edge to edge over its title: an illustration without a number (`GuideCover`: a ground and a
+motif, here the time-in-range ring with the readings running through it), the same for everyone, deeper in the dark theme and
+skipped by TalkBack) › *What the
 symbols mean*, also a row of *Help and feedback* (the Mac has it in its Help menu, no *Guides* page)
 (*Everything beside your glucose and on the graph*; search: guide, legend, icons, marks…; `:feature:settings` `guide/GuidePage.kt`,
 `SettingsRoute.Guide`), a picture beside its sentence (the graph's above it) or a symbol's row (`InfoRow`), the pictures settling in with a short scale and

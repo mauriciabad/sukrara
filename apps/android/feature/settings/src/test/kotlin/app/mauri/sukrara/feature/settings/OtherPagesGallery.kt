@@ -180,8 +180,7 @@ class OtherPagesGallery {
 
     private val symbols: Map<String, @Composable () -> Unit> =
         mapOf(
-            "guides" to { GuidesContent(true, GraphConfig(), {}, {}) },
-            "guides-pen" to { GuidesContent(false, GraphConfig(), {}, {}) },
+            "guides" to { GuidesContent({}, {}) },
             "symbols" to { GuideContent(true, GraphConfig(), {}) },
             "symbols-pen" to { GuideContent(false, GraphConfig(), {}) },
         )
@@ -226,5 +225,5 @@ class OtherPagesGallery {
 
     @Test
     @Config(qualifiers = "es-rES-w360dp-h3800dp-xhdpi")
-    fun largestText() = all("es-font2x", dark = false, 2f, setOf("set", "add-set", "alerts-pump", "night"))
+    fun largestText() = all("es-font2x", dark = false, 2f, setOf("set", "add-set", "alerts-pump", "night", "guides"), pages + symbols)
 }

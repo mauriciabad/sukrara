@@ -854,7 +854,7 @@ private fun SettingsPages(
             )
             val pump = deps.pumpOffered && (pumpUser || pumpLinked)
             if (route == SettingsRoute.Guides) {
-                GuidesContent(pump, config, { navigate(SettingsRoute.Guide) }, onBack)
+                GuidesContent({ navigate(SettingsRoute.Guide) }, onBack)
             } else {
                 GuideContent(pump, config, onBack)
             }
