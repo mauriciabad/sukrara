@@ -14,6 +14,8 @@ Modes
   --range A..B          a branch / push / PR: everything strict (CI, tools/install.sh)
   --merge-of SHA        re-judge a past merge commit the way the commit-msg hook judges a merge
   --pending             list every pending file (otherwise only counted)
+  --only NAME           `coupling` (the rules on what changed together: parity, features, changes, words), `static` (all
+                        the others), or one static check by the name it reports (what its self-tests run)
 Checks
   parity      path groups that must change together (parity.json), skip: 'Parity-skip: <group>: <reason>'
   features    app code changes need docs/FEATURES.md, skip: 'Features-skip: <reason>'
@@ -148,6 +150,7 @@ Checks
 """
 import collections
 import fnmatch
+import functools
 import html
 import json
 import os
@@ -709,6 +712,7 @@ def tree_files(ch):
     return list(ch._tree)
 
 
+@functools.lru_cache(maxsize=None)  # ten checks read the same two thousand files
 def code_lines(text):
     """(line number, text) without comment lines and with trailing // comments cut (good enough for both languages)."""
     out = []
@@ -716,7 +720,7 @@ def code_lines(text):
         st = l.lstrip()
         if st.startswith(("//", "*", "/*", "///")):
             continue
-        out.append((n, re.sub(r"\s//\s.*$", "", l)))
+        out.append((n, re.sub(r"\s//\s.*$", "", l) if "//" in l else l))
     return out
 
 
@@ -2006,6 +2010,43 @@ def qa(ch):
         print("QA reminder (docs/QA.md, check by hand before saying it works): " + "; ".join(sorted(out)))
 
 
+# The static checks, in the order they run, with the names each reports (--only takes one of them)
+STATIC = (
+    (check_static, ("java", "secrets", "header", "large", "images", "strings")),
+    (check_change_files, ("changes",)),
+    (check_paths, ("paths",)),
+    (check_room_schema, ("room-schema",)),
+    (check_parity_globs, ("parity-globs",)),
+    (check_debug, ("debug",)),
+    (check_debug_docs, ("debug-docs",)),
+    (check_cleartext, ("cleartext",)),
+    (check_card, ("card-surface", "card-api", "card-text")),
+    (check_clock, ("clock",)),
+    (check_trend, ("trend",)),
+    (check_settings, ("settings",)),
+    (check_looks, ("looks",)),
+    (check_states, ("states",)),
+    (check_reused, ("reused",)),
+    (check_durations, ("durations",)),
+    (check_greyed, ("greyed",)),
+    (check_prerelease, ("prerelease",)),
+    (check_rewritten, ("rewritten",)),
+    (check_fixtures, ("fixtures",)),
+    (check_format, ("format",)),
+)
+
+
+def run_static(ch, only, rep):
+    for check, names in STATIC:
+        if only not in (None, "static") and only not in names:
+            continue
+        first = len(rep.items)
+        check(ch, rep)
+        for name in sorted({name for _, name, _ in rep.items[first:]} - set(names)):
+            rep.add("FAIL", name, "%s reports as '%s', a name STATIC (tools/check/check.py) doesn't list for it: --only %s\n"
+                    "would skip it." % (check.__name__, name, name))
+
+
 def main(argv):
     mode, arg, only, strict = "range", None, None, os.environ.get("SUKRARA_STRICT") == "1"
     list_pending = False
@@ -2032,6 +2073,8 @@ def main(argv):
         else:
             sys.exit("unknown argument %s (see --help)" % a)
         i += 1
+    if only not in (None, "coupling", "static") and not any(only in names for _, names in STATIC):
+        sys.exit("--only %s: no such static check (see --help)" % only)
 
     messages = []
     main_ref = git("rev-parse", "-q", "--verify", "origin/main", ok=True).strip()
@@ -2072,28 +2115,8 @@ def main(argv):
         check_features(ch, messages, strict, rep)
         check_changes(ch, messages, rep)
         check_words(ch, messages, mode != "staged", rep)
-    if only in (None, "static"):
-        check_static(ch, rep)
-        check_change_files(ch, rep)
-        check_paths(ch, rep)
-        check_room_schema(ch, rep)
-        check_parity_globs(ch, rep)
-        check_debug(ch, rep)
-        check_debug_docs(ch, rep)
-        check_cleartext(ch, rep)
-        check_card(ch, rep)
-        check_clock(ch, rep)
-        check_trend(ch, rep)
-        check_settings(ch, rep)
-        check_looks(ch, rep)
-        check_states(ch, rep)
-        check_reused(ch, rep)
-        check_durations(ch, rep)
-        check_greyed(ch, rep)
-        check_prerelease(ch, rep)
-        check_rewritten(ch, rep)
-        check_fixtures(ch, rep)
-        check_format(ch, rep)
+    if only != "coupling":
+        run_static(ch, only, rep)
     rep.show()
     if only in (None, "coupling"):
         qa(ch)

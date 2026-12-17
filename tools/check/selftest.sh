@@ -6,50 +6,100 @@
 # and assert what tools/check/check.py --staged says about them; the coupling rules (parity, features, trailers,
 # merges) run over throwaway commits made with commit-tree (objects only: no branch, ref or HEAD moves).
 # Run: tools/check/run.sh --selftest (CI rules job).
+# A static check reads the whole tree, so a case runs only the check it is about (check.py --only <its name>); a case
+# that must raise nothing at all runs them all. The cases run on every core: each worker walks this whole file and
+# does the cases it is the first to reach (mine), each worker with its own index. SELFTEST_JOBS=1 runs them one by one.
 set -u
 root="$(git rev-parse --show-toplevel)"
-tmp="$(mktemp -d)"
-trap 'rm -rf "$tmp"' EXIT
 # commit-tree needs an identity; CI's checkout has none
 export GIT_AUTHOR_NAME=selftest GIT_AUTHOR_EMAIL=selftest@invalid GIT_COMMITTER_NAME=selftest GIT_COMMITTER_EMAIL=selftest@invalid
 # Each case starts from a copy of the real index (what you are about to commit; in CI the checkout), and only the
 # FAIL lines the case adds over that baseline count.
 real_index="$(git -C "$root" rev-parse --path-format=absolute --git-path index)"
-export GIT_INDEX_FILE="$tmp/index"
-fails=0
-cp "$real_index" "$GIT_INDEX_FILE"
-python3 -I "$root/tools/check/check.py" --staged --only static 2>&1 | grep '^FAIL' > "$tmp/baseline"
+
+if [ -z "${SELFTEST_TMP:-}" ]; then  # the first call: the baseline, the workers, then every result in the file's order
+  tmp="$(mktemp -d)"
+  trap 'rm -rf "$tmp"' EXIT
+  trap 'exit 1' INT TERM
+  cp "$real_index" "$tmp/index"
+  GIT_INDEX_FILE="$tmp/index" python3 -I "$root/tools/check/check.py" --staged --only static 2>&1 | grep '^FAIL' > "$tmp/baseline"
+  jobs="${SELFTEST_JOBS:-$(getconf _NPROCESSORS_ONLN)}" workers="" cases=0
+  while [ "$jobs" -gt 0 ]; do
+    SELFTEST_TMP="$tmp" SELFTEST_WORKER="$jobs" sh "$0" &
+    workers="$workers $!" jobs=$((jobs - 1))
+  done
+  for worker in $workers; do
+    wait "$worker" || echo "FAIL a worker stopped before the last case (its error is above)" >> "$tmp/results"
+  done
+  while [ -d "$tmp/case.$((cases + 1))" ]; do
+    cases=$((cases + 1))
+    cat "$tmp/case.$cases/result" 2>/dev/null || echo "FAIL case $cases has no result: its worker stopped in it"
+  done >> "$tmp/results"
+  [ "$cases" -gt 0 ] || echo "FAIL no case ran" >> "$tmp/results"
+  cat "$tmp/results"
+  failed="$(grep -c '^FAIL' "$tmp/results")"
+  if [ "$failed" -gt 0 ]; then echo "$failed self-test case(s) failed:"; grep '^FAIL' "$tmp/results"; exit 1; fi
+  echo "all $(grep -c '^ok' "$tmp/results") check self-tests passed"
+  exit 0
+fi
+tmp="$SELFTEST_TMP" n=0
+export GIT_INDEX_FILE="$tmp/index.$SELFTEST_WORKER"
+
+# mine: the next case is this worker's (the first to make its folder has it); its verdicts go to $result
+mine() {
+  n=$((n + 1)) result="$tmp/case.$n/result"
+  mkdir "$tmp/case.$n" 2>/dev/null
+}
+
+ok() { echo "ok   $1" >> "$result"; }
+
+# bad <name and why> <the check's output>
+bad() {
+  echo "FAIL $1" >> "$result"
+  printf '%s\n' "$2" | sed 's/^/     /' >> "$result"
+}
 
 # judge <name> <expect: fail|pass> <pattern> <output>: fail = a line "FAIL [<pattern>]"; pass = no such line (no FAIL
-# at all when the pattern is empty)
+# at all when the pattern is empty); a check that stopped without a verdict (found) is neither
 judge() {
-  name="$1" expect="$2" pattern="$3" out="$4"
-  if [ "$expect" = fail ]; then
-    if printf '%s' "$out" | grep -q "^FAIL \[$pattern\]"; then echo "ok   $name"; else echo "FAIL $name (expected FAIL [$pattern])"; printf '%s\n' "$out"; fails=$((fails + 1)); fi
+  if printf '%s' "$4" | grep -q '^STOPPED'; then bad "$1 (the check didn't finish)" "$4"
+  elif printf '%s' "$4" | grep -q "^FAIL${3:+ \[$3\]}"; then
+    if [ "$2" = fail ]; then ok "$1"; else bad "$1 (expected no failure)" "$4"; fi
+  elif [ "$2" = fail ]; then bad "$1 (expected FAIL [$3])" "$4"
+  else ok "$1"; fi
+}
+
+# found <check.py args…>: its FAIL lines, or all it printed after STOPPED when it ended without a verdict (a crash, an
+# argument it doesn't take)
+found() {
+  if out="$(python3 -I "$root/tools/check/check.py" "$@" 2>&1)" || printf '%s' "$out" | grep -q '^Checks failed (tools/check/run.sh)'; then
+    printf '%s\n' "$out" | grep '^FAIL'
   else
-    if printf '%s' "$out" | grep -q "^FAIL${pattern:+ \[$pattern\]}"; then echo "FAIL $name (expected no failure)"; printf '%s\n' "$out"; fails=$((fails + 1)); else echo "ok   $name"; fi
+    printf 'STOPPED\n%s\n' "$out"
   fi
 }
 
-# The static checks over the temporary index: the FAIL lines the case adds over the baseline.
-staged() { python3 -I "$root/tools/check/check.py" --staged --only static 2>&1 | grep '^FAIL' | grep -vxF -f "$tmp/baseline"; }
+# staged <the check's name, or empty for every static check>: over the temporary index, the FAIL lines the case adds
+# over the baseline
+staged() { found --staged --only "${1:-static}" | grep -vxF -f "$tmp/baseline"; }
 
-# case <name> <expect: fail|pass> <grep pattern for fail> <path> <content>
+# case <name> <expect: fail|pass> <the check it is about; empty with pass: no check fails> <path> <content>
 case_() {
-  name="$1" expect="$2" pattern="$3" path="$4" content="$5"
+  mine || return 0
   cp "$real_index" "$GIT_INDEX_FILE"
-  blob="$(printf '%s\n' "$content" | git -C "$root" hash-object -w --stdin)"
-  git -C "$root" update-index --add --cacheinfo 100644 "$blob" "$path"
-  judge "$name" "$expect" "$pattern" "$(staged)"
+  blob="$(printf '%s\n' "$5" | git -C "$root" hash-object -w --stdin)"
+  git -C "$root" update-index --add --cacheinfo 100644 "$blob" "$4"
+  judge "$1" "$2" "$3" "$(staged "$3")"
 }
 
-# gone <name> <expect> <pattern> <path>...: the index without these files
+# gone <name> <expect> <check> <path>...: the index without these files
 gone() {
+  mine || return 0
   name="$1" expect="$2" pattern="$3"
   shift 3
   cp "$real_index" "$GIT_INDEX_FILE"
   git -C "$root" update-index --force-remove "$@"
-  judge "$name" "$expect" "$pattern" "$(staged)"
+  judge "$name" "$expect" "$pattern" "$(staged "$pattern")"
 }
 
 # commit <parent> <message> <path> <content>: a commit object on <parent> that adds one file (nothing points at it)
@@ -68,9 +118,10 @@ merge() {
 
 # coupling <name> <expect> <pattern> <check.py mode args…>: the coupling rules (parity, features) as a range / merge
 coupling() {
+  mine || return 0
   name="$1" expect="$2" pattern="$3"
   shift 3
-  judge "$name" "$expect" "$pattern" "$(python3 -I "$root/tools/check/check.py" --only coupling "$@" 2>&1 | grep '^FAIL')"
+  judge "$name" "$expect" "$pattern" "$(found --only coupling "$@")"
 }
 
 HDR='// Sukrara — https://github.com/mauriciabad/sukrara
@@ -237,7 +288,7 @@ case_ "a res picture over the budget passes (outside img_budget)" pass images ap
 case_ "an nsec in app code fails" fail secrets apps/android/x/src/main/kotlin/K.kt "$HDR
 val k = \"nsec1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq\""
 
-schema="$(git -C "$root" ls-files 'apps/android/core/data/schemas/*.json' | tail -1)"
+schema="$(GIT_INDEX_FILE="$real_index" git -C "$root" ls-files 'apps/android/core/data/schemas/*.json' | tail -1)"
 case_ "a changed committed Room schema fails" fail room-schema "$schema" '{"formatVersion": 1}'
 case_ "a new Room schema version passes" pass "" \
   apps/android/core/data/schemas/app.mauri.sukrara.core.data.db.SukraraDatabase/99.json '{"formatVersion": 1}'
@@ -265,12 +316,14 @@ gone "a file allow.json names, gone, fails (strict)" fail cleartext \
   apps/android/sensor/src/main/kotlin/app/mauri/sukrara/sensor/juggluco/JugglucoSource.kt
 gone "a surface's file, gone, fails (strict)" fail card-surface \
   apps/android/feature/treatments/src/main/kotlin/app/mauri/sukrara/feature/treatments/TreatmentTileService.kt
-cp "$real_index" "$GIT_INDEX_FILE"
-git -C "$root" update-index --force-remove tools/check/strict "$durations"
-lax="$(python3 -I "$root/tools/check/check.py" --staged --only static 2>&1)"
-judge "the same without tools/check/strict passes" pass paths "$(printf '%s\n' "$lax" | grep '^FAIL')"
-if printf '%s' "$lax" | grep -q '^NOTE \[pending\] 1 file'; then echo "ok   ... and is counted as pending"
-else echo "FAIL a missing named file without tools/check/strict isn't counted as pending"; printf '%s\n' "$lax" | grep pending; fails=$((fails + 1)); fi
+if mine; then
+  cp "$real_index" "$GIT_INDEX_FILE"
+  git -C "$root" update-index --force-remove tools/check/strict "$durations"
+  lax="$(python3 -I "$root/tools/check/check.py" --staged --only static 2>&1)"
+  judge "the same without tools/check/strict passes" pass paths "$lax"
+  if printf '%s' "$lax" | grep -q '^NOTE \[pending\] 1 file'; then ok "... and is counted as pending"
+  else bad "a missing named file without tools/check/strict isn't counted as pending" "$lax"; fi
+fi
 
 # Coupling: a one-sided change of a 'fail' parity group (graph: the Android renderer without the Mac one), as a branch
 # range and as a merge, with and without trailers. All of it is commit objects on HEAD; no ref moves.
@@ -306,7 +359,10 @@ on="$(commit "$base" "the words check on" tools/check/words-strict "$base")"
 es=apps/android/x/src/main/res/values-es/strings.xml
 en=apps/android/x/src/main/res/values/strings.xml
 # words <name> <expect> <path> <text> [message] [parent]: a commit that adds this text
-words() { coupling "$1" "$2" words --range "${6:-$on}..$(commit "${6:-$on}" "${5:-text}" "$3" "$4")"; }
+words() {
+  mine || return 0
+  judge "$1" "$2" words "$(found --only coupling --range "${6:-$on}..$(commit "${6:-$on}" "${5:-text}" "$3" "$4")")"
+}
 str() { printf '<resources>\n    <string name="%s">%s</string>\n</resources>' "$1" "$2"; }
 words "a word the glossary rules out fails (Spanish)" fail "$es" "$(str a 'Toca el gráfico')"
 words "the same in the plural and without its accent fails" fail "$es" "$(str a 'Los graficos del día')"
@@ -348,23 +404,29 @@ git -C "$root" read-tree "$off"
 git -C "$root" update-index --force-remove tools/check/words-strict
 off="$(git -C "$root" commit-tree "$(git -C "$root" write-tree)" -p "$base" -m "text, without the switch")"
 coupling "without tools/check/words-strict a word the glossary rules out passes" pass words --range "$base..$off"
-if python3 -I "$root/tools/check/check.py" --only coupling --range "$base..$off" 2>&1 | grep -q '^NOTE \[words\] "gráfico"'; then
-  echo "ok   ... and is a NOTE"
-else echo "FAIL a word the glossary rules out isn't noted without tools/check/words-strict"; fails=$((fails + 1)); fi
+if mine; then
+  noted="$(python3 -I "$root/tools/check/check.py" --only coupling --range "$base..$off" 2>&1)"
+  if printf '%s' "$noted" | grep -q '^NOTE \[words\] "gráfico"'; then ok "... and is a NOTE"
+  else bad "a word the glossary rules out isn't noted without tools/check/words-strict" "$noted"; fi
+fi
 
 # rewritten: a commit of the old history (listed through SUKRARA_REWRITTEN_OLD) must never be an ancestor again
-static_range() { python3 -I "$root/tools/check/check.py" --only static --range "$1" 2>&1 | grep '^FAIL'; }
+# rewritten <name> <expect> <old-history commit> <check.py args…>
+rewritten() {
+  mine || return 0
+  name="$1" expect="$2" old_history="$3"
+  shift 3
+  judge "$name" "$expect" rewritten "$(SUKRARA_REWRITTEN_OLD="$old_history" found "$@")"
+}
 old="$(commit "$base" "an old-history commit" docs/x.txt 'old')"
 merged="$(merge "$base" "$old" "Merge a stale branch")"
 other="$(commit "$base" "new work" docs/y.txt 'new')"
-judge "a merge bringing back an old-history commit fails" fail rewritten "$(SUKRARA_REWRITTEN_OLD="$old" static_range "$base..$merged")"
-judge "new work beside the old history passes" pass rewritten "$(SUKRARA_REWRITTEN_OLD="$old" static_range "$base..$other")"
-judge "an old commit this clone lacks passes" pass rewritten "$(SUKRARA_REWRITTEN_OLD=0123456789abcdef0123456789abcdef01234567 static_range "$base..$merged")"
+rewritten "a merge bringing back an old-history commit fails" fail "$old" --only rewritten --range "$base..$merged"
+rewritten "new work beside the old history passes" pass "$old" --only rewritten --range "$base..$other"
+rewritten "an old commit this clone lacks passes" pass 0123456789abcdef0123456789abcdef01234567 --only rewritten --range "$base..$merged"
 # the real case: the old history shares no commit with the new one (its root was rewritten), so there's no merge base
 oldroot="$(git -C "$root" commit-tree "$(git -C "$root" rev-parse "$base^{tree}")" -m "the old history's root")"
 stale="$(commit "$oldroot" "a stale branch's work" docs/z.txt 'stale')"
-judge "a stale old-history branch pushed as a range fails" fail rewritten "$(SUKRARA_REWRITTEN_OLD="$oldroot" static_range "$base..$stale")"
-judge "merging an unrelated old-history branch fails" fail rewritten "$(SUKRARA_REWRITTEN_OLD="$oldroot" python3 -I "$root/tools/check/check.py" --only coupling --merge-of "$(merge "$base" "$stale" "Merge unrelated")" 2>&1 | grep '^FAIL')"
-
-if [ "$fails" -gt 0 ]; then echo "$fails self-test case(s) failed"; exit 1; fi
-echo "all check self-tests passed"
+rewritten "a stale old-history branch pushed as a range fails" fail "$oldroot" --only rewritten --range "$base..$stale"
+rewritten "merging an unrelated old-history branch fails" fail "$oldroot" --only coupling --merge-of "$(merge "$base" "$stale" "Merge unrelated")"
+exit 0

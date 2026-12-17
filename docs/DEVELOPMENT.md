@@ -22,7 +22,7 @@ own notes stay in [`poc/spikes/showcase-android/NEXT.md`](../poc/spikes/showcase
 | What | Command |
 |---|---|
 | All repo rules (CLAUDE.md as checks) | `tools/check/run.sh` (`--staged`, `--range A..B`, `--pending`, `--help`) |
-| The checks' own tests | `tools/check/run.sh --selftest` |
+| The checks' own tests | `tools/check/run.sh --selftest` (on every core; `SELFTEST_JOBS=1`: one by one) |
 | Cross-surface card tests | `tools/check/run.sh --layout` |
 | Settings code after a schema change | `python3 tools/settings/gen.py` (commit both SettingsSpec files) |
 | Sensor and infusion set drawings and their lists | `python3 tools/looks/gen.py` after a change in `contracts/sensor/sensors.json` or `contracts/pump/sets.json`; `gen.py draw` after one in `tools/looks/sensor.py` or `set.py` |
