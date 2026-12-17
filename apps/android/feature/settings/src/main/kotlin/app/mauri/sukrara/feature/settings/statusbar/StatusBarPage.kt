@@ -435,7 +435,7 @@ private fun Steps(
                     stringResource(R.string.st_statusbar_allow_live_updates),
                     actions.allowLiveUpdates,
                     summary = stringResource(R.string.st_statusbar_allow_live_updates_summary),
-                    icon = DsR.drawable.ds_ic_tune,
+                    icon = DsR.drawable.ds_ic_notification_settings,
                 )
             }
         }
