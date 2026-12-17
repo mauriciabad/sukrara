@@ -27,8 +27,9 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.withClip
@@ -63,12 +64,11 @@ internal fun LockLookPicture(
     modifier: Modifier = Modifier,
 ) {
     val resources = LocalResources.current
-    val context = LocalContext.current
     val words = remember(resources) { CardWords.of(resources) }
     val night = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val dark = look.appearance.dark(night)
     val fingerprint = painterResource(DsR.drawable.ds_ic_fingerprint)
-    val surface = remember(context) { context.getColor(android.R.color.system_surface_container_high_dark) }
+    val surface = colorResource(android.R.color.system_surface_container_high_dark).toArgb()
     Spacer(
         modifier
             .fillMaxWidth()

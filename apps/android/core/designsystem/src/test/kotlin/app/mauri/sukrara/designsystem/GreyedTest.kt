@@ -126,7 +126,7 @@ class GreyedTest {
     @Test
     fun theSnackbarLeadsToTheFix() {
         var opened = 0
-        page { SettingsGroup { SwitchRow("Switch", true, {}, greyed = Greyed(why, GreyedFix("Choose pump") { opened++ })) } }
+        page { SettingsGroup { SwitchRow("Switch", true, {}, greyed = Greyed(why, GreyedFix("Choose pump", { opened++ }))) } }
         compose.onNodeWithText("Switch").performClick()
         compose.onNodeWithText("Choose pump").performClick()
         compose.waitForIdle()
