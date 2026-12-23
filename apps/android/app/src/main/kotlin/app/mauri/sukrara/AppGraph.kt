@@ -901,6 +901,7 @@ class AppGraph(
             canLogTreatments = { userUnlocked() && runCatching { treatments.canAdd() }.getOrDefault(false) },
             // the glucose notification IS the alert while one is up (docs/36), unless *Separate alert notifications*
             glucose = monitor.notification,
+            warmup = monitor.notification,
             // the set's reminders and the reservoir prompt: inputs once the stores are open (the pump hub replayed, the
             // log unlocked), so a restart never takes the set for a new one
             setCareRecord = data.typedStore("set_care", SetCareMemory.serializer(), SetCareMemory(), SetCareMemory()),

@@ -464,7 +464,7 @@
     <string name="st_bar_with_insulin_summary">As your pump counts it</string>
     <string name="st_bar_insulin_first">Active insulin and glucose</string>
     <string name="st_bar_insulin_first_summary">The insulin first</string>
-    <string name="st_bar_chip_first">The chip\'s arrow always goes first</string>
+    <string name="st_bar_chip_first">The chip\'s arrow always goes first, with its glucose</string>
     <string name="st_bar_no_room">Not at your text size</string>
     <string name="st_bar_chip_icon">The chip always shows the trend</string>
     <string name="st_bar_needs_notification">Needs the glucose notification</string>

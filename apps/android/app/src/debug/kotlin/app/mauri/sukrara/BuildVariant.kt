@@ -83,6 +83,7 @@ internal object BuildVariant {
                     frozen = { SyntheticSource.isFrozen(graph.app) },
                     endsAt = SyntheticSource.endsAt(graph.app) ?: (graph.clock.now() + java.time.Duration.ofDays(10)),
                     readyAt = SyntheticSource.readyAt(graph.app),
+                    lateMinutes = SyntheticSource.late(graph.app),
                     everyMinutes = SyntheticSource.every(graph.app),
                     backfillHours = SyntheticSource.hours(graph.app),
                     level = SyntheticSource.level(graph.app),

@@ -99,7 +99,7 @@ class ChipRoomTest {
                 )
             }
         val prefs = NotificationPrefs(chip = true, promotionAllowed = true, unit = unit, pump = pump, shows = BarText.WITH_INSULIN)
-        return LiveNotification(ctx).chipText(LiveNotificationContent.from(state, now, LiveNotification::face, prefs), now)
+        return LiveNotificationContent.from(state, now, LiveNotification::face, prefs).chip!!.fit(ctx, now.epochSecond)
     }
 
     @Test fun `every value is in the chip at every text size, with active insulin only where it fits`() {

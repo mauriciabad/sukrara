@@ -50,11 +50,13 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
@@ -80,6 +82,8 @@ import app.mauri.sukrara.graph.BarParts
 import app.mauri.sukrara.graph.BarText
 import app.mauri.sukrara.graph.CardSurface
 import app.mauri.sukrara.graph.CardWords
+import app.mauri.sukrara.graph.ChipFace
+import app.mauri.sukrara.graph.ChipRoom
 import app.mauri.sukrara.graph.ExampleCard
 import app.mauri.sukrara.graph.GlucoseLook
 import app.mauri.sukrara.graph.GraphConfig
@@ -105,12 +109,18 @@ data class BarScene(
     /** The pump's active insulin; null = none sent. */
     val insulin: BarInsulin?,
     val config: GraphConfig,
+    /** When the reading is from and when it is looked at (epoch s): an old one's time is what the chip shows. */
+    val at: Long = 0,
+    val now: Long = at,
 ) {
     val arrows: ArrowStyle get() = config.arrows
     val unit: GlucoseUnit get() = config.unit
 
     /** The words as [shows] orders them. */
     fun parts(shows: BarText): BarParts? = look?.let { BarParts.of(it, insulin, shows, arrows) }
+
+    /** The chip as the notification posts it with [shows] ([ChipFace], the notification's own); null = none (no value). */
+    fun chip(shows: BarText): ChipFace? = look?.let { ChipFace.of(it, at, insulin, shows, unit) }
 
     /** The arrow alone, as the chip's icon is. */
     val rate: Double? get() = look?.rate?.takeIf { look.trend == TrendMark.ARROW }
@@ -133,16 +143,21 @@ data class BarScene(
 /**
  * Android's Live Update chip with Sukrara's icon and text in it: System UI draws it (`OngoingActivityChip`: 24 dp, the
  * small icon in a 22 dp box, labelLargeEmphasized; surfaceDim, onSurface, a 2 px outlineVariant), so only the icon and
- * the text are ours, never a colour. Checked by eye on each Android version.
+ * the text are ours, never a colour, and the icon is always first. Both are [ChipFace]'s, as the notification posts them
+ * with [shows] on this phone; nothing without a value, as there. Checked by eye on each Android version.
  */
 @Composable
 internal fun ChipPicture(
     scene: BarScene,
-    insulin: Boolean,
+    shows: BarText,
     modifier: Modifier = Modifier,
 ) {
     val c = MaterialTheme.colorScheme
-    val glucose = scene.look?.text ?: BarParts.NO_DATA
+    val look = scene.look ?: return
+    val face = scene.chip(shows) ?: return
+    val context = LocalContext.current
+    val configuration = LocalConfiguration.current
+    val text = remember(context, configuration, face, scene.now) { face.fit(context, scene.now) }
     val line = with(LocalDensity.current) { 2f.toDp() }
     Row(
         modifier
@@ -150,24 +165,34 @@ internal fun ChipPicture(
             .clip(CircleShape)
             .background(c.surfaceDim)
             .border(line, c.outlineVariant, CircleShape)
-            .padding(start = 2.dp, end = 8.dp)
-            .clearAndSetSemantics {},
+            .padding(start = 2.dp, end = if (text == null) 2.dp else 8.dp)
+            .clearAndSetSemantics { this[ChipShown] = listOfNotNull(face.mark.name, text) },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(22.dp), contentAlignment = Alignment.Center) {
-            BarSign(scene, if (scene.rate == null) BarParts.Mark.RING else BarParts.Mark.ARROW, c.onSurface, Modifier.size(15.dp))
+            if (text == null) {
+                val number = remember(look, scene.arrows) { ChipRoom.icon(look, scene.arrows).asImageBitmap() }
+                Image(number, null, Modifier.fillMaxSize(), colorFilter = ColorFilter.tint(c.onSurface))
+            } else {
+                BarSign(scene, face.mark, c.onSurface, Modifier.size(15.dp))
+            }
         }
-        Text(
-            BarParts.chip(glucose, scene.insulin.takeIf { insulin }),
-            color = c.onSurface,
-            fontSize = 14.sp,
-            lineHeight = 20.sp,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-            softWrap = false,
-        )
+        if (text != null) {
+            Text(
+                text,
+                color = c.onSurface,
+                fontSize = 14.sp,
+                lineHeight = 20.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                softWrap = false,
+            )
+        }
     }
 }
+
+/** What a [ChipPicture] shows, its icon first, for the tests that hold it to the posted chip (no screen reader reads it). */
+internal val ChipShown = SemanticsPropertyKey<List<String>>("ChipShown")
 
 /** The status bar text as the System UI module writes it ([BarParts]), the glucose in its range's colour on this bar ([colour]). */
 @Composable
@@ -328,7 +353,15 @@ internal fun StatusBarStrip(
         at(HookPosition.BEFORE_CLOCK)
         Text("19:00", color = ink, fontSize = BAR_TEXT, lineHeight = 20.sp, fontWeight = FontWeight.Medium) // i18n-ok: a clock
         at(HookPosition.AFTER_CLOCK)
-        if (choice.style == NotificationStyle.Chip) ChipPicture(scene, choice.shows.insulin)
+        if (choice.style == NotificationStyle.Chip) {
+            // no value, no chip: the notification's icon alone
+            if (scene.chip(choice.shows) == null) {
+                val sign = if (scene.look == null) DsR.drawable.ds_ic_status_sukrara else GraphR.drawable.monitor_ic_no_readings
+                Icon(painterResource(sign), null, Modifier.size(16.dp), tint = ink)
+            } else {
+                ChipPicture(scene, choice.shows)
+            }
+        }
         if (!all && (choice.style == NotificationStyle.Icon || inText) && choice.icon != NotificationIcon.None) {
             IconPicture(choice.icon, scene, 16.dp)
         }

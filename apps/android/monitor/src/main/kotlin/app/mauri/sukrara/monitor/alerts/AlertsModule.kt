@@ -39,6 +39,7 @@ import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.graph.GraphSettings
 import app.mauri.sukrara.graph.stats.toPoint
 import app.mauri.sukrara.monitor.lockedboot.LockedBootStore
+import app.mauri.sukrara.monitor.notify.WarmupCarrier
 import app.mauri.sukrara.monitor.pumpcare.AndroidSetCarePresenter
 import app.mauri.sukrara.monitor.pumpcare.SetCareActions
 import app.mauri.sukrara.monitor.pumpcare.SetCareInputs
@@ -107,6 +108,8 @@ class AlertsModule(
      * as a notification of its own (as with *Separate alert notifications*).
      */
     glucose: GlucoseAlertSink? = null,
+    /** The glucose notification again: it shows a new sensor's warm-up countdown too (#344). */
+    warmup: WarmupCarrier = WarmupCarrier { false },
     /** The set's reminders and the reservoir prompt (docs/50 "The infusion set"): their memory, inputs and writes. */
     setCareRecord: StateStore<SetCareMemory>? = null,
     private val setCareInputs: Flow<SetCareInputs> = emptyFlow(),
@@ -296,7 +299,7 @@ class AlertsModule(
     val sensorEnd =
         SensorEndNotifier(
             sensorEndRecord,
-            AndroidSensorEndPresenter(ctx),
+            AndroidSensorEndPresenter(ctx, warmup),
             alarms.sensorEnd(clock),
             clock,
         ) { sensorEndSettings.first() }
@@ -334,6 +337,12 @@ class AlertsModule(
         step("alert check") { runtime.tick() }
         step("sensor end check") { sensorEnd.check() }
         step("set care check") { setCare?.let { it.check(withTimeoutOrNull(SET_READ_MS) { setCareInputs.firstOrNull() }) } }
+    }
+
+    /** Android's switch of a notification or its channel changed: an alert up and the warm-up countdown go where they can show. */
+    suspend fun recheckShown() {
+        presenter.recheck()
+        step("sensor end check") { sensorEnd.check() }
     }
 
     private suspend fun step(name: String, block: suspend () -> Unit) {

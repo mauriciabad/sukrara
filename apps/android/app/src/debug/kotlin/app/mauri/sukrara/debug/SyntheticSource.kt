@@ -38,6 +38,8 @@ class SyntheticSource(
     private val endsAt: Instant = clock.now() + Duration.ofDays(10),
     /** While set and ahead, the made-up sensor warms up until then: no readings, the warm-up countdown shows. */
     private val readyAt: Instant? = null,
+    /** Minutes after [readyAt] until the first reading (*Waiting for the first reading*, past 15 the give-up). */
+    private val lateMinutes: Long = 0,
     /** Minutes between readings (1 = a sensor read here; 5 = MiniMed's notification, CareLink). */
     private val everyMinutes: Long = 1,
     /** Hours of readings before now at the start. */
@@ -70,7 +72,7 @@ class SyntheticSource(
             // a warming-up sensor sends nothing until it's ready (like a real one), then starts without a backfill
             val ready = readyAt?.takeIf { mutableSensor.value is SensorState.WarmingUp }
             if (ready != null) {
-                delay(Duration.between(clock.now(), ready).toMillis().coerceAtLeast(0))
+                delay(Duration.between(clock.now(), ready.plusSeconds(lateMinutes * 60)).toMillis().coerceAtLeast(0))
                 mutableSensor.value = SensorState.Active(endsAt = endsAt, id = id)
             }
             var last = clock.now().truncatedTo(java.time.temporal.ChronoUnit.MINUTES)
@@ -115,6 +117,7 @@ class SyntheticSource(
         private const val KEY_EVERY = "syntheticEvery"
         private const val KEY_HOURS = "syntheticHours"
         private const val KEY_LEVEL = "syntheticLevel"
+        private const val KEY_LATE = "late"
 
         /** The curve's lowest point is this many minutes into its cycle. */
         const val TROUGH_MINUTE = 135
@@ -149,6 +152,9 @@ class SyntheticSource(
         /** The made-up sensor's warm-up end, or null = no warm-up. */
         fun readyAt(context: Context): Instant? = prefs(context).getLong(KEY_READY_AT, 0).takeIf { it > 0 }?.let(Instant::ofEpochMilli)
 
+        /** Minutes the first reading comes after the warm-up's end (`lateMin`, default 0). */
+        fun late(context: Context): Long = prefs(context).getLong(KEY_LATE, 0).coerceIn(0, 60)
+
         /** The shift that puts [now] at [cycleMinute] of the curve's 180-minute cycle (135 = the lowest point). */
         fun shiftFor(
             now: Instant,
@@ -165,9 +171,11 @@ class SyntheticSource(
             every: Long = 1,
             hours: Long = BACKFILL_MINUTES / 60,
             level: Int = 0,
+            late: Long = 0,
         ) = prefs(context)
             .edit()
             .putInt(KEY_LEVEL, level)
+            .putLong(KEY_LATE, late)
             .putLong(KEY_EVERY, every)
             .putLong(KEY_HOURS, hours)
             .putBoolean(KEY_ON, on)

@@ -14,9 +14,9 @@ screenshot goldens: fingerprints in each module's `goldens/`, re-recorded by `gh
 - **Emulator**: `medium_phone` (wearer, debug build = synthetic glucose) and `small_phone` (follower); at most two at
   once. DebugReceiver: `adb shell am broadcast -n app.mauri.sukrara/.debug.DebugReceiver -a
   app.mauri.sukrara.debug.<NAME> …`, written below as `<NAME> …`. The only commands: `SYNTHETIC --ez on true|false
-  [--ez frozen true] [--ei cycle M] [--ei endsInMin N] [--ei warmupMin W] [--ei every 5] [--ei hours 40] [--ei history
+  [--ez frozen true] [--ei cycle M] [--ei endsInMin N] [--ei warmupMin W] [--ei lateMin L] [--ei every 5] [--ei hours 40] [--ei history
   90] [--ei level 280]` (the synthetic sensor: a 3-hour curve from 45 to 215 mg/dL; `cycle 135` = its lowest point now, `cycle 45` its
-  highest, `cycle 0` 130 and rising; a sensor that ends in N min; a new one warming up for W min; a reading every 5 min
+  highest, `cycle 0` 130 and rising; a sensor that ends in N min; a new one warming up for W min, its first reading L min later; a reading every 5 min
   like MiniMed's, 40 h of backfill instead of three days: a new source's first days; 90 days of the curve stored
   straight into the history before the backfill, in seconds: the 90-day report; `level`: a flat value instead of the
   curve, a high that stays for Q34's unexplained-high checklist), `ALERTS [--es kinds low,falling_fast] [--el gapMs 0] [--ez reminder
@@ -401,8 +401,8 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
       kinds high`, then the warm-up's end (*Sensor ready* with the first reading), then `ALERTS --es kinds
       rising_fast`. `dumpsys notification --noredact`: alerts only in `g:app.mauri.sukrara.ALERTS` (summary
       id 1000; the alerts 1001 and up, one per group: 1001 level, 1002 rate, 1003 no data; `NotificationIds` in
-      `monitor/notify/Channels.kt`), *Sensor ready* and both countdowns (the warm-up one, then `SYNTHETIC --ei
-      endsInMin 300` for the end countdown, chip on and off) in `g:app.mauri.sukrara.INFO` (summary 1100), the glucose
+      `monitor/notify/Channels.kt`), *Sensor ready* and the end countdown (`SYNTHETIC --ei
+      endsInMin 300`, chip on and off) in `g:app.mauri.sukrara.INFO` (summary 1100), the glucose
       card the one ungrouped notification, nothing in `g:Aggregate_…` (#156); an alert is the one that sounded
       (`mSoundNotificationKey` = an alert's id, 1001 or up; never *Sensor ready*'s). In
       the shade *High glucose* never inside a bundle with *Sensor ready*; a real alert (`SYNTHETIC --ei cycle 135`) is
@@ -564,8 +564,12 @@ over nothing:
       with Settings › Status bar › *Notification icon* chosen the status bar chip shows the timer. A reminder set in
       Settings › Sensor end for a minute ahead → it shows then ("Sensor ends today at …"). `--ei endsInMin 1` →
       "Sensor ended" a minute later.
-- [ ] `SYNTHETIC --ez on true --ei warmupMin 20` → the warm-up countdown (bar filling, chip timer); at its end the
-      first reading → "Sensor ready".
+- [ ] `SYNTHETIC --ez on true --ei warmupMin 20` → the warm-up countdown (bar filling, chip timer) in the glucose
+      notification: **one** Sukrara notification (#344, `dumpsys notification`: id 1 alone), with every *Glucose in the
+      status bar*; at its end the first reading → the glucose and "Sensor ready". `--ei warmupMin 2 --ei lateMin 20` →
+      *Waiting for the first reading* without a timer, then, 15 min later, no countdown and the same words. Swiped, and with
+      *Warm-up countdown* off: the words, no bar; home's *Show countdown* brings it back. The *Glucose* channel off in
+      Android: the countdown is its own notification, and moves back when it is on again.
 - [ ] Swipe the countdown away: it doesn't come back for that sensor (also after the app restarts).
 - [ ] Settings → Sensor → Sensor end: add / edit / delete a reminder (the sheet: *Days before* with − and + and the time, *Hours before* with one wheel and its keyboard; the bin, then *Undo*), countdown hours,
       both switches; the card's countdown ring follows the hours. Spanish texts.

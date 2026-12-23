@@ -22,6 +22,21 @@ import app.mauri.sukrara.monitor.alerts.AlertChannels
  * ([AlertChannels.setDndBypass], `alert_alarm.<kind>.<generation>`).
  */
 object Channels {
+    /** Whether Android shows what is posted on [id]: the person hasn't turned the channel or its group off (a missing one counts as on). */
+    fun on(
+        nm: NotificationManager,
+        id: String,
+    ): Boolean =
+        runCatching {
+            val channel = nm.getNotificationChannel(id) ?: return@runCatching true
+            val groupOff = channel.group?.let { nm.getNotificationChannelGroup(it)?.isBlocked } == true
+            channel.importance != NotificationManager.IMPORTANCE_NONE && !groupOff
+        }.getOrDefault(true)
+
+    /** The glucose notification is up now: another that says the same can go. */
+    fun glucoseShown(nm: NotificationManager): Boolean =
+        runCatching { nm.activeNotifications.any { it.notification.channelId == GLUCOSE } }.getOrDefault(false)
+
     enum class Group(
         val id: String,
         @param:StringRes val nameRes: Int,

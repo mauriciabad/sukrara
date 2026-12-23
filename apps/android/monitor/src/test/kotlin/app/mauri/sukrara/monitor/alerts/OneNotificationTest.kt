@@ -30,6 +30,7 @@ import app.mauri.sukrara.monitor.notify.Channels
 import app.mauri.sukrara.monitor.notify.LiveNotificationContent
 import app.mauri.sukrara.monitor.notify.NotificationIds
 import app.mauri.sukrara.monitor.notify.NotificationPrefs
+import app.mauri.sukrara.monitor.notify.WarmupCountdown
 import app.mauri.sukrara.monitor.systemui.LockHide
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -120,6 +121,21 @@ class OneNotificationTest {
         val until = System.currentTimeMillis() + 3_000
         while (glucose() == null && System.currentTimeMillis() < until) Thread.sleep(10)
         Thread.sleep(50)
+    }
+
+    /** #344: an alert during a warm-up takes the notification whole, the warm-up is its second line. */
+    @Test fun `an alert over the warm-up has no timer or bar, and says the warm-up under it`() {
+        val warming = state().copy(latest = null, recent = emptyList(), sensor = SensorState.WarmingUp(now.plusSeconds(1800)))
+        val prefs = NotificationPrefs(chip = false, warmup = WarmupCountdown(now.epochSecond + 1800, 460))
+        val content = LiveNotificationContent.from(warming, now, LiveNotification::face, prefs)
+        live.post(content, now)
+        presenter().show(fire(AlertKind.LOW), settings, silent = false, who = null, relaxedMin = 0)
+        val n = posted()
+        assertFalse(n.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER))
+        assertEquals(Notification.BigTextStyle::class.java.name, n.extras.getString(Notification.EXTRA_TEMPLATE))
+        val line = n.extras.getCharSequence(Notification.EXTRA_TEXT).toString()
+        assertTrue(line, "warming up until" in line)
+        assertTrue("the swipe is the alert's", shadowOf(n.deleteIntent).savedIntent.action == AlertActionReceiver.TIDY)
     }
 
     private fun glucose(): Notification? = nm.activeNotifications.firstOrNull { it.id == NotificationIds.GLUCOSE }?.notification

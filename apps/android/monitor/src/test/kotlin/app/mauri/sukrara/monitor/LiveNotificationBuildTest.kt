@@ -4,6 +4,8 @@
 package app.mauri.sukrara.monitor
 
 import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.content.Context
 import android.graphics.drawable.Icon
 import android.text.Spanned
@@ -23,6 +25,7 @@ import app.mauri.sukrara.monitor.notify.CardFrame
 import app.mauri.sukrara.monitor.notify.Channels
 import app.mauri.sukrara.monitor.notify.LiveNotificationContent
 import app.mauri.sukrara.monitor.notify.NotificationPrefs
+import app.mauri.sukrara.monitor.notify.WarmupCountdown
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -190,6 +193,41 @@ class LiveNotificationBuildTest {
             assertEquals("never a range colour without a value", shade(), n.color)
             assertEquals(Icon.TYPE_RESOURCE, n.smallIcon.type)
         }
+    }
+
+    /** #344: one notification for the warm-up: the service's own, with the countdown's bar, timer and swipe. */
+    @Test fun `the warm-up is a bar with a timer that a swipe keeps away, without a timer once it is over`() {
+        fun at(inS: Long): Notification {
+            val warming = state(mgdl = null, sensor = SensorState.WarmingUp(now.plusSeconds(inS)))
+            return build(warming, card.copy(warmup = WarmupCountdown(now.epochSecond + inS, 460)))
+        }
+
+        fun progress(n: Notification) = (Notification.Builder.recoverBuilder(ctx, n).style as Notification.ProgressStyle).progress
+        val n = at(1800)
+        assertEquals(Channels.GLUCOSE, n.channelId)
+        assertEquals(460, progress(n))
+        assertEquals(now.plusSeconds(1800).toEpochMilli(), n.`when`)
+        assertTrue(n.extras.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN))
+        assertTrue("not promoted here (36.0): first in the shade all the same", firstInShade(n))
+        assertEquals(AlertCheckReceiver.ACTION_WARMUP_DISMISSED, shadowOf(n.deleteIntent).savedIntent.action)
+
+        val over = at(-60)
+        assertEquals(1000, progress(over))
+        assertFalse("never a timer below zero", over.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER))
+    }
+
+    @Test fun `it carries the countdown only while it can show it`() {
+        val w = WarmupCountdown(now.epochSecond + 1800, 460)
+        val running = LiveNotification(ctx, serviceRunning = { true })
+        assertTrue(running.carry(w))
+        assertEquals(w, running.warmup.value)
+        assertFalse(running.carry(null))
+        assertNull(running.warmup.value)
+        assertFalse("monitoring isn't running", LiveNotification(ctx, serviceRunning = { false }).carry(w))
+        val nm = ctx.getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(NotificationChannel(Channels.GLUCOSE, "g", NotificationManager.IMPORTANCE_NONE))
+        assertFalse("off in Android", running.carry(w))
+        assertNull(running.warmup.value)
     }
 
     @Test fun `the content's actions are the notification's, each with somewhere to go`() {

@@ -452,7 +452,7 @@
     <string name="st_bar_with_insulin_summary">La que calcula tu bomba</string>
     <string name="st_bar_insulin_first">Insulina activa y glucosa</string>
     <string name="st_bar_insulin_first_summary">La insulina primero</string>
-    <string name="st_bar_chip_first">En el chip, la flecha siempre va primero</string>
+    <string name="st_bar_chip_first">En el chip, la flecha siempre va primero, con su glucosa</string>
     <string name="st_bar_no_room">No cabe con tu tamaño de letra</string>
     <string name="st_bar_chip_icon">El chip siempre muestra la tendencia</string>
     <string name="st_bar_needs_notification">Necesita la notificación de glucosa</string>

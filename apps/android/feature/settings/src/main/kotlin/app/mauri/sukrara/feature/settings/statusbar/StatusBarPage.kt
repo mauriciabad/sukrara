@@ -137,6 +137,8 @@ class StatusBarViewModel(
                 readings.lastOrNull()?.mgdl,
                 now?.let { BarInsulin.of(state, it.epochSecond) },
                 config,
+                at = readings.lastOrNull()?.t?.epochSecond ?: 0,
+                now = now?.epochSecond ?: 0,
             )
         }.onStart { emit(BarScene(null, null, null, GraphConfig())) }
 
@@ -455,7 +457,8 @@ private fun Steps(
 }
 
 /**
- * *What the text shows* in the chip and the status bar text, each choice drawn as it would be. The insulin needs a pump
+ * *What the text shows* in the chip and the status bar text, each choice drawn as the one chosen above shows it (the chip's
+ * icon first, whatever the order; the text where neither is chosen). The insulin needs a pump
  * that sends it ([insulin] says why not); first, the status bar text; beside the glucose in the chip, room at this text
  * size ([roomy]).
  */
@@ -471,6 +474,8 @@ private fun TextShows(
 ) {
     val chip = style == NotificationStyle.Chip
     val inText = style == NotificationStyle.Text
+    // no value now, no chip: the example's
+    val inChip = if (scene.chip(shows) == null) BarScene.example(scene.config, pump = true) else scene
     SettingsGroup(
         Modifier.selectableGroup(),
         title = stringResource(R.string.st_bar_text_group),
@@ -498,11 +503,7 @@ private fun TextShows(
                     },
                 trailing = {
                     AsDrawn {
-                        if (inText || option == BarText.INSULIN_FIRST) {
-                            BarTextPicture(scene, option, colour)
-                        } else {
-                            ChipPicture(scene, option.insulin)
-                        }
+                        if (chip) ChipPicture(inChip, option) else BarTextPicture(scene, option, colour)
                     }
                 },
             )

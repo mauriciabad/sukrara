@@ -18,6 +18,8 @@ import app.mauri.sukrara.monitor.notify.AppActivities
 import app.mauri.sukrara.monitor.notify.Channels
 import app.mauri.sukrara.monitor.notify.NotificationGroups
 import app.mauri.sukrara.monitor.notify.NotificationIds
+import app.mauri.sukrara.monitor.notify.WarmupCarrier
+import app.mauri.sukrara.monitor.notify.WarmupCountdown
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -36,9 +38,13 @@ import java.util.concurrent.ConcurrentHashMap
  * zero however late the end's alarm is (#140); that timeout sends the delete intent too, which the notifier doesn't
  * take for a swipe at the end. The end countdown asks for promotion only while the glucose chip is off: the status
  * bar shows one chip, and the glucose value keeps it.
+ *
+ * The warm-up countdown is in the glucose notification ([WarmupCarrier], #344: "i should have only 1"); only where that one
+ * can't show it (monitoring not running, or the glucose notification off in Android) is it a notification of its own.
  */
 class AndroidSensorEndPresenter(
     private val ctx: Context,
+    private val glucose: WarmupCarrier = WarmupCarrier { false },
 ) : SensorEndPresenter {
     private val nm = ctx.getSystemService(NotificationManager::class.java)
 
@@ -94,6 +100,10 @@ class AndroidSensorEndPresenter(
         now: Long,
         waiting: Boolean,
     ) {
+        val bar = if (waiting) 1000 else SensorEndPlan.warmupPerMille(start, warmupEnd, now)
+        // the countdowns' channel off in Android is the person's *no countdown*, wherever it shows
+        if (!Channels.on(nm, Channels.SENSOR_COUNTDOWN)) return cancel(SensorNotice.WARMUP)
+        if (glucose.carry(WarmupCountdown(warmupEnd, bar))) return cancelOwn(SensorNotice.WARMUP)
         if (waiting) {
             // countdown → "Almost ready": a fresh post, so a dropped update can't leave a timer running below zero
             if (posted[SensorNotice.WARMUP]?.firstOrNull() == false) nm.cancel(id(SensorNotice.WARMUP))
@@ -106,7 +116,6 @@ class AndroidSensorEndPresenter(
                 promote = true,
             )
         } else {
-            val bar = SensorEndPlan.warmupPerMille(start, warmupEnd, now)
             live(
                 SensorNotice.WARMUP,
                 listOf(false, warmupEnd, bar / 20),
@@ -144,14 +153,16 @@ class AndroidSensorEndPresenter(
                 .setAutoCancel(true)
         // #226: the glucose notification says *Sensor ended* with *Replace sensor* too; this one rings and then leaves
         // it alone (one notice stays). Without the glucose notification (its channel off, swiped) it stays.
-        if (glucoseShown()) b.setTimeoutAfter(ENDED_SHOWN_MS)
+        if (Channels.glucoseShown(nm)) b.setTimeoutAfter(ENDED_SHOWN_MS)
         info(SensorNotice.ENDED, listOf(System.nanoTime()), b)
     }
 
-    private fun glucoseShown(): Boolean =
-        runCatching { nm.activeNotifications.any { it.notification.channelId == Channels.GLUCOSE } }.getOrDefault(false)
-
     override fun cancel(notice: SensorNotice) {
+        if (notice == SensorNotice.WARMUP) glucose.carry(null)
+        cancelOwn(notice)
+    }
+
+    private fun cancelOwn(notice: SensorNotice) {
         // nothing posted by this process: a notification from before a restart may still show
         val had = posted.remove(notice) != null
         if (!had && runCatching { nm.activeNotifications.none { it.id == id(notice) } }.getOrDefault(false)) return

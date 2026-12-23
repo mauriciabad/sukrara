@@ -184,10 +184,6 @@
     <string name="monitor_notif_core_missing">This build can\'t read a Libre 3 sensor</string>
     <!-- The glucose notification's line while another app on this phone has the sensor too -->
     <string name="monitor_notif_two_apps">Your sensor is in two apps: open Sukrara to choose one</string>
-    <!-- Live Update chip (keep it under 7 characters): %1$s = value; the chip's icon is the trend arrow -->
-    <string name="monitor_chip_value">%1$s</string>
-    <!-- Live Update chip once the value is 5 min old: the reading's time -->
-    <string name="monitor_chip_stale">%1$s</string>
         <!-- the muted side's countdown in the Android 17 Live Update (the title says which side is muted) -->
     <string name="monitor_metric_mute_left">Time left</string>
     <!-- the value metric's label while a rate alert (Falling fast) is up: how fast, %1$s = the rate in the unit ("2.4") -->

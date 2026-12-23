@@ -191,7 +191,7 @@ class MonitoringService : Service() {
         val steps = m.freshnessTicks.onStart { emit(Unit) }.map { false }
         var last: Pair<GlucoseState, NotificationInputs>? = null
         merge(
-            combine(m.hubImpl.state, m.notificationInputs, m.pumpHub.state, steps) { state, inputs, pump, _ ->
+            combine(m.hubImpl.state, m.notificationInputs, m.pumpHub.state, steps, m.notification.warmup) { state, inputs, pump, _, _ ->
                 Triple(state, inputs.copy(pump = pump), false)
             },
             reposts.map { Triple(null, null, true) },
@@ -263,6 +263,8 @@ class MonitoringService : Service() {
                 lockScreen = inputs.lockScreen,
                 lockHide = inputs.lockHide,
                 shows = inputs.shows,
+                // read now, also for a repost: after a swipe the countdown must not come back
+                warmup = m.notification.warmup.value,
             )
         val content = m.notification.content(state, now, prefs, frame)
         // the one step alarm: the reading's and the sensor's steps, and the pump data's own (old, lost, a state's end, a

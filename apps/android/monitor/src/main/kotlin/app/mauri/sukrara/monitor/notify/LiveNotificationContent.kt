@@ -10,12 +10,14 @@ import app.mauri.sukrara.core.model.NotMonitoringReason
 import app.mauri.sukrara.core.model.NotificationIcon
 import app.mauri.sukrara.core.model.SensorAction
 import app.mauri.sukrara.core.model.SensorState
+import app.mauri.sukrara.core.model.SensorTiming
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceProblem
 import app.mauri.sukrara.core.model.SourceStatus
 import app.mauri.sukrara.graph.ArrowStyle
-import app.mauri.sukrara.graph.BarParts
 import app.mauri.sukrara.graph.BarText
+import app.mauri.sukrara.graph.ChipFace
+import app.mauri.sukrara.graph.ClockText
 import app.mauri.sukrara.graph.GlucoseLook
 import app.mauri.sukrara.graph.PumpGlance
 import app.mauri.sukrara.graph.RangeState
@@ -66,6 +68,8 @@ data class NotificationPrefs(
     val pump: PumpGlance? = null,
     /** *What the text shows* in the chip (`pump.iobBeside`, "124 2.4u"). */
     val shows: BarText = BarText.GLUCOSE,
+    /** The new sensor's warm-up countdown this notification carries ([WarmupCarrier]); null = none (off, swiped away). */
+    val warmup: WarmupCountdown? = null,
 )
 
 /**
@@ -90,11 +94,9 @@ data class LiveNotificationContent(
     val text: UiText?,
     /** The value is struck through (5–20 min old). */
     val strike: Boolean,
-    /** The Live Update chip's text ("138"; its icon is the arrow); null = icon only. */
-    val chip: UiText?,
+    /** The Live Update's chip while it has a value ("138"; its icon is the arrow); null = none. */
+    val chip: ChipFace?,
     val icon: Icon,
-    /** The widest [chip] gets with active insulin: without room for it the chip says the glucose alone; null without it. */
-    val chipWidest: String? = null,
     /** The trend's rate (mg/dL/min) the [Icon.TREND] arrow turns by and its band (doubled at ±3; contracts/trend). */
     val trendRate: Double? = null,
     val trendBand: Int? = null,
@@ -141,12 +143,20 @@ data class LiveNotificationContent(
      * "1h 12m", which is cut): a different content, so crossing the hour posts again.
      */
     val pumpLong: Boolean = false,
+    /** The warm-up's bar and timer ([Layout.WARMUP]); null = none. */
+    val warmup: Warmup? = null,
 ) {
+    /** The bar at [perMille]; [until] = what the timer counts down to, null = over: no timer, it never runs below zero. */
+    data class Warmup(
+        val until: Instant?,
+        val perMille: Int,
+    )
+
     /**
      * [TREND] = the renderer's arrow for [trendRate]; [NUMBER] = the value and its trend, [VALUE] = the value alone,
      * [INSULIN] = the pump's active insulin ([pump]); the others are the states' icons.
      */
-    enum class Icon { TREND, NO_TREND, NUMBER, VALUE, INSULIN, NO_READINGS, SENSOR_ENDED, APP }
+    enum class Icon { TREND, NO_TREND, NUMBER, VALUE, INSULIN, NO_READINGS, SENSOR_ENDED, WARMUP, APP }
 
     enum class Layout {
         /** A promoted Live Update: the chip (arrow + value), MetricStyle expanded on Android 17. */
@@ -154,6 +164,9 @@ data class LiveNotificationContent(
 
         /** Colorized in the range colour with the renderer's header row and chart (no chip). */
         CARD,
+
+        /** The new sensor's warm-up: a Live Update with a bar and a timer, which is the chip too. */
+        WARMUP,
 
         /** Title and text only (no value, or nothing better allowed). */
         TEXT,
@@ -216,7 +229,49 @@ data class LiveNotificationContent(
             val detail = detail(state)
             // no value on the card: MiniMed's notification channel says why (home's reason in fewer words)
             val why = miniMed(state) ?: detail
-            return when (look.state) {
+            val shown = shown(state, look, detail, why, prefs, now)
+            // a value always shows, and a sensor that ended: the countdown takes only the place of the states that wait
+            val waits = !look.shown && look.state != GlucoseLook.State.ENDED
+            return prefs.warmup?.takeIf { waits }?.let { warmingUp(shown, it, now) } ?: shown
+        }
+
+        /**
+         * [state]'s notification with the warm-up countdown [w] in it: one notification for the warm-up (#344), whatever the
+         * chip setting (there is no value for the chip until the first reading). Null once Sukrara gave up on the first
+         * reading, so a countdown nobody took back never hides what is wrong.
+         */
+        private fun warmingUp(
+            state: LiveNotificationContent,
+            w: WarmupCountdown,
+            now: Instant,
+        ): LiveNotificationContent? {
+            if (now.epochSecond >= w.until + SensorTiming.WARMUP_GRACE_S) return null
+            val over = now.epochSecond >= w.until
+            return state.copy(
+                title =
+                    if (over) {
+                        UiText(R.string.sensor_waiting_first_reading)
+                    } else {
+                        UiText(R.string.sensor_warmup_title, listOf(ClockText.time(w.until)))
+                    },
+                icon = Icon.WARMUP,
+                readingAt = null,
+                tap = Target.OpenApp,
+                actions = emptyList(),
+                layout = Layout.WARMUP,
+                warmup = Warmup(Instant.ofEpochSecond(w.until).takeUnless { over }, if (over) 1000 else w.perMille),
+            )
+        }
+
+        private fun shown(
+            state: GlucoseState,
+            look: GlucoseLook,
+            detail: UiText?,
+            why: UiText?,
+            prefs: NotificationPrefs,
+            now: Instant,
+        ): LiveNotificationContent =
+            when (look.state) {
                 GlucoseLook.State.ENDED -> {
                     plain(
                         UiText(R.string.monitor_notif_sensor_ended),
@@ -233,7 +288,14 @@ data class LiveNotificationContent(
                 }
 
                 GlucoseLook.State.WARMING_UP -> {
-                    plain(UiText(R.string.monitor_notif_warming_up, listOf(look.warmup.orEmpty())), detail, Icon.APP, Target.OpenApp)
+                    val ready = (state.sensor as? SensorState.WarmingUp)?.readyAt
+                    val title =
+                        if (ready != null && !now.isBefore(ready)) {
+                            UiText(R.string.sensor_waiting_first_reading)
+                        } else {
+                            UiText(R.string.monitor_notif_warming_up, listOf(look.warmup.orEmpty()))
+                        }
+                    plain(title, detail, Icon.APP, Target.OpenApp)
                         .copy(hideUnderWidget = true)
                 }
 
@@ -266,7 +328,6 @@ data class LiveNotificationContent(
                     }
                 }
             }
-        }
 
         /**
          * A value: a Live Update when the chip is wanted and allowed and the root value isn't in the bar, else the card
@@ -285,14 +346,7 @@ data class LiveNotificationContent(
             val reading = state.latest!!
             val live = prefs.chip && prefs.promotionAllowed && !prefs.rootValue
             val insulin = prefs.pump?.insulin
-            // beside it when chosen; with no data from the pump, or old data a chip can't strike, a dash
-            val beside = insulin?.takeIf { prefs.shows.insulin && live && !look.strike }
-            val chip =
-                when {
-                    !live -> null
-                    look.strike -> UiText(R.string.monitor_chip_stale, listOf(reading.t))
-                    else -> UiText(R.string.monitor_chip_value, listOf(BarParts.chip(look.text!!, beside)))
-                }
+            val chip = if (live) ChipFace.of(look, reading.t.epochSecond, insulin, prefs.shows, prefs.unit) else null
             val trend = if (look.trend == TrendMark.ARROW) Icon.TREND else Icon.NO_TREND
             val icon =
                 when {
@@ -336,7 +390,6 @@ data class LiveNotificationContent(
                     },
                 strike = look.strike,
                 chip = chip,
-                chipWidest = beside?.let { BarParts.chipWidest(prefs.unit, it) },
                 icon = icon,
                 trendRate = look.rate.takeIf { look.trend == TrendMark.ARROW },
                 trendBand = look.band.takeIf { look.trend == TrendMark.ARROW },
