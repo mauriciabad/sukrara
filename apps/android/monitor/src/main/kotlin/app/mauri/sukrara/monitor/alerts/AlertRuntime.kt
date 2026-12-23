@@ -204,6 +204,9 @@ class AlertRuntime(
     private var newestRead: Long? = null
     private var sensorEndedAt: Long? = null
 
+    /** When this run first heard the hub: before it, no reading could come (a source that says *ended* itself has no start). */
+    private var heardSince: Long? = null
+
     /** SPEC §9: the unexplained-high checklist on the wearer's own phone, and her pump's set (null = no pump). */
     private var highCheck = HighCheck()
     private var pumpSet: PumpSetNow? = null
@@ -447,7 +450,8 @@ class AlertRuntime(
         waiting = null
         hubStart = hubStarted
         who = state.wearerName
-        sensorEnd = endOf(state.sensor, sensorEnd, now)
+        val since = heardSince ?: now.also { heardSince = it }
+        sensorEnd = endOf(state.sensor, sensorEnd, now, since)
         newestRead = state.latest?.t?.epochSecond
         val monitoringNow = hubStarted != null
         val id = idOf(state.sensor)
@@ -1282,18 +1286,20 @@ class AlertRuntime(
 
         /**
          * What [s] says of the sensor's end for *Sensor ended* (SPEC §10), after [before]; null = nothing now (no sensor, its
-         * source has just started, Bluetooth off). The hub's *ended* has no date: the end known until then stays.
+         * source has just started, Bluetooth off). The hub's *ended* has no date: the end known until then stays. [since]: the
+         * hub is heard since then.
          */
         fun endOf(
             s: SensorState,
             before: SensorEndNow?,
             now: Long,
+            since: Long,
         ): SensorEndNow? =
             when (s) {
                 is SensorState.Active -> s.endsAt?.let { SensorEndNow(it.epochSecond) }
                 is SensorState.PastEnd -> SensorEndNow(s.endedAt.epochSecond, sourceStart = s.sourceStart?.epochSecond)
                 is SensorState.WarmingUp -> SensorEndNow(Rules.NEVER)
-                SensorState.Ended -> SensorEndNow(before?.end?.takeIf { it <= now } ?: 0, endedAt = Rules.NEVER)
+                SensorState.Ended -> SensorEndNow(before?.end?.takeIf { it <= now } ?: 0, endedAt = Rules.NEVER, sourceStart = since)
                 else -> null
             }
 

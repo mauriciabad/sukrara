@@ -745,6 +745,11 @@ object AlertScenarios {
                                 shared(AlertInput.Sensor(sensor))
                             }
 
+                            // SPEC §10: the wearer's phone (or the source) says now that the sensor has ended
+                            "said" -> {
+                                sensorNow = sensorNow?.copy(endedAt = t)
+                            }
+
                             "warming" -> {
                                 sensorOn = false
                                 sensorNow = null

@@ -16,6 +16,23 @@ ended
  40  sensor ended                 => clear no_data; follower Sensor ended
 200
 
+scenario The wearer's phone says that it ended while the sensor still sends (0.26.0 says it at the planned end): nothing until the readings stop
+ended
+  0  glucose 120
+  1  sensor ended, sensor said, sensor on
+ 12  sensor said, sensor off      # the last reading at 11
+ 26                               => follower Sensor ended
+ 60
+
+scenario A sensor that fails before its end, said by the wearer's phone: 15 min after the last reading, never at the planned end
+ended
+  0  glucose 120
+  1  sensor off, sensor started   # a new one, 15 days ahead
+ 10  sensor on
+ 30  sensor off, sensor said      # it failed, the last reading at 29
+ 44                               => follower Sensor ended
+ 48
+
 scenario Readings that come back take it away, and it comes again when they stop again
 ended
   0  glucose 120

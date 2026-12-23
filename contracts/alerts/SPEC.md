@@ -741,7 +741,8 @@ settings low.repeat=5 carbs.mute=5          # on top of the defaults (§3)
   headline at notification volume. The follower's rings stay bare.
 - `ended` (a line of its own, like `settings`; §10): also compare *Sensor ended* on a follower's phone or any Mac, with or without
   `mirror`: `follower Sensor ended`, `follower clear sensor_ended`, `follower resume sensor_ended` (a `follower restart` shows it
-  again without sound). `sensor ended|started` is what its source says of the sensor's end; events `follower swipe sensor_ended`,
+  again without sound). `sensor ended|started` is what its source says of the sensor's end, `sensor said` that it
+  says now that it has ended; events `follower swipe sensor_ended`,
   `follower restart` (its source starts again too) and `follower mute all …`; settings key `sensor.ended=on|off`.
 - `at HH:MM` (a line of its own, like `settings`): the wearer's local time at minute 0 (the drivers run in UTC on the
   same day; without it minute 0 is 08:54), for the night window.
@@ -908,9 +909,10 @@ Android phone that reads your own glucose has its sensor notices for that. This 
 follows someone or reads someone else's glucose, and every Mac, also one used alone (the owner's decision of 23 December 2026).
 Scenarios `sensor-ended.txt`.
 
-- **When**: the sensor has ended (contracts/sensor/life.json `phases`: at its end or after it once its newest reading is over 15 min
-  old, or at once when the source or the wearer's phone says so, also before the planned end). After a start of the app or
-  the source the readings get those 15 min to come first.
+- **When**: the sensor has ended (contracts/sensor/life.json `phases`: at its end or after it, or when the source or the wearer's
+  phone says so, also before the planned end) **and its newest reading is over 15 min old, whoever says so**: Sukrara 0.26.0 on the
+  wearer's phone says *ended* at the planned end, the sensor still sending. After a start of the app or the source the readings
+  get those 15 min to come first.
 - **Once.** It rings one time and never repeats: whoever follows can't start the new sensor, and the wearer's own phone repeats it
   there. At most 12 h after the sensor ended, so who follows since today hears nothing of last week's.
 - **Clear**: a newer reading (the sensor still sends; it rings again when they stop again), another sensor, another person's

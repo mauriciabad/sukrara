@@ -46,13 +46,17 @@ import Testing
         #expect(notifier.endedCalls == [true, nil])
     }
 
-    @Test func theWearersPhoneSayingItTellsItAtOnce() {
+    /// Sukrara 0.26.0 there says it at the planned end, the sensor still sending.
+    @Test func theWearersPhoneSayingItWaitsForTheReadingsToStop() {
         let c = controller()
         c.sourceStarted("a")
         read(c)
         clock.advance(by: 120)
         // it failed, days before its end
         c.sensorEnd(SensorEndNow(end: now + 5 * 86400, endedAt: now, start: now - 86400))
+        #expect(notifier.endedCalls.isEmpty)
+        clock.advance(by: 781)
+        c.tick()
         #expect(notifier.endedCalls == [true])
     }
 

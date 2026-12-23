@@ -92,37 +92,74 @@ class SensorEndedRuntimeTest {
         assertEquals("swiped: nothing more", listOf("ring Ana", "show Ana"), log)
     }
 
-    @Test fun `a reading takes it away, and so do a new sensor and another person`() {
+    /** Sukrara 0.26.0 on the wearer's phone says *ended* at the planned end, also each time it starts again after it. */
+    @Test fun `the wearer's phone saying it rings nothing while the sensor still sends, nor before the readings had their time here`() {
         hub(SensorState.Ended)
-        at(60)
+        at(600)
+        hub(SensorState.Ended, rig.reading(118))
+        at(901)
+        tick()
+        assertEquals(emptyList<String>(), log)
+        assertEquals(t0.epochSecond + 600 + 901, rig.alarm.at)
+        // this phone's app starts again: the stored reading is old, the next one is on its way
+        runtime = rig.runtime()
+        at(1600)
+        hub(SensorState.Ended, rig.reading(118, t0.plusSeconds(600)))
+        tick()
+        assertEquals(emptyList<String>(), log)
+        at(1600 + 901)
+        tick()
+        assertEquals(listOf("ring Ana"), log)
+    }
+
+    @Test fun `a reading takes it away, and so do a new sensor and another person`() {
+        ended()
+        at(1000)
         hub(SensorState.PastEnd(end), rig.reading(118))
         assertEquals(listOf("ring Ana", "clear"), log)
-        hub(SensorState.Ended, rig.reading(118))
         hub(SensorState.WarmingUp(rig.clock.now().plusSeconds(3600)), rig.reading(118))
-        assertEquals(listOf("ring Ana", "clear", "ring Ana", "clear"), log)
-        hub(SensorState.Ended, rig.reading(118))
-        runBlocking { runtime.reset() }
+        at(30 * 3600)
+        val old = rig.reading(110, t0.plusSeconds(29 * 3600))
+        hub(SensorState.PastEnd(t0.plusSeconds(29 * 3600)), old)
+        assertEquals(listOf("ring Ana", "clear", "ring Ana"), log)
+        hub(SensorState.WarmingUp(rig.clock.now().plusSeconds(3600)), old)
         assertEquals("clear", log.last())
     }
 
+    @Test fun `another person takes it away`() {
+        ended()
+        runBlocking { runtime.reset() }
+        assertEquals(listOf("ring Ana", "clear"), log)
+    }
+
     @Test fun `a sensor that ended yesterday is no news, nor one with the switch off`() {
-        hub(SensorState.Ended, rig.reading(120, t0.minusSeconds(13 * 3600L)))
+        val yesterday = rig.reading(120, t0.minusSeconds(13 * 3600L))
+        hub(SensorState.Ended, yesterday)
+        at(901)
+        tick()
         assertEquals(emptyList<String>(), log)
         runBlocking { rig.store.setSettings(AlertSettings(sensorEnded = false)) }
         runtime = rig.runtime()
-        hub(SensorState.Ended)
+        ended()
         assertEquals(emptyList<String>(), log)
     }
 
     /** The clock an hour back (#355): a reading since still takes it away. */
     @Test fun `a phone's clock set back changes nothing of it`() {
         rig.elapsed = 1_000
-        hub(SensorState.Ended)
+        ended()
         rig.elapsed = 1_060
-        rig.clock.instant = Instant.ofEpochSecond(t0.epochSecond + 60 - 3600)
+        rig.clock.instant = Instant.ofEpochSecond(t0.epochSecond + 961 - 3600)
         tick()
         assertEquals(listOf("ring Ana"), log)
         hub(SensorState.PastEnd(end.minusSeconds(3600)), rig.reading(118))
         assertEquals(listOf("ring Ana", "clear"), log)
+    }
+
+    /** It ended and its readings have stopped: it rings here. */
+    private fun ended() {
+        hub(SensorState.PastEnd(end))
+        at(901)
+        hub(SensorState.Ended)
     }
 }

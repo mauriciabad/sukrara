@@ -19,10 +19,16 @@ data class SensorEndNow(
     val sourceStart: Long? = null,
     val start: Long = 0,
 ) {
+    /** Since when nothing was heard of it: its [latest] reading, or the source's start (one ahead of the clock says nothing). */
+    fun heard(
+        latest: Long?,
+        now: Long,
+    ): Long? = listOfNotNull(latest, sourceStart?.takeIf { it <= now }).maxOrNull()
+
     fun phase(
         latest: Long?,
         now: Long,
-    ): SensorPhase = SensorTiming.phase(start, start, end, latest, now, endedAt, sourceStart)
+    ): SensorPhase = SensorTiming.phase(start, start, end, latest, now, endedAt, sourceStart?.takeIf { it <= now })
 }
 
 /** What the notice does: ring once, show again without sound (a restart), or go. */
@@ -70,6 +76,9 @@ class SensorEndedNotice(
         if (phase == SensorPhase.ENDED) {
             val muted = muteAllUntil > now
             if (was == null) {
+                // whoever says so: a wearer's phone with 0.26.0 says it at the planned end, the sensor still sending
+                val heard = sensor.heard(latest, now)
+                if (heard != null && now - heard <= SensorTiming.STOPPED_AFTER_S) return null
                 val ended = listOfNotNull(sensor.end.takeIf { it in 1..now }, latest).maxOrNull()
                 if (ended == null || now - ended > RECENT_S) return null
                 up = SavedSensorEnded(latest ?: 0, rang = !muted)
@@ -109,9 +118,9 @@ class SensorEndedNotice(
     ): Long? {
         up?.let { return muteAllUntil.takeIf { until -> !it.rang && until > now && until != Rules.NEVER } }
         if (sensor == null || sensor.end == Rules.NEVER) return null
-        val heard = listOfNotNull(latest, sensor.sourceStart).maxOrNull()
-        val stopped = heard?.let { it + SensorTiming.STOPPED_AFTER_S + 1 } ?: 0
-        return maxOf(sensor.end, stopped).takeIf { it > now }
+        val stopped = sensor.heard(latest, now)?.let { it + SensorTiming.STOPPED_AFTER_S + 1 } ?: 0
+        // said to have ended, its planned end doesn't count
+        return maxOf(sensor.end.takeIf { sensor.endedAt == null } ?: 0, stopped).takeIf { it > now }
     }
 
     private fun end(): SensorEndedEffect? {

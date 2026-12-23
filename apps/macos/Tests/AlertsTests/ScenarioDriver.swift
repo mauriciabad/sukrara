@@ -603,6 +603,8 @@ func runScenario(_ sc: Scenario) throws -> [String] {
                     sensorOn = false
                     sensorNow = SensorEndNow(end: Int64(t) + 15 * 86400, start: Int64(t))
                     both(.sensor(SensorWindow(start: clock, end: clock + 15 * 86400, warmupEnd: clock + 3600)))
+                // SPEC §10: the wearer's phone (or the source) says now that the sensor has ended
+                case "said": sensorNow?.endedAt = Int64(t)
                 case "warming":
                     // MiniMed Mobile's message, which only the wearer's Android phone reads: a warm-up without its end
                     sensorOn = false

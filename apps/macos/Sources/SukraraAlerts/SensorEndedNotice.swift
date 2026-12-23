@@ -20,11 +20,17 @@ public struct SensorEndNow: Equatable, Sendable {
         self.start = start
     }
 
+    /// Since when nothing was heard of it: its `latest` reading, or the source's start (one ahead of the clock says
+    /// nothing).
+    public func heard(latest: Int64?, now: Int64) -> Int64? { [latest, started(now)].compactMap { $0 }.max() }
+
+    private func started(_ now: Int64) -> Int64? { sourceStart.flatMap { $0 <= now ? $0 : nil } }
+
     public func phase(latest: Int64?, now: Int64) -> SensorPhase {
         SensorTiming.phase(
             start: TimeInterval(start), warmupEnd: TimeInterval(start), end: end.map(TimeInterval.init) ?? .infinity,
             latest: latest.map(TimeInterval.init), now: TimeInterval(now), endedAt: endedAt.map(TimeInterval.init),
-            sourceStart: sourceStart.map(TimeInterval.init))
+            sourceStart: started(now).map(TimeInterval.init))
     }
 }
 
@@ -67,6 +73,11 @@ public struct SensorEndedNotice: Sendable {
         if phase == .ended {
             let muted = muteAllUntil > now
             guard var was = state else {
+                // whoever says so: a wearer's phone with 0.26.0 says it at the planned end, the sensor still sending
+                if let heard = sensor?.heard(latest: latest, now: now), now - heard <= Int64(SensorTiming.stoppedAfter)
+                {
+                    return nil
+                }
                 let ended = [sensor?.end.flatMap { (1...max(1, now)).contains($0) ? $0 : nil }, latest]
                     .compactMap { $0 }.max()
                 guard let ended, now - ended <= Self.recent else { return nil }
@@ -104,9 +115,9 @@ public struct SensorEndedNotice: Sendable {
             return !state.rang && muteAllUntil > now && muteAllUntil != Int64.max ? muteAllUntil : nil
         }
         guard let sensor, let end = sensor.end else { return nil }
-        let heard = [latest, sensor.sourceStart].compactMap { $0 }.max()
-        let stopped = heard.map { $0 + Int64(SensorTiming.stoppedAfter) + 1 } ?? 0
-        let at = max(end, stopped)
+        let stopped = sensor.heard(latest: latest, now: now).map { $0 + Int64(SensorTiming.stoppedAfter) + 1 } ?? 0
+        // said to have ended, its planned end doesn't count
+        let at = max(sensor.endedAt == nil ? end : 0, stopped)
         return at > now ? at : nil
     }
 
