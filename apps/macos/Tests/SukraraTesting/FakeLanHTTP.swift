@@ -52,6 +52,9 @@ public final class FakeLanHTTP: LanHTTP {
         return (status, stream)
     }
 
+    /// The line Juggluco sends every 20 s on every live stream, with nothing to say.
+    public func heartbeat() { streams.withLock { for c in $0 { c.yield(": keep-alive") } } }
+
     /// Juggluco closes every live stream (the phone left the network).
     public func dropLive() {
         streams.withLock {

@@ -30,10 +30,10 @@ import Testing
         .init(sensors: [("LEO0", 1_800_000_000 - 20 * day), ("LEO1", 1_800_000_000 - 6 * day)], mgdl: 200, second: 20)
     }
 
-    func open() -> JugglucoLanSource {
+    func open(_ http: FakeLanHTTP? = nil) -> JugglucoLanSource {
         let (kept, clock) = (kept, clock)
         return JugglucoLanSource(
-            http: phones.http, open: { .files($0, in: kept, clock: clock) }, kept: kept,
+            http: http ?? phones.http, open: { .files($0, in: kept, clock: clock) }, kept: kept,
             people: JSONFileStore(url: dir.appending(path: "reads.json")), clock: clock, interfaces: { Self.mac },
             // the first tries again come at once, so a phone that left is looked for anew
             sleep: { if $0 >= 30 { try await Task.sleep(for: .seconds(3600)) } }, pause: { _ in })
@@ -106,6 +106,65 @@ import Testing
             await source.set(nil)
         }
         #expect(await only(110...116, first))
+    }
+
+    /// Ana has a new phone, and the old one is still on the network with nothing new: the new one is read, or asked about
+    /// when it has another sensor, whichever answers first.
+    @Test(arguments: [true, false]) func aNewPhoneIsFoundWithTheOldOneStillOn(_ sameSensor: Bool) async {
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let source = open()
+        await source.set(LanConfig())
+        #expect(await reads(source, at: Self.ana) != nil)
+        phones[Self.ana]?.until = Int(clock.now.timeIntervalSince1970)
+        phones[Self.leo] = sameSensor ? phones[Self.ana] : Self.leosPhone
+        phones[Self.leo]?.until = nil
+        for _ in 0..<4 {
+            clock.advance(by: 3600)
+            await source.retry()
+            if sameSensor {
+                #expect(await reads(source, at: Self.leo) != nil)
+            } else {
+                #expect(await wait(source) { $0.state == .another(Self.leo) && $0.asks } != nil)
+            }
+        }
+        guard !sameSensor else { return await source.set(nil) }
+        #expect(await only(110...116, first))
+        // it is somebody else's: the old one stays the source, and nobody is asked again
+        await source.answer(.cancel, host: Self.leo)
+        await source.retry()
+        #expect(await wait(source) { $0.state == .connected(Self.ana) && !$0.asks } != nil)
+        #expect(await only(110...116, first))
+        await source.set(nil)
+    }
+
+    /// The same while the old one is being read: its silence is noticed, and the network looked at again.
+    @Test func aPhoneThatGoesQuietIsLookedPast() async {
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let http = phones.http
+        let source = open(http)
+        await source.set(LanConfig())
+        #expect(await reads(source, at: Self.ana) != nil)
+        // alone on the network it stays the source, quiet or not
+        phones[Self.ana]?.until = Int(clock.now.timeIntervalSince1970)
+        clock.advance(by: 1200)
+        func beats(_ ok: @escaping @Sendable (LanSnapshot) -> Bool) async -> Bool {
+            for _ in 0..<20 {
+                http.heartbeat()
+                for await s in await source.snapshots() {
+                    if ok(s) { return true }
+                    break
+                }
+                try? await Task.sleep(for: .milliseconds(50))
+            }
+            return false
+        }
+        #expect(await !beats { $0.state != .connected(Self.ana) })
+        phones[Self.leo] = phones[Self.ana]
+        phones[Self.leo]?.until = nil
+        clock.advance(by: 301)
+        #expect(await beats { $0.state == .connected(Self.leo) })
+        #expect(await reads(source, at: Self.leo) != nil)
+        await source.set(nil)
     }
 
     /// Ana's phone has gone and Leo's answers.

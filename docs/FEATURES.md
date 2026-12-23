@@ -6440,7 +6440,7 @@ uploaded it. *Follower phone* → the switch is disabled with the reason. Back l
   never asks), is passed over while theirs is on the network, and else asked about once: *Is it the same person?* with *Same
   Person* (a new phone: the history goes on), *Someone Else* (their own history opens; the earlier one stays, in *Also saved
   on this Mac*, and comes back with *Someone Else* once only the first phone answers) or *Cancel*. Until then nothing of
-  it is read, the panel says *Another Juggluco answers on this network* → *Answer…*, and *No data* counts as always. The
+  it is read, the panel says *Another Juggluco answers on this network* → *Answer…*, and *No data* counts as always. One of theirs with no reading of the last 15 min (an old phone still on the Wi-Fi) is read only while no other answers: Sukrara looks at the network again every 5 min, reads another of theirs that has readings, or asks about one that isn't. The
   question opens with Settings › Source, setup's Juggluco step or *Answer…* there; after *Cancel* only with *Answer…*. A history from before the names were kept is known by its readings.
   A Juggluco with no reading yet, or a server that doesn't name its sensors, can't be told apart and is read as before.
 - Monitoring starts at the first successful connection; from then on a lost Juggluco keeps monitoring and the no-data

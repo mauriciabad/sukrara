@@ -13,6 +13,8 @@ public final class JugglucoPhones: Sendable {
         public var mgdl: Int
         /// The second of the minute it reads at.
         public var second: Int
+        /// The epoch second of its last reading: it is on the network and reads no sensor any more (nil = it reads on).
+        public var until: Int?
         /// An older server that doesn't name its sensors.
         public var names = true
 
@@ -55,6 +57,7 @@ public final class JugglucoPhones: Sendable {
 
     private static func list(_ phone: Phone, before: Int, count: Int, every: Int) -> Data {
         guard let first = phone.sensors.first?.start else { return Data("[]".utf8) }
+        let before = min(before, phone.until.map { $0 + 1 } ?? before)
         var t = (before - 1 - phone.second) / 60 * 60 + phone.second
         let step = max(60, (every + 59) / 60 * 60)
         var out: [String] = []

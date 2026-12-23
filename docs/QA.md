@@ -1607,7 +1607,8 @@ docs/44 Person × Source; FEATURES.md *Source*. Emulator / a dev Mac with synthe
 - [ ] Mac, another Juggluco on the network (#323), address blank, a phone with Juggluco read before: turn its web server off
       and another phone's on → the panel says *Another Juggluco answers on this network*, *Answer…* opens Settings › Source
       with *Is it the same person?*; Return and Escape both cancel, and the graph has nothing of the other phone. Turn the first one's on again →
-      it is read with no question. A new sensor started in the first phone while the Mac sleeps → no question.
+      it is read with no question. Both on, the first without a sensor for 20 min → the question about the other one; *Cancel* → the first
+      stays the source. A new sensor started in the first phone while the Mac sleeps → no question.
 - [ ] Mac, asleep for an hour or more with Wi-Fi off at the waking (#353): no sound for 2 min, then *No data*; with Wi-Fi on:
       no sound. The same on a Mac that follows a phone.
 - [ ] Mac, *Also saved on this Mac* never offers whoever is read (#323): open Sukrara with the fake stopped, the password

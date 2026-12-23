@@ -118,7 +118,7 @@ public protocol LanHTTP: Sendable {
 /// Reads Juggluco's web server on the home network: finds it (the typed address, else a sweep of the Mac's private
 /// IPv4 networks on :17580 for `status.json` saying "juggluco"), loads the history, then holds the live stream open;
 /// every reading goes into the history of the person whose Juggluco it is (`LanPeople`: known by its sensors; another one
-/// is asked about first, and nothing of it is read meanwhile).
+/// is asked about first, and nothing of it is read meanwhile). One with nothing recent is read only while no other answers.
 /// Reconnects with backoff (5 s → 60 s). Plain http, only ever to RFC 1918 addresses: the person turns it on.
 /// Once connected, everything Juggluco holds comes back by itself once (#299, `HistoryFill.plan`; docs/52
 /// "Everything by itself"): every sensor it stored, newest page first, going on where it got to after the app ended,
@@ -164,6 +164,10 @@ public actor JugglucoLanSource: LanSourcing {
     private static let log = Logger(subsystem: SukraraIDs.appBundleID, category: "juggluco")
     /// Seconds between sweeps while nothing was found, and between tries with a refused secret.
     static let sweepAgain: Double = 60
+    /// A Juggluco whose newest reading is older than this (s) has nothing recent: with no address typed, the network is
+    /// looked at for another one, and again every `lookAgain` while it stays so (a new phone, with the old one still on).
+    static let recent: TimeInterval = 15 * 60
+    static let lookAgain: TimeInterval = 5 * 60
     /// Probes running at once in a sweep.
     static let sweepWidth = 64
 
@@ -460,8 +464,20 @@ public actor JugglucoLanSource: LanSourcing {
         // whose it is for this run: another person starts another one (`answer`)
         let who = people.read
         let mine = history(who)
-        // the ones that answered and aren't theirs, while the rest of the network is looked at
-        var strangers: [(base: URL, sensors: Set<String>)] = []
+        // the ones that answered and aren't theirs, and theirs with nothing recent, while the rest of the network is looked at
+        var strangers: [(base: URL, sensors: Set<String>, newest: Date?)] = []
+        var idle: [(base: URL, newest: Date?)] = []
+        // the ones that failed meanwhile
+        var failed: Set<URL> = []
+        // the whole network was looked at then, and this one is the best there is
+        var settled: (base: URL, at: Date)?
+        func old(_ newest: Date?) -> Bool { newest.map { clock.now.timeIntervalSince($0) > Self.recent } ?? true }
+        /// It has nothing recent, and the rest of the network wasn't looked at for a while.
+        func looksOn(_ base: URL, _ newest: Date?) -> Bool {
+            guard old(newest) else { return false }
+            guard let settled, settled.base == base else { return true }
+            return clock.now.timeIntervalSince(settled.at) >= Self.lookAgain
+        }
         // it had no reading at all, then sent one, and still lists none: not a Juggluco that can be asked whose it is
         var listsNothing = false
         await refreshReadings(mine, gen: gen)
@@ -479,14 +495,31 @@ public actor JugglucoLanSource: LanSourcing {
             } else {
                 switch current.state {
                 case .notFound, .localNetworkDenied, .another: break
+                // the one it has stays the source while it looks for a better one
+                case .connected where !idle.isEmpty: break
                 default: publish(state: .looking, gen: gen)
                 }
-                let sweep = await find(secret: config.secret, skipping: Set(strangers.map(\.base)))
+                let sweep = await find(
+                    secret: config.secret, skipping: failed.union(strangers.map(\.base) + idle.map(\.base)))
                 guard let b = sweep.hit else {
                     guard !Task.isCancelled else { return }
-                    if let other = strangers.first {
+                    // theirs, unless another one that reads now waits for its first answer
+                    let asks = strangers.first { !old($0.newest) && people.declined.isDisjoint(with: $0.sensors) }
+                    if asks == nil,
+                        let best = idle.max(by: { ($0.newest ?? .distantPast) < ($1.newest ?? .distantPast) })
+                    {
+                        found = best.base
+                        settled = (best.base, clock.now)
+                        idle = []
+                        failed = []
+                        strangers = []
+                        continue
+                    }
+                    if let other = asks ?? strangers.first {
                         ask(Self.hostText(other.base), other.sensors, gen: gen)
                         strangers = []
+                        idle = []
+                        failed = []
                         try? await sleep(Self.sweepAgain)
                         continue
                     }
@@ -516,7 +549,7 @@ public actor JugglucoLanSource: LanSourcing {
                     guard !Task.isCancelled, gen == generation else { return }
                     if typed.isEmpty {
                         // theirs may be on this network too
-                        strangers.append((base, sensors))
+                        strangers.append((base, sensors, entries.last?.t))
                         found = nil
                     } else {
                         ask(host, sensors, gen: gen)
@@ -524,8 +557,17 @@ public actor JugglucoLanSource: LanSourcing {
                     }
                     continue
                 }
-                guard gen == generation else { return }
+                guard !Task.isCancelled, gen == generation else { return }
+                var newest = entries.last?.t
+                if typed.isEmpty, looksOn(base, newest) {
+                    try await merge(entries, into: mine, gen: gen)
+                    idle.append((base, newest))
+                    found = nil
+                    continue
+                }
                 strangers = []
+                idle = []
+                failed = []
                 stranger = nil
                 try await merge(entries, into: mine, gen: gen)
                 failures = 0
@@ -545,7 +587,11 @@ public actor JugglucoLanSource: LanSourcing {
                 var sensorId: Int?
                 for try await line in lines {
                     attempt = 0
-                    if let data = parser.feed(line), let r = JugglucoApi.live(data, now: clock.now) {
+                    let read = parser.feed(line).flatMap { data in
+                        JugglucoApi.live(data, now: clock.now).map { (data, $0) }
+                    }
+                    if let (data, r) = read {
+                        newest = max(newest ?? r.t, r.t)
                         // its first reading: now its history says whose it is
                         if unsaid {
                             listsNothing = true
@@ -558,10 +604,21 @@ public actor JugglucoLanSource: LanSourcing {
                             await readSensor(base, headers: headers, who: who, gen: gen)
                         }
                         sensorId = id ?? sensorId
+                    } else if typed.isEmpty, looksOn(base, newest) {
+                        // Juggluco sends a line every 20 s, also with nothing to say
+                        break
                     }
                 }
+                guard !Task.isCancelled, gen == generation else { return }
+                if typed.isEmpty, looksOn(base, newest) { continue }
                 Self.log.info("live stream ended")
                 if unsaid, listsNothing { continue }
+            } catch let error where !idle.isEmpty && error as? JugglucoError != .localNetworkDenied {
+                guard !Task.isCancelled else { return }
+                // theirs answers, this one doesn't
+                failed.insert(base)
+                found = nil
+                continue
             } catch JugglucoError.unauthorized {
                 guard !Task.isCancelled else { return }
                 publish(state: .unauthorized(host), gen: gen)
