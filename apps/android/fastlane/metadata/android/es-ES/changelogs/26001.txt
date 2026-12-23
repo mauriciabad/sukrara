@@ -1,0 +1,3 @@
+• Corregido: al cambiar de quién lee la glucosa Sukrara, o su cuenta, la alerta Sin datos podía no sonar si no llegaban lecturas nuevas. Ahora cuenta desde que empieza a leer. Si tu móvil quedó así, la recupera al actualizar.
+• Al cambiar de fuente, Sin datos ya no llega antes de tiempo.
+¿Vienes de una versión anterior a la 0.26? Actualiza todos los móviles y Macs que comparten glucosa: hasta entonces, quien te sigue no recibe alertas de baja ni de alta.

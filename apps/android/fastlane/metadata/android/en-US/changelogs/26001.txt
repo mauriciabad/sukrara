@@ -1,0 +1,3 @@
+• Fixed: after you changed whose glucose Sukrara reads, or their account, the No data alert could stay silent if no new reading came. It now counts from when Sukrara starts to read. A phone left silent gets its alert back with this update.
+• After a change of source, No data no longer comes too early.
+Coming from a version before 0.26? Update every phone and Mac that shares glucose: until both sides have 0.26 or later, followers get no low or high alert.
