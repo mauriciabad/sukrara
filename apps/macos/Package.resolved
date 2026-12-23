@@ -1,13 +1,13 @@
 {
-  "originHash" : "49d39aaaefabdd5a9e873c9ad97b0fda5109fbd7a535d2d09ae12ffc0d54d6a4",
+  "originHash" : "4590677ed9bab9cb80226715fd11705fcdf4148467e5bba777014cd972c0f82c",
   "pins" : [
     {
       "identity" : "nostr-sdk-swift",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/rust-nostr/nostr-sdk-swift",
       "state" : {
-        "revision" : "a0554770a2dbbcd6e292277cf217dc171cb252f3",
-        "version" : "0.45.1"
+        "revision" : "66c4ba365b7251cb814b1b5e5c12c16091d1679e",
+        "version" : "0.45.2"
       }
     },
     {

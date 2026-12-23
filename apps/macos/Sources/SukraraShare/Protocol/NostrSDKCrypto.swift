@@ -4,7 +4,7 @@
 import Foundation
 import NostrSDK
 
-/// `NostrCrypto` on rust-nostr 0.45.1 (nostr-sdk-swift, the same core Android uses). The only file importing NostrSDK.
+/// `NostrCrypto` on rust-nostr 0.45.2 (nostr-sdk-swift, the same core Android uses). The only file importing NostrSDK.
 public struct NostrSDKCrypto: NostrCrypto {
     public init() {}
 

@@ -262,7 +262,7 @@ One SwiftPM package (swift-tools 6.2, Swift 6 language mode, macOS 15, arm64). B
 
 ```
 Sukrara (exe, GitHub version) ─► SukraraUpdater ─► Sparkle 2.10.1 (prebuilt framework)
-                               └─► SukraraApp ─► SukraraCore, SukraraGraph, SukraraAlerts, SukraraShare ─► NostrSDK 0.45.1
+                               └─► SukraraApp ─► SukraraCore, SukraraGraph, SukraraAlerts, SukraraShare ─► NostrSDK 0.45.2
 SukraraAppStore (exe, App Store version) ─► SukraraApp           (no updater)
 SukraraRestart (exe, helper) ─► SukraraCore                     (starts the app again after a crash, #321)
 SukraraWidget (exe, appex) ─► SukraraCore, SukraraGraph          (extension-safe only)
@@ -354,7 +354,7 @@ FollowerSession (pure struct)  ──receive(event, now)──► Outcome { verd
    │ uses                                     ▲
    ▼                                          │ events (relays or BLE, same rules)
 NostrCrypto (protocol) ◄── NostrSDKCrypto     RelayTransport (protocol) ◄── RelayPool (actor) ── WebSocketFactory
-   (only file importing NostrSDK 0.45.1)                                 ◄── FakeRelay (SukraraTesting)
+   (only file importing NostrSDK 0.45.2)                                 ◄── FakeRelay (SukraraTesting)
 ```
 
 - **Protocol/** — `Wire` (kinds, TTLs, tag derivations, match code, `Wire.defaultRelays` = the only `wss://` hosts),
@@ -663,7 +663,7 @@ TTLs, JSON field names and number forms, invite link `https://sukrara.mauri.app/
 
 ## Android sharing, wearer side (`apps/android/share`)
 
-- `crypto/SdkNostrCrypto` — the `:core:protocol` `NostrCrypto` over `org.nostrdevkit:nostr-sdk` 0.45.1 (+ JNA AAR;
+- `crypto/SdkNostrCrypto` — the `:core:protocol` `NostrCrypto` over `org.nostrdevkit:nostr-sdk` 0.45.2 (+ JNA AAR;
   R8 keeps in `consumer-rules.pro`). Host tests run it on `nostr-sdk-jvm` and subclass `NostrCryptoContractTest`.
 - `transport/` — `RelayTransport` (inbound flow, per-relay status, subscribe / publish / fetch, `reconnectNow`) and
   `RelayPool`, the Kotlin twin of the Mac `RelayPool`: one OkHttp WebSocket per relay (`OkHttpWebSockets`, wss only,

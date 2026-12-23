@@ -29,7 +29,7 @@ let package = Package(
     ],
     dependencies: [
         // rust-nostr via UniFFI (prebuilt xcframework): keys, NIP-44, event ids and signatures for protocol v2.
-        .package(url: "https://github.com/rust-nostr/nostr-sdk-swift", exact: "0.45.1"),
+        .package(url: "https://github.com/rust-nostr/nostr-sdk-swift", exact: "0.45.2"),
         // In-app updates of the GitHub version (#91): EdDSA-signed appcast, Install and Relaunch. Prebuilt framework;
         // only the Sukrara executable links it, bundle.sh embeds it in the GitHub version only.
         .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.10.1"),

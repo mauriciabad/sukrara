@@ -28,7 +28,7 @@ serializationJson = "1.11.0"
 okhttp = "4.12.0"
 androidxBrowser = "1.10.0"
 # rust-nostr UniFFI bindings (Kotlin package org.nostrdevkit.sdk); used by :share only
-nostrSdk = "0.45.1"
+nostrSdk = "0.45.2"
 jna = "5.17.0"
 zxing = "3.5.3"
 # the LSPosed module API (provided by LSPosed at run time) and its app-side service (scope, status)
