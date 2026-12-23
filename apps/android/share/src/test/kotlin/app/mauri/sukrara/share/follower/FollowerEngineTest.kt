@@ -16,6 +16,7 @@ import app.mauri.sukrara.core.model.storage.SecureStore
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.core.model.storage.TreatmentDelivery
 import app.mauri.sukrara.core.model.storage.TreatmentRecord
+import app.mauri.sukrara.core.model.storage.TreatmentsRepository
 import app.mauri.sukrara.core.model.wake.Wakes
 import app.mauri.sukrara.core.testing.Contracts
 import app.mauri.sukrara.core.testing.FakeClock
@@ -83,7 +84,17 @@ class FollowerEngineTest {
     private val clock = FakeClock(Instant.ofEpochSecond(NOW))
     private val secure = InMemorySecureStore()
     private val readings = InMemoryReadingsRepository()
-    private val treatments = InMemoryTreatmentsRepository()
+
+    /** The phone has no room left: the log refuses what comes in. */
+    private var full = false
+    private val stored = InMemoryTreatmentsRepository()
+    private val treatments =
+        object : TreatmentsRepository by stored {
+            override suspend fun upsertIfNewer(record: TreatmentRecord): Boolean {
+                if (full) throw java.io.IOException("disk full")
+                return stored.upsertIfNewer(record)
+            }
+        }
     private val lookup = FakeRelayTransport()
     private val relay = FakeRelayTransport()
     private var links = mutableListOf<LinkState?>()
@@ -683,6 +694,69 @@ class FollowerEngineTest {
                     ?.site
                     ?.days,
             )
+        }
+
+    private suspend fun logged() = stored.get(entryId)?.treatment
+
+    private fun dose(
+        units: Double,
+        u: Long,
+        deleted: Boolean = false,
+    ) = TreatmentPayload(entryId, "rapid", units, NOW, "", u, deleted, "phone")
+
+    /** #324: a full phone refuses the wearer's correction of a dose: the relay's next copy of the same event is taken. */
+    @Test fun aCorrectionAFullPhoneRefusedIsTakenFromTheNextCopy() =
+        runTest {
+            val e = engine()
+            val (wearer, published) = approve(joined(e))
+            deliverAll(published)
+            deliverAll(listOf(sent(wearer, dose(10.0, NOW * 1000), NOW + 1)))
+            runCurrent()
+            assertEquals(10.0, logged()!!.amount, 0.0)
+            val corrected = sent(wearer, dose(1.0, NOW * 1000 + 1), NOW + 2)
+            full = true
+            deliverAll(listOf(corrected))
+            runCurrent()
+            assertEquals(10.0, logged()!!.amount, 0.0)
+            full = false
+            deliverAll(listOf(corrected))
+            runCurrent()
+            assertEquals(1.0, logged()!!.amount, 0.0)
+        }
+
+    @Test fun anEditHeldButNotStoredComesInAgain() = heldButNotStored(deleted = false)
+
+    @Test fun aDeleteHeldButNotStoredComesInAgain() = heldButNotStored(deleted = true)
+
+    /**
+     * #324: an earlier version marked an edit or a delete as held although the phone had no room for it. After the next start
+     * the wearer's copy of it is taken, and an older version of the entry never comes back over it.
+     */
+    private fun heldButNotStored(deleted: Boolean) =
+        runTest {
+            val first = engine()
+            val invite = lookedUp(first)
+            backgroundScope.launch { first.join(invite, Profile("Bea", null)) }
+            runCurrent()
+            val before = backgroundScope.launch { first.readings.collect {} }
+            runCurrent()
+            val (wearer, published) = approve(relay.published.single { it.kind == Wire.KIND_WRAP })
+            deliverAll(published)
+            val old = dose(10.0, NOW * 1000)
+            val new = dose(1.0, NOW * 1000 + 1, deleted)
+            deliverAll(listOf(sent(wearer, old, NOW + 1)))
+            runCurrent()
+            val had = stored.get(entryId)!!
+            deliverAll(listOf(sent(wearer, new, NOW + 2)))
+            runCurrent()
+            stored.replace(had)
+            before.cancel()
+            runCurrent()
+            attach(engine())
+            deliverAll(listOf(sent(wearer, new, NOW + 3), sent(wearer, old, NOW + 4)))
+            runCurrent()
+            assertEquals(1.0, logged()!!.amount, 0.0)
+            assertEquals(deleted, logged()!!.deleted)
         }
 
     @Test fun stopFollowingWipesTheWearersDataAndTheKey() =

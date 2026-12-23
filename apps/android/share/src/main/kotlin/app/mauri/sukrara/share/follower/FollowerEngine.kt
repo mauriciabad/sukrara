@@ -1056,7 +1056,14 @@ class FollowerEngine(
                     }
 
                     is Item.Treatment -> {
-                        storeTreatment(item, relay)
+                        var stored = false
+                        try {
+                            storeTreatment(item, relay)
+                            stored = true
+                        } finally {
+                            // a full phone: never heard, so the relay's or the wearer's next copy of it is taken (#324)
+                            if (!stored) follower = StreamFollower(crypto, before)
+                        }
                     }
 
                     is Item.Settings -> {
@@ -1169,15 +1176,21 @@ class FollowerEngine(
     }
 
     /**
-     * An entry of the last days that counts as held but isn't in the log (a set change an earlier version dropped, #324, or
-     * one a full phone refused) counts as never heard: the wearer's phone sends its last 30 days again when it starts, and
-     * "already held" would refuse it for good. Who made it stays known.
+     * An entry of the last days whose held version isn't what the log has (a set change an earlier version dropped, #324; an
+     * edit or a delete a full phone refused, the log still with the version before) counts as never heard: the wearer's
+     * phone sends its last 30 days again when it starts, and "already held" would refuse it for good. The log takes only a
+     * newer version than its own, so nothing goes back or doubles. Who made it stays known.
      */
     private suspend fun forgetUnstored() {
         val r = record ?: return
         val s = follower?.state ?: return
         val since = (now() - Wire.TTL_TREATMENT) * 1000
-        val gone = s.held.filter { (id, version) -> version.first >= since && treatments.get(id) == null }.keys
+        val gone =
+            s.held
+                .filter { (id, version) ->
+                    version.first >= since &&
+                        treatments.get(id).let { it == null || it.treatment.modifiedAt.toEpochMilli() < version.first }
+                }.keys
         if (gone.isEmpty()) return
         val stream = s.copy(held = s.held - gone)
         follower = StreamFollower(crypto, stream)
