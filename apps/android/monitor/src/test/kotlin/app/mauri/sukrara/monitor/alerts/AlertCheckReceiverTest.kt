@@ -93,7 +93,9 @@ class AlertCheckReceiverTest {
             assertEquals("low", rig.presenter.slots[AlertGroup.LEVEL])
             runtime.reset()
             assertTrue(rig.presenter.slots.isEmpty())
-            assertNull(rig.alarm.at)
+            // only the look, a minute later, at whether the change it was made for came (#354)
+            assertEquals(rig.clock.now().epochSecond + 60, rig.alarm.at)
+            rig.alarm.at = null
             assertEquals(AlertRecord(), rig.record.data.first())
             rig.clock.instant = rig.clock.now().plusSeconds(3600)
             val next = rig.runtime() // a restart after Start fresh, before setup chose a role

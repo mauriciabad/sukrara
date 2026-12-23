@@ -189,10 +189,31 @@ class NoDataAfterChangeTest {
             spec.value = to
             if (!quick) test.runCurrent()
             readings.deleteAll()
+            if (!quick) test.runCurrent()
             reset()
             if (!quick) test.runCurrent()
             start()
         }
+
+        /** [change] is made: nothing rings meanwhile, also not for a moment. */
+        suspend fun quietly(
+            what: String,
+            change: suspend Phone.() -> Unit,
+        ) {
+            val before = rang
+            change()
+            test.runCurrent()
+            assertEquals("$what: rang during the change", emptyList<Instant>(), rang.drop(before.size))
+        }
+
+        /** Two hours of a reading every 5 minutes, the last one now. */
+        suspend fun readsOn(what: String) =
+            quietly(what) {
+                repeat(24) {
+                    minutes(5)
+                    reads()
+                }
+            }
     }
 
     private fun theirs(kind: SourceKind) = SourceSpec(Person.Theirs, kind)
@@ -214,10 +235,12 @@ class NoDataAfterChangeTest {
         by: Instant,
         what: String,
     ) {
+        val before = rang.size
         minutes(180)
-        assertTrue("$what: no data never rang", rang.isNotEmpty())
-        assertTrue("$what: rang at ${rang.first()}, due by $by", rang.first() <= by)
-        assertTrue("$what: no repeat", rang.size >= 2)
+        val now = rang.drop(before)
+        assertTrue("$what: no data never rang", now.isNotEmpty())
+        assertTrue("$what: rang at ${now.first()}, due by $by", now.first() <= by)
+        assertTrue("$what: no repeat", now.size >= 2)
     }
 
     private suspend fun Phone.neverRings(
@@ -253,8 +276,8 @@ class NoDataAfterChangeTest {
                 changes.flatMap { (from, to) ->
                     listOf(false, true).mapNotNull { quick ->
                         val phone = reading(from)
-                        phone.changePerson(to, quick = quick)
                         try {
+                            phone.quietly("$from to $to") { changePerson(to, quick = quick) }
                             phone.ringsFromNow("$from to $to, quick=$quick")
                             null
                         } catch (e: AssertionError) {
@@ -269,7 +292,7 @@ class NoDataAfterChangeTest {
     fun `way 1, a Sukrara link kept while its person changes`() =
         runTest {
             val phone = reading(theirs(SourceKind.Sukrara))
-            phone.changePerson(yours(SourceKind.Sukrara))
+            phone.quietly("the change") { changePerson(yours(SourceKind.Sukrara)) }
             phone.ringsFromNow("the link kept")
         }
 
@@ -494,6 +517,70 @@ class NoDataAfterChangeTest {
             assertEquals("the first 19 min", before, phone.rang.size)
             phone.minutes(2)
             assertEquals("20 min after the change", before + 1, phone.rang.size)
+        }
+
+    /**
+     * The alerts start again in a change, with a source started hours ago: its start without its readings or its sensor
+     * must not ring for a moment, neither between the change's own steps nor after one that failed.
+     */
+    @Test
+    fun `a change with a source that has run for hours never rings by itself`() =
+        runTest {
+            for (quick in listOf(false, true)) {
+                for (silentFor in listOf(0, 50)) {
+                    val what = "quick=$quick, no reading for $silentFor min"
+                    val phone = reading(yours(SourceKind.Sensor))
+                    phone.readsOn(what)
+                    phone.minutes(silentFor)
+                    phone.quietly("another person, $what") { changePerson(theirs(SourceKind.LibreLinkUp), quick = quick) }
+                    phone.readsOn("their readings, $what")
+
+                    phone.minutes(silentFor)
+                    phone.quietly("another person's account, $what") {
+                        runtime.reset()
+                        if (!quick) runCurrent()
+                        readings.deleteAll()
+                        if (!quick) runCurrent()
+                        reset()
+                        if (!quick) runCurrent()
+                        start()
+                    }
+                    phone.readsOn("the other account's readings, $what")
+                    phone.ringsFromNow("then nothing, $what")
+                }
+            }
+        }
+
+    @Test
+    fun `a change that fails with a source that has run for hours goes on with its alerts, without a ring`() =
+        runTest {
+            val phone = reading(yours(SourceKind.Sensor))
+            phone.readsOn("before")
+            phone.quietly("the reset") { runtime.reset() }
+            phone.readsOn("after a failed change")
+            // the phone asleep: no reading, only the alarms
+            phone.quietly("the reset again") { runtime.reset() }
+            phone.neverRings("after a failed change, asleep", 19)
+            phone.ringsBy(phone.clock.now() + Duration.ofMinutes(2), "the last reading 20 min ago")
+        }
+
+    @Test
+    fun `a change that fails with a sensor that has ended or warms up never rings`() =
+        runTest {
+            val phone = reading(yours(SourceKind.Sensor))
+            phone.readsOn("before")
+            phone.source.sensor.value = SensorState.Ended
+            runCurrent()
+            phone.neverRings("ended")
+            phone.quietly("the reset") { runtime.reset() }
+            phone.neverRings("ended, after a failed change")
+
+            phone.source.sensor.value = SensorState.WarmingUp(phone.clock.now() + Duration.ofMinutes(60))
+            runCurrent()
+            phone.quietly("the reset again") { runtime.reset() }
+            phone.neverRings("warming up, after a failed change", 74)
+            phone.minutes(5)
+            assertEquals("15 min after a warm-up that brought nothing", 1, phone.rang.size)
         }
 
     @Test

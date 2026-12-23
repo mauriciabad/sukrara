@@ -51,17 +51,12 @@ import app.mauri.sukrara.monitor.hub.GlucoseHubImpl
 import app.mauri.sukrara.monitor.lockedboot.LockedBootPlan
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.time.Instant
@@ -207,8 +202,22 @@ class AlertRuntime(
     /** An update held back by the guard after a ring: when it may be posted (the runtime wakes then). */
     private var deferredAt: Long? = null
 
-    /** Counts [reset]: each is followed, a while later, by the hub's state as it is then ([RESUME_AFTER_MS]). */
-    private val resets = MutableStateFlow(0)
+    /** The hub's state ([observe]), read again when a [reset]'s change never came. */
+    private var hub: Flow<GlucoseState>? = null
+
+    /** The reading given before a [reset]: still there after it, it is no news of a source that starts then. */
+    private var before: Pair<Long, Int>? = null
+
+    /** A [reset] waits for its change: the source's start known before it, and when it was (epoch s). */
+    private class Waiting(
+        val start: Long,
+        val since: Long,
+    )
+
+    private var waiting: Waiting? = null
+
+    /** When the hub's state is taken as it is, no change having come (null: no reset waits). */
+    private val resumeAt: Long? get() = waiting?.let { it.since + RESUME_AFTER_S }
 
     /** The exact alarm as last set (the engine's next check, or earlier: a shown value's next freshness step). */
     private var alarmAt: Long? = null
@@ -225,20 +234,13 @@ class AlertRuntime(
         pumpAlarms: Flow<PumpAlarmsNow?> = emptyFlow(),
         pumpSet: Flow<PumpSetNow?> = emptyFlow(),
     ) {
+        hub = state
         scope.keep("alerts", vital = true) { store.settings.collect { safely { onSettings(it) } } }
         scope.keep("alerts", vital = true) { wearerSettings.collect { safely { onWearerSettings(it) } } }
         scope.keep("alerts", vital = true) { treatments.collect { safely { onDoses(dosesOf(it)) } } }
         // only what the rules read: the hub's alerts field is this runtime's own output (publishUi → hub.setAlerts), so
         // observing the whole state took the mutex again after every publish (#44)
         scope.keep("alerts", vital = true) { state.map(AlertFeed::of).distinctUntilChanged().collect { safely { onFeed(it) } } }
-        // a reset waits for the change it was made for; one that never came (it failed half way, its screen was closed) left
-        // the source that reads on without its alerts, as the hub's state then says nothing new (#354)
-        scope.keep("alerts", vital = true) {
-            resets.drop(1).collectLatest {
-                delay(RESUME_AFTER_MS)
-                safely { onFeed(AlertFeed.of(state.first())) }
-            }
-        }
         scope.keep("alerts", vital = true) { remoteEvents.collect { safely { process(AlertInput.Remote(it)) } } }
         scope.keep("alerts", vital = true) { phoneLocked.filter { !it }.collect { safely { unlocked() } } }
         scope.keep("alerts", vital = true) { pumpAlarms.distinctUntilChanged().collect { safely { onPumpAlarms(it) } } }
@@ -261,12 +263,17 @@ class AlertRuntime(
 
     /**
      * "Start fresh" / leaving a role: every alert notification goes, the alarm is cancelled, the saved state
-     * is dropped and nothing runs until the hub reports a role again, or what it still says [RESUME_AFTER_MS] later.
+     * is dropped and nothing runs until the hub reports what the reset was for: another start of a source (or none). Until
+     * then it still tells of the source before, half gone: the old start without its readings would ring no data at once.
+     * A change that never comes (it failed half way, its screen was closed) leaves that source reading on: its alerts go
+     * on [RESUME_AFTER_S] later (#354), by the exact alarm, so also on a sleeping phone.
      */
     suspend fun reset() {
-        resets.update { it + 1 }
         mutex.withLock {
             started = true
+            // a second reset for the same change still knows the first one's start
+            waiting = (sourceStart ?: waiting?.start)?.let { Waiting(it, now()) }
+            before = fedReading ?: before
             (firing.keys + mutedCards.keys).forEach { g -> attempt(Step.Notify, g) { presenter.clear(g) } }
             applyPump(pumpAlerts.clearAll())
             pumpAlerts = PumpAlerts()
@@ -288,7 +295,7 @@ class AlertRuntime(
             unposted.clear()
             forgetShown()
             latest = null
-            attempt(Step.Alarm) { setAlarm(null) }
+            attempt(Step.Alarm) { setAlarm(resumeAt) }
             attempt(Step.Save) {
                 store.save { AlertRecord() }
                 lockedBoot(LockedBootPlan())
@@ -304,6 +311,7 @@ class AlertRuntime(
 
     /** The exact alarm fired (or a boot / clock change): evaluate now, also with the service dead. */
     suspend fun tick() {
+        safely { mutex.withLock { if (waiting != null) hub?.first()?.let { feed(AlertFeed.of(it)) } } }
         process(AlertInput.Tick)
     }
 
@@ -377,38 +385,46 @@ class AlertRuntime(
 
     internal suspend fun onState(state: GlucoseState) = onFeed(AlertFeed.of(state))
 
-    private suspend fun onFeed(state: AlertFeed) {
+    private suspend fun onFeed(state: AlertFeed) = mutex.withLock { feed(state) }
+
+    private suspend fun feed(state: AlertFeed) {
         val r = state.role ?: return // setup not done, or the hub hasn't loaded yet: never act on that
-        mutex.withLock {
-            ensureStarted()
-            val now = now()
-            who = state.wearerName
-            val monitoringNow = state.monitoringStartedAt != null
-            val id = idOf(state.sensor)
-            val window = windowAfter(state.sensor, sensor.takeIf { id == sensorId })
-            sensorId = id
-            // what an alert up shows is the newest reading, also for what this input posts before the reading's turn
-            state.latest?.let(::readingOf)?.let { n -> if (latest.let { it == null || n.t >= it.t }) latest = n }
-            state.latest?.let { staleS = it.toPoint().staleS }
-            // before no data turns on: it counts from the source's start, never from an older source's last reading
-            val started = state.monitoringStartedAt?.epochSecond
-            if (started != sourceStart) {
-                sourceStart = started
-                run(AlertInput.Source(started), now)
-            }
-            if (r != role || monitoringNow != monitoring) {
-                monitoring = monitoringNow
-                rebuildOrUpdate(r, now)
-            }
-            if (window != sensor) {
-                sensor = window
-                run(AlertInput.Sensor(window), now)
-            }
-            val newest = state.latest
-            if (newest != null && (newest.t.epochSecond to newest.mgdl) != fedReading) {
-                fedReading = newest.t.epochSecond to newest.mgdl
-                run(AlertInput.Reading(readingOf(newest), state.delivered), now)
-            }
+        ensureStarted()
+        val now = now()
+        val started = state.monitoringStartedAt?.epochSecond
+        // the change a reset was made for hasn't come yet
+        if (waiting?.let { started == it.start && now >= it.since && now < it.since + RESUME_AFTER_S } == true) return
+        waiting = null
+        who = state.wearerName
+        val monitoringNow = state.monitoringStartedAt != null
+        val id = idOf(state.sensor)
+        val window = windowAfter(state.sensor, sensor.takeIf { id == sensorId })
+        sensorId = id
+        // what an alert up shows is the newest reading, also for what this input posts before the reading's turn
+        state.latest?.let(::readingOf)?.let { n -> if (latest.let { it == null || n.t >= it.t }) latest = n }
+        state.latest?.let { staleS = it.toPoint().staleS }
+        val newest = state.latest?.let { it.t.epochSecond to it.mgdl }
+        val reading = state.latest?.let { AlertInput.Reading(readingOf(it), delivered = state.delivered && newest != before) }
+        // before no data turns on: it counts from the source's start, never from an older source's last reading
+        if (started != sourceStart) {
+            sourceStart = started
+            run(AlertInput.Source(started), now)
+        }
+        if (r != role || monitoringNow != monitoring) {
+            monitoring = monitoringNow
+            // a machine that starts evaluates every input at once: the sensor comes first, then the newer of the reading and
+            // the source's start; the older one alone would ring no data for a moment
+            val first = reading?.takeIf { machine == null && started != null && it.reading.t > started }
+            if (machine == null) sensor = window
+            rebuildOrUpdate(r, now, first)
+        }
+        if (window != sensor) {
+            sensor = window
+            run(AlertInput.Sensor(window), now)
+        }
+        if (reading != null && newest != fedReading) {
+            fedReading = newest
+            run(reading, now)
         }
     }
 
@@ -580,7 +596,11 @@ class AlertRuntime(
         return startMachine(saved.role, saved, now())
     }
 
-    private suspend fun rebuildOrUpdate(newRole: AlertSide?, now: Long) {
+    private suspend fun rebuildOrUpdate(
+        newRole: AlertSide?,
+        now: Long,
+        first: AlertInput.Reading? = null,
+    ) {
         val alertRole = newRole?.let(::alertRoleOf)
         role = newRole
         val m = machine
@@ -598,23 +618,30 @@ class AlertRuntime(
         forgetShown()
         if (alertRole == null) {
             machine = null
-            attempt(Step.Alarm) { setAlarm(null) }
+            attempt(Step.Alarm) { setAlarm(resumeAt) }
             attempt(Step.Save) { save() }
             attempt(Step.Publish) { publishUi(now) }
         } else {
-            startMachine(alertRole, m?.snapshot(), now)
+            startMachine(alertRole, m?.snapshot(), now, first)
         }
     }
 
-    private suspend fun startMachine(alertRole: AlertRole, saved: AlertState?, now: Long): List<AlertEffect> {
+    /** [first]: a reading newer than the source's start, given before it. */
+    private suspend fun startMachine(
+        alertRole: AlertRole,
+        saved: AlertState?,
+        now: Long,
+        first: AlertInput.Reading? = null,
+    ): List<AlertEffect> {
         val m = AlertMachine(alertRole, effectiveSettings(alertRole), doses, newId, zone)
         machine = m
         val effects = m.start(saved, saved?.local?.last, sensor, now, elapsed())
-        fedReading = saved?.local?.last?.let { it.t to it.mgdl }
+        fedReading = (first?.reading ?: saved?.local?.last)?.let { it.t to it.mgdl }
+        val reading = first?.let { m.handle(it, now, elapsed()) }.orEmpty()
         // a machine that starts without a saved state of its role (a new role) learns when monitoring started
         val fresh = saved?.role != alertRole && sourceStart != null
         val source = if (fresh) m.handle(AlertInput.Source(sourceStart), now, elapsed()) else emptyList()
-        return applyAndSave(m, effects + source, now)
+        return applyAndSave(m, effects + reading + source, now)
     }
 
     private suspend fun run(input: AlertInput, now: Long): List<AlertEffect> {
@@ -1081,8 +1108,8 @@ class AlertRuntime(
         /** A post this recent (s) is on screen whatever Android lists yet ([showing]). */
         const val GONE_GRACE_S = 5L
 
-        /** How long after a [reset] the hub's state is taken as it is: longer than a change of source takes. */
-        private const val RESUME_AFTER_MS = 60_000L
+        /** How long after a [reset] the hub's state is taken as it is (s): longer than a change of source takes. */
+        private const val RESUME_AFTER_S = 60L
 
         /** [r] with THE trend it was read with (`TrendRate.annotate`): its rate, what the fast alerts judge, its band. */
         fun readingOf(r: Reading) = AlertReading(r.t.epochSecond, r.mgdl, r.rate, r.trend?.held, r.trend?.band)
