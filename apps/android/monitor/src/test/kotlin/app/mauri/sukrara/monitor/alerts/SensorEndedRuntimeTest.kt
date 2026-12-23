@@ -260,6 +260,19 @@ class SensorEndedRuntimeTest {
         assertEquals(listOf("ring Ana"), log)
     }
 
+    /** The app's language changed (`MonitorModule`): the notice says it in the new one, never a sound, and not once swiped away. */
+    @Test fun `a new language says it again without sound`() {
+        runBlocking { runtime.retell() }
+        ended()
+        runBlocking { runtime.retell() }
+        assertEquals(listOf("ring Ana", "show Ana"), log)
+        runBlocking {
+            runtime.sensorEndedSeen()
+            runtime.retell()
+        }
+        assertEquals(2, log.size)
+    }
+
     @Test fun `another person takes it away`() {
         ended()
         runBlocking { runtime.reset() }

@@ -423,8 +423,8 @@ class AlertRuntime(
     }
 
     /**
-     * The app's language changed: every alert and muted note on screen is said again in it, without sound. One the person
-     * swiped away stays away.
+     * The app's language changed: every alert, *Sensor ended* and muted note on screen is said again in it, without sound.
+     * One the person swiped away stays away.
      */
     suspend fun retell() {
         mutex.withLock {
@@ -435,6 +435,7 @@ class AlertRuntime(
             }
             mutedCards.keys.removeAll { showing(it) }
             reconcileMutedCards(now)
+            applySensorEnded(sensorEnded.resume())
         }
     }
 
