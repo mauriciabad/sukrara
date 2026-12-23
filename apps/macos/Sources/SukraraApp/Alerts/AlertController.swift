@@ -336,7 +336,10 @@ final class AlertController {
         if sensorEnded.state != was { save() }
     }
 
-    private var newestRead: Int64? { newest.map { Int64($0.timeIntervalSince1970) } }
+    /// Also the last one from before Sukrara opened (`AlertEngine.kept`): this Mac has read that sensor.
+    private var newestRead: Int64? {
+        [newest, engine.kept?.at].compactMap { $0 }.max().map { Int64($0.timeIntervalSince1970) }
+    }
 
     private func presentSensorEnded(_ effect: SensorEndedNotice.Effect?) {
         switch effect {

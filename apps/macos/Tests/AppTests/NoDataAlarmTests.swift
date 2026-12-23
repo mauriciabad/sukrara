@@ -535,6 +535,132 @@ import Testing
         await w.quit()
     }
 
+    // MARK: *No data* and *Sensor ended*
+
+    /// Past a sensor's end one of the two tells: *Sensor ended* once while the source stands behind it, *No data* when it
+    /// falls silent. The Mac slept through the end and the 12 hours after it, or was closed.
+    @Test(arguments: [Source.libreLinkUp, .nightscout], [false, true])
+    func anEndSleptThroughIsToldInTheMorning(_ source: Source, _ closed: Bool) async {
+        let w = World(source)
+        let end = Int(w.clock.now.timeIntervalSince1970) + 600
+        w.now.set { $0.sensorStart = end - 15 * 86_400 }
+        await w.working()
+        await w.until { w.model.sensor != nil }
+        let night: TimeInterval = 14 * 3600
+        w.now.set { $0.age += night }
+        if closed {
+            await w.quit()
+            w.clock.advance(by: night)
+            w.open()
+        } else {
+            w.clock.sleep(for: night)
+            w.alerts.tick()
+            w.model.didWake()
+        }
+        var told: Int?
+        for minute in 0..<60 {
+            // the source answers every minute, and still knows no other sensor
+            let asked = w.clock.now
+            w.ask()
+            await w.until { w.answered == asked }
+            if told == nil, w.notifier.endedCalls.last == true { told = minute }
+            #expect(w.pass(1).isEmpty)
+            w.now.set { $0.age += 60 }
+        }
+        #expect(told.map { (15...17).contains($0) } == true, "\(String(describing: told))")
+        #expect(w.notifier.endedCalls.filter { $0 == true }.count == 1)
+        // it falls silent
+        w.now.set { $0.service = .down }
+        w.ask()
+        await w.unanswered()
+        let rang = w.pass(30)
+        #expect(rang.count == 1 && (19...20).contains(rang.first ?? 0), "\(rang)")
+        await w.quit()
+    }
+
+    /// Whatever happens to a Mac that has read a sensor (its end passes, the source answers or not, another sensor's
+    /// readings come and go, sleeps, new starts): 45 minutes awake without a reading, and one of the two has told.
+    @Test func noDataAndSensorEndedAreNeverBothQuiet() {
+        for seed in 1...150 {
+            var rng = Steps(state: UInt64(seed))
+            let clock = FakeClock(steady: true), kept = MemoryAlertStore(), notifier = RecordingNotifier()
+            let wake = RecordingWake()
+            func now() -> Int64 { Int64(clock.now.timeIntervalSince1970) }
+            let end = now() + Int64(rng.pick(20)) * 1800
+            var c = AlertController(
+                settings: AlertSettings(), clock: clock, store: kept, notifier: notifier, wake: wake)
+            var started = now(), said: Date?, told = false, seen = 0, quiet = 0
+            var log: [String] = []
+            func says() {
+                c.sensor(
+                    SensorWindow(
+                        start: Date(timeIntervalSince1970: TimeInterval(end - 15 * 86_400)),
+                        end: Date(timeIntervalSince1970: TimeInterval(end)),
+                        warmupEnd: Date(timeIntervalSince1970: TimeInterval(end - 14 * 86_400)), word: .asked(said)))
+                c.sensorEnd(
+                    SensorEndNow(
+                        end: end, sourceStart: started, start: end - 15 * 86_400, id: "a",
+                        saidAt: said.map { Int64($0.timeIntervalSince1970) }))
+            }
+            c.sourceStarted("a")
+            c.reading(Reading(t: clock.now, mgdl: 120))
+            says()
+            for _ in 0..<60 {
+                let (reads, answers) = (rng.pick(4) == 0, rng.pick(3) > 0)
+                switch rng.pick(6) {
+                case 0:
+                    let slept = TimeInterval(rng.pick(20) * 3600 + 600)
+                    log.append("sleep \(Int(slept / 60))")
+                    clock.sleep(for: slept)
+                    c.tick()
+                    (started, quiet) = (now(), 0)
+                case 1:
+                    log.append("new start")
+                    c.stop()
+                    clock.advance(by: TimeInterval(rng.pick(16) * 3600 + 5))
+                    c = AlertController(
+                        settings: AlertSettings(), clock: clock, store: kept, notifier: notifier, wake: wake)
+                    (started, said, quiet) = (now(), nil, 0)
+                    says()
+                    c.sourceStarted("a")
+                default: break
+                }
+                let minutes = rng.pick(70) + 1
+                log.append(
+                    "\(minutes) min\(reads ? ", reads" : "")\(answers ? ", answers" : "") (\((now() - end) / 60))")
+                for _ in 0..<minutes {
+                    clock.advance(by: 60)
+                    quiet += 1
+                    if answers || reads { said = clock.now }
+                    if reads {
+                        c.reading(Reading(t: clock.now, mgdl: 120))
+                        (quiet, told) = (0, false)
+                    }
+                    says()
+                    if let at = wake.at, at <= clock.now { c.tick() }
+                    for call in notifier.endedCalls[seen...] { told = call != nil }
+                    seen = notifier.endedCalls.count
+                    guard quiet < 45 || told || c.ui.active[.noData] != nil else {
+                        Issue.record("both quiet, seed \(seed): \(log.suffix(8))")
+                        return
+                    }
+                }
+            }
+        }
+    }
+
+    struct Steps {
+        var state: UInt64
+        /// 0 to `n` - 1 (SplitMix64).
+        mutating func pick(_ n: Int) -> Int {
+            state &+= 0x9E37_79B9_7F4A_7C15
+            var z = state
+            z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+            z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+            return Int((z ^ (z >> 31)) % UInt64(n))
+        }
+    }
+
     // MARK: the Keychain
 
     /// A Keychain that can't be read isn't a refused password: it says so, *No data* counts, and glucose comes back by

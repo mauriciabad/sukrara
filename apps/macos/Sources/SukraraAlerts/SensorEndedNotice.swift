@@ -94,12 +94,14 @@ public struct SensorEndedNotice: Sendable {
         }
     }
 
-    /// Told at most this long after it ended (s), as the wearer's own notice: not days later, to who follows since today.
+    /// Told at most this long after it ended (s) by a device that has read nothing of that sensor: who follows since today
+    /// hears nothing of last week's. One that has read it tells whenever it learns of the end: a Mac can sleep through it,
+    /// and its no data is quiet by then.
     public static let recent: Int64 = 12 * 3600
     /// A reading this old (s) or newer is one of now.
     static let stopped = Int64(SensorTiming.stoppedAfter)
     /// A reading this long past the end (s) is another sensor's: no sensor sends for longer than its 12 extra hours.
-    static let another: Int64 = 24 * 3600
+    static let another = Int64(SensorWindow.outlivedAfter)
 
     /// What to save: the notice up, or the last one, so that no sensor rings twice. nil = none yet.
     public private(set) var state: State?
@@ -132,7 +134,9 @@ public struct SensorEndedNotice: Sendable {
         let was = state.flatMap { $0.isOf(sensor, latest: latest) ? $0 : nil }
         guard var up = was, up.up else {
             let passed = sensor.end.flatMap { $0 > 0 && $0 <= now ? $0 : nil }
-            guard let ended = [passed, latest].compactMap({ $0 }).max(), now - ended <= Self.recent else { return nil }
+            guard let ended = [passed, latest].compactMap({ $0 }).max() else { return nil }
+            let read = latest.map { $0 > sensor.start } ?? false
+            guard read || now - ended <= Self.recent else { return nil }
             let again = was?.rang == true
             state = State(
                 end: sensor.end ?? was?.end ?? ended, id: sensor.id ?? was?.id, rang: again || !muted,

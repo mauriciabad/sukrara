@@ -919,7 +919,9 @@ Scenarios `sensor-ended.txt`.
 - **Once per sensor's end.** It rings one time and never repeats: whoever follows can't start the new sensor, and the wearer's own
   phone repeats it there. The sensor is known by its id or, without one, its end. A sensor past its end with a poor signal, or a
   site whose start nobody updated, stops many times: after the first ring the notice comes back **without sound**, also after a
-  restart. Another sensor, seen running, rings again. At most 12 h after the sensor ended, so who follows since today hears nothing of last week's.
+  restart. Another sensor, seen running, rings again. A device that has read nothing of that sensor says it at most 12 h after it
+  ended, so who follows since today hears nothing of last week's. A Mac that has read it says it whenever it learns of the end: it
+  can sleep through it for days, and its no data is quiet by then.
 - **Who says so.** The end known may be an old sensor's: a new one was put on while this device was cut off, or nobody typed its
   start in on the site. *Sensor ended* is said only while **the source itself** stands behind it: it answered after the
   readings had stopped and knows no other sensor, or the followed phone says *ended* or *no sensor*. A reading more than a day
