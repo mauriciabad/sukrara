@@ -57,4 +57,7 @@ public struct CareLinkState: Codable, Equatable, Sendable {
     public static func whose(account: String, patient: String?) -> String {
         "\(account)/\(patient.flatMap { $0.isEmpty ? nil : $0 } ?? account)"
     }
+
+    /// The account part of a `whose` ("" = none).
+    public static func account(of whose: String) -> String { String(whose.prefix { $0 != "/" }) }
 }

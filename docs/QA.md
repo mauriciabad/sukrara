@@ -1572,6 +1572,16 @@ Every app change (CLAUDE.md *Design from the person's life first*, *Make it juic
 
 docs/44 Person × Source; FEATURES.md *Source*. Emulator / a dev Mac with synthetic data only.
 
+- [ ] Mac, *No data* of a source that gives nothing (#353; a dev Mac with a fake LibreLinkUp / CareLink on loopback, or
+      `NoDataAlarmTests`): with readings on the card, stop the fake, quit and open Sukrara: the panel says *No answer from
+      LibreLinkUp* and *No data* rings within 20 min. The same after going to another source and back, and for another
+      person (20 min from the change). Open it with the fake running after an hour closed: nothing rings. *Sign Out*:
+      nothing rings.
+- [ ] Mac, the Keychain locked at the start (lock the login keychain, deny the prompt): the panel and Settings › Source say
+      *Can't read your LibreLinkUp account from the Keychain. Retrying…*, no sign-in form; unlock it: glucose comes by
+      itself, or at once with *Try Again*. English and Spanish.
+- [ ] Mac, the clock set 10 min back with *Set time automatically* off: *This Mac's clock is behind* under the card, *Date &
+      Time Settings…* opens that page; set it right: the line goes with the next answer.
 - [ ] Fresh install: setup's *Whose glucose* shows two illustrated cards (light and dark), nothing preselected; a pick
       lifts its card, the ring breathes once, a tick; with *Remove animations* it snaps. TalkBack reads "radio button".
 - [ ] *Yours* → *Do you use an insulin pump?* (*No* first; each group has its map) → Source, the Libre 3 *Recommended*;

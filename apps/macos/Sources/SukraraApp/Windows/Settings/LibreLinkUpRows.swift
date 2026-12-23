@@ -64,6 +64,8 @@ public final class LibreLinkUpModel {
     var mode: Mode {
         let s = snapshot()
         let health = s.health(at: now())
+        // the account is there, only the Keychain won't give it now: its status says so, not a sign-in form
+        if !changing && s.keychainUnreadable && !patient.isEmpty { return .connected }
         if changing || s.email.isEmpty || s.signInAgain { return .form }
         if patient.isEmpty && s.people.count > 1 { return .choose }
         if patient.isEmpty || health == .notShared || health == .actionNeeded { return .problem }
@@ -201,6 +203,9 @@ struct LibreLinkUpStatus: Equatable {
 
     static func of(_ s: LibreLinkUpSnapshot, now: Date) -> LibreLinkUpStatus {
         let minutes = s.readings.last.map { max(0, Int(now.timeIntervalSince($0.t) / 60)) }
+        if let t = SourceTrouble.of("LibreLinkUp", unreadable: s.keychainUnreadable, behind: s.clockBehind) {
+            return LibreLinkUpStatus(text: t.text, symbol: t.symbol, action: s.keychainUnreadable ? .tryAgain : nil)
+        }
         switch s.health(at: now) {
         case .connecting:
             return LibreLinkUpStatus(text: L10n.t("Connecting…"), symbol: "arrow.triangle.2.circlepath")

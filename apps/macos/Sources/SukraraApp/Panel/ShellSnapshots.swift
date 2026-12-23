@@ -346,6 +346,29 @@
                         link: .notFollowing, readings: [],
                         libreLinkUp: llu(ending(126, rate: 0, age: 35 * 60), signInAgain: true))
                 ),
+                // what is wrong on this Mac (#353): the Keychain won't give the account; its clock is behind
+                (
+                    "panel-librelinkup-keychain",
+                    scene(
+                        link: .notFollowing, readings: [],
+                        libreLinkUp: {
+                            var s = llu(ending(126, rate: 0, age: 35 * 60))
+                            s.email = ""
+                            s.outcome = nil
+                            s.keychainUnreadable = true
+                            return s
+                        }())
+                ),
+                (
+                    "panel-librelinkup-clock",
+                    scene(
+                        link: .notFollowing, readings: [],
+                        libreLinkUp: {
+                            var s = llu(ending(126, rate: 0, age: 180))
+                            s.clockBehind = 12 * 60
+                            return s
+                        }())
+                ),
                 // LibreView's maintenance (docs/45): a wait with its end, never an error; then a window ahead
                 (
                     "panel-librelinkup-maintenance",

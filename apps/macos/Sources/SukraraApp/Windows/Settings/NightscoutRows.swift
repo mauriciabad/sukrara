@@ -157,8 +157,13 @@ public final class NightscoutModel {
     }
 
     static func secret(_ secrets: (any SecretStoring)?) -> String {
-        guard let data = try? secrets?.read(account: MacSettings.nightscoutSecretAccount) else { return "" }
-        return String(decoding: data, as: UTF8.self)
+        (try? readSecret(secrets)) ?? ""
+    }
+
+    /// The same ("" = none), throwing when the Keychain won't be read.
+    static func readSecret(_ secrets: (any SecretStoring)?) throws -> String {
+        try secrets?.read(account: MacSettings.nightscoutSecretAccount).map { String(decoding: $0, as: UTF8.self) }
+            ?? ""
     }
 
     /// A typed address's problem in words.
@@ -181,6 +186,9 @@ struct NightscoutStatus: Equatable {
     static func of(_ s: NightscoutSnapshot, now: Date) -> NightscoutStatus {
         let minutes = s.readings.last.map { max(0, Int(now.timeIntervalSince($0.t) / 60)) }
         let upload = L10n.t("Check the app that uploads to it.")
+        if let t = SourceTrouble.of("Nightscout", unreadable: s.keychainUnreadable, behind: s.clockBehind) {
+            return NightscoutStatus(text: t.text, symbol: t.symbol, action: s.keychainUnreadable ? .tryAgain : nil)
+        }
         switch s.health(at: now) {
         case .connecting:
             return NightscoutStatus(text: L10n.t("Connecting…"), symbol: "arrow.triangle.2.circlepath")

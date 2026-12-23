@@ -8,6 +8,7 @@ import Synchronization
 /// A clock tests set and advance.
 public final class FakeClock: TimeSource {
     private let current: Mutex<Date>
+    private let slept = Mutex<TimeInterval>(0)
 
     public init(_ start: Date = Date(timeIntervalSince1970: 1_800_000_000)) {
         current = Mutex(start)
@@ -18,6 +19,14 @@ public final class FakeClock: TimeSource {
     public func advance(by seconds: TimeInterval) {
         current.withLock { $0 += seconds }
     }
+
+    /// The Mac sleeps for `seconds`: the clock goes on, nothing runs.
+    public func sleep(for seconds: TimeInterval) {
+        advance(by: seconds)
+        slept.withLock { $0 += seconds }
+    }
+
+    public var asleep: TimeInterval? { slept.withLock { $0 } }
 }
 
 /// Readings in memory, one per timestamp.
@@ -65,4 +74,31 @@ public final class InMemorySecretStore: SecretStoring {
     public func read(account: String) -> Data? { items.withLock { $0[account] } }
     public func write(_ data: Data, account: String) { items.withLock { $0[account] = data } }
     public func delete(account: String) { _ = items.withLock { $0.removeValue(forKey: account) } }
+}
+
+/// Secrets in a Keychain that can be locked: while it is, every call throws, and what it holds stays.
+public final class LockableSecretStore: SecretStoring {
+    private let items = InMemorySecretStore()
+    private let locked = Mutex(false)
+
+    public init() {}
+
+    public func lock(_ on: Bool) { locked.withLock { $0 = on } }
+
+    private func check() throws { if locked.withLock({ $0 }) { throw KeychainError.status(-25308) } }
+
+    public func read(account: String) throws -> Data? {
+        try check()
+        return items.read(account: account)
+    }
+
+    public func write(_ data: Data, account: String) throws {
+        try check()
+        items.write(data, account: account)
+    }
+
+    public func delete(account: String) throws {
+        try check()
+        items.delete(account: account)
+    }
 }

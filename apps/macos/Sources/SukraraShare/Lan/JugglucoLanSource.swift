@@ -31,8 +31,8 @@ public struct LanSnapshot: Sendable, Equatable {
     public var state: LanState
     /// The last 24 hours of its readings, oldest first.
     public var readings: [Reading]
-    /// Reached Juggluco at least once since it was switched on: from then on its readings are monitored and losing it
-    /// rings the no-data alert (a source that never connected says so instead).
+    /// Reached Juggluco at least once since it was switched on: from then on its readings are the card's. *No data*
+    /// counts from before that, from the moment it is chosen (`AppModel.countNoData`).
     public var monitoring: Bool
     /// The sensor Juggluco reads (start, end, warm-up), nil before Juggluco named one.
     public var sensor: WearerSensor?

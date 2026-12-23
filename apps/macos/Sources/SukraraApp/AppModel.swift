@@ -52,6 +52,7 @@ public final class AppModel {
         didSet {
             let wasMonitoring = monitoring
             syncLan()
+            countNoData()
             guard monitoring != wasMonitoring else { return }
             // switched off: its readings (and its sensor) leave the card and the alerts at once
             monitoringChanged(from: wasMonitoring)
@@ -73,6 +74,7 @@ public final class AppModel {
             publishPump()  // another site is another person's pump: gone at once
             followPumpPerson()
             syncNightscout()
+            countNoData()
             applyTreatments()
             guard monitoring != wasMonitoring else { return }
             monitoringChanged(from: wasMonitoring)
@@ -95,6 +97,7 @@ public final class AppModel {
             guard libreLinkUpConfig != oldValue else { return }
             let wasMonitoring = monitoring
             syncLibreLinkUp()
+            countNoData()
             applyTreatments()
             guard monitoring != wasMonitoring else { return }
             monitoringChanged(from: wasMonitoring)
@@ -118,6 +121,7 @@ public final class AppModel {
             guard careLinkConfig != oldValue else { return }
             let wasMonitoring = monitoring
             syncCareLink()
+            countNoData()
             applyTreatments()
             guard monitoring != wasMonitoring else { return }
             monitoringChanged(from: wasMonitoring)
@@ -153,6 +157,7 @@ public final class AppModel {
             syncNightscout()
             syncLibreLinkUp()
             syncCareLink()
+            countNoData()
             applyTreatments()
             if monitoring != wasMonitoring {
                 // an online source switched off: its readings and sensor leave the card and the alerts at once
@@ -236,15 +241,17 @@ public final class AppModel {
     /// Juggluco on the network is the source: its log (this Mac's own) is the treatment log.
     var lanActive: Bool { !followMonitoring && sourceKind == .lanJuggluco && lanSent != nil }
     /// Nightscout's readings feed the card and the alert rules: the source, and the site answered at least once.
-    private var nightscoutMonitoring: Bool {
-        !followMonitoring && nightscoutSent != nil && nightscoutSnapshot.monitoring
+    private var nightscoutMonitoring: Bool { nightscoutRead && nightscoutSnapshot.monitoring }
+    /// What the Nightscout source says is the site's read now (just after a change it is still the one before's).
+    private var nightscoutRead: Bool {
+        nightscoutActive && nightscoutSent.map { NightscoutSite.parse($0.site).host } == nightscoutSnapshot.host
     }
     /// Nightscout is the source with a site: its log is the treatment log, its state the no-data reason.
     var nightscoutActive: Bool { !followMonitoring && nightscoutSent != nil }
     /// LibreLinkUp's readings feed the card and the alert rules: the source, someone picked, and it answered once.
-    private var libreLinkUpMonitoring: Bool {
-        !followMonitoring && libreLinkUpSent != nil && libreLinkUpSnapshot.monitoring
-    }
+    private var libreLinkUpMonitoring: Bool { libreLinkUpRead && libreLinkUpSnapshot.monitoring }
+    /// What the LibreLinkUp source says is about the person picked (just after a change it is still the one before).
+    private var libreLinkUpRead: Bool { libreLinkUpActive && libreLinkUpSent?.patient == libreLinkUpSnapshot.patient }
     /// LibreLinkUp is the source with someone to read: its log is the treatment log, its state the no-data reason.
     var libreLinkUpActive: Bool { !followMonitoring && libreLinkUpSent != nil }
     /// LibreLinkUp is the answered source but reads no one yet (signed out, or no one picked): Connect.
@@ -259,6 +266,39 @@ public final class AppModel {
     private var careLinkUnset: Bool {
         careLink != nil && sourceKind == .miniMed && !followMonitoring && !careLinkActive
     }
+    /// The source that should bring readings now, and whose: a follow the wearer allowed, or a source of this Mac's own that
+    /// is set up, **whether or not it has answered yet**. *No data* counts for it (`countNoData`). Nil: nothing is set
+    /// up, or the person signed out: nothing may ring.
+    private var awaited: Awaited? {
+        switch sourceKind {
+        case nil, .sukrara:
+            if followMonitoring || followWaits { return Awaited(kind: .sukrara) }
+            return !followMonitoring && lanSent != nil ? Awaited(kind: .lanJuggluco) : nil
+        case .lanJuggluco: return lanSent.map { _ in Awaited(kind: .lanJuggluco) }
+        case .nightscout:
+            return nightscoutSent.map { Awaited(kind: .nightscout, who: NightscoutSite.parse($0.site).root) }
+        case .libreLinkUp: return libreLinkUpSent.map { Awaited(kind: .libreLinkUp, who: $0.patient) }
+        case .miniMed:
+            let s = careLinkSnapshot
+            // a care partner account with nobody picked reads no one yet
+            guard careLinkActive, s.role != .carepartner || !s.patient.isEmpty else { return nil }
+            return Awaited(kind: .miniMed, who: "\(s.username)/\(s.patient)")
+        }
+    }
+    private struct Awaited: Equatable {
+        var kind: SourceKind
+        /// The person, site or account ("" = the source has only one).
+        var who = ""
+    }
+    /// The follow this Mac had when Sukrara ended, whose key the Keychain won't give yet, with none of its readings left
+    /// (none in the last day).
+    private var followWaits: Bool {
+        followsSource && lastSnapshot?.keychainUnreadable == true && alerts?.resumesSource == true
+    }
+    /// What `countNoData` last counted for.
+    @ObservationIgnored private var counted: Awaited?
+    /// `stop` was called: Sukrara is quitting.
+    @ObservationIgnored private var stopping = false
     private var monitoring: Bool {
         followMonitoring || lanMonitoring || nightscoutMonitoring || libreLinkUpMonitoring || careLinkMonitoring
     }
@@ -1323,27 +1363,36 @@ public final class AppModel {
         return sourceSensor?.wearer
     }
 
+    /// The sensor the alert rules know: the monitored one's, and before the source has answered in this run the one it kept,
+    /// so a sensor that ended or warms up keeps *No data* quiet after a restart too (#353).
+    private var awaitedSensor: WearerSensor? {
+        guard let kind = awaited?.kind else { return nil }
+        return kind == .sukrara ? followSensor : sensor(of: kind)?.wearer
+    }
+
     /// The sensor of an online or network source by THE rule (contracts/sources/sensor-life.json): the start it said
     /// (Juggluco's, the site's Sensor Start, LibreLinkUp's serial and start) or, for a Nightscout site of your glucose,
     /// the manual start, the newer; with the source's wear length. Nil = unknown, or not one of those sources.
     var sourceSensor: SensorLives.Sensor? {
-        let kind: SourceKind
+        if lanMonitoring { return sensor(of: .lanJuggluco) }
+        if nightscoutMonitoring { return sensor(of: .nightscout) }
+        if libreLinkUpMonitoring { return sensor(of: .libreLinkUp) }
+        return careLinkMonitoring ? sensor(of: .miniMed) : nil
+    }
+
+    private func sensor(of kind: SourceKind) -> SensorLives.Sensor? {
         let said: SensorLives.Said?
-        if lanMonitoring {
-            kind = .lanJuggluco
+        switch kind {
+        case .lanJuggluco:
             said = lanSnapshot.sensor.map { SensorLives.Said(id: "\($0.start)", start: $0.start) }
-        } else if nightscoutMonitoring {
-            kind = .nightscout
+        case .nightscout:
             said = nightscoutSnapshot.sensor.map { SensorLives.Said(id: "\($0.start)", start: $0.start) }
-        } else if libreLinkUpMonitoring {
-            kind = .libreLinkUp
+        case .libreLinkUp:
             said = libreLinkUpSnapshot.sensor.map { SensorLives.Said(id: $0.serial, start: $0.start) }
-        } else if careLinkMonitoring {
+        case .miniMed:
             // CareLink says the end (the time left), never the start: start = end − the wear length
-            kind = .miniMed
             said = careLinkSnapshot.sensor.map { SensorLives.Said(id: $0.id, end: $0.end) }
-        } else {
-            return nil
+        case .sukrara: return nil
         }
         return sensorLifeSettings.life(kind, said: said, now: clock.now.timeIntervalSince1970)
     }
@@ -1398,7 +1447,7 @@ public final class AppModel {
     private func applySensor() {
         let s = monitoredSensor
         alerts?.sensor(
-            s.map {
+            awaitedSensor.map {
                 SensorWindow(
                     start: Date(timeIntervalSince1970: TimeInterval($0.start)),
                     end: Date(timeIntervalSince1970: TimeInterval($0.end)),
@@ -1448,8 +1497,7 @@ public final class AppModel {
         if wasMonitoring && (!monitoring || (historySource != .none && source != historySource)) {
             alerts?.resetMonitoring()
         }
-        // the source started: no data counts from now, also before (or without) its first reading
-        if monitoring { alerts?.sourceStarted() }
+        countNoData()
         guard source != historySource || (source != .none && identity(of: source) != historyIdentity) else { return }
         historySource = source
         sourceStart = clock.now.timeIntervalSince1970
@@ -1459,6 +1507,19 @@ public final class AppModel {
         continuedTreatments = []
         keptRevision += 1
         loadHistory()
+    }
+
+    /// THE one place that arms *No data* (SPEC §1 "The source's start", #353): it counts from the moment a source is set up,
+    /// never only from its first answer. So it holds for every source alike, after a restart, back in a source used before
+    /// and for another person. Another source or person: everything starts anew, from now, never from the last reading of
+    /// the one before. Called after every change of what is read (`awaited`).
+    private func countNoData() {
+        // quitting switches every source off: that ends nothing, the next run goes on from what was saved
+        guard !stopping else { return }
+        let now = awaited
+        if let counted, counted != now { alerts?.resetMonitoring() }
+        counted = now
+        if now != nil { alerts?.sourceStarted() }
     }
 
     /// Hands the switch's state to the Juggluco source: on with its config while nobody is followed, else off.
@@ -1508,8 +1569,13 @@ public final class AppModel {
         try? await pumpStore.put(info, taken.rows)
     }
 
+    /// The sources' secrets the app holds (Nightscout's token, Juggluco's) read from the Keychain now, when it wouldn't give
+    /// them before (`KeptSecret`).
+    @ObservationIgnored var readSecrets: (() -> Void)?
+
     /// Try Again on the Nightscout source.
     func retryNightscout() {
+        readSecrets?()
         guard nightscoutSent != nil else { return }
         toNightscout { await $0.retry() }
     }
@@ -1678,6 +1744,7 @@ public final class AppModel {
 
     /// Try Again on the Juggluco source.
     func retryLan() {
+        readSecrets?()
         guard lanSent != nil else { return }
         toLan { await $0.retry() }
     }
@@ -2090,6 +2157,8 @@ public final class AppModel {
         if case .broken(let why) = link, !ownSource { return .broken(why) }
         // every new reading of the wearer's is dropped until one of the apps updates: said over the last value too
         if followMonitoring, let followUpdate { return .updateToFollow(thisApp: followUpdate == .thisApp) }
+        // over the last value too: nothing new can be read, or what is new is dropped and the last value's age reads wrong
+        if let trouble = sourceTrouble { return trouble }
         guard readings.isEmpty else {
             guard look.state == .noReadings else { return nil }
             if followMonitoring { return .wearer(wearerQuiet) }
@@ -2128,6 +2197,23 @@ public final class AppModel {
         case .revoked: return .revoked
         case .broken(let why): return .broken(why)
         }
+    }
+
+    /// What is wrong on this Mac with its own online source: the Keychain won't give the account (tried again by itself),
+    /// or this Mac's clock is behind the readings (#353; Android's *Phone clock is behind*, #50).
+    private var sourceTrouble: NoDataReason? {
+        let s: (service: String, unreadable: Bool, behind: TimeInterval?)
+        if nightscoutActive {
+            s = ("Nightscout", nightscoutSnapshot.keychainUnreadable, nightscoutSnapshot.clockBehind)
+        } else if libreLinkUpActive {
+            s = ("LibreLinkUp", libreLinkUpSnapshot.keychainUnreadable, libreLinkUpSnapshot.clockBehind)
+        } else if careLinkActive {
+            s = ("CareLink", careLinkSnapshot.keychainUnreadable, nil)
+        } else {
+            return nil
+        }
+        if s.unreadable { return .accountUnreadable(service: s.service) }
+        return s.behind.map { .clockBehind(minutes: Int($0 / 60)) }
     }
 
     /// What the wearer's phone and its source say while no reading comes (#265, contracts/sources/status.json): the
@@ -2363,6 +2449,7 @@ public final class AppModel {
     /// Stops what this model started and returns once the follower runtime and the Juggluco source have stopped
     /// (their sockets closed, their state saved), so quitting doesn't cut them off halfway.
     func stop() async {
+        stopping = true
         ticker?.cancel()
         feeds.forEach { $0.cancel() }
         feeds = []

@@ -42,6 +42,12 @@ public enum NoDataReason: Codable, Sendable, Equatable {
     /// MiniMed's CareLink gives no reading (docs/51 "States and exits").
     case careLink(CareLinkWait)
 
+    /// The Keychain won't give the account of an online source (its name, "LibreLinkUp") now: read again by itself (#353).
+    case accountUnreadable(service: String)
+    /// This Mac's clock is behind the readings by `minutes`, so the new ones are dropped: they'd look fresh for too long
+    /// (Android's *Phone clock is behind*, #50, #353). Shown even while the last value shows.
+    case clockBehind(minutes: Int)
+
     /// Why Juggluco gives no reading (`LanState` in words the widget can carry).
     public enum JugglucoWait: Codable, Sendable, Equatable {
         case looking, notFound, firstReading, refusedSecret, localNetworkDenied
@@ -131,7 +137,7 @@ public enum NoDataReason: Codable, Sendable, Equatable {
     /// following), Juggluco's settings (address, secret), the Nightscout source's (site, token) or LibreLinkUp's
     /// (sign in, whose glucose).
     public enum Action: Sendable, Equatable {
-        case follow, following, source, juggluco, nightscout, libreLinkUp, careLink, update
+        case follow, following, source, juggluco, nightscout, libreLinkUp, careLink, update, clock
     }
 
     /// LibreView's maintenance: an expected wait (the clock symbol, never the "no readings" or an error mark).
@@ -145,6 +151,8 @@ public enum NoDataReason: Codable, Sendable, Equatable {
         case .notFollowing, .declined, .inviteUsed, .inviteExpired, .revoked: .follow
         case .waitingApproval, .broken: .following
         case .noSource: .source
+        case .clockBehind: .clock
+        case .accountUnreadable: nil
         case .juggluco(.looking), .juggluco(.firstReading): nil
         case .juggluco: .juggluco
         case .nightscout(.unreachable), .nightscout(.signedOut), .nightscout(.noSite): .nightscout

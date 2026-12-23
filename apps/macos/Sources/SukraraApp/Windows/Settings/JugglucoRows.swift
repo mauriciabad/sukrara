@@ -72,8 +72,12 @@ public final class JugglucoModel {
     }
 
     static func secret(_ secrets: (any SecretStoring)?) -> String {
-        guard let data = try? secrets?.read(account: MacSettings.jugglucoSecretAccount) else { return "" }
-        return String(decoding: data, as: UTF8.self)
+        (try? readSecret(secrets)) ?? ""
+    }
+
+    /// The same ("" = none), throwing when the Keychain won't be read.
+    static func readSecret(_ secrets: (any SecretStoring)?) throws -> String {
+        try secrets?.read(account: MacSettings.jugglucoSecretAccount).map { String(decoding: $0, as: UTF8.self) } ?? ""
     }
 
     /// The state line: words, a symbol, whether Try Again helps and whether the Local Network setting may be why

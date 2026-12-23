@@ -47,21 +47,24 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         // 0.22's switch, left behind by the update: only a reason to ask, never an answer
         model.pumpAsked = services.defaults.bool(forKey: "pumpUser") /* settings-ok: 0.22's, no setting any more */
         if model.lan != nil || model.nightscout != nil {
-            secrets = services.secrets
-            lanSecret = JugglucoModel.secret(secrets)
-            nightscoutSecret = NightscoutModel.secret(secrets)
+            let secrets = services.secrets
+            self.secrets = secrets
+            lanSecret = KeptSecret { try JugglucoModel.readSecret(secrets) }
+            nightscoutSecret = KeptSecret { try NightscoutModel.readSecret(secrets) }
         }
     }
 
-    /// The Nightscout source's token or API secret, read once from the Keychain and kept as the windows change it.
-    private var nightscoutSecret = ""
+    /// The Nightscout source's token or API secret (nil when this run has no source of its own).
+    private var nightscoutSecret: KeptSecret?
 
     /// The site, token and treatments switch while Nightscout is the source with a site, else nil.
     private var nightscoutConfig: NightscoutConfig? {
         let site = store.value(MacSettings.nightscoutURL)
         guard storedKind == .nightscout, !site.isEmpty else { return nil }
         return NightscoutConfig(
-            site: site, secret: nightscoutSecret, treatments: store.value(MacSettings.nightscoutTreatments))
+            site: site, secret: nightscoutSecret?.value ?? "",
+            treatments: store.value(MacSettings.nightscoutTreatments), unreadable: nightscoutSecret?.unreadable ?? false
+        )
     }
 
     /// Whom LibreLinkUp reads while it is the source and someone is picked, else nil (its account is the source's own,
@@ -81,13 +84,13 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// The Keychain holding Juggluco's API secret (nil when this run has no Juggluco source).
     private var secrets: (any SecretStoring)?
-    /// Juggluco's API secret, read once from the Keychain and kept as the Settings window changes it.
-    private var lanSecret = ""
+    /// Juggluco's API secret (nil when this run has no source of its own).
+    private var lanSecret: KeptSecret?
 
     /// Juggluco's address and secret while it is the source (`source.kind` lanJuggluco), else nil.
     private var lanConfig: LanConfig? {
         storedKind == .lanJuggluco
-            ? LanConfig(address: store.value(MacSettings.jugglucoAddress), secret: lanSecret) : nil
+            ? LanConfig(address: store.value(MacSettings.jugglucoAddress), secret: lanSecret?.value ?? "") : nil
     }
 
     /// The source as answered (nil = not answered yet).
@@ -100,6 +103,12 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         self.windows = windows
         windows.follow.makeCamera = services.scannerCamera
+        // the Keychain gave a source's secret after all: the source gets it
+        for secret in [lanSecret, nightscoutSecret] { secret?.onRead = { [weak self] in self?.settingsChanged() } }
+        model.readSecrets = { [weak self] in
+            self?.lanSecret?.readNow()
+            self?.nightscoutSecret?.readNow()
+        }
         let juggluco = windows.settings.juggluco
         juggluco.secrets = secrets
         juggluco.available = { [weak model] in model?.lan != nil }
@@ -109,7 +118,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         juggluco.bringBack = { [weak model] in model?.bringBackLan() }
         juggluco.stopBringingBack = { [weak model] in model?.stopLanBringBack() }
         juggluco.secretChanged = { [weak self] secret in
-            self?.lanSecret = secret
+            self?.lanSecret?.set(secret)
             self?.settingsChanged()
         }
         let nightscout = windows.settings.nightscout
@@ -121,7 +130,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         nightscout.stopBringingBack = { [weak model] in model?.stopNightscoutBringBack() }
         nightscout.moveSite = { [weak model] from, to in await model?.moveNightscout(from: from, to: to) }
         nightscout.secretChanged = { [weak self] secret in
-            self?.nightscoutSecret = secret
+            self?.nightscoutSecret?.set(secret)
             self?.settingsChanged()
         }
         let libreLinkUp = windows.settings.libreLinkUp

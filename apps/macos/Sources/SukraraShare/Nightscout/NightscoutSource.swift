@@ -11,11 +11,15 @@ public struct NightscoutConfig: Sendable, Equatable {
     public var site: String
     public var secret: String
     public var treatments: Bool
+    /// The Keychain won't give the token now: the site isn't asked without it (a refusal it would count against this Mac)
+    /// until the app has read it (`KeptSecret`).
+    public var unreadable: Bool
 
-    public init(site: String, secret: String, treatments: Bool = true) {
+    public init(site: String, secret: String, treatments: Bool = true, unreadable: Bool = false) {
         self.site = site
         self.secret = secret
         self.treatments = treatments
+        self.unreadable = unreadable
     }
 }
 
@@ -29,8 +33,8 @@ public struct NightscoutSnapshot: Sendable, Equatable {
     public var host: String
     /// The last 24 hours of its readings, oldest first.
     public var readings: [Reading]
-    /// The site answered at least once since it was switched on: from then on its readings are monitored and losing
-    /// it rings the no-data alert.
+    /// The site answered at least once since it was switched on: from then on its readings are the card's. *No data* counts
+    /// from before that, from the moment the source is set up (`AppModel.countNoData`).
     public var monitoring: Bool
     /// This Mac's treatment log (live entries, oldest first): its own and, read-only, the site's.
     public var treatments: [Treatment]
@@ -53,6 +57,11 @@ public struct NightscoutSnapshot: Sendable, Equatable {
     public var bringingBackTo: Date?
     /// The site's pump (docs/54 I1, `NightscoutPump`): who it is, nil = none found. Its updates: `pumpUpdates()`.
     public var pump: PumpSourceInfo?
+    /// The Keychain won't give the token now (locked, access denied): not a refused password. It is read again by itself
+    /// and on Try Again.
+    public var keychainUnreadable = false
+    /// How far this Mac's clock is behind the newest reading, which is dropped then (`SourceClock`); nil = it isn't.
+    public var clockBehind: TimeInterval?
 
     public init(
         outcome: SourceHealth.Outcome? = nil, online: Bool = true, host: String = "", readings: [Reading] = [],
@@ -325,6 +334,7 @@ public actor NightscoutSource: NightscoutSourcing {
         var snap = NightscoutSnapshot(
             online: online, host: NightscoutSite.parse(config.site).host, treatmentsOn: config.treatments)
         snap.readings = await day()
+        snap.keychainUnreadable = config.unreadable
         fill(&snap, s)
         publish(snap)
     }
@@ -425,6 +435,8 @@ public actor NightscoutSource: NightscoutSourcing {
             publish(outcome: .notFound, gen: gen)
             return
         }
+        // the token first: the app hands the source a new config once the Keychain gives it
+        guard !config.unreadable else { return }
         var failures = 0
         while !Task.isCancelled && gen == generation {
             var retryAfter: TimeInterval?
@@ -489,6 +501,8 @@ public actor NightscoutSource: NightscoutSourcing {
         online = true
         snap.monitoring = true
         snap.lastAnswer = now
+        snap.clockBehind = SourceClock.behind(
+            newest: entries.map(\.t).max().map { Date(timeIntervalSince1970: $0) }, now: now)
         publish(snap)
         var window = config.treatments ? await syncTreatments(root, config: config, gen: gen) : nil
         await readSensor(root, window: window, config: config, gen: gen)

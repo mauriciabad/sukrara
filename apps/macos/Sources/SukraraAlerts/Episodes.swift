@@ -63,7 +63,42 @@ public struct Episode: Codable, Equatable, Sendable {
     }
 }
 
+/// The source that was being read when Sukrara ended (`AlertEngine.takeSource`).
+public struct SourceBefore: Equatable, Sendable {
+    public var start: Date
+    public var delivered: Bool
+    /// The last reading heard.
+    public var last: GlucoseSample?
+    /// *No data* was up.
+    public var ringing: Bool
+}
+
 extension AlertEngine {
+    /// What *No data* counted from before a relaunch, taken out of the engine: a Mac that was off must not ring at its
+    /// first input, before the app knows what is set up and has asked it. Nil: no source was read.
+    public mutating func takeSource() -> SourceBefore? {
+        guard let start = context.sourceStart else { return nil }
+        defer {
+            context.sourceStart = nil
+            sourceDelivered = false
+        }
+        return SourceBefore(
+            start: start, delivered: sourceDelivered, last: recent.last, ringing: episodes[.noData]?.isOn == true)
+    }
+
+    /// Since when *No data* counts for a source set up in this run (SPEC §1 "The source's start"). Sukrara started again:
+    /// the count goes on from where it was, so a crash never puts the alert off, unless it ran out while Sukrara was
+    /// closed (a Mac turned on in the morning): then nobody was listening, and the source starts now. Never an alert at
+    /// the start itself, except one that was up already.
+    public func sourceStart(after before: SourceBefore?, at t: Date) -> Date {
+        guard let before else { return t }
+        let since = before.delivered ? before.last?.at : [before.last?.at, before.start].compactMap { $0 }.max()
+        guard let since, since <= t else { return t }
+        let wait = settingsInForce(at: t)[.noData].threshold * 60
+        let goesOn = t.timeIntervalSince(since) < wait || (before.ringing && episodes[.noData] != nil)
+        return goesOn ? since : t
+    }
+
     /// What survives a relaunch (SPEC: an update must not take an ongoing alert for a new one and ring again): the open
     /// episodes, the sides' Mute / Remind less, Mute all and the last few minutes of readings (the trend). Not the settings: they are stored on their own (schema key
     /// `alerts`, SPEC §3 JSON) and may come from the wearer.

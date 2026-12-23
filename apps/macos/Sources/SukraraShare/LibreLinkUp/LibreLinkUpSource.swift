@@ -34,7 +34,7 @@ public enum LluConnectResult: Equatable, Sendable {
 public struct LibreLinkUpSnapshot: Sendable, Equatable {
     /// The saved account's email ("" = no account).
     public var email: String
-    /// An account is saved but can't sign in by itself (its password was refused, or the Keychain item is unreadable).
+    /// An account is saved but can't sign in by itself (its password was refused, or what is saved is damaged).
     public var signInAgain: Bool
     /// The people the account follows (the last connections answer).
     public var people: [LluPerson]
@@ -49,8 +49,8 @@ public struct LibreLinkUpSnapshot: Sendable, Equatable {
     public var online: Bool
     /// The last 24 hours of its readings, oldest first (live readings, and the graph's points in their gaps).
     public var readings: [Reading]
-    /// LibreLinkUp answered at least once since it was switched on: from then on its readings are monitored and losing
-    /// it rings the no-data alert.
+    /// LibreLinkUp answered at least once since it was switched on: from then on its readings are the card's. *No data* counts
+    /// from before that, from the moment the source is set up (`AppModel.countNoData`).
     public var monitoring: Bool
     /// This Mac's treatment log (live entries, oldest first).
     public var treatments: [Treatment]
@@ -61,6 +61,11 @@ public struct LibreLinkUpSnapshot: Sendable, Equatable {
     /// LibreView's maintenance windows for the account's region, from Abbott's status page (the last good answer;
     /// empty = none known).
     public var windows: [MaintenanceWindow]
+    /// The Keychain won't give the account now (locked, access denied): not a refused password. It is read again by itself
+    /// and on Try Again.
+    public var keychainUnreadable = false
+    /// How far this Mac's clock is behind the newest reading, which is dropped then (`SourceClock`); nil = it isn't.
+    public var clockBehind: TimeInterval?
 
     public init(
         email: String = "", signInAgain: Bool = false, people: [LluPerson] = [], patient: String = "",
@@ -162,7 +167,7 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
     /// Each call keeps a little before the newest reading known (a late graph point).
     static let overlap: TimeInterval = 1200
     /// A reading stamped a little ahead (this Mac's clock behind) still counts.
-    static let ahead: TimeInterval = 300
+    static let ahead = SourceClock.tolerance
 
     private var config: LibreLinkUpConfig?
     private var task: Task<Void, Never>?
@@ -243,6 +248,7 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
             s.running = false
             s.outcome = nil
             s.monitoring = false
+            s.clockBehind = nil
             publish(s)
             return
         }
@@ -440,6 +446,7 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
         // asked to wait: it still is (no call before then), not "connecting"
         snap.outcome = holding ? .rateLimited : nil
         snap.monitoring = false
+        snap.clockBehind = nil
         snap.online = online
         snap.readings = await day()
         publish(snap)
@@ -503,6 +510,7 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
             do { try await sleep(first) } catch { return }
         }
         var failures = 0
+        var unread = 0
         // the newest live reading of this run and the calls' timing to the next one (poll.json `timed`)
         var newest: Date?
         var timing = LluPoll.Timing()
@@ -510,6 +518,16 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
             let before = current.outcome
             let c = await cycle(config.patient, gen: gen)
             guard !Task.isCancelled, gen == generation else { return }
+            if c.keychain {
+                // nothing was asked of LibreLinkUp: the Keychain again, as for the follower key
+                publishAccount()
+                do { try await sleep(FollowerRuntime.keychainBackoff.delay(attempt: unread, jitter: 1)) } catch {
+                    return
+                }
+                unread += 1
+                continue
+            }
+            unread = 0
             failures = c.outcome == .ok ? 0 : failures + 1
             if let outcome = c.outcome, outcome != .ok {
                 Self.log.info("librelinkup: \(outcome.rawValue, privacy: .public)")
@@ -571,6 +589,8 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
         var retryAfter: TimeInterval?
         /// The live reading in the answer (nil = none): the calls are timed to the next one.
         var live: Date?
+        /// The account can't be read from the Keychain now: LibreLinkUp wasn't asked.
+        var keychain = false
     }
 
     static func outcome(_ o: LluCallOutcome) -> SourceHealth.Outcome {
@@ -632,6 +652,8 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
         online = true
         snap.monitoring = true
         snap.lastAnswer = now
+        snap.keychainUnreadable = false
+        snap.clockBehind = SourceClock.behind(newest: g.readings.map(\.reading.t).max(), now: now)
         publish(snap)
         return Cycle(outcome: .ok, live: g.readings.filter(\.live).map(\.reading.t).max())
     }
@@ -662,6 +684,7 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
         switch s {
         case .ready: Cycle(outcome: .server)
         case .signedOut: Cycle(outcome: .refused)
+        case .unreadable: Cycle(outcome: nil, keychain: true)
         case .terms: Cycle(outcome: .terms)
         case .rateLimited(let wait): Cycle(outcome: .rateLimited, retryAfter: wait)
         case .retired: Cycle(outcome: .retired)
@@ -672,7 +695,7 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
 
     static func result(_ s: Session) -> LluConnectResult {
         switch s {
-        case .ready: .unreachable
+        case .ready, .unreadable: .unreachable
         case .signedOut: .badCredentials
         case .terms: .terms
         case .rateLimited: .rateLimited
@@ -740,6 +763,8 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
         case ready(Ready)
         /// No account saved, or the password was refused: sign in (again).
         case signedOut
+        /// The Keychain won't give the account now: tried again.
+        case unreadable
         case terms
         case rateLimited(TimeInterval?)
         case retired
@@ -770,9 +795,15 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
             let a = try account()
             snap.email = a?.email ?? ""
             snap.signInAgain = a != nil && a?.password == nil
-        } catch {
+            snap.keychainUnreadable = false
+        } catch is DecodingError {
             snap.email = ""
             snap.signInAgain = true
+            snap.keychainUnreadable = false
+        } catch {
+            // the account is there, only not readable now: never "the password was refused"
+            snap.signInAgain = false
+            snap.keychainUnreadable = true
         }
         if snap != current { publish(snap) }
     }
@@ -783,8 +814,10 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
         do {
             guard let saved = try account() else { return .signedOut }
             a = saved
-        } catch {
+        } catch is DecodingError {
             return .signedOut
+        } catch {
+            return .unreadable
         }
         let now = clock.now.timeIntervalSince1970
         if !a.token.isEmpty, !a.accountId.isEmpty, a.expires - LluPoll.renewBefore > now {
@@ -874,6 +907,7 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
         switch s {
         case .ready: LluCall(.server)
         case .signedOut: LluCall(.expired)
+        case .unreadable: LluCall(.network)
         case .terms: LluCall(.terms)
         case .rateLimited(let wait): LluCall(.rateLimited, retryAfter: wait)
         case .retired: LluCall(.retired)

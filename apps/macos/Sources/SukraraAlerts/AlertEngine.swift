@@ -48,8 +48,9 @@ public enum AlertInput: Equatable, Sendable {
     /// The treatment log changed (live carbs / rapid insulin entries, no deleted ones).
     case treatments([AlertTreatment])
     case sensor(SensorWindow?)
-    /// The reading source started then (nil = none any more).
-    case source(since: Date?)
+    /// The reading source started then (nil = none any more). `last`: the last reading known from before Sukrara started
+    /// again (`takeSource`); it counts, but it isn't one the source has delivered since.
+    case source(since: Date?, last: GlucoseSample? = nil)
     case settings(AlertSettings)
     case scope(AlertScope)
     /// The timer (`schedule`), a wake from sleep, or anything else that only needs a re-check.
@@ -170,6 +171,14 @@ public struct AlertEngine: Sendable {
         sourceDelivered ? context.latest?.at : [context.latest?.at, context.sourceStart].compactMap { $0 }.max()
     }
 
+    /// The source started again after a time in which nothing could be heard (the Mac slept) and hasn't delivered a
+    /// reading since its start: what fell due meanwhile counts from `t`. An alert already up goes on.
+    public mutating func startAgain(at t: Date) {
+        guard !sourceDelivered, let since = noDataSince, episodes[.noData] == nil else { return }
+        guard t.timeIntervalSince(since) >= settingsInForce(at: t)[.noData].threshold * 60 else { return }
+        context.sourceStart = t
+    }
+
     /// The firing whose notification is up in `group` (nil = none).
     public func showing(_ group: AlertGroup) -> AlertFiring? { episodes[group]?.shown }
 
@@ -207,7 +216,8 @@ public struct AlertEngine: Sendable {
             sourceDelivered = true
         case .treatments(let list): context.treatments = list
         case .sensor(let s): context.sensor = s
-        case .source(let since):
+        case .source(let since, let last):
+            if context.latest == nil { context.latest = last }
             // the start already known changes nothing
             guard since != context.sourceStart else { return }
             context.sourceStart = since

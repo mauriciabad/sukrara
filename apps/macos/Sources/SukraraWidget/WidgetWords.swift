@@ -36,6 +36,8 @@ struct WidgetWords: Sendable {
             case .inviteExpired: return ("The invite expired before they answered", follow)
             case .revoked: return ("They stopped sharing", follow)
             case .broken: return ("Following stopped", why)
+            case .accountUnreadable(let service): return ("Can't read your \(service) account", why)
+            case .clockBehind: return ("This Mac's clock is behind", "Set the date and time to automatic")
             case .wearer(let quiet): return Self.wearer(quiet, .en)
             case .updateToFollow(let thisApp):
                 return thisApp
@@ -87,6 +89,9 @@ struct WidgetWords: Sendable {
             case .inviteExpired: return ("La invitación caducó sin respuesta", follow)
             case .revoked: return ("Ha dejado de compartir", follow)
             case .broken: return ("Se dejó de seguir", why)
+            case .accountUnreadable(let service): return ("No se puede leer tu cuenta de \(service)", why)
+            case .clockBehind:
+                return ("El reloj de este Mac va atrasado", "Pon la fecha y la hora en automático")
             case .wearer(let quiet): return Self.wearer(quiet, .es)
             case .updateToFollow(let thisApp):
                 return thisApp

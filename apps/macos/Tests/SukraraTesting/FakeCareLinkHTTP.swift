@@ -46,6 +46,9 @@ public final class FakeCareLinkHTTP: CareLinkHTTP {
 
     public var requests: [Request] { log.withLock { $0 } }
 
+    /// What it answers to `request`, for a fake that changes only some of the answers.
+    public func reply(_ request: Request) -> Answer? { answer(request) }
+
     public func send(_ request: URLRequest) async throws -> (status: Int, body: Data, headers: [String: String]) {
         let r = Request(
             method: request.httpMethod ?? "GET", url: request.url!, headers: request.allHTTPHeaderFields ?? [:],

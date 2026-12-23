@@ -60,8 +60,8 @@ public struct CareLinkSnapshot: Sendable, Equatable {
     public var online: Bool
     /// The last 24 hours of its readings, oldest first.
     public var readings: [Reading]
-    /// CareLink answered at least once since it was switched on: from then on its readings are monitored and losing
-    /// it rings the no-data alert.
+    /// CareLink answered at least once since it was switched on: from then on its readings are the card's. *No data* counts
+    /// from before that, from the moment the source is set up (`AppModel.countNoData`).
     public var monitoring: Bool
     /// This Mac's own treatment log (live entries, oldest first).
     public var treatments: [Treatment]
@@ -77,6 +77,9 @@ public struct CareLinkSnapshot: Sendable, Equatable {
     /// answer that had one, so the app feeds each once.
     public var pump: PumpUpdate?
     public var pumpSeq: Int
+    /// The Keychain won't give the account now (locked, access denied): not a refused password. It is read again by itself
+    /// and on Try Again.
+    public var keychainUnreadable = false
 
     public init(
         username: String = "", role: CareLinkRole? = nil, signInAgain: Bool = false, patients: [CareLinkPatient] = [],
@@ -191,6 +194,8 @@ public actor CareLinkSource: CareLinkSourcing {
     /// The account as last read or written (the Keychain is the truth).
     private var account: Account?
     private var accountRead = false
+    /// The Keychain refused to read the account the last time: read again (`openSaved`), never "signed out".
+    private var unreadable = false
     /// The one refresh under way: every caller waits for it (a second refresh would reuse the rotated token).
     private var refreshing: Task<Session, Never>?
 
@@ -238,17 +243,53 @@ public actor CareLinkSource: CareLinkSourcing {
         guard config != self.config else { return }
         self.config = config
         stop()
-        guard let config, let a = saved() else {
+        await openSaved()
+    }
+
+    /// The saved account's person opened and read. The Keychain won't give the account now: the source stays on, says so
+    /// and reads it again after 5 s, doubling to 5 min, and whenever something asks (Try Again, the network back).
+    private func openSaved(attempt: Int = 0) async {
+        let a = config == nil ? nil : saved()
+        guard let config, a != nil || unreadable else {
             var s = current
             s.running = false
             s.outcome = nil
             s.monitoring = false
+            s.keychainUnreadable = false
             publish(s)
+            return
+        }
+        guard let a else {
+            // whose account it was, from the log kept beside the readings
+            let whose = await log().whose
+            let day = await day()
+            var s = current
+            if s.username.isEmpty { s.username = CareLinkState.account(of: whose) }
+            s.running = true
+            s.outcome = nil
+            s.monitoring = false
+            s.online = online
+            s.keychainUnreadable = true
+            s.readings = day
+            publish(s)
+            let gen = generation
+            task = Task { [weak self] in
+                do {
+                    try await self?.sleep(FollowerRuntime.keychainBackoff.delay(attempt: attempt, jitter: 1))
+                } catch { return }
+                guard !Task.isCancelled else { return }
+                await self?.openAgain(gen: gen, attempt: attempt + 1)
+            }
             return
         }
         linksChecked = nil
         await open(a, patient: config.patient)
         start(config)
+    }
+
+    private func openAgain(gen: Int, attempt: Int) async {
+        guard gen == generation else { return }
+        await openSaved(attempt: attempt)
     }
 
     // MARK: - the sign-in
@@ -342,9 +383,15 @@ public actor CareLinkSource: CareLinkSourcing {
         holdUntil = nil
         linksChecked = nil
         var snap = current
+        if snap.username != signedIn.username {
+            // another account: what the one before read is never shown or alerted on as this one's
+            snap.monitoring = false
+            snap.readings = []
+        }
         snap.username = signedIn.username
         snap.role = role
         snap.signInAgain = false
+        snap.keychainUnreadable = false
         publish(snap)
         let result: CareLinkConnectResult
         if role == .carepartner {
@@ -419,6 +466,7 @@ public actor CareLinkSource: CareLinkSourcing {
         try? secrets.delete(account: MacSettings.careLinkSecretAccount)
         account = nil
         accountRead = true
+        unreadable = false
         linksChecked = nil
         var s = await log()
         s.patients = []
@@ -445,6 +493,7 @@ public actor CareLinkSource: CareLinkSourcing {
         snap.running = false
         snap.outcome = nil
         snap.monitoring = false
+        snap.keychainUnreadable = false
         publish(snap)
     }
 
@@ -456,7 +505,14 @@ public actor CareLinkSource: CareLinkSourcing {
 
     public func retry() async {
         guard !holding else { return }
-        restart()
+        await askAgain()
+    }
+
+    /// Now instead of after the wait: the Keychain when it was the Keychain that failed, else CareLink.
+    private func askAgain() async {
+        guard unreadable else { return restart() }
+        stop()
+        await openSaved()
     }
 
     public func network(online: Bool) async {
@@ -468,13 +524,13 @@ public actor CareLinkSource: CareLinkSourcing {
             s.online = online
             publish(s)
         }
-        if back && !holding { restart() }
+        if back && !holding { await askAgain() }
     }
 
     public func readings(since: Date) async -> [Reading] { (try? await live.load(since: since)) ?? [] }
 
     public func write(_ treatment: Treatment) async -> Bool {
-        guard config != nil, saved() != nil else { return false }
+        guard config != nil, saved() != nil || unreadable else { return false }
         var s = await log()
         if let have = s.entries[treatment.id], have.u >= treatment.u { return true }
         var t = treatment
@@ -564,6 +620,7 @@ public actor CareLinkSource: CareLinkSourcing {
         snap.username = a.username
         snap.role = a.role
         snap.signInAgain = a.signedOut
+        snap.keychainUnreadable = false
         snap.patient = carePartner ? patient : ""
         snap.name = s.name
         snap.patients = s.patients
@@ -800,12 +857,17 @@ public actor CareLinkSource: CareLinkSourcing {
         case failed(offline: Bool)
     }
 
+    /// Nil: none saved, one that can't be decoded, or (`unreadable`) the Keychain won't give it now.
     private func saved() -> Account? {
         if accountRead { return account }
-        accountRead = true
-        account = (try? secrets.read(account: MacSettings.careLinkSecretAccount)).flatMap { $0 }.flatMap {
-            try? JSONDecoder().decode(Account.self, from: $0)
+        let data: Data?
+        do { data = try secrets.read(account: MacSettings.careLinkSecretAccount) } catch {
+            unreadable = true
+            return nil
         }
+        unreadable = false
+        accountRead = true
+        account = data.flatMap { try? JSONDecoder().decode(Account.self, from: $0) }
         return account
     }
 
@@ -816,6 +878,7 @@ public actor CareLinkSource: CareLinkSourcing {
         }
         account = a
         accountRead = true
+        unreadable = false
     }
 
     /// An access token that works now: the saved one, or one refresh (`force`: the saved one was refused early).

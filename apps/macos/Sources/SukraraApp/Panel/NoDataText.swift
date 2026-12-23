@@ -1,9 +1,37 @@
 // Sukrara — https://github.com/mauriciabad/sukrara
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
-import Foundation
+import AppKit
 import SukraraCore
 import SukraraGraph
+
+/// What is wrong on this Mac with its own online source, whichever it is (#353), for the panel and Settings › Source.
+enum SourceTrouble {
+    static func keychain(_ service: String) -> String {
+        L10n.t("Can't read your \(service) account from the Keychain. Retrying…")
+    }
+
+    static func clock(minutes: Int) -> String {
+        L10n.t(
+            "Readings arrive \(Durations.text(minutes)) ahead of this Mac's time, so Sukrara can't show them and alerts may say there is no data. Set the date and time to automatic."
+        )
+    }
+
+    /// The status line of Settings › Source; nil = nothing wrong on this Mac.
+    static func of(_ service: String, unreadable: Bool, behind: TimeInterval?) -> (text: String, symbol: String)? {
+        if unreadable { return (keychain(service), "arrow.triangle.2.circlepath") }
+        return behind.map {
+            (L10n.t("This Mac's clock is behind") + ". " + clock(minutes: Int($0 / 60)), "clock.badge.exclamationmark")
+        }
+    }
+
+    /// System Settings › General › Date & Time.
+    static func openClockSettings() {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.Date-Time-Settings.extension") {
+            NSWorkspace.shared.open(url)
+        }
+    }
+}
 
 /// A `NoDataReason` in the panel's words (String Catalog, en + es; Android's `reason_*` strings): the reason in a
 /// line, why in a sentence, and the action's title. The widgets say the same reason in fewer words (`WidgetWords`).
@@ -73,6 +101,13 @@ struct NoDataText: Equatable {
         case .broken(let problem):
             return NoDataText(
                 title: L10n.t("Not monitoring: \(problem.text)"), action: L10n.t("Following Settings…"))
+        case .accountUnreadable(let service):
+            return NoDataText(
+                title: SourceTrouble.keychain(service), body: L10n.t("Sukrara keeps trying while the Mac is unlocked."))
+        case .clockBehind(let minutes):
+            return NoDataText(
+                title: L10n.t("This Mac's clock is behind"), body: SourceTrouble.clock(minutes: minutes),
+                action: L10n.t("Date & Time Settings…"))
         case .updateToFollow(let thisApp):
             let name = wearer
             if thisApp {

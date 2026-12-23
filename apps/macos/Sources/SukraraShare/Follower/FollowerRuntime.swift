@@ -132,7 +132,7 @@ public actor FollowerRuntime: FollowerService {
     /// The Keychain refused to read the follower item: retrying (`load()`).
     private var keychainUnreadable = false
     private var keychainRetry: Task<Void, Never>?
-    static let keychainBackoff = Backoff(base: 5, cap: 300)
+    public static let keychainBackoff = Backoff(base: 5, cap: 300)
     private var snapshotSubscribers: [UUID: AsyncStream<FollowerSnapshot>.Continuation] = [:]
     private var alertSubscribers: [UUID: AsyncStream<AlertPayload>.Continuation] = [:]
     private var pumpSubscribers: [UUID: AsyncStream<FollowerPump>.Continuation] = [:]

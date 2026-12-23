@@ -26420,6 +26420,70 @@
           }
         }
       }
+    },
+    "Can't read your %@ account from the Keychain. Retrying…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Can't read your %@ account from the Keychain. Retrying…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se puede leer del Llavero tu cuenta de %@. Reintentando…"
+          }
+        }
+      }
+    },
+    "This Mac's clock is behind" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This Mac's clock is behind"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El reloj de este Mac va atrasado"
+          }
+        }
+      }
+    },
+    "Readings arrive %@ ahead of this Mac's time, so Sukrara can't show them and alerts may say there is no data. Set the date and time to automatic." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Readings arrive %@ ahead of this Mac's time, so Sukrara can't show them and alerts may say there is no data. Set the date and time to automatic."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las lecturas llegan %@ por delante de la hora de este Mac, así que Sukrara no puede mostrarlas y las alertas pueden decir que no hay datos. Pon la fecha y la hora en automático."
+          }
+        }
+      }
+    },
+    "Date & Time Settings…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Date & Time Settings…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajustes de fecha y hora…"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

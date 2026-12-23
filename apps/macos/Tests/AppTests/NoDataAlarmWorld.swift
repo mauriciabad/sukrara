@@ -1,0 +1,320 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+import Foundation
+import SukraraAlerts
+import SukraraCore
+import SukraraShare
+import SukraraTesting
+import Synchronization
+import Testing
+
+@testable import SukraraApp
+
+/// A Mac with one source of its own over a fake service, the app model and the alert rules, on a virtual clock (#353):
+/// the app can be opened again over what it kept, and the service answers, is down or refuses the sign-in. No network, no
+/// Keychain, no file outside a temporary folder.
+@MainActor final class NoDataAlarmWorld {
+    nonisolated enum Source: CaseIterable, Sendable {
+        case libreLinkUp, nightscout, careLink, juggluco
+
+        var kind: SourceKind {
+            switch self {
+            case .libreLinkUp: .libreLinkUp
+            case .nightscout: .nightscout
+            case .careLink: .miniMed
+            case .juggluco: .lanJuggluco
+            }
+        }
+    }
+
+    /// `signsIn`: the sign-in works, the glucose doesn't come (CareLink).
+    nonisolated enum Service: Sendable { case answers, empty, down, refuses, signsIn }
+
+    /// What the fake service does now, whose glucose it has, how old its newest reading is and when its sensor started.
+    nonisolated struct Now: Sendable {
+        var service = Service.answers
+        var account = "ana_g"
+        var age: TimeInterval = 60
+        var sensorStart: Int?
+    }
+
+    nonisolated static let ana = "11111111-2222-4333-8444-555555555555"
+    nonisolated static let leo = "99999999-2222-4333-8444-555555555555"
+    nonisolated static let phone = "192.168.1.50"
+
+    let source: Source
+    let clock = FakeClock()
+    let now = NowBox()
+    let kept = MemoryAlertStore()
+    let notifier = RecordingNotifier()
+    let wake = RecordingWake()
+    let dir = FileManager.default.temporaryDirectory.appending(path: "no-data-\(UUID().uuidString)")
+    var secrets: any SecretStoring = InMemorySecretStore()
+    private let live = InMemoryReadingsStore()
+    private let graph = InMemoryReadingsStore()
+    private(set) var model: AppModel!
+    private(set) var alerts: AlertController!
+
+    nonisolated final class NowBox: Sendable {
+        private let box = Mutex(Now())
+        var value: Now { box.withLock { $0 } }
+        func set(_ change: @Sendable (inout Now) -> Void) { box.withLock { change(&$0) } }
+    }
+
+    init(_ source: Source) { self.source = source }
+
+    deinit { try? FileManager.default.removeItem(at: dir) }
+
+    // MARK: the app
+
+    /// Opens the app over what the last run kept, set up as the app delegate does (`setUp`: with its source).
+    func open(setUp: Bool = true) {
+        let state = dir.appending(path: "state.json")
+        let sleep: @Sendable (Double) async throws -> Void = { _ in try await Task.sleep(for: .seconds(3600)) }
+        alerts = AlertController(
+            settings: AlertSettings(), clock: clock, store: kept, notifier: notifier, wake: wake)
+        let plan = LaunchPlan(mode: .normal, services: .all, data: .user(home: URL(fileURLWithPath: "/Users/u")))
+        var lan: (any LanSourcing)?
+        var nightscout: (any NightscoutSourcing)?
+        var libreLinkUp: (any LibreLinkUpSourcing)?
+        var careLink: (any CareLinkSourcing)?
+        switch source {
+        case .libreLinkUp:
+            libreLinkUp = LibreLinkUpSource(
+                http: libreLinkUpHTTP(), live: live, graph: graph, state: JSONFileStore(url: state), secrets: secrets,
+                clock: clock, sleep: sleep)
+        case .nightscout:
+            nightscout = NightscoutSource(
+                http: nightscoutHTTP(), store: live, state: JSONFileStore(url: state), clock: clock, sleep: sleep)
+        case .careLink:
+            careLink = CareLinkSource(
+                http: careLinkHTTP(), live: live, state: JSONFileStore(url: state), secrets: secrets, clock: clock,
+                sleep: sleep)
+        case .juggluco:
+            lan = JugglucoLanSource(http: lanHTTP(), store: live, clock: clock, interfaces: { [] }, sleep: sleep)
+        }
+        model = AppModel(
+            plan: plan, clock: clock, alerts: alerts, lan: lan, nightscout: nightscout, libreLinkUp: libreLinkUp,
+            careLink: careLink)
+        if setUp { pick() }
+        model.run()
+    }
+
+    /// The source is the one read (Settings › Source), for `person` (LibreLinkUp's pick, or the site).
+    func pick(leo: Bool = false) {
+        model.sourceKind = source.kind
+        configure(leo: leo)
+    }
+
+    func configure(leo: Bool = false) {
+        switch source {
+        case .libreLinkUp: model.libreLinkUpConfig = LibreLinkUpConfig(patient: leo ? Self.leo : Self.ana)
+        case .nightscout:
+            model.nightscoutConfig = NightscoutConfig(
+                site: "https://\(leo ? "leo" : "ana").example.org", secret: "sukrara-0123456789abcdef")
+        case .careLink: model.careLinkConfig = CareLinkConfig(patient: "")
+        case .juggluco: model.lanConfig = LanConfig(address: Self.phone)
+        }
+    }
+
+    /// Another source picked that gives nothing here: following a phone, nobody followed yet.
+    func leave() {
+        model.sourceKind = .sukrara
+        model.libreLinkUpConfig = nil
+        model.nightscoutConfig = nil
+        model.careLinkConfig = nil
+        model.lanConfig = nil
+    }
+
+    func quit() async { await model.stop() }
+
+    /// Signs in where the source has an account, and reads: a Mac that works.
+    func working() async {
+        open(setUp: false)
+        await signIn()
+        pick()
+        await reads()
+    }
+
+    /// Reads now, as at the next call.
+    func reads() async {
+        let want = clock.now.addingTimeInterval(-now.value.age - 360)
+        await until { self.model.readings.last.map { $0.t >= want } ?? false }
+        #expect(model.readings.last.map { $0.t >= want } ?? false, "\(source) reads")
+    }
+
+    func signIn() async {
+        switch source {
+        case .libreLinkUp: _ = await model.connectLibreLinkUp(email: "alex@example.com", password: "pw")
+        case .careLink:
+            guard case .page(let page) = await model.beginCareLink(country: "ES") else { return }
+            _ = await model.finishCareLink(callback: AppModelCareLinkTests.callback(page))
+        case .nightscout, .juggluco: break
+        }
+    }
+
+    /// Try Again, the network back, the next call's time.
+    func ask() {
+        model.retryLibreLinkUp()
+        model.retryNightscout()
+        model.retryCareLink()
+        model.retryLan()
+    }
+
+    /// The service was asked and gave nothing (or refused).
+    func unanswered() async {
+        await until { self.failed }
+        #expect(failed, "\(source) asked")
+        // what the snapshot changes has reached the model
+        try? await Task.sleep(for: .milliseconds(20))
+    }
+
+    private var failed: Bool {
+        switch source {
+        case .libreLinkUp: model.libreLinkUpSnapshot.outcome.map { $0 != .ok } ?? false
+        case .nightscout: model.nightscoutSnapshot.outcome.map { $0 != .ok } ?? false
+        case .careLink: model.careLinkSnapshot.outcome.map { $0 != .ok } ?? false
+        case .juggluco:
+            switch model.lanSnapshot.state {
+            case .unreachable, .notFound, .unauthorized: true
+            default: false
+            }
+        }
+    }
+
+    func until(_ ok: () -> Bool) async {
+        for _ in 0..<500 where !ok() { try? await Task.sleep(for: .milliseconds(10)) }
+    }
+
+    // MARK: time
+
+    /// Minutes pass: the alert rules' timer fires when it is due. Returns the minutes at which *No data* rang.
+    @discardableResult
+    func pass(_ minutes: Int) -> [Int] {
+        var rang: [Int] = []
+        for m in 1...minutes {
+            let before = rings
+            clock.advance(by: 60)
+            if let at = wake.at, at <= clock.now { alerts.tick() }
+            if rings > before { rang.append(m) }
+        }
+        return rang
+    }
+
+    /// How often *No data* rang.
+    var rings: Int {
+        notifier.posts.filter { if case .post(.noData, _, true, _) = $0 { true } else { false } }.count
+    }
+
+    // MARK: the services
+
+    private func libreLinkUpHTTP() -> FakeLibreLinkUpHTTP {
+        let clock = self.clock, box = now
+        return FakeLibreLinkUpHTTP { r in
+            let n = box.value, t = clock.now
+            if n.service == .down { return nil }
+            if r.path == "/llu/auth/login" {
+                if n.service == .refuses { return FakeLibreLinkUpHTTP.json(#"{"status":2}"#) }
+                return FakeLibreLinkUpHTTP.json(
+                    #"{"status":0,"data":{"user":{"id":"\#(AppModelLibreLinkUpTests.account)"},"authTicket":{"token":"tok","expires":\#(Int(t.timeIntervalSince1970) + 86_400)}}}"#
+                )
+            }
+            if n.service == .refuses { return (401, Data(), [:]) }
+            if r.path == "/llu/connections" {
+                return FakeLibreLinkUpHTTP.json(
+                    #"{"status":0,"data":[{"patientId":"\#(Self.ana)","firstName":"Ana","lastName":"Example"},{"patientId":"\#(Self.leo)","firstName":"Leo","lastName":"Example"}]}"#
+                )
+            }
+            if n.service == .empty {
+                return FakeLibreLinkUpHTTP.json(#"{"status":0,"data":{"connection":{},"graphData":[]}}"#)
+            }
+            let sensor = n.sensorStart.map { #""sensor":{"sn":"0D00ABC123","a":\#($0)},"# } ?? ""
+            let at = AppModelLibreLinkUpTests.time(t.addingTimeInterval(-n.age))
+            return FakeLibreLinkUpHTTP.json(
+                #"{"status":0,"data":{"connection":{"firstName":"Ana","lastName":"Example",\#(sensor)"glucoseMeasurement":{"FactoryTimestamp":"\#(at)","ValueInMgPerDl":131,"TrendArrow":3}},"graphData":[]}}"#
+            )
+        }
+    }
+
+    private func nightscoutHTTP() -> FakeNightscoutHTTP {
+        let clock = self.clock, box = now
+        return FakeNightscoutHTTP { r in
+            let n = box.value, t = clock.now.timeIntervalSince1970
+            switch n.service {
+            case .down: return nil
+            case .refuses: return (401, Data(), [:])
+            case .answers, .empty, .signsIn: break
+            }
+            if r.path.hasPrefix("/api/v2/authorization/request/") {
+                return FakeNightscoutHTTP.json(#"{"token":"jwt","exp":1900000000}"#)
+            }
+            switch r.path {
+            case "/api/v1/entries/sgv.json":
+                if n.service == .empty { return FakeNightscoutHTTP.json("[]") }
+                return FakeNightscoutHTTP.json(#"[{"type":"sgv","sgv":131,"date":\#((t - n.age) * 1000)}]"#)
+            case "/api/v1/treatments.json":
+                guard r.query("find[eventType]") == "Sensor Start", let start = n.sensorStart else {
+                    return FakeNightscoutHTTP.json("[]")
+                }
+                return FakeNightscoutHTTP.json(
+                    #"[{"_id":"s1","eventType":"Sensor Start","created_at":"\#(NightscoutTime.iso(TimeInterval(start)))"}]"#
+                )
+            default: return (404, Data(), [:])
+            }
+        }
+    }
+
+    private func careLinkHTTP() -> FakeCareLinkHTTP {
+        let clock = self.clock, box = now
+        // the sign-in is the CareLink tests' own fake; whose account it is and the readings are this Mac's
+        let signIn = AppModelCareLinkTests().http(revoked: AppModelCareLinkTests.Flag())
+        return FakeCareLinkHTTP { r in
+            let n = box.value
+            if n.service == .down { return nil }
+            if n.service == .refuses {
+                return r.path == "/oauth/token"
+                    ? FakeCareLinkHTTP.json(["error": "invalid_grant"], status: 403) : (401, Data(), [:])
+            }
+            if r.path.hasSuffix("/users/me") {
+                return FakeCareLinkHTTP.json(["role": "PATIENT_OUS", "username": n.account, "country": "ES"])
+            }
+            guard r.path.hasSuffix("/display/message") else { return signIn.reply(r) }
+            if n.service == .signsIn { return nil }
+            var pd: [String: Any] = [:]
+            let newest = Int(clock.now.timeIntervalSince1970 - n.age)
+            pd["lastConduitDateTime"] = AppModelCareLinkTests.stamp(newest + 30 + 3600)
+            pd["lastConduitUpdateServerDateTime"] = (newest + 30) * 1000
+            pd["sensorState"] = "NO_ERROR_MESSAGE"
+            if n.service == .answers {
+                let sg: [String: Any] = ["sg": 131, "timestamp": AppModelCareLinkTests.stamp(newest + 3600)]
+                pd["sgs"] = [sg]
+                pd["lastSG"] = sg
+                pd["lastSGTrend"] = "NONE"
+            }
+            if let start = n.sensorStart {
+                let left = start + 15 * 86_400 - newest
+                pd["sensorDurationHours"] = max(0, left / 3600)
+            }
+            return FakeCareLinkHTTP.json(["patientData": pd])
+        }
+    }
+
+    private func lanHTTP() -> FakeLanHTTP {
+        let clock = self.clock, box = now
+        return FakeLanHTTP(
+            answer: { url, _ in
+                let n = box.value
+                switch n.service {
+                case .down: return nil
+                case .refuses: return (401, Data())
+                case .answers, .empty, .signsIn: break
+                }
+                guard url.path().hasSuffix("entries.json") else { return (404, Data()) }
+                if n.service == .empty { return (200, Data("[]".utf8)) }
+                let ms = (clock.now.timeIntervalSince1970 - n.age) * 1000
+                return (200, Data(#"[{"sgv":131,"date":\#(ms)}]"#.utf8))
+            },
+            live: { _ in box.value.service == .answers ? (200, []) : nil })
+    }
+}
