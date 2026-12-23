@@ -175,6 +175,29 @@ import Testing
         #expect(notifier.endedCalls.isEmpty)
     }
 
+    /// The clock an hour back (#355): the last reading isn't one of now until the clock has caught up, and a new one is.
+    @Test func thisMacsClockSetBackChangesNothingOfIt() {
+        let clock = FakeClock(steady: true)
+        let c = AlertController(settings: AlertSettings(), clock: clock, store: store, notifier: notifier, wake: wake)
+        func now() -> Int64 { Int64(clock.now.timeIntervalSince1970) }
+        c.sourceStarted("a")
+        c.reading(Reading(t: clock.now, mgdl: 120))
+        c.sensorEnd(SensorEndNow(end: now() - 60, start: now() - 15 * 86400, id: "a"))
+        clock.advance(by: 901)
+        c.tick()
+        #expect(notifier.endedCalls == [true])
+        clock.set(forward: -3600)
+        c.tick()
+        clock.advance(by: 60)
+        c.tick()
+        #expect(notifier.endedCalls == [true])
+        c.reading(Reading(t: clock.now, mgdl: 118))
+        #expect(notifier.endedCalls == [true, nil])
+        clock.advance(by: 901)
+        c.tick()
+        #expect(notifier.endedCalls == [true, nil, false])
+    }
+
     @Test func itsSwitchMuteAllAndAnotherPerson() {
         var s = AlertSettings()
         s.sensorEnded = false

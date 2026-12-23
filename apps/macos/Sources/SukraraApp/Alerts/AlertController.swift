@@ -99,6 +99,9 @@ final class AlertController {
     /// SPEC §10: *Sensor ended* on this Mac, and what its source last said of the sensor's end (nil = nothing now).
     @ObservationIgnored private var sensorEnded = SensorEndedNotice()
     @ObservationIgnored private var sensorEnd: SensorEndNow?
+    /// When the newest reading came, on this Mac's clock as it is now: `latest` keeps the source's own time, which is ahead of
+    /// a clock set back since.
+    @ObservationIgnored private var newest: Date?
     /// SPEC §9: the unexplained-high checklist on her own Mac, and her pump's set (nil = she uses no pump).
     @ObservationIgnored private var highCheck = HighCheck()
     @ObservationIgnored private var pumpSet: PumpSetNow?
@@ -138,6 +141,7 @@ final class AlertController {
         }
         fence = saved?.fence
         latest = engine.context.latest
+        newest = latest?.at
         dismissed = saved?.dismissed ?? []
         pumpAlerts = PumpAlerts(saved?.pump)
         // what was up was a follow's: it ends only when the follow's state says this Mac no longer follows
@@ -186,6 +190,7 @@ final class AlertController {
             (notifier as? Notifier)?.stale = stale
         }
         if !answered, let kept = engine.kept, knew(sample) {
+            newest = max(newest ?? kept.at, kept.at)
             handle(.kept(kept))
             refreshValues()
             return
@@ -200,6 +205,8 @@ final class AlertController {
             return
         }
         if heard.map({ sample.at >= $0.at }) ?? true { heard = sample }
+        // one dated after now counts as taken now (SPEC §1 "The clock")
+        newest = max(newest ?? .distantPast, min(sample.at, clock.now))
         if mirroring {
             for side in mirror.reading(sample, settings, at: clock.now) { notifier.removeMuted(side) }
         }
@@ -329,7 +336,7 @@ final class AlertController {
         if sensorEnded.state != was { save() }
     }
 
-    private var newestRead: Int64? { latest.map { Int64($0.at.timeIntervalSince1970) } }
+    private var newestRead: Int64? { newest.map { Int64($0.timeIntervalSince1970) } }
 
     private func presentSensorEnded(_ effect: SensorEndedNotice.Effect?) {
         switch effect {
@@ -540,6 +547,7 @@ final class AlertController {
         rangAt = [:]
         dismissed = []
         latest = nil
+        newest = nil
         before = nil
         resumesSource = false
         source = nil
@@ -600,6 +608,8 @@ final class AlertController {
         let back = engine.observeClock(clock.now, monotonic: clock.monotonic)
         if back > 0 {
             mirror.shiftBack(back)
+            newest?.addTimeInterval(-back)
+            if let said = sensorEnd?.saidAt, said != .max { sensorEnd?.saidAt = said - Int64(back) }
             anew?.addTimeInterval(-back)
         }
         noteSleep()
