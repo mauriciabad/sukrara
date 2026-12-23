@@ -1026,24 +1026,6 @@ final class RecordingSender: TreatmentActions {
         #expect(at(NSPoint(x: 2400, y: 500)) == NSPoint(x: 2180, y: 375))
     }
 
-    /// The real window: sized to its content before it is placed, so it stays centred under the status item and its top
-    /// 6 pt under the menu bar once it has laid out (#181: it grew from a few points tall to its size after being
-    /// placed, past the top of the screen).
-    @Test @MainActor func addTreatmentStaysWhereItWasPlaced() throws {
-        let windows = AppWindows()
-        let screen = try #require(NSScreen.main).visibleFrame
-        let anchor = NSRect(x: screen.midX - 15, y: screen.maxY, width: 30, height: 24)
-        windows.show(.addTreatment, title: "Add Treatment", placement: .underMenuBar(anchor: anchor)) {
-            AddTreatmentView(focus: .rapid, save: { _, _ in }, cancel: {})
-        }
-        let w = try #require(windows.window(.addTreatment))
-        defer { w.close() }
-        for _ in 0..<10 { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
-        #expect(abs(w.frame.midX - anchor.midX) < 1, "\(w.frame)")
-        #expect(w.frame.maxY == screen.maxY - 6, "\(w.frame)")
-        #expect(w.frame.width > 300 && w.frame.height > 150, "\(w.frame)")
-    }
-
     @Test func aPillAsksTheOpenWindowToMoveTheFocus() {
         let f = AddTreatmentFocus()
         f.request(.carbs)

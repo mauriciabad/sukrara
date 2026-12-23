@@ -25,6 +25,9 @@ public final class AppWindows: NSObject, NSWindowDelegate {
     private var windows: [Kind: NSWindow] = [:]
     /// The bottom edge of each placed window, before it last moved or grew.
     private var bottoms: [NSWindow: CGFloat] = [:]
+    /// Where the cursor was in each window as another one took the keyboard. SwiftUI has one cursor for the whole app: a
+    /// field of the other window takes it out of this one, and nothing brings it back.
+    private let cursors = NSMapTable<NSWindow, NSView>.weakToWeakObjects()
 
     /// `placement`: where a new window opens (an open one stays where it is). A placed window is sized to its content
     /// before it is placed, and kept whole on its screen (#181: placed while its size was still unknown, Add Treatment
@@ -110,6 +113,22 @@ public final class AppWindows: NSObject, NSWindowDelegate {
         bottoms[w] = nil
         if windows.isEmpty { NSApp.setActivationPolicy(.accessory) }
     }
+
+    public func windowDidResignKey(_ notification: Notification) {
+        guard let w = notification.object as? NSWindow else { return }
+        let first = w.firstResponder
+        // a text field types through the window's shared editor
+        cursors.setObject((first as? NSTextView)?.delegate as? NSView ?? first as? NSView, forKey: w)
+    }
+
+    /// Back in a window whose cursor another one took: it is where it was, so what is typed isn't lost.
+    public func windowDidBecomeKey(_ notification: Notification) {
+        guard let w = notification.object as? NSWindow, w.firstResponder === w,
+            let was = cursors.object(forKey: w), was.window === w
+        else { return }
+        w.makeFirstResponder(was)
+    }
+
     public func windowDidMove(_ notification: Notification) {
         if let w = notification.object as? NSWindow, bottoms[w] != nil { bottoms[w] = w.frame.minY }
     }

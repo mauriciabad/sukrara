@@ -11,6 +11,9 @@ import Testing
 /// The time unfolded inside the treatment window (#315): one thing open at a time, its keys, what is saved, and the
 /// window's size. The views in an invisible window, with Reduce Motion (no frames run in a test), clicked and typed in
 /// through `NSApplication`'s event dispatch.
+///
+/// SwiftUI has one cursor for the whole process, so a window with a field that another test opens meanwhile takes it out
+/// of these for good. Every test that shows such a window is in this suite, one after another.
 @Suite(.serialized) struct TimeInTheWindowTests {
     final class Got {
         var cancelled = 0
@@ -326,6 +329,57 @@ import Testing
         let want =
             ["Now", "Today", "Yesterday", "Other day"] + TreatmentForm.agoMinutes.map { "\($0) minutes ago" }
         #expect(try await h.becomes { buttons(content) == want }, "\(buttons(content))")
+    }
+
+    /// The real window: sized to its content before it is placed, so it stays centred under the status item and its top
+    /// 6 pt under the menu bar once it has laid out (#181: it grew from a few points tall to its size after being
+    /// placed, past the top of the screen).
+    @Test func addTreatmentStaysWhereItWasPlaced() throws {
+        let windows = AppWindows()
+        let screen = try #require(NSScreen.main).visibleFrame
+        let anchor = NSRect(x: screen.midX - 15, y: screen.maxY, width: 30, height: 24)
+        windows.show(.addTreatment, title: "Add Treatment", placement: .underMenuBar(anchor: anchor)) {
+            AddTreatmentView(focus: .rapid, save: { _, _ in }, cancel: {})
+        }
+        let w = try #require(windows.window(.addTreatment))
+        defer { w.close() }
+        for _ in 0..<10 { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
+        #expect(abs(w.frame.midX - anchor.midX) < 1, "\(w.frame)")
+        #expect(w.frame.maxY == screen.maxY - 6, "\(w.frame)")
+        #expect(w.frame.width > 300 && w.frame.height > 150, "\(w.frame)")
+    }
+
+    /// Another window's field takes the cursor (Settings, opened from here); back in this window it is where it was. AppKit
+    /// tells the windows who has the keyboard only while Sukrara is in front: said here by hand.
+    @Test func theCursorComesBackWithItsWindow() async throws {
+        struct Other: View {
+            @State private var text = ""
+            @FocusState private var typing: Bool
+            var body: some View {
+                TextField("", text: $text).focused($typing).frame(width: 300).onAppear { typing = true }
+            }
+        }
+        func hasCursor(_ w: NSWindow) -> Bool { w.firstResponder is NSTextView }
+        func becomes(_ done: () -> Bool) async throws -> Bool {
+            for _ in 0..<1500 where !done() { try await Task.sleep(for: .milliseconds(20)) }
+            return done()
+        }
+        let windows = AppWindows()
+        windows.show(.addTreatment, title: "Add Treatment", placement: .underMenuBar(anchor: nil)) {
+            AddTreatmentView(focus: .carbs, save: { _, _ in }, cancel: {})
+        }
+        let first = try #require(windows.window(.addTreatment))
+        defer { first.close() }
+        #expect(try await becomes { hasCursor(first) })
+        let field = (first.firstResponder as? NSTextView)?.delegate as? NSView
+        windows.windowDidResignKey(Notification(name: NSWindow.didResignKeyNotification, object: first))
+        windows.show(.guide, title: "Guide", placement: .underMenuBar(anchor: nil)) { Other() }
+        let second = try #require(windows.window(.guide))
+        defer { second.close() }
+        #expect(try await becomes { hasCursor(second) && !hasCursor(first) })
+        windows.windowDidBecomeKey(Notification(name: NSWindow.didBecomeKeyNotification, object: first))
+        #expect(try await becomes { hasCursor(first) })
+        #expect(field != nil && (first.firstResponder as? NSTextView)?.delegate as? NSView === field)
     }
 
     /// A window that grows keeps its top edge, and goes up only where it would pass the end of its screen.
