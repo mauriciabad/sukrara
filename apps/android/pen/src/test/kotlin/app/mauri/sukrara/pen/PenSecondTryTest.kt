@@ -79,6 +79,18 @@ class PenTestApp :
     }
 }
 
+/** A made-up tag as a pen's shows itself. */
+internal fun penTag(): Tag =
+    ReflectionHelpers.callStaticMethod(
+        Tag::class.java,
+        "createMockTag",
+        ClassParameter.from(ByteArray::class.java, byteArrayOf(1, 2, 3, 4)),
+        // NfcA, IsoDep
+        ClassParameter.from(IntArray::class.java, intArrayOf(1, 3)),
+        ClassParameter.from(Array<Bundle>::class.java, arrayOf(Bundle(), Bundle())),
+        ClassParameter.from(Long::class.javaPrimitiveType!!, 0L),
+    )
+
 /**
  * A tap that Android brought with its tag already gone (a made-up tag answers nothing, which is just that): the
  * window waits for the pen without showing anything, only for whoever reads pens (#234).
@@ -87,17 +99,6 @@ class PenTestApp :
 @Config(sdk = [36], application = PenTestApp::class)
 class PenSecondTryTest {
     private val app = RuntimeEnvironment.getApplication() as PenTestApp
-
-    private fun tag(): Tag =
-        ReflectionHelpers.callStaticMethod(
-            Tag::class.java,
-            "createMockTag",
-            ClassParameter.from(ByteArray::class.java, byteArrayOf(1, 2, 3, 4)),
-            // NfcA, IsoDep
-            ClassParameter.from(IntArray::class.java, intArrayOf(1, 3)),
-            ClassParameter.from(Array<Bundle>::class.java, arrayOf(Bundle(), Bundle())),
-            ClassParameter.from(Long::class.javaPrimitiveType!!, 0L),
-        )
 
     private fun tapped(reading: PenReading): PenReadActivity = tap(reading).get()
 
@@ -112,7 +113,7 @@ class PenSecondTryTest {
         shadowOf(app.packageManager).setSystemFeature(PackageManager.FEATURE_NFC, true)
         shadowOf(NfcAdapter.getDefaultAdapter(app)).setEnabled(true)
         runBlocking { app.settings.set(PensModule.Reading, reading.value) }
-        val i = Intent(app as Context, PenReadActivity::class.java).putExtra(NfcAdapter.EXTRA_TAG, tag())
+        val i = Intent(app as Context, PenReadActivity::class.java).putExtra(NfcAdapter.EXTRA_TAG, penTag())
         return Robolectric.buildActivity(PenReadActivity::class.java, i).setup()
     }
 

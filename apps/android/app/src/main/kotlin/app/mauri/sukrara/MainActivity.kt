@@ -36,13 +36,10 @@ import app.mauri.sukrara.graph.LocalMySets
 import app.mauri.sukrara.help.HelpActivity
 import app.mauri.sukrara.integrations.history.OpenedFile
 import app.mauri.sukrara.monitor.service.StartReason
-import app.mauri.sukrara.pen.PenHaptics
-import app.mauri.sukrara.pen.PenReadActivity
+import app.mauri.sukrara.pen.PenPageRead
 import app.mauri.sukrara.pen.PenReadingHere
 import app.mauri.sukrara.pen.PenSearch
 import app.mauri.sukrara.pen.PenTag
-import app.mauri.sukrara.pen.PenWay
-import app.mauri.sukrara.pen.TagRead
 import app.mauri.sukrara.sensor.pairing.PairingLoad
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -60,8 +57,8 @@ class MainActivity :
     /** THE owner of this activity's reader mode: insulin pens on any page, a sensor alone on the new-sensor page. */
     override val readerMode = ReaderMode.of(this)
 
-    /** A pen is being read on a page of Sukrara: its *Reading your pen…* covers the page until the result's window opens. */
-    private var readingPen by mutableStateOf(false)
+    /** Reads a pen held to the phone on any page. */
+    private val penRead by lazy { PenPageRead(this, graph.pens) }
 
     private var deepLink by mutableStateOf<Uri?>(null)
 
@@ -136,7 +133,7 @@ class MainActivity :
                         openFile = openFile,
                         onFileShow = { openFile = null },
                     )
-                    if (readingPen) PenReadingHere(graph.pens)
+                    if (penRead.reading) PenReadingHere(graph.pens)
                 }
             }
         }
@@ -196,6 +193,7 @@ class MainActivity :
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 graph.ready.await()
+                launch { penRead.showResults() }
                 combine(graph.pens.readable, graph.sensor.tapLaunch.on, ::Pair).collect { (pens, sensors) ->
                     readerMode.always(PenSearch.flags(pens, sensors)?.let { ReaderMode.Search(it, onTag = ::onTag) })
                     if (pens) graph.pens.looking()
@@ -208,35 +206,13 @@ class MainActivity :
         runOnUiThread {
             when {
                 NfcV.get(tag) != null -> askForTappedSensor()
-                PenTag.isPen(tag) -> readPen(tag)
+                PenTag.isPen(tag) -> penRead.read(tag)
             }
         }
-
-    /**
-     * The read runs here, with this activity in front: opening the read's window for it would end reader mode, and the pen
-     * would be gone. That window opens for the result, unless Sukrara left the screen meanwhile (the read is logged all the
-     * same).
-     */
-    private fun readPen(tag: Tag) {
-        lifecycleScope.launch {
-            val r =
-                graph.pens.readTag(
-                    tag,
-                    window.decorView,
-                    PenWay.Open,
-                ) { readingPen = lifecycle.currentState == Lifecycle.State.RESUMED }
-            if (r is TagRead.Shown && lifecycle.currentState == Lifecycle.State.RESUMED) {
-                PenHaptics.play(window.decorView, r.feel)
-                // the page's *Reading your pen…* goes as the result's window comes ([onPause])
-                if (PenReadActivity.showLast(this@MainActivity)) return@launch
-            }
-            readingPen = false
-        }
-    }
 
     override fun onPause() {
         readerMode.paused()
-        readingPen = false
+        penRead.paused()
         super.onPause()
     }
 

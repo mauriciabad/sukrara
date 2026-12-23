@@ -307,14 +307,18 @@ class PensModule(
         scope.async {
             ready()
             if (!availableNow()) return@async TagRead.Nothing
-            tagRead.read(
-                way,
-                exchange(tag),
-                check = if (way == PenWay.Android) "its NDEF check ${if (Ndef.get(tag) != null) "passed" else "failed"}" else null,
-                feel = { m -> view.post { PenHaptics.play(view, m) } },
-                reading = { view.post(reading) },
-            )
+            tagRead
+                .read(
+                    way,
+                    exchange(tag),
+                    check = if (way == PenWay.Android) "its NDEF check ${if (Ndef.get(tag) != null) "passed" else "failed"}" else null,
+                    feel = { m -> view.post { PenHaptics.play(view, m) } },
+                    reading = { view.post(reading) },
+                ).also { if (way == PenWay.Open && it is TagRead.Shown) unseen.came(it) }
         }
+
+    /** The result of a read on Sukrara's pages until its window opens. */
+    val unseen = PenUnseen(SystemClock::elapsedRealtime)
 
     /** The read of [PenReadActivity] that it hasn't shown yet (main thread). */
     internal var windowRead: Deferred<TagRead>? = null
