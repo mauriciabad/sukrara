@@ -592,7 +592,16 @@ object AlertScenarios {
 
         fun endedEvaluate() {
             if (!sc.ended) return
-            endedSaw(sensorEnded.evaluate(sensorNow, newestRead, s.on && s.sensorEnded, pumpMuteAll, t))
+            endedSaw(
+                sensorEnded.evaluate(
+                    sensorNow,
+                    newestRead,
+                    s.on && s.sensorEnded,
+                    pumpMuteAll,
+                    t,
+                    quietUntil = s.noDataOffUntil(t, ZoneOffset.UTC),
+                ),
+            )
             val now = sensorEnded.disproves(sensorNow, newestRead)
             if (sc.own && now != disproved) follow(AlertInput.Sensor(sensor?.copy(disproved = now)))
             disproved = now
@@ -1068,7 +1077,7 @@ object AlertScenarios {
                     imports.minOfOrNull { it.t + IMPORTED_HOLD_S },
                     nextPumpEvent,
                     pumpAlerts.nextCheckAt(pumpMuteAll, t),
-                    sensorEnded.nextCheckAt(sensorNow, newestRead, pumpMuteAll, t).takeIf { sc.ended },
+                    sensorEnded.nextCheckAt(sensorNow, newestRead, pumpMuteAll, t, s.noDataOffUntil(t, ZoneOffset.UTC)).takeIf { sc.ended },
                 ).filter { it > t }.minOrNull()
                     ?: break
         }

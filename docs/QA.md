@@ -488,7 +488,8 @@ Before the unlock `run-as` can't reach the app (its data dir is locked): `adb ro
 - [ ] A follower's phone (or `source.source` Juggluco): the old path. Lock screen: *Unlock to resume monitoring*;
       `dumpsys alarm`: `lockedboot.RING` at the last reading + *No data*'s minutes. Ring it now: `adb root`, `adb shell
       am broadcast -n app.mauri.sukrara/.monitor.lockedboot.LockedBootReceiver -a app.mauri.sukrara.lockedboot.RING`:
-      id 3 moves to `alert_alarm.no_data` and plays; unlocking clears it and monitoring starts.
+      id 3 moves to `alert_alarm.no_data` and plays; unlocking clears it and monitoring starts. With a sensor that ends 10 min
+      after the restart (#362): the alarm is there all the same, rings once, and `dumpsys alarm` has no next one.
 - [ ] Phone (the owner): after a restart without unlocking (an OS update at night, or restart by hand and leave it
       locked), the lock screen shows the value and *Monitoring before unlock*, a Libre 3 reading arrives each minute,
       alerts ring; after unlocking the history has those minutes and followers catch up. The Bluetooth link to a Libre 3
@@ -588,7 +589,8 @@ over nothing:
       quick tile and the root status bar show the value alone. *Forget this sensor* or another source: the live update
       goes at once and no *Sensor ended* follows.
 - [ ] Readings that stop past the end (#343; emulator): `SYNTHETIC --ez on true --ez frozen true --ei endsInMin 1` → a
-      minute later past its end; 15 min after its last reading *Sensor ended* (also asleep, `cmd deviceidle force-idle`), on
+      minute later past its end; 15 min after its last reading *Sensor ended* (also asleep, `cmd deviceidle force-idle`; home then
+      no longer says *Sensor … past its end* lower down, #362), on
       the card, in the notification and in Settings › Sensor at the same time.
 - [ ] *Sensor ended* where another device reads the sensor (#343; two emulators over a local relay, and a Mac): the wearer's
       sensor stops past its end → 15 min after its last reading the follower's phone and the Mac say *Sensor ended* with
@@ -598,6 +600,8 @@ over nothing:
       hour and gone again: *No data* rings after 20 min, with no *Sensor ended*. The follower's phone off from before the end until
       13 h after it: it rings 15 min after Sukrara opens. The follower offline instead: *No readings · The last sensor
       known reached its end…* on the phone, *No data* on the Mac.
+      *Night alerts* on with *No data* off in them, the night's end in 20 min, and the readings stopped (#362): *Sensor ended* without
+      sound, and it rings when the night ends; swiped away before, it doesn't.
       Settings › Alerts › *Sensor ended* off → it asks first; *Turn off* → nothing. The wearer's own phone has no such row.
 - [ ] A start past the end never says *Sensor ended* (#343; emulator, a sensor past its end that sends): force-stop and open
       Sukrara, `adb reboot`, Settings › Source to another source and back after 20 min: no *Sensor ended* on the card, in a

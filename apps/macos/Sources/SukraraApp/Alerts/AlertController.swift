@@ -343,6 +343,9 @@ final class AlertController {
         save()
     }
 
+    /// Until when it is held without sound: no data is off now, by the night rule or by the day's alone (0 = it isn't).
+    private var noDataOffUntil: Int64 { settings.noDataOffUntil(clock.now, in: .current) }
+
     /// With every input (a reading, Mute all, the settings, the timer) and every word of the source.
     private func evaluateSensorEnded() {
         let was = sensorEnded.state
@@ -350,7 +353,7 @@ final class AlertController {
         presentSensorEnded(
             sensorEnded.evaluate(
                 sensorEnd, latest: newestRead, on: on, muteAllUntil: pumpMuteAll,
-                now: Int64(clock.now.timeIntervalSince1970)))
+                now: Int64(clock.now.timeIntervalSince1970), quietUntil: noDataOffUntil))
         if sensorEnd != nil || was != nil { scheduleWake() }
         if sensorEnded.state != was { save() }
         if let judged, judged.disproved != sensorEnded.disproves(sensorEnd, latest: newestRead) { judge() }
@@ -702,7 +705,8 @@ final class AlertController {
         let ended =
             settings.on && settings.sensorEnded
             ? sensorEnded.nextCheckAt(
-                sensorEnd, latest: newestRead, muteAllUntil: pumpMuteAll, now: Int64(clock.now.timeIntervalSince1970)
+                sensorEnd, latest: newestRead, muteAllUntil: pumpMuteAll, now: Int64(clock.now.timeIntervalSince1970),
+                quietUntil: noDataOffUntil
             ).map { Date(timeIntervalSince1970: TimeInterval($0)) } : nil
         let at = [engineWake, step, held, pump, ended].compactMap { $0 }.min()
         nextWake = at

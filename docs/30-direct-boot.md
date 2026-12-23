@@ -92,9 +92,12 @@ The built behaviour, without the probe (QA.md Q8 "Before the first unlock" repea
   the sensor's life. Written by the alert runtime with every save (only when it changed), cleared by *Start fresh* /
   leaving the role. A damaged file reads as "monitoring, no alarm" (the notice still shows).
 - **When it rings** (`firstAlarm` / `nextAlarm`): the *No data* rule's conditions with nothing but the plan: the last
-  reading + its minutes, after the sensor's warm-up grace or *Mute all*'s end, never once the sensor has ended, *Mute
+  reading + its minutes, after the sensor's warm-up grace or *Mute all*'s end, never with *Mute
   all* until turned back on, *No data* off or alerts off; then every re-alert interval. A restart long after the last
-  reading rings at once. Stated by `LockedBootPlanTest`, `LockedBootTest`.
+  reading rings at once.
+- **Past the sensor's end it rings once** (#362; until then never), unless the stop was told before the restart (`pastEnd`). The
+  phone can't know whether readings still come, but it reads none and alerts of nothing until the unlock, a low of a sensor
+  that goes on for hours included. Its words claim only that. One ring, no repeats, also over another restart. Stated by `LockedBootPlanTest`, `LockedBootTest`.
 - **Why ring at alarm volume** when any alert that is on is an alarm (very low is, by default): every alert, the low
   ones included, waits for the unlock, so the one alarm that can ring stands in for the loudest of them.
 - **Silent notice at the boot**: a person who restarted the phone in their hand doesn't need a sound; one asleep gets

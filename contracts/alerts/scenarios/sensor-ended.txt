@@ -237,3 +237,64 @@ ended
  45      sensor off               # the last reading at 44:10
  59                               => follower resume sensor_ended
  90
+
+scenario No data off only at night: shown without sound, and it rings when the night ends
+at 01:00
+ended
+settings night=on night.no_data=off
+  0  glucose 120
+  1  sensor ended, sensor on
+  5  sensor off
+ 19                               => follower resume sensor_ended
+360                               => follower Sensor ended
+600
+
+scenario Swiped away in the night it has told the person: no ring in the morning
+at 01:00
+ended
+settings night=on night.no_data=off
+  0  glucose 120
+  1  sensor ended, sensor on
+  5  sensor off
+ 19                               => follower resume sensor_ended
+ 60  follower swipe sensor_ended
+100  follower restart
+600
+
+scenario Readings that come back in the night take it away, and nothing rings in the morning
+at 01:00
+ended
+settings night=on night.no_data=off
+  0  glucose 120
+  1  sensor ended, sensor on
+  5  sensor off
+ 19                               => follower resume sensor_ended
+ 30  sensor started               => follower clear sensor_ended
+100  sensor on
+600
+
+scenario A second stop in the night is held too, also over a restart, and the morning rings once
+at 21:00
+ended
+settings night=on night.no_data=off
+  0  glucose 120
+  1  sensor ended, sensor on
+  5  sensor off
+ 19                               => follower Sensor ended
+ 50  sensor on                    => follower clear sensor_ended
+ 80  sensor off                   # the last reading at 79
+ 94                               => follower resume sensor_ended
+200  follower restart             => follower resume sensor_ended
+600                               => follower Sensor ended
+700
+
+scenario Mute all that ends in the night leaves it to the morning
+at 01:00
+ended
+settings night=on night.no_data=off
+  0  glucose 120
+  1  sensor ended, sensor on
+  5  sensor off, follower mute all 1h
+ 65                               => follower resume sensor_ended
+360                               => follower Sensor ended
+400

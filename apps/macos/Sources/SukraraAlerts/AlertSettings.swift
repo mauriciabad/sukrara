@@ -257,6 +257,14 @@ public struct AlertSettings: Equatable, Sendable {
         return s
     }
 
+    /// No data is off at `t` and on again when the night starts or ends (unix s): until then *Sensor ended*, which takes its
+    /// place, waits to ring (SPEC §10). 0 = it is on, or off both by day and at night.
+    public func noDataOffUntil(_ t: Date, in tz: TimeZone) -> Int64 {
+        guard !at(t, in: tz)[.noData].on, let next = night.nextSwitch(after: t, in: tz), at(next, in: tz)[.noData].on
+        else { return 0 }
+        return Int64(next.timeIntervalSince1970)
+    }
+
     /// What Sukrara does for `rings` (SPEC §2 "Alert sources").
     public var preset: RingPreset { RingPreset(rings) }
 

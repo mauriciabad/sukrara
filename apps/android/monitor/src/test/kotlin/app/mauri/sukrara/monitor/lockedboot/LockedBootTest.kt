@@ -3,8 +3,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.monitor.lockedboot
 
+import app.mauri.sukrara.alerts.SensorWindow
 import app.mauri.sukrara.core.testing.SentLog
 import app.mauri.sukrara.monitor.alerts.FakeAlarm
+import app.mauri.sukrara.monitor.alerts.SavedSensor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Rule
@@ -43,7 +45,7 @@ class LockedBootTest {
     private var plan: LockedBootPlan? = LockedBootPlan(monitoring = true, lastReadingAt = last, noDataMin = 20, repeatMin = 60)
     private val surface = FakeSurface()
     private val alarm = FakeAlarm()
-    private val boot = LockedBoot({ plan }, surface, alarm, { secure }, { unlocked }, { now })
+    private val boot = LockedBoot({ plan }, surface, alarm, { secure }, { unlocked }, { now }, { plan = it })
 
     @Test
     fun `a locked boot says monitoring waits and arms no data`() {
@@ -72,6 +74,23 @@ class LockedBootTest {
         boot.onLockedBoot(monitoring = false)
         assertEquals(listOf("waiting", "ring"), surface.log)
         assertEquals(now + 3600, alarm.at)
+    }
+
+    /** #362: it restarts at 3:00 by itself, the sensor's end passes at 3:10, and nobody unlocks it all night. */
+    @Test
+    fun `a sensor that ends while the phone waits locked rings once, also over another restart`() {
+        val ending = SavedSensor(SensorWindow(startEpoch = 0, endEpoch = last + 600, warmupEndEpoch = 0))
+        plan = plan?.copy(sensor = ending, pastEnd = true)
+        boot.onLockedBoot(monitoring = false)
+        now = requireNotNull(alarm.at)
+        assertEquals(last + 1200, now)
+        boot.onAlarm()
+        assertEquals(listOf("waiting", "ring"), surface.log)
+        assertNull(alarm.at)
+        now += 3600
+        boot.onLockedBoot(monitoring = false)
+        assertEquals(listOf("waiting", "ring", "waiting"), surface.log)
+        assertNull(alarm.at)
     }
 
     @Test

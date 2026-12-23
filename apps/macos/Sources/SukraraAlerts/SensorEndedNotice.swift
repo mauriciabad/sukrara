@@ -67,7 +67,8 @@ public struct SensorEndedNotice: Sendable {
     public enum Effect: Equatable, Sendable { case ring, show, clear }
 
     /// As saved, also once it went: the sensor it is about (`id`, `end` unix s), whether it is `up`, whether this stop rang
-    /// (false = *Mute All* holds it) and when it last did, and whether the person dismissed it.
+    /// (false = *Mute All* holds it, or it is `shown` without sound until no data is on again) and when it last did or was so
+    /// shown, and whether the person dismissed it.
     public struct State: Codable, Equatable, Sendable {
         public var end: Int64
         public var id: String?
@@ -84,9 +85,15 @@ public struct SensorEndedNotice: Sendable {
         public var disproved: Bool?
         /// A ring was taken back at once, so it didn't count (once per sensor).
         public var takenBack: Bool?
+        /// It is up without sound, and rings once no data is on again. nil = no (as saved by an earlier version too).
+        public var shown: Bool?
+        /// The person can see it.
+        public var visible: Bool { up && (rang || shown == true) }
+
         public init(
             end: Int64, id: String? = nil, rang: Bool, seen: Bool = false, up: Bool = true, sure: Bool = true,
-            rangAt: Int64? = nil, backAt: Int64? = nil, againAt: Int64? = nil, takenBack: Bool? = nil
+            rangAt: Int64? = nil, backAt: Int64? = nil, againAt: Int64? = nil, takenBack: Bool? = nil,
+            shown: Bool? = nil
         ) {
             self.end = end
             self.id = id
@@ -98,6 +105,7 @@ public struct SensorEndedNotice: Sendable {
             self.backAt = backAt
             self.againAt = againAt
             self.takenBack = takenBack
+            self.shown = shown
         }
 
         /// `sensor` is the one this was about: by its id, or without one by its end. A new sensor in between was seen
@@ -140,9 +148,10 @@ public struct SensorEndedNotice: Sendable {
 
     /// The rules at `now`: the source's `sensor` (nil = it says nothing of it now, which changes nothing), its newest
     /// reading's time (`latest`), whether the notice and the alerts are on, and this device's Mute all (`muteAllUntil`,
-    /// 0 = off).
+    /// 0 = off). `quietUntil`: no data is off until then, by the night rule or by the day's alone
+    /// (`AlertSettings.noDataOffUntil`, 0 = it isn't): it shows without sound, and rings then.
     public mutating func evaluate(
-        _ sensor: SensorEndNow?, latest: Int64?, on: Bool, muteAllUntil: Int64, now: Int64
+        _ sensor: SensorEndNow?, latest: Int64?, on: Bool, muteAllUntil: Int64, now: Int64, quietUntil: Int64 = 0
     ) -> Effect? {
         guard on else { return end() }
         let phase = sensor?.phase(latest: latest, now: now)
@@ -161,6 +170,7 @@ public struct SensorEndedNotice: Sendable {
         if disproves(sensor, latest: latest) { return end() }
         guard sensor.said(latest) else { return nil }
         let muted = muteAllUntil > now
+        let quiet = !muted && quietUntil > now
         let was = state.flatMap { $0.isOf(sensor, latest: latest) ? $0 : nil }
         // readings were back for long enough since the last ring: this is another stop, to be told as the first one
         let again = was.map { $0.rang && $0.stoppedAgain(latest) } ?? false
@@ -170,13 +180,15 @@ public struct SensorEndedNotice: Sendable {
             let read = latest.map { $0 > sensor.start } ?? false
             guard read || now - ended <= Self.recent else { return nil }
             let told = was?.rang == true && !again
-            let rings = !told && !muted
+            let rings = !told && !muted && !quiet
+            let shows = !told && quiet
             state = State(
                 end: sensor.end ?? was?.end ?? ended, id: sensor.id ?? was?.id, rang: told || rings,
-                sure: sensor.dated, rangAt: rings ? now : was?.rangAt,
+                sure: sensor.dated, rangAt: rings || shows ? now : was?.rangAt,
                 // the hour goes on over a stop and its ring
-                backAt: was?.backAt, againAt: rings ? nil : was?.againAt, takenBack: was?.takenBack)
-            return told ? .show : rings ? .ring : nil
+                backAt: was?.backAt, againAt: rings || shows ? nil : was?.againAt, takenBack: was?.takenBack,
+                shown: shows ? true : nil)
+            return told || shows ? .show : rings ? .ring : nil
         }
         if again, muted {
             up.rang = false
@@ -185,12 +197,15 @@ public struct SensorEndedNotice: Sendable {
             return .clear
         }
         guard !up.rang || again, !muted else { return nil }
-        up.rang = true
+        // already there without sound
+        if quiet, !again, up.visible { return nil }
+        up.rang = !quiet
+        up.shown = quiet ? true : nil
         up.seen = false
         up.rangAt = now
         up.againAt = nil
         state = up
-        return .ring
+        return quiet ? .show : .ring
     }
 
     /// Another sensor is on, although nobody has said so: the end `sensor` tells of quiets no data no more (SPEC §1). Its
@@ -202,11 +217,17 @@ public struct SensorEndedNotice: Sendable {
         return state.map { $0.disproved == true && $0.isOf(sensor, latest: latest) } ?? false
     }
 
-    /// The person dismissed or clicked it away: it stays away until the readings come back and stop again.
-    public mutating func seen() { if up != nil { state?.seen = true } }
+    /// The person dismissed or clicked it away: it stays away until the readings come back and stop again. One shown without
+    /// sound has told them, so it doesn't ring later.
+    public mutating func seen() {
+        guard let up else { return }
+        state?.seen = true
+        state?.rang = up.visible
+        state?.shown = nil
+    }
 
     /// After a restart: what is up shows again without sound, unless it was dismissed.
-    public func resume() -> Effect? { up.flatMap { $0.rang && !$0.seen ? .show : nil } }
+    public func resume() -> Effect? { up.flatMap { $0.visible && !$0.seen ? .show : nil } }
 
     /// Another person's readings, or none any more: nothing of the last sensor is kept.
     public mutating func clear() -> Effect? {
@@ -214,13 +235,19 @@ public struct SensorEndedNotice: Sendable {
         return end()
     }
 
-    /// When to evaluate again without a new input: when the readings will have stopped, or Mute all's end; nil = never.
-    public func nextCheckAt(_ sensor: SensorEndNow?, latest: Int64?, muteAllUntil: Int64, now: Int64) -> Int64? {
+    /// When to evaluate again without a new input: when the readings will have stopped, or the end of what holds it (Mute all,
+    /// `quietUntil`); nil = never.
+    public func nextCheckAt(
+        _ sensor: SensorEndNow?, latest: Int64?, muteAllUntil: Int64, now: Int64, quietUntil: Int64 = 0
+    ) -> Int64? {
+        let stopped = sensor?.heard(latest: latest, now: now).map { $0 + Self.stopped + 1 } ?? 0
         if let up {
-            return !up.rang && muteAllUntil > now && muteAllUntil != Int64.max ? muteAllUntil : nil
+            guard !up.rang else { return nil }
+            // held; after a start or a wake the readings get their time first
+            let at = max(muteAllUntil > now ? muteAllUntil : quietUntil, stopped)
+            return at > now && at != Int64.max ? at : nil
         }
         guard let sensor, let end = sensor.end else { return nil }
-        let stopped = sensor.heard(latest: latest, now: now).map { $0 + Self.stopped + 1 } ?? 0
         // said to have ended, its planned end doesn't count
         let at = max(sensor.endedAt == nil ? end : 0, stopped)
         return at > now ? at : nil
@@ -228,18 +255,19 @@ public struct SensorEndedNotice: Sendable {
 
     private mutating func end() -> Effect? {
         guard var was = up else { return nil }
-        let rang = was.rang
+        let visible = was.visible
         was.up = false
         was.seen = false
-        // held by Mute All it never rang: nothing to remember
-        state = rang || was.takenBack == true || was.backAt != nil ? was : nil
-        return rang ? .clear : nil
+        was.shown = nil
+        // held it never rang: nothing to remember
+        state = was.rang || was.takenBack == true || was.backAt != nil ? was : nil
+        return visible ? .clear : nil
     }
 
     /// Readings come (again), the newest at `latest`: it goes, and what they prove is remembered.
     private mutating func back(_ latest: Int64, now: Int64) -> Effect? {
         guard var was = state, was.rang || was.backAt != nil else { return end() }
-        let gone: Effect? = was.up && was.rang ? .clear : nil
+        let gone: Effect? = was.visible ? .clear : nil
         if was.up, was.rang, was.takenBack != true, let rang = was.rangAt, (0...Self.sameAnswer).contains(now - rang) {
             // the answer it rang at brought them: that ring told nothing
             was.rang = false
@@ -252,6 +280,7 @@ public struct SensorEndedNotice: Sendable {
         }
         was.up = false
         was.seen = false
+        was.shown = nil
         state = was
         return gone
     }

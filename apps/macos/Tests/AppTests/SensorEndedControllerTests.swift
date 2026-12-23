@@ -223,6 +223,35 @@ import Testing
         #expect(notifier.endedCalls == [true, nil, false])
     }
 
+    /// #362: only the night's rule has no data off. Shown without sound, it rings when the night ends, also after a relaunch.
+    @Test func noDataOffOnlyAtNightRingsWhenTheNightEnds() {
+        let parts = Calendar.current.dateComponents([.hour, .minute, .second], from: clock.now)
+        let minute = parts.hour! * 60 + parts.minute!
+        var s = AlertSettings()
+        s.night.on = true
+        s.night.from = (minute + 1440 - 60) % 1440
+        s.night.to = (minute + 120) % 1440
+        s.night[.noData].on = false
+        let c = controller(s)
+        c.sourceStarted("a")
+        read(c)
+        let sensor = pastEnd()
+        c.sensorEnd(sensor)
+        clock.advance(by: 901)
+        c.tick()
+        #expect(notifier.endedCalls == [false])
+        let second = controller(s)
+        second.sourceStarted("a")
+        second.sensorEnd(sensor)
+        #expect(notifier.endedCalls == [false, false])
+        clock.advance(by: TimeInterval(7200 - 901 - parts.second!))
+        second.tick()
+        #expect(notifier.endedCalls == [false, false, true])
+        clock.advance(by: 7200)
+        second.tick()
+        #expect(notifier.endedCalls == [false, false, true])
+    }
+
     @Test func itsSwitchMuteAllAndAnotherPerson() {
         var s = AlertSettings()
         s.sensorEnded = false

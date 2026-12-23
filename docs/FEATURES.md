@@ -3355,7 +3355,8 @@ Android (`:feature:home`: `HomeScreen`, `HomeViewModel`, `NoDataReason`, `banner
 registered `app-panel` card surface; tests `NoDataReasonTest`, `BannerSlotTest`, `HomeViewModelTest`, `HomeGallery`).
 Glucose first: the card (value, arrow, slots, chart through the one renderer) with the sensor's time left under it
 in the card's spoken words (*Sensor ends in 13 days*, *… in 4 h 59 min* in the last day, partial minutes up;
-*Sensor ended 2 h ago* once the end has passed and the sensor still reports; es *El sensor termina en …*; in the
+*Sensor 9 min past its end. Readings can stop at any moment.* while readings still come after it, and nothing once they have
+stopped: the card says *Sensor ended* by then, #362; es *El sensor termina en …*; in the
 sensor's last day, the wearer gets a tonal *Pair new sensor* button there). In a new sensor's first 12 hours (from its
 start, derived from its end like every surface: `EarlyReadings`, `EarlyReadingsTest`; any role) a note above that line
 says *New sensor: readings can be less accurate until 21:40. If one doesn't match how you feel, check with a meter.*
@@ -4708,12 +4709,14 @@ investigation [docs/30](30-direct-boot.md), #14, #160).
     silent, *Unlock to resume monitoring* · *Your phone restarted. Sukrara can't read your sensor or alert you until
     you unlock it.*;
   - when *No data* would have rung (the last reading + its minutes; later while the sensor warms up or *Mute all* is
-    on; never once the sensor has ended or with *Mute all* until turned back on, *No data* off or alerts off), the
+    on; never with *Mute all* until turned back on, *No data* off or alerts off), the
     notice **rings as an alarm**: *No glucose data · unlock your phone* · *No readings since 3:10. Sukrara can't read
     your sensor or alert you until you unlock your phone.*, on *No data*'s channel at alarm volume when any alert that
     is on rings as an alarm (very low by default: every alert waits for the unlock), else at notification volume;
     *No data*'s sound pack; again every *No data* re-alert interval (0 = once). A restart long after the last reading
-    rings at once.
+    rings at once. Past the sensor's end it rings **once** (#362: a phone that restarts at 3:00, the sensor's end at 3:10), unless
+    *Sensor ended* was told before the restart: the phone can't know whether the sensor goes on, but no low of it would ring here
+    either until the unlock.
 - Nothing shows on a phone without a screen lock (Android unlocks it by itself) or when nothing was set up to monitor.
 - No full-screen alarm before the unlock (the app's screens open only after it: the notification's tap asks for the
   unlock first).
@@ -5531,7 +5534,8 @@ Wearer only (`sensorend/`; rules in `SensorEndPlan`, tests `SensorEndPlanTest`);
   says it however late: the Mac may have slept through the end, the phone may have been off. One that hasn't, at most 12 h after it.
   - **It sounds as *No data* does on that device** (the owner's reason: a parent asleep would otherwise not know that the alerts have
     stopped): its sound, vibration, *Like an alarm* (full screen on Android) and Do Not Disturb or Focus choice, its night rule too.
-    With *No data* off it shows without sound. It stays until it is dismissed or a reading comes.
+    With *No data* off it shows without sound. Off only at night (or only by day), it shows without sound and rings when the night
+    ends (or begins), unless it was dismissed or a reading came (#362). It stays until it is dismissed or a reading comes.
   - **One ring per stop**, no repeats: whoever follows can't start the new sensor. Readings that are back for less than 15 min bring it
     back without sound, also after a restart; for 15 min or more, gaps or not, the next stop rings too, so a new sensor that nobody
     logged never stops unheard. After an hour *No data* counts again (below), which limits the rings (`SensorEndedStopsTest(s)`).

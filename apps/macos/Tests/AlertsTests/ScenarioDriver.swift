@@ -837,7 +837,8 @@ func runScenario(_ sc: Scenario) throws -> [String] {
         if sc.ended {
             endedSaw(
                 sensorEnded.evaluate(
-                    sensorNow, latest: newestRead, on: s.on && s.sensorEnded, muteAllUntil: pumpMuteAll, now: Int64(t)))
+                    sensorNow, latest: newestRead, on: s.on && s.sensorEnded, muteAllUntil: pumpMuteAll, now: Int64(t),
+                    quietUntil: s.noDataOffUntil(real, in: utc)))
             // SPEC §1 "A disproved end": the follower's own rules hear of it from its *Sensor ended*, as the apps' do
             let now = sensorEnded.disproves(sensorNow, latest: newestRead)
             if sc.own, now != disproved, var w = wearer.context.sensor {
@@ -862,8 +863,11 @@ func runScenario(_ sc: Scenario) throws -> [String] {
                 pumpAlerts.nextCheckAt(muteAllUntil: pumpMuteAll, now: Int64(t)).map { Int($0) },
                 imports.map { $0.t + importedHold }.min(),
                 sc.ended
-                    ? sensorEnded.nextCheckAt(sensorNow, latest: newestRead, muteAllUntil: pumpMuteAll, now: Int64(t))
-                        .map { Int($0) } : nil,
+                    ? sensorEnded.nextCheckAt(
+                        sensorNow, latest: newestRead, muteAllUntil: pumpMuteAll, now: Int64(t),
+                        quietUntil: s.noDataOffUntil(real, in: utc)
+                    )
+                    .map { Int($0) } : nil,
             ]
             .compactMap({ $0 }).filter({ $0 > t }).min()
         else {

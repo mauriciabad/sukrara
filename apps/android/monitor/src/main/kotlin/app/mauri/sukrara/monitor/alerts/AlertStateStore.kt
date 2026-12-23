@@ -56,7 +56,18 @@ data class AlertRecord(
     val sensorWaits: Long? = null,
     /** The last reading that came here while it was new, and of which sensor; null = none yet. */
     val sensorRead: SavedSensorRead? = null,
+    /** The end of the last sensor known, for a source that later says *ended* without its date; null = none. */
+    val sensorEnd: SavedSensorEnd? = null,
 )
+
+/** A sensor's [end] (epoch s) and its source's [id] of it (null = none), as saved. */
+@Serializable
+data class SavedSensorEnd(
+    val end: Long,
+    val id: String? = null,
+) {
+    val now: SensorEndNow get() = SensorEndNow(end, id = id)
+}
 
 /**
  * A reading that came to this phone while it was new, taken at [t] (epoch s), and the sensor it was of: its [end] (0 = not

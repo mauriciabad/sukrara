@@ -843,7 +843,8 @@ private fun MaintenanceAheadLine(
 }
 
 /**
- * When the sensor ends; in its last day (the wearer) *Pair new sensor* as a tonal button under it, so the new one can
+ * When the sensor ends, or since when it is past its end while its readings still come (once they have stopped the card says
+ * *Sensor ended*, and nothing here); in its last day (the wearer) *Pair new sensor* as a tonal button under it, so the new one can
  * be put on before the old one stops. In a new sensor's first hours ([EarlyReadings]) a note says its readings can be
  * less accurate until when, and what to do; it leaves by itself. A sensor countdown swiped away (#226: maybe by
  * mistake) is offered back here, where the person looks when they miss it: *Show countdown* beside the end's line, or
@@ -858,7 +859,7 @@ private fun SensorLine(
     Reveal(state.hiddenCountdowns.warmup && state.look.state == GlucoseLook.State.WARMING_UP) {
         ShowCountdownButton(onShowCountdown, Modifier.padding(horizontal = 4.dp))
     }
-    val ends = state.glucose.sensor.endsAt ?: return
+    val ends = state.glucose.sensorAt(state.now).endsAt ?: return
     val left = Duration.between(state.now, ends).seconds
     val early = EarlyReadings.until(state.glucose.sensor, state.now)
     Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp)) {
@@ -919,7 +920,7 @@ private fun ShowCountdownButton(
 
 /** The wearer's sensor ends within a day: home offers *Pair new sensor*. */
 internal fun lastDay(state: HomeUiState): Boolean {
-    val ends = state.glucose.sensor.endsAt ?: return false
+    val ends = state.glucose.sensorAt(state.now).endsAt ?: return false
     return state.glucose.spec?.owner == true && Duration.between(state.now, ends) <= Duration.ofDays(1)
 }
 

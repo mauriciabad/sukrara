@@ -213,6 +213,13 @@ class AlertRuntime(
     private var newestRead: Long? = null
     private var sensorEndedAt: Long? = null
 
+    /**
+     * The end of the last sensor known, also once the source has said that there is none: a source that then says *ended*,
+     * without its date, means this one, and what its readings have disproved stays so (#362). null = a sensor runs whose end
+     * nobody knows, or none was known yet.
+     */
+    private var lastEnd: SavedSensorEnd? = null
+
     /** The last reading that came here while it was new, and of which sensor: that one's end is news however late. */
     private var sensorRead: SavedSensorRead? = null
 
@@ -343,6 +350,7 @@ class AlertRuntime(
         newestRead = null
         sensorEndedAt = null
         sensorRead = null
+        lastEnd = null
         waitsSince = null
         firing.clear()
         lastFired.clear()
@@ -495,7 +503,7 @@ class AlertRuntime(
         // one dated after now counts as taken now, once: the hub hands it on with every change (SPEC §1 "The clock")
         if (newest == null || newestRead == null || newest != fedReading) newestRead = newest?.first?.let { minOf(it, now) }
         sensorEnd =
-            endOf(state.sensor, sensorEnd ?: sensor?.knownEnd?.let(::SensorEndNow), now, since)
+            endOf(state.sensor, sensorEnd ?: sensor?.knownEnd?.let(::SensorEndNow) ?: lastEnd?.now, now, since)
                 ?.let {
                     it.copy(
                         sourceStart = waitFrom(it.sourceStart, now),
@@ -503,6 +511,7 @@ class AlertRuntime(
                         dated = state.dated,
                     )
                 }
+        lastEnd = lastEndAfter(state.sensor, lastEnd)
         newestRead?.takeIf { now - it <= SensorTiming.STOPPED_AFTER_S }?.let {
             sensorRead = SavedSensorRead(it, sensorEnd?.end ?: 0, sensorEnd?.id)
         }
@@ -653,6 +662,9 @@ class AlertRuntime(
         applyPump(pumpAlerts.evaluate(kinds, m?.uiState(now)?.muteAllUntil ?: 0, now))
     }
 
+    /** Until when *Sensor ended* is held without sound: no data is off now, by the night rule or by the day's alone (0 = it isn't). */
+    private fun noDataOffUntil(now: Long): Long = machine?.settings?.noDataOffUntil(now, zone()) ?: 0
+
     /**
      * SPEC §10 at [now]: *Sensor ended* here, with this phone's switch and its Mute all. The phone that reads your own glucose
      * says it by itself (`SensorEndNotifier`), so what was up goes. Its next look rides on the runtime's one alarm: the
@@ -665,13 +677,13 @@ class AlertRuntime(
         applySensorEnded(
             if (follower) {
                 val read = sensorEnd?.let { sensorRead?.isOf(it, newestRead) } == true
-                sensorEnded.evaluate(sensorEnd, newestRead, own.on && own.sensorEnded, muteAll, now, read)
+                sensorEnded.evaluate(sensorEnd, newestRead, own.on && own.sensorEnded, muteAll, now, read, noDataOffUntil(now))
             } else {
                 sensorEnded.clear()
             },
         )
         val on = follower && own.on && own.sensorEnded
-        val next = if (on) sensorEnded.nextCheckAt(sensorEnd, newestRead, muteAll, now) else null
+        val next = if (on) sensorEnded.nextCheckAt(sensorEnd, newestRead, muteAll, now, noDataOffUntil(now)) else null
         if (next == sensorEndedAt) return
         sensorEndedAt = next
         attempt(Step.Alarm) { setAlarm(alarmAt) }
@@ -819,6 +831,7 @@ class AlertRuntime(
         applySensorEnded(sensorEnded.resume())
         waitsSince = record.sensorWaits
         sensorRead = record.sensorRead
+        lastEnd = record.sensorEnd
         val saved = record.machine ?: return emptyList()
         latest = saved.local.last
         role = if (saved.role == AlertRole.WEARER) AlertSide.Wearer else AlertSide.Stream
@@ -1305,6 +1318,7 @@ class AlertRuntime(
                 highCheck = highCheck.snapshot(),
                 sensorEnded = sensorEnded.state,
                 sensorRead = sensorRead,
+                sensorEnd = lastEnd,
                 sensorWaits = waitsSince,
             )
         }
@@ -1316,8 +1330,24 @@ class AlertRuntime(
                 m?.engine?.noDataSince(),
                 m?.uiState(now())?.muteAllUntil ?: 0,
                 sensor?.with(m?.engine?.last?.t),
+                pastEnd = untoldPastEnd(now()),
             ),
         )
+    }
+
+    /**
+     * Whether nobody has told yet that the readings stop past the sensor's end, for a phone that restarts and stays locked
+     * ([LockedBootPlan.pastEnd]). Told: they had stopped while this ran, so the notice of this phone's kind has rung, or
+     * *Sensor ended* is off, was shown without sound for the night, or was no news here. *Mute all* only holds it.
+     */
+    private fun untoldPastEnd(now: Long): Boolean {
+        val m = machine ?: return false
+        val stops = maxOf(sensor?.knownEnd ?: 0, (m.engine.last?.t ?: 0) + SensorTiming.STOPPED_AFTER_S)
+        // your own glucose: SensorEndNotifier tells it by itself
+        if (m.role == AlertRole.WEARER) return now <= stops
+        if (!own.sensorEnded) return false
+        val up = sensorEnded.state?.takeIf { it.up } ?: return now <= stops || sensorEndedAt != null
+        return !up.rang && !up.shown
     }
 
     private fun publishUi(now: Long) {
@@ -1449,6 +1479,18 @@ class AlertRuntime(
                 else -> {
                     null
                 }
+            }
+
+        /** The last sensor's end after [s]: its own, none for one that runs without a known end, [before] when [s] says nothing. */
+        fun lastEndAfter(
+            s: SensorState,
+            before: SavedSensorEnd?,
+        ): SavedSensorEnd? =
+            when (s) {
+                is SensorState.Active -> s.endsAt?.let { SavedSensorEnd(it.epochSecond, s.id) }
+                is SensorState.PastEnd -> SavedSensorEnd(s.endedAt.epochSecond, s.id)
+                is SensorState.WarmingUp -> null
+                else -> before
             }
 
         /** The sensor's id in [s] (null: none known, or no sensor). */

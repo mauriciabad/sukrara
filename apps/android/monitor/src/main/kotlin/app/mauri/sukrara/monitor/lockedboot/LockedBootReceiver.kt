@@ -85,6 +85,7 @@ class LockedBootReceiver : BroadcastReceiver() {
                 secure = { secure(ctx) },
                 unlocked = { ctx.userUnlocked },
                 now = { SystemClock.now().epochSecond },
+                save = store::write,
             )
         }
 

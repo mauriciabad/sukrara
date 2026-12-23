@@ -49,8 +49,8 @@ enum class SensorEndedEffect { RING, SHOW, CLEAR }
 
 /**
  * As saved, also once it went: the sensor it is about ([id], [end] epoch s), whether it is [up], whether this stop rang
- * (false = *Mute all* holds it), when it last did ([rangAt]), whether the person swiped it away, and whether it says for sure
- * that the sensor ended ([sure]). The first reading back after its first ring ([backAt]) and after its last one ([againAt]),
+ * (false = *Mute all* holds it, or it is [shown] without sound until no data is on again), when it last did or was so shown
+ * ([rangAt]), whether the person swiped it away, and whether it says for sure that the sensor ended ([sure]). The first reading back after its first ring ([backAt]) and after its last one ([againAt]),
  * null = none; whether those readings have proved another sensor ([disproved]), and whether a ring was taken back at once and
  * so doesn't count ([takenBack], once).
  */
@@ -67,7 +67,11 @@ data class SavedSensorEnded(
     val againAt: Long? = null,
     val disproved: Boolean = false,
     val takenBack: Boolean = false,
-)
+    val shown: Boolean = false,
+) {
+    /** The person can see it. */
+    val visible: Boolean get() = up && (rang || shown)
+}
 
 /**
  * THE rules of *Sensor ended* on a device that doesn't read the wearer's own sensor (SPEC §10; the Mac's SensorEndedNotice
@@ -95,6 +99,8 @@ class SensorEndedNotice(
      * The rules at [now]: the source's [sensor] (null = it says nothing of it now, which changes nothing), its newest
      * reading's time ([latest]), whether the notice and the alerts are on, and this device's Mute all ([muteAllUntil], 0 =
      * off). [read]: a reading of that sensor came here while it was new, so its end is news however late this device learns it.
+     * [quietUntil]: no data is off until then, by the night rule or by the day's alone ([AlertSettings.noDataOffUntil], 0 = it
+     * isn't): it shows without sound, and rings then.
      */
     fun evaluate(
         sensor: SensorEndNow?,
@@ -103,6 +109,7 @@ class SensorEndedNotice(
         muteAllUntil: Long,
         now: Long,
         read: Boolean = false,
+        quietUntil: Long = 0,
     ): SensorEndedEffect? {
         if (!on) return end()
         val phase = sensor?.phase(latest, now)
@@ -121,6 +128,7 @@ class SensorEndedNotice(
         if (heard != null && now - heard <= SensorTiming.STOPPED_AFTER_S) return null
         if (disproves(sensor, latest)) return end()
         val muted = muteAllUntil > now
+        val quiet = !muted && quietUntil > now
         val sure = sensor.dated && sensor.said(latest)
         val was = state?.takeIf { it.isOf(sensor, latest) }
         // readings were back for long enough since the last ring: this is another stop, to be told as the first one
@@ -129,32 +137,37 @@ class SensorEndedNotice(
             val ended = listOfNotNull(sensor.end.takeIf { it in 1..now }, latest).maxOrNull()
             if (ended == null || (was == null && !read && now - ended > RECENT_S)) return null
             val told = was?.rang == true && !again
-            val rings = !told && !muted
+            val rings = !told && !muted && !quiet
+            val shows = !told && quiet
             state =
                 SavedSensorEnded(
                     end = sensor.end.takeIf { it > 0 } ?: was?.end ?: ended,
                     id = sensor.id ?: was?.id,
                     rang = told || rings,
                     sure = sure,
-                    rangAt = if (rings) now else was?.rangAt,
+                    rangAt = if (rings || shows) now else was?.rangAt,
                     // the hour goes on over a stop and its ring
                     backAt = was?.backAt,
-                    againAt = was?.againAt.takeIf { !rings },
+                    againAt = was?.againAt.takeIf { !rings && !shows },
                     takenBack = was?.takenBack == true,
+                    shown = shows,
                 )
-            return if (told) SensorEndedEffect.SHOW else SensorEndedEffect.RING.takeIf { rings }
+            return if (told || shows) SensorEndedEffect.SHOW else SensorEndedEffect.RING.takeIf { rings }
         }
         if (again && muted) {
             state = was.copy(rang = false, seen = false)
             return SensorEndedEffect.CLEAR
         }
-        val rings = (!was.rang || again) && !muted
+        val untold = !was.rang || again
+        val rings = untold && !muted && !quiet
+        // held until no data is on again, without a sound: another stop, or Mute all ended meanwhile
+        val shows = quiet && (again || !was.visible)
         val surer = sure && !was.sure
-        state = was.copy(rang = was.rang || rings, sure = sure || was.sure)
-        if (rings) state = state?.copy(rangAt = now, againAt = null, seen = false)
+        state = was.copy(rang = rings || (was.rang && !shows), shown = shows || (was.shown && !rings), sure = sure || was.sure)
+        if (rings || shows) state = state?.copy(rangAt = now, againAt = null, seen = false)
         return when {
             rings -> SensorEndedEffect.RING
-            surer && was.rang && !was.seen -> SensorEndedEffect.SHOW
+            shows || (surer && was.visible && !was.seen) -> SensorEndedEffect.SHOW
             else -> null
         }
     }
@@ -170,27 +183,39 @@ class SensorEndedNotice(
         sensor != null &&
             (outlived(sensor.end, latest) || state?.takeIf { it.isOf(sensor, latest) }?.disproved == true)
 
-    /** The person swiped or clicked it away: it stays away until the readings come back and stop again. */
+    /**
+     * The person swiped or clicked it away: it stays away until the readings come back and stop again. One shown without sound
+     * has told them, so it doesn't ring later.
+     */
     fun seen() {
-        state = up?.copy(seen = true) ?: state
+        state = up?.let { it.copy(seen = true, rang = it.visible, shown = false) } ?: state
     }
 
     /** After a restart: what is up shows again without sound, unless it was swiped away. */
-    fun resume(): SensorEndedEffect? = SensorEndedEffect.SHOW.takeIf { up?.let { it.rang && !it.seen } == true }
+    fun resume(): SensorEndedEffect? = SensorEndedEffect.SHOW.takeIf { up?.let { it.visible && !it.seen } == true }
 
     /** Another person's readings, or none any more: nothing of the last sensor is kept. */
     fun clear(): SensorEndedEffect? = end().also { state = null }
 
-    /** When to evaluate again without a new input: when the readings will have stopped, or Mute all's end; null = never. */
+    /**
+     * When to evaluate again without a new input: when the readings will have stopped, or the end of what holds it (Mute all,
+     * [quietUntil]); null = never.
+     */
     fun nextCheckAt(
         sensor: SensorEndNow?,
         latest: Long?,
         muteAllUntil: Long,
         now: Long,
+        quietUntil: Long = 0,
     ): Long? {
-        up?.let { return muteAllUntil.takeIf { until -> !it.rang && until > now && until != Rules.NEVER } }
+        val stopped = sensor?.heard(latest, now)?.let { it + SensorTiming.STOPPED_AFTER_S + 1 } ?: 0L
+        up?.let {
+            if (it.rang) return null
+            // held; after a start the readings get their time first
+            val until = if (muteAllUntil > now) muteAllUntil else quietUntil
+            return maxOf(until, stopped).takeIf { at -> at > now && at != Rules.NEVER }
+        }
         if (sensor == null || sensor.end == Rules.NEVER) return null
-        val stopped = sensor.heard(latest, now)?.let { it + SensorTiming.STOPPED_AFTER_S + 1 } ?: 0L
         // said to have ended, its planned end doesn't count
         return maxOf(sensor.end.takeIf { sensor.endedAt == null } ?: 0L, stopped).takeIf { it > now }
     }
@@ -218,9 +243,9 @@ class SensorEndedNotice(
 
     private fun end(): SensorEndedEffect? {
         val was = up ?: return null
-        // held by Mute all it never rang: nothing to remember
-        state = if (was.rang || was.takenBack || was.backAt != null) was.copy(seen = false, up = false) else null
-        return SensorEndedEffect.CLEAR.takeIf { was.rang }
+        // held it never rang: nothing to remember
+        state = if (was.rang || was.takenBack || was.backAt != null) was.copy(seen = false, up = false, shown = false) else null
+        return SensorEndedEffect.CLEAR.takeIf { was.visible }
     }
 
     /** Readings come (again), the newest at [latest]: it goes, and what they prove is remembered. */
@@ -239,12 +264,13 @@ class SensorEndedNotice(
                 was.copy(
                     up = false,
                     seen = false,
+                    shown = false,
                     backAt = since,
                     againAt = was.againAt?.takeIf { it <= latest } ?: latest,
                     disproved = was.disproved || latest - since >= BACK_S,
                 )
             }
-        return SensorEndedEffect.CLEAR.takeIf { was.up && was.rang }
+        return SensorEndedEffect.CLEAR.takeIf { was.visible }
     }
 
     companion object {

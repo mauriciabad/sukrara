@@ -27,7 +27,8 @@ interface LockedBootSurface {
  * - **otherwise** (a follower, Juggluco as the source, no sensor paired), with something set up to monitor
  *   ([LockedBootPlan.monitoring]): the notice that monitoring waits for the unlock, and the alarm armed for when *No
  *   data* would have rung ([LockedBootPlan.firstAlarm]); at the alarm the notice rings as *No data* (its channel, at
- *   alarm volume when any alert is an alarm), again every *No data* re-alert interval;
+ *   alarm volume when any alert is an alarm), again every *No data* re-alert interval; past the sensor's end once, and only
+ *   if nobody has told yet that its readings stop ([LockedBootPlan.pastEnd]);
  * - at the unlock: the notice and the alarm go; monitoring goes on (or the normal boot path starts it).
  * Pure: the receiver gives it the platform.
  */
@@ -40,6 +41,8 @@ class LockedBoot(
     private val unlocked: () -> Boolean,
     /** Epoch seconds. */
     private val now: () -> Long,
+    /** Saves the plan when a ring changed it ([LockedBootPlan.afterRing]). */
+    private val save: (LockedBootPlan) -> Unit = {},
 ) {
     /** [monitoring]: this phone monitors before the unlock (the receiver started it). */
     fun onLockedBoot(monitoring: Boolean) {
@@ -70,5 +73,6 @@ class LockedBoot(
     private fun ring(p: LockedBootPlan) {
         surface.ring(p)
         alarm.set(p.nextAlarm(now()))
+        p.afterRing(now()).takeIf { it != p }?.let(save)
     }
 }

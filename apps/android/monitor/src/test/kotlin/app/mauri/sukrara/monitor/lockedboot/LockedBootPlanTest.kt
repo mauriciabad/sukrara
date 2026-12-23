@@ -46,14 +46,21 @@ class LockedBootPlanTest {
     }
 
     @Test
-    fun `a warming sensor rings after its warm-up and grace, an ended one never`() {
+    fun `a warming sensor rings after its warm-up and grace, one past its end only if nobody told it yet`() {
         val warming = SensorWindow.started(last + 300, wearMin = 15 * 24 * 60)
         assertEquals(
             warming.warmupEndEpoch + SensorWindow.WARMUP_GRACE_S,
             plan.copy(sensor = SavedSensor(warming)).firstAlarm(last + 600),
         )
         val ending = SensorWindow(startEpoch = 0, endEpoch = last + 600, warmupEndEpoch = 0)
-        assertNull("the sensor ends before no data", plan.copy(sensor = SavedSensor(ending)).firstAlarm(last + 60))
+        val past = plan.copy(sensor = SavedSensor(ending))
+        assertNull("told before the restart", past.firstAlarm(last + 60))
+        assertEquals("it ends before no data", last + 1200, past.copy(pastEnd = true).firstAlarm(last + 60))
+        assertEquals("a phone off for a day", last + 86_400, past.copy(pastEnd = true).firstAlarm(last + 86_400))
+        assertNull("no data off", past.copy(pastEnd = true, noDataMin = null).firstAlarm(last + 60))
+        assertNull("once", past.copy(pastEnd = true).nextAlarm(last + 1200))
+        assertNull("also over another restart", past.copy(pastEnd = true).afterRing(last + 1200).firstAlarm(last + 1300))
+        assertEquals("a ring before the end is no data's own", past.copy(pastEnd = true), past.copy(pastEnd = true).afterRing(last + 60))
     }
 
     @Test

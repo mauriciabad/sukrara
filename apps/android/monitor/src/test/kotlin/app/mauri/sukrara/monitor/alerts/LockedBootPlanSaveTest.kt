@@ -4,7 +4,9 @@
 package app.mauri.sukrara.monitor.alerts
 
 import app.mauri.sukrara.alerts.AlertInput
+import app.mauri.sukrara.alerts.AlertSettings
 import app.mauri.sukrara.alerts.Rules
+import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.testing.SentLog
 import app.mauri.sukrara.monitor.lockedboot.LockedBootPlan
 import kotlinx.coroutines.test.runTest
@@ -38,6 +40,44 @@ class LockedBootPlanSaveTest {
         runTest {
             rig.runtime().onState(rig.wearerState(latest = null, monitoring = false))
             assertEquals(LockedBootPlan(), rig.lockedBoot)
+        }
+
+    /** #362: a phone that restarts and stays locked rings once past the end, unless what stopped was already told. */
+    @Test fun pastTheEndThePlanSaysWhetherTheStopWasTold() =
+        runTest {
+            for (wearer in listOf(false, true)) {
+                val rig = AlertRig()
+                val t = rig.clock.now()
+                val r = rig.reading(120)
+                val hub = (if (wearer) rig.wearerState(r) else rig.followerState(r)).copy(monitoringStartedAt = t.minusSeconds(3600))
+                val runtime = rig.runtime()
+                runtime.onState(hub.copy(sensor = SensorState.Active(t.plusSeconds(600))))
+                assertEquals("wearer $wearer: before the end", true, rig.lockedBoot?.pastEnd)
+                runtime.onState(hub.copy(sensor = SensorState.PastEnd(t.minusSeconds(60))))
+                assertEquals("wearer $wearer: it still sends", true, rig.lockedBoot?.pastEnd)
+                rig.clock.instant = t.plusSeconds(901)
+                runtime.tick()
+                assertEquals("wearer $wearer: its notice rang", false, rig.lockedBoot?.pastEnd)
+            }
+        }
+
+    @Test fun heldByMuteAllItIsStillToTellAndWithSensorEndedOffItIsNot() =
+        runTest {
+            val t = rig.clock.now()
+            val hub =
+                rig.followerState(rig.reading(120)).copy(
+                    sensor = SensorState.PastEnd(t.minusSeconds(60)),
+                    monitoringStartedAt = t.minusSeconds(3600),
+                )
+            val runtime = rig.runtime()
+            runtime.onState(hub)
+            runtime.process(AlertInput.MuteAll(t.epochSecond + 7200))
+            rig.clock.instant = t.plusSeconds(901)
+            runtime.tick()
+            assertEquals(true, rig.lockedBoot?.pastEnd)
+            assertEquals(t.epochSecond + 7200, rig.lockedBoot?.firstAlarm(t.epochSecond + 1200))
+            runtime.onSettings(AlertSettings(sensorEnded = false))
+            assertEquals(false, rig.lockedBoot?.pastEnd)
         }
 
     @Test fun muteAllAndStartFreshReachThePlan() =

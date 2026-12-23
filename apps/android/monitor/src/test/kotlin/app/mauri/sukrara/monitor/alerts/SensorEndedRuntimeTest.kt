@@ -488,6 +488,54 @@ class SensorEndedRuntimeTest {
         assertEquals(listOf("ring Ana", "clear"), log)
     }
 
+    /** #362: the night rule has no data off from 8:00 to 12:00 here, and the day's hasn't. */
+    @Test fun `no data off only at night shows it without sound and rings when the night ends, also after a restart then`() {
+        val set = AlertSettings()
+        val off = set.rule(AlertKind.NO_DATA).copy(on = false)
+        val night = set.night.copy(on = true, fromMin = 8 * 60, toMin = 12 * 60).withRule(AlertKind.NO_DATA, off)
+        val noon = t0.epochSecond / 86_400 * 86_400 + 12 * 3600
+        runBlocking { rig.store.setSettings(set.copy(night = night)) }
+        hub(SensorState.PastEnd(end))
+        at(901)
+        tick()
+        assertEquals(listOf("show Ana"), log)
+        assertEquals("the phone sleeps until the night ends", noon, rig.alarm.at)
+        // the app was dead at the night's end, and opens ten minutes later: the readings get their time first
+        runtime = rig.runtime()
+        at(noon + 600 - t0.epochSecond)
+        hub(SensorState.PastEnd(end, sourceStart = rig.clock.now()))
+        assertEquals(listOf("show Ana", "show Ana"), log)
+        assertEquals(noon + 600 + 901, rig.alarm.at)
+        at(noon + 600 + 901 - t0.epochSecond)
+        tick()
+        assertEquals("ring Ana", log.last())
+        assertEquals("as no data does by day", set.rule(AlertKind.NO_DATA).alarm, rig.presenter.endedAlarm.last())
+        at(noon + 7200 - t0.epochSecond)
+        tick()
+        assertEquals("once", 3, log.size)
+    }
+
+    /** #362: the hub says first *no sensor* and then *ended* without a date; the end that was disproved is still the one meant. */
+    @Test fun `an end that readings have disproved stays so when its source no longer says when it was`() {
+        ended()
+        reads(1200, 14 * 3600)
+        val last = rig.reading(118, t0.plusSeconds(14 * 3600))
+        at(14 * 3600 + 1200)
+        hub(SensorState.Ended, last)
+        tick()
+        assertEquals(listOf("show no_data"), noData)
+        for (restart in listOf(false, true)) {
+            if (restart) runtime = rig.runtime()
+            hub(SensorState.None, last)
+            hub(SensorState.Ended, last)
+            at(14 * 3600 + 3000)
+            hub(SensorState.Ended, last)
+            tick()
+        }
+        assertEquals("never Sensor ended", listOf("ring Ana", "clear"), log)
+        assertFalse("no data stays", "clear no_data" in rig.presenter.log)
+    }
+
     /** It ended and its readings have stopped: it rings here. */
     private fun ended() {
         hub(SensorState.PastEnd(end))

@@ -198,6 +198,19 @@ data class AlertSettings(
     fun at(epoch: Long, zone: ZoneId): AlertSettings =
         if (!night.active(epoch, zone)) this else copy(rules = AlertKind.entries.associateWith(night::rule))
 
+    /**
+     * No data is off at [epoch] and on again when the night starts or ends: until then *Sensor ended*, which takes its place,
+     * waits to ring (SPEC §10). 0 = it is on, or off both by day and at night.
+     */
+    fun noDataOffUntil(
+        epoch: Long,
+        zone: ZoneId,
+    ): Long {
+        fun on(t: Long) = at(t, zone).rule(AlertKind.NO_DATA).on
+        if (on(epoch)) return 0
+        return night.nextSwitch(epoch, zone)?.takeIf(::on) ?: 0
+    }
+
     fun withRule(kind: AlertKind, rule: KindRule): AlertSettings = copy(rules = rules + (kind to rule))
 
     /** What Sukrara does for [rings] (SPEC §2 "Alert sources"). */
