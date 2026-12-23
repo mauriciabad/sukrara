@@ -69,8 +69,6 @@ public struct SourceBefore: Equatable, Sendable {
     public var delivered: Bool
     /// The last reading heard.
     public var last: GlucoseSample?
-    /// *No data* was up.
-    public var ringing: Bool
 }
 
 extension AlertEngine {
@@ -82,21 +80,17 @@ extension AlertEngine {
             context.sourceStart = nil
             sourceDelivered = false
         }
-        return SourceBefore(
-            start: start, delivered: sourceDelivered, last: recent.last, ringing: episodes[.noData]?.isOn == true)
+        return SourceBefore(start: start, delivered: sourceDelivered, last: recent.last)
     }
 
     /// Since when *No data* counts for a source set up in this run (SPEC §1 "The source's start"). Sukrara started again:
-    /// the count goes on from where it was, so a crash never puts the alert off, unless it ran out while Sukrara was
-    /// closed (a Mac turned on in the morning): then nobody was listening, and the source starts now. Never an alert at
-    /// the start itself, except one that was up already.
+    /// the count goes on from where it was, however long that was. If it ran out meanwhile the source is asked first
+    /// (`asking`), so it never rings at the start itself.
     public func sourceStart(after before: SourceBefore?, at t: Date) -> Date {
         guard let before else { return t }
         let since = before.delivered ? before.last?.at : [before.last?.at, before.start].compactMap { $0 }.max()
         guard let since, since <= t else { return t }
-        let wait = settingsInForce(at: t)[.noData].threshold * 60
-        let goesOn = t.timeIntervalSince(since) < wait || (before.ringing && episodes[.noData] != nil)
-        return goesOn ? since : t
+        return since
     }
 
     /// What survives a relaunch (SPEC: an update must not take an ongoing alert for a new one and ring again): the open
@@ -116,10 +110,13 @@ extension AlertEngine {
         public var lastNow: Date?
         /// The last few minutes of readings: the falling / rising quiet's trend after a relaunch (#193).
         public var recent: [GlucoseSample]?
+        /// The source was being asked (`AlertEngine.asking`): the time waited counts on.
+        public var asking: Asking?
 
         public init(
             episodes: [Episode], snoozes: SideSnoozes, muteAllUntil: Date?, sourceStart: Date? = nil,
-            sourceDelivered: Bool? = nil, lastNow: Date? = nil, recent: [GlucoseSample]? = nil
+            sourceDelivered: Bool? = nil, lastNow: Date? = nil, recent: [GlucoseSample]? = nil,
+            asking: Asking? = nil
         ) {
             self.episodes = episodes
             self.snoozes = snoozes
@@ -128,6 +125,7 @@ extension AlertEngine {
             self.sourceDelivered = sourceDelivered
             self.lastNow = lastNow
             self.recent = recent
+            self.asking = asking
         }
 
         public func encoded() -> Data {
@@ -150,7 +148,7 @@ extension AlertEngine {
         Snapshot(
             episodes: AlertGroup.allCases.compactMap { episodes[$0] }, snoozes: snoozes, muteAllUntil: muteAllUntil,
             sourceStart: context.sourceStart, sourceDelivered: sourceDelivered, lastNow: clock.lastNow,
-            recent: recent.isEmpty ? nil : recent)
+            recent: recent.isEmpty ? nil : recent, asking: asking)
     }
 
     /// An engine back in the `snapshot` state at `t` (no evaluation, so nothing rings). A clock set back meanwhile moves
@@ -168,6 +166,7 @@ extension AlertEngine {
         e.snoozes = snapshot.snoozes
         e.muteAllUntil = snapshot.muteAllUntil
         e.recent = (snapshot.recent ?? []).sorted { $0.at < $1.at }
+        e.asking = snapshot.asking
         var kept: [AlertGroup: Episode] = [:]
         for ep in snapshot.episodes { kept[ep.kind.group] = ep }
         e.episodes = kept

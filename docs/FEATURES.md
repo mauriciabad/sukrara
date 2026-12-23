@@ -70,17 +70,21 @@ Rules: [contracts/alerts/SPEC.md](../contracts/alerts/SPEC.md); timelines: [cont
   - *Another source or person*: everything starts anew from that moment (the mutes and the alerts end), also when it is the
     first thing picked after opening; it never counts from the last reading of the person before.
   - *Sukrara opened again*: the count goes on from the last reading, so a crash never puts the alert off; one that was up
-    shows again without sound. If the 20 min ran out while Sukrara was closed (a Mac turned on in the morning) it counts
-    from the opening: with an online source it never rings before the source was asked (`AlertEngine.sourceStart(after:)`).
-    After the Mac slept, for a source that has not answered since Sukrara opened, the sleep doesn't count but the minutes
-    awake add up (`AlertEngine.slept`), so short naps never put it off for good.
+    shows again without sound. If the 20 min ran out while Sukrara was closed (a Mac turned on in the morning), as below.
+  - *The Mac wakes, or Sukrara is opened after a long time* (the owner, 2026-12-23; a follower's Mac too): it asks the
+    source first and rings 2 min later if nothing newer came (`AlertEngine.asking`), also the next ring of one that is up.
+    The minutes awake add up over short sleeps and openings, so they never put it off for good.
   - *Opening rings no high, low or fast change by itself*: the last reading from before only serves *No data*, its count and
     its text (`AlertEngine.kept`). What was logged, and whose alerts these are, isn't known yet at that moment. One that was
     up when Sukrara closed stays up without a sound (`AlertEngine.resumed`) until a new reading decides, or as long as it
     would have with Sukrara running: 15 min after its reading, a Mute, a treatment that answers it. An own source
     alerts again with its first answer, a follow with the first reading newer than the ones stored on this Mac, by the
     wearer's own times: with this Mac's clock set back the stored one is still no news, and doesn't put *No data* off.
-  - *Quiet*: nothing set up, signed out, a sensor that ended or warms up (the source's own, kept over the restart). Not a
+  - *A sensor past its end* is quiet only while the source says so (the owner, 2026-12-23: a new one put on while the Mac was
+    off must not pass for "no sensor"): each answer with nothing newer, Juggluco connected, the followed phone's *ended* or
+    *no sensor*. The source silent, it rings 20 min after its last answer; after a wake or an opening it has 20 min awake
+    to say it (`SensorWindow.Word`, `AppModel.sensorWord`). Between two sensors with no internet it therefore rings: *Mute*.
+  - *Quiet*: nothing set up, signed out, a sensor that ended (above) or warms up (the source's own, kept over the restart). Not a
     sensor that had ended before the source was picked again: until it answers with a reading or a sensor that says nothing
     about now (`AlertController.anew`).
   - *The account is gone* from the Keychain, or is damaged (LibreLinkUp, CareLink): it counts too, and the panel says

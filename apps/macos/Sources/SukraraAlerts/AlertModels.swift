@@ -51,14 +51,25 @@ public struct SensorWindow: Codable, Equatable, Sendable {
     /// The warm-up state lasts until the first reading, at most this long past the warm-up's end.
     public static let warmupGrace = SensorTiming.warmupGrace
 
+    /// What stands behind a sensor's end once it has passed (SPEC §1 "A source that must be asked").
+    public enum Word: Codable, Equatable, Sendable {
+        /// Whoever reads the sensor says so: nothing more is expected of it.
+        case holds
+        /// The source has to be asked, and last answered then (nil = not in this run): only that it still knows no other
+        /// sensor keeps no data quiet, so its silence never passes for "no sensor".
+        case asked(Date?)
+    }
+
     public var start: Date
     public var end: Date
     public var warmupEnd: Date
+    public var word: Word
 
-    public init(start: Date, end: Date, warmupEnd: Date) {
+    public init(start: Date, end: Date, warmupEnd: Date, word: Word = .holds) {
         self.start = start
         self.end = end
         self.warmupEnd = warmupEnd
+        self.word = word
     }
 
     public func hasEnded(at t: Date) -> Bool { t >= end }
@@ -70,9 +81,18 @@ public struct SensorWindow: Codable, Equatable, Sendable {
             latest: latestReading?.timeIntervalSince1970, now: t.timeIntervalSince1970)
     }
 
-    /// No reading is expected: the sensor has ended or is warming up.
+    /// No reading is expected: the sensor has ended for sure, or is warming up.
     public func expectsNoReading(at t: Date, latestReading: Date?) -> Bool {
-        hasEnded(at: t) || isWarmingUp(at: t, latestReading: latestReading)
+        (hasEnded(at: t) && word == .holds) || isWarmingUp(at: t, latestReading: latestReading)
+    }
+
+    /// The sensor has ended by its time, and that is the source's to confirm.
+    func mustAsk(at t: Date) -> Bool { hasEnded(at: t) && word != .holds }
+
+    /// When the source last said that it has ended (nil = not since its end).
+    var saidEnded: Date? {
+        guard case .asked(let at?) = word, at >= end else { return nil }
+        return at
     }
 }
 

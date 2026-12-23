@@ -13,7 +13,7 @@ One rule set for **Sukrara for Android** (wearer + follower) and **Sukrara for M
 | `extremely_high` | `sgv ≥ mgdl` | on | 300 mg/dL | 5 min, alarm volume | *final boss*: the most insistent high |
 | `falling_fast` | `held ≤ −rate` (*Fast alerts read the trend*, below) | off | 2.0 mg/dL/min | 30 min | quick down sweep |
 | `rising_fast` | `held ≥ +rate` | off | 2.0 mg/dL/min | 30 min | quick up sweep |
-| `no_data` | no reading for `min` minutes since the last reading, or since the reading source started when that is newer (a source that never delivers a first reading alerts too), unless the sensor is past its end or is warming up (contracts/sensor/life.json; a running one clears) | on | 20 min | 60 min | *connection lost* blip |
+| `no_data` | no reading for `min` minutes since the last reading, or since the reading source started when that is newer (a source that never delivers a first reading alerts too), unless the sensor is past its end (from a source that must be asked, only while the source says so: below) or is warming up (contracts/sensor/life.json; a running one clears) | on | 20 min | 60 min | *connection lost* blip |
 
 The defaults are the user's own settings (2026-10-18). Low alerts **strictly below** its threshold, very low **at or
 below** its own, the highs at or above theirs (the owner, 2026-11-12: "the 70 is the threshold, but 70 itself is
@@ -50,6 +50,17 @@ until the source delivers its first reading; from then on its readings alone (a 
 counts as it is, never postponed to the start). So a sensor paired but silent from the start alerts `min` minutes
 after it started, and a new source never alerts at once because of an older source's last reading. The same start
 given again changes nothing. Before any source starts nothing counts (scenarios `other.txt`).
+
+**A source that must be asked** (#353; the owner, 2026-12-23). A Mac reads no sensor itself: it asks a service, a phone or
+another Sukrara. Two rules of its own follow, not in the scenarios, whose sensor answers for itself (`EngineTests`,
+`NoDataAlarmTests`):
+- *It asks first.* A Mac that wakes, or Sukrara opened after a long time, never rings no data for the time nobody could
+  hear: it asks, and rings 2 minutes later if nothing newer came. This holds for the next ring of one that is up too. The
+  minutes awake add up over short sleeps and openings until it rings or is answered, so they never put it off for good.
+- *A sensor's end must be said.* Past the end of the last sensor it knows, its source's word that it has ended (an answer that
+  brings nothing newer, the followed phone's *ended* or *no sensor*) counts as a reading does: no data stays quiet while
+  it keeps saying so, and rings `min` minutes after its last answer. After a wake or an opening the source has `min` minutes
+  awake to say it. So a new sensor put on while the Mac was off, or while the service is down, never passes for "no sensor".
 
 **The clock.** A device clock set back (by more than a minute: NTP corrections are ignored) moves every time the rules
 keep back with it: a repeat, a treatment or mute window, Mute all, the last reading's age and the source's start stay

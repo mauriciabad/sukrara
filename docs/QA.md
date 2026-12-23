@@ -1600,6 +1600,8 @@ docs/44 Person × Source; FEATURES.md *Source*. Emulator / a dev Mac with synthe
       LibreLinkUp people (or Nightscout sites) with treatments entered on it, then the new version over it: the person read
       has their whole graph and treatments, the other is in *Also saved on this Mac* with their name and date, and
       `~/Library/Application Support/app.mauri.sukrara/librelinkup` holds only `reads.json`.
+- [ ] Mac, asleep for an hour or more with Wi-Fi off at the waking (#353): no sound for 2 min, then *No data*; with Wi-Fi on:
+      no sound. The same on a Mac that follows a phone.
 - [ ] Mac, *Also saved on this Mac* never offers whoever is read (#323): open Sukrara with the fake stopped, the password
       refused, or the Keychain locked → Settings › Source doesn't list them. Read another person → the first one is listed;
       *Delete…*, pick them again → their glucose comes at once, with nothing from before.

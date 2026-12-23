@@ -80,6 +80,71 @@ import Testing
         #expect(kinds(e.handle(.tick, at: at(8 * 60 + 1))).isEmpty)
     }
 
+    /// SPEC §1 "A source that must be asked", 2 minutes: the ring that fell due in a sleep, one due a moment after it, and the
+    /// repeat of one that is up.
+    @Test func aSleepWaitsForTheSource() {
+        func heard() -> AlertEngine {
+            var e = AlertEngine(context: AlertContext())
+            _ = e.handle(.reading(GlucoseSample(at: at(0), mgdl: 120, rate: 0)), at: at(0))
+            return e
+        }
+        func wake(_ e: inout AlertEngine, asleep from: Int, _ to: Int) -> [String] {
+            e.slept(TimeInterval((to - from) * 60), until: at(to))
+            return kinds(e.handle(.tick, at: at(to)))
+        }
+        for woke in [480, 20, 19] {
+            var e = heard()
+            #expect(wake(&e, asleep: 5, woke).isEmpty)
+            #expect(kinds(e.handle(.tick, at: at(woke + 1))).isEmpty)
+            #expect(kinds(e.handle(.tick, at: at(woke + 2))) == ["fire no_data"], "woke at \(woke)")
+            // up: its repeat falls due in the next sleep, and it stays up meanwhile
+            #expect(wake(&e, asleep: woke + 3, woke + 300).isEmpty)
+            #expect(e.showing(.noData) != nil)
+            #expect(kinds(e.handle(.tick, at: at(woke + 302))).contains("fire no_data"))
+        }
+        // not due yet: a short sleep changes nothing
+        var e = heard()
+        #expect(wake(&e, asleep: 5, 10).isEmpty)
+        #expect(kinds(e.handle(.tick, at: at(20))) == ["fire no_data"])
+        // the minutes awake add up, also over a restart in between
+        e = heard()
+        #expect(wake(&e, asleep: 1, 60).isEmpty)
+        #expect(kinds(e.handle(.tick, at: at(61))).isEmpty)
+        #expect(e.snapshot.asking != nil)
+        let saved = AlertEngine.Snapshot.decode(e.snapshot.encoded())
+        #expect(saved?.asking == e.snapshot.asking)
+        (e, _) = AlertEngine.restore(saved, context: AlertContext(), at: at(120))
+        e.slept(59 * 60, until: at(120))
+        #expect(kinds(e.handle(.source(since: at(0)), at: at(120))).isEmpty)
+        #expect(kinds(e.handle(.tick, at: at(121))) == ["fire no_data"])
+        // an answer, and the next sleep starts anew
+        e = heard()
+        #expect(wake(&e, asleep: 1, 60).isEmpty)
+        #expect(kinds(e.handle(.reading(GlucoseSample(at: at(61), mgdl: 118, rate: 0)), at: at(61))).isEmpty)
+        #expect(e.snapshot.asking == nil)
+        #expect(wake(&e, asleep: 62, 600).isEmpty)
+        #expect(kinds(e.handle(.tick, at: at(601))).isEmpty)
+        #expect(kinds(e.handle(.tick, at: at(602))) == ["fire no_data"])
+    }
+
+    /// SPEC §1, a sensor's end that is the source's to say: each answer counts as a reading, its silence never as "no
+    /// sensor"; the phone's own sensor needs nobody's word.
+    @Test func aSensorsEndMustBeSaid() {
+        func rings(_ word: (Int) -> SensorWindow.Word) -> [Int] {
+            var e = AlertEngine(context: AlertContext())
+            _ = e.handle(.reading(GlucoseSample(at: at(0), mgdl: 120, rate: 0)), at: at(0))
+            return (1...60).filter { m in
+                let w = SensorWindow(start: at(-15 * 1440), end: at(10), warmupEnd: at(-14 * 1440), word: word(m))
+                return kinds(e.handle(.sensor(w), at: at(m))).contains("fire no_data")
+            }
+        }
+        #expect(rings { _ in .holds }.isEmpty)
+        #expect(rings { m in .asked(at(m)) }.isEmpty)
+        #expect(rings { _ in .asked(nil) } == [20])
+        #expect(rings { _ in .asked(at(9)) } == [20])
+        #expect(rings { m in .asked(at(min(m, 25))) } == [45])
+    }
+
     /// The clock was set back after an alert: repeats keep coming instead of stalling until the clock catches up.
     @Test func clockSetBackDoesNotStallRepeats() {
         var e = AlertEngine(context: AlertContext())

@@ -217,6 +217,11 @@ import Testing
         }
     }
 
+    /// When the source last answered, as the app model knows it.
+    var answered: Date? {
+        source == .careLink ? model.careLinkSnapshot.lastAnswer : lastAnswer
+    }
+
     func until(_ ok: () -> Bool) async {
         for _ in 0..<500 where !ok() { try? await Task.sleep(for: .milliseconds(10)) }
     }

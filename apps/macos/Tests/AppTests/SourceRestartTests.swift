@@ -286,7 +286,8 @@ import Testing
         await w.quit()
     }
 
-    /// The source answers and says that sensor: it is now's, and ended: quiet, also after the next start.
+    /// The source answers and says that sensor: it is now's, and ended: quiet while it goes on saying so. After the next
+    /// start it has 20 minutes to say it again (the owner's decision of 23 December 2026).
     @Test func anEndedSensorTheSourceSaysAgainIsQuiet() async {
         let w = World(.libreLinkUp)
         let end = Int(w.clock.now.timeIntervalSince1970) + 3600
@@ -299,12 +300,18 @@ import Testing
         w.pick()
         await w.until { w.model.libreLinkUpSnapshot.outcome == .ok }
         try? await Task.sleep(for: .milliseconds(20))
-        #expect(w.pass(60).isEmpty)
+        for _ in 0..<4 {
+            #expect(w.pass(15).isEmpty)
+            let asked = w.clock.now
+            w.ask()
+            await w.until { w.answered == asked }
+            #expect(w.answered == asked)
+        }
         await w.quit()
         w.now.set { $0.service = .down }
         w.open()
         await w.unanswered()
-        #expect(w.pass(60).isEmpty)
+        #expect(w.pass(60) == [20])
         await w.quit()
     }
 

@@ -1298,7 +1298,9 @@ public final class AppModel {
         let wasMonitoring = monitoring
         // a read-back of Juggluco's history just ended (#299): the history is read again for the metrics and the report
         let readBack = lanSnapshot.bringingBackTo != nil && snapshot.bringingBackTo == nil
+        let wasConnected = lanConnected
         lanSnapshot = snapshot
+        if wasConnected, !lanConnected { lanLeft = clock.now }
         monitoringChanged(from: wasMonitoring)
         onLan?(snapshot)
         guard !followMonitoring else { return }
@@ -1384,7 +1386,8 @@ public final class AppModel {
     }
 
     /// The sensor the alert rules know: the monitored one's, and before the source has answered in this run the one it kept,
-    /// so a sensor that ended or warms up keeps *No data* quiet after a restart too (#353). Not one that had ended before
+    /// so one that warms up keeps *No data* quiet after a restart too; one that ended does only once the source has said so
+    /// (`word`, #353). Not one that had ended before
     /// the source was set up anew (back in it after three weeks): that one says nothing about now until the source answers
     /// with a sensor or a reading (`heardNow`).
     private var awaitedSensor: WearerSensor? {
@@ -1396,6 +1399,34 @@ public final class AppModel {
         if let s, let anew = alerts?.anew, TimeInterval(s.end) <= anew.timeIntervalSince1970 { return nil }
         return s
     }
+
+    /// What stands behind the end of the sensor of the source in use (SPEC §1 "A source that must be asked"; the owner,
+    /// 23 December 2026: a new sensor put on while the Mac was off must never pass for "no sensor").
+    private var sensorWord: SensorWindow.Word {
+        switch awaited?.kind {
+        case nil: .holds
+        case .libreLinkUp: .asked(libreLinkUpSnapshot.monitoring ? libreLinkUpSnapshot.lastAnswer : nil)
+        case .nightscout: .asked(nightscoutSnapshot.monitoring ? nightscoutSnapshot.lastAnswer : nil)
+        case .miniMed: .asked(careLinkSnapshot.monitoring ? careLinkSnapshot.lastAnswer : nil)
+        // its stream is held open: connected, it speaks all the time
+        case .lanJuggluco: lanConnected ? .holds : .asked(lanSnapshot.monitoring ? lanLeft : nil)
+        case .sukrara: followedSensorWord
+        }
+    }
+
+    /// The followed phone says itself that its sensor has ended or that it has none. Saying anything else after the end, it
+    /// is there at least, for as long as it counts as connected (`WearerStatus`).
+    private var followedSensorWord: SensorWindow.Word {
+        guard let s = wearerStatus else { return .asked(nil) }
+        if s.st == "ended" || s.st == "noSensor" { return .holds }
+        let connected = 2 * WearerStatus.everyOf(s.every) + WearerStatus.grace
+        let wait = Int((alerts?.settings[.noData].threshold ?? 0) * 60)
+        return .asked(Date(timeIntervalSince1970: TimeInterval(s.at + max(0, connected - wait))))
+    }
+
+    private var lanConnected: Bool { if case .connected = lanSnapshot.state { true } else { false } }
+    /// When Juggluco on the network was last connected, once it isn't.
+    @ObservationIgnored private var lanLeft: Date?
 
     /// The sensor of an online or network source by THE rule (contracts/sources/sensor-life.json): the start it said
     /// (Juggluco's, the site's Sensor Start, LibreLinkUp's serial and start) or, for a Nightscout site of your glucose,
@@ -1478,7 +1509,7 @@ public final class AppModel {
                 SensorWindow(
                     start: Date(timeIntervalSince1970: TimeInterval($0.start)),
                     end: Date(timeIntervalSince1970: TimeInterval($0.end)),
-                    warmupEnd: Date(timeIntervalSince1970: TimeInterval($0.warmupEnd)))
+                    warmupEnd: Date(timeIntervalSince1970: TimeInterval($0.warmupEnd)), word: sensorWord)
             })
         // *Sensor ended* is told once (SPEC §10), and never before the readings had the time to come after a launch
         alerts?.sensorEnd(

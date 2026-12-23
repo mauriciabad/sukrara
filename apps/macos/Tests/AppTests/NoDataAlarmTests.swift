@@ -82,7 +82,8 @@ import Testing
         w.now.set { $0.service = .empty }
         w.open()
         try? await Task.sleep(for: .milliseconds(200))
-        #expect(w.pass(30) == [20])
+        // it was asked at the opening, 30 h after its last reading
+        #expect(w.pass(30) == [2])
         await w.quit()
     }
 
@@ -105,14 +106,17 @@ import Testing
         snapshot.readings = []
         let (model, alerts) = open()
         model.apply(snapshot)
-        #expect(notifier.posts.isEmpty)
-        clock.advance(by: 20 * 60)
-        if let at = wake.at, at <= clock.now { alerts.tick() }
+        clock.advance(by: 119)
+        alerts.tick()
+        #expect(notifier.posts.isEmpty && wake.at == clock.now.addingTimeInterval(1))
+        clock.advance(by: 1)
+        alerts.tick()
         #expect(notifier.posts.count == 1)
     }
 
     // MARK: what must not ring
 
+    /// The owner's decision of 23 December 2026: Sukrara opened after a long time asks first, and rings 2 minutes later.
     @Test(arguments: Source.allCases)
     func aMacTurnedOnInTheMorningDoesNotRingBeforeTheAnswer(_ source: Source) async {
         let w = World(source)
@@ -122,12 +126,19 @@ import Testing
         w.now.set { $0.service = .down }
         w.open()
         await w.unanswered()
-        #expect(w.pass(10).isEmpty)
+        #expect(w.pass(1).isEmpty)
         // the network is up: the first answer, and nothing rings
         w.now.set { $0.service = .answers }
         w.ask()
         await w.reads()
         #expect(w.pass(15).isEmpty && w.rings == 0)
+        await w.quit()
+        // the next morning nothing comes
+        w.clock.advance(by: 9 * 3600)
+        w.now.set { $0.service = .down }
+        w.open()
+        await w.unanswered()
+        #expect(w.pass(30) == [2])
         await w.quit()
     }
 
@@ -175,9 +186,10 @@ import Testing
         await w.quit()
     }
 
-    /// A sensor that ended before the restart, or that warms up: no reading is expected.
-    @Test(arguments: [Source.libreLinkUp, .nightscout])
-    func aSensorThatEndedKeepsQuietAfterARestart(_ source: Source) async {
+    /// A sensor that ended before the restart, and the source doesn't answer: a new one may be on, so it rings, 20 minutes
+    /// after the last reading (the owner's decision of 23 December 2026 in #351; before it, this was quiet).
+    @Test(arguments: [Source.libreLinkUp, .nightscout, .careLink])
+    func aSensorThatEndedRingsAfterARestartUnlessTheSourceSaysSo(_ source: Source) async {
         let w = World(source)
         let end = Int(w.clock.now.timeIntervalSince1970) + 300
         w.now.set { $0.sensorStart = end - 15 * 86_400 }
@@ -188,7 +200,64 @@ import Testing
         w.now.set { $0.service = .down }
         w.open()
         await w.unanswered()
-        #expect(w.pass(180).isEmpty)
+        #expect(w.pass(40) == [9])
+        // it answers, and knows of no other sensor: that is its word, and what rang goes
+        w.now.set {
+            $0.service = .answers
+            $0.age = 60 * 60
+        }
+        w.ask()
+        await w.until { w.alerts.ui.active[.noData] == nil }
+        #expect(w.alerts.ui.active[.noData] == nil)
+        await w.quit()
+    }
+
+    /// The same with Sukrara running: quiet while the source answers, and 20 minutes after its last answer it rings.
+    @Test(arguments: [Source.libreLinkUp, .nightscout, .careLink])
+    func aSensorThatEndedIsQuietOnlyWhileTheSourceSaysSo(_ source: Source) async {
+        let w = World(source)
+        let end = Int(w.clock.now.timeIntervalSince1970) + 300
+        w.now.set { $0.sensorStart = end - 15 * 86_400 }
+        await w.working()
+        await w.until { w.model.sensor != nil }
+        for _ in 0..<4 {
+            #expect(w.pass(15).isEmpty)
+            w.now.set { $0.age += 15 * 60 }
+            let asked = w.clock.now
+            w.ask()
+            await w.until { w.answered == asked }
+            #expect(w.answered == asked)
+        }
+        w.now.set { $0.service = .down }
+        w.ask()
+        await w.unanswered()
+        #expect(w.pass(40) == [20])
+        await w.quit()
+    }
+
+    /// A weekend: the sensor ended on Saturday with the Mac asleep, a new one was put on, and on Monday the service is down.
+    /// It has the 20 minutes any silence has, not the 2 of a waking: someone may be between two sensors.
+    @Test(arguments: Source.allCases, [false, true])
+    func aNewSensorPutOnWhileTheMacWasOffDoesNotHideNoData(_ source: Source, _ closed: Bool) async {
+        let w = World(source)
+        let end = Int(w.clock.now.timeIntervalSince1970) + 86_400
+        w.now.set { $0.sensorStart = end - 15 * 86_400 }
+        await w.working()
+        await w.until { w.model.sensor != nil }
+        #expect(source == .juggluco || w.model.sensor != nil)
+        if closed { await w.quit() }
+        w.now.set { $0.service = .down }
+        if closed {
+            w.clock.advance(by: 60 * 3600)
+            w.open()
+        } else {
+            w.clock.sleep(for: 60 * 3600)
+            w.alerts.tick()
+            w.model.didWake()
+        }
+        await w.unanswered()
+        // Juggluco named no sensor here: 2 minutes, as after any sleep
+        #expect(w.pass(40) == [source == .juggluco ? 2 : 20])
         await w.quit()
     }
 
@@ -229,6 +298,100 @@ import Testing
         await w.quit()
     }
 
+    /// It worked, the Mac slept, and the network comes back with it: the source is asked first, and *No data* rings 2
+    /// minutes after the waking if nothing came (the owner's decision of 23 December 2026). An answer in between, and
+    /// nothing rings.
+    @Test(arguments: Source.allCases, [false, true])
+    func aMacThatWakesAsksItsSourceFirst(_ source: Source, _ answers: Bool) async {
+        let w = World(source)
+        await w.working()
+        w.now.set { $0.service = .down }
+        w.clock.sleep(for: 8 * 3600)
+        w.alerts.tick()
+        w.model.didWake()
+        await w.unanswered()
+        #expect(w.rings == 0 && w.pass(1).isEmpty)
+        if answers {
+            w.now.set { $0.service = .answers }
+            w.ask()
+            await w.reads()
+            #expect(w.pass(15).isEmpty)
+        } else {
+            #expect(w.pass(30) == [1])
+        }
+        await w.quit()
+    }
+
+    /// The same on a follower's Mac, whose link hands the wearer's last stored reading on again as it reconnects.
+    @Test func aFollowersMacThatWakesAsksFirst() {
+        let clock = FakeClock(steady: true), notifier = RecordingNotifier(), wake = RecordingWake()
+        let alerts = AlertController(
+            settings: AlertSettings(), clock: clock, store: MemoryAlertStore(), notifier: notifier, wake: wake)
+        let plan = LaunchPlan(mode: .normal, services: .all, data: .user(home: URL(fileURLWithPath: "/Users/u")))
+        let model = AppModel(plan: plan, clock: clock, alerts: alerts)
+        model.sourceKind = .sukrara
+        func rang() -> Int {
+            notifier.posts.filter { if case .post(.noData, _, true, _) = $0 { true } else { false } }.count
+        }
+        var snapshot = FollowerSnapshot.empty
+        snapshot.link = .following(wearer: "Ana", canWrite: false)
+        snapshot.readings = [Reading(t: clock.now, mgdl: 112, sensorRate: 0)]
+        model.apply(snapshot)
+        for (night, comes) in [(1, true), (2, false)] {
+            clock.sleep(for: 8 * 3600)
+            alerts.tick()
+            model.didWake()
+            model.apply(snapshot)
+            #expect(rang() == 0, "night \(night)")
+            clock.advance(by: 60)
+            alerts.tick()
+            model.apply(snapshot)
+            #expect(rang() == 0)
+            if comes {
+                // what was missed comes in pieces, the oldest first
+                snapshot.readings.append(Reading(t: clock.now.addingTimeInterval(-3 * 3600), mgdl: 108, sensorRate: 0))
+                model.apply(snapshot)
+                #expect(rang() == 0)
+                snapshot.readings.append(Reading(t: clock.now, mgdl: 109, sensorRate: 0))
+                model.apply(snapshot)
+            }
+            clock.advance(by: 60)
+            alerts.tick()
+            #expect(rang() == (comes ? 0 : 1))
+        }
+    }
+
+    /// Past the end of the wearer's sensor, a follower's Mac is quiet while their phone says so, or at least is there; not
+    /// when the phone has been silent since before the end.
+    @Test(arguments: ["ended", "noSensor", "connecting", nil])
+    func aFollowedSensorsEndIsThePhonesToSay(_ said: String?) {
+        let clock = FakeClock(steady: true), notifier = RecordingNotifier(), wake = RecordingWake()
+        let alerts = AlertController(
+            settings: AlertSettings(), clock: clock, store: MemoryAlertStore(), notifier: notifier, wake: wake)
+        let plan = LaunchPlan(mode: .normal, services: .all, data: .user(home: URL(fileURLWithPath: "/Users/u")))
+        let model = AppModel(plan: plan, clock: clock, alerts: alerts)
+        model.sourceKind = .sukrara
+        let now = Int(clock.now.timeIntervalSince1970)
+        var snapshot = FollowerSnapshot.empty
+        snapshot.link = .following(wearer: "Ana", canWrite: false)
+        snapshot.readings = [Reading(t: clock.now, mgdl: 112, sensorRate: 0)]
+        snapshot.sensor = WearerSensor(start: now + 300 - 15 * 86_400, end: now + 300, warmupEnd: now - 14 * 86_400)
+        model.apply(snapshot)
+        var rang: [Int] = []
+        for minute in 1...40 {
+            clock.advance(by: 60)
+            // its sign of life every 5 minutes, the last one at 10
+            if let said, minute == 5 || minute == 10 {
+                snapshot.wearerStatus = WearerStatus(src: "sensor", st: said, at: now + minute * 60)
+                model.apply(snapshot)
+            }
+            let before = notifier.posts.count
+            if let at = wake.at, at <= clock.now { alerts.tick() }
+            if notifier.posts.count > before { rang.append(minute) }
+        }
+        #expect(rang == (said == nil ? [20] : said == "connecting" ? [30] : []))
+    }
+
     /// The Mac slept while the source had never answered: the network comes back with the Mac, so it is asked first.
     @Test(arguments: Source.allCases)
     func aMacThatJustWokeDoesNotRingBeforeItAsked(_ source: Source) async {
@@ -244,8 +407,7 @@ import Testing
         w.alerts.tick()
         w.model.didWake()
         #expect(w.rings == 0)
-        // the sleep doesn't count, the minutes awake before it do
-        #expect(w.pass(30) == [14])
+        #expect(w.pass(30) == [2])
         await w.quit()
     }
 
@@ -267,7 +429,32 @@ import Testing
             w.model.didWake()
             #expect(w.rings == before, "never at the waking itself")
         }
-        #expect(awake == [19])
+        // 2 minutes after the first waking that found it due, and its repeat after an hour the same
+        #expect(awake == [8, 20])
+        await w.quit()
+    }
+
+    /// Awake for a minute at a time, with Sukrara running or opened anew: the second minute rings.
+    @Test(arguments: Source.allCases, [false, true])
+    func aMinuteAtATimeStillRings(_ source: Source, _ reopened: Bool) async {
+        let w = World(source)
+        await w.working()
+        w.now.set { $0.service = .down }
+        var awake: [Int] = []
+        for minute in 1...4 {
+            if reopened {
+                await w.quit()
+                w.clock.advance(by: 3600)
+                w.open()
+                await w.unanswered()
+            } else {
+                w.clock.sleep(for: 1800)
+                w.alerts.tick()
+                w.model.didWake()
+            }
+            if w.pass(1) == [1] { awake.append(minute) }
+        }
+        #expect(awake.first == 2, "\(awake)")
         await w.quit()
     }
 
@@ -402,8 +589,10 @@ import Testing
         let (model, alerts) = open()
         model.apply(unreadable)
         model.apply(unreadable)
-        #expect(notifier.posts.isEmpty && wake.at == clock.now.addingTimeInterval(20 * 60))
-        clock.advance(by: 20 * 60)
+        clock.advance(by: 119)
+        alerts.tick()
+        #expect(notifier.posts.isEmpty && wake.at == clock.now.addingTimeInterval(1))
+        clock.advance(by: 1)
         alerts.tick()
         #expect(notifier.posts.count == 1)
         // the Keychain answers: nobody is followed after all

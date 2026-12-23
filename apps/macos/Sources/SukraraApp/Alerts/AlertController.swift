@@ -63,6 +63,8 @@ final class AlertController {
     @ObservationIgnored private var fence: Date?
     /// The source read when Sukrara ended (#353), until the app says what is set up now (`sourceStarted`).
     @ObservationIgnored private var before: SourceBefore?
+    /// For how long Sukrara was closed before this run.
+    @ObservationIgnored private var closed: TimeInterval = 0
     /// Sukrara ended while it read a source, and nothing has ended that since: a follow whose key can't be read yet still
     /// counts (`AppModel.awaited`).
     @ObservationIgnored private(set) var resumesSource = false
@@ -123,6 +125,7 @@ final class AlertController {
             saved?.engine, context: AlertContext(settings: settings), at: clock.now)
         self.engine = engine
         before = self.engine.takeSource()
+        if let last = saved?.engine.lastNow { closed = max(0, clock.now.timeIntervalSince(last)) }
         resumesSource = before != nil
         source = saved?.source
         anew = saved?.anew
@@ -228,8 +231,10 @@ final class AlertController {
         if before == nil { anew = clock.now }
         let since = engine.sourceStart(after: before, at: clock.now)
         let last = before?.last
+        // the source is asked before no data rings; the time from this run's start on is the source's to answer
+        let closed = before == nil ? nil : closed
         before = nil
-        handle(.source(since: since, last: last))
+        handle(.source(since: since, last: last, closed: closed))
     }
 
     /// The source in use has answered with a reading or a sensor: what it says of its sensor is now's.
@@ -569,8 +574,12 @@ final class AlertController {
         evaluatePump()
     }
 
-    /// Quitting: no timer outlives the controller.
-    func stop() { wake.schedule(at: nil) {} }
+    /// Quitting: no timer outlives the controller, and until when it ran is kept (`closed`).
+    func stop() {
+        noteClock()
+        save()
+        wake.schedule(at: nil) {}
+    }
 
     // MARK: engine
 
@@ -597,7 +606,7 @@ final class AlertController {
         noteSleep()
     }
 
-    /// The Mac slept since the last input: a source that hasn't answered yet is only asked again now (#353,
+    /// The Mac slept since the last input: the source is only asked again now, and no data waits for it (#353,
     /// `AlertEngine.slept`). Read from the clocks and not from the wake notice, which can come after the timer that was due
     /// meanwhile.
     private func noteSleep() {
