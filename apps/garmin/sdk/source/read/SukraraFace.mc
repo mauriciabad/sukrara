@@ -79,6 +79,9 @@ module SukraraFace {
     // (the app's 24 h: a point every 2–3 px at each of its zooms on the widest watch)
     const HIST_STEP_MIN = 5;
     const HIST_FINE = 144;
+    // no payload's `hist` is longer (24 h of readings, each on its own: 3 characters): reading one would take the watch
+    // longer than it lets an app work
+    const HIST_MOST = 700;
 
     // The minutes before the newest reading of the history's slot [k] (1 = the one before it).
     function slotMin(k as Number) as Number {
@@ -90,7 +93,7 @@ module SukraraFace {
     // "~" without "\", its index the reading's change from the one before it (index − 44 mg/dL); "}" (89) a gap; "~"
     // (90) a reading of its own in the next two characters (91 × the first + the second), as the first one is.
     function readings(hist as Object?) as Array {
-        if (!(hist instanceof String) || (hist as String).length() == 0) {
+        if (!(hist instanceof String) || (hist as String).length() == 0 || (hist as String).length() > HIST_MOST) {
             return [] as Array;
         }
         // its bytes (a byte each: the 64 KB background and glance decode it too), then the slots counted, then read
@@ -286,28 +289,29 @@ module SukraraFace {
             }
             var g = dict(p.get("g"));
             if (g != null) {
-                mgdl = g.get("v") as Number;
+                var v = g.get("v");
+                mgdl = v instanceof Number ? v : null;
                 readAt = (g.get("t") as Number) - skew;
                 ageS = now > readAt ? now - readAt : 0;
                 freshness = SukraraFace.freshness(ageS);
-                var r = g.get("rate");
-                rate = r != null ? (r as Numeric).toFloat() : null;
+                rate = num(g.get("rate"));
                 var k = g.get("band");
                 band = k instanceof Number ? k : null;
                 doubled = k == 3 || k == -3;
-                var d = g.get("deg");
-                deg = d != null ? (d as Numeric).toFloat() : null;
+                deg = num(g.get("deg"));
                 history = readings(p.get("hist"));
             }
             pill(dict(p.get("st")), t);
             var l = treatment(payload, t);
             if (l != null) {
-                last = l.get("items") as Array<Dictionary>;
+                var items = l.get("items");
+                last = items instanceof Array ? items as Array<Dictionary> : null;
                 lastAt = (l.get("t") as Number) - skew;
             }
             sensorAt(dict(p.get("sensor")), g, t, skew);
             var x = dict(p.get("tir"));
-            tir = x != null && t < (x.get("until") as Number) ? x.get("pct") as Number : null;
+            var pct = x != null && t < (x.get("until") as Number) ? x.get("pct") : null;
+            tir = pct instanceof Number ? pct : null;
             readPump(dict(p.get("pump")), t, skew);
         }
 
@@ -317,8 +321,7 @@ module SukraraFace {
                 return;
             }
             pumpAt = (x.get("t") as Number) - skew;
-            var u = x.get("iob");
-            iob = u != null ? (u as Numeric).toFloat() : null;
+            iob = num(x.get("iob"));
             iobOld = t >= (x.get("old") as Number);
             var m = dict(x.get("m"));
             var end = m != null ? m.get("until") : null;
@@ -326,6 +329,11 @@ module SukraraFace {
                 mode = m.get("k") as String;
                 modeWord = m.get("w") as String;
             }
+        }
+
+        // [x] as a number, null when it isn't one: a wrong kind of value would stop the watch face
+        private function num(x as Object?) as Float? {
+            return x instanceof Number || x instanceof Float || x instanceof Double ? (x as Numeric).toFloat() : null;
         }
 
         // [x] as a payload's dictionary, null when it isn't one

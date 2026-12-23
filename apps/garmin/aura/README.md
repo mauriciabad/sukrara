@@ -70,6 +70,16 @@ default and the heaviest settings while new readings arrive, and fails when a fr
 probe's 2.2 KB; CI's `garmin` job). On the watch, `GARMIN/Apps/LOGS/CIQ_LOG.YML` (and `.BAK`, the one before) over USB
 names a crash; its `pc` values map to lines with the same build's `bin/SukraraAura.prg.debug.xml`.
 
+**The graphics pool** is the other limit: 3 MB for the pictures (the Descent; `simulator.json`), 4 bytes a pixel for an
+atlas, and what a frame has drawn stays until the frame is done. One frame of the face takes most of it, so two frames
+of different looks close together can ask for more (shown, then dimmed at once: #365). Drawing a picture by its
+reference then stops the face, and no `catch` helps; its `get()` throws, which can be caught. So:
+
+- **Draw `ref.get()`, never the reference.** `AuraView.onUpdate` catches what a frame throws and draws `AuraPlain`
+  instead (the time and the value in the watch's fonts); the next frame starts afresh. The face's report says it as `Dp`.
+- `face_memory.py`'s second frame is always-on right after the first; `tools/face_odd.py` hands the face 260 kinds of
+  data it doesn't expect, from the phone, the watch and the storage (CI's `garmin` job runs both).
+
 ## Commands
 
 ```sh
@@ -82,4 +92,5 @@ python3 tools/settings/gen.py      # regenerate the settings after a schema chan
 apps/garmin/tools/link-test.sh aura   # the phone link's tests (contracts/watchface/payload) in the simulator
 python3 apps/garmin/aura/tools/garmin_test.py words   # the drawn words against words.json
 python3 apps/garmin/aura/tools/face_memory.py         # the face's peak memory in the simulator, against its budget
+python3 apps/garmin/aura/tools/face_odd.py            # the face on data it doesn't expect, in the simulator
 ```

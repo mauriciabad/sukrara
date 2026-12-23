@@ -526,7 +526,7 @@ module AuraDials {
                 pending = null;
             }
         }
-        dc.drawBitmap(AuraDraw.cx - 194.5, AuraDraw.cy - 194.5, cache);
+        dc.drawBitmap(AuraDraw.cx - 194.5, AuraDraw.cy - 194.5, (cache as Graphics.BufferedBitmapReference).get());
         return true;
     }
 

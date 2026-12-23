@@ -560,6 +560,7 @@ face signed with the same key, and the store app is tied to it. `CIQ_KEY` points
 | The face's words against `words.json` | `python3 apps/garmin/aura/tools/garmin_test.py words` |
 | The phone link's tests (simulator) | `apps/garmin/tools/link-test.sh aura` |
 | The face's peak memory against its budget (simulator, its 128 KB) | `python3 apps/garmin/aura/tools/face_memory.py` ([apps/garmin/aura/README.md › Memory](../apps/garmin/aura/README.md#memory)) |
+| The face on data it doesn't expect (simulator) | `python3 apps/garmin/aura/tools/face_odd.py` |
 | Numbers and pictures of every case (simulator) | `uv run --with pillow --with pyobjc-framework-Quartz apps/garmin/aura/tools/garmin_test.py run <dir> [<core refs>]` |
 | References without the dial, halo, sweep | `node apps/garmin/aura/tools/core_refs.mjs <dir>` (Chrome, like `tools/watchface/build.mjs`) |
 | Fonts and icons | `uv run apps/garmin/aura/tools/fonts.py` (`--check`) |

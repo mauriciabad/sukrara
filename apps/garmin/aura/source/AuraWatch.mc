@@ -36,7 +36,11 @@ module AuraWatch {
     // the face reports it with the display mode (docs/43 "The screen").
     function screen(event as String, low as Boolean) as Void {
         lowPower = low;
-        Link.screen(event, Time.now().value(), displayMode());
+        try {
+            Link.screen(event, Time.now().value(), displayMode());
+        } catch (e) {
+            // no room for the report (#365)
+        }
     }
 
     // The mode a draw used (a always-on, n night, w awake), reported when it changes (D<mode>).

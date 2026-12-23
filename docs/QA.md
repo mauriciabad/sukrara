@@ -1532,6 +1532,8 @@ watch; the watch shows the real value: check it against the phone, never photogr
 - [ ] On the watch, always-on on: a notification while the screen is dim, left untouched until the watch goes back to
       the face; then a menu left the same way. The face stays (#223: no new Sukrara Aura entry in
       `GARMIN/Apps/LOGS/CIQ_LOG.YML` / `.BAK` over USB).
+- [ ] On the watch, a few times: open a menu, go back to the face and lower the wrist at once. The face stays (#365), at
+      most one plain frame (the time and the value in the watch's font).
 - [ ] The sides (`sides-*`, `sensor-rail-*` in `sim/` beside the references): the glucose rail mirrored on the left (up
       still higher, the dial's focus on its side), the battery and sensor labels right-aligned on the right, both marks
       only with both labels, the warm-up bar, `--` without dates; the run's "combinations" line 0 overlapping. On the

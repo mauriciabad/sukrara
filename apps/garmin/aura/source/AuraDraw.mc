@@ -17,10 +17,11 @@ module AuraDraw {
     // the fonts of the part being drawn: dropped after each part (drop()), so the heap holds one part's glyph tables,
     // never the whole face's (the face's 128 KB ran out at the last part on the watch, #217)
     var atlases as Dictionary = {};
-    var icons as Graphics.BitmapReference or Graphics.BitmapType or Null = null;
+    var icons as Graphics.BitmapReference? = null;
 
     // a font: its atlas (8-bit alpha, white), glyphs, boxes and baseline (AuraFontTable, tools/fonts.py); or, for the
-    // small straight texts, [the Connect IQ font, baseline]
+    // small straight texts, [the Connect IQ font, baseline]. An atlas is its bitmap (get()), never its reference: with no
+    // room in the graphics pool get() throws, which AuraView.onUpdate catches; drawing a reference stops the face (#365)
     function atlas(key as String) as Array {
         var a = atlases[key];
         if (a == null) {
@@ -35,7 +36,7 @@ module AuraDraw {
                 :fromRepresentation => StringUtil.REPRESENTATION_STRING_BASE64,
                 :toRepresentation => StringUtil.REPRESENTATION_BYTE_ARRAY,
             });
-            a = [WatchUi.loadResource(t[0]), j[0], m, j[2]];
+            a = [(WatchUi.loadResource(t[0]) as Graphics.BitmapReference).get(), j[0], m, j[2]];
             atlases[key] = a;
         }
         return a as Array;
@@ -43,9 +44,9 @@ module AuraDraw {
 
     function iconSheet() {
         if (icons == null) {
-            icons = WatchUi.loadResource(Rez.Drawables.icons);
+            icons = WatchUi.loadResource(Rez.Drawables.icons) as Graphics.BitmapReference;
         }
-        return icons;
+        return (icons as Graphics.BitmapReference).get();
     }
 
     // the face hidden: drop the icons and the dial's cache (the graphics pool may purge them; they reload on the next draw)

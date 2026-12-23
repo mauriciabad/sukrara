@@ -151,7 +151,7 @@ The payload is a versioned contract: [contracts/watchface/payload](../contracts/
 - **The screen** (2026-11-16, the owner: "when I raise the wrist the brightness is down… open any menu, it increases…
   back to the watchface it decreases again"): the report also carries the face's last 12 screen events, after the
   deliveries in `r` and in their shape, `<event>.<watch time>.<display mode>.0`: `S` onShow, `X` onExitSleep (wrist
-  raise, button), `E` onEnterSleep, `C` onDisplayModeChanged, and `Da` / `Dn` / `Dw` the first draw in always-on /
+  raise, button), `E` onEnterSleep, `C` onDisplayModeChanged, `Dp` a plain frame in the place of one that failed (#365), and `Da` / `Dn` / `Dw` the first draw in always-on /
   night / awake; the display mode is `System.getDisplayMode()` then (0 high power, 1 low power, 2 off). Times and
   modes only. The face used to decide
   always-on from the display mode alone on API 5 watches (Garmin staff advise it over the sleep callbacks,

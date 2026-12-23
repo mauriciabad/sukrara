@@ -123,7 +123,22 @@ class AuraView extends WatchUi.WatchFace {
         AuraWatch.screen("S", false);
     }
 
+    // A frame that fails is replaced, never thrown on: the watch puts its own face in the place of one that stops, and
+    // no glucose shows until the person picks Aura again (#365). What can be caught fails here: no graphics memory for a
+    // font (seen when the look changes just after the face starts), a value of a kind the face doesn't expect, a full
+    // storage. The fonts, the icons and the dial's picture go, and the next draw starts afresh. Not everything can be
+    // caught (no memory, a loop too long, a missing value used): tools/face_odd.py and face_memory.py hold those.
     function onUpdate(dc as Graphics.Dc) as Void {
+        try {
+            frame(dc);
+        } catch (e) {
+            stopGlide();
+            AuraDraw.release();
+            AuraPlain.draw(dc);
+        }
+    }
+
+    function frame(dc as Graphics.Dc) as Void {
         // what the background left in storage, when Garmin didn't hand it over (#244): this draw shows it already
         Link.pickUp(Time.now().value());
         var m = new AuraModel(input());
