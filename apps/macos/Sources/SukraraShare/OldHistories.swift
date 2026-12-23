@@ -25,7 +25,8 @@ import os
 /// - **Cut short** (a full disk, a crash): each piece leaves its old place only once it is in the new one, and `state.json`,
 ///   which says whose the rest is, goes last. So the next start goes on where this one stopped. Doing a piece twice adds
 ///   nothing.
-/// - **A history already started in the new place** is joined with the old one.
+/// - **A history already started in the new place** is joined with the old one, whichever goes on later: someone can go back
+///   to 0.23.0 for some days, which starts again in the old places, and update again.
 /// - **Whose it is comes from the files, never from a guess.** What nobody is named for goes to a folder of its own, listed
 ///   in Settings › Source (*Also saved on this Mac*) with its *Delete*.
 public struct OldHistories: Sendable {
@@ -247,7 +248,7 @@ public struct OldHistories: Sendable {
         case .libreLinkUp:
             try bringLog(from, to: to, as: LibreLinkUpState.self) { log, newer in
                 if !newer.name.isEmpty { log.name = newer.name }
-                log.sensor = newer.sensor ?? log.sensor
+                log.sensor = [log.sensor, newer.sensor].compactMap { $0 }.max { $0.start < $1.start }
                 log.entries.merge(newer.entries) { $0.u >= $1.u ? $0 : $1 }
             }
         case .nightscout:
@@ -255,19 +256,46 @@ public struct OldHistories: Sendable {
         case .miniMed:
             try bringLog(from, to: to, as: CareLinkState.self) { log, newer in
                 if !newer.name.isEmpty { log.name = newer.name }
-                log.sensor = newer.sensor ?? log.sensor
-                log.pumpMemory = newer.pumpMemory ?? log.pumpMemory
-                log.clocks = newer.clocks ?? log.clocks
+                log.sensor = [log.sensor, newer.sensor].compactMap { $0 }.max { $0.end < $1.end }
+                // what the next answer is read with: the last one's
+                func answered(_ log: CareLinkState) -> Int { log.clocks?.anchors.last?.last ?? 0 }
+                let last = answered(log) > answered(newer) ? log : newer
+                log.pumpMemory = last.pumpMemory ?? log.pumpMemory
+                log.clocks = last.clocks ?? log.clocks
                 log.entries.merge(newer.entries) { $0.u >= $1.u ? $0 : $1 }
-                // from the newer log's first entry on CareLink had listed them all: an older one it lacks is the same
-                // bolus or meal placed at another time (the pump's clock read anew), never one more
-                if let first = newer.fromPump.values.map(\.t).min() {
-                    log.fromPump = log.fromPump.filter { $0.value.t < first - CareLink.sameEntry }
-                }
-                log.fromPump.merge(newer.fromPump) { $1 }
+                log.fromPump = Self.join(log.fromPump, newer.fromPump)
             }
         default: break
         }
+    }
+
+    /// The pump's boluses and meals of both logs, each once. Each answer lists a day, so the two can share some, and the same
+    /// one can be at another time in each (the pump's clock read anew): of one kind and amount, one for one, the nearest.
+    /// What the new log has no such one for stays, whichever log is the later.
+    static func join(
+        _ old: [String: CareLinkTreatment], _ new: [String: CareLinkTreatment]
+    ) -> [String: CareLinkTreatment] {
+        guard let first = new.values.map(\.t).min(), let last = new.values.map(\.t).max() else { return old }
+        var free = new
+        /// Takes the new one nearest to `x` that is the same.
+        func takes(_ x: CareLinkTreatment, _ apart: Int, _ same: (CareLinkTreatment) -> Bool) -> Bool {
+            let near = free.values.filter { $0.kind == x.kind && abs($0.t - x.t) <= apart && same($0) }
+                .min { (abs($0.t - x.t), $0.id) < (abs($1.t - x.t), $1.id) }
+            if let near { free[near.id] = nil }
+            return near != nil
+        }
+        // the ones both have at one time first, so none of them stands for another
+        var left: [CareLinkTreatment] = []
+        for x in old.values.sorted(by: { ($0.t, $0.id) < ($1.t, $1.id) }) {
+            if free.removeValue(forKey: x.id) == nil, !takes(x, CareLink.sameEntry, { _ in true }) { left.append(x) }
+        }
+        var all = new
+        for x in left {
+            // before the new log's first one nothing is in it; after its last one it may have stopped
+            let apart = x.t < first ? 0 : x.t <= last ? 86_400 : 3 * 3600
+            if !takes(x, apart, { $0.amount == x.amount }) { all[x.id] = x }
+        }
+        return all
     }
 
     /// The readings stores of `from`: their files as they are, or joined when `to` has some.
@@ -433,10 +461,7 @@ public struct OldHistories: Sendable {
         if exists(beside) { try remove(beside) }
         var all = rows
         if exists(place), let newer = try await PumpFileStore(directory: place, clock: clock).rows(info.id) {
-            let (old, new) = (PumpFeed(info: info).merge(rows), PumpFeed(info: info).merge(newer))
-            // from the newer rows' first insulin on only they count: no dose twice
-            all = (PumpHistory.cut(new) == nil ? old.merge(newer) : PumpHistory.under(new, imported: [old])).toUpdate()
-            all.status = all.status ?? rows.status
+            all = Self.join(rows, newer)
         }
         try step()
         try await PumpFileStore(directory: beside, clock: clock).put(info, all)
@@ -446,6 +471,53 @@ public struct OldHistories: Sendable {
             throw CocoaError(.fileWriteUnknown, userInfo: [NSFilePathErrorKey: place.path, "errno": errno])
         }
         try remove(beside)
+    }
+
+    /// The pump's rows of both stores: where the new store's answers listed everything, its insulin alone counts (no dose
+    /// twice); any other row of either stays, whichever is the later.
+    static func join(_ old: PumpUpdate, _ new: PumpUpdate) -> PumpUpdate {
+        var all = PumpFeed(info: CareLinkPumpMap.info).merge(ended(old, by: new))
+        for span in listed(new) { all = all.merge(PumpUpdate(covers: span)) }
+        all = all.merge(ended(new, by: old))
+        if let was = old.status, was.t > new.status?.t ?? .min {
+            all.status = was
+            all.maxBasal = old.maxBasal ?? all.maxBasal
+        }
+        return all.toUpdate()
+    }
+
+    /// The spans `rows`' answers listed in full: each left the active insulin at its time and lists the day before it (but
+    /// its first half hour, as `CareLinkDisplay.covers`), from the first entry it has.
+    private static func listed(_ rows: PumpUpdate) -> [PumpSpan] {
+        let answers = rows.iob.map(\.t).sorted()
+        let entries = (answers + rows.doses.map(\.t) + rows.intervals.map(\.start) + rows.boluses.map(\.t)).sorted()
+        var spans: [PumpSpan] = []
+        var i = 0
+        for t in answers {
+            while entries[i] < t - 86_400 + 1800 { i += 1 }
+            if let last = spans.last, entries[i] <= last.to {
+                spans[spans.count - 1].to = t
+            } else {
+                spans.append(PumpSpan(from: entries[i], to: t))
+            }
+        }
+        return spans
+    }
+
+    /// `rows` with what still ran at their last answer ended by the first answer of `other` after it: nobody else ends it.
+    private static func ended(_ rows: PumpUpdate, by other: PumpUpdate) -> PumpUpdate {
+        let last = max(rows.iob.map(\.t).max() ?? .min, rows.status?.t ?? .min)
+        guard let next = (other.iob.map(\.t) + [other.status?.t].compactMap { $0 }).filter({ $0 > last }).min() else {
+            return rows
+        }
+        var u = rows
+        for i in u.intervals.indices where u.intervals[i].end == nil {
+            let start = u.intervals[i].start
+            u.intervals[i].end = other.intervals.first { $0.start == start }?.end ?? max(start, next)
+        }
+        for i in u.modes.indices where u.modes[i].end == nil { u.modes[i].end = max(u.modes[i].start, next) }
+        for i in u.alarms.indices where u.alarms[i].cleared == nil { u.alarms[i].cleared = max(u.alarms[i].t, next) }
+        return u
     }
 
     private var sharedPump: URL {

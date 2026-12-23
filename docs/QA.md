@@ -1602,7 +1602,8 @@ docs/44 Person × Source; FEATURES.md *Source*. Emulator / a dev Mac with synthe
 - [ ] Mac, the update from 0.23.0 (#323, once, before the first release with it): a Mac account with 0.23.0 that has read two
       LibreLinkUp people (or Nightscout sites) with treatments entered on it, then the new version over it: the person read
       has their whole graph and treatments, the other is in *Also saved on this Mac* with their name and date, and
-      `~/Library/Application Support/app.mauri.sukrara/librelinkup` holds only `reads.json`.
+      `~/Library/Application Support/app.mauri.sukrara/librelinkup` holds only `reads.json`. Then 0.23.0 over it for a day,
+      with a treatment entered, and the new version once more: everything of all three is there, once.
 - [ ] Mac, another Juggluco on the network (#323), address blank, a phone with Juggluco read before: turn its web server off
       and another phone's on → the panel says *Another Juggluco answers on this network*, *Answer…* opens Settings › Source
       with *Is it the same person?*; Return and Escape both cancel, and the graph has nothing of the other phone. Turn the first one's on again →

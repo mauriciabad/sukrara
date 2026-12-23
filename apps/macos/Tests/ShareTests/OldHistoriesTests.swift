@@ -378,6 +378,165 @@ import Testing
         #expect(!OldHistories(paths: home.paths, clock: clock).isThere)
     }
 
+    // MARK: there and back
+
+    /// Some days of one version, in minutes ago. A bolus or meal every 250 minutes, some with the amount of the one before
+    /// last, an automatic dose and the active insulin every half hour, a glucose reading every hour.
+    struct Days {
+        /// It ran from here to there, the first being the older.
+        var from: Int
+        var to: Int
+        /// Its first answer lists a day from before it ran.
+        var fresh = true
+        /// It placed what it lists from before it ran this many seconds earlier than the version before did.
+        var off = 0
+
+        static func at(_ minutesAgo: Int) -> Int { Int(now.timeIntervalSince1970) - 60 * minutesAgo }
+        static func every(_ step: Int, _ from: Int, _ to: Int) -> [Int] {
+            stride(from: from / step * step, through: to + 1, by: -step).map { $0 }
+        }
+        private var listed: Int { fresh ? from + 1440 : from }
+        private func placed(_ m: Int) -> Int { Self.at(m) - (m > from ? off : 0) }
+
+        var fromPump: [String: CareLinkTreatment] {
+            var out: [String: CareLinkTreatment] = [:]
+            for m in Self.every(250, listed, to) {
+                let t = placed(m), k = m / 250
+                out["b\(t)"] = CareLinkTreatment(
+                    id: "b\(t)", t: t, kind: k % 4 == 0 ? .carbs : .rapid, amount: [3, 1, 3, 5, 2][k % 5])
+            }
+            return out
+        }
+        var pump: PumpUpdate {
+            let ran = Self.every(30, from, to), start = Int64(Self.at(from))
+            return PumpUpdate(
+                status: PumpStatus(t: Int64(Self.at(ran.last ?? to))),
+                iob: ran.map { IobPoint(t: Int64(Self.at($0)), units: 1) },
+                doses: Self.every(30, listed, to).map { AutoDose(t: Int64(placed($0)), units: 0.1, bolus: false) },
+                // the pump is on manual the whole time, and each version saw it begin as it started
+                modes: [PumpMode(id: "minimed-manual-\(start)", kind: .manual, start: start, by: .person)],
+                parts: [PumpPart(kind: .battery, start: start + 3600, by: .pump)])
+        }
+        var readings: [Reading] {
+            Self.every(60, listed, to).map {
+                Reading(t: Date(timeIntervalSince1970: TimeInterval(placed($0))), mgdl: 80 + $0 / 60 % 97)
+            }
+        }
+        /// One more treatment logged here.
+        var entry: Treatment { OldHistoriesTests.entry("e\(from)", .carbs, 12, (from + to) / 2) }
+        var clocks: CareLinkClocks { CareLinkClocks(anchors: [CareLinkAnchor(offset: from, last: Self.at(to))]) }
+    }
+
+    /// Adds `days` to the histories: where 0.23.0 had them (`old`), or in each person's folder.
+    func ran(_ days: Days, old: Bool, _ home: Home) async throws {
+        func folder(_ name: String, _ kind: SourceKind, _ key: String) -> String {
+            old ? name : "kept/" + KeptHistory.id(kind, key)
+        }
+        func log<Log: Codable>(_ path: String, _ new: Log, _ change: (inout Log) -> Void) throws {
+            let data = try? Data(contentsOf: home.support.appending(path: path))
+            var log = try data.map { try JSONDecoder().decode(Log.self, from: $0) } ?? new
+            change(&log)
+            try home.write(log, path)
+        }
+        let end = Days.at(days.to)
+        let care = folder("carelink", .miniMed, "eva/ana_g")
+        try await home.readings(days.readings, care)
+        try log(care + "/state.json", CareLinkState(whose: "eva/ana_g", name: "Ana")) {
+            $0.fromPump.merge(days.fromPump) { $1 }
+            $0.entries[days.entry.id] = days.entry
+            $0.sensor = CareLinkSensor(id: "s\(days.from)", end: end + 86_400)
+            $0.clocks = days.clocks
+            $0.pumpMemory = CareLinkPumpMemory(battery: Double(days.from))
+        }
+        let pump = old ? "pump" : care + "/pump"
+        try await PumpFileStore(directory: home.support.appending(path: pump), clock: clock)
+            .store(CareLinkPumpMap.info, days.pump)
+        let llu = folder("librelinkup", .libreLinkUp, Self.ana)
+        try await home.readings(days.readings, llu)
+        try log(llu + "/state.json", LibreLinkUpState(patient: Self.ana, name: "Ana")) {
+            $0.entries[days.entry.id] = days.entry
+            $0.sensor = LluSensor(serial: "S\(days.from)", start: Days.at(days.from))
+        }
+        let site = folder("nightscout", .nightscout, Self.site)
+        try await home.readings(days.readings, site)
+        try log(site + "/state.json", NightscoutState(site: Self.site)) { $0.entries[days.entry.id] = days.entry }
+        let lan = folder("juggluco", .lanJuggluco, LanPeople.first)
+        try await home.readings(days.readings, lan)
+        try log(lan + "/treatments.json", TreatmentLog(entries: [])) { $0.merge([days.entry]) }
+    }
+
+    /// 0.23.0, the update, back to 0.23.0 for some days (which starts anew in the old places, with the day before again),
+    /// and the update once more: everything of all of it is there, once.
+    @Test(arguments: [0, 60]) func whoGoesBackForSomeDaysAndUpdatesAgainLosesNothing(_ off: Int) async throws {
+        let home = Home()
+        defer { home.delete() }
+        let day = 1440
+        let step = OldHistories(paths: home.paths, clock: clock)
+        try await ran(Days(from: 20 * day, to: 10 * day), old: true, home)
+        await step.carryOver()
+        try await ran(Days(from: 10 * day, to: 6 * day, fresh: false), old: false, home)
+        try await ran(Days(from: 6 * day, to: day, off: off), old: true, home)
+        // Leo was read for an hour too, and his earlier history is in his folder
+        let leo = KeptHistory.id(.libreLinkUp, Self.leo)
+        let leoOld = "libreLinkUp-" + Self.leo.replacing("-", with: "_")
+        try await home.readings(Self.leoDays, "kept/\(leo)")
+        try await home.readings([Self.reading(3000, 170)], "kept/\(leoOld)")
+        try home.write(Self.info("Leo", leoOld, 2), "kept/\(leoOld)/kept.json")
+        await step.carryOver()
+        #expect(!step.isThere)
+        try await ran(Days(from: day, to: 0, fresh: false), old: false, home)
+        await step.carryOver()
+
+        let kept = home.kept, whole = Days(from: 20 * day, to: 0)
+        let logged = [20 * day, 10 * day, 6 * day, day].map { "e\($0)" }
+        for (kind, key) in [
+            (SourceKind.miniMed, "eva/ana_g"), (.libreLinkUp, Self.ana), (.nightscout, Self.site),
+            (.lanJuggluco, LanPeople.first),
+        ] {
+            let id = KeptHistory.id(kind, key)
+            let entries = await KeptHistory.treatments(Self.info(nil, id), in: kept).map(\.id)
+            #expect(entries.filter { $0.hasPrefix("e") } == logged, "\(kind)")
+            // a minute off, CareLink's are still one reading; the others' readings say their own time
+            guard off == 0 || kind == .miniMed else { continue }
+            let readings = await KeptHistory.readings(id, in: kept)
+            #expect(readings.map(\.mgdl) == whole.readings.map(\.mgdl), "\(kind)")
+        }
+        #expect(await KeptHistory.readings(leo, in: kept).count == Self.leoDays.count + 1)
+        let state = try JSONDecoder().decode(
+            CareLinkState.self,
+            from: Data(
+                contentsOf: KeptHistory.folder(KeptHistory.id(.miniMed, "eva/ana_g"), in: kept)
+                    .appending(path: "state.json")))
+        #expect(state.pumpEntries.map(\.amount) == whole.fromPump.values.sorted { $0.t < $1.t }.map(\.amount))
+        let pump = try #require(try await rows(home, "eva/ana_g"))
+        #expect(pump.doses.count == whole.pump.doses.count)
+        #expect(pump.iob.count == Days.every(30, 20 * day, 0).count)
+        #expect(pump.parts.count == 4 && pump.modes.count == 4)
+        // what an earlier version saw running ends where the next one goes on
+        #expect(pump.modes[1].end == pump.modes[2].start)
+    }
+
+    /// What is read next goes on from the version that ran last.
+    @Test func theLaterVersionsSensorAndClockCount() async throws {
+        let home = Home()
+        defer { home.delete() }
+        try await ran(Days(from: 9000, to: 5000), old: false, home)
+        try await ran(Days(from: 5000, to: 10), old: true, home)
+        await OldHistories(paths: home.paths, clock: clock).carryOver()
+        func state<Log: Decodable>(_: Log.Type, _ kind: SourceKind, _ key: String) throws -> Log {
+            try JSONDecoder().decode(
+                Log.self,
+                from: Data(
+                    contentsOf: KeptHistory.folder(KeptHistory.id(kind, key), in: home.kept)
+                        .appending(path: "state.json")))
+        }
+        let care = try state(CareLinkState.self, .miniMed, "eva/ana_g")
+        #expect(care.sensor?.id == "s5000" && care.pumpMemory?.battery == 5000)
+        #expect(care.clocks?.anchors.last?.offset == 5000)
+        #expect(try state(LibreLinkUpState.self, .libreLinkUp, Self.ana).sensor?.serial == "S5000")
+        #expect(try await rows(home, "eva/ana_g")?.status?.t == Days(from: 5000, to: 10).pump.status?.t)
+    }
+
     // MARK: whose it is
 
     nonisolated enum Doubt: CaseIterable, Sendable {

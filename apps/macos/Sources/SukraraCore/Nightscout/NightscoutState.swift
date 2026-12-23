@@ -71,10 +71,10 @@ public struct NightscoutState: Codable, Equatable, Sendable {
         }
     }
 
-    /// `newer`, a log this Mac started for the same site while it couldn't open this one, joined to it: what either sent
-    /// stays sent, and the missing days are looked for again.
+    /// `newer`, a log this Mac started for the same site while it couldn't open this one, joined to it (or this one goes on
+    /// later: an older version ran for some days): what either sent stays sent, and the missing days are looked for again.
     public mutating func join(newer: NightscoutState) {
-        sensor = newer.sensor ?? sensor
+        sensor = [sensor, newer.sensor].compactMap { $0 }.max { $0.start < $1.start }
         fill = nil
         ledger.pushed.merge(newer.ledger.pushed, uniquingKeysWith: max)
         join(newer)
