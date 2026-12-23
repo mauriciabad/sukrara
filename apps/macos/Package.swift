@@ -24,6 +24,7 @@ let package = Package(
         // The App Store version (#186): the same app without an updater (the store updates it); bundle.sh --app-store.
         .executable(name: "SukraraAppStore", targets: ["SukraraAppStore"]),
         .executable(name: "SukraraWidget", targets: ["SukraraWidget"]),
+        .executable(name: "SukraraRestart", targets: ["SukraraRestart"]),
         .executable(name: "sukrara-snap", targets: ["sukrara-snap"]),
     ],
     dependencies: [
@@ -45,10 +46,15 @@ let package = Package(
             name: "SukraraShare",
             dependencies: ["SukraraCore", .product(name: "NostrSDK", package: "nostr-sdk-swift")]
         ),
+        // Writes down what crashed the app, from its signal handler (C: a handler may not allocate or take a lock).
+        .target(name: "SukraraCrash"),
+        // The helper that starts the app again after a crash (#321): Contents/Helpers/SukraraRestart in both versions.
+        .executableTarget(
+            name: "SukraraRestart", dependencies: ["SukraraCore"], swiftSettings: mainActorByDefault),
         // The menu bar app: AppDelegate, AppModel, windows, launch plan.
         .target(
             name: "SukraraApp",
-            dependencies: ["SukraraCore", "SukraraGraph", "SukraraAlerts", "SukraraShare"],
+            dependencies: ["SukraraCore", "SukraraCrash", "SukraraGraph", "SukraraAlerts", "SukraraShare"],
             // the String Catalog; other apps' and services' icons (ServiceIcon; docs/10 "Service and app icons"); the
             // infusion sets' and the sensors' drawings (SetTypeLook.picture, SensorLook.image)
             resources: [
