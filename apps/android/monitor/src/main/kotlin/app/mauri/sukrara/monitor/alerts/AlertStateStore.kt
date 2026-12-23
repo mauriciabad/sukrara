@@ -9,7 +9,10 @@ import app.mauri.sukrara.alerts.AlertSettingsCodec
 import app.mauri.sukrara.alerts.AlertState
 import app.mauri.sukrara.alerts.HighCheckState
 import app.mauri.sukrara.alerts.PumpAlertsState
+import app.mauri.sukrara.alerts.Rules
 import app.mauri.sukrara.alerts.SavedSensorEnded
+import app.mauri.sukrara.alerts.SensorEndNow
+import app.mauri.sukrara.alerts.SensorEndedNotice
 import app.mauri.sukrara.alerts.SensorWindow
 import app.mauri.sukrara.core.data.settings.SchemaSettings
 import app.mauri.sukrara.core.model.storage.SettingSpec
@@ -19,6 +22,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
+import kotlin.math.abs
 
 /**
  * What the alert runtime keeps across a process death (typed DataStore `alert_state`, the [StateStore]):
@@ -50,7 +54,31 @@ data class AlertRecord(
     val sensorEnded: SavedSensorEnded? = null,
     /** Since when its source's readings get their 15 min to come after a start (epoch s); null = none waited for. */
     val sensorWaits: Long? = null,
+    /** The last reading that came here while it was new, and of which sensor; null = none yet. */
+    val sensorRead: SavedSensorRead? = null,
 )
+
+/**
+ * A reading that came to this phone while it was new, taken at [t] (epoch s), and the sensor it was of: its [end] (0 = not
+ * known) and [id] (null = none). Who joins later only gets the old ones, so the end of their sensor is no news (SPEC §10).
+ */
+@Serializable
+data class SavedSensorRead(
+    val t: Long,
+    val end: Long = 0,
+    val id: String? = null,
+) {
+    /** It was of [sensor], whose newest reading is at [latest]: by its id, by its end, or because nothing newer was read. */
+    fun isOf(
+        sensor: SensorEndNow,
+        latest: Long?,
+    ): Boolean =
+        when {
+            sensor.id != null && id != null -> sensor.id == id
+            end > 0 && end != Rules.NEVER && sensor.end > 0 && abs(sensor.end - end) <= SensorEndedNotice.RECENT_S -> true
+            else -> latest == null || latest <= t
+        }
+}
 
 /** [SensorWindow] as saved. */
 @Serializable

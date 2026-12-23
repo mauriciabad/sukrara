@@ -92,7 +92,7 @@ class SensorEndedNotice(
     /**
      * The rules at [now]: the source's [sensor] (null = it says nothing of it now, which changes nothing), its newest
      * reading's time ([latest]), whether the notice and the alerts are on, and this device's Mute all ([muteAllUntil], 0 =
-     * off).
+     * off). [read]: a reading of that sensor came here while it was new, so its end is news however late this device learns it.
      */
     fun evaluate(
         sensor: SensorEndNow?,
@@ -100,6 +100,7 @@ class SensorEndedNotice(
         on: Boolean,
         muteAllUntil: Long,
         now: Long,
+        read: Boolean = false,
     ): SensorEndedEffect? {
         if (!on) return end()
         val phase = sensor?.phase(latest, now)
@@ -122,7 +123,7 @@ class SensorEndedNotice(
         val was = state?.takeIf { it.isOf(sensor, latest) }
         if (was == null || !was.up) {
             val ended = listOfNotNull(sensor.end.takeIf { it in 1..now }, latest).maxOrNull()
-            if (ended == null || now - ended > RECENT_S) return null
+            if (ended == null || (!read && now - ended > RECENT_S)) return null
             val again = was?.rang == true
             state =
                 SavedSensorEnded(

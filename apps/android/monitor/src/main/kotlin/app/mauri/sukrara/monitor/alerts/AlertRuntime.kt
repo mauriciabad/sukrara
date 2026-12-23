@@ -208,6 +208,9 @@ class AlertRuntime(
     private var newestRead: Long? = null
     private var sensorEndedAt: Long? = null
 
+    /** The last reading that came here while it was new, and of which sensor: that one's end is news however late. */
+    private var sensorRead: SavedSensorRead? = null
+
     /** When this run first heard the hub: before it, no reading could come (a source that says *ended* itself has no start). */
     private var heardSince: Long? = null
 
@@ -314,6 +317,7 @@ class AlertRuntime(
             sensorEnd = null
             newestRead = null
             sensorEndedAt = null
+            sensorRead = null
             waitsSince = null
             firing.clear()
             lastFired.clear()
@@ -475,6 +479,9 @@ class AlertRuntime(
                         dated = state.dated,
                     )
                 }
+        newestRead?.takeIf { now - it <= SensorTiming.STOPPED_AFTER_S }?.let {
+            sensorRead = SavedSensorRead(it, sensorEnd?.end ?: 0, sensorEnd?.id)
+        }
         val monitoringNow = hubStarted != null
         val id = idOf(state.sensor)
         val window = windowAfter(state.sensor, sensor.takeIf { id == sensorId }, now)?.let { withWhatIsKnown(it, given) }
@@ -640,7 +647,8 @@ class AlertRuntime(
         val follower = m.role != AlertRole.WEARER
         applySensorEnded(
             if (follower) {
-                sensorEnded.evaluate(sensorEnd, newestRead, own.on && own.sensorEnded, muteAll, now)
+                val read = sensorEnd?.let { sensorRead?.isOf(it, newestRead) } == true
+                sensorEnded.evaluate(sensorEnd, newestRead, own.on && own.sensorEnded, muteAll, now, read)
             } else {
                 sensorEnded.clear()
             },
@@ -773,6 +781,7 @@ class AlertRuntime(
         sensorEnded = SensorEndedNotice(record.sensorEnded)
         applySensorEnded(sensorEnded.resume())
         waitsSince = record.sensorWaits
+        sensorRead = record.sensorRead
         val saved = record.machine ?: return emptyList()
         latest = saved.local.last
         role = if (saved.role == AlertRole.WEARER) AlertSide.Wearer else AlertSide.Stream
@@ -1246,6 +1255,7 @@ class AlertRuntime(
                 pump = pumpAlerts.snapshot(),
                 highCheck = highCheck.snapshot(),
                 sensorEnded = sensorEnded.state,
+                sensorRead = sensorRead,
                 sensorWaits = waitsSince,
             )
         }

@@ -74,6 +74,30 @@ class SensorEndedStopsTest {
         assertEquals(listOf(16 to "ended"), sounds)
     }
 
+    @Test fun `a phone off from before the end until 13 h after it says that the readings stopped`() {
+        walk(-60, -10, reads = true)
+        restart()
+        walk(780, 1200, reads = false)
+        assertEquals(listOf(796 to "ended"), sounds)
+    }
+
+    /** The readings went on without this phone, and the first answer brings them all. */
+    @Test fun `so does one that missed the last readings`() {
+        walk(-60, -10, reads = true)
+        restart()
+        reading = rig.reading(118, end.plusSeconds(180 * 60))
+        walk(1200, 1300, reads = false)
+        assertEquals(listOf(1216 to "ended"), sounds)
+    }
+
+    /** Joined today: the sensor of last week, whose readings came as history, is no news, also once the app has restarted. */
+    @Test fun `who follows since today hears nothing of last week's sensor`() {
+        walk(780, 900, reads = false)
+        restart()
+        walk(1000, 1100, reads = false)
+        assertEquals(emptyList<Pair<Int, String>>(), sounds)
+    }
+
     /** A flight: the answer that brings the first reading a day past the end also proves another sensor. */
     @Test fun `readings that come back a day past the end ring nothing`() {
         walk(-30, 23 * 60, reads = true)
