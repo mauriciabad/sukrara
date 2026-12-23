@@ -18,6 +18,12 @@ public enum LaunchMode: Equatable, Sendable {
     /// The menu bar app, offline, following a made-up wearer with synthetic readings (`SUKRARA_FIXTURE=1` on a dev
     /// run, debug builds only): for screenshots and the bundle smoke test. Nothing leaves the process.
     case fixture
+    /// The unit tests' process (`TestApp`).
+    case test
+
+    /// Whether this process may make a sound on the Mac it runs on: only the app. A test or a render that beeps is
+    /// taken for an alert by whoever listens for them there (#364). `AlertBeep` follows it.
+    public var makesSound: Bool { self == .normal }
 }
 
 public struct SnapshotRequest: Equatable, Sendable {

@@ -30,7 +30,7 @@ import Testing
         let window: NSWindow
 
         init(_ view: some View) async throws {
-            _ = NSApplication.shared
+            _ = TestApp.shared
             window = InvisibleWindow(
                 contentViewController: NSHostingController(
                     rootView: view.environment(\._accessibilityReduceMotion, true)))
@@ -335,6 +335,7 @@ import Testing
     /// 6 pt under the menu bar once it has laid out (#181: it grew from a few points tall to its size after being
     /// placed, past the top of the screen).
     @Test func addTreatmentStaysWhereItWasPlaced() throws {
+        _ = TestApp.shared
         let windows = AppWindows()
         let screen = try #require(NSScreen.main).visibleFrame
         let anchor = NSRect(x: screen.midX - 15, y: screen.maxY, width: 30, height: 24)
@@ -364,6 +365,7 @@ import Testing
             for _ in 0..<1500 where !done() { try await Task.sleep(for: .milliseconds(20)) }
             return done()
         }
+        _ = TestApp.shared
         let windows = AppWindows()
         windows.show(.addTreatment, title: "Add Treatment", placement: .underMenuBar(anchor: nil)) {
             AddTreatmentView(focus: .carbs, save: { _, _ in }, cancel: {})

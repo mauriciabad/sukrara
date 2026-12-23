@@ -27,7 +27,7 @@ import Testing
     /// The owner: "why not use own sukrara icon for sukrara?": Sukrara is the running app's own icon, no bundled copy.
     @Test func sukraraIsTheAppsOwnIcon() {
         #expect(AppService.allCases.filter { $0.file == nil } == [.sukrara])
-        #expect(AppService.sukrara.image === NSApplication.shared.applicationIconImage)
+        #expect(AppService.sukrara.image === TestApp.shared.applicationIconImage)
     }
 
     /// Android's `SourceIcon`: Juggluco, Nightscout, LibreLinkUp, Dexcom Share and another Sukrara show their own app icon; MiniMed

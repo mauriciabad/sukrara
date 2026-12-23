@@ -237,6 +237,7 @@ import Testing
     @Test func theWindowHasAPreferenceToolbarAndThePanesName() {
         let m = model()
         m.pane = .metrics
+        _ = TestApp.shared
         let w = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 400, height: 300), styleMask: [], backing: .buffered, defer: true)
         let chrome = SettingsWindowChrome(window: w, model: m)
@@ -254,6 +255,7 @@ import Testing
     @Test func theToolbarFollowsThePane() async {
         let m = model()
         m.pane = .general
+        _ = TestApp.shared
         let w = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 400, height: 300), styleMask: [], backing: .buffered, defer: true)
         let chrome = SettingsWindowChrome(window: w, model: m)

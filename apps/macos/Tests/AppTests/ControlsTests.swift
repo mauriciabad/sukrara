@@ -60,6 +60,7 @@ import Testing
     @MainActor private static func press(
         _ key: (String, UInt16), on question: Question, closed: @escaping () -> Void
     ) throws {
+        _ = TestApp.shared
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 440, height: 200), styleMask: [.titled], backing: .buffered,
             defer: true)
