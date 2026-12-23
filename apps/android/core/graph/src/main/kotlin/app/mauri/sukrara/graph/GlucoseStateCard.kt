@@ -72,7 +72,12 @@ fun SensorState.cardInfo(renew: SensorRenew = SensorRenew.HERE): SensorInfo? =
         }
 
         is SensorState.PastEnd -> {
-            SensorInfo(startS = endedAt.epochSecond - WEAR_S, endS = endedAt.epochSecond, renew = renew)
+            SensorInfo(
+                startS = endedAt.epochSecond - WEAR_S,
+                endS = endedAt.epochSecond,
+                renew = renew,
+                sourceStartS = sourceStart?.epochSecond,
+            )
         }
 
         is SensorState.WarmingUp -> {
@@ -130,7 +135,8 @@ private const val WEAR_S = SensorTiming.DEFAULT_WEAR_MIN * 60L
  * for 40 minutes, nothing redrew it): while warming up, each whole minute of its figure (rounded up), *Almost
  * ready* at its end and the give-up [SensorTiming.WARMUP_GRACE_S] later; the badge's figure (days, hours, then
  * minutes left, rounded down) and the end; past it the time since (rounded down too) and the moment its readings have
- * stopped ([SensorTiming.STOPPED_AFTER_S]). null = nothing more (no sensor, or it has ended).
+ * stopped ([SensorTiming.STOPPED_AFTER_S], from the source's start when nothing came since). null = nothing more (no
+ * sensor, or it has ended).
  */
 fun sensorNextChangeAt(
     info: SensorInfo?,
@@ -160,7 +166,7 @@ fun sensorNextChangeAt(
                 else -> 60L
             }
         times += info.endS + (since / unit + 1) * unit
-        latestT?.let { times += it + SensorTiming.STOPPED_AFTER_S + 1 }
+        listOfNotNull(latestT, info.sourceStartS).maxOrNull()?.let { times += it + SensorTiming.STOPPED_AFTER_S + 1 }
     }
     val ready = info.warmupEndS
     if (ready != null && SensorLife.warming(info, latestT, now)) {

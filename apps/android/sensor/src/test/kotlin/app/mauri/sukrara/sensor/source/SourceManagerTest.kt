@@ -464,6 +464,24 @@ class SourceManagerTest {
             runCurrent()
         }
 
+    /** #343: no reading yet in this run isn't "it ended": the hub has the stored readings and decides that. */
+    @Test
+    fun aSensorPastItsEndIsNeverSaidToHaveEndedBeforeItsFirstReading() =
+        runTest {
+            val r = Rig(this)
+            val worn = pairing.copy(wearMin = 1440) // a day; it started two days ago
+            r.store.save(worn)
+            r.manager.start()
+            runCurrent()
+            val pastEnd = SensorState.PastEnd(Instant.ofEpochSecond(worn.info!!.endEpoch), worn.info!!.serial)
+            assertEquals(pastEnd, r.manager.sensor.value)
+            r.manager.retry()
+            runCurrent()
+            assertEquals("the link starts over", pastEnd, r.manager.sensor.value)
+            r.manager.stop()
+            runCurrent()
+        }
+
     @Test
     fun aRunningSensorConnectsAndTheWatchdogRestartsASilentLink() =
         runTest {

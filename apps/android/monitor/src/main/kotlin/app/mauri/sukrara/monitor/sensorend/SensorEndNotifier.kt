@@ -73,9 +73,6 @@ class SensorEndNotifier(
     /** When this process began to listen: readings that stopped before it may only be on their way back. */
     private val since = clock.now().epochSecond
 
-    /** This process has heard of a sensor that sends or warms up: an [SensorState.Ended] after that is news. */
-    private var heardRunning = false
-
     /** What a swipe hid for this sensor (#226). The Live Update guide: never reposted by itself, only when asked. */
     val hidden: Flow<HiddenCountdowns> =
         store.data
@@ -138,8 +135,11 @@ class SensorEndNotifier(
         // a new sensor: the old one's notices go
         if (before.known && (mem.start != before.start || mem.id != before.id)) SensorNotice.entries.forEach(presenter::cancel)
         val newest = latestS?.takeIf { it >= mem.start }
+        // its source has just started: the readings get as long as the hub gives them, never *Sensor ended* before
+        val wait = (sensor as? SensorState.PastEnd)?.sourceStart?.let { it.epochSecond + SensorTiming.STOPPED_AFTER_S + 1 } ?: 0
         // also for a sensor just met (a source chosen now): one already past its end may still send
-        apply(mem.copy(lastReading = maxOf(mem.lastReading, newest ?: 0)), newest, s, now)
+        val met = mem.copy(lastReading = maxOf(mem.lastReading, newest ?: 0), waitUntil = maxOf(mem.waitUntil, wait))
+        apply(met, newest, s, now)
     }
 
     /**
@@ -153,15 +153,11 @@ class SensorEndNotifier(
         latestS: Long?,
         now: Long,
     ): SensorEndMemory {
-        if (!m.known) return m.also { heardRunning = heardRunning || sensor.sends() }
+        if (!m.known) return m
         val newest = latestS?.takeIf { it >= m.start } ?: 0
         val last = m.copy(lastReading = maxOf(m.lastReading, newest))
-        if (sensor == SensorState.Ended) {
-            // the hub's first word after a start may only mean that no reading has come yet
-            val news = heardRunning || now < m.end
-            return last.copy(stopped = m.stopped || news)
-        }
-        heardRunning = heardRunning || sensor.sends()
+        // the hub's word: the source said it, or its readings had their time to come back after a start
+        if (sensor == SensorState.Ended) return last.copy(stopped = true, waitUntil = 0)
         if (newest == 0L || now - newest > SensorTiming.STOPPED_AFTER_S) return last
         // Bluetooth off after it ended says nothing about the sensor: only a newer reading does
         if (m.stopped && newest <= m.lastReading) return last
@@ -290,7 +286,3 @@ private fun SensorState.id(): String? =
         is SensorState.PastEnd -> id
         else -> null
     }
-
-/** The source reads a sensor that warms up or sends. */
-private fun SensorState.sends(): Boolean =
-    this is SensorState.WarmingUp || this is SensorState.PastEnd || (this is SensorState.Active && endsAt != null)

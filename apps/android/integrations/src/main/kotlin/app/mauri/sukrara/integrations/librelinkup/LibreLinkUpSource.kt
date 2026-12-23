@@ -748,7 +748,7 @@ class LibreLinkUpSource(
         live.value = l
         val now = clock.now()
         val sensor = effective(store.data.first().sensorLife, life.first(), now)
-        sensorFlow.value = sensor?.state(l.newest, now) ?: SensorState.Active(endsAt = null)
+        sensorFlow.value = sensor?.said(l.newest, now) ?: SensorState.Active(endsAt = null)
         val h = health(l, now, sensor)
         statusFlow.value =
             when {

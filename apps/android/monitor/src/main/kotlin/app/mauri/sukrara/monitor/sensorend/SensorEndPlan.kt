@@ -25,7 +25,7 @@ import java.time.temporal.ChronoUnit
  * count from it); [parked] = the hub has no sensor right now (forgotten, or
  * not read yet): nothing is shown or planned, and the same sensor coming back keeps what was announced (#102).
  * [lastReading] = its newest reading: past its end it ends when they stop; [stopped] = it was heard to have ended (the hub
- * said so), true until a newer reading; [waitUntil] = the app wasn't running when the readings seemed to stop: they get
+ * said so), true until a newer reading; [waitUntil] = the app, or the sensor's source, has just started: the readings get
  * until then to come back before *Sensor ended* (0 = no wait).
  */
 @Serializable
@@ -60,8 +60,8 @@ data class SensorEndMemory(
     /** When it stopped, once it is [over]: its last reading, or its end when the readings stopped before it. */
     val stoppedAt: Long get() = maxOf(end, lastReading)
 
-    /** [over], but the readings may only be on their way back ([waitUntil]). */
-    fun waiting(now: Long): Boolean = over(now) && !stopped && !endedShown && now < waitUntil
+    /** [over], but the readings may only be on their way back ([waitUntil]): *Sensor ended* and its repeats wait. */
+    fun waiting(now: Long): Boolean = over(now) && now < waitUntil
 }
 
 /** Which words a reminder uses. */

@@ -23,7 +23,8 @@ import Testing
     @Test func badgeEndsWhenTheReadingsStop() throws {
         let now: TimeInterval = 1_800_000_000
         for c in try SensorTimingFixture.load(now: now).phases {
-            let info = SensorInfo(start: c.start, end: c.end, warmupEnd: c.warmupEnd, endedAt: c.said)
+            let info = SensorInfo(
+                start: c.start, end: c.end, warmupEnd: c.warmupEnd, endedAt: c.said, sourceStart: c.sourceStart)
             let look = try #require(SensorBadge.look(info, now: now, latest: c.latest, words: .en))
             #expect(look.pastEnd == (c.phase == "past_end"), "\(c.name)")
             #expect(look.ended == (c.phase == "ended"), "\(c.name)")

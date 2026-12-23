@@ -33,6 +33,7 @@ import app.mauri.sukrara.protocol.event.RumorCodec
 import app.mauri.sukrara.protocol.event.SensorLife
 import app.mauri.sukrara.protocol.event.SettingsCodec
 import app.mauri.sukrara.protocol.event.SettingsPayload
+import app.mauri.sukrara.protocol.event.StatusPayload
 import app.mauri.sukrara.protocol.event.TreatmentCodec
 import app.mauri.sukrara.protocol.event.TreatmentPayload
 import app.mauri.sukrara.protocol.follow.FollowStatus
@@ -50,6 +51,7 @@ import app.mauri.sukrara.share.owner.usecase.CreateInvite
 import app.mauri.sukrara.share.owner.usecase.DenyRequest
 import app.mauri.sukrara.share.owner.usecase.HandleInbox
 import app.mauri.sukrara.share.owner.usecase.PublishReadings
+import app.mauri.sukrara.share.owner.usecase.PublishStatus
 import app.mauri.sukrara.share.owner.usecase.RemoveFollower
 import app.mauri.sukrara.share.owner.usecase.SetWriter
 import app.mauri.sukrara.share.owner.usecase.SyncTreatments
@@ -404,8 +406,14 @@ class FollowerEngineTest {
             clock.instant = Instant.ofEpochSecond(NOW + 3600)
             deliverAll(publisher.onSensor(wearer, fresh.copy(end = NOW + 3590), NOW + 3600))
             runCurrent()
-            assertEquals(SensorState.Ended, e.sensor.value)
+            val end = Instant.ofEpochSecond(NOW + 3590)
+            assertEquals("the hub says that it ended: no reading here is no news of it", SensorState.PastEnd(end), e.sensor.value)
             assertTrue(received.isEmpty())
+            // the wearer's phone says it
+            val ended = StatusPayload("sensor", "ended", "libre3", null, 1800)
+            deliverAll(PublishStatus(ctx).onStatus(wearer, ended, NOW + 3600))
+            runCurrent()
+            assertEquals(SensorState.Ended, e.sensor.value)
         }
 
     /** #343: the wearer's sensor past its end is that here too while its readings come. */

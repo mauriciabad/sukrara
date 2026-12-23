@@ -66,7 +66,7 @@ object SensorLife {
         now: Long,
     ): SensorPhase {
         val ready = info.warmupEndS ?: return SensorPhase.WARMING
-        return SensorTiming.phase(info.startS, ready, info.endS, latestT, now, info.endedAtS)
+        return SensorTiming.phase(info.startS, ready, info.endS, latestT, now, info.endedAtS, info.sourceStartS)
     }
 
     /**

@@ -65,7 +65,7 @@ class SensorTimingFixtureTest {
             fun at(k: String) = (c[k] as? JsonPrimitive)?.longOrNull?.let { now + it }
             val name = c["name"]!!.jsonPrimitive.content
             val (start, warmupEnd, end) = listOf(at("start")!!, at("warmupEnd")!!, at("end")!!)
-            val phase = SensorTiming.phase(start, warmupEnd, end, at("latest"), now, at("said"))
+            val phase = SensorTiming.phase(start, warmupEnd, end, at("latest"), now, at("said"), at("sourceStart"))
             assertEquals(name, c["expect"]!!.jsonPrimitive.content, phase.name.lowercase())
             if (phase == SensorPhase.PAST_END) assertEquals(name, true, SensorWindow(start, end, warmupEnd).silent(at("latest"), now))
             if (phase == SensorPhase.ACTIVE) assertEquals(name, false, SensorWindow(start, end, warmupEnd).silent(at("latest"), now))

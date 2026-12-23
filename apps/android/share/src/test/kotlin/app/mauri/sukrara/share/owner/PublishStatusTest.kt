@@ -59,6 +59,20 @@ class PublishStatusTest {
         key: String,
     ) = (o[key] as? JsonPrimitive)?.takeIf { it !is JsonNull }?.content
 
+    /** #343: a wearer's phone whose source has just started doesn't tell its followers that the sensor ended. */
+    @Test fun aSourceThatHasJustStartedIsNotAnEndedSensor() {
+        val at = Instant.ofEpochSecond(now)
+        val state =
+            GlucoseState.Initial.copy(
+                spec = SourceSpec(Person.Yours, SourceKind.Sensor),
+                sensor = SensorState.PastEnd(at.minusSeconds(3600), sourceStart = at),
+                source = SourceStatus.Connecting,
+                service = ServiceState.Running,
+            )
+        assertEquals("sensor" to "connecting", WearerStatus.of(state))
+        assertEquals("sensor" to "ended", WearerStatus.of(state.copy(sensor = SensorState.Ended)))
+    }
+
     /** contracts/sources/status.json `wearer`: the state each wearer situation sends. */
     @Test fun statusJsonWearerCases() {
         val cases =

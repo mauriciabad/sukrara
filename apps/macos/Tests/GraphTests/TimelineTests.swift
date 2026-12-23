@@ -114,6 +114,10 @@ import Testing
         let o = offsets(WidgetTimeline.dates(snapshot(readingAge: 30, sensor: sensor), now: nowDate))
         #expect(o.contains(60) && o.contains(120) && o.contains(871))
         #expect(!offsets(WidgetTimeline.dates(snapshot(readingAge: 1200, sensor: sensor), now: nowDate)).contains(60))
+        // its source has just started: *Sensor ended* waits for the readings from there
+        var started = sensor
+        started.sourceStart = now - 100
+        #expect(offsets(WidgetTimeline.dates(snapshot(readingAge: 1200, sensor: started), now: nowDate)).contains(801))
     }
 
     /// #277: an entry a minute through a warm-up made a timeline of 99 full pictures, which the Mac's chronod refused

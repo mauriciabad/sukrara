@@ -22,6 +22,8 @@ public struct SensorTimingFixture {
         public var latest: TimeInterval?
         /// When the source said it ended.
         public var said: TimeInterval?
+        /// When the source started, nil = long ago.
+        public var sourceStart: TimeInterval?
         public var phase: String
     }
 
@@ -57,7 +59,7 @@ public struct SensorTimingFixture {
             return PhaseCase(
                 name: name, start: now + start, warmupEnd: now + warmupEnd, end: now + end,
                 latest: (c["latest"] as? Double).map { now + $0 }, said: (c["said"] as? Double).map { now + $0 },
-                phase: phase)
+                sourceStart: (c["sourceStart"] as? Double).map { now + $0 }, phase: phase)
         }
         return SensorTimingFixture(
             warmupGrace: grace, stoppedAfter: stopped, defaultWarmup: warmup * 60, defaultWear: wear * 60, cases: cases,

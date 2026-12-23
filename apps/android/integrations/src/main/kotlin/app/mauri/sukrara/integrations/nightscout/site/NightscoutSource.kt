@@ -442,7 +442,7 @@ class NightscoutSource(
         val l = live.value.copy(online = network.online())
         live.value = l
         val sensor = effective(knownSensor)
-        sensorFlow.value = sensor?.state(l.newest, clock.now()) ?: SensorState.Active(endsAt = null)
+        sensorFlow.value = sensor?.said(l.newest, clock.now()) ?: SensorState.Active(endsAt = null)
         val h = health(l, clock.now(), sensor)
         val since = l.newest ?: clock.now()
         statusFlow.value =

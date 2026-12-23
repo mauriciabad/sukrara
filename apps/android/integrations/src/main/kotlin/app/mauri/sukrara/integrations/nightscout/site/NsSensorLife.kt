@@ -47,6 +47,15 @@ data class NsSensor(
             SensorPhase.PAST_END -> SensorState.PastEnd(end, id)
             SensorPhase.ENDED -> SensorState.Ended
         }
+
+    /**
+     * What a source says of this sensor: [state], but never that it ended. The newest reading it knows ([latest]) is gone at
+     * each start, and a site or an account doesn't say when a sensor ends: the hub decides, from the stored readings.
+     */
+    fun said(
+        latest: Instant?,
+        now: Instant,
+    ): SensorState = state(latest, now).let { if (it == SensorState.Ended) SensorState.PastEnd(end, id) else it }
 }
 
 /**

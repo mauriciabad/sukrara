@@ -95,6 +95,12 @@ class GlucoseHubImpl(
     private val names = MutableStateFlow<Map<SourceKind, String>>(emptyMap())
     private val bluetoothOn = MutableStateFlow(true)
 
+    /**
+     * When the source last started ([attach]; for a sensor read here, Bluetooth back on): a sensor past its end isn't said to
+     * have ended before its readings had the time to come ([SensorState.PastEnd.sourceStart], #343).
+     */
+    private val sourceStart = MutableStateFlow<Instant?>(null)
+
     // serial dispatcher only
     private var attachedJob: Job? = null
 
@@ -148,11 +154,11 @@ class GlucoseHubImpl(
             launch {
                 // your glucose read here: its sensor needs Bluetooth (a stream has its own Bluetooth state; an online source
                 // needs none)
-                val wearer = state.map { s -> s.spec?.let { it.owner && it.kind.offline } == true }.distinctUntilChanged()
+                val wearer = state.map(::readsSensor).distinctUntilChanged()
                 val latest = state.map { it.latest?.t?.epochSecond }.distinctUntilChanged()
-                combine(sourceSensor, bluetoothOn, wearer, latest) { sensor, on, isWearer, latestS ->
-                    (if (isWearer && !on) SensorState.BluetoothOff else sensor) to latestS
-                }.collectLatest { (sensor, latestS) -> showSensor(sensor, latestS) }
+                combine(sourceSensor, bluetoothOn, wearer, latest, sourceStart) { sensor, on, isWearer, latestS, start ->
+                    Triple(if (isWearer && !on) SensorState.BluetoothOff else sensor, latestS, start?.epochSecond)
+                }.collectLatest { (sensor, latestS, startS) -> showSensor(sensor, latestS, startS) }
             }
         }
 
@@ -166,6 +172,14 @@ class GlucoseHubImpl(
             val self = coroutineContext[Job]
             attachedJob = self
             attachedSource = source
+            sourceStart.value = clock.now()
+            // what was shown while nothing was read (its readings stopped with the source) never passes for this one's word
+            sourceSensor.value = source.sensor.value
+            mutableState.update {
+                val sensor = if (readsSensor(it) && !bluetoothOn.value) SensorState.BluetoothOff else sourceSensor.value
+                val now = clock.now().epochSecond
+                it.copy(sensor = sensor.at(it.latest?.t?.epochSecond, now, sourceStart.value?.epochSecond))
+            }
             // a source attached while Bluetooth is off hears it now, not only at the next change
             if (!bluetoothOn.value) source.onBluetoothOff()
             try {
@@ -298,6 +312,7 @@ class GlucoseHubImpl(
     /** Bluetooth power changed (the service's receiver): the wearer sees "Bluetooth off"; the source reconnects. */
     fun onBluetoothChanged(on: Boolean) {
         if (bluetoothOn.value == on) return
+        if (on && readsSensor(state.value)) sourceStart.value = clock.now()
         bluetoothOn.value = on
         attachedSource?.let { if (on) it.onBluetoothOn() else it.onBluetoothOff() }
     }
@@ -379,17 +394,18 @@ class GlucoseHubImpl(
 
     /**
      * [sensor] in the state, and again by itself at its end and when its readings have stopped after it (#343: a source that
-     * polls, or a wearer's phone, says nothing at those moments).
+     * polls, or a wearer's phone, says nothing at those moments). The source started at [startS].
      */
     private suspend fun showSensor(
         sensor: SensorState,
         latestS: Long?,
+        startS: Long?,
     ) {
         // running → past its end → ended: two moments at most
         repeat(3) {
             val now = clock.now().epochSecond
-            mutableState.update { it.copy(sensor = sensor.at(latestS, now)) }
-            val next = sensor.nextPhaseAt(latestS, now) ?: return
+            mutableState.update { it.copy(sensor = sensor.at(latestS, now, startS)) }
+            val next = sensor.nextPhaseAt(latestS, now, startS) ?: return
             delay((next - now) * 1000)
         }
     }
@@ -422,6 +438,9 @@ class GlucoseHubImpl(
             val spec = s.spec ?: return false
             return if (spec.stream) s.link?.active == true else s.source !is SourceStatus.NotStarted
         }
+
+        /** Your glucose read on this phone: its sensor needs Bluetooth. */
+        private fun readsSensor(s: GlucoseState): Boolean = s.spec?.let { it.owner && it.kind.offline } == true
 
         /** [MonitorRecord.source]: whose glucose and where from. */
         private fun sourceId(s: SourceSpec) = "${s.person.id}:${s.kind.id}"

@@ -162,10 +162,10 @@ class SensorEndNotifierTest {
             val on = restarted()
             shown.clear()
             on.check()
-            on.update(true, SensorState.Ended, (end - Duration.ofHours(1)).epochSecond, settings)
+            on.update(true, SensorState.PastEnd(end, sourceStart = clock.now()), (end - Duration.ofHours(1)).epochSecond, settings)
             assertFalse("ended" in shown)
-            assertEquals(clock.now().epochSecond + 900, alarm?.first)
-            clock.advance(Duration.ofMinutes(15))
+            assertEquals(clock.now().epochSecond + 901, alarm?.first)
+            clock.advance(Duration.ofSeconds(901))
             on.check()
             assertEquals("ended", shown.last())
         }
@@ -177,12 +177,45 @@ class SensorEndNotifierTest {
             clock.instant = end.plus(Duration.ofHours(3))
             val on = restarted()
             shown.clear()
-            on.update(true, SensorState.Ended, (end - Duration.ofHours(1)).epochSecond, settings) // nothing read yet
+            val last = (end - Duration.ofHours(1)).epochSecond
+            on.update(true, SensorState.PastEnd(end, sourceStart = clock.now()), last, settings) // nothing read yet
             clock.advance(Duration.ofMinutes(2))
             on.update(true, SensorState.PastEnd(end), clock.now().epochSecond, settings)
             clock.advance(Duration.ofMinutes(13))
             on.check()
             assertEquals(setOf("past-end:promote=false"), shown.toSet())
+        }
+
+    /**
+     * The same process (the service restarted, another source and back): the source has no reading yet, which is no news of the
+     * sensor. *Sensor ended* waits, and so does its repeat; the source's own word doesn't.
+     */
+    @Test fun aSourceThatHasJustStartedNeverSaysEnded() =
+        runTest {
+            clock.instant = end.plusSeconds(60)
+            hub(SensorState.PastEnd(end))
+            notifier.gone()
+            clock.advance(Duration.ofMinutes(40))
+            shown.clear()
+            val last = end.plusSeconds(60)
+            hub(SensorState.PastEnd(end, sourceStart = clock.now()), latest = last)
+            clock.advance(Duration.ofMinutes(5))
+            notifier.check()
+            assertFalse("$shown", "ended" in shown)
+            hub(SensorState.PastEnd(end))
+            assertTrue(shown.last().startsWith("past-end"))
+
+            // back again after its readings had stopped and *Sensor ended* had come: the repeat, due by now, waits too
+            clock.advance(Duration.ofMinutes(16))
+            hub(SensorState.Ended, latest = end.plusSeconds(60 + 45 * 60))
+            assertEquals(1, shown.count { it == "ended" })
+            notifier.gone()
+            clock.advance(Duration.ofHours(3))
+            hub(SensorState.PastEnd(end, sourceStart = clock.now()), latest = null)
+            assertEquals(1, shown.count { it == "ended" })
+            assertEquals(clock.now().epochSecond + 901, alarm?.first)
+            hub(SensorState.Ended, latest = null) // the source says so itself
+            assertEquals(2, shown.count { it == "ended" })
         }
 
     /** A source chosen when its sensor is already past its end: it still sends, so it hasn't ended. */

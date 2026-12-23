@@ -357,11 +357,18 @@ class NightscoutSourceTest {
             assertEquals(Instant.parse("2026-11-18T12:30:00Z"), (warming as SensorState.WarmingUp).readyAt)
             assertEquals("s1", withTimeout(10_000) { s.sensorLife.first { it != null } }!!.id)
             job.cancel()
-            // 16 days later the default wear is over: ended, so no data stays quiet
+            // 16 days later the default wear is over: past its end, and never ended by the source's word, also before its
+            // first call (#343: no reading yet is not "it ended"); the hub decides that
             clock.advance(Duration.ofDays(16))
             entries = "[${entry(clock.now().minusSeconds(60), 110)}]"
+            val said = java.util.concurrent.CopyOnWriteArrayList<SensorState>()
+            val heard = launch(Dispatchers.IO) { s.sensor.collect { said += it } }
             val again = launch(Dispatchers.IO) { s.readings.collect { } }
-            withTimeout(10_000) { s.sensor.first { it == SensorState.Ended } }
+            val end = Instant.parse("2026-11-18T11:30:00Z").plus(Duration.ofDays(15))
+            withTimeout(10_000) { s.sensor.first { it == SensorState.PastEnd(end, "s1") } }
+            withTimeout(10_000) { s.status.first { it is SourceStatus.Live } }
+            assertTrue("$said", SensorState.Ended !in said)
+            heard.cancel()
             again.cancel()
         }
 
@@ -380,9 +387,9 @@ class NightscoutSourceTest {
             val active = withTimeout(10_000) { s.sensor.first { it is SensorState.Active && it.endsAt != null } } as SensorState.Active
             assertEquals(start.plus(Duration.ofDays(10)), active.endsAt)
             assertEquals(true, s.sensorLife.first()!!.manual)
-            // a start whose length is over: ended (no data stays quiet)
+            // a start whose length is over: past its end (no data stays quiet)
             life.value = LifeSettings(Person.Yours, 2 * 1440, start.epochSecond)
-            withTimeout(10_000) { s.sensor.first { it == SensorState.Ended } }
+            withTimeout(10_000) { s.sensor.first { it is SensorState.PastEnd } }
             // a start ahead of now (the clock moved back): not used, nothing claims the sensor ended
             life.value = LifeSettings(Person.Yours, 10 * 1440, now.plusSeconds(600).epochSecond)
             assertEquals(SensorState.Active(null), withTimeout(10_000) { s.sensor.first { it == SensorState.Active(null) } })

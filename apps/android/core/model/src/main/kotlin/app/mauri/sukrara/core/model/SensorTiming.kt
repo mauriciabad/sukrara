@@ -42,7 +42,8 @@ object SensorTiming {
      * The sensor's phase at [now] (all epoch s): it ends when its readings stop, not at its end. [latestT] = the newest
      * reading's time (one from before [startS] is the sensor's before); [endedAtS] = when the source said it ended (null =
      * it doesn't say), true until a newer reading comes. Without that, from [endS] on it is past its end while the newest
-     * reading is at most [STOPPED_AFTER_S] old.
+     * reading is at most [STOPPED_AFTER_S] old. [sourceStartS] = when the source started: no reading since is no news of
+     * the sensor, so its readings get the same time from there to come (null = it has long been running).
      */
     fun phase(
         startS: Long,
@@ -51,12 +52,14 @@ object SensorTiming {
         latestT: Long?,
         now: Long,
         endedAtS: Long? = null,
+        sourceStartS: Long? = null,
     ): SensorPhase {
         val newest = latestT?.takeIf { it >= startS }
+        val heard = listOfNotNull(newest, sourceStartS).maxOrNull()
         return when {
             endedAtS != null && (newest == null || newest <= endedAtS) -> SensorPhase.ENDED
             now < endS -> if (warming(startS, warmupEndS, latestT, now)) SensorPhase.WARMING else SensorPhase.ACTIVE
-            newest != null && now - newest <= STOPPED_AFTER_S -> SensorPhase.PAST_END
+            heard != null && now - heard <= STOPPED_AFTER_S -> SensorPhase.PAST_END
             else -> SensorPhase.ENDED
         }
     }
@@ -65,18 +68,20 @@ object SensorTiming {
 /**
  * This state of a source at [nowS] with the newest reading at [latestS]: THE end rule ([SensorTiming.phase]) for a sensor
  * whose end is known, whatever source says it and however rarely that source speaks. What the source itself says
- * (ended, warming up, a step for the person) stays.
+ * (ended, warming up, a step for the person) stays. [sourceStartS] = when the source started ([SensorTiming.phase]).
  */
 fun SensorState.at(
     latestS: Long?,
     nowS: Long,
+    sourceStartS: Long? = null,
 ): SensorState {
     val end = endsAt?.epochSecond ?: return this
     val id = (this as? SensorState.Active)?.id ?: (this as? SensorState.PastEnd)?.id
     val start = end - SensorTiming.DEFAULT_WEAR_MIN * 60L
-    return when (SensorTiming.phase(start, start, end, latestS, nowS)) {
+    val unheard = unheardSince(latestS, nowS, sourceStartS)
+    return when (SensorTiming.phase(start, start, end, latestS, nowS, sourceStartS = unheard)) {
         SensorPhase.WARMING, SensorPhase.ACTIVE -> SensorState.Active(Instant.ofEpochSecond(end), id)
-        SensorPhase.PAST_END -> SensorState.PastEnd(Instant.ofEpochSecond(end), id)
+        SensorPhase.PAST_END -> SensorState.PastEnd(Instant.ofEpochSecond(end), id, unheard?.let(Instant::ofEpochSecond))
         SensorPhase.ENDED -> SensorState.Ended
     }
 }
@@ -85,8 +90,17 @@ fun SensorState.at(
 fun SensorState.nextPhaseAt(
     latestS: Long?,
     nowS: Long,
+    sourceStartS: Long? = null,
 ): Long? {
     val end = endsAt?.epochSecond ?: return null
     if (nowS < end) return end
-    return latestS?.let { it + SensorTiming.STOPPED_AFTER_S + 1 }?.takeIf { it > nowS }
+    val heard = listOfNotNull(latestS, unheardSince(latestS, nowS, sourceStartS)).maxOrNull()
+    return heard?.let { it + SensorTiming.STOPPED_AFTER_S + 1 }?.takeIf { it > nowS }
 }
+
+/** [sourceStartS] while no reading has come since and one still may, else null (also one ahead of a clock set back). */
+private fun unheardSince(
+    latestS: Long?,
+    nowS: Long,
+    sourceStartS: Long?,
+): Long? = sourceStartS?.takeIf { (latestS == null || latestS < it) && nowS - it in 0..SensorTiming.STOPPED_AFTER_S }

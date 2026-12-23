@@ -18,6 +18,8 @@ public final class SensorLifeModel {
     @ObservationIgnored var sensor: () -> SensorLives.Sensor? = { nil }
     /// The newest reading's time (epoch s): a sensor past its end ends when they stop.
     @ObservationIgnored var latest: () -> TimeInterval? = { nil }
+    /// When its source started (`AppModel.sourceStart`): no reading yet doesn't mean that it ended.
+    @ObservationIgnored var sourceStart: () -> TimeInterval? = { nil }
     @ObservationIgnored var now: () -> Date = { Date() }
     /// The start picker shows, with the start being picked.
     var picking = false
@@ -57,7 +59,8 @@ public final class SensorLifeModel {
         let end = Date(timeIntervalSince1970: TimeInterval(s.end))
         guard end <= now() else { return SensorLifeRows.day(end) }
         let info = SensorInfo(
-            start: TimeInterval(s.start), end: TimeInterval(s.end), warmupEnd: TimeInterval(s.warmupEnd))
+            start: TimeInterval(s.start), end: TimeInterval(s.end), warmupEnd: TimeInterval(s.warmupEnd),
+            sourceStart: sourceStart())
         return info.pastEnd(latest: latest(), now: now().timeIntervalSince1970)
             .map { L10n.t("\($0) past its end") } ?? L10n.t("Ended")
     }

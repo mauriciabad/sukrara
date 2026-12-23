@@ -404,6 +404,19 @@ class WatchPayloadFixtureTest {
         assertEquals(mapOf("s" to "active"), WatchPayload.sensor(state, 8))
     }
 
+    /** #343: its source has just started, so nobody knows yet whether the sensor still sends: the watch isn't told *ended*. */
+    @Test fun aSourceThatHasJustStartedNeverSaysEnded() {
+        val end = Instant.ofEpochSecond(now - 3600)
+        val state =
+            GlucoseState.Initial.copy(
+                spec = SourceSpec.YourSensor,
+                sensor = SensorState.PastEnd(end, sourceStart = Instant.ofEpochSecond(now)),
+                monitoringStartedAt = Instant.ofEpochSecond(now - 60),
+            )
+        assertEquals(mapOf("s" to "active"), WatchPayload.sensor(state, 8))
+        assertEquals(mapOf("s" to "ended"), WatchPayload.sensor(state.copy(sensor = SensorState.PastEnd(end)), 8))
+    }
+
     /** The sensor screen's dates (`start` and its life's `end`, or `lifeEnd` for a warm-up), when the case gives them. */
     private fun life(s: JsonObject): CurrentSensor? {
         val start = s["start"]?.jsonPrimitive?.long ?: return null

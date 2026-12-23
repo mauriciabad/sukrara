@@ -92,11 +92,13 @@ sealed interface SensorState {
 
     /**
      * Past its end at [endedAt] and still sending readings, which can stop at any moment (#343,
-     * [SensorTiming.phase]); [id] as in [Active].
+     * [SensorTiming.phase]); [id] as in [Active]. A source without a reading yet says this too, never [Ended]: whether its
+     * readings have stopped is the hub's to decide, from the stored ones. [sourceStart]: the source started then and no
+     * reading has come since, so nobody knows yet whether the sensor still sends (the hub's only; null = known).
      */
-    data class PastEnd(val endedAt: Instant, val id: String? = null) : SensorState
+    data class PastEnd(val endedAt: Instant, val id: String? = null, val sourceStart: Instant? = null) : SensorState
 
-    /** Past its end and its readings have stopped, or the sensor itself said it ended. */
+    /** Past its end and its readings have stopped (the hub says so), or the sensor itself said it ended (its source does). */
     data object Ended : SensorState
 
     /** This build has no Libre 3 native core (a debug build made without Juggluco). */

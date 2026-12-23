@@ -19,15 +19,18 @@ public struct SensorInfo: Codable, Equatable, Sendable {
     public var renew: SensorRenew?
     /// When the source said it ended (true until a newer reading); nil = it doesn't say, its readings decide.
     public var endedAt: TimeInterval?
+    /// When its source last started: too soon after it to say that the readings stopped (nil = not known).
+    public var sourceStart: TimeInterval?
     public init(
         start: TimeInterval, end: TimeInterval, warmupEnd: TimeInterval, renew: SensorRenew? = nil,
-        endedAt: TimeInterval? = nil
+        endedAt: TimeInterval? = nil, sourceStart: TimeInterval? = nil
     ) {
         self.start = start
         self.end = end
         self.warmupEnd = warmupEnd
         self.renew = renew
         self.endedAt = endedAt
+        self.sourceStart = sourceStart
     }
 }
 
@@ -48,7 +51,8 @@ enum SensorLife {
     /// What the sensor is doing: THE rule (`SensorTiming.phase`), the alerts' and Android's too.
     static func phase(_ s: SensorInfo, latest: TimeInterval?, now: TimeInterval) -> SensorPhase {
         SensorTiming.phase(
-            start: s.start, warmupEnd: s.warmupEnd, end: s.end, latest: latest, now: now, endedAt: s.endedAt)
+            start: s.start, warmupEnd: s.warmupEnd, end: s.end, latest: latest, now: now, endedAt: s.endedAt,
+            sourceStart: s.sourceStart)
     }
 
     /// ≥ 24 h left → whole days ("13d"), ≥ 1 h → hours ("20h"), else minutes ("45m"); floor. Past the end the time since
@@ -93,6 +97,12 @@ enum SensorLife {
 }
 
 extension SensorInfo {
+    /// The last sign of it, the newest reading at `latest` or its source's start: past its end its readings have stopped
+    /// `SensorTiming.stoppedAfter` later. nil = none.
+    public func heard(latest: TimeInterval?) -> TimeInterval? {
+        [latest.flatMap { $0 >= start ? $0 : nil }, sourceStart].compactMap { $0 }.max()
+    }
+
     /// How long it is past its end while its readings still come (#343): "9 min", "2 days", for the texts beside a card
     /// (the menu bar's tooltip, Settings › Source). Nil before its end, and once it has ended. `latest` = the newest
     /// reading's time.

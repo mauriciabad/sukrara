@@ -46,7 +46,8 @@ object SensorLife {
 
     /**
      * The hub's sensor state for a running sensor at [now] ([SensorTiming.phase]); [endedAt] = when the sensor itself said
-     * it ended (epoch s, null = it hasn't).
+     * it ended (epoch s, null = it hasn't). Without that it is never [SensorState.Ended]: no reading of this run says nothing
+     * about the ones before, so the hub decides it from the stored readings.
      */
     fun state(info: SensorInfo, latestT: Long?, now: Long, endedAt: Long? = null): SensorState {
         val end = Instant.ofEpochSecond(info.endEpoch)
@@ -54,7 +55,7 @@ object SensorLife {
             SensorPhase.WARMING -> SensorState.WarmingUp(Instant.ofEpochSecond(info.warmupEndEpoch), info.serial)
             SensorPhase.ACTIVE -> SensorState.Active(end, info.serial)
             SensorPhase.PAST_END -> SensorState.PastEnd(end, info.serial)
-            SensorPhase.ENDED -> SensorState.Ended
+            SensorPhase.ENDED -> if (endedAt != null) SensorState.Ended else SensorState.PastEnd(end, info.serial)
         }
     }
 }

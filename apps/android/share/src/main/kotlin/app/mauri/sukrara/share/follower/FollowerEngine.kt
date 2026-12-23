@@ -1461,20 +1461,21 @@ class FollowerEngine(
 
     /**
      * The wearer's sensor as [r] knows it. Past its end it ends when the wearer's readings stop coming, or at once when the
-     * wearer's phone said it ended (its status `ended`) and no reading is newer (contracts/sensor/life.json `phases`).
+     * wearer's phone said it ended (its status `ended`) and no reading is newer (contracts/sensor/life.json `phases`). Only the
+     * second is said here: [said] is empty after each start, so the hub decides the first, from the stored readings.
      */
     private fun sensorState(r: FollowerRecord): SensorState {
         val life = r.sensor ?: return SensorState.None
         val now = now()
         if (now < life.warmupEnd) return SensorState.WarmingUp(Instant.ofEpochSecond(life.warmupEnd))
         val newest = said.lastEntry()?.key
-        val endedAt = r.status?.takeIf { it.status.st == "ended" }?.at
         // before the end only the dates count: a sensor that failed early sends its new end
-        val phase = SensorTiming.phase(life.start, life.start, life.end, newest, now, endedAt?.takeIf { now >= life.end })
+        val endedAt = r.status?.takeIf { it.status.st == "ended" && now >= life.end }?.at
+        val phase = SensorTiming.phase(life.start, life.start, life.end, newest, now, endedAt)
         return when (phase) {
             SensorPhase.WARMING, SensorPhase.ACTIVE -> SensorState.Active(Instant.ofEpochSecond(life.end))
             SensorPhase.PAST_END -> SensorState.PastEnd(Instant.ofEpochSecond(life.end))
-            SensorPhase.ENDED -> SensorState.Ended
+            SensorPhase.ENDED -> if (endedAt != null) SensorState.Ended else SensorState.PastEnd(Instant.ofEpochSecond(life.end))
         }
     }
 

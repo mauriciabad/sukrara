@@ -1407,9 +1407,13 @@ public final class AppModel {
         sensor = s.map {
             SensorInfo(
                 start: TimeInterval($0.start), end: TimeInterval($0.end), warmupEnd: TimeInterval($0.warmupEnd),
-                renew: sensorRenew, endedAt: wearerSaidEnded)
+                renew: sensorRenew, endedAt: wearerSaidEnded, sourceStart: sourceStart)
         }
     }
+
+    /// When what is read now began to be, or the Mac woke: until its readings had the time to come, a sensor past its end
+    /// isn't said to have ended (#343, contracts/sensor/life.json `sourceStart`).
+    @ObservationIgnored private(set) var sourceStart: TimeInterval?
 
     /// When the followed phone said its sensor ended (its status `ended`; true until a newer reading), nil = it hasn't, or
     /// another source.
@@ -1448,6 +1452,7 @@ public final class AppModel {
         if monitoring { alerts?.sourceStarted() }
         guard source != historySource || (source != .none && identity(of: source) != historyIdentity) else { return }
         historySource = source
+        sourceStart = clock.now.timeIntervalSince1970
         history = []
         historyLoads += 1
         continued = []
@@ -2297,12 +2302,12 @@ public final class AppModel {
         if let s = sensor {
             if s.end > now {
                 times.append(s.end + 0.5)
-            } else if let latest, latest >= s.start, latest + SensorTiming.stoppedAfter >= now {
+            } else if let heard = s.heard(latest: latest), heard + SensorTiming.stoppedAfter >= now {
                 // past its end (#343): the badge's next minute (hour, day), and the moment its readings have stopped
                 let since = now - s.end
                 let unit: TimeInterval = since >= 86_400 ? 86_400 : since >= 3600 ? 3600 : 60
                 times.append(s.end + ((since / unit).rounded(.down) + 1) * unit + 0.5)
-                times.append(latest + SensorTiming.stoppedAfter + 1)
+                times.append(heard + SensorTiming.stoppedAfter + 1)
             }
             if s.start <= now, s.warmupEnd + 15 * 60 > now, latest.map({ $0 < s.start }) ?? true {
                 // the figure rounds the time left up to whole minutes: it changes as each minute before the end passes
@@ -2347,7 +2352,11 @@ public final class AppModel {
 
     /// The Mac woke: the time moved and the sockets are likely dead; reconnect now instead of after the watchdog.
     func didWake() {
+        // no reading came while it slept: that says nothing about the sensor
+        sourceStart = clock.now.timeIntervalSince1970
+        applySensor()
         systemTimeChanged()
+        feedWidget()
         networkCameBack()
     }
 

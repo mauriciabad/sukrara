@@ -33,7 +33,8 @@ import Testing
         #expect(f.phases.count >= 20)
         for c in f.phases {
             let phase = SensorTiming.phase(
-                start: c.start, warmupEnd: c.warmupEnd, end: c.end, latest: c.latest, now: now, endedAt: c.said)
+                start: c.start, warmupEnd: c.warmupEnd, end: c.end, latest: c.latest, now: now, endedAt: c.said,
+                sourceStart: c.sourceStart)
             #expect(phase.rawValue == c.phase, "\(c.name)")
         }
     }

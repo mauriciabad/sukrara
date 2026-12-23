@@ -54,9 +54,9 @@ public enum WidgetTimeline {
                 changes.append(sensor.warmupEnd + SensorTiming.warmupGrace)
             }
             // past its end without a new reading (#343): the badge's minutes (each of the first 15, then every 5), then ended
-            if let latest, latest >= sensor.start, latest + SensorTiming.stoppedAfter >= sensor.end {
+            if let heard = sensor.heard(latest: latest), heard + SensorTiming.stoppedAfter >= sensor.end {
                 for k in countdownTicks(through: 60) { changes.append(sensor.end + TimeInterval(k * 60)) }
-                changes.append(latest + SensorTiming.stoppedAfter + 1)
+                changes.append(heard + SensorTiming.stoppedAfter + 1)
             }
         }
 

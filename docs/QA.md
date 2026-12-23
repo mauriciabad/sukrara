@@ -577,6 +577,10 @@ over nothing:
 - [ ] Readings that stop past the end (#343; emulator): `SYNTHETIC --ez on true --ez frozen true --ei endsInMin 1` → a
       minute later past its end; 15 min after its last reading *Sensor ended* (also asleep, `cmd deviceidle force-idle`), on
       the card, in the notification and in Settings › Sensor at the same time.
+- [ ] A start past the end never says *Sensor ended* (#343; emulator, a sensor past its end that sends): force-stop and open
+      Sukrara, `adb reboot`, Settings › Source to another source and back after 20 min: no *Sensor ended* on the card, in a
+      notice or on a follower before the first reading; without one, 15 min later. Mac: the same after quitting and
+      opening, and after waking it.
 - [ ] `SYNTHETIC --ez on true --ei warmupMin 20` → the warm-up countdown (bar filling, chip timer) in the glucose
       notification: **one** Sukrara notification (#344, `dumpsys notification`: id 1 alone), with every *Glucose in the
       status bar*; at its end the first reading → the glucose and "Sensor ready". `--ei warmupMin 2 --ei lateMin 20` →

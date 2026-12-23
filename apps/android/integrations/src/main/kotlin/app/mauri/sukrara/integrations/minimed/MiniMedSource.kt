@@ -842,7 +842,7 @@ class MiniMedSource(
                 }
 
                 else -> {
-                    lifeOf(life.first(), said, now)?.state(lastReading, now) ?: SensorState.Active(endsAt = null)
+                    lifeOf(life.first(), said, now)?.said(lastReading, now) ?: SensorState.Active(endsAt = null)
                 }
             }
         pageFlow.value =

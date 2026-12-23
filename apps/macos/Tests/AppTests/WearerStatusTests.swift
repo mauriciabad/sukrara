@@ -165,4 +165,29 @@ import Testing
         model.apply(snapshot)
         #expect(model.look.state == .value && model.look.pastEnd)
     }
+
+    /// #343: this Mac just started, or woke, with the last reading from before: no reading yet doesn't mean that the sensor
+    /// ended. 15 min without one do.
+    @Test func aStartNeverSaysThatTheSensorEnded() {
+        let plan = LaunchPlan(mode: .normal, services: .all, data: .user(home: URL(fileURLWithPath: "/Users/u")))
+        let model = AppModel(plan: plan, clock: clock)
+        model.sourceKind = .sukrara
+        let now = Int(clock.now.timeIntervalSince1970)
+        var snapshot = FollowerSnapshot.empty
+        snapshot.link = .following(wearer: "Ana", canWrite: false)
+        snapshot.sensor = WearerSensor(start: now - 16 * 86_400, end: now - 86_400, warmupEnd: now - 16 * 86_400 + 3600)
+        snapshot.readings = [Reading(t: clock.now.addingTimeInterval(-40 * 60), mgdl: 131, sensorRate: 0)]
+        model.apply(snapshot)
+        #expect(model.look.state == .noReadings)
+        clock.advance(by: 901)
+        model.systemTimeChanged()
+        #expect(model.look.state == .ended)
+        clock.advance(by: 3600)
+        model.didWake()
+        #expect(model.look.state == .noReadings)
+        // the wearer's phone saying it is believed at once
+        snapshot.wearerStatus = WearerStatus(src: "sensor", st: "ended", sensor: "libre3", at: now - 600)
+        model.apply(snapshot)
+        #expect(model.look.state == .ended)
+    }
 }

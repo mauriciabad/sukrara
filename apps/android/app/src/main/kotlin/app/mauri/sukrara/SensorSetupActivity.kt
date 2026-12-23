@@ -67,10 +67,11 @@ object SensorSetupGate {
     /**
      * Whether a tap on a sensor opens the flow: only when the [paired] one isn't read any more. Resting the phone on the
      * running sensor must not re-pair it (a new pairing would interrupt its readings). One whose readings stopped at its
-     * end (#343) isn't read, though it never said it ended: the hub says so ([shown]).
+     * end (#343) isn't read, though it never said it ended: the hub says so ([shown]; null = nothing is being read, so its
+     * silence says nothing about the sensor).
      */
     fun tapOpensPairing(
         paired: Pairing?,
-        shown: SensorState,
+        shown: SensorState?,
     ): Boolean = paired == null || paired.ended || paired.failed != null || shown == SensorState.Ended
 }

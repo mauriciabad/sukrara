@@ -24,12 +24,14 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -494,6 +496,70 @@ class GlucoseHubTest {
 
             // the source itself says it ended: at once, whatever the last reading's age
             source.sensor.value = SensorState.Ended
+            runCurrent()
+            assertEquals(SensorState.Ended, hub.state.value.sensor)
+        }
+
+    /**
+     * #343: a source has no reading yet each time it starts (the app, the service, another source and back): that never
+     * says that the sensor ended. The hub takes the stored readings, then gives new ones 15 min to come.
+     */
+    @Test
+    fun `a start never says that a sensor past its end has ended`() =
+        runTest {
+            val hub = hub()
+            val said = ArrayList<SensorState>()
+            backgroundScope.launch { hub.state.collect { said += it.sensor } }
+            val end = clock.now().minus(Duration.ofHours(20))
+
+            fun pass(min: Long) {
+                clock.advance(Duration.ofMinutes(min))
+                testScheduler.advanceTimeBy(min * 60_000)
+                runCurrent()
+            }
+
+            fun start(): Pair<FakeSource, Job> {
+                // the newest reading it knows is gone: it says the end alone
+                val source = FakeSource().apply { sensor.value = SensorState.PastEnd(end, "s1") }
+                return source to backgroundScope.launch { hub.attach(source) }.also { runCurrent() }
+            }
+            // the app starts, a reading of 2 min ago stored
+            repo.upsert(listOf(reading(120, agoMin = 2)))
+            val (first, job) = start()
+            assertEquals(SensorState.PastEnd(end, "s1", clock.now()), hub.state.value.sensor)
+            first.emitted.emit(listOf(reading(121)))
+            runCurrent()
+            assertEquals(SensorState.PastEnd(end, "s1"), hub.state.value.sensor)
+
+            // away for 40 min and back: the last reading is old, and nobody has asked yet
+            job.cancel()
+            pass(40)
+            said.clear()
+            val (again, second) = start()
+            pass(5)
+            assertFalse("$said", SensorState.Ended in said)
+            again.emitted.emit(listOf(reading(122)))
+            runCurrent()
+            assertEquals(SensorState.PastEnd(end, "s1"), hub.state.value.sensor)
+
+            // back once more, and no reading comes: 15 min later it has ended
+            second.cancel()
+            pass(40)
+            val (_, third) = start()
+            pass(15)
+            assertTrue(hub.state.value.sensor is SensorState.PastEnd)
+            pass(1)
+            assertEquals(SensorState.Ended, hub.state.value.sensor)
+
+            // Bluetooth off and on: the link starts over
+            hub.onBluetoothChanged(false)
+            hub.onBluetoothChanged(true)
+            runCurrent()
+            assertEquals(SensorState.PastEnd(end, "s1", clock.now()), hub.state.value.sensor)
+
+            // a source that says itself that it ended is believed at once
+            third.cancel()
+            backgroundScope.launch { hub.attach(FakeSource().apply { sensor.value = SensorState.Ended }) }
             runCurrent()
             assertEquals(SensorState.Ended, hub.state.value.sensor)
         }

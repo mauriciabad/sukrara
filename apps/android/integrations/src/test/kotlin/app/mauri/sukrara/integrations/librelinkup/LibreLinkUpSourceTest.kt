@@ -601,6 +601,27 @@ class LibreLinkUpSourceTest {
             job.cancel()
         }
 
+    /** #343, the false *Sensor ended*: each start forgets the newest reading, and the first call takes a moment. */
+    @Test
+    fun `a sensor past its end is never said to have ended when the source starts`() =
+        runBlocking {
+            source().connect("owner@example.com", "pw")
+            life.value = LifeSettings(Person.Yours, 2 * 1440) // LibreLinkUp's sensor started 3 days ago: a day past its end
+            val s = source()
+            val said = java.util.concurrent.CopyOnWriteArrayList<SensorState>()
+            val heard = launch(Dispatchers.IO) { s.sensor.collect { said += it } }
+            // twice: the service restarted, or another source chosen and back
+            repeat(2) {
+                val job = launch(Dispatchers.IO) { s.readings.collect {} }
+                withTimeout(10_000) { s.sensor.first { it is SensorState.PastEnd } }
+                withTimeout(10_000) { s.status.first { it is SourceStatus.Live } }
+                job.cancel()
+                withTimeout(10_000) { s.status.first { it !is SourceStatus.Live } }
+            }
+            assertTrue("$said", SensorState.Ended !in said)
+            heard.cancel()
+        }
+
     @Test
     fun `a new sensor warming up says so, not that nothing new comes`() =
         runBlocking {

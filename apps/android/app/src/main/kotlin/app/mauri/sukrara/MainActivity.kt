@@ -21,6 +21,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.withResumed
 import app.mauri.sukrara.core.model.GlucoseUnit
 import app.mauri.sukrara.core.model.NavTargets
+import app.mauri.sukrara.core.model.SourceStatus
 import app.mauri.sukrara.designsystem.dialog.LocalGlucoseUnit
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
 import app.mauri.sukrara.feature.settings.SettingsRoute
@@ -151,7 +152,9 @@ class MainActivity : ComponentActivity() {
         }
         lifecycleScope.launch {
             val current = (graph.sensor.pairings.load() as? PairingLoad.Ok)?.pairing
-            if (SensorSetupGate.tapOpensPairing(current, graph.monitor.hub.state.value.sensor)) openNewSensor = true
+            val shown = graph.monitor.hub.state.value
+            val reads = shown.source != SourceStatus.NotStarted
+            if (SensorSetupGate.tapOpensPairing(current, shown.sensor.takeIf { reads })) openNewSensor = true
         }
     }
 

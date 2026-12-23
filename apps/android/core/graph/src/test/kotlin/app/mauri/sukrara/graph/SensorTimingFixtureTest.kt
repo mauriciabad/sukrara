@@ -5,6 +5,8 @@ package app.mauri.sukrara.graph
 
 import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SensorTiming
+import app.mauri.sukrara.core.model.at
+import app.mauri.sukrara.core.model.nextPhaseAt
 import app.mauri.sukrara.core.testing.Contracts
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
@@ -57,7 +59,7 @@ class SensorTimingFixtureTest {
             val c = e.jsonObject
 
             fun at(k: String) = (c[k] as? JsonPrimitive)?.longOrNull?.let { now + it }
-            val info = SensorInfo(at("start")!!, at("end")!!, at("warmupEnd")!!, endedAtS = at("said"))
+            val info = SensorInfo(at("start")!!, at("end")!!, at("warmupEnd")!!, endedAtS = at("said"), sourceStartS = at("sourceStart"))
             val look = SensorBadge.look(info, now, at("latest"), words)!!
             val want = c["expect"]!!.jsonPrimitive.content
             val name = c["name"]!!.jsonPrimitive.content
@@ -78,6 +80,8 @@ class SensorTimingFixtureTest {
         assertEquals("the readings stopped at the end", end + 871, sensorNextChangeAt(info, end - 30, end + 850))
         assertEquals("an hour at a time", end + 3 * 3600L, sensorNextChangeAt(info, end + 10_200, end + 10_260))
         assertEquals(null, sensorNextChangeAt(info, end - 30, end + 871))
+        val started = info.copy(sourceStartS = end + 7000)
+        assertEquals("the source just started: its wait", end + 7901, sensorNextChangeAt(started, end - 30, end + 7200))
     }
 
     /** The hub's states get the defaults: a warm-up starts the default warm-up before its end; an active sensor never warms. */
@@ -90,5 +94,23 @@ class SensorTimingFixtureTest {
         val active = SensorState.Active(ready).cardInfo()!!
         assertEquals(ready.epochSecond - SensorTiming.DEFAULT_WEAR_MIN * 60L, active.startS)
         assertFalse(SensorLife.warming(active, latestT = ready.epochSecond - 60, now = ready.epochSecond))
+    }
+
+    /** #343: a source that has just started has no reading yet: no card says that the sensor ended, and each redraws after the wait. */
+    @Test
+    fun noReadingYetIsNotEnded() {
+        val now = 1_800_000_000L
+        val end = Instant.ofEpochSecond(now - 7_200)
+        for (latest in listOf(null, now - 3_600)) {
+            val waiting = SensorState.PastEnd(end, "A").at(latest, now, sourceStartS = now)
+            assertEquals(SensorState.PastEnd(end, "A", Instant.ofEpochSecond(now)), waiting)
+            assertEquals(false, waiting.faceSensor(latest, now)!!.ended)
+            assertEquals(now + 901, waiting.nextPhaseAt(latest, now, now))
+            assertEquals(SensorState.Ended, waiting.at(latest, now + 901, now))
+            assertEquals("a card drawn before knows the moment too", true, waiting.faceSensor(latest, now + 901)!!.ended)
+        }
+        assertEquals("a reading since", SensorState.PastEnd(end, "A"), SensorState.PastEnd(end, "A").at(now + 60, now + 70, now))
+        assertEquals("the source said it ended", SensorState.Ended, SensorState.Ended.at(null, now, now))
+        assertEquals("a clock set back", SensorState.Ended, SensorState.PastEnd(end).at(null, now, now + 3_600))
     }
 }

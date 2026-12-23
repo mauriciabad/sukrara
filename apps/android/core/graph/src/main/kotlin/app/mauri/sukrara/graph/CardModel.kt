@@ -74,6 +74,8 @@ data class SensorInfo(
     val renew: SensorRenew = SensorRenew.HERE,
     /** When the source said it ended (epoch s; true until a newer reading): null = it doesn't say, its readings decide. */
     val endedAtS: Long? = null,
+    /** When the source started, while no reading has come since: too soon to say that the readings stopped; null = known. */
+    val sourceStartS: Long? = null,
 ) {
     val lengthS: Long get() = (endS - startS).coerceAtLeast(1)
 }

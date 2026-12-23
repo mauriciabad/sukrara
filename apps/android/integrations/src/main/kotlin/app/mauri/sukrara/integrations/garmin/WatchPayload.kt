@@ -502,6 +502,11 @@ object WatchPayload {
         val id = (s as? SensorState.Active)?.id ?: (s as? SensorState.WarmingUp)?.id
         val dates = life?.takeIf { id == null || it.serial == id }
         return when {
+            // its source has just started: nobody knows yet whether it still sends, and *ended* would say that it doesn't
+            s is SensorState.PastEnd && s.sourceStart != null -> {
+                linkedMapOf("s" to "active")
+            }
+
             // past its end and still sending: the watch has no word for it yet, and shows the value with *ended* (#343)
             s == SensorState.Ended || s is SensorState.PastEnd -> {
                 linkedMapOf("s" to "ended")

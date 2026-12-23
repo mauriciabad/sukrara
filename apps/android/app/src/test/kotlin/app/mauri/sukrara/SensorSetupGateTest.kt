@@ -78,6 +78,9 @@ class SensorSetupGateTest {
         for (read in listOf(SensorState.WarmingUp(end), SensorState.Active(end, "3MH01"), SensorState.PastEnd(end, "3MH01"), SensorState.None)) {
             assertFalse("still its sensor: $read", SensorSetupGate.tapOpensPairing(paired, read))
         }
+        val started = SensorState.PastEnd(end, "3MH01", sourceStart = end.plusSeconds(3_600))
+        assertFalse("its source has just started", SensorSetupGate.tapOpensPairing(paired, started))
+        assertFalse("nothing is being read", SensorSetupGate.tapOpensPairing(paired, null))
         assertTrue("its readings stopped", SensorSetupGate.tapOpensPairing(paired, SensorState.Ended))
         assertTrue("it said that it ended", SensorSetupGate.tapOpensPairing(paired.copy(ended = true), SensorState.Active(end)))
         assertTrue("its pairing failed", SensorSetupGate.tapOpensPairing(paired.copy(failed = FailReason.Refused), SensorState.None))

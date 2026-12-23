@@ -223,6 +223,9 @@ import Testing
         let past = SensorInfo(start: now - 15 * 86400, end: now - 80, warmupEnd: now - 14 * 86400)
         #expect(AppModel.nextWake(latest: now - 310, sensor: past, now: now) == now + 40.5)
         #expect(AppModel.nextWake(latest: now - 890, sensor: past, now: now) == now + 11)
+        var started = past  // its source started a while ago and brought nothing: 15 min after that start
+        started.sourceStart = now - 895
+        #expect(AppModel.nextWake(latest: now - 5000, sensor: started, now: now) == now + 6)
         let warming = SensorInfo(start: now - 600, end: now + 14 * 86400, warmupEnd: now + 42 * 60 + 20)
         #expect(AppModel.nextWake(latest: nil, sensor: warming, now: now) == now + 20.5)
         #expect(AppModel.nextWake(latest: nil, sensor: nil, now: now) == nil)
