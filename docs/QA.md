@@ -1016,7 +1016,8 @@ Every app change (CLAUDE.md *Complete flows*; user, 2026-10-21: "There's no way 
 Emulator only (debug build, synthetic data: `PEN_READ …`, docs/FEATURES.md "Insulin pens"); a real pen
 only on the user's phone, by the user. The full checklist is `poc/spikes/novopen-android/PRODUCT.md` §9 (59 rows).
 
-- [ ] Fresh install (*Ask*): the first tap shows *Log this pen in Sukrara?*; nothing logged; *Turn on* → *New pen
+- [ ] Fresh install (*Ask*): the first tap shows *Log this pen in Sukrara?*, and that with it on
+      you can't pay with the phone while Sukrara is on the screen; nothing logged; *Turn on* → *New pen
       added · … · 412 earlier doses left out* with *Log 8.5u* + *Set up* (opens the pen's page: Name, Insulin, *Log it*; no separate setup screen); *No* → later taps do nothing, Settings off.
 - [ ] `1, 0.5, 8, 0.5` (#235) → the full-screen moment over the app (blurred behind it; with battery saver the
       near-solid surface): *Rapid insulin logged* · *8.5u* settling in (one haptic), pills *13:12 · 2 min ago* and
