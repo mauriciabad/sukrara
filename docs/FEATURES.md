@@ -1170,9 +1170,14 @@ lane's colours, the drop waiting where the data waits).
   inside the card, 1x to 2x text. The long way is the lowest, what hears the same sensor as Sukrara stands in its column,
   one row where one row is true. A name that doesn't fit shrinks to 78 % at most; then the map turns, top to bottom.
 - **Drawn** by `FlowLine` (Android `:core:designsystem` `source/flow`, Mac `Windows/Flow`): light, dark, high contrast.
-  On opening a drop leaves each device once and stops where nothing goes on; when a way breaks the red runs up to the
+  On opening a drop leaves each device and stops where nothing goes on; when a way breaks the red runs up to the
   break, a repair goes on from it, a new way is drawn from its start, and a drop follows. Reduced motion: none of it.
-  Tests `FlowLineTest` / `FlowLineTests`; sheets `FlowGallery`, `sukrara-snap flow`.
+- **The drops repeat** (#363, both apps; `FlowBeat`, `beat` in `contracts/sources/flow.json`): every 6 s from start to start,
+  so a page's maps move together (0.4 to 2 s) and rest together. The rest is never under 4 s: time to read a row's
+  title and its line, about 15 words at [238 a minute](https://doi.org/10.1016/j.jml.2019.104047), with nothing moving
+  beside them. The two comparisons run 6 s, then rest 4 s. A map scrolled away, or in a window or an app out of
+  sight, doesn't move; back in sight it starts from the devices. TalkBack and VoiceOver get nothing from it.
+- Tests `FlowLineTest` / `FlowLineTests`; sheets `FlowGallery`, `sukrara-snap flow`.
 - TalkBack and VoiceOver read the whole map as one item, in sentences; *Set up LibreView* is a button of its own.
 
 **States and exits**: *grey stop* → nothing to tap, the page's rows connect it. *Broken*, *not shown* → the page's
@@ -1510,7 +1515,7 @@ says the same of its site (*nothing arrives while your site is down*), as on the
   [the map](#the-map-of-how-the-glucose-arrives-both-apps) draws it (*Sukrara reads your sensor* · *Recommended*: sensor → Sukrara → LibreView, each way with its sign, *Every minute*, *No internet needed*;
   *Through LibreLinkUp*: sensor → the Libre app → LibreView → LibreLinkUp → Sukrara with the internet hops dashed, *About
   30 s late*, *Needs internet*), a drop running each path on the same clock (the direct one lands at once,
-  Sukrara's icon pops and it goes on up to LibreView; LibreLinkUp's waits in every app; reduced motion: still, with the arrows), then *Still uploads to
+  Sukrara's icon pops and it goes on up to LibreView; LibreLinkUp's waits in every app; again after a 4 s rest; reduced motion: still, with the arrows), then *Still uploads to
   LibreView*, *Back to the Libre app any time* (the same sensor, without losing it) and *Move in mid-sensor* (one scan,
   with its days left). **Read it directly** (the sensor picked as from the list; confirm haptic) or *Use LibreLinkUp*
   (the pick goes on, not asked again in that visit). The same explainer sits on the sensor's connect step (*Connect

@@ -5,11 +5,7 @@ package app.mauri.sukrara.designsystem.source
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.VectorConverter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -23,9 +19,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,8 +46,11 @@ import app.mauri.sukrara.core.model.flow.FlowVia
 import app.mauri.sukrara.core.model.flow.FlowWay
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.rows.groupCard
+import app.mauri.sukrara.designsystem.source.flow.FlowClock
 import app.mauri.sukrara.designsystem.source.flow.FlowLane
 import app.mauri.sukrara.designsystem.source.flow.FlowTexts
+import app.mauri.sukrara.designsystem.source.flow.loop
+import app.mauri.sukrara.designsystem.source.flow.onSeen
 import kotlin.math.PI
 import kotlin.math.sin
 
@@ -56,7 +60,7 @@ import kotlin.math.sin
  * option; one comparison, not a paragraph): two lanes with the path the glucose travels, each node the real app's icon
  * (sensor → Sukrara → LibreView, Bluetooth then Sukrara's upload; sensor → the Libre app → LibreView → LibreLinkUp →
  * Sukrara; the internet hops dashed), a drop running each path on the same clock (the direct one lands at once, then
- * goes on up to LibreView; LibreLinkUp's waits in every app; Sukrara's icon pops as it lands), each lane's delay and
+ * goes on up to LibreView; LibreLinkUp's waits in every app; Sukrara's icon pops as it lands; again after a rest), each lane's delay and
  * internet need as icon facts; then what reading directly keeps (the
  * LibreView upload) and the two ways that make it safe to try (back to the Libre app any time, in mid-sensor). Reduced
  * motion: the paths still, with their arrows. TalkBack reads each lane (title, path, facts) and each point.
@@ -69,25 +73,12 @@ import kotlin.math.sin
 fun DirectReadExplainer(
     modifier: Modifier = Modifier,
     libreAppPackage: String? = null,
-    /** Screenshots only: the drops held at this point of their cycle (0–1; tests never run infinite animations). */
+    /** Screenshots only: the drops held at this point of their run (0–1; tests never run infinite animations). */
     dropAt: Float? = null,
 ) {
-    val reduced = LocalReducedMotion.current
-    val frozen = dropAt
-    val phase: State<Float>? =
-        if (frozen != null) {
-            remember(frozen) { mutableFloatStateOf(frozen) }
-        } else if (reduced) {
-            null
-        } else {
-            rememberInfiniteTransition(label = "paths").animateFloat(
-                0f,
-                1f,
-                infiniteRepeatable(tween(CYCLE_MS, easing = LinearEasing)),
-                label = "drop",
-            )
-        }
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    var seen by remember { mutableStateOf(false) }
+    val phase = rememberPhase(RUN_MS, dropAt, seen)
+    Column(modifier.fillMaxWidth().onSeen { seen = it }, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         val scheme = MaterialTheme.colorScheme
         Lane(
             title = stringResource(R.string.ds_direct_lane),
@@ -127,31 +118,19 @@ fun DirectReadExplainer(
  * MiniMed's two channels as lanes (docs/51 *Read MiniMed Mobile and CareLink*, the [DirectReadExplainer] pattern): *From the notification*
  * (the pump → MiniMed Mobile → Sukrara, on the phone: about 1 min late, no internet needed) and *From CareLink* (the
  * pump → MiniMed Mobile → CareLink → Sukrara, the internet hops dashed: about 1.5 min late, 24 h back, boluses and
- * meals). One drop runs each lane on one clock: the notification's lands first, CareLink's waits in the cloud. Reduced
- * motion: the paths still. TalkBack reads each lane (title, path, facts) as one item.
+ * meals). One drop runs each lane on one clock, again after a rest: the notification's lands first, CareLink's waits in the
+ * cloud. Reduced motion: the paths still. TalkBack reads each lane (title, path, facts) as one item.
  */
 @Composable
 fun MiniMedLanes(
     modifier: Modifier = Modifier,
-    /** Screenshots only: the drops held at this point of their cycle (0–1). */
+    /** Screenshots only: the drops held at this point of their run (0–1). */
     dropAt: Float? = null,
 ) {
-    val reduced = LocalReducedMotion.current
-    val phase: State<Float>? =
-        if (dropAt != null) {
-            remember(dropAt) { mutableFloatStateOf(dropAt) }
-        } else if (reduced) {
-            null
-        } else {
-            rememberInfiniteTransition(label = "minimed-lanes").animateFloat(
-                0f,
-                1f,
-                infiniteRepeatable(tween(LANES_CYCLE_MS, easing = LinearEasing)),
-                label = "drop",
-            )
-        }
+    var seen by remember { mutableStateOf(false) }
+    val phase = rememberPhase(LANES_RUN_MS, dropAt, seen)
     val scheme = MaterialTheme.colorScheme
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(modifier.fillMaxWidth().onSeen { seen = it }, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Lane(
             title = stringResource(R.string.ds_minimed_lane),
             tag = null,
@@ -182,6 +161,28 @@ fun MiniMedLanes(
                     R.drawable.ds_ic_history to R.string.ds_carelink_more,
                 ),
         )
+    }
+}
+
+/**
+ * How far both lanes' drops are in their run of [run] ms (0–1), which starts again after the map's own rest while it is
+ * [seen]; null = still (reduced motion).
+ */
+@Composable
+private fun rememberPhase(
+    run: Int,
+    dropAt: Float?,
+    seen: Boolean,
+): State<Float>? {
+    val moves = dropAt == null && !LocalReducedMotion.current
+    val clock = remember { FlowClock(0f, Float.VectorConverter) }
+    LaunchedEffect(moves, seen, run) { if (moves && seen) clock.loop(run.toFloat()) }
+    return remember(moves, dropAt, run) {
+        when {
+            dropAt != null -> mutableFloatStateOf(dropAt)
+            moves -> derivedStateOf { if (clock.isRunning) clock.value / run else 1f }
+            else -> null
+        }
     }
 }
 
@@ -314,10 +315,10 @@ private fun Point(
     }
 }
 
-/** One cycle of both drops (ms): long enough for LibreLinkUp's waits to read as waits. */
-private const val CYCLE_MS = 6_000
+/** One run of both drops (ms), before the rest: long enough for LibreLinkUp's waits to read as waits. */
+private const val RUN_MS = 6_000
 
-/** The direct drop crosses to Sukrara in the first 12 % of the cycle, then is uploaded to LibreView. */
+/** The direct drop crosses to Sukrara in the first 12 % of the run, then is uploaded to LibreView. */
 private const val DIRECT_LANDS = 0.12f
 
 /** When the direct drop leaves Sukrara for LibreView (after Sukrara's pop), one [HOP] long. */
@@ -332,8 +333,8 @@ private val LLU_LANDS = LLU_HOPS.last() + HOP
 private const val MINIMED_SECOND = 0.3f
 private const val MINIMED_LANDS = MINIMED_SECOND + HOP
 
-/** The two MiniMed lanes' cycle: CareLink's drop waits in the cloud, so it lands well after the notification's. */
-private const val LANES_CYCLE_MS = 6_000
+/** One run of the two MiniMed lanes (ms), before the rest: CareLink's drop waits in the cloud, so it lands well after the notification's. */
+private const val LANES_RUN_MS = 6_000
 private val CARELINK_HOPS = floatArrayOf(0f, 0.2f, 0.6f)
 private val CARELINK_LANDS = CARELINK_HOPS.last() + HOP
 
@@ -351,7 +352,7 @@ internal fun lluDrop(phase: Float): Float? {
     return null
 }
 
-/** Sukrara's pop while a drop lands at [at] (0 → 1 → 0 over a tenth of the cycle). */
+/** Sukrara's pop while a drop lands at [at] (0 → 1 → 0 over a tenth of the run). */
 internal fun landing(
     phase: Float,
     at: Float,

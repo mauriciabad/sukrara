@@ -84,6 +84,7 @@ public enum FlowCases {
     public struct File: Decodable, Sendable {
         public let words: [String: [String: String]]
         public let sentences: [String: [String: String]]
+        public let beat: [String: Double]
         public let cases: [Case]
     }
 

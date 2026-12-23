@@ -116,6 +116,14 @@ import Testing
         }
     }
 
+    @Test func theDropsKeepTheContractsBeat() {
+        #expect(FlowCases.file.beat == ["every": FlowBeat.every, "rest": FlowBeat.rest])
+        // short runs leave together, whatever their length; a long one still rests
+        #expect(FlowBeat.rest(after: 400) == FlowBeat.every - 400)
+        #expect(FlowBeat.rest(after: 1700) == FlowBeat.every - 1700)
+        #expect(FlowBeat.rest(after: 6000) == FlowBeat.rest)
+    }
+
     @Test func theDropStopsAtABreak() {
         func runs(_ title: String) -> [String] {
             let plan = FlowLayout.of(FlowCases.picture(title), width: 312, ink: Ink(text: 1)) {

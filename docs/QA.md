@@ -1658,6 +1658,8 @@ docs/44 Person × Source; FEATURES.md *Source*. Emulator / a dev Mac with synthe
       Time Settings…* opens that page; set it right: the line goes at once, also without a network.
 - [ ] Fresh install: setup's *Whose glucose* shows two illustrated cards (light and dark), nothing preselected; a pick
       lifts its card, the ring breathes once, a tick; with *Remove animations* it snaps. TalkBack reads "radio button".
+- [ ] The maps' dots (both apps): they leave as the page opens and again every 6 s, all maps of a page together; still
+      with reduced motion, and starting from the devices when a map scrolled away or a covered window comes back (#363).
 - [ ] *Yours* → *Do you use an insulin pump?* (*No* first; each group has its map) → Source, the Libre 3 *Recommended*;
       *Someone else's* → Source at once, *Their Sukrara* first. Back from Source returns to the pumps, then to the cards;
       nothing stored but the pump's answer. *MiniMed 780G* goes straight to its own step, *Omnipod 5* opens its page over the

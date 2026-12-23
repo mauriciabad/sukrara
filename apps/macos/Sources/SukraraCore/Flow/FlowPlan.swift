@@ -53,7 +53,7 @@ public struct FlowTrack: Equatable, Sendable {
     public var length: Double { lengthOf(points) }
 }
 
-/// The drop's run through one way when the page opens: from `start` to `end` (ms), as far as the point `until`.
+/// The drop's run through one way, each time it leaves: from `start` to `end` (ms), as far as the point `until`.
 public struct FlowRun: Equatable, Sendable {
     public let track: Int
     public var start: Double
@@ -66,6 +66,17 @@ public struct FlowRun: Equatable, Sendable {
         self.end = end
         self.until = until
     }
+}
+
+/// How often the drops leave (#363; contracts/sources/flow.json `beat`, Android's the same): every `every` ms, so the maps
+/// of one page move together and rest together. The rest is long enough to read a row's title and its line under it
+/// (about 15 words) with nothing moving beside them, and a run longer than usual keeps `rest` ms of it.
+public enum FlowBeat {
+    public static let every = 6000.0
+    public static let rest = 4000.0
+
+    /// The still time after drops that ran for `ran` ms.
+    public static func rest(after ran: Double) -> Double { max(every - ran, rest) }
 }
 
 /// Everything to draw, in pt. `textScale`: the names are this much of their size, so that the longest word fits.

@@ -35,6 +35,17 @@ class FlowContractTest {
     private val cases = doc.getValue("cases").jsonArray.map { it.jsonObject }
 
     @Test
+    fun `the drops keep the contract's beat`() {
+        val beat = doc.getValue("beat").jsonObject
+        assertEquals(beat.text("every"), FlowBeat.EVERY_MS.toString())
+        assertEquals(beat.text("rest"), FlowBeat.REST_MS.toString())
+        // short runs leave together, whatever their length; a long one still rests
+        assertEquals(FlowBeat.EVERY_MS - 400, FlowBeat.rest(400f))
+        assertEquals(FlowBeat.EVERY_MS - 1700, FlowBeat.rest(1700f))
+        assertEquals(FlowBeat.REST_MS, FlowBeat.rest(6000f))
+    }
+
+    @Test
     fun `every state gives the stops, ways and sentences the contract expects`() {
         if (write) {
             writeMap()
@@ -481,7 +492,7 @@ class FlowContractTest {
             )
             out.append("\n },\n")
         }
-        out.append(" \"cases\": [\n")
+        out.append(" \"beat\": ${spaced(doc.getValue("beat"))},\n \"cases\": [\n")
         out.append(
             cases.joinToString(",\n") { c ->
                 val p = picture(c)

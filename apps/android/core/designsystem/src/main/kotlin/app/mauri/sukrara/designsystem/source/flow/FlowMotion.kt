@@ -61,8 +61,8 @@ internal class FlowLook(
 /**
  * The map between two states: [from] the one before, [to] the one now, [change] how far (0 to 1), [clock] the ms since
  * the drop left. What stands in both slides; a new way is drawn from its start, a break runs red up to the broken link,
- * a repair goes on from where it had broken. Then the drop runs, on opening everywhere, after a change only where
- * something new goes through.
+ * a repair goes on from where it had broken. Then the drop runs: everywhere, or right after a change only where something
+ * new goes through.
  */
 internal class FlowMotion(
     private val from: FlowPlan,

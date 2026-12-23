@@ -58,7 +58,7 @@ data class FlowTrack(
     val length: Double get() = lengthOf(points)
 }
 
-/** The drop's run through one way when the page opens: from [start] to [end] (ms), as far as the point [until]. */
+/** The drop's run through one way, each time it leaves: from [start] to [end] (ms), as far as the point [until]. */
 data class FlowRun(
     val track: Int,
     val start: Double,
@@ -110,6 +110,19 @@ data class FlowPlan(
         const val RUN_MIN = 260.0
         const val RUN_MAX = 900.0
     }
+}
+
+/**
+ * How often the drops leave (#363; contracts/sources/flow.json `beat`, the Mac's the same): every [EVERY_MS], so the maps
+ * of one page move together and rest together. The rest is long enough to read a row's title and its line under it (about
+ * 15 words) with nothing moving beside them, and a run longer than usual keeps [REST_MS] of it.
+ */
+object FlowBeat {
+    const val EVERY_MS = 6_000L
+    const val REST_MS = 4_000L
+
+    /** The still time after drops that ran for [ran] ms. */
+    fun rest(ran: Float): Long = max(EVERY_MS - ran.toLong(), REST_MS)
 }
 
 /** How wide a text is at full size, and how high a line is (dp, at the person's text size). */
