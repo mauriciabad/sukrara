@@ -961,7 +961,8 @@ Built 2026-11-11. `tools/release/release.py` runs the gate and publishes GitHub,
 `tools/release/stores.py` (Python stdlib; the JWTs are signed by `openssl`, the Play key going to it on stdin, the
 `.p8` staying in its file; nothing prints a key):
 
-- **Google Play**: Android Publisher v3 with the service account `~/.android/sukrara-play.json` (testing tracks only):
+- **Google Play**: Android Publisher v3 with the service account `~/.android/sukrara-play.json` (release rights only:
+  it can't change the store listing, `edits.commit` answers 403; that is done in the Console):
   edits.insert → bundles.upload (Play's versionCode and sha256 must be the local bundle's) → tracks.update `internal`
   (one release, `status: completed`, the version's name, notes en-US + es-ES from
   `apps/android/fastlane/metadata/android/<lang>/changelogs/<versionCode>.txt`) → edits.commit. A versionCode already
@@ -1183,7 +1184,7 @@ nor *Actioned*): watch for it.
 | Declaration | Answer |
 |---|---|
 | Foreground service, type `connectedDevice` | **Not saved.** The form offers *Continuous data transfer to an external device* (video only) or *Other* (video + description); the drafted task *Connected device (Bluetooth)* doesn't exist. Both need the video link (#185). For *Other*, the description: "Sukrara monitors the person's glucose sensor (CGM), or the phone of the person they follow. The foreground service keeps the Bluetooth connection to the sensor (or the connection to the wearer's phone) so each reading and every low or high glucose alarm arrives within a minute while the app is closed. It starts when a sensor is paired or someone is followed, shows the current glucose in its notification the whole time, and stops when the sensor is forgotten or following stops." User impact if deferred or stopped: "Readings stop and low glucose alarms, including the very low alarm, don't ring: the person can miss a dangerous low." |
-| Full-screen intent (`USE_FULL_SCREEN_INTENT`) | **Saved 2026-11-11**: core functionality *Alarm clock*, pre-grant at install *Yes*; the form has no text or video field. If Play asks: "Sukrara is a glucose alarm app. The very low glucose alarm, and any alert the person sets to ring like an alarm, is posted with a full-screen intent so that, like an alarm clock, it wakes the screen and shows on the lock screen at once with its alarm sound, because a very low glucose needs immediate action. The person answers it from the lock screen (mute, remind less) or opens the app." (Today the full-screen intent opens the app's main screen, which doesn't show over the lock screen: the phone wakes and the alert shows on the lock screen, but there is no full-screen alarm page; the text says only what happens.) **0.20.0 rejected 2026-12-04** ("Permission use is not directly related to your app's core purpose", internal + production; 0.14.5–0.19.1 passed with the same declaration, 0.20.0 changed nothing here; 0.19.1 stays live). **Appealed 2026-12-04** (the owner's choice; *I believe this is incorrect*, up to 7 days): glucose alarms are the core, as time-critical as an alarm clock, a very low during sleep is life-threatening; only alarm-level alerts use it (very low and extremely high by default, and kinds set to ring like an alarm), waking the screen onto the lock screen at alarm volume; the person can turn it off; the same declaration passed 0.14.5–0.19.1. If refused: *Other* + pre-grant *No* needs no code (setup and the alert checklist already ask for *Full-screen alerts*, and without it the alarm still rings as a heads-up); a real full-screen alarm page would make a stronger case. |
+| Full-screen intent (`USE_FULL_SCREEN_INTENT`) | **Since 2026-12-23: *Other***, which has no pre-grant question (the person allows it); in review with 0.26.0. Until then (saved 2026-11-11): core functionality *Alarm clock*, pre-grant at install *Yes*; the form has no text or video field. If Play asks: "Sukrara is a glucose alarm app. The very low glucose alarm, and any alert the person sets to ring like an alarm, is posted with a full-screen intent so that, like an alarm clock, it wakes the screen and shows on the lock screen at once with its alarm sound, because a very low glucose needs immediate action. The person answers it from the lock screen (mute, remind less) or opens the app." (Today the full-screen intent opens the app's main screen, which doesn't show over the lock screen: the phone wakes and the alert shows on the lock screen, but there is no full-screen alarm page; the text says only what happens.) **0.20.0 rejected 2026-12-04** ("Permission use is not directly related to your app's core purpose", internal + production; 0.14.5–0.19.1 passed with the same declaration, 0.20.0 changed nothing here; 0.19.0 stayed live). **Appealed 2026-12-04** (the owner's choice; *I believe this is incorrect*, up to 7 days): glucose alarms are the core, as time-critical as an alarm clock, a very low during sleep is life-threatening; only alarm-level alerts use it (very low and extremely high by default, and kinds set to ring like an alarm), waking the screen onto the lock screen at alarm volume; the person can turn it off; the same declaration passed 0.14.5–0.19.1. **Refused the same day**, under three hours later, by e-mail only ("Re: [ticket] Appeals Confirmation"): Play doesn't count a glucose alarm as an alarm app; remove the permission, or submit a compliant update whose store description says what needs it. It was read only on 2026-12-23, and every release until then skipped Play. The console says it just in *Policy status* › *Appeals* (*Appeal reply sent*); the issue's page keeps saying *Appeal submitted*. An appeal doesn't stop changes from being sent for review. **2026-12-23, the owner's choice:** *Other*, a line in the description (below) and 0.26.0 on internal + production, sent for review. No code: setup and the alert checklist already ask for *Full-screen alerts*, and without it the alarm still rings as a heads-up. If that is refused too: remove the permission from the `play` flavor only (its manifest, and the checklist's row there), never a third try with it (repeated rejections can suspend the app) |
 | Exact alarms (`USE_EXACT_ALARM`) | **Saved 2026-11-11**: core functionality *Alarm clock*; no text field. [The exact-alarm text](#exact-alarm-declaration) below is what to answer if Play asks |
 
 #### Exact alarm declaration
@@ -1398,20 +1399,24 @@ Every claim above is in the app today (docs/FEATURES.md); change the listing in 
 
 **Not in Play Console yet (2026-12-16, #315).** The short and the full description above, in both languages, now say
 that Sukrara shows insulin pumps; Play still shows the texts saved on 2026-11-12, which don't. The app name, the
-pictures and every other field stay. **When to send them:** once the appeal is answered **and** Play serves a version
-with the pump, 0.25.0 or newer (it also fixes 0.24.0's crash at start with a pump; Play's page was last updated on
-2026-12-03), never before: the listing would promise what
-Play's version doesn't do. Steps: *Main store listing* › en-US and es-ES › short and full description › *Save* › *Send
+pictures and every other field stay. **When to send them:** once Play serves a version with the pump, 0.25.0 or newer
+(0.26.0 is in review since 2026-12-23), never before: the listing would promise what Play's version doesn't do. Steps: *Main store listing* › en-US and es-ES › short and full description › *Save* › *Send
 for review*.
+
+**Sent 2026-12-23 with 0.26.0**, in the texts of 2026-11-12: "- Alarms can wake the screen, if you allow it." / "- Las
+alarmas pueden encender la pantalla, si lo permites." after the Do Not Disturb line, which Play asks for while the app
+has the full-screen permission. It took the place of the *Handles edge cases* / *Casos límite* line (4000 characters
+at most). The texts above don't have it yet: add it before sending them (es-ES has room, en-US must first lose 42
+characters).
 
 #### What to send with 0.25.0 (Android) and 0.22.1 (Mac), field by field
 
-Prepared 2026-12-16 (#329); nothing is sent. Every other field stays as it is.
+Prepared 2026-12-16 (#329); sent so far: only what the table says. Every other field stays as it is.
 
 | Where | Field | Languages | When |
 |---|---|---|---|
-| Google Play | Release notes: `apps/android/fastlane/metadata/android/<lang>/changelogs/25000.txt` (the release tool sends them with the build) | en-US, es-ES | with 0.25.0's bundle, once the appeal is answered (until then the release runs with `--skip play`) |
-| Google Play | Short description, full description (above) | en-US, es-ES | once Play serves 0.25.0, never before |
+| Google Play | Release notes: `apps/android/fastlane/metadata/android/<lang>/changelogs/25000.txt` (the release tool sends them with the build) | en-US, es-ES | not sent: Play went from 0.19.0 to 0.26.0, with 26000.txt (2026-12-23) |
+| Google Play | Short description, full description (above) | en-US, es-ES | once Play serves 0.26.0, never before |
 | Google Play | The exact-alarm text ([above](#exact-alarm-declaration)) | en | only if Play asks: the form has no text field |
 | App Store | Nothing | | while 0.14.5 is in review |
 | App Store | *What's New*: `apps/macos/AppStore/whats-new/<lang>/22001.txt` (the release tool sends it) | en-US, es-ES | with the version that follows 0.14.5 |
