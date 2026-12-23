@@ -1429,7 +1429,10 @@ public final class AppModel {
         case .nightscout: .asked(nightscoutSnapshot.monitoring ? nightscoutSnapshot.lastAnswer : nil)
         case .miniMed: .asked(careLinkSnapshot.monitoring ? careLinkSnapshot.lastAnswer : nil)
         // its stream is held open: connected, it speaks all the time
-        case .lanJuggluco: lanConnected ? .holds : .asked(lanSnapshot.monitoring ? lanLeft : nil)
+        case .lanJuggluco:
+            lanConnected
+                ? .holds
+                : .asked(lanSnapshot.monitoring ? [lanLeft, lanSnapshot.theirsAnswered].compactMap { $0 }.max() : nil)
         case .sukrara: followedSensorWord
         }
     }

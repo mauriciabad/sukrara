@@ -48,6 +48,9 @@ public struct LanSnapshot: Sendable, Equatable {
     public var bringingBackTo: Date?
     /// Whose history it is (`LanPeople.read`; "" = not said yet).
     public var person = LanPeople.first
+    /// With `another`: when the Juggluco that is theirs last answered, with nothing recent (nil = it isn't there). So it still
+    /// says that its sensor has ended.
+    public var theirsAnswered: Date?
     /// With `another`: the question opens by itself (not after a *Cancel*).
     public var asks = false
 
@@ -404,12 +407,14 @@ public actor JugglucoLanSource: LanSourcing {
     }
 
     /// Nothing of it is read: the person says whose it is. Asked once, and any time from Settings after a *Cancel*.
-    private func ask(_ host: String, _ sensors: Set<String>, gen: Int) {
+    /// `theirs`: when theirs answered in the same round.
+    private func ask(_ host: String, _ sensors: Set<String>, theirs: Date? = nil, gen: Int) {
         guard gen == generation else { return }
         stranger = (host, sensors)
         var s = current
         s.state = .another(host)
         s.asks = people.declined.isDisjoint(with: sensors)
+        s.theirsAnswered = theirs
         if s != current { publish(s) }
     }
 
@@ -516,7 +521,8 @@ public actor JugglucoLanSource: LanSourcing {
                         continue
                     }
                     if let other = asks ?? strangers.first {
-                        ask(Self.hostText(other.base), other.sensors, gen: gen)
+                        ask(
+                            Self.hostText(other.base), other.sensors, theirs: idle.isEmpty ? nil : clock.now, gen: gen)
                         strangers = []
                         idle = []
                         failed = []

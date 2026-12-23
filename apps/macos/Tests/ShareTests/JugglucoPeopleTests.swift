@@ -128,6 +128,9 @@ import Testing
             }
         }
         guard !sameSensor else { return await source.set(nil) }
+        // the old one answered while the question waits: its word on its sensor's end stands
+        let now = clock.now
+        #expect(await wait(source) { $0.state == .another(Self.leo) && $0.theirsAnswered == now } != nil)
         #expect(await only(110...116, first))
         // it is somebody else's: the old one stays the source, and nobody is asked again
         await source.answer(.cancel, host: Self.leo)
@@ -182,6 +185,7 @@ import Testing
     @Test(arguments: [false, true]) func anotherPhoneIsAskedAboutAndNothingOfItIsRead(_ typed: Bool) async {
         defer { try? FileManager.default.removeItem(at: dir) }
         let (source, s) = await leoAnswers(typed: typed)
+        #expect(s?.theirsAnswered == nil, "Ana's phone isn't there")
         #expect(s?.asks == true && s?.monitoring == true && s?.person == LanPeople.first)
         #expect(s?.readings.allSatisfy { $0.mgdl < 120 } == true)
         // Cancel: it stays so, and isn't asked by itself again, after a restart either
