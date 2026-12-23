@@ -164,8 +164,11 @@ class PenTagRead(
 
                 PenTag.Outcome.Failed -> {
                     say("broke off (${error?.javaClass?.simpleName})")
-                    // the pen just read, lifted while it was found again: its result stays
-                    if (!shown) TagRead.Nothing else failed()
+                    if (shown) return@withLock failed()
+                    // right after a read it is the pen just read, being lifted. Later it is a new tap, of this pen or of
+                    // the other one: the result on the screen stays, and the hand feels that this one wasn't read
+                    if (held == null || start - held.at >= LIFTED_MS) feel(PenHaptics.Moment.Failure)
+                    TagRead.Nothing
                 }
 
                 PenTag.Outcome.Pen -> {
@@ -210,5 +213,8 @@ class PenTagRead(
     companion object {
         /** A pen found again this soon is still the same tap (Android's own check of it can take seconds). */
         const val SAME_MS = 8_000L
+
+        /** A pen that breaks off this soon after a read, or after its result left, is the one just read, being lifted. */
+        const val LIFTED_MS = 2_000L
     }
 }

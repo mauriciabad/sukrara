@@ -108,7 +108,9 @@ class PenTagReadTest {
             assertEquals(TagRead.Nothing, tap(whole(pen()), PenWay.Moment))
             // or found it while it was being lifted
             val lifted = PenTagRead.Exchange { onSelected, _, _ -> onSelected().let { throw IOException("Tag was lost.") } }
+            felt.clear()
             assertEquals(TagRead.Nothing, tap(lifted, PenWay.Moment))
+            assertTrue("no failure is felt after a good read", felt.isEmpty())
             assertEquals(result, pens.read.value)
             assertEquals(1, shown)
             // a while later it is a new tap: nothing new
@@ -175,6 +177,21 @@ class PenTagReadTest {
             val r = tap(whole(pen("CD7654321")), PenWay.Moment) as TagRead.Shown
             assertEquals("CD7654321", r.state.serial)
             assertEquals(2, shown)
+        }
+
+    @Test fun theOtherPenBreakingOffEarlyIsFeltAndLeavesTheResult() =
+        runTest {
+            tap(whole(pen()))
+            val result = pens.read.value
+            felt.clear()
+            ms += 3_000
+            assertEquals(
+                TagRead.Nothing,
+                tap({ onSelected, _, _ -> onSelected().let { throw IOException("Tag was lost.") } }, PenWay.Moment),
+            )
+            assertEquals(listOf(PenHaptics.Moment.Failure), felt)
+            assertEquals(result, pens.read.value)
+            assertTrue(lines.last().contains("broke off"))
         }
 
     @Test fun aLostTagIsSilentButInTheLog() =
