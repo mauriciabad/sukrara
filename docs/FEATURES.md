@@ -5910,7 +5910,10 @@ digit by digit).
   days go in first, then each new reading: only this phone's own sensor readings (by the stored source, so a followed
   person's readings and imported history never go in), never LO / HI (no number: a gap at severe lows and highs), as blood glucose
   (interstitial fluid) with the sensor as device (Abbott · FreeStyle Libre 3; Juggluco; the untested families say
-  "(untested)"). One record per minute (clientRecordId `sukrara-glucose-<minute>`): writing a minute again updates it.
+  "(untested)"). One record per minute (clientRecordId `sukrara-glucose-<minute>`): writing a minute again updates it, each write with a higher
+  clientRecordVersion (its time; Health Connect ignores one that isn't higher). A reading corrected after it went in is
+  written again however many times it changes; while that can't be done (refused, backing off, a full phone, the app closed)
+  its minute counts as not written, so it goes in later (#324).
   The written minutes are remembered, so each pass writes only new minutes (a new reading, or a gap a reconnect filled
   in the last day); a rate limit backs off from 15 min. Status: "On · last written 1 min ago", "waiting for a reading",
   "Health Connect asked to slow down", "refused the last write (error N)", "Health Connect doesn't allow writing now"

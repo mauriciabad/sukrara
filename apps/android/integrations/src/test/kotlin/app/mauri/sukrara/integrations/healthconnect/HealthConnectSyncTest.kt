@@ -6,6 +6,7 @@ package app.mauri.sukrara.integrations.healthconnect
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.SourceSpec
+import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemoryReadingsRepository
 import app.mauri.sukrara.core.testing.InMemorySettingsRepository
@@ -19,6 +20,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import java.io.IOException
 import java.time.Duration
 import java.time.Instant
 
@@ -31,10 +33,22 @@ class HealthConnectSyncTest {
     private val now = Instant.parse("2026-10-28T12:00:30Z")
     private val clock = FakeClock(now)
     private val readings = InMemoryReadingsRepository()
-    private val store = InMemoryStateStore(HcState())
+    private val stored = InMemoryStateStore(HcState())
+
+    /** The phone has no room left: the state can't be saved. */
+    private var full = false
+    private val store =
+        object : StateStore<HcState> by stored {
+            override suspend fun update(transform: (HcState) -> HcState) {
+                if (full) throw IOException("disk full")
+                stored.update(transform)
+            }
+        }
     private val role = MutableStateFlow<SourceSpec?>(SourceSpec.YourSensor)
     private val health = FakeHealth()
-    private val sync =
+    private val sync = sync()
+
+    private fun sync() =
         HealthConnectSync(InMemorySettingsRepository(), store, readings, role, health, clock, Dispatchers.Unconfined) { SentLog.line(it) }
 
     private fun r(
@@ -97,8 +111,48 @@ class HealthConnectSyncTest {
             readings.upsert(listOf(r(1, mgdl = 52)))
             sync.pass()
             sync.pass()
-            assertEquals(listOf(100 to false, 72 to false, 52 to true), health.written.map { it.mgdl to it.corrected })
+            assertEquals(listOf(100, 72, 52), health.written.map { it.mgdl })
             assertEquals(health.written[1].clientId, health.written[2].clientId)
+            assertEquals(52, health.shows(r(1)))
+            // #324: a second correction is newer than the first, or Health Connect keeps the first
+            readings.upsert(listOf(r(1, mgdl = 61)))
+            sync.pass()
+            assertEquals(61, health.shows(r(1)))
+        }
+
+    /** #324: the correction stays to be written when Health Connect refuses it, also while backing off and after a restart. */
+    @Test fun `a correction that fails is written later`() =
+        runBlocking {
+            readings.upsert(listOf(r(5), r(2, mgdl = 90), r(1, mgdl = 72)))
+            sync.setOn(true)
+            sync.pass()
+            readings.upsert(listOf(r(1, mgdl = 52)))
+            health.fail = HealthWriteException(HealthConnectSync.ERROR_RATE_LIMIT)
+            sync.pass()
+            assertEquals(72, health.shows(r(1)))
+            // another one, corrected while nothing may be written
+            readings.upsert(listOf(r(2, mgdl = 80)))
+            sync.pass()
+            health.fail = null
+            clock.advance(Duration.ofMinutes(16))
+            // the app was closed meanwhile: only what is stored is known
+            sync().pass()
+            assertEquals(listOf(100, 80, 52), listOf(r(5), r(2), r(1)).map { health.shows(it) })
+            assertEquals("the rest isn't written again", 5, health.written.size)
+        }
+
+    /** #324: the phone has no room to note it either: written as soon as it has. */
+    @Test fun `a correction outlives a full phone`() =
+        runBlocking {
+            readings.upsert(listOf(r(1, mgdl = 72)))
+            sync.setOn(true)
+            sync.pass()
+            readings.upsert(listOf(r(1, mgdl = 52)))
+            full = true
+            sync.pass()
+            full = false
+            sync.pass()
+            assertEquals(52, health.shows(r(1)))
         }
 
     @Test fun `a history copy cut short by a rate limit is finished later, not forgotten`() =
@@ -172,6 +226,7 @@ class HealthConnectSyncTest {
         assertEquals(listOf(listOf(2L, 3L), listOf(7L, 8L)), MinuteRuns.add(runs, emptyList(), keepFrom = 2))
         assertTrue(MinuteRuns.contains(runs, 2))
         assertTrue(!MinuteRuns.contains(runs, 5))
+        assertEquals(listOf(listOf(1L, 1L), listOf(3L, 3L), listOf(8L, 8L)), MinuteRuns.without(runs, listOf(2, 7, 20)))
     }
 
     private class FakeHealth : HealthStore {
@@ -184,6 +239,11 @@ class HealthConnectSyncTest {
         private var inserts = 0
         val written = ArrayList<HcGlucose>()
 
+        /** What it holds: a record it has changes only with a higher version (developer.android.com, "Sync data"). */
+        private val held = HashMap<String, HcGlucose>()
+
+        fun shows(r: Reading): Int? = held[HealthConnectSync.clientId(r.t)]?.mgdl
+
         override fun available() = available
 
         override fun granted() = granted
@@ -193,6 +253,7 @@ class HealthConnectSyncTest {
             failAfter?.let { if (inserts >= it) throw HealthWriteException(HealthConnectSync.ERROR_RATE_LIMIT) }
             inserts++
             written += records
+            for (g in records) if (g.version > (held[g.clientId]?.version ?: -1)) held[g.clientId] = g
         }
     }
 }

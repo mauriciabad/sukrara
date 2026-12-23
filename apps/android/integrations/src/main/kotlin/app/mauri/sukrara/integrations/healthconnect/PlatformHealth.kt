@@ -71,7 +71,7 @@ class PlatformHealth(
                 .setDevice(device)
                 .setRecordingMethod(Metadata.RECORDING_METHOD_AUTOMATICALLY_RECORDED)
                 .setClientRecordId(g.clientId)
-                .setClientRecordVersion(if (g.corrected) 2 else 1)
+                .setClientRecordVersion(g.version)
                 .build()
         return BloodGlucoseRecord
             .Builder(
