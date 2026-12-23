@@ -101,8 +101,14 @@ class PenReadActivity : ComponentActivity() {
     /** An exit ran: later exits do nothing (a read still running goes on in the module's scope). */
     private var left = false
 
+    /** The moment closes, or has. */
+    internal val leaving get() = left
+
     /** THE owner of this window's reader mode. */
     private val readerMode = ReaderMode.of(this)
+
+    /** The countdown ended while a pen was being read without a word: what comes of it decides ([came]). */
+    private var timeUp = false
 
     /** Waiting for a pen that was lost ([waitForPen]); null = not. */
     private var waiting: Job? = null
@@ -172,8 +178,10 @@ class PenReadActivity : ComponentActivity() {
                     if (closing.value) {
                         LaunchedEffect(Unit) {
                             close.play()
-                            finish()
+                            gone()
                         }
+                    } else {
+                        LaunchedEffect(Unit) { close.reopen() }
                     }
                     // Back is the app's (predictive: the moment shrinks toward the swipe's edge, then dissolves); while
                     // reading it stays Android's (the read goes on in the module's scope)
@@ -192,6 +200,7 @@ class PenReadActivity : ComponentActivity() {
                         nowS = nowS,
                         onAction = { act(it, s) },
                         onDone = { leave(animated = true) },
+                        onTimeUp = ::timeUp,
                         modifier = with(close) { Modifier.screen() },
                         penName = s.serial?.let { Pens.displayName(it, s.ledger.pens) },
                         look = s.look,
@@ -252,11 +261,36 @@ class PenReadActivity : ComponentActivity() {
      * The moment leaves (once): what was typed is saved ([PenMoment.leave]), then the close plays ([animated]: *Done*,
      * the countdown) or the window just goes.
      */
-    private fun leave(animated: Boolean) {
+    internal fun leave(animated: Boolean) {
         if (left) return
         left = true
         saveTyped(module.pens.read.value)
-        if (animated && !isFinishing) closing.value = true else finish()
+        if (animated && !isFinishing) closing.value = true else gone()
+    }
+
+    /**
+     * The window goes. A pen it still reads without a word may bring a dose that nobody would see ([PensModule.showLater]); one
+     * whose *Reading your pen…* was on the screen was left on purpose.
+     */
+    private fun gone() {
+        val visible =
+            module.pens.read.value
+                ?.stage == PenReadState.Stage.Reading
+        if (!visible && !isFinishing) module.windowRead?.let(module::showLater)
+        finish()
+    }
+
+    /** The countdown ended: the moment closes, but never under a pen that is being read. */
+    internal fun timeUp() {
+        if (module.windowRead != null) timeUp = true else leave(animated = true)
+    }
+
+    /** A pen's result comes while the moment closes: it stays for it. */
+    private fun stay() {
+        timeUp = false
+        if (!closing.value || isFinishing) return
+        closing.value = false
+        left = false
     }
 
     /**
@@ -327,6 +361,7 @@ class PenReadActivity : ComponentActivity() {
         val read =
             module.readingTag(tag, window.decorView, way) {
                 if (showing.value && !left) saveTyped(before, typedFor)
+                stay()
                 showing.value = true
             }
         module.windowRead = read
@@ -339,6 +374,7 @@ class PenReadActivity : ComponentActivity() {
         if (module.windowRead === read) module.windowRead = null
         when (r) {
             is TagRead.Shown -> {
+                stay()
                 showing.value = true
                 // the haptic as the result settles; a moment closed while reading shows nothing more (what the read
                 // logged is in the treatment list)
@@ -354,6 +390,7 @@ class PenReadActivity : ComponentActivity() {
                 if (!showing.value) finish()
             }
         }
+        if (timeUp) leave(animated = true)
         // only now, never while the first tag is being read: the pen is looked for here, without Android's check
         if (!isFinishing) lookForPens()
     }
@@ -387,6 +424,8 @@ class PenReadActivity : ComponentActivity() {
     }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        // any touch starts the countdown again
+        timeUp = false
         if (waiting != null && !showing.value) {
             finish()
             return true

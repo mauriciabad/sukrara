@@ -325,6 +325,14 @@ class PensModule(
     /** The read of [PenReadActivity] that it hasn't shown yet (main thread). */
     internal var windowRead: Deferred<TagRead>? = null
 
+    /**
+     * The read's window goes while it still reads a pen without a word ([PenTagRead]): a dose it brings shows on Sukrara's pages,
+     * as one read there.
+     */
+    internal fun showLater(read: Deferred<TagRead>) {
+        scope.launch { (read.await() as? TagRead.Shown)?.let(unseen::came) }
+    }
+
     /** The window with a read's result left the screen ([PenTagRead.resultLeft]). */
     fun resultLeft() = tagRead.resultLeft()
 

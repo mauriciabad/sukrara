@@ -137,6 +137,8 @@ fun PenMomentScreen(
     also: PenAlsoTook = remember { PenAlsoTook() },
     fields: List<TreatmentKind> = emptyList(),
     closeAfter: (typing: Boolean) -> Long? = { null },
+    /** The countdown ended by itself. */
+    onTimeUp: () -> Unit = onDone,
     /** How much of the tint the close has left (1 = all; [PenMomentClose.tint]), read while drawing. */
     tintLeft: () -> Float = { 1f },
     /** The close's layer on the content ([PenMomentClose]: it sinks and fades). */
@@ -202,7 +204,7 @@ fun PenMomentScreen(
                     Spacer(Modifier.height(64.dp))
                 } else {
                     Spacer(Modifier.height(12.dp))
-                    Exits(m, text, also, fields, closeAfter(typing), touched, onAction, onDone)
+                    Exits(m, text, also, fields, closeAfter(typing), touched, onAction, onDone, onTimeUp)
                 }
             }
         }
@@ -664,6 +666,7 @@ private fun Exits(
     touched: Int,
     onAction: (PenAction) -> Unit,
     onDone: () -> Unit,
+    onTimeUp: () -> Unit,
 ) {
     val dose = m.stage == PenMoment.Stage.Dose
     if (!dose && m.asks) {
@@ -704,7 +707,9 @@ private fun Exits(
                     ),
                 autoMs = autoMs,
                 touched = touched,
+                of = m,
                 onDone = onDone,
+                onTimeUp = onTimeUp,
                 modifier = Modifier.weight(1f),
             )
         }
@@ -765,8 +770,8 @@ private fun AlsoTook(
 private const val STACK_FONT_SCALE = 1.5f
 
 /**
- * The main exit: fills back as the screen counts down to closing itself ([autoMs]; any touch restarts it), then
- * [onDone]. No countdown: a plain button. Its label rolls when the words' numbers change (*Save 45g carbs*).
+ * The main exit: fills back as the screen counts down to closing itself ([autoMs]; any touch restarts it, and so does another
+ * moment, [of]), then [onTimeUp]. No countdown: a plain button. Its label rolls when the words' numbers change (*Save 45g carbs*).
  */
 @Composable
 private fun DoneButton(
@@ -774,13 +779,15 @@ private fun DoneButton(
     greyed: Greyed?,
     autoMs: Long?,
     touched: Int,
+    of: PenMoment,
     onDone: () -> Unit,
+    onTimeUp: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val left = remember { Animatable(1f) }
-    val done by rememberUpdatedState(onDone)
+    val done by rememberUpdatedState(onTimeUp)
     val reduced = LocalReducedMotion.current
-    LaunchedEffect(autoMs, touched) {
+    LaunchedEffect(autoMs, touched, of) {
         left.snapTo(1f)
         if (autoMs == null) return@LaunchedEffect
         // the time is a timer, never the animation's length: with *Remove animations* an animation ends at once
