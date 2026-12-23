@@ -4,6 +4,16 @@ Each release of Sukrara for Android (GitHub tag `v<version>`), newest first: `to
 from the [change files](../../changes/README.md) that name it. Up to 0.17.1 every Sukrara app shared one version and one
 [changelog](../../CHANGELOG.md).
 
+## 0.26.1 — 2026-12-23
+
+- **The *No data* alert rings again after you change whose glucose Sukrara reads.** If no new reading came after the
+  change, it could stay silent for good, and nothing said so. For example: you set up your child's LibreLinkUp while their
+  phone was off, no reading came, and nothing warned you. It could also happen after changing to another person's site or
+  account, after signing out and in again, and with *Keep following*. Now it counts from the moment Sukrara starts to read
+  them. A phone left like that gets its alert back by updating (#354).
+- **After you change to another source, *No data* counts from when the new one starts**, not from the last reading of the
+  one before, so it no longer comes too early (#354).
+
 ## 0.26.0 — 2026-12-17
 
 - **Update every phone and Mac that shares glucose, today if you can.** They exchange more now, and an older version can't
