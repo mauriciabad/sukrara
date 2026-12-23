@@ -74,6 +74,64 @@ import Testing
         await w.quit()
     }
 
+    /// A low that was up when Sukrara closed is still up when it opens, without a sound, while the service is down; the
+    /// first answer decides.
+    @Test(arguments: [Source.libreLinkUp, .nightscout, .careLink])
+    func aLowThatWasUpStaysUpOverARestart(_ source: Source) async {
+        let w = World(source)
+        w.now.set { $0.mgdl = 62 }
+        await w.working()
+        #expect(w.otherRings == 1)
+        await w.quit()
+        w.clock.advance(by: 120)
+        w.now.set { $0.service = .down }
+        w.notifier.calls = []
+        w.open()
+        await w.unanswered()
+        w.pass(5)
+        #expect(w.alerts.ui.active[.level]?.kind == .low && w.alerts.ui.isAlerting)
+        #expect(w.otherRings == 0 && !w.notifier.calls.contains(.clear(.level)), "\(w.notifier.calls)")
+        w.now.set {
+            $0.service = .answers
+            $0.mgdl = 112
+        }
+        w.ask()
+        await w.reads()
+        await w.until { w.alerts.ui.active[.level] == nil }
+        #expect(w.alerts.ui.active[.level] == nil && w.otherRings == 0)
+        await w.quit()
+    }
+
+    /// The same on a follower's Mac with its own rules, which gets the wearer's stored readings as it opens.
+    @Test func aFollowersLowStaysUpOverARestart() {
+        let clock = FakeClock(), kept = MemoryAlertStore(), notifier = RecordingNotifier(), wake = RecordingWake()
+        var settings = AlertSettings()
+        settings.source = .own
+        func open() -> (AppModel, AlertController) {
+            let alerts = AlertController(
+                settings: settings, clock: clock, store: kept, notifier: notifier, wake: wake)
+            let plan = LaunchPlan(mode: .normal, services: .all, data: .user(home: URL(fileURLWithPath: "/Users/u")))
+            let model = AppModel(plan: plan, clock: clock, alerts: alerts)
+            model.sourceKind = .sukrara
+            return (model, alerts)
+        }
+        var snapshot = FollowerSnapshot.empty
+        snapshot.link = .following(wearer: "Ana", canWrite: false)
+        snapshot.readings = [Reading(t: clock.now, mgdl: 62, sensorRate: 0)]
+        open().0.apply(snapshot)
+        #expect(notifier.posts.count == 1)
+        clock.advance(by: 6 * 60)
+        notifier.calls = []
+        let (model, alerts) = open()
+        model.apply(snapshot)
+        alerts.tick()
+        #expect(alerts.ui.active[.level]?.kind == .low && !notifier.calls.contains(.clear(.level)))
+        #expect(!notifier.posts.contains { if case .post(_, _, true, _) = $0 { true } else { false } })
+        snapshot.readings.append(Reading(t: clock.now, mgdl: 104, sensorRate: 0))
+        model.apply(snapshot)
+        #expect(alerts.ui.active[.level] == nil && notifier.calls.contains(.clear(.level)))
+    }
+
     /// A follower's Mac shows the wearer's stored readings before it has heard them: neither with the wearer's alerts (the
     /// default) nor with its own do they ring; a new reading does.
     @Test(arguments: [AlertSource.wearer, .own])

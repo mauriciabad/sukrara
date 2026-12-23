@@ -75,7 +75,9 @@ Rules: [contracts/alerts/SPEC.md](../contracts/alerts/SPEC.md); timelines: [cont
     After the Mac slept, for a source that has not answered since Sukrara opened, the sleep doesn't count but the minutes
     awake add up (`AlertEngine.slept`), so short naps never put it off for good.
   - *Opening rings no high, low or fast change by itself*: the last reading from before only serves *No data*, its count and
-    its text (`AlertEngine.kept`). What was logged, and whose alerts these are, isn't known yet at that moment. An own source
+    its text (`AlertEngine.kept`). What was logged, and whose alerts these are, isn't known yet at that moment. One that was
+    up when Sukrara closed stays up without a sound (`AlertEngine.resumed`) until a new reading decides, or as long as it
+    would have with Sukrara running: 15 min after its reading, a Mute, a treatment that answers it. An own source
     alerts again with its first answer, a follow with the first reading newer than the ones stored on this Mac.
   - *Quiet*: nothing set up, signed out, a sensor that ended or warms up (the source's own, kept over the restart). Not a
     sensor that had ended before the source was picked again: until it answers with a reading or a sensor that says nothing

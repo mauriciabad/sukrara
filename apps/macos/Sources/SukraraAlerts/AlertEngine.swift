@@ -112,6 +112,9 @@ public struct AlertEngine: Sendable {
     /// The last reading from before Sukrara opened. Only no data counts from it and names it. The other rules never judge it:
     /// at the opening nobody knows yet what was logged or whose alerts these are, and a value rang when it came (#353).
     public internal(set) var kept: GlucoseSample?
+    /// The last reading judged before Sukrara ended, until one of this run comes: what was up then stays up over it, as long
+    /// as it would have with Sukrara running, and nothing rings from it (`step`'s `opening`).
+    var resumed: GlucoseSample?
     /// The readings of the last few minutes, ascending: the falling / rising quiet read their trend from them (`Trend`).
     public internal(set) var recent: [GlucoseSample] = []
 
@@ -169,6 +172,7 @@ public struct AlertEngine: Sendable {
         muteAllUntil = muteAllUntil?.shiftedBack(d)
         context.latest?.at.addTimeInterval(-d)
         kept?.at.addTimeInterval(-d)
+        resumed?.at.addTimeInterval(-d)
         for i in recent.indices { recent[i].at.addTimeInterval(-d) }
         context.sourceStart = context.sourceStart?.shiftedBack(d)
     }
@@ -224,6 +228,7 @@ public struct AlertEngine: Sendable {
             }) ?? true {
                 context.latest = r
             }
+            resumed = nil
             sourceDelivered = true
         case .kept(var r):
             r.at = min(r.at, t)
@@ -290,7 +295,9 @@ public struct AlertEngine: Sendable {
             episodes = [:]
             return
         }
-        let r = context.latest
+        // no reading of this run yet: the one from before only decides whether what was up stays up
+        let opening = context.latest == nil
+        let r = context.latest ?? resumed
         let fresh = r.map { t.timeIntervalSince($0.at) <= Self.freshness } ?? false
         let nd = s[.noData]
         let noData =
@@ -317,7 +324,7 @@ public struct AlertEngine: Sendable {
         let backSides = snoozes.advance(at: t, backMin: s.notificationActions.backMin) { side -> Bool? in
             switch side {
             case .noData: return !noData
-            case _ where !fresh: return nil
+            case _ where !fresh || opening: return nil
             case .low, .high: return r.flatMap { isBackByMargin(side, $0, s) } ?? false
             case .fallingFast, .risingFast: return r?.held == nil ? nil : rate?.side != side  // not held: can't tell
             }
@@ -326,13 +333,13 @@ public struct AlertEngine: Sendable {
         let level = rules ? Self.level(of: r, s, at: t) : nil
         // back over the threshold but not yet by the margin: the level episode holds (SPEC §1 #37)
         let holding = level == nil && !noData && (episodes[.level].map { isOutOfRange($0.side, r, s, at: t) } ?? false)
-        step(.level, level, holding: holding, at: t, rng: &rng, out: &out)
+        step(.level, level, holding: holding, opening: opening, at: t, rng: &rng, out: &out)
         // a fresh reading without a held rate is no sign the fast change stopped: the rate episode stays (its repeat
         // due, its hold not running down, a Mute holds); one without any trend (a LO / HI has none) also takes its
         // notification away: at a LO the very low is the message, a "falling 3 mg/dL/min" left up beside it misleads
         // (#127, SPEC §1); a trend not held 5 min yet (after a gap or a LO) changes nothing
         if !(rules && fresh) || r?.held != nil {
-            step(.rate, rate, at: t, rng: &rng, out: &out)
+            step(.rate, rate, opening: opening, at: t, rng: &rng, out: &out)
         } else if r?.rate == nil, var e = episodes[.rate] {
             hide(&e, at: t, out: &out)
             episodes[.rate] = e
@@ -348,9 +355,11 @@ public struct AlertEngine: Sendable {
         e.shown = nil
     }
 
+    /// `opening`: no reading has come since Sukrara opened. What was up stays up without a sound, and still goes when it is
+    /// muted, answered by a treatment, turned off or too old; nothing rings or shows that wasn't up.
     private mutating func step(
-        _ g: AlertGroup, _ want: AlertKind?, holding: Bool = false, at t: Date, rng: inout some RandomNumberGenerator,
-        out: inout [AlertEffect]
+        _ g: AlertGroup, _ want: AlertKind?, holding: Bool = false, opening: Bool = false, at t: Date,
+        rng: inout some RandomNumberGenerator, out: inout [AlertEffect]
     ) {
         let s = inForce
         guard let want else {
@@ -372,6 +381,11 @@ public struct AlertEngine: Sendable {
         if var e = found, e.side != want.side || (!e.isOn && t.timeIntervalSince(e.lastIn) >= e.holdTime(s)) {
             hide(&e, at: t, out: &out)
             found = nil
+        }
+        if opening, found?.shown == nil {
+            found?.lastIn = t
+            episodes[g] = found
+            return
         }
         var e = found ?? Episode(want, at: t)
         defer { episodes[g] = e }
@@ -413,6 +427,10 @@ public struct AlertEngine: Sendable {
             return
         }
         e.quiet = nil
+        if opening {
+            e.next = nil
+            return
+        }
         // the episode's first alert waits until the side has been out of range long enough (never very low, #37)
         let wait = TimeInterval(s.persistence.waitMin(want, context.latest) * 60)
         let waitUntil = (e.outSince ?? t).addingTimeInterval(wait)
@@ -531,7 +549,7 @@ public struct AlertEngine: Sendable {
         if let since = noDataSince, nd.on, episodes[.noData]?.isOn != true {
             c.append(since.addingTimeInterval(nd.threshold * 60))
         }
-        if let r = context.latest { c.append(r.at.addingTimeInterval(Self.freshness + 1)) }
+        if let r = context.latest ?? resumed { c.append(r.at.addingTimeInterval(Self.freshness + 1)) }
         if let w = context.sensor, w.isWarmingUp(at: now, latestReading: lastKnown?.at) {
             c.append(w.warmupEnd.addingTimeInterval(SensorWindow.warmupGrace))
         }

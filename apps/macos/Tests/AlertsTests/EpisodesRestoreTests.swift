@@ -48,6 +48,71 @@ import Testing
         #expect(highs(&fresh, 1, start: 4) == ["4 High"])
     }
 
+    /// Sukrara ends with a low up (a reading at minute 0) and opens `closed` minutes later, with no reading of this run yet.
+    func lowReopened(after closed: Int) -> (AlertEngine, [AlertEffect]) {
+        var before = AlertEngine(context: AlertContext())
+        let fx = before.handle(.reading(GlucoseSample(at: minute(0), mgdl: 62, rate: 0)), at: minute(0))
+        #expect(fired(fx).map(\.kind) == [.low])
+        return AlertEngine.restore(before.snapshot, context: AlertContext(), at: minute(closed))
+    }
+
+    /// What isn't the timer: firings, shows and clears.
+    func seen(_ effects: [AlertEffect]) -> [AlertEffect] {
+        effects.filter { if case .schedule = $0 { false } else { true } }
+    }
+
+    /// A low up when Sukrara closed stays up, without a sound, whatever the app tells the rules as it opens and however due
+    /// its repeat is; the first reading decides: still low rings when due, back in range takes it away.
+    @Test(arguments: [1, 7], [64.0, 110])
+    func aLowThatWasUpStaysUntilAReadingDecides(_ closed: Int, _ next: Double) {
+        var (e, effects) = lowReopened(after: closed)
+        #expect(effects.contains { if case .resume(let f) = $0 { f.kind == .low } else { false } })
+        let kept = GlucoseSample(at: minute(0), mgdl: 62, rate: 0)
+        for input in [
+            AlertInput.sensor(nil), .treatments([]), .settings(AlertSettings()), .source(since: minute(0), last: kept),
+            .kept(kept), .tick,
+        ] {
+            #expect(seen(e.handle(input, at: minute(closed))).isEmpty, "\(input)")
+        }
+        #expect(seen(e.handle(.tick, at: minute(12))).isEmpty)
+        #expect(e.showing(.level)?.kind == .low && e.uiState(at: minute(12)).isAlerting)
+        let fx = seen(e.handle(.reading(GlucoseSample(at: minute(12), mgdl: next, rate: 0)), at: minute(12)))
+        if next < 70 {
+            #expect(fired(fx).map(\.n) == [2])
+        } else {
+            guard case .clear(let f)? = fx.first, fx.count == 1 else {
+                Issue.record("\(fx)")
+                return
+            }
+            #expect(f.kind == .low)
+        }
+    }
+
+    /// It goes as it would with Sukrara running: the reading too old, muted, turned off. Never a ring.
+    @Test func aLowThatWasUpStillGoesWithoutAReading() {
+        func clears(_ effects: [AlertEffect]) -> Bool {
+            let s = seen(effects)
+            guard case .clear(let f)? = s.first else { return false }
+            return s.count == 1 && f.kind == .low
+        }
+        var (old, effects) = lowReopened(after: 2)
+        guard case .schedule(let at)? = effects.last else {
+            Issue.record("no timer")
+            return
+        }
+        #expect(at == minute(15).addingTimeInterval(1))
+        effects = old.handle(.tick, at: minute(16))
+        #expect(clears(effects))
+        var (muted, _) = lowReopened(after: 2)
+        #expect(clears(muted.handle(.mute(.low, minutes: 30), at: minute(3))))
+        var (off, _) = lowReopened(after: 2)
+        var settings = AlertSettings()
+        settings.on = false
+        #expect(clears(off.handle(.settings(settings), at: minute(3))))
+        var (late, resumed) = lowReopened(after: 20)
+        #expect(seen(resumed).isEmpty && seen(late.handle(.tick, at: minute(20))).isEmpty)
+    }
+
     @Test func episodesThatEndedWhileDownAreDropped() {
         var ended = AlertEngine(context: AlertContext())
         _ = highs(&ended, 1)

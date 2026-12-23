@@ -181,8 +181,13 @@ extension AlertEngine {
                 : all >= muteAllForever ? muteAllForever : min(all, t.addingTimeInterval(SettingsSpec.muteAll.max * 60))
         }
         e.inForce = e.settingsInForce(at: t)
-        e.episodes = e.episodes.filter { _, ep in
-            ep.lastIn <= t && t.timeIntervalSince(ep.lastIn) < ep.holdTime(e.inForce)
+        e.resumed = e.recent.last
+        // a reading that would still be judged with Sukrara running: the alert up about it goes on, however short its repeat
+        let fresh = e.resumed.map { t.timeIntervalSince($0.at) <= freshness } ?? false
+        e.episodes = e.episodes.filter { g, ep in
+            ep.lastIn <= t
+                && (t.timeIntervalSince(ep.lastIn) < ep.holdTime(e.inForce)
+                    || (fresh && g != .noData && ep.shown != nil))
         }
         let resumed = AlertGroup.allCases.compactMap { e.episodes[$0]?.shown }.map(AlertEffect.resume)
         return (e, resumed + [.schedule(e.nextCheck(after: t))])
