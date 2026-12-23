@@ -1063,6 +1063,22 @@ only on the user's phone, by the user. The full checklist is `poc/spikes/novopen
       the sentence. `PEN_JUGGLUCO --ez installed true` with reading On → footer *A pen tapped while Juggluco is open on screen…*
       (text only); `false` + resume → gone. Main switch: fresh install *Off · asks when you tap a pen*; on → the
       settings and pens show; off → only *Your pens* (if any) and the footers; no row icon twice on the page.
+- [ ] **How a pen is found** (#234; a real pen, on the phone, by the user, held still up to 5 s, lifted well away in
+      between): Android Settings › Apps › Special app access › Launch via NFC has Sukrara on. 3 taps from the phone's home
+      screen, 3 on Sukrara's home, 3 with Add treatment open, 1 from the phone's home screen again. Then Settings ›
+      Advanced › Recent activity: one *pen tap* line per tap. *Sukrara open* must be as quick as *Add treatment open*.
+      A tap from outside without a line = Android dropped it in its own check (or blocks taps: the log's *Sukrara's pages
+      look for pens; from other apps Android …* line says which); *through Android, … lost before it answered* = the pen
+      moved after the check, *second try, read* = it came back.
+- [ ] Reader mode's owner (a phone with NFC): with reading On and Sukrara on the screen, a payment terminal gets nothing
+      and paying works again once Sukrara is left; with reading Off or *Ask* paying works with Sukrara on the screen. Home
+      → New sensor → back to home: a pen is still read at once. *Open Sukrara when you scan a sensor* on: a sensor tapped
+      on Sukrara's home opens New sensor and is read there. The pen left on the phone after its read: the result stays
+      (never *Nothing new*). A bank card pulled away fast from another app: nothing shows, and the first touch works again.
+- [ ] *Model and colour* (`PEN_READ --ez first true`, then the pen's page): *Choose model and colour* → a tap goes back with
+      the pen's picture in the header, *Your pens* and the next read's moment; *Plain pen* takes the button away too;
+      *Forget this pen* and another read → the plain pen, not chosen. Light, dark, Spanish, largest font, TalkBack (*NovoPen
+      6, blue*).
 - [ ] A bank / transit card or a passport held to the phone (reading on): nothing at all (no moment, no vibration, no
       notification); only a pen tap shows the moment (the filter is IsoDep + NfcA since 0.11.46).
 - [ ] Failed read (`PEN_READ --ez fail true`) → red moment, REJECT haptic, nothing logged; a second one within 2 min
@@ -1092,7 +1108,7 @@ only on the user's phone, by the user. The full checklist is `poc/spikes/novopen
 - [ ] Untested NovoPen 6 (a new pen whose doses are all whole units: `PEN_READ --es serial NP6000001 --es doses
       "-30:4"`) → *Untested pen added*; *Set up* → the pen's page: red 10 s confirmation → display
       check; *It doesn't* → *Sukrara doesn't log this pen*.
-- [ ] *Your pens*: one row per pen (pen icon, not a pencil), *· Revisa sus ajustes* until its page was opened; no extra setup row.
+- [ ] *Your pens*: one row per pen (its picture: the chosen model and colour, else the plain pen), *· Revisa sus ajustes* until its page was opened; no extra setup row.
 - [ ] Which pens work = the page's footer (always, also with reading off and no pen; no rows, no red tag): *Sukrara
       reads NovoPen Echo Plus and NovoPen 6 (untested). Other NFC pens, and Bluetooth pens or caps like Tempo, InPen or
       Mallya, aren't supported.* / *Sukrara lee NovoPen Echo Plus y NovoPen 6 (sin probar). …*; TalkBack reads it as

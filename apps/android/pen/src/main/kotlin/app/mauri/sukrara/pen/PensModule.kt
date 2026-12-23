@@ -3,11 +3,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.pen
 
+import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.nfc.NfcAdapter
+import android.nfc.Tag
+import android.nfc.tech.Ndef
+import android.os.SystemClock
 import android.util.Log
+import android.view.View
+import androidx.core.content.ContextCompat
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
@@ -16,6 +24,7 @@ import androidx.work.WorkerParameters
 import app.mauri.sukrara.core.data.nfc.TagIntents
 import app.mauri.sukrara.core.data.settings.SchemaSettings
 import app.mauri.sukrara.core.model.Clock
+import app.mauri.sukrara.core.model.PenFill
 import app.mauri.sukrara.core.model.PenQuestionInfo
 import app.mauri.sukrara.core.model.PenReadAt
 import app.mauri.sukrara.core.model.SourceSpec
@@ -30,9 +39,12 @@ import app.mauri.sukrara.pen.engine.PenEngine
 import app.mauri.sukrara.pen.engine.PenRules
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -88,10 +100,7 @@ class PensModule(
             reading = { reading() },
             setReading = { settings.set(Reading, it.value) },
             changed = { l -> changed(l) },
-            diagnostic = {
-                Log.i(TAG, it)
-                diag(it)
-            },
+            diagnostic = ::said,
         )
 
     /** One injection's window (s): doses this close are one session (setting `pens.cluster`). */
@@ -233,12 +242,94 @@ class PensModule(
     /** Add treatment can read a pen: the wearer's phone with pens, reading On, NFC on. */
     suspend fun dialogReadable(): Boolean = availableNow() && reading() == PenReading.On && !nfcOff()
 
-    /** A pen held to the phone while Add treatment is open ([PenDialogRead]); null = not a pen. */
+    /** NFC is on, followed (it is switched from Android's quick settings with Sukrara on the screen). */
+    private val nfcOn: Flow<Boolean> =
+        callbackFlow {
+            val changed =
+                object : BroadcastReceiver() {
+                    override fun onReceive(
+                        context: Context,
+                        intent: Intent,
+                    ) {
+                        trySend(!nfcOff())
+                    }
+                }
+            ContextCompat.registerReceiver(
+                context,
+                changed,
+                IntentFilter(NfcAdapter.ACTION_ADAPTER_STATE_CHANGED),
+                ContextCompat.RECEIVER_NOT_EXPORTED,
+            )
+            trySend(!nfcOff())
+            awaitClose { context.unregisterReceiver(changed) }
+        }
+
+    /**
+     * Sukrara's pages look for a pen themselves (#234): the wearer's phone with pens, reading On, NFC on. Never while it
+     * is still *Ask*: whoever doesn't read pens keeps paying with the phone also with Sukrara on the screen.
+     */
+    val readable: Flow<Boolean> by lazy {
+        combine(readsPens, readingFlow, nfcOn) { can, reading, nfc -> can && reading == PenReading.On && nfc }.distinctUntilChanged()
+    }
+
+    private val tagRead =
+        PenTagRead(
+            pens,
+            notify = { st -> notices.read(st, notifyAfterRead(), pens.canUndo(st.undo)) },
+            log = ::said,
+            elapsed = SystemClock::elapsedRealtime,
+        )
+
+    /**
+     * Reads a [tag] held to the phone, in the module's scope: closing the window it was held to never cancels a read or a
+     * write half way. Its haptics play on [view] while it runs (the caller plays the last one, [TagRead.Shown.feel]);
+     * [reading] runs on the main thread once it is a pen.
+     */
+    suspend fun readTag(
+        tag: Tag,
+        view: View,
+        way: PenWay,
+        reading: () -> Unit = {},
+    ): TagRead =
+        scope
+            .async {
+                ready()
+                if (!availableNow()) return@async TagRead.Nothing
+                tagRead.read(
+                    way,
+                    { onSelected, progress, stopBefore -> PenTag.read(tag, onSelected, progress, stopBefore) },
+                    check = if (way == PenWay.Android) "its NDEF check ${if (Ndef.get(tag) != null) "passed" else "failed"}" else null,
+                    feel = { m -> view.post { PenHaptics.play(view, m) } },
+                    reading = { view.post(reading) },
+                )
+            }.await()
+
+    /** A pen held to the phone while Add treatment is open; null = nothing to show (not a pen). */
     suspend fun readInDialog(
-        tag: android.nfc.Tag,
-        view: android.view.View,
+        tag: Tag,
+        view: View,
         reading: () -> Unit,
-    ): app.mauri.sukrara.core.model.PenFill? = PenDialogRead(this).read(tag, view, reading)
+    ): PenFill? {
+        val r = readTag(tag, view, PenWay.Dialog, reading)
+        if (r is TagRead.Shown) view.post { PenHaptics.play(view, r.feel) }
+        return r.fill(PenCardText(view.context))
+    }
+
+    private var toldLooking: Boolean? = null
+
+    /** Once per change, for the diagnostic log: Sukrara looks for pens itself; whether Android would bring one. */
+    fun looking() {
+        val blocked = tagsBlocked()
+        if (toldLooking == blocked) return
+        toldLooking = blocked
+        said("Sukrara's pages look for pens; from other apps Android ${if (blocked) "blocks them" else "may bring them"}")
+    }
+
+    /** A line of the diagnostic log (and logcat): never a dose or a serial number. */
+    internal fun said(line: String) {
+        Log.i(TAG, line)
+        diag(line)
+    }
 
     private fun today() = System.currentTimeMillis() / 86_400_000
 

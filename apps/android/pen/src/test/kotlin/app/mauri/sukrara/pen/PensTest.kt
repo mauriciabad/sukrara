@@ -178,7 +178,7 @@ class PensTest {
                     .getValue("AB1234567")
                     .check,
             )
-            pens.update("AB1234567") { it.copy(kind = "long", name = "Night") }
+            pens.update("AB1234567") { it.copy(kind = "long", name = "Night", look = "novopen-6-blue") }
             assertTrue(pens.checkPassed("AB1234567", r.scanTime))
             val p =
                 pens.ledger.value.pens
@@ -186,6 +186,7 @@ class PensTest {
             assertEquals(Pens.CHECK_OK, p.check)
             assertEquals("long", p.kind)
             assertEquals("Night", p.name)
+            assertEquals("novopen-6-blue", p.look)
             // the real first scan: earlier doses left out, nothing logged
             assertEquals(1, p.older)
             assertTrue(log.records.isEmpty())

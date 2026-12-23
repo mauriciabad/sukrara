@@ -237,6 +237,21 @@ injection*). Discarded: reading the old `pens.json` (no backwards compatibility:
 record from its entries in the log, as after a reinstall; its name, a passed display check and an open question are
 asked again).
 
+**Reading reliably (issue #234).** Android's own NDEF check, which this pen fails by timing out (§1), runs before every tap
+that Android dispatches, takes a second or more, and drops the tap when the pen moves meanwhile. Added: Sukrara's pages
+read the pen themselves (reader mode with the check skipped, as Add treatment always did), one owner of reader mode
+(`ReaderMode`), a second try of 3 s when a dispatched tag is lost, and one line per tag in the diagnostic log. The reader
+took a tag lost during the selection for *not a pen*, because it swallows the exception (`T4Transceiver`): told apart
+since (`LostTagException`). Discarded: `enableForegroundDispatch` (the check still runs), `Ndef` in the tag filter (the pen
+doesn't show it, so taps would stop matching), more retries inside the reader (the loss is before it), and handing the
+tag to `PenReadActivity` (opening it ends reader mode, and Android drops the tag). Cost: paying with the phone is off
+while Sukrara is on the screen, only for people with reading On (the owner, 2026-12-23). Not measured with a real pen.
+
+**The pens' pictures (issues #338, #348).** Added: the drawings with the cap on, *Model and colour* per pen, the shared
+device header on the pen's page. Discarded: the pens without their cap (less of the colour that tells two pens apart, and a
+needle in the picture), one colour per model (half the people would see a pen that isn't theirs), and the read model
+choosing the picture (`PenProfiles.identify` takes an Echo Plus that only gave whole units for a NovoPen 6).
+
 | Discarded or changed | Why |
 |---|---|
 | DESIGN's "every dose after the first large one is injected" | a split dose around a cartridge change (`5, 0.5, 0.5, 1, 3`) logged 10u; priming now = small doses before the **last** large one (PRODUCT §3.2) |

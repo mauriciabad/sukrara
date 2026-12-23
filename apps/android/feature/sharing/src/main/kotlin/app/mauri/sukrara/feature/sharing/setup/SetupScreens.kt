@@ -57,6 +57,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -64,6 +65,7 @@ import app.mauri.sukrara.alerts.AlertKind
 import app.mauri.sukrara.alerts.AlertSettings
 import app.mauri.sukrara.core.model.AlertRequirement
 import app.mauri.sukrara.core.model.NotificationStyle
+import app.mauri.sukrara.core.model.PenCatalog
 import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.RootAccess
 import app.mauri.sukrara.core.model.SourceKind
@@ -78,6 +80,7 @@ import app.mauri.sukrara.designsystem.banner.NoticeTone
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
 import app.mauri.sukrara.designsystem.icons.Service
 import app.mauri.sukrara.designsystem.icons.ServiceIcon
+import app.mauri.sukrara.designsystem.looks.drawable
 import app.mauri.sukrara.designsystem.motion.LocalPageBack
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.motion.Motion
@@ -91,6 +94,7 @@ import app.mauri.sukrara.designsystem.root.accessStep
 import app.mauri.sukrara.designsystem.rows.DndChoice
 import app.mauri.sukrara.designsystem.rows.Greyable
 import app.mauri.sukrara.designsystem.rows.Greyed
+import app.mauri.sukrara.designsystem.rows.LookImage
 import app.mauri.sukrara.designsystem.rows.UnlockedSoundAnswer
 import app.mauri.sukrara.designsystem.rows.greyedUnless
 import app.mauri.sukrara.designsystem.rows.greyedWhile
@@ -1085,6 +1089,15 @@ private fun ColumnScope.PensStep(
 ) {
     StepCircle(DsR.drawable.ds_ic_dia_pen)
     StepHeader(stringResource(R.string.sh_setup_pens_title), stringResource(R.string.sh_setup_pens_body))
+    // the pens Sukrara reads: a picture of each model with its name (not rows: there is nothing to choose here)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        for (pen in PenCatalog.PENS.distinctBy { it.model }) {
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                LookImage(pen.look.drawable, 96.dp)
+                Text(pen.name, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
+            }
+        }
+    }
     if (u.facts.pens == true) {
         NoticeCard(stringResource(R.string.sh_setup_pens_done), icon = DsR.drawable.ds_ic_check_circle)
         StepButtons(stringResource(R.string.sh_setup_continue), actions.completePens, greyed = greyedWhile(u.busy))

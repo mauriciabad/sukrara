@@ -221,6 +221,9 @@ A bolus auto mode gives by itself. Not a treatment.
 A pen that injects insulin. Short: **pen** · **pluma**. Sukrara reads the ones that keep their doses, such as NovoPen.
 _Avoid_: smart pen · **bolígrafo**, pluma inteligente
 
+**Plain pen** · Pluma genérica:
+The picture of a pen that isn't a maker's: one nobody chose a model and colour for, or that isn't in the list.
+
 **Pen read** · Lectura de la pluma:
 What one tap of the pen on the phone brings. Always with "pen", so it is never taken for a glucose reading.
 _Avoid_: scan, sync · escaneo, sincronización

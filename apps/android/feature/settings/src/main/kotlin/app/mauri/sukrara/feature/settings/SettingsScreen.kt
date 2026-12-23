@@ -69,6 +69,7 @@ import app.mauri.sukrara.feature.settings.lock.LockScreenContent
 import app.mauri.sukrara.feature.settings.lock.LockScreenViewModel
 import app.mauri.sukrara.feature.settings.pens.DosesReadPage
 import app.mauri.sukrara.feature.settings.pens.PenDetectionContent
+import app.mauri.sukrara.feature.settings.pens.PenLookPage
 import app.mauri.sukrara.feature.settings.pens.PenPage
 import app.mauri.sukrara.feature.settings.pens.PenViewModel
 import app.mauri.sukrara.feature.settings.pens.PensContent
@@ -196,6 +197,9 @@ sealed interface SettingsRoute {
 
     /** Settings › Insulin pens › one pen. */
     data class Pen(val serial: String) : SettingsRoute
+
+    /** Settings › Insulin pens › one pen › Model and colour. */
+    data class PenModel(val serial: String) : SettingsRoute
 
     /** Settings › Insulin pump (#315): the pump she wears, its parts, its clock, her names for its modes. */
     data object Pump : SettingsRoute
@@ -896,8 +900,19 @@ private fun SettingsPages(
                     vm,
                     onBack,
                     openDoses = { navigate(SettingsRoute.PenDoses(route.serial)) },
+                    openLook = { navigate(SettingsRoute.PenModel(route.serial)) },
                     openReview = { navigate(SettingsRoute.PenDoses(route.serial, review = true)) },
                 )
+            }
+        }
+
+        is SettingsRoute.PenModel -> {
+            val port = deps.pens
+            if (port == null) {
+                val back by rememberUpdatedState(onBack)
+                LaunchedEffect(Unit) { back() }
+            } else {
+                PenLookPage(viewModel(key = "pen-${route.serial}") { PenViewModel(port, route.serial, deps.settings) }, onBack)
             }
         }
 

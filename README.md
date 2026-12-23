@@ -214,7 +214,9 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   - NovoPen Echo® Plus.
   - Tap it to the phone from any app: the dose shows big over what you were doing, with Undo, and you can add carbs
     or the other insulin right there.
+  - With Sukrara open it reads the pen at once. Meanwhile the phone can't pay: leave Sukrara to pay.
   - Tells priming apart from injections.
+  - Each pen has its picture, in the model and colour you choose, so you can tell the rapid one from the long-acting one.
 - Quick actions in notifications.
 - Quick log pop-up by tapping the widget, the notification, an alert's Treatment or the Quick Settings tile.
 - Set when it happened in the same pop-up: 5 to 30 min ago with one more tap, or any past day and its time.

@@ -74,6 +74,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import app.mauri.sukrara.core.data.nfc.ReaderMode
 import app.mauri.sukrara.core.model.AmountText
 import app.mauri.sukrara.core.model.NavTargets
 import app.mauri.sukrara.core.model.PenFill
@@ -845,7 +846,7 @@ class QuickTreatmentActivity : ComponentActivity() {
             if (penLine == null) penLine = PenLine.Ready
             penReader = pen
             runCatching {
-                nfc.enableReaderMode(this@QuickTreatmentActivity, { tag -> onTag(pen, tag) }, READER_FLAGS, null)
+                nfc.enableReaderMode(this@QuickTreatmentActivity, { tag -> onTag(pen, tag) }, ReaderMode.PEN, null)
             }
         }
     }
@@ -1078,8 +1079,6 @@ class QuickTreatmentActivity : ComponentActivity() {
         /** A delete's *Undo* stays longer (M3's long snackbar, 10 s): taking a delete back is what it is for. */
         const val LONG_SNACK_MS = 10_000
         const val UNDONE_MS = 1_500
-        const val READER_FLAGS =
-            NfcAdapter.FLAG_READER_NFC_A or NfcAdapter.FLAG_READER_SKIP_NDEF_CHECK or NfcAdapter.FLAG_READER_NO_PLATFORM_SOUNDS
         const val SAID_MS = 3000L
     }
 }

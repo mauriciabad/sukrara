@@ -5,6 +5,8 @@ package app.mauri.sukrara
 
 import android.content.Intent
 import android.net.Uri
+import android.nfc.Tag
+import android.nfc.tech.NfcV
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -17,8 +19,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.withResumed
+import app.mauri.sukrara.core.data.nfc.ReaderMode
+import app.mauri.sukrara.core.data.nfc.ReaderModeHost
 import app.mauri.sukrara.core.model.GlucoseUnit
 import app.mauri.sukrara.core.model.NavTargets
 import app.mauri.sukrara.core.model.SourceStatus
@@ -30,7 +36,15 @@ import app.mauri.sukrara.graph.LocalMySets
 import app.mauri.sukrara.help.HelpActivity
 import app.mauri.sukrara.integrations.history.OpenedFile
 import app.mauri.sukrara.monitor.service.StartReason
+import app.mauri.sukrara.pen.PenHaptics
+import app.mauri.sukrara.pen.PenReadActivity
+import app.mauri.sukrara.pen.PenReadingHere
+import app.mauri.sukrara.pen.PenSearch
+import app.mauri.sukrara.pen.PenTag
+import app.mauri.sukrara.pen.PenWay
+import app.mauri.sukrara.pen.TagRead
 import app.mauri.sukrara.sensor.pairing.PairingLoad
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -40,7 +54,15 @@ import kotlinx.coroutines.launch
  * link (`https://sukrara.mauri.app/garmin/setup/`), a CSV opened with Sukrara (Chrome's *Open*, Files' *Open with*:
  * [OpenedFile], Import history imports it).
  */
-class MainActivity : ComponentActivity() {
+class MainActivity :
+    ComponentActivity(),
+    ReaderModeHost {
+    /** THE owner of this activity's reader mode: insulin pens on any page, a sensor alone on the new-sensor page. */
+    override val readerMode = ReaderMode.of(this)
+
+    /** A pen is being read on a page of Sukrara: its *Reading your pen…* covers the page until the result's window opens. */
+    private var readingPen by mutableStateOf(false)
+
     private var deepLink by mutableStateOf<Uri?>(null)
 
     /** A request to open the new-sensor flow, until the navigation has opened it. */
@@ -80,6 +102,7 @@ class MainActivity : ComponentActivity() {
             openFile = OpenedFile.of(this, intent)
             updateSukrara(intent)
         }
+        lookForPens()
         val graph = graph
         setContent {
             // the person's glucose unit: every number the screens show and every number input follows it
@@ -113,6 +136,7 @@ class MainActivity : ComponentActivity() {
                         openFile = openFile,
                         onFileShow = { openFile = null },
                     )
+                    if (readingPen) PenReadingHere(graph.pens)
                 }
             }
         }
@@ -150,12 +174,70 @@ class MainActivity : ComponentActivity() {
             openNewSensor = true
             return
         }
+        askForTappedSensor()
+    }
+
+    /** A sensor tapped, *Open Sukrara when you scan a sensor* on: its flow, only when no sensor is being read. */
+    private fun askForTappedSensor() {
         lifecycleScope.launch {
             val current = (graph.sensor.pairings.load() as? PairingLoad.Ok)?.pairing
             val shown = graph.monitor.hub.state.value
             val reads = shown.source != SourceStatus.NotStarted
             if (SensorSetupGate.tapOpensPairing(current, shown.sensor.takeIf { reads })) openNewSensor = true
         }
+    }
+
+    /**
+     * Whoever reads pens has them read by whatever page is open (#234): Android's own way, which opens Sukrara, first
+     * runs a check that a NovoPen fails by timing out. Paying with the phone is off meanwhile (reader mode turns card
+     * emulation off), so for anyone else it is never asked for. Tapping a sensor keeps opening its flow.
+     */
+    private fun lookForPens() {
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                graph.ready.await()
+                combine(graph.pens.readable, graph.sensor.tapLaunch.on, ::Pair).collect { (pens, sensors) ->
+                    readerMode.always(PenSearch.flags(pens, sensors)?.let { ReaderMode.Search(it, onTag = ::onTag) })
+                    if (pens) graph.pens.looking()
+                }
+            }
+        }
+    }
+
+    private fun onTag(tag: Tag) =
+        runOnUiThread {
+            when {
+                NfcV.get(tag) != null -> askForTappedSensor()
+                PenTag.isPen(tag) -> readPen(tag)
+            }
+        }
+
+    /**
+     * The read runs here, with this activity in front: opening the read's window for it would end reader mode, and the pen
+     * would be gone. That window opens for the result, unless Sukrara left the screen meanwhile (the read is logged all the
+     * same).
+     */
+    private fun readPen(tag: Tag) {
+        lifecycleScope.launch {
+            val r =
+                graph.pens.readTag(
+                    tag,
+                    window.decorView,
+                    PenWay.Open,
+                ) { readingPen = lifecycle.currentState == Lifecycle.State.RESUMED }
+            if (r is TagRead.Shown && lifecycle.currentState == Lifecycle.State.RESUMED) {
+                PenHaptics.play(window.decorView, r.feel)
+                // the page's *Reading your pen…* goes as the result's window comes ([onPause])
+                if (PenReadActivity.showLast(this@MainActivity)) return@launch
+            }
+            readingPen = false
+        }
+    }
+
+    override fun onPause() {
+        readerMode.paused()
+        readingPen = false
+        super.onPause()
     }
 
     override fun onStart() {
@@ -165,6 +247,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        readerMode.resumed()
         // *Use 24-hour format* or the time zone changed while Sukrara was away (#166): every time shown redraws now
         clockLook = ClockText.signature()
         // permissions and the checklist change outside the app

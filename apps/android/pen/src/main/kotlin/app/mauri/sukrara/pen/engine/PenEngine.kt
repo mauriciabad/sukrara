@@ -69,6 +69,7 @@ data class Pen(
     val replaced: Map<String, PenEntry> = emptyMap(), // entry id → the hand-typed entry a merge replaced
     val opened: Boolean = false, // the pen's page was opened once (app-side: Settings › Insulin pens' hint)
     val big: BigRead? = null, // app-side: the last big read of this pen (Review, *Undo this read*)
+    val look: String? = null, // app-side: the model and colour the person chose (`PenLook.id`); null = not chosen
 )
 
 /**

@@ -3,8 +3,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.pen
 
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -82,11 +84,14 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.mauri.sukrara.core.model.Durations
+import app.mauri.sukrara.core.model.PenLook
 import app.mauri.sukrara.core.model.TreatmentKind
+import app.mauri.sukrara.designsystem.looks.drawable
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.motion.RollingNumber
 import app.mauri.sukrara.designsystem.rows.Greyable
 import app.mauri.sukrara.designsystem.rows.Greyed
+import app.mauri.sukrara.designsystem.rows.LookImage
 import app.mauri.sukrara.designsystem.rows.greyedUnless
 import app.mauri.sukrara.feature.treatments.TreatmentAmountField
 import app.mauri.sukrara.feature.treatments.TreatmentForm
@@ -125,6 +130,7 @@ fun PenMomentScreen(
     onDone: () -> Unit,
     modifier: Modifier = Modifier,
     penName: String? = null,
+    look: PenLook = PenLook.Other,
     glucose: PenGlucoseChip.Chip? = null,
     glass: Boolean = true,
     progress: Float? = null,
@@ -177,15 +183,16 @@ fun PenMomentScreen(
                             .heightIn(min = maxHeight),
                         verticalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Header(penName, glucose.takeIf { m.stage != PenMoment.Stage.Reading })
+                        // the pen's picture is there once: large in the middle where it is what the screen is about
+                        Header(penName, look.takeUnless { m.showsPen }, glucose.takeIf { m.stage != PenMoment.Stage.Reading })
                         Column(
                             Modifier.fillMaxWidth().padding(vertical = 12.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             when (m.stage) {
-                                PenMoment.Stage.Reading -> Reading(m, progress)
+                                PenMoment.Stage.Reading -> Reading(m, look, progress)
                                 PenMoment.Stage.Dose -> Dose(m, text, nowS, compact)
-                                PenMoment.Stage.Question, PenMoment.Stage.Message -> Message(m, text, nowS)
+                                PenMoment.Stage.Question, PenMoment.Stage.Message -> Message(m, look, text, nowS)
                             }
                         }
                         if (m.stage != PenMoment.Stage.Reading) Answers(m, text, nowS, also, fields, onAction, onDone) { focused = it }
@@ -209,18 +216,16 @@ private const val SOLID = 0.94f
 @Composable
 private fun Header(
     penName: String?,
+    look: PenLook?,
     glucose: PenGlucoseChip.Chip?,
 ) {
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
             if (penName != null) {
-                Icon(
-                    painterResource(DsR.drawable.ds_ic_dia_pen),
-                    null,
-                    Modifier.size(20.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.width(8.dp))
+                if (look != null) {
+                    LookImage(look.drawable, 40.dp)
+                    Spacer(Modifier.width(8.dp))
+                }
                 Text(penName, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -232,18 +237,19 @@ private fun Header(
 @Composable
 private fun Reading(
     m: PenMoment,
+    look: PenLook,
     progress: Float?,
 ) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         val reduced = LocalReducedMotion.current
-        val cs = MaterialTheme.colorScheme
         Box(Modifier.size(168.dp).clearAndSetSemantics { }, contentAlignment = Alignment.Center) {
             when {
                 reduced -> CircularProgressIndicator({ progress ?: 0f }, Modifier.size(168.dp), strokeWidth = 6.dp)
                 progress == null -> CircularWavyProgressIndicator(Modifier.size(168.dp))
                 else -> CircularWavyProgressIndicator({ progress }, Modifier.size(168.dp))
             }
-            Icon(painterResource(DsR.drawable.ds_ic_dia_pen), null, Modifier.size(60.dp), tint = cs.primary)
+            // the plain pen until its serial number says which one it is
+            Crossfade(look, animationSpec = if (reduced) snap() else tween()) { LookImage(it.drawable, 96.dp) }
         }
         Spacer(Modifier.height(24.dp))
         Title(m.card.title)
@@ -282,9 +288,12 @@ private fun Line(line: String) {
     )
 }
 
-/** The glyph in its circle: a check that pops, the error mark that shakes once, or the pen. */
+/** The glyph in its circle: a check that pops, the error mark that shakes once, or the pen itself. */
 @Composable
-private fun Glyph(m: PenMoment) {
+private fun Glyph(
+    m: PenMoment,
+    look: PenLook,
+) {
     val reduced = LocalReducedMotion.current
     val cs = MaterialTheme.colorScheme
     val glyph = m.card.glyph
@@ -317,9 +326,9 @@ private fun Glyph(m: PenMoment) {
             when (glyph) {
                 PenCard.Glyph.Check -> DsR.drawable.ds_ic_check
                 PenCard.Glyph.Error -> DsR.drawable.ds_ic_error
-                PenCard.Glyph.Pen -> DsR.drawable.ds_ic_dia_pen
+                PenCard.Glyph.Pen -> null
             }
-        Icon(painterResource(icon), null, Modifier.size(52.dp), tint = color)
+        if (icon == null) LookImage(look.drawable, 88.dp) else Icon(painterResource(icon), null, Modifier.size(52.dp), tint = color)
     }
 }
 
@@ -327,11 +336,12 @@ private fun Glyph(m: PenMoment) {
 @Composable
 private fun Message(
     m: PenMoment,
+    look: PenLook,
     text: PenCardText,
     nowS: Long,
 ) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Glyph(m)
+        Glyph(m, look)
         Spacer(Modifier.height(20.dp))
         Title(m.card.title, text.spoken(m.card.title))
         m.lines.forEach { Line(it) }

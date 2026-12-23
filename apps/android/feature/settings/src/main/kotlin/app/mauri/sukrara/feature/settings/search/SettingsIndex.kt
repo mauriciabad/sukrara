@@ -209,6 +209,7 @@ object SettingsIndex {
     fun pageTitle(route: SettingsRoute): Int? =
         when (route) {
             SettingsRoute.Overview, is SettingsRoute.Pen, is SettingsRoute.PenDoses, is SettingsRoute.OneSet -> null
+            is SettingsRoute.PenModel -> null
             SettingsRoute.Alerts -> R.string.st_alerts_title
             is SettingsRoute.AlertKindPage -> kindNames.getValue(route.kind)
             is SettingsRoute.NightKindPage -> kindNames.getValue(route.kind)
@@ -342,6 +343,10 @@ object SettingsIndex {
             }
 
             is SettingsRoute.PenDoses -> {
+                SettingsRoute.Pen(route.serial)
+            }
+
+            is SettingsRoute.PenModel -> {
                 SettingsRoute.Pen(route.serial)
             }
 

@@ -4,6 +4,8 @@
 package app.mauri.sukrara.pen
 
 import app.mauri.sukrara.core.model.Clock
+import app.mauri.sukrara.core.model.PenCatalog
+import app.mauri.sukrara.core.model.PenLook
 import app.mauri.sukrara.core.model.storage.TreatmentRecord
 import app.mauri.sukrara.pen.engine.BigRead
 import app.mauri.sukrara.pen.engine.Ledger
@@ -91,6 +93,9 @@ data class PenReadState(
     /** [Stage.Untested]: its display check failed (nothing of it is ever logged until *Check again*). */
     val notUsable: Boolean = false,
 ) {
+    /** The picture of this pen: the one chosen for it, else the plain pen (also while nobody knows which pen it is). */
+    val look: PenLook get() = PenCatalog.lookOf(serial?.let { ledger.pens[it] }?.look)
+
     enum class Stage { Reading, Done, Failed, Ask, Untested }
 }
 
@@ -203,6 +208,14 @@ class Pens(
     fun startedReading() {
         _progress.value = null
         _read.value = PenReadState(PenReadState.Stage.Reading, firstPen = _ledger.value.pens.isEmpty())
+    }
+
+    /** The pen being read said its serial number: one already known shows with its name and its picture. */
+    suspend fun reading(serial: String) {
+        val l = load()
+        if (serial !in l.pens) return
+        val st = _read.value ?: return
+        if (st.stage == PenReadState.Stage.Reading && st.serial == null) _read.value = st.copy(serial = serial, ledger = l)
     }
 
     /** A pen that answered and then failed: nothing of a partial read is used. */
@@ -536,7 +549,7 @@ class Pens(
             val profile = PenProfiles.byId(was.model) ?: PenProfiles.identify(r)
             _read.value =
                 scanLocked(r, profile, base) {
-                    it.copy(check = CHECK_OK, name = was.name, kind = was.kind, opened = was.opened)
+                    it.copy(check = CHECK_OK, name = was.name, kind = was.kind, opened = was.opened, look = was.look)
                 }
             true
         }

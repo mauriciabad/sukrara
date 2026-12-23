@@ -287,7 +287,7 @@ class SetupFlowTest {
         shows("Status bar")
         tap("Continue")
         shows(
-            "With a smart insulin pen such as NovoPen 6 or NovoPen Echo Plus, hold it to the back of the phone after you inject: Sukrara logs the dose.",
+            "Hold one of these pens to the back of the phone after you inject: Sukrara logs the dose. With Sukrara on the screen, you can't pay with the phone.",
         )
         tap("Read my pens")
         shows("Bring your history back")

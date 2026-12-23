@@ -75,6 +75,10 @@ data class PenMoment(
     /** The doses question asks for each dose, the same-injection question for the injection and the typed ones. */
     val isQuestion: Boolean get() = question != null
 
+    /** The pen is what the middle of the screen shows: while it is read, and where no check or error mark stands. */
+    val showsPen: Boolean
+        get() = stage == Stage.Reading || (stage != Stage.Dose && card.glyph == PenCard.Glyph.Pen)
+
     /** The pen's insulin (the fields offer the other two kinds). */
     val penKind: String get() = big?.k ?: "rapid"
 

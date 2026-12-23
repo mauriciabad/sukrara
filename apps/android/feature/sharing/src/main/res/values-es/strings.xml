@@ -564,7 +564,7 @@
     <string name="sh_setup_sets_title">¿Qué equipos de infusión usas?</string>
     <string name="sh_setup_sets_body">Toca cada uno. Sukrara cuenta sus días y te recuerda cambiarlo.</string>
     <string name="sh_setup_pens_title">Plumas de insulina</string>
-    <string name="sh_setup_pens_body">Con una pluma de insulina inteligente como NovoPen 6 o NovoPen Echo Plus, acércala a la parte trasera del móvil después de pincharte: Sukrara registra la dosis.</string>
+    <string name="sh_setup_pens_body">Acerca una de estas plumas a la parte trasera del móvil después de inyectarte: Sukrara registra la dosis. Con Sukrara en pantalla, no puedes pagar con el móvil.</string>
     <string name="sh_setup_pens_on">Leer mis plumas</string>
     <string name="sh_setup_pens_none">No uso una pluma inteligente</string>
     <string name="sh_setup_pens_done">Las plumas se leen. Acerca una a la parte trasera del móvil, desbloqueado, desde cualquier app.</string>

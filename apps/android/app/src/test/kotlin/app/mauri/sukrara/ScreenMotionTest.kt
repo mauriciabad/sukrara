@@ -76,6 +76,7 @@ class ScreenMotionTest {
             SettingsRoute.MetricPage(MetricSlot.Main),
             SettingsRoute.MetricPage(MetricSlot.Third),
             SettingsRoute.Pen("ABC123"),
+            SettingsRoute.PenModel("ABC123"),
             SettingsRoute.PenDoses("ABC123", review = true),
             SettingsRoute.SetBrand("x"),
             SettingsRoute.OneSet("x"),

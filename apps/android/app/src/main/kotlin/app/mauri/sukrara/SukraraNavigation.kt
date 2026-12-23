@@ -287,6 +287,10 @@ data class SettingsKey(
                 serial?.let(SettingsRoute::Pen) ?: SettingsRoute.Pens
             }
 
+            "penmodel" -> {
+                serial?.let(SettingsRoute::PenModel) ?: SettingsRoute.Pens
+            }
+
             "pendoses" -> {
                 serial?.let { SettingsRoute.PenDoses(it, review) } ?: SettingsRoute.Pens
             }
@@ -514,6 +518,7 @@ data class SettingsKey(
                 SettingsRoute.Pens -> SettingsKey("pens")
                 SettingsRoute.PenDetection -> SettingsKey("pendetection")
                 is SettingsRoute.Pen -> SettingsKey("pen", serial = route.serial)
+                is SettingsRoute.PenModel -> SettingsKey("penmodel", serial = route.serial)
                 is SettingsRoute.PenDoses -> SettingsKey("pendoses", serial = route.serial, review = route.review)
                 SettingsRoute.Reliability -> SettingsKey("reliability")
                 SettingsRoute.StatusBar -> SettingsKey("statusbar")

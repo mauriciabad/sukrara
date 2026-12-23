@@ -10,11 +10,13 @@ import android.provider.Settings
 import app.mauri.sukrara.core.data.nfc.TagIntents
 import app.mauri.sukrara.core.model.PenAnswer
 import app.mauri.sukrara.core.model.PenCandidate
+import app.mauri.sukrara.core.model.PenCatalog
 import app.mauri.sukrara.core.model.PenCheck
 import app.mauri.sukrara.core.model.PenDoseInfo
 import app.mauri.sukrara.core.model.PenEntryInfo
 import app.mauri.sukrara.core.model.PenHeldDose
 import app.mauri.sukrara.core.model.PenInfo
+import app.mauri.sukrara.core.model.PenLook
 import app.mauri.sukrara.core.model.PenNearEntry
 import app.mauri.sukrara.core.model.PenQuestionInfo
 import app.mauri.sukrara.core.model.PenReadUndo
@@ -120,6 +122,7 @@ class PensPortImpl(
                 p.big?.let { b ->
                     PenReview(b.at, b.since, b.entries.size, b.merged, b.undo.keys.toSet())
                 },
+            look = p.look?.let(PenCatalog::lookOf),
         )
     }
 
@@ -195,6 +198,11 @@ class PensPortImpl(
         serial: String,
         kind: String,
     ) = pensRt.update(serial) { it.copy(kind = if (kind == "long") "long" else "rapid") }
+
+    override suspend fun setLook(
+        serial: String,
+        look: PenLook,
+    ) = pensRt.update(serial) { it.copy(look = look.id) }
 
     override suspend fun opened(serial: String) = pensRt.opened(serial)
 
