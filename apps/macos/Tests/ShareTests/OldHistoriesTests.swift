@@ -620,6 +620,57 @@ import Testing
         #expect(home.files == files)
     }
 
+    /// The disk refuses some files while two histories are joined: they are set aside, still whole, on whichever side, and
+    /// what can be read is joined.
+    @Test(arguments: [true, false]) func aFileThatCannotBeReadIsNeverDeleted(_ old: Bool) async throws {
+        let home = Home()
+        defer { home.delete() }
+        try await ran(Days(from: 130 * 1440, to: 6000), old: false, home)
+        try await ran(Days(from: 6000, to: 10), old: true, home)
+        let folder = "kept/" + KeptHistory.id(.miniMed, "eva/ana_g")
+        let (readings, pump) = old ? ("carelink", "pump") : (folder, folder + "/pump")
+        // MiniMed's rows are named in both of the shared store's files
+        try await PumpFileStore(directory: home.support.appending(path: pump), clock: clock).attach(
+            CareLinkPumpMap.info)
+        var refused = [readings + "/readings.csv", pump + "/pump.json"]
+        if !old { refused.append(try #require(home.files.first { $0.hasPrefix(folder + "/readings-months/") })) }
+        let bytes = try refused.map { try Data(contentsOf: home.support.appending(path: $0)) }
+        for path in refused {
+            try FileManager.default.setAttributes(
+                [.posixPermissions: 0], ofItemAtPath: home.support.appending(path: path).path)
+        }
+        await OldHistories(paths: home.paths, clock: clock).carryOver()
+        #expect(!home.files.contains { $0.hasPrefix("carelink/") && $0 != "carelink/reads.json" })
+        for (path, was) in zip(refused, bytes) {
+            let name = path.split(separator: "/").last.map(String.init) ?? ""
+            let aside = home.files.filter { $0.contains("/\(name).corrupt-") }.map { home.support.appending(path: $0) }
+            for url in aside {
+                try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+            }
+            #expect(try aside.contains { try Data(contentsOf: $0) == was }, "\(path)")
+        }
+        // the other side's are there
+        let days = old ? Days(from: 130 * 1440, to: 6000) : Days(from: 6000, to: 10)
+        let all = Set(await KeptHistory.readings(KeptHistory.id(.miniMed, "eva/ana_g"), in: home.kept).map(\.t))
+        #expect(all.isSuperset(of: days.readings.map(\.t)))
+        if !old { #expect((try await rows(home, "eva/ana_g"))?.doses.isEmpty == false) }
+    }
+
+    /// The lines of a sealed month that can't be made out go along too.
+    @Test func theCopyOfADamagedMonthIsKept() async throws {
+        let home = Home()
+        defer { home.delete() }
+        try await ran(Days(from: 200 * 1440, to: 6000), old: true, home)
+        try await ran(Days(from: 6000, to: 10), old: false, home)
+        let month = try #require(home.files.first { $0.hasPrefix("carelink/readings-months/") })
+        let url = home.support.appending(path: month)
+        let damaged = try Data("t_ms,mgdl,rate\nhalf a line\n".utf8) + Data(contentsOf: url)
+        try damaged.write(to: url)
+        await OldHistories(paths: home.paths, clock: clock).carryOver()
+        let copies = home.files.filter { $0.hasPrefix("kept/") && $0.contains(".csv.corrupt-") }
+        #expect(try copies.contains { try Data(contentsOf: home.support.appending(path: $0)) == damaged })
+    }
+
     /// A care partner entered a treatment before picking anyone, and signed out from the others: the log that names nobody
     /// is kept for its treatments, an empty one goes.
     @Test func aLogThatNamesNobodyKeepsItsTreatments() async throws {

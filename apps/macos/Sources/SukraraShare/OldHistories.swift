@@ -27,6 +27,8 @@ import os
 ///   nothing.
 /// - **A history already started in the new place** is joined with the old one, whichever goes on later: someone can go back
 ///   to 0.23.0 for some days, which starts again in the old places, and update again.
+/// - **What can't be read isn't deleted**: a file the disk refuses, or the copy made of a damaged one, goes beside the
+///   person's history (`setAside`).
 /// - **Whose it is comes from the files, never from a guess.** What nobody is named for goes to a folder of its own, listed
 ///   in Settings › Source (*Also saved on this Mac*) with its *Delete*.
 public struct OldHistories: Sendable {
@@ -313,6 +315,9 @@ public struct OldHistories: Sendable {
             for name in there { try move(name, from: from, to: to) }
             return
         }
+        // the stores take a file that can't be read for an empty one
+        try setAside(readingsFiles, in: to, to: to)
+        try setAside(readingsFiles, in: from, to: to)
         let old = ReadingsFileStore(directory: from, clock: clock)
         let new = ReadingsFileStore(directory: to, clock: clock)
         var readings = try await old.load(since: .distantPast)
@@ -322,6 +327,7 @@ public struct OldHistories: Sendable {
         }
         try step()
         try await new.merge(readings)
+        try setAside(readingsFiles, in: from, to: to)
         for name in there where exists(file(name, in: from)) { try remove(file(name, in: from)) }
     }
 
@@ -392,13 +398,15 @@ public struct OldHistories: Sendable {
         // rows a start before this one put beside a history that couldn't be told whose it was
         let own = from.appending(path: PumpFileStore.folderName, directoryHint: .isDirectory)
         if from != to, exists(own) {
+            try setAside(pumpFiles, in: own, to: to)
             let rows = try await PumpFileStore(directory: own, clock: clock).rows(CareLinkPumpMap.info.id)
             if let rows { try await add(rows, to: to) }
+            try setAside(pumpFiles, in: own, to: to)
             try remove(own)
         }
         let old = file(KeptPump.file, in: from)
-        guard let data = try? Data(contentsOf: old) else { return }
-        guard let pump = try? JSONDecoder().decode(KeptPump.self, from: data) else {
+        guard exists(old) else { return }
+        guard let pump = try? JSONDecoder().decode(KeptPump.self, from: Data(contentsOf: old)) else {
             return try move(KeptPump.file, from: from, to: to, as: "\(KeptPump.file).corrupt-\(seconds)")
         }
         try await add(pump.rows, to: to)
@@ -408,6 +416,8 @@ public struct OldHistories: Sendable {
     /// The rows of MiniMed's pump in the stores every pump shares: the person's read through CareLink then.
     private func carryPump() async throws {
         guard sharedPumpHasMiniMed else { return }
+        // taking the rows out writes the files again without what couldn't be read
+        try setAside(pumpFiles, in: sharedPump, to: sharedPump)
         let shared = PumpFileStore(directory: sharedPump, clock: clock)
         guard let rows = try await shared.rows(CareLinkPumpMap.info.id) else { return }
         if let span = Self.span(rows) {
@@ -465,7 +475,11 @@ public struct OldHistories: Sendable {
         let info = CareLinkPumpMap.info
         let place = folder.appending(path: PumpFileStore.folderName, directoryHint: .isDirectory)
         let beside = folder.appending(path: "pump.new", directoryHint: .isDirectory)
-        if exists(beside) { try remove(beside) }
+        if exists(beside) {
+            try setAside(pumpFiles, in: beside, to: folder)
+            try remove(beside)
+        }
+        if exists(place) { try setAside(pumpFiles, in: place, to: folder) }
         var all = rows
         if exists(place), let newer = try await PumpFileStore(directory: place, clock: clock).rows(info.id) {
             all = Self.join(rows, newer)
@@ -477,6 +491,7 @@ public struct OldHistories: Sendable {
         guard renamex_np(beside.path, place.path, UInt32(RENAME_SWAP)) == 0 else {
             throw CocoaError(.fileWriteUnknown, userInfo: [NSFilePathErrorKey: place.path, "errno": errno])
         }
+        try setAside(pumpFiles, in: beside, to: folder)
         try remove(beside)
     }
 
@@ -587,6 +602,30 @@ public struct OldHistories: Sendable {
     private func contents(_ folder: URL) -> [String] {
         ((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []).filter { $0 != ".DS_Store" }
             .sorted()
+    }
+
+    /// The files of the readings and pump stores (`ReadingsFileStore`, `PumpFileStore`), and the folder of their months.
+    private let readingsFiles = (names: [ReadingsFileStore.fileName], months: ReadingsFileStore.monthsFolder)
+    private let pumpFiles = (names: ["pump.json", "pump-log.jsonl"], months: "pump-months")
+
+    /// Of the store's `files` in `from`, what the disk refuses to read now, and the copies the store made of damaged ones,
+    /// go beside the history in `to`: the rest can be written again or deleted.
+    private func setAside(_ files: (names: [String], months: String), in from: URL, to: URL) throws {
+        let months = from.appending(path: files.months, directoryHint: .isDirectory)
+        if exists(months), (try? FileManager.default.contentsOfDirectory(atPath: months.path)) == nil {
+            try move(files.months, from: from, to: to, as: "\(files.months).corrupt-\(seconds)")
+        }
+        for (folder, names) in [(from, contents(from)), (months, contents(months))] {
+            for name in names {
+                if name.contains(".corrupt-") {
+                    if folder != to { try move(name, from: folder, to: to) }
+                } else if folder == months || files.names.contains(name),
+                    (try? Data(contentsOf: file(name, in: folder))) == nil
+                {
+                    try move(name, from: folder, to: to, as: "\(name).corrupt-\(seconds)")
+                }
+            }
+        }
     }
 
     /// `name` moved from one folder to another, beside one of the same name that is there already.
