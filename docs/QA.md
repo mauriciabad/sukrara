@@ -2291,8 +2291,11 @@ sukrara.mauri.app (`website/`, [`website/README.md`](../website/README.md)). Aut
       wrong URL (the 404), each in light and dark, at desktop width and at ~400 px: nothing scrolls sideways, every
       app picture matches the theme (the settings' galleries don't: light in English, dark in Spanish), the hero's card
       and Mac panel don't hide each other.
-- [ ] `/android/#settings` and `/mac/#settings`: a picture opens large; its arrows, the arrow keys and a swipe go through
-      them all; Esc, the × and a click beside it close it, back where you were.
+- [ ] `/gallery/`, `/android/#settings` and `/mac/#settings`: every page whole to its last row, its name over it; a
+      picture opens large, readable, and scrolls up and down to its end (wheel, finger, ↑ ↓, Page Up / Down, Home, End);
+      its arrows, ← → and a swipe go through all of the web page's; Esc, the × and a click beside it close it, back
+      where you were. In Chrome, Safari and Firefox it fades out as it faded in, the dim ground with it; with reduced
+      motion, a short fade and nothing moves.
 - [ ] Spanish: the same pages under `/es/`; the language menu switches both ways; with the browser in Spanish an
       English page shows the hint, which keeps the `#section` and whose × hides it for good.
 - [ ] The download buttons show the newest release's version, size and date (a build that reached GitHub); *What's

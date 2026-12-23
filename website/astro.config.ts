@@ -58,6 +58,7 @@ export default defineConfig({
 						items: [
 							'features',
 							'pumps',
+							'gallery',
 							{
 								label: 'Apps',
 								translations: { es: 'Apps' },

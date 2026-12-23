@@ -1,0 +1,113 @@
+---
+title: Galería de ajustes
+description: Los ajustes de Sukrara en Android y en el Mac, cada página entera, de arriba abajo, con datos inventados.
+editUrl: false
+lastUpdated: false
+---
+
+import Gallery from '../../../components/Gallery.astro';
+
+Cada página entera, de arriba abajo, con datos inventados. Toca una para verla en grande.
+
+## Android
+
+### Primera página, fuente y bomba
+
+<Gallery
+  pages={[
+    'setStart',
+    'setStartPen',
+    'setStartFollower',
+    'setSource',
+    'setSourcePen',
+    'setSourceFollowing',
+    'setChoosePump',
+    'setChooseSource',
+    'setConnectPump',
+    'setPump',
+    'setPumpNone',
+    'setModeNames',
+  ]}
+/>
+
+### Sensor, equipo de infusión y plumas
+
+<Gallery
+  pages={[
+    'setSensor',
+    'setSensorEnd',
+    'setSet',
+    'setSetNoPump',
+    'setMySets',
+    'setAddSet',
+    'setCustomSet',
+    'setOneSet',
+    'setPens',
+    'setPensNoNfc',
+  ]}
+/>
+
+### Gráfica
+
+<Gallery
+  pages={[
+    'setGraph',
+    'setTimeShown',
+    'setTreatments',
+    'setIobGraph',
+    'setStatusLine',
+    'setSensorOnGraph',
+    'setSetOnGraph',
+    'setReservoir',
+    'setPumpBattery',
+    'setShape',
+    'setScale',
+    'setGraphPen',
+  ]}
+/>
+
+### Métricas y flecha de tendencia
+
+<Gallery
+  pages={[
+    'setMetrics',
+    'setMainMetric',
+    'setSecondMetric',
+    'setMetricsShown',
+    'setMetricsOrder',
+    'setPumpStatus',
+    'setLastTreatment',
+    'setRing',
+    'setMetricsPen',
+    'setPumpStatusPen',
+    'setTrend',
+  ]}
+/>
+
+### Alertas
+
+<Gallery
+  pages={[
+    'setAlertSources',
+    'setNight',
+    'setMute',
+    'setReliability',
+  ]}
+/>
+
+### Todo lo demás
+
+<Gallery
+  pages={[
+    'setFiles',
+    'setFrom',
+    'setAdvanced',
+    'setHelp',
+    'setReport',
+    'setAbout',
+  ]}
+/>
+
+## Mac
+
+<Gallery pages={['macSetSource', 'macSetPump', 'macSetModeNames', 'macSetSet']} />
