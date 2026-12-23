@@ -45,11 +45,11 @@
         "Look"
       ],
       "StatusBadge": [
-        "look",
+        "card",
         "Look",
         "sensor",
-        "shows",
-        "automatic"
+        "shown",
+        "shows"
       ],
       "Slots": [
         "text"

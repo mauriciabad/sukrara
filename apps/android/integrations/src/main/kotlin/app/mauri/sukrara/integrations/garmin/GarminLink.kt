@@ -583,9 +583,9 @@ class GarminLink(
         val nowS = now.epochSecond
         val card = PumpCard.forCard(d.pump, nowS, t, d.graph.pumpParams())
         val pump = words()?.let { w -> WatchPump.of(card, nowS, unit, w, d.graph.pump.modeNames) }
-        // the wrist's *Insulin* pill goes as the card's does, while the pump corrects the high itself, or may
-        val take = g.alerts.status == CardStatus.Needed(lowSide = false)
-        val shown = if (take && StatusBadge.automatic(card, nowS)) g.copy(alerts = g.alerts.copy(status = CardStatus.None)) else g
+        // the wrist's *Insulin* pill goes as the card's does: the pump corrects the high itself, or may, or insulin is stopped
+        val replaced = g.alerts.status is CardStatus.Needed && StatusBadge.shown(g.alerts.status, card, nowS) == CardStatus.None
+        val shown = if (replaced) g.copy(alerts = g.alerts.copy(status = CardStatus.None)) else g
         val i =
             PayloadInputs(
                 shown,

@@ -704,7 +704,13 @@ private fun GlucoseSection(
             }
         } else {
             Column {
-                val pill = pillAction(state)
+                // her boluses count in insulin's time left (her average daily dose); Settings › Pump decides how the rate
+                // counts
+                val card =
+                    remember(pump, state.now, state.chartTreatments, state.config) {
+                        PumpCard.forCard(pump, state.now.epochSecond, state.chartTreatments, state.config.pumpParams())
+                    }
+                val pill = pillAction(state, card)
                 var sheet by remember { mutableStateOf<QuietTarget?>(null) }
                 val a11y =
                     alertA11yActions(
@@ -716,12 +722,7 @@ private fun GlucoseSection(
                     )
                 PanelCard(
                     glucose = state.glucose,
-                    pump =
-                        remember(pump, state.now, state.chartTreatments, state.config) {
-                            // her boluses count in insulin's time left (her average daily dose); Settings › Pump decides
-                            // how the rate counts
-                            PumpCard.forCard(pump, state.now.epochSecond, state.chartTreatments, state.config.pumpParams())
-                        },
+                    pump = card,
                     history = state.history,
                     older = state.older,
                     treatments = state.chartTreatments,
@@ -730,7 +731,7 @@ private fun GlucoseSection(
                     modifier = Modifier.padding(horizontal = 16.dp),
                     actions = if (canMute) a11y else emptyList(),
                     pill = pill,
-                    pillWords = pillWords(state, resources),
+                    pillWords = pillWords(state, card, resources),
                     onPump = { callbacks.onAction(HomeAction.OpenPump) },
                     onPill = { action ->
                         when (action) {
@@ -915,13 +916,19 @@ internal fun lastDay(state: HomeUiState): Boolean {
     return state.glucose.spec?.owner == true && Duration.between(state.now, ends) <= Duration.ofDays(1)
 }
 
-/** What the card's pill does for [state] (only the wearer pairs a sensor; anyone with a role may add a treatment). */
-internal fun pillAction(state: HomeUiState): PillAction {
-    val sensor = sensorPill(state)
+/**
+ * What the pill the card draws does for [state] and its [pump] (only the wearer pairs a sensor; anyone with a role may add
+ * a treatment); the pump's own pills do nothing here: what they ask for is done on the pump.
+ */
+internal fun pillAction(
+    state: HomeUiState,
+    pump: PumpCard?,
+): PillAction {
+    val sensor = sensorPill(state, pump)
     // the card draws *Replace sensor* there: only the wearer can act on it
     if (sensor && state.glucose.spec?.owner != true) return PillAction.None
     return PillAction.of(
-        state.glucose.alerts.status,
+        StatusBadge.shown(state.glucose.alerts.status, pump, state.now.epochSecond),
         state.now.epochSecond,
         canAdd = state.glucose.spec != null,
         ended = sensor,
@@ -931,20 +938,28 @@ internal fun pillAction(state: HomeUiState): PillAction {
 
 /**
  * The card draws the ended sensor's pill where the status pill goes ([StatusBadge.sensor]): *Replace sensor* once its
- * readings stop, *Ended · Replace sensor* beside a value while they keep arriving, unless an alert's pill takes the place.
+ * readings stop, *Ended · Replace sensor* beside a value while they keep arriving, unless an alert's or the [pump]'s pill
+ * takes the place.
  */
-internal fun sensorPill(state: HomeUiState): Boolean =
+internal fun sensorPill(
+    state: HomeUiState,
+    pump: PumpCard?,
+): Boolean =
     state.look.state == GlucoseLook.State.ENDED ||
-        (state.look.ended && !StatusBadge.shows(state.glucose.alerts.status, state.now.epochSecond))
+        (state.look.ended && !StatusBadge.shows(state.glucose.alerts.status, pump, state.now.epochSecond))
 
 /** TalkBack's words for the pill: what it shows, as the card's sentence says it ([A11y.status]). */
 internal fun pillWords(
     state: HomeUiState,
+    pump: PumpCard?,
     resources: android.content.res.Resources,
 ): String {
     val words = CardWords.of(resources)
-    if (sensorPill(state)) return StatusBadge.sensor(state.look, words)?.text.orEmpty()
-    return A11y.status(state.glucose.alerts.status, state.now.epochSecond, words).orEmpty()
+    if (sensorPill(state, pump)) return StatusBadge.sensor(state.look, words)?.text.orEmpty()
+    val now = state.now.epochSecond
+    val status = state.glucose.alerts.status
+    return A11y.status(StatusBadge.shown(status, pump, now), now, words)
+        ?: StatusBadge.card(status, pump, now, words)?.text.orEmpty()
 }
 
 /** Before there is anything to draw: the reason in the card's place, announced politely. */

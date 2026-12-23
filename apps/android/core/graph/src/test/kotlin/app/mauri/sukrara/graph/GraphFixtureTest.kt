@@ -467,6 +467,10 @@ class GraphFixtureTest {
                         StatusBadge.Look(it["kind"].str()!!, it["text"].str()!!, it["short"].str()!!, it["tonal"].bool()!!)
                     }
                 assertEquals("$n: pill", wantPill, pill)
+                // what a place that doesn't draw it says: the alert's status only while its own pill is the drawn one
+                val alerts = wantPill != null && !wantPill.kind.startsWith("pump-")
+                val shown = StatusBadge.shown(status, PumpFixture.card(pj, now), now)
+                assertEquals("$n: shown", if (alerts) status else CardStatus.None, shown)
             }
             val last = LastTreatment.of(trs, muteRule(c), status, now)
             val el = e["last"]

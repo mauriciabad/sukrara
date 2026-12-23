@@ -34,8 +34,15 @@ object StatusBadge {
     /** Kind of the Mute all pill (neutral colour, the "notifications off" bell). */
     const val MUTED = "muted"
 
-    /** Whether [s] draws a pill at [now] ([look] isn't null): not for none, nor for a mute that has already ended. */
+    /** Whether the card draws an alert's or the pump's pill at [now] ([card] isn't null): not for a mute already over. */
     fun shows(
+        s: CardStatus,
+        p: PumpCard?,
+        now: Long,
+    ): Boolean = pumpKind(p, now) != null || runs(shown(s, p, now), now)
+
+    /** Whether [s] has a pill at [now]: not for none, nor for a mute that has already ended. */
+    private fun runs(
         s: CardStatus,
         now: Long,
     ): Boolean =
@@ -52,7 +59,7 @@ object StatusBadge {
         s: CardStatus,
         now: Long,
         w: CardWords,
-    ): Look? = if (shows(s, now)) pill(s, now, w) else null
+    ): Look? = if (runs(s, now)) pill(s, now, w) else null
 
     private fun pill(
         s: CardStatus,
@@ -139,33 +146,48 @@ object StatusBadge {
         now: Long,
         w: CardWords,
     ): Look? {
-        if (p == null || !PumpSlots.live(p, now)) return null
-        return when {
-            p.flow == PumpFlow.Stopped && p.alarm == AlarmKind.Occlusion -> {
-                Look(PUMP_STOP, w.pillFlowBlocked, w.pillBlockedShort, false)
+        val kind = pumpKind(p, now) ?: return null
+        return when (kind) {
+            PUMP_STOP -> {
+                val blocked = p?.alarm == AlarmKind.Occlusion
+                Look(
+                    kind,
+                    if (blocked) w.pillFlowBlocked else w.pillDeliveryStopped,
+                    if (blocked) w.pillBlockedShort else w.pillStoppedShort,
+                    false,
+                )
             }
 
-            p.flow == PumpFlow.Stopped -> {
-                Look(PUMP_STOP, w.pillDeliveryStopped, w.pillStoppedShort, false)
+            PUMP_OVER -> {
+                Look(kind, w.pillInsulinStopped, w.pillStoppedShort, false)
             }
 
-            p.flow == PumpFlow.PauseOver -> {
-                Look(PUMP_OVER, w.pillInsulinStopped, w.pillStoppedShort, false)
-            }
-
-            p.alarm == AlarmKind.BgRequired -> {
-                Look(PUMP_BG, w.pillEnterBg, w.pillEnterBgShort, false)
-            }
-
-            OverrideKind.Limited in p.overrides && (p.alarm == AlarmKind.PumpLinkLost || p.alarm == AlarmKind.AutomationExit) -> {
-                Look(PUMP_LIMITED, w.pillLimited, w.pillLimitedShort, false)
+            PUMP_BG -> {
+                Look(kind, w.pillEnterBg, w.pillEnterBgShort, false)
             }
 
             else -> {
-                null
+                Look(kind, w.pillLimited, w.pillLimitedShort, false)
             }
         }
     }
+
+    /** The alarms that say what she can do about automation being limited: bring the pump near, turn it back on. */
+    private val RESTORES = setOf(AlarmKind.PumpLinkLost, AlarmKind.AutomationExit)
+
+    /** Which of the pump's action pills [p] asks for at [now] ([pump]); null = none. */
+    private fun pumpKind(
+        p: PumpCard?,
+        now: Long,
+    ): String? =
+        when {
+            p == null || !PumpSlots.live(p, now) -> null
+            p.flow == PumpFlow.Stopped -> PUMP_STOP
+            p.flow == PumpFlow.PauseOver -> PUMP_OVER
+            p.alarm == AlarmKind.BgRequired -> PUMP_BG
+            OverrideKind.Limited in p.overrides && p.alarm in RESTORES -> PUMP_LIMITED
+            else -> null
+        }
 
     /**
      * Whether [p]'s pump corrects highs by itself at [now], or could and nobody knows (contracts/alerts/SPEC.md §2
@@ -176,7 +198,7 @@ object StatusBadge {
      * *Take insulin* shows. No card ([p] null): the hub answers for a pump nothing is heard of
      * (`GlucoseHubImpl.setPumpUnheard`).
      */
-    fun automatic(
+    private fun automatic(
         p: PumpCard?,
         now: Long,
     ): Boolean =
@@ -206,26 +228,31 @@ object StatusBadge {
         }
 
     /**
-     * The card's one pill: an alert's ([look] of [s]) or the pump's ([pump]). By what she must do first: *Eat carbs*,
-     * then the pump's red pills (insulin isn't going in), then *Take insulin* (never while the pump corrects by itself, or
-     * may: [automatic]), then the pump's grey ones, then a mute's countdown.
+     * THE alert status whose pill the card draws: [s], or [CardStatus.None] while it draws the pump's pill or none. By what
+     * she must do first: *Eat carbs*, then the pump's red pills (insulin isn't going in), then *Take insulin* (never while
+     * the pump corrects by itself, or may: [automatic]), then the pump's grey ones, then a mute's countdown. Every place that
+     * says or does the pill without drawing it (home's button, the notification's title, the watch) asks this, never the raw
+     * status: a second dose on top of the pump's own must not be suggested anywhere.
      */
+    fun shown(
+        s: CardStatus,
+        p: PumpCard?,
+        now: Long,
+    ): CardStatus {
+        val needed = s as? CardStatus.Needed
+        if (needed?.lowSide == false && automatic(p, now)) return CardStatus.None
+        val pump = pumpKind(p, now) ?: return s
+        val alertFirst = needed != null && (needed.lowSide || !red(pump))
+        return if (alertFirst) s else CardStatus.None
+    }
+
+    /** The card's one pill: the alert's ([look] of [shown]), else the pump's ([pump]); null = none. */
     fun card(
         s: CardStatus,
         p: PumpCard?,
         now: Long,
         w: CardWords,
-    ): Look? {
-        val take = s is CardStatus.Needed && !s.lowSide
-        val alert = look(s, now, w)?.takeUnless { take && automatic(p, now) }
-        val pumpPill = pump(p, now, w) ?: return alert
-        return when {
-            s is CardStatus.Needed && s.lowSide -> alert
-            red(pumpPill.kind) -> pumpPill
-            alert != null && take -> alert
-            else -> pumpPill
-        }
-    }
+    ): Look? = look(shown(s, p, now), now, w) ?: pump(p, now, w)
 
     /** Minutes left of a mute ending at [until]: partial minutes round up ("1m" to the end). */
     private fun leftMin(

@@ -205,7 +205,7 @@ class GlucoseHubImpl(
     /**
      * A pump is used here and nothing is heard of it (none chosen yet after an update, its data never came): it may correct
      * highs by itself, so no surface asks for insulin (contracts/alerts/SPEC.md §2 "Automatic doses"; with data the renderer
-     * answers, `StatusBadge.automatic`). The alerts themselves ring as always.
+     * answers, `StatusBadge.shown`). The alerts themselves ring as always.
      */
     fun setPumpUnheard(on: Boolean) {
         pumpUnheard.value = on

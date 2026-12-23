@@ -53,8 +53,8 @@ fun PanelPreview(
         now = state.now,
         config = state.config,
         modifier = modifier.padding(horizontal = sides),
-        pill = pillAction(state),
-        pillWords = pillWords(state, resources),
+        pill = pillAction(state, card),
+        pillWords = pillWords(state, card, resources),
     )
 }
 

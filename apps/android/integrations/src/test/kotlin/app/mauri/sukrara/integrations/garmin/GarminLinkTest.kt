@@ -16,9 +16,12 @@ import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.TreatmentOrigin
 import app.mauri.sukrara.core.model.TreatmentQuiet
 import app.mauri.sukrara.core.model.pump.Automation
+import app.mauri.sukrara.core.model.pump.DeliveryKind
 import app.mauri.sukrara.core.model.pump.PumpAutomation
+import app.mauri.sukrara.core.model.pump.PumpDeliveryNow
 import app.mauri.sukrara.core.model.pump.PumpState
 import app.mauri.sukrara.core.model.pump.PumpStatus
+import app.mauri.sukrara.core.model.pump.SuspendWhy
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.core.model.storage.TreatmentRecord
 import app.mauri.sukrara.core.testing.FakeClock
@@ -434,12 +437,17 @@ class GarminLinkTest {
             fun sent(
                 automation: Automation?,
                 ageS: Long,
+                suspended: Pair<SuspendWhy, Long?>? = null,
             ): Any? {
                 val t = clock.now().epochSecond - ageS
+                val delivery =
+                    suspended?.let { (why, until) ->
+                        PumpDeliveryNow(DeliveryKind.Suspended, why, until = until?.let { clock.now().epochSecond + it }, t = t)
+                    }
                 val pump =
                     PumpState(
                         source = Omnipod5Pump.INFO,
-                        status = PumpStatus(t, automation = automation?.let { PumpAutomation(it, t = t) }),
+                        status = PumpStatus(t, automation = automation?.let { PumpAutomation(it, t = t) }, delivery = delivery),
                     )
                 val port = FakePort()
                 link(port, MutableStateFlow(state(-30L to 202).copy(alerts = AlertUiState(status = CardStatus.Needed(false)))), pump = pump)
@@ -451,6 +459,10 @@ class GarminLinkTest {
             assertNull("never said (Medtrum)", sent(null, 60))
             assertNull("old", sent(Automation.Manual, 7_200))
             assertEquals("needed", (sent(Automation.Manual, 60) as Map<*, *>)["k"])
+            // the card says *Insulin stopped* / *Delivery stopped* there; a pause with time left asks as always
+            assertNull("a pause past its end", sent(Automation.Manual, 60, SuspendWhy.Person to -600L))
+            assertNull("the pump stopped itself", sent(Automation.Manual, 60, SuspendWhy.Fault to null))
+            assertEquals("needed", (sent(Automation.Automatic, 60, SuspendWhy.Person to 600L) as Map<*, *>)["k"])
         }
 
     @Test

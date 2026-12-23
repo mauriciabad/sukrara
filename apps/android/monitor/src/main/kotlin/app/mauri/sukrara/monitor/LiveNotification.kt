@@ -479,7 +479,7 @@ class LiveNotification(
     }
 
     /**
-     * The card's pill in words: "Eat carbs" / "Take insulin" while an alert asks for it; with [countdown] also a muted
+     * The card's pill in words: "Eat carbs" / "Take insulin" (or the pump's own) while an alert asks for it; with [countdown] also a muted
      * side's "29m left" (where no metric counts it down: the card, Android 16).
      */
     private fun pillWords(
@@ -489,9 +489,9 @@ class LiveNotification(
         countdown: Boolean,
     ): String? {
         val status = frame?.state?.alerts?.status ?: return null
-        // no *Take insulin* while an automatic pump corrects the high itself, or may, as the card (docs/50 L1, docs/54 G7)
-        if (status is CardStatus.Needed && !status.lowSide && StatusBadge.automatic(frame.pumpCard(now), now.epochSecond)) return null
-        val look = StatusBadge.look(status, now.epochSecond, CardWords.of(context.resources)) ?: return null
+        // what an alert asks for is the pill the card draws: the pump's (*Insulin stopped*), or none while it may correct (L1)
+        val pump = if (status is CardStatus.Needed) frame.pumpCard(now) else null
+        val look = StatusBadge.card(status, pump, now.epochSecond, CardWords.of(context.resources)) ?: return null
         return when {
             alert.mutedUntil != null -> look.text.takeIf { countdown && look.tonal }
             look.tonal -> null
