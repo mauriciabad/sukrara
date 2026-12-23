@@ -536,7 +536,7 @@ class SourceManager internal constructor(
 
             SensorProfile.Libre3, SensorProfile.Juggluco -> {
                 val known = lastLifeCount?.takeIf { it.first == pairing.serial }?.second ?: -1
-                Libre3Driver(pairing, events, checkNotNull(core), clockMs = now, log = log, lastLifeCount = known)
+                Libre3Driver(pairing, events, checkNotNull(core), clockMs = now, log = log, lastLifeCount = known, elapsedMs = elapsed)
             }
         }
     }

@@ -426,7 +426,8 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
       once, and 40 min later the readings that were ahead are back on the graph. Another time zone instead: nothing changes
       but the times shown.
 - [ ] The same with a sensor read directly (#357; a real sensor on a spare phone, never the only phone someone is alerted
-      by): the clock an hour back, then an hour forward, with Sukrara running, and once with it closed. The next value
+      by): the clock an hour back, then an hour forward, with Sukrara running, and once with it closed. A Libre 3: leave the
+      phone out of its reach for 20 min an hour later (#358): the gap fills with values that join the line before and after it. The next value
       (an Aidex X: the second, when closed) shows at the time it is now, home says *Live*, and the sensor's end moves by as much
       as the clock.
 - [ ] Mac: no fake-reading hook yet; follow the emulator wearer (or `swift test --filter AlertsTests`: the scenarios) and compare the

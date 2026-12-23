@@ -130,7 +130,10 @@ Rules: [contracts/alerts/SPEC.md](../contracts/alerts/SPEC.md); timelines: [cont
   was dropped (only *No data* rang), or an hour old and never reached the alerts. Now the start moves with the clock
   (`SensorStart`, `:sensor`): while Sukrara runs, by what the monotonic clock shows, so the next value counts; changed while
   it was closed or the phone off, by what the sensor says at its next message. Only an Aidex X can't say it in one, as it may
-  send an old value again: its first value isn't used then, and the one a minute later counts. The sensor's end, its countdown and
+  send an old value again: its first value isn't used then, and the one a minute later counts. A Libre 3's live values were always
+  right, but the 5-minute ones it keeps and sends after a gap were timed from the start of the scan: an hour late, so an old
+  low passed for a new one, or an hour early (#358). They are now as old as the sensor's minute count says, with the clock wrong at
+  the scan too. The sensor's end, its countdown and
   the calendar move with the start; *Live*, the restart of a silent link after 10 min and the wait for another app to let
   go of the sensor stay on real time (`SourceManager`). The network's corrections of up to 30 s, a time zone and daylight saving move nothing.
   *States and exits*: none of its own.
