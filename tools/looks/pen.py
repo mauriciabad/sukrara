@@ -11,8 +11,8 @@ LOOKS={}
 def look(id):
     def w(fn): LOOKS[id]=fn; return fn
     return w
-BLACK=['#4A545F','#20262D','#12161A']; BLACK_E='#909BA8'        # as the pumps': the edge is still seen on a dark page
-ROUND=[(0,'#46505B'),(.22,'#75818E'),(.5,'#363F49'),(1,'#171B20')]
+BLACK=['#4A545F','#20262D','#12161A']; BLACK_E='#9AA6B2'        # as the pumps': the edge is still seen on a dark page
+ROUND=[(0,'#4D5863'),(.22,'#808C99'),(.5,'#3C4651'),(1,'#1B2026')]
 LID=.36                                                         # how much of an end's circle shows
 
 class Pen:
@@ -44,9 +44,11 @@ class Pen:
         K=s.patch(u0,u1,v0,v1,r); s.p.fill(K.move(2,4.5),'#0B0E1250'); s.p.fill(K,c); s.p.stroke(K,edge,1.4)
     def window(s,u0,u1,c,edge,frame):
         """the dose window: a blank drum in its frame, and the pointer beside it"""
-        W=s.patch(u0,u1,-.74,.78,9); s.p.fill(W,c); s.p.stroke(W,edge,1.4); d=(u1-u0)
-        D=s.patch(u0+d*.16,u0+d*.64,-.48,.54,4); s.p.fill(D,['#FFFFFF','#F1F4F7','#C7D0D9']); s.p.stroke(D,frame,1)
-        s.line(u0+d*.64,u0+d*.93,.03,'#FFFFFF',4.6,cap='butt')
+        d=u1-u0; m=(u0+u1)/2; k=s.r
+        W=s.at(poly([(u0,-.60*k),(m,-.82*k),(u1,-.60*k),(u1+2,.02*k),(u1,.64*k),(m,.86*k),(u0,.64*k),(u0-2,.02*k)],[7,40]*4).map(lambda q:(q[0],q[1]/k)))
+        s.p.fill(W,c); s.p.stroke(W,edge,1.4)
+        D=s.patch(u0+d*.17,u0+d*.60,-.56,.60,5); s.p.fill(D,['#FFFFFF','#F1F4F7','#C7D0D9']); s.p.stroke(D,frame,1)
+        s.line(u0+d*.70,u0+d*.95,.02,'#FFFFFF',3.4,cap='butt')
     def button(s,u0,u1,w=1.16):
         """the NovoPens': black, ribbed, a little wider at its end"""
         s.round(u0,u1,ROUND,BLACK_E,1.05,w,face=BLACK[:2])
@@ -59,12 +61,16 @@ def novopen(p,body,edge,shine='#FFFFFF8C'):
     P.round(12,L-42,body,edge); P.line(44,L-46,-.52,shine,4.5)
     p.fill(P.at(P.tube(146,153,1.06)),P.across(ROUND,1.06))
     P.window(190,248,BLACK,BLACK_E,'#12161A')
-    P.clip(16,114,-.40,.48,['#56616D','#2C343C','#1B2026'],BLACK_E); P.round(0,27,ROUND,BLACK_E,1.04,face=['#4A545F','#262D35'])
+    # the cap's black end narrows into the clip: one piece, so no line between them
+    C=curve((22,-1.04),((38,-1.0),(36,-.42),(50,-.42)),*line((50,-.42),(108,-.42)).s,((113,-.42),(116,-.34),(116,-.22)),*line((116,-.22),(116,.30)).s,
+      ((116,.42),(113,.50),(108,.50)),*line((108,.50),(50,.50)).s,((36,.50),(38,1.0),(22,1.04)))
+    p.fill(P.patch(50,116,-.42,.50).move(2,4.5),'#0B0E1250'); P.round(0,24,ROUND,BLACK_E,1.04,face=['#4A545F','#262D35'])
+    p.fill(P.at(C),P.across(ROUND,1.04)); p.stroke(P.at(C),BLACK_E,1.4)
 
 SILVER=[(0,'#8E959C'),(.22,'#F4F6F7'),(.5,'#BCC2C7'),(.8,'#8B9299'),(1,'#646B72')]; SILVER_E='#5D656D'
-ROYAL=[(0,'#3049AC'),(.22,'#8AA1EE'),(.5,'#3D5AC8'),(.8,'#2A409A'),(1,'#1D2F75')]; ROYAL_E='#2A3F98'
+ROYAL=[(0,'#2E4A98'),(.22,'#88A2E0'),(.5,'#3B5AB4'),(.8,'#263F88'),(1,'#192C64')]; ROYAL_E='#2A3F8C'
 RED=[(0,'#B62A1E'),(.22,'#FF8B75'),(.5,'#DB3A2B'),(.8,'#A5231A'),(1,'#74140F')]; RED_E='#8F1D15'
-TEAL=[(0,'#1B7590'),(.22,'#86D3E3'),(.5,'#2A93B0'),(.8,'#1A6A82'),(1,'#0F4757')]; TEAL_E='#17617A'
+TEAL=[(0,'#1489A8'),(.22,'#8ADDF0'),(.5,'#22A5C4'),(.8,'#10758D'),(1,'#085668')]; TEAL_E='#0F667C'
 @look('novopen-6-silver')
 def _(p): novopen(p,SILVER,SILVER_E,'#FFFFFFCC')
 @look('novopen-6-blue')
