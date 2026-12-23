@@ -16853,6 +16853,54 @@
         }
       }
     },
+    "Treatment not saved. Try again." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Treatment not saved. Try again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tratamiento sin guardar. Inténtalo de nuevo."
+          }
+        }
+      }
+    },
+    "Treatment not deleted. Try again." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Treatment not deleted. Try again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tratamiento sin eliminar. Inténtalo de nuevo."
+          }
+        }
+      }
+    },
+    "Not undone. Try again." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not undone. Try again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin deshacer. Inténtalo de nuevo."
+          }
+        }
+      }
+    },
     "Set change not saved. Try again." : {
       "localizations" : {
         "en" : {

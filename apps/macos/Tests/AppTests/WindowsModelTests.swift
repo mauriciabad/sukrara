@@ -649,6 +649,27 @@ final class RecordingSender: TreatmentActions {
         #expect(sender.sent.count == 2 && sender.sent[1].u > sender.sent[0].u && !sender.sent[1].del)
     }
 
+    /// #324: an edit or an Undo this Mac can't store (a full disk) changes nothing in the list, never says *Changed*, and
+    /// can be tried again; the log's next word (`sync`) finds the same entry.
+    @Test func anEditOrUndoThatCantBeStoredChangesNothing() async {
+        let sender = RecordingSender()
+        let m = TreatmentsModel(
+            rows: [.init(treatment: Self.mine, delivery: .accepted)], canWrite: true, actions: sender,
+            now: { Date(timeIntervalSince1970: 2000) })
+        sender.accept = false
+        #expect(await !m.edit(m.rows[0], amount: 5.5, note: "", at: 1100))
+        #expect(m.rows == [.init(treatment: Self.mine, delivery: .accepted)] && m.undo == nil)
+        sender.accept = true
+        #expect(await m.edit(m.rows[0], amount: 5.5, note: "", at: 1100))
+        #expect(m.rows.map(\.treatment.a) == [5.5] && m.undo?.kind == .changed)
+        sender.accept = false
+        #expect(await !m.undoLast())
+        #expect(m.rows.map(\.treatment.a) == [5.5] && m.undoAvailable)
+        sender.accept = true
+        #expect(await m.undoLast())
+        #expect(m.rows.map(\.treatment.a) == [4] && !m.undoAvailable)
+    }
+
     @Test func anEditWithoutAChangeSendsNothing() async {
         let sender = RecordingSender()
         let m = TreatmentsModel(rows: [.init(treatment: Self.mine, delivery: .sent)], canWrite: true, actions: sender)

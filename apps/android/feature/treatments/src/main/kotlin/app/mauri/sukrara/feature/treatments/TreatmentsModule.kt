@@ -169,15 +169,16 @@ class TreatmentsModule(
                     half?.stored.orEmpty()
                 }
             }
-        return Saved {
-            // a newer deleted version of each, synced like any delete (Undo on home's list works the same way)
-            scope.launch { runCatching { added.await().forEach { log.delete(it.id) } } }
-        }
+        // a newer deleted version of each, synced like any delete (Undo on home's list works the same way)
+        return undo { added.await().forEach { log.delete(it.id) } }
     }
 
+    /** What takes a write back: waited for like the write itself ([written]), so *Undone* is never said of what stayed. */
+    private fun undo(back: suspend () -> Unit) = Saved { written("treatment undo") { back() } != null }
+
     /**
-     * A set change's write, waited for (#315): the dialog says *Set changed* only once it is stored, and keeps what she
-     * chose when the phone refuses it (a full phone). In the app's scope, so it completes whatever the dialog does.
+     * A write, waited for (#315, #324): the dialog says *Set changed* or *Changed* only once it is stored, and keeps what
+     * was typed when the phone refuses it (a full phone). In the app's scope, so it completes whatever the dialog does.
      */
     private suspend fun <T> written(
         what: String,
@@ -204,18 +205,9 @@ class TreatmentsModule(
         if (!canAdd()) return null
         if (original == null) {
             val added = written("set change") { log.add(listOf(entry), at) } ?: return null
-            return Saved { scope.launch { runCatching { added.forEach { log.delete(it.id) } } } }
+            return undo { added.forEach { log.delete(it.id) } }
         }
-        val changed = original.copy(note = entry.note, at = at ?: clock.now(), site = entry.site ?: original.site)
-        val previous = written("set change edit") { log.edit(changed) } ?: return null
-        return Saved { scope.launch { runCatching { log.undo(previous) } } }
-    }
-
-    /** Deletes the set change [original]; null = it is still there. */
-    suspend fun deleteSetChange(original: Treatment): Saved? {
-        if (!canAdd()) return null
-        val previous = written("set change delete") { log.delete(original.id) } ?: return null
-        return Saved { scope.launch { runCatching { log.undo(previous) } } }
+        return edit(original, entry, at)
     }
 
     /** Stored entry [id] while this phone may change it (home's list opens its edit), else null. */
@@ -225,29 +217,30 @@ class TreatmentsModule(
         }.getOrNull()
 
     /**
-     * Saves [original] changed to [entry]'s amount and note at [at] (null = now; the kind never changes), in the app's
-     * scope; [Saved.undo] brings the version it replaced back. Null when this phone may not add entries.
+     * Saves [original] changed to [entry]'s amount and note at [at] (null = now; the kind never changes); [Saved.undo]
+     * brings the version it replaced back. Null = nothing changed: the phone refused the write, or this phone may not
+     * change it.
      */
-    fun edit(
+    suspend fun edit(
         original: Treatment,
         entry: NewEntry,
         at: Instant?,
     ): Saved? {
         if (!canAdd()) return null
         val changed = original.copy(amount = entry.amount, note = entry.note, at = at ?: clock.now(), site = entry.site ?: original.site)
-        val previous = scope.async { runCatching { log.edit(changed) }.getOrNull() }
-        return Saved { scope.launch { runCatching { previous.await()?.let { log.undo(it) } } } }
+        val previous = written("treatment edit") { log.edit(changed) } ?: return null
+        return undo { log.undo(previous) }
     }
 
     /**
-     * Deletes [original] (the edit sheet's *Delete*, #207) in the app's scope, like home's delete: a tombstone version
-     * through the log, synced, retracted from LibreView / Tidepool by their uploads; [Saved.undo] brings it back as a
-     * newer version. Null when this phone may not add entries.
+     * Deletes [original] (the edit sheet's *Delete*, #207) like home's delete: a tombstone version through the log, synced,
+     * retracted from LibreView / Tidepool by their uploads; [Saved.undo] brings it back as a newer version. Null = it is
+     * still there (as [edit]).
      */
-    fun delete(original: Treatment): Saved? {
+    suspend fun delete(original: Treatment): Saved? {
         if (!canAdd()) return null
-        val previous = scope.async { runCatching { log.delete(original.id) }.getOrNull() }
-        return Saved { scope.launch { runCatching { previous.await()?.let { log.undo(it) } } } }
+        val previous = written("treatment delete") { log.delete(original.id) } ?: return null
+        return undo { log.undo(previous) }
     }
 
     /** The draft the lock-screen countdown kept, while it is offered ([TreatmentDraft.offered]); else null. */
@@ -430,7 +423,8 @@ data class SetSide(
 
 /** What one Save (or edit) stored: [undo] takes it back, as a newer version synced like any change. */
 fun interface Saved {
-    fun undo()
+    /** False = the phone couldn't store that: what was saved is still there. */
+    suspend fun undo(): Boolean
 }
 
 /** The `Application` gives the treatment components (quick dialog, tile) their module. */

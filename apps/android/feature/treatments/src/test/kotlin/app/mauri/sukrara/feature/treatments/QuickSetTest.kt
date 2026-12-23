@@ -277,6 +277,55 @@ class QuickSetTest {
         }
     }
 
+    /** #324: an entry opened from a list. Refused, the sheet says so and keeps what was typed; nothing says *Changed*. */
+    @Test fun anEditThatCantBeStoredStaysToSaveAgain() {
+        val t = carbs()
+        open(QuickSource.Home, { putExtra(NavTargets.EXTRA_TREATMENT_ID, t.id) }) {
+            compose.onNodeWithTag("treatment-note").performTextInput("pizza")
+            app.full = true
+            tap("treatment-save")
+            compose.onNodeWithText("Treatment not saved. Try again.").assertExists()
+            compose.onNodeWithText("Changed", substring = true).assertDoesNotExist()
+            compose.onNodeWithTag("treatment-note").assertTextContains("pizza")
+            assertEquals(t, log().single())
+            app.full = false
+            tap("treatment-save")
+            assertEquals("pizza", log().single().note)
+            compose.waitUntil(5_000) { runCatching { compose.onNodeWithTag("treatment-saved").assertExists() }.isSuccess }
+            compose.onNodeWithText("Changed", substring = true).assertExists()
+        }
+    }
+
+    /** The same for *Delete*, and for *Undo* on its snackbar: said as done only once it is stored. */
+    @Test fun aDeleteOrUndoThatCantBeStoredIsSaid() {
+        val t = carbs()
+        open(QuickSource.Home, { putExtra(NavTargets.EXTRA_TREATMENT_ID, t.id) }) {
+            app.full = true
+            tap("treatment-delete")
+            compose.onNodeWithText("Treatment not deleted. Try again.").assertExists()
+            assertEquals(t, log().single())
+            app.full = false
+            tap("treatment-delete")
+            assertTrue(log().isEmpty())
+            compose.waitUntil(5_000) { runCatching { compose.onNodeWithTag("treatment-saved").assertExists() }.isSuccess }
+            app.full = true
+            compose.onNodeWithText("Undo").performClick()
+            compose.onNodeWithText("Not undone. Try again.").assertExists()
+            assertTrue(log().isEmpty())
+            app.full = false
+            compose.onNodeWithText("Undo").performClick()
+            compose.onNodeWithText("Undone").assertExists()
+            assertEquals(t.id, log().single().id)
+        }
+    }
+
+    private fun carbs(): Treatment =
+        runBlocking {
+            app.treatments.log
+                .add(listOf(NewEntry(TreatmentKind.Carbs, 30.0, "")), now.minusSeconds(600))
+                .single()
+        }
+
     /** A treatment typed beside it is offered again as any other (*Treatment not saved*), on *Treatment*. */
     @Test fun aTreatmentThatCantBeStoredIsOfferedAgain() {
         app.refill = now.minusSeconds(600).epochSecond

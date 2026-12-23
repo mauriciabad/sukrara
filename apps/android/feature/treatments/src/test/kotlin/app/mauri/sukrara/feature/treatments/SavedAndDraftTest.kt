@@ -16,6 +16,7 @@ import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.designsystem.form.Moment
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
 import com.github.takahirom.roborazzi.captureRoboImage
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -47,11 +48,11 @@ class SavedAndDraftTest {
 
     @Test fun undoOnTheSnackbarTakesTheSaveBack() {
         var undone = 0
-        var c by mutableStateOf(Confirmation("Saved: 4.5u rapid insulin · 30g carbs", Saved { undone++ }))
+        var c by mutableStateOf(Confirmation("Saved: 4.5u rapid insulin · 30g carbs", Saved { undone++ >= 0 }))
         compose.setContent {
             SukraraTheme(dark = false, dynamic = false) {
                 SavedSnackbar(c, onUndo = {
-                    c.undo?.undo()
+                    runBlocking { c.undo?.undo() }
                     c = Confirmation("Undone", null)
                 })
             }

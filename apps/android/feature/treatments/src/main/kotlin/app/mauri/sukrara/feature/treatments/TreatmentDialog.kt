@@ -603,6 +603,8 @@ fun TreatmentDialogContent(
                                         .testTag("treatment-limits"),
                             )
                         }
+                        // a new entry the phone refuses is offered again by its notification; an edit stays here
+                        if (form.editing != null) ProblemLine(setRow.problem)
                     }
                 }
             }
@@ -626,22 +628,28 @@ private fun SetFields(
         SetRow(form, context, zone, now, choosing, onChoosing)
         Column {
             NoteField(form, save, Modifier.fillMaxWidth().then(cursor(DialogField.Note)).testTag("treatment-note"))
-            // keeps the last text while the line slides out
-            var said by remember { mutableStateOf("") }
-            context.problem?.let { said = it }
-            Reveal(context.problem != null) {
-                Text(
-                    said,
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier =
-                        Modifier
-                            .padding(top = GAP)
-                            .semantics { liveRegion = LiveRegionMode.Polite }
-                            .testTag("treatment-set-problem"),
-                )
-            }
+            ProblemLine(context.problem)
         }
+    }
+}
+
+/** What the last *Save* or *Delete* couldn't store ([SetRowContext.problem]). */
+@Composable
+private fun ProblemLine(problem: String?) {
+    // keeps the last text while the line slides out
+    var said by remember { mutableStateOf("") }
+    problem?.let { said = it }
+    Reveal(problem != null) {
+        Text(
+            said,
+            color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.bodyMedium,
+            modifier =
+                Modifier
+                    .padding(top = GAP)
+                    .semantics { liveRegion = LiveRegionMode.Polite }
+                    .testTag("treatment-problem"),
+        )
     }
 }
 

@@ -283,7 +283,10 @@ import Testing
         let h = try await Host(
             EditTreatmentView(
                 treatment: Treatment(id: "e", k: .carbs, a: 30, t: own, u: 1, o: .mac),
-                save: { _, _, at, _ in got.edited.append(at) }, cancel: { got.cancelled += 1 }))
+                save: { _, _, at, _ in
+                    got.edited.append(at)
+                    return true
+                }, cancel: { got.cancelled += 1 }))
         defer { h.close() }
         try await h.clickTime()
         #expect(h.rows.map(\.selectedSegment) == [3] && h.dates.count == 2)

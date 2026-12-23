@@ -219,6 +219,9 @@
     <string name="home_treatment_retry_label">Reintentar el envío de %1$s</string>
     <string name="home_treatment_deleted">Borrado: %1$s</string>
     <string name="home_treatment_deleted_clinic">Borrado: %1$s. También se quita de LibreView.</string>
+    <string name="home_treatment_not_deleted">Tratamiento sin eliminar. Inténtalo de nuevo.</string>
+    <string name="home_treatment_not_saved">Tratamiento sin guardar. Inténtalo de nuevo.</string>
+    <string name="home_treatment_not_undone">Sin deshacer. Inténtalo de nuevo.</string>
     <string name="home_treatment_in_clinic">En LibreView</string>
     <string name="home_treatment_not_in_clinic">Aún no está en LibreView</string>
     <string name="home_treatment_clinic_updating">LibreView tiene una versión anterior: actualizando</string>

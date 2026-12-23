@@ -26,6 +26,7 @@ import app.mauri.sukrara.core.model.ReadingHistory
 import app.mauri.sukrara.core.model.ServiceState
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.StorageTrouble
+import app.mauri.sukrara.core.model.Survived
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.pump.PumpBolusDetail
@@ -54,6 +55,7 @@ import app.mauri.sukrara.graph.stats.GlucosePoint
 import app.mauri.sukrara.graph.stats.Report
 import app.mauri.sukrara.graph.stats.toPoint
 import app.mauri.sukrara.protocol.event.Avatar
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -242,7 +244,8 @@ data class PenNotice(
     /** A note change's *Undo*: the version before it. */
     val noteUndo: Treatment? = null,
 ) {
-    enum class Kind { Changed, Removed, ChangedSince, UndoFailed, NoteChanged }
+    /** [NotDeleted], [NotSaved], [NotUndone]: the phone couldn't store it (no room), so nothing changed. */
+    enum class Kind { Changed, Removed, ChangedSince, UndoFailed, NoteChanged, NotDeleted, NotSaved, NotUndone }
 }
 
 /**
@@ -628,7 +631,7 @@ class HomeViewModel(
         // read before the delete: the upload retracts it from the clinic right after
         val inClinic = uploadMarks.value?.removesOnDelete(treatment) == true
         viewModelScope.launch {
-            val deleted = deps.deleteTreatment(treatment.id) ?: return@launch
+            val deleted = stored(PenNotice(PenNotice.Kind.NotDeleted)) { deps.deleteTreatment(treatment.id) } ?: return@launch
             undoInClinic.value = inClinic
             undo.value = deleted
         }
@@ -638,8 +641,31 @@ class HomeViewModel(
     fun undoDelete() {
         val treatment = undo.value ?: return
         undo.value = null
-        viewModelScope.launch { deps.undoTreatment(treatment) }
+        bringBack(treatment)
     }
+
+    /** [previous] back as the newest version; not stored, the snackbar says so and still offers it. */
+    private fun bringBack(previous: Treatment) {
+        viewModelScope.launch {
+            stored(PenNotice(PenNotice.Kind.NotUndone, noteUndo = previous)) { deps.undoTreatment(previous) }
+        }
+    }
+
+    /** What [write] gives; null and [refused] on the snackbar when the phone couldn't store it (#324: never in silence). */
+    @Suppress("TooGenericExceptionCaught") // whatever kept it out, it isn't stored
+    private suspend fun <T> stored(
+        refused: PenNotice,
+        write: suspend () -> T,
+    ): T? =
+        try {
+            write()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Survived.report("treatment change", e)
+            _penNotice.value = refused
+            null
+        }
 
     /** *Retry* on an entry nothing took ([TreatmentDelivery.Failed]): it is sent again now. */
     fun retry(treatment: Treatment) {
@@ -716,15 +742,17 @@ class HomeViewModel(
     fun notePen(note: String) {
         val sheet = _penSheet.value?.takeIf { it.editable } ?: return
         viewModelScope.launch {
-            val was = deps.editNote(sheet.treatment.id, note)
-            _penNotice.value =
-                if (was == null) PenNotice(PenNotice.Kind.ChangedSince) else PenNotice(PenNotice.Kind.NoteChanged, noteUndo = was)
+            stored(PenNotice(PenNotice.Kind.NotSaved)) {
+                val was = deps.editNote(sheet.treatment.id, note)
+                _penNotice.value =
+                    if (was == null) PenNotice(PenNotice.Kind.ChangedSince) else PenNotice(PenNotice.Kind.NoteChanged, noteUndo = was)
+            }
         }
     }
 
     /** The snackbar's *Undo* after a note change: the version before it comes back. */
     fun undoNote(was: Treatment) {
-        viewModelScope.launch { deps.undoTreatment(was) }
+        bringBack(was)
     }
 
     /** *Delete* on the sheet: home's own delete (its snackbar offers *Undo*). */

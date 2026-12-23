@@ -487,6 +487,9 @@ a tap on it opens its dialog.
 - [ ] A full phone: `dd if=/dev/zero of=/data/local/fill bs=1048576` until it fails, force stop, open: *Your phone's storage
       is full* → *Free up space* opens Android's page. Delete the file: the banner goes within half a minute, without a
       restart, and the readings since then are in the history.
+- [ ] The same full phone: open a treatment from home's list, change it, *Save* → *Treatment not saved. Try again.* with the
+      change still in the sheet; its bin → *Treatment not deleted. Try again.*; swipe a row → the same words below, the row
+      is still there. Delete the file, *Save* → *Changed: …*.
 - [ ] A damaged history: force stop, write random bytes over some pages in the middle of `databases/sukrara.db` (its `-wal`
       deleted), open: *Some saved data was damaged* → Review says how many entries came back; the older days are there.
 - [ ] The same, then Settings › Source → someone else's right after opening: nothing of the first person comes back, also after a

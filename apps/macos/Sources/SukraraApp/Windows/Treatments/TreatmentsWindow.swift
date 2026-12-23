@@ -452,6 +452,8 @@ public struct TreatmentsView: View {
     var now: () -> Date = Date.init
     /// The entry Edit… opened (the sheet over the window).
     @State private var editing: TreatmentsModel.Row?
+    /// The last delete or Undo this Mac couldn't store, in words.
+    @State private var refused: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     public init(model: TreatmentsModel, add: @escaping () -> Void) {
@@ -517,6 +519,19 @@ public struct TreatmentsView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(10)
             }
+            if let refused {
+                Text(refused)
+                    .font(.callout)
+                    .foregroundStyle(.red)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(10)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .task {
+                        AccessibilityNotification.Announcement(refused).post()
+                        try? await Task.sleep(for: .seconds(TreatmentsModel.undoSeconds))
+                        if !Task.isCancelled { self.refused = nil }
+                    }
+            }
             if model.undoAvailable, let u = model.undo {
                 let shown = Self.title(u.shown, mine: model.setChoice().sets)
                 HStack {
@@ -524,8 +539,10 @@ public struct TreatmentsView: View {
                         u.kind == .deleted
                             ? L10n.t("Deleted \(shown)") : L10n.t("Changed to \(shown)"))
                     Spacer()
-                    Button(L10n.t("Undo")) { Task { await model.undoLast() } }
-                        .keyboardShortcut("z", modifiers: .command)
+                    Button(L10n.t("Undo")) {
+                        change(or: L10n.t("Not undone. Try again.")) { await model.undoLast() }
+                    }
+                    .keyboardShortcut("z", modifiers: .command)
                 }
                 .padding(10)
                 .background(.thinMaterial)
@@ -537,12 +554,15 @@ public struct TreatmentsView: View {
             }
         }
         .animation(reduceMotion ? nil : .snappy, value: model.undo)
+        .animation(reduceMotion ? nil : .snappy, value: refused)
         .sheet(item: $editing) { row in
             EditTreatmentView(
                 treatment: row.treatment,
                 save: { amount, note, at, set in
+                    // the sheet stays, with what was typed, until it is stored
+                    guard await model.edit(row, amount: amount, note: note, at: at, set: set) else { return false }
                     editing = nil
-                    Task { await model.edit(row, amount: amount, note: note, at: at, set: set) }
+                    return true
                 },
                 cancel: { editing = nil }, sets: model.setChoice())
         }
@@ -552,6 +572,12 @@ public struct TreatmentsView: View {
                 .greyed(.unless(model.canWrite, L10n.t("They haven't allowed this Mac to add treatments")))
         }
         .frame(minWidth: 460, minHeight: 380)
+    }
+
+    /// A delete or an Undo from the list; false = this Mac couldn't store it, and the line under the list says so.
+    private func change(or problem: String, _ write: @escaping () async -> Bool) {
+        refused = nil
+        Task { if await !write() { refused = problem } }
     }
 
     /// One entry (`TreatmentRow`). VoiceOver reads the entry's lines as one element (who logged it as the hint, Edit
@@ -571,7 +597,7 @@ public struct TreatmentsView: View {
             canChange: model.canChange(row) && pump == nil, shown: model.shown(row), glucose: model.glucoseThen(row),
             unit: model.unit(), arrows: model.arrows(),
             edit: { editing = row },
-            delete: { Task { await model.delete(row) } },
+            delete: { change(or: L10n.t("Treatment not deleted. Try again.")) { await model.delete(row) } },
             retry: { Task { await model.retry(row) } }
         )
         .animation(reduceMotion ? nil : .spring(duration: 0.35), value: model.shown(row))

@@ -246,6 +246,10 @@
     <string name="home_treatment_retry_label">Retry sending %1$s</string>
     <string name="home_treatment_deleted">Deleted: %1$s</string>
     <string name="home_treatment_deleted_clinic">Deleted: %1$s. It is removed from LibreView too.</string>
+    <!-- the phone couldn't store a delete, a note or an Undo (no room left): nothing changed -->
+    <string name="home_treatment_not_deleted">Treatment not deleted. Try again.</string>
+    <string name="home_treatment_not_saved">Treatment not saved. Try again.</string>
+    <string name="home_treatment_not_undone">Not undone. Try again.</string>
     <string name="home_treatment_in_clinic">In LibreView</string>
     <string name="home_treatment_not_in_clinic">Not in LibreView yet</string>
     <string name="home_treatment_clinic_updating">LibreView has an older version: updating</string>

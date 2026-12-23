@@ -525,7 +525,7 @@
             out.append(
                 (
                     "treatment-edit",
-                    AnyView(EditTreatmentView(treatment: rows[0].treatment, save: { _, _, _, _ in }, cancel: {}))
+                    AnyView(EditTreatmentView(treatment: rows[0].treatment, save: { _, _, _, _ in true }, cancel: {}))
                 ))
             out.append(
                 (
@@ -533,12 +533,12 @@
                     AnyView(
                         EditTreatmentView(
                             treatment: Treatment(id: "7", k: .carbs, a: 30, t: t0 - 5 * 86_400, u: 1, o: .mac),
-                            save: { _, _, _, _ in }, cancel: {}, timeOpen: true))
+                            save: { _, _, _, _ in true }, cancel: {}, timeOpen: true))
                 ))
             out.append(
                 (
                     "treatment-edit-note",
-                    AnyView(EditTreatmentView(treatment: rows[3].treatment, save: { _, _, _, _ in }, cancel: {}))
+                    AnyView(EditTreatmentView(treatment: rows[3].treatment, save: { _, _, _, _ in true }, cancel: {}))
                 ))
             out.append(
                 (

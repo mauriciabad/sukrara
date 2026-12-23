@@ -148,8 +148,8 @@ class QuickTreatmentActivity : ComponentActivity() {
     /** Her sets when *Add infusion set* was opened from here ([setAdded]); null = it wasn't. */
     private var setsBefore by mutableStateOf<List<String>?>(null)
 
-    /** The last set change the phone couldn't store, in words ([SetRowContext.problem]). */
-    private var setProblem by mutableStateOf<String?>(null)
+    /** The last set change, edit or delete the phone couldn't store, in words ([SetRowContext.problem]). */
+    private var problem by mutableStateOf<String?>(null)
 
     /** What this dialog saved already while its other side was still open: said, with *Undo*, when it closes. */
     private val stored = mutableStateListOf<Confirmation>()
@@ -375,7 +375,7 @@ class QuickTreatmentActivity : ComponentActivity() {
         set: SetNow?,
         quick: QuickActions?,
     ): SetRowContext {
-        val start = set?.params?.dayStartMin ?: return SetRowContext(problem = setProblem)
+        val start = set?.params?.dayStartMin ?: return SetRowContext(problem = problem)
         val word = quick?.word ?: set.word(module.clock.now())
         // the list is this phone's own person's: there is none to add to while it follows someone
         val add =
@@ -383,7 +383,7 @@ class QuickTreatmentActivity : ComponentActivity() {
                 module.glucose.value.spec
                     ?.owner != false
             }
-        return SetRowContext(start, reservoir, pod = word != SetWord.Set, problem = setProblem, onAddSet = add)
+        return SetRowContext(start, reservoir, pod = word != SetWord.Set, problem = problem, onAddSet = add)
     }
 
     /** Where the floating dialog stands in the room the keyboard leaves ([DialogPlace]). */
@@ -642,7 +642,7 @@ class QuickTreatmentActivity : ComponentActivity() {
         at: Instant?,
     ) {
         val now = module.clock.now()
-        writeSet(R.string.quick_not_saved, { module.saveSetChange(change, entry, at) }) { kept ->
+        write(entry.kind, R.string.quick_not_saved, { module.saveSetChange(change, entry, at) }) { kept ->
             val text =
                 if (module.sync.writer.value
                         ?.throughOutbox == true
@@ -660,16 +660,20 @@ class QuickTreatmentActivity : ComponentActivity() {
         val t = change ?: return
         if (saved) return
         saved = true
-        writeSet(R.string.quick_not_deleted, { module.deleteSetChange(t) }) { done(Confirmation(deletedText(t), it, long = true)) }
+        write(t.kind, R.string.quick_not_deleted, { module.delete(t) }) { done(Confirmation(deletedText(t), it, long = true)) }
     }
 
-    /** A set change's [write], then [after] once it is stored; refused, the dialog says [problem] and nothing else changes. */
-    private fun writeSet(
-        problem: Int,
+    /**
+     * The [write] of a [kind], then [after] once it is stored; refused, the dialog stays as it is and says [words] ("Set
+     * change not saved. Try again.").
+     */
+    private fun write(
+        kind: TreatmentKind,
+        words: Int,
         write: suspend () -> Saved?,
         after: (Saved) -> Unit,
     ) {
-        setProblem = null
+        problem = null
         lifecycleScope.launch {
             val kept = write()
             if (kept != null) {
@@ -677,10 +681,16 @@ class QuickTreatmentActivity : ComponentActivity() {
             } else {
                 saved = false
                 window.decorView.performHapticFeedback(HapticFeedbackConstants.REJECT)
-                val word =
-                    module.sets.now.value
-                        ?.word(module.clock.now()) ?: SetWord.Set
-                setProblem = getString(problem, getString(setChangeTitle(word)))
+                val what =
+                    if (kind == TreatmentKind.SiteChange) {
+                        setChangeTitle(
+                            module.sets.now.value
+                                ?.word(module.clock.now()) ?: SetWord.Set,
+                        )
+                    } else {
+                        R.string.quick_treatment
+                    }
+                problem = getString(words, getString(what))
             }
         }
     }
@@ -728,7 +738,8 @@ class QuickTreatmentActivity : ComponentActivity() {
             return
         }
         val all = stored.toList()
-        val undo = Saved { all.asReversed().forEach { it.undo?.undo() } }
+        // each on its own: one that can't be taken back leaves the others taken back
+        val undo = Saved { all.asReversed().map { it.undo?.undo() != false }.all { it } }
         leave(Confirmation(all.joinToString("\n") { it.text }, undo, long = all.any { it.long }))
     }
 
@@ -760,16 +771,7 @@ class QuickTreatmentActivity : ComponentActivity() {
         at: Instant?,
     ) {
         val text = getString(R.string.treatment_changed_snack, EntryWords.one(resources, entry, mine()))
-        if (t.kind == TreatmentKind.SiteChange) {
-            writeSet(R.string.quick_not_saved, { module.saveSetChange(t, entry, at) }) { leave(Confirmation(text, it)) }
-            return
-        }
-        val saved = module.edit(t, entry, at)
-        if (saved == null) {
-            finish()
-            return
-        }
-        leave(Confirmation(text, saved))
+        write(t.kind, R.string.quick_not_saved, { module.edit(t, entry, at) }) { leave(Confirmation(text, it)) }
     }
 
     /** *Delete* in the edit sheet: the entry goes, the snackbar names it with *Undo*. */
@@ -777,16 +779,7 @@ class QuickTreatmentActivity : ComponentActivity() {
         val t = editing ?: return
         if (saved) return
         saved = true
-        if (t.kind == TreatmentKind.SiteChange) {
-            writeSet(R.string.quick_not_deleted, { module.deleteSetChange(t) }) { leave(Confirmation(deletedText(t), it, long = true)) }
-            return
-        }
-        val deleted = module.delete(t)
-        if (deleted == null) {
-            finish()
-            return
-        }
-        leave(Confirmation(deletedText(t), deleted, long = true))
+        write(t.kind, R.string.quick_not_deleted, { module.delete(t) }) { leave(Confirmation(deletedText(t), it, long = true)) }
     }
 
     /** The dialog leaves (the countdown ends with it, the pen reader and the keyboard go), then [c] shows. */
@@ -809,11 +802,22 @@ class QuickTreatmentActivity : ComponentActivity() {
         confirmation = c
     }
 
-    /** *Undo*: what this Save stored is taken back (a newer deleted version of each); the snackbar says so and goes. */
+    /**
+     * *Undo*: what this Save stored is taken back (a newer deleted version of each); the snackbar says so and goes. What the
+     * phone couldn't take back is still there, and so is *Undo*.
+     */
     private fun undo() {
         val c = confirmation ?: return
-        c.undo?.undo()
-        confirmation = Confirmation(getString(R.string.treatment_undone), null)
+        val back = c.undo ?: return
+        lifecycleScope.launch {
+            confirmation =
+                if (back.undo()) {
+                    Confirmation(getString(R.string.treatment_undone), null)
+                } else {
+                    window.decorView.performHapticFeedback(HapticFeedbackConstants.REJECT)
+                    Confirmation(getString(R.string.treatment_not_undone), back, long = true)
+                }
+        }
     }
 
     /** *Discard* on the kept draft: the form empties and the draft (and its notification) is dropped. */

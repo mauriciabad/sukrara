@@ -445,6 +445,9 @@ internal fun TreatmentSnackbars(
             PenNotice.Kind.ChangedSince to stringResource(R.string.home_pen_changed_since),
             PenNotice.Kind.UndoFailed to stringResource(R.string.home_pen_undo_failed),
             PenNotice.Kind.NoteChanged to stringResource(R.string.home_pen_changed),
+            PenNotice.Kind.NotDeleted to stringResource(R.string.home_treatment_not_deleted),
+            PenNotice.Kind.NotSaved to stringResource(R.string.home_treatment_not_saved),
+            PenNotice.Kind.NotUndone to stringResource(R.string.home_treatment_not_undone),
         )
     LaunchedEffect(penNotice) {
         val notice = penNotice ?: return@LaunchedEffect

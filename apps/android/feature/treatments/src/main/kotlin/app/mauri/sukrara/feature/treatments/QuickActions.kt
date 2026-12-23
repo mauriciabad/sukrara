@@ -101,7 +101,7 @@ data class SetRowContext(
     /** The new reservoir whose time the change started with: the line says so while it stays there. */
     val reservoir: Instant? = null,
     val pod: Boolean = false,
-    /** What the last *Save* or *Delete* couldn't store ("Set change not saved. Try again."); what she chose is still here. */
+    /** What the last *Save* or *Delete* couldn't store ("Set change not saved. Try again."); what was typed is still here. */
     val problem: String? = null,
     /** The + after the cards (*Add infusion set*); null where her list isn't (a follower's phone). */
     val onAddSet: (() -> Unit)? = null,

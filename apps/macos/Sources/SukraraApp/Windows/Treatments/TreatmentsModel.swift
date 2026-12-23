@@ -127,22 +127,21 @@ public final class TreatmentsModel {
             guard canChange(stored), let current = rows.first(where: { $0.id == stored.id }) else { return false }
             t.u = version(after: current.treatment)
         }
-        guard await actions?.send(t) ?? false else { return false }
+        guard await store(t) else { return false }
         if let stored {
             undo = Undo(kind: .changed, before: stored, shown: t, until: now().addingTimeInterval(Self.undoSeconds))
         }
-        // the runtime may have listed it meanwhile, with how far it got
-        if rows.first(where: { $0.id == t.id })?.treatment.u != t.u { insert(Row(treatment: t, delivery: .sending)) }
         return true
     }
 
     /// Saves a changed amount (0 for a note), note text and time as a newer version of the entry; nothing happens
-    /// when nothing changed. A send no relay took shows *Not sent* with Retry, like a new entry.
+    /// when nothing changed. A send no relay took shows *Not sent* with Retry, like a new entry. False = this Mac
+    /// couldn't store it: the entry stays as it was, and nothing says *Changed*.
     /// A *Set changed* entry's `set` (type, days) changes too (nil = kept).
-    public func edit(
+    @discardableResult public func edit(
         _ row: Row, amount: Double, note: String, at t: Int64, set: (type: String, days: Int?)? = nil
-    ) async {
-        guard canChange(row), let current = rows.first(where: { $0.id == row.id }) else { return }
+    ) async -> Bool {
+        guard canChange(row), let current = rows.first(where: { $0.id == row.id }) else { return false }
         var e = current.treatment
         e.a = amount
         e.n = Treatment.truncated(note)
@@ -151,23 +150,35 @@ public final class TreatmentsModel {
             e.st = set.type
             e.sd = set.days
         }
-        guard e != current.treatment else { return }
+        guard e != current.treatment else { return true }
         e.u = version(after: current.treatment)
+        guard await store(e) else { return false }
         undo = Undo(kind: .changed, before: current, shown: e, until: now().addingTimeInterval(Self.undoSeconds))
-        insert(Row(treatment: e, delivery: .sending))
-        await send(e)
+        return true
     }
 
     /// Takes back the last edit or delete: the entry as it was, sent as a newer version (it wins over the tombstone
-    /// or the change).
-    public func undoLast() async {
-        guard undoAvailable, let u = undo else { return }
+    /// or the change). False = this Mac couldn't store that: nothing came back, and it is offered again.
+    @discardableResult public func undoLast() async -> Bool {
+        guard undoAvailable, var u = undo else { return true }
         undo = nil
         var t = u.before.treatment
         t.del = false
         t.u = version(after: rows.first { $0.id == t.id }?.treatment ?? u.shown)
-        insert(Row(treatment: t, delivery: .sending))
-        await send(t)
+        guard await store(t) else {
+            u.until = now().addingTimeInterval(Self.undoSeconds)
+            undo = u
+            return false
+        }
+        return true
+    }
+
+    /// Sends `t` and lists it once it is in the log; false = it isn't, and the list stays as it was.
+    private func store(_ t: Treatment) async -> Bool {
+        guard await actions?.send(t) ?? false else { return false }
+        // the runtime may have listed it meanwhile, with how far it got
+        if rows.first(where: { $0.id == t.id })?.treatment.u != t.u { insert(Row(treatment: t, delivery: .sending)) }
+        return true
     }
 
     /// A version strictly newer than `t`'s (the clock's milliseconds, or one more when the clock hasn't moved on).

@@ -13,8 +13,8 @@ import SwiftUI
 struct EditTreatmentView: View {
     let treatment: Treatment
     /// The new amount (0 for a note or a set change), note, time (epoch s) and a set change's type and length (nil =
-    /// kept).
-    let save: (_ amount: Double, _ note: String, _ at: Int64, _ set: (type: String, days: Int?)?) -> Void
+    /// kept), waited for: false = this Mac couldn't store it, and the sheet says so with what was typed still in it.
+    let save: (_ amount: Double, _ note: String, _ at: Int64, _ set: (type: String, days: Int?)?) async -> Bool
     let cancel: () -> Void
     var now: () -> Date = Date.init
     /// Her set types (a set change's picker shows with two or more) and her own type's length.
@@ -24,11 +24,13 @@ struct EditTreatmentView: View {
     /// The entry's own time, to the second, until another is picked.
     @State private var when: TreatmentForm.When
     @State private var timeOpen: Bool
+    @State private var storing = false
+    @State private var notSaved = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var focused: Treatment.Kind?
 
     init(
-        treatment: Treatment, save: @escaping (Double, String, Int64, (type: String, days: Int?)?) -> Void,
+        treatment: Treatment, save: @escaping (Double, String, Int64, (type: String, days: Int?)?) async -> Bool,
         cancel: @escaping () -> Void, sets: SetChoice = SetChoice(),
         when: TreatmentForm.When.Pick? = nil, timeOpen: Bool = false
     ) {
@@ -152,6 +154,9 @@ struct EditTreatmentView: View {
             if invalid {
                 Text(L10n.t("Insulin up to 100u, carbs up to 500g.")).font(.callout).foregroundStyle(.red)
             }
+            if notSaved {
+                Text(L10n.t("Treatment not saved. Try again.")).font(.callout).foregroundStyle(.red)
+            }
             DialogButtons(
                 L10n.t("Save"), greyed: greyed, escape: timeOpen ? { fold() } : nil, cancel: cancel, confirm: commit)
         }
@@ -159,8 +164,19 @@ struct EditTreatmentView: View {
 
     private func commit() {
         if timeOpen { WhenPicker.endTyping() }
-        guard let r = result else { return }
-        NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
-        save(r.amount, r.note, r.at, newSet)
+        guard !storing, let r = result else { return }
+        let set = newSet
+        storing = true
+        notSaved = false
+        Task {
+            let stored = await save(r.amount, r.note, r.at, set)
+            storing = false
+            if stored {
+                NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
+            } else {
+                notSaved = true
+                AccessibilityNotification.Announcement(L10n.t("Treatment not saved. Try again.")).post()
+            }
+        }
     }
 }
