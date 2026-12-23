@@ -52,14 +52,7 @@ class MuteAlertActivity : ComponentActivity() {
         setContent {
             SukraraTheme {
                 var first by remember { mutableStateOf<Int?>(null) }
-                LaunchedEffect(Unit) {
-                    first =
-                        runCatching {
-                            graph.alerts.store.settings
-                                .first()
-                                .actions.muteMin
-                        }.getOrDefault(SettingsSpec.ACTION_MUTE.default.roundToInt())
-                }
+                LaunchedEffect(Unit) { first = graph.firstMuteLength() }
                 first?.let { min ->
                     MuteSheet(
                         side = side,
@@ -78,6 +71,14 @@ class MuteAlertActivity : ComponentActivity() {
         }
     }
 }
+
+/** The person's own first length of *Mute* (min): the one selected in the lengths dialog. */
+internal suspend fun AppGraph.firstMuteLength(): Int =
+    runCatching {
+        alerts.store.settings
+            .first()
+            .actions.muteMin
+    }.getOrDefault(SettingsSpec.ACTION_MUTE.default.roundToInt())
 
 /** The lengths dialog: [first] selected, each row "For 30 min" ([label]), *Custom* typed; TalkBack reads the radio rows. */
 @Composable

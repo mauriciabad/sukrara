@@ -275,6 +275,8 @@ class CardLayoutTest {
             Shape("sensor-ready", GraphPlace.APP, listOf(CardPart.VALUE to 0f), sizes("sensor-ready")) {
                 sensorReadyCardStyle(it)
             },
+            // the alarm page's real style (WidgetStyle.kt alarmCardStyle, what :feature:home's AlarmCard draws with)
+            Shape("alarm", GraphPlace.NOTIFICATION, listOf(CardPart.ALL to 0f), sizes("alarm")) { alarmCardStyle(it) },
             // the lock-screen widget's real style and boxes (WidgetStyle.kt lockWidgetCardStyle / lockWidgetBoxes, what
             // :widgets draws with), around a centred 76 dp lock icon, with the default background (frosted glass: boxed)
             Shape(

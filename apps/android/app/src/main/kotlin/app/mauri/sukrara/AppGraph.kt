@@ -74,6 +74,7 @@ import app.mauri.sukrara.feature.home.HomeAction
 import app.mauri.sukrara.feature.home.MiniMedHome
 import app.mauri.sukrara.feature.home.PenRead
 import app.mauri.sukrara.feature.home.PhoneAppProblem
+import app.mauri.sukrara.feature.home.alarm.AlarmGlucose
 import app.mauri.sukrara.feature.home.SensorApp
 import app.mauri.sukrara.feature.home.banners.BannerKind
 import app.mauri.sukrara.feature.home.banners.BlockedTaps
@@ -2726,6 +2727,20 @@ class AppGraph(
     /** Whether the source talks to the sensor over Bluetooth: the sensor Sukrara reads (not Juggluco, not a stream). */
     private fun needsBluetooth(): Flow<Boolean> = spec.map { it?.readsSensor == true }
 
+    /** What an alarm's page draws its card with (#368), as every card; its age moves on without a reading too. */
+    fun alarmGlucose(): Flow<AlarmGlucose> =
+        combine(monitor.hub.state, recentTreatments, graphConfig, everyTick()) { glucose, treatments, config, _ ->
+            AlarmGlucose(glucose, treatments, config, clock.now())
+        }
+
+    private fun everyTick(): Flow<Unit> =
+        flow {
+            while (true) {
+                emit(Unit)
+                delay(CARD_TICK_MS)
+            }
+        }
+
     /**
      * THE treatments of the last [TREATMENTS_WINDOW] (and any later), the window moving forward every hour: one query
      * for the glucose notification, the alert runtime and the widgets. None before the unlock (they are
@@ -2797,6 +2812,9 @@ class AppGraph(
         /** An alert event for the followers that couldn't go is no news after this. */
         val ALERT_NEWS: Duration = Duration.ofMinutes(5)
         val TREATMENTS_WINDOW: Duration = Duration.ofHours(25)
+
+        /** An alarm's page moves its card's age on this often: well under the minute the card counts in. */
+        const val CARD_TICK_MS = 10_000L
 
         /** A config nobody draws with stops being read after this (a screen rotation keeps it). */
         const val SHARE_STOP_MS = 5_000L

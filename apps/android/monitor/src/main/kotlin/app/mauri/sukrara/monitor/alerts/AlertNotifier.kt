@@ -20,11 +20,13 @@ import app.mauri.sukrara.alerts.Firing
 import app.mauri.sukrara.alerts.MuteLine
 import app.mauri.sukrara.alerts.PumpAlertKind
 import app.mauri.sukrara.alerts.Side
+import app.mauri.sukrara.core.model.AlarmUp
 import app.mauri.sukrara.core.model.Durations
 import app.mauri.sukrara.core.model.GlucoseRange
 import app.mauri.sukrara.core.model.GlucoseUnit
 import app.mauri.sukrara.core.model.LinkState
 import app.mauri.sukrara.core.model.LinkUpdate
+import app.mauri.sukrara.core.model.NavTargets
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceStatus
 import app.mauri.sukrara.core.model.pump.PumpAlarm
@@ -120,7 +122,7 @@ class AlertNotifier(
                 .setAutoCancel(true)
         part.sub?.let(b::setSubText)
         part.buttons.forEach { b.addAction(actions.action(kind, it, words, promoted = false)) }
-        if (part.alarm && !silent && nm.canUseFullScreenIntent()) b.setFullScreenIntent(openApp(), true)
+        if (part.alarm && !silent && nm.canUseFullScreenIntent()) b.setFullScreenIntent(openAlarm(kind.wire, part.title), true)
         post(kind.group, b.build(), part.channel)
         // the app's info notifications wait until Android's one-sound-per-second limit can't mute this one
         if (!silent) rang(kind.group, part.channel, part.alarm)
@@ -306,7 +308,9 @@ class AlertNotifier(
                 .addAction(Notification.Action.Builder(null, ctx.getString(R.string.monitor_action_open_app), open).build())
         plainValue(firing, unit())?.let(b::setContentText)
         who?.let(b::setSubText)
-        if (alarm && !silent && nm.canUseFullScreenIntent()) b.setFullScreenIntent(open, true)
+        if (alarm && !silent && nm.canUseFullScreenIntent()) {
+            b.setFullScreenIntent(openAlarm(kind.wire, ctx.getString(headlineRes(kind))), true)
+        }
         post(kind.group, b.build(), channel)
         if (!silent) {
             runCatching {
@@ -445,6 +449,7 @@ class AlertNotifier(
         val loud = alarm == true
         val quiet = silent || alarm == null
         val channel = if (alarm == null) Channels.SENSOR else AlertChannels.id(ctx, AlertKind.NO_DATA, loud)
+        val title = AlertCopy.sensorEndedTitle(w, sure)
         val body = AlertCopy.sensorEndedBody(w, sure)
         val b =
             Notification
@@ -454,14 +459,14 @@ class AlertNotifier(
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
                 .setContentIntent(openApp())
                 .setDeleteIntent(sensorEndedSeenIntent())
-                .setContentTitle(AlertCopy.sensorEndedTitle(w, sure))
+                .setContentTitle(title)
                 .setContentText(body)
                 .setStyle(Notification.BigTextStyle().bigText(body))
                 .setOnlyAlertOnce(quiet)
                 .setGroup(NotificationGroups.Group.ALERTS.key)
                 .apply { if (quiet) setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY) }
         who?.let(b::setSubText)
-        if (loud && !quiet && nm.canUseFullScreenIntent()) b.setFullScreenIntent(openApp(), true)
+        if (loud && !quiet && nm.canUseFullScreenIntent()) b.setFullScreenIntent(openAlarm(AlarmUp.SENSOR_ENDED, title), true)
         post(NotificationIds.SENSOR_ENDED_THERE, b.build(), channel)
         if (!quiet) runCatching { rang(AlertGroup.NO_DATA, channel, loud) }
     }
@@ -567,6 +572,58 @@ class AlertNotifier(
             AppActivities.launch(ctx).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE,
         )
+
+    /**
+     * An alarm's own page over the lock screen (the app's [NavTargets.ACTION_ALARM], #368), for the full-screen intent of an
+     * alert that rings *Like an alarm*: Android opens it with the phone locked or its screen off, and shows the notification on
+     * top instead while the phone is in use, also over a call or an alarm clock on the lock screen. The app itself can't show
+     * there without giving everything in it to whoever holds the phone. One intent per [kind]; [title]: its headline.
+     */
+    private fun openAlarm(
+        kind: String,
+        title: String,
+    ): PendingIntent =
+        PendingIntent.getActivity(
+            ctx,
+            AlertActions.ALARM_REQUEST,
+            Intent(NavTargets.ACTION_ALARM)
+                .setPackage(ctx.packageName)
+                .setData(Uri.fromParts("sukrara-alarm", kind, null))
+                .putExtra(NavTargets.EXTRA_ALERT_KIND, kind)
+                .putExtra(NavTargets.EXTRA_ALARM_TITLE, title)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
+    /** [up] as an alarm's page says it: the notification's words and whether it offers *Treatment* ([glucoseAlert]). */
+    fun alarmUp(
+        up: AlertsUp.Alert,
+        now: Long,
+    ): AlarmUp {
+        val kind = up.firing.kind
+        val part = runCatching { glucoseAlert(up.firing, up.settings, up.who, up.relaxedMin, now) }.getOrNull()
+        return AlarmUp(
+            kind = kind.wire,
+            title = part?.title ?: ctx.getString(headlineRes(kind)),
+            // the card shows the value, its trend and its age; only no data's text says more
+            body = part?.body?.takeIf { kind == AlertKind.NO_DATA && it.isNotEmpty() },
+            who = up.who,
+            alarm = up.settings.rule(kind).alarm || up.firing.escalated,
+            treatment = part?.buttons?.contains(AlertButton.Treatment) == true,
+            rangeSaid = kind.isLevel,
+        )
+    }
+
+    fun alarmUp(up: AlertsUp.Ended): AlarmUp {
+        val w = words()
+        return AlarmUp(
+            kind = AlarmUp.SENSOR_ENDED,
+            title = AlertCopy.sensorEndedTitle(w, up.sure),
+            body = AlertCopy.sensorEndedBody(w, up.sure),
+            who = up.who,
+            alarm = up.alarm,
+        )
+    }
 
     companion object {
         /** One notification id per alert group ([NotificationIds]). */

@@ -60,6 +60,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filter
@@ -238,6 +240,14 @@ class AlertRuntime(
      * checklist keeps what it showed instead of reading "no pump" and taking it away.
      */
     private var pumpSetHeard = false
+
+    private val nowUp = MutableStateFlow(AlertsUp())
+
+    /**
+     * What is up on this phone now, for an alarm's page over the lock screen (#368): told with every [publishUi], after the
+     * notifications. Nothing here waits for it.
+     */
+    val up: StateFlow<AlertsUp> = nowUp
 
     /** An update held back by the guard after a ring: when it may be posted (the runtime wakes then). */
     private var deferredAt: Long? = null
@@ -763,6 +773,7 @@ class AlertRuntime(
             machine?.let { planSensorEnded(it, now()) }
             attempt(Step.Notify) { presenter.sensorEndedSeen() }
             saved()
+            attempt(Step.Publish) { publishUi(now()) }
         }
     }
 
@@ -1379,6 +1390,7 @@ class AlertRuntime(
     }
 
     private fun publishUi(now: Long) {
+        runCatching { nowUp.value = upAt(now) }
         val m = machine
         val ui = m?.uiState(now) ?: EngineUiState()
         saidSure = endSure()
@@ -1420,6 +1432,21 @@ class AlertRuntime(
                 failedSteps = if (m == null) emptySet() else failed.map { (step, error) -> "$step $error" }.toSet(),
                 lately = notes.asReversed().mapNotNull { it.note() },
             ),
+        )
+    }
+
+    /** What is up at [now], the newest ring first (two of one reading: the more severe); not what the person swiped away. */
+    private fun upAt(now: Long): AlertsUp {
+        val m = machine ?: return AlertsUp()
+        val settings = m.settingsAt(now)
+        val ended = sensorEnded.state?.takeIf { it.visible && it.rang && !it.seen }
+        return AlertsUp(
+            firing
+                .filterKeys { it !in dismissed }
+                .entries
+                .sortedWith(compareBy({ -(rangAt[it.key] ?: 0) }, { -it.value.kind.severity }, { it.key.ordinal }))
+                .map { (group, f) -> AlertsUp.Alert(withLatest(f), settings, whoFor(m), relaxedMin(m, group, now)) },
+            ended?.let { AlertsUp.Ended(whoFor(m), it.sure, alarm = noDataAlarm() == true) },
         )
     }
 

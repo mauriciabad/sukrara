@@ -39,6 +39,13 @@ object NavTargets {
     const val ACTION_MUTE_ALERT = "app.mauri.sukrara.action.MUTE_ALERT"
 
     /**
+     * An alarm's own page over the lock screen (#368): what the full-screen intent of an alert that rings *Like an alarm*
+     * opens. [EXTRA_ALARM_TITLE]: that alert's headline, shown until the alerts say what is up.
+     */
+    const val ACTION_ALARM = "app.mauri.sukrara.action.ALARM"
+    const val EXTRA_ALARM_TITLE = "app.mauri.sukrara.extra.ALARM_TITLE"
+
+    /**
      * The new-sensor / sensor setup flow. Intents for it target [SENSOR_SETUP_ACTIVITY] explicitly (not exported:
      * only Sukrara's own PendingIntents reach it); the main activity ignores the action from any other app.
      */

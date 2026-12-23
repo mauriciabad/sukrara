@@ -212,6 +212,9 @@ internal class AlertActions(
         /** *Sensor ended*'s swipe on a phone that follows (SPEC §10). */
         const val SENSOR_ENDED_SEEN_REQUEST = 3400
 
+        /** An alarm's page over the lock screen (#368); its alert is in the intent's data. */
+        const val ALARM_REQUEST = 3500
+
         /** *Update*'s request code (one: it does the same for every kind). */
         private const val UPDATE_REQUEST = 3200
 

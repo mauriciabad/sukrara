@@ -15,6 +15,7 @@ import app.mauri.sukrara.core.data.settings.NotificationStyleSettings
 import app.mauri.sukrara.core.data.settings.SchemaSettings
 import app.mauri.sukrara.core.data.settings.SetReminderSettings
 import app.mauri.sukrara.core.data.settings.SurfaceSettings
+import app.mauri.sukrara.core.model.AlarmUp
 import app.mauri.sukrara.core.model.AlertControls
 import app.mauri.sukrara.core.model.AlertHold
 import app.mauri.sukrara.core.model.AlertReadinessSource
@@ -233,6 +234,9 @@ class AlertsModule(
             highCheckPresenter = pumpCare,
             ringsHold = ringsHold,
         )
+
+    /** What is up on this phone now in its notifications' words, for an alarm's page over the lock screen (#368). */
+    val alarmsUp: Flow<List<AlarmUp>> = runtime.up.map { it.told(notifier, clock.now().epochSecond) }.distinctUntilChanged()
 
     /** The checklist's *Turn off* (SPEC §9): its switch off; Settings › Alerts and the Pump page turn it on again. */
     suspend fun highCheckOff() = store.updateSettings { it.copy(highCheck = false) }

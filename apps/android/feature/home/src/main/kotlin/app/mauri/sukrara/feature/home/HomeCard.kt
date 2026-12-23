@@ -533,7 +533,7 @@ private fun LiveValue(
  * Returned as a function the draw block calls, so the animations' frames redraw the card without recomposing it.
  */
 @Composable
-private fun panelMotion(
+internal fun panelMotion(
     glucose: GlucoseState,
     now: Instant,
     config: GraphConfig,

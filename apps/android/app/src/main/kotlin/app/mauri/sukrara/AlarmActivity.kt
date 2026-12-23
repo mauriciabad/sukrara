@@ -1,0 +1,210 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+package app.mauri.sukrara
+
+import android.app.KeyguardManager
+import android.content.Intent
+import android.os.Bundle
+import android.os.PowerManager
+import android.view.accessibility.AccessibilityManager
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.viewModels
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.lifecycleScope
+import app.mauri.sukrara.alerts.AlertKind
+import app.mauri.sukrara.alerts.MuteLine
+import app.mauri.sukrara.core.model.NavTargets
+import app.mauri.sukrara.designsystem.alerts.AlertWords
+import app.mauri.sukrara.designsystem.alerts.MuteText
+import app.mauri.sukrara.designsystem.haptics.rememberHaptics
+import app.mauri.sukrara.designsystem.theme.SukraraTheme
+import app.mauri.sukrara.feature.home.alarm.AlarmActions
+import app.mauri.sukrara.feature.home.alarm.AlarmPage
+import app.mauri.sukrara.feature.home.alarm.AlarmScreen
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+
+/**
+ * An alarm over the lock screen (#368): what the full-screen intent of an alert that rings *Like an alarm* opens
+ * ([NavTargets.ACTION_ALARM], from `AlertNotifier`), with the phone locked or its screen off. A page of its own
+ * ([AlarmScreen]) and never the app: over the keyguard whoever holds the phone could go anywhere in it.
+ *
+ * It only shows and answers what is up; the ring is the notification's and never waits for it. Over the lock screen, without
+ * unlocking: the card, *Mute* (the lengths dialog, a second touch) and *Treatment* (the quick dialog with its own countdown).
+ * Opening either is no answer yet (#39), only muting or saving is: a pocket's stray touch must not tell the followers that
+ * somebody is there. *Close* and back leave the alert on its notification. *Open Sukrara* asks for the unlock.
+ *
+ * It goes by itself once the alert is over or muted ([AlarmPage.done]): after a moment while it is looked at, at once with
+ * the screen off. With the screen off and the alert still up it stays, so the next look at the phone finds it; another ring
+ * turns this same page to its alert. On an unlocked phone it goes when something else comes in front.
+ */
+class AlarmActivity : ComponentActivity() {
+    /** What the page shows, kept while it is turned. */
+    internal class Shown : ViewModel() {
+        var page by mutableStateOf<AlarmPage>(AlarmPage.Opening(null))
+
+        /** The alert whose lengths dialog is open (its wire name). */
+        var muting by mutableStateOf<String?>(null)
+    }
+
+    internal val shown: Shown by viewModels()
+    private val keyguard by lazy { getSystemService(KeyguardManager::class.java) }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val page = shown.page
+        if (page is AlarmPage.Opening && page.title == null) opening()
+        lifecycleScope.launch { follow() }
+        setContent {
+            SukraraTheme {
+                val glucose by remember { graph.alarmGlucose() }.collectAsState(null)
+                AlarmScreen(
+                    shown.page,
+                    glucose,
+                    AlarmActions(
+                        treatment = ::treatment,
+                        mute = { shown.muting = (shown.page as? AlarmPage.Up)?.alarm?.kind },
+                        unmute = ::unmute,
+                        close = ::finish,
+                        openApp = ::openApp,
+                    ),
+                )
+                shown.muting?.let(AlertKind::fromWire)?.let { Lengths(it) }
+                Leaving(shown.page)
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        // another ring while the page was saying goodbye: it waits for that alert as when it opens
+        if (shown.page !is AlarmPage.Up) opening()
+    }
+
+    private fun opening() {
+        shown.page = AlarmPage.Opening(intent.getStringExtra(NavTargets.EXTRA_ALARM_TITLE).orEmpty())
+    }
+
+    /** The page follows what is up for as long as it exists, the screen off too: an alert that ends then takes it away. */
+    private suspend fun follow() {
+        val alerts = graph.runningAlerts() ?: return finish()
+        combine(
+            alerts.alarmsUp,
+            graph.monitor.hub.state
+                .map { it.alerts.quiet }
+                .distinctUntilChanged(),
+        ) { up, quiet -> up to quiet }.collect { (up, quiet) ->
+            shown.page = shown.page.next(up, quiet)
+            if (shown.page.done) {
+                shown.muting = null
+                if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) finish()
+            }
+        }
+    }
+
+    /** Closes the page once there is nothing to answer, or when its alert was gone before it opened. */
+    @Composable
+    private fun Leaving(page: AlarmPage) {
+        LaunchedEffect(page::class) {
+            when {
+                page.done -> {
+                    val a11y = getSystemService(AccessibilityManager::class.java)
+                    val flags = AccessibilityManager.FLAG_CONTENT_TEXT or AccessibilityManager.FLAG_CONTENT_CONTROLS
+                    delay(maxOf(GOODBYE_MS, a11y.getRecommendedTimeoutMillis(GOODBYE_MS, flags)).toLong())
+                    finish()
+                }
+
+                page is AlarmPage.Opening -> {
+                    delay(OPENING_MS)
+                    finish()
+                }
+            }
+        }
+    }
+
+    /** *Mute*: the lengths dialog of the notification's own *Mute* ([MuteSheet]), about the alert it was opened for. */
+    @Composable
+    private fun Lengths(kind: AlertKind) {
+        val words = remember { AlertWords.of(this) }
+        val haptics = rememberHaptics()
+        val first by produceState<Int?>(null) { value = graph.firstMuteLength() }
+        first?.let { min ->
+            MuteSheet(
+                side = MuteText.sideName(kind.side, words).lowercase(resources.configuration.locales[0]),
+                first = min,
+                label = { MuteText.line(MuteLine.Choice(it), words) },
+                onMute = { m ->
+                    haptics.confirm()
+                    shown.muting = null
+                    lifecycleScope.launch { graph.runningAlerts()?.runtime?.mute(kind.wire, m) }
+                },
+                onCancel = { shown.muting = null },
+            )
+        }
+    }
+
+    private fun unmute() {
+        val kind = (shown.page as? AlarmPage.Muted)?.alarm?.kind ?: return
+        lifecycleScope.launch { graph.runningAlerts()?.runtime?.unmute(kind) }
+    }
+
+    /** The quick treatment dialog over this page, on its *Treatment* side; no alert kind in it (opening is no answer). */
+    private fun treatment() {
+        startActivity(
+            Intent(NavTargets.ACTION_QUICK_TREATMENT)
+                .setPackage(packageName)
+                .putExtra(NavTargets.EXTRA_TREATMENT, true)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+    }
+
+    /** The app, after Android's unlock prompt; cancelled, the page stays. */
+    private fun openApp() {
+        val app = packageManager.getLaunchIntentForPackage(packageName)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) ?: return finish()
+        if (!keyguard.isKeyguardLocked) return leaveTo(app)
+        keyguard.requestDismissKeyguard(
+            this,
+            object : KeyguardManager.KeyguardDismissCallback() {
+                override fun onDismissSucceeded() = leaveTo(app)
+            },
+        )
+    }
+
+    private fun leaveTo(app: Intent) {
+        startActivity(app)
+        finish()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (isChangingConfigurations || isFinishing) return
+        // something else is in front of an unlocked phone's page: the person moved on, and the notification has the alert.
+        // Locked (a call, an alarm clock) or with the screen off it waits underneath
+        val inUse = getSystemService(PowerManager::class.java).isInteractive && !keyguard.isKeyguardLocked
+        if (shown.page.done || inUse) finish()
+    }
+
+    internal companion object {
+        /** How long the page says that the alert is over or muted: a short snackbar's time. */
+        const val GOODBYE_MS = 4_000
+
+        /** How long it waits for the alerts to say what rang: the runtime tells it within the same second. */
+        const val OPENING_MS = 5_000L
+    }
+}

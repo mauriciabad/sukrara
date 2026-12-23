@@ -27,6 +27,7 @@ import app.mauri.sukrara.alerts.AlertSettings
 import app.mauri.sukrara.core.data.readings.TrendReadings
 import app.mauri.sukrara.core.data.settings.UpdateSettings
 import app.mauri.sukrara.core.data.support.ReportFiles
+import app.mauri.sukrara.core.model.AlertRequirement
 import app.mauri.sukrara.core.model.AlertUiState
 import app.mauri.sukrara.core.model.SensorLook
 import app.mauri.sukrara.core.model.TreatmentQuiet
@@ -496,7 +497,7 @@ private fun SettingsPages(
                     route.kind,
                     it,
                     clock,
-                    AlertKindActions(vm::edit, vm::unmute, vm::remindAsUsual, deps.alertPlayback),
+                    AlertKindActions(vm::edit, vm::unmute, vm::remindAsUsual, deps.alertPlayback, allowFullScreen(deps)),
                     header = { if (it.mirrors(route.kind)) SettingsFromNote(from, { navigate(SettingsRoute.SettingsFrom) }) },
                     trend =
                         if (route.kind in
@@ -566,7 +567,7 @@ private fun SettingsPages(
         is SettingsRoute.NightKindPage -> {
             val vm = alertsViewModel(deps)
             val ui by vm.ui.collectAsStateWithLifecycle()
-            ui?.let { NightKindContent(route.kind, it, vm::edit, onBack) }
+            ui?.let { NightKindContent(route.kind, it, vm::edit, allowFullScreen(deps), onBack) }
         }
 
         SettingsRoute.Readings -> {
@@ -1298,4 +1299,14 @@ private fun exampleOf(deps: SettingsDeps): Pair<app.mauri.sukrara.graph.GraphCon
     val config by viewModel { GraphViewModel(deps.settings) }.config.collectAsStateWithLifecycle()
     val pump by deps.pump.collectAsStateWithLifecycle(null)
     return config?.let { it to (pump?.source?.caps?.sendsIob == true) }
+}
+
+/** Android's page that lets alarms open over the lock screen, while it doesn't ([AlertRequirement.FullScreenIntent]). */
+@Composable
+private fun allowFullScreen(deps: SettingsDeps): (() -> Unit)? {
+    val readiness by deps.readiness.readiness.collectAsStateWithLifecycle()
+    // it is given in Android's settings: read again on the way back
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { deps.readiness.refresh() }
+    val blocked = AlertRequirement.FullScreenIntent in readiness.missing
+    return if (blocked) ({ deps.readiness.fix(AlertRequirement.FullScreenIntent) }) else null
 }
