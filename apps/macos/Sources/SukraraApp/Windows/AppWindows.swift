@@ -27,7 +27,18 @@ public final class AppWindows: NSObject, NSWindowDelegate {
     private var bottoms: [NSWindow: CGFloat] = [:]
     /// Where the cursor was in each window as another one took the keyboard. SwiftUI has one cursor for the whole app: a
     /// field of the other window takes it out of this one, and nothing brings it back.
-    private let cursors = NSMapTable<NSWindow, NSView>.weakToWeakObjects()
+    private let cursors = NSMapTable<NSWindow, Cursor>.weakToStrongObjects()
+
+    private final class Cursor {
+        weak var field: NSView?
+        /// Its place in the field's text, or what was selected (nil: no text there).
+        let selection: NSRange?
+
+        init(_ field: NSView, _ selection: NSRange?) {
+            self.field = field
+            self.selection = selection
+        }
+    }
 
     /// `placement`: where a new window opens (an open one stays where it is). A placed window is sized to its content
     /// before it is placed, and kept whole on its screen (#181: placed while its size was still unknown, Add Treatment
@@ -119,19 +130,22 @@ public final class AppWindows: NSObject, NSWindowDelegate {
         let first = w.firstResponder
         // a text field types through the window's shared editor
         if let field = (first as? NSTextView)?.delegate as? NSView ?? first as? NSView {
-            cursors.setObject(field, forKey: w)
+            cursors.setObject(Cursor(field, (first as? NSTextView)?.selectedRange()), forKey: w)
         } else {
             // the person had left the field (setting nil would keep the old one): the cursor must not go back into an amount
             cursors.removeObject(forKey: w)
         }
     }
 
-    /// Back in a window whose cursor another one took: it is where it was, so what is typed isn't lost.
+    /// Back in a window whose cursor another one took: it is where it was, so what is typed isn't lost. A field that gets the
+    /// cursor selects its whole text: a "2" typed after the "1" of a dose would replace it instead of making 12.
     public func windowDidBecomeKey(_ notification: Notification) {
         guard let w = notification.object as? NSWindow, w.firstResponder === w,
-            let was = cursors.object(forKey: w), was.window === w
+            let was = cursors.object(forKey: w), let field = was.field, field.window === w, w.makeFirstResponder(field),
+            let selection = was.selection, let editor = w.firstResponder as? NSTextView,
+            NSMaxRange(selection) <= (editor.string as NSString).length
         else { return }
-        w.makeFirstResponder(was)
+        editor.setSelectedRange(selection)
     }
 
     public func windowDidMove(_ notification: Notification) {

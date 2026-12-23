@@ -373,7 +373,9 @@ import Testing
         let first = try #require(windows.window(.addTreatment))
         defer { first.close() }
         #expect(try await becomes { hasCursor(first) })
-        let field = (first.firstResponder as? NSTextView)?.delegate as? NSView
+        let editor = try #require(first.firstResponder as? NSTextView)
+        let field = editor.delegate as? NSView
+        editor.insertText("1", replacementRange: NSRange(location: NSNotFound, length: 0))
         windows.windowDidResignKey(Notification(name: NSWindow.didResignKeyNotification, object: first))
         windows.show(.guide, title: "Guide", placement: .underMenuBar(anchor: nil)) { Other() }
         let second = try #require(windows.window(.guide))
@@ -381,11 +383,17 @@ import Testing
         #expect(try await becomes { hasCursor(second) && !hasCursor(first) })
         windows.windowDidBecomeKey(Notification(name: NSWindow.didBecomeKeyNotification, object: first))
         #expect(try await becomes { hasCursor(first) })
-        #expect(field != nil && (first.firstResponder as? NSTextView)?.delegate as? NSView === field)
+        let back = try #require(first.firstResponder as? NSTextView)
+        #expect(field != nil && back.delegate as? NSView === field)
+        // SwiftUI hears of its cursor a moment later: the amount must not be selected then either
+        for _ in 0..<10 { try await Task.sleep(for: .milliseconds(20)) }
+        back.insertText("2", replacementRange: NSRange(location: NSNotFound, length: 0))
+        #expect(back.string == "12")
     }
 
     /// The amount typed, away and back, the time clicked (the cursor leaves the amount), away and back again: it stays out.
-    /// There it would have the whole amount selected, and the next key would replace the dose.
+    /// Before that the cursor is after the amount as before, never with the whole of it selected: the next key would replace
+    /// the dose.
     @Test func aFieldLeftOnPurposeDoesntGetTheCursorBack() throws {
         _ = NSApplication.shared
         let windows = AppWindows()
@@ -403,8 +411,10 @@ import Testing
         }
         var inAmount: Bool { (w.firstResponder as? NSTextView)?.delegate === amount }
         w.makeFirstResponder(amount)
+        (w.firstResponder as? NSTextView)?.setSelectedRange(NSRange(location: 1, length: 0))
         awayAndBack(taken: true)
         #expect(inAmount, "another window took it")
+        #expect((w.firstResponder as? NSTextView)?.selectedRange() == NSRange(location: 1, length: 0))
         w.makeFirstResponder(nil)
         awayAndBack()
         #expect(!inAmount && w.firstResponder === w)
