@@ -62,7 +62,7 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   - Choose who can add treatments to your log when you invite them; change it any time from their sheet.
   - When someone stops following, your phone is told and lists them as a past follower, even if their phone was
     offline then; following again takes a new invite.
-  - Followers see where your glucose comes from (your sensor, Juggluco, Nightscout, LibreLinkUp or MiniMed) and the
+  - Followers see where your glucose comes from (your sensor, Juggluco, Nightscout, LibreLinkUp, Dexcom Share or MiniMed) and the
     sensor when your phone reads it. When readings stop, they see which side went quiet: your phone (off, offline, no
     battery) or its source (*No readings from LibreLinkUp*, Bluetooth off, the sensor out of range, the pump out of
     range of the phone, LibreView maintenance), and the no-data alert says it too. When the sensor has ended, their
@@ -92,6 +92,15 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   change or end LibreLinkUp any day: Sukrara says so when it stops. LibreLinkUp stops during LibreView's maintenance
   too: Sukrara says so and until when (Abbott's status page), warns before a planned window, and the no-data alert
   says why.
+- Can read Dexcom Share as the source while the Dexcom app keeps the sensor and its alarms, on any phone, iPhone too (your own
+  glucose, or someone else's with the account of their Dexcom app), on the phone and on a Mac without Sukrara on the phone:
+  the glucose and its arrow every 5 minutes, once the Dexcom app has uploaded them, the last 24 hours at once, and what was missed
+  when it comes back. Not yet tested: nobody has tried it with a real Dexcom. For a G6, G7, G7 15 Day or ONE+; a Stelo and a
+  Dexcom ONE have no Share. It needs internet and, in the Dexcom app, Share on with at least one follower (you can invite
+  yourself). It brings no treatments and doesn't say when the sensor started: you set it (on the phone, only for your own). On
+  the Mac, your treatments stay on the Mac. One tap makes one sign-in, because Dexcom locks an account after a few wrong
+  ones. Dexcom may change or end Share any day: Sukrara says so when it stops. Dexcom's terms don't allow other apps to
+  sign in, and Dexcom could suspend the account: it's your account, so it's your decision.
 - Can read a MiniMed 780G pump's glucose while the pump keeps its sensor and its alarms. On the phone, from MiniMed
   Mobile's notification: offline, every 5 minutes, about a minute after the pump, the pump's arrow kept with each
   reading (the trend follows it by default, shown as the pump's stacked arrows); Sukrara checks each MiniMed Mobile version on the phone before it
@@ -197,7 +206,7 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
 ### Ready in a few steps
 
 - Setup asks only what alerts and monitoring need: whose glucose (yours or someone else's, two illustrated choices) and
-  where it comes from (your sensor, Juggluco, a Nightscout site, LibreLinkUp, MiniMed Mobile or CareLink, or another
+  where it comes from (your sensor, Juggluco, a Nightscout site, LibreLinkUp, Dexcom Share, MiniMed Mobile or CareLink, or another
   Sukrara), then permissions, the sensor and alert levels;
   followers, insulin pens, updates and your old history come after, right away or later from Settings › Finish setup.
 - Change whose glucose and its source any time in Settings › Source: the same app wears or follows, no reinstall. The
@@ -316,7 +325,7 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   says the app's value and only the places that differ; its page sets each place or keeps it the same as the app.
 - A nice sensor end with a Live Update and subtle reminders. Past its end it says for how long, while readings still
   come, and *Sensor ended* only once they stop. Whatever the source: where it doesn't say how
-  long a sensor lasts (LibreLinkUp's Libre 3 or 3 Plus, Nightscout, Juggluco) you pick the length, and where it doesn't
+  long a sensor lasts (LibreLinkUp's Libre 3 or 3 Plus, Dexcom Share, Nightscout, Juggluco) you pick the length, and where it doesn't
   say when it started you set the start.
 - Real-time readings from almost any CGM.
 - Multilingual, but English is the main language.
@@ -331,6 +340,7 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   G7 15 Day / Stelo; Accu-Chek SmartGuide; Aidex X / LinX.
 - **Through [Juggluco](https://github.com/j-kaltes/Juggluco)** (Sukrara reads what Juggluco reads): FreeStyle Libre 2,
   2 Plus, 3 and 3 Plus; Sibionics GS1; Dexcom G7 / ONE+; Accu-Chek SmartGuide; CareSens Air; Aidex X.
+- **Through Dexcom Share** (the Dexcom app on any phone, and internet), not yet tested: Dexcom G6, G7, G7 15 Day and ONE+.
 - **Through a MiniMed 780G pump** (MiniMed Mobile's notification, CareLink): the sensor the pump reads (Instinct,
   Simplera Sync, Guardian 4; tested with the Instinct).
 

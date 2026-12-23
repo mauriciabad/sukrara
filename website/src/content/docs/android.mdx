@@ -28,7 +28,8 @@ Or follow someone else's.
 
 ### If you wear the sensor
 
-- Reads a FreeStyle Libre 3 directly; other sensors directly or through Juggluco.
+- Reads a FreeStyle Libre 3 directly; other sensors directly, through Juggluco or from an online account (LibreLinkUp, Dexcom
+  Share, Nightscout).
 - Shows [your insulin pump](/pumps/): MiniMed 780G, any pump AAPS, Loop or Trio runs, and Omnipod 5 (not yet tried with
   a real one).
 - Your glucose in widgets, the notification, the status bar and the lock screen.
@@ -60,6 +61,7 @@ Pages that change how your glucose looks show it at the top, with an example or 
 - To read a sensor: NFC and Bluetooth. Starting a Libre 3 needs a LibreView account.
 - To read a MiniMed 780G: a CareLink account and internet. Without internet, its glucose comes from MiniMed Mobile on
   the same phone, with notification access for Sukrara.
+- To read Dexcom Share: the account of the Dexcom app on the phone with the sensor, and internet on both.
 - To show an Omnipod 5: the Omnipod 5 app on the same phone, with notification access for Sukrara.
 - Lock screen widget and status bar text: root with LSPosed.
 
@@ -113,6 +115,22 @@ sensor back, and Sukrara can take it over again with one tap.
 
 </details>
 
+<details id="dexcom">
+<summary>Can I keep using the Dexcom app?</summary>
+
+Yes, in two ways, neither tested yet with a real Dexcom:
+
+- **The Dexcom app is on this phone:** Sukrara reads a G7, ONE+ or Stelo beside it, over Bluetooth, without internet. A G6 only
+  without the Dexcom app.
+- **It's on another phone, or an iPhone:** Sukrara reads Dexcom Share, for a G6, G7, G7 15 Day or ONE+. In the Dexcom app, turn on
+  **Connections › Share** with at least one follower (you can invite yourself). In Sukrara, choose **Dexcom Share** in **Settings
+  › Source** and sign in with the account of that Dexcom app. A Dexcom Follow account doesn't work.
+
+Dexcom's terms don't allow other apps to sign in, and Dexcom could suspend the account: it's yours, so you decide. Share brings
+only glucose, needs internet, and stops when Dexcom changes something; Sukrara tells you. Keep the Dexcom app's alarms on.
+
+</details>
+
 <details>
 <summary>How fast do followers see my glucose?</summary>
 
@@ -126,7 +144,8 @@ came and get a no-data alert.
 
 Directly: FreeStyle Libre 3 and 3 Plus. Directly, not yet tested on a real one: Dexcom G6, G7 / ONE+ and G7 15 Day /
 Stelo, Accu-Chek SmartGuide, Aidex X / LinX. Through Juggluco, whatever it reads: FreeStyle Libre 2 and 2 Plus,
-Sibionics GS1, CareSens Air, and Dexcom G7 / ONE+, Accu-Chek SmartGuide and Aidex X. Through a MiniMed 780G pump, the
+Sibionics GS1, CareSens Air, and Dexcom G7 / ONE+, Accu-Chek SmartGuide and Aidex X. Through [Dexcom Share](#dexcom), not
+yet tested either: Dexcom G6, G7, G7 15 Day and ONE+. Through a MiniMed 780G pump, the
 sensor it reads (Instinct, Simplera Sync, Guardian 4), from MiniMed Mobile and CareLink.
 
 </details>
