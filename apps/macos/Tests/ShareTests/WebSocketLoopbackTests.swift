@@ -48,6 +48,10 @@ struct WebSocketLoopbackTests {
         defer { socket.cancel() }
         try await socket.send("hi")
         _ = try await socket.receive()
+        // Someone goes on receiving, as `RelayPool` always does: Network.framework may read a pong only for a receive,
+        // so without one this waited forever now and then, every thread idle, and with it the whole run (#306).
+        let receiving = Task { while true { _ = try await socket.receive() } }
+        defer { receiving.cancel() }
         try await socket.ping()
     }
 
