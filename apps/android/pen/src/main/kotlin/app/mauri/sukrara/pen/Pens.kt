@@ -135,6 +135,9 @@ class Pens(
     /** The last read's undo, valid only until any later change (a later read or answer may have grown its entries). */
     private var lastUndo: UndoRecord? = null
 
+    /** The entries that change wrote, with the version (`u`) each got: one changed since elsewhere can't be undone. */
+    private var lastWrote: Map<String, Long> = emptyMap()
+
     /** The ledger as the screens see it (pens, open questions). */
     val ledger: StateFlow<Ledger> = _ledger.asStateFlow()
 
@@ -205,6 +208,7 @@ class Pens(
     ): Outcome {
         commit(o.ledger, o.writes.map { PenRecords.record(it, stored[it.id]) })
         lastUndo = o.undo
+        lastWrote = o.writes.associate { it.id to it.u }
         if (o.writes.any { it.id == lastCorrection?.first?.id }) lastCorrection = null
         follow(o.ledger)
         return o
@@ -409,11 +413,16 @@ class Pens(
     /** Whether [r] can still be undone (no later change since: a later read or answer may have grown its entries). */
     fun canUndo(r: UndoRecord?): Boolean = r != null && r == lastUndo
 
-    /** *Undo* on the card or the notification: the read's entries back as they were, its doses *Not logged*. */
+    /**
+     * *Undo* on the card or the notification: the read's entries back as they were, its doses *Not logged*. Refused (false) also
+     * when one of them changed elsewhere since (deleted or edited in the treatment list, on the Mac): that change stays.
+     */
     suspend fun undo(r: UndoRecord): Boolean =
         mutex.withLock {
             if (r != lastUndo || !allowed()) return@withLock false
             val (entries, stored) = entries()
+            val byId = entries.associateBy { it.id }
+            if (lastWrote.any { (id, u) -> byId[id]?.u != u }) return@withLock false
             val e = engine()
             val o = e.undo(current(), r, entries, nowMs())
             // a big read undone from its card: nothing is left for its Review to undo

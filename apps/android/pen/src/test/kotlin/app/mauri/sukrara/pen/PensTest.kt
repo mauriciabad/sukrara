@@ -433,6 +433,30 @@ class PensTest {
             assertTrue(pens.read.value!!.undone)
         }
 
+    /** The entry deleted in the treatment list, or changed on the Mac, since the read: *Undo* never writes over that. */
+    private fun undoAfter(change: (Treatment) -> Treatment) =
+        runTest {
+            pens.onRead(read(600 to 4.5))
+            clock.instant = clock.instant.plusSeconds(600)
+            val undo = pens.onRead(read(600 to 4.5, -9 to 8.5))!!.undo!!
+            val stored = log.live().single()
+            val changed = change(stored.treatment).copy(modifiedAt = stored.treatment.modifiedAt.plusSeconds(5))
+            log.store(stored.copy(treatment = changed))
+            clock.instant = clock.instant.plusSeconds(60)
+            assertFalse(pens.undo(undo))
+            assertFalse(pens.undoLast())
+            assertEquals(
+                changed,
+                log.records.values
+                    .single()
+                    .treatment,
+            )
+        }
+
+    @Test fun undoLeavesAnEntryDeletedSince() = undoAfter { it.copy(deleted = true) }
+
+    @Test fun undoLeavesAnEntryEditedSince() = undoAfter { it.copy(amount = 7.0) }
+
     @Test fun aHandTypedEntryIsReplacedNotDuplicated() =
         runTest {
             pens.onRead(read(600 to 4.5))
