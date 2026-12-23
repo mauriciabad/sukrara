@@ -154,11 +154,19 @@ struct AlertText: Equatable {
         return base + (f.treated == 1 ? " · sigue tras la insulina" : " · sigue tras más insulina")
     }
 
-    /// *Sensor ended* (SPEC §10, copy.json `sensor_ended`).
-    var sensorEnded: String { language == .en ? "Sensor ended" : "Sensor finalizado" }
+    /// *Sensor ended* (SPEC §10, copy.json `sensor_ended`; not `sure`: `sensor_ended_unsure`).
+    func sensorEnded(sure: Bool) -> String {
+        guard sure else { return language == .en ? "No readings" : "Sin lecturas" }
+        return language == .en ? "Sensor ended" : "Sensor finalizado"
+    }
 
-    var sensorEndedBody: String {
-        language == .en
+    func sensorEndedBody(sure: Bool) -> String {
+        guard sure else {
+            return language == .en
+                ? "The last sensor known reached its end. A new one may have started."
+                : "El último sensor conocido llegó a su fin. Puede que ya haya empezado otro."
+        }
+        return language == .en
             ? "No readings until a new sensor starts." : "No hay lecturas hasta que empiece un sensor nuevo."
     }
 

@@ -1408,6 +1408,18 @@ public final class AppModel {
     /// The source's identity of `awaitedSensor` (nil = none: a followed phone's is its start).
     private var awaitedID: String? { awaited.flatMap { sensor(of: $0.kind)?.id } }
 
+    /// Its start is the one typed in on this Mac.
+    private var awaitedStartTyped: Bool { awaited.flatMap { sensor(of: $0.kind)?.from } == .manual }
+
+    /// `sensorWord` as *Sensor ended* takes it (SPEC §10), so that it and *No data* never both stay quiet: what isn't said
+    /// here rings as *No data*.
+    private var sensorSaidAt: Int64? {
+        switch sensorWord {
+        case .holds: .max
+        case .asked(let at): at.map { Int64($0.timeIntervalSince1970) }
+        }
+    }
+
     /// What stands behind the end of the sensor of the source in use (SPEC §1 "A source that must be asked"; the owner,
     /// 23 December 2026: a new sensor put on while the Mac was off must never pass for "no sensor").
     private var sensorWord: SensorWindow.Word {
@@ -1524,7 +1536,8 @@ public final class AppModel {
             awaitedSensor.map {
                 SensorEndNow(
                     end: Int64($0.end), endedAt: wearerSaidEnded.map { Int64($0) },
-                    sourceStart: Int64(sourceStart ?? launched), start: Int64($0.start), id: awaitedID ?? "\($0.start)")
+                    sourceStart: Int64(sourceStart ?? launched), start: Int64($0.start), id: awaitedID ?? "\($0.start)",
+                    saidAt: sensorSaidAt, dated: awaited?.kind != .nightscout && !awaitedStartTyped)
             })
         sensor = s.map {
             SensorInfo(

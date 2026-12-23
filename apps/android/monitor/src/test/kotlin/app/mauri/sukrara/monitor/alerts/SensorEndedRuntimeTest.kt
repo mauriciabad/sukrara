@@ -9,7 +9,10 @@ import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SourceKind
+import app.mauri.sukrara.core.model.SourceProblem
 import app.mauri.sukrara.core.model.SourceSpec
+import app.mauri.sukrara.core.model.SourceStatus
+import app.mauri.sukrara.core.model.WearerSource
 import app.mauri.sukrara.core.testing.SentLog
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -42,8 +45,12 @@ class SensorEndedRuntimeTest {
     private fun hub(
         sensor: SensorState,
         latest: Reading = last,
-        state: GlucoseState = rig.followerState(latest),
+        state: GlucoseState = said(rig.followerState(latest)),
     ) = runBlocking { runtime.onState(state.copy(sensor = sensor, monitoringStartedAt = t0.minusSeconds(3600))) }
+
+    /** The wearer's phone says itself that its sensor ended. */
+    private fun said(s: GlucoseState) =
+        s.copy(link = s.link!!.copy(source = WearerSource(SourceKind.Sensor.id, "ended", at = rig.clock.now())))
 
     private fun tick() = runBlocking { runtime.tick() }
 
@@ -61,7 +68,7 @@ class SensorEndedRuntimeTest {
     }
 
     @Test fun `someone else's glucose from another source says it too, your own never here`() {
-        hub(SensorState.PastEnd(end), state = rig.wearerState(last).copy(spec = SourceSpec(Person.Theirs, SourceKind.LibreLinkUp)))
+        hub(SensorState.PastEnd(end), state = rig.wearerState(last).copy(spec = SourceSpec(Person.Theirs, SourceKind.LibreLinkUp), source = SourceStatus.Live(t0)))
         at(901)
         tick()
         assertEquals(listOf("ring null"), log)
@@ -165,6 +172,50 @@ class SensorEndedRuntimeTest {
         at(1901)
         hub(SensorState.Ended, back)
         assertEquals(listOf("ring Ana", "clear", "ring Ana"), log)
+    }
+
+    /** This phone is the one cut off, and a new sensor may be on: no data is quiet past the end, so this rings, without the claim. */
+    @Test fun `a source that doesn't say so rings with other words, and says it once it does`() {
+        val cut = rig.followerState(last)
+        hub(SensorState.PastEnd(end), state = cut)
+        at(901)
+        hub(SensorState.Ended, state = cut)
+        assertEquals(listOf("ring Ana, not sure"), log)
+        at(4000)
+        hub(SensorState.Ended, state = said(cut))
+        assertEquals("the same notice, now for sure", listOf("ring Ana, not sure", "show Ana"), log)
+        at(5000)
+        hub(SensorState.Ended, state = cut)
+        assertEquals(2, log.size)
+    }
+
+    @Test fun `an online source says it while it answers, a Nightscout site never for sure`() {
+        fun words(
+            kind: SourceKind,
+            source: SourceStatus,
+        ): List<String> {
+            val rig = AlertRig()
+            val t = rig.clock.now()
+            val runtime = rig.runtime()
+            val s =
+                rig.wearerState(rig.reading(120)).copy(
+                    spec = SourceSpec(Person.Theirs, kind),
+                    source = source,
+                    sensor = SensorState.PastEnd(t.minusSeconds(60)),
+                    monitoringStartedAt = t.minusSeconds(3600),
+                )
+            runBlocking {
+                runtime.onState(s)
+                rig.clock.instant = t.plusSeconds(901)
+                runtime.tick()
+            }
+            return rig.presenter.endedLog
+        }
+        val answers = SourceStatus.Interrupted(t0, SourceProblem.NoNewReadings)
+        val offline = SourceStatus.Interrupted(t0, SourceProblem.Offline)
+        assertEquals(listOf("ring null"), words(SourceKind.LibreLinkUp, answers))
+        assertEquals(listOf("ring null, not sure"), words(SourceKind.LibreLinkUp, offline))
+        assertEquals(listOf("ring null, not sure"), words(SourceKind.Nightscout, answers))
     }
 
     @Test fun `another person takes it away`() {

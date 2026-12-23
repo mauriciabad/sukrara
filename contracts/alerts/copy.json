@@ -46,7 +46,8 @@
     "'mute_choice_spoken' = what TalkBack says for a Mute chip.",
     "'all_scope' (#42, UX review: 'Mute all copy should say what it covers'): under Mute all's line on the device.",
     "'headline_escalated' (#39): a follower's title for the wearer's very low nobody answered on the wearer's phone.",
-    "'sensor_ended' / 'sensor_ended_body' (#343, SPEC §10): the notice on a follower's phone and on every Mac.",
+    "'sensor_ended' / 'sensor_ended_body' (#343, SPEC §10): the notice on a follower's phone and on every Mac;",
+    "'sensor_ended_unsure' / '..._unsure_body' the same when the source doesn't stand behind the end.",
     "'pump_headline' / 'pump_body' (docs/54 P2, SPEC §8): a follower's notification for the wearer's pump alarm: the title is",
     "the kind (what happened), the body what the wearer does on the pump, per pump alarm (contracts/pump model.json 'alarm';",
     "the cause when the kind groups several). English imperatives, Spanish 'Hay que …': the follower relays it, the wearer acts.",
@@ -93,6 +94,8 @@
     {"state": "headline_escalated", "kind": "very_low", "en": "Very low · no response", "es": "Muy baja · sin respuesta"},
     {"state": "sensor_ended", "en": "Sensor ended", "es": "Sensor finalizado"},
     {"state": "sensor_ended_body", "en": "No readings until a new sensor starts.", "es": "No hay lecturas hasta que empiece un sensor nuevo."},
+    {"state": "sensor_ended_unsure", "en": "No readings", "es": "Sin lecturas"},
+    {"state": "sensor_ended_unsure_body", "en": "The last sensor known reached its end. A new one may have started.", "es": "El último sensor conocido llegó a su fin. Puede que ya haya empezado otro."},
 
     {"state": "pump_headline", "kind": "pump_stopped", "en": "Insulin stopped", "es": "Insulina detenida"},
     {"state": "pump_headline", "kind": "pump_blocked", "en": "Insulin flow blocked", "es": "Flujo de insulina bloqueado"},

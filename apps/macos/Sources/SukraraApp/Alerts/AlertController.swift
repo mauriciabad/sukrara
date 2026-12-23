@@ -333,8 +333,8 @@ final class AlertController {
 
     private func presentSensorEnded(_ effect: SensorEndedNotice.Effect?) {
         switch effect {
-        case .ring: notifier.postSensorEnded(sound: true)
-        case .show: notifier.postSensorEnded(sound: false)
+        case .ring: notifier.postSensorEnded(sure: sensorEnded.state?.sure ?? true, sound: true)
+        case .show: notifier.postSensorEnded(sure: sensorEnded.state?.sure ?? true, sound: false)
         case .clear: notifier.clearSensorEnded()
         case nil: break
         }

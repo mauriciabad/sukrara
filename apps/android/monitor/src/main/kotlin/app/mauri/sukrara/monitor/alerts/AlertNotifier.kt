@@ -438,7 +438,7 @@ class AlertNotifier(
      * SPEC §10: on *Sensor*, the wearer's own notice's channel, so it sounds as that one. The glucose notification says
      * *Sensor ended* too: while it shows, this one rings and goes a minute later, as the wearer's (#226).
      */
-    override fun showSensorEnded(who: String?, silent: Boolean) {
+    override fun showSensorEnded(who: String?, sure: Boolean, silent: Boolean) {
         ready()
         val leaves = Channels.glucoseShown(nm)
         // the runtime waited for its turn to sound ([beforeRing])
@@ -451,8 +451,8 @@ class AlertNotifier(
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
                 .setContentIntent(openApp())
                 .setDeleteIntent(sensorEndedSeen())
-                .setContentTitle(AlertCopy.sensorEndedTitle(w))
-                .setContentText(AlertCopy.sensorEndedBody(w))
+                .setContentTitle(AlertCopy.sensorEndedTitle(w, sure))
+                .setContentText(AlertCopy.sensorEndedBody(w, sure))
                 .setOnlyAlertOnce(silent)
                 .apply {
                     if (silent) setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY)

@@ -34,7 +34,7 @@ class SensorEndedNotificationTest {
     private fun posted(): Notification? = nm.activeNotifications.firstOrNull { it.id == NotificationIds.SENSOR_ENDED_THERE }?.notification
 
     @Test fun `it says whose sensor ended, on the sensor's channel, with nothing to press`() {
-        notifier.showSensorEnded("Ana", silent = false)
+        notifier.showSensorEnded("Ana", sure = true, silent = false)
         val n = posted()!!
         assertEquals("Sensor ended", n.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
         assertEquals("No readings until a new sensor starts.", n.extras.getCharSequence(Notification.EXTRA_TEXT).toString())
@@ -53,7 +53,7 @@ class SensorEndedNotificationTest {
             NotificationIds.GLUCOSE,
             Notification.Builder(app, Channels.GLUCOSE).setSmallIcon(android.R.drawable.star_on).build(),
         )
-        notifier.showSensorEnded(null, silent = false)
+        notifier.showSensorEnded(null, sure = true, silent = false)
         assertEquals(60_000, posted()!!.timeoutAfter)
     }
 }

@@ -12,8 +12,9 @@ protocol AlertNotifying {
     /// = shown again without sound (another cause, a relaunch).
     func postPump(_ kind: PumpAlertKind, cause: PumpAlarm, sound: Bool)
     func clearPump(_ kind: PumpAlertKind)
-    /// *Sensor ended* (SPEC §10): `sound` false = shown again without sound (a relaunch).
-    func postSensorEnded(sound: Bool)
+    /// *Sensor ended* (SPEC §10): `sure` false = only that no readings come past the last end known; `sound` false = shown
+    /// again without sound (a relaunch).
+    func postSensorEnded(sure: Bool, sound: Bool)
     func clearSensorEnded()
     /// The unexplained-high checklist (SPEC §9): `sound` false = shown without sound (a relaunch, or her Alert sources
     /// quiet highs).
@@ -39,7 +40,7 @@ protocol AlertNotifying {
 extension AlertNotifying {
     func postHighCheck(sound: Bool) {}
     func clearHighCheck() {}
-    func postSensorEnded(sound: Bool) {}
+    func postSensorEnded(sure: Bool, sound: Bool) {}
     func clearSensorEnded() {}
 
     func post(_ firing: AlertFiring, sound: Bool, category: String) {
@@ -338,10 +339,10 @@ final class Notifier: AlertNotifying {
 
     /// *Sensor ended* (SPEC §10): `.active` (a ring) or `.passive` (shown again), the pack's no-data sound: it says what no
     /// data no longer does. No actions (a new sensor is started where it is read); the click opens the panel.
-    func postSensorEnded(sound: Bool) {
+    func postSensorEnded(sure: Bool, sound: Bool) {
         let content = UNMutableNotificationContent()
-        content.title = text.sensorEnded
-        content.body = text.sensorEndedBody
+        content.title = text.sensorEnded(sure: sure)
+        content.body = text.sensorEndedBody(sure: sure)
         content.categoryIdentifier = AlertNotificationIDs.sensorEndedCategory
         content.userInfo = [Self.sensorEndedKey: Self.sensorEndedSide]
         content.interruptionLevel = sound ? .active : .passive

@@ -13,6 +13,8 @@ import kotlin.math.abs
  * reading is this sensor's), [end] (0 = not known any more, [Rules.NEVER] = none known), [endedAt] = when the source said that it ended (null = it
  * doesn't say; [Rules.NEVER] = it has ended, whatever came before) and [sourceStart] = when the source started, while no
  * reading has come since (null = long ago). [id]: the source's identity of the sensor (null = none).
+ * [saidAt]: when the source last answered without knowing another sensor (null = it can't be reached, [Rules.NEVER] = it
+ * says so now). [dated]: its dates are the sensor's own; false = someone typed the start in (a Nightscout site's).
  */
 data class SensorEndNow(
     val end: Long,
@@ -20,7 +22,18 @@ data class SensorEndNow(
     val sourceStart: Long? = null,
     val start: Long = 0,
     val id: String? = null,
+    val saidAt: Long? = Rules.NEVER,
+    val dated: Boolean = true,
 ) {
+    /**
+     * The source itself stands behind the end, its [latest] reading being the last: it answered after the readings had stopped.
+     * A reading a day past the end proves another sensor, which the source doesn't know.
+     */
+    fun said(latest: Long?): Boolean =
+        saidAt != null &&
+            saidAt > maxOf(if (endedAt == null) end else 0L, (latest ?: 0L) + SensorTiming.STOPPED_AFTER_S) &&
+            (latest == null || end == 0L || latest - end <= SensorEndedNotice.ANOTHER_S)
+
     /** Since when nothing was heard of it: its [latest] reading, or the source's start (one ahead of the clock says nothing). */
     fun heard(
         latest: Long?,
@@ -33,12 +46,12 @@ data class SensorEndNow(
     ): SensorPhase = SensorTiming.phase(start, start, end, latest, now, endedAt, sourceStart?.takeIf { it <= now })
 }
 
-/** What the notice does: ring once, show without sound (a restart, the same sensor again), or go. */
+/** What the notice does: ring once, show without sound (a restart, the same sensor again, surer words), or go. */
 enum class SensorEndedEffect { RING, SHOW, CLEAR }
 
 /**
  * As saved, also once it went: the sensor it is about ([id], [end] epoch s), whether it is [up], whether it rang (false =
- * *Mute all* holds it) and whether the person swiped it away.
+ * *Mute all* holds it), whether the person swiped it away, and whether it says for sure that the sensor ended ([sure]).
  */
 @Serializable
 data class SavedSensorEnded(
@@ -47,12 +60,16 @@ data class SavedSensorEnded(
     val rang: Boolean = false,
     val seen: Boolean = false,
     val up: Boolean = true,
+    val sure: Boolean = true,
 )
 
 /**
  * THE rules of *Sensor ended* on a device that doesn't read the wearer's own sensor (SPEC §10; the Mac's SensorEndedNotice
  * the same): a follower's phone and every Mac. No data is quiet from the sensor's end on, so this one notice says that the
  * readings stopped. The phone that reads your own glucose has its own (`SensorEndNotifier`) and never runs this.
+ *
+ * Where the source doesn't stand behind the end (this phone is the one cut off, a new sensor may be on) the readings have
+ * stopped all the same and nothing else says it here, so it rings with other words ([sure]). A Mac's no data rings then.
  */
 class SensorEndedNotice(
     saved: SavedSensorEnded? = null,
@@ -60,6 +77,9 @@ class SensorEndedNotice(
     /** What to save: the notice up, or the last one, so that no sensor rings twice. null = none yet. */
     var state: SavedSensorEnded? = saved
         private set
+
+    /** Its words: *Sensor ended*, or only that no readings come. */
+    val sure: Boolean get() = state?.sure ?: true
 
     private val up: SavedSensorEnded? get() = state?.takeIf { it.up }
 
@@ -90,6 +110,7 @@ class SensorEndedNotice(
         val heard = sensor.heard(latest, now)
         if (heard != null && now - heard <= SensorTiming.STOPPED_AFTER_S) return null
         val muted = muteAllUntil > now
+        val sure = sensor.dated && sensor.said(latest)
         val was = state?.takeIf { it.isOf(sensor, latest) }
         if (was == null || !was.up) {
             val ended = listOfNotNull(sensor.end.takeIf { it in 1..now }, latest).maxOrNull()
@@ -100,12 +121,18 @@ class SensorEndedNotice(
                     end = sensor.end.takeIf { it > 0 } ?: was?.end ?: ended,
                     id = sensor.id ?: was?.id,
                     rang = again || !muted,
+                    sure = sure,
                 )
             return if (again) SensorEndedEffect.SHOW else SensorEndedEffect.RING.takeIf { !muted }
         }
         val rings = !was.rang && !muted
-        state = was.copy(rang = was.rang || rings)
-        return SensorEndedEffect.RING.takeIf { rings }
+        val surer = sure && !was.sure
+        state = was.copy(rang = was.rang || rings, sure = sure || was.sure)
+        return when {
+            rings -> SensorEndedEffect.RING
+            surer && was.rang && !was.seen -> SensorEndedEffect.SHOW
+            else -> null
+        }
     }
 
     /** The person swiped or clicked it away: it stays away until the readings come back and stop again. */
@@ -128,9 +155,9 @@ class SensorEndedNotice(
     ): Long? {
         up?.let { return muteAllUntil.takeIf { until -> !it.rang && until > now && until != Rules.NEVER } }
         if (sensor == null || sensor.end == Rules.NEVER) return null
-        val stopped = sensor.heard(latest, now)?.let { it + SensorTiming.STOPPED_AFTER_S + 1 } ?: 0
+        val stopped = sensor.heard(latest, now)?.let { it + SensorTiming.STOPPED_AFTER_S + 1 } ?: 0L
         // said to have ended, its planned end doesn't count
-        return maxOf(sensor.end.takeIf { sensor.endedAt == null } ?: 0, stopped).takeIf { it > now }
+        return maxOf(sensor.end.takeIf { sensor.endedAt == null } ?: 0L, stopped).takeIf { it > now }
     }
 
     /**
@@ -157,5 +184,8 @@ class SensorEndedNotice(
     companion object {
         /** Told at most this long after it ended (s), as the wearer's own notice: not days later, to who follows since today. */
         const val RECENT_S = 12 * 3600L
+
+        /** A reading this long past the end (s) is another sensor's: no sensor sends for longer than its 12 extra hours. */
+        const val ANOTHER_S = 24 * 3600L
     }
 }

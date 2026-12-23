@@ -7,21 +7,36 @@ import SukraraCore
 /// What the source says now of its sensor's end (unix s), as `SensorTiming.phase` reads it: `start` (0 = not said: every
 /// reading is this sensor's), `end` (nil = none known), `endedAt` = when the source said that it ended (nil = it doesn't
 /// say) and `sourceStart` = when the source started (nil = long ago). `id`: the source's identity of the sensor (nil = none).
+/// `saidAt`: when the source last answered without knowing another sensor (nil = not since the end, `.max` = it says so now;
+/// `SensorWindow.Word`). `dated`: its dates are the sensor's own; false = someone typed the start in (a Nightscout site's).
 public struct SensorEndNow: Equatable, Sendable {
     public var end: Int64?
     public var endedAt: Int64?
     public var sourceStart: Int64?
     public var start: Int64
     public var id: String?
+    public var saidAt: Int64?
+    public var dated: Bool
 
     public init(
-        end: Int64?, endedAt: Int64? = nil, sourceStart: Int64? = nil, start: Int64 = 0, id: String? = nil
+        end: Int64?, endedAt: Int64? = nil, sourceStart: Int64? = nil, start: Int64 = 0, id: String? = nil,
+        saidAt: Int64? = .max, dated: Bool = true
     ) {
         self.end = end
         self.endedAt = endedAt
         self.sourceStart = sourceStart
         self.start = start
         self.id = id
+        self.saidAt = saidAt
+        self.dated = dated
+    }
+
+    /// The source itself stands behind the end, its `latest` reading being the last: it answered after the readings had
+    /// stopped. A reading a day past the end proves another sensor, which the source doesn't know.
+    public func said(_ latest: Int64?) -> Bool {
+        guard let saidAt, let end else { return false }
+        if let latest, latest - end > SensorEndedNotice.another { return false }
+        return saidAt > max(endedAt == nil ? end : 0, latest.map { $0 + SensorEndedNotice.stopped } ?? 0)
     }
 
     /// Since when nothing was heard of it: its `latest` reading, or the source's start (one ahead of the clock says
@@ -41,6 +56,10 @@ public struct SensorEndNow: Equatable, Sendable {
 /// THE rules of *Sensor ended* on a device that doesn't read the wearer's own sensor (SPEC §10; Android's
 /// SensorEndedNotice the same): a follower's phone and every Mac. No data is quiet from the sensor's end on, so this one
 /// notice says that the readings stopped.
+///
+/// Only while the source itself stands behind the end: a Mac that was cut off while a new sensor went on says nothing here,
+/// its no data rings (SPEC §1 "A source that must be asked"). Android's no data stays quiet then, so its notice rings with
+/// other words.
 public struct SensorEndedNotice: Sendable {
     /// What it does: ring once, show without sound (a restart, the same sensor again), or go.
     public enum Effect: Equatable, Sendable { case ring, show, clear }
@@ -53,12 +72,17 @@ public struct SensorEndedNotice: Sendable {
         public var rang: Bool
         public var seen = false
         public var up = true
-        public init(end: Int64, id: String? = nil, rang: Bool, seen: Bool = false, up: Bool = true) {
+        /// Its words: *Sensor ended*, or only that no readings come (the dates aren't the sensor's own).
+        public var sure = true
+        public init(
+            end: Int64, id: String? = nil, rang: Bool, seen: Bool = false, up: Bool = true, sure: Bool = true
+        ) {
             self.end = end
             self.id = id
             self.rang = rang
             self.seen = seen
             self.up = up
+            self.sure = sure
         }
 
         /// `sensor` is the one this was about: by its id, or without one by its end. A new sensor in between was seen
@@ -74,6 +98,8 @@ public struct SensorEndedNotice: Sendable {
     public static let recent: Int64 = 12 * 3600
     /// A reading this old (s) or newer is one of now.
     static let stopped = Int64(SensorTiming.stoppedAfter)
+    /// A reading this long past the end (s) is another sensor's: no sensor sends for longer than its 12 extra hours.
+    static let another: Int64 = 24 * 3600
 
     /// What to save: the notice up, or the last one, so that no sensor rings twice. nil = none yet.
     public private(set) var state: State?
@@ -101,13 +127,16 @@ public struct SensorEndedNotice: Sendable {
         if let latest, now - latest <= Self.stopped { return end() }
         guard let sensor, phase == .ended else { return nil }
         if let heard = sensor.heard(latest: latest, now: now), now - heard <= Self.stopped { return nil }
+        guard sensor.said(latest) else { return nil }
         let muted = muteAllUntil > now
         let was = state.flatMap { $0.isOf(sensor, latest: latest) ? $0 : nil }
         guard var up = was, up.up else {
             let passed = sensor.end.flatMap { $0 > 0 && $0 <= now ? $0 : nil }
             guard let ended = [passed, latest].compactMap({ $0 }).max(), now - ended <= Self.recent else { return nil }
             let again = was?.rang == true
-            state = State(end: sensor.end ?? was?.end ?? ended, id: sensor.id ?? was?.id, rang: again || !muted)
+            state = State(
+                end: sensor.end ?? was?.end ?? ended, id: sensor.id ?? was?.id, rang: again || !muted,
+                sure: sensor.dated)
             return again ? .show : muted ? nil : .ring
         }
         guard !up.rang, !muted else { return nil }

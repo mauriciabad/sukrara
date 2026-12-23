@@ -253,11 +253,19 @@ class AlertCopyTest {
             }
 
             "sensor_ended" -> {
-                AlertCopy.sensorEndedTitle(w)
+                AlertCopy.sensorEndedTitle(w, sure = true)
             }
 
             "sensor_ended_body" -> {
-                AlertCopy.sensorEndedBody(w)
+                AlertCopy.sensorEndedBody(w, sure = true)
+            }
+
+            "sensor_ended_unsure" -> {
+                AlertCopy.sensorEndedTitle(w, sure = false)
+            }
+
+            "sensor_ended_unsure_body" -> {
+                AlertCopy.sensorEndedBody(w, sure = false)
             }
 
             "pump_body" -> {

@@ -60,7 +60,12 @@ final class RecordingNotifier: AlertNotifying {
     func clearHighCheck() { highCalls.append(nil) }
     /// *Sensor ended* (SPEC §10): `true` a post with sound, `false` without, nil a clear.
     var endedCalls: [Bool?] = []
-    func postSensorEnded(sound: Bool) { endedCalls.append(sound) }
+    /// The words of each post: true = *Sensor ended*, false = only that no readings come.
+    var endedSure: [Bool] = []
+    func postSensorEnded(sure: Bool, sound: Bool) {
+        endedCalls.append(sound)
+        endedSure.append(sure)
+    }
     func clearSensorEnded() { endedCalls.append(nil) }
 }
 

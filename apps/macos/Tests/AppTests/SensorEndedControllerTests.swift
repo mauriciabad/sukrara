@@ -116,8 +116,8 @@ import Testing
         read(c)
         let second = controller()
         second.sourceStarted("a")
-        second.sensorEnd(sensor)
         read(second)
+        second.sensorEnd(sensor)
         clock.advance(by: 901)
         second.tick()
         #expect(notifier.endedCalls == [true, nil, false, nil, false])
@@ -126,6 +126,53 @@ import Testing
         next.id = "b"
         second.sensorEnd(next)
         #expect(notifier.endedCalls == [true, nil, false, nil, false, true])
+    }
+
+    /// This Mac was cut off while a new sensor went on: *No data* rings, and this says nothing that isn't known.
+    @Test func aSourceThatDoesntSaySoRingsNothingHere() {
+        let c = controller()
+        c.sourceStarted("a")
+        read(c)
+        var sensor = pastEnd()
+        // it answered a minute after the last reading, and never again
+        sensor.saidAt = now + 60
+        c.sensorEnd(sensor)
+        clock.advance(by: 1000)
+        c.tick()
+        sensor.saidAt = nil
+        c.sensorEnd(sensor)
+        c.tick()
+        #expect(notifier.endedCalls.isEmpty)
+        // it answers, and still knows no other sensor
+        sensor.saidAt = now
+        c.sensorEnd(sensor)
+        #expect(notifier.endedCalls == [true])
+        #expect(notifier.endedSure == [true])
+    }
+
+    /// A Nightscout site's start is typed in: it may be an old sensor's.
+    @Test func aStartTypedInNeverSaysThatTheSensorEnded() {
+        let c = controller()
+        c.sourceStarted("a")
+        read(c)
+        var sensor = pastEnd()
+        sensor.dated = false
+        c.sensorEnd(sensor)
+        clock.advance(by: 901)
+        c.tick()
+        #expect(notifier.endedCalls == [true])
+        #expect(notifier.endedSure == [false])
+    }
+
+    /// Readings a day past the end are another sensor's: *No data* tells when they stop.
+    @Test func aReadingADayPastTheEndProvesAnotherSensor() {
+        let c = controller()
+        c.sourceStarted("a")
+        read(c)
+        c.sensorEnd(SensorEndNow(end: now - 25 * 3600, start: now - 16 * 86400, id: "a"))
+        clock.advance(by: 901)
+        c.tick()
+        #expect(notifier.endedCalls.isEmpty)
     }
 
     @Test func itsSwitchMuteAllAndAnotherPerson() {

@@ -43,7 +43,7 @@ import Testing
 
     nonisolated static let notification: Set<String> = [
         "headline", "headline_escalated", "body", "action", "test_title", "all_scope", "pump_headline", "pump_body",
-        "sensor_ended", "sensor_ended_body",
+        "sensor_ended", "sensor_ended_body", "sensor_ended_unsure", "sensor_ended_unsure_body",
     ]
 
     nonisolated static func cases() -> [Case] {
@@ -101,8 +101,10 @@ import Testing
         // SPEC §8: a follower's notification for the wearer's pump alarm
         case "pump_headline": return c.kind.flatMap(PumpAlertKind.init(rawValue:)).map(text.pumpHeadline)
         case "pump_body": return c.alarm.flatMap(AlarmKind.init(rawValue:)).flatMap(text.pumpBody)
-        case "sensor_ended": return text.sensorEnded
-        case "sensor_ended_body": return text.sensorEndedBody
+        case "sensor_ended": return text.sensorEnded(sure: true)
+        case "sensor_ended_body": return text.sensorEndedBody(sure: true)
+        case "sensor_ended_unsure": return text.sensorEnded(sure: false)
+        case "sensor_ended_unsure_body": return text.sensorEndedBody(sure: false)
         case "all_scope": return try catalog("Very low and no data included, on this Mac only", lang.rawValue)
         case "action":
             switch c.action {

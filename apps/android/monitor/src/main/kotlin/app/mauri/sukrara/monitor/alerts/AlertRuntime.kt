@@ -40,7 +40,10 @@ import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SensorState
+import app.mauri.sukrara.core.model.SourceKind
+import app.mauri.sukrara.core.model.SourceProblem
 import app.mauri.sukrara.core.model.SourceSpec
+import app.mauri.sukrara.core.model.SourceStatus
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.TreatmentQuiet
@@ -451,7 +454,7 @@ class AlertRuntime(
         hubStart = hubStarted
         who = state.wearerName
         val since = heardSince ?: now.also { heardSince = it }
-        sensorEnd = endOf(state.sensor, sensorEnd, now, since)
+        sensorEnd = endOf(state.sensor, sensorEnd, now, since)?.copy(saidAt = Rules.NEVER.takeIf { state.says }, dated = state.dated)
         newestRead = state.latest?.t?.epochSecond
         val monitoringNow = hubStarted != null
         val id = idOf(state.sensor)
@@ -617,11 +620,11 @@ class AlertRuntime(
         when (effect) {
             SensorEndedEffect.RING -> {
                 presenter.beforeRing()
-                if (attempt(Step.Notify) { presenter.showSensorEnded(who, silent = false) }) logEvent("sensor ended: rang")
+                if (attempt(Step.Notify) { presenter.showSensorEnded(who, sensorEnded.sure, silent = false) }) logEvent(if (sensorEnded.sure) "sensor ended: rang" else "sensor ended, not sure: rang")
             }
 
             SensorEndedEffect.SHOW -> {
-                attempt(Step.Notify) { presenter.showSensorEnded(who, silent = true) }
+                attempt(Step.Notify) { presenter.showSensorEnded(who, sensorEnded.sure, silent = true) }
             }
 
             SensorEndedEffect.CLEAR -> {
@@ -1417,6 +1420,13 @@ internal data class AlertFeed(
     val latest: Reading?,
     /** The source in use brought [latest]: the one before it left a reading that is no news of this one. */
     val delivered: Boolean,
+    /**
+     * The source stands behind its sensor's end now (SPEC §10): a followed phone says itself that it ended or that it has none,
+     * an online source answers and knows no other. false = it can't be reached, so a new sensor may have started.
+     */
+    val says: Boolean,
+    /** The sensor's dates are its own: a Nightscout site's start is typed in, and may be an old sensor's. */
+    val dated: Boolean,
 ) {
     companion object {
         fun of(s: GlucoseState): AlertFeed {
@@ -1428,8 +1438,16 @@ internal data class AlertFeed(
                 s.sensor,
                 own,
                 own?.let { GlucoseHubImpl.comesFrom(it, s.spec) } ?: false,
+                if (s.spec?.stream == true) s.link?.source?.st in NO_SENSOR else answers(s.source),
+                s.spec?.kind != SourceKind.Nightscout,
             )
         }
+
+        /** What a followed phone says when no reading is to come (contracts/sources/status.json). */
+        private val NO_SENSOR = setOf("ended", "noSensor")
+
+        private fun answers(s: SourceStatus): Boolean =
+            s is SourceStatus.Live || (s is SourceStatus.Interrupted && s.problem == SourceProblem.NoNewReadings)
     }
 }
 

@@ -917,6 +917,14 @@ Scenarios `sensor-ended.txt`.
   phone repeats it there. The sensor is known by its id or, without one, its end. A sensor past its end with a poor signal, or a
   site whose start nobody updated, stops many times: after the first ring the notice comes back **without sound**, also after a
   restart. Another sensor, seen running, rings again. At most 12 h after the sensor ended, so who follows since today hears nothing of last week's.
+- **Who says so.** The end known may be an old sensor's: a new one was put on while this device was cut off, or nobody typed its
+  start in on the site. *Sensor ended* is said only while **the source itself** stands behind it: it answered after the
+  readings had stopped and knows no other sensor, or the followed phone says *ended* or *no sensor*. A reading more than a day
+  past the end proves another sensor. When it doesn't:
+  - *A Mac* says nothing here: its no data rings (§1 "A source that must be asked"). One of the two always tells.
+  - *Android*, whose no data is quiet from the end known on, rings all the same, with words that claim nothing: `copy.json`
+    `sensor_ended_unsure`. Once the source says it, the words change without a sound.
+  - *A start that someone typed in* (a Nightscout site's, one set by hand) always has those words, on both.
 - **Clear**: a reading of the last 15 min, whatever the source says of its sensor then (it still sends), another sensor, another person's
   readings or none, the switch or the alerts turned off. A source that says nothing of its sensor for a while changes nothing.
 - **Mute all** holds it: it rings at its end if the sensor is still over. A side's Mute, *Remind less* and the night rules are glucose
@@ -927,7 +935,5 @@ Scenarios `sensor-ended.txt`.
 - **Where it shows**: Android on the channel *Sensor*, as the wearer's own, with the followed person's name and without *Replace
   sensor*; the glucose notification says *Sensor ended* too, so while that shows this one goes after a minute. The Mac a
   notification of its own (`.active`, the pack's no-data sound). The tap or click opens the app or the panel.
-- **Copy**: `copy.json` `sensor_ended`, `sensor_ended_body`.
+- **Copy**: `copy.json` `sensor_ended`, `sensor_ended_body`; `sensor_ended_unsure`, `sensor_ended_unsure_body`.
 - **One place each**: Android `:core:alerts` `SensorEndedNotice`, Mac `SukraraAlerts` `SensorEndedNotice`.
-- **What it can't tell**: a device that lost its own connection over 15 min ago past the sensor's end reads that as ended, as its card
-  does.

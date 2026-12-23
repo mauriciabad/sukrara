@@ -96,6 +96,8 @@
     <string name="sensor_ended_text">No hay lecturas hasta que pongas un sensor nuevo.</string>
     <string name="sensor_ended_there_title">Sensor finalizado</string>
     <string name="sensor_ended_there_text">No hay lecturas hasta que empiece un sensor nuevo.</string>
+    <string name="sensor_ended_unsure_title">Sin lecturas</string>
+    <string name="sensor_ended_unsure_text">El último sensor conocido llegó a su fin. Puede que ya haya empezado otro.</string>
 
     <string name="monitor_group_alerts">Avisos de glucosa</string>
     <string name="monitor_group_alerts_alarm">Alarmas de glucosa</string>

@@ -82,9 +82,10 @@ interface AlertPresenter {
 
     /**
      * *Sensor ended* on a phone that doesn't read your own glucose (SPEC §10), as the wearer's own notice looks, without
-     * *Replace sensor*: [who] the followed person; [silent]: shown again without sound.
+     * *Replace sensor*: [who] the followed person; [sure]: the sensor ended, false = only that no readings come past the last
+     * end known; [silent]: shown again without sound.
      */
-    fun showSensorEnded(who: String?, silent: Boolean) = Unit
+    fun showSensorEnded(who: String?, sure: Boolean, silent: Boolean) = Unit
 
     fun clearSensorEnded() = Unit
 }

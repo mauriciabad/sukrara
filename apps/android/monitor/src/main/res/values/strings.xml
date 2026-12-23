@@ -116,6 +116,9 @@
     <!-- "Sensor ended" on a phone that shows someone else's glucose -->
     <string name="sensor_ended_there_title">Sensor ended</string>
     <string name="sensor_ended_there_text">No readings until a new sensor starts.</string>
+    <!-- the same when it isn't known for sure: this phone is offline, or a Nightscout site has an old sensor's start -->
+    <string name="sensor_ended_unsure_title">No readings</string>
+    <string name="sensor_ended_unsure_text">The last sensor known reached its end. A new one may have started.</string>
 
     <!-- notification groups and channels (names the person sees in Android's notification settings) -->
     <string name="monitor_group_alerts">Glucose alerts</string>
