@@ -77,7 +77,10 @@ data class HcState(
     val written: List<List<Long>> = emptyList(),
     /** The last write's [HcGlucose.version], saved before it is sent: the clock may go back, the next one must be higher. */
     val version: Long = 0,
-    /** The stored history (up to [HealthConnectSync.BACKFILL]) went in completely once since switching on. */
+    /**
+     * The stored history (up to [HealthConnectSync.BACKFILL]) went in completely since switching on, and since the last
+     * correction.
+     */
     val backfillDone: Boolean = false,
     val lastWriteMs: Long = 0,
     val lastCount: Int = 0,
@@ -279,7 +282,8 @@ class HealthConnectSync(
         val recent = readings.range(now - RECHECK, now + MAX_AHEAD)
         owed += corrections.of(recent).map { it.t.epochSecond / 60 }
         if (owed.isNotEmpty()) {
-            store.update { it.copy(written = MinuteRuns.without(it.written, owed)) }
+            // looked for in the whole history until it is in: Health Connect may refuse it for longer than [RECHECK]
+            store.update { it.copy(written = MinuteRuns.without(it.written, owed), backfillDone = false) }
             owed.clear()
         }
         val st = store.data.first()

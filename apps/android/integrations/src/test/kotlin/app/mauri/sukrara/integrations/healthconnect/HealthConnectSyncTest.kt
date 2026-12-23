@@ -160,6 +160,24 @@ class HealthConnectSyncTest {
             assertEquals(61, health.shows(r(90)))
         }
 
+    /** #324: Health Connect refuses for two days: the correction still goes in, and then only the last day is looked at. */
+    @Test fun `a correction refused for days is still written`() =
+        runBlocking {
+            readings.upsert(listOf(r(1, mgdl = 72)))
+            sync.setOn(true)
+            sync.pass()
+            readings.upsert(listOf(r(1, mgdl = 52)))
+            health.fail = HealthWriteException(HealthConnectSync.ERROR_RATE_LIMIT)
+            sync.pass()
+            clock.advance(Duration.ofDays(2))
+            sync.pass()
+            health.fail = null
+            clock.advance(Duration.ofHours(5))
+            sync().pass()
+            assertEquals(52, health.shows(r(1)))
+            assertTrue(store.data.first().backfillDone)
+        }
+
     /** #324: the phone has no room to note it either: written as soon as it has. */
     @Test fun `a correction outlives a full phone`() =
         runBlocking {
