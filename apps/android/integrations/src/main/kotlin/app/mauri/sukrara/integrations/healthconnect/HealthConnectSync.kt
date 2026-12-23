@@ -45,8 +45,8 @@ data class HcGlucose(
     val manufacturer: String?,
     val model: String?,
     /**
-     * When it was written (epoch ms): Health Connect takes a record it has again only with a higher version, so every
-     * correction needs one higher than the last (#324).
+     * When it was written (epoch ms, or one more than the last write's when the clock went back): Health Connect takes a
+     * record it has again only with a higher version, so every correction needs one higher than the last (#324).
      */
     val version: Long = 0,
 )
@@ -75,6 +75,8 @@ interface HealthStore {
 @Serializable
 data class HcState(
     val written: List<List<Long>> = emptyList(),
+    /** The last write's [HcGlucose.version], saved before it is sent: the clock may go back, the next one must be higher. */
+    val version: Long = 0,
     /** The stored history (up to [HealthConnectSync.BACKFILL]) went in completely once since switching on. */
     val backfillDone: Boolean = false,
     val lastWriteMs: Long = 0,
@@ -173,9 +175,6 @@ class HealthConnectSync(
     /** Minutes corrected since they went in that [HcState.written] still has: gone from here once the state is saved. */
     private val owed = HashSet<Long>()
 
-    /** The last write's [HcGlucose.version]. */
-    private var version = 0L
-
     val status: Flow<HcStatus> =
         combine(on, role, store.data, granted) { o, r, st, g ->
             when {
@@ -192,7 +191,7 @@ class HealthConnectSync(
     /** On after the permission was granted (the page asks first); off stops writing, the records stay. */
     suspend fun setOn(value: Boolean) {
         // switched on again: the whole stored history goes in again (idempotent), as the first time
-        if (value) store.update { HcState() }
+        if (value) store.update { HcState(version = it.version) }
         settings.set(SETTING, value)
         recheck()
     }
@@ -290,7 +289,7 @@ class HealthConnectSync(
         // looks at all of it; then at the last day, where a reconnect's backfill lands: only minutes not written yet
         // go in (a new reading, or a gap the sensor filled)
         val all = if (st.backfillDone) recent else readings.range(now - BACKFILL, now + MAX_AHEAD)
-        version = maxOf(now.toEpochMilli(), version + 1)
+        val version = maxOf(now.toEpochMilli(), st.version + 1)
         val rows =
             qualifying(all, now)
                 .filter { !MinuteRuns.contains(st.written, it.t.epochSecond / 60) }
@@ -299,6 +298,7 @@ class HealthConnectSync(
             if (!st.backfillDone) store.update { it.copy(backfillDone = true) }
             return
         }
+        store.update { it.copy(version = version) }
         // oldest first, and the written minutes saved after each batch: a failure mid-way keeps what went in
         for (batch in rows.chunked(BATCH)) {
             health.insert(batch)

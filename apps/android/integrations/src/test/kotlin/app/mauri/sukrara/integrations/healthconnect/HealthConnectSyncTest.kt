@@ -141,6 +141,25 @@ class HealthConnectSyncTest {
             assertEquals("the rest isn't written again", 5, health.written.size)
         }
 
+    /** #324: the clock was an hour ahead and is set right, the app starts again, the switch goes off and on: still higher. */
+    @Test fun `a correction after the clock went back is still a newer version`() =
+        runBlocking {
+            readings.upsert(listOf(r(90, mgdl = 72)))
+            sync.setOn(true)
+            sync.pass()
+            clock.advance(Duration.ofHours(-1))
+            val again = sync()
+            again.pass()
+            readings.upsert(listOf(r(90, mgdl = 52)))
+            again.pass()
+            assertEquals(52, health.shows(r(90)))
+            readings.upsert(listOf(r(90, mgdl = 61)))
+            sync.setOn(false)
+            sync.setOn(true)
+            sync().pass()
+            assertEquals(61, health.shows(r(90)))
+        }
+
     /** #324: the phone has no room to note it either: written as soon as it has. */
     @Test fun `a correction outlives a full phone`() =
         runBlocking {
