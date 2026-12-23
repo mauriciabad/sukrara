@@ -92,6 +92,15 @@ enum SensorLife {
     }
 }
 
+extension SensorInfo {
+    /// How long it is past its end while its readings still come (#343): "9 min", "2 days", for the texts beside a card
+    /// (the menu bar's tooltip, Settings › Source). Nil before its end, and once it has ended. `latest` = the newest
+    /// reading's time.
+    public func pastEnd(latest: TimeInterval?, now: TimeInterval, words: CardWords = .current) -> String? {
+        SensorLife.phase(self, latest: latest, now: now) == .pastEnd ? A11y.since(now - end, words) : nil
+    }
+}
+
 /// The sensor badge beside the trend arrow (a Libre sensor disc whose outline depletes, then "13d"), the warm-up
 /// figure and the ring over the main ring; the same look as Android's SensorBadge.kt.
 enum SensorBadge {

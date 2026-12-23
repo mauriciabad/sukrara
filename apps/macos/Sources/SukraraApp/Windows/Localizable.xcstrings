@@ -9061,6 +9061,38 @@
         }
       }
     },
+    "Sensor %@ past its end. Readings can stop at any moment." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sensor %@ past its end. Readings can stop at any moment."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El sensor lleva %@ fuera de plazo. Las lecturas pueden parar en cualquier momento."
+          }
+        }
+      }
+    },
+    "%@ past its end" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ past its end"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lleva %@ fuera de plazo"
+          }
+        }
+      }
+    },
     "Sensor ended — replace sensor" : {
       "localizations" : {
         "en" : {

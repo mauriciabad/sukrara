@@ -207,6 +207,9 @@ import Testing
         // past its end but still sending (#343): the value, and never that it ended
         let sending = title(minutesAgo: 1, sensor: past)
         #expect(sending.value == "112" && !sending.tooltip.contains("ended"))
+        #expect(sending.tooltip.hasSuffix("\nSensor 1 min past its end. Readings can stop at any moment."))
+        #expect(sending.tooltip.hasPrefix("Sukrara · "))
+        #expect(sending.accessibilityLabel.hasSuffix("Sensor 1 min past its end. Replace sensor"))
         let muted = title(minutesAgo: 1, alerts: engineState(.muteAll(until: muteAllForever)))
         #expect(muted.muted && muted.tooltip.hasSuffix("Alerts muted until you turn it off"))
     }

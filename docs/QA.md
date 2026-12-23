@@ -158,7 +158,9 @@ restarted after the install): the emulators have no LSPosed. Synthetic data or c
   Monitoring* shows locked, also on the Live Update chip, and the value is back after unlocking.
 - [ ] A sensor past its end that keeps sending (#343; emulator, `SYNTHETIC --ez on true --ei endsInMin 2`, wait 4 min): the
   value with *Sensor past its end · Replace sensor* under it, `−2m` in red on the card's hour row, *Replace sensor* beside
-  the value, no *Sensor ended* anywhere; once the readings stop, *Sensor ended* with *Replace sensor* 15 min later.
+  the value, no *Sensor ended* anywhere; once the readings stop, *Sensor ended* with *Replace sensor* 15 min later. Mac:
+  `sukrara-snap card` → `*-pastend*`, `shell` → `panel-past-end*`, `panel-ended`, `windows` →
+  `settings-source-librelinkup-pastend`, each also `-es`: the menu bar keeps the value, no flag until it has ended.
 - [ ] Live Update chip / status bar value if the change touched them (phone).
 - [ ] The glucose stays in the chip (#315; Android 17 emulator, *Chip* and *Glucose and active insulin*, `SYNTHETIC
   --ei level 124` and an `AAPS` with 12.5 units of active insulin, home screen): with `settings put system font_scale` 1.0, 1.15, 1.3, 1.5

@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Observation
 import SukraraCore
+import SukraraGraph
 import SwiftUI
 
 /// The sensor's life in Settings › Source for a source that doesn't say all of it (docs/44 decision 10,
@@ -15,6 +16,8 @@ public final class SensorLifeModel {
     @ObservationIgnored let store: any SettingsStoring
     /// The sensor the rule gives now (`AppModel.sourceSensor`; nil = unknown, or nothing read yet).
     @ObservationIgnored var sensor: () -> SensorLives.Sensor? = { nil }
+    /// The newest reading's time (epoch s): a sensor past its end ends when they stop.
+    @ObservationIgnored var latest: () -> TimeInterval? = { nil }
     @ObservationIgnored var now: () -> Date = { Date() }
     /// The start picker shows, with the start being picked.
     var picking = false
@@ -46,6 +49,17 @@ public final class SensorLifeModel {
         _ = revision
         if let s = sensor() { return s }
         return SensorLifeSettings(store: store).life(kind, said: nil, now: now().timeIntervalSince1970)
+    }
+
+    /// The *End* row: the day it ends, how long it is past it while its readings still come (#343), or *Ended*.
+    func endText(_ kind: SourceKind) -> String {
+        guard let s = life(kind) else { return L10n.t("Not known") }
+        let end = Date(timeIntervalSince1970: TimeInterval(s.end))
+        guard end <= now() else { return SensorLifeRows.day(end) }
+        let info = SensorInfo(
+            start: TimeInterval(s.start), end: TimeInterval(s.end), warmupEnd: TimeInterval(s.warmupEnd))
+        return info.pastEnd(latest: latest(), now: now().timeIntervalSince1970)
+            .map { L10n.t("\($0) past its end") } ?? L10n.t("Ended")
     }
 
     /// Opens the picker on the manual start, else now (the usual case: the sensor was just applied).
@@ -104,7 +118,7 @@ struct SensorLifeRows: View {
                     label: L10n.t("Lasts"), format: format,
                     value: Binding(get: { model.wear(kind) }, set: { model.setWear($0, for: kind) }))
             }
-            LabeledContent(L10n.t("End")) { Text(endText) }
+            LabeledContent(L10n.t("End")) { Text(model.endText(kind)) }
         } header: {
             Text(L10n.t("Sensor"))
         } footer: {
@@ -136,12 +150,6 @@ struct SensorLifeRows: View {
         let day = Self.day(Date(timeIntervalSince1970: TimeInterval(s.start)))
         let from = s.from == .manual ? L10n.t("set by you") : L10n.t("from \(Self.name(kind))")
         return "\(day) · \(from)"
-    }
-
-    private var endText: String {
-        guard let s = model.life(kind) else { return L10n.t("Not known") }
-        let end = Date(timeIntervalSince1970: TimeInterval(s.end))
-        return end <= model.now() ? L10n.t("Ended") : Self.day(end)
     }
 
     private var started: some View {

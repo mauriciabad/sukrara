@@ -118,6 +118,25 @@ import Testing
         #expect(store.value(MacSettings.manualStart) == 0)
     }
 
+    /// Settings › Source › *End* (#343): the day, how long past it while readings come, then *Ended*.
+    @Test func theEndRowSaysHowLongPastItsEndWhileReadingsCome() {
+        let store = InMemorySettingsStore()
+        let m = SensorLifeModel(store: store)
+        let t: TimeInterval = 1_792_000_000
+        m.now = { Date(timeIntervalSince1970: t) }
+        #expect(m.endText(.nightscout) == "Not known")
+        func row(ends: TimeInterval, newest: TimeInterval?) -> String {
+            store.set(t + ends - 15 * 86_400, for: MacSettings.manualStart)
+            m.latest = { newest.map { t - $0 } }
+            return m.endText(.nightscout)
+        }
+        #expect(row(ends: 3600, newest: 60) == SensorLifeRows.day(Date(timeIntervalSince1970: t + 3600)))
+        #expect(row(ends: -540, newest: 60) == "9 min past its end")
+        #expect(row(ends: -2 * 86_400, newest: 900) == "2 days past its end")
+        #expect(row(ends: -3600, newest: 901) == "Ended")
+        #expect(row(ends: -3600, newest: nil) == "Ended")
+    }
+
     @Test func thePickerRefusesAStartAheadOfNowOrAlreadyEnded() {
         let store = InMemorySettingsStore()
         let m = SensorLifeModel(store: store)

@@ -114,6 +114,7 @@
                 careLink: CareLinkSnapshot? = nil,
                 followUpdate: FollowerSession.FollowUpdate? = nil, firstUse: Date? = nil, pump: String? = nil,
                 stopped: StopNews? = nil,
+                sensorEnds: TimeInterval = 8 * 86400,
                 act: (AlertController) -> Void = { _ in }
             ) -> Scene {
                 var own = AlertSettings()
@@ -159,7 +160,7 @@
                 snapshot.nearby = nearby
                 snapshot.relaysConnected = relays
                 snapshot.update = followUpdate
-                let start = Int(now.timeIntervalSince1970) - 6 * 86400
+                let start = Int(now.timeIntervalSince1970 + sensorEnds) - 14 * 86400
                 snapshot.sensor = WearerSensor(start: start, end: start + 14 * 86400, warmupEnd: start + 3600)
                 if nightscout == nil && libreLinkUp == nil && careLink == nil { model.apply(snapshot) }
                 if let pump {
@@ -439,6 +440,10 @@
                 // a pump user's rows: *Log Set Change* with the set's days as the card has them (#315)
                 ("panel-pump-set-due", scene(readings: ending(112, rate: -0.4), pump: "set-due")),
                 ("panel-low", scene(readings: ending(62, rate: -1.6))),
+                // the sensor past its end and still sending (#343), also with a low, whose pill wins; then it has ended
+                ("panel-past-end", scene(readings: ending(112, rate: -0.4), sensorEnds: -540)),
+                ("panel-past-end-low", scene(readings: ending(62, rate: -1.6), sensorEnds: -540)),
+                ("panel-ended", scene(readings: ending(112, rate: -0.4, age: 16 * 60), sensorEnds: -20 * 60)),
                 ("panel-high", scene(readings: ending(246, rate: 1.2))),
                 ("panel-stale", scene(readings: ending(131, rate: 0, age: 12 * 60))),
                 // a steady day, 97 % in range: both rings wear flowers, reaching past the card (#181)

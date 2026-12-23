@@ -203,8 +203,8 @@ struct MenubarTitle: Equatable {
     var muted: Bool
     /// The VoiceOver sentence: the renderer's value sentence, then the mute.
     var accessibilityLabel: String
-    /// The hover text: when the reading is from (or since when none came), the warm-up's end, the sensor's end, and
-    /// the Mute all countdown.
+    /// The hover text: when the reading is from (or since when none came), the warm-up's end, the sensor's end, the
+    /// Mute all countdown, and how long the sensor is past its end.
     var tooltip: String
 
     /// The range in the Mac's language ("Low", "Baja").
@@ -282,7 +282,7 @@ struct MenubarTitle: Equatable {
                         L10n.t("Sukrara · reading at \(readAt)")
                     }
             }
-            // a sensor past its end that keeps sending (#3): the value, and the tooltip says it ended (the card's pill)
+            // its last value once the sensor has ended (#3): the tooltip says so, as the card's pill
             if look.ended { tooltip = L10n.t("Sensor ended — replace sensor") }
             // active insulin beside it when chosen: as the card's pump has it, struck when old, gone when lost
             if style.pumpIob, let g = GlucoseCard.pumpGlance(data?.pump, now: Int64(now.timeIntervalSince1970)),
@@ -329,6 +329,10 @@ struct MenubarTitle: Equatable {
             label += ". " + line
         } else if muted {
             label += ". " + L10n.t("Alerts muted")
+        }
+        // past its end and still sending (#343): the value as any other, and a line of the tooltip of its own
+        if look.pastEnd, let data, let since = data.sensor?.pastEnd(latest: data.latest?.t, now: data.now) {
+            tooltip += "\n" + L10n.t("Sensor \(since) past its end. Readings can stop at any moment.")
         }
         return MenubarTitle(
             text: text, value: value, mark: mark, tint: tint, strike: look.strike, pill: pill,

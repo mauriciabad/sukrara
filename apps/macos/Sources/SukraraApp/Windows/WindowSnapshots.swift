@@ -934,14 +934,14 @@
             }
             func snap(
                 _ outcome: SourceHealth.Outcome?, _ ages: [TimeInterval], email: String = "alex@example.com",
-                people: [LluPerson] = [ana], signInAgain: Bool = false
+                people: [LluPerson] = [ana], signInAgain: Bool = false, sensorAgo: Int = 4 * 86_400
             ) -> LibreLinkUpSnapshot {
                 LibreLinkUpSnapshot(
                     email: email, signInAgain: signInAgain, people: people, patient: ana.id, name: ana.name,
                     running: true, outcome: outcome,
                     readings: ages.map { Reading(t: now.addingTimeInterval(-$0), mgdl: 118) },
                     monitoring: outcome == .ok,
-                    sensor: LluSensor(serial: "0D00ABC123", start: Int(now.timeIntervalSince1970) - 4 * 86_400))
+                    sensor: LluSensor(serial: "0D00ABC123", start: Int(now.timeIntervalSince1970) - sensorAgo))
             }
             // the sources this Mac reads itself, LibreLinkUp picked
             let online = SetupModel(settings: SettingsModel(store: scratch(), follow: follow, version: "0.15.0"))
@@ -979,6 +979,8 @@
             // Settings › Source: live (one person), several people, new terms, not shared, password refused, signed out
             let states: [(String, String, LibreLinkUpSnapshot)] = [
                 ("live", ana.id, snap(.ok, [70, 130])),
+                // its sensor's 15 days were over 9 min ago, and it still sends (#343)
+                ("pastend", ana.id, snap(.ok, [70, 130], sensorAgo: 15 * 86_400 + 540)),
                 ("several", ana.id, snap(.ok, [70], people: [ana, leo])),
                 ("terms", ana.id, snap(.terms, [1500])),
                 ("notshared", ana.id, snap(.notShared, [3000], people: [])),
@@ -1000,6 +1002,7 @@
                             now: now.timeIntervalSince1970)
                     }
                 }
+                m.sensorLife.latest = { snapshot.readings.map(\.t.timeIntervalSince1970).max() }
                 if snapshot.signInAgain { m.libreLinkUp.emailDraft = snapshot.email }
                 m.pane = .source
                 m.pages = [.service(.libreLinkUp)]

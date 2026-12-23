@@ -703,9 +703,10 @@ enum A11y {
     }
 
     /// "Sensor 9 min past its end", `s` seconds after it (at least 1 min: its badge says "0m" then).
-    private static func pastEnd(_ s: TimeInterval, words w: CardWords) -> String {
-        w.sensorPastEnd(span(max(1, Int(s) / 60), w))
-    }
+    private static func pastEnd(_ s: TimeInterval, words w: CardWords) -> String { w.sensorPastEnd(since(s, w)) }
+
+    /// The time since a sensor's end, `s` seconds after it, in words: "9 min", "2 days"; at least 1 min.
+    static func since(_ s: TimeInterval, _ w: CardWords) -> String { span(max(1, Int(s) / 60), w) }
 
     /// "13 days" (whole days from 24 h), "5 h 20 min", "45 min".
     private static func span(_ min: Int, _ w: CardWords) -> String {
