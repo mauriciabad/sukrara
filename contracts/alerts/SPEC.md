@@ -102,7 +102,8 @@ It lasts until the source tells of another sensor. So no data and *Sensor ended*
 **A phone that restarts and stays locked** (Android, #362). A phone that can't monitor before its first unlock (a follower's, one that
 reads another app) rings no data's alarm there as *No data · unlock your phone*, by what it saved before the restart. Past the sensor's
 end it rings **once**, when no data would have (the last reading + its minutes, or *Mute all*'s end), if the stop hadn't been told before
-the restart. It can't know whether readings still come, and says only that it has none and what to do. Silence would be worse: a
+the restart. A *Sensor ended* that no data off at night (or by day) held without sound (§10) hasn't told it: there it rings when that
+night (or day) ends. It can't know whether readings still come, and says only that it has none and what to do. Silence would be worse: a
 sensor can go on for 12 hours past its end, and until the unlock no low of it rings on that phone either.
 
 Scenarios `sensor-ended.txt`; whole nights with every ring, `SensorEndedStopsTest(s)` in both apps.

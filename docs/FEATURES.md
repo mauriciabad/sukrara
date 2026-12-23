@@ -4726,7 +4726,7 @@ investigation [docs/30](30-direct-boot.md), #14, #160).
     *No data*'s sound pack; again every *No data* re-alert interval (0 = once). A restart long after the last reading
     rings at once. Past the sensor's end it rings **once** (#362: a phone that restarts at 3:00, the sensor's end at 3:10), unless
     *Sensor ended* was told before the restart: the phone can't know whether the sensor goes on, but no low of it would ring here
-    either until the unlock.
+    either until the unlock. One shown without sound because *No data* is off at night (or by day) rings when that ends.
 - Nothing shows on a phone without a screen lock (Android unlocks it by itself) or when nothing was set up to monitor.
 - No full-screen alarm before the unlock (the app's screens open only after it: the notification's tap asks for the
   unlock first).

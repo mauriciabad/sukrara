@@ -687,7 +687,16 @@ class AlertRuntime(
                 sensorEnded.clear()
             },
         )
-        val on = follower && own.on && own.sensorEnded
+        planSensorEnded(m, now)
+    }
+
+    /** When *Sensor ended* is looked at next without an input: none once the person has seen one that was held without sound. */
+    private suspend fun planSensorEnded(
+        m: AlertMachine,
+        now: Long,
+    ) {
+        val on = m.role != AlertRole.WEARER && own.on && own.sensorEnded
+        val muteAll = m.uiState(now).muteAllUntil
         val next = if (on) sensorEnded.nextCheckAt(sensorEnd, newestRead, muteAll, now, noDataOffUntil(now)) else null
         if (next == sensorEndedAt) return
         sensorEndedAt = next
@@ -744,6 +753,7 @@ class AlertRuntime(
     suspend fun sensorEndedSeen() {
         decided {
             sensorEnded.seen()
+            machine?.let { planSensorEnded(it, now()) }
             attempt(Step.Notify) { presenter.sensorEndedSeen() }
             saved()
         }
@@ -1329,15 +1339,18 @@ class AlertRuntime(
                 sensorWaits = waitsSince,
             )
         }
+        val now = now()
+        // *Sensor ended* waits without sound until no data is on again: the locked phone's one ring waits too, by the rule of then
+        val held = if (sensorEnded.state?.let { it.up && it.shown } == true) noDataOffUntil(now) else 0
         // the machine's settings already have no data off before monitoring started
         lockedBoot(
             LockedBootPlan.of(
-                m?.settings,
+                if (held in 1 until Rules.NEVER) m?.settingsAt(held) else m?.settings,
                 monitoring,
                 m?.engine?.noDataSince(),
-                m?.uiState(now())?.muteAllUntil ?: 0,
+                maxOf(m?.uiState(now)?.muteAllUntil ?: 0, held),
                 sensor?.with(m?.engine?.last?.t),
-                pastEnd = untoldPastEnd(now()),
+                pastEnd = untoldPastEnd(now),
             ),
         )
     }
@@ -1345,17 +1358,17 @@ class AlertRuntime(
     /**
      * Whether nobody has told yet that the readings stop past the sensor's end, for a phone that restarts and stays locked
      * ([LockedBootPlan.pastEnd]). Told: they had stopped while this ran, so the notice of this phone's kind has rung, or
-     * *Sensor ended* is off, was shown without sound for the night, or was no news here. *Mute all* only holds it.
+     * *Sensor ended* is off, or it was no news here. *Mute all* and no data off for the night only hold it.
      */
     private fun untoldPastEnd(now: Long): Boolean {
         val m = machine ?: return false
         val stops = maxOf(sensor?.knownEnd ?: 0, (m.engine.last?.t ?: 0) + SensorTiming.STOPPED_AFTER_S)
         // your own glucose: SensorEndNotifier tells it by itself
-        if (m.role == AlertRole.WEARER) return now <= stops
+        if (m.role == AlertRole.WEARER) return now < stops
         if (!own.sensorEnded) return false
         val up = sensorEnded.state?.takeIf { it.up } ?: return now <= stops || sensorEndedAt != null
         // rang, unless it still has another stop to tell
-        return !up.shown && (!up.rang || sensorEndedAt != null)
+        return !up.rang || sensorEndedAt != null
     }
 
     private fun publishUi(now: Long) {

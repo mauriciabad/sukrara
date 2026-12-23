@@ -34,7 +34,10 @@ data class LockedBootPlan(
     val repeatMin: Int = 0,
     /** Ring at alarm volume: *No data* or any other alert that is on rings as an alarm (they all wait for the unlock). */
     val alarm: Boolean = false,
-    /** *Mute all*'s end (epoch s; 0 = off, [Rules.NEVER] = until turned back on). */
+    /**
+     * *Mute all*'s end (epoch s; 0 = off, [Rules.NEVER] = until turned back on), or when *No data* is on again, while a
+     * *Sensor ended* shown without sound waits for that.
+     */
     val muteAllUntil: Long = 0,
     /** The sensor's life: no alarm while it warms up, as the *No data* rule; past its end once at most ([pastEnd]). */
     val sensor: SavedSensor? = null,
