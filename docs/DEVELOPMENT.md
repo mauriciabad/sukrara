@@ -342,6 +342,8 @@ machine (CI's `linux-amd64`) pixel by pixel through the hash, elsewhere by the c
   `<name>-reference.png` as its cells keep it, `<name>-diff.png` with the changed cells in red); on CI that is the
   run's `goldens-report` artifact. Full-size references: the `goldens` artifact of the Goldens run named in the last
   commit of `goldens/` (`git log -1 -- apps/android/<module>/goldens`), kept 90 days.
+- **App icons:** the app loads them off the main thread. A test that takes a picture of a page with one gives it
+  `LocalInspectionMode provides true`: the icon is there from the first frame, not only when the machine is fast.
 - **Record on CI** (the usual way): `gh workflow run goldens.yml --ref <branch>` runs `./gradlew recordGoldens`, commits
   the changed `goldens/*.txt` and website copies to the branch, uploads every picture as its `goldens` artifact
   (look at them before merging) and runs Checks again.

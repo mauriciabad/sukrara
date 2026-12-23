@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -757,7 +758,10 @@ class SettingsGallery {
         var current by mutableStateOf(pages.first().second)
         compose.setContent {
             val density = LocalDensity.current
-            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
+            CompositionLocalProvider(
+                LocalDensity provides Density(density.density, fontScale),
+                LocalInspectionMode provides true,
+            ) {
                 SukraraTheme(dark = dark, dynamic = false) { current() }
             }
         }
@@ -922,7 +926,9 @@ class SettingsGallery {
         row: String,
         page: @Composable () -> Unit,
     ) {
-        compose.setContent { SukraraTheme(dark = dark, dynamic = false) { page() } }
+        compose.setContent {
+            CompositionLocalProvider(LocalInspectionMode provides true) { SukraraTheme(dark = dark, dynamic = false) { page() } }
+        }
         compose.onNodeWithText(row).performScrollTo().performClick()
         compose.waitForIdle()
         captureScreenRoboImage("build/outputs/roborazzi/settings-$name-${if (dark) "dark" else "light"}-font1x.png")
@@ -950,13 +956,19 @@ class SettingsGallery {
     ) {
         val reminders = listOf(SensorReminder(3, 9 * 60), SensorReminder(1, 9 * 60), SensorReminder.hours(3))
         compose.setContent {
-            SukraraTheme(dark = dark, dynamic = false) {
-                SensorEndContent(
-                    SensorEndPrefs(SensorEndConfig(reminders = reminders), 8, SensorState.Active(now.plusSeconds(4 * 86_400 + 8 * 3600))),
-                    now,
-                    SensorEndActions(),
-                    onBack = {},
-                )
+            CompositionLocalProvider(LocalInspectionMode provides true) {
+                SukraraTheme(dark = dark, dynamic = false) {
+                    SensorEndContent(
+                        SensorEndPrefs(
+                            SensorEndConfig(reminders = reminders),
+                            8,
+                            SensorState.Active(now.plusSeconds(4 * 86_400 + 8 * 3600)),
+                        ),
+                        now,
+                        SensorEndActions(),
+                        onBack = {},
+                    )
+                }
             }
         }
         taps.forEachIndexed { i, t ->

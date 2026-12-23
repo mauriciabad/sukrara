@@ -21,6 +21,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.Density
@@ -819,8 +820,10 @@ class SharingScreenshotTest {
                 for ((name, content) in scenes().filter { it.first !in SEARCHING }) {
                     val suffix = (if (dark) "-dark" else "-light") + if (largest) "-largest" else ""
                     captureRoboImage("build/outputs/roborazzi/$name$suffix.png", roborazziComposeOptions = options) {
-                        SukraraTheme(dark = dark, dynamic = false) {
-                            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) { content() }
+                        CompositionLocalProvider(LocalInspectionMode provides true) {
+                            SukraraTheme(dark = dark, dynamic = false) {
+                                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) { content() }
+                            }
                         }
                     }
                 }
@@ -856,7 +859,10 @@ class SharingSearchingScreenshotTest {
         compose.mainClock.autoAdvance = false
         compose.setContent {
             val density = LocalDensity.current
-            CompositionLocalProvider(LocalDensity provides Density(density.density, scale)) {
+            CompositionLocalProvider(
+                LocalDensity provides Density(density.density, scale),
+                LocalInspectionMode provides true,
+            ) {
                 SukraraTheme(dark = dark, dynamic = false) {
                     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) { scene() }
                 }
@@ -919,8 +925,10 @@ class SharingUpdateGallery {
                 for ((name, content) in scenes) {
                     val suffix = (if (d) "-dark" else "-light") + if (largest) "-largest" else ""
                     captureRoboImage("build/outputs/roborazzi/$prefix$name$suffix.png", roborazziComposeOptions = options) {
-                        SukraraTheme(dark = d, dynamic = false) {
-                            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) { content() }
+                        CompositionLocalProvider(LocalInspectionMode provides true) {
+                            SukraraTheme(dark = d, dynamic = false) {
+                                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) { content() }
+                            }
                         }
                     }
                 }

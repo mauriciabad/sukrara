@@ -7,7 +7,9 @@ import android.content.res.Configuration
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalInspectionMode
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
 import com.github.takahirom.roborazzi.RoborazziComposeOptions
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -52,8 +54,10 @@ class DirectReadGallery {
                 for ((name, content) in scenes) {
                     val suffix = (if (d) "-dark" else "-light") + if (largest) "-largest" else ""
                     captureRoboImage("build/outputs/roborazzi/$prefix$name$suffix.png", roborazziComposeOptions = options) {
-                        SukraraTheme(dark = d, dynamic = false) {
-                            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) { content() }
+                        CompositionLocalProvider(LocalInspectionMode provides true) {
+                            SukraraTheme(dark = d, dynamic = false) {
+                                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) { content() }
+                            }
                         }
                     }
                 }

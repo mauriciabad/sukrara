@@ -10,10 +10,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import app.mauri.sukrara.core.data.dexcomshare.DexcomRegion
@@ -86,11 +88,13 @@ class DexcomShareSourceGallery {
     ) {
         var current by mutableStateOf(pages.first().second)
         compose.setContent {
-            SukraraTheme(dark = dark, dynamic = false) {
-                Column(
-                    Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainer).verticalScroll(rememberScrollState()),
-                ) {
-                    current()
+            CompositionLocalProvider(LocalInspectionMode provides true) {
+                SukraraTheme(dark = dark, dynamic = false) {
+                    Column(
+                        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainer).verticalScroll(rememberScrollState()),
+                    ) {
+                        current()
+                    }
                 }
             }
         }
