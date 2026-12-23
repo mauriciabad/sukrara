@@ -63,8 +63,9 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         guard storedKind == .nightscout, !site.isEmpty else { return nil }
         return NightscoutConfig(
             site: site, secret: nightscoutSecret?.value ?? "",
-            treatments: store.value(MacSettings.nightscoutTreatments), unreadable: nightscoutSecret?.unreadable ?? false
-        )
+            treatments: store.value(MacSettings.nightscoutTreatments),
+            unreadable: nightscoutSecret?.unreadable ?? false,
+            refused: nightscoutSecret?.refused ?? false)
     }
 
     /// Whom LibreLinkUp reads while it is the source and someone is picked, else nil (its account is the source's own,
@@ -103,11 +104,11 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         self.windows = windows
         windows.follow.makeCamera = services.scannerCamera
-        // the Keychain gave a source's secret after all: the source gets it
-        for secret in [lanSecret, nightscoutSecret] { secret?.onRead = { [weak self] in self?.settingsChanged() } }
-        model.readSecrets = { [weak self] in
-            self?.lanSecret?.readNow()
-            self?.nightscoutSecret?.readNow()
+        // the Keychain gave a source's secret after all, or the person refused it: the source hears it
+        for secret in [lanSecret, nightscoutSecret] { secret?.onChange = { [weak self] in self?.settingsChanged() } }
+        model.readSecrets = { [weak self] byPerson in
+            self?.lanSecret?.readNow(byPerson: byPerson)
+            self?.nightscoutSecret?.readNow(byPerson: byPerson)
         }
         let juggluco = windows.settings.juggluco
         juggluco.secrets = secrets

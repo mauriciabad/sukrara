@@ -45,11 +45,14 @@ public struct AlertContext: Equatable, Sendable {
 public enum AlertInput: Equatable, Sendable {
     /// A reading (older than the newest one: ignored, but the rules still run).
     case reading(GlucoseSample)
+    /// A reading the source had stored from before Sukrara opened (a follow shows them before the wearer is heard): only no
+    /// data counts from it (`AlertEngine.kept`).
+    case kept(GlucoseSample)
     /// The treatment log changed (live carbs / rapid insulin entries, no deleted ones).
     case treatments([AlertTreatment])
     case sensor(SensorWindow?)
     /// The reading source started then (nil = none any more). `last`: the last reading known from before Sukrara started
-    /// again (`takeSource`); it counts, but it isn't one the source has delivered since.
+    /// again (`takeSource`); no data counts from it too, but the source hasn't delivered it since (`AlertEngine.kept`).
     case source(since: Date?, last: GlucoseSample? = nil)
     case settings(AlertSettings)
     case scope(AlertScope)
@@ -106,6 +109,9 @@ public struct AlertEngine: Sendable {
     var clock = ClockWatch()
     /// A reading came since the source started: no data counts from the readings alone (also an old first one).
     var sourceDelivered = false
+    /// The last reading from before Sukrara opened. Only no data counts from it and names it. The other rules never judge it:
+    /// at the opening nobody knows yet what was logged or whose alerts these are, and a value rang when it came (#353).
+    public internal(set) var kept: GlucoseSample?
     /// The readings of the last few minutes, ascending: the falling / rising quiet read their trend from them (`Trend`).
     public internal(set) var recent: [GlucoseSample] = []
 
@@ -162,21 +168,26 @@ public struct AlertEngine: Sendable {
         snoozes.shiftBack(d)
         muteAllUntil = muteAllUntil?.shiftedBack(d)
         context.latest?.at.addTimeInterval(-d)
+        kept?.at.addTimeInterval(-d)
         for i in recent.indices { recent[i].at.addTimeInterval(-d) }
         context.sourceStart = context.sourceStart?.shiftedBack(d)
     }
 
+    /// The newest reading known, from before the opening or since: what no data counts from and names.
+    var lastKnown: GlucoseSample? { [kept, context.latest].compactMap { $0 }.max { $0.at < $1.at } }
+
     /// Since when no data counts: the newer of the last reading and the source's start; nil = nothing to count from.
     public var noDataSince: Date? {
-        sourceDelivered ? context.latest?.at : [context.latest?.at, context.sourceStart].compactMap { $0 }.max()
+        sourceDelivered ? lastKnown?.at : [lastKnown?.at, context.sourceStart].compactMap { $0 }.max()
     }
 
-    /// The source started again after a time in which nothing could be heard (the Mac slept) and hasn't delivered a
-    /// reading since its start: what fell due meanwhile counts from `t`. An alert already up goes on.
-    public mutating func startAgain(at t: Date) {
+    /// The Mac slept `d` seconds until `t`: nothing could be heard. A source that hasn't delivered a reading since its
+    /// start and fell due in that time: the sleep doesn't count, so it isn't rung before it was asked, and the time
+    /// awake adds up, so naps never put the alert off for longer than its minutes awake. An alert already up goes on.
+    public mutating func slept(_ d: TimeInterval, until t: Date) {
         guard !sourceDelivered, let since = noDataSince, episodes[.noData] == nil else { return }
         guard t.timeIntervalSince(since) >= settingsInForce(at: t)[.noData].threshold * 60 else { return }
-        context.sourceStart = t
+        context.sourceStart = min(t, since.addingTimeInterval(d))
     }
 
     /// The firing whose notification is up in `group` (nil = none).
@@ -214,10 +225,14 @@ public struct AlertEngine: Sendable {
                 context.latest = r
             }
             sourceDelivered = true
+        case .kept(var r):
+            r.at = min(r.at, t)
+            if kept.map({ r.at > $0.at }) ?? true { kept = r }
+            sourceDelivered = true
         case .treatments(let list): context.treatments = list
         case .sensor(let s): context.sensor = s
         case .source(let since, let last):
-            if context.latest == nil { context.latest = last }
+            if let last { kept = last }
             // the start already known changes nothing
             guard since != context.sourceStart else { return }
             context.sourceStart = since
@@ -263,7 +278,7 @@ public struct AlertEngine: Sendable {
 
     /// No reading is expected now: the sensor has ended or warms up.
     private func expectsNoReading(at t: Date) -> Bool {
-        context.sensor?.expectsNoReading(at: t, latestReading: context.latest?.at) ?? false
+        context.sensor?.expectsNoReading(at: t, latestReading: lastKnown?.at) ?? false
     }
 
     private mutating func evaluate(at t: Date, rng: inout some RandomNumberGenerator, out: inout [AlertEffect]) {
@@ -411,7 +426,7 @@ public struct AlertEngine: Sendable {
             // change to a milder kind it is shown again at once, without sound (its sound waits for the repeat)
             if e.shown == nil, e.firedAt != nil {
                 let f = AlertFiring(
-                    id: AlertFiring.newID(using: &rng), kind: want, at: t, reading: context.latest,
+                    id: AlertFiring.newID(using: &rng), kind: want, at: t, reading: reading(for: want),
                     threshold: s[want].threshold, n: e.n, treated: treated(e, want, at: t))
                 e.shown = f
                 out.append(.show(f))
@@ -423,13 +438,16 @@ public struct AlertEngine: Sendable {
         e.firedKind = want
         e.liftPending = false
         let f = AlertFiring(
-            id: AlertFiring.newID(using: &rng), kind: want, at: t, reading: context.latest,
+            id: AlertFiring.newID(using: &rng), kind: want, at: t, reading: reading(for: want),
             threshold: s[want].threshold,
             n: e.n, treated: treated(e, want, at: t))
         e.shown = f
         e.next = due(e, want, at: t)
         out.append(.fire(f))
     }
+
+    /// The reading an alert of `k` names: no data's is the last one known, also from before the opening.
+    private func reading(for k: AlertKind) -> GlucoseSample? { k == .noData ? lastKnown : context.latest }
 
     private func times(_ k: TreatmentKind) -> [Date] { context.treatments.filter { $0.kind == k }.map(\.at) }
 
@@ -514,7 +532,7 @@ public struct AlertEngine: Sendable {
             c.append(since.addingTimeInterval(nd.threshold * 60))
         }
         if let r = context.latest { c.append(r.at.addingTimeInterval(Self.freshness + 1)) }
-        if let w = context.sensor, w.isWarmingUp(at: now, latestReading: context.latest?.at) {
+        if let w = context.sensor, w.isWarmingUp(at: now, latestReading: lastKnown?.at) {
             c.append(w.warmupEnd.addingTimeInterval(SensorWindow.warmupGrace))
         }
         for e in episodes.values where e.isOn {

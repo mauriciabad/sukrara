@@ -14,6 +14,9 @@ public struct CareLinkState: Codable, Equatable, Sendable {
     public var v: Int
     /// `<account username>/<patient username>` the readings and logs belong to ("" = none yet).
     public var whose: String
+    /// An account was signed in the last time and nobody signed out since (nil = no): without its tokens in the Keychain
+    /// it is lost, never "nobody signed in" (#353).
+    public var signedIn: Bool?
     /// Their name as CareLink says it ("" = not known yet, or the account's own glucose).
     public var name: String
     /// The people a care partner account followed at the last links answer.

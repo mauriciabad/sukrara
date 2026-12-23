@@ -37,6 +37,10 @@ struct WidgetWords: Sendable {
             case .revoked: return ("They stopped sharing", follow)
             case .broken: return ("Following stopped", why)
             case .accountUnreadable(let service): return ("Can't read your \(service) account", why)
+            case .accountRefused(let service):
+                return ("Sukrara isn't allowed to read your \(service) account", "Open Sukrara to try again")
+            case .accountLost(let service):
+                return ("Sukrara no longer has your \(service) account", "Open Sukrara to sign in again")
             case .clockBehind: return ("This Mac's clock is behind", "Set the date and time to automatic")
             case .wearer(let quiet): return Self.wearer(quiet, .en)
             case .updateToFollow(let thisApp):
@@ -90,6 +94,10 @@ struct WidgetWords: Sendable {
             case .revoked: return ("Ha dejado de compartir", follow)
             case .broken: return ("Se dejó de seguir", why)
             case .accountUnreadable(let service): return ("No se puede leer tu cuenta de \(service)", why)
+            case .accountRefused(let service):
+                return ("Sukrara no tiene permiso para leer tu cuenta de \(service)", "Abre Sukrara para reintentarlo")
+            case .accountLost(let service):
+                return ("Sukrara ya no tiene tu cuenta de \(service)", "Abre Sukrara para volver a iniciar sesión")
             case .clockBehind:
                 return ("El reloj de este Mac va atrasado", "Pon la fecha y la hora en automático")
             case .wearer(let quiet): return Self.wearer(quiet, .es)

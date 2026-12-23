@@ -36,7 +36,25 @@ import Testing
         var service = Service.answers
         var account = "ana_g"
         var age: TimeInterval = 60
+        var mgdl = 131
         var sensorStart: Int?
+        /// How far this Mac's clock is behind the service's (LibreLinkUp, Nightscout: their readings and `Date` header).
+        var behind: TimeInterval = 0
+        /// Nightscout: one more entry, dated this far ahead of the site's own time.
+        var stray: TimeInterval?
+    }
+
+    /// `answer` with the service's own time in its `Date` header, as every web server sends it.
+    nonisolated static func dated(
+        _ answer: (status: Int, body: Data, headers: [String: String])?, _ at: Date
+    ) -> (status: Int, body: Data, headers: [String: String])? {
+        guard var answer else { return nil }
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = TimeZone(identifier: "GMT")
+        f.dateFormat = "EEE, dd MMM yyyy HH:mm:ss 'GMT'"
+        answer.headers["Date"] = f.string(from: at)
+        return answer
     }
 
     nonisolated static let ana = "11111111-2222-4333-8444-555555555555"
@@ -44,7 +62,7 @@ import Testing
     nonisolated static let phone = "192.168.1.50"
 
     let source: Source
-    let clock = FakeClock()
+    let clock = FakeClock(steady: true)
     let now = NowBox()
     let kept = MemoryAlertStore()
     let notifier = RecordingNotifier()
@@ -202,17 +220,29 @@ import Testing
         return rang
     }
 
+    /// How far behind the source says this Mac's clock is, and when it last answered.
+    var behind: TimeInterval? {
+        source == .nightscout ? model.nightscoutSnapshot.clockBehind : model.libreLinkUpSnapshot.clockBehind
+    }
+    var lastAnswer: Date? {
+        source == .nightscout ? model.nightscoutSnapshot.lastAnswer : model.libreLinkUpSnapshot.lastAnswer
+    }
+
     /// How often *No data* rang.
     var rings: Int {
         notifier.posts.filter { if case .post(.noData, _, true, _) = $0 { true } else { false } }.count
+    }
+
+    /// How often anything else rang.
+    var otherRings: Int {
+        notifier.posts.filter { if case .post(let k, _, true, _) = $0 { k != .noData } else { false } }.count
     }
 
     // MARK: the services
 
     private func libreLinkUpHTTP() -> FakeLibreLinkUpHTTP {
         let clock = self.clock, box = now
-        return FakeLibreLinkUpHTTP { r in
-            let n = box.value, t = clock.now
+        let answer: @Sendable (FakeLibreLinkUpHTTP.Request, Now, Date) -> FakeLibreLinkUpHTTP.Answer? = { r, n, t in
             if n.service == .down { return nil }
             if r.path == "/llu/auth/login" {
                 if n.service == .refuses { return FakeLibreLinkUpHTTP.json(#"{"status":2}"#) }
@@ -232,15 +262,19 @@ import Testing
             let sensor = n.sensorStart.map { #""sensor":{"sn":"0D00ABC123","a":\#($0)},"# } ?? ""
             let at = AppModelLibreLinkUpTests.time(t.addingTimeInterval(-n.age))
             return FakeLibreLinkUpHTTP.json(
-                #"{"status":0,"data":{"connection":{"firstName":"Ana","lastName":"Example",\#(sensor)"glucoseMeasurement":{"FactoryTimestamp":"\#(at)","ValueInMgPerDl":131,"TrendArrow":3}},"graphData":[]}}"#
+                #"{"status":0,"data":{"connection":{"firstName":"Ana","lastName":"Example",\#(sensor)"glucoseMeasurement":{"FactoryTimestamp":"\#(at)","ValueInMgPerDl":\#(n.mgdl),"TrendArrow":3}},"graphData":[]}}"#
             )
+        }
+        return FakeLibreLinkUpHTTP { r in
+            let n = box.value, t = clock.now.addingTimeInterval(n.behind)
+            return Self.dated(answer(r, n, t), t)
         }
     }
 
     private func nightscoutHTTP() -> FakeNightscoutHTTP {
         let clock = self.clock, box = now
-        return FakeNightscoutHTTP { r in
-            let n = box.value, t = clock.now.timeIntervalSince1970
+        let answer: @Sendable (FakeNightscoutHTTP.Request, Now, TimeInterval) -> FakeNightscoutHTTP.Answer? = {
+            r, n, t in
             switch n.service {
             case .down: return nil
             case .refuses: return (401, Data(), [:])
@@ -252,7 +286,9 @@ import Testing
             switch r.path {
             case "/api/v1/entries/sgv.json":
                 if n.service == .empty { return FakeNightscoutHTTP.json("[]") }
-                return FakeNightscoutHTTP.json(#"[{"type":"sgv","sgv":131,"date":\#((t - n.age) * 1000)}]"#)
+                let stray = n.stray.map { #","# + #"{"type":"sgv","sgv":140,"date":\#((t + $0) * 1000)}"# } ?? ""
+                return FakeNightscoutHTTP.json(
+                    #"[{"type":"sgv","sgv":\#(n.mgdl),"date":\#((t - n.age) * 1000)}\#(stray)]"#)
             case "/api/v1/treatments.json":
                 guard r.query("find[eventType]") == "Sensor Start", let start = n.sensorStart else {
                     return FakeNightscoutHTTP.json("[]")
@@ -262,6 +298,10 @@ import Testing
                 )
             default: return (404, Data(), [:])
             }
+        }
+        return FakeNightscoutHTTP { r in
+            let n = box.value, t = clock.now.addingTimeInterval(n.behind)
+            return Self.dated(answer(r, n, t.timeIntervalSince1970), t)
         }
     }
 
@@ -287,7 +327,7 @@ import Testing
             pd["lastConduitUpdateServerDateTime"] = (newest + 30) * 1000
             pd["sensorState"] = "NO_ERROR_MESSAGE"
             if n.service == .answers {
-                let sg: [String: Any] = ["sg": 131, "timestamp": AppModelCareLinkTests.stamp(newest + 3600)]
+                let sg: [String: Any] = ["sg": n.mgdl, "timestamp": AppModelCareLinkTests.stamp(newest + 3600)]
                 pd["sgs"] = [sg]
                 pd["lastSG"] = sg
                 pd["lastSGTrend"] = "NONE"

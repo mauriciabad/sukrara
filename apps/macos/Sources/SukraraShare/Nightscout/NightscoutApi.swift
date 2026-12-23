@@ -127,10 +127,20 @@ public enum NightscoutApi {
     public static func retryAfter(_ headers: [String: String], now: Date) -> TimeInterval? {
         guard let v = headers.first(where: { $0.key.lowercased() == "retry-after" })?.value else { return nil }
         if let s = Double(v.trimmingCharacters(in: .whitespaces)) { return max(0, s) }
+        return date(v).map { max(0, $0.timeIntervalSince(now)) }
+    }
+
+    /// How far ahead of `now` the service's own clock is: its answer's `Date` header (RFC 9110 §6.6.1); nil without one.
+    public static func ahead(_ headers: [String: String], now: Date) -> TimeInterval? {
+        headers.first { $0.key.lowercased() == "date" }.flatMap { date($0.value) }?.timeIntervalSince(now)
+    }
+
+    /// An HTTP date ("Wed, 23 Dec 2026 14:05:00 GMT").
+    private static func date(_ text: String) -> Date? {
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
         f.dateFormat = "EEE, dd MMM yyyy HH:mm:ss zzz"
-        return f.date(from: v).map { max(0, $0.timeIntervalSince(now)) }
+        return f.date(from: text)
     }
 }
 

@@ -64,7 +64,11 @@ public struct LibreLinkUpSnapshot: Sendable, Equatable {
     /// The Keychain won't give the account now (locked, access denied): not a refused password. It is read again by itself
     /// and on Try Again.
     public var keychainUnreadable = false
-    /// How far this Mac's clock is behind the newest reading, which is dropped then (`SourceClock`); nil = it isn't.
+    /// It won't because the person said no when macOS asked: only they (Try Again) or the next start ask again.
+    public var keychainRefused = false
+    /// Someone is picked to be read, and their account is no longer in the Keychain or is damaged: sign in again.
+    public var accountLost = false
+    /// How far this Mac's clock is behind, while that is why the newest reading is dropped (`SourceClock`); nil = it isn't.
     public var clockBehind: TimeInterval?
 
     public init(
@@ -126,14 +130,22 @@ public protocol LibreLinkUpSourcing: Sendable {
     func recheck(saved: String?) async -> LluConnectResult
     /// Forgets the account (the readings and the log stay; while another source is read they are kept apart).
     func signOut() async
-    /// Try Again (and the network came back): ask now instead of after the wait.
-    func retry() async
+    /// Try Again (`byPerson`), or the network or the Mac came back: ask now instead of after the wait. A Keychain the
+    /// person refused is asked again only by them.
+    func retry(byPerson: Bool) async
     /// Whether this Mac has a network (the path monitor).
     func network(online: Bool) async
+    /// This Mac's clock was changed: a source that found it behind looks again, and asks at once when it is right.
+    func timeChanged() async
     /// Its stored readings since `since`, oldest first (all kept).
     func readings(since: Date) async -> [Reading]
     /// An entry this Mac adds, changes or deletes (a tombstone); false = not taken (off).
     func write(_ treatment: Treatment) async -> Bool
+}
+
+extension LibreLinkUpSourcing {
+    /// Try Again.
+    public func retry() async { await retry(byPerson: true) }
 }
 
 /// Reads LibreLinkUp (docs/44 step 2, contracts/sources/librelinkup; Android `LibreLinkUpSource`): the person the
@@ -184,6 +196,11 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
     /// LibreLinkUp asked to wait (429): nothing calls it before then, whatever asks (the network back, Try Again,
     /// another person picked: each call may lengthen the lockout); a sign-in the person makes ends it.
     private var holdUntil: Date?
+    private var item = Item.unread
+    /// How far ahead of this Mac's clock the service's was at the last answer (`NightscoutApi.ahead`), and when that put
+    /// this Mac's clock behind.
+    private var serviceAhead: TimeInterval?
+    private var clockSeen: SourceClock.Seen?
 
     private var holding: Bool { holdUntil.map { clock.now < $0 } ?? false }
 
@@ -249,6 +266,7 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
             s.outcome = nil
             s.monitoring = false
             s.clockBehind = nil
+            s.accountLost = false
             publish(s)
             return
         }
@@ -282,6 +300,7 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
     public func recheck(saved: String?) async -> LluConnectResult {
         // asked to wait: not even Try Again calls before then
         if holding { return .rateLimited }
+        readAgain(byPerson: true)
         stop()
         let result: LluConnectResult
         switch await session(gen: generation) {
@@ -316,6 +335,7 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
         let running = config != nil
         stop()
         try? secrets.delete(account: MacSettings.libreLinkUpSecretAccount)
+        item = .read(nil)
         version = LibreLinkUp.version
         peopleChecked = nil
         var s = await log()
@@ -347,9 +367,10 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
         publishAccount()
     }
 
-    public func retry() async {
+    public func retry(byPerson: Bool) async {
         // asked to wait: the loop asks by itself when the time LibreLinkUp gave is up
         guard !holding else { return }
+        readAgain(byPerson: byPerson)
         restart()
     }
 
@@ -362,7 +383,17 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
             s.online = online
             publish(s)
         }
-        if back && !holding { restart() }
+        if back && !holding { await retry(byPerson: false) }
+    }
+
+    public func timeChanged() async {
+        guard current.clockBehind != nil, let clockSeen else { return }
+        var s = current
+        s.clockBehind = clockSeen.left(now: clock.now, monotonic: clock.monotonic)
+        guard s.clockBehind != current.clockBehind else { return }
+        publish(s)
+        // right again: the readings dropped meanwhile come now
+        if s.clockBehind == nil { await retry(byPerson: false) }
     }
 
     public func readings(since: Date) async -> [Reading] {
@@ -519,12 +550,14 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
             let c = await cycle(config.patient, gen: gen)
             guard !Task.isCancelled, gen == generation else { return }
             if c.keychain {
-                // nothing was asked of LibreLinkUp: the Keychain again, as for the follower key
+                // nothing was asked of LibreLinkUp: the Keychain again, as for the follower key; not after a refusal
                 publishAccount()
+                guard !current.keychainRefused else { return }
                 do { try await sleep(FollowerRuntime.keychainBackoff.delay(attempt: unread, jitter: 1)) } catch {
                     return
                 }
                 unread += 1
+                readAgain()
                 continue
             }
             unread = 0
@@ -653,9 +686,19 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
         snap.monitoring = true
         snap.lastAnswer = now
         snap.keychainUnreadable = false
-        snap.clockBehind = SourceClock.behind(newest: g.readings.map(\.reading.t).max(), now: now)
+        snap.keychainRefused = false
+        snap.accountLost = false
+        snap.clockBehind = clockBehind(newest: g.readings.map(\.reading.t).max())
         publish(snap)
         return Cycle(outcome: .ok, live: g.readings.filter(\.live).map(\.reading.t).max())
+    }
+
+    /// Whether this Mac's clock is behind, from the newest date in an answer and the service's own time.
+    private func clockBehind(newest: Date?) -> TimeInterval? {
+        let now = clock.now
+        let behind = SourceClock.behind(ahead: serviceAhead, newest: newest, now: now)
+        clockSeen = behind.map { SourceClock.Seen(behind: $0, now: now, monotonic: clock.monotonic) }
+        return behind
     }
 
     /// Whom the account follows, read again: nil while `patient` is still shared, else the round's end (not shared, or
@@ -774,16 +817,52 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
         case failed(offline: Bool)
     }
 
+    /// The Keychain item as last read or written: read once (macOS may ask the person each time it is), and again only when
+    /// it couldn't be (`readAgain`).
+    private enum Item {
+        case unread
+        case read(Account?)
+        case damaged
+        case unreadable(refused: Bool)
+    }
+
+    private enum AccountError: Error {
+        /// What is saved can't be decoded.
+        case damaged
+        /// The Keychain won't give it now (`refused`: the person said no).
+        case unreadable(refused: Bool)
+    }
+
     /// The saved account (nil = none); throws when the Keychain item can't be read.
-    private func account() throws -> Account? {
-        guard let data = try secrets.read(account: MacSettings.libreLinkUpSecretAccount) else { return nil }
-        let a = try JSONDecoder().decode(Account.self, from: data)
+    private func account() throws(AccountError) -> Account? {
+        if case .unread = item { item = readItem() }
+        switch item {
+        case .read(let a): return a
+        case .unread, .damaged: throw .damaged
+        case .unreadable(let refused): throw .unreadable(refused: refused)
+        }
+    }
+
+    private func readItem() -> Item {
+        let data: Data?
+        do { data = try secrets.read(account: MacSettings.libreLinkUpSecretAccount) } catch {
+            return .unreadable(refused: KeychainError.isRefusal(error))
+        }
+        guard let data else { return .read(nil) }
+        guard let a = try? JSONDecoder().decode(Account.self, from: data) else { return .damaged }
         // a version LibreLinkUp asked for, unless this build (or this run) already sends a newer one
         if let v = a.version, LibreLinkUp.newer(v, than: version) { version = v }
-        return a
+        return .read(a)
+    }
+
+    /// The next round reads an account the Keychain wouldn't give; one the person refused only when they ask.
+    private func readAgain(byPerson: Bool = false) {
+        guard case .unreadable(let refused) = item, byPerson || !refused else { return }
+        item = .unread
     }
 
     private func save(_ a: Account) {
+        item = .read(a)
         guard let data = try? JSONEncoder().encode(a) else { return }
         try? secrets.write(data, account: MacSettings.libreLinkUpSecretAccount)
     }
@@ -791,19 +870,26 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
     /// The account's email and whether it can sign in by itself, into the snapshot.
     private func publishAccount() {
         var snap = current
+        snap.keychainUnreadable = false
+        snap.keychainRefused = false
         do {
             let a = try account()
             snap.email = a?.email ?? ""
             snap.signInAgain = a != nil && a?.password == nil
-            snap.keychainUnreadable = false
-        } catch is DecodingError {
-            snap.email = ""
-            snap.signInAgain = true
-            snap.keychainUnreadable = false
+            snap.accountLost = config != nil && a == nil
         } catch {
-            // the account is there, only not readable now: never "the password was refused"
-            snap.signInAgain = false
-            snap.keychainUnreadable = true
+            switch error {
+            case .damaged:
+                snap.email = ""
+                snap.signInAgain = true
+                snap.accountLost = config != nil
+            case .unreadable(let refused):
+                // the account is there, only not readable now: never "the password was refused"
+                snap.signInAgain = false
+                snap.accountLost = false
+                snap.keychainUnreadable = true
+                snap.keychainRefused = refused
+            }
         }
         if snap != current { publish(snap) }
     }
@@ -814,10 +900,11 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
         do {
             guard let saved = try account() else { return .signedOut }
             a = saved
-        } catch is DecodingError {
-            return .signedOut
         } catch {
-            return .unreadable
+            switch error {
+            case .damaged: return .signedOut
+            case .unreadable: return .unreadable
+            }
         }
         let now = clock.now.timeIntervalSince1970
         if !a.token.isEmpty, !a.accountId.isEmpty, a.expires - LluPoll.renewBefore > now {
@@ -934,6 +1021,7 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
             path, region: s.region, token: s.token, accountId: s.accountId, version: version)
         do {
             let a = try await http.send(request)
+            serviceAhead = NightscoutApi.ahead(a.headers, now: clock.now)
             return LibreLinkUp.parseCall(
                 code: a.status, body: a.body, retryAfter: NightscoutApi.retryAfter(a.headers, now: clock.now))
         } catch {

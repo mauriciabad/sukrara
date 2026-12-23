@@ -66,6 +66,11 @@ final class AlertController {
     /// Sukrara ended while it read a source, and nothing has ended that since: a follow whose key can't be read yet still
     /// counts (`AppModel.awaited`).
     @ObservationIgnored private(set) var resumesSource = false
+    /// Whose readings no data counts for, across relaunches (`AlertState.source`).
+    @ObservationIgnored private var source: String?
+    /// The source in use was set up anew then (picked, another person, back in one used before) and hasn't answered since,
+    /// also across relaunches: a sensor it kept that had ended by then is an earlier one's (`AppModel.awaitedSensor`).
+    @ObservationIgnored private(set) var anew: Date?
     /// How long the Mac had slept in all at the last input (nil = not known).
     @ObservationIgnored private var asleep: TimeInterval?
     /// #195 (SPEC §1 "Showing an alert"): the newest reading (what an alert up shows), what each group's notification says
@@ -112,6 +117,8 @@ final class AlertController {
         self.engine = engine
         before = self.engine.takeSource()
         resumesSource = before != nil
+        source = saved?.source
+        anew = saved?.anew
         if var m = saved?.mirror {
             m.sanitize(at: clock.now)
             mirror = m
@@ -152,7 +159,9 @@ final class AlertController {
 
     /// The newest reading the Mac has (also an old one at launch: "no data" is measured from it), old from `stale` (its
     /// `GraphReading.stale`: the source's cadence and delay; nil = 5 min), which only the shown value's look reads.
-    func reading(_ r: Reading, stale: TimeInterval? = nil) {
+    /// `answered`: the source said it in this run; false = it may be the one stored from before (a follow's, shown before
+    /// the wearer is heard). One this Mac had judged before it opened rings nothing again: only no data counts from it (#353).
+    func reading(_ r: Reading, stale: TimeInterval? = nil, answered: Bool = true) {
         // still on its way from a follow or source that ended: it can't arm no data again (#128)
         if let fence, r.t <= fence { return }
         let sample = GlucoseSample(r)
@@ -162,6 +171,11 @@ final class AlertController {
             self.stale = stale
             (notifier as? Notifier)?.stale = stale
         }
+        if !answered, knew(sample) {
+            handle(.kept(sample))
+            refreshValues()
+            return
+        }
         if mirroring {
             for side in mirror.reading(sample, settings, at: clock.now) { notifier.removeMuted(side) }
         }
@@ -169,21 +183,37 @@ final class AlertController {
         refreshValues()
     }
 
+    /// `r` is no news to the rules: not newer than the last reading from before Sukrara opened, nor that one corrected.
+    private func knew(_ r: GlucoseSample) -> Bool {
+        guard let kept = engine.kept else { return false }
+        return r.at < kept.at || (r.at == kept.at && r.mgdl == kept.mgdl)
+    }
+
     func treatments(_ list: [AlertTreatment]) { handle(.treatments(list)) }
     func sensor(_ window: SensorWindow?) { handle(.sensor(window)) }
 
     /// The reading source started (following someone, a source set up on this Mac, whether or not it has answered): no
     /// data counts from now until a reading, also with none ever. A source already running keeps its start, across
-    /// relaunches too (`AlertEngine.sourceStart(after:)`); `resetMonitoring` forgets it.
-    func sourceStarted() {
+    /// relaunches too (`AlertEngine.sourceStart(after:)`); `resetMonitoring` forgets it. `who`: the source and whose
+    /// readings; what was kept of another one before a relaunch (its mutes, its last reading) is never this one's.
+    func sourceStarted(_ who: String? = nil) {
+        if engine.context.sourceStart == nil, let who, let source, source != who { resetMonitoring() }
+        source = who ?? source
         // a new source (a join, Juggluco reached): its backfill counts, so no fence (#128)
         fence = nil
         guard engine.context.sourceStart == nil else { return }
+        if before == nil { anew = clock.now }
         let since = engine.sourceStart(after: before, at: clock.now)
         let last = before?.last
         before = nil
-        if latest == nil { latest = last }
         handle(.source(since: since, last: last))
+    }
+
+    /// The source in use has answered: what it says of its sensor is now's.
+    func sourceAnswered() {
+        guard anew != nil else { return }
+        anew = nil
+        save()
     }
 
     func settings(_ s: AlertSettings) {
@@ -445,6 +475,8 @@ final class AlertController {
         latest = nil
         before = nil
         resumesSource = false
+        source = nil
+        anew = nil
         if engine.muteAllEnd(at: clock.now) != nil || mirror.muteAllEnd(at: clock.now) != nil
             || !engine.snoozes.active(at: clock.now).isEmpty || !mirror.snoozes.active(at: clock.now).isEmpty
         {
@@ -490,17 +522,21 @@ final class AlertController {
     /// A clock set back moves the engine's kept times and this Mac's mutes on the wearer's alerts alike.
     private func noteClock() {
         let back = engine.observeClock(clock.now, monotonic: clock.monotonic)
-        if back > 0 { mirror.shiftBack(back) }
+        if back > 0 {
+            mirror.shiftBack(back)
+            anew?.addTimeInterval(-back)
+        }
         noteSleep()
     }
 
-    /// The Mac slept since the last input: a source that hasn't answered yet is only asked again now (#353). Read from
-    /// the clocks and not from the wake notice, which can come after the timer that was due meanwhile.
+    /// The Mac slept since the last input: a source that hasn't answered yet is only asked again now (#353,
+    /// `AlertEngine.slept`). Read from the clocks and not from the wake notice, which can come after the timer that was due
+    /// meanwhile.
     private func noteSleep() {
         guard let slept = clock.asleep else { return }
         defer { asleep = slept }
         guard let asleep, slept - asleep > 60 else { return }
-        engine.startAgain(at: clock.now)
+        engine.slept(slept - asleep, until: clock.now)
     }
 
     /// This Mac's Mute all on the wearer's alerts ran out (the timer, or any input that comes first): the wearer's
@@ -666,7 +702,7 @@ final class AlertController {
                 engine: snapshot, mirror: mirror, mirrored: mirrored, fence: fence,
                 dismissed: dismissed.isEmpty ? nil : dismissed,
                 pump: pumpAlerts.snapshot.up.isEmpty ? nil : pumpAlerts.snapshot,
-                highCheck: highCheck.state == HighCheck.State() ? nil : highCheck.state))
+                highCheck: highCheck.state == HighCheck.State() ? nil : highCheck.state, source: source, anew: anew))
     }
 }
 

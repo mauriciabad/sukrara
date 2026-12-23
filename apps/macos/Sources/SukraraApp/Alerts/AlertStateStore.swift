@@ -25,6 +25,11 @@ struct AlertState: Codable, Equatable {
     var pump: PumpAlerts.State?
     /// SPEC §9: the unexplained-high checklist (asked in this high, up, dismissed, its recent readings), nil = none.
     var highCheck: HighCheck.State?
+    /// Whose readings no data counts for (the source, and the person, site or account; nil = none, or not kept yet): what
+    /// is kept here is theirs alone (#353).
+    var source: String?
+    /// That source was set up anew then and hasn't answered since (`AlertController.anew`); nil = it has.
+    var anew: Date?
 }
 
 /// Loads and saves `AlertState` (tests use an in-memory one).

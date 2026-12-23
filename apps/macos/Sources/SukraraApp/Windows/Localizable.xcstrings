@@ -1,6 +1,70 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Choose Try Again and allow it when macOS asks." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose Try Again and allow it when macOS asks."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige Reintentar y permítelo cuando macOS lo pida."
+          }
+        }
+      }
+    },
+    "It is missing from the Keychain or damaged. Sign in again." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It is missing from the Keychain or damaged. Sign in again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falta en el Llavero o está dañada. Vuelve a iniciar sesión."
+          }
+        }
+      }
+    },
+    "Sukrara isn't allowed to read your %@ account" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara isn't allowed to read your %@ account"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara no tiene permiso para leer tu cuenta de %@"
+          }
+        }
+      }
+    },
+    "Sukrara no longer has your %@ account" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara no longer has your %@ account"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara ya no tiene tu cuenta de %@"
+          }
+        }
+      }
+    },
     "Alerts may have been missed in between." : {
       "localizations" : {
         "en" : {

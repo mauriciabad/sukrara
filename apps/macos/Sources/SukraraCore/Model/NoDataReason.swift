@@ -44,6 +44,10 @@ public enum NoDataReason: Codable, Sendable, Equatable {
 
     /// The Keychain won't give the account of an online source (its name, "LibreLinkUp") now: read again by itself (#353).
     case accountUnreadable(service: String)
+    /// The person didn't let Sukrara read that account when macOS asked: it asks again only when they choose to (#353).
+    case accountRefused(service: String)
+    /// Someone was being read, and their account is no longer in the Keychain or is damaged: sign in again (#353).
+    case accountLost(service: String)
     /// This Mac's clock is behind the readings by `minutes`, so the new ones are dropped: they'd look fresh for too long
     /// (Android's *Phone clock is behind*, #50, #353). Shown even while the last value shows.
     case clockBehind(minutes: Int)
@@ -135,9 +139,9 @@ public enum NoDataReason: Codable, Sendable, Equatable {
 
     /// What the panel offers for it: follow someone (a new invite), the Following settings (cancel a request, stop
     /// following), Juggluco's settings (address, secret), the Nightscout source's (site, token) or LibreLinkUp's
-    /// (sign in, whose glucose).
+    /// (sign in, whose glucose), this Mac's date and time, or the source asked again.
     public enum Action: Sendable, Equatable {
-        case follow, following, source, juggluco, nightscout, libreLinkUp, careLink, update, clock
+        case follow, following, source, juggluco, nightscout, libreLinkUp, careLink, update, clock, retry
     }
 
     /// LibreView's maintenance: an expected wait (the clock symbol, never the "no readings" or an error mark).
@@ -153,6 +157,8 @@ public enum NoDataReason: Codable, Sendable, Equatable {
         case .noSource: .source
         case .clockBehind: .clock
         case .accountUnreadable: nil
+        case .accountRefused: .retry
+        case .accountLost: .source
         case .juggluco(.looking), .juggluco(.firstReading): nil
         case .juggluco: .juggluco
         case .nightscout(.unreachable), .nightscout(.signedOut), .nightscout(.noSite): .nightscout

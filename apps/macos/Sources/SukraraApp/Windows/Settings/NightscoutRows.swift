@@ -186,8 +186,8 @@ struct NightscoutStatus: Equatable {
     static func of(_ s: NightscoutSnapshot, now: Date) -> NightscoutStatus {
         let minutes = s.readings.last.map { max(0, Int(now.timeIntervalSince($0.t) / 60)) }
         let upload = L10n.t("Check the app that uploads to it.")
-        if let t = SourceTrouble.of("Nightscout", unreadable: s.keychainUnreadable, behind: s.clockBehind) {
-            return NightscoutStatus(text: t.text, symbol: t.symbol, action: s.keychainUnreadable ? .tryAgain : nil)
+        if let t = SourceTrouble.status(SourceTrouble.of(s)) {
+            return NightscoutStatus(text: t.text, symbol: t.symbol, action: t.tryAgain ? .tryAgain : nil)
         }
         switch s.health(at: now) {
         case .connecting:

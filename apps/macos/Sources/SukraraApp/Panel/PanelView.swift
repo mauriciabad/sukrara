@@ -113,6 +113,7 @@ struct PanelView: View {
         case .juggluco, .nightscout, .libreLinkUp, .careLink: { links.openSettingsPane(.source) }
         case .update: links.updateSukrara
         case .clock: SourceTrouble.openClockSettings
+        case .retry: { model.retrySource() }
         }
     }
 
@@ -566,7 +567,8 @@ private struct ReasonView: View {
         } else {
             ReasonBlock(
                 text: text, act: act,
-                symbol: reason.action == .follow ? "person.badge.plus" : "gearshape",
+                symbol: reason.action == .follow
+                    ? "person.badge.plus" : reason.action == .retry ? "arrow.clockwise" : "gearshape",
                 icon: retrying ? "arrow.triangle.2.circlepath" : reason.symbol)
         }
     }
@@ -581,11 +583,7 @@ extension NoDataReason {
 
     /// The reason's own symbol, the same as Settings › Source's status line.
     fileprivate var symbol: String {
-        switch self {
-        case .accountUnreadable: "arrow.triangle.2.circlepath"
-        case .clockBehind: "clock.badge.exclamationmark"
-        default: isMaintenance ? "clock" : GlucoseCard.noReadingsSymbol
-        }
+        troubleSymbol ?? (isMaintenance ? "clock" : GlucoseCard.noReadingsSymbol)
     }
 }
 

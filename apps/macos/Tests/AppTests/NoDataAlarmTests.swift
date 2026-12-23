@@ -244,7 +244,30 @@ import Testing
         w.alerts.tick()
         w.model.didWake()
         #expect(w.rings == 0)
-        #expect(w.pass(30) == [20])
+        // the sleep doesn't count, the minutes awake before it do
+        #expect(w.pass(30) == [14])
+        await w.quit()
+    }
+
+    /// A laptop used a few minutes at a time never puts the alert off for good: the minutes awake add up.
+    @Test(arguments: Source.allCases)
+    func napsDoNotPutTheAlertOff(_ source: Source) async {
+        let w = World(source)
+        await w.working()
+        await w.quit()
+        w.now.set { $0.service = .down }
+        w.open()
+        await w.unanswered()
+        var awake: [Int] = []
+        for nap in 0..<4 {
+            awake += w.pass(6).map { nap * 6 + $0 }
+            w.clock.sleep(for: 1800)
+            let before = w.rings
+            w.alerts.tick()
+            w.model.didWake()
+            #expect(w.rings == before, "never at the waking itself")
+        }
+        #expect(awake == [19])
         await w.quit()
     }
 
@@ -295,7 +318,7 @@ import Testing
         await w.working()
         await w.quit()
         secrets.lock(true)
-        let waits = Waits()
+        let waits = Waits(), reads = secrets.reads
         let source = LibreLinkUpSource(
             http: FakeLibreLinkUpHTTP { _ in nil }, live: InMemoryReadingsStore(), graph: InMemoryReadingsStore(),
             state: JSONFileStore(url: w.dir.appending(path: "other.json")), secrets: secrets, clock: w.clock,
@@ -306,6 +329,8 @@ import Testing
         await source.set(LibreLinkUpConfig(patient: World.ana))
         await w.until { waits.all.count > 3 }
         #expect(Array(waits.all.prefix(4)) == [5, 10, 20, 60])
+        // once a round: macOS may ask the person each time
+        #expect(secrets.reads - reads == 4)
         await source.set(nil)
     }
 
@@ -334,10 +359,11 @@ import Testing
         w.model.sourceKind = .nightscout
         let configure = {
             w.model.nightscoutConfig = NightscoutConfig(
-                site: "https://ana.example.org", secret: token.value, unreadable: token.unreadable)
+                site: "https://ana.example.org", secret: token.value, unreadable: token.unreadable,
+                refused: token.refused)
         }
-        token.onRead = configure
-        w.model.readSecrets = { token.readNow() }
+        token.onChange = configure
+        w.model.readSecrets = { token.readNow(byPerson: $0) }
         configure()
         await w.until { w.model.noDataReason == .accountUnreadable(service: "Nightscout") }
         #expect(w.model.noDataReason == .accountUnreadable(service: "Nightscout"))
@@ -393,24 +419,67 @@ import Testing
         let w = World(source)
         await w.working()
         #expect(w.model.noDataReason == nil)
-        w.now.set { $0.age = -12 * 60 }
+        w.now.set { $0.behind = 12 * 60 }
         w.ask()
         await w.until { w.model.noDataReason != nil }
         #expect(w.model.noDataReason == .clockBehind(minutes: 12))
         #expect(NoDataReason.clockBehind(minutes: 12).action == .clock)
         // the last value still shows, with why nothing newer comes
         #expect(w.model.notMonitoringReason == nil)
-        w.now.set { $0.age = 60 }
+        // a small correction (NTP) says nothing; set right, the message goes at once, also with the service down
+        w.clock.set(forward: 1)
+        w.model.systemTimeChanged()
+        try? await Task.sleep(for: .milliseconds(50))
+        #expect(w.model.noDataReason != nil)
+        w.now.set {
+            $0.behind = 0
+            $0.service = .down
+        }
+        w.clock.set(forward: 12 * 60 - 1)
+        w.model.systemTimeChanged()
+        await w.until { w.behind == nil }
+        #expect(w.behind == nil)
+        // and it asks at once for what it dropped
+        await w.unanswered()
+        w.now.set { $0.service = .answers }
         w.ask()
-        await w.until { w.model.noDataReason == nil }
+        await w.reads()
         #expect(w.model.noDataReason == nil)
         await w.quit()
     }
 
-    @Test func aFewMinutesAheadIsNoClockProblem() {
+    /// The Mac's clock is right, and the readings are dated ahead: one entry with a wrong date beside a current one, or an
+    /// uploader or phone whose own clock is fast.
+    @Test(arguments: [Source.libreLinkUp, .nightscout], [false, true])
+    func aRightClockIsNeverBlamed(_ source: Source, _ stray: Bool) async {
+        guard source == .nightscout || !stray else { return }
+        let w = World(source)
+        await w.working()
+        w.clock.advance(by: 60)
+        let asked = w.clock.now
+        w.now.set { if stray { $0.stray = 3 * 3600 } else { $0.age = -12 * 60 } }
+        w.ask()
+        await w.until { w.lastAnswer == asked }
+        #expect(w.lastAnswer == asked)
+        #expect(w.behind == nil && w.model.noDataReason == nil)
+        await w.quit()
+    }
+
+    @Test func theClockIsBehindOnlyWhenTheServiceSaysSo() {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
-        #expect(SourceClock.behind(newest: nil, now: now) == nil)
-        #expect(SourceClock.behind(newest: now.addingTimeInterval(300), now: now) == nil)
-        #expect(SourceClock.behind(newest: now.addingTimeInterval(301), now: now) == 301)
+        func behind(_ ahead: TimeInterval?, _ newest: TimeInterval?) -> TimeInterval? {
+            SourceClock.behind(ahead: ahead, newest: newest.map { now.addingTimeInterval($0) }, now: now)
+        }
+        #expect(behind(720, 660) == 720)
+        #expect(behind(720, nil) == nil && behind(720, 300) == nil, "nothing is dropped")
+        #expect(behind(0, 660) == nil && behind(300, 660) == nil, "this Mac's clock is right")
+        #expect(behind(nil, 660) == nil, "nobody said the time")
+        // the clock moved meanwhile, against the one that never jumps
+        let seen = SourceClock.Seen(behind: 720, now: now, monotonic: 50)
+        #expect(seen.left(now: now.addingTimeInterval(60), monotonic: 110) == 720)
+        #expect(seen.left(now: now.addingTimeInterval(180), monotonic: 110) == 600)
+        #expect(seen.left(now: now.addingTimeInterval(780), monotonic: 110) == nil)
+        #expect(NightscoutApi.ahead(["date": "Fri, 15 Jan 2027 08:12:00 GMT"], now: now) == 720)
+        #expect(NightscoutApi.ahead([:], now: now) == nil)
     }
 }

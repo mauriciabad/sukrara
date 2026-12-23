@@ -42,6 +42,7 @@
             func set(_ config: NightscoutConfig?) {}
             func retry() {}
             func network(online: Bool) {}
+            func timeChanged() {}
             func readings(since: Date) -> [Reading] { snapshot.readings.filter { $0.t >= since } }
             func write(_ treatment: Treatment) -> Bool { false }
             func forget() {}
@@ -62,8 +63,9 @@
             func connect(email: String, password: String) -> LluConnectResult { .unreachable }
             func recheck(saved: String?) -> LluConnectResult { .unreachable }
             func signOut() {}
-            func retry() {}
+            func retry(byPerson: Bool) {}
             func network(online: Bool) {}
+            func timeChanged() {}
             func readings(since: Date) -> [Reading] { snapshot.readings.filter { $0.t >= since } }
             func write(_ treatment: Treatment) -> Bool { false }
         }
@@ -78,7 +80,7 @@
             func finish(callback: URL?) -> CareLinkConnectResult { .cancelled }
             func recheck(saved: String?) -> CareLinkConnectResult { .unreachable }
             func signOut() {}
-            func retry() {}
+            func retry(byPerson: Bool) {}
             func network(online: Bool) {}
             func readings(since: Date) -> [Reading] { snapshot.readings.filter { $0.t >= since } }
             func write(_ treatment: Treatment) -> Bool { false }
@@ -356,6 +358,30 @@
                             s.email = ""
                             s.outcome = nil
                             s.keychainUnreadable = true
+                            return s
+                        }())
+                ),
+                (
+                    "panel-librelinkup-refused",
+                    scene(
+                        link: .notFollowing, readings: [],
+                        libreLinkUp: {
+                            var s = llu(ending(126, rate: 0, age: 35 * 60))
+                            s.email = ""
+                            s.outcome = nil
+                            s.keychainUnreadable = true
+                            s.keychainRefused = true
+                            return s
+                        }())
+                ),
+                (
+                    "panel-librelinkup-lost",
+                    scene(
+                        link: .notFollowing, readings: [],
+                        libreLinkUp: {
+                            var s = llu(ending(126, rate: 0, age: 35 * 60), outcome: .refused)
+                            s.email = ""
+                            s.accountLost = true
                             return s
                         }())
                 ),

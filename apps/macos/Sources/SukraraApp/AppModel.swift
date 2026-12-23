@@ -281,7 +281,7 @@ public final class AppModel {
         case .miniMed:
             let s = careLinkSnapshot
             // a care partner account with nobody picked reads no one yet
-            guard careLinkActive, s.role != .carepartner || !s.patient.isEmpty else { return nil }
+            guard careLinkActive, !s.username.isEmpty, s.role != .carepartner || !s.patient.isEmpty else { return nil }
             return Awaited(kind: .miniMed, who: "\(s.username)/\(s.patient)")
         }
     }
@@ -289,6 +289,8 @@ public final class AppModel {
         var kind: SourceKind
         /// The person, site or account ("" = the source has only one).
         var who = ""
+        /// The same on disk, so what the alerts kept is only ever its own (`AlertController.sourceStarted`).
+        var id: String { KeptHistory.id(kind, who) }
     }
     /// The follow this Mac had when Sukrara ended, whose key the Keychain won't give yet, with none of its readings left
     /// (none in the last day).
@@ -1364,10 +1366,16 @@ public final class AppModel {
     }
 
     /// The sensor the alert rules know: the monitored one's, and before the source has answered in this run the one it kept,
-    /// so a sensor that ended or warms up keeps *No data* quiet after a restart too (#353).
+    /// so a sensor that ended or warms up keeps *No data* quiet after a restart too (#353). Not one that had ended before
+    /// the source was set up anew (back in it after three weeks): that one says nothing about now until the source answers.
     private var awaitedSensor: WearerSensor? {
         guard let kind = awaited?.kind else { return nil }
-        return kind == .sukrara ? followSensor : sensor(of: kind)?.wearer
+        if kind == .sukrara { return followSensor }
+        // just after a change the snapshot is still about the person or site before
+        if kind == .libreLinkUp && !libreLinkUpRead || kind == .nightscout && !nightscoutRead { return nil }
+        let s = sensor(of: kind)?.wearer
+        if !monitoring, let s, let anew = alerts?.anew, TimeInterval(s.end) <= anew.timeIntervalSince1970 { return nil }
+        return s
     }
 
     /// The sensor of an online or network source by THE rule (contracts/sources/sensor-life.json): the start it said
@@ -1519,7 +1527,9 @@ public final class AppModel {
         let now = awaited
         if let counted, counted != now { alerts?.resetMonitoring() }
         counted = now
-        if now != nil { alerts?.sourceStarted() }
+        guard let now else { return }
+        alerts?.sourceStarted(now.id)
+        if monitoring { alerts?.sourceAnswered() }
     }
 
     /// Hands the switch's state to the Juggluco source: on with its config while nobody is followed, else off.
@@ -1570,12 +1580,20 @@ public final class AppModel {
     }
 
     /// The sources' secrets the app holds (Nightscout's token, Juggluco's) read from the Keychain now, when it wouldn't give
-    /// them before (`KeptSecret`).
-    @ObservationIgnored var readSecrets: (() -> Void)?
+    /// them before (`KeptSecret`); one the person refused only when they ask (`byPerson`).
+    @ObservationIgnored var readSecrets: ((_ byPerson: Bool) -> Void)?
 
-    /// Try Again on the Nightscout source.
-    func retryNightscout() {
-        readSecrets?()
+    /// *Try Again* on the online source in use (the panel's button).
+    func retrySource() {
+        if nightscoutActive { return retryNightscout() }
+        if libreLinkUpActive { return retryLibreLinkUp() }
+        if careLinkActive { retryCareLink() }
+    }
+
+    /// Try Again on the Nightscout source. `byPerson` (here and on the others): their button, not the network or the Mac
+    /// coming back, which never bring back a Keychain question they refused.
+    func retryNightscout(byPerson: Bool = true) {
+        readSecrets?(byPerson)
         guard nightscoutSent != nil else { return }
         toNightscout { await $0.retry() }
     }
@@ -1627,9 +1645,9 @@ public final class AppModel {
     }
 
     /// Try Again on the LibreLinkUp source.
-    func retryLibreLinkUp() {
+    func retryLibreLinkUp(byPerson: Bool = true) {
         guard libreLinkUpSent != nil else { return }
-        toLibreLinkUp { await $0.retry() }
+        toLibreLinkUp { await $0.retry(byPerson: byPerson) }
     }
 
     /// Connect's *Sign In* (after every earlier step on the source); nil when this run has no LibreLinkUp source.
@@ -1684,9 +1702,9 @@ public final class AppModel {
     }
 
     /// Try Again on the CareLink channel.
-    func retryCareLink() {
+    func retryCareLink(byPerson: Bool = true) {
         guard careLinkSent != nil else { return }
-        toCareLink { await $0.retry() }
+        toCareLink { await $0.retry(byPerson: byPerson) }
     }
 
     /// The sign-in's first half: Medtronic's page for `country`; nil when this run has no CareLink source.
@@ -1743,8 +1761,8 @@ public final class AppModel {
     }
 
     /// Try Again on the Juggluco source.
-    func retryLan() {
-        readSecrets?()
+    func retryLan(byPerson: Bool = true) {
+        readSecrets?(byPerson)
         guard lanSent != nil else { return }
         toLan { await $0.retry() }
     }
@@ -1802,7 +1820,10 @@ public final class AppModel {
         }
         readings = withTrend(sorted)
         now = clock.now
-        if let latest = readings.last { alerts?.reading(latest, stale: cardReadings.last?.stale) }
+        // an own source's readings are here because it answered; a follow's may be the stored ones (`AlertController.reading`)
+        if let latest = readings.last {
+            alerts?.reading(latest, stale: cardReadings.last?.stale, answered: !followMonitoring)
+        }
         refreshSlots()
         restartTicker()
     }
@@ -2199,21 +2220,12 @@ public final class AppModel {
         }
     }
 
-    /// What is wrong on this Mac with its own online source: the Keychain won't give the account (tried again by itself),
-    /// or this Mac's clock is behind the readings (#353; Android's *Phone clock is behind*, #50).
+    /// What is wrong on this Mac with its own online source (`SourceTrouble`): its account can't be read from the
+    /// Keychain or is no longer there, or this Mac's clock is behind (#353; Android's *Phone clock is behind*, #50).
     private var sourceTrouble: NoDataReason? {
-        let s: (service: String, unreadable: Bool, behind: TimeInterval?)
-        if nightscoutActive {
-            s = ("Nightscout", nightscoutSnapshot.keychainUnreadable, nightscoutSnapshot.clockBehind)
-        } else if libreLinkUpActive {
-            s = ("LibreLinkUp", libreLinkUpSnapshot.keychainUnreadable, libreLinkUpSnapshot.clockBehind)
-        } else if careLinkActive {
-            s = ("CareLink", careLinkSnapshot.keychainUnreadable, nil)
-        } else {
-            return nil
-        }
-        if s.unreadable { return .accountUnreadable(service: s.service) }
-        return s.behind.map { .clockBehind(minutes: Int($0 / 60)) }
+        if nightscoutActive { return SourceTrouble.of(nightscoutSnapshot) }
+        if libreLinkUpActive { return SourceTrouble.of(libreLinkUpSnapshot) }
+        return careLinkActive ? SourceTrouble.of(careLinkSnapshot) : nil
     }
 
     /// What the wearer's phone and its source say while no reading comes (#265, contracts/sources/status.json): the
@@ -2407,10 +2419,11 @@ public final class AppModel {
     /// The Mac woke or the clock changed: re-read the time, re-check the alerts.
     func networkCameBack() {
         if let follower { Task { await follower.reconnect() } }
-        retryLan()  // Juggluco's stream died with the network too: look again now, not after the backoff
-        retryNightscout()
-        retryLibreLinkUp()
-        retryCareLink()
+        // Juggluco's stream died with the network too: look again now, not after the backoff
+        retryLan(byPerson: false)
+        retryNightscout(byPerson: false)
+        retryLibreLinkUp(byPerson: false)
+        retryCareLink(byPerson: false)
         if easyViewSnapshot.signedIn { retryEasyView() }
     }
 
@@ -2423,11 +2436,14 @@ public final class AppModel {
         toEasyView { await $0.network(online: online) }
     }
 
-    /// The clock changed (also small NTP corrections): re-read the time and re-check the alerts; the connections stay.
+    /// The clock changed (also small NTP corrections): re-read the time and re-check the alerts; the connections stay. A
+    /// source that said this Mac's clock is behind looks at it again.
     func systemTimeChanged() {
         now = clock.now
         alerts?.tick()
         restartTicker()
+        toNightscout { await $0.timeChanged() }
+        toLibreLinkUp { await $0.timeChanged() }
     }
 
     /// The clock's look changed (24-hour time, time zone): the card's times and the widgets are drawn again.

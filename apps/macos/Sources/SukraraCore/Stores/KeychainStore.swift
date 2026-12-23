@@ -11,6 +11,14 @@ public enum KeychainError: Error, Equatable, Sendable {
     case missingEntitlement
     /// Locked keychain, denied access, … (the `OSStatus`).
     case status(Int32)
+
+    /// The person said no when macOS asked (*Deny*, or *Cancel* on the password): asking again by itself would only bring
+    /// the same question back, so it waits for them (#353). macOS answers a refusal with either code. A locked Keychain
+    /// that may not ask (`errSecInteractionNotAllowed`) is no refusal: it is read again.
+    public static func isRefusal(_ error: any Error) -> Bool {
+        guard case .status(let s)? = error as? KeychainError else { return false }
+        return s == errSecUserCanceled || s == errSecAuthFailed
+    }
 }
 
 /// Generic-password items under one service (default `SukraraIDs.keychainService`; tests pass a temporary one), in

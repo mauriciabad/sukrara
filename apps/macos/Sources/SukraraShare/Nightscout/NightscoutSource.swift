@@ -14,12 +14,17 @@ public struct NightscoutConfig: Sendable, Equatable {
     /// The Keychain won't give the token now: the site isn't asked without it (a refusal it would count against this Mac)
     /// until the app has read it (`KeptSecret`).
     public var unreadable: Bool
+    /// It won't because the person refused it.
+    public var refused: Bool
 
-    public init(site: String, secret: String, treatments: Bool = true, unreadable: Bool = false) {
+    public init(
+        site: String, secret: String, treatments: Bool = true, unreadable: Bool = false, refused: Bool = false
+    ) {
         self.site = site
         self.secret = secret
         self.treatments = treatments
         self.unreadable = unreadable
+        self.refused = refused
     }
 }
 
@@ -60,7 +65,9 @@ public struct NightscoutSnapshot: Sendable, Equatable {
     /// The Keychain won't give the token now (locked, access denied): not a refused password. It is read again by itself
     /// and on Try Again.
     public var keychainUnreadable = false
-    /// How far this Mac's clock is behind the newest reading, which is dropped then (`SourceClock`); nil = it isn't.
+    /// It won't because the person said no when macOS asked: only they (Try Again) or the next start ask again.
+    public var keychainRefused = false
+    /// How far this Mac's clock is behind, while that is why the newest reading is dropped (`SourceClock`); nil = it isn't.
     public var clockBehind: TimeInterval?
 
     public init(
@@ -102,6 +109,8 @@ public protocol NightscoutSourcing: Sendable {
     func retry() async
     /// Whether this Mac has a network (the path monitor).
     func network(online: Bool) async
+    /// This Mac's clock was changed: a source that found it behind looks again, and asks at once when it is right.
+    func timeChanged() async
     /// Its stored readings since `since`, oldest first (all kept).
     func readings(since: Date) async -> [Reading]
     /// An entry this Mac adds, changes or deletes (a tombstone); false = not taken (read-only from the site, or off).
@@ -158,6 +167,10 @@ public actor NightscoutSource: NightscoutSourcing {
     private var subscribers: [UUID: AsyncStream<NightscoutSnapshot>.Continuation] = [:]
     /// Bumped by every config change and Try Again: a run of an older generation publishes nothing.
     private var generation = 0
+    /// How far ahead of this Mac's clock the service's was at the last answer (`NightscoutApi.ahead`), and when that put
+    /// this Mac's clock behind.
+    private var serviceAhead: TimeInterval?
+    private var clockSeen: SourceClock.Seen?
     private var online = true
     private var jwt: (token: String, exp: TimeInterval)?
     /// The site refused a treatment write with this config: pulling goes on, pushing stops until the token changes.
@@ -296,6 +309,16 @@ public actor NightscoutSource: NightscoutSourcing {
         if back { await retry() }
     }
 
+    public func timeChanged() async {
+        guard current.clockBehind != nil, let clockSeen else { return }
+        var s = current
+        s.clockBehind = clockSeen.left(now: clock.now, monotonic: clock.monotonic)
+        guard s.clockBehind != current.clockBehind else { return }
+        publish(s)
+        // right again: the readings dropped meanwhile come now
+        if s.clockBehind == nil { await retry() }
+    }
+
     public func readings(since: Date) async -> [Reading] {
         (try? await store.load(since: since)) ?? []
     }
@@ -335,6 +358,7 @@ public actor NightscoutSource: NightscoutSourcing {
             online: online, host: NightscoutSite.parse(config.site).host, treatmentsOn: config.treatments)
         snap.readings = await day()
         snap.keychainUnreadable = config.unreadable
+        snap.keychainRefused = config.refused
         fill(&snap, s)
         publish(snap)
     }
@@ -501,8 +525,7 @@ public actor NightscoutSource: NightscoutSourcing {
         online = true
         snap.monitoring = true
         snap.lastAnswer = now
-        snap.clockBehind = SourceClock.behind(
-            newest: entries.map(\.t).max().map { Date(timeIntervalSince1970: $0) }, now: now)
+        snap.clockBehind = clockBehind(newest: entries.map(\.t).max().map { Date(timeIntervalSince1970: $0) })
         publish(snap)
         var window = config.treatments ? await syncTreatments(root, config: config, gen: gen) : nil
         await readSensor(root, window: window, config: config, gen: gen)
@@ -512,6 +535,14 @@ public actor NightscoutSource: NightscoutSourcing {
             window = body.flatMap { (try? JSONSerialization.jsonObject(with: $0)) as? [[String: Any]] }
         }
         await readPump(root, window: window, config: config, gen: gen)
+    }
+
+    /// Whether this Mac's clock is behind, from the newest date in an answer and the service's own time.
+    private func clockBehind(newest: Date?) -> TimeInterval? {
+        let now = clock.now
+        let behind = SourceClock.behind(ahead: serviceAhead, newest: newest, now: now)
+        clockSeen = behind.map { SourceClock.Seen(behind: $0, now: now, monotonic: clock.monotonic) }
+        return behind
     }
 
     /// Whether the pump read runs this call: a pump known on this site, or the check every `pumpEvery`.
@@ -761,7 +792,9 @@ public actor NightscoutSource: NightscoutSourcing {
         var r = request
         for (k, v) in headers { r.setValue(v, forHTTPHeaderField: k) }
         do {
-            return try await http.send(r)
+            let answer = try await http.send(r)
+            serviceAhead = NightscoutApi.ahead(answer.headers, now: clock.now)
+            return answer
         } catch is CancellationError {
             throw CancellationError()
         } catch {

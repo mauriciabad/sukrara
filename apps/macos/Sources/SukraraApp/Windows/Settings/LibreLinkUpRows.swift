@@ -203,8 +203,9 @@ struct LibreLinkUpStatus: Equatable {
 
     static func of(_ s: LibreLinkUpSnapshot, now: Date) -> LibreLinkUpStatus {
         let minutes = s.readings.last.map { max(0, Int(now.timeIntervalSince($0.t) / 60)) }
-        if let t = SourceTrouble.of("LibreLinkUp", unreadable: s.keychainUnreadable, behind: s.clockBehind) {
-            return LibreLinkUpStatus(text: t.text, symbol: t.symbol, action: s.keychainUnreadable ? .tryAgain : nil)
+        if let t = SourceTrouble.status(SourceTrouble.of(s)) {
+            return LibreLinkUpStatus(
+                text: t.text, symbol: t.symbol, action: t.tryAgain ? .tryAgain : s.accountLost ? .signIn : nil)
         }
         switch s.health(at: now) {
         case .connecting:
@@ -503,8 +504,8 @@ struct LibreLinkUpRows: View {
                 Text(L10n.t("Not available in this run (development or test build).")).foregroundStyle(.secondary)
             }
             if mode == .form {
-                if snap.signInAgain && model.result == nil {
-                    Notice(L10n.t("LibreLinkUp refused the password. Sign in again."))
+                if (snap.signInAgain || snap.accountLost) && model.result == nil {
+                    Notice(LibreLinkUpStatus.of(snap, now: model.now()).text)
                 }
                 LibreLinkUpForm(model: model)
             } else {

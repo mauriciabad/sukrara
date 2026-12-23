@@ -1577,11 +1577,16 @@ docs/44 Person × Source; FEATURES.md *Source*. Emulator / a dev Mac with synthe
       LibreLinkUp* and *No data* rings within 20 min. The same after going to another source and back, and for another
       person (20 min from the change). Open it with the fake running after an hour closed: nothing rings. *Sign Out*:
       nothing rings.
-- [ ] Mac, the Keychain locked at the start (lock the login keychain, deny the prompt): the panel and Settings › Source say
-      *Can't read your LibreLinkUp account from the Keychain. Retrying…*, no sign-in form; unlock it: glucose comes by
-      itself, or at once with *Try Again*. English and Spanish.
+- [ ] Mac, a high quieted by insulin, quit and open Sukrara with the fake stopped: no high rings; *No data* does, and names
+      the last reading.
+- [ ] Mac, the Keychain locked at the start (lock the login keychain): the panel and Settings › Source say *Can't read your
+      LibreLinkUp account from the Keychain. Retrying…*, no sign-in form; unlock it: glucose comes by itself, or at once
+      with *Try Again*. English and Spanish.
+- [ ] Mac, *Deny* on macOS's question about the Keychain (a build signed another way asks): one question, then *Sukrara
+      isn't allowed to read your LibreLinkUp account*; sleep and wake the Mac, turn Wi-Fi off and on: no question comes
+      back; *Try Again* asks, *Always Allow*: glucose comes.
 - [ ] Mac, the clock set 10 min back with *Set time automatically* off: *This Mac's clock is behind* under the card, *Date &
-      Time Settings…* opens that page; set it right: the line goes with the next answer.
+      Time Settings…* opens that page; set it right: the line goes at once, also without a network.
 - [ ] Fresh install: setup's *Whose glucose* shows two illustrated cards (light and dark), nothing preselected; a pick
       lifts its card, the ring breathes once, a tick; with *Remove animations* it snaps. TalkBack reads "radio button".
 - [ ] *Yours* → *Do you use an insulin pump?* (*No* first; each group has its map) → Source, the Libre 3 *Recommended*;
