@@ -550,7 +550,7 @@ class NightscoutSource(
         if (s.url.isEmpty() || site.problem != null) return Cycle(null)
         val auth =
             try {
-                account.auth()
+                account.auth(site.root)
             } catch (e: SecretUnreadableException) {
                 null
             } ?: return Cycle(CallOutcome.Refused)

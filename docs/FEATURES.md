@@ -1203,7 +1203,9 @@ min late, backfills; `contracts/sources/sources.json`); its readings are `nights
   the same person?* → *Same person* (the history stays, the pump's rows go on under the new address (`PumpStore.move`, #324): the move is noted before the address changes and
   tried at every read until it is done (`NightscoutSource.moves`), so a full phone or the app ending on the way leaves none behind; what was logged here goes up to the new address; its first read
   deletes nothing here), or *Someone else* → *Delete the earlier history?* (what goes, *Export CSV first*) → deleted
-  before the new site is read; over your own site the glucose becomes someone else's, so it is never shared as yours. *Cancel*
+  before the new site is read. The new token is saved with the site it is for, beside the old one until the new address is
+  saved (`NightscoutAccount`), so each address is only ever read with its own token, also when the app ends in between
+  (#323); over your own site the glucose becomes someone else's, so it is never shared as yours. *Cancel*
   keeps the site read. A site still answering when it is changed never reaches the next one's history.
 
 **States and exits**: Source → *Nightscout* → *Continue* → Connect. Connect: typing → *Connect* → connecting (Back

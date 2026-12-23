@@ -113,11 +113,11 @@ class AppSiteSourceTest {
     fun `another site changes nothing until the person says whose it is`() =
         runBlocking {
             assertEquals(SiteConnectResult.Connected, site.connect(ana, "ana-token-0123456789abcdef"))
-            val saved = account.auth()
+            val saved = account.auth(ana)
             steps.clear()
             assertEquals(SiteConnectResult.Whose("127.0.0.1", "localhost"), site.connect(leo, "leo-token-0123456789abcdef"))
             assertEquals(emptyList<String>(), steps)
-            assertEquals("the site read keeps its token", saved, account.auth())
+            assertEquals("the site read keeps its token", saved, account.auth(ana))
 
             // someone else's: the site before is no longer read, its history goes, then the new one is
             assertEquals(
@@ -163,10 +163,13 @@ class AppSiteSourceTest {
             runCatching { site.connect(leo, "leo-token-0123456789abcdef", SiteAnswer.Same) }
             cutShort = false
             assertEquals(ana, config.data.value.url)
+            assertEquals("read with its own token", "ana-token-0123456789abcdef", account.auth(ana)?.value)
             assertEquals(SiteConnectResult.Whose("127.0.0.1", "localhost"), site.connect(leo, "leo-token-0123456789abcdef"))
             // this time it is someone else's: nothing of the one before goes on there
             site.connect(leo, "leo-token-0123456789abcdef", SiteAnswer.Another {})
             assertEquals(null, state.data.first().move)
+            assertEquals("leo-token-0123456789abcdef", account.auth(leo)?.value)
+            assertEquals("nothing of the one before stays", null, account.auth(ana))
         }
 
     /** With no history nobody is asked whose the new site is: the pump of the one before isn't carried on to it. */
