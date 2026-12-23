@@ -368,7 +368,7 @@ struct PanelCard: View {
                         .frame(width: PanelView.cardSize.width, height: PanelView.cardSize.height)
                     }
                 }
-                .overlay(alignment: .topLeading) { pill(data, at: rects.pill) }
+                .overlay(alignment: .topLeading) { pill(rects.pillStatus, at: rects.pill) }
                 .overlay(alignment: .topLeading) { pumpSpot(rects.pumpShape, label: L10n.t("Active insulin")) }
                 .overlay(alignment: .topLeading) { pumpSpot(rects.pumpBadges, label: L10n.t("Pump parts")) }
                 .overlay(alignment: .topLeading) {
@@ -424,11 +424,11 @@ struct PanelCard: View {
 
     /// The card's pill as a control over the spot the renderer drew it: Eat carbs / Take insulin opens Add Treatment
     /// (THE kinds' order focuses the field the alert asks for), a mute pill opens its ways out (the same as the blocks
-    /// below).
-    @ViewBuilder private func pill(_ data: CardData, at rect: CGRect?) -> some View {
+    /// below). `status` = the alert whose pill it drew (`Picture.pillStatus`), never the raw one: over the pump's pill or
+    /// the ended sensor's there is no button.
+    @ViewBuilder private func pill(_ status: AlertStatus, at rect: CGRect?) -> some View {
         let canAdd = AddTreatmentAvailability(model) == .available && links != nil
-        let action = PillAction.of(
-            data.alerts.status, canAdd: canAdd, muteAll: model.alerts?.ui.muteAllUntil != nil)
+        let action = PillAction.of(status, canAdd: canAdd, muteAll: model.alerts?.ui.muteAllUntil != nil)
         if action != .none, let rect {
             let spot = Color.clear.contentShape(Capsule()).frame(width: rect.width, height: rect.height)
             Group {

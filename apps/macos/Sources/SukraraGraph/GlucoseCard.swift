@@ -1182,7 +1182,10 @@ extension GlucoseCard {
         public let image: CGImage?
         public let plot: CGRect?
         public let now: CGRect?
+        /// Where the pill under or beside the value is, whichever it is (an alert's, the pump's, the ended sensor's).
         public let pill: CGRect?
+        /// The alert status whose pill that is (`StatusBadge.shown`); `.none` = the pump's or the sensor's, or no pill.
+        public let pillStatus: AlertStatus
         /// The pump's active-insulin shape (its slot) and the badge stack (`chart.pump.badges`): the Pump page opens
         /// from them (S3); nil = not drawn.
         public var pumpShape: CGRect? = nil
@@ -1210,9 +1213,13 @@ extension GlucoseCard {
         let shape = els.firstIndex { $0.name == "slot.pump" }.flatMap { i in
             els[i...].first { $0.name == "slot" }?.box
         }
+        // an alert's, a pump's and a value's ended sensor's pill, else the one under "Sensor ended"
+        let pill = r?.layout.first("value.status")?.box
         return Picture(
             image: r?.image, plot: r?.layout.first("chart.plot")?.box, now: r?.layout.first("chart.now")?.box,
-            pill: r?.layout.first("value.pill")?.box, pumpShape: shape,
+            pill: pill ?? r?.layout.first("value.pill")?.box,
+            pillStatus: pill == nil ? .none : StatusBadge.shown(data.alerts.status, pump: data.pump, now: data.now),
+            pumpShape: shape,
             pumpBadges: r?.layout.first("chart.pump.badges")?.box)
     }
 

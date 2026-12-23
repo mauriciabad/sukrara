@@ -1825,7 +1825,7 @@ public final class AppModel {
 
     /// A pump is used by the person whose glucose shows (chosen, or only signs of one: the update's question, a set change in
     /// the log) and nothing is heard of it: it may correct highs by itself, so no surface asks for insulin
-    /// (contracts/alerts/SPEC.md §2 "Automatic doses"; with data the renderer answers, `StatusBadge.automatic`). Android's
+    /// (contracts/alerts/SPEC.md §2 "Automatic doses"; with data the renderer answers, `StatusBadge.shown`). Android's
     /// `AppGraph.pumpUnheard`.
     var pumpUnheard: Bool {
         guard pump.source == nil || pump.status == nil else { return false }

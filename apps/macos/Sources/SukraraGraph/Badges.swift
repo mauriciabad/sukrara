@@ -77,20 +77,25 @@ enum StatusBadge {
     /// limited* only when she can restore it (the phone lost the pump, automation exited). Never on old data: a pump
     /// state is never shown without its age (the shape strikes it).
     static func pump(_ p: PumpCard?, now: TimeInterval, words w: CardWords) -> Look? {
-        guard let p, PumpSlots.live(p, now: Int64(now)) else { return nil }
+        guard let kind = pumpKind(p, now: now) else { return nil }
         let d = w.drawn.pump
-        if p.flow == .stopped {
-            return p.alarm == .occlusion
-                ? Look(kind: pumpStop, text: d.flowBlocked, short: d.blockedShort, tonal: false)
-                : Look(kind: pumpStop, text: d.deliveryStopped, short: d.stoppedShort, tonal: false)
+        return switch kind {
+        case pumpStop where p?.alarm == .occlusion:
+            Look(kind: kind, text: d.flowBlocked, short: d.blockedShort, tonal: false)
+        case pumpStop: Look(kind: kind, text: d.deliveryStopped, short: d.stoppedShort, tonal: false)
+        case pumpOver: Look(kind: kind, text: d.insulinStopped, short: d.stoppedShort, tonal: false)
+        case pumpBg: Look(kind: kind, text: d.enterBg, short: d.enterBgShort, tonal: false)
+        default: Look(kind: kind, text: d.limitedPill, short: d.limitedShort, tonal: false)
         }
-        if p.flow == .pauseOver {
-            return Look(kind: pumpOver, text: d.insulinStopped, short: d.stoppedShort, tonal: false)
-        }
-        if p.alarm == .bgRequired { return Look(kind: pumpBg, text: d.enterBg, short: d.enterBgShort, tonal: false) }
-        if p.overrides.contains(.limited), p.alarm == .pumpLinkLost || p.alarm == .automationExit {
-            return Look(kind: pumpLimited, text: d.limitedPill, short: d.limitedShort, tonal: false)
-        }
+    }
+
+    /// Which of the pump's action pills `p` asks for at `now` (`pump`); nil = none.
+    private static func pumpKind(_ p: PumpCard?, now: TimeInterval) -> String? {
+        guard let p, PumpSlots.live(p, now: Int64(now)) else { return nil }
+        if p.flow == .stopped { return pumpStop }
+        if p.flow == .pauseOver { return pumpOver }
+        if p.alarm == .bgRequired { return pumpBg }
+        if p.overrides.contains(.limited), p.alarm == .pumpLinkLost || p.alarm == .automationExit { return pumpLimited }
         return nil
     }
 
@@ -101,7 +106,7 @@ enum StatusBadge {
     /// own would be a double one, #315). Fresh data that says limited (Safe Basal), manual, off, a pause or a stop: it
     /// doesn't, so *Take insulin* shows. No card (`p` nil): the app answers for a pump nothing is heard of
     /// (`AppModel.pumpUnheard`).
-    static func automatic(_ p: PumpCard?, now: TimeInterval) -> Bool {
+    private static func automatic(_ p: PumpCard?, now: TimeInterval) -> Bool {
         guard let p else { return false }
         guard PumpSlots.live(p, now: Int64(now)) else { return true }
         guard p.flow == .flowing || p.flow == .holding else { return false }
@@ -112,18 +117,23 @@ enum StatusBadge {
         }
     }
 
-    /// The card's one pill: an alert's (`look` of `s`) or the pump's (`pump`). By what she must do first: *Eat carbs*,
-    /// then the pump's red pills (insulin isn't going in), then *Take insulin* (never while the pump corrects by itself,
-    /// or may: `automatic`), then the pump's grey ones, then a mute's countdown.
+    /// THE alert status whose pill the card draws at `now`: `s`, or `.none` while it draws the pump's pill or none. By what
+    /// she must do first: *Eat carbs*, then the pump's red pills (insulin isn't going in), then *Take insulin* (never while
+    /// the pump corrects by itself, or may: `automatic`), then the pump's grey ones, then a mute's countdown. Whatever says
+    /// or does the pill without drawing it (the panel's button) asks this, never the raw status (Android the same).
+    static func shown(_ s: AlertStatus, pump p: PumpCard?, now: TimeInterval) -> AlertStatus {
+        let s = s.current(at: now)
+        var needed: AlertStatus.Side?
+        if case .needed(let k) = s { needed = k }
+        if let needed, needed != .low, automatic(p, now: now) { return .none }
+        guard let pump = pumpKind(p, now: now) else { return s }
+        guard let needed else { return .none }
+        return needed == .low || !red(pump) ? s : .none
+    }
+
+    /// The card's one pill: the alert's (`look` of `shown`), else the pump's (`pump`); nil = none.
     static func card(_ s: AlertStatus, pump p: PumpCard?, now: TimeInterval, words w: CardWords) -> Look? {
-        var take = false
-        if case .needed(let k) = s.current(at: now), k != .low { take = true }
-        let alert = take && automatic(p, now: now) ? nil : look(s, now: now, words: w)
-        guard let pumpPill = pump(p, now: now, words: w) else { return alert }
-        if case .needed(let k) = s.current(at: now) {
-            if k == .low || (!red(pumpPill.kind) && alert != nil) { return alert }
-        }
-        return pumpPill
+        look(shown(s, pump: p, now: now), now: now, words: w) ?? pump(p, now: now, words: w)
     }
 
     /// A pump pill's icon in `box`: the octagon, ❙❙, the drop, the half-shield.
