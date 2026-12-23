@@ -1,0 +1,17 @@
+{
+ "about": "What a follower keeps of an entry the wearer's phone sends (SPEC §1, PROTOCOL-v2 \"Treatments\"), the same on every app (#324: Android dropped set changes, the Mac kept them). `entry` = the wire body without `v` (the test adds the current treatment format); `kept` = what is in the follower's log after it (k, a, n, del, o, and a set change's st and sd when it says them), null = refused, nothing is stored. Read by Android FollowerEngineTest (the whole follower: event in, log out) and Mac TreatmentsReceivedTests (the same).",
+ "cases": [
+  {"name": "rapid insulin", "entry": {"k": "rapid", "a": 4.5, "t": 1792075020, "n": "lunch", "u": 1792075200000, "del": false, "o": "phone"}, "kept": {"k": "rapid", "a": 4.5, "n": "lunch", "del": false, "o": "phone"}},
+  {"name": "long insulin from a pen", "entry": {"k": "long", "a": 12, "t": 1792075020, "n": "", "u": 1792075200000, "del": false, "o": "phone", "pr": 2, "pen": "FHB2N9KE", "pd": [{"t": 1792075000, "a": 2, "p": true}, {"t": 1792075020, "a": 12}]}, "kept": {"k": "long", "a": 12, "n": "", "del": false, "o": "phone"}},
+  {"name": "carbs logged on the wearer's Mac", "entry": {"k": "carbs", "a": 30, "t": 1792075020, "n": "", "u": 1792075200000, "del": false, "o": "mac"}, "kept": {"k": "carbs", "a": 30, "n": "", "del": false, "o": "mac"}},
+  {"name": "a note of another follower", "entry": {"k": "note", "a": 0, "t": 1792075020, "n": "walk", "u": 1792075200000, "del": false, "o": "follower"}, "kept": {"k": "note", "a": 0, "n": "walk", "del": false, "o": "follower"}},
+  {"name": "a set change with its set and days", "entry": {"k": "site", "a": 0, "t": 1792075020, "n": "left arm", "u": 1792075200000, "del": false, "o": "phone", "st": "minimed-extended", "sd": 7}, "kept": {"k": "site", "a": 0, "n": "left arm", "del": false, "o": "phone", "st": "minimed-extended", "sd": 7}},
+  {"name": "a set change that says no set", "entry": {"k": "site", "a": 0, "t": 1792075020, "n": "", "u": 1792075200000, "del": false, "o": "phone"}, "kept": {"k": "site", "a": 0, "n": "", "del": false, "o": "phone"}},
+  {"name": "a deleted set change", "entry": {"k": "site", "a": 0, "t": 1792075020, "n": "", "u": 1792075200000, "del": true, "o": "phone", "st": "omnipod-5", "sd": 3}, "kept": {"k": "site", "a": 0, "n": "", "del": true, "o": "phone", "st": "omnipod-5", "sd": 3}},
+  {"name": "st and sd mean nothing on another kind", "entry": {"k": "carbs", "a": 15, "t": 1792075020, "n": "", "u": 1792075200000, "del": false, "o": "phone", "st": 3, "sd": 99}, "kept": {"k": "carbs", "a": 15, "n": "", "del": false, "o": "phone"}},
+  {"name": "an origin nobody knows counts as a follower's", "entry": {"k": "carbs", "a": 15, "t": 1792075020, "n": "", "u": 1792075200000, "del": false, "o": "watch"}, "kept": {"k": "carbs", "a": 15, "n": "", "del": false, "o": "follower"}},
+  {"name": "an unknown kind is refused", "entry": {"k": "steps", "a": 15, "t": 1792075020, "n": "", "u": 1792075200000, "del": false, "o": "phone"}, "kept": null},
+  {"name": "a negative amount is refused", "entry": {"k": "carbs", "a": -15, "t": 1792075020, "n": "", "u": 1792075200000, "del": false, "o": "phone"}, "kept": null},
+  {"name": "a set of 31 days is refused", "entry": {"k": "site", "a": 0, "t": 1792075020, "n": "", "u": 1792075200000, "del": false, "o": "phone", "st": "minimed-extended", "sd": 31}, "kept": null}
+ ]
+}

@@ -17,6 +17,7 @@ import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.core.model.storage.TreatmentDelivery
 import app.mauri.sukrara.core.model.storage.TreatmentRecord
 import app.mauri.sukrara.core.model.wake.Wakes
+import app.mauri.sukrara.core.testing.Contracts
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemoryReadingsRepository
 import app.mauri.sukrara.core.testing.InMemorySecureStore
@@ -31,6 +32,8 @@ import app.mauri.sukrara.protocol.event.RumorCodec
 import app.mauri.sukrara.protocol.event.SensorLife
 import app.mauri.sukrara.protocol.event.SettingsCodec
 import app.mauri.sukrara.protocol.event.SettingsPayload
+import app.mauri.sukrara.protocol.event.TreatmentCodec
+import app.mauri.sukrara.protocol.event.TreatmentPayload
 import app.mauri.sukrara.protocol.follow.FollowStatus
 import app.mauri.sukrara.protocol.follow.LeaveOutbox
 import app.mauri.sukrara.protocol.invite.Invite
@@ -49,6 +52,7 @@ import app.mauri.sukrara.share.owner.usecase.PublishReadings
 import app.mauri.sukrara.share.owner.usecase.RemoveFollower
 import app.mauri.sukrara.share.owner.usecase.SetWriter
 import app.mauri.sukrara.share.owner.usecase.SyncTreatments
+import app.mauri.sukrara.share.owner.usecase.TreatmentWire
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -56,8 +60,15 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.double
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -584,6 +595,94 @@ class FollowerEngineTest {
             deliverAll(listOf(echo))
             runCurrent()
             assertEquals(TreatmentDelivery.Delivered, treatments.get(entryId)!!.delivery)
+        }
+
+    /** The wearer's phone sends [p] at [at], signed by its device key. */
+    private fun sent(
+        wearer: OwnerState,
+        p: TreatmentPayload,
+        at: Long,
+    ) = ctx.events.treatment(wearer.device(crypto), wearer.readKey(crypto).public, wearer.sid, p, at)
+
+    /** contracts/treatments/received.json: what is in the follower's log after each entry (the Mac's the same, #324). */
+    @Test fun whatAFollowerKeepsOfAnEntry() =
+        runTest {
+            val e = engine()
+            val (wearer, published) = approve(joined(e))
+            deliverAll(published)
+            runCurrent()
+            val cases =
+                Json
+                    .parseToJsonElement(Contracts.file("treatments/received.json").readText())
+                    .jsonObject
+                    .getValue("cases")
+                    .jsonArray
+            assertTrue(cases.size > 10)
+            cases.forEachIndexed { i, case ->
+                val c = case.jsonObject
+                val name = c.getValue("name").jsonPrimitive.content
+                val id = "6f1c2b9a-0d3e-4c5f-8a7b-0123456789%02x".format(i)
+                val body =
+                    JsonObject(c.getValue("entry").jsonObject + mapOf("v" to JsonPrimitive(Wire.TREATMENT_V), "id" to JsonPrimitive(id)))
+                val p = runCatching { TreatmentCodec.decode(body) }.getOrNull()
+                val kept = c.getValue("kept") as? JsonObject
+                assertEquals(name, kept != null, p != null)
+                if (p == null || kept == null) return@forEachIndexed
+                deliverAll(listOf(sent(wearer, p, NOW + i)))
+                runCurrent()
+                val t = treatments.get(id)?.let(TreatmentWire::toPayload)
+                assertNotNull("$name: not in the log", t)
+                val got =
+                    buildJsonObject {
+                        put("k", t!!.kind)
+                        put("a", t.amount)
+                        put("n", t.note)
+                        put("del", t.deleted)
+                        put("o", t.origin)
+                        t.siteType?.let { put("st", it) }
+                        t.siteDays?.let { put("sd", it) }
+                    }
+                val expected = JsonObject(kept + ("a" to JsonPrimitive(kept.getValue("a").jsonPrimitive.double)))
+                assertEquals(name, expected, got)
+            }
+        }
+
+    /**
+     * A set change an earlier version dropped (or one a full phone refused) is marked as held without being in the log: the
+     * wearer's phone sending it again brings it in, instead of being refused as already held.
+     */
+    @Test fun whatIsHeldButNotInTheLogComesInAgain() =
+        runTest {
+            val first = engine()
+            val invite = lookedUp(first)
+            backgroundScope.launch { first.join(invite, Profile("Bea", null)) }
+            runCurrent()
+            val before = backgroundScope.launch { first.readings.collect {} }
+            runCurrent()
+            val (wearer, published) = approve(relay.published.single { it.kind == Wire.KIND_WRAP })
+            deliverAll(published)
+            runCurrent()
+            val change = TreatmentPayload(entryId, "site", 0.0, NOW, "", NOW * 1000, false, "phone", siteType = "omnipod-5", siteDays = 3)
+            deliverAll(listOf(sent(wearer, change, NOW + 1)))
+            runCurrent()
+            treatments.deleteAll()
+            // the wearer's phone starts: the same version again, before and after this phone's next start
+            deliverAll(listOf(sent(wearer, change, NOW + 2)))
+            runCurrent()
+            assertNull(treatments.get(entryId))
+            before.cancel()
+            runCurrent()
+            attach(engine())
+            deliverAll(listOf(sent(wearer, change, NOW + 3)))
+            runCurrent()
+            assertEquals(
+                3,
+                treatments
+                    .get(entryId)
+                    ?.treatment
+                    ?.site
+                    ?.days,
+            )
         }
 
     @Test fun stopFollowingWipesTheWearersDataAndTheKey() =

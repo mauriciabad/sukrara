@@ -176,7 +176,7 @@ entries, deletes.
   "since": now − 30 d}`; re-issued when the roster's devices or writers change. Over BLE they arrive unasked.
 - Accept iff: valid signature; author ∈ current `roster.devices ∪ roster.writers`; `gk` names a known epoch
   (unknown `gk` from a device ⇒ rekey request, as for chunks); NIP-44 decrypt with `(G_n.sec, author.pub)`;
-  `d` == `H("cgm2:tr:"+sid+":"+id)`; `k` ∈ `rapid|long|carbs|note`; **writer scope**: a writer's version only for a
+  `d` == `H("cgm2:tr:"+sid+":"+id)`; `k` ∈ `rapid|long|carbs|note|site`; **writer scope**: a writer's version only for a
   new `id` or one that writer created. When the wearer's copy of a writer's entry (`o` = `follower`) came first, the
   writer's own copy is ignored (the echo already holds it), not counted as a rejection. A wearer's own entry (`o` ≠
   `follower`) signed by a device replaces a version a writer created first for that `id`, whatever its `u` (a writer

@@ -752,6 +752,7 @@ class FollowerEngine(
             }
             return
         }
+        safely { forgetUnstored() }
         val urls = r.stream.relays.ifEmpty { Wire.DEFAULT_RELAYS }
         val t = transports.create(urls) { record?.stream?.follower }
         transport = t
@@ -1167,9 +1168,24 @@ class FollowerEngine(
         return r.copy(lastHeardAt = maxOf(r.lastHeardAt ?: 0, minOf(now(), newest.epochSecond)))
     }
 
+    /**
+     * An entry of the last days that counts as held but isn't in the log (a set change an earlier version dropped, #324, or
+     * one a full phone refused) counts as never heard: the wearer's phone sends its last 30 days again when it starts, and
+     * "already held" would refuse it for good. Who made it stays known.
+     */
+    private suspend fun forgetUnstored() {
+        val r = record ?: return
+        val s = follower?.state ?: return
+        val since = (now() - Wire.TTL_TREATMENT) * 1000
+        val gone = s.held.filter { (id, version) -> version.first >= since && treatments.get(id) == null }.keys
+        if (gone.isEmpty()) return
+        val stream = s.copy(held = s.held - gone)
+        follower = StreamFollower(crypto, stream)
+        commit(r.copy(stream = stream), force = true)
+    }
+
     private suspend fun storeTreatment(item: Item.Treatment, relay: String) {
         val p = item.treatment
-        if (p.kind !in TREATMENT_KINDS) return
         val stored = treatments.get(p.id)
         val record =
             TreatmentRecord(
@@ -1462,7 +1478,6 @@ class FollowerEngine(
         private const val RETRY_FIRST_MS = 5_000L
         private const val RETRY_MAX_MS = 300_000L
         private val ENDED = setOf(FollowStatus.Declined, FollowStatus.InviteUsed, FollowStatus.Revoked, FollowStatus.Expired)
-        private val TREATMENT_KINDS = setOf("rapid", "long", "carbs", "note")
 
         const val NEARBY_VIA = "ble"
 

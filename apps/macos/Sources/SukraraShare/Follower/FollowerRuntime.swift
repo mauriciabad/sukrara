@@ -993,9 +993,9 @@ public actor FollowerRuntime: FollowerService {
 
     /// nil for an entry Core's model refuses (unknown kind or origin): it is not stored.
     static func treatment(_ p: TreatmentPayload) -> Treatment? {
-        guard let kind = Treatment.Kind(rawValue: p.kind), let origin = Treatment.Origin(rawValue: p.origin) else {
-            return nil
-        }
+        guard let kind = Treatment.Kind(rawValue: p.kind) else { return nil }
+        // an origin this app doesn't know never loses the entry (contracts/treatments/received.json)
+        let origin = Treatment.Origin(rawValue: p.origin) ?? .follower
         return Treatment(
             id: p.id, k: kind, a: p.amount, t: Int64(p.t), n: p.note, u: Int64(p.u), del: p.deleted, o: origin,
             pr: p.primed, pen: p.pen,
