@@ -188,7 +188,9 @@ class AlertMachine(
         local.seed(seed?.notAfter(now))
         shared?.seed(seed?.notAfter(now))
         // what came due while the process was down (no data, a repeat, a mute's end) alerts now; stale readings can't
-        return rang(shown.map { AlertEffect.Fire(it, silent = true) } + reevaluate(now), now) + schedule(now)
+        // (an alert up shows again with its reading as old as it was, so the newer ones replace its value)
+        val again = shown.map { AlertEffect.Fire(it.shiftedBack(movedBack), silent = true) }
+        return rang(again + reevaluate(now), now) + schedule(now)
     }
 
     /**

@@ -126,6 +126,18 @@ class ClockAndSideTest {
         assertEquals(3600, m.movedBack)
     }
 
+    /** #355: the same with the process gone meanwhile: the alert shown again isn't from the hour ahead. */
+    @Test fun clockSetBackAcrossARestartMovesTheAlertShownAgain() {
+        val m = machine()
+        m.handle(AlertInput.Reading(AlertReading(t0, 60)), t0)
+        val saved = AlertStateCodec.decode(AlertStateCodec.encode(m.snapshot()))
+        val again = AlertMachine(AlertRole.WEARER, AlertSettings())
+        val up = again.start(saved, null, null, t0 - 3600).filterIsInstance<AlertEffect.Fire>().single()
+        assertTrue(up.silent)
+        assertEquals(t0 - 3600, up.firing.reading!!.t)
+        assertEquals(t0 - 3600, up.firing.at)
+    }
+
     /** #355: the unexplained-high checklist judges the readings after the change, not the last one before it. */
     @Test fun clockSetBackMovesTheHighChecklistsReadings() {
         val c = HighCheck()
