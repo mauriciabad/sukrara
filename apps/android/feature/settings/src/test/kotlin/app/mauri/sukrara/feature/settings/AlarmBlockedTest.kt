@@ -50,7 +50,7 @@ class AlarmBlockedTest {
 
     @Test fun `blocked, the alert's page says so with the step`() {
         kind(AlertKind.VERY_LOW, blocked = true)
-        compose.onNodeWithText("Android doesn't let alarms open over the lock screen").performScrollTo()
+        compose.onNodeWithText("Android doesn't let alerts open over the lock screen").performScrollTo()
         compose.onNodeWithText("Rings at alarm volume").assertExists()
         compose.onNodeWithText("Rings at alarm volume and opens over the lock screen").assertDoesNotExist()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/alarm-blocked-light.png")
@@ -61,13 +61,13 @@ class AlarmBlockedTest {
     @Test fun `in Spanish, dark`() {
         RuntimeEnvironment.setQualifiers("+es")
         kind(AlertKind.VERY_LOW, blocked = true, dark = true)
-        compose.onNodeWithText("Android no deja que las alarmas se abran sobre la pantalla de bloqueo").performScrollTo()
+        compose.onNodeWithText("Android no deja que las alertas se abran sobre la pantalla de bloqueo").performScrollTo()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/alarm-blocked-es-dark.png")
     }
 
     @Test fun `allowed, or for an alert that doesn't ring like an alarm, nothing is asked`() {
         kind(AlertKind.LOW, blocked = true)
-        compose.onNodeWithText("Android doesn't let alarms open over the lock screen").assertDoesNotExist()
+        compose.onNodeWithText("Android doesn't let alerts open over the lock screen").assertDoesNotExist()
     }
 
     @Test fun `the night page says it too`() {

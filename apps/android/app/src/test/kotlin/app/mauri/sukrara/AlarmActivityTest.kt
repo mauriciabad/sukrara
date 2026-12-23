@@ -13,6 +13,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import app.mauri.sukrara.core.model.AlarmUp
+import app.mauri.sukrara.core.model.AlarmsNow
 import app.mauri.sukrara.core.model.AlertQuietReason
 import app.mauri.sukrara.core.model.AlertQuietSide
 import app.mauri.sukrara.core.model.NavTargets
@@ -21,6 +22,7 @@ import app.mauri.sukrara.feature.home.alarm.AlarmPage
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.onEach
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -40,18 +42,20 @@ class AlarmActivityTest {
     class Screen : AlarmActivity() {
         override val ports =
             object : Ports {
-                override suspend fun alerts() = if (running) state else null
+                override suspend fun alerts() = if (running) state.onEach { check(it != fails) } else null
 
                 override fun glucose(): Flow<AlarmGlucose> = emptyFlow()
 
                 override suspend fun firstLength() = 30
 
-                override suspend fun mute(
+                override fun lockSeconds() = 10
+
+                override fun mute(
                     kind: String,
                     minutes: Int,
                 ) = Unit
 
-                override suspend fun unmute(kind: String) = Unit
+                override fun unmute(kind: String) = Unit
             }
     }
 
@@ -62,7 +66,8 @@ class AlarmActivityTest {
 
     @Before fun setUp() {
         running = true
-        state.value = listOf(low) to emptyList()
+        fails = null
+        state.value = AlarmsNow(listOf(low))
         keyguard.setKeyguardLocked(true)
         power.turnScreenOn(true)
         shadowOf(app.packageManager).addActivityIfNotPresent(ComponentName(app, Screen::class.java))
@@ -90,7 +95,7 @@ class AlarmActivityTest {
 
     @Test fun `over, it says so for a moment and goes`() =
         opened { _, screen ->
-            state.value = emptyList<AlarmUp>() to emptyList()
+            state.value = AlarmsNow(calm = true)
             idle(1_000)
             assertEquals(AlarmPage.Over(low), screen.shown.page)
             assertFalse("a person looking at it sees why", screen.isFinishing)
@@ -102,11 +107,10 @@ class AlarmActivityTest {
         opened { _, screen ->
             screen.shown.muting = "low"
             val until = Instant.parse("2026-01-15T03:30:00Z")
-            state.value =
-                emptyList<AlarmUp>() to
-                listOf(AlertQuietSide("low", true, AlertQuietReason.Muted, until, relaxMin = 0, canRemindLess = false))
+            val quiet = AlertQuietSide("low", true, AlertQuietReason.Muted, until, relaxMin = 0, canRemindLess = false)
+            state.value = AlarmsNow(quiet = listOf(quiet))
             idle(500)
-            assertEquals(AlarmPage.Muted(low, until), screen.shown.page)
+            assertEquals(AlarmPage.Quiet(low, quiet), screen.shown.page)
             assertEquals(null, screen.shown.muting)
             idle(AlarmActivity.GOODBYE_MS + 500L)
             assertTrue(screen.isFinishing)
@@ -117,7 +121,22 @@ class AlarmActivityTest {
             power.turnScreenOn(false)
             scenario.moveToState(Lifecycle.State.CREATED)
             assertFalse("the next look at the phone finds it", screen.isFinishing)
-            state.value = emptyList<AlarmUp>() to emptyList()
+            state.value = AlarmsNow(calm = true)
+            idle(100)
+            assertTrue(screen.isFinishing)
+        }
+
+    @Test fun `gone while glucose is as it was, it goes without a word`() =
+        opened { _, screen ->
+            state.value = AlarmsNow()
+            idle(100)
+            assertTrue(screen.isFinishing)
+        }
+
+    @Test fun `alerts that fail take only the page away`() =
+        opened { _, screen ->
+            fails = AlarmsNow(calm = true)
+            state.value = AlarmsNow(calm = true)
             idle(100)
             assertTrue(screen.isFinishing)
         }
@@ -136,7 +155,7 @@ class AlarmActivityTest {
         }
 
     @Test fun `an alert already gone when it opens, or no alerts running, leaves nothing up`() {
-        state.value = emptyList<AlarmUp>() to emptyList()
+        state.value = AlarmsNow(calm = true)
         opened { _, screen ->
             assertEquals("the ring's own words meanwhile", AlarmPage.Opening("Low"), screen.shown.page)
             idle(AlarmActivity.OPENING_MS + 500)
@@ -151,7 +170,7 @@ class AlarmActivityTest {
 
     @Test fun `turned, it keeps what it showed`() =
         opened { scenario, _ ->
-            state.value = emptyList<AlarmUp>() to emptyList()
+            state.value = AlarmsNow(calm = true)
             idle(100)
             scenario.recreate()
             scenario.onActivity { assertEquals(AlarmPage.Over(low), it.shown.page) }
@@ -159,6 +178,7 @@ class AlarmActivityTest {
 
     private companion object {
         var running = true
-        val state = MutableStateFlow<Pair<List<AlarmUp>, List<AlertQuietSide>>>(emptyList<AlarmUp>() to emptyList())
+        var fails: AlarmsNow? = null
+        val state = MutableStateFlow(AlarmsNow())
     }
 }

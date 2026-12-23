@@ -7,11 +7,13 @@ import android.app.KeyguardManager
 import android.content.Intent
 import android.os.Bundle
 import android.os.PowerManager
+import android.util.Log
 import android.view.accessibility.AccessibilityManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -23,8 +25,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.lifecycleScope
 import app.mauri.sukrara.alerts.AlertKind
 import app.mauri.sukrara.alerts.MuteLine
-import app.mauri.sukrara.core.model.AlarmUp
-import app.mauri.sukrara.core.model.AlertQuietSide
+import app.mauri.sukrara.core.model.AlarmsNow
 import app.mauri.sukrara.core.model.NavTargets
 import app.mauri.sukrara.designsystem.alerts.AlertWords
 import app.mauri.sukrara.designsystem.alerts.MuteText
@@ -34,12 +35,10 @@ import app.mauri.sukrara.feature.home.alarm.AlarmActions
 import app.mauri.sukrara.feature.home.alarm.AlarmGlucose
 import app.mauri.sukrara.feature.home.alarm.AlarmPage
 import app.mauri.sukrara.feature.home.alarm.AlarmScreen
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /**
@@ -52,53 +51,53 @@ import kotlinx.coroutines.launch
  * Opening either is no answer yet (#39), only muting or saving is: a pocket's stray touch must not tell the followers that
  * somebody is there. *Close* and back leave the alert on its notification. *Open Sukrara* asks for the unlock.
  *
- * It goes by itself once the alert is over or muted ([AlarmPage.done]): after a moment while it is looked at, at once with
+ * It goes by itself once the alert is over or quiet ([AlarmPage.done]): after a moment while it is looked at, at once with
  * the screen off. With the screen off and the alert still up it stays, so the next look at the phone finds it; another ring
  * turns this same page to its alert. On an unlocked phone it goes when something else comes in front.
  */
 open class AlarmActivity : ComponentActivity() {
     /** What the page reads and does in the app ([of]; a test's are made up). */
     internal interface Ports {
-        /** The alerts up in their notifications' words, and the sides that are muted; null = no alerts run here now. */
-        suspend fun alerts(): Flow<Pair<List<AlarmUp>, List<AlertQuietSide>>>?
+        /** What is up, in its notifications' words, and what is quiet; null = no alerts run here now. */
+        suspend fun alerts(): Flow<AlarmsNow>?
 
         fun glucose(): Flow<AlarmGlucose>
 
         suspend fun firstLength(): Int
 
-        suspend fun mute(
+        /** Seconds a dialog stays over the lock screen before it closes by itself (*Time to save*). */
+        fun lockSeconds(): Int
+
+        /** Both go on when the page is gone already: a tap on *Close* right after never loses them. */
+        fun mute(
             kind: String,
             minutes: Int,
         )
 
-        suspend fun unmute(kind: String)
+        fun unmute(kind: String)
 
         companion object {
             fun of(graph: AppGraph) =
                 object : Ports {
-                    override suspend fun alerts() =
-                        graph.runningAlerts()?.let { alerts ->
-                            combine(
-                                alerts.alarmsUp,
-                                graph.monitor.hub.state
-                                    .map { it.alerts.quiet }
-                                    .distinctUntilChanged(),
-                            ) { up, quiet -> up to quiet }
-                        }
+                    override suspend fun alerts() = graph.runningAlerts()?.alarmsUp
 
                     override fun glucose() = graph.alarmGlucose()
 
                     override suspend fun firstLength() = graph.firstMuteLength()
 
-                    override suspend fun mute(
+                    override fun lockSeconds() =
+                        graph.treatments.lockSeconds.value
+                            .toInt()
+
+                    override fun mute(
                         kind: String,
                         minutes: Int,
                     ) {
-                        graph.runningAlerts()?.runtime?.mute(kind, minutes)
+                        graph.scope.launch { graph.runningAlerts()?.runtime?.mute(kind, minutes) }
                     }
 
-                    override suspend fun unmute(kind: String) {
-                        graph.runningAlerts()?.runtime?.unmute(kind)
+                    override fun unmute(kind: String) {
+                        graph.scope.launch { graph.runningAlerts()?.runtime?.unmute(kind) }
                     }
                 }
         }
@@ -116,6 +115,12 @@ open class AlarmActivity : ComponentActivity() {
 
     internal val shown: Shown by viewModels()
     private var leaving: Job? = null
+
+    /** The page was on screen for the person once. */
+    private var seen = false
+
+    /** Whether the phone is locked, for what the page may show. */
+    private var locked by mutableStateOf(true)
     private val keyguard by lazy { getSystemService(KeyguardManager::class.java) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -136,6 +141,7 @@ open class AlarmActivity : ComponentActivity() {
                         close = ::finish,
                         openApp = ::openApp,
                     ),
+                    locked = locked,
                 )
                 shown.muting?.let(AlertKind::fromWire)?.let { Lengths(it) }
             }
@@ -155,13 +161,21 @@ open class AlarmActivity : ComponentActivity() {
 
     /** The page follows what is up for as long as it exists, the screen off too: an alert that ends then takes it away. */
     private suspend fun follow() {
-        val alerts = ports.alerts() ?: return finish()
-        alerts.collect { (up, quiet) ->
-            show(shown.page.next(up, quiet))
-            if (shown.page.done) {
-                shown.muting = null
-                if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) finish()
+        try {
+            val alerts = ports.alerts() ?: return finish()
+            alerts.collect { now ->
+                show(shown.page.next(now))
+                if (shown.page.done) {
+                    shown.muting = null
+                    if (shown.page is AlarmPage.Gone || !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) finish()
+                }
             }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // the same process rings: whatever fails here takes only this page away, the notification has the alert
+            Log.w(TAG, "alarm page: ${e.javaClass.simpleName}")
+            finish()
         }
     }
 
@@ -175,9 +189,7 @@ open class AlarmActivity : ComponentActivity() {
         val wait =
             when {
                 page.done -> {
-                    val flags = AccessibilityManager.FLAG_CONTENT_TEXT or AccessibilityManager.FLAG_CONTENT_CONTROLS
-                    val a11y = getSystemService(AccessibilityManager::class.java)
-                    maxOf(GOODBYE_MS, a11y.getRecommendedTimeoutMillis(GOODBYE_MS, flags)).toLong()
+                    maxOf(GOODBYE_MS, readingTime(GOODBYE_MS)).toLong()
                 }
 
                 page is AlarmPage.Opening -> {
@@ -195,12 +207,25 @@ open class AlarmActivity : ComponentActivity() {
             }
     }
 
+    /** [ms], longer with TalkBack and Android's *Time to take action*. */
+    private fun readingTime(ms: Int): Int =
+        getSystemService(AccessibilityManager::class.java)
+            .getRecommendedTimeoutMillis(ms, AccessibilityManager.FLAG_CONTENT_TEXT or AccessibilityManager.FLAG_CONTENT_CONTROLS)
+
     /** *Mute*: the lengths dialog of the notification's own *Mute* ([MuteSheet]), about the alert it was opened for. */
     @Composable
     private fun Lengths(kind: AlertKind) {
         val words = remember { AlertWords.of(this) }
         val haptics = rememberHaptics()
         val first by produceState<Int?>(null) { value = ports.firstLength() }
+        // a touch in a pocket can open the lengths, so over the lock screen they don't wait for a second one for long
+        if (locked) {
+            LaunchedEffect(kind) {
+                val ms = ports.lockSeconds() * 1000
+                delay(maxOf(ms, readingTime(ms)).toLong())
+                shown.muting = null
+            }
+        }
         first?.let { min ->
             MuteSheet(
                 side = MuteText.sideName(kind.side, words).lowercase(resources.configuration.locales[0]),
@@ -209,7 +234,7 @@ open class AlarmActivity : ComponentActivity() {
                 onMute = { m ->
                     haptics.confirm()
                     shown.muting = null
-                    lifecycleScope.launch { ports.mute(kind.wire, m) }
+                    ports.mute(kind.wire, m)
                 },
                 onCancel = { shown.muting = null },
             )
@@ -217,8 +242,8 @@ open class AlarmActivity : ComponentActivity() {
     }
 
     private fun unmute() {
-        val kind = (shown.page as? AlarmPage.Muted)?.alarm?.kind ?: return
-        lifecycleScope.launch { ports.unmute(kind) }
+        val kind = (shown.page as? AlarmPage.Quiet)?.alarm?.kind ?: return
+        ports.unmute(kind)
     }
 
     /** The quick treatment dialog over this page, on its *Treatment* side; no alert kind in it (opening is no answer). */
@@ -248,17 +273,32 @@ open class AlarmActivity : ComponentActivity() {
         finish()
     }
 
+    override fun onResume() {
+        super.onResume()
+        locked = keyguard.isKeyguardLocked
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) seen = true
+        // unlocked under the page (a fingerprint, the PIN), or locked again
+        locked = keyguard.isKeyguardLocked
+    }
+
     override fun onStop() {
         super.onStop()
         if (isChangingConfigurations || isFinishing) return
         // something else is in front of an unlocked phone's page: the person moved on, and the notification has the alert.
         // Locked (a call, an alarm clock) or with the screen off it waits underneath
-        val inUse = getSystemService(PowerManager::class.java).isInteractive && !keyguard.isKeyguardLocked
+        // (nor while the phone is still waking up for it, on one that isn't locked yet)
+        val inUse = seen && getSystemService(PowerManager::class.java).isInteractive && !keyguard.isKeyguardLocked
         if (shown.page.done || inUse) finish()
     }
 
     internal companion object {
-        /** How long the page says that the alert is over or muted: a short snackbar's time. */
+        const val TAG = "Sukrara.alarm"
+
+        /** How long the page says that the alert is over or quiet: a short snackbar's time. */
         const val GOODBYE_MS = 4_000
 
         /** How long it waits for the alerts to say what rang: the runtime tells it within the same second. */

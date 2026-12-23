@@ -4,6 +4,7 @@
 package app.mauri.sukrara.feature.home.alarm
 
 import app.mauri.sukrara.core.model.AlarmUp
+import app.mauri.sukrara.core.model.AlarmsNow
 import app.mauri.sukrara.core.model.AlertQuietReason
 import app.mauri.sukrara.core.model.AlertQuietSide
 import org.junit.Assert.assertEquals
@@ -20,62 +21,65 @@ class AlarmPageTest {
     private val falling = AlarmUp("falling_fast", "Falling fast", alarm = false)
     private val ended = AlarmUp(AlarmUp.SENSOR_ENDED, "Sensor ended")
 
-    private fun muted(kind: String) =
-        AlertQuietSide(
-            kind,
-            matching = true,
-            AlertQuietReason.Muted,
-            until,
-            relaxMin = 0,
-            canRemindLess = false,
-        )
+    private fun quiet(
+        kind: String,
+        reason: AlertQuietReason? = AlertQuietReason.Muted,
+    ) = AlertQuietSide(kind, matching = true, reason, until, relaxMin = 0, canRemindLess = false)
+
+    private fun up(vararg alarms: AlarmUp) = AlarmsNow(alarms.toList())
 
     @Test fun `it opens with the ring's own words and waits for the alerts to say what is up`() {
         val opening = AlarmPage.Opening("Very low")
-        assertEquals(opening, opening.next(emptyList(), emptyList()))
+        assertEquals(opening, opening.next(AlarmsNow()))
         assertFalse(opening.done)
-        assertEquals(AlarmPage.Up(veryLow), opening.next(listOf(veryLow), emptyList()))
+        assertEquals(AlarmPage.Up(veryLow), opening.next(up(veryLow)))
     }
 
     @Test fun `the newest alarm is the page's, the others are a line`() {
-        val page = AlarmPage.Up(low).next(listOf(veryLow, falling), emptyList())
-        assertEquals(AlarmPage.Up(veryLow, listOf("Falling fast")), page)
+        assertEquals(AlarmPage.Up(veryLow, listOf("Falling fast")), AlarmPage.Up(low).next(up(veryLow, falling)))
     }
 
-    @Test fun `an alert that doesn't ring like an alarm never keeps the page`() {
-        assertEquals(AlarmPage.Over(low), AlarmPage.Up(low).next(listOf(falling), emptyList()))
+    /** By default a very low rings like an alarm and a low doesn't: from one reading to the next it is the same low. */
+    @Test fun `a very low that is a low now keeps the page`() {
+        val quieter = low.copy(alarm = false)
+        assertEquals(AlarmPage.Up(quieter), AlarmPage.Up(veryLow).next(up(quieter)))
     }
 
-    @Test fun `muted, it says until when, and unmuted it is the alarm's again`() {
-        val page = AlarmPage.Up(veryLow).next(emptyList(), listOf(muted("low")))
-        assertEquals("a very low is on the low side", AlarmPage.Muted(veryLow, until), page)
-        assertTrue(page.done)
-        assertEquals(AlarmPage.Up(low), page.next(listOf(low), emptyList()))
+    /** Somebody answered it on the wearer's phone, or the night's rules ended: it is up all the same. */
+    @Test fun `one that no longer rings like an alarm keeps it too`() {
+        assertEquals(AlarmPage.Up(veryLow.copy(alarm = false)), AlarmPage.Up(veryLow).next(up(veryLow.copy(alarm = false))))
     }
 
-    /** The two sources tell it one after the other: the page never stays on the first word. */
-    @Test fun `gone first and muted a moment later is muted`() {
-        val over = AlarmPage.Up(low).next(emptyList(), emptyList())
-        assertEquals(AlarmPage.Over(low), over)
-        assertEquals(AlarmPage.Muted(low, until), over.next(emptyList(), listOf(muted("low"))))
+    @Test fun `it says that the alert ended only with glucose in range`() {
+        assertEquals(AlarmPage.Over(low), AlarmPage.Up(low).next(AlarmsNow(calm = true)))
+        val gone = AlarmPage.Up(low).next(AlarmsNow())
+        assertEquals("swiped away, still low", AlarmPage.Gone(low), gone)
+        assertTrue(gone.done)
+        assertEquals("another side's alert says nothing of this one", AlarmPage.Gone(low), AlarmPage.Up(low).next(up(falling)))
     }
 
-    @Test fun `another side's mute or a treatment's quiet isn't this alarm's mute`() {
-        assertEquals(AlarmPage.Over(low), AlarmPage.Up(low).next(emptyList(), listOf(muted("high"))))
-        val carbs = muted("low").copy(reason = AlertQuietReason.AfterCarbs)
-        assertEquals(AlarmPage.Over(low), AlarmPage.Up(low).next(emptyList(), listOf(carbs)))
+    @Test fun `muted, after carbs or on its way back, it says so and how to undo it`() {
+        for (reason in AlertQuietReason.entries) {
+            val page = AlarmPage.Up(veryLow).next(AlarmsNow(quiet = listOf(quiet("low", reason))))
+            assertEquals("a very low is on the low side", AlarmPage.Quiet(veryLow, quiet("low", reason)), page)
+            assertTrue(page.done)
+        }
+        assertEquals("unmuted", AlarmPage.Up(low), AlarmPage.Quiet(veryLow, quiet("low")).next(up(low)))
+    }
+
+    @Test fun `another side's mute or a repeat made slower isn't this alarm's`() {
+        assertEquals(AlarmPage.Gone(low), AlarmPage.Up(low).next(AlarmsNow(quiet = listOf(quiet("high"), quiet("low", null)))))
+        assertEquals(AlarmPage.Gone(ended), AlarmPage.Up(ended).next(AlarmsNow(quiet = listOf(quiet("low")))))
     }
 
     @Test fun `muting one alarm leaves the other one's page`() {
-        val both = AlarmPage.Up(low).next(listOf(low, ended), emptyList())
+        val both = AlarmPage.Up(low).next(up(low, ended))
         assertEquals(AlarmPage.Up(low, listOf("Sensor ended")), both)
-        assertEquals(AlarmPage.Up(ended), both.next(listOf(ended), listOf(muted("low"))))
+        assertEquals(AlarmPage.Up(ended), both.next(AlarmsNow(listOf(ended), listOf(quiet("low")))))
         assertFalse("nothing to mute", ended.mutes)
     }
 
-    @Test fun `back in range it is over, and a new ring takes the page back`() {
-        val over = AlarmPage.Up(low).next(emptyList(), emptyList())
-        assertTrue(over.done)
-        assertEquals(AlarmPage.Up(veryLow), over.next(listOf(veryLow), emptyList()))
+    @Test fun `a new ring takes the page back`() {
+        assertEquals(AlarmPage.Up(veryLow), AlarmPage.Over(low).next(up(veryLow)))
     }
 }

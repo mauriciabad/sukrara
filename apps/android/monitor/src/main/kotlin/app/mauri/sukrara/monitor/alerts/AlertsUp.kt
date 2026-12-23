@@ -5,12 +5,17 @@ package app.mauri.sukrara.monitor.alerts
 
 import app.mauri.sukrara.alerts.AlertSettings
 import app.mauri.sukrara.alerts.Firing
-import app.mauri.sukrara.core.model.AlarmUp
+import app.mauri.sukrara.core.model.AlarmsNow
+import app.mauri.sukrara.core.model.AlertQuietSide
 
 /** The alerts up on this phone now ([AlertRuntime.up]), the newest ring first, with what their words need. */
 data class AlertsUp(
     val alerts: List<Alert> = emptyList(),
     val sensorEnded: Ended? = null,
+    /** The sides that are quiet, as every surface has them. */
+    val quiet: List<AlertQuietSide> = emptyList(),
+    /** A reading of now between the low and the high alert's levels, whether those alerts are on or not. */
+    val calm: Boolean = false,
 ) {
     data class Alert(
         val firing: Firing,
@@ -30,6 +35,5 @@ data class AlertsUp(
     fun told(
         notifier: AlertNotifier,
         now: Long,
-    ): List<AlarmUp> =
-        alerts.map { notifier.alarmUp(it, now) } + listOfNotNull(sensorEnded?.let(notifier::alarmUp))
+    ): AlarmsNow = AlarmsNow(alerts.map { notifier.alarmUp(it, now) } + listOfNotNull(sensorEnded?.let(notifier::alarmUp)), quiet, calm)
 }

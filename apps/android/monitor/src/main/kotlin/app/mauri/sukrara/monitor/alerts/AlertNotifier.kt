@@ -605,8 +605,8 @@ class AlertNotifier(
         return AlarmUp(
             kind = kind.wire,
             title = part?.title ?: ctx.getString(headlineRes(kind)),
-            // the card shows the value, its trend and its age; only no data's text says more
-            body = part?.body?.takeIf { kind == AlertKind.NO_DATA && it.isNotEmpty() },
+            // the card shows the value, its trend and since when none came; only LibreView's maintenance has more to say
+            body = part?.body?.takeIf { kind == AlertKind.NO_DATA && maintenanceEnds(now) != null },
             who = up.who,
             alarm = up.settings.rule(kind).alarm || up.firing.escalated,
             treatment = part?.buttons?.contains(AlertButton.Treatment) == true,
@@ -615,14 +615,14 @@ class AlertNotifier(
     }
 
     fun alarmUp(up: AlertsUp.Ended): AlarmUp {
-        val w = words()
-        return AlarmUp(
-            kind = AlarmUp.SENSOR_ENDED,
-            title = AlertCopy.sensorEndedTitle(w, up.sure),
-            body = AlertCopy.sensorEndedBody(w, up.sure),
-            who = up.who,
-            alarm = up.alarm,
-        )
+        // its words named in code when the look-up by name fails, as [showPlain]'s
+        val title =
+            runCatching { AlertCopy.sensorEndedTitle(words(), up.sure) }
+                .getOrElse { ctx.getString(if (up.sure) R.string.sensor_ended_there_title else R.string.sensor_ended_unsure_title) }
+        val body =
+            runCatching { AlertCopy.sensorEndedBody(words(), up.sure) }
+                .getOrElse { ctx.getString(if (up.sure) R.string.sensor_ended_there_text else R.string.sensor_ended_unsure_text) }
+        return AlarmUp(kind = AlarmUp.SENSOR_ENDED, title = title, body = body, who = up.who, alarm = up.alarm)
     }
 
     companion object {

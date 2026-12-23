@@ -137,8 +137,8 @@ fun sensorReadyCardStyle(config: GraphConfig): CardStyle =
 
 /**
  * The card style of an alarm's page over the lock screen (surface `alarm`, #368) from the Notification place's settings,
- * whose alert it is: never more than the notification already shows on that lock screen, and no metrics (what counts then is
- * the value, where it goes and what to do). [rangeSaid] = the page's title names the level alert. The ONE mapping, used by
+ * whose alert it is: never more than the notification already shows on that lock screen, and no metrics beside the value (what
+ * counts then is the value, where it goes and what to do). [rangeSaid] = the page's title names the level alert. The ONE mapping, used by
  * `:feature:home` and CardLayoutTest.
  */
 fun alarmCardStyle(

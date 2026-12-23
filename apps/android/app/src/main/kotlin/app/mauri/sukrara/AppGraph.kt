@@ -2729,8 +2729,15 @@ class AppGraph(
 
     /** What an alarm's page draws its card with (#368), as every card; its age moves on without a reading too. */
     fun alarmGlucose(): Flow<AlarmGlucose> =
-        combine(monitor.hub.state, recentTreatments, graphConfig, everyTick()) { glucose, treatments, config, _ ->
-            AlarmGlucose(glucose, treatments, config, clock.now())
+        combine(
+            monitor.hub.state,
+            recentTreatments,
+            graphConfig,
+            // a setting that can't be read shows nothing over the lock screen
+            data.settings.flow(SurfaceSettings.LockScreen).keptReading("alarm on the lock screen") { false },
+            everyTick(),
+        ) { glucose, treatments, config, onLockScreen, _ ->
+            AlarmGlucose(glucose, treatments, config, clock.now(), onLockScreen)
         }
 
     private fun everyTick(): Flow<Unit> =

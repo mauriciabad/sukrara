@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.mauri.sukrara.alerts.AlertKind
 import app.mauri.sukrara.alerts.MuteLine
+import app.mauri.sukrara.core.model.AlertQuietReason
 import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.designsystem.alerts.MuteText
@@ -66,6 +67,8 @@ data class AlarmGlucose(
     val treatments: List<Treatment>,
     val config: GraphConfig,
     val now: Instant,
+    /** *Glucose on the lock screen* (`statusbar.lockScreen`): off, no value shows here while the phone is locked. */
+    val onLockScreen: Boolean = true,
 )
 
 /** The page's buttons; each says in its activity whether it asks for the unlock. */
@@ -81,7 +84,8 @@ class AlarmActions(
  * An alarm's page over the lock screen (#368), for somebody who just woke up: which alert, the glucose card, and the two
  * things that answer it, *Treatment* and *Mute*, as buttons too big to miss with a shaking hand. *Close* and back leave the
  * alert as it is, on the notification behind; *Open Sukrara* asks for the unlock. Nothing else: whoever holds the locked
- * phone sees and does here only what its notification already offers there. On a short screen (landscape) the buttons stand
+ * phone sees and does here only what its notification already offers there; with *Glucose on the lock screen* off and the
+ * phone [locked], that is the alert's name and the buttons, without the card or whose it is. On a short screen (landscape) the buttons stand
  * beside the card; with large text the words and the card scroll and the buttons stay.
  */
 @Composable
@@ -90,12 +94,15 @@ fun AlarmScreen(
     data: AlarmGlucose?,
     actions: AlarmActions,
     modifier: Modifier = Modifier,
+    locked: Boolean = false,
 ) {
+    // not known yet counts as off
+    val hidden = locked && data?.onLockScreen != true
     Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
             if (maxHeight < SHORT && maxWidth > maxHeight) {
                 Row(Modifier.fillMaxSize().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                    Said(page, data, SHORT_CARD, Modifier.weight(1.2f).fillMaxHeight())
+                    Said(page, data, hidden, SHORT_CARD, Modifier.weight(1.2f).fillMaxHeight())
                     Column(
                         Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.Center,
@@ -109,7 +116,7 @@ fun AlarmScreen(
                         .align(Alignment.TopCenter)
                         .padding(horizontal = 16.dp),
                 ) {
-                    Said(page, data, CARD, Modifier.weight(1f).fillMaxWidth())
+                    Said(page, data, hidden, CARD, Modifier.weight(1f).fillMaxWidth())
                     Buttons(page, actions)
                 }
             }
@@ -122,6 +129,7 @@ fun AlarmScreen(
 private fun Said(
     page: AlarmPage,
     data: AlarmGlucose?,
+    hidden: Boolean,
     card: Dp,
     modifier: Modifier = Modifier,
 ) {
@@ -133,17 +141,17 @@ private fun Said(
                         LiveRegionMode.Polite
                 },
             ) {
-                val who = shown.alarm()?.who
+                val who = shown.alarm?.who.takeUnless { hidden }
                 if (who != null) {
                     Text(who, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Text(
-                    title(shown),
+                    title(shown, data?.now),
                     Modifier.semantics { heading() },
                     style = MaterialTheme.typography.displaySmall,
                     fontWeight = FontWeight.SemiBold,
                 )
-                for (line in lines(shown)) {
+                for (line in lines(shown, hidden)) {
                     Text(
                         line,
                         Modifier.padding(top = 8.dp),
@@ -153,6 +161,7 @@ private fun Said(
                 }
             }
         }
+        if (hidden && data != null) return@Column
         Spacer(Modifier.height(24.dp))
         Box(
             Modifier
@@ -173,15 +182,7 @@ private fun Said(
     }
 }
 
-private fun AlarmPage.alarm() =
-    when (this) {
-        is AlarmPage.Opening -> null
-        is AlarmPage.Up -> alarm
-        is AlarmPage.Muted -> alarm
-        is AlarmPage.Over -> alarm
-    }
-
-/** What a change of fades through: another alert or state, never a word that changed in one (the wait for no data's time). */
+/** What a change of fades through: another alert or state, never the minutes that count down in one. */
 private fun AlarmPage.key(): Any =
     when (this) {
         is AlarmPage.Opening -> title.orEmpty()
@@ -189,24 +190,32 @@ private fun AlarmPage.key(): Any =
         // the same words as while it opened: nothing moves
         is AlarmPage.Up -> alarm.title
 
-        is AlarmPage.Muted -> AlarmPage.Muted::class
+        is AlarmPage.Quiet -> side.reason ?: this::class
 
-        is AlarmPage.Over -> AlarmPage.Over::class
+        is AlarmPage.Over, is AlarmPage.Gone -> this::class
     }
 
 @Composable
-private fun title(page: AlarmPage): String =
-    when (page) {
+private fun title(
+    page: AlarmPage,
+    now: Instant?,
+): String {
+    val words = rememberAlertWords()
+    return when (page) {
         is AlarmPage.Opening -> {
             page.title.orEmpty()
         }
 
-        is AlarmPage.Up -> {
-            page.alarm.title
+        // gone: its last words until the page is, a moment later
+        is AlarmPage.Up, is AlarmPage.Gone -> {
+            page.alarm?.title.orEmpty()
         }
 
-        is AlarmPage.Muted -> {
-            AlertKind.fromWire(page.alarm.kind)?.let { MuteText.line(MuteLine.SideMuted(it.side, null), rememberAlertWords()) }
+        // "Lows muted" with its end below; after a treatment or on its way back, the whole line
+        is AlarmPage.Quiet -> {
+            val muted = AlertKind.fromWire(page.side.kind)?.takeIf { page.side.reason == AlertQuietReason.Muted }
+            muted?.let { MuteText.line(MuteLine.SideMuted(it.side, null), words) }
+                ?: now?.let { MuteText.side(page.side, it, words) }
                 ?: page.alarm.title
         }
 
@@ -214,19 +223,24 @@ private fun title(page: AlarmPage): String =
             stringResource(R.string.alarm_over)
         }
     }
+}
 
 @Composable
-private fun lines(page: AlarmPage): List<String> =
+private fun lines(
+    page: AlarmPage,
+    hidden: Boolean,
+): List<String> =
     when (page) {
         is AlarmPage.Up -> {
             listOfNotNull(
-                page.alarm.body,
+                page.alarm.body.takeUnless { hidden },
                 page.also.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.alarm_also, it.joinToString(" · ")) },
             )
         }
 
-        is AlarmPage.Muted -> {
-            listOfNotNull(page.until?.let { MuteText.line(MuteLine.NotifUntil(it.epochSecond), rememberAlertWords(), ClockText::time) })
+        is AlarmPage.Quiet -> {
+            val until = page.side.until.takeIf { page.side.reason == AlertQuietReason.Muted }
+            listOfNotNull(until?.let { MuteText.line(MuteLine.NotifUntil(it.epochSecond), rememberAlertWords(), ClockText::time) })
         }
 
         else -> {
@@ -250,8 +264,9 @@ private fun Buttons(
                 }
             }
 
-            is AlarmPage.Muted -> {
-                Big(R.string.home_unmute, DsR.drawable.ds_ic_notifications_active, actions.unmute, ButtonDefaults.filledTonalButtonColors())
+            is AlarmPage.Quiet -> {
+                val back = if (page.side.reason == AlertQuietReason.Muted) DsR.string.ds_quiet_unmute else DsR.string.ds_quiet_anyway
+                Big(back, DsR.drawable.ds_ic_notifications_active, actions.unmute, ButtonDefaults.filledTonalButtonColors())
             }
 
             else -> {

@@ -5,12 +5,17 @@ package app.mauri.sukrara.monitor.alerts
 
 import app.mauri.sukrara.alerts.AlertKind
 import app.mauri.sukrara.alerts.AlertSettings
+import app.mauri.sukrara.core.model.AlertQuietReason
 import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SourceKind
+import app.mauri.sukrara.core.model.Treatment
+import app.mauri.sukrara.core.model.TreatmentKind
+import app.mauri.sukrara.core.model.TreatmentOrigin
 import app.mauri.sukrara.core.model.WearerSource
 import app.mauri.sukrara.core.testing.SentLog
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -56,20 +61,31 @@ class AlertsUpTest {
         )
         reading(50, 120)
         assertEquals("one place for the level alerts", listOf(AlertKind.VERY_LOW), up())
-        reading(110, 180)
+        reading(58, 180)
+        assertFalse("still low", runtime.up.value.calm)
+        reading(110, 240)
         assertEquals(emptyList<AlertKind>(), up())
+        assertTrue(runtime.up.value.calm)
+    }
+
+    /** The page would tell somebody still low that it is over. */
+    @Test fun `after carbs it is quiet and not calm, told in one go`() {
+        reading(50, 0)
+        val carbs = Treatment("c", TreatmentKind.Carbs, 15.0, rig.clock.now(), modifiedAt = rig.clock.now(), origin = TreatmentOrigin.Phone)
+        runBlocking { runtime.onDoses(AlertRuntime.dosesOf(listOf(carbs))) }
+        val now = runtime.up.value
+        assertEquals(emptyList<AlertKind>(), up())
+        assertEquals(AlertQuietReason.AfterCarbs, now.quiet.single().reason)
+        assertFalse(now.calm)
     }
 
     @Test fun `a mute takes it away and says until when`() {
         reading(65, 0)
         runBlocking { runtime.mute("low", 30) }
         assertEquals(emptyList<AlertKind>(), up())
-        assertEquals(
-            "low",
-            rig.published.quiet
-                .single()
-                .kind,
-        )
+        val quiet = runtime.up.value.quiet
+        assertEquals("low", quiet.single().kind)
+        assertEquals("the same as every surface", rig.published.quiet, quiet)
         runBlocking { runtime.unmute("low") }
         assertEquals(listOf(AlertKind.LOW), up())
     }
@@ -112,5 +128,27 @@ class AlertsUpTest {
         )
         runBlocking { runtime.sensorEndedSeen() }
         assertNull(runtime.up.value.sensorEnded)
+    }
+
+    /** It may ring as the hub's state comes in, after the last input of the rules. */
+    @Test fun `also when it rings with the hub's word instead of the alarm`() {
+        val start = rig.clock.now()
+        val last = rig.reading(120)
+
+        fun hub(sensor: SensorState) =
+            runBlocking {
+                val s = rig.followerState(last)
+                val said = s.link!!.copy(source = WearerSource(SourceKind.Sensor.id, "ended", at = rig.clock.now()))
+                runtime.onState(s.copy(link = said, sensor = sensor, monitoringStartedAt = start.minusSeconds(3600)))
+            }
+        hub(SensorState.PastEnd(start.minusSeconds(60)))
+        rig.clock.instant = start.plusSeconds(901)
+        hub(SensorState.PastEnd(start.minusSeconds(60)))
+        assertEquals(listOf("ring Ana"), rig.presenter.endedLog)
+        assertEquals(
+            "Ana",
+            runtime.up.value.sensorEnded
+                ?.who,
+        )
     }
 }

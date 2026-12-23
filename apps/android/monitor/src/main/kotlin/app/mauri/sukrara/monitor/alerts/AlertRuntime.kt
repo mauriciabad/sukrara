@@ -489,6 +489,7 @@ class AlertRuntime(
             mutedCards.keys.removeAll { showing(it) }
             reconcileMutedCards(now)
             applySensorEnded(sensorEnded.resume())
+            attempt(Step.Publish) { publishUi(now()) }
         }
     }
 
@@ -571,7 +572,11 @@ class AlertRuntime(
             sensor = known
             run(AlertInput.Sensor(known), now)
         }
-        if (sensorEnded.state != kept || waitsSince != waited) saved()
+        if (sensorEnded.state != kept || waitsSince != waited) {
+            saved()
+            // it may have rung, gone or found other words here, after the last input told what is up
+            attempt(Step.Publish) { publishUi(now()) }
+        }
     }
 
     /**
@@ -1390,11 +1395,10 @@ class AlertRuntime(
     }
 
     private fun publishUi(now: Long) {
-        runCatching { nowUp.value = upAt(now) }
         val m = machine
         val ui = m?.uiState(now) ?: EngineUiState()
         saidSure = endSure()
-        publish(
+        val state =
             AlertUiState(
                 sensorEndSure = saidSure,
                 firingKinds = firing.values.map { it.kind.wire }.toSet(),
@@ -1431,14 +1435,20 @@ class AlertRuntime(
                     },
                 failedSteps = if (m == null) emptySet() else failed.map { (step, error) -> "$step $error" }.toSet(),
                 lately = notes.asReversed().mapNotNull { it.note() },
-            ),
-        )
+            )
+        runCatching { nowUp.value = upAt(now, state.quiet) }
+        publish(state)
     }
 
     /** What is up at [now], the newest ring first (two of one reading: the more severe); not what the person swiped away. */
-    private fun upAt(now: Long): AlertsUp {
+    private fun upAt(
+        now: Long,
+        quiet: List<AlertQuietSide>,
+    ): AlertsUp {
         val m = machine ?: return AlertsUp()
         val settings = m.settingsAt(now)
+        val value = latest?.takeIf { now - it.t <= SensorTiming.STOPPED_AFTER_S }?.mgdl
+        val range = settings.rule(AlertKind.LOW).threshold..<settings.rule(AlertKind.HIGH).threshold
         val ended = sensorEnded.state?.takeIf { it.visible && it.rang && !it.seen }
         return AlertsUp(
             firing
@@ -1447,6 +1457,8 @@ class AlertRuntime(
                 .sortedWith(compareBy({ -(rangAt[it.key] ?: 0) }, { -it.value.kind.severity }, { it.key.ordinal }))
                 .map { (group, f) -> AlertsUp.Alert(withLatest(f), settings, whoFor(m), relaxedMin(m, group, now)) },
             ended?.let { AlertsUp.Ended(whoFor(m), it.sure, alarm = noDataAlarm() == true) },
+            quiet,
+            calm = value != null && value.toDouble() in range,
         )
     }
 

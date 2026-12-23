@@ -10,11 +10,14 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
 import app.mauri.sukrara.core.model.AlarmUp
+import app.mauri.sukrara.core.model.AlertQuietReason
+import app.mauri.sukrara.core.model.AlertQuietSide
 import app.mauri.sukrara.core.model.CardStatus
 import app.mauri.sukrara.core.model.TrendSetting
 import app.mauri.sukrara.core.testing.trended
@@ -103,10 +106,11 @@ class AlarmGoldenTest {
         data: AlarmGlucose?,
         dark: Boolean = true,
         fontScale: Float = 1f,
+        locked: Boolean = false,
     ) {
         compose.setContent {
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
-                SukraraTheme(dark = dark, dynamic = false) { AlarmScreen(page, data, actions) }
+                SukraraTheme(dark = dark, dynamic = false) { AlarmScreen(page, data, actions, locked = locked) }
             }
         }
         compose.waitForIdle()
@@ -156,7 +160,7 @@ class AlarmGoldenTest {
     @Test fun `no data says since when`() =
         shot(
             "no-data-light",
-            AlarmPage.Up(AlarmUp("no_data", "No data", "Last reading 11:35 AM · 120 mg/dL")),
+            AlarmPage.Up(AlarmUp("no_data", "No data")),
             data(120, ageMin = 25),
             dark = false,
         )
@@ -173,9 +177,29 @@ class AlarmGoldenTest {
 
     @Test fun `muted, until when and the way back`() {
         val until = Instant.parse("2026-01-15T12:30:00Z")
-        shot("muted-dark", AlarmPage.Muted(veryLow(), until), data(48, status = CardStatus.Paused(lowSide = true, until.epochSecond)))
+        shot(
+            "muted-dark",
+            AlarmPage.Quiet(veryLow(), AlertQuietSide("low", true, AlertQuietReason.Muted, until, 0, false)),
+            data(48, status = CardStatus.Paused(lowSide = true, until.epochSecond)),
+        )
         press("Unmute", "Close")
         assertEquals(listOf("unmute", "close"), pressed)
+    }
+
+    @Test fun `after the carbs it is quiet, not over`() {
+        val until = NOW.plus(Duration.ofMinutes(15))
+        val quiet = AlertQuietSide("low", true, AlertQuietReason.AfterCarbs, until, 0, false)
+        shot("after-carbs-dark", AlarmPage.Quiet(veryLow(), quiet), data(48))
+        press("Alert me anyway")
+        assertEquals(listOf("unmute"), pressed)
+    }
+
+    /** *Glucose on the lock screen* off: what its notification says there, never a value nor whose. */
+    @Test fun `locked with glucose kept off the lock screen, the alert and its buttons alone`() {
+        shot("hidden-dark", AlarmPage.Up(veryLow().copy(who = "Ana")), needsCarbs.copy(onLockScreen = false), locked = true)
+        compose.onNodeWithTag("alarm-card").assertDoesNotExist()
+        compose.onNodeWithText("Ana").assertDoesNotExist()
+        press("Treatment", "Mute", "Close", "Open Sukrara")
     }
 
     @Test fun `over, the new value`() {

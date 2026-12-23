@@ -400,7 +400,10 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
       back: the lock screen with the alert. *Open Sukrara*: the PIN, then the app; back from the PIN: the page. Screen off
       and on: the page. The curve back in range (`--ei cycle 0`): *The alert has ended*, then the lock screen. During a call
       (`adb emu gsm call 5551234`) and a clock alarm on the lock screen: the notification on top, the call can be answered.
-      *Falling fast* beside it: *Also: Falling fast*. *Full-screen alerts* off (`appops set app.mauri.sukrara
+      *Glucose on the lock screen* off (Settings › Status
+      bar): the alert's name and the buttons, no value. *Treatment* saved with carbs: *Lows muted after carbs*, never *The
+      alert has ended* over a low value. *Mute* left alone: its lengths go after *Time to save*. With the screen lock *None*,
+      and with a PIN that locks 5 s after the screen goes off: the page opens and stays. *Full-screen alerts* off (`appops set app.mauri.sukrara
       USE_FULL_SCREEN_INTENT deny`): the ring as a heads-up, Settings › Alerts › Very low says so with *Allow*. The sound and
       the vibration are the same in each (`logcat -b events -s notification_alert`). Turned, largest text, TalkBack (it says
       the alert, then the card), Spanish, light and dark.

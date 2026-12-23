@@ -4,6 +4,18 @@
 package app.mauri.sukrara.core.model
 
 /**
+ * What an alarm's page over the lock screen goes by (#368), all of one moment: the alerts [up], the newest ring first; the
+ * sides that are quiet, each with its way out; and whether glucose is [calm]: a reading of now, between the low and the high
+ * alert's levels. An alert can be gone without that (muted, answered with carbs, swiped away), and the page must never say
+ * then that it is over.
+ */
+data class AlarmsNow(
+    val up: List<AlarmUp> = emptyList(),
+    val quiet: List<AlertQuietSide> = emptyList(),
+    val calm: Boolean = false,
+)
+
+/**
  * An alert that is up on this phone now, in the words of its notification: what an alarm's page over the lock screen shows
  * (#368). One the person swiped away isn't up until it rings again.
  */
@@ -15,7 +27,7 @@ data class AlarmUp(
     val body: String? = null,
     /** The followed person, null on the wearer's phone. */
     val who: String? = null,
-    /** It rings *Like an alarm*: only such an alert opens the page and keeps it open. */
+    /** It rings *Like an alarm*: only such an alert opens the page. */
     val alarm: Boolean = true,
     /** This phone can log what answers it (*Treatment*). */
     val treatment: Boolean = false,
