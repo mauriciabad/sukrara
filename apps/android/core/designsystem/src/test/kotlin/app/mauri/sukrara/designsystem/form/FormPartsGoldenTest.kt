@@ -38,6 +38,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -50,7 +52,7 @@ import java.util.Locale
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [36], qualifiers = "en-rGB-w411dp-h640dp-xhdpi")
+@Config(sdk = [36], qualifiers = "en-rGB-w411dp-h640dp-xhdpi", shadows = [SetToday::class])
 class FormPartsGoldenTest {
     @get:Rule val compose = createComposeRule()
 
@@ -202,6 +204,28 @@ class FormPartsGoldenTest {
     private fun es(draw: () -> Unit) {
         Locale.setDefault(Locale.forLanguageTag("es-ES"))
         draw()
+    }
+}
+
+/**
+ * M3's calendar rings the device's own today (`LocalDate.now()`, no parameter), so its pictures changed every day. Here
+ * its today is always the day they were recorded.
+ */
+@Implements(className = "androidx.compose.material3.internal.CalendarModelImpl", isInAndroidSdk = false)
+class SetToday {
+    /** M3's own `CalendarDate`, internal there. */
+    @Implementation
+    fun getToday(): Any {
+        val millis = TODAY.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+        val int = Int::class.javaPrimitiveType
+        return Class
+            .forName("androidx.compose.material3.internal.CalendarDate")
+            .getConstructor(int, int, int, Long::class.javaPrimitiveType)
+            .newInstance(TODAY.year, TODAY.monthValue, TODAY.dayOfMonth, millis)
+    }
+
+    private companion object {
+        val TODAY: LocalDate = LocalDate.of(2026, 12, 17)
     }
 }
 
