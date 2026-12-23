@@ -118,10 +118,23 @@ class OneNotificationTest {
 
     /** The service has posted the glucose notification ([prefs]: the card by default); waits for its post to land. */
     private fun serviceShows(prefs: NotificationPrefs = NotificationPrefs(chip = false)) {
-        live.post(LiveNotificationContent.from(state(), now, LiveNotification::face, prefs), now)
-        val until = System.currentTimeMillis() + 3_000
-        while (glucose() == null && System.currentTimeMillis() < until) Thread.sleep(10)
+        firstPost(LiveNotificationContent.from(state(), now, LiveNotification::face, prefs))
         Thread.sleep(50)
+    }
+
+    /**
+     * The service's first post, drawn off this thread: returns once it is there, so that what follows never comes before it. A
+     * busy machine draws late (30 s at most).
+     */
+    private fun firstPost(
+        content: LiveNotificationContent,
+        at: Instant = now,
+        frame: CardFrame? = null,
+    ) {
+        live.post(content, at, frame)
+        val until = System.currentTimeMillis() + 30_000
+        while (glucose() == null && System.currentTimeMillis() < until) Thread.sleep(10)
+        assertNotNull("the first post", glucose())
     }
 
     /** #344: an alert during a warm-up takes the notification whole, the warm-up is its second line. */
@@ -130,7 +143,7 @@ class OneNotificationTest {
         hub = warming
         val prefs = NotificationPrefs(chip = false, warmup = WarmupCountdown(now.epochSecond + 1800, 460))
         val content = LiveNotificationContent.from(warming, now, LiveNotification::face, prefs)
-        live.post(content, now)
+        firstPost(content)
         val presenter = presenter()
         presenter.show(fire(AlertKind.LOW), settings, silent = false, who = null, relaxedMin = 0)
         val n = posted()
@@ -160,7 +173,7 @@ class OneNotificationTest {
         hub = warming
         val then = now.minusSeconds(1800)
         val prefs = NotificationPrefs(chip = false, warmup = WarmupCountdown(now.epochSecond - 60, 460))
-        live.post(LiveNotificationContent.from(warming, then, LiveNotification::face, prefs), then)
+        firstPost(LiveNotificationContent.from(warming, then, LiveNotification::face, prefs), then)
         presenter().show(fire(AlertKind.LOW), settings, silent = false, who = null, relaxedMin = 0)
         val line =
             posted()
@@ -500,7 +513,7 @@ class OneNotificationTest {
     @Test fun `the card with an alert inflates its views as System UI does`() {
         val content = LiveNotificationContent.from(state(), now, LiveNotification::face, NotificationPrefs(chip = false))
         val frame = CardFrame(state(), emptyList(), GraphConfig(), dark = true)
-        live.post(content, now, frame)
+        firstPost(content, frame = frame)
         presenter().show(fire(AlertKind.LOW), settings, silent = false, who = null, relaxedMin = 0)
         val n = live.build(content, now, frame, LiveNotification.Mode.RING)
         val parent = FrameLayout(ctx)
