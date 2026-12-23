@@ -382,6 +382,32 @@ import Testing
         #expect(field != nil && (first.firstResponder as? NSTextView)?.delegate as? NSView === field)
     }
 
+    /// The amount typed, away and back, the time clicked (the cursor leaves the amount), away and back again: it stays out.
+    /// There it would have the whole amount selected, and the next key would replace the dose.
+    @Test func aFieldLeftOnPurposeDoesntGetTheCursorBack() throws {
+        _ = NSApplication.shared
+        let windows = AppWindows()
+        let w = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 200, height: 100), styleMask: [.titled], backing: .buffered,
+            defer: true)
+        w.isReleasedWhenClosed = false
+        let amount = NSTextField(string: "4")
+        amount.frame = NSRect(x: 0, y: 0, width: 100, height: 22)
+        try #require(w.contentView).addSubview(amount)
+        func awayAndBack(taken: Bool = false) {
+            windows.windowDidResignKey(Notification(name: NSWindow.didResignKeyNotification, object: w))
+            if taken { w.makeFirstResponder(nil) }
+            windows.windowDidBecomeKey(Notification(name: NSWindow.didBecomeKeyNotification, object: w))
+        }
+        var inAmount: Bool { (w.firstResponder as? NSTextView)?.delegate === amount }
+        w.makeFirstResponder(amount)
+        awayAndBack(taken: true)
+        #expect(inAmount, "another window took it")
+        w.makeFirstResponder(nil)
+        awayAndBack()
+        #expect(!inAmount && w.firstResponder === w)
+    }
+
     /// A window that grows keeps its top edge, and goes up only where it would pass the end of its screen.
     @Test func aGrowingWindowStaysWhole() {
         let area = NSRect(x: 0, y: 50, width: 1000, height: 800)

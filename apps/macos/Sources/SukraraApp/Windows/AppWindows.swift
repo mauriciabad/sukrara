@@ -118,7 +118,12 @@ public final class AppWindows: NSObject, NSWindowDelegate {
         guard let w = notification.object as? NSWindow else { return }
         let first = w.firstResponder
         // a text field types through the window's shared editor
-        cursors.setObject((first as? NSTextView)?.delegate as? NSView ?? first as? NSView, forKey: w)
+        if let field = (first as? NSTextView)?.delegate as? NSView ?? first as? NSView {
+            cursors.setObject(field, forKey: w)
+        } else {
+            // the person had left the field (setting nil would keep the old one): the cursor must not go back into an amount
+            cursors.removeObject(forKey: w)
+        }
     }
 
     /// Back in a window whose cursor another one took: it is where it was, so what is typed isn't lost.
