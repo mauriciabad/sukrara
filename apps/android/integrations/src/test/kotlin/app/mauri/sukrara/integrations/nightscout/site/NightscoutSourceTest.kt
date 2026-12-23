@@ -723,7 +723,10 @@ class NightscoutSourceTest {
     @Test
     fun `a site that moved deletes nothing here, and gets this phone's own entries again`() =
         runBlocking {
-            val a = connect()
+            // connected at each address: a token is only ever sent to the site it was saved for (#323)
+            val a = account()
+            val token = "reader-0123456789abcdef"
+            assertTrue(a.connect(otherRoot(), token).second is NsConnectResult.Connected)
             config.flow.value = NsSourceSettings(url = otherRoot())
             siteTreatments =
                 """[{"_id":"c1","eventType":"Carb Correction","carbs":15,"created_at":"${now.minusSeconds(600)}"}]"""
@@ -742,8 +745,10 @@ class NightscoutSourceTest {
                     .single()
             siteTreatments = "[]"
             val s = source(a)
+            assertTrue(a.connect(root, token, savedRoot = otherRoot()).second is NsConnectResult.Connected)
             s.moves(otherRoot(), root, pump = true)
             config.flow.value = NsSourceSettings(url = root)
+            a.settled()
             val job = launch(Dispatchers.IO) { s.readings.collect { } }
             withTimeout(10_000) { state.data.first { it.site == root && !it.moved } }
             kotlinx.coroutines.delay(300)
