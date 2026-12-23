@@ -31,9 +31,11 @@ public struct SnapshotRequest: Equatable, Sendable {
 }
 
 /// Something that reaches outside the process: the user's sensor or phone, relays, notifications, the widget, the
-/// network (the updater), the system's login items and the camera.
+/// network (the updater), the system's login items, the camera, and a process that outlives this one.
 public enum Service: CaseIterable, Sendable {
-    // notifications first: the alert notifier needs the center when `alerts` starts
+    /// Starting again after a crash, and the record of it (`StopKeeper`). First: whatever fails after it is mended.
+    case restart
+    // notifications next: the alert notifier needs the center when `alerts` starts
     case notifications, ble, relays, alerts, widgetFeed, updater, loginItem
     /// Juggluco's web server on the home network (created idle; it connects only while the person's switch is on).
     case lan
@@ -56,12 +58,13 @@ public enum Service: CaseIterable, Sendable {
 /// (`limited(by:)`) and starts services only through `ServicesPlan.start(using:)`.
 public struct ServicesPlan: Equatable, Sendable {
     public var ble, relays, alerts, widgetFeed, notifications, updater, loginItem, lan, nightscout, libreLinkUp: Bool
-    public var careLink, easyView, camera: Bool
+    public var careLink, easyView, camera, restart: Bool
 
     public init(
         ble: Bool, relays: Bool, alerts: Bool, widgetFeed: Bool, notifications: Bool, updater: Bool = false,
         loginItem: Bool = false, lan: Bool = false, nightscout: Bool = false, libreLinkUp: Bool = false,
-        careLink: Bool = false, easyView: Bool = false, camera: Bool = false
+        careLink: Bool = false, easyView: Bool = false, camera: Bool = false,
+        restart: Bool = false
     ) {
         self.ble = ble
         self.relays = relays
@@ -76,12 +79,13 @@ public struct ServicesPlan: Equatable, Sendable {
         self.careLink = careLink
         self.easyView = easyView
         self.camera = camera
+        self.restart = restart
     }
 
     public static let all = ServicesPlan(
         ble: true, relays: true, alerts: true, widgetFeed: true, notifications: true, updater: true,
         loginItem: true, lan: true, nightscout: true, libreLinkUp: true, careLink: true, easyView: true,
-        camera: true)
+        camera: true, restart: true)
     /// Everything the installed app of `distribution` starts: all, except the updater in the App Store version
     /// (only the store updates it).
     public static func all(for distribution: Distribution) -> ServicesPlan {
@@ -107,6 +111,7 @@ public struct ServicesPlan: Equatable, Sendable {
         case .careLink: careLink
         case .easyView: easyView
         case .camera: camera
+        case .restart: restart
         }
     }
 
@@ -128,7 +133,8 @@ public struct ServicesPlan: Equatable, Sendable {
             libreLinkUp: libreLinkUp && wanted.libreLinkUp,
             careLink: careLink && wanted.careLink,
             easyView: easyView && wanted.easyView,
-            camera: camera && wanted.camera
+            camera: camera && wanted.camera,
+            restart: restart && wanted.restart
         )
     }
 

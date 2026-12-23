@@ -556,6 +556,41 @@ TalkBack reads each row's title and summary.
 
 **States and exits**: *No value, with its reason* (panel) → the reason's button (*Follow Someone…*, *Following Settings…*, *Juggluco Settings…*), or it leaves by itself with the first reading; a reason without a button (waiting for a reading) says what Sukrara is waiting for. *Alert banners or sounds are off* (panel) → *Open Notification Settings*, or *Hide Warning* (back with Settings › Alerts › *Show Warning*, or by itself when something else goes down; Quiet alerts on purpose); *Notifications are off* → *Open Notification Settings* only. *A feature macOS blocks* (panel row under the notifications warning; Blocked features) → *Open Bluetooth Settings* / *Not Now*, or *Open Login Items* / *Turn Off*; it goes by itself once allowed. *Add Treatment… dimmed* (this Mac can't log) → the reason is on the row and its tooltip and in Settings › Source; it becomes available as soon as the wearer approves / allows treatments (nothing to undo here). *Glucose Report* → change the period (1 to 90 days; while it is counted the last numbers stay, faded), *Export CSV…* (Cancel in the save panel writes nothing), close (⌘W); *Too little data* → a shorter period or more readings (it leaves by itself). *Mute all from the panel* → *Unmute*, *Change Time*, or *Custom…* → Mute / Cancel (Escape). *A side quiet* → *Unmute* / *Alert Me Anyway*, *Remind as Usual*, *Change Time*, also from the card's pill and Settings › Alerts › Active now. *Send Test Alert* → the notification closes like any other; nothing to undo (it changed nothing). *Panel open* (Sukrara in front) → Escape, a second click or the right-click menu close it and return to the app you were in; a click outside closes it and leaves you where you clicked; a row's window keeps Sukrara in front until you close or leave that window. *Quiet alerts* → the rows under the card (Alerts › States and exits). *A pen treatment's doses shown* (Treatments window) → the disclosure triangle again (or ← / VoiceOver *collapse*) hides them; closing the window resets it. *Already logged by the pen?* (Add Treatment) → *Cancel* returns to the form with the insulin still typed (clear it or close the window), *Log Anyway* saves it. *Edit Treatment* (the row's pencil on hover, *Edit…* in its context menu, VoiceOver: the row's *Edit…* action) → *Save* (the bar's *Undo* / ⌘Z takes it back for 10 s), *Cancel* / Escape (nothing changed); a change nothing took → *Not sent* + *Retry*. *An edit or delete just made* (the pencil / trash on hover, the context menu, VoiceOver's actions, a swipe) → *Undo* / ⌘Z, or the bar goes after 10 s. *Not sent* (Treatments window) → *Retry*; *On the phone* → goes by itself after 3 s (nothing to do). About › *Sukrara for Android*, *Website*, *Privacy Policy*, *Source Code* → the page in the browser; the About window stays as it was (⌘W or its close button closes it).
 
+## When Sukrara for Mac stops
+
+#321. Before, nothing started Sukrara again after a crash on the Mac: the number left the menu bar and its alerts
+stopped until someone noticed. The same in every version (App Store, GitHub, Homebrew).
+
+- **It comes back by itself**, about a second after a crash, without taking the keyboard from what the person is doing.
+  Never after *Quit*, a log out, a restart or shutdown of the Mac, an update, or *Force Quit*: someone wanted it closed.
+- **How** (`Sources/SukraraRestart`, `StopKeeper`): Sukrara starts a small helper with itself
+  (`Contents/Helpers/SukraraRestart`, 2 MB of memory, no processor time) that waits for its end and reads from the kernel
+  how it ended. Quitting, Sukrara says so first and the helper ends too. **Nothing is registered with macOS**: no login
+  item, no background item to allow, nothing left after moving Sukrara to the Trash. Only the installed app does it
+  (`Service.restart`): never a dev build, a snapshot or a test.
+- **THE decision** is one pure rule, `RestartRule` (`RestartTests`). A crash in a row waits longer: 1 s, 10 s, 1 min,
+  5 min. The fifth in a row stops trying. A run of 10 minutes worked: the next crash is a first one again.
+- **Opened by the person meanwhile**, also if they quit it again: the helper leaves it alone.
+- **It gave up**: a macOS alert in front of everything, *Sukrara keeps stopping*, says that there is no glucose in the menu
+  bar and no alert will ring on this Mac, with *Open Sukrara* and *Close*. The same alert, *Sukrara stopped*, when macOS
+  couldn't open it.
+- macOS shows its own *quit unexpectedly* window beside it, as for any app: *Reopen* there does no harm.
+- **Back again**, the panel says it under the graph, below every warning: *Sukrara stopped at 3:12* · *It has worked again
+  since 3:13.* From a minute without it on, also *Alerts may have been missed in between*, with the warning's orange
+  symbol, if this Mac monitored someone with an alert on. After a row of crashes it counts from the first. *Force Quit* is told only when Sukrara stayed closed for a
+  minute or more while the Mac was on. It stays a day, or until *OK*.
+- **The last 3 different crashes** are kept on the Mac (`StopFiles`, `crash/crashes.json` in Sukrara's data folder;
+  docs/DEVELOPMENT.md "After a crash"): the error, the functions it was in, versions, the Mac's model, how long Sukrara
+  had been open. The same crash again only counts. Never an error's own words (they may quote a glucose value), a name
+  or a serial number. No page shows them yet and nothing sends them (#335).
+- Also a fault: macOS ended it for want of memory, or because its files were replaced while it ran. Not covered: Sukrara
+  open but not responding, a crash while macOS is logging out, and the other reasons for which macOS kills an app with
+  the same signal as *Force Quit* (it can't be told apart, so Sukrara stays closed).
+
+**States and exits**: *Stopped, coming back* → by itself, or open it sooner. *Gave up* (the alert) → *Open Sukrara* (tries
+as from the start), *Close* (stays closed; open it any time), or it goes by itself when Sukrara is opened another way.
+*Back* (panel) → *OK*, or by itself after a day.
+
 ## First-run setup (Mac)
 
 - Mac: on first launch a setup window walks Welcome → *Do you have Sukrara on your phone?* (two cards: *Yes · Follow it*, preselected and marked *Recommended*, skips the source; *No · Read it here* asks it; [Nightscout as a source](#nightscout-as-a-source-both-apps)) → Source → Follow (or *Connect Juggluco*: its state, address and secret; or *Connect Nightscout* / *Sign in to LibreLinkUp*; each connect step's title

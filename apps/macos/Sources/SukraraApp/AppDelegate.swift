@@ -37,6 +37,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         self.services = services
         store = DefaultsSettingsStore(defaults: services.defaults)
         model = services.model()
+        model.stops = services.stops
         model.unit = store.unit
         model.graph = GraphConfig.load(from: store, wearer: nil)
         model.menubarStyle = MenubarStyle(store: store)
@@ -297,6 +298,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     public func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         guard !quitting else { return .terminateLater }
         quitting = true
+        services.stops?.quit()
         network.cancel()
         Task { [weak self] in
             await self?.model.stop()

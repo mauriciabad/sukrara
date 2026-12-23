@@ -516,6 +516,15 @@ adb -s $D shell su -c 'cat /data/user_de/0/app.mauri.sukrara/files/crash/*.txt'
 A release build's stack is obfuscated: `retrace` (`$ANDROID_HOME/cmdline-tools/latest/bin/retrace`) with the release's
 `Sukrara-<version>-android-mapping.txt.gz`. Without a computer: Settings › System › Developer options › *Bug report*.
 
+On the Mac (#321, `StopFiles`): `crash/` in Sukrara's data folder (`~/Library/Application Support/app.mauri.sukrara/`, the
+App Store version's inside its container) has `crashes.json` (the last 3 different crashes, newest first), `stop.json`
+(how the last run ended, until the next start) and `news.json` (what the panel says). `swift demangle` reads the
+functions. macOS's own full report is in `~/Library/Logs/DiagnosticReports/Sukrara-*.ips`. The helper that starts
+Sukrara again logs nothing; `log show --predicate 'category == "restart"'` has the app's side.
+
+**Try the restart** only with a build under another bundle id and name, in a copy of the sources outside any
+checkout, never with the installed app (docs/QA.md Q37).
+
 ## Garmin (Sukrara Aura)
 
 The watch face is `apps/garmin/aura` (Monkey C, Connect IQ; how the code is laid out and the data seam:

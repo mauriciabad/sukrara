@@ -410,6 +410,17 @@ public final class AppModel {
         onQuietHidden?(quietHidden)
     }
 
+    /// What brings Sukrara back after a crash, and the panel's news of it (#321); nil in a run that never does.
+    var stops: StopKeeper?
+
+    /// The panel's news of the last stop at `now`, and whether alerts may have been missed: only someone monitored on
+    /// this Mac with an alert on has any to miss.
+    func stopNews(at now: Date) -> (news: StopNews, missed: Bool)? {
+        guard let news = stops?.news(at: now) else { return nil }
+        let rings = alerts.map { $0.settings.on && $0.settings.rules.values.contains(where: \.on) } ?? false
+        return (news, news.isGap && monitoring && rings)
+    }
+
     /// The card guide's tip was closed (*See Examples* or *Not Now*; schema `general.guideTipClosed`).
     var guideTipClosed = false
     /// When Sukrara was first used on this Mac (its data folder's creation: `GuideTip.firstUse`); nil = not known.
@@ -431,7 +442,7 @@ public final class AppModel {
             GuideTip.Facts(
                 firstUse: firstUse, closed: guideTipClosed, alerting: !(alerts?.ui.active.isEmpty ?? true),
                 otherNotice: showsNotificationsWarning || showsPumpTip || showsRingsTip || !blocked.isEmpty
-                    || !(alerts?.failedSteps.isEmpty ?? true)
+                    || !(alerts?.failedSteps.isEmpty ?? true) || stops?.news(at: now) != nil
                     || update,
                 setupDone: setupDone, cardShown: notMonitoringReason == nil && noDataReason == nil), now: now)
     }

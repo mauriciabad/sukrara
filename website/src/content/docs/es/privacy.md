@@ -137,8 +137,9 @@ las direcciones privadas de la red de casa, y envía un hash del secreto de la A
 sin cifrar, solo en la red de casa). La versión de GitHub (el dmg o Homebrew) lee la lista de actualizaciones de esta
 web (`sukrara.mauri.app/appcast.xml`) una vez al día y cuando eliges *Buscar actualizaciones…*, y descarga una
 actualización de GitHub; la versión de la App Store no hace ninguna de las dos cosas (la actualiza la App Store).
-Guarda las lecturas sin límite de tiempo y tus claves en el Llavero del Mac, solo en ese Mac; nada va a iCloud. La
-cámara lee un código QR de invitación solo mientras el escáner está abierto: no se graba ni se envía nada.
+Guarda las lecturas sin límite de tiempo y tus claves en el Llavero del Mac, solo en ese Mac; nada va a iCloud.
+También guarda qué lo detuvo las últimas veces, si alguna vez se cerró por un error, como en el móvil: nunca un valor de
+glucosa ni un nombre, y nada lo envía. La cámara lee un código QR de invitación solo mientras el escáner está abierto: no se graba ni se envía nada.
 
 ## Sukrara para Garmin
 

@@ -21,6 +21,8 @@ final class AppServices: ServiceStarting {
     private(set) var updates: Updates?
     private(set) var loginItem: LoginItem?
     private(set) var sounds: SoundLibrary?
+    /// Brings Sukrara back after a crash; nil unless the plan allows `.restart`.
+    private(set) var stops: StopKeeper?
     /// The follower runtime (relays, and Bluetooth when the plan allows it). Created here, started by `AppModel`.
     private(set) var follower: FollowerRuntime?
     /// Juggluco on the home network: created idle, switched on and off by `AppModel` from the person's setting.
@@ -126,6 +128,7 @@ final class AppServices: ServiceStarting {
 
     func start(_ service: Service) {
         switch service {
+        case .restart: stops = .installed(paths: plan.data.paths)
         case .notifications:
             let center = SystemNotificationCenter(entitled: entitlements.timeSensitive)
             self.center = center

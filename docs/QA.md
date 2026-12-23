@@ -2262,6 +2262,26 @@ already: `GuideContractTest` / `GuideShotsTest` (`:core:graph`: every picture, l
       struck with its age (Aura: grey); `lost` / `PUMP --ez on false`: the pump places go, the card's metric comes back.
       `adb logcat -s Sukrara.Garmin` shows the payload's `"pump"`.
 
+## Q37 Sukrara for Mac stops and comes back
+
+docs/FEATURES.md "When Sukrara for Mac stops". Only the installed app restarts itself, so this needs a throwaway build:
+copy `apps/macos` (with `contracts`, `assets`, `tools`) outside any checkout, give it a bundle id and a name of its own
+(`SukraraIDs`, `Info.plist.in`), leave only `restart` on in `ServicesPlan.all`, and build it without the widget. Never
+crash the owner's Sukrara. Remove afterwards: the app, its data folder, its defaults, its `.ips` reports, its
+LaunchServices entry (`lsregister -u`).
+
+- [ ] `kill -TRAP <pid>`: back in about a second, the app in front keeps the keyboard; the panel says when it stopped and since
+      when it works again; *OK* closes it for good, also after a restart of the app.
+- [ ] *Quit*, `osascript … to quit`, *Force Quit*, `kill`: it stays closed and no `SukraraRestart` process is left.
+- [ ] Crash it 5 times in a row: back after 1 s, 10 s, 1 min and 5 min, then the alert *Sukrara keeps stopping*. *Open Sukrara*
+      opens it; crash it 5 more times and open it from Finder: the alert goes by itself. Again, and log out with the alert
+      open: after logging in no alert and no `SukraraRestart` process is left.
+- [ ] Crash it twice, open it by hand during the 10 s wait and *Quit*: it stays closed.
+- [ ] Closed by `kill -9` for over a minute: *Alerts may have been missed in between*.
+- [ ] `crash/crashes.json`: the functions have names; no glucose value, no name.
+- [ ] The App Store version (TestFlight): the first three again, from Activity Monitor (*Force Quit*) and a crash.
+- [ ] Synthetic: `sukrara-snap shell` → `panel-stopped-*.png`, `panel-stopped-missed-*.png`; `shell-es` for Spanish.
+
 ## Q29 Website
 
 sukrara.mauri.app (`website/`, [`website/README.md`](../website/README.md)). Automated already: `npm run check`

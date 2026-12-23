@@ -130,7 +130,8 @@ it looks for it on the home network's private addresses, and it sends a hash of 
 (plain http, home network only). The version from GitHub (the dmg or Homebrew) reads the list of updates from this
 website (`sukrara.mauri.app/appcast.xml`) once a day and when you choose *Check for Updates…*, and downloads an update
 from GitHub; the App Store version does neither (the App Store updates it). It keeps readings with no time limit and
-your keys in the Mac's Keychain, on that Mac only; nothing goes to iCloud. The camera reads an invite QR code only
+your keys in the Mac's Keychain, on that Mac only; nothing goes to iCloud. It also keeps what stopped it the last
+times, if it ever crashed, as on the phone: never a glucose value or a name, and nothing sends it. The camera reads an invite QR code only
 while the scanner is open: nothing is recorded or sent.
 
 ## Sukrara for Garmin

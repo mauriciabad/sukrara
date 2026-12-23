@@ -1,6 +1,166 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Alerts may have been missed in between." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alerts may have been missed in between."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entre medias pudo faltar alguna alerta."
+          }
+        }
+      }
+    },
+    "Close" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Close"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerrar"
+          }
+        }
+      }
+    },
+    "It has been working again since %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It has been working again since %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Funciona de nuevo desde el %@."
+          }
+        }
+      }
+    },
+    "It has worked again since %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It has worked again since %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Funciona de nuevo desde las %@."
+          }
+        }
+      }
+    },
+    "It opened again by itself several times and stopped each time. Until it works, there is no glucose in the menu bar and no alert will ring on this Mac." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It opened again by itself several times and stopped each time. Until it works, there is no glucose in the menu bar and no alert will ring on this Mac."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se ha vuelto a abrir sola varias veces y cada vez se ha cerrado. Hasta que funcione, no hay glucosa en la barra de menús ni sonará ninguna alerta en este Mac."
+          }
+        }
+      }
+    },
+    "Open Sukrara" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Sukrara"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir Sukrara"
+          }
+        }
+      }
+    },
+    "Sukrara keeps stopping" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara keeps stopping"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara se cierra una y otra vez"
+          }
+        }
+      }
+    },
+    "Sukrara stopped" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara stopped"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara se ha cerrado"
+          }
+        }
+      }
+    },
+    "Sukrara stopped at %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara stopped at %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara se cerró a las %@"
+          }
+        }
+      }
+    },
+    "Sukrara stopped on %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara stopped on %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara se cerró el %@"
+          }
+        }
+      }
+    },
     "This Mac reads %@ now. If %@ is the same person's, the history on this Mac goes on with it. If it's someone else's, the history stays apart, and comes back if the first site is read again." : {
       "localizations" : {
         "en" : {
@@ -5041,6 +5201,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Para volver a seguir necesitas un enlace de invitación nuevo, o su móvil cerca."
+          }
+        }
+      }
+    },
+    "macOS couldn't open it again. Until it is open, there is no glucose in the menu bar and no alert will ring on this Mac." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS couldn't open it again. Until it is open, there is no glucose in the menu bar and no alert will ring on this Mac."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS no ha podido volver a abrirla. Hasta que esté abierta, no hay glucosa en la barra de menús ni sonará ninguna alerta en este Mac."
           }
         }
       }
