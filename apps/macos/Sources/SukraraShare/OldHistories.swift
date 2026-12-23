@@ -4,6 +4,7 @@
 import Darwin
 import Foundation
 import SukraraCore
+import Synchronization
 import os
 
 /// **A one-time step (#323; the owner's one exception to "no migrations", 23 December 2026).** Up to Sukrara for Mac 0.23.0
@@ -20,7 +21,8 @@ import os
 /// | `librelinkup/`, `carelink/`, `nightscout/`: readings, `graph/`, `state.json` | the person's folder |
 /// | `kept/<source>-<name>/`: someone read before, MiniMed's pump rows in `pump.json` | the person's folder |
 /// | `pump/`: the rows of MiniMed's pump | `pump/` in the person's folder |
-/// | `juggluco/`: readings, treatments, how far back they were read | the first person's folder (`LanPeople.first`) |
+/// | `juggluco/`: readings, treatments, how far back they were read | the first person's folder (`LanPeople.first`), or the
+///   one's read last, when a later version had said whose that was (`reads.json`) |
 ///
 /// - **Cut short** (a full disk, a crash): each piece leaves its old place only once it is in the new one, and `state.json`,
 ///   which says whose the rest is, goes last. So the next start goes on where this one stopped. Doing a piece twice adds
@@ -51,16 +53,23 @@ public struct OldHistories: Sendable {
         self.step = step
     }
 
-    /// Carries them over, if there are any. The caller waits: a folder opened meanwhile would have two writers.
-    public func carryOverNow() {
-        guard isThere else { return }
+    /// Carries them over, if there are any, and returns how many files couldn't be read and were set aside. The caller waits: a
+    /// folder opened meanwhile would have two writers.
+    @discardableResult
+    public func carryOverNow() -> Int {
+        guard isThere else { return 0 }
         let done = DispatchSemaphore(value: 0)
         Task.detached(priority: .userInitiated) {
             await carryOver()
             done.signal()
         }
         done.wait()
+        return aside.count.withLock { $0 }
     }
+
+    /// The files set aside in this run.
+    private final class Aside: Sendable { let count = Mutex(0) }
+    private let aside = Aside()
 
     /// Something is in an old place.
     var isThere: Bool {
@@ -361,10 +370,13 @@ public struct OldHistories: Sendable {
 
     private var juggluco: URL { support.appending(path: "juggluco", directoryHint: .isDirectory) }
 
-    /// It had one history, of whoever's Juggluco answered: the first person's.
+    /// It had one history, of whoever's Juggluco answered: the first person's, or whom this Mac read when it went back to
+    /// 0.23.0.
     private func carryJuggluco() async throws {
         guard contents(juggluco).contains(where: { $0 != Self.readsFile }) else { return }
-        let to = KeptHistory.folder(KeptHistory.id(.lanJuggluco, LanPeople.first), in: kept)
+        let people = (try? Data(contentsOf: file(Self.readsFile, in: juggluco)))
+            .flatMap { try? JSONDecoder().decode(LanPeople.self, from: $0) }
+        let to = KeptHistory.folder(KeptHistory.id(.lanJuggluco, people?.read ?? LanPeople.first), in: kept)
         try makeFolder(to)
         try await bringReadings(juggluco, to: to, miniMed: false)
         let (old, new) = (file(TreatmentFileStore.fileName, in: juggluco), file(TreatmentFileStore.fileName, in: to))
@@ -639,6 +651,7 @@ public struct OldHistories: Sendable {
         }
         try step()
         try FileManager.default.moveItem(at: file(name, in: from), to: file(free, in: to))
+        if free.contains(".corrupt-") { aside.count.withLock { $0 += 1 } }
     }
 
     private func remove(_ url: URL) throws {

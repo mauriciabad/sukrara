@@ -304,7 +304,8 @@ final class AppServices: ServiceStarting {
             }
         #endif
         // before anything opens a history: the sources and the pump stores read their files from here on
-        OldHistories(paths: plan.data.paths).carryOverNow()
+        let aside = OldHistories(paths: plan.data.paths).carryOverNow()
+        if aside > 0 { alerts?.note(AlertLog.setAside(aside)) }
         let model = AppModel(
             plan: plan, clock: clock, alerts: alerts, updates: updates, loginItem: loginItem, follower: follower,
             widget: widget, lan: lan, nightscout: nightscout, libreLinkUp: libreLinkUp, careLink: careLink,

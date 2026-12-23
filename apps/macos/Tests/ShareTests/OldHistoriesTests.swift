@@ -639,7 +639,8 @@ import Testing
             try FileManager.default.setAttributes(
                 [.posixPermissions: 0], ofItemAtPath: home.support.appending(path: path).path)
         }
-        await OldHistories(paths: home.paths, clock: clock).carryOver()
+        // said in *Recent activity*, never which
+        #expect(OldHistories(paths: home.paths, clock: clock).carryOverNow() >= refused.count)
         #expect(!home.files.contains { $0.hasPrefix("carelink/") && $0 != "carelink/reads.json" })
         for (path, was) in zip(refused, bytes) {
             let name = path.split(separator: "/").last.map(String.init) ?? ""
@@ -654,6 +655,23 @@ import Testing
         let all = Set(await KeptHistory.readings(KeptHistory.id(.miniMed, "eva/ana_g"), in: home.kept).map(\.t))
         #expect(all.isSuperset(of: days.readings.map(\.t)))
         if !old { #expect((try await rows(home, "eva/ana_g"))?.doses.isEmpty == false) }
+    }
+
+    /// The Mac read a second Juggluco person when it went back to 0.23.0, which saved what it read in one place: that is theirs,
+    /// never the first person's.
+    @Test func whatJugglucoSavedAfterGoingBackIsThePersonReadThen() async throws {
+        let home = Home()
+        defer { home.delete() }
+        var people = LanPeople()
+        people.read = "second"
+        try home.write(people, "juggluco/reads.json")
+        try await home.readings(Self.leoDays, "juggluco")
+        try home.write(TreatmentLog(entries: [Self.entry("j1", .rapid, 2, 60)]), "juggluco/treatments.json")
+        #expect(OldHistories(paths: home.paths, clock: clock).carryOverNow() == 0)
+        let theirs = KeptHistory.id(.lanJuggluco, "second")
+        #expect(await KeptHistory.readings(theirs, in: home.kept) == Self.leoDays)
+        #expect(await KeptHistory.treatments(Self.info(nil, theirs), in: home.kept).map(\.id) == ["j1"])
+        #expect(await KeptHistory.readings(KeptHistory.id(.lanJuggluco, LanPeople.first), in: home.kept).isEmpty)
     }
 
     /// The lines of a sealed month that can't be made out go along too.

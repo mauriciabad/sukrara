@@ -55,6 +55,11 @@ enum AlertLog {
     /// #6: this Mac watches someone else's readings now: its mutes and Mute all ended.
     static let freshState = "Watching other readings: mutes and Mute all ended"
 
+    /// #323: the update found files of an earlier version that it couldn't read. No names: the log goes in reports.
+    static func setAside(_ files: Int) -> String {
+        "Update: \(files) saved \(files == 1 ? "file" : "files") couldn't be read, kept beside the history"
+    }
+
     /// #39: the wearer's very low nobody answered there showed here: "Very low: no response on the wearer's phone".
     static func escalated(_ kind: AlertKind) -> String {
         "\(kind.headline(treated: 0)): no response on the wearer's phone"

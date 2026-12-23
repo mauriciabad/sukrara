@@ -524,6 +524,9 @@ final class AlertController {
         }
     }
 
+    /// A line in *Recent activity*.
+    func note(_ line: String) { notifier.log(line) }
+
     /// Settings › Alerts › Send Test Alert: a real notification titled "Test" (the engine and its mutes don't see it).
     func sendTest(_ kind: AlertKind) { notifier.postTest(kind) }
 

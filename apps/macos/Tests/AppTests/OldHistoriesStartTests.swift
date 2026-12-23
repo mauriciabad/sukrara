@@ -33,4 +33,10 @@ import Testing
         #expect(await KeptHistory.treatments(kept, in: paths.kept).map(\.id) == ["n1"])
         #expect(!FileManager.default.fileExists(atPath: old.path))
     }
+
+    /// The line has a number and no names: the log goes in reports.
+    @Test func theLogSaysHowManyFilesWereSetAside() {
+        #expect(AlertLog.setAside(1) == "Update: 1 saved file couldn't be read, kept beside the history")
+        #expect(AlertLog.setAside(3) == "Update: 3 saved files couldn't be read, kept beside the history")
+    }
 }

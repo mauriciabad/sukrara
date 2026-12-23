@@ -1020,7 +1020,7 @@ mirrors the wearer; every other → this device's own rules): today's wearers an
   once** (the owner's one exception to "no migrations"; `OldHistories`, which says when it can go): at the first start, before
   anything opens a history, the readings, treatments, sensor and pump rows of LibreLinkUp, CareLink and Nightscout,
   the ones kept aside, and Juggluco's, go to their person's folder and nothing is left behind. Cut short by a full disk or a crash, the next start goes
-  on; a history started meanwhile is joined, nothing twice, and so is what 0.23.0 saved when someone went back to it for some days. Whose it is comes from the files alone: a pump's rows that
+  on; a history started meanwhile is joined, nothing twice, and so is what 0.23.0 saved when someone went back to it for some days (from Juggluco: the person read then). A file that can't be read is kept beside the history, and *Recent activity* says how many. Whose it is comes from the files alone: a pump's rows that
   could be two people's, or a log that says nobody, are listed in *Also saved on this Mac* as *MiniMed*, *LibreLinkUp* or *Nightscout*, with *Delete…*. Settings › Sharing on any other source says sharing is for your own
   glucose read on this device, with a row to Source. **The name** of whose glucose (*Someone else's · Leo Example*, the
   start page's summary, alerts, the glucose notification, widgets' descriptions) comes from the source in use only: the
