@@ -5,7 +5,7 @@ import Foundation
 
 /// The histories this Mac holds (one person, one link; docs/44 Appendix G findings 5 and 16), under
 /// `SukraraPaths.kept`: one folder per identity (`id`: a LibreLinkUp patient, a CareLink account and its patient, a
-/// Nightscout site, the wearer of a follow left with *Keep it*).
+/// Dexcom account, a Nightscout site, the wearer of a follow left with *Keep it*).
 ///
 /// THE rule of whose data is whose (#323): the folder's name says it, and a folder never becomes another's. The source
 /// reads and writes the identity's folder in place (`Histories`), so a change of person opens another folder and
@@ -129,6 +129,9 @@ public enum KeptHistory {
             guard let s = try? JSONDecoder().decode(CareLinkState.self, from: data) else { return nil }
             let all = (s.live + s.pumpEntries.map(\.treatment)).sorted { ($0.t, $0.id) < ($1.t, $1.id) }
             return (s.name.isEmpty ? nil : s.name, all, s.holds)
+        case .dexcomShare:
+            guard let s = try? JSONDecoder().decode(DexcomShareState.self, from: data) else { return nil }
+            return (s.name.isEmpty ? nil : s.name, s.live, s.holds)
         case .sukrara, .lanJuggluco, nil: return nil
         }
     }
@@ -210,7 +213,7 @@ public enum KeptHistory {
     }
 
     /// The live treatments of a kept history, in the format its source keeps them (the follow's `treatments.json`,
-    /// LibreLinkUp's, Nightscout's or MiniMed's `state.json`: its pump's entries with this Mac's), oldest first.
+    /// LibreLinkUp's, Dexcom Share's, Nightscout's or MiniMed's `state.json`: its pump's entries with this Mac's), oldest first.
     public static func treatments(_ info: Info, in kept: URL) async -> [Treatment] {
         guard info.kind == .sukrara else { return log(info.id, in: kept)?.live ?? [] }
         return await TreatmentFileStore(directory: folder(info.id, in: kept)).load().log.live

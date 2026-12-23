@@ -53,8 +53,8 @@ class FakeRoles(
 
     override suspend fun held(): HistoryLoss? = held
 
-    override suspend fun leavePerson(next: SourceKind) {
-        events += "leave:${next.id}"
+    override suspend fun leavePerson(next: SourceKind?) {
+        events += "leave:${next?.id}"
         held = null
     }
 

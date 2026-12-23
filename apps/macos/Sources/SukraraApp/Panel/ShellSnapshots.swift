@@ -70,6 +70,24 @@
             func write(_ treatment: Treatment) -> Bool { false }
         }
 
+        /// A Dexcom Share source that only ever says `snapshot` (nothing is asked of Dexcom).
+        private actor StillDexcomShare: DexcomShareSourcing {
+            let snapshot: DexcomShareSnapshot
+            init(_ snapshot: DexcomShareSnapshot) { self.snapshot = snapshot }
+            func snapshots() -> AsyncStream<DexcomShareSnapshot> { AsyncStream { $0.yield(snapshot) } }
+            func set(_ config: DexcomShareConfig?) {}
+            func connect(region: DexcomShare.Region, name: String, password: String) -> DexcomShareResult? { nil }
+            func check() -> DexcomShareResult? { nil }
+            func adopt(same: Bool) {}
+            func drop() {}
+            func signOut() {}
+            func retry(byPerson: Bool) {}
+            func network(online: Bool) {}
+            func timeChanged() {}
+            func readings(since: Date) -> [Reading] { snapshot.readings.filter { $0.t >= since } }
+            func write(_ treatment: Treatment) -> Bool { false }
+        }
+
         /// MiniMed's CareLink that only ever says `snapshot` (nothing is asked of CareLink).
         private actor StillCareLink: CareLinkSourcing {
             let snapshot: CareLinkSnapshot
@@ -113,7 +131,7 @@
                 mode: LaunchMode = .normal, scroll: ChartScroll = ChartScroll(),
                 keychainUnreadable: Bool = false, update: Updates.Reminder = .none, nearby: NearbyState? = nil,
                 relays: Int? = 3, nightscout: NightscoutSnapshot? = nil, libreLinkUp: LibreLinkUpSnapshot? = nil,
-                careLink: CareLinkSnapshot? = nil,
+                dexcomShare: DexcomShareSnapshot? = nil, careLink: CareLinkSnapshot? = nil,
                 followUpdate: FollowerSession.FollowUpdate? = nil, firstUse: Date? = nil, pump: String? = nil,
                 stopped: StopNews? = nil,
                 sensorEnds: TimeInterval = 8 * 86400,
@@ -133,7 +151,8 @@
                 if case .available(let version, let ready) = update { updates.found(version: version, ready: ready) }
                 let model = AppModel(
                     plan: plan, alerts: controller, updates: updates, nightscout: nightscout.map(StillNightscout.init),
-                    libreLinkUp: libreLinkUp.map(StillLibreLinkUp.init), careLink: careLink.map(StillCareLink.init))
+                    libreLinkUp: libreLinkUp.map(StillLibreLinkUp.init),
+                    dexcomShare: dexcomShare.map(StillDexcomShare.init), careLink: careLink.map(StillCareLink.init))
                 if let careLink {
                     // MiniMed (CareLink) as the source: its readings and the sensor's end
                     model.sourceKind = .miniMed
@@ -147,6 +166,13 @@
                     model.libreLinkUpConfig = LibreLinkUpConfig(patient: "p")
                     model.apply(FollowerSnapshot.empty)
                     model.apply(libreLinkUp: libreLinkUp)
+                }
+                if let dexcomShare {
+                    // Dexcom Share as the source: its readings (it says nothing of the sensor)
+                    model.sourceKind = .dexcomShare
+                    model.dexcomShareConfig = DexcomShareConfig(account: dexcomShare.account)
+                    model.apply(FollowerSnapshot.empty)
+                    model.apply(dexcomShare: dexcomShare)
                 }
                 if let nightscout {
                     // a Nightscout site as the source: its readings and its Sensor Start's life
@@ -164,7 +190,9 @@
                 snapshot.update = followUpdate
                 let start = Int(now.timeIntervalSince1970 + sensorEnds) - 14 * 86400
                 snapshot.sensor = WearerSensor(start: start, end: start + 14 * 86400, warmupEnd: start + 3600)
-                if nightscout == nil && libreLinkUp == nil && careLink == nil { model.apply(snapshot) }
+                if nightscout == nil && libreLinkUp == nil && dexcomShare == nil && careLink == nil {
+                    model.apply(snapshot)
+                }
                 if let pump {
                     let nowS = Int64(now.timeIntervalSince1970)
                     model.showPump(
@@ -419,6 +447,23 @@
                             ]))
                 ),
             ]
+            // Dexcom Share as the source: live (its path badge), nothing new, a refused password, no glucose at all
+            func dexcom(
+                _ readings: [Reading], outcome: SourceHealth.Outcome = .ok, signInAgain: Bool = false
+            ) -> DexcomShareSnapshot {
+                DexcomShareSnapshot(
+                    name: "alex.example", region: .ous, signInAgain: signInAgain, account: "ous:a", held: "ous:a",
+                    running: true, outcome: outcome, readings: readings, monitoring: true)
+            }
+            let dexcomShare: [(String, Scene)] = [
+                ("live", dexcom(ending(126, rate: 1.5, age: 170))),
+                ("quiet", dexcom(ending(98, rate: -0.2, age: 40 * 60))),
+                ("signedout", dexcom(ending(126, rate: 0, age: 35 * 60), outcome: .refused, signInAgain: true)),
+                ("noanswer", dexcom(ending(126, rate: 0, age: 35 * 60), outcome: .server)),
+                ("noglucose", dexcom([])),
+            ].map { name, snapshot in
+                ("panel-dexcomshare-\(name)", scene(link: .notFollowing, readings: [], dexcomShare: snapshot))
+            }
             // MiniMed (CareLink) as the source: live (its path badge), signed out by CareLink, MiniMed Mobile not
             // uploading (the blank answer)
             func carelink(
@@ -454,7 +499,7 @@
                         careLink: carelink(ending(98, rate: -0.2, age: 40 * 60), blank: true))
                 ),
             ]
-            return nightscout + libreLinkUp + careLink + styles + [
+            return nightscout + libreLinkUp + dexcomShare + careLink + styles + [
                 // in range, every range's colour and stale on the bar, over a wallpaper and with Reduce Transparency
                 ("menubar-inks", inks),
                 ("menubar-stacked", stackedStrips(MenubarStyle(trend: .arrow))),

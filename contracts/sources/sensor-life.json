@@ -552,6 +552,77 @@
    "manualStart": null,
    "latest": -60,
    "expect": null
+  },
+  {
+   "name": "Dexcom Share says nothing of the sensor and no manual start: life unknown",
+   "source": "dexcomShare",
+   "person": "yours",
+   "said": null,
+   "wearMin": 21600,
+   "manualStart": null,
+   "latest": -60,
+   "expect": null
+  },
+  {
+   "name": "Dexcom Share with a manual start 3 days ago, a 10-day sensor",
+   "source": "dexcomShare",
+   "person": "yours",
+   "said": null,
+   "wearMin": 14400,
+   "manualStart": -259200,
+   "latest": -60,
+   "expect": {
+    "id": "manual-1791740800",
+    "start": -259200,
+    "warmupEnd": -255600,
+    "end": 604800,
+    "from": "manual",
+    "state": "active"
+   }
+  },
+  {
+   "name": "the Dexcom app's notification with a manual start 9 days ago, a 15-day sensor",
+   "source": "dexcomApp",
+   "person": "yours",
+   "said": null,
+   "wearMin": 21600,
+   "manualStart": -777600,
+   "latest": -60,
+   "expect": {
+    "id": "manual-1791222400",
+    "start": -777600,
+    "warmupEnd": -774000,
+    "end": 518400,
+    "from": "manual",
+    "state": "active"
+   }
+  },
+  {
+   "name": "someone else's Dexcom Share: a manual start is never used",
+   "source": "dexcomShare",
+   "person": "theirs",
+   "said": null,
+   "wearMin": 14400,
+   "manualStart": -259200,
+   "latest": -60,
+   "expect": null
+  },
+  {
+   "name": "Dexcom Share: a 10-day sensor over, its readings still come (the 12 h Dexcom gives more)",
+   "source": "dexcomShare",
+   "person": "yours",
+   "said": null,
+   "wearMin": 14400,
+   "manualStart": -870000,
+   "latest": -60,
+   "expect": {
+    "id": "manual-1791130000",
+    "start": -870000,
+    "warmupEnd": -866400,
+    "end": -6000,
+    "from": "manual",
+    "state": "past_end"
+   }
   }
  ]
 }

@@ -27,6 +27,8 @@ final class WindowCoordinator {
     private let nightscoutActions: NightscoutTreatmentActions
     /// The same with LibreLinkUp as the source.
     private let libreLinkUpActions: LibreLinkUpTreatmentActions
+    /// The same with Dexcom Share as the source.
+    private let dexcomShareActions: DexcomShareTreatmentActions
     /// The same with MiniMed (CareLink) as the source: this Mac's own entries; the pump's stay read-only.
     private let careLinkActions: CareLinkTreatmentActions
     /// The same with Juggluco on the network as the source.
@@ -38,6 +40,7 @@ final class WindowCoordinator {
         self.adapter = adapter
         nightscoutActions = NightscoutTreatmentActions(model: model)
         libreLinkUpActions = LibreLinkUpTreatmentActions(model: model)
+        dexcomShareActions = DexcomShareTreatmentActions(model: model)
         careLinkActions = CareLinkTreatmentActions(model: model)
         jugglucoActions = JugglucoTreatmentActions(model: model)
         follow = FollowModel(status: .notFollowing, actions: adapter)
@@ -104,6 +107,7 @@ final class WindowCoordinator {
     private func connectSources() {
         model.onNightscout = { [weak self] in self?.apply(nightscout: $0) }
         model.onLibreLinkUp = { [weak self] in self?.apply(libreLinkUp: $0) }
+        model.onDexcomShare = { [weak self] in self?.apply(dexcomShare: $0) }
         model.onCareLink = { [weak self] in self?.apply(careLink: $0) }
         model.onLan = { [weak self] in self?.apply(lan: $0) }
         model.onEasyView = { [weak self] in self?.apply(easyView: $0) }
@@ -191,6 +195,18 @@ final class WindowCoordinator {
         treatments.fromPump = []
         treatments.note = nil
         treatments.sync(snapshot.treatments, deliveries: [:], canWrite: model.libreLinkUpActive)
+    }
+
+    /// A Dexcom Share snapshot while it is the source: the treatment windows show this Mac's own log, as LibreLinkUp's.
+    func apply(dexcomShare snapshot: DexcomShareSnapshot) {
+        guard model.sourceKind == .dexcomShare else { return }
+        treatments.actions = dexcomShareActions
+        treatments.isFollowing = false
+        treatments.wearer = nil
+        treatments.pulled = []
+        treatments.fromPump = []
+        treatments.note = nil
+        treatments.sync(snapshot.treatments, deliveries: [:], canWrite: model.dexcomShareActive)
     }
 
     /// A CareLink snapshot while MiniMed is the source: the treatment windows show the pump's manual boluses and meals

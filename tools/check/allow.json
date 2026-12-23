@@ -157,7 +157,7 @@
     {
       "path": "apps/macos/Sources/SukraraApp/Launch/DevOnline.swift",
       "contains": "url.scheme == \"http\", [\"127.0.0.1\", \"localhost\"]",
-      "reason": "debug builds only (#if DEBUG), a dev run that asks for it (SUKRARA_DEV_LIBRELINKUP): LibreLinkUp's calls go to tools/librelinkup-probe/fake.py on this Mac's loopback (127.0.0.1 / localhost, http only there) instead of libreview.io, so the online journeys are walked on the app (docs/44 Appendix G finding 17); the connection is URLSessionLibreLinkUpHTTP's (network_ok)"
+      "reason": "debug builds only (#if DEBUG), a dev run that asks for it (SUKRARA_DEV_LIBRELINKUP, SUKRARA_DEV_DEXCOMSHARE): LibreLinkUp's calls go to tools/librelinkup-probe/fake.py and Dexcom Share's to tools/dexcom-share-fake/fake.py on this Mac's loopback (127.0.0.1 / localhost, http only there) instead of libreview.io and Dexcom's hosts, so the online journeys are walked on the app (docs/44 Appendix G finding 17, docs/56); the connections are URLSessionLibreLinkUpHTTP's and URLSessionDexcomShareHTTP's (network_ok)"
     },
     {
       "path": "apps/android/app/src/main/kotlin/app/mauri/sukrara/LaunchPlan.kt",
@@ -189,6 +189,10 @@
     {
       "path": "apps/android/sensor/src/main/kotlin/app/mauri/sukrara/sensor/juggluco/JugglucoSource.kt",
       "reason": "local Juggluco on this phone: the fixed loopback base URL (LOCAL_URL); no user-entered host"
+    },
+    {
+      "path": "apps/android/core/data/src/main/kotlin/app/mauri/sukrara/core/data/dexcomshare/DexcomShare.kt",
+      "reason": "THE Dexcom Share client (the Dexcom Share source, docs/56): three POSTs, https only to share2.dexcom.com, shareous1.dexcom.com or share.dexcom.jp (DexcomRegion's fixed hosts), redirects never followed, no cookies; another base only from tests (loopback) or a debug build's DEXCOMSHARE command (src/debug, tools/dexcom-share-fake on loopback / 10.0.2.2)"
     },
     {
       "path": "apps/android/core/data/src/main/kotlin/app/mauri/sukrara/core/data/libreview/LibreLinkUp.kt",
@@ -255,6 +259,10 @@
       "reason": "Mac LibreLinkUp source (Settings › Source): URLSessionLibreLinkUpHTTP's login POST and GETs to https://api.libreview.io or a region's https://api-<region>.libreview.io only (LibreLinkUpApi builds every URL; a region is 2-3 lower-case letters, contracts/sources/librelinkup/login.json), redirects refused, an ephemeral session; tests use FakeLibreLinkUpHTTP; dev, fixture and snapshot runs never start it (LaunchMode)"
     },
     {
+      "path": "apps/macos/Sources/SukraraShare/DexcomShare/DexcomShareApi.swift",
+      "reason": "Mac Dexcom Share source (Settings › Source, docs/56): URLSessionDexcomShareHTTP's three POSTs, https only to share2.dexcom.com, shareous1.dexcom.com or share.dexcom.jp (DexcomShare.Region's fixed hosts; DexcomShareApi builds every URL), redirects refused, an ephemeral session without cookies; tests use FakeDexcomShareHTTP; dev, fixture and snapshot runs never start it (LaunchMode)"
+    },
+    {
       "path": "apps/macos/Sources/SukraraShare/CareLink/CareLinkApi.swift",
       "reason": "Mac MiniMed source, CareLink channel (Settings › Source): URLSessionCareLinkHTTP's discovery and SSO GETs, token / revoke POSTs and data calls, every URL https on Medtronic's hosts (*.minimed.eu / *.minimed.com, CareLink.hostOK, contracts/sources/carelink/discovery.json), redirects refused, an ephemeral session; tests use FakeCareLinkHTTP; dev, fixture and snapshot runs never start it (LaunchMode)"
     },
@@ -306,6 +314,7 @@
     "apps/macos/Sources/SukraraShare/Lan/JugglucoApi.swift": "an input: Juggluco's rate is the sensor's own",
     "apps/macos/Sources/SukraraCore/Nightscout/NightscoutEntries.swift": "an input: a Nightscout entry's 5-minute delta / 5 is its uploader's rate (contracts/sources/nightscout/entries.json)",
     "apps/macos/Sources/SukraraCore/LibreLinkUp/LibreLinkUp.swift": "an input: LibreLinkUp's TrendArrow as the live reading's rate (contracts/sources/librelinkup/graph.json)",
+    "apps/macos/Sources/SukraraCore/DexcomShare/DexcomShare.swift": "an input: Dexcom Share's Trend as the reading's rate (contracts/sources/dexcomshare)",
     "apps/macos/Sources/SukraraCore/CareLink/CareLink.swift": "an input: the pump's arrow (lastSGTrend) as the newest reading's rate (D3, contracts/sources/carelink/display.json)",
     "apps/macos/Sources/SukraraShare/Follower/FollowerRuntime.swift": "the wire: a follower decodes the wearer's r / rate100 as the sensor's own rate",
     "apps/macos/Sources/SukraraApp/Launch/FixtureFollower.swift": "synthetic fixture readings for snapshots and tests, built with a sensor rate",
@@ -461,6 +470,8 @@
     "package:com.medtronic.diabetes.minimedmobile.eu": "MiniMed Mobile: the MiniMed source reads its notification (createPackageContext, its version and signature; docs/51), its own icon on the source's rows (:core:designsystem AppIcons), and a loop or pump app that may hold the CGM: home never offers to read the sensor in Sukrara while one is installed (MoveRules.LOOP_APPS, docs/44 'The move'; :integrations)",
     "package:com.medtronic.diabetes.minimedmobile.us": "MiniMed Mobile: the MiniMed source reads its notification (createPackageContext, its version and signature; docs/51), its own icon on the source's rows (:core:designsystem AppIcons), and a loop or pump app that may hold the CGM: home never offers to read the sensor in Sukrara while one is installed (MoveRules.LOOP_APPS, docs/44 'The move'; :integrations)",
     "package:com.dexcom.g7": "the Dexcom app's own icon on the map of how the glucose arrives when it is installed: it has to stay beside a G7 Sukrara reads (:core:designsystem AppIcons, FlowLine)",
+    "package:com.dexcom.d1plus": "the Dexcom ONE+ app's own icon and its *Open the Dexcom app*, when it shares the glucose with Dexcom Share from this phone (:core:designsystem AppIcons)",
+    "package:com.dexcom.g6": "the Dexcom G6 app's own icon and its *Open the Dexcom app*, the same (:core:designsystem AppIcons)",
     "package:com.medtronic.diabetes.carepartner": "CareLink Connect (outside the US): its own icon on the CareLink rows when it is installed (MiniMed CareLink in the source picker and Settings › Source, CareLink's account and import rows; :core:designsystem AppIcons)",
     "package:com.medtronic.diabetes.carepartner.us": "CareLink Connect US: its own icon on the CareLink rows when it is installed (MiniMed CareLink in the source picker and Settings › Source, CareLink's account and import rows; :core:designsystem AppIcons)"
   },
@@ -476,6 +487,8 @@
     {"word": "en vivo", "in": "actualización en vivo", "reason": "Android's own name for a Live Update, as its settings show it"},
     {"word": "en vivo", "in": "actualizaciones en vivo", "reason": "Android's own name for Live Updates, as its settings show it"},
     {"word": "teléfono", "in": "número de teléfono", "reason": "a number to call, not the device"},
+    {"word": "teléfono", "in": "correo o teléfono", "reason": "the phone number an account can be named by, not the device"},
+    {"word": "teléfono", "in": "Un teléfono empieza con", "reason": "a phone number, not the device"},
     {"word": "chart", "in": "Connect charts", "reason": "the verb: Garmin Connect charts the glucose saved with an activity"},
     {"word": "long insulin", "in": "how long insulin", "reason": "how long / insulin: two things, not the long-acting one"}
   ],
@@ -490,9 +503,6 @@
     "Email": "Settings › Source › LibreLinkUp's sign-in (the LibreLinkUp account whose glucose it reads); Settings › Insulin pump › Medtrum EasyView's sheet titled Sign in to EasyView (the EasyView follower account whose pump it reads): two accounts of two services, each sheet named by its service",
     "Password": "Settings › Source › LibreLinkUp's sign-in (the LibreLinkUp account's); Settings › Insulin pump › Medtrum EasyView's sheet titled Sign in to EasyView, with Sent only to Medtrum under it: two accounts of two services",
     "Settings from": "General's Settings from picker; the mirrored panes' read-only Settings from: Wearer row sits in their own section whose footer says what is in use and To change these on this Mac, choose Custom",
-    "How the trend is calculated": "Readings: the Trend arrow section with the preview; a fast alert's Details: its own Trend arrow section whose footer says it is the same choice as Readings > Trend arrow and that every arrow and spoken trend follow it",
-    "Is it the same person?": "one question about whose history goes on, for two sources (the owner, 2026-12-23: the Juggluco one as Nightscout's): a new Nightscout address names both sites; another Juggluco on the network names its address and says it has none of the sensors this Mac has read",
-    "Same Person": "one question about whose history goes on, for two sources (the owner, 2026-12-23: the Juggluco one as Nightscout's): a new Nightscout address names both sites; another Juggluco on the network names its address and says it has none of the sensors this Mac has read",
-    "Someone Else": "one question about whose history goes on, for two sources (the owner, 2026-12-23: the Juggluco one as Nightscout's): a new Nightscout address names both sites; another Juggluco on the network names its address and says it has none of the sensors this Mac has read"
+    "How the trend is calculated": "Readings: the Trend arrow section with the preview; a fast alert's Details: its own Trend arrow section whose footer says it is the same choice as Readings > Trend arrow and that every arrow and spoken trend follow it"
   }
 }

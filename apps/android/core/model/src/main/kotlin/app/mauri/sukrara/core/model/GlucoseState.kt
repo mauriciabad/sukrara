@@ -48,6 +48,18 @@ data class GlucoseState(
                 else -> null
             }
 
+    /**
+     * The newest reading [spec]'s own source brought, null = none: what the words about a source may call its last. A
+     * change of source keeps the history, so [latest] can be another source's. A reading no source is declared to bring
+     * (a debug build's synthetic sensor) counts for whichever is in use; an imported one for none.
+     */
+    val lastOfSource: Reading?
+        get() {
+            val s = spec ?: return latest
+            val others = SourceId.FirstHand + SourceId.Relayed + SourceId.Imported - s.kind.readings
+            return (latest?.let { recent + it } ?: recent).lastOrNull { it.source !in others }
+        }
+
     companion object {
         /** Before anything is known: nothing is shown as a value and no data alarm can fire. */
         val Initial =

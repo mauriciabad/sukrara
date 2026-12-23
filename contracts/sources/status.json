@@ -12,7 +12,9 @@
   "warming up, then by source. MiniMed (docs/51) adds four 'st': 'notificationAccess' (Sukrara can't read",
   "notifications), 'pumpOutOfRange' (MiniMed Mobile says it is reconnecting to the pump), 'pumpAppQuiet' (no status",
   "notification from MiniMed Mobile), 'pumpAppChanged' (MiniMed Mobile updated and Sukrara's check of it failed); its",
-  "CareLink problems are the online sources' states. The wearer's 'problem' input is the hub's SourceProblem.",
+  "CareLink problems are the online sources' states. The Dexcom app (docs/56) adds four of the same kind: 'dexcomAccess',",
+  "'dexcomMissing', 'dexcomQuiet' (no notification with the glucose: Quick Glance is off or the app stopped) and",
+  "'dexcomChanged'. The wearer's 'problem' input is the hub's SourceProblem.",
   "'connected' = the follower's decision: heard (the newest reading's t or status created_at, never later than now)",
   "within 2 x every + 120 s, every clamped to 60..3600 (missing = 300). 'reasons' = the follower's no-data reason for",
   "each case (Android NoDataReason, Mac NoDataReason): 'silent' (not connected), 'source' (connected, a problem 'st'),",
@@ -27,7 +29,9 @@
   "phoneApp": {"en": {"name": "Juggluco", "from": "Juggluco"}, "es": {"name": "Juggluco", "from": "Juggluco"}},
   "nightscout": {"en": {"name": "Nightscout", "from": "their Nightscout site"}, "es": {"name": "Nightscout", "from": "su sitio de Nightscout"}},
   "libreLinkUp": {"en": {"name": "LibreLinkUp", "from": "LibreLinkUp"}, "es": {"name": "LibreLinkUp", "from": "LibreLinkUp"}},
-  "miniMed": {"en": {"name": "MiniMed", "from": "MiniMed"}, "es": {"name": "MiniMed", "from": "MiniMed"}}
+  "miniMed": {"en": {"name": "MiniMed", "from": "MiniMed"}, "es": {"name": "MiniMed", "from": "MiniMed"}},
+  "dexcomApp": {"en": {"name": "Dexcom app", "from": "their Dexcom app"}, "es": {"name": "App Dexcom", "from": "su app Dexcom"}},
+  "dexcomShare": {"en": {"name": "Dexcom Share", "from": "Dexcom Share"}, "es": {"name": "Dexcom Share", "from": "Dexcom Share"}}
  },
  "phone": {"en": {"from": "their phone"}, "es": {"from": "su móvil"}},
  "sensors": {
@@ -67,7 +71,11 @@
   "notificationAccess": {"en": "Sukrara on their phone can't read MiniMed Mobile's notification.", "es": "Sukrara en su móvil no puede leer la notificación de MiniMed Mobile."},
   "pumpOutOfRange": {"en": "Their pump is out of range of their phone.", "es": "Su bomba está fuera del alcance de su móvil."},
   "pumpAppQuiet": {"en": "MiniMed Mobile on their phone isn't posting.", "es": "MiniMed Mobile no publica nada en su móvil."},
-  "pumpAppChanged": {"en": "Sukrara can't read MiniMed Mobile since its update.", "es": "Sukrara no puede leer MiniMed Mobile desde su actualización."}
+  "pumpAppChanged": {"en": "Sukrara can't read MiniMed Mobile since its update.", "es": "Sukrara no puede leer MiniMed Mobile desde su actualización."},
+  "dexcomAccess": {"en": "Sukrara on their phone can't read the Dexcom app's notification.", "es": "Sukrara en su móvil no puede leer la notificación de la app Dexcom."},
+  "dexcomMissing": {"en": "The Dexcom app isn't installed on their phone.", "es": "La app Dexcom no está instalada en su móvil."},
+  "dexcomQuiet": {"en": "The Dexcom app on their phone shows no notification with the glucose.", "es": "La app Dexcom no muestra ninguna notificación con la glucosa en su móvil."},
+  "dexcomChanged": {"en": "Sukrara can't read the Dexcom app since its update.", "es": "Sukrara no puede leer la app Dexcom desde su actualización."}
  },
  "words": {
   "en": {
@@ -133,7 +141,17 @@
   {"name": "MiniMed Mobile not posting", "src": "miniMed", "service": "running", "sensor": "active", "source": "interrupted", "problem": "pumpAppQuiet", "readings": "minimed", "st": "pumpAppQuiet", "sensor_family": null},
   {"name": "MiniMed Mobile updated, the self-check failed", "src": "miniMed", "service": "running", "sensor": "active", "source": "interrupted", "problem": "pumpAppChanged", "readings": "minimed", "st": "pumpAppChanged", "sensor_family": null},
   {"name": "MiniMed through CareLink only, signed out", "src": "miniMed", "service": "running", "sensor": "active", "source": "interrupted", "problem": "signedOut", "readings": "carelink", "st": "signedOut", "sensor_family": null},
-  {"name": "MiniMed's sensor warming up", "src": "miniMed", "service": "running", "sensor": "warmingUp", "source": "interrupted", "problem": "pumpAppQuiet", "readings": "minimed", "st": "warmingUp", "sensor_family": null}
+  {"name": "MiniMed's sensor warming up", "src": "miniMed", "service": "running", "sensor": "warmingUp", "source": "interrupted", "problem": "pumpAppQuiet", "readings": "minimed", "st": "warmingUp", "sensor_family": null},
+  {"name": "the Dexcom app's notification, live", "src": "dexcomApp", "service": "running", "sensor": "active", "source": "live", "readings": "dexcom-app", "st": "live", "sensor_family": null},
+  {"name": "the Dexcom app: notification access off", "src": "dexcomApp", "service": "running", "sensor": "active", "source": "interrupted", "problem": "dexcomAccess", "readings": "dexcom-app", "st": "dexcomAccess", "sensor_family": null},
+  {"name": "the Dexcom app not installed", "src": "dexcomApp", "service": "running", "sensor": "active", "source": "interrupted", "problem": "dexcomMissing", "readings": "dexcom-app", "st": "dexcomMissing", "sensor_family": null},
+  {"name": "the Dexcom app shows no glucose notification", "src": "dexcomApp", "service": "running", "sensor": "active", "source": "interrupted", "problem": "dexcomQuiet", "readings": "dexcom-app", "st": "dexcomQuiet", "sensor_family": null},
+  {"name": "the Dexcom app updated, the self-check failed", "src": "dexcomApp", "service": "running", "sensor": "active", "source": "interrupted", "problem": "dexcomChanged", "readings": "dexcom-app", "st": "dexcomChanged", "sensor_family": null},
+  {"name": "Dexcom Share live", "src": "dexcomShare", "service": "running", "sensor": "active", "source": "live", "readings": "dexcom-share", "st": "live", "sensor_family": null},
+  {"name": "Dexcom Share: nothing new", "src": "dexcomShare", "service": "running", "sensor": "active", "source": "interrupted", "problem": "noNewReadings", "readings": "dexcom-share", "st": "noNewReadings", "sensor_family": null},
+  {"name": "Dexcom Share: the password changed", "src": "dexcomShare", "service": "running", "sensor": "active", "source": "interrupted", "problem": "signedOut", "readings": "dexcom-share", "st": "signedOut", "sensor_family": null},
+  {"name": "Dexcom Share: the account is locked for a while", "src": "dexcomShare", "service": "running", "sensor": "active", "source": "interrupted", "problem": "rateLimited", "readings": "dexcom-share", "st": "rateLimited", "sensor_family": null},
+  {"name": "Dexcom Share: a sensor started by hand warming up", "src": "dexcomShare", "service": "running", "sensor": "warmingUp", "source": "interrupted", "problem": "noNewReadings", "readings": "dexcom-share", "st": "warmingUp", "sensor_family": null}
  ],
  "connected": [
   {"name": "a heartbeat 4 min ago", "heardAge_s": 240, "every": 300, "connected": true},
@@ -167,6 +185,12 @@
   {"name": "MiniMed Mobile updated and unreadable", "connected": true, "src": "miniMed", "st": "pumpAppChanged", "reason": "source", "alert": "miniMed",
    "en": {"title": "No readings from MiniMed", "body": "Sukrara can't read MiniMed Mobile since its update. Their phone is connected: last heard {time}."},
    "es": {"title": "Sin lecturas de MiniMed", "body": "Sukrara no puede leer MiniMed Mobile desde su actualización. Su móvil está conectado: última señal {time}."}},
+  {"name": "Dexcom Share: nothing new", "connected": true, "src": "dexcomShare", "st": "noNewReadings", "reason": "source", "alert": "dexcomShare",
+   "en": {"title": "No readings from Dexcom Share", "body": "It answers, but has nothing new. Their phone is connected: last heard {time}."},
+   "es": {"title": "Sin lecturas de Dexcom Share", "body": "Responde, pero no tiene nada nuevo. Su móvil está conectado: última señal {time}."}},
+  {"name": "the Dexcom app's notification is off", "connected": true, "src": "dexcomApp", "st": "dexcomQuiet", "reason": "source", "alert": "dexcomApp",
+   "en": {"title": "No readings from their Dexcom app", "body": "The Dexcom app on their phone shows no notification with the glucose. Their phone is connected: last heard {time}."},
+   "es": {"title": "Sin lecturas de su app Dexcom", "body": "La app Dexcom no muestra ninguna notificación con la glucosa en su móvil. Su móvil está conectado: última señal {time}."}},
   {"name": "the source fine but nothing here", "connected": true, "src": "libreLinkUp", "st": "live", "reason": "notArriving", "alert": null,
    "en": {"title": "Readings aren't arriving", "body": "Their phone gets readings from LibreLinkUp, but they haven't arrived here. Their phone is connected: last heard {time}."},
    "es": {"title": "Las lecturas no llegan", "body": "Su móvil recibe lecturas de LibreLinkUp, pero no han llegado aquí. Su móvil está conectado: última señal {time}."}},

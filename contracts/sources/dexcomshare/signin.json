@@ -1,0 +1,182 @@
+{
+ "_about": [
+  "Written by generate.py: the rules are there. Synthetic, never a real account's.",
+  "One answer of AuthenticatePublisherAccount or LoginPublisherAccountById ('code' + 'text', the body as it came) -> what it means."
+ ],
+ "cases": [
+  {
+   "name": "the account's id",
+   "code": 200,
+   "text": "\"0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0\"",
+   "expect": {
+    "answer": "ok",
+    "id": "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0"
+   }
+  },
+  {
+   "name": "the id inside an object (newer accounts)",
+   "code": 200,
+   "text": "{\"accountId\": \"0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0\"}",
+   "expect": {
+    "answer": "ok",
+    "id": "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0"
+   }
+  },
+  {
+   "name": "capital letters: the same id",
+   "code": 200,
+   "text": "\"0F1E2D3C-4B5A-6978-8796-A5B4C3D2E1F0\"",
+   "expect": {
+    "answer": "ok",
+    "id": "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0"
+   }
+  },
+  {
+   "name": "an id of zeros is a refusal",
+   "code": 200,
+   "text": "\"00000000-0000-0000-0000-000000000000\"",
+   "expect": {
+    "answer": "refused"
+   }
+  },
+  {
+   "name": "wrong password, unknown name or the wrong region: one answer for all three",
+   "code": 500,
+   "text": "{\"Code\": \"AccountPasswordInvalid\", \"Message\": \"Publisher account password failed\", \"SubCode\": null, \"TypeName\": \"FaultException\"}",
+   "expect": {
+    "answer": "refused"
+   }
+  },
+  {
+   "name": "no such account",
+   "code": 500,
+   "text": "{\"Code\": \"SSO_AuthenticateAccountNotFound\", \"Message\": \"\", \"SubCode\": null, \"TypeName\": \"FaultException\"}",
+   "expect": {
+    "answer": "refused"
+   }
+  },
+  {
+   "name": "wrong password",
+   "code": 500,
+   "text": "{\"Code\": \"SSO_AuthenticatePasswordInvalid\", \"Message\": \"\", \"SubCode\": null, \"TypeName\": \"FaultException\"}",
+   "expect": {
+    "answer": "refused"
+   }
+  },
+  {
+   "name": "refused under the server's own trouble code",
+   "code": 500,
+   "text": "{\"Code\": \"SSO_InternalError\", \"Message\": \"Cannot Authenticate by AccountName\", \"SubCode\": null, \"TypeName\": \"FaultException\"}",
+   "expect": {
+    "answer": "refused"
+   }
+  },
+  {
+   "name": "refused by the account's id",
+   "code": 500,
+   "text": "{\"Code\": \"SSO_InternalError\", \"Message\": \"Cannot Authenticate by AccountId\", \"SubCode\": null, \"TypeName\": \"FaultException\"}",
+   "expect": {
+    "answer": "refused"
+   }
+  },
+  {
+   "name": "the server's own trouble is no refusal",
+   "code": 500,
+   "text": "{\"Code\": \"SSO_InternalError\", \"Message\": \"Timeout\", \"SubCode\": null, \"TypeName\": \"FaultException\"}",
+   "expect": {
+    "answer": "server"
+   }
+  },
+  {
+   "name": "an empty name or password",
+   "code": 500,
+   "text": "{\"Code\": \"InvalidArgument\", \"Message\": \"accountName\", \"SubCode\": null, \"TypeName\": \"FaultException\"}",
+   "expect": {
+    "answer": "refused"
+   }
+  },
+  {
+   "name": "too many tries: locked for a while",
+   "code": 500,
+   "text": "{\"Code\": \"SSO_AuthenticateMaxAttemptsExceeded\", \"Message\": \"\", \"SubCode\": null, \"TypeName\": \"FaultException\"}",
+   "expect": {
+    "answer": "locked"
+   }
+  },
+  {
+   "name": "the same as another client spells it",
+   "code": 500,
+   "text": "{\"Code\": \"SSO_AuthenticateMaxAttemptsExceeed\", \"Message\": \"\", \"SubCode\": null, \"TypeName\": \"FaultException\"}",
+   "expect": {
+    "answer": "locked"
+   }
+  },
+  {
+   "name": "asked to wait",
+   "code": 429,
+   "retryAfter": 120,
+   "text": "",
+   "expect": {
+    "answer": "rateLimited",
+    "retryAfter_s": 120
+   }
+  },
+  {
+   "name": "asked to wait without a time",
+   "code": 429,
+   "text": "",
+   "expect": {
+    "answer": "rateLimited",
+    "retryAfter_s": null
+   }
+  },
+  {
+   "name": "the service is gone",
+   "code": 404,
+   "text": "",
+   "expect": {
+    "answer": "retired"
+   }
+  },
+  {
+   "name": "stopped at the door (a page, no code): trouble, never a refusal",
+   "code": 403,
+   "text": "<html></html>",
+   "expect": {
+    "answer": "server"
+   }
+  },
+  {
+   "name": "down",
+   "code": 503,
+   "text": "<html></html>",
+   "expect": {
+    "answer": "server"
+   }
+  },
+  {
+   "name": "a code nobody knows",
+   "code": 500,
+   "text": "{\"Code\": \"SomethingNew\", \"Message\": \"\", \"SubCode\": null, \"TypeName\": \"FaultException\"}",
+   "expect": {
+    "answer": "server"
+   }
+  },
+  {
+   "name": "an answer that is no id",
+   "code": 200,
+   "text": "\"hello\"",
+   "expect": {
+    "answer": "server"
+   }
+  },
+  {
+   "name": "an empty answer",
+   "code": 200,
+   "text": "",
+   "expect": {
+    "answer": "server"
+   }
+  }
+ ]
+}

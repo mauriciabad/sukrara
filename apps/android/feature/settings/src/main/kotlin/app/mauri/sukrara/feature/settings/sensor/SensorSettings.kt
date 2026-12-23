@@ -45,6 +45,23 @@ data class LifeRows(
     val wearSetting: String,
 )
 
+/**
+ * The hub's state of an online source's sensor, completed with the life the page knows: while the source isn't read (signed
+ * out) the hub still says an end it doesn't know, and a start just set by hand looked lost.
+ */
+fun SensorState.knowing(
+    life: LifeRows?,
+    now: Instant,
+): SensorState {
+    val end = life?.end
+    return when {
+        end == null || (this as? SensorState.Active)?.endsAt != null -> this
+        this !is SensorState.Active && this != SensorState.None -> this
+        now.isBefore(end) -> SensorState.Active(end)
+        else -> SensorState.Ended
+    }
+}
+
 /** The current sensor as the page shows it. */
 data class SensorSummary(val serial: String, val startedAt: Instant, val endsAt: Instant)
 

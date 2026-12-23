@@ -25,6 +25,7 @@ enum class FlowPlace(
     App("app", FlowKind.App),
     CareLink("careLink", FlowKind.Account),
     LibreLinkUp("libreLinkUp", FlowKind.Account),
+    DexcomShare("dexcomShare", FlowKind.Account),
     Nightscout("nightscout", FlowKind.Account),
     EasyView("easyView", FlowKind.Account),
 
@@ -106,6 +107,7 @@ enum class FlowWord(
     ItsAccount("itsAccount"),
     CareLink("careLink", "CareLink"),
     LibreLinkUp("libreLinkUp", "LibreLinkUp"),
+    DexcomShare("dexcomShare", "Dexcom Share"),
     Nightscout("nightscout", "Nightscout"),
     EasyView("easyView", "EasyView"),
     LibreView("libreView", "LibreView"),
@@ -142,6 +144,7 @@ enum class FlowWord(
     ThePump("thePump"),
     AnApp("anApp"),
     TheOmnipod5App("theOmnipod5App"),
+    TheDexcomApp("theDexcomApp"),
     ;
 
     companion object {

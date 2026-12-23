@@ -68,6 +68,7 @@ import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.core.model.storage.TreatmentRecord
 import app.mauri.sukrara.core.model.storage.UploadHold
 import app.mauri.sukrara.core.model.wake.Wakes
+import app.mauri.sukrara.designsystem.icons.Service
 import app.mauri.sukrara.designsystem.version.AppBuildInfo
 import app.mauri.sukrara.feature.home.HomeAction
 import app.mauri.sukrara.feature.home.MiniMedHome
@@ -118,6 +119,8 @@ import app.mauri.sukrara.integrations.IntegrationsModule
 import app.mauri.sukrara.integrations.aaps.AapsFeed
 import app.mauri.sukrara.integrations.broadcasts.BcState
 import app.mauri.sukrara.integrations.broadcasts.LiveReading
+import app.mauri.sukrara.integrations.dexcomshare.DexcomShareConfig
+import app.mauri.sukrara.integrations.dexcomshare.DexcomShareState
 import app.mauri.sukrara.integrations.garmin.ConnectIq
 import app.mauri.sukrara.integrations.garmin.GarminWatches
 import app.mauri.sukrara.integrations.garmin.WatchEntries
@@ -671,6 +674,22 @@ class AppGraph(
                 }
         }
 
+    /** Which account the Dexcom Share source reads, kept in [source] next to the answer. */
+    val dexcomShareConfig: DexcomShareConfig =
+        object : DexcomShareConfig {
+            override val account: Flow<String> = source.data.map { it.dexcomShareAccount }.distinctUntilChanged()
+
+            override suspend fun set(
+                account: String,
+                samePerson: Boolean,
+            ) = source.update { r ->
+                val next = r.copy(dexcomShareAccount = account)
+                // signing out says nothing of another person
+                val another = account.isNotEmpty() && account != r.dexcomShareAccount
+                if (another && !samePerson) next.maybeAnother(SourceKind.DexcomShare) else next
+            }
+        }
+
     /**
      * THE switch between your MiniMed's two ways (schema `source.careLinkOnly`): [on] = MiniMed Mobile's notification is
      * read too (*MiniMed Mobile + CareLink*), off = CareLink alone (*MiniMed CareLink*). The CareLink sign-in stays
@@ -713,6 +732,7 @@ class AppGraph(
             when (s.kind) {
                 SourceKind.MiniMed -> SensorApp.MiniMedMobile
                 SourceKind.LibreLinkUp -> SensorApp.Libre
+                SourceKind.DexcomApp, SourceKind.DexcomShare -> SensorApp.Dexcom
                 SourceKind.PhoneApp -> SensorApp.Juggluco
                 SourceKind.Nightscout, SourceKind.Sensor, SourceKind.Sukrara -> return null
             }
@@ -723,6 +743,7 @@ class AppGraph(
         when (a) {
             SensorApp.MiniMedMobile -> integrations.miniMedPhone.installed()
             SensorApp.Libre -> ReaderApps.OFFICIAL.firstOrNull(::appInstalled)
+            SensorApp.Dexcom -> Service.Dexcom.packages.firstOrNull(::appInstalled)
             SensorApp.Juggluco -> JUGGLUCO_PACKAGE
         }?.takeIf { launch(it) != null }
 
@@ -1186,6 +1207,11 @@ class AppGraph(
             libreLinkUpState =
                 data.typedStore("librelinkup-source", LluSourceState.serializer(), LluSourceState(), whenCorrupt = LluSourceState()),
             libreLinkUpConfig = libreLinkUpConfig,
+            // a lost state forgets whose readings these are (another account isn't asked about once) and a lock's end
+            dexcomShareState =
+                data.typedStore("dexcomshare-source", DexcomShareState.serializer(), DexcomShareState(), whenCorrupt = DexcomShareState()),
+            dexcomShareConfig = dexcomShareConfig,
+            dexcomShareServer = { BuildVariant.dexcomShareServer(app) },
             // a lost state checks MiniMed Mobile again and learns the pump's grid again: nothing is read wrong meanwhile
             miniMedState =
                 data.typedStore(
@@ -1456,6 +1482,8 @@ class AppGraph(
             site = siteSource,
             // LibreLinkUp's Connect step (its own account; *Sign in as …* with THE LibreView account)
             llu = AppLluSource(integrations.libreLinkUpSource, data.libreViewLogin),
+            // Dexcom Share's Connect step
+            dexcom = AppDexcomSource(integrations.dexcomShareSource),
             miniMed =
                 AppMiniMedSetup(
                     app,
@@ -1469,6 +1497,7 @@ class AppGraph(
                 ),
             // what a source change says stays: a sensor's pairing only when one is paired
             sensorPaired = { sensor.pairings.exists() },
+            sourceReads = { sourceReadiness(it) != Readiness.Nothing },
             sensorRead = { (sensor.pairings.load() as? PairingLoad.Ok)?.pairing?.profile?.id },
             libre3Read = { (sensor.pairings.load() as? PairingLoad.Ok)?.pairing?.profile == SensorProfile.Libre3 },
             // *Read your sensor directly?*: the LibreLinkUp account's sensor when known, else the Libre 3 app here
@@ -1711,6 +1740,7 @@ class AppGraph(
                     when (kind) {
                         SourceKind.Nightscout -> integrations.nightscoutSource.sensorLife
                         SourceKind.LibreLinkUp -> integrations.libreLinkUpSource.sensorLife
+                        SourceKind.DexcomShare -> integrations.dexcomShareSource.sensorLife
                         SourceKind.MiniMed -> integrations.miniMedSource.sensorLife
                         else -> null
                     }
@@ -1796,6 +1826,7 @@ class AppGraph(
                 when (kind) {
                     SourceKind.Nightscout -> integrations.nightscoutSource.sensorLife
                     SourceKind.LibreLinkUp -> integrations.libreLinkUpSource.sensorLife
+                    SourceKind.DexcomShare -> integrations.dexcomShareSource.sensorLife
                     SourceKind.MiniMed -> integrations.miniMedSource.sensorLife
                     else -> null
                 }?.map { Triple(it?.start, it?.end, it?.manual == true) }
@@ -2597,6 +2628,12 @@ class AppGraph(
             // its account is credential-encrypted: nothing to ask LibreLinkUp before the unlock
             SourceKind.LibreLinkUp -> if (unlocked.value) integrations.libreLinkUpSource else null
 
+            // its account is credential-encrypted: nothing to ask Dexcom before the unlock
+            SourceKind.DexcomShare -> if (unlocked.value) integrations.dexcomShareSource else null
+
+            // not built: never offered, so never stored
+            SourceKind.DexcomApp -> null
+
             // the follower engine's identity and state are credential-encrypted: nothing to follow before the unlock
             SourceKind.Sukrara -> if (unlocked.value) follower.engine.takeIf { it.isFollowing() } else null
 
@@ -2646,6 +2683,19 @@ class AppGraph(
 
                     else -> Readiness.Nothing
                 }
+            }
+
+            // signed in (the Connect step); a refused password later is the source's own state
+            SourceKind.DexcomShare -> {
+                when {
+                    !unlocked.value -> Readiness.AfterUnlock
+                    dexcomShareConfig.account.first().isNotEmpty() -> Readiness.Ready
+                    else -> Readiness.Nothing
+                }
+            }
+
+            SourceKind.DexcomApp -> {
+                Readiness.Nothing
             }
 
             SourceKind.Sukrara -> {

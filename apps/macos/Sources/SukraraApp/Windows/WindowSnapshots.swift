@@ -588,6 +588,7 @@
             out += nightscoutScenes(follow: follow(.notFollowing))
             out += questionScenes(follow: following)
             out += libreLinkUpScenes(follow: follow(.notFollowing))
+            out += dexcomShareScenes(follow: follow(.notFollowing))
             out += careLinkScenes(follow: follow(.notFollowing))
             out += waitingScenes(follow: following)
             return out
@@ -657,7 +658,7 @@
         }
 
         /// Settings › Source while an online source picked waits to connect (#267): its Connect on its own page, the glucose still coming from Sukrara on a phone (Marta followed). Nightscout (the form, a
-        /// pasted address's problem), LibreLinkUp (the form, refused), MiniMed CareLink (signed out, signing in, refused, choose).
+        /// pasted address's problem), LibreLinkUp and Dexcom Share (the form, refused), MiniMed CareLink (signed out, signing in, refused, choose).
         /// The Pump page (S3) over the synthetic pump with a late set, and a pump user's quick actions window (#315) on
         /// each side: one set, several, none, a change just logged, with a new reservoir.
         private static func pumpScenes(t0: Int64) -> [(String, AnyView)] {
@@ -850,6 +851,27 @@
                     m.libreLinkUp.passwordDraft = "synthetic"
                 }
                 add("librelinkup-\(name)", m, .libreLinkUp)
+            }
+            for (name, result) in [
+                ("form", DexcomShareResult?.none), ("refused", .refused(again: true)),
+                ("locked", .locked(until: now.addingTimeInterval(14 * 60))),
+                ("noanswer", .unreachable), ("ratelimited", .rateLimited), ("stopped", .stopped),
+            ] {
+                let m = settings()
+                m.dexcomShare.available = { true }
+                m.dexcomShare.now = { now }
+                m.dexcomShare.regionDraft = .ous
+                m.dexcomShare.result = result
+                if case .locked(let until) = result {
+                    var s = DexcomShareSnapshot.off
+                    s.locked = .init(region: .ous, name: "alex.example", until: until)
+                    m.dexcomShare.snapshot = { [s] in s }
+                }
+                if result != nil {
+                    m.dexcomShare.nameDraft = "alex.example"
+                    m.dexcomShare.passwordDraft = "synthetic"
+                }
+                add("dexcomshare-\(name)", m, .dexcomShare)
             }
             let alex = CareLinkPatient(username: "wearer_a", name: "Alex Example")
             let leo = CareLinkPatient(username: "wearer_e", name: "Leo Example")
@@ -1059,6 +1081,103 @@
                             SettingsView(
                                 model: m, loginItem: nil, updates: Self.updates, openFollow: {}, openAbout: {}
                             ).settingsWindow(m, width: 560, height: 1120))
+                    ))
+            }
+            return out
+        }
+
+        /// Dexcom Share as the source (docs/56): the sources with it picked, Connect in each state, Settings › Source in
+        /// each health state with the sensor started by hand.
+        private static func dexcomShareScenes(follow: FollowModel) -> [(String, AnyView)] {
+            var out: [(String, AnyView)] = []
+            let now = Date()
+            let id = "ous:11111111-2222-4333-8444-555555555555"
+            func scratch(_ account: String = "", started: Bool = false) -> InMemorySettingsStore {
+                let s = InMemorySettingsStore()
+                s.set(SourceKind.dexcomShare.rawValue, for: MacSettings.sourceKind)
+                s.set(account, for: MacSettings.dexcomShareAccount)
+                if started { s.set(now.timeIntervalSince1970 - 3 * 86_400, for: MacSettings.manualStart) }
+                return s
+            }
+            func snap(
+                _ outcome: SourceHealth.Outcome?, _ ages: [TimeInterval], online: Bool = true, signInAgain: Bool = false
+            ) -> DexcomShareSnapshot {
+                DexcomShareSnapshot(
+                    name: "alex.example", region: .ous, signInAgain: signInAgain, account: id, held: id, running: true,
+                    outcome: outcome, online: online,
+                    readings: ages.map { Reading(t: now.addingTimeInterval(-$0), mgdl: 118) },
+                    monitoring: outcome == .ok)
+            }
+            var locked = DexcomShareSnapshot.off
+            locked.locked = .init(region: .ous, name: "alex.example", until: now.addingTimeInterval(14 * 60))
+            let online = SetupModel(settings: SettingsModel(store: scratch(), follow: follow, version: "0.24.0"))
+            online.pickedPhone = false
+            online.pickedKind = .dexcomShare
+            online.flow.open(.source)
+            out.append(("setup-source-online-dexcomshare", AnyView(SetupView(model: online, close: {}))))
+            // Connect: the form, refused once and twice, locked, no answer, no glucose, waiting, received
+            let connects: [(String, String, DexcomShareSnapshot, DexcomShareResult?)] = [
+                ("form", "", .off, nil),
+                ("refused", "", .off, .refused(again: false)),
+                ("refusedagain", "", .off, .refused(again: true)),
+                ("locked", "", locked, .locked(until: now.addingTimeInterval(14 * 60))),
+                ("signingin", "", .off, nil),
+                ("noanswer", "", .off, .unreachable),
+                ("ratelimited", "", .off, .rateLimited),
+                ("stopped", "", .off, .stopped),
+                ("noglucose", "", snap(.ok, []), nil),
+                ("waiting", id, snap(nil, []), nil),
+                ("received", id, snap(.ok, [60]), nil),
+            ]
+            for (name, account, snapshot, result) in connects {
+                let m = SetupModel(
+                    settings: SettingsModel(store: scratch(account), follow: follow, version: "0.24.0"))
+                let dexcom = m.settings.dexcomShare
+                dexcom.snapshot = { snapshot }
+                dexcom.available = { true }
+                dexcom.now = { now }
+                dexcom.regionDraft = .ous
+                dexcom.result = result
+                dexcom.busy = name == "signingin"
+                if result != nil || dexcom.busy {
+                    dexcom.nameDraft = "alex.example"
+                    dexcom.passwordDraft = "synthetic"
+                }
+                m.flow.open(.follow)
+                out.append(("setup-connect-dexcomshare-\(name)", AnyView(SetupView(model: m, close: {}))))
+            }
+            let states: [(String, String, DexcomShareSnapshot)] = [
+                ("live", id, snap(.ok, [70])),
+                ("late", id, snap(.ok, [9 * 60])),
+                ("nothingnew", id, snap(.ok, [35 * 60])),
+                ("noglucose", id, snap(.ok, [])),
+                ("noanswer", id, snap(.server, [20 * 60])),
+                ("offline", id, snap(.network, [20 * 60], online: false)),
+                ("wait", id, snap(.rateLimited, [20 * 60])),
+                ("stopped", id, snap(.retired, [60 * 60])),
+                ("refused", id, snap(.refused, [25 * 60], signInAgain: true)),
+                ("signedout", "", .off),
+                // another account signed in: *Is it the same person?*
+                ("another", id, snap(.ok, [70])),
+            ]
+            for (name, account, snapshot) in states {
+                let store = scratch(account, started: name == "live")
+                let m = SettingsModel(store: store, follow: follow, version: "0.24.0")
+                m.dexcomShare.snapshot = { snapshot }
+                if name == "another" { m.dexcomShare.confirming = "ous:99999999-2222-4333-8444-555555555555" }
+                m.dexcomShare.available = { true }
+                m.dexcomShare.now = { now }
+                m.dexcomShare.regionDraft = .ous
+                m.sensorLife.now = { now }
+                m.pane = .source
+                m.pages = [.service(.dexcomShare)]
+                out.append(
+                    (
+                        "settings-source-dexcomshare-\(name)",
+                        AnyView(
+                            SettingsView(
+                                model: m, loginItem: nil, updates: Self.updates, openFollow: {}, openAbout: {}
+                            ).settingsWindow(m, width: 560, height: 760))
                     ))
             }
             return out

@@ -137,6 +137,7 @@ class CardWords private constructor(
         when (renew) {
             SensorRenew.HERE, SensorRenew.PUMP -> null
             SensorRenew.LIBRE_APP -> r.getString(R.string.card_app_libre)
+            SensorRenew.DEXCOM_APP -> r.getString(R.string.card_app_dexcom)
             SensorRenew.JUGGLUCO -> r.getString(R.string.card_app_juggluco)
             SensorRenew.ITS_APP -> r.getString(R.string.card_app_its)
         }

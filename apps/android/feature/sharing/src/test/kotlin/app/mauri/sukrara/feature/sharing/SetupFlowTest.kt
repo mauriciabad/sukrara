@@ -91,6 +91,7 @@ class SetupFlowTest {
             pens = pens,
             garmin = garmin,
             systemAccess = access,
+            sourceReads = { true },
         )
     }
 

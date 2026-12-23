@@ -15,7 +15,10 @@ import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import app.mauri.sukrara.core.model.OnlineHealth
 import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.designsystem.icons.Service
 import app.mauri.sukrara.designsystem.icons.packageIconTag
@@ -30,6 +33,9 @@ import app.mauri.sukrara.integrations.broadcasts.BcStatus
 import app.mauri.sukrara.integrations.broadcasts.BcUi
 import app.mauri.sukrara.integrations.broadcasts.BroadcastPayloads
 import app.mauri.sukrara.integrations.broadcasts.BroadcastsContent
+import app.mauri.sukrara.integrations.dexcomshare.DexcomShareSourceActions
+import app.mauri.sukrara.integrations.dexcomshare.DexcomShareSourceRows
+import app.mauri.sukrara.integrations.dexcomshare.DexcomShareView
 import app.mauri.sukrara.integrations.history.ImportActions
 import app.mauri.sukrara.integrations.history.ImportContent
 import app.mauri.sukrara.integrations.history.ImportState
@@ -44,6 +50,7 @@ import app.mauri.sukrara.integrations.localserver.XdripState
 import app.mauri.sukrara.integrations.localserver.XdripUi
 import app.mauri.sukrara.integrations.upload.UploadStatus
 import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -207,6 +214,41 @@ class ServiceRowsTest {
         assertRowIcon("CareLink", serviceIconTag(Service.CareLink))
         assertRowIcon("Tandem Source", serviceIconTag(Service.TandemSource))
         capture("import")
+    }
+
+    /** Dexcom Share has no app of its own: its account is the Dexcom app's. */
+    @Test
+    fun dexcomShareAccountShowsTheDexcomIcon() {
+        show {
+            DexcomShareSourceRows(
+                DexcomShareView(name = "ana.example", signedIn = true),
+                Person.Yours,
+                now,
+                DexcomShareSourceActions(),
+            )
+        }
+        assertRowIcon("Account", serviceIconTag(Service.Dexcom))
+    }
+
+    /** The words send the person to the other phone: back here, they ask at once instead of waiting 5 minutes. */
+    @Test
+    fun dexcomShareWithNothingNewCanBeAskedAgain() {
+        var asked = 0
+        show {
+            DexcomShareSourceRows(
+                DexcomShareView(
+                    name = "ana.example",
+                    signedIn = true,
+                    health = OnlineHealth.NoNewReadings,
+                    newest = now.minusSeconds(2400),
+                ),
+                Person.Yours,
+                now,
+                DexcomShareSourceActions(retry = { asked++ }),
+            )
+        }
+        compose.onNodeWithText("Try again").performClick()
+        assertEquals(1, asked)
     }
 
     /** The LibreLinkUp source's account is LibreLinkUp's: its own app icon, not LibreView's (the clinic's site). */

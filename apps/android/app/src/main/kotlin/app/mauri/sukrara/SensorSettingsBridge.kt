@@ -22,6 +22,7 @@ import app.mauri.sukrara.feature.settings.sensor.SensorSummary
 import app.mauri.sukrara.feature.settings.sensor.SourceChoice
 import app.mauri.sukrara.feature.settings.sensor.SourceLink
 import app.mauri.sukrara.feature.settings.sensor.WornSensor
+import app.mauri.sukrara.feature.settings.sensor.knowing
 import app.mauri.sukrara.sensor.SensorInfo
 import app.mauri.sukrara.sensor.SensorModule
 import app.mauri.sukrara.sensor.SensorProfile
@@ -186,7 +187,7 @@ class SensorSettingsBridge(
             SensorSettingsState(
                 source = if (juggluco) SourceChoice.Juggluco else SourceChoice.Libre3Direct,
                 // an online source's sensor is the hub's: the sensor module reads nothing then
-                state = if (running?.online == true) hub else sensor.asShown(hub),
+                state = if (running?.online == true) hub.knowing(life, Instant.now()) else sensor.asShown(hub),
                 sensor = info?.let { SensorSummary(it.serial, Instant.ofEpochSecond(it.startEpoch), Instant.ofEpochSecond(it.endEpoch)) },
                 account = account.email?.let { LibreViewSummary(it, receiverId, account is LibreViewAccountState.SignInAgain) },
                 link = linkOf(detail),

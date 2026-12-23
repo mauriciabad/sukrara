@@ -223,6 +223,17 @@ fun TidepoolContent(
                 summary = stringResource(if (s.fromLibreLinkUp) R.string.in_tp_from_llu_on else R.string.in_tp_from_llu_off),
             )
         }
+        // a Dexcom's, the same: Tidepool may link Dexcom itself (US)
+        if (state.role?.kind == SourceKind.DexcomApp || state.role?.kind == SourceKind.DexcomShare) {
+            SwitchRow(
+                stringResource(R.string.in_tp_from_dexcom),
+                s.fromDexcom,
+                { v ->
+                    actions.change { it.copy(fromDexcom = v) }
+                },
+                summary = stringResource(if (s.fromDexcom) R.string.in_tp_from_dexcom_on else R.string.in_tp_from_dexcom_off),
+            )
+        }
         // an online source's data, or a MiniMed pump's (contracts/sources/outputs.json "off"): its site, or CareLink, may
         // already send it to Tidepool
         val pump = state.role?.kind == SourceKind.MiniMed

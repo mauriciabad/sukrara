@@ -56,6 +56,11 @@ import app.mauri.sukrara.feature.sharing.followers.NearbyPage
 import app.mauri.sukrara.feature.sharing.profile.ProfileSave
 import app.mauri.sukrara.feature.sharing.profile.ProfileScreen
 import app.mauri.sukrara.feature.sharing.setup.AlertThresholds
+import app.mauri.sukrara.feature.sharing.setup.DexcomConnectOutcome
+import app.mauri.sukrara.feature.sharing.setup.DexcomConnection
+import app.mauri.sukrara.feature.sharing.setup.DexcomCountry
+import app.mauri.sukrara.feature.sharing.setup.DexcomLocked
+import app.mauri.sukrara.feature.sharing.setup.DexcomUi
 import app.mauri.sukrara.feature.sharing.setup.DirectReadContent
 import app.mauri.sukrara.feature.sharing.setup.DirectUi
 import app.mauri.sukrara.feature.sharing.setup.JoinUi
@@ -187,6 +192,10 @@ class SharingScreenshotTest {
             people = listOf(LluChoice("p1", "Alex Example")),
             health = OnlineHealth.Connecting,
         )
+
+    /** Your glucose from Dexcom Share (docs/56). */
+    private val dexcom = facts.copy(spec = SourceSpec(Person.Yours, SourceKind.DexcomShare))
+    private val dexcomSignedIn = DexcomConnection(name = "ana.example", signedIn = true)
 
     /** Your glucose from a Nightscout site (docs/44 step 1). */
     private val nightscout = facts.copy(spec = SourceSpec(Person.Yours, SourceKind.Nightscout))
@@ -398,6 +407,50 @@ class SharingScreenshotTest {
                     a,
                 )
             },
+            // docs/56: Dexcom Share's Connect step in each state
+            "setup-5-dexcom-form" to { SetupContent(ui(SetupStep.Sensor, 5, dexcom), a) },
+            "setup-5-dexcom-theirs" to {
+                SetupContent(ui(SetupStep.Sensor, 5, dexcom.copy(spec = SourceSpec(Person.Theirs, SourceKind.DexcomShare))), a)
+            },
+            "setup-5-dexcom-refused" to {
+                SetupContent(ui(SetupStep.Sensor, 5, dexcom).copy(dexcom = DexcomUi(result = DexcomConnectOutcome.Refused)), a)
+            },
+            "setup-5-dexcom-refused-again" to {
+                SetupContent(
+                    ui(SetupStep.Sensor, 5, dexcom).copy(
+                        dexcom = DexcomUi(DexcomConnection(refusals = 2), result = DexcomConnectOutcome.Refused),
+                    ),
+                    a,
+                )
+            },
+            // a fixed clock time under a real clock: far ahead, so it always shows
+            "setup-5-dexcom-locked" to {
+                SetupContent(
+                    ui(SetupStep.Sensor, 5, dexcom).copy(
+                        dexcom =
+                            DexcomUi(
+                                DexcomConnection(
+                                    name = "ana.example",
+                                    locked = DexcomLocked(DexcomCountry.Another, "ana.example", Instant.parse("2099-01-01T10:15:00Z")),
+                                ),
+                                result = DexcomConnectOutcome.Locked,
+                            ),
+                    ),
+                    a,
+                )
+            },
+            "setup-5-dexcom-no-glucose" to {
+                SetupContent(ui(SetupStep.Sensor, 5, dexcom).copy(dexcom = DexcomUi(waiting = true)), a)
+            },
+            "setup-5-dexcom-received" to {
+                SetupContent(
+                    ui(SetupStep.Sensor, 5, dexcom.copy(ownSensorLive = true)).copy(
+                        dexcom = DexcomUi(dexcomSignedIn.copy(health = OnlineHealth.Live, newest = Instant.now().minusSeconds(70))),
+                    ),
+                    a,
+                )
+            },
+            "setup-7-history-dexcom" to { SetupContent(ui(SetupStep.History, 7, dexcom.copy(ownSensorLive = true)), a) },
             "setup-7-history-llu" to { SetupContent(ui(SetupStep.History, 7, llu.copy(ownSensorLive = true)), a) },
             "setup-7-history-nightscout" to { SetupContent(ui(SetupStep.History, 7, nightscout.copy(ownSensorLive = true)), a) },
             "setup-4-sensor-waiting" to { SetupContent(ui(SetupStep.Sensor, 4), a) },

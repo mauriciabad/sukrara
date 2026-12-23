@@ -3,6 +3,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.feature.settings.source
 
+import app.mauri.sukrara.core.model.OnlineHealth
+import app.mauri.sukrara.core.model.Person
+import app.mauri.sukrara.core.model.SourceKind
+import app.mauri.sukrara.core.model.SourceProblem
+import app.mauri.sukrara.core.model.SourceSpec
+import app.mauri.sukrara.core.model.SourceStatus
 import app.mauri.sukrara.core.model.flow.FlowMap
 import app.mauri.sukrara.core.model.flow.FlowNow
 import app.mauri.sukrara.core.model.flow.FlowPlace
@@ -13,6 +19,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.Instant
 
 /** The map and the rows of Settings › Source say what the hubs say: a pump that isn't on the card never looks in use. */
 class SourceNowTest {
@@ -146,13 +153,38 @@ class SourceNowTest {
             app.mauri.sukrara.core.model.pump.PumpSystem.entries
                 .associateBy { it.id }
         val omnipod = p.getValue("omnipod5")
-        assertEquals(listOf(GlucoseWith.Now, GlucoseWith.Dexcom, GlucoseWith.LibrePlus), choices(omnipod, s.LIBRE3))
-        assertEquals(listOf(GlucoseWith.Now, GlucoseWith.LibrePlus), choices(omnipod, s.DEXCOM))
+        assertEquals(
+            listOf(GlucoseWith.Now, GlucoseWith.Dexcom, GlucoseWith.DexcomShare, GlucoseWith.LibrePlus),
+            choices(omnipod, s.LIBRE3),
+        )
+        assertEquals(listOf(GlucoseWith.Now, GlucoseWith.DexcomShare, GlucoseWith.LibrePlus), choices(omnipod, s.DEXCOM))
         // from a 780G, whose glucose goes with it: nothing to keep
-        assertEquals(listOf(GlucoseWith.Dexcom, GlucoseWith.LibrePlus), choices(omnipod, s.M780G))
+        assertEquals(listOf(GlucoseWith.Dexcom, GlucoseWith.DexcomShare, GlucoseWith.LibrePlus), choices(omnipod, s.M780G))
         assertTrue(ConnectPumpState(omnipod, s.M780G).leaves)
         assertFalse(ConnectPumpState(omnipod, s.LIBRE3).leaves)
         assertEquals(listOf(GlucoseWith.PumpSensor), choices(p.getValue("miniMed"), s.LIBRE3))
-        assertEquals(listOf(GlucoseWith.Now, GlucoseWith.Dexcom), choices(p.getValue("tandem"), s.LIBRE3))
+        assertEquals(listOf(GlucoseWith.Now, GlucoseWith.Dexcom, GlucoseWith.DexcomShare), choices(p.getValue("tandem"), s.LIBRE3))
+    }
+
+    /** The third walk: Dexcom Share had stopped answering, and its row said only that the last glucose was a minute old. */
+    @Test
+    fun `an online source that stopped says why, also with a new reading or none`() {
+        val now = Instant.parse("2026-12-23T18:00:00Z")
+
+        fun source(
+            kind: SourceKind,
+            problem: SourceProblem?,
+            latest: Instant? = now.minusSeconds(60),
+        ) = SourceNow(SourceSpec(Person.Yours, kind), latest = latest, status = SourceStatus.Interrupted(now, problem))
+        for (kind in listOf(SourceKind.DexcomShare, SourceKind.LibreLinkUp, SourceKind.Nightscout)) {
+            assertEquals(OnlineHealth.Stopped, source(kind, SourceProblem.Stopped).trouble)
+            assertEquals(OnlineHealth.Offline, source(kind, SourceProblem.Offline, latest = null).trouble)
+            // its age says it, and signed out has its own words
+            assertNull(source(kind, SourceProblem.NoNewReadings).trouble)
+            assertNull(source(kind, SourceProblem.SignedOut).copy(signedOut = true).trouble)
+            assertNull(SourceNow(SourceSpec(Person.Yours, kind), latest = now, status = SourceStatus.Live(now)).trouble)
+        }
+        assertNull(source(SourceKind.MiniMed, SourceProblem.Offline).trouble)
+        assertNull(source(SourceKind.Sensor, null).trouble)
     }
 }

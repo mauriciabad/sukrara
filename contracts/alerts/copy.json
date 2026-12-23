@@ -141,6 +141,8 @@
     {"state": "headline", "kind": "no_data", "treated": 0, "why": "wearer_nightscout", "en": "No data · nothing from their Nightscout site", "es": "Sin datos · nada de su sitio de Nightscout"},
     {"state": "headline", "kind": "no_data", "treated": 0, "why": "wearer_libreLinkUp", "en": "No data · nothing from LibreLinkUp", "es": "Sin datos · nada de LibreLinkUp"},
     {"state": "headline", "kind": "no_data", "treated": 0, "why": "wearer_miniMed", "en": "No data · nothing from MiniMed", "es": "Sin datos · nada de MiniMed"},
+    {"state": "headline", "kind": "no_data", "treated": 0, "why": "wearer_dexcomApp", "en": "No data · nothing from their Dexcom app", "es": "Sin datos · nada de su app Dexcom"},
+    {"state": "headline", "kind": "no_data", "treated": 0, "why": "wearer_dexcomShare", "en": "No data · nothing from Dexcom Share", "es": "Sin datos · nada de Dexcom Share"},
     {"state": "headline", "kind": "no_data", "treated": 0, "why": "two_apps", "platform": "android", "en": "No data · your sensor is in two apps", "es": "Sin datos · tu sensor está en dos apps"},
     {"state": "body", "kind": "low", "unit": "mgdl", "en": "No recent reading", "es": "Sin lectura reciente"},
     {"state": "action", "action": "treatment", "en": "Treatment", "es": "Tratamiento"},

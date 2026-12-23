@@ -64,6 +64,11 @@ data class TpSettings(
      * itself (US only), and then it would count twice.
      */
     val fromLibreLinkUp: Boolean = true,
+    /**
+     * Glucose from the Dexcom app or Dexcom Share: on unless turned off (contracts/sources/outputs.json "on"); Tidepool
+     * can link Dexcom itself (US only), and then it would count twice.
+     */
+    val fromDexcom: Boolean = true,
 )
 
 /** What the Tidepool page shows. */
@@ -329,6 +334,7 @@ class TidepoolUploader(
                     !it.imported &&
                         when (it.source) {
                             SourceId.LibreLinkUp, SourceId.LibreLinkUpGraph -> s.fromLibreLinkUp
+                            in SourceId.Dexcom -> s.fromDexcom
                             in SourceId.Online, in SourceId.Pump -> s.fromSource
                             else -> true
                         }

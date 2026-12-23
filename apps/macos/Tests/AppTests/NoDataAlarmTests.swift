@@ -50,7 +50,7 @@ import Testing
 
     /// Way 3: another person picked, another site, another account. It counts from the new one's start, never from the
     /// last reading of the person before.
-    @Test(arguments: [Source.libreLinkUp, .nightscout, .careLink])
+    @Test(arguments: [Source.libreLinkUp, .nightscout, .careLink, .dexcomShare])
     func anotherPersonWhoseSourceDoesNotAnswerRingsFromTheirStart(_ source: Source) async {
         let w = World(source)
         await w.working()
@@ -62,6 +62,12 @@ import Testing
             }
             await w.signIn()
             await w.until { w.model.careLinkSnapshot.username == "leo_g" }
+        } else if source == .dexcomShare {
+            // signed in without glucose, used anyway
+            w.now.set { $0.service = .empty }
+            await w.another()
+            w.now.set { $0.service = .down }
+            w.ask()
         } else {
             w.now.set { $0.service = .down }
             w.configure(leo: true)
@@ -149,7 +155,7 @@ import Testing
         w.model.sourceKind = .sukrara
         #expect(w.pass(180).isEmpty)
         // an online source picked with nobody signed in: Connect is open, nothing to alert about
-        if source == .libreLinkUp || source == .careLink {
+        if source.secret != nil {
             w.model.sourceKind = source.kind
             if source == .careLink { w.configure() }
             await w.nobody()
@@ -159,7 +165,7 @@ import Testing
     }
 
     /// Signed out by the person, also while the service was not answering.
-    @Test(arguments: [Source.libreLinkUp, .careLink], [World.Service.answers, .down])
+    @Test(arguments: [Source.libreLinkUp, .careLink, .dexcomShare], [World.Service.answers, .down])
     func signedOutNeverRings(_ source: Source, _ service: World.Service) async {
         let w = World(source)
         await w.working()
@@ -171,6 +177,10 @@ import Testing
             w.model.libreLinkUpConfig = nil
             w.model.signOutLibreLinkUp()
             await w.until { w.model.libreLinkUpSnapshot.email.isEmpty }
+        } else if source == .dexcomShare {
+            w.model.dexcomShareConfig = nil
+            w.model.signOutDexcomShare()
+            await w.until { w.model.dexcomShareSnapshot.name.isEmpty }
         } else {
             w.model.signOutCareLink()
             await w.until { w.model.careLinkSnapshot.username.isEmpty }
@@ -180,7 +190,7 @@ import Testing
         await w.quit()
         // and not after the next start either
         w.open(setUp: source == .careLink)
-        if source == .libreLinkUp { w.model.sourceKind = .libreLinkUp }
+        if source != .careLink { w.model.sourceKind = source.kind }
         await w.nobody()
         #expect(w.pass(180).isEmpty)
         await w.quit()
@@ -188,7 +198,7 @@ import Testing
 
     /// A sensor that ended before the restart, and the source doesn't answer: a new one may be on, so it rings, 20 minutes
     /// after the last reading (the owner's decision of 23 December 2026 in #351; before it, this was quiet).
-    @Test(arguments: [Source.libreLinkUp, .nightscout, .careLink])
+    @Test(arguments: [Source.libreLinkUp, .nightscout, .careLink, .dexcomShare])
     func aSensorThatEndedRingsAfterARestartUnlessTheSourceSaysSo(_ source: Source) async {
         let w = World(source)
         let end = Int(w.clock.now.timeIntervalSince1970) + 300
@@ -213,7 +223,7 @@ import Testing
     }
 
     /// The same with Sukrara running: quiet while the source answers, and 20 minutes after its last answer it rings.
-    @Test(arguments: [Source.libreLinkUp, .nightscout, .careLink])
+    @Test(arguments: [Source.libreLinkUp, .nightscout, .careLink, .dexcomShare])
     func aSensorThatEndedIsQuietOnlyWhileTheSourceSaysSo(_ source: Source) async {
         let w = World(source)
         let end = Int(w.clock.now.timeIntervalSince1970) + 300
@@ -237,7 +247,7 @@ import Testing
 
     /// The source knows only a sensor that ended three days ago, and its readings went on: they are another one's. When they
     /// stop, it rings, although the source answers.
-    @Test(arguments: [Source.libreLinkUp, .nightscout])
+    @Test(arguments: [Source.libreLinkUp, .nightscout, .dexcomShare])
     func aSensorThatReadingsHaveOutlivedHidesNothing(_ source: Source) async {
         let w = World(source)
         let end = Int(w.clock.now.timeIntervalSince1970) - 3 * 86_400
@@ -539,7 +549,7 @@ import Testing
 
     /// Past a sensor's end one of the two tells: *Sensor ended* once while the source stands behind it, *No data* when it
     /// falls silent. The Mac slept through the end and the 12 hours after it, or was closed.
-    @Test(arguments: [Source.libreLinkUp, .nightscout], [false, true])
+    @Test(arguments: [Source.libreLinkUp, .nightscout, .dexcomShare], [false, true])
     func anEndSleptThroughIsToldInTheMorning(_ source: Source, _ closed: Bool) async {
         let w = World(source)
         let end = Int(w.clock.now.timeIntervalSince1970) + 600
@@ -580,7 +590,7 @@ import Testing
 
     /// The site's new sensor, which nobody logged, reads for hours after *Sensor ended* rang, and stops in the night: the site
     /// answers on and still names the old one, so only *No data* can tell (SPEC §1 "A disproved end").
-    @Test(arguments: [Source.libreLinkUp, .nightscout], [false, true])
+    @Test(arguments: [Source.libreLinkUp, .nightscout, .dexcomShare], [false, true])
     func readingsThatComeBackForAnHourMakeNoDataCountAgain(_ source: Source, _ closed: Bool) async {
         let w = World(source)
         let end = Int(w.clock.now.timeIntervalSince1970) + 60
@@ -616,7 +626,7 @@ import Testing
 
     /// A sensor past its end goes on sending, and the internet is away for 25 minutes. The first answer brings the readings and
     /// the source's word together: nothing has ended. The real end rings.
-    @Test(arguments: [Source.libreLinkUp, .nightscout])
+    @Test(arguments: [Source.libreLinkUp, .nightscout, .dexcomShare])
     func theAnswerThatBringsReadingsNeverSaysThatTheyStopped(_ source: Source) async {
         let w = World(source)
         let end = Int(w.clock.now.timeIntervalSince1970) + 60
@@ -786,7 +796,7 @@ import Testing
 
     /// A Keychain that can't be read isn't a refused password: it says so, *No data* counts, and glucose comes back by
     /// itself once it can be read.
-    @Test(arguments: [Source.libreLinkUp, .careLink])
+    @Test(arguments: [Source.libreLinkUp, .careLink, .dexcomShare])
     func aKeychainThatCannotBeReadSaysSoRingsAndIsTriedAgain(_ source: Source) async {
         let w = World(source)
         let secrets = LockableSecretStore()
@@ -795,10 +805,11 @@ import Testing
         await w.quit()
         secrets.lock(true)
         w.open()
-        let reason = NoDataReason.accountUnreadable(service: source == .careLink ? "CareLink" : "LibreLinkUp")
+        let reason = NoDataReason.accountUnreadable(service: source.service)
         await w.until { w.model.noDataReason == reason }
         #expect(w.model.noDataReason == reason)
         #expect(!w.model.libreLinkUpSnapshot.signInAgain && !w.model.careLinkSnapshot.signInAgain)
+        #expect(!w.model.dexcomShareSnapshot.signInAgain)
         #expect(w.pass(30) == [19])
         secrets.lock(false)
         w.ask()
@@ -914,7 +925,7 @@ import Testing
     // MARK: this Mac's clock
 
     /// A clock more than 5 minutes behind: the new readings are dropped, and it is the clock that is named, not a phone.
-    @Test(arguments: [Source.libreLinkUp, .nightscout])
+    @Test(arguments: [Source.libreLinkUp, .nightscout, .dexcomShare])
     func aClockBehindIsNamed(_ source: Source) async {
         let w = World(source)
         await w.working()
@@ -950,7 +961,7 @@ import Testing
 
     /// The Mac's clock is right, and the readings are dated ahead: one entry with a wrong date beside a current one, or an
     /// uploader or phone whose own clock is fast.
-    @Test(arguments: [Source.libreLinkUp, .nightscout], [false, true])
+    @Test(arguments: [Source.libreLinkUp, .nightscout, .dexcomShare], [false, true])
     func aRightClockIsNeverBlamed(_ source: Source, _ stray: Bool) async {
         guard source == .nightscout || !stray else { return }
         let w = World(source)

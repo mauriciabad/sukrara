@@ -370,20 +370,35 @@ private const val CLOUD_OUT = 8
 /** The app or the account's own icon; null = a sign in a disc. */
 private fun service(place: FlowPlace): Service? =
     when (place) {
-        FlowPlace.DexcomApp -> Service.Dexcom
+        // Dexcom Share has no app of its own: the Dexcom app's icon, with the account's cloud
+        FlowPlace.DexcomApp, FlowPlace.DexcomShare -> Service.Dexcom
+
         FlowPlace.Juggluco -> Service.Juggluco
+
         FlowPlace.LibreApp -> Service.LibreApp
+
         FlowPlace.MiniMed -> Service.MiniMed
+
         FlowPlace.Omnipod5 -> Service.Omnipod5
+
         FlowPlace.Aaps -> Service.Aaps
+
         FlowPlace.EasyPatch -> Service.EasyPatch
+
         FlowPlace.CareLink -> Service.CareLink
+
         FlowPlace.LibreLinkUp -> Service.LibreLinkUp
+
         FlowPlace.Nightscout -> Service.Nightscout
+
         FlowPlace.EasyView -> Service.EasyView
+
         FlowPlace.Other, FlowPlace.Sukrara -> Service.Sukrara
+
         FlowPlace.LibreView -> Service.LibreView
+
         FlowPlace.Tidepool -> Service.Tidepool
+
         FlowPlace.Sensor, FlowPlace.Pump, FlowPlace.App, FlowPlace.Account -> null
     }
 

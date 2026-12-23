@@ -211,6 +211,8 @@ class AlertNotifier(
             SourceKind.PhoneApp -> NoDataWhy.WearerPhoneApp
             SourceKind.Nightscout -> NoDataWhy.WearerNightscout
             SourceKind.LibreLinkUp -> NoDataWhy.WearerLibreLinkUp
+            SourceKind.DexcomApp -> NoDataWhy.WearerDexcomApp
+            SourceKind.DexcomShare -> NoDataWhy.WearerDexcomShare
             SourceKind.MiniMed -> NoDataWhy.WearerMiniMed
             else -> NoDataWhy.WearerPhone
         }

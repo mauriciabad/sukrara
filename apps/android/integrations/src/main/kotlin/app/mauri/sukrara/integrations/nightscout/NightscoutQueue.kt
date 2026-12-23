@@ -83,8 +83,8 @@ object NightscoutQueue {
 
     /**
      * Only readings this phone got first-hand go up (never a followed person's, never test data): its sensor, Juggluco,
-     * another Nightscout site read as the source (never the same site: the upload pauses then), LibreLinkUp, or a MiniMed
-     * pump through MiniMed Mobile's notification or CareLink (contracts/sources/outputs.json `minimed`, `carelink`).
+     * another Nightscout site read as the source (never the same site: the upload pauses then), LibreLinkUp, a
+     * Dexcom through its app or Dexcom Share, or a MiniMed pump through MiniMed Mobile's notification or CareLink (contracts/sources/outputs.json `minimed`, `carelink`).
      */
     val UPLOADED_SOURCES =
         setOf(
@@ -93,6 +93,8 @@ object NightscoutQueue {
             SourceId.Nightscout,
             SourceId.LibreLinkUp,
             SourceId.LibreLinkUpGraph,
+            SourceId.DexcomApp,
+            SourceId.DexcomShare,
             SourceId.MiniMed,
             SourceId.CareLink,
         )

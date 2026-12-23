@@ -52,6 +52,12 @@ object SecretName {
     const val LIBRE_LINK_UP_SOURCE = "libreLinkUpSource"
 
     /**
+     * The Dexcom Share source's sign-in (schema `source.dexcomShareSecret`): one JSON of the region, name and password, the
+     * account's id and the session. Never backed up or copied.
+     */
+    const val DEXCOM_SHARE_SOURCE = "dexcomShareSource"
+
+    /**
      * The MiniMed source's CareLink sign-in (schema `source.careLinkSecret`): one JSON of the tokens, the region's config,
      * the username, role and patient (docs/51 "Tokens"). Never backed up or copied: a copy reuses a refresh token.
      */
@@ -70,6 +76,7 @@ object SecretName {
             NIGHTSCOUT_SOURCE,
             LIBRE_LINK_UP_SOURCE,
             CARELINK_SOURCE,
+            DEXCOM_SHARE_SOURCE,
             EASY_VIEW_PUMP,
             TIDEPOOL,
             TIDEPOOL_EMAIL,

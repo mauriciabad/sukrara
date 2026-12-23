@@ -336,7 +336,7 @@ with *Pair new sensor*, *Read glucose from* *This phone* / *Juggluco*, the senso
 | **Libre 2 / 2 Plus, Libre 1 bridges, Medtrum** | Raw values: either Abbott's library or an unvalidated reimplementation (Libre), or finger-stick calibration (Medtrum). Same decision as inv. 02. |
 | **Libre 2 US/CA "Gen2"** | Nobody has reverse engineered it; DiaBLE's class is empty. |
 | **Eversense, Sinocare iCan, Ottai, Syai, GlucoMen iCan** | No open BLE implementation anywhere: every project reads a broadcast from the vendor's (sometimes patched) app. Nothing to port. |
-| **Dexcom / Medtronic / Abbott follower clouds** | Sukrara's own sharing already does this, without an account. |
+| **Dexcom / Medtronic / Abbott follower clouds** | Sukrara's own sharing already does this, without an account. Later added as sources: [44](44-external-sources.md), [51](51-minimed-source.md), [56](56-dexcom-share.md). |
 | **Vendor broadcast intents** (`com.dexcom.g7.EXTERNAL_BROADCAST`, Juggluco's, xDrip+'s) | Would be the cheapest G7 support of all, but it makes Sukrara a passenger of another app's settings. Observer mode needs the vendor app too, yet owns the decoding. Worth revisiting only as a fallback. |
 
 **How to remove a banner**: when enough feedback issues confirm a family works, set its profile's `verified = true`

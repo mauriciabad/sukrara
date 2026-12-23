@@ -1,0 +1,21 @@
+# Dexcom Share as a source (docs/56): a reading every 5 min, each a minute or two after it was taken (`age`); when the
+# wearer's phone was away, everything it missed comes at once and only the newest reading is judged. The rules are the
+# same as for any source (§1, §2); these timelines pin how they play out. (format: SPEC.md §7)
+
+scenario The wearer's phone was away for 40 min and comes back with a low: it rings at once, for the newest reading alone
+ 0  readings every 5, glucose 120 age 1
+ 6  sensor off                                                          # the last reading arrived at 5, taken at 4
+24                                    => No glucose data                # 20 min after it was taken
+45  sensor on, glucose 62 age 1       => Low glucose; clear no_data     # 85, 74 and 68 came with it: history
+50  glucose 66 age 1                  => Low glucose                    # its repeat
+55  glucose 82 age 1                  => clear low
+56
+
+scenario Same as your sensor's app: Dexcom's one arrow (2 to 3 mg/dL a minute) is a fast fall, its slanted one isn't
+settings trend=sensor falling_fast=on
+ 0  readings every 5, glucose 190 rate -1.5 age 1  => High glucose
+ 5  glucose 170 rate -1.5 age 1                    => clear high
+10  glucose 157 rate -2.5 age 1                    => Falling fast
+15  glucose 150 rate -1.5 age 1                    => clear falling_fast
+20  glucose 149 rate 0 age 1
+21

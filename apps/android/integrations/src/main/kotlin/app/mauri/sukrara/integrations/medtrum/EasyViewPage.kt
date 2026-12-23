@@ -44,6 +44,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.mauri.sukrara.core.model.OnlineHealth
+import app.mauri.sukrara.designsystem.agoText
 import app.mauri.sukrara.designsystem.dialog.Choice
 import app.mauri.sukrara.designsystem.dialog.ChoiceDialog
 import app.mauri.sukrara.designsystem.icons.Service
@@ -164,14 +165,7 @@ fun easyViewStatusText(
             when (view.health) {
                 OnlineHealth.Live -> {
                     view.newest?.let {
-                        val ago =
-                            if (now.epochSecond - it < 60) {
-                                stringResource(DsR.string.ds_online_just_now)
-                            } else {
-                                DateUtils
-                                    .getRelativeTimeSpanString(it * 1000, now.toEpochMilli(), DateUtils.MINUTE_IN_MILLIS)
-                                    .toString()
-                            }
+                        val ago = agoText(Instant.ofEpochSecond(it), now)
                         stringResource(R.string.in_mt_status_live, ago)
                     } ?: stringResource(R.string.in_mt_status_connecting)
                 }

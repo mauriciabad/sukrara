@@ -486,6 +486,50 @@
    }
   },
   {
+   "name": "a Dexcom read through its app or Dexcom Share past its end, readings keep coming: replaced in the Dexcom app",
+   "start": -864600,
+   "end": -600,
+   "countdownHours": 8,
+   "latest": -60,
+   "renew": "dexcomApp",
+   "expect": {
+    "label": "−10m",
+    "ended": false,
+    "life": 0,
+    "warmup": null,
+    "ring": null,
+    "pill": {
+     "kind": "sensor",
+     "text": "Replace in Dexcom app",
+     "short": "Sensor",
+     "tonal": false
+    },
+    "pastEnd": true
+   }
+  },
+  {
+   "name": "the same, readings stopped: Sensor ended, replaced in the Dexcom app",
+   "start": -865000,
+   "end": -1000,
+   "countdownHours": 8,
+   "latest": -1000,
+   "renew": "dexcomApp",
+   "expect": {
+    "label": "−16m",
+    "ended": true,
+    "life": 0,
+    "warmup": null,
+    "ring": null,
+    "pill": {
+     "kind": "sensor",
+     "text": "Replace in Dexcom app",
+     "short": "Sensor",
+     "tonal": false
+    },
+    "pastEnd": false
+   }
+  },
+  {
    "name": "MiniMed's sensor past its end: replaced on the pump",
    "start": -1296600,
    "end": -600,

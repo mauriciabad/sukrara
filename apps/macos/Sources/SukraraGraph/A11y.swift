@@ -37,9 +37,9 @@ public struct CardWords: Sendable {
         let maintenance: String
         let until: @Sendable (String) -> String
         /// Where a new sensor is started, named on the ended sensor's pill ("Replace in %@", "Ended · Replace in %@")
-        /// with the app (`SensorRenew`): the Libre app, Juggluco, a site's uploader ("its app").
+        /// with the app (`SensorRenew`): the Libre app, the Dexcom app, Juggluco, a site's uploader ("its app").
         let replaceInApp, sensorEndedInApp: @Sendable (String) -> String
-        let appLibre, appJuggluco, appIts: String
+        let appLibre, appDexcom, appJuggluco, appIts: String
         /// MiniMed's pump starts the new sensor: whole sentences ("on", not the app template's "in").
         let replaceOnPump, sensorEndedOnPump: String
         /// The active-insulin shape (`PumpShape`): alone and stopped; no pump data; a bolus's "of 6.5u"; old data's
@@ -54,6 +54,7 @@ public struct CardWords: Sendable {
             switch renew {
             case .here, .pump: nil
             case .libreApp: appLibre
+            case .dexcomApp: appDexcom
             case .juggluco: appJuggluco
             case .itsApp: appIts
             }
@@ -162,7 +163,8 @@ public struct CardWords: Sendable {
             warmingUp: "Warming up", almostReady: "Almost ready", waitingReading: "Waiting for the first reading",
             readyAt: { "Ready at \($0)" }, maintenance: "LibreView maintenance", until: { "until \($0)" },
             replaceInApp: { "Replace in \($0)" },
-            sensorEndedInApp: { "Ended · Replace in \($0)" }, appLibre: "Libre app", appJuggluco: "Juggluco",
+            sensorEndedInApp: { "Ended · Replace in \($0)" }, appLibre: "Libre app", appDexcom: "Dexcom app",
+            appJuggluco: "Juggluco",
             appIts: "its app", replaceOnPump: "Replace on your pump", sensorEndedOnPump: "Ended · Replace on your pump",
             pumpStopped: "stopped", pumpNoData: "no data", pumpOf: { "of \($0)" }, pumpAgo: { "\($0) ago" },
             pump: PumpDrawn(
@@ -232,7 +234,8 @@ public struct CardWords: Sendable {
             almostReady: "Casi listo", waitingReading: "Esperando la primera lectura", readyAt: { "Listo a las \($0)" },
             maintenance: "Mantenimiento de LibreView", until: { "hasta las \($0)" },
             replaceInApp: { "Cambiar en \($0)" }, sensorEndedInApp: { "Terminado · Cambiar en \($0)" },
-            appLibre: "la app Libre", appJuggluco: "Juggluco", appIts: "su app", replaceOnPump: "Cambiar en tu bomba",
+            appLibre: "la app Libre", appDexcom: "la app Dexcom", appJuggluco: "Juggluco", appIts: "su app",
+            replaceOnPump: "Cambiar en tu bomba",
             sensorEndedOnPump: "Terminado · Cambiar en tu bomba", pumpStopped: "parada", pumpNoData: "sin datos",
             pumpOf: { "de \($0)" }, pumpAgo: { "hace \($0)" },
             pump: PumpDrawn(

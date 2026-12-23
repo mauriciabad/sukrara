@@ -38,6 +38,12 @@ enum SourceTrouble {
             behind: s.clockBehind)
     }
 
+    static func of(_ s: DexcomShareSnapshot) -> NoDataReason? {
+        of(
+            "Dexcom Share", unreadable: s.keychainUnreadable, refused: s.keychainRefused, lost: s.accountLost,
+            behind: s.clockBehind)
+    }
+
     static func of(_ s: CareLinkSnapshot) -> NoDataReason? {
         of("CareLink", unreadable: s.keychainUnreadable, refused: s.keychainRefused, lost: s.accountLost)
     }
@@ -112,7 +118,7 @@ struct NoDataText: Equatable {
             return NoDataText(
                 title: L10n.t("Not monitoring: no source"),
                 body: L10n.t(
-                    "Follow Sukrara on a phone, or read Juggluco, Nightscout, LibreLinkUp or MiniMed CareLink on this Mac. No alerts ring until a reading arrives."
+                    "Follow Sukrara on a phone, or read Juggluco, Nightscout, LibreLinkUp, Dexcom Share or MiniMed CareLink on this Mac. No alerts ring until a reading arrives."
                 ),
                 action: L10n.t("Pick a Source…"))
         case .notFollowing:
@@ -296,6 +302,39 @@ struct NoDataText: Equatable {
                     body: L10n.t(
                         "Abbott is servicing LibreView, so LibreLinkUp sends no glucose. It comes back by itself when that ends. To get glucose meanwhile, change the source."
                     ), action: L10n.t("Change Source…"))
+            }
+        case .dexcomShare(let wait):
+            let settings = L10n.t("Dexcom Share Settings…")
+            switch wait {
+            case .notSignedIn:
+                return NoDataText(title: L10n.t("Not signed in to Dexcom Share"), action: L10n.t("Sign In…"))
+            case .connecting:
+                return NoDataText(title: L10n.t("Connecting to Dexcom Share…"))
+            case .noGlucose:
+                return NoDataText(
+                    title: L10n.t("Dexcom Share has no glucose"),
+                    body: L10n.t("In the Dexcom app, Connections › Share must be on with at least one follower."),
+                    action: settings)
+            case .silent(let since):
+                let ago = NightscoutStatus.ago(max(1, Int(now - since) / 60))
+                return NoDataText(
+                    title: L10n.t("Nothing new from Dexcom Share"),
+                    body: L10n.t("Its last reading was \(ago).") + " "
+                        + L10n.t("Check that the phone with the Dexcom app is on and has internet."))
+            case .offline:
+                return NoDataText(title: L10n.t("No internet"), body: L10n.t("Sukrara catches up when you're back."))
+            case .unreachable:
+                return NoDataText(title: L10n.t("Dexcom doesn't answer"), body: L10n.t("It tries again by itself."))
+            case .signedOut:
+                return NoDataText(title: L10n.t("Dexcom refused the password"), action: L10n.t("Sign In Again…"))
+            case .rateLimited:
+                return NoDataText(
+                    title: L10n.t("Dexcom asked Sukrara to wait after too many sign-ins"),
+                    body: L10n.t("It tries again by itself."))
+            case .stopped:
+                return NoDataText(
+                    title: L10n.t("Dexcom Share stopped answering Sukrara"),
+                    body: L10n.t("Dexcom changed it. An update of Sukrara may bring it back."), action: settings)
             }
         case .careLink(let wait):
             let settings = L10n.t("CareLink Settings…")

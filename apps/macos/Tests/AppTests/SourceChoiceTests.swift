@@ -12,6 +12,7 @@ import Testing
     @Test func anOnlineSourceNotSetUpSwitchesOnlyOnceItConnects() {
         #expect(SourceChoiceModel.switchesWhenConnected(picked: .libreLinkUp, running: .nightscout, connected: false))
         #expect(SourceChoiceModel.switchesWhenConnected(picked: .nightscout, running: .sukrara, connected: false))
+        #expect(SourceChoiceModel.switchesWhenConnected(picked: .dexcomShare, running: .sukrara, connected: false))
         // set up already: picking it is connecting it
         #expect(!SourceChoiceModel.switchesWhenConnected(picked: .libreLinkUp, running: .nightscout, connected: true))
     }

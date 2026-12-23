@@ -73,7 +73,7 @@ class SensorLivesContractTest {
                 }
             assertEquals(name, expect.getValue("state").jsonPrimitive.content, state)
         }
-        assertEquals("every case ran", 30, cases.size)
+        assertEquals("every case ran", 35, cases.size)
     }
 
     @Test

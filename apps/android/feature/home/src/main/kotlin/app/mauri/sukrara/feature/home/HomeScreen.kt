@@ -91,6 +91,7 @@ import app.mauri.sukrara.core.model.DndStatus
 import app.mauri.sukrara.core.model.Durations
 import app.mauri.sukrara.core.model.LinkUpdate
 import app.mauri.sukrara.core.model.MaintenanceWindow
+import app.mauri.sukrara.core.model.OnlineHealth
 import app.mauri.sukrara.core.model.OtherReader
 import app.mauri.sukrara.core.model.PenAnswer
 import app.mauri.sukrara.core.model.PenEntryInfo
@@ -105,6 +106,7 @@ import app.mauri.sukrara.core.model.endsAt
 import app.mauri.sukrara.core.model.minimed.MiniMedChannelState
 import app.mauri.sukrara.core.model.pump.PumpState
 import app.mauri.sukrara.core.model.storage.TreatmentDelivery
+import app.mauri.sukrara.designsystem.agoText
 import app.mauri.sukrara.designsystem.alerts.MuteAllState
 import app.mauri.sukrara.designsystem.alerts.MuteText
 import app.mauri.sukrara.designsystem.alerts.QuietExits
@@ -142,6 +144,7 @@ import app.mauri.sukrara.designsystem.source.maintenanceAheadText
 import app.mauri.sukrara.designsystem.source.maintenanceTitle
 import app.mauri.sukrara.designsystem.source.miniMedStateText
 import app.mauri.sukrara.designsystem.source.nameRes
+import app.mauri.sukrara.designsystem.source.onlineHealthText
 import app.mauri.sukrara.designsystem.state.StateKind
 import app.mauri.sukrara.designsystem.state.StateScreen
 import app.mauri.sukrara.feature.home.banners.BannerKind
@@ -640,7 +643,7 @@ private fun FollowerHeader(state: HomeUiState) {
 
                 else -> {
                     (
-                        link?.lastHeardAt?.let { stringResource(R.string.home_link_heard, relative(it, state.now)) }
+                        link?.lastHeardAt?.let { stringResource(R.string.home_link_heard, agoText(it, state.now)) }
                             ?: stringResource(R.string.home_link_never)
                     ) to
                         false
@@ -1137,6 +1140,10 @@ private fun reasonText(
                             if (reason.move) R.string.reason_ended_body_libre_move else R.string.reason_ended_body_libre
                         }
 
+                        SensorRenew.DEXCOM_APP -> {
+                            R.string.reason_ended_body_dexcom
+                        }
+
                         SensorRenew.JUGGLUCO -> {
                             R.string.reason_ended_body_juggluco
                         }
@@ -1198,13 +1205,35 @@ private fun reasonText(
         is NoDataReason.WearerSilent -> {
             stringResource(R.string.reason_wearer_silent_title) to
                 (
-                    reason.since?.let { stringResource(R.string.reason_wearer_silent_body, relative(it, now)) }
+                    reason.since?.let { stringResource(R.string.reason_wearer_silent_body, agoText(it, now)) }
                         ?: stringResource(R.string.reason_wearer_silent_never)
                 )
         }
 
-        NoDataReason.SiteNotConnected -> {
-            stringResource(R.string.reason_site_title) to stringResource(R.string.reason_site_not_connected)
+        is NoDataReason.NotConnected -> {
+            if (reason.kind == SourceKind.Nightscout) {
+                stringResource(R.string.reason_no_site_title) to stringResource(R.string.reason_no_site_body)
+            } else {
+                val service =
+                    when (reason.kind) {
+                        SourceKind.DexcomShare -> "Dexcom Share"
+                        SourceKind.MiniMed -> "CareLink"
+                        else -> "LibreLinkUp"
+                    }
+                stringResource(R.string.reason_not_signed_in_title, service) to stringResource(R.string.reason_not_signed_in_body)
+            }
+        }
+
+        // Dexcom Share: the words of Settings › Source
+        is NoDataReason.SourceTrouble if reason.kind == SourceKind.DexcomShare -> {
+            stringResource(R.string.reason_dexcom_title) to
+                onlineHealthText(
+                    OnlineHealth.entries.firstOrNull { it.problem == reason.problem } ?: OnlineHealth.NoNewReadings,
+                    reason.since,
+                    now,
+                    "Dexcom Share",
+                    SourceKind.DexcomShare,
+                )
         }
 
         is NoDataReason.SourceTrouble -> {
@@ -1236,7 +1265,7 @@ private fun reasonText(
 
                     SourceProblem.NoNewReadings -> {
                         reason.since?.let {
-                            stringResource(if (llu) DsR.string.ds_online_llu_no_new else DsR.string.ds_online_no_new, relative(it, now))
+                            stringResource(if (llu) DsR.string.ds_online_llu_no_new else DsR.string.ds_online_no_new, agoText(it, now))
                         } ?: stringResource(if (llu) DsR.string.ds_online_llu_no_glucose else DsR.string.ds_online_no_glucose)
                     }
 
@@ -1272,6 +1301,11 @@ private fun reasonText(
                     SourceProblem.PumpAppChanged -> {
                         stringResource(DsR.string.ds_minimed_not_recognised_now)
                     }
+
+                    // the Dexcom app's notification: not read yet, so never shown
+                    SourceProblem.DexcomAccess, SourceProblem.DexcomMissing, SourceProblem.DexcomQuiet, SourceProblem.DexcomChanged -> {
+                        stringResource(R.string.reason_no_readings_never)
+                    }
                 }
         }
 
@@ -1306,7 +1340,7 @@ private fun reasonText(
                 null -> {
                     stringResource(R.string.reason_juggluco_title) to
                         (
-                            reason.since?.let { stringResource(R.string.reason_juggluco_silent_body, relative(it, now)) }
+                            reason.since?.let { stringResource(R.string.reason_juggluco_silent_body, agoText(it, now)) }
                                 ?: stringResource(R.string.reason_juggluco_silent_never)
                         )
                 }
@@ -1316,7 +1350,7 @@ private fun reasonText(
         is NoDataReason.NoReadings -> {
             stringResource(R.string.reason_no_readings_title) to
                 (
-                    reason.since?.let { stringResource(R.string.reason_no_readings_body, relative(it, now)) }
+                    reason.since?.let { stringResource(R.string.reason_no_readings_body, agoText(it, now)) }
                         ?: stringResource(R.string.reason_no_readings_never)
                 )
         }
@@ -1406,6 +1440,7 @@ private fun actionLabel(reason: NoDataReason): String =
                         when (reason.app) {
                             SensorApp.MiniMedMobile -> R.string.reason_minimed_open
                             SensorApp.Libre -> R.string.reason_ended_open_libre
+                            SensorApp.Dexcom -> R.string.reason_ended_open_dexcom
                             SensorApp.Juggluco -> R.string.reason_ended_open_juggluco
                             null -> R.string.reason_site_action
                         }
@@ -1417,7 +1452,11 @@ private fun actionLabel(reason: NoDataReason): String =
                 R.string.reason_revoked_action
             }
 
-            NoDataReason.SiteNotConnected, is NoDataReason.PhoneAppSilent -> {
+            is NoDataReason.NotConnected -> {
+                if (reason.kind == SourceKind.Nightscout) R.string.reason_site_action else R.string.reason_sign_in_action
+            }
+
+            is NoDataReason.PhoneAppSilent -> {
                 R.string.reason_site_action
             }
 
@@ -2193,17 +2232,6 @@ object PenHints {
 
 /** *Pen read 2d ago* shows once the newest read is older than a day. */
 private const val PEN_STALE_S = 24 * 3600L
-
-/** "just now" / "5 minutes ago" / "in 3 days", in the phone's language (never "0 minutes ago"). */
-@Composable
-private fun relative(
-    t: Instant,
-    now: Instant,
-): String {
-    val past = Duration.between(t, now)
-    if (!past.isNegative && past < Duration.ofMinutes(1)) return stringResource(R.string.home_a11y_just_now)
-    return DateUtils.getRelativeTimeSpanString(t.toEpochMilli(), now.toEpochMilli(), DateUtils.MINUTE_IN_MILLIS).toString()
-}
 
 /**
  * [min] minutes as the card's spoken sentence says the sensor's time left: whole days from 24 h ("13 days"), else the

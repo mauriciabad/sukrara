@@ -11,7 +11,7 @@ public enum FlowPlace: String, CaseIterable, Sendable {
     case sensor, dexcomApp, juggluco, libreApp, pump, miniMed, omnipod5, aaps, easyPatch
     /// An app Sukrara can't name, or whose name only the site says (Loop, Trio…).
     case app
-    case careLink, libreLinkUp, nightscout, easyView
+    case careLink, libreLinkUp, dexcomShare, nightscout, easyView
     /// An account in general (the lists).
     case account
     /// Sukrara on another device.
@@ -23,7 +23,7 @@ public enum FlowPlace: String, CaseIterable, Sendable {
     public var kind: FlowKind {
         switch self {
         case .sensor, .pump: .device
-        case .careLink, .libreLinkUp, .nightscout, .easyView, .account, .libreView, .tidepool: .account
+        case .careLink, .libreLinkUp, .dexcomShare, .nightscout, .easyView, .account, .libreView, .tidepool: .account
         default: .app
         }
     }

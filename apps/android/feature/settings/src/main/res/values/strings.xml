@@ -194,6 +194,8 @@
     <string name="st_trend_same_any_pump">pump</string>
     <string name="st_trend_same_libre_on">The arrow you see in the Libre app. Turn it off to choose yours.</string>
     <string name="st_trend_same_libre_off">Turn it on for the arrow of the Libre app.</string>
+    <string name="st_trend_same_dexcom_on">The arrow you see in the Dexcom app. Turn it off to choose yours.</string>
+    <string name="st_trend_same_dexcom_off">Turn it on for the arrow of the Dexcom app.</string>
     <string name="st_trend_same_sensor_on">The arrow you see in your sensor\'s app. Turn it off to choose yours.</string>
     <string name="st_trend_same_sensor_off">Turn it on for the arrow of your sensor\'s app.</string>
     <string name="st_trend_same_missing">No arrow arrives now, so the trend comes from the last readings.</string>
@@ -1231,6 +1233,8 @@
     <string name="st_source_llu">LibreLinkUp</string>
     <string name="st_source_llu_account">LibreLinkUp account</string>
     <string name="st_source_llu_whose">LibreLinkUp person</string>
+    <string name="st_source_dexcom">Dexcom Share</string>
+    <string name="st_source_dexcom_account">Dexcom Share account</string>
     <string name="st_source_carelink">MiniMed CareLink</string>
     <string name="st_source_minimed">MiniMed Mobile</string>
     <string name="st_source_minimed_read">Read MiniMed Mobile\'s notification</string>
@@ -1254,6 +1258,7 @@
     <string name="st_sensor_lasts_10">Dexcom G7, G6</string>
     <string name="st_sensor_lasts_14">FreeStyle Libre 3, Libre 2</string>
     <string name="st_sensor_lasts_15">Libre 3 Plus, Libre 2 Plus, Dexcom G7 15 Day</string>
+    <string name="st_sensor_lasts_15_dexcom">Dexcom G7 15 Day</string>
     <string name="st_sensor_lasts_14_libre">FreeStyle Libre 3 or Libre 2</string>
     <string name="st_sensor_lasts_15_libre">Libre 3 Plus or Libre 2 Plus</string>
     <string name="st_sensor_life_footer">%1$s doesn\'t say how long a sensor lasts. Too short a length ends it early, and then a gap in readings doesn\'t ring.</string>
@@ -1302,6 +1307,10 @@
     <string name="st_source_saved_llu_title">Sign out of LibreLinkUp?</string>
     <string name="st_source_saved_llu_text">Sukrara forgets this account’s sign-in on this phone. The account and whom it follows stay as they are in LibreLinkUp.</string>
     <string name="st_source_saved_llu_action">Sign out</string>
+    <string name="st_source_saved_dexcom">Sign out of Dexcom Share</string>
+    <string name="st_source_saved_dexcom_title">Sign out of Dexcom Share?</string>
+    <string name="st_source_saved_dexcom_text">Sukrara forgets this account’s sign-in on this phone. The account and what the Dexcom app shares stay as they are.</string>
+    <string name="st_source_saved_dexcom_action">Sign out</string>
     <string name="st_source_saved_carelink">Sign out of CareLink</string>
     <string name="st_source_saved_carelink_title">Sign out of CareLink?</string>
     <string name="st_source_saved_carelink_text">Sukrara ends its CareLink session and forgets the sign-in on this phone. The readings already here stay.</string>
@@ -1671,6 +1680,8 @@
     <string name="st_source_pump_far">No glucose or pump for %1$s: bring the phone near the pump</string>
     <string name="st_source_both_stopped">Nothing new: last glucose %1$s</string>
     <string name="st_source_glucose_stopped">No new glucose: the last one %1$s</string>
+    <string name="st_source_not_signed_in">Not signed in</string>
+    <string name="st_source_not_connected">Not connected</string>
     <string name="st_source_pump_unread">Sukrara doesn\'t read it, but counts your infusion set\'s days</string>
     <string name="st_source_pump_past">Pump: only past days, when you import them</string>
     <string name="st_source_pump_access">Not read: allow notification access</string>
@@ -1708,6 +1719,7 @@
     <string name="st_connect_not_yet">Not yet: your pump brings its own glucose</string>
     <string name="st_connect_dexcom" translatable="false">Dexcom G7, G6</string>
     <string name="st_connect_dexcom_means">Sukrara reads it, beside the Dexcom app</string>
+    <string name="st_connect_dexcom_share_means">What the Dexcom app shares, from any phone, iPhone too</string>
     <string name="st_connect_libre_plus" translatable="false">FreeStyle Libre 2 Plus, 3 Plus</string>
     <string name="st_connect_libre_plus_means">Through LibreLinkUp: your pump reads the sensor</string>
     <string name="st_connect_libre_plus_foot">First link your Omnipod and LibreView accounts at omnipod.com, and invite yourself to LibreLinkUp.</string>
@@ -1735,7 +1747,7 @@
     <!-- Settings › Insulin pump: where the pump comes from -->
     <!-- other words that find these rows in the settings search, never shown -->
     <string name="st_source_pump_keywords">MiniMed 780G, Omnipod 5, AAPS, AndroidAPS, Loop, Trio, Medtrum, EasyView, Tandem, t:slim, Mobi, insulin pump, no pump</string>
-    <string name="st_source_source_keywords">where it comes from, sensor, app, account, Libre, Dexcom, Juggluco, LibreLinkUp, Nightscout, CareLink</string>
+    <string name="st_source_source_keywords">where it comes from, sensor, app, account, Libre, Dexcom, Juggluco, LibreLinkUp, Dexcom Share, Nightscout, CareLink</string>
     <string name="st_source_whose_keywords">EasyView, Omnipod 5, AAPS, not shown, someone else\'s pump</string>
     <string name="st_connect_aaps_missing">AAPS isn\'t on this phone</string>
 

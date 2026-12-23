@@ -10,7 +10,7 @@ public enum FlowWhose: String, CaseIterable, Sendable { case yours, theirs, unsa
 
 /// Where the glucose comes from (sources.json ids, both apps').
 public enum FlowSource: String, CaseIterable, Sendable {
-    case sensor, phoneApp, lanJuggluco, nightscout, libreLinkUp, miniMed, sukrara
+    case sensor, phoneApp, dexcomApp, lanJuggluco, nightscout, libreLinkUp, dexcomShare, miniMed, sukrara
 
     public init(_ kind: SourceKind) { self = FlowSource(rawValue: kind.rawValue)! }
 }
@@ -31,13 +31,15 @@ public enum FlowLink: String, CaseIterable, Sendable {
     case sensor
     /// Juggluco to Sukrara.
     case juggluco
+    /// The Dexcom app's notification to Sukrara.
+    case dexcomApp
     /// The pump to its app: MiniMed Mobile lost it.
     case pump
     /// The pump's app to Sukrara.
     case pumpApp
     /// CareLink to Sukrara.
     case careLink
-    /// LibreLinkUp or the Nightscout site to Sukrara.
+    /// LibreLinkUp, Dexcom Share or the Nightscout site to Sukrara.
     case account
     /// Into that account, when it is known to have only old data.
     case upload
@@ -212,9 +214,11 @@ private struct Drawing {
         case nil: if !pumpsOwn { stop(.sensor, grey: true) }
         case .sensor: direct(own)
         case .phoneApp: juggluco(.phone)
+        case .dexcomApp: dexcom(own, share: false)
         case .lanJuggluco: juggluco(.network)
         case .nightscout: site(withPump: own == .nightscout && !FlowMap.held(s))
         case .libreLinkUp: if own == .omnipod5, !FlowMap.held(s) { throughOmnipod() } else { libreLinkUp() }
+        case .dexcomShare: dexcom(own, share: true)
         case .miniMed: miniMed()
         case .sukrara: other(withPump: own == .sukrara)
         }
@@ -228,8 +232,7 @@ private struct Drawing {
 
     private mutating func direct(_ own: FlowPump?) {
         let app = s.sensor == .dexcomG7
-        // an Omnipod 5 and a Tandem take a Dexcom's glucose themselves, beside Sukrara
-        let heard = (app || s.sensor == .dexcomG6) && (own == .omnipod5 || own == .tandem) && !FlowMap.held(s)
+        let heard = (app || s.sensor == .dexcomG6) && takesDexcom(own)
         if app { way(.sensor, .dexcomApp, .bluetooth) }
         way(.sensor, .sukrara, .bluetooth, now(.sensor))
         switch now(.sensor) {
@@ -246,9 +249,45 @@ private struct Drawing {
                 say(.direct, sensor)
             }
         }
-        guard heard else { return }
+        if heard { pumpBeside(own) }
+    }
+
+    /// An Omnipod 5 and a Tandem take a Dexcom's glucose themselves, beside Sukrara.
+    private func takesDexcom(_ own: FlowPump?) -> Bool {
+        (own == .omnipod5 || own == .tandem) && !FlowMap.held(s)
+    }
+
+    private mutating func pumpBeside(_ own: FlowPump?) {
         way(.sensor, .pump, .bluetooth)
         if own == .omnipod5 { pumpApp(.omnipod5, .theOmnipod5App) } else { say(.pumpNotLive, pump) }
+    }
+
+    /// The Dexcom app has the sensor, and Sukrara reads the app's notification or, through the internet, what it shares.
+    private mutating func dexcom(_ own: FlowPump?, share: Bool) {
+        let heard = takesDexcom(own)
+        way(.sensor, .dexcomApp, .bluetooth)
+        var stopped = false
+        if share {
+            way(.dexcomApp, .dexcomShare, .internet, now(.upload))
+            way(.dexcomShare, .sukrara, .internet, now(.account))
+            stopped = accountStopped(.dexcomShare)
+        } else {
+            way(.dexcomApp, .sukrara, .phone, now(.dexcomApp))
+            switch now(.dexcomApp) {
+            case .broken: say(.glucoseStopped, FlowName(.theDexcomApp))
+            case .waiting: say(.glucoseWaiting)
+            default: break
+            }
+            stopped = !works(.dexcomApp)
+        }
+        if !stopped {
+            if heard {
+                say(share ? .dexcomSharePump : .dexcomOnPhonePump, sensor, pump)
+            } else {
+                say(share ? .dexcomShare : .dexcomOnPhone, sensor)
+            }
+        }
+        if heard { pumpBeside(own) }
     }
 
     private mutating func juggluco(_ via: FlowVia) {
@@ -365,7 +404,7 @@ private struct Drawing {
         stop(.other, name)
         sukrara()
         // the other phone reads the sensor or an app on it: by Bluetooth. Any other source: it may come by the internet
-        let near = s.otherSource == .sensor || s.otherSource == .phoneApp
+        let near = [.sensor, .phoneApp, .dexcomApp].contains(s.otherSource)
         let via: FlowVia = near ? .bluetooth : .either
         way(.sensor, .other, via, now(.otherSource))
         if withPump { way(.pump, .other, via) }
@@ -554,7 +593,7 @@ private struct Drawing {
     private mutating func ownWay() {
         let via: FlowVia =
             switch s.source {
-            case .sensor, .phoneApp: .bluetooth
+            case .sensor, .phoneApp, .dexcomApp: .bluetooth
             case .lanJuggluco: .network
             default: .either
             }

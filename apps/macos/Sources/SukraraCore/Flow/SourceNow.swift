@@ -125,7 +125,7 @@ public struct SourceNow: Hashable, Sendable {
         switch kind {
         case nil: break
         case .lanJuggluco: link(.juggluco, glucose)
-        case .nightscout, .libreLinkUp: link(.account, glucose)
+        case .nightscout, .libreLinkUp, .dexcomShare: link(.account, glucose)
         case .miniMed: link(.careLink, glucose)
         case .sukrara: if otherStopped { link(.otherSource, .broken) } else { link(.other, glucose) }
         }

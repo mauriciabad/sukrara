@@ -33,7 +33,7 @@
       "middle of the gaps between the newest 'every_n' distinct reading times up to this reading, clamped to",
       "[every_min_s, every_max_s]; a reading with none before it: every_min_s. delay = how late the source's readings",
       "reach this device: the reading source's delay_s in contracts/sources/sources.json (its channel's for MiniMed: the",
-      "notification 65, CareLink 90; a Sukrara stream 60; Android per reading id, the Mac by its one source). margin_s",
+      "notification 65, CareLink 90; Dexcom Share 90; a Sukrara stream 60; Android per reading id, the Mac by its one source). margin_s",
       "from the measured MiniMed timings (docs/49: posts 55-76 s after the reading, CareLink uploads 78-84 s and is",
       "polled up to 150 s after it): a reading on time never turns old before the next arrives, and a missed one is old",
       "about a minute after it was due. A 1-minute source is old at 5 min as before (60 + 120 + 60 < 300). The no-data",
@@ -77,6 +77,7 @@
       {"name": "a Dexcom G7 on this phone", "every": 300, "delay": 60, "expect": 420},
       {"name": "MiniMed's notification", "every": 300, "delay": 65, "expect": 425},
       {"name": "CareLink", "every": 300, "delay": 90, "expect": 450},
+      {"name": "Dexcom Share", "every": 300, "delay": 90, "expect": 450},
       {"name": "a Sukrara stream of a 5-minute sensor", "every": 300, "delay": 60, "expect": 420},
       {"name": "Nightscout from a 5-minute uploader", "every": 300, "delay": 120, "expect": 480}
     ],

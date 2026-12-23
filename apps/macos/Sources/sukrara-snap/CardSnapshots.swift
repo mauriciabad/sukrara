@@ -148,6 +148,14 @@
                         now: now)
                 ),
                 (
+                    // a Dexcom read through Dexcom Share: replaced in the Dexcom app
+                    "ended-dexcomshare",
+                    CardData(
+                        readings: ending(4200, 120, 0),
+                        sensor: SensorInfo(start: now - 15 * 86400, end: now - 3600, warmupEnd: 0, renew: .dexcomApp),
+                        now: now)
+                ),
+                (
                     "low",
                     CardData(
                         readings: ending(60, 64, -1.2), sensor: sensor, alerts: CardAlerts(status: .needed(.low)),

@@ -80,8 +80,9 @@ enum class Service(
     // AAPS's own legacy launcher icon (AGPL-3.0), unchanged
     Aaps(listOf("info.nightscout.androidaps", "info.nightscout.aapspumpcontrol"), R.drawable.ds_ic_app_aaps),
 
-    // the app that has to stay beside a Dexcom G7 Sukrara reads
-    Dexcom(listOf("com.dexcom.g7"), R.drawable.ds_ic_app_dexcom_g7),
+    // the app that has to stay beside a Dexcom G7 Sukrara reads, and the one that shares with Dexcom Share: the G7's, the
+    // ONE+'s, the G6's. Dexcom Share has no app of its own, and Dexcom Follow's icon would name the wrong account
+    Dexcom(listOf("com.dexcom.g7", "com.dexcom.d1plus", "com.dexcom.g6"), R.drawable.ds_ic_app_dexcom_g7),
 
     // the Libre app that sends to LibreLinkUp: many packages, so the caller names the installed one ([PackageIcon])
     LibreApp(emptyList(), R.drawable.ds_ic_app_libre3),

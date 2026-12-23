@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.feature.sensor.newsensor
 
+import app.mauri.sukrara.sensor.SensorProfile
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -57,6 +58,18 @@ class NewSensorPageTest {
             listOf(NewSensorAction.TryAgain, NewSensorAction.Done),
             NewSensorStep.NfcFailed(NfcFailure.NotASensor).page().actions,
         )
+    }
+
+    @Test
+    fun `a Dexcom whose app is on another phone has a way out to Dexcom Share`() {
+        for (p in SensorProfile.pairable - SensorProfile.Libre3) {
+            val page = NewSensorStep.SensorSetupStep(p).page()
+            val dexcom = p.id.startsWith("dexcom")
+            assertEquals(p.id, dexcom, NewSensorAction.UseDexcomShare in page.actions)
+            assertEquals(p.id, dexcom, page.note != null)
+            // the question stands over its own answer, not over *Pair*
+            if (dexcom) assertEquals(p.id, NewSensorAction.UseDexcomShare, page.noteOf)
+        }
     }
 
     @Test

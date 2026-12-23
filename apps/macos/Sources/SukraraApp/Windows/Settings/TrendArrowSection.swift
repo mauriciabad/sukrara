@@ -103,6 +103,11 @@ struct TrendArrowSection: View {
                 ? L10n.t("The arrows you see on your \(name). Turn it off to choose yours.")
                 : L10n.t("Turn it on for the arrows of your \(name).")
         }
+        if model.source.running?.kind == .dexcomShare {
+            return on
+                ? L10n.t("The arrow you see in the Dexcom app. Turn it off to choose yours.")
+                : L10n.t("Turn it on for the arrow of the Dexcom app.")
+        }
         if model.source.running?.kind == .libreLinkUp {
             return on
                 ? L10n.t("The arrow you see in the Libre app. Turn it off to choose yours.")

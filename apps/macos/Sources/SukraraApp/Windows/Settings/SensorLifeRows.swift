@@ -107,8 +107,8 @@ public final class SensorLifeModel {
     }
 }
 
-/// Settings › Source › *Sensor* (Nightscout, LibreLinkUp, Juggluco on the network): *Started* (the date, where it
-/// came from; for a Nightscout site *Set Start…* / *Change…* opens a date-and-time picker bounded to now and to the
+/// Settings › Source › *Sensor* (Nightscout, LibreLinkUp, Dexcom Share, Juggluco on the network): *Started* (the date, where it
+/// came from; for a Nightscout site and Dexcom Share *Set Start…* / *Change…* opens a date-and-time picker bounded to now and to the
 /// wear length, with the end it gives and *Remove Start*), *Lasts* (THE number input, the source's format: LibreLinkUp's
 /// 14 / 15 days) and *End*.
 struct SensorLifeRows: View {
@@ -130,7 +130,11 @@ struct SensorLifeRows: View {
         } header: {
             Text(L10n.t("Sensor"))
         } footer: {
-            Text(L10n.t("\(Self.name(kind)) doesn't say how long a sensor lasts.")).formFooter()
+            Text(
+                kind == .dexcomShare
+                    ? L10n.t("Dexcom Share doesn't say when a sensor started or how long it lasts.")
+                    : L10n.t("\(Self.name(kind)) doesn't say how long a sensor lasts.")
+            ).formFooter()
         }
         .animation(reduceMotion ? nil : .snappy, value: model.picking)
     }
@@ -140,6 +144,7 @@ struct SensorLifeRows: View {
         switch kind {
         case .nightscout: "Nightscout"
         case .libreLinkUp: "LibreLinkUp"
+        case .dexcomShare: "Dexcom Share"
         case .lanJuggluco: "Juggluco"
         case .miniMed: "MiniMed"
         case .sukrara: "Sukrara"

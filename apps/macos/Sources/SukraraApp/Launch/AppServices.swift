@@ -32,6 +32,9 @@ final class AppServices: ServiceStarting {
     /// LibreLinkUp: created idle, switched on and off by `AppModel` while it is the person's source (its account in
     /// the Keychain).
     private(set) var libreLinkUp: LibreLinkUpSource?
+    /// Dexcom Share: created idle, switched on and off by `AppModel` while it is the person's source (its account in the
+    /// Keychain).
+    private(set) var dexcomShare: DexcomShareSource?
     /// MiniMed's CareLink: created idle, switched on and off by `AppModel` while MiniMed is the person's source (its
     /// tokens in the Keychain).
     private(set) var careLink: CareLinkSource?
@@ -251,6 +254,10 @@ final class AppServices: ServiceStarting {
             libreLinkUp = LibreLinkUpSource.files(
                 directory: plan.data.paths.appSupport.appending(path: "librelinkup", directoryHint: .isDirectory),
                 kept: plan.data.paths.kept, secrets: secrets)
+        case .dexcomShare:
+            dexcomShare = DexcomShareSource.files(
+                directory: plan.data.paths.appSupport.appending(path: "dexcomshare", directoryHint: .isDirectory),
+                kept: plan.data.paths.kept, secrets: secrets)
         case .careLink:
             careLink = CareLinkSource.files(
                 directory: plan.data.paths.appSupport.appending(path: "carelink", directoryHint: .isDirectory),
@@ -281,6 +288,7 @@ final class AppServices: ServiceStarting {
         var follower: (any FollowerService)? = follower
         var nightscout: (any NightscoutSourcing)? = nightscout
         var libreLinkUp: (any LibreLinkUpSourcing)? = libreLinkUp
+        var dexcomShare: (any DexcomShareSourcing)? = dexcomShare
         var careLink: (any CareLinkSourcing)? = careLink
         #if DEBUG
             if plan.mode == .fixture { follower = FixtureFollower(kept: plan.data.paths.kept) }
@@ -296,6 +304,11 @@ final class AppServices: ServiceStarting {
                         directory: support.appending(path: "librelinkup", directoryHint: .isDirectory),
                         kept: plan.data.paths.kept, secrets: secrets, http: LoopbackLibreLinkUpHTTP(base: base))
                 }
+                if dexcomShare == nil, let base = DevOnline.dexcomShare(env) {
+                    dexcomShare = DexcomShareSource.files(
+                        directory: support.appending(path: "dexcomshare", directoryHint: .isDirectory),
+                        kept: plan.data.paths.kept, secrets: secrets, http: LoopbackDexcomShareHTTP(base: base))
+                }
                 if careLink == nil, let base = DevOnline.careLink(env) {
                     careLink = CareLinkSource.files(
                         directory: support.appending(path: "carelink", directoryHint: .isDirectory),
@@ -308,8 +321,8 @@ final class AppServices: ServiceStarting {
         if aside > 0 { alerts?.note(AlertLog.setAside(aside)) }
         let model = AppModel(
             plan: plan, clock: clock, alerts: alerts, updates: updates, loginItem: loginItem, follower: follower,
-            widget: widget, lan: lan, nightscout: nightscout, libreLinkUp: libreLinkUp, careLink: careLink,
-            easyView: easyView, kept: plan.data.paths.kept,
+            widget: widget, lan: lan, nightscout: nightscout, libreLinkUp: libreLinkUp, dexcomShare: dexcomShare,
+            careLink: careLink, easyView: easyView, kept: plan.data.paths.kept,
             pumpStore: PumpFileStore(
                 directory: plan.data.paths.appSupport.appending(
                     path: PumpFileStore.folderName, directoryHint: .isDirectory)))

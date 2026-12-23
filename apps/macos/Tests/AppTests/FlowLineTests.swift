@@ -19,7 +19,8 @@ import Testing
     private static let maps: [FlowPicture] = {
         var out = FlowList.allCases.filter { $0 != .sensor }.map { FlowMap.list($0) }
         let links = FlowLink.allCases.flatMap { l in [[l: FlowNow.broken], [l: .waiting]] }
-        for source in [nil] + FlowSource.allCases where source != .sensor && source != .phoneApp {
+        for source in [nil] + FlowSource.allCases where source != .sensor && source != .phoneApp && source != .dexcomApp
+        {
             for pump in [nil] + FlowPump.allCases where pump != .omnipod5 && pump != .aaps {
                 for links in [[:]] + links {
                     for (held, name, looper) in [(false, nil, nil), (true, "Ana", "Loop"), (false, "Ana", nil)] {

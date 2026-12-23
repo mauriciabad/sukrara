@@ -512,8 +512,8 @@ step), and `AppStoreVersionTest` covers it.
 
 **After approval**: 0.14.5 goes live, but it lacks four releases of fixes, among them the relay that filled the memory
 (#263, fixed in 0.18.0). There's no Mac change waiting for a release, so no release will submit 0.18.0 on its own.
-Before it goes as an update, the listing and the review notes have to cover the Mac's newer sources, Nightscout and
-LibreLinkUp (from 0.15.0; [review risk](#mac-app-store-review-risk-2026-11-11-186) covers neither). Then
+Before it goes as an update, the listing and the review notes have to cover the Mac's newer sources, Nightscout,
+LibreLinkUp and Dexcom Share (from 0.15.0, Dexcom Share from the version after 0.23.0; [review risk](#mac-app-store-review-risk-2026-11-11-186) covers none of them). Then
 `tools/release/release.py mac=0.18.0 --from appstore` submits it.
 
 ### Mac App Store: the listing (entered 2026-11-11)
@@ -621,9 +621,9 @@ Bomba de insulina
 
 Three older lines of the description become wrong with that version and change in the same edit, in both languages:
 *It can also show the glucose from Juggluco on your home network* and *What you need* also name a Nightscout site,
-LibreLinkUp and CareLink, and the last line reads *Sukrara is not affiliated with Juggluco or with any sensor or pump
-maker*. **Review risk:** CareLink and LibreLinkUp are read without their makers' permission, which guideline
-5.2.2 may ask for; the [review risk](#mac-app-store-review-risk-2026-11-11-186) above assumed no maker's service at all.
+LibreLinkUp, Dexcom Share (from the version that has it, as not yet tested) and CareLink, and the last line reads *Sukrara is not affiliated with Juggluco or with any sensor or pump
+maker*. **Review risk:** CareLink, LibreLinkUp and Dexcom Share are read without their makers' permission, which guideline
+5.2.2 may ask for (Dexcom's terms forbid it: [56](56-dexcom-share.md)); the [review risk](#mac-app-store-review-risk-2026-11-11-186) above assumed no maker's service at all.
 The owner decides before submitting.
 
 **Review notes** (App Review Information › Notes, 1971 characters). They say:

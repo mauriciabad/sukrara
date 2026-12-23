@@ -27,6 +27,7 @@ import app.mauri.sukrara.core.model.CatalogSensor
 import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.SensorAction
 import app.mauri.sukrara.core.model.SensorCatalog
+import app.mauri.sukrara.core.model.SensorLook
 import app.mauri.sukrara.core.model.SensorSale
 import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SourceKind
@@ -301,8 +302,8 @@ class SensorSettingsTest {
         val res = RuntimeEnvironment.getApplication().resources
         for (days in listOf(10, 14, 15)) {
             val names = SensorCatalog.SENSORS.filter { it.days == days }.map { it.name }
-            for (libre in listOf(false, true)) {
-                val hint = wearHint(res, days * 1440.0, libre) ?: continue
+            for (only in listOf(null, SensorLook.Libre3, SensorLook.DexcomG7)) {
+                val hint = wearHint(res, days * 1440.0, only) ?: continue
                 for (n in hint.split(", ", " or ")) {
                     assertTrue(
                         "$n: $days days",
@@ -426,4 +427,30 @@ class SensorSettingsTest {
     }
 
     private fun ComposeContentTestRule.onAllNodesWithTextFirst(text: String) = onAllNodes(hasText(text)).onFirst().performScrollTo()
+
+    /** Signed out, the hub says no end: a start just set by hand read *Start not known*. */
+    @Test
+    fun `a start set by hand counts while its source isn't read`() {
+        val at = Instant.parse("2026-12-23T16:00:00Z")
+
+        fun life(end: Instant?) =
+            LifeRows(
+                end?.minusSeconds(15 * 86_400L),
+                end,
+                manual = true,
+                canSetStart = true,
+                21_600,
+                "source.dexcomWear",
+            )
+        val unknown = SensorState.Active(endsAt = null)
+        val end = at.plusSeconds(86_400)
+        assertEquals(SensorState.Active(end), unknown.knowing(life(end), at))
+        assertEquals(SensorState.Active(end), SensorState.None.knowing(life(end), at))
+        assertEquals(SensorState.Ended, unknown.knowing(life(at.minusSeconds(60)), at))
+        assertEquals(unknown, unknown.knowing(life(null), at))
+        assertEquals(unknown, unknown.knowing(null, at))
+        // what the hub knows stays
+        assertEquals(SensorState.WarmingUp(end), SensorState.WarmingUp(end).knowing(life(end), at))
+        assertEquals(SensorState.Ended, SensorState.Ended.knowing(life(end), at))
+    }
 }

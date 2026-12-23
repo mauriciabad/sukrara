@@ -46,6 +46,7 @@ import app.mauri.sukrara.core.model.Durations
 import app.mauri.sukrara.core.model.OtherReader
 import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.SensorAction
+import app.mauri.sukrara.core.model.SensorLook
 import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.designsystem.dialog.NumberDialog
@@ -226,11 +227,12 @@ fun SensorSettingsContent(
                 icon = Section.SensorEnd.icon,
             )
         }
-        // a Nightscout site: no sensor is paired or started on this phone, no LibreView account is needed
-        val nightscout = state.spec?.kind == SourceKind.Nightscout
-        if (state.source == SourceChoice.Libre3Direct && !nightscout && !state.pump) ThisPhoneGroup(state, actions)
+        // a Nightscout site, a Dexcom's app or Dexcom Share: no sensor is paired or started on this phone, no LibreView
+        // account is needed
+        val apart = state.spec?.kind in listOf(SourceKind.Nightscout, SourceKind.DexcomApp, SourceKind.DexcomShare)
+        if (state.source == SourceChoice.Libre3Direct && !apart && !state.pump) ThisPhoneGroup(state, actions)
         // nor for a pump's sensor (never sent to LibreView, docs/51 D10)
-        if (!nightscout && !state.pump) AccountGroup(state.account, actions)
+        if (!apart && !state.pump) AccountGroup(state.account, actions)
         if (life != null && editingStart && life.canSetStart) {
             val set = remember { life.start.takeIf { life.manual } }
             SensorStartSheet(
@@ -251,7 +253,12 @@ fun SensorSettingsContent(
         }
         if (life != null && editingWear) {
             val spec = SchemaPrefs.spec(life.wearSetting)
-            val libre = spec.presets.size == 2 && !spec.custom
+            val only =
+                when (life.wearSetting) {
+                    "source.dexcomWear" -> SensorLook.DexcomG7
+                    "source.libreLinkUpWear" -> SensorLook.Libre3
+                    else -> null
+                }
             val res = LocalContext.current.resources
             NumberDialog(
                 stringResource(R.string.st_sensor_lasts_title),
@@ -259,7 +266,7 @@ fun SensorSettingsContent(
                 life.wearMin.toDouble(),
                 { days(res, it) },
                 { editingWear = false },
-                sub = { wearHint(res, it, libre) },
+                sub = { wearHint(res, it, only) },
                 live = { res.getString(R.string.st_sensor_lasts_live, days(res, it)) },
             ) { actions.setWear(it.toInt()) }
         }
@@ -275,7 +282,7 @@ fun SensorSettingsContent(
             val silent = if (state.worn.canChoose) R.string.st_sensor_which_footer else R.string.st_sensor_life_footer
             state.spec?.let { FooterText(stringResource(silent, serviceName(it.kind))) }
         }
-        if (!nightscout && !state.pump) FooterText(stringResource(R.string.st_sensor_footer))
+        if (!apart && !state.pump) FooterText(stringResource(R.string.st_sensor_footer))
         SeeAlso(
             listOf(
                 SeeAlsoLink(
@@ -667,13 +674,30 @@ internal fun days(
 internal fun wearHint(
     res: android.content.res.Resources,
     minutes: Double,
-    libre: Boolean,
+    only: SensorLook?,
 ): String? =
     when ((minutes / MIN_PER_DAY).toInt()) {
-        10 -> res.getString(R.string.st_sensor_lasts_10)
-        14 -> res.getString(if (libre) R.string.st_sensor_lasts_14_libre else R.string.st_sensor_lasts_14)
-        15 -> res.getString(if (libre) R.string.st_sensor_lasts_15_libre else R.string.st_sensor_lasts_15)
-        else -> null
+        10 -> {
+            res.getString(R.string.st_sensor_lasts_10)
+        }
+
+        14 -> {
+            res.getString(if (only == SensorLook.Libre3) R.string.st_sensor_lasts_14_libre else R.string.st_sensor_lasts_14)
+        }
+
+        15 -> {
+            res.getString(
+                when (only) {
+                    SensorLook.Libre3 -> R.string.st_sensor_lasts_15_libre
+                    SensorLook.DexcomG7 -> R.string.st_sensor_lasts_15_dexcom
+                    else -> R.string.st_sensor_lasts_15
+                },
+            )
+        }
+
+        else -> {
+            null
+        }
     }
 
 private const val MIN_PER_DAY = 1440L
@@ -683,6 +707,7 @@ private fun serviceName(kind: SourceKind): String =
     when (kind) {
         SourceKind.Nightscout -> "Nightscout"
         SourceKind.LibreLinkUp -> "LibreLinkUp"
+        SourceKind.DexcomShare -> "Dexcom Share"
         SourceKind.PhoneApp -> "Juggluco"
         SourceKind.MiniMed -> "MiniMed Mobile"
         else -> "Sukrara"

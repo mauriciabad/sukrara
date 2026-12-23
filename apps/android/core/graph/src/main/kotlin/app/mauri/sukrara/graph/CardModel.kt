@@ -219,7 +219,7 @@ enum class ArrowStyle(
 /**
  * Where a new sensor is started once this one ends (contracts/graph/sensor `renew`): [HERE] in Sukrara (it reads the
  * sensor, or the other Sukrara does: *Replace sensor*); else in the app that reads it for this source, which the ended
- * sensor's pill names (*Replace in Libre app*): the Libre app behind LibreLinkUp, Juggluco, or a Nightscout site's
+ * sensor's pill names (*Replace in Libre app*): the Libre app behind LibreLinkUp, the Dexcom app, Juggluco, or a Nightscout site's
  * uploader (*its app*: the site doesn't say which).
  */
 enum class SensorRenew(
@@ -227,6 +227,9 @@ enum class SensorRenew(
 ) {
     HERE("here"),
     LIBRE_APP("libreApp"),
+
+    /** A Dexcom read through its app's notification or Dexcom Share (one read over Bluetooth is replaced in Sukrara). */
+    DEXCOM_APP("dexcomApp"),
     JUGGLUCO("juggluco"),
     ITS_APP("itsApp"),
 
@@ -242,6 +245,7 @@ enum class SensorRenew(
             when (spec?.kind) {
                 SourceKind.PhoneApp -> JUGGLUCO
                 SourceKind.LibreLinkUp -> LIBRE_APP
+                SourceKind.DexcomApp, SourceKind.DexcomShare -> DEXCOM_APP
                 SourceKind.Nightscout -> ITS_APP
                 SourceKind.MiniMed -> PUMP
                 SourceKind.Sensor, SourceKind.Sukrara, null -> HERE

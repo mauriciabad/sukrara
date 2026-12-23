@@ -28,6 +28,7 @@
     <string name="badge_sensor_ended_on_pump">Ended · Replace on your pump</string>
     <!-- Where a new sensor is started: the Libre app behind LibreLinkUp, Juggluco, a Nightscout site's uploader -->
     <string name="card_app_libre">Libre app</string>
+    <string name="card_app_dexcom">Dexcom app</string>
     <string name="card_app_juggluco">Juggluco</string>
     <string name="card_app_its">its app</string>
     <string name="chart_back_to_now">Now</string>

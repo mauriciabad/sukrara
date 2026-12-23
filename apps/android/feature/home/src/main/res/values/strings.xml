@@ -9,7 +9,6 @@
     <string name="home_treatment">Treatment</string>
 
     <!-- TalkBack: the card as one sentence ("112 milligrams per decilitre, falling slowly, in range, 2 minutes ago") -->
-    <string name="home_a11y_just_now">just now</string>
 
     <!-- No-data reasons: title, why, action -->
     <string name="reason_setup_title">Sukrara isn\'t set up yet</string>
@@ -69,7 +68,9 @@
     <!-- The sensor ended, with LibreLinkUp as the source: the new one starts in the Libre app -->
     <string name="reason_ended_body_libre">This sensor has reached its end. Apply a new one and start it in the Libre app.</string>
     <string name="reason_ended_body_libre_move">This sensor has reached its end. Start the new one in the Libre app, or in Sukrara to read it directly.</string>
+    <string name="reason_ended_body_dexcom">This sensor has reached its end. Apply a new one and start it in the Dexcom app.</string>
     <string name="reason_ended_open_libre">Open the Libre app</string>
+    <string name="reason_ended_open_dexcom">Open the Dexcom app</string>
     <string name="reason_ended_open_juggluco">Open Juggluco</string>
     <string name="reason_ended_start_here">Start it in Sukrara</string>
     <string name="banner_minimed_title">Read MiniMed Mobile here too</string>
@@ -104,13 +105,19 @@
     <string name="reason_wearer_silent_never">Nothing heard yet. Their phone may be off, offline or out of battery.</string>
     <string name="reason_site_title">No readings from Nightscout</string>
     <string name="reason_llu_title">No readings from LibreLinkUp</string>
+    <string name="reason_dexcom_title">No readings from Dexcom Share</string>
     <string name="reason_site_unreachable">Your Nightscout site doesn’t answer. Sukrara keeps trying; check the address in Settings › Source.</string>
     <string name="reason_site_action">Source</string>
     <!-- LibreView's maintenance (docs/45): an expected wait, not an error. The title is ds_maintenance(_until). -->
     <string name="reason_maintenance_body">Abbott is servicing LibreView, so LibreLinkUp sends no glucose. It comes back by itself when that ends. To get glucose meanwhile, change the source.</string>
     <string name="reason_maintenance_action">Change source</string>
     <string name="reason_maintenance_read_sensor">Read the sensor in Sukrara</string>
-    <string name="reason_site_not_connected">Connect your Nightscout site in Settings › Source, or wait a moment while Sukrara reaches it.</string>
+    <!-- Home, an online source with nobody signed in: %1$s = LibreLinkUp, Dexcom Share, CareLink -->
+    <string name="reason_not_signed_in_title">Not signed in to %1$s</string>
+    <string name="reason_not_signed_in_body">Sign in to see the glucose here. No alerts ring until then.</string>
+    <string name="reason_sign_in_action">Sign in</string>
+    <string name="reason_no_site_title">No Nightscout site connected</string>
+    <string name="reason_no_site_body">Connect it to see the glucose here. No alerts ring until then.</string>
     <string name="reason_no_readings_title">No readings from the sensor</string>
     <string name="reason_no_readings_body">Last reading %1$s. Keep the phone near the sensor; it reconnects on its own.</string>
     <string name="reason_no_readings_never">No reading yet. Keep the phone near the sensor; it reconnects on its own.</string>

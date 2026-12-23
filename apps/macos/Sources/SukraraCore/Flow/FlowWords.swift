@@ -5,9 +5,10 @@
 /// The words of the map (contracts/sources/flow.json `words`; Android's `FlowWord`). `%1$s` there = `FlowName.arg`.
 public enum FlowWord: String, CaseIterable, Sendable {
     case sensor, pump, juggluco, dexcomApp, libreApp, miniMed, omnipod5, aaps, easyPatch, itsApp, itsAccount, careLink,
-        libreLinkUp, nightscout, easyView, libreView, tidepool, sukrara, thisPhone, thisMac, yourPhone, otherPhone,
+        libreLinkUp, dexcomShare, nightscout, easyView, libreView, tidepool, sukrara, thisPhone, thisMac, yourPhone,
+        otherPhone,
         theirPhone, namedSukrara, given, yourPumpName, libreOptional, libre2Optional, libreOnly, libre2Only, setUp,
-        yourSensor, namedSensor, theSensor, yourPump, namedPump, thePump, anApp, theOmnipod5App
+        yourSensor, namedSensor, theSensor, yourPump, namedPump, thePump, anApp, theDexcomApp, theOmnipod5App
 
     /// A brand's name, the same in every language; nil = a word, in the String Catalog.
     public var brand: String? {
@@ -18,6 +19,7 @@ public enum FlowWord: String, CaseIterable, Sendable {
         case .easyPatch: "EasyPatch"
         case .careLink: "CareLink"
         case .libreLinkUp: "LibreLinkUp"
+        case .dexcomShare: "Dexcom Share"
         case .nightscout: "Nightscout"
         case .easyView: "EasyView"
         case .libreView: "LibreView"
@@ -31,7 +33,8 @@ public enum FlowWord: String, CaseIterable, Sendable {
 /// The sentences of the map (flow.json `sentences`; Android's `FlowSay`).
 public enum FlowSay: String, CaseIterable, Sendable {
     case nothing, chooseGlucose, direct, directDexcom, directPump, directDexcomPump, sensorLost, onPhone, onPhoneOnly,
-        onNetwork, libreLinkUp, site, siteBoth, glucoseWaiting, glucoseStopped, throughPump, bothOnPhone, bothOnline,
+        onNetwork, dexcomOnPhone, dexcomOnPhonePump, libreLinkUp, dexcomShare, dexcomSharePump, site, siteBoth,
+        glucoseWaiting, glucoseStopped, throughPump, bothOnPhone, bothOnline,
         bothWays, bothArriveOnPhone, bothArriveOnline, pumpThereGlucoseOnline, glucoseOnline, bothStopped,
         bothStoppedTwice, pumpLost, other, otherBoth, otherStopped, otherNoGlucose, pumpOnPhone, pumpOnline,
         pumpBothWays, pumpStopped, pumpWaiting, pumpNotLive, pumpNothing, pumpHeld, nothingThrough, clinicGlucose,

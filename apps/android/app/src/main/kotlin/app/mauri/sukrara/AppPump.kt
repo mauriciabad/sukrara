@@ -4,6 +4,7 @@
 package app.mauri.sukrara
 
 import app.mauri.sukrara.core.model.GlucoseState
+import app.mauri.sukrara.core.model.NotMonitoringReason
 import app.mauri.sukrara.core.model.OnlineHealth
 import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.SourceKind
@@ -125,12 +126,13 @@ class AppPump(
             combine(clinic(), other(), ::Pair),
         ) { (s, g), p, ways, worn, (places, followed) ->
             val reads = s?.kind == SourceKind.Sensor
+            val last = g.lastOfSource
             SourceNow(
                 spec = s,
                 name = g.name,
-                latest = g.latest?.t,
+                latest = last?.t,
                 status = g.source,
-                sensorSource = g.latest?.source.takeIf { reads },
+                sensorSource = last?.source.takeIf { reads },
                 sensorName = worn.worn.name.takeIf { reads },
                 sensorLook = worn.worn.look.takeIf { reads },
                 pump = p.system,
@@ -141,6 +143,7 @@ class AppPump(
                 careLink = ways.careLink,
                 clinic = places,
                 other = followed,
+                signedOut = s?.online == true && g.notMonitoring == NotMonitoringReason.NoSensorYet,
             )
         }.distinctUntilChanged()
     }

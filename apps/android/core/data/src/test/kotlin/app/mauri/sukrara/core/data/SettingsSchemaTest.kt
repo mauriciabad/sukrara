@@ -77,6 +77,7 @@ class SettingsSchemaTest {
                 app.mauri.sukrara.core.data.secure.SecretName.NIGHTSCOUT_SOURCE,
                 app.mauri.sukrara.core.data.secure.SecretName.LIBRE_LINK_UP_SOURCE,
                 app.mauri.sukrara.core.data.secure.SecretName.CARELINK_SOURCE,
+                app.mauri.sukrara.core.data.secure.SecretName.DEXCOM_SHARE_SOURCE,
                 app.mauri.sukrara.core.data.secure.SecretName.EASY_VIEW_PUMP,
             ).map { "secure:$it" }
                 .toSet(),

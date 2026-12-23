@@ -62,6 +62,7 @@ object FlowTexts {
             FlowWord.ThePump -> R.string.ds_flow_the_pump
             FlowWord.AnApp -> R.string.ds_flow_an_app
             FlowWord.TheOmnipod5App -> R.string.ds_flow_the_omnipod5_app
+            FlowWord.TheDexcomApp -> R.string.ds_flow_the_dexcom_app
             else -> null
         }
 
@@ -79,6 +80,10 @@ object FlowTexts {
             FlowSay.OnPhoneOnly -> R.string.ds_flow_say_on_phone_only
             FlowSay.OnNetwork -> R.string.ds_flow_say_on_network
             FlowSay.LibreLinkUp -> R.string.ds_flow_say_libre_link_up
+            FlowSay.DexcomShare -> R.string.ds_flow_say_dexcom_share
+            FlowSay.DexcomSharePump -> R.string.ds_flow_say_dexcom_share_pump
+            FlowSay.DexcomOnPhone -> R.string.ds_flow_say_dexcom_on_phone
+            FlowSay.DexcomOnPhonePump -> R.string.ds_flow_say_dexcom_on_phone_pump
             FlowSay.Site -> R.string.ds_flow_say_site
             FlowSay.SiteBoth -> R.string.ds_flow_say_site_both
             FlowSay.GlucoseWaiting -> R.string.ds_flow_say_glucose_waiting
