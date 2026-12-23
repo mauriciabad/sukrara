@@ -92,7 +92,10 @@ It lasts until the source tells of another sensor. So no data and *Sensor ended*
 
 - a stop less than 15 min after the first reading back since the last ring, as this device saw them;
 - an end more than 12 h ago of a sensor this device never read: on Android, none of whose readings came to this phone while it was
-  new (history that a new follower gets doesn't count, nor does a sensor that ran only while the phone was off);
+  new (history that a new follower gets doesn't count, nor does a sensor that ran only while the phone was off). A Mac counts that
+  history too, so one that follows since today can ring once for a sensor that ended earlier: too much rather than too little;
+- the one time an Android phone gets this version (it saves which sensor it has read) more than 12 h after the end of a sensor whose
+  readings had stopped: it can't tell its own sensor from the history of a new follower;
 - with *Sensor ended* off, every stop until a reading is more than a day past the end; with no data off by day and at night, it
   has no sound (off in one of them only, it rings when the other begins).
 

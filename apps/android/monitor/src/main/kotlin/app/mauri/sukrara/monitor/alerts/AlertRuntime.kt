@@ -907,6 +907,8 @@ class AlertRuntime(
         firing.replaceAll { _, f -> f.shiftedBack(delta) }
         highCheck.shiftBack(delta)
         newestRead = newestRead?.minus(delta)
+        sensorEnded.shiftBack(delta)
+        sensorRead = sensorRead?.let { it.copy(t = it.t - delta) }
     }
 
     private suspend fun run(input: AlertInput, now: Long): List<AlertEffect> {

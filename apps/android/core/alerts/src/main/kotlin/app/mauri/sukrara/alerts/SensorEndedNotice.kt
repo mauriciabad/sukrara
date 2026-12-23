@@ -196,6 +196,20 @@ class SensorEndedNotice(
         state = up?.let { it.copy(seen = true, rang = it.visible, shown = false) } ?: state
     }
 
+    /** The device's clock was set back by [delta] (s): its own times move with it, never the sensor's end. */
+    fun shiftBack(delta: Long) {
+        state =
+            state?.let {
+                it.copy(
+                    rangAt = it.rangAt?.minus(delta),
+                    backAt = it.backAt?.minus(delta),
+                    againAt = it.againAt?.minus(delta),
+                    latest = it.latest?.minus(delta),
+                    lateAt = it.lateAt?.minus(delta),
+                )
+            }
+    }
+
     /** After a restart: what is up shows again without sound, unless it was swiped away. */
     fun resume(): SensorEndedEffect? = SensorEndedEffect.SHOW.takeIf { up?.let { it.visible && !it.seen } == true }
 

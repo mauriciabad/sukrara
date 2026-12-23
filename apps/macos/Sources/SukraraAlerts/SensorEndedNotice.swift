@@ -231,6 +231,17 @@ public struct SensorEndedNotice: Sendable {
         state?.shown = nil
     }
 
+    /// This Mac's clock was set back by `delta` (s): its own times move with it, never the sensor's end.
+    public mutating func shiftBack(_ delta: Int64) {
+        guard var s = state else { return }
+        s.rangAt = s.rangAt.map { $0 - delta }
+        s.backAt = s.backAt.map { $0 - delta }
+        s.againAt = s.againAt.map { $0 - delta }
+        s.latest = s.latest.map { $0 - delta }
+        s.lateAt = s.lateAt.map { $0 - delta }
+        state = s
+    }
+
     /// After a restart: what is up shows again without sound, unless it was dismissed.
     public func resume() -> Effect? { up.flatMap { $0.visible && !$0.seen ? .show : nil } }
 

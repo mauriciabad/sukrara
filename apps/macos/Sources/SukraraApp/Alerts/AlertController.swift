@@ -640,6 +640,7 @@ final class AlertController {
         if back > 0 {
             mirror.shiftBack(back)
             newest?.addTimeInterval(-back)
+            sensorEnded.shiftBack(Int64(back))
             if let said = sensorEnd?.saidAt, said != .max { sensorEnd?.saidAt = said - Int64(back) }
             anew?.addTimeInterval(-back)
         }

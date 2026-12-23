@@ -135,6 +135,20 @@ import Testing
         #expect(n.sounds == was)
     }
 
+    /// It rang while the clock was 3 h ahead. Put right, the readings that this Mac then misses still count from that ring.
+    @Test func aClockPutRightAfterTheRingHidesNoLaterStop() {
+        let n = Night(from: 180)
+        n.walk(to: 180) { _ in true }
+        n.walk(to: 196) { _ in false }
+        #expect(n.sounds == ["196 ended"])
+        n.clock.set(forward: -3 * 3600)
+        n.walk(to: 197) { _ in false }
+        n.closed(until: 317)
+        n.c.reading(Reading(t: Date(timeIntervalSince1970: TimeInterval(n.end + 80 * 60)), mgdl: 118))
+        n.walk(to: 340) { _ in false }
+        #expect(n.sounds.count == 2 && n.sounds.last?.hasSuffix("ended") == true, "\(n.sounds)")
+    }
+
     /// The clock goes back 3 h, and the readings keep the source's own time: they count as taken now, and age from there.
     @Test func aClockSetBackPutsNothingOff() {
         let n = Night(from: 300)

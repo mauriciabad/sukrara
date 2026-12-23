@@ -210,6 +210,26 @@ class SensorEndedStopsTest {
         assertEquals("not even for a moment", log, rig.presenter.log)
     }
 
+    /** It rang while the clock was 3 h ahead. Put right, the readings that this phone then misses still count from that ring. */
+    @Test fun `a clock put right after the ring hides no later stop`() {
+        rig.elapsed = 1_000
+        walk(180, 180, reads = true)
+        rig.elapsed = 1_000 + 16 * 60
+        walk(196, 196, reads = false)
+        assertEquals(listOf(196 to "ended"), sounds)
+        ahead = 3 * 3600L
+        rig.elapsed = 1_000 + 17 * 60
+        minute(197, reads = false)
+        restart()
+        // on the clock that is right now: minute 17, then 2 h closed, with readings for an hour of them
+        reading = rig.reading(118, end.plusSeconds(80 * 60))
+        for (m in 317..340) {
+            rig.elapsed = 1_000L + (m - 180) * 60
+            minute(m, reads = false)
+        }
+        assertEquals(listOf(196 to "ended", 333 to "ended"), sounds)
+    }
+
     /** The clock goes back 3 h, and the readings keep the source's own time: they count as taken now, and age from there. */
     @Test fun `a clock set back puts nothing off`() {
         rig.elapsed = 1_000
