@@ -113,6 +113,7 @@
                 relays: Int? = 3, nightscout: NightscoutSnapshot? = nil, libreLinkUp: LibreLinkUpSnapshot? = nil,
                 careLink: CareLinkSnapshot? = nil,
                 followUpdate: FollowerSession.FollowUpdate? = nil, firstUse: Date? = nil, pump: String? = nil,
+                stopped: StopNews? = nil,
                 act: (AlertController) -> Void = { _ in }
             ) -> Scene {
                 var own = AlertSettings()
@@ -171,6 +172,7 @@
                 model.notificationPermission = permission
                 // the card guide's tip (#303) only where a scene says when Sukrara was first used here
                 model.firstUse = firstUse
+                model.stops = stopped.map { StopKeeper.showing($0, directory: root) }
                 let setupModel = SetupModel(
                     settings: SettingsModel(
                         store: store, follow: FollowModel(status: .notFollowing, actions: nil), version: "0.12.0"))
@@ -419,6 +421,20 @@
                         setup: SetupFlow(
                             states: Dictionary(uniqueKeysWithValues: SetupFlow.Step.allCases.map { ($0, .done) })),
                         firstUse: now.addingTimeInterval(-2 * 86_400))
+                ),
+                // back after a crash (#321): at once, and after a gap in which alerts may have been missed
+                (
+                    "panel-stopped",
+                    scene(
+                        readings: ending(112, rate: -0.4),
+                        stopped: StopNews(
+                            stopped: now.addingTimeInterval(-1500), back: now.addingTimeInterval(-1497)))
+                ),
+                (
+                    "panel-stopped-missed",
+                    scene(
+                        readings: ending(112, rate: -0.4),
+                        stopped: StopNews(stopped: now.addingTimeInterval(-4500), back: now.addingTimeInterval(-600)))
                 ),
                 // a pump user's rows: *Log Set Change* with the set's days as the card has them (#315)
                 ("panel-pump-set-due", scene(readings: ending(112, rate: -0.4), pump: "set-due")),

@@ -70,6 +70,7 @@ struct PanelView: View {
                 if model.showsRingsTip, let links { ringsTip(links) }
                 if let blocked = model.blocked.first { blockedWarning(blocked) }
                 if let failed = model.alerts?.failedSteps, !failed.isEmpty { alertNotShownWarning(failed) }
+                if let stop = model.stopNews(at: context.date) { stoppedNote(stop.news, missed: stop.missed) }
                 if let alerts = model.alerts {
                     NightRow(alerts: alerts, open: links.map { l in { l.openSettingsPane(.alerts) } })
                     AlertBlocks(
@@ -178,6 +179,19 @@ struct PanelView: View {
         ) {
             Button(L10n.t("Copy Report")) { AlertReport.copy(failed) }
         }
+    }
+
+    /// Sukrara stopped by its own fault (or was closed from outside for a while) and is back (#321): when, since when it
+    /// works again, and whether alerts may have been missed. For a day, or until *OK*.
+    private func stoppedNote(_ news: StopNews, missed: Bool) -> some View {
+        Notice(StopText.title(news), text: StopText.text(news, missed: missed), tone: missed ? .warning : .note) {
+            Button(L10n.t("OK")) {
+                withAnimation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(duration: 0.35)) {
+                    model.stops?.closeNews()
+                }
+            }
+        }
+        .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
     }
 
     /// A feature macOS blocks (docs/40): what it costs, the way to allow it, and Turn Off or Not Now beside it.
