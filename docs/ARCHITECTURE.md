@@ -261,7 +261,7 @@ One SwiftPM package (swift-tools 6.2, Swift 6 language mode, macOS 15, arm64). B
 ### Targets
 
 ```
-Sukrara (exe, GitHub version) ─► SukraraUpdater ─► Sparkle 2.10.1 (prebuilt framework)
+Sukrara (exe, GitHub version) ─► SukraraUpdater ─► Sparkle 2.11.1 (prebuilt framework)
                                └─► SukraraApp ─► SukraraCore, SukraraGraph, SukraraAlerts, SukraraShare ─► NostrSDK 0.45.2
 SukraraAppStore (exe, App Store version) ─► SukraraApp           (no updater)
 SukraraRestart (exe, helper) ─► SukraraCore                     (starts the app again after a crash, #321)

@@ -169,7 +169,7 @@ password manager). The cask then sets `auto_updates true` so `brew upgrade` does
 
 ### Sparkle: the update feed
 
-Built 2026-11-11 ([#91](https://github.com/mauriciabad/sukrara/issues/91)), Sparkle **2.10.1** (SwiftPM, exact pin).
+Built 2026-11-11 ([#91](https://github.com/mauriciabad/sukrara/issues/91)), Sparkle **2.11.1** (SwiftPM, exact pin).
 
 **What the app has.** The GitHub version is the `Sukrara` executable, which links `SukraraUpdater` (Sparkle behind
 `SukraraApp`'s `UpdaterEngine`); `bundle.sh` embeds `Sparkle.framework` in `Contents/Frameworks`, signs it inside-out
