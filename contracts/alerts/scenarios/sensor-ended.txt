@@ -309,3 +309,15 @@ ended
 400  sensor off                   # the last one came at 399
 414                               => follower Sensor ended
 480
+
+scenario Missed readings that come right after a start: the next stop rings 15 min after them, not after the start's own 15
+ended
+  0  glucose 120
+  1  sensor ended, sensor on
+  5  sensor off
+ 19                               => follower Sensor ended
+100  follower restart             => follower resume sensor_ended
+105  glucose 120 age 30, sensor on   # one of 75, 56 min after the ring
+106  sensor off
+120                               => follower Sensor ended
+200

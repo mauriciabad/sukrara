@@ -169,8 +169,10 @@ public struct SensorEndedNotice: Sendable {
         // a reading of now: it still sends, whatever the source says of it: a wearer's phone with 0.26.0 says *ended* at the
         // planned end
         if let fresh { return back(fresh, now: now) }
-        guard let sensor, phase == .ended else { return nil }
+        guard let sensor else { return nil }
+        // noted when it comes, also while a start still gives the readings their time
         late(sensor, latest: latest, now: now)
+        guard phase == .ended else { return nil }
         if let heard = heard(sensor, latest: latest, now: now), now - heard <= Self.stopped { return nil }
         if disproves(sensor, latest: latest) { return end() }
         guard sensor.said(latest) else { return nil }

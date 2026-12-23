@@ -126,8 +126,10 @@ class SensorEndedNotice(
         // a reading of now: it still sends, whatever the source says of it. The hub's reading comes before its sensor, and a
         // wearer's phone with 0.26.0 says *ended* at the planned end
         if (fresh != null) return back(fresh, now)
-        if (sensor == null || phase != SensorPhase.ENDED) return null
+        if (sensor == null) return null
+        // noted when it comes, also while a start still gives the readings their time
         late(sensor, latest, now)
+        if (phase != SensorPhase.ENDED) return null
         val heard = heard(sensor, latest, now)
         if (heard != null && now - heard <= SensorTiming.STOPPED_AFTER_S) return null
         if (disproves(sensor, latest)) return end()
