@@ -85,6 +85,9 @@ public struct SensorEndedNotice: Sendable {
         public var disproved: Bool?
         /// A ring was taken back at once, so it didn't count (once per sensor).
         public var takenBack: Bool?
+        /// The newest reading known while it is up, and when one last came that was newer and yet old.
+        public var latest: Int64?
+        public var lateAt: Int64?
         /// It is up without sound, and rings once no data is on again. nil = no (as saved by an earlier version too).
         public var shown: Bool?
         /// The person can see it.
@@ -93,7 +96,7 @@ public struct SensorEndedNotice: Sendable {
         public init(
             end: Int64, id: String? = nil, rang: Bool, seen: Bool = false, up: Bool = true, sure: Bool = true,
             rangAt: Int64? = nil, backAt: Int64? = nil, againAt: Int64? = nil, takenBack: Bool? = nil,
-            shown: Bool? = nil
+            shown: Bool? = nil, latest: Int64? = nil
         ) {
             self.end = end
             self.id = id
@@ -106,6 +109,7 @@ public struct SensorEndedNotice: Sendable {
             self.againAt = againAt
             self.takenBack = takenBack
             self.shown = shown
+            self.latest = latest
         }
 
         /// `sensor` is the one this was about: by its id, or without one by its end. A new sensor in between was seen
@@ -166,7 +170,8 @@ public struct SensorEndedNotice: Sendable {
         // planned end
         if let fresh { return back(fresh, now: now) }
         guard let sensor, phase == .ended else { return nil }
-        if let heard = sensor.heard(latest: latest, now: now), now - heard <= Self.stopped { return nil }
+        late(sensor, latest: latest, now: now)
+        if let heard = heard(sensor, latest: latest, now: now), now - heard <= Self.stopped { return nil }
         if disproves(sensor, latest: latest) { return end() }
         guard sensor.said(latest) else { return nil }
         let muted = muteAllUntil > now
@@ -187,7 +192,7 @@ public struct SensorEndedNotice: Sendable {
                 sure: sensor.dated, rangAt: rings || shows ? now : was?.rangAt,
                 // the hour goes on over a stop and its ring
                 backAt: was?.backAt, againAt: rings || shows ? nil : was?.againAt, takenBack: was?.takenBack,
-                shown: shows ? true : nil)
+                shown: shows ? true : nil, latest: latest)
             return told || shows ? .show : rings ? .ring : nil
         }
         if again, muted {
@@ -240,7 +245,7 @@ public struct SensorEndedNotice: Sendable {
     public func nextCheckAt(
         _ sensor: SensorEndNow?, latest: Int64?, muteAllUntil: Int64, now: Int64, quietUntil: Int64 = 0
     ) -> Int64? {
-        let stopped = sensor?.heard(latest: latest, now: now).map { $0 + Self.stopped + 1 } ?? 0
+        let stopped = sensor.flatMap { heard($0, latest: latest, now: now) }.map { $0 + Self.stopped + 1 } ?? 0
         if let up {
             // told, and nothing has come back since
             guard !up.rang || up.stoppedAgain(latest) else { return nil }
@@ -252,6 +257,21 @@ public struct SensorEndedNotice: Sendable {
         // said to have ended, its planned end doesn't count
         let at = max(sensor.endedAt == nil ? end : 0, stopped)
         return at > now ? at : nil
+    }
+
+    /// While it is up, a newer reading that is old already: the rest of what was missed may be right behind it (a Bluetooth
+    /// backlog comes oldest hour first), or a source is always this late. The readings get their time again, as after a start.
+    private mutating func late(_ sensor: SensorEndNow, latest: Int64?, now: Int64) {
+        guard var was = up, was.isOf(sensor, latest: latest), let latest, latest != was.latest else { return }
+        if let known = was.latest, latest > known { was.lateAt = now }
+        was.latest = latest
+        state = was
+    }
+
+    /// Since when nothing was heard of `sensor`, the readings that came late counted from when they came.
+    private func heard(_ sensor: SensorEndNow, latest: Int64?, now: Int64) -> Int64? {
+        let late = up.flatMap { $0.isOf(sensor, latest: latest) ? $0.lateAt : nil }.flatMap { $0 <= now ? $0 : nil }
+        return [sensor.heard(latest: latest, now: now), late].compactMap { $0 }.max()
     }
 
     private mutating func end() -> Effect? {

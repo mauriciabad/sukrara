@@ -131,6 +131,30 @@ class SensorEndedStopsTest {
         }
     }
 
+    /** The wearer's phone sends what this one missed over Bluetooth, the oldest hour first, and the sensor still sends. */
+    @Test fun `missed hours that arrive oldest first ring nothing`() {
+        ended()
+        walk(31, 299, reads = false)
+        for (h in listOf(119, 179, 239, 299)) {
+            reading = rig.reading(120, end.plusSeconds(h * 60L))
+            minute(300, reads = false)
+        }
+        assertEquals(listOf(16 to "ended"), sounds)
+        assertEquals("the readings are back", "clear", rig.presenter.endedLog.last())
+    }
+
+    /** They stopped after all: told 15 min after the last of them came, also asleep. */
+    @Test fun `missed hours without the last ones ring once they had their time`() {
+        ended()
+        walk(31, 299, reads = false)
+        for (h in listOf(119, 179)) {
+            reading = rig.reading(120, end.plusSeconds(h * 60L))
+            minute(300, reads = false)
+        }
+        asleep(301, 600)
+        assertEquals(listOf(16 to "ended", 316 to "ended"), sounds)
+    }
+
     /** Another stop to tell while the notice is still up from the last ring. */
     @Test fun `a phone asleep since the app opened again tells the stop on time`() {
         ended()

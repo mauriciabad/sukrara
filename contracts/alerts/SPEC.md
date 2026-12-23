@@ -951,6 +951,8 @@ Scenarios `sensor-ended.txt`.
     back **without sound**, also after a restart;
   - **for 15 min or more**: that stop is told too, it rings again. Readings that came while this device was closed or cut off
     count from the ring;
+  - **missed ones that arrive when they are old already** (a Bluetooth backlog, oldest hour first; a slow upload) aren't *back*, but more may
+    be right behind them: while the notice is up, each newer one gives the readings their 15 min again before it rings;
   - **after an hour** the end is disproved (§1): no data's own rules count from there, so the rings have a limit. A new sensor that
     nobody logged, with a reading every 18 min for 12 h: three rings, then no data 20 min after the last reading.
 - **Whose end.** The sensor is known by its id or, without one, its end. Another sensor, seen running, starts anew. A device that has

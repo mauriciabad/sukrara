@@ -110,6 +110,22 @@ import Testing
         #expect(n.sounds.count == 2 && n.sounds.last?.hasSuffix("ended") == true, "\(n.sounds)")
     }
 
+    /// What was missed comes at once, the oldest hour first, and the sensor still sends.
+    @Test func missedHoursThatArriveOldestFirstRingNothing() {
+        let n = Night(from: -30)
+        n.ended()
+        n.walk(to: 299) { _ in false }
+        let was = n.notifier.endedCalls.count
+        for h in [119, 179, 239, 299] {
+            n.c.reading(Reading(t: Date(timeIntervalSince1970: TimeInterval(n.end + Int64(h) * 60)), mgdl: 120))
+            n.c.sensorEnd(
+                SensorEndNow(
+                    end: n.end, start: n.end - 15 * 86_400, id: "a",
+                    saidAt: Int64(n.clock.now.timeIntervalSince1970) + 1))
+        }
+        #expect(Array(n.notifier.endedCalls[was...]) == [nil])
+    }
+
     @Test func readingsBackADayPastTheEndRingNothing() {
         let n = Night(from: -30)
         n.walk(to: 23 * 60) { _ in true }

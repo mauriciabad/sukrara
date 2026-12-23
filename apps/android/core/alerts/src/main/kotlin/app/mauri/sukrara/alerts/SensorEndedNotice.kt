@@ -52,7 +52,8 @@ enum class SensorEndedEffect { RING, SHOW, CLEAR }
  * (false = *Mute all* holds it, or it is [shown] without sound until no data is on again), when it last did or was so shown
  * ([rangAt]), whether the person swiped it away, and whether it says for sure that the sensor ended ([sure]). The first reading back after its first ring ([backAt]) and after its last one ([againAt]),
  * null = none; whether those readings have proved another sensor ([disproved]), and whether a ring was taken back at once and
- * so doesn't count ([takenBack], once).
+ * so doesn't count ([takenBack], once). The newest reading known while it is up ([latest]), and when one last came that was newer
+ * and yet old ([lateAt]).
  */
 @Serializable
 data class SavedSensorEnded(
@@ -68,6 +69,8 @@ data class SavedSensorEnded(
     val disproved: Boolean = false,
     val takenBack: Boolean = false,
     val shown: Boolean = false,
+    val latest: Long? = null,
+    val lateAt: Long? = null,
 ) {
     /** The person can see it. */
     val visible: Boolean get() = up && (rang || shown)
@@ -124,7 +127,8 @@ class SensorEndedNotice(
         // wearer's phone with 0.26.0 says *ended* at the planned end
         if (fresh != null) return back(fresh, now)
         if (sensor == null || phase != SensorPhase.ENDED) return null
-        val heard = sensor.heard(latest, now)
+        late(sensor, latest, now)
+        val heard = heard(sensor, latest, now)
         if (heard != null && now - heard <= SensorTiming.STOPPED_AFTER_S) return null
         if (disproves(sensor, latest)) return end()
         val muted = muteAllUntil > now
@@ -151,6 +155,7 @@ class SensorEndedNotice(
                     againAt = was?.againAt.takeIf { !rings && !shows },
                     takenBack = was?.takenBack == true,
                     shown = shows,
+                    latest = latest,
                 )
             return if (told || shows) SensorEndedEffect.SHOW else SensorEndedEffect.RING.takeIf { rings }
         }
@@ -208,7 +213,7 @@ class SensorEndedNotice(
         now: Long,
         quietUntil: Long = 0,
     ): Long? {
-        val stopped = sensor?.heard(latest, now)?.let { it + SensorTiming.STOPPED_AFTER_S + 1 } ?: 0L
+        val stopped = sensor?.let { heard(it, latest, now) }?.let { it + SensorTiming.STOPPED_AFTER_S + 1 } ?: 0L
         up?.let {
             // told, and nothing has come back since
             if (it.rang && !it.stoppedAgain(latest)) return null
@@ -220,6 +225,27 @@ class SensorEndedNotice(
         // said to have ended, its planned end doesn't count
         return maxOf(sensor.end.takeIf { sensor.endedAt == null } ?: 0L, stopped).takeIf { it > now }
     }
+
+    /**
+     * While it is up, a newer reading that is old already: the rest of what was missed may be right behind it (a Bluetooth
+     * backlog comes oldest hour first), or a source is always this late. The readings get their time again, as after a start.
+     */
+    private fun late(
+        sensor: SensorEndNow,
+        latest: Long?,
+        now: Long,
+    ) {
+        val was = up?.takeIf { it.isOf(sensor, latest) } ?: return
+        if (latest == null || latest == was.latest) return
+        state = was.copy(latest = latest, lateAt = if (was.latest != null && latest > was.latest) now else was.lateAt)
+    }
+
+    /** Since when nothing was heard of [sensor], the readings that came late counted from when they came. */
+    private fun heard(
+        sensor: SensorEndNow,
+        latest: Long?,
+        now: Long,
+    ): Long? = listOfNotNull(sensor.heard(latest, now), up?.takeIf { it.isOf(sensor, latest) }?.lateAt?.takeIf { it <= now }).maxOrNull()
 
     /**
      * [sensor] is the one this was about: by its id, or without one by its end, which a restart may have lost (the newest
