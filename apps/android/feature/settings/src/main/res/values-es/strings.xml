@@ -1547,7 +1547,7 @@
     <string name="st_part_no_room">En su gráfica no cabe</string>
     <string name="st_part_places">En la notificación y los widgets: %1$s</string>
     <string name="st_left_sensor">Sensor</string>
-    <string name="st_left_sensor_row">Hasta que termine</string>
+    <string name="st_left_sensor_row">Hasta que termine, y luego fuera de plazo (−9 min)</string>
     <string name="st_left_sensor_title">Sensor en la gráfica</string>
     <string name="st_left_sensor_note">Abajo a la izquierda: cuánto le queda al sensor.</string>
     <string name="st_left_sensor_see">Recordatorios y cuentas atrás</string>

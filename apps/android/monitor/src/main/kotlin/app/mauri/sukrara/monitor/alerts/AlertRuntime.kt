@@ -1172,7 +1172,8 @@ class AlertRuntime(
 
                 // the card's dates for the same state (`cardInfo`): start = ready − the default warm-up, or its pairing when
                 // later. An end the source doesn't know: *No data* keeps the timing it has always had, as if the warm-up
-                // ended when the source began saying it (quiet for 15 min more, SPEC §1). How long it should be quiet is the owner's to decide (#344)
+                // ended when the source began saying it (quiet for 15 min more, SPEC §1). How long it should be quiet is the
+                // owner's to decide (#344)
                 is SensorState.WarmingUp -> {
                     (s.readyAt ?: s.saidAt)?.epochSecond?.let { ready ->
                         val end = ready + (SensorTiming.DEFAULT_WEAR_MIN - SensorTiming.DEFAULT_WARMUP_MIN) * 60L

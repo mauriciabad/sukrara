@@ -103,7 +103,8 @@ class PlacePagesTest {
                 {},
             )
         }
-        compose.onNode(hasText("Until it ends\nOff in the notification and on widgets", substring = true)).performScrollTo().performClick()
+        val row = "Until it ends, then past its end (−9m)\nOff in the notification and on widgets"
+        compose.onNode(hasText(row, substring = true)).performScrollTo().performClick()
         assertEquals(listOf(GraphPart.SENSOR), opened)
     }
 

@@ -1564,7 +1564,7 @@
     <string name="st_part_no_room">Its graph has no room for it</string>
     <string name="st_part_places">In the notification and widgets: %1$s</string>
     <string name="st_left_sensor">Sensor</string>
-    <string name="st_left_sensor_row">Until it ends</string>
+    <string name="st_left_sensor_row">Until it ends, then past its end (−9m)</string>
     <string name="st_left_sensor_title">Sensor on the graph</string>
     <string name="st_left_sensor_note">At the bottom left: how long until the sensor ends.</string>
     <string name="st_left_sensor_see">Reminders and countdowns</string>

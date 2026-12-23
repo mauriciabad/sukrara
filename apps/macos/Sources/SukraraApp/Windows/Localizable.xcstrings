@@ -24229,18 +24229,18 @@
         }
       }
     },
-    "Until it ends" : {
+    "Until it ends, then past its end (−9m)" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Until it ends"
+            "value" : "Until it ends, then past its end (−9m)"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hasta que termine"
+            "value" : "Hasta que termine, y luego fuera de plazo (−9 min)"
           }
         }
       }
