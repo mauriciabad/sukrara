@@ -193,8 +193,8 @@ class SensorEndNotifier(
 
     /**
      * A countdown was swiped away: not shown again for this sensor ([warmup] = the warm-up one, and no "ready"; [pastEnd] =
-     * the end's, past it). The end countdown also goes by itself at the end (its timeout sends the same intent): that is no
-     * swipe, and what comes after it is shown.
+     * the end's, past it or in its last minute). The end countdown also goes by itself in its last minute (its timeout sends
+     * the same intent): that is no swipe, and what comes after it is shown.
      */
     suspend fun dismissed(
         warmup: Boolean,

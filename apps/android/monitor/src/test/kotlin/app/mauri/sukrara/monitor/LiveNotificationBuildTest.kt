@@ -211,6 +211,10 @@ class LiveNotificationBuildTest {
         assertTrue("not promoted here (36.0): first in the shade all the same", firstInShade(n))
         assertEquals(AlertCheckReceiver.ACTION_WARMUP_DISMISSED, shadowOf(n.deleteIntent).savedIntent.action)
 
+        val last = at(60)
+        assertFalse("its last minute: no timer that could run on", last.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER))
+        assertEquals("1m", last.shortCriticalText)
+
         val over = at(-60)
         assertEquals(1000, progress(over))
         assertFalse("never a timer below zero", over.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER))

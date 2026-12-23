@@ -575,9 +575,10 @@ over nothing:
 
 - [ ] Emulator (wearer): `SYNTHETIC --ez on true --ei endsInMin 300` → the end countdown in the shade (bar, timer);
       with Settings › Status bar › *Notification icon* chosen the status bar chip shows the timer. A reminder set in
-      Settings › Sensor end for a minute ahead → it shows then ("Sensor ends today at …"). `--ei endsInMin 1` → a
-      minute later the countdown is *Sensor past its end since …*, its bar indeterminate, no timer, the chip `−1m` (#343); no
-      *Sensor ended* while readings come. Swiped: it stays away, and home's *Show countdown* brings it back. Settings ›
+      Settings › Sensor end for a minute ahead → it shows then ("Sensor ends today at …"). `--ei endsInMin 2`, the
+      shade open over the end → from a minute before it no timer and the chip `1m`, never a time below zero (the same
+      with `--ei warmupMin 2`); then the countdown is *Sensor past its end since …*, its bar indeterminate, no timer, the
+      chip `−1m` (#343); no *Sensor ended* while readings come. Swiped: it stays away, and home's *Show countdown* brings it back. Settings ›
       Sensor says *1 min past its end* in the card's red and *Since …*, Settings › Sensor end *Past its end since …*; the
       quick tile and the root status bar show the value alone. *Forget this sensor* or another source: the live update
       goes at once and no *Sensor ended* follows.

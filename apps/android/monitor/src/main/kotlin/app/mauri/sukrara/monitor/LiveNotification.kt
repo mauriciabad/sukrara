@@ -73,6 +73,7 @@ import app.mauri.sukrara.monitor.notify.SharingLine
 import app.mauri.sukrara.monitor.notify.UiText
 import app.mauri.sukrara.monitor.notify.WarmupCarrier
 import app.mauri.sukrara.monitor.notify.WarmupCountdown
+import app.mauri.sukrara.monitor.sensorend.SensorEndPlan
 import app.mauri.sukrara.monitor.systemui.LockHide
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -433,8 +434,8 @@ class LiveNotification(
     }
 
     /**
-     * The warm-up as a Live Update: its bar and, until its end, the timer Android counts down (the chip's too: no text of its
-     * own). Returns whether promotion was asked for.
+     * The warm-up as a Live Update: its bar and, until its last minute, the timer Android counts down (the chip's too; in the
+     * last minute the chip says it in words). Returns whether promotion was asked for.
      */
     private fun warmingUp(
         b: Notification.Builder,
@@ -448,12 +449,17 @@ class LiveNotification(
                     .setProgressSegments(listOf(Notification.ProgressStyle.Segment(1000)))
                     .setProgress(warmup.perMille),
             )
-        warmup.until?.let {
+        warmup.until?.takeIf { warmup.timed }?.let {
             b
                 .setWhen(it.toEpochMilli())
                 .setShowWhen(true)
                 .setUsesChronometer(true)
                 .setChronometerCountDown(true)
+        }
+        if (warmup.until != null &&
+            !warmup.timed
+        ) {
+            b.setShortCriticalText(CardWords.of(context.resources).shortDuration(SensorEndPlan.UNTIMED))
         }
         return promotionAllowed() && runCatching { b.setRequestPromotedOngoing(true) }.isSuccess
     }

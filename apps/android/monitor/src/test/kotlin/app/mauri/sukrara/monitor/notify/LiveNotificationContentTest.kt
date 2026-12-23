@@ -425,6 +425,17 @@ class LiveNotificationContentTest {
         assertTrue(warming(1800, prefs = NotificationPrefs(promotionAllowed = true, lockHide = true)).hideUnderWidget)
     }
 
+    /** #343: the timer goes a minute before the end, whoever hears of it first: the countdown or a post of its own. */
+    @Test
+    fun `the warm-up's last minute has no timer`() {
+        assertEquals(LiveNotificationContent.Warmup(now.plusSeconds(61), 460, timed = true), warming(61).warmup)
+        val last = LiveNotificationContent.Warmup(now.plusSeconds(60), 460, timed = false)
+        assertEquals(last, warming(60).warmup)
+        assertEquals(R.string.sensor_warmup_title, warming(60).title.res)
+        val told = WarmupCountdown(now.epochSecond + 61, 460, timed = false)
+        assertEquals(false, warming(61, told).warmup?.timed)
+    }
+
     @Test
     fun `past the warm-up's end it waits for the first reading without a timer, then gives up`() {
         val waiting = warming(-60)

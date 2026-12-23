@@ -595,6 +595,23 @@ class SensorEndNotifierTest {
             assertFalse(store.data.first().countdownDismissed)
         }
 
+    /** #343: its timer goes a minute before the end by an alarm of its own, and what follows comes by the end's. */
+    @Test fun theLastMinuteAndTheEndEachHaveTheirAlarm() =
+        runTest {
+            clock.instant = end - Duration.ofMinutes(10)
+            hub()
+            wake()
+            assertEquals(end - Duration.ofMinutes(1), clock.now())
+            assertTrue(shown.last().startsWith("countdown"))
+            // it goes by itself should that alarm be late: no swipe
+            clock.instant = end - Duration.ofSeconds(30)
+            notifier.dismissed(warmup = false)
+            assertFalse(store.data.first().countdownDismissed)
+            assertTrue(shown.last().startsWith("countdown"))
+            wake()
+            assertEquals(end, clock.now())
+        }
+
     /** #140: the countdown takes the place of the reminder from before its window. */
     @Test fun theCountdownRemovesTheEarlierReminder() =
         runTest {

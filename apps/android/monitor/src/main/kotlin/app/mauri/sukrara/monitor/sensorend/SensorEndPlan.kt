@@ -110,7 +110,10 @@ data class Slot(
  * - Warm-up: a countdown from the start to the warm-up end while no reading came, unless dismissed. **It never goes
  *   below zero**: at the warm-up end it becomes "Almost ready" without a timer and gives up `grace` later. The first
  *   reading ends it; one "Sensor ready" follows if the countdown was shown, within [READY_GRACE] of that reading.
- * - Two alarms: the next event (reminder, window start, warm-up end and give-up, the end, *Sensor ended* again) is
+ * - **No timer in a countdown's last [UNTIMED]**: Android counts it down by itself, and what follows it takes a moment to
+ *   show however exact its alarm is (the alarm, the post, System UI: 2 s and more on a busy phone, "−00:02"). The minute
+ *   before says its title alone, so that delay only ever leaves a sentence that is still right.
+ * - Two alarms: the next event (reminder, window start, a countdown's last minute, warm-up end and give-up, the end, *Sensor ended* again) is
  *   always set exact and waking; a progress tick (non-waking: it waits while the phone sleeps) only refreshes a bar
  *   before it. A sleeping phone never leaves the end to a tick (#140: the countdown's timer ran below zero).
  */
@@ -118,6 +121,9 @@ object SensorEndPlan {
     const val TICK = 15 * 60L
     const val WARMUP_TICK = 5 * 60L
     const val TICK_WINDOW = 60L
+
+    /** A countdown shows no timer from this long before its end (s). */
+    const val UNTIMED = 60L
     const val ENDED_GRACE = 12 * 3600L
 
     /** How long the readings get to come back after the app starts and finds that they had stopped (the phone was off). */
@@ -156,6 +162,12 @@ object SensorEndPlan {
         /** [remind] is posted: not while the countdown says the same. */
         val showReminder: Boolean get() = remind != null && !countdown
     }
+
+    /** Whether a countdown to [until] may show Android's timer at [now]. */
+    fun timed(
+        until: Long,
+        now: Long,
+    ): Boolean = now < until - UNTIMED
 
     private fun local(
         t: Long,
@@ -349,10 +361,12 @@ object SensorEndPlan {
             listOfNotNull(
                 slots.firstOrNull { it.at > now && it.at > last }?.at,
                 win?.takeIf { it > now },
+                (end - UNTIMED).takeIf { countdown && it > now },
                 end.takeIf { it > now },
                 // the last reading's time to count as still sending, then *Sensor ended*
                 (mem.lastReading + SensorTiming.STOPPED_AFTER_S + 1).takeIf { sending },
                 mem.waitUntil.takeIf { waiting },
+                (warmupEnd - UNTIMED).takeIf { warmup && it > now },
                 warmupEnd.takeIf { warmingUp && it > now },
                 (warmupEnd + grace).takeIf { warmingUp && it > now },
                 nextEnded,

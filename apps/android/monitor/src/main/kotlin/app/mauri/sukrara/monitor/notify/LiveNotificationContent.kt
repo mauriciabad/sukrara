@@ -24,6 +24,7 @@ import app.mauri.sukrara.graph.RangeState
 import app.mauri.sukrara.graph.TrendMark
 import app.mauri.sukrara.graph.stats.Bands
 import app.mauri.sukrara.monitor.R
+import app.mauri.sukrara.monitor.sensorend.SensorEndPlan
 import java.time.Instant
 import app.mauri.sukrara.core.designsystem.R as DsR
 
@@ -147,10 +148,14 @@ data class LiveNotificationContent(
     /** The warm-up's bar and timer ([Layout.WARMUP]); null = none. */
     val warmup: Warmup? = null,
 ) {
-    /** The bar at [perMille]; [until] = what the timer counts down to, null = over: no timer, it never runs below zero. */
+    /**
+     * The bar at [perMille]; [until] = the warm-up's end, null = over; [timed] = with the timer counting down to it. Not in
+     * its last minute, so it never runs below zero (the chip then says it in words).
+     */
     data class Warmup(
         val until: Instant?,
         val perMille: Int,
+        val timed: Boolean = until != null,
     )
 
     /**
@@ -248,6 +253,7 @@ data class LiveNotificationContent(
         ): LiveNotificationContent? {
             if (now.epochSecond >= w.until + SensorTiming.WARMUP_GRACE_S) return null
             val over = now.epochSecond >= w.until
+            val timed = w.timed && SensorEndPlan.timed(w.until, now.epochSecond)
             return state.copy(
                 title =
                     if (over) {
@@ -260,7 +266,7 @@ data class LiveNotificationContent(
                 tap = Target.OpenApp,
                 actions = emptyList(),
                 layout = Layout.WARMUP,
-                warmup = Warmup(Instant.ofEpochSecond(w.until).takeUnless { over }, if (over) 1000 else w.perMille),
+                warmup = Warmup(Instant.ofEpochSecond(w.until).takeUnless { over }, if (over) 1000 else w.perMille, timed),
             )
         }
 
