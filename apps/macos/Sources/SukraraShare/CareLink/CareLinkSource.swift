@@ -43,6 +43,13 @@ public enum CareLinkConnectResult: Equatable, Sendable {
 public struct CareLinkSnapshot: Sendable, Equatable {
     /// The signed-in account's username ("" = none).
     public var username: String
+    /// Whose history the source reads and writes (`CareLinkState.whose`; "" = nobody's yet): THE answer to whose data this
+    /// is. Never put together from `username`, `role` and `patient`: without the account the role isn't known, and a care
+    /// partner is not the person they read (#323).
+    public var whose: String
+    /// Nobody is signed in (nobody ever was, or *Sign Out*): this source reads nothing. False while it isn't known yet, and
+    /// for an account that can't be read or is lost.
+    public var nobody = false
     public var role: CareLinkRole?
     /// CareLink signed Sukrara out (another sign-in with the login, a release): the username stays for *Sign In Again*.
     public var signInAgain: Bool
@@ -90,9 +97,14 @@ public struct CareLinkSnapshot: Sendable, Equatable {
         patient: String = "", name: String = "", running: Bool = false, outcome: SourceHealth.Outcome? = nil,
         online: Bool = true, readings: [Reading] = [], monitoring: Bool = false, treatments: [Treatment] = [],
         fromPump: [CareLinkTreatment] = [], lastAnswer: Date? = nil, sensor: CareLinkSensor? = nil,
-        blank: Bool = false, lastUpload: Date? = nil, pump: PumpUpdate? = nil, pumpSeq: Int = 0
+        blank: Bool = false, lastUpload: Date? = nil, pump: PumpUpdate? = nil, pumpSeq: Int = 0, whose: String? = nil
     ) {
         self.username = username
+        // (what tests and pictures mean: the source always says it)
+        self.whose =
+            whose
+            ?? (username.isEmpty || role == .carepartner && patient.isEmpty
+                ? "" : CareLinkState.whose(account: username, patient: role == .carepartner ? patient : nil))
         self.role = role
         self.signInAgain = signInAgain
         self.patients = patients
@@ -285,6 +297,7 @@ public actor CareLinkSource: CareLinkSourcing {
             s.keychainUnreadable = false
             s.keychainRefused = false
             s.accountLost = false
+            if config != nil { s.nobody = true }
             publish(s)
             return
         }
@@ -302,11 +315,11 @@ public actor CareLinkSource: CareLinkSourcing {
             guard gen == generation else { return }
             var s = current
             if s.username.isEmpty { s.username = account }
-            if let log = histories.current?.log {
-                s.patient = Self.patient(of: histories.key)
-                Self.fill(&s, log)
-            }
+            s.whose = histories.key
+            s.patient = Self.patient(of: histories.key)
+            Self.fill(&s, histories.current?.log ?? CareLinkState())
             s.running = true
+            s.nobody = false
             s.outcome = lost ? .refused : nil
             s.signInAgain = lost
             s.monitoring = false
@@ -429,11 +442,16 @@ public actor CareLinkSource: CareLinkSourcing {
         linksChecked = nil
         var snap = current
         if snap.username != signedIn.username {
-            // another account: what the one before read is never shown or alerted on as this one's
+            // another account: what the one before read is never shown or alerted on as this one's, and it is nobody's until
+            // its person is opened
+            leave()
+            histories.readNobody()
+            snap.whose = ""
             snap.monitoring = false
             snap.readings = []
         }
         snap.username = signedIn.username
+        snap.nobody = false
         snap.role = role
         snap.signInAgain = false
         snap.keychainUnreadable = false
@@ -525,6 +543,7 @@ public actor CareLinkSource: CareLinkSourcing {
             histories.readNobody()
             reads.whose = ""
             var snap = current
+            snap.whose = ""
             snap.patient = ""
             snap.name = ""
             snap.treatments = []
@@ -537,6 +556,7 @@ public actor CareLinkSource: CareLinkSourcing {
         // the config stays: a new sign-in reads on at once
         var snap = current
         snap.username = ""
+        snap.nobody = true
         snap.role = nil
         snap.signInAgain = false
         snap.patients = []
@@ -584,7 +604,23 @@ public actor CareLinkSource: CareLinkSourcing {
     }
 
     public func deleted(_ id: String) async {
-        histories.close { KeptHistory.id(.miniMed, $0) == id }
+        let keys = histories.keys(of: id, .miniMed)
+        guard !keys.isEmpty else { return }
+        let read = config != nil && keys.contains(histories.key)
+        if read { stop() }
+        for key in keys {
+            histories.setLog(CareLinkState(whose: key), of: key)
+            await histories[key]?.empty()
+        }
+        // what a round still wrote after the app took the folder
+        KeptHistory.delete(id, in: kept)
+        if keys.contains(current.whose) {
+            current.readings = []
+            current.pump = nil
+            Self.fill(&current, CareLinkState())
+        }
+        // the person read is read on, into a new one
+        if read { await openSaved() }
     }
 
     public func write(_ treatment: Treatment) async -> Bool {
@@ -631,7 +667,11 @@ public actor CareLinkSource: CareLinkSourcing {
 
     /// After a sign-in or Try Again: the loop again for the config the app holds (`set` opens another person's).
     private func resume() async {
-        guard let config, let a = saved(), !a.signedOut else { return }
+        guard let config, let a = saved(), !a.signedOut else {
+            // the Keychain still won't give it: go on asking for it (what called stopped that)
+            if config != nil, unreadable { await openSaved() }
+            return
+        }
         stop()
         // another account or person: their own history is opened
         if await open(a, config) { restart() }
@@ -662,7 +702,10 @@ public actor CareLinkSource: CareLinkSourcing {
             snap.username = a.username
             snap.role = a.role
             snap.signInAgain = a.signedOut
+        } else {
+            snap.nobody = !unreadable && reads.signedIn != true
         }
+        snap.whose = histories.key
         current = snap
     }
 
@@ -694,11 +737,13 @@ public actor CareLinkSource: CareLinkSourcing {
         guard !overtaken() else { return false }
         var snap = current
         snap.username = a.username
+        snap.nobody = false
         snap.role = a.role
         snap.signInAgain = a.signedOut
         snap.keychainUnreadable = false
         snap.keychainRefused = false
         snap.accountLost = false
+        snap.whose = whose ?? ""
         snap.patient = a.role == .carepartner ? config.patient : ""
         snap.patients = reads.patients
         Self.fill(&snap, histories.current?.log ?? CareLinkState())

@@ -25,6 +25,16 @@ public struct OpenHistory<Log: Codable & Sendable>: Sendable {
     }
 }
 
+extension OpenHistory {
+    /// *Delete*: nothing of it stays in the files or in memory. The stores stay the ones of these files, so a write already
+    /// on its way can't bring anything back beside them. (The log in memory is the source's to set anew first.)
+    public func empty() async {
+        try? await readings.removeAll()
+        try? await graph.removeAll()
+        try? await file.save(nil)
+    }
+}
+
 /// The histories a source has opened in this run, by its own key (a patient id, a site), and the one it reads now.
 ///
 /// They stay open: one store per file, so a late answer still goes to its own person's and one who comes back finds what
@@ -37,6 +47,11 @@ public struct Histories<Log: Codable & Sendable>: Sendable {
     public init() {}
 
     public var current: OpenHistory<Log>? { opened[key] }
+
+    /// The keys of the histories open in this run whose kept-history id (`KeptHistory.id`) is `id`.
+    public func keys(of id: String, _ kind: SourceKind) -> [String] {
+        opened.keys.filter { KeptHistory.id(kind, $0) == id }
+    }
 
     public subscript(_ key: String) -> OpenHistory<Log>? { opened[key] }
 
@@ -52,7 +67,7 @@ public struct Histories<Log: Codable & Sendable>: Sendable {
     /// Reads nobody's.
     public mutating func readNobody() { key = "" }
 
-    /// The histories `gone` says of were deleted, or moved: what is in memory goes too.
+    /// The histories `gone` says of have another folder now (`NightscoutSource.move`): they are opened again from there.
     public mutating func close(where gone: (String) -> Bool) {
         for key in opened.keys where gone(key) { opened[key] = nil }
     }
@@ -60,7 +75,8 @@ public struct Histories<Log: Codable & Sendable>: Sendable {
 
 /// A source that keeps a history per person (`Histories`).
 public protocol HistoryKeeping: Sendable {
-    /// Settings › Source's *Delete* took the kept history `id` (`KeptHistory.id`): nothing of it stays in memory either.
+    /// Settings › Source's *Delete* took the kept history `id` (`KeptHistory.id`): nothing of it stays in memory either. If
+    /// its person is the one read, they are read again at once, into a new one: a delete never stops the glucose.
     func deleted(_ id: String) async
 }
 

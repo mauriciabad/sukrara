@@ -33,6 +33,74 @@ import Testing
         await w.quit()
     }
 
+    /// Whoever the settings say is read is never offered for *Delete* in *Also saved on this Mac*, whatever their source says:
+    /// not at the opening, before it has spoken, nor while it is down, refuses the sign-in or the Keychain won't give the
+    /// account. Asked for all the same (the question was open), nothing goes, and the glucose comes with the next answer.
+    @Test(
+        arguments: [World.Source.libreLinkUp, .nightscout, .careLink],
+        [NoDataAlarmWorld.Service.down, .refuses, .answers])
+    func theHistoryInUseIsNeverOffered(_ source: World.Source, _ service: World.Service) async throws {
+        let w = World(source)
+        let secrets = LockableSecretStore()
+        w.secrets = secrets
+        await w.working()
+        await w.quit()
+        #expect(KeptHistory.list(in: w.keptFolder).map(\.id) == [w.person])
+        w.now.set { $0.service = service }
+        // `answers`: here the Keychain is what fails (Nightscout's token isn't the source's to read)
+        let locked = service == .answers && source != .nightscout
+        if locked { secrets.refuse() }
+        w.open()
+        #expect(w.model.keptNotShown().isEmpty, "before it has said anything")
+        w.model.deleteKept(w.person)
+        if locked {
+            await w.until { w.model.noDataReason != nil }
+        } else if service != .answers {
+            await w.unanswered()
+        }
+        #expect(w.model.keptNotShown().isEmpty)
+        w.model.deleteKept(w.person)
+        #expect(KeptHistory.info(w.person, in: w.keptFolder) != nil)
+        secrets.lock(false)
+        w.now.set { $0.service = .answers }
+        if service == .refuses, source != .nightscout { await w.signIn() }
+        w.ask()
+        await w.reads()
+        #expect(w.model.keptNotShown().isEmpty)
+        // another source is read: now it can go
+        w.leave()
+        await w.until { !w.model.keptNotShown().isEmpty }
+        #expect(w.model.keptNotShown().map(\.id) == [w.person])
+        w.model.deleteKept(w.person)
+        #expect(KeptHistory.list(in: w.keptFolder).isEmpty)
+        // and its person can be read again at once
+        w.pick()
+        await w.reads()
+        await w.quit()
+    }
+
+    /// The first start of this version, and macOS doesn't give the CareLink account: whose glucose it is isn't known, so
+    /// none of MiniMed's histories is offered. Signed out, they are.
+    @Test func withoutKnowingWhoseItIsNoMiniMedHistoryIsOffered() async throws {
+        let w = World(.careLink)
+        let secrets = LockableSecretStore()
+        w.secrets = secrets
+        await w.working()
+        await w.quit()
+        try FileManager.default.removeItem(at: w.dir.appending(path: "reads.json"))
+        secrets.refuse()
+        w.open()
+        await w.until { w.model.careLinkSnapshot.keychainRefused }
+        #expect(w.model.careLinkSnapshot.whose.isEmpty && w.model.keptNotShown().isEmpty)
+        secrets.lock(false)
+        w.ask()
+        await w.reads()
+        w.model.signOutCareLink()
+        await w.until { w.model.careLinkSnapshot.nobody }
+        #expect(w.model.keptNotShown().map(\.id) == [w.person])
+        await w.quit()
+    }
+
     /// MiniMed's pump rows are in their person's folder: another person never sees them, and they come back with them.
     @Test func eachPersonsPumpRowsStayWithThem() async throws {
         let kept = FileManager.default.temporaryDirectory.appending(path: "pumps-\(UUID().uuidString)")

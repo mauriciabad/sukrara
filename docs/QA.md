@@ -1582,6 +1582,9 @@ docs/44 Person × Source; FEATURES.md *Source*. Emulator / a dev Mac with synthe
 - [ ] Mac, the Keychain locked at the start (lock the login keychain): the panel and Settings › Source say *Can't read your
       LibreLinkUp account from the Keychain. Retrying…*, no sign-in form; unlock it: glucose comes by itself, or at once
       with *Try Again*. English and Spanish.
+- [ ] Mac, *Also saved on this Mac* never offers whoever is read (#323): open Sukrara with the fake stopped, the password
+      refused, or the Keychain locked → Settings › Source doesn't list them. Read another person → the first one is listed;
+      *Delete…*, pick them again → their glucose comes at once, with nothing from before.
 - [ ] Mac, *Deny* on macOS's question about the Keychain (a build signed another way asks): one question, then *Sukrara
       isn't allowed to read your LibreLinkUp account*; sleep and wake the Mac, turn Wi-Fi off and on: no question comes
       back; *Try Again* asks, *Always Allow*: glucose comes.

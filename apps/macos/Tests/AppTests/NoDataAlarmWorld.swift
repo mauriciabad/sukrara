@@ -110,7 +110,7 @@ import Testing
         }
         model = AppModel(
             plan: plan, clock: clock, alerts: alerts, lan: lan, nightscout: nightscout, libreLinkUp: libreLinkUp,
-            careLink: careLink)
+            careLink: careLink, kept: kept)
         if setUp { pick() }
         model.run()
     }
@@ -142,6 +142,17 @@ import Testing
     }
 
     func quit() async { await model.stop() }
+
+    /// The kept-history id of the person read.
+    var person: String {
+        switch source {
+        case .libreLinkUp: KeptHistory.id(.libreLinkUp, Self.ana)
+        case .nightscout: KeptHistory.id(.nightscout, "https://ana.example.org")
+        case .careLink: KeptHistory.id(.miniMed, "ana_g/ana_g")
+        case .juggluco: KeptHistory.id(.lanJuggluco, "network")
+        }
+    }
+    var keptFolder: URL { dir.appending(path: "kept") }
 
     /// Signs in where the source has an account, and reads: a Mac that works.
     func working() async {

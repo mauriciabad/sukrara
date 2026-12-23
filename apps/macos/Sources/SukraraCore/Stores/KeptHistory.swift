@@ -183,7 +183,12 @@ public enum KeptHistory {
 
     /// The kept histories not shown with `current` (nil = nothing read now): Settings › Source lists them.
     public static func notShown(with current: String?, in kept: URL) -> [Info] {
-        let shown = Set(current.map { continuing($0, in: kept).map(\.id) + [$0] } ?? [])
+        notShown(with: Set([current].compactMap { $0 }), in: kept)
+    }
+
+    /// The same for several in use, each with those it continues.
+    public static func notShown(with inUse: Set<String>, in kept: URL) -> [Info] {
+        let shown = inUse.union(inUse.flatMap { continuing($0, in: kept).map(\.id) })
         return list(in: kept).filter { !shown.contains($0.id) }
     }
 

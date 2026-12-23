@@ -157,6 +157,27 @@ extension LibreLinkUpSourceTests {
         #expect(Set(await r.source.readings(since: .distantPast)).isDisjoint(with: old))
         await r.source.set(nil)
     }
+
+    /// The history of the person who is read goes all the same (the app doesn't offer it): they are read on at once, into a
+    /// new one. The glucose never stops until a restart.
+    @Test func theHistoryInUseDeletedIsReadAgainAtOnce() async throws {
+        let (r, _) = try await anaRead()
+        defer { try? FileManager.default.removeItem(at: r.dir) }
+        clock.advance(by: 60)
+        KeptHistory.delete(Self.anaID, in: r.kept)
+        await r.source.deleted(Self.anaID)
+        let on = try #require(await wait(r.source) { $0.patient == Self.ana && $0.monitoring })
+        #expect(!on.readings.isEmpty && on.treatments.isEmpty)
+        // and goes on being read and kept
+        clock.advance(by: 120)
+        await r.source.retry()
+        let now = clock.now
+        _ = try #require(await wait(r.source) { $0.lastAnswer == now })
+        let kept = await KeptHistory.readings(Self.anaID, in: r.kept)
+        #expect(!kept.isEmpty)
+        #expect(await r.source.readings(since: .distantPast).map(\.t) == kept.map(\.t))
+        await r.source.set(nil)
+    }
 }
 
 extension CareLinkSourceTests {
@@ -190,6 +211,25 @@ extension CareLinkSourceTests {
 }
 
 extension CareLinkSourceTests {
+    @Test func theHistoryInUseDeletedIsReadAgainAtOnce() async throws {
+        let r = rig()
+        defer { try? FileManager.default.removeItem(at: r.dir) }
+        let (_, callback) = try await signIn(r)
+        _ = await r.source.finish(callback: callback)
+        await r.source.set(CareLinkConfig(patient: ""))
+        let whose = try #require(await wait(r.source) { $0.monitoring }).whose
+        #expect(await r.source.write(Treatment(k: .carbs, a: 20, t: 1, u: 1, o: .mac)))
+        let id = KeptHistory.id(.miniMed, whose)
+        #expect(KeptHistory.list(in: r.kept).map(\.id) == [id])
+        clock.advance(by: 60)
+        KeptHistory.delete(id, in: r.kept)
+        await r.source.deleted(id)
+        let on = try #require(await wait(r.source) { $0.monitoring })
+        #expect(on.whose == whose && !on.readings.isEmpty && on.treatments.isEmpty)
+        #expect(!(await KeptHistory.readings(id, in: r.kept)).isEmpty)
+        await r.source.set(nil)
+    }
+
     /// The Keychain won't give the account, and another of its people is picked: their own history opens, and what is logged
     /// goes to them.
     @Test func anotherPersonPickedWithoutTheAccountIsStillThem() async throws {
@@ -223,6 +263,24 @@ extension CareLinkSourceTests {
 }
 
 extension NightscoutSourceTests {
+    @Test func theHistoryInUseDeletedIsReadAgainAtOnce() async throws {
+        let site = Site()
+        site.entries = [entry(60, 120)]
+        let r = rig(site)
+        defer { try? FileManager.default.removeItem(at: r.dir) }
+        await r.source.set(NightscoutConfig(site: Self.site, secret: Self.token, treatments: false))
+        _ = try #require(await wait(r.source) { $0.readings.count == 1 })
+        #expect(await r.source.write(Treatment(k: .carbs, a: 20, t: 1, u: 1, o: .mac)))
+        let id = KeptHistory.id(.nightscout, Self.site)
+        site.entries = [entry(0, 130)]
+        KeptHistory.delete(id, in: r.kept)
+        await r.source.deleted(id)
+        let on = try #require(await wait(r.source) { $0.monitoring && $0.readings.map(\.mgdl) == [130] })
+        #expect(on.treatments.isEmpty)
+        #expect(await KeptHistory.readings(id, in: r.kept).map(\.mgdl) == [130])
+        await r.source.set(nil)
+    }
+
     /// Another site on a full disk: read at once, and the first one's history is there again with it.
     @Test func anotherSiteIsReadOnAFullDisk() async throws {
         let site = Site()

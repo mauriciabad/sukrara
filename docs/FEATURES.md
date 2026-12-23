@@ -975,7 +975,9 @@ mirrors the wearer; every other → this device's own rules): today's wearers an
   Nightscout site (its host, *Forget…*: the
   address and token go, the site's glucose and treatments stay as a kept history, `NightscoutSource.forget`), Juggluco's
   address and API secret (*Forget…*), each only while that source isn't the one in use, then every kept history not
-  shown (the person's name or the source's, *Sukrara on a phone · kept 18 Nov 2026*, *Delete…*: *Delete Ana's
+  in use (never whoever the settings say is read, whatever the source answers; while the CareLink account can't be read and
+  whose it is isn't known, none of MiniMed's: `AppModel.keptNotShown`; the person's name or the source's, *Sukrara on a
+  phone · kept 18 Nov 2026*, *Delete…*: *Delete Ana's
   history?* · *This can't be undone.*); one pattern for all: a button with an ellipsis, a confirmation (*Sign Out*;
   *Forget* and *Delete* destructive; *Cancel*), a tap of haptic when done; hidden when empty. **Each person has a history
   of their own on the Mac** (#323, `KeptHistory`): each LibreLinkUp person, CareLink person and Nightscout site has a

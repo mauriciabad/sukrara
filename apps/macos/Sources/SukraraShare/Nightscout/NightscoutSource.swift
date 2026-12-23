@@ -320,7 +320,23 @@ public actor NightscoutSource: NightscoutSourcing {
     }
 
     public func deleted(_ id: String) async {
-        histories.close { KeptHistory.id(.nightscout, $0) == id }
+        let keys = histories.keys(of: id, .nightscout)
+        guard !keys.isEmpty else { return }
+        let read = config != nil && keys.contains(histories.key)
+        if read {
+            task?.cancel()
+            task = nil
+            generation += 1
+        }
+        for key in keys {
+            histories.setLog(NightscoutState(site: key), of: key)
+            await histories[key]?.empty()
+        }
+        // what a round still wrote after the app took the folder
+        KeptHistory.delete(id, in: kept)
+        // the site read is read on, into a new one
+        guard read, let config, await open(config) else { return }
+        await retry()
     }
 
     public func write(_ treatment: Treatment) async -> Bool {
@@ -989,8 +1005,9 @@ public actor NightscoutSource: NightscoutSourcing {
             guard raw.count >= Self.page, next < upper else { break }
             upper = next
         }
-        // another site meanwhile: what this one read isn't the new site's, and its memory is kept aside with it
-        guard reads(s.site) else { return }
+        // another site meanwhile: what this one read isn't the new site's, and its memory is kept aside with it; or a new log,
+        // the earlier one deleted: it has none of what this read-back had stored
+        guard reads(s.site), log(for: config).device == s.device else { return }
         // what came stays, also after *Stop*, a failure or a new round
         if !pending.isEmpty {
             try? await history.readings.merge(pending)

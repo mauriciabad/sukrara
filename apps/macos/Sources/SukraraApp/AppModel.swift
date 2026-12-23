@@ -1190,32 +1190,50 @@ public final class AppModel {
         case .libreLinkUp:
             libreLinkUpSnapshot.patient.isEmpty ? nil : KeptHistory.id(.libreLinkUp, libreLinkUpSnapshot.patient)
         case .careLink:
-            careLinkSnapshot.username.isEmpty
-                ? nil
-                : KeptHistory.id(
-                    .miniMed,
-                    CareLinkState.whose(
-                        account: careLinkSnapshot.username,
-                        patient: careLinkSnapshot.role == .carepartner ? careLinkSnapshot.patient : nil))
+            careLinkSnapshot.whose.isEmpty ? nil : KeptHistory.id(.miniMed, careLinkSnapshot.whose)
         case .nightscout: nightscoutSent.map { KeptHistory.id(.nightscout, NightscoutSite.parse($0.site).root) }
         case .lan: KeptHistory.id(.lanJuggluco, "network")
         case .none: nil
         }
     }
 
-    /// The kept histories not shown now (Settings › Source's *Also saved on this Mac* leaves out those a sign-in listed there
+    /// The histories in use: the one shown, and the one the settings say is read, whatever its source says at this moment
+    /// (it may not have answered yet, or be down for days).
+    private var inUse: Set<String> {
+        let read: String? =
+            switch sourceKind {
+            case .libreLinkUp: libreLinkUpConfig.map { KeptHistory.id(.libreLinkUp, $0.patient) }
+            case .nightscout: nightscoutConfig.map { KeptHistory.id(.nightscout, NightscoutSite.parse($0.site).root) }
+            case .miniMed: careLinkConfig == nil || careLinkSnapshot.nobody ? nil : identity(of: .careLink)
+            case .lanJuggluco: identity(of: .lan)
+            case .sukrara, nil: identity(of: .follow)
+            }
+        return Set([shownIdentity, read].compactMap { $0 })
+    }
+
+    /// MiniMed is the source and whose glucose it reads isn't known yet (the account can't be read, or its source hasn't
+    /// spoken): any of its histories may be the one in use.
+    private var careLinkUnknown: Bool {
+        let s = careLinkSnapshot
+        return sourceKind == .miniMed && careLinkConfig != nil && s.whose.isEmpty && s.role == nil && !s.nobody
+    }
+
+    /// The kept histories not in use (Settings › Source's *Also saved on this Mac* leaves out those a sign-in listed there
     /// stands for), newest first.
     func keptNotShown() -> [KeptHistory.Info] {
         _ = keptRevision
         guard let kept else { return [] }
-        return KeptHistory.notShown(with: shownIdentity, in: kept)
+        let all = KeptHistory.notShown(with: inUse, in: kept)
+        return careLinkUnknown ? all.filter { $0.kind != .miniMed } : all
     }
 
-    /// Settings › Source's *Delete* on a kept history (confirmed there).
+    /// Settings › Source's *Delete* on a kept history (confirmed there). Never one in use: it may have become that while the
+    /// question was open.
     func deleteKept(_ id: String) {
-        guard let kept else { return }
+        guard let kept, keptNotShown().contains(where: { $0.id == id }) else { return }
         KeptHistory.delete(id, in: kept)
-        careLinkPumpStores[id] = nil
+        // the pump stores stay the ones of their files, emptied
+        if let store = careLinkPumpStores[id] { Task { try? await store.removeAll() } }
         keptRevision += 1
         // nor in their sources' memory: one read again starts with nothing
         toLibreLinkUp { await $0.deleted(id) }

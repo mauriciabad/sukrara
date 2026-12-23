@@ -409,7 +409,19 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
     }
 
     public func deleted(_ id: String) async {
-        histories.close { KeptHistory.id(.libreLinkUp, $0) == id }
+        let keys = histories.keys(of: id, .libreLinkUp)
+        guard !keys.isEmpty else { return }
+        let read = config != nil && keys.contains(histories.key)
+        if read { stop() }
+        for key in keys {
+            histories.setLog(LibreLinkUpState(patient: key), of: key)
+            await histories[key]?.empty()
+        }
+        // what a round still wrote after the app took the folder
+        KeptHistory.delete(id, in: kept)
+        // the person read is read on, into a new one
+        guard read, let config, await open(config) else { return }
+        restart()
     }
 
     public func write(_ treatment: Treatment) async -> Bool {
