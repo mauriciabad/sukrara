@@ -461,7 +461,10 @@ class AlertRuntime(
         who = state.wearerName
         val since = heardSince ?: now.also { heardSince = it }
         val waited = waitsSince
-        newestRead = state.latest?.t?.epochSecond
+        // what the rules have been given: they judge the sensor's life by it until this state's reading has its turn
+        val given = newestRead ?: fedReading?.first
+        val newest = state.latest?.let { it.t.epochSecond to it.mgdl }
+        newestRead = newest?.first
         sensorEnd =
             endOf(state.sensor, sensorEnd ?: sensor?.knownEnd?.let(::SensorEndNow), now, since)
                 ?.let {
@@ -473,12 +476,11 @@ class AlertRuntime(
                 }
         val monitoringNow = hubStarted != null
         val id = idOf(state.sensor)
-        val window = windowAfter(state.sensor, sensor.takeIf { id == sensorId }, now)?.let(::withWhatIsKnown)
+        val window = windowAfter(state.sensor, sensor.takeIf { id == sensorId }, now)?.let { withWhatIsKnown(it, given) }
         sensorId = id
         // what an alert up shows is the newest reading, also for what this input posts before the reading's turn
         state.latest?.let(::readingOf)?.let { n -> if (latest.let { it == null || n.t >= it.t }) latest = n }
         state.latest?.let { staleS = it.toPoint().staleS }
-        val newest = state.latest?.let { it.t.epochSecond to it.mgdl }
         val reading = state.latest?.let { AlertInput.Reading(readingOf(it), delivered = state.delivered && newest != before) }
         // before no data turns on: it counts from the source's start, never from an older source's last reading
         if (started != sourceStart) {
@@ -505,7 +507,7 @@ class AlertRuntime(
         val kept = sensorEnded.state
         sensorEndedStep(now)
         // readings of another sensor, for an hour now: from here on no data counts whatever the end known is
-        val known = sensor?.let(::withWhatIsKnown)
+        val known = sensor?.let { withWhatIsKnown(it, newestRead) }
         if (known != sensor) {
             sensor = known
             run(AlertInput.Sensor(known), now)
@@ -515,11 +517,14 @@ class AlertRuntime(
 
     /**
      * [window] with what else is known of its end: when it was, for a sensor that only has *ended*, and that another sensor
-     * is on ([SensorEndedNotice.disproves]).
+     * is on, its newest reading being the one at [read] ([SensorEndedNotice.disproves]).
      */
-    private fun withWhatIsKnown(window: SensorWindow): SensorWindow {
+    private fun withWhatIsKnown(
+        window: SensorWindow,
+        read: Long?,
+    ): SensorWindow {
         val end = sensorEnd?.takeIf { it.endedAt == Rules.NEVER && it.end > 0 }?.end ?: window.endEpoch
-        return window.copy(endEpoch = end, disproved = sensorEnded.disproves(sensorEnd, newestRead))
+        return window.copy(endEpoch = end, disproved = sensorEnded.disproves(sensorEnd, read))
     }
 
     internal suspend fun onSettings(settings: AlertSettings) {
