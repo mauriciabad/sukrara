@@ -244,6 +244,19 @@ class SensorEndedRuntimeTest {
         assertEquals(true, alarm(set.withRule(AlertKind.NO_DATA, rule.copy(on = false)).copy(night = night)))
     }
 
+    @Test fun `an app that Android ends every few minutes still says it`() {
+        for (s in listOf(2400L, 2800L, 3200L)) {
+            runtime = rig.runtime()
+            at(s)
+            hub(SensorState.Ended)
+        }
+        assertEquals(emptyList<String>(), log)
+        runtime = rig.runtime()
+        at(2400 + 901)
+        hub(SensorState.Ended)
+        assertEquals(listOf("ring Ana"), log)
+    }
+
     @Test fun `another person takes it away`() {
         ended()
         runBlocking { runtime.reset() }

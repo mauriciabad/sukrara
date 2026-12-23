@@ -48,6 +48,8 @@ data class AlertRecord(
     val highCheck: HighCheckState? = null,
     /** *Sensor ended* on a phone that doesn't read your own glucose (SPEC §10): up, or the last one; null = none yet. */
     val sensorEnded: SavedSensorEnded? = null,
+    /** Since when its source's readings get their 15 min to come after a start (epoch s); null = none waited for. */
+    val sensorWaits: Long? = null,
 )
 
 /** [SensorWindow] as saved. */

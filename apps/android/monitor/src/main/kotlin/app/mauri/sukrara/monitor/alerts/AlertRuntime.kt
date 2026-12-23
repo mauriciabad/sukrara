@@ -40,6 +40,7 @@ import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SensorState
+import app.mauri.sukrara.core.model.SensorTiming
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceProblem
 import app.mauri.sukrara.core.model.SourceSpec
@@ -210,6 +211,9 @@ class AlertRuntime(
     /** When this run first heard the hub: before it, no reading could come (a source that says *ended* itself has no start). */
     private var heardSince: Long? = null
 
+    /** Since when the readings get their 15 min to come after a start; saved ([waitFrom]). */
+    private var waitsSince: Long? = null
+
     /** SPEC §9: the unexplained-high checklist on the wearer's own phone, and her pump's set (null = no pump). */
     private var highCheck = HighCheck()
     private var pumpSet: PumpSetNow? = null
@@ -310,6 +314,7 @@ class AlertRuntime(
             sensorEnd = null
             newestRead = null
             sensorEndedAt = null
+            waitsSince = null
             firing.clear()
             lastFired.clear()
             mutedCards.clear()
@@ -454,8 +459,11 @@ class AlertRuntime(
         hubStart = hubStarted
         who = state.wearerName
         val since = heardSince ?: now.also { heardSince = it }
-        sensorEnd = endOf(state.sensor, sensorEnd, now, since)?.copy(saidAt = Rules.NEVER.takeIf { state.says }, dated = state.dated)
+        val waited = waitsSince
         newestRead = state.latest?.t?.epochSecond
+        sensorEnd =
+            endOf(state.sensor, sensorEnd, now, since)
+                ?.let { it.copy(sourceStart = waitFrom(it.sourceStart, now), saidAt = Rules.NEVER.takeIf { state.says }, dated = state.dated) }
         val monitoringNow = hubStarted != null
         val id = idOf(state.sensor)
         val window = windowAfter(state.sensor, sensor.takeIf { id == sensorId }, now)
@@ -489,7 +497,7 @@ class AlertRuntime(
         // what the engine doesn't see: a source that has just started, readings that are back after the end
         val kept = sensorEnded.state
         sensorEndedStep(now)
-        if (sensorEnded.state != kept) attempt(Step.Save) { save() }
+        if (sensorEnded.state != kept || waitsSince != waited) attempt(Step.Save) { save() }
     }
 
     internal suspend fun onSettings(settings: AlertSettings) {
@@ -637,6 +645,20 @@ class AlertRuntime(
         }
     }
 
+    /**
+     * The source's start that *Sensor ended* waits from: [start], or the one before while no reading has come since. Another
+     * start in those 15 min gives the readings no more, so an app that Android ends again and again still says it.
+     */
+    private fun waitFrom(
+        start: Long?,
+        now: Long,
+    ): Long? {
+        val latest = newestRead
+        val was = waitsSince?.takeIf { now - it in 0..2 * SensorTiming.STOPPED_AFTER_S && (latest == null || latest < it) }
+        waitsSince = start?.let { if (was != null && was < it) was else it }
+        return waitsSince
+    }
+
     /** How *Sensor ended* sounds: as no data does here now, like an alarm or not; null = no data is off, so it is quiet. */
     private fun noDataAlarm(): Boolean? {
         val set = machine?.settingsAt(now()) ?: own
@@ -717,6 +739,7 @@ class AlertRuntime(
         applyHigh(highCheck.resume())
         sensorEnded = SensorEndedNotice(record.sensorEnded)
         applySensorEnded(sensorEnded.resume())
+        waitsSince = record.sensorWaits
         val saved = record.machine ?: return emptyList()
         latest = saved.local.last
         role = if (saved.role == AlertRole.WEARER) AlertSide.Wearer else AlertSide.Stream
@@ -1190,6 +1213,7 @@ class AlertRuntime(
                 pump = pumpAlerts.snapshot(),
                 highCheck = highCheck.snapshot(),
                 sensorEnded = sensorEnded.state,
+                sensorWaits = waitsSince,
             )
         }
         // the machine's settings already have no data off before monitoring started
