@@ -24,6 +24,7 @@ import java.time.Instant
 class PenTagReadTest {
     private val clock = FakeClock(Instant.parse("2026-10-20T13:30:00Z"))
     private var ledger: String? = null
+    private var full = false
     private var reading = PenReading.On
     private val pens =
         Pens(
@@ -39,6 +40,7 @@ class PenTagReadTest {
                         ledger: String,
                         records: List<app.mauri.sukrara.core.model.storage.TreatmentRecord>,
                     ) {
+                        if (full) throw IOException("no space left")
                         this@PenTagReadTest.ledger = ledger
                     }
                 },
@@ -51,7 +53,7 @@ class PenTagReadTest {
     private val lines = mutableListOf<String>()
     private var ms = 0L
     private val told = mutableListOf<PenReadState>()
-    private val read = PenTagRead(pens, { told += it }, { lines += it }, { ms })
+    private val read = PenTagRead(pens, { told += it }, { lines += it }, { ms }, notSaved = {})
     private val felt = mutableListOf<PenHaptics.Moment>()
     private var shown = 0
 
@@ -147,6 +149,23 @@ class PenTagReadTest {
             ms += 1_000
             val reset = pen(doses = doubleArrayOf()).copy(penRelNow = 5)
             assertTrue(tap(whole(reset), PenWay.Moment) is TagRead.Shown)
+        }
+
+    @Test fun aReadThatCouldNotBeSavedIsTriedAgainAtOnce() =
+        runTest {
+            full = true
+            repeat(2) {
+                ms += 500
+                val r = tap(whole(pen())) as TagRead.Shown
+                assertEquals(PenReadState.Stage.Failed, r.state.stage)
+                assertEquals(PenHaptics.Moment.Failure, r.feel)
+                assertEquals(it + 1, shown)
+                assertEquals("pen tap, Sukrara open, read, but it couldn't be saved, answered after 40 ms, 2040 ms in all", lines[it])
+            }
+            full = false
+            ms += 500
+            assertEquals(PenReadState.Stage.Done, (tap(whole(pen())) as TagRead.Shown).state.stage)
+            assertEquals(3, shown)
         }
 
     @Test fun theOtherPenOfAMealIsReadRightAfterTheFirst() =

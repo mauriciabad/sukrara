@@ -35,6 +35,9 @@ class PensTest {
         var ledger: String? = null
         var writer = true
 
+        /** The next commit: 1 = refused, nothing stored; 2 = stored, then an error all the same. */
+        var fails = 0
+
         /** Each commit's entry ids, in order (one commit per pen change). */
         val commits = mutableListOf<List<String>>()
 
@@ -51,9 +54,12 @@ class PensTest {
             ledger: String,
             records: List<TreatmentRecord>,
         ) {
+            val how = fails.also { fails = 0 }
+            if (how == 1) throw IllegalStateException("refused")
             commits += records.map { it.treatment.id }
             this.ledger = ledger
             records.forEach(::store)
+            if (how == 2) throw IllegalStateException("after it was stored")
         }
 
         fun store(record: TreatmentRecord) {
@@ -68,6 +74,7 @@ class PensTest {
     private val log = Log()
     private var reading = PenReading.On
     private var wearer = true
+    private var noticesFail = false
 
     private val pens =
         Pens(
@@ -77,6 +84,7 @@ class PensTest {
             available = { wearer },
             reading = { reading },
             setReading = { reading = it },
+            changed = { if (noticesFail) throw IllegalStateException("no notifications") },
         )
 
     /** A pen whose clock started 400 days ago; doses at [minutes] before now with [units]. */
@@ -120,6 +128,43 @@ class PensTest {
                     .treatment.amount,
                 0.0,
             )
+        }
+
+    @Test fun aReadRefusedOrStoredWithAnErrorIsLoggedOnceWhenItIsReadAgain() =
+        runTest {
+            pens.onRead(read(600 to 4.5))
+            clock.instant = clock.instant.plusSeconds(600)
+            for (how in 1..2) {
+                val before = log.live().size
+                val doses = arrayOf(600 to 4.5, -8 to 8.5, -30 to 6.0).take(how + 1).toTypedArray()
+                log.fails = how
+                assertTrue(runCatching { pens.onRead(read(*doses)) }.isFailure)
+                assertEquals(before + how - 1, log.live().size)
+                pens.onRead(read(*doses))
+                assertEquals("logged once", before + 1, log.live().size)
+                clock.instant = clock.instant.plusSeconds(1500)
+            }
+            assertEquals(listOf(8.5, 6.0), log.live().map { it.treatment.amount })
+        }
+
+    @Test fun aRefusedChangeLeavesTheUndoOfTheReadOnTheScreen() =
+        runTest {
+            pens.onRead(read(600 to 4.5))
+            clock.instant = clock.instant.plusSeconds(600)
+            val shown = pens.onRead(read(600 to 4.5, -8 to 8.5))!!
+            log.fails = 1
+            clock.instant = clock.instant.plusSeconds(60)
+            assertTrue(runCatching { pens.onRead(read(600 to 4.5, -8 to 8.5)) }.isFailure)
+            assertTrue(pens.canUndo(shown.undo))
+        }
+
+    /** Said as failed, a stored dose would be typed again by hand. */
+    @Test fun aStoredReadIsShownAlsoWhenItsNotificationsFail() =
+        runTest {
+            pens.onRead(read(600 to 4.5))
+            clock.instant = clock.instant.plusSeconds(600)
+            noticesFail = true
+            assertEquals(1, pens.onRead(read(600 to 4.5, -8 to 8.5))!!.entries.size)
         }
 
     @Test fun askHoldsTheReadAndLogsNothingUntilTurnOn() =

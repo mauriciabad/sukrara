@@ -173,7 +173,13 @@ class Pens(
         l: Ledger,
         records: List<TreatmentRecord> = emptyList(),
     ) {
-        log.commit(JSON.encodeToString(Ledger.serializer(), l), records)
+        try {
+            log.commit(JSON.encodeToString(Ledger.serializer(), l), records)
+        } catch (e: Throwable) {
+            // whatever is stored now is the truth: the next change starts from it, so a dose is never logged again
+            loaded = null
+            throw e
+        }
         loaded = l
         _ledger.value = l
     }
@@ -197,11 +203,16 @@ class Pens(
         o: Outcome,
         stored: Map<String, TreatmentRecord>,
     ): Outcome {
+        commit(o.ledger, o.writes.map { PenRecords.record(it, stored[it.id]) })
         lastUndo = o.undo
         if (o.writes.any { it.id == lastCorrection?.first?.id }) lastCorrection = null
-        commit(o.ledger, o.writes.map { PenRecords.record(it, stored[it.id]) })
-        changed(o.ledger)
+        follow(o.ledger)
         return o
+    }
+
+    /** The timer and the notifications after a change: it is stored, so their failure never says that it wasn't. */
+    private suspend fun follow(l: Ledger) {
+        runCatching { changed(l) }.onFailure { e -> diagnostic("pens: their notifications failed: ${e.javaClass.simpleName}") }
     }
 
     /** The tag answered the pen's selection: the card says *Reading*. */
@@ -522,7 +533,7 @@ class Pens(
         mutex.withLock {
             lastUndo = null
             save(engine().forget(current(), serial))
-            changed(current())
+            follow(current())
         }
 
     /** The held read of an untested pen waiting for its display check (null after a restart or a check: tap again). */
@@ -656,7 +667,7 @@ class Pens(
                         if (d == null) v else v.copy(role = if (d.p) PenEngine.PRIMED else PenEngine.INJECTED, p = d.p)
                     }
                 commit(engine().update(l, serial) { it.copy(doses = doses) }, listOf(PenRecords.record(next.copy(u = nowMs()), stored[id])))
-                changed(current())
+                follow(current())
             }
             val after =
                 log

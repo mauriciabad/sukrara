@@ -156,7 +156,7 @@ class TreatmentLog(
                 val stored = repository.get(r.treatment.id)
                 r.copy(creator = stored?.creator ?: writer.key, author = writer.key, delivery = writer.delivery)
             }
-        for (r in commit(mine)) sync.publish(r)
+        for (r in commit(mine)) share(r)
     }
 
     /** Whether the pen reader may write now (the wearer's phone, sharing or not). */
@@ -165,9 +165,12 @@ class TreatmentLog(
     /** This phone has the wearer's own log, not a follower's way into it. */
     fun wearers(): Boolean = sync.writer.value?.throughOutbox == false
 
-    @Suppress("TooGenericExceptionCaught") // it is stored: sharing it is tried again, by its delivery state
     private suspend fun write(record: TreatmentRecord) {
-        if (!repository.upsertIfNewer(record)) return
+        if (repository.upsertIfNewer(record)) share(record)
+    }
+
+    @Suppress("TooGenericExceptionCaught") // it is stored: sharing it is tried again, by its delivery state
+    private suspend fun share(record: TreatmentRecord) {
         try {
             sync.publish(record)
         } catch (e: CancellationException) {

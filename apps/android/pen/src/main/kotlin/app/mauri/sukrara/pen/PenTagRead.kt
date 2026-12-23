@@ -61,6 +61,8 @@ class PenTagRead(
     private val notify: suspend (PenReadState) -> Unit,
     private val log: (String) -> Unit,
     private val elapsed: () -> Long,
+    /** A read whose doses couldn't be saved (logcat; the diagnostic log's line only says that). */
+    private val notSaved: (Throwable) -> Unit = { Log.e("SukraraPen", "pen read not applied", it) },
 ) {
     /** The exchange with the tag ([PenTag.read]); blocking. */
     fun interface Exchange {
@@ -173,9 +175,17 @@ class PenTagRead(
                         return@withLock TagRead.Nothing
                     }
                     show()
-                    last = Last(read.serial, read.penRelNow, read.doses.maxOfOrNull { it.relTime } ?: Long.MIN_VALUE, elapsed())
-                    say("read")
-                    applied(read)
+                    val result = applied(read)
+                    // one that couldn't be saved is no read to leave alone: the same pen is read again at once
+                    val kept = result is TagRead.Shown && result.state.stage != PenReadState.Stage.Failed
+                    last =
+                        if (kept) {
+                            Last(read.serial, read.penRelNow, read.doses.maxOfOrNull { it.relTime } ?: Long.MIN_VALUE, elapsed())
+                        } else {
+                            null
+                        }
+                    say(if (result is TagRead.Shown && !kept) "read, but it couldn't be saved" else "read")
+                    result
                 }
             }
         }
@@ -188,7 +198,7 @@ class PenTagRead(
     private suspend fun applied(read: PenRead): TagRead {
         val st =
             runCatching { pens.onRead(read) }
-                .onFailure { Log.e("SukraraPen", "pen read not applied", it) }
+                .onFailure(notSaved)
                 .getOrElse { return failed() } ?: return TagRead.Nothing
         // Settings › Insulin pens › *Notification after each read* (off by default)
         runCatching { notify(st) }

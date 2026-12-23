@@ -4,7 +4,9 @@
 package app.mauri.sukrara.feature.treatments
 
 import app.mauri.sukrara.core.model.SourceSpec
+import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
+import app.mauri.sukrara.core.model.TreatmentOrigin
 import app.mauri.sukrara.core.model.storage.TreatmentDelivery
 import app.mauri.sukrara.core.model.storage.TreatmentRecord
 import app.mauri.sukrara.core.testing.FakeClock
@@ -51,6 +53,20 @@ class TreatmentLogTest {
             assertEquals(listOf(t0, t0), added.map { it.modifiedAt })
             assertEquals(2, sync.published.size)
             assertTrue(sync.published.all { it.creator == "wearer" && it.delivery == TreatmentDelivery.Local })
+        }
+
+    /** Stored is stored: an error here told the pen's reader that its dose wasn't, and the person typed it again. */
+    @Test fun aPenDoseThatCannotBeSharedNowIsStoredAllTheSame() =
+        runTest {
+            val offline =
+                object : TreatmentSync {
+                    override val writer = MutableStateFlow<TreatmentWriter?>(TreatmentWriter("wearer", throughOutbox = false))
+
+                    override suspend fun publish(record: TreatmentRecord): Unit = throw IllegalStateException("no relay")
+                }
+            val dose = Treatment("p1", TreatmentKind.RapidInsulin, 8.5, t0, modifiedAt = t0, origin = TreatmentOrigin.Phone)
+            log(offline).storeFromPen(listOf(TreatmentRecord(dose))) { records -> records.filter { repo.upsertIfNewer(it) } }
+            assertEquals(listOf(8.5), visible().map { it.amount })
         }
 
     @Test fun nullTimeMeansNow() =
