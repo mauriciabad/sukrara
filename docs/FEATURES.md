@@ -78,7 +78,8 @@ Rules: [contracts/alerts/SPEC.md](../contracts/alerts/SPEC.md); timelines: [cont
     its text (`AlertEngine.kept`). What was logged, and whose alerts these are, isn't known yet at that moment. One that was
     up when Sukrara closed stays up without a sound (`AlertEngine.resumed`) until a new reading decides, or as long as it
     would have with Sukrara running: 15 min after its reading, a Mute, a treatment that answers it. An own source
-    alerts again with its first answer, a follow with the first reading newer than the ones stored on this Mac.
+    alerts again with its first answer, a follow with the first reading newer than the ones stored on this Mac, by the
+    wearer's own times: with this Mac's clock set back the stored one is still no news, and doesn't put *No data* off.
   - *Quiet*: nothing set up, signed out, a sensor that ended or warms up (the source's own, kept over the restart). Not a
     sensor that had ended before the source was picked again: until it answers with a reading or a sensor that says nothing
     about now (`AlertController.anew`).

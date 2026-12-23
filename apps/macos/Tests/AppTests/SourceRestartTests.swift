@@ -167,6 +167,59 @@ import Testing
                 == (rules == .own))
     }
 
+    nonisolated enum Change: CaseIterable, Sendable { case closed, opened, running }
+
+    /// This Mac's clock set back an hour while Sukrara was closed, just after it opened, or in one run: the wearer's last
+    /// reading keeps its own time and is handed on again and again. It never counts as taken now, so it rings no high after
+    /// the opening and doesn't put *No data* off; a new one rings.
+    @Test(arguments: Change.allCases)
+    func aStoredReadingIsNoNewsAfterTheClockIsSetBack(_ change: Change) {
+        let clock = FakeClock(), kept = MemoryAlertStore(), notifier = RecordingNotifier(), wake = RecordingWake()
+        var settings = AlertSettings()
+        settings.source = .own
+        func open() -> (AppModel, AlertController) {
+            let alerts = AlertController(
+                settings: settings, clock: clock, store: kept, notifier: notifier, wake: wake)
+            let plan = LaunchPlan(mode: .normal, services: .all, data: .user(home: URL(fileURLWithPath: "/Users/u")))
+            let model = AppModel(plan: plan, clock: clock, alerts: alerts)
+            model.sourceKind = .sukrara
+            return (model, alerts)
+        }
+        func rang() -> [AlertKind] {
+            notifier.posts.compactMap { if case .post(let kind, _, true, _) = $0 { kind } else { nil } }
+        }
+        let start = clock.now
+        var snapshot = FollowerSnapshot.empty
+        snapshot.link = .following(wearer: "Ana", canWrite: false)
+        snapshot.readings = [Reading(t: start, mgdl: 260, sensorRate: 0)]
+        var (model, alerts) = open()
+        model.apply(snapshot)
+        #expect(rang() == [.veryHigh])
+        notifier.calls = []
+        clock.advance(by: 120)
+        if change == .closed { clock.set(forward: -3600) }
+        if change != .running {
+            (model, alerts) = open()
+            model.apply(snapshot)
+        }
+        if change != .closed {
+            alerts.tick()
+            clock.set(forward: -3600)
+            alerts.tick()
+        }
+        for _ in 0..<25 {
+            clock.advance(by: 60)
+            model.apply(snapshot)
+            alerts.tick()
+        }
+        // in one run the high's repeat at 10 min is the usual one: its reading isn't 15 min old yet
+        #expect(rang() == (change == .running ? [.veryHigh, .noData] : [.noData]))
+        notifier.calls = []
+        snapshot.readings.append(Reading(t: start.addingTimeInterval(27 * 60), mgdl: 262, sensorRate: 0))
+        model.apply(snapshot)
+        #expect(rang() == [.veryHigh])
+    }
+
     // MARK: a sensor kept from the last time
 
     /// Back in a source whose sensor ended while another one was read: nothing comes, so it rings; also when Sukrara opens

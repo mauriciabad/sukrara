@@ -71,6 +71,10 @@ final class AlertController {
     /// The source in use was set up anew then (picked, another person, back in one used before) and hasn't answered since,
     /// also across relaunches: a sensor it kept that had ended by then is an earlier one's (`AppModel.awaitedSensor`).
     @ObservationIgnored private(set) var anew: Date?
+    /// The newest reading judged, with the source's own time: the engine's moves back with this Mac's clock (#353, #355).
+    @ObservationIgnored private var heard: GlucoseSample?
+    /// `heard` as it was when Sukrara ended, for the source that goes on (`knew`).
+    @ObservationIgnored private var heardBefore: GlucoseSample?
     /// How long the Mac had slept in all at the last input (nil = not known).
     @ObservationIgnored private var asleep: TimeInterval?
     /// #195 (SPEC §1 "Showing an alert"): the newest reading (what an alert up shows), what each group's notification says
@@ -119,6 +123,8 @@ final class AlertController {
         resumesSource = before != nil
         source = saved?.source
         anew = saved?.anew
+        heard = saved?.heard ?? saved?.engine.recent?.last
+        heardBefore = heard
         if var m = saved?.mirror {
             m.sanitize(at: clock.now)
             mirror = m
@@ -171,11 +177,21 @@ final class AlertController {
             self.stale = stale
             (notifier as? Notifier)?.stale = stale
         }
-        if !answered, knew(sample) {
-            handle(.kept(sample))
+        if !answered, let kept = engine.kept, knew(sample) {
+            handle(.kept(kept))
             refreshValues()
             return
         }
+        // later than this Mac's clock (set back since) a reading counts as taken now, but not the same one again: a follow
+        // hands on its last with every change
+        if engine.context.latest != nil, sample.at > clock.now, let heard, sample.at == heard.at,
+            sample.mgdl == heard.mgdl
+        {
+            handle(.tick)
+            refreshValues()
+            return
+        }
+        if heard.map({ sample.at >= $0.at }) ?? true { heard = sample }
         if mirroring {
             for side in mirror.reading(sample, settings, at: clock.now) { notifier.removeMuted(side) }
         }
@@ -183,10 +199,11 @@ final class AlertController {
         refreshValues()
     }
 
-    /// `r` is no news to the rules: not newer than the last reading from before Sukrara opened, nor that one corrected.
+    /// `r` is no news to the rules: not newer than the last reading from before Sukrara opened, nor that one corrected. By
+    /// the source's own times: this Mac's clock set back since moved the engine's, and the stored one would pass for new.
     private func knew(_ r: GlucoseSample) -> Bool {
-        guard let kept = engine.kept else { return false }
-        return r.at < kept.at || (r.at == kept.at && r.mgdl == kept.mgdl)
+        guard let last = heardBefore else { return false }
+        return r.at < last.at || (r.at == last.at && r.mgdl == last.mgdl)
     }
 
     func treatments(_ list: [AlertTreatment]) { handle(.treatments(list)) }
@@ -478,6 +495,8 @@ final class AlertController {
         resumesSource = false
         source = nil
         anew = nil
+        heard = nil
+        heardBefore = nil
         if engine.muteAllEnd(at: clock.now) != nil || mirror.muteAllEnd(at: clock.now) != nil
             || !engine.snoozes.active(at: clock.now).isEmpty || !mirror.snoozes.active(at: clock.now).isEmpty
         {
@@ -703,7 +722,8 @@ final class AlertController {
                 engine: snapshot, mirror: mirror, mirrored: mirrored, fence: fence,
                 dismissed: dismissed.isEmpty ? nil : dismissed,
                 pump: pumpAlerts.snapshot.up.isEmpty ? nil : pumpAlerts.snapshot,
-                highCheck: highCheck.state == HighCheck.State() ? nil : highCheck.state, source: source, anew: anew))
+                highCheck: highCheck.state == HighCheck.State() ? nil : highCheck.state, source: source, anew: anew,
+                heard: heard))
     }
 }
 

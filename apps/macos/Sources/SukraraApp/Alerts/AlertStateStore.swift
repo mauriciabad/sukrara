@@ -30,6 +30,8 @@ struct AlertState: Codable, Equatable {
     var source: String?
     /// That source was set up anew then and hasn't answered since (`AlertController.anew`); nil = it has.
     var anew: Date?
+    /// The newest reading judged, with the source's own time (`AlertController.heard`).
+    var heard: GlucoseSample?
 }
 
 /// Loads and saves `AlertState` (tests use an in-memory one).
