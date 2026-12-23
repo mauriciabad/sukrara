@@ -165,9 +165,9 @@ class PenTagRead(
                 PenTag.Outcome.Failed -> {
                     say("broke off (${error?.javaClass?.simpleName})")
                     if (shown) return@withLock failed()
-                    // right after a read it is the pen just read, being lifted. Later it is a new tap, of this pen or of
-                    // the other one: the result on the screen stays, and the hand feels that this one wasn't read
-                    if (held == null || start - held.at >= LIFTED_MS) feel(PenHaptics.Moment.Failure)
+                    // the result on the screen stays, and the hand feels that this one wasn't read. Right after a read it is
+                    // nearly always the pen just read, being lifted: only the click of a pen that touched, no failure
+                    feel(if (held == null || start - held.at >= LIFTED_MS) PenHaptics.Moment.Failure else PenHaptics.Moment.Tap)
                     TagRead.Nothing
                 }
 

@@ -110,7 +110,7 @@ class PenTagReadTest {
             val lifted = PenTagRead.Exchange { onSelected, _, _ -> onSelected().let { throw IOException("Tag was lost.") } }
             felt.clear()
             assertEquals(TagRead.Nothing, tap(lifted, PenWay.Moment))
-            assertTrue("no failure is felt after a good read", felt.isEmpty())
+            assertEquals("a touch, never a failure after a good read", listOf(PenHaptics.Moment.Tap), felt)
             assertEquals(result, pens.read.value)
             assertEquals(1, shown)
             // a while later it is a new tap: nothing new
