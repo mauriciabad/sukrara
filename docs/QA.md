@@ -1071,7 +1071,8 @@ only on the user's phone, by the user. The full checklist is `poc/spikes/novopen
       look for pens; from other apps Android …* line says which); *through Android, … lost before it answered* = the pen
       moved after the check, *second try, read* = it came back.
 - [ ] Reader mode's owner (a phone with NFC): with reading On and Sukrara on the screen, a payment terminal gets nothing
-      and paying works again once Sukrara is left; with reading Off or *Ask* paying works with Sukrara on the screen. Home
+      and paying works again once Sukrara is left; with reading Off or *Ask* paying works with Sukrara on the screen. NFC switched off and on from
+      the quick settings with Sukrara's home open: a pen is read there without leaving Sukrara. Home
       → New sensor → back to home: a pen is still read at once. *Open Sukrara when you scan a sensor* on: a sensor tapped
       on Sukrara's home opens New sensor and is read there. The pen left on the phone after its read, until
       well after the result closed: the result stays its 8 s, then nothing more comes up or vibrates (never *Nothing new*). A bank card pulled away fast from another app: nothing shows, and the first touch works again.

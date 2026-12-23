@@ -5,7 +5,10 @@ package app.mauri.sukrara.pen
 
 import android.app.Application
 import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.nfc.NfcAdapter
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.lifecycle.Lifecycle
@@ -14,6 +17,9 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.test.core.app.ActivityScenario
 import app.mauri.sukrara.pen.opennov.PenDose
 import app.mauri.sukrara.pen.opennov.PenRead
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -141,6 +147,25 @@ class PenPageReadTest {
             idle()
             assertNull(opened())
         }
+
+    /** The NFC app sends it, and Android keeps other apps' broadcasts from a receiver that isn't exported. */
+    @Test
+    fun `NFC switched on with Sukrara open is noticed`() {
+        val nfc = shadowOf(NfcAdapter.getDefaultAdapter(app))
+        nfc.setEnabled(false)
+        val seen = mutableListOf<Boolean>()
+        val scope = CoroutineScope(Dispatchers.Main.immediate)
+        scope.launch { app.pens.readable.collect { seen += it } }
+        idle()
+        assertEquals(listOf(false), seen)
+        val receiver = shadowOf(app).registeredReceivers.single { it.intentFilter.hasAction(NfcAdapter.ACTION_ADAPTER_STATE_CHANGED) }
+        assertTrue(receiver.flags and Context.RECEIVER_EXPORTED != 0)
+        nfc.setEnabled(true)
+        app.sendBroadcast(Intent(NfcAdapter.ACTION_ADAPTER_STATE_CHANGED))
+        idle()
+        assertEquals(listOf(false, true), seen)
+        scope.cancel()
+    }
 
     @Test
     fun `much later, or undone or followed by another read, it never looks just read`() {

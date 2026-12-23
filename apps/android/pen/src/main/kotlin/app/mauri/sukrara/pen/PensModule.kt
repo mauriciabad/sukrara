@@ -263,7 +263,9 @@ class PensModule(
                 context,
                 changed,
                 IntentFilter(NfcAdapter.ACTION_ADAPTER_STATE_CHANGED),
-                ContextCompat.RECEIVER_NOT_EXPORTED,
+                // the NFC app sends it, not the system itself: a receiver that isn't exported never hears it. Only the
+                // system's own may send it (a protected broadcast), and nothing is taken from it
+                ContextCompat.RECEIVER_EXPORTED,
             )
             trySend(!nfcOff())
             awaitClose { context.unregisterReceiver(changed) }
