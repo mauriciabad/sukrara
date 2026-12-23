@@ -187,6 +187,94 @@ import Testing
         await w.quit()
     }
 
+    /// The first start of this version: nothing it reads says who was signed in to CareLink before. The settings say that
+    /// MiniMed is the source, so an account that macOS doesn't give, or that is damaged, counts all the same.
+    @Test(arguments: [false, true])
+    func careLinkCountsWithoutKnowingWhoseItWas(_ damaged: Bool) async throws {
+        let w = World(.careLink)
+        let secrets = LockableSecretStore()
+        w.secrets = secrets
+        await w.working()
+        await w.quit()
+        try FileManager.default.removeItem(at: w.dir.appending(path: "reads.json"))
+        if damaged {
+            try secrets.write(Data(#"{"v":9}"#.utf8), account: MacSettings.careLinkSecretAccount)
+        } else {
+            secrets.refuse()
+        }
+        w.open()
+        let reason: NoDataReason =
+            damaged ? .accountLost(service: "CareLink") : .accountRefused(service: "CareLink")
+        await w.until { w.model.noDataReason == reason }
+        #expect(w.model.noDataReason == reason && w.model.careLinkSnapshot.username.isEmpty)
+        #expect(w.pass(30) == [19])
+        secrets.lock(false)
+        if damaged { await w.signIn() }
+        w.ask()
+        await w.reads()
+        #expect(w.model.noDataReason == nil)
+        await w.quit()
+    }
+
+    /// The same mutes hold while whose account it is isn't known and once it is: it's the same person. Another person's
+    /// account signed in instead starts without them.
+    @Test(arguments: [false, true])
+    func theMutesWaitForWhoseAccountItIs(_ another: Bool) async throws {
+        let w = World(.careLink)
+        let secrets = LockableSecretStore()
+        w.secrets = secrets
+        await w.working()
+        w.alerts.perform(.muteAll(until: w.clock.now.addingTimeInterval(8 * 3600)))
+        await w.quit()
+        try FileManager.default.removeItem(at: w.dir.appending(path: "reads.json"))
+        secrets.refuse()
+        w.open()
+        await w.until { w.model.careLinkSnapshot.keychainRefused }
+        #expect(w.alerts.ui.muteAllUntil != nil)
+        secrets.lock(false)
+        if another {
+            w.now.set { $0.account = "leo_g" }
+            await w.signIn()
+        } else {
+            w.ask()
+        }
+        await w.reads()
+        #expect((w.alerts.ui.muteAllUntil == nil) == another)
+        await w.quit()
+    }
+
+    /// macOS asks about the Keychain and nobody answers: CareLink's source is held up and never says a word.
+    @Test func careLinkCountsBeforeItsSourceSaysAnything() {
+        let clock = FakeClock(), notifier = RecordingNotifier(), wake = RecordingWake()
+        let alerts = AlertController(
+            settings: AlertSettings(), clock: clock, store: MemoryAlertStore(), notifier: notifier, wake: wake)
+        let plan = LaunchPlan(mode: .normal, services: .all, data: .user(home: URL(fileURLWithPath: "/Users/u")))
+        let model = AppModel(plan: plan, clock: clock, alerts: alerts, careLink: SilentCareLink())
+        model.sourceKind = .miniMed
+        model.careLinkConfig = CareLinkConfig(patient: "")
+        clock.advance(by: 20 * 60)
+        if let at = wake.at, at <= clock.now { alerts.tick() }
+        #expect(notifier.posts.contains { if case .post(.noData, _, true, _) = $0 { true } else { false } })
+        // it says that nobody is signed in: nothing to alert about
+        var nobody = CareLinkSnapshot.off
+        nobody.nobody = true
+        model.apply(careLink: nobody)
+        #expect(wake.at == nil)
+    }
+
+    private struct SilentCareLink: CareLinkSourcing {
+        func snapshots() async -> AsyncStream<CareLinkSnapshot> { AsyncStream { _ in } }
+        func set(_ config: CareLinkConfig?) async {}
+        func begin(country: String) async -> CareLinkBegin { .unreachable }
+        func finish(callback: URL?) async -> CareLinkConnectResult { .cancelled }
+        func recheck(saved: String?) async -> CareLinkConnectResult { .unreachable }
+        func signOut() async {}
+        func retry(byPerson: Bool) async {}
+        func network(online: Bool) async {}
+        func readings(since: Date) async -> [Reading] { [] }
+        func write(_ treatment: Treatment) async -> Bool { false }
+    }
+
     /// Nothing counted since Sukrara opened, and another person is picked: nothing of the one before is theirs.
     @Test func thePersonPickedFirstAfterOpeningInheritsNothing() async {
         let w = World(.libreLinkUp)

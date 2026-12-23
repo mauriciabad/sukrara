@@ -195,9 +195,10 @@ final class AlertController {
     /// The reading source started (following someone, a source set up on this Mac, whether or not it has answered): no
     /// data counts from now until a reading, also with none ever. A source already running keeps its start, across
     /// relaunches too (`AlertEngine.sourceStart(after:)`); `resetMonitoring` forgets it. `who`: the source and whose
-    /// readings; what was kept of another one before a relaunch (its mutes, its last reading) is never this one's.
+    /// readings (nil = not known yet: the account can't be read); what was kept of another one before a relaunch (its
+    /// mutes, its last reading) is never this one's.
     func sourceStarted(_ who: String? = nil) {
-        if engine.context.sourceStart == nil, let who, let source, source != who { resetMonitoring() }
+        if let who, let source, source != who { resetMonitoring() }
         source = who ?? source
         // a new source (a join, Juggluco reached): its backfill counts, so no fence (#128)
         fence = nil

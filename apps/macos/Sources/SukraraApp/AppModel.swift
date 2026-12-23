@@ -279,18 +279,28 @@ public final class AppModel {
             return nightscoutSent.map { Awaited(kind: .nightscout, who: NightscoutSite.parse($0.site).root) }
         case .libreLinkUp: return libreLinkUpSent.map { Awaited(kind: .libreLinkUp, who: $0.patient) }
         case .miniMed:
+            // the settings say it is the source: it counts unless its source says that nobody is signed in, also while the
+            // account can't be read, or the source hasn't said a word (macOS asking about the Keychain holds it up)
+            guard let sent = careLinkSent else { return nil }
             let s = careLinkSnapshot
+            let picked = s.role != .carepartner || !s.patient.isEmpty
             // a care partner account with nobody picked reads no one yet
-            guard careLinkActive, !s.username.isEmpty, s.role != .carepartner || !s.patient.isEmpty else { return nil }
-            return Awaited(kind: .miniMed, who: "\(s.username)/\(s.patient)")
+            guard !s.nobody, picked || !sent.patient.isEmpty else { return nil }
+            return Awaited(kind: .miniMed, who: s.username.isEmpty || !picked ? nil : "\(s.username)/\(s.patient)")
         }
     }
     private struct Awaited: Equatable {
         var kind: SourceKind
-        /// The person, site or account ("" = the source has only one).
-        var who = ""
+        /// The person, site or account ("" = the source has only one; nil = this Mac can't tell yet).
+        var who: String? = ""
         /// The same on disk, so what the alerts kept is only ever its own (`AlertController.sourceStarted`).
-        var id: String { KeptHistory.id(kind, who) }
+        var id: String? { who.map { KeptHistory.id(kind, $0) } }
+
+        /// Another source, or another person than `before` for sure. Not known yet on one side: `sourceStarted` compares the
+        /// one known with whose the alerts' state is.
+        func another(than before: Awaited) -> Bool {
+            kind != before.kind || (who != nil && before.who != nil && who != before.who)
+        }
     }
     /// The follow this Mac had when Sukrara ended, whose key the Keychain won't give yet, with none of its readings left
     /// (none in the last day).
@@ -1535,7 +1545,7 @@ public final class AppModel {
         // quitting switches every source off: that ends nothing, the next run goes on from what was saved
         guard !stopping else { return }
         let now = awaited
-        if let counted, counted != now { alerts?.resetMonitoring() }
+        if let counted, now?.another(than: counted) ?? true { alerts?.resetMonitoring() }
         counted = now
         guard let now else { return }
         alerts?.sourceStarted(now.id)

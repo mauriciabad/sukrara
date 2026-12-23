@@ -81,7 +81,9 @@ Rules: [contracts/alerts/SPEC.md](../contracts/alerts/SPEC.md); timelines: [cont
     sensor that had ended before the source was picked again: until it answers that says nothing about now
     (`AlertController.anew`).
   - *The account is gone* from the Keychain, or is damaged (LibreLinkUp, CareLink): it counts too, and the panel says
-    *Sukrara no longer has your CareLink account* → *Sign In Again…*. After *Sign Out* nothing counts.
+    *Sukrara no longer has your CareLink account* → *Sign In Again…*. After *Sign Out* nothing counts. With MiniMed the
+    settings decide: it counts unless CareLink's source says that nobody is signed in (`CareLinkSnapshot.nobody`), so also
+    when macOS doesn't give the account and nothing says whose it was, or while macOS is still asking.
   - **States and exits**: *counting* → a reading (counts from it), another source, *Sign Out*, *Stop following* (nothing
     counts); *ringing* → as any no data; the panel says why nothing comes, with its button.
 - **Endings fence queued readings** (#128, both apps): when a follow ends (declined, removed, the invite used), is

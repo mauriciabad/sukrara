@@ -236,6 +236,8 @@ public actor CareLinkSource: CareLinkSourcing {
     private var unreadable = false
     /// It wouldn't because the person said no: only they ask again.
     private var refused = false
+    /// The Keychain has an account that can't be decoded: one was signed in.
+    private var damaged = false
     /// The one refresh under way: every caller waits for it (a second refresh would reuse the rotated token).
     private var refreshing: Task<Session, Never>?
 
@@ -288,7 +290,7 @@ public actor CareLinkSource: CareLinkSourcing {
     /// the source is still the one that should bring glucose (#353).
     private func openSaved(attempt: Int = 0) async {
         let a = config == nil ? nil : saved()
-        let lost = config != nil && a == nil && !unreadable && reads.signedIn == true
+        let lost = config.map { a == nil && accountGone(picked: $0.patient) } ?? false
         guard let config, a != nil || unreadable || lost else {
             var s = current
             s.running = false
@@ -342,6 +344,12 @@ public actor CareLinkSource: CareLinkSourcing {
         linksChecked = nil
         // `restart`: the network may have come back while the history opened, and started a loop of its own
         if await open(a, config) { restart() }
+    }
+
+    /// There is no account to read with, and there was one: it was signed in the last time, what the Keychain has is damaged,
+    /// or somebody is `picked` (*Sign Out* clears the pick).
+    private func accountGone(picked: String) -> Bool {
+        !unreadable && (reads.signedIn == true || damaged || !picked.isEmpty)
     }
 
     private func openAgain(gen: Int, attempt: Int) async {
@@ -534,6 +542,7 @@ public actor CareLinkSource: CareLinkSourcing {
         accountRead = true
         unreadable = false
         refused = false
+        damaged = false
         linksChecked = nil
         reads.patients = []
         reads.signedIn = nil
@@ -703,7 +712,7 @@ public actor CareLinkSource: CareLinkSourcing {
             snap.role = a.role
             snap.signInAgain = a.signedOut
         } else {
-            snap.nobody = !unreadable && reads.signedIn != true
+            snap.nobody = !unreadable && !accountGone(picked: "")
         }
         snap.whose = histories.key
         current = snap
@@ -1008,6 +1017,7 @@ public actor CareLinkSource: CareLinkSourcing {
         }
         accountRead = true
         account = data.flatMap { try? JSONDecoder().decode(Account.self, from: $0) }
+        damaged = data != nil && account == nil
         return account
     }
 
@@ -1027,6 +1037,7 @@ public actor CareLinkSource: CareLinkSourcing {
         accountRead = true
         unreadable = false
         refused = false
+        damaged = false
     }
 
     /// An access token that works now: the saved one, or one refresh (`force`: the saved one was refused early).
