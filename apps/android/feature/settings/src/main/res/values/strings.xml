@@ -503,7 +503,8 @@
     <string name="st_overview_sensorend">Reminders and countdowns</string>
     <string name="st_sensorend_current">This sensor</string>
     <string name="st_sensorend_current_ends">Ends %1$s</string>
-    <string name="st_sensorend_current_ended">Ended %1$s</string>
+    <!-- its end has passed and it still gives readings -->
+    <string name="st_sensorend_current_past_end">Past its end since %1$s</string>
     <string name="st_sensorend_current_ended_now">Ended</string>
     <string name="st_sensorend_current_warming">Warming up, readings at %1$s</string>
     <string name="st_sensorend_current_none">No sensor yet</string>
@@ -535,7 +536,7 @@
     <string name="st_sensorend_wakeup">Wake-up time</string>
     <string name="st_sensorend_countdowns">Live countdowns</string>
     <string name="st_sensorend_countdown">End countdown</string>
-    <string name="st_sensorend_countdown_summary">Time left in the sensor\'s last hours</string>
+    <string name="st_sensorend_countdown_summary">Time left in the sensor\'s last hours, and past its end while readings still come</string>
     <string name="st_sensorend_countdown_hours">Countdown starts</string>
     <string name="st_sensorend_countdown_hours_what">And when the graph shows the sensor\'s countdown ring</string>
     <plurals name="st_sensorend_hours_before">
@@ -1224,6 +1225,7 @@
     <string name="st_sensor_status_unknown">Start not known</string>
     <string name="st_sensor_start_set">Set start</string>
     <string name="st_sensor_ended_manual">This sensor has ended. Applied a new one? Set when it started.</string>
+    <string name="st_sensor_past_end_manual">This sensor is past its end and still gives readings. Applied a new one? Set when it started.</string>
     <string name="st_sensor_ended_elsewhere">This sensor has ended. Start a new one in its app: Sukrara gets it from %1$s.</string>
     <string name="st_sensor_start_unknown_text">%1$s doesn\'t say when this sensor started. Set it to get reminders before it ends.</string>
     <string name="st_sensor_start_none">Not known</string>
@@ -1244,9 +1246,16 @@
         <item quantity="other">%1$d days left</item>
     </plurals>
     <string name="st_sensor_left">%1$s left</string>
+    <!-- its end has passed and it still gives readings; %1$s = "9m", "2h" -->
+    <string name="st_sensor_past_end">%1$s past its end</string>
+    <plurals name="st_sensor_days_past_end">
+        <item quantity="one">%1$d day past its end</item>
+        <item quantity="other">%1$d days past its end</item>
+    </plurals>
     <string name="st_sensor_ended_title">Sensor ended</string>
     <string name="st_sensor_warming_title">Sensor warming up</string>
     <string name="st_sensor_worn_ends">Ends %1$s</string>
+    <string name="st_sensor_worn_past_end">Since %1$s · Readings can stop at any moment</string>
     <string name="st_sensor_worn_ended">Ended %1$s</string>
     <string name="st_sensor_yours">Your sensor</string>
     <string name="st_sensor_theirs">Their sensor</string>

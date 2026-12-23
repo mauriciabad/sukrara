@@ -11,6 +11,7 @@ import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.ServiceState
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
+import app.mauri.sukrara.core.model.endsAt
 import app.mauri.sukrara.feature.settings.sensor.LibreViewSummary
 import app.mauri.sukrara.feature.settings.sensor.LifeRows
 import app.mauri.sukrara.feature.settings.sensor.OpenOnScan
@@ -185,7 +186,7 @@ class SensorSettingsBridge(
             SensorSettingsState(
                 source = if (juggluco) SourceChoice.Juggluco else SourceChoice.Libre3Direct,
                 // an online source's sensor is the hub's: the sensor module reads nothing then
-                state = if (running?.online == true) hub else sensor,
+                state = if (running?.online == true) hub else sensor.asShown(hub),
                 sensor = info?.let { SensorSummary(it.serial, Instant.ofEpochSecond(it.startEpoch), Instant.ofEpochSecond(it.endEpoch)) },
                 account = account.email?.let { LibreViewSummary(it, receiverId, account is LibreViewAccountState.SignInAgain) },
                 link = linkOf(detail),
@@ -201,6 +202,13 @@ class SensorSettingsBridge(
         }.combine(combine(picked, lluLibre3, ::Pair)) { s, (id, libre3) ->
             if (s.spec?.readsSensor == false) s.copy(worn = wornElsewhere(s.spec, id, libre3)) else s
         }.combine(moveExtras) { s, (conflict, move, libre3) -> s.copy(conflict = conflict, moveBack = move, libre3 = libre3) }
+
+    /**
+     * A sensor read here whose end is known, as the hub says it: the hub moves it past its end and to its end by itself
+     * (#343), while its source says something only when it hears from the sensor.
+     */
+    private fun SensorState.asShown(hub: SensorState): SensorState =
+        if (endsAt != null && (hub.endsAt != null || hub == SensorState.Ended)) hub else this
 
     private fun worn(profile: SensorProfile?) = profile?.let { WornSensor.read(it.id, it.label) } ?: WornSensor()
 

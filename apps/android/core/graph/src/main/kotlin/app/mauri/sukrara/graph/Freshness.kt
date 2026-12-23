@@ -168,7 +168,8 @@ enum class Freshness(
          * sensor's warm-up time left ("42m"; "" = not known): its own state, before any value. [pastEnd] = the sensor is past
          * its end and its readings still come (#343): the value as always, with the [GlucoseLook.pastEnd] flag, since whether a
          * reading is valid is the sensor's own call and the alerts act on it (#3). [ended] = it has ended: its last value while
-         * it is neither struck nor gone, with the [GlucoseLook.ended] flag, then the ended state. The value is written in [unit] with [locale]'s decimal separator; [staleS] = the age it turns old
+         * it is neither struck nor gone, with the [GlucoseLook.ended] flag, then the ended state. The value is written in
+         * [unit] with [locale]'s decimal separator; [staleS] = the age it turns old
          * at ([GlucosePoint.staleS], null = 5 min). Surfaces ask `GlucoseCard.face`.
          */
         fun look(

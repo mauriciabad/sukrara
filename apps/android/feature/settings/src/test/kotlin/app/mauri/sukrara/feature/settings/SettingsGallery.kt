@@ -573,6 +573,11 @@ class SettingsGallery {
             },
             "sensor-ended" to
                 { SensorSettingsContent(sensorWorking.copy(state = SensorState.Ended), now, zone, SensorSettingsActions()) {} },
+            // its readings still come (#343)
+            "sensor-past-end" to {
+                val past = sensorWorking.copy(state = SensorState.PastEnd(now.minusSeconds(540)))
+                SensorSettingsContent(past, now, zone, SensorSettingsActions()) {}
+            },
             "sensor-juggluco-signed-out" to {
                 SensorSettingsContent(
                     sensorWorking.copy(source = SourceChoice.Juggluco, sensor = null, account = null, family = null),
@@ -639,6 +644,14 @@ class SettingsGallery {
                     onBack = {},
                 )
             },
+            "sensorend-past-end" to {
+                SensorEndContent(
+                    SensorEndPrefs(SensorEndConfig(), 8, SensorState.PastEnd(now.minusSeconds(540))),
+                    now,
+                    SensorEndActions(),
+                    onBack = {},
+                )
+            },
             "sensorend-calendar" to {
                 SensorEndContent(
                     SensorEndPrefs(SensorEndConfig(), 8, SensorState.Active(now.plusSeconds(86_400 + 3600))),
@@ -666,6 +679,18 @@ class SettingsGallery {
             },
             "sensor-site-unknown" to { SensorSettingsContent(sensorSiteUnknown, now, zone, SensorSettingsActions()) {} },
             "sensor-site-manual" to { SensorSettingsContent(sensorSiteManual, now, zone, SensorSettingsActions()) {} },
+            "sensor-site-past-end" to {
+                val end = now.minusSeconds(2 * 3600)
+                SensorSettingsContent(
+                    sensorSiteManual.copy(
+                        state = SensorState.PastEnd(end),
+                        life = sensorSiteManual.life!!.copy(start = end.minusSeconds(10 * 86_400), end = end),
+                    ),
+                    now,
+                    zone,
+                    SensorSettingsActions(),
+                ) {}
+            },
             "sensor-site-ended" to {
                 SensorSettingsContent(
                     sensorSiteManual.copy(

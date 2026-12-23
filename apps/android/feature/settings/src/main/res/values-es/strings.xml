@@ -491,7 +491,7 @@
     <string name="st_overview_sensorend">Recordatorios y cuentas atrás</string>
     <string name="st_sensorend_current">Este sensor</string>
     <string name="st_sensorend_current_ends">Termina %1$s</string>
-    <string name="st_sensorend_current_ended">Terminó %1$s</string>
+    <string name="st_sensorend_current_past_end">Fuera de plazo desde el %1$s</string>
     <string name="st_sensorend_current_ended_now">Terminado</string>
     <string name="st_sensorend_current_warming">Calentándose, lecturas a las %1$s</string>
     <string name="st_sensorend_current_none">Aún no hay sensor</string>
@@ -523,7 +523,7 @@
     <string name="st_sensorend_wakeup">Hora de despertar</string>
     <string name="st_sensorend_countdowns">Cuentas atrás en vivo</string>
     <string name="st_sensorend_countdown">Cuenta atrás del final</string>
-    <string name="st_sensorend_countdown_summary">El tiempo que queda en las últimas horas del sensor</string>
+    <string name="st_sensorend_countdown_summary">El tiempo que queda en las últimas horas del sensor, y fuera de plazo mientras sigan llegando lecturas</string>
     <string name="st_sensorend_countdown_hours">La cuenta atrás empieza</string>
     <string name="st_sensorend_countdown_hours_what">Y cuándo muestra la gráfica el anillo de cuenta atrás del sensor</string>
     <plurals name="st_sensorend_hours_before">
@@ -1217,6 +1217,7 @@
     <string name="st_sensor_status_unknown">Inicio desconocido</string>
     <string name="st_sensor_start_set">Indicar inicio</string>
     <string name="st_sensor_ended_manual">Este sensor ha terminado. ¿Te has puesto uno nuevo? Indica cuándo empezó.</string>
+    <string name="st_sensor_past_end_manual">Este sensor está fuera de plazo y aún da lecturas. ¿Te has puesto uno nuevo? Indica cuándo empezó.</string>
     <string name="st_sensor_ended_elsewhere">Este sensor ha terminado. Inicia uno nuevo en su app: Sukrara lo recibe de %1$s.</string>
     <string name="st_sensor_start_unknown_text">%1$s no dice cuándo empezó este sensor. Indícalo para recibir avisos antes de que termine.</string>
     <string name="st_sensor_start_none">Desconocido</string>
@@ -1238,9 +1239,16 @@
         <item quantity="other">Quedan %1$d días</item>
     </plurals>
     <string name="st_sensor_left">Quedan %1$s</string>
+    <string name="st_sensor_past_end">%1$s fuera de plazo</string>
+    <plurals name="st_sensor_days_past_end">
+        <item quantity="one">%1$d día fuera de plazo</item>
+        <item quantity="many">%1$d días fuera de plazo</item>
+        <item quantity="other">%1$d días fuera de plazo</item>
+    </plurals>
     <string name="st_sensor_ended_title">Sensor finalizado</string>
     <string name="st_sensor_warming_title">Calentando el sensor</string>
     <string name="st_sensor_worn_ends">Termina el %1$s</string>
+    <string name="st_sensor_worn_past_end">Desde el %1$s · Las lecturas pueden parar en cualquier momento</string>
     <string name="st_sensor_worn_ended">Terminó el %1$s</string>
     <string name="st_sensor_yours">Tu sensor</string>
     <string name="st_sensor_theirs">Su sensor</string>

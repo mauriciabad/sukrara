@@ -37,7 +37,10 @@ import org.robolectric.android.controller.ServiceController
 import org.robolectric.annotation.Config
 import java.time.Instant
 
-/** #344 on the app's own graph and service, a made-up sensor warming up: one notification has the countdown at any time. */
+/**
+ * #344 on the app's own graph and service, a made-up sensor warming up: one notification has the countdown at any time. The
+ * one past the sensor's end (#343) goes with its sensor too.
+ */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], application = WarmupNotificationTest.Host::class)
 class WarmupNotificationTest {
@@ -154,6 +157,61 @@ class WarmupNotificationTest {
             // it says no dates of its own
             host.graph.source.update { SourceRecord.of(SourceSpec(Person.Yours, SourceKind.MiniMed)) }
             awaitNoCountdown("another source")
+        }
+
+    /** The service reading a made-up sensor whose end was a minute ago and that still sends, its live update showing. */
+    private suspend fun pastItsEnd(): ServiceController<MonitoringService> {
+        shadowOf(host.getSystemService(BluetoothManager::class.java).adapter).setEnabled(true)
+        val graph = host.graph
+        SyntheticSource.set(host, on = true, frozen = false, shift = 0, endsAt = Instant.now().minusSeconds(60), hours = 1)
+        graph.monitorReady.start()
+        graph.ready.start()
+        graph.ready.await()
+        graph.source.update { SourceRecord.of(SourceSpec.YourSensor) }
+        val service = Robolectric.buildService(MonitoringService::class.java).create()
+        val there = withTimeoutOrNull(20_000) { while (!counts(NotificationIds.SENSOR_COUNTDOWN)) step() }
+        assertTrue("past its end", there != null)
+        return service
+    }
+
+    /** Neither the live update nor *Sensor ended* for a sensor that isn't read any more, now and after the alarm it had. */
+    private suspend fun awaitNoEnd(what: String) {
+        fun ends() = nm.activeNotifications.any { it.id == NotificationIds.SENSOR_COUNTDOWN || it.id == NotificationIds.SENSOR_ENDED }
+        assertTrue(what, withTimeoutOrNull(20_000) { while (ends()) step() } != null)
+        host.awaitAlerts()!!.check()
+        repeat(20) { step() }
+        assertTrue("$what, an alarm later", !ends())
+    }
+
+    @Test
+    fun `forgetting a sensor past its end takes its live update away`() =
+        runBlocking {
+            val service = pastItsEnd()
+            SyntheticSource.set(host, on = false, frozen = false, shift = 0, endsAt = null)
+            host.graph.sensorSettings.forget()
+            withTimeout(20_000) {
+                while (host.graph.monitor.hub.state.value.notMonitoring == null) step()
+            }
+            service.destroy()
+            awaitNoEnd("forgotten")
+        }
+
+    @Test
+    fun `forgetting a sensor past its end with the service stopped takes the live update it left`() =
+        runBlocking {
+            val service = pastItsEnd()
+            service.destroy()
+            SyntheticSource.set(host, on = false, frozen = false, shift = 0, endsAt = null)
+            host.graph.sensorSettings.forget()
+            awaitNoEnd("forgotten")
+        }
+
+    @Test
+    fun `another source takes the live update past the end away`() =
+        runBlocking {
+            pastItsEnd()
+            host.graph.source.update { SourceRecord.of(SourceSpec(Person.Yours, SourceKind.MiniMed)) }
+            awaitNoEnd("another source")
         }
 
     @Test

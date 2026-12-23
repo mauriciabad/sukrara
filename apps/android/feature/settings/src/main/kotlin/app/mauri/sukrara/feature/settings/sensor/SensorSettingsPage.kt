@@ -4,6 +4,7 @@
 package app.mauri.sukrara.feature.settings.sensor
 
 import android.content.Intent
+import android.content.res.Resources
 import android.provider.Settings
 import android.text.format.DateFormat
 import androidx.compose.foundation.layout.Arrangement
@@ -306,7 +307,10 @@ private fun hasNotices(state: SensorSettingsState): Boolean {
     val life = state.life
     if (state.pump) return true
     if (state.source == SourceChoice.Libre3Direct && state.openOnScan?.let { it.on && it.blocked } == true) return true
-    if (state.online) return life != null && (state.state == SensorState.Ended || (life.start == null && life.canSetStart))
+    if (state.online) {
+        val pastEnd = state.state is SensorState.PastEnd
+        return life != null && (state.state == SensorState.Ended || ((life.start == null || pastEnd) && life.canSetStart))
+    }
     if (state.stopped || state.moveBack?.let { it.midway || !it.viaLlu } == true) return true
     if (state.link == SourceLink.JugglucoRefused || state.link == SourceLink.JugglucoUnreachable) return true
     return when (state.state) {
@@ -342,6 +346,7 @@ internal fun WornRow(
     // only a running sensor has time left: an ended one (also ended early) has none
     val running = !state.stopped && state.state.runs()
     val left = end?.takeIf { running }?.let { Duration.between(at, it).toMinutes() }?.takeIf { it > 0 }
+    val pastEnd = (state.state as? SensorState.PastEnd)?.endedAt?.takeIf { running }
     val res = LocalContext.current.resources
     val ended = Color(GraphPalette.of(MaterialTheme.colorScheme.surface.luminance() < 0.5f).veryLow)
 
@@ -371,6 +376,10 @@ internal fun WornRow(
                 timeLeft(stringResource(R.string.st_sensor_warming_title))
             }
 
+            pastEnd != null -> {
+                timeLeft(pastEndText(res, Duration.between(pastEnd, at).toMinutes()), ended)
+            }
+
             left == null -> {
                 null
             }
@@ -393,14 +402,26 @@ internal fun WornRow(
         tag = stringResource(R.string.st_sensor_untested).takeIf { state.family?.untested == true },
         state = now,
         detail =
-            end?.takeIf { running || state.state == SensorState.Ended }?.let {
-                stringResource(if (it > at) R.string.st_sensor_worn_ends else R.string.st_sensor_worn_ended, dayTime(it, zone))
-            },
+            pastEnd?.let { stringResource(R.string.st_sensor_worn_past_end, dayTime(it, zone)) }
+                ?: end?.takeIf { running || state.state == SensorState.Ended }?.let {
+                    stringResource(if (it > at) R.string.st_sensor_worn_ends else R.string.st_sensor_worn_ended, dayTime(it, zone))
+                },
         action =
             (stringResource(R.string.st_sensor_pair_new) to actions.pairNewSensor)
                 .takeIf { !state.online && state.spec?.stream != true && state.source == SourceChoice.Libre3Direct },
     )
 }
+
+/** "9m past its end", "2 days past its end": [min] minutes since it, never "0m". */
+private fun pastEndText(
+    res: Resources,
+    min: Long,
+): String =
+    if (min >= MIN_PER_DAY) {
+        (min / MIN_PER_DAY).toInt().let { res.getQuantityString(R.plurals.st_sensor_days_past_end, it, it) }
+    } else {
+        res.getString(R.string.st_sensor_past_end, Durations.whole(min.coerceAtLeast(1), CardWords.of(res).durations))
+    }
 
 /** "Fri 25 Dec, 08:12". */
 private fun dayTime(
@@ -572,7 +593,8 @@ private const val JUGGLUCO_PACKAGE = "tk.glucodata"
 
 /**
  * An online source's sensor that needs the person: its start isn't known (*Set start*, where they may set it: a
- * Nightscout site without a *Sensor Start*), or it ended (a new one's start, or where it's started: its app).
+ * Nightscout site without a *Sensor Start*), it is past its end (it may be a new one whose start nobody said), or it
+ * ended (a new one's start, or where it's started: its app).
  */
 @Composable
 private fun OnlineNotice(
@@ -589,6 +611,10 @@ private fun OnlineNotice(
 
         state.state == SensorState.Ended -> {
             StateStrip(DsR.drawable.ds_ic_dia_sensor, stringResource(R.string.st_sensor_ended_elsewhere, name), emptyList())
+        }
+
+        state.state is SensorState.PastEnd && life.canSetStart -> {
+            StateStrip(DsR.drawable.ds_ic_dia_sensor, stringResource(R.string.st_sensor_past_end_manual), listOf(set))
         }
 
         life.start == null && life.canSetStart -> {
@@ -697,7 +723,8 @@ private fun SensorRows(
         icon = DsR.drawable.ds_ic_input,
     )
     // the line on top already says these
-    val said = state.stopped || state.state == SensorState.Ended || noSensor(state)
+    val said =
+        state.stopped || state.state == SensorState.Ended || noSensor(state) || (state.online && state.state is SensorState.PastEnd)
     if (!said) InfoRow(stringResource(R.string.st_sensor_status), summary = statusText(state, zone), icon = DsR.drawable.ds_ic_info)
     val life = state.life
     if (life != null) {
@@ -842,10 +869,6 @@ private fun statusText(
                         R.string.st_sensor_status_running
                     },
                 )
-            }
-
-            is SensorState.PastEnd -> {
-                stringResource(R.string.st_sensor_status_running)
             }
 
             else -> {

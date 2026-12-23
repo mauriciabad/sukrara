@@ -301,7 +301,7 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   - 12 h glucose chart with range bands and colors.
   - Glucose distribution.
   - Markers for insulin and carb logs.
-  - Handles edge cases: data gaps, a sensor about to expire, muted alarms...
+  - Handles edge cases: data gaps, a sensor past its end that still gives readings, muted alarms...
 - [Planned]: Advanced charts, more gamification...
 
 ### More
@@ -311,7 +311,8 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   stands beside the glucose: a pump's active insulin, time in range, GMI, average, variability, the pump's status, the last treatment; how many and in which order), Sensor end, your data; rare ones in Alerts › Fine-tuning; search finds every one, old names included. Trust the defaults.
   A setting that can differ in the notification or the widgets (time shown, the sensor's time left) is one row that
   says the app's value and only the places that differ; its page sets each place or keeps it the same as the app.
-- A nice sensor expiry flow with a Live Update and subtle reminders, whatever the source: where it doesn't say how
+- A nice sensor end with a Live Update and subtle reminders. Past its end it says for how long, while readings still
+  come, and *Sensor ended* only once they stop. Whatever the source: where it doesn't say how
   long a sensor lasts (LibreLinkUp's Libre 3 or 3 Plus, Nightscout, Juggluco) you pick the length, and where it doesn't
   say when it started you set the start.
 - Real-time readings from almost any CGM.

@@ -111,8 +111,9 @@ object SystemUiWords {
                     } ?: model.sensor
                 }
 
+                // past its end or not (#343), the bar shows the reading alone, so the words are the reading's at every age
                 else -> {
-                    model.sensor
+                    null
                 }
             }
         return model.copy(sensor = sensor)

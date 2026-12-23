@@ -163,6 +163,27 @@ class SensorSettingsBridgeTest {
             assertEquals(listOf("wear 14400", "start 1792000000", "start null"), events)
         }
 
+    /** #343: its source speaks only when the sensor does; the hub moves it past its end and to its end by itself. */
+    @Test fun `the sensor read here is past its end, or has ended, as the hub says`() =
+        runTest {
+            val b = bridge()
+            val end = java.time.Instant.ofEpochSecond(2_000_000_000)
+            sensors.paired = true
+            sensors.detail.value = SensorStatus.Direct(SensorProfile.Libre3, "3MH01", "3MH01", LinkStatus.Live)
+            sensors.sensor.value = SensorState.Active(end, "3MH01")
+            assertEquals("the hub doesn't know it yet", SensorState.Active(end, "3MH01"), b.state.first().state)
+            hubSensor.value = SensorState.PastEnd(end, "3MH01")
+            assertEquals(hubSensor.value, b.state.first().state)
+            sensors.sensor.value = SensorState.PastEnd(end, "3MH01")
+            hubSensor.value = SensorState.Ended
+            assertEquals(SensorState.Ended, b.state.first().state)
+            // what only its source says stays: a new sensor warming up, none any more
+            for (own in listOf(SensorState.WarmingUp(end), SensorState.None)) {
+                sensors.sensor.value = own
+                assertEquals(own, b.state.first().state)
+            }
+        }
+
     @Test fun `the link says whether readings really arrive`() =
         runTest {
             val b = bridge()

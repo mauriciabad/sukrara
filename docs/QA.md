@@ -568,7 +568,13 @@ over nothing:
       with Settings › Status bar › *Notification icon* chosen the status bar chip shows the timer. A reminder set in
       Settings › Sensor end for a minute ahead → it shows then ("Sensor ends today at …"). `--ei endsInMin 1` → a
       minute later the countdown is *Sensor past its end since …*, its bar indeterminate, no timer, the chip `−1m` (#343); no
-      *Sensor ended* while readings come. Swiped: it stays away, and home's *Show countdown* brings it back.
+      *Sensor ended* while readings come. Swiped: it stays away, and home's *Show countdown* brings it back. Settings ›
+      Sensor says *1m past its end* in the card's red and *Since …*, Settings › Sensor end *Past its end since …*; the
+      quick tile and the root status bar show the value alone. *Forget this sensor* or another source: the live update
+      goes at once and no *Sensor ended* follows.
+- [ ] Readings that stop past the end (#343; emulator): `SYNTHETIC --ez on true --ez frozen true --ei endsInMin 1` → a
+      minute later past its end; 15 min after its last reading *Sensor ended* (also asleep, `cmd deviceidle force-idle`), on
+      the card, in the notification and in Settings › Sensor at the same time.
 - [ ] `SYNTHETIC --ez on true --ei warmupMin 20` → the warm-up countdown (bar filling, chip timer) in the glucose
       notification: **one** Sukrara notification (#344, `dumpsys notification`: id 1 alone), with every *Glucose in the
       status bar*; at its end the first reading → the glucose and "Sensor ready". `--ei warmupMin 2 --ei lateMin 20` →
@@ -1648,7 +1654,8 @@ docs/44 Person × Source; FEATURES.md *Source*. Emulator / a dev Mac with synthe
       Glucose Report include the days read back once it ends.
 - [ ] Sensor start and length (decision 10): a site without a *Sensor Start* → Settings › Sensor says *Start not known*
   with *Set start*; the sheet refuses a time later than now and a start whose length is over; *Save* → warming up /
-  running, the reminders follow; a *Sensor Start* posted on the site later replaces it; the bin → not known again, *Undo* → back;
+  running, the reminders follow; a start whose length has just passed while readings come (*Lasts* made shorter) → *… past
+  its end* and *Applied a new one?* with *Set start*; a *Sensor Start* posted on the site later replaces it; the bin → not known again, *Undo* → back;
   switching the source and back → gone. LibreLinkUp: *Lasts* 14 → the card's time left and the end move a day at once;
   Mac: the same in Settings › Source › *Sensor*. *Sensor ended* notification's *Replace sensor* with an online source
   opens Settings › Sensor.

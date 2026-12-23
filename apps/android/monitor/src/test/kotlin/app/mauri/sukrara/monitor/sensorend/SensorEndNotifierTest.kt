@@ -365,6 +365,44 @@ class SensorEndNotifierTest {
             assertEquals("warmup", shown.last())
         }
 
+    /** The same past its end (#343): the live update goes, and no *Sensor ended* comes for a sensor nobody reads any more. */
+    @Test fun aSensorPastItsEndThatIsGoneTakesItsLiveUpdateWithIt() =
+        runTest {
+            clock.instant = end.plusSeconds(60)
+            hub(SensorState.PastEnd(end, "A"))
+            assertTrue(shown.last().startsWith("past-end"))
+            shown.clear()
+            cancelled.clear()
+            notifier.gone()
+            assertTrue(SensorNotice.COUNTDOWN in cancelled)
+            assertEquals(null to null, alarm)
+            clock.advance(Duration.ofMinutes(16))
+            notifier.check()
+            hub(SensorState.Active(null)) // another source, which says no dates
+            assertTrue(shown.toString(), shown.isEmpty())
+            assertEquals(null to null, alarm)
+            hub(SensorState.PastEnd(end, "A"))
+            assertTrue("read again: it is back", shown.last().startsWith("past-end"))
+        }
+
+    /** Replaced past its end by one whose dates nobody says (MiniMed's warm-up) or by one with its own: nothing of the old one. */
+    @Test fun aSensorPastItsEndThatIsReplacedLeavesNothing() =
+        runTest {
+            for (new in listOf(SensorState.WarmingUp(null, saidAt = end), SensorState.Active(end.plus(Duration.ofDays(15)), "B"))) {
+                store.update { SensorEndMemory() }
+                clock.instant = end.plusSeconds(60)
+                hub(SensorState.PastEnd(end, "A"))
+                assertTrue(shown.last().startsWith("past-end"))
+                shown.clear()
+                cancelled.clear()
+                hub(new, latest = end.minusSeconds(60))
+                assertTrue("$new", SensorNotice.COUNTDOWN in cancelled)
+                clock.advance(Duration.ofMinutes(16))
+                notifier.check()
+                assertTrue("$new: $shown", shown.isEmpty())
+            }
+        }
+
     @Test fun anEarlyEndSaysEndedNow() =
         runTest {
             hub()

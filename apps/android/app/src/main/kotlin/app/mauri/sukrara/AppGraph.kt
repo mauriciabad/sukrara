@@ -38,7 +38,6 @@ import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.PumpArrows
 import app.mauri.sukrara.core.model.ReadingSource
 import app.mauri.sukrara.core.model.SensorConflict
-import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SensorTiming
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.SourceKind
@@ -47,6 +46,7 @@ import app.mauri.sukrara.core.model.Survived
 import app.mauri.sukrara.core.model.SystemAccessState
 import app.mauri.sukrara.core.model.SystemClock
 import app.mauri.sukrara.core.model.Treatment
+import app.mauri.sukrara.core.model.endsAt
 import app.mauri.sukrara.core.model.flow.FlowClinic
 import app.mauri.sukrara.core.model.keep
 import app.mauri.sukrara.core.model.keptReading
@@ -1891,10 +1891,10 @@ class AppGraph(
             pendingRefill = flow { emitAll(alerts.setCare?.pendingRefill ?: flowOf(null)) },
             answer = { alerts.setCare?.answerRefill(it) },
             reminded = flow { emitAll(alerts.setCare?.reminded ?: flowOf(0L)) },
-            // the set-and-sensor hint (docs/54 L3): her own sensor's end, and the day she closed it for
+            // the set-and-sensor hint (docs/54 L3): her own sensor's end (past it too: still due), and the day she closed it for
             sensorEnd =
                 monitor.hub.state
-                    .map { s -> (s.sensor as? SensorState.Active)?.endsAt?.takeIf { s.spec?.owner == true } }
+                    .map { s -> s.sensor.endsAt?.takeIf { s.spec?.owner == true } }
                     .distinctUntilChanged(),
             sameDayClosed = flow { emitAll(alerts.setCare?.sameDayClosed ?: flowOf(0L)) },
             closeDay = { alerts.setCare?.closeSameDay(it) },

@@ -36,6 +36,7 @@ import app.mauri.sukrara.feature.settings.sensorend.SensorEndContent
 import app.mauri.sukrara.feature.settings.sensorend.SensorEndPrefs
 import app.mauri.sukrara.feature.settings.sensorend.SensorEndViewModel
 import app.mauri.sukrara.feature.settings.sensorend.currentSensor
+import app.mauri.sukrara.graph.ClockText
 import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.graph.GraphPlace
 import app.mauri.sukrara.graph.GraphSettings
@@ -134,6 +135,17 @@ class SecondPlacesTest {
         show { said = currentSensor(SensorState.WarmingUp(readyAt = null, saidAt = now), now) }
         compose.waitForIdle()
         assertEquals("Sensor warming up", said)
+    }
+
+    /** #343: its readings still come, so it hasn't ended. */
+    @Test
+    fun `a sensor past its end is that on Sensor end`() {
+        var said = ""
+        val end = now.minusSeconds(540)
+        show { said = currentSensor(SensorState.PastEnd(end), now) }
+        assertEquals("Past its end since ${ClockText.dateTime(end.epochSecond)}", said)
+        show { said = currentSensor(SensorState.Ended, now) }
+        assertEquals("Ended", said)
     }
 
     @Test

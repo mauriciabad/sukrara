@@ -154,6 +154,45 @@ class SensorSettingsTest {
         compose.onNodeWithText(" left", substring = true).assertDoesNotExist()
     }
 
+    /** #343: its readings still come: the time since its end, and that they can stop, never *Sensor ended*. */
+    @Test
+    fun `a sensor past its end says for how long, with Pair new sensor`() {
+        fun past(s: Long) = now.minusSeconds(s).let { working.copy(state = SensorState.PastEnd(it), sensor = sensor.copy(endsAt = it)) }
+        var state by mutableStateOf(past(540))
+        compose.setContent {
+            SukraraTheme(dark = false, dynamic = false) { SensorSettingsContent(state, now, ZoneOffset.UTC, SensorSettingsActions()) {} }
+        }
+        compose.onNodeWithText("9m past its end").assertExists()
+        compose.onNodeWithText("Since Tue, Oct 27", substring = true).assertExists()
+        compose.onNodeWithText("Readings can stop at any moment", substring = true).assertExists()
+        compose.onNodeWithText("Pair new sensor").assertExists()
+        compose.onNodeWithText("Working: Sukrara reads the sensor").assertExists()
+        compose.onNodeWithText("ended", substring = true, ignoreCase = true).assertDoesNotExist()
+        state = past(10)
+        compose.onNodeWithText("1m past its end").assertExists()
+        state = past(2 * 86_400 + 3600)
+        compose.onNodeWithText("2 days past its end").assertExists()
+    }
+
+    /** A site that says no start: the new sensor's readings look like the old one's past its end until you set it. */
+    @Test
+    fun `a site's sensor past its end asks for a new one's start`() {
+        val end = now.minusSeconds(2 * 3600)
+        show(
+            working.copy(
+                state = SensorState.PastEnd(end),
+                sensor = null,
+                spec = SourceSpec(Person.Yours, SourceKind.Nightscout),
+                life = LifeRows(end.minusSeconds(10 * 86_400), end, true, true, 14400, "source.nightscoutWear"),
+                worn = WornSensor(canChoose = true),
+            ),
+        )
+        compose.onNodeWithText("2h past its end").assertExists()
+        compose.onNodeWithText("Applied a new one?", substring = true).assertExists()
+        compose.onNodeWithText("Set start").assertExists()
+        compose.onNodeWithText("Running").assertDoesNotExist()
+    }
+
     @Test
     fun `a silent Juggluco is never shown as working`() {
         show(working.copy(source = SourceChoice.Juggluco, link = SourceLink.JugglucoUnreachable))
