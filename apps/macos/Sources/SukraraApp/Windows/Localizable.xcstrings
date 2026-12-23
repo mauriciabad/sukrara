@@ -6757,6 +6757,38 @@
         }
       }
     },
+    "Open Sound Settings" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Sound Settings"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir ajustes de sonido"
+          }
+        }
+      }
+    },
+    "This Mac's sound is off: alerts make no sound." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This Mac's sound is off: alerts make no sound."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El sonido de este Mac está desactivado: las alertas no suenan."
+          }
+        }
+      }
+    },
     "Open Notification Settings" : {
       "localizations" : {
         "en" : {

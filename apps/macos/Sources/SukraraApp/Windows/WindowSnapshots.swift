@@ -371,7 +371,7 @@
             let quiet = SettingsModel(store: store, follow: following, version: "0.12.0")
             quiet.pane = .alerts
             quiet.timeSensitive = .on
-            quiet.quietDown = [NotificationPermission.sound]
+            quiet.notifications = .quiet([NotificationPermission.sound])
             quiet.quietHidden = [NotificationPermission.sound]
             out.append(
                 (
@@ -464,6 +464,18 @@
                     "alerts-details-falling-fast",
                     AnyView(AlertDetails(model: own, kind: .fallingFast, controller: nil, readOnly: false) {})
                 ))
+            // the test alert just sent, with sounds off in System Settings and with this Mac muted
+            func testAlert(_ change: (SettingsModel) -> Void) -> AnyView {
+                let m = SettingsModel(store: scratch(), follow: following, version: "0.12.0")
+                change(m)
+                return AnyView(
+                    Form { TestAlertRow(model: m, kind: .low, send: {}, sent: true) }.formStyle(.grouped)
+                        .frame(width: 480, height: 130))
+            }
+            out.append(("alerts-test-sent", testAlert { _ in }))
+            out.append(("alerts-test-sounds-off", testAlert { $0.notifications = .quiet(["sound"]) }))
+            out.append(("alerts-test-no-sound", testAlert { m in m.alerts.update { $0.sounds.pack = "none" } }))
+            out.append(("alerts-test-mac-muted", testAlert { $0.macSoundOff = true }))
             let general = SettingsModel(store: ownStore, follow: following, wearer: marta, version: "0.12.0")
             general.pane = .general
             general.newestReading = { trendApp.newestReading }

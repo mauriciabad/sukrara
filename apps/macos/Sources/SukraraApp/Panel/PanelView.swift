@@ -259,7 +259,9 @@ struct PanelView: View {
 
     /// What is off, in the warning's words.
     static func notificationsTitle(_ permission: NotificationPermission) -> String {
-        if permission == .denied { return L10n.t("Notifications are off: alerts can't reach you.") }
+        if permission == .denied || permission == .notAsked {
+            return L10n.t("Notifications are off: alerts can't reach you.")
+        }
         let down = permission.down
         return switch (down.contains(NotificationPermission.banners), down.contains(NotificationPermission.sound)) {
         case (true, true): L10n.t("Alert banners and sounds are off: alerts may go unnoticed.")

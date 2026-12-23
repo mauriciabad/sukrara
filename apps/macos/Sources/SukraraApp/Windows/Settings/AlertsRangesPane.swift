@@ -569,7 +569,6 @@ struct AlertDetails: View {
     let controller: AlertController?
     let readOnly: Bool
     let done: () -> Void
-    @State private var sent = false
 
     var body: some View {
         let shown = model.shownAlerts[kind]
@@ -639,18 +638,7 @@ struct AlertDetails: View {
                         isOn: Binding(
                             get: { model.alerts.settings[kind].alarm },
                             set: { v in model.alerts.update { $0[kind].alarm = v } }))
-                    if let controller {
-                        HStack {
-                            if sent {
-                                Label(L10n.t("Sent"), systemImage: "checkmark.circle").foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            Button(L10n.t("Send Test Alert")) {
-                                controller.sendTest(kind)
-                                sent = true
-                            }
-                        }
-                    }
+                    if let controller { TestAlertRow(model: model, kind: kind) { controller.sendTest(kind) } }
                 } header: {
                     Text(L10n.t("Sound"))
                 } footer: {

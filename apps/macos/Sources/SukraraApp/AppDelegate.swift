@@ -260,6 +260,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         model.firstUse = GuideTip.firstUse(model.plan.data.paths)
         model.onGuideTipClosed = { [weak self] in self?.store.set(true, for: MacSettings.guideTipClosed) }
         windows.settings.showQuietWarning = { [weak model] in model?.hideQuietWarning(false) }
+        windows.settings.checkNotifications = { [weak self] in self?.refreshNotificationPermission() }
         services.permissionChanged = { [weak self] in self?.refreshNotificationPermission() }
         observeSystemTime()
         observeClockStyle()
@@ -483,7 +484,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             let permission = await center.refresh()
             model.notificationPermission = permission
             windows?.settings.timeSensitive = center.timeSensitive
-            windows?.settings.quietDown = permission.down
+            windows?.settings.notifications = permission
+            windows?.settings.macSoundOff = MacSound.isOff
             // what came back up leaves the hidden warning, so turning it down again later warns again
             let kept = QuietWarning.kept(down: permission.down, hidden: model.quietHidden)
             if kept != model.quietHidden {

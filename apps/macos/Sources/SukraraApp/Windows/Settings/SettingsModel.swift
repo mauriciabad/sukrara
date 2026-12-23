@@ -58,8 +58,19 @@ public final class SettingsModel {
     /// Whether macOS lets Sukrara post Time Sensitive (Settings › Alerts, the setup's notification step); nil: this run
     /// posts no notifications.
     var timeSensitive: TimeSensitive?
+    /// What macOS allows Sukrara now.
+    var notifications: NotificationPermission = .allowed
+    /// The Mac is muted or its volume is at zero (`MacSound`), as of the last `checkNotifications`.
+    var macSoundOff = false
+    /// Reads both again (the app's; nothing in a render or a test).
+    @ObservationIgnored var checkNotifications: () -> Void = {}
+    /// Why a test alert of `kind` sent now can't be seen or heard; nil: nothing known.
+    func testAlertHold(_ kind: AlertKind) -> TestAlertHold? {
+        TestAlertHold.of(
+            permission: notifications, pack: alerts.settings.soundPack(for: kind), macSoundOff: macSoundOff)
+    }
     /// What macOS turns down for Sukrara now (`NotificationPermission.down`: banners, sound).
-    var quietDown: Set<String> = []
+    var quietDown: Set<String> { notifications.down }
     /// The panel's quiet-alerts warning hidden for these (schema `alerts.quietHidden`; the app keeps it in step).
     var quietHidden: Set<String> = []
     /// *Show Warning*: the app forgets the hidden warning (`AppModel.hideQuietWarning`).

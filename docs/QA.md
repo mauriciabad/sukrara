@@ -456,6 +456,10 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
       Sukrara's page) and *Don't Let Sukrara Through*. A build without the profile (`--no-profile`): *This build of
       Sukrara can't send Time Sensitive alerts…* with *Open Focus Settings*. The panel says nothing about a Focus.
       VoiceOver reads statement, meaning, button. In Spanish too.
+- [ ] Mac test alert (#364; Settings › Alerts › Details… › *Send Test Alert*): *Sent*. *Play sound* off in System Settings
+      → nothing new until it is pressed; then *Alert sounds are off…* with *Open Notification Settings* in place of *Sent*,
+      also with the panel's warning hidden; back on → *Sent*. *No sound* chosen → *No sound is chosen*. Mac muted → *This
+      Mac's sound is off…* with *Open Sound Settings*. In Spanish too.
 - [ ] Quiet alerts on purpose (`alerts.quietHidden`). Mac: System Settings › Notifications › Sukrara › *Play sound*
       off → the panel says *Alert sounds are off…* with *Hide Warning*; Hide → the row goes (spring; a fade with Reduce
       Motion), Settings › Alerts › Sounds shows the line with *Show Warning*; relaunch: still hidden. Alert style *None*
