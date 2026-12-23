@@ -207,6 +207,13 @@ class HealthConnectSync(
     @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
     fun start(scope: CoroutineScope) {
         recheck()
+        // no pass runs without the permission, and what comes until it is granted again may be older than [RECHECK] by then:
+        // noted as soon as it is seen missing, once the pass under way is over (#324)
+        scope.keep("health connect permission") {
+            combine(on, granted) { o, g -> o && !g }.distinctUntilChanged().collect { missing ->
+                if (missing) lock.withLock { store.update { it.copy(backfillDone = false) } }
+            }
+        }
         scope.keep("health connect") {
             combine(on, role, granted, recheck) { o, r, g, _ -> o && g && r?.owner == true }
                 .flatMapLatest { active ->
@@ -275,8 +282,6 @@ class HealthConnectSync(
     private suspend fun write() {
         if (!health.available() || !health.granted()) {
             granted.value = false
-            // what comes until it is granted again may be older than [RECHECK] by then
-            store.update { it.copy(backfillDone = false) }
             return
         }
         val now = clock.now()

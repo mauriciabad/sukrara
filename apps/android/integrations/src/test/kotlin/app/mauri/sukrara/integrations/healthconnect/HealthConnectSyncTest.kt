@@ -12,10 +12,13 @@ import app.mauri.sukrara.core.testing.InMemoryReadingsRepository
 import app.mauri.sukrara.core.testing.InMemorySettingsRepository
 import app.mauri.sukrara.core.testing.InMemoryStateStore
 import app.mauri.sukrara.core.testing.SentLog
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -46,10 +49,11 @@ class HealthConnectSyncTest {
         }
     private val role = MutableStateFlow<SourceSpec?>(SourceSpec.YourSensor)
     private val health = FakeHealth()
+    private val settings = InMemorySettingsRepository()
     private val sync = sync()
 
     private fun sync() =
-        HealthConnectSync(InMemorySettingsRepository(), store, readings, role, health, clock, Dispatchers.Unconfined) { SentLog.line(it) }
+        HealthConnectSync(settings, store, readings, role, health, clock, Dispatchers.Unconfined) { SentLog.line(it) }
 
     private fun r(
         minAgo: Long,
@@ -247,7 +251,7 @@ class HealthConnectSyncTest {
             assertEquals(HcStatus.NeedsPermission, sync.status.first())
         }
 
-    /** #324: a new reading Health Connect refuses, or has no permission for, longer than the last day it looks at goes in. */
+    /** #324: a new reading Health Connect refuses for longer than the last day it looks at goes in. */
     @Test fun `a new reading refused for days goes in`() =
         runBlocking {
             readings.upsert(listOf(r(3 * 24 * 60)))
@@ -269,10 +273,40 @@ class HealthConnectSyncTest {
             assertEquals(61, health.shows(refused))
             assertEquals(72, health.shows(r(1)))
             assertEquals(true, store.data.first().backfillDone)
+        }
 
-            health.granted = false
-            sync.pass()
-            assertEquals(false, store.data.first().backfillDone)
+    /**
+     * #324: the permission is taken away in Health Connect, where no pass sees it, and given back there more than a day later,
+     * the app started in between or not: what came meanwhile goes in.
+     */
+    @Test fun `readings from days without the permission go in once it is back`() =
+        runBlocking {
+            for (restarted in listOf(false, true)) {
+                readings.upsert(listOf(r(3 * 24 * 60)))
+                var app = sync()
+                app.setOn(true)
+                app.pass()
+                assertEquals(true, store.data.first().backfillDone)
+                var running = CoroutineScope(Dispatchers.Default)
+                if (!restarted) app.start(running)
+
+                health.granted = false
+                if (restarted) app.start(running) else app.recheck()
+                withTimeout(5_000) { stored.data.first { !it.backfillDone } }
+                val meanwhile = r(if (restarted) 47L * 60 else 48L * 60, mgdl = 61)
+                readings.upsert(listOf(meanwhile, r(1, mgdl = 72)))
+                if (restarted) {
+                    running.cancel()
+                    running = CoroutineScope(Dispatchers.Default)
+                    app = sync()
+                }
+
+                health.granted = true
+                if (restarted) app.start(running) else app.recheck()
+                withTimeout(10_000) { stored.data.first { it.backfillDone } }
+                running.cancel()
+                assertEquals("restarted=$restarted", 61, health.shows(meanwhile))
+            }
         }
 
     @Test fun `a follower's phone writes nothing and says so`() =
