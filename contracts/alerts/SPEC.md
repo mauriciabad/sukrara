@@ -932,8 +932,12 @@ Scenarios `sensor-ended.txt`.
 - **Seen**: a swipe or a click takes it away until the readings come back and stop again. A restart shows it again without sound unless it was seen.
 - **Setting**: `sensorEnded` (§3), each device's own: Settings › Alerts, under *No data*. The phone that reads your own glucose
   doesn't show it: Settings › Sensor end is there.
-- **Where it shows**: Android on the channel *Sensor*, as the wearer's own, with the followed person's name and without *Replace
-  sensor*; the glucose notification says *Sensor ended* too, so while that shows this one goes after a minute. The Mac a
-  notification of its own (`.active`, the pack's no-data sound). The tap or click opens the app or the panel.
+- **How it sounds**: as **no data** does on this device at that moment (its night rule too), because it takes no data's place and a
+  parent asleep has to know that the alerts have stopped: its sound, its vibration, *like an alarm* and the Do Not Disturb or Focus
+  choice. With no data off it shows without sound. One ring: it doesn't repeat every hour.
+- **Where it shows**: a notification of its own, with the followed person's name and without *Replace sensor*, until it is dismissed
+  or a reading comes, also beside Android's glucose notification. Android on no data's channel (like an alarm: full screen), on
+  *Sensor* with no data off; the Mac `.timeSensitive` like an alarm where the person lets Sukrara through a Focus, else
+  `.active`, `.passive` without sound. The tap or click opens the app or the panel.
 - **Copy**: `copy.json` `sensor_ended`, `sensor_ended_body`; `sensor_ended_unsure`, `sensor_ended_unsure_body`.
 - **One place each**: Android `:core:alerts` `SensorEndedNotice`, Mac `SukraraAlerts` `SensorEndedNotice`.

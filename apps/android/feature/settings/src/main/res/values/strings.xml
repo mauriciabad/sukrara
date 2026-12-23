@@ -86,7 +86,8 @@
     <string name="st_escalation_follow_summary">Alert me, also when muted here, if nobody answers it on their phone</string>
     <string name="st_escalation_footer">An answer is a tap or a swipe on the alert, opening the app, a button on it, Mute all or carbs logged.</string>
     <!-- under "Sensor ended", on a device that doesn't read your own sensor (contracts/alerts/SPEC.md §10) -->
-    <string name="st_sensor_ended_alert_summary">Once, when the readings stop after a sensor\'s end. No data is quiet by then</string>
+    <string name="st_sensor_ended_alert_summary">Once per sensor, when its readings stop after its end. Sounds like No data, which is quiet then</string>
+    <string name="st_sensor_ended_alert_quiet_summary">Once per sensor, when its readings stop after its end. Without a sound while No data is off</string>
     <!-- a follower's pump alarms (contracts/alerts/SPEC.md §8) -->
     <string name="st_pump_alarms_title">Their pump</string>
     <string name="st_pump_alarms_footer">Their pump already alerts them. These alert you here; the first three mean insulin isn\'t going in.</string>

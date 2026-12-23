@@ -337,20 +337,23 @@ final class Notifier: AlertNotifying {
         center.removeDelivered(ids: [AlertNotificationIDs.pumpNotificationID(kind)])
     }
 
-    /// *Sensor ended* (SPEC §10): `.active` (a ring) or `.passive` (shown again), the pack's no-data sound: it says what no
-    /// data no longer does. No actions (a new sensor is started where it is read); the click opens the panel.
+    /// *Sensor ended* (SPEC §10) rings as no data does on this Mac, whose place it takes: its sound, and like an alarm through
+    /// a Focus where the person lets Sukrara; `.passive` without sound when shown again or with no data off. No actions (a new sensor is started where it is read); the click opens the panel.
     func postSensorEnded(sure: Bool, sound: Bool) {
         let content = UNMutableNotificationContent()
         content.title = text.sensorEnded(sure: sure)
         content.body = text.sensorEndedBody(sure: sure)
         content.categoryIdentifier = AlertNotificationIDs.sensorEndedCategory
         content.userInfo = [Self.sensorEndedKey: Self.sensorEndedSide]
-        content.interruptionLevel = sound ? .active : .passive
-        content.sound = sound ? notificationSound(.noData, settings()) : nil
+        // the night's own rule for no data holds here too
+        let s = settings().ringing().at(clock.now, in: .current)
+        let rings = sound && s[.noData].on
+        content.interruptionLevel = !rings ? .passive : s[.noData].alarm && timeSensitive() ? .timeSensitive : .active
+        content.sound = rings ? notificationSound(.noData, s) : nil
         add(
             UNNotificationRequest(identifier: AlertNotificationIDs.sensorEndedID, content: content, trigger: nil),
             "sensor ended")
-        eventLog?.write("sensor ended \(sound ? "posted" : "shown silently")")
+        eventLog?.write("sensor ended \(rings ? "posted" : "shown silently")")
     }
 
     func clearSensorEnded() {

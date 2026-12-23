@@ -262,6 +262,20 @@ final class FakeCenter: NotificationPosting {
         #expect(center.added.map(\.content.interruptionLevel) == [.active, .active, .active, .timeSensitive, .active])
     }
 
+    /// *Sensor ended* takes no data's place (SPEC §10), so it rings as no data would: a parent asleep wakes.
+    @Test func sensorEndedRingsAsNoDataDoes() {
+        var s = AlertSettings()
+        s.rules[.noData]?.alarm = true
+        notifier(settings: s, throughFocus: true).postSensorEnded(sure: true, sound: true)
+        notifier(settings: s).postSensorEnded(sure: true, sound: true)
+        notifier(settings: s, throughFocus: true).postSensorEnded(sure: true, sound: false)
+        s.rules[.noData]?.on = false
+        notifier(settings: s, throughFocus: true).postSensorEnded(sure: false, sound: true)
+        #expect(center.added.map(\.content.interruptionLevel) == [.timeSensitive, .active, .passive, .passive])
+        #expect(center.added.map { $0.content.sound != nil } == [true, true, false, false])
+        #expect(center.added.map(\.content.title) == ["Sensor ended", "Sensor ended", "Sensor ended", "No readings"])
+    }
+
     @Test func actionsMapToAlertActions() {
         let s = AlertSettings()
         typealias IDs = AlertNotificationIDs

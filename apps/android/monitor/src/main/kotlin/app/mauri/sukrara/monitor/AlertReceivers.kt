@@ -78,7 +78,7 @@ class AlertActionReceiver : BroadcastReceiver() {
                 // *Sensor ended* swiped away on a phone that follows (SPEC §10)
                 SENSOR_ENDED_SEEN -> {
                     runtime.sensorEndedSeen()
-                    NotificationGroups.tidy(context, NotificationGroups.Group.INFO)
+                    NotificationGroups.tidy(context, NotificationGroups.Group.ALERTS)
                 }
 
                 TIDY -> {

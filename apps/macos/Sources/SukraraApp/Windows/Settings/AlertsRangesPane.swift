@@ -41,7 +41,15 @@ struct AlertsRangesPane: View {
                 // SPEC §10: no data is quiet from the sensor's end on, and this tells instead: this Mac's own
                 Toggle(isOn: alertBinding(\.sensorEnded)) {
                     Text(L10n.t("Sensor ended"))
-                    Text(L10n.t("Once, when the readings stop after a sensor's end. No data is quiet by then"))
+                    Text(
+                        model.alerts.settings[.noData].on
+                            ? L10n.t(
+                                "Once per sensor, when its readings stop after its end. Sounds like No data, which is quiet then"
+                            )
+                            : L10n.t(
+                                "Once per sensor, when its readings stop after its end. Without a sound while No data is off"
+                            )
+                    )
                 }
                 .greyed(.unless(model.alerts.settings.on, L10n.t("Needs alerts on")))
             } header: {

@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.monitor.alerts
 
+import app.mauri.sukrara.alerts.AlertKind
 import app.mauri.sukrara.alerts.AlertSettings
 import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.Person
@@ -216,6 +217,31 @@ class SensorEndedRuntimeTest {
         assertEquals(listOf("ring null"), words(SourceKind.LibreLinkUp, answers))
         assertEquals(listOf("ring null, not sure"), words(SourceKind.LibreLinkUp, offline))
         assertEquals(listOf("ring null, not sure"), words(SourceKind.Nightscout, answers))
+    }
+
+    /** The owner's reason for it: a parent asleep would otherwise not know that the alerts have stopped. */
+    @Test fun `it sounds as no data does on this phone, at night by the night's own rule`() {
+        fun alarm(s: AlertSettings): Boolean? {
+            val rig = AlertRig()
+            val t = rig.clock.now()
+            runBlocking { rig.store.setSettings(s) }
+            val runtime = rig.runtime()
+            val state = rig.followerState(rig.reading(120)).copy(sensor = SensorState.PastEnd(t.minusSeconds(60)), monitoringStartedAt = t)
+            runBlocking {
+                runtime.onState(state)
+                rig.clock.instant = t.plusSeconds(901)
+                runtime.tick()
+            }
+            return rig.presenter.endedAlarm.single()
+        }
+        val set = AlertSettings()
+        val rule = set.rule(AlertKind.NO_DATA)
+        assertEquals(true, alarm(set.withRule(AlertKind.NO_DATA, rule.copy(on = true, alarm = true))))
+        assertEquals(false, alarm(set.withRule(AlertKind.NO_DATA, rule.copy(on = true, alarm = false))))
+        assertEquals("no data off: without sound", null, alarm(set.withRule(AlertKind.NO_DATA, rule.copy(on = false))))
+        val always = set.night.copy(on = true, fromMin = 0, toMin = 1439)
+        val night = always.copy(rules = always.rules + (AlertKind.NO_DATA to rule.copy(on = true, alarm = true)))
+        assertEquals(true, alarm(set.withRule(AlertKind.NO_DATA, rule.copy(on = false)).copy(night = night)))
     }
 
     @Test fun `another person takes it away`() {

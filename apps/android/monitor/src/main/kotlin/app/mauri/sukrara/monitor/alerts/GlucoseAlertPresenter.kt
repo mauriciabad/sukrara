@@ -96,7 +96,10 @@ class GlucoseAlertPresenter(
 
     override fun clearPump(kind: PumpAlertKind) = separate.clearPump(kind)
 
-    override fun showSensorEnded(who: String?, sure: Boolean, silent: Boolean) = separate.showSensorEnded(who, sure, silent)
+    override fun showSensorEnded(who: String?, sure: Boolean, alarm: Boolean?, silent: Boolean) =
+        separate.showSensorEnded(who, sure, alarm, silent)
+
+    override fun sensorEndedSeen() = separate.sensorEndedSeen()
 
     override fun clearSensorEnded() = separate.clearSensorEnded()
 

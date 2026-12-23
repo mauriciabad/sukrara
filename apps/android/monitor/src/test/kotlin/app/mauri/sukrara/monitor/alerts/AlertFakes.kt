@@ -109,7 +109,11 @@ class FakePresenter : AlertPresenter {
     /** *Sensor ended* on a phone that doesn't read your own glucose (SPEC §10). */
     val endedLog = mutableListOf<String>()
 
-    override fun showSensorEnded(who: String?, sure: Boolean, silent: Boolean) {
+    /** How each one sounds: no data like an alarm, at notification volume, or null: no data off, no sound. */
+    val endedAlarm = mutableListOf<Boolean?>()
+
+    override fun showSensorEnded(who: String?, sure: Boolean, alarm: Boolean?, silent: Boolean) {
+        endedAlarm += alarm
         endedLog += (if (silent) "show " else "ring ") + who + if (sure) "" else ", not sure"
     }
 

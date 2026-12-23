@@ -620,11 +620,11 @@ class AlertRuntime(
         when (effect) {
             SensorEndedEffect.RING -> {
                 presenter.beforeRing()
-                if (attempt(Step.Notify) { presenter.showSensorEnded(who, sensorEnded.sure, silent = false) }) logEvent(if (sensorEnded.sure) "sensor ended: rang" else "sensor ended, not sure: rang")
+                if (attempt(Step.Notify) { presenter.showSensorEnded(who, sensorEnded.sure, noDataAlarm(), silent = false) }) logEvent(if (sensorEnded.sure) "sensor ended: rang" else "sensor ended, not sure: rang")
             }
 
             SensorEndedEffect.SHOW -> {
-                attempt(Step.Notify) { presenter.showSensorEnded(who, sensorEnded.sure, silent = true) }
+                attempt(Step.Notify) { presenter.showSensorEnded(who, sensorEnded.sure, noDataAlarm(), silent = true) }
             }
 
             SensorEndedEffect.CLEAR -> {
@@ -637,11 +637,18 @@ class AlertRuntime(
         }
     }
 
+    /** How *Sensor ended* sounds: as no data does here now, like an alarm or not; null = no data is off, so it is quiet. */
+    private fun noDataAlarm(): Boolean? {
+        val set = machine?.settingsAt(now()) ?: own
+        return set.rule(AlertKind.NO_DATA).takeIf { it.on }?.alarm
+    }
+
     /** The person swiped *Sensor ended* away (SPEC §10): it stays away until it rings again. */
     suspend fun sensorEndedSeen() {
         mutex.withLock {
             ensureStarted()
             sensorEnded.seen()
+            attempt(Step.Notify) { presenter.sensorEndedSeen() }
             attempt(Step.Save) { save() }
         }
     }

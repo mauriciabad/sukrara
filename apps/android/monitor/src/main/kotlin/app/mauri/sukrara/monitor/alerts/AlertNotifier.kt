@@ -43,7 +43,6 @@ import app.mauri.sukrara.monitor.notify.GlucoseAlert
 import app.mauri.sukrara.monitor.notify.NotificationGroups
 import app.mauri.sukrara.monitor.notify.NotificationIds
 import app.mauri.sukrara.monitor.notify.SoundGap
-import app.mauri.sukrara.monitor.sensorend.AndroidSensorEndPresenter
 import kotlinx.coroutines.delay
 import java.time.Instant
 import java.util.Locale
@@ -435,39 +434,45 @@ class AlertNotifier(
         )
 
     /**
-     * SPEC §10: on *Sensor*, the wearer's own notice's channel, so it sounds as that one. The glucose notification says
-     * *Sensor ended* too: while it shows, this one rings and goes a minute later, as the wearer's (#226).
+     * SPEC §10: on no data's own channel, whose place it takes: its sound, vibration, volume, Do Not Disturb choice and, like an
+     * alarm, the full screen, so it wakes whoever no data would. With no data off ([alarm] null) it is on *Sensor*, without
+     * sound. It stays until it is swiped away or a reading comes, also beside the glucose notification.
      */
-    override fun showSensorEnded(who: String?, sure: Boolean, silent: Boolean) {
-        ready()
-        val leaves = Channels.glucoseShown(nm)
-        // the runtime waited for its turn to sound ([beforeRing])
-        NotificationGroups.postNow(ctx, NotificationIds.SENSOR_ENDED_THERE, Channels.SENSOR) {
-            val w = words()
+    override fun showSensorEnded(who: String?, sure: Boolean, alarm: Boolean?, silent: Boolean) {
+        val w = words()
+        val loud = alarm == true
+        val quiet = silent || alarm == null
+        val channel = if (alarm == null) Channels.SENSOR else AlertChannels.id(ctx, AlertKind.NO_DATA, loud)
+        val body = AlertCopy.sensorEndedBody(w, sure)
+        val b =
             Notification
-                .Builder(ctx, Channels.SENSOR)
+                .Builder(ctx, channel)
                 .setSmallIcon(ctx.applicationInfo.icon)
-                .setCategory(Notification.CATEGORY_REMINDER)
+                .setCategory(if (alarm == null) Notification.CATEGORY_REMINDER else AlertCategory.of(loud, AlertCategory.Dnd.of(nm)))
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
                 .setContentIntent(openApp())
-                .setDeleteIntent(sensorEndedSeen())
+                .setDeleteIntent(sensorEndedSeenIntent())
                 .setContentTitle(AlertCopy.sensorEndedTitle(w, sure))
-                .setContentText(AlertCopy.sensorEndedBody(w, sure))
-                .setOnlyAlertOnce(silent)
-                .apply {
-                    if (silent) setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY)
-                    if (leaves) setTimeoutAfter(AndroidSensorEndPresenter.ENDED_SHOWN_MS)
-                    who?.let(::setSubText)
-                }
-        }
+                .setContentText(body)
+                .setStyle(Notification.BigTextStyle().bigText(body))
+                .setOnlyAlertOnce(quiet)
+                .setGroup(NotificationGroups.Group.ALERTS.key)
+                .apply { if (quiet) setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY) }
+        who?.let(b::setSubText)
+        if (loud && !quiet && nm.canUseFullScreenIntent()) b.setFullScreenIntent(openApp(), true)
+        post(NotificationIds.SENSOR_ENDED_THERE, b.build(), channel)
+        if (!quiet) runCatching { rang(AlertGroup.NO_DATA, channel, loud) }
     }
 
     override fun clearSensorEnded() {
-        NotificationGroups.cancel(ctx, NotificationIds.SENSOR_ENDED_THERE, NotificationGroups.Group.INFO)
+        stopSound(AlertGroup.NO_DATA)
+        NotificationGroups.cancel(ctx, NotificationIds.SENSOR_ENDED_THERE, NotificationGroups.Group.ALERTS)
     }
 
-    /** Its swipe or its minute: seen, it stays away until it rings again. */
-    private fun sensorEndedSeen(): PendingIntent =
+    override fun sensorEndedSeen() = stopSound(AlertGroup.NO_DATA)
+
+    /** Its swipe. */
+    private fun sensorEndedSeenIntent(): PendingIntent =
         PendingIntent.getBroadcast(
             ctx,
             AlertActions.SENSOR_ENDED_SEEN_REQUEST,

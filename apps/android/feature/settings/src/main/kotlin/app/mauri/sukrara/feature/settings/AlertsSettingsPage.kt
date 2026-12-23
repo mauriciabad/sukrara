@@ -282,7 +282,14 @@ fun AlertsSettingsContent(
                         stringResource(R.string.st_sensor_ended_title),
                         s.sensorEnded,
                         { on -> actions.edit { it.copy(sensorEnded = on) } },
-                        summary = stringResource(R.string.st_sensor_ended_alert_summary),
+                        summary =
+                            stringResource(
+                                if (s.rule(AlertKind.NO_DATA).on) {
+                                    R.string.st_sensor_ended_alert_summary
+                                } else {
+                                    R.string.st_sensor_ended_alert_quiet_summary
+                                },
+                            ),
                         icon = DsR.drawable.ds_ic_dia_sensor,
                     )
                 }
