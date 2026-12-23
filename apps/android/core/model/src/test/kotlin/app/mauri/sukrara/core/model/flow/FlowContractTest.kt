@@ -199,6 +199,40 @@ class FlowContractTest {
         assertTrue("${wrong.size}:\n${wrong.joinToString("\n")}", wrong.isEmpty())
     }
 
+    /** On every map and at every width: the internet slower than what is nearby, one phone faster than both. */
+    @Test
+    fun `a drop's speed says how it goes`() {
+        val pace = doc.getValue("pace").jsonObject
+        for (v in FlowVia.entries) assertEquals(v.id, pace.getValue(v.id).jsonPrimitive.double, FlowBeat.pace(v), 0.0)
+        assertEquals(pace.getValue("shortest").jsonPrimitive.double, FlowBeat.SHORTEST_MS, 0.0)
+        assertEquals(pace.getValue("longest").jsonPrimitive.double, FlowBeat.LONGEST_MS, 0.0)
+        var longest = 0.0 to ""
+        for (c in cases) {
+            for (width in listOf(272.0, 312.0, 344.0, 552.0, 900.0)) {
+                val plan = FlowLayout.of(picture(c), width, ink(1.0)) { word("en", it) }
+                val runs = plan.runs()
+                val where = "${c.text("name")} $width"
+                runs.maxOfOrNull { it.end }?.let { if (it > longest.first) longest = it to where }
+
+                fun speeds(vararg via: FlowVia) =
+                    runs.filter { plan.tracks[it.track].way.via in via }.map {
+                        val t = plan.tracks[it.track]
+                        t.length * it.until / t.points.lastIndex / (it.end - it.start)
+                    }
+                val slow = speeds(FlowVia.Internet, FlowVia.Either)
+                val near = speeds(FlowVia.Bluetooth, FlowVia.Network)
+                val fast = speeds(FlowVia.Phone)
+                val said = "$where: $slow $near $fast"
+                // whatever the ways' lengths: the slowest of a kind is faster than the fastest of the next
+                assertTrue(said, (slow.maxOrNull() ?: 0.0) < (near.minOrNull() ?: 1.0))
+                assertTrue(said, (near.maxOrNull() ?: 0.0) < (fast.minOrNull() ?: 1.0))
+                assertTrue(said, (slow.maxOrNull() ?: 0.0) * 2 < (fast.minOrNull() ?: 1.0))
+            }
+        }
+        // every map fits the beat with its rest, so the maps of one page leave together
+        assertTrue("$longest", longest.first + 320 <= FlowBeat.EVERY_MS - FlowBeat.REST_MS)
+    }
+
     @Test
     fun `the drop leaves every device and stops at a break`() {
         fun runs(name: String): List<String> {
@@ -492,7 +526,7 @@ class FlowContractTest {
             )
             out.append("\n },\n")
         }
-        out.append(" \"beat\": ${spaced(doc.getValue("beat"))},\n \"cases\": [\n")
+        out.append(" \"beat\": ${spaced(doc.getValue("beat"))},\n \"pace\": ${spaced(doc.getValue("pace"))},\n \"cases\": [\n")
         out.append(
             cases.joinToString(",\n") { c ->
                 val p = picture(c)

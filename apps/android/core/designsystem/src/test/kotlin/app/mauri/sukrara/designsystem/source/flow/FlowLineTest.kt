@@ -156,11 +156,11 @@ class FlowLineTest {
         }
     }
 
-    /** Over 13 s on the test's clock: the drops leave at once and every 6 s, and TalkBack's item never changes. */
+    /** Over 18 s on the test's clock: the drops leave at once and every 8 s, and TalkBack's item never changes. */
     @Test
     fun theDropsLeaveAgainAfterARest() {
         val moving = movingSeconds("MiniMed 780G")
-        assertEquals("$moving", listOf(0, 1, 6, 7, 12, 13), moving)
+        assertEquals("$moving", listOf(0, 1, 2, 8, 9, 10, 16, 17), moving)
     }
 
     /** The comparisons keep the same rest after their longer run. */
@@ -168,9 +168,8 @@ class FlowLineTest {
     fun aComparisonRestsToo() {
         compose.mainClock.autoAdvance = false
         compose.setContent { SukraraTheme(dark = false, dynamic = false) { MiniMedLanes() } }
-        // CareLink's last hop is over at 4.3 s and the run at 6 s; the next one starts at 10 s
-        val moving = moving(0.5f, 2f, 4f, 7f, 8f, 9.5f, 10.5f)
-        assertEquals("$moving", listOf(0.5f, 2f, 4f, 10.5f), moving)
+        val moving = moving(0.3f, 1.6f, 3.8f, 5.5f, 6.5f, 8f, 8.9f, 10.2f)
+        assertEquals("$moving", listOf(0.3f, 1.6f, 3.8f, 8.9f, 10.2f), moving)
     }
 
     @Test
@@ -205,7 +204,7 @@ class FlowLineTest {
 
     private var seen = false
 
-    /** The whole seconds (+ 0.2 s) of the first 14 at which a drop can be seen. */
+    /** The whole seconds (+ 0.1 s) of the first 18 at which a drop can be seen. */
     private fun movingSeconds(
         case: String,
         reduced: Boolean = false,
@@ -217,7 +216,7 @@ class FlowLineTest {
             }
         }
         val says = FlowTexts.says(ctx.resources, FlowCases[case])
-        return moving(*FloatArray(14) { it + 0.2f }).map { it.toInt() }.also {
+        return moving(*FloatArray(18) { it + 0.1f }).map { it.toInt() }.also {
             compose.onNodeWithContentDescription(says).assertExists()
         }
     }

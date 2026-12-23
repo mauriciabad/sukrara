@@ -469,7 +469,7 @@ class SharingScreenshotTest {
             },
             // *Read your sensor directly?*: the sheet's content (a sheet's window isn't in the capture), drops held mid-way
             "setup-3-direct-read" to {
-                Box(Modifier.padding(horizontal = 24.dp, vertical = 16.dp)) { DirectReadContent(null, {}, {}, dropAt = DROP_PHASE) }
+                Box(Modifier.padding(horizontal = 24.dp, vertical = 16.dp)) { DirectReadContent(null, {}, {}, stillAt = DROP_MS) }
             },
             "setup-4-sensor-live" to { SetupContent(ui(SetupStep.Sensor, 4, live), a) },
             "setup-5-alerts" to { SetupContent(ui(SetupStep.Alerts, 5, live), a) },
@@ -833,7 +833,7 @@ class SharingScreenshotTest {
 }
 
 /** The explainer's drops in screenshots: the direct one landed, LibreLinkUp's between the Libre app and LibreView. */
-private const val DROP_PHASE = 0.3f
+private const val DROP_MS = 1_050f
 
 /** The scenes with Find phones nearby's search spinner, which never goes idle. */
 internal val SEARCHING = setOf("setup-join-find-nearby", "setup-join-find-nearby-update", "setup-join-find-nearby-off")

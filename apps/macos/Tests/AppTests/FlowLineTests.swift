@@ -88,22 +88,22 @@ import Testing
     }
 
     @Test func theDropsLeaveAgainAfterARest() async {
-        let clock = StepClock(until: 13_500)
+        let clock = StepClock(until: 17_500)
         var seen: [String] = []
         await FlowRuns.loop(new: nil, all: { 1500 }, clock: clock) { seen.append("\($0) \(clock.ms)") }
-        #expect(seen == ["all 0", "rest 1500", "all 6000", "rest 7500", "all 12000", "rest 13500"])
+        #expect(seen == ["all 0", "rest 1500", "all 8000", "rest 9500", "all 16000", "rest 17500"])
     }
 
     @Test func afterAChangeWhatIsNewGoesFirst() async {
-        let clock = StepClock(until: 7000)
+        let clock = StepClock(until: 9000)
         var seen: [String] = []
         await FlowRuns.loop(new: 500, all: { 1500 }, clock: clock) { seen.append("\($0) \(clock.ms)") }
-        #expect(seen == ["new 0", "rest 500", "all 6000"])
+        #expect(seen == ["new 0", "rest 500", "all 8000"])
         // a break has nothing new: it rests, then every drop runs
-        let later = StepClock(until: 7000)
+        let later = StepClock(until: 9000)
         seen = []
         await FlowRuns.loop(new: 0, all: { 1500 }, clock: later) { seen.append("\($0) \(later.ms)") }
-        #expect(seen == ["all 6000"])
+        #expect(seen == ["all 8000"])
     }
 
     @Test func aMapWithNothingToMoveNeverStarts() async {

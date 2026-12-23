@@ -68,15 +68,36 @@ public struct FlowRun: Equatable, Sendable {
     }
 }
 
-/// How often the drops leave (#363; contracts/sources/flow.json `beat`, Android's the same): every `every` ms, so the maps
+/// How often the drops leave, and how fast they go (#363; contracts/sources/flow.json `beat` and `pace`, Android's the same): every `every` ms, so the maps
 /// of one page move together and rest together. The rest is long enough to read a row's title and its line under it
 /// (about 15 words) with nothing moving beside them, and a run longer than usual keeps `rest` ms of it.
+///
+/// Within one phone a drop is fastest, over the internet slowest, and over the air nearby (Bluetooth, Wi-Fi) in between: a
+/// hop to the next device, with no server in it. What may go over the internet is dashed as it, and as slow.
 public enum FlowBeat {
-    public static let every = 6000.0
+    public static let every = 8000.0
     public static let rest = 4000.0
 
     /// The still time after drops that ran for `ran` ms.
     public static func rest(after ran: Double) -> Double { max(every - ran, rest) }
+
+    /// The ms for each pt of a way.
+    public static func pace(_ via: FlowVia) -> Double {
+        switch via {
+        case .phone: 4
+        case .bluetooth, .network: 8
+        case .internet, .either: 16
+        }
+    }
+
+    /// No way is gone in a blink, and none holds the round up.
+    public static let shortest = 120.0
+    public static let longest = 1800.0
+
+    /// How long a drop takes for `length` pt of a way that goes by `via` (ms).
+    public static func took(_ via: FlowVia, _ length: Double) -> Double {
+        min(max(pace(via) * length, shortest), longest)
+    }
 }
 
 /// Everything to draw, in pt. `textScale`: the names are this much of their size, so that the longest word fits.
@@ -90,7 +111,8 @@ public struct FlowPlan: Equatable, Sendable {
     public let texts: [FlowText]
     public let tracks: [FlowTrack]
 
-    /// One drop leaves each device, splits where the ways fork, waits for nobody and stops where nothing goes on.
+    /// One drop leaves each device, splits where the ways fork, waits for nobody and stops where nothing goes on, each
+    /// way at its own pace (`FlowBeat.took`).
     public func runs() -> [FlowRun] {
         var at: [FlowPlace: Double] = [:]
         for s in spots where s.stop.place.kind == .device && !s.stop.grey {
@@ -103,9 +125,11 @@ public struct FlowPlan: Equatable, Sendable {
             guard let (next, start) = ready.min(by: { $0.1 < $1.1 }) else { break }
             left.removeAll { $0 == next }
             let t = tracks[next]
-            let end = start + min(max(t.length * 6, 260), 900)
             let through = t.way.now == .works
-            out.append(FlowRun(track: next, start: start, end: end, until: through ? t.points.count - 1 : t.cut))
+            let last = t.points.count - 1
+            let until = through ? last : t.cut
+            let end = start + FlowBeat.took(t.way.via, t.length * Double(until) / Double(last))
+            out.append(FlowRun(track: next, start: start, end: end, until: until))
             if through { at[t.way.to] = min(at[t.way.to] ?? .infinity, end) }
         }
         return out

@@ -78,10 +78,15 @@ data class FlowPlan(
     val tracks: List<FlowTrack>,
 ) {
     /**
-     * One drop leaves each device, splits where the ways fork, waits for nobody and stops where nothing goes on. The
+     * One drop leaves each device, splits where the ways fork, waits for nobody and stops where nothing goes on, each way
+     * at its own pace ([FlowBeat.took]). [waits]: a comparison's drop stays that long (ms) in a stop before it goes on. The
      * first to reach Sukrara makes it pop ([FlowPlace.Sukrara] at the returned run's end).
      */
-    fun runs(): List<FlowRun> {
+    fun runs(waits: Map<FlowPlace, Double> = emptyMap()): List<FlowRun> {
+        fun leaves(
+            at: Map<FlowPlace, Double>,
+            track: Int,
+        ) = tracks[track].way.from.let { at.getValue(it) + (waits[it] ?: 0.0) }
         val at = HashMap<FlowPlace, Double>()
         for (s in spots) {
             if (s.stop.place.kind == FlowKind.Device && !s.stop.grey &&
@@ -93,36 +98,52 @@ data class FlowPlan(
         val out = ArrayList<FlowRun>()
         val left = tracks.indices.filterTo(ArrayList()) { !tracks[it].faint }
         while (true) {
-            val next = left.filter { tracks[it].way.from in at }.minByOrNull { at.getValue(tracks[it].way.from) } ?: break
+            val next = left.filter { tracks[it].way.from in at }.minByOrNull { leaves(at, it) } ?: break
             left.remove(next)
             val t = tracks[next]
-            val start = at.getValue(t.way.from)
-            val end = start + (t.length * MS_PER_DP).coerceIn(RUN_MIN, RUN_MAX)
+            val start = leaves(at, next)
             val through = t.way.now == FlowNow.Works
-            out += FlowRun(next, start, end, if (through) t.points.lastIndex else t.cut)
+            val until = if (through) t.points.lastIndex else t.cut
+            val end = start + FlowBeat.took(t.way.via, t.length * until / t.points.lastIndex)
+            out += FlowRun(next, start, end, until)
             if (through) at[t.way.to] = min(at[t.way.to] ?: Double.MAX_VALUE, end)
         }
         return out
     }
-
-    private companion object {
-        const val MS_PER_DP = 6.0
-        const val RUN_MIN = 260.0
-        const val RUN_MAX = 900.0
-    }
 }
 
 /**
- * How often the drops leave (#363; contracts/sources/flow.json `beat`, the Mac's the same): every [EVERY_MS], so the maps
+ * How often the drops leave, and how fast they go (#363; contracts/sources/flow.json `beat` and `pace`, the Mac's the same): every [EVERY_MS], so the maps
  * of one page move together and rest together. The rest is long enough to read a row's title and its line under it (about
  * 15 words) with nothing moving beside them, and a run longer than usual keeps [REST_MS] of it.
+ *
+ * Within one phone a drop is fastest, over the internet slowest, and over the air nearby (Bluetooth, Wi-Fi) in between: a
+ * hop to the next device, with no server in it. What may go over the internet is dashed as it, and as slow.
  */
 object FlowBeat {
-    const val EVERY_MS = 6_000L
+    const val EVERY_MS = 8_000L
     const val REST_MS = 4_000L
 
     /** The still time after drops that ran for [ran] ms. */
     fun rest(ran: Float): Long = max(EVERY_MS - ran.toLong(), REST_MS)
+
+    /** The ms for each dp of a way. */
+    fun pace(via: FlowVia): Double =
+        when (via) {
+            FlowVia.Phone -> 4.0
+            FlowVia.Bluetooth, FlowVia.Network -> 8.0
+            FlowVia.Internet, FlowVia.Either -> 16.0
+        }
+
+    /** No way is gone in a blink, and none holds the round up. */
+    const val SHORTEST_MS = 120.0
+    const val LONGEST_MS = 1_800.0
+
+    /** How long a drop takes for [length] dp of a way that goes by [via], ms. */
+    fun took(
+        via: FlowVia,
+        length: Double,
+    ): Double = (pace(via) * length).coerceIn(SHORTEST_MS, LONGEST_MS)
 }
 
 /** How wide a text is at full size, and how high a line is (dp, at the person's text size). */

@@ -85,6 +85,7 @@ public enum FlowCases {
         public let words: [String: [String: String]]
         public let sentences: [String: [String: String]]
         public let beat: [String: Double]
+        public let pace: [String: Double]
         public let cases: [Case]
     }
 

@@ -31,6 +31,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -149,8 +150,8 @@ fun FlowRow(
 
 /**
  * The same map for a comparison (`DirectReadExplainer`, `MiniMedLanes`): in the lane's own [line] and [words] colours, on
- * its [ground], with the drop where [drop] says (the way it is in + the part of it behind it; null = it waits in a stop)
- * and Sukrara's pop [landed]. TalkBack reads [says].
+ * its [ground], with the drop where it is [clock] ms after it left (null = the lane rests), once it has waited [waits] ms
+ * in the stops where the data waits. [onRun]: how long all of it takes at this width, ms. TalkBack reads [says].
  */
 @Composable
 internal fun FlowLane(
@@ -159,17 +160,21 @@ internal fun FlowLane(
     line: Color,
     words: Color,
     ground: Color,
+    waits: Map<FlowPlace, Double>,
+    clock: () -> Float?,
+    onRun: (Float) -> Unit,
     modifier: Modifier = Modifier,
     packages: Map<FlowPlace, String> = emptyMap(),
-    drop: (() -> Float?)? = null,
-    landed: (() -> Float)? = null,
 ) {
     val res = LocalResources.current
     val ink = rememberInk()
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val width = maxWidth.value.toDouble()
         val plan = remember(picture, width, ink, res) { FlowLayout.of(picture, width, ink) { FlowTexts.name(res, it) } }
-        val motion = remember(plan, drop, landed) { FlowMotion(plan, plan, 1f, 0f, drop, landed) }
+        val motion =
+            remember(plan, waits, clock) { FlowMotion(plan, plan, { 1f }, { clock() ?: 0f }, { clock() != null }, waits) }
+        val run by rememberUpdatedState(onRun)
+        LaunchedEffect(motion) { run(motion.end) }
         Drawn(plan, motion, rememberLook(ground, line, words), says, packages)
     }
 }

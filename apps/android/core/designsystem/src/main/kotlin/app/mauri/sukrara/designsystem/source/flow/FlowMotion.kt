@@ -70,22 +70,19 @@ internal class FlowMotion(
     private val change: () -> Float,
     private val clock: () -> Float,
     private val running: () -> Boolean = { true },
-    /** A comparison's own drop: the way it is in + the part of it behind it, null = it waits in a stop. */
-    private val lane: (() -> Float?)? = null,
-    private val landed: (() -> Float)? = null,
+    /** A comparison's drop waits this long (ms) in these stops. */
+    waits: Map<FlowPlace, Double> = emptyMap(),
 ) {
     constructor(
         from: FlowPlan,
         to: FlowPlan,
         change: Float,
         clock: Float,
-        lane: (() -> Float?)? = null,
-        landed: (() -> Float)? = null,
-    ) : this(from, to, { change.coerceIn(0f, 1f) }, { clock }, { lane == null }, lane, landed)
+    ) : this(from, to, { change.coerceIn(0f, 1f) }, { clock })
 
     private val moved = from !== to
     private val runs: List<FlowRun> =
-        to.runs().let { all ->
+        to.runs(waits).let { all ->
             if (!moved) return@let all
             val news =
                 all.filter { r ->
@@ -113,7 +110,7 @@ internal class FlowMotion(
 
     val height: Double get() = from.height + (to.height - from.height) * t.coerceIn(0f, 1f)
 
-    val pop: Float get() = landed?.invoke() ?: if (lands != null && running()) bump(clock() - lands.toFloat()) else 0f
+    val pop: Float get() = if (lands != null && running()) bump(clock() - lands.toFloat()) else 0f
 
     private fun old(track: FlowTrack): FlowTrack? = from.tracks.firstOrNull { it.way.from == track.way.from && it.way.to == track.way.to }
 
@@ -166,10 +163,6 @@ internal class FlowMotion(
 
     /** Where the drops are now. */
     fun drops(): List<FlowPoint> {
-        lane?.invoke()?.let { at ->
-            val way = at.toInt().coerceIn(0, to.tracks.lastIndex)
-            return listOf(along(to.tracks[way].points, (at - way).coerceIn(0f, 1f), to.tracks[way].points.lastIndex))
-        }
         if (!running()) return emptyList()
         val now = clock()
         return runs.filter { now >= it.start && now < it.end }.map { r ->
