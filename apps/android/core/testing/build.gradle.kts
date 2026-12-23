@@ -11,4 +11,6 @@ dependencies {
     api(project(":core:model"))
     api(libs.kotlinx.coroutines.test)
     api(libs.junit)
+    // RobolectricOnMac: only the hook's interface; the modules that run Robolectric bring the rest
+    compileOnly(libs.robolectric.pluginapi)
 }

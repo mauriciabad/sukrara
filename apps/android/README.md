@@ -51,7 +51,8 @@ Packages follow the module path: `:feature:home` → `app.mauri.sukrara.feature.
   (review galleries, never committed) or `sukrara.screenshots.goldens` for goldens: drawn into `build/goldens` by
   every test run, a fingerprint each in the module's `goldens/` (recorded by CI's goldens.yml, compared by
   `verifyGoldens` in `check`; docs/DEVELOPMENT.md "Screenshot goldens"). Every Android module's unit tests get
-  Robolectric's JDK 21 flags from the library / application plugin.
+  Robolectric's JDK 21 flags from the library / application plugin, and end themselves with `build/hs_err_<pid>.log`
+  when they freeze; `:core:testing`'s `RobolectricOnMac` keeps database queries from freezing them on a Mac.
   Versions come only from `gradle/libs.versions.toml`.
 - **Dependencies between modules point down**: features → core/runtime modules → `:core:model`. Features never
   depend on each other or on `:app`; they declare what they need as an `XxxDeps` interface (see `HomeDeps`).
