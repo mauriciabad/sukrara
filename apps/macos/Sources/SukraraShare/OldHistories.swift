@@ -7,7 +7,7 @@ import SukraraCore
 import os
 
 /// **A one-time step (#323; the owner's one exception to "no migrations", 23 December 2026).** Up to Sukrara for Mac 0.23.0
-/// the person read through LibreLinkUp, CareLink or Nightscout was in a place all of a source's people took turns in, and
+/// the person read through LibreLinkUp, CareLink, Nightscout or Juggluco was in a place all of a source's people took turns in, and
 /// the others were copied aside under names two people could share. Treatments entered on this Mac exist nowhere else, so
 /// the first start of a later version puts all of it into each person's own folder (`KeptHistory`), before anything opens
 /// one.
@@ -20,6 +20,7 @@ import os
 /// | `librelinkup/`, `carelink/`, `nightscout/`: readings, `graph/`, `state.json` | the person's folder |
 /// | `kept/<source>-<name>/`: someone read before, MiniMed's pump rows in `pump.json` | the person's folder |
 /// | `pump/`: the rows of MiniMed's pump | `pump/` in the person's folder |
+/// | `juggluco/`: readings, treatments, how far back they were read | the first person's folder (`LanPeople.first`) |
 ///
 /// - **Cut short** (a full disk, a crash): each piece leaves its old place only once it is in the new one, and `state.json`,
 ///   which says whose the rest is, goes last. So the next start goes on where this one stopped. Doing a piece twice adds
@@ -62,15 +63,16 @@ public struct OldHistories: Sendable {
     var isThere: Bool {
         Self.sources.contains { kind in
             !contents(place(kind)).filter { $0 != Self.readsFile }.isEmpty || !oldNames(kind).isEmpty
-        } || !continuedByOldNames().isEmpty || sharedPumpHasMiniMed
+        } || !contents(juggluco).filter { $0 != Self.readsFile }.isEmpty || !continuedByOldNames().isEmpty
+            || sharedPumpHasMiniMed
     }
 
     func carryOver() async {
-        for kind in Self.sources {
+        for kind in Self.sources + [.lanJuggluco] {
             do {
                 // first: whose the pump's rows are is read from the old places as they were
                 if kind == .miniMed { try await carryPump() }
-                try await carry(kind)
+                if kind == .lanJuggluco { try await carryJuggluco() } else { try await carry(kind) }
             } catch {
                 // the rest stays where it is: the next start goes on
                 Self.log.error(
@@ -312,6 +314,33 @@ public struct OldHistories: Sendable {
         try step()
         try StoreFiles.write(JSONEncoder().encode(log), to: new)
         try remove(old)
+    }
+
+    // MARK: - Juggluco on the network
+
+    private var juggluco: URL { support.appending(path: "juggluco", directoryHint: .isDirectory) }
+
+    /// It had one history, of whoever's Juggluco answered: the first person's.
+    private func carryJuggluco() async throws {
+        guard contents(juggluco).contains(where: { $0 != Self.readsFile }) else { return }
+        let to = KeptHistory.folder(KeptHistory.id(.lanJuggluco, LanPeople.first), in: kept)
+        try makeFolder(to)
+        try await bringReadings(juggluco, to: to, miniMed: false)
+        let (old, new) = (file(TreatmentFileStore.fileName, in: juggluco), file(TreatmentFileStore.fileName, in: to))
+        if exists(old), exists(new),
+            var log = try? JSONDecoder().decode(TreatmentLog.self, from: Data(contentsOf: old)),
+            let newer = try? JSONDecoder().decode(TreatmentLog.self, from: Data(contentsOf: new))
+        {
+            log.merge(Array(newer.entries.values))
+            try step()
+            try StoreFiles.write(JSONEncoder().encode(log), to: new)
+            try remove(old)
+        }
+        // the new one's own mark of how far back it read goes on
+        let fill = file(LanHistory.fillFile, in: juggluco)
+        if exists(fill), exists(file(LanHistory.fillFile, in: to)) { try remove(fill) }
+        for name in contents(juggluco) where name != Self.readsFile { try move(name, from: juggluco, to: to) }
+        if contents(juggluco).isEmpty { try remove(juggluco) }
     }
 
     // MARK: - MiniMed's pump

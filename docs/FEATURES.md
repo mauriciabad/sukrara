@@ -1015,8 +1015,8 @@ mirrors the wearer; every other → this device's own rules): today's wearers an
   after a crash or going back and forth, and the new person's glucose and alerts start at once. While the disk has no room, new readings stay in memory (they show and
   alert) and are saved when there is room; a treatment says it couldn't be saved. **What 0.23.0 and earlier saved comes along,
   once** (the owner's one exception to "no migrations"; `OldHistories`, which says when it can go): at the first start, before
-  anything opens a history, the readings, treatments, sensor and pump rows of LibreLinkUp, CareLink and Nightscout, and
-  the ones kept aside, go to their person's folder and nothing is left behind. Cut short by a full disk or a crash, the next start goes
+  anything opens a history, the readings, treatments, sensor and pump rows of LibreLinkUp, CareLink and Nightscout,
+  the ones kept aside, and Juggluco's, go to their person's folder and nothing is left behind. Cut short by a full disk or a crash, the next start goes
   on; a history started meanwhile is joined, nothing twice. Whose it is comes from the files alone: a pump's rows that
   could be two people's, or a log that says nobody, are listed in *Also saved on this Mac* as *MiniMed*, *LibreLinkUp* or *Nightscout*, with *Delete…*. Settings › Sharing on any other source says sharing is for your own
   glucose read on this device, with a row to Source. **The name** of whose glucose (*Someone else's · Leo Example*, the
@@ -1057,7 +1057,7 @@ mirrors the wearer; every other → this device's own rules): today's wearers an
   LibreLinkUp reads every connection, the account's own included: one → it; several → the person picks
   (`connections.json` `mac`; a sign-in of the same account keeps the person it reads while still shared).
 - **The Mac keeps each identity's history apart** (Appendix G findings 5 and 16): the follow by the wearer's key,
-  LibreLinkUp by patient, Nightscout by site, Juggluco on the network as one. The source holds the identity it reads;
+  LibreLinkUp by patient, Nightscout by site, Juggluco on the network by the sensors it has. The source holds the identity it reads;
   every other one is kept under `kept/<source>-<identity>/` (`KeptHistory`): a follow left with *Keep it*, the
   LibreLinkUp person or Nightscout site read before, a site forgotten. Reading a kept identity again takes it back
   (following the same person again with a new invite too). **Continues**: leaving a link with *Keep it* (the leave
@@ -6406,8 +6406,8 @@ uploaded it. *Follower phone* → the switch is disabled with the reason. Back l
   (`/api/v1/entries.json?interval=0`, `count` = the minutes since the newest stored reading, 180 to 1600; rate = `delta` / 5, none when `direction` is
   empty) and the live stream (`/x/live`, `glucose` events), header `api-secret: sha1hex(secret)`. A value that isn't a
   measurement (0, negative, above 1000, NaN) or from the future is dropped; below 40 / above 400 becomes LO / HI;
-  entries written by Sukrara are refused (that server isn't Juggluco). Readings go into their own store
-  (`juggluco/readings.csv` and its months), apart from a followed wearer's. Reconnects with backoff 5 s → 60 s; a sweep that found
+  entries written by Sukrara are refused (that server isn't Juggluco). Readings go into the history of the person whose Juggluco
+  it is (`kept/lanJuggluco-<key>/`), apart from a followed wearer's. Reconnects with backoff 5 s → 60 s; a sweep that found
   nothing runs again every minute (a sweep that found only a Juggluco asking for another secret says so); the found address is swept for again after three failed connections; a wake or the network coming back tries again at once. macOS asks
   once for Local Network access (`NSLocalNetworkUsageDescription`, in Spanish from `Bundle/es.lproj/InfoPlist.strings`
   like the Bluetooth one; `LocalizationTests`). A refusal is its own state when macOS says so (the failed connection's
@@ -6424,8 +6424,17 @@ uploaded it. *Follower phone* → the switch is disabled with the reason. Back l
 - The readings feed the card, the rings, the widgets, the report and the alerts exactly as a followed wearer's do
   (this Mac's own alert rules, no mirroring). One person, one link: it is the source only when no Sukrara is followed
   (picking it while following asks *Keep following?* first), so a wearer's readings never mix with it. Treatments
-  logged here go into Juggluco's own log on this Mac (`juggluco/treatments.json`; Juggluco's web server brings none):
+  logged here go into that person's log on this Mac (`treatments.json` in the same folder; Juggluco's web server brings none):
   *Add Treatment*, edit, delete and undo work on it (Appendix G finding 8).
+- **Another Juggluco on the network** (#323; the owner, 2026-12-23): Juggluco says neither whose phone it is on nor its own
+  name, only its sensors' (each entry's `_id`). This Mac keeps the names it has read (`LanPeople`, `juggluco/reads.json`).
+  One that has none of them, also not in its history from when this Mac read last (so the same phone with a new sensor
+  never asks), is passed over while theirs is on the network, and else asked about once: *Is it the same person?* with *Same
+  Person* (a new phone: the history goes on), *Someone Else* (their own history opens; the earlier one stays, in *Also saved
+  on this Mac*, and comes back with *Someone Else* once only the first phone answers) or *Cancel*. Until then nothing of
+  it is read, the panel says *Another Juggluco answers on this network* → *Answer…*, and *No data* counts as always. The
+  question opens with Settings › Source, setup's Juggluco step or *Answer…* there; after *Cancel* only with *Answer…*. A history from before the names were kept is known by its readings.
+  A Juggluco with no reading yet, or a server that doesn't name its sensors, can't be told apart and is read as before.
 - Monitoring starts at the first successful connection; from then on a lost Juggluco keeps monitoring and the no-data
   alert rings if it doesn't come back. Before that, the panel says why nothing is shown (*looking for Juggluco on this
   network*, *Juggluco wasn't found on this network*, *can't reach Juggluco at …*, *Juggluco refused the API secret*,
@@ -6436,6 +6445,8 @@ uploaded it. *Follower phone* → the switch is disabled with the reason. Back l
 
 **States and exits** (Settings › Source › Juggluco on this network; every "switch off" below is choosing another source there): *Not chosen* → choose it. *Looking…* → found or not found by
 itself; switch off. *Not found* → *Try Again*, type the address, or switch off. *Reading Juggluco at …* → switch off.
+*Another Juggluco answers at …* → *Answer…* (*Same Person*, *Someone Else*, *Cancel*), theirs back on the network (it is read
+again by itself), type its address, or switch off.
 *Can't reach Juggluco at …* (retrying) → comes back by itself, *Try Again*, fix the address, switch off; the no-data
 alert covers a long gap. *Juggluco refused the API secret* → type the secret, *Try Again*, switch off. *Not a
 home-network address* → fix or clear the address, switch off. *macOS doesn't let Sukrara use the local network* →

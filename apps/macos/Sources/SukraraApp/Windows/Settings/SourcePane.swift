@@ -155,6 +155,7 @@ struct SourcePane: View {
         }
         .modifier(LeaveLinkPresenter(model: model.leave, origin: .settings))
         .modifier(PumpWhoseAlert(model: model, quiet: !model.pages.isEmpty, asking: .constant(false)))
+        .modifier(JugglucoWhose(model: model.juggluco, quiet: !model.pages.isEmpty))
     }
 
     @ViewBuilder private var notices: some View {

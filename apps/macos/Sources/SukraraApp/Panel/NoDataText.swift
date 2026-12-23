@@ -196,6 +196,11 @@ struct NoDataText: Equatable {
                     action: settings)
             case .firstReading:
                 return NoDataText(title: L10n.t("Waiting for the first reading from Juggluco"))
+            case .another:
+                return NoDataText(
+                    title: L10n.t("Another Juggluco answers on this network"),
+                    body: L10n.t("It has none of the sensors this Mac has read. Say if it's the same person's."),
+                    action: L10n.t("Answer…"))
             case .unreachable(let host):
                 return NoDataText(
                     title: L10n.t("Not monitoring: can't reach Juggluco at \(host)"),

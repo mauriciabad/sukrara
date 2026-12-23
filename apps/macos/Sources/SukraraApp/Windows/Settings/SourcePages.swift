@@ -71,6 +71,7 @@ struct ServicePage: View {
             )
             .formFooter()
         }
+        .modifier(JugglucoWhose(model: model.juggluco))
         .onAppear(perform: model.juggluco.load)
         .onDisappear {
             model.juggluco.saveAddress()

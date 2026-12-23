@@ -214,6 +214,7 @@ public struct SetupView: View {
                     } else if model.runningKind == .lanJuggluco {
                         page(.follow, L10n.t("Connect Juggluco"), service: .juggluco) {
                             Form { JugglucoRows(model: model.settings.juggluco) }.formStyle(.grouped)
+                                .modifier(JugglucoWhose(model: model.settings.juggluco))
                                 .onAppear(perform: model.settings.juggluco.load)
                                 .onDisappear {
                                     model.settings.juggluco.saveAddress()

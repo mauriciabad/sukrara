@@ -406,9 +406,9 @@ WidgetFeed (SukraraApp) ── glucose.json in the App Group + WidgetReloadPolic
   leaves a reading twice: the first per `t` is kept, and the next seal repairs it). Damage is quarantined per file. A
   single `readings.csv` from before the months is an open part with months to seal: its first load seals them (no
   migration code). Also `treatments.json` (`TreatmentLog` v1: entry + creator + delivery),
-  `sensor.json`, `wearer-settings.json`. A source of the Mac's own (LibreLinkUp, CareLink, Nightscout) has one folder per
+  `sensor.json`, `wearer-settings.json`. A source of the Mac's own (LibreLinkUp, CareLink, Nightscout, Juggluco on the network) has one folder per
   person or site, `kept/<id>/` (`KeptHistory`, `Histories`): `readings.csv` and its months, LibreLinkUp's `graph/`,
-  `state.json` (the treatments, the sensor), MiniMed's `pump/`, and `kept.json` once it isn't read. The folder's name says
+  `state.json` (the treatments, the sensor; Juggluco: `treatments.json`, `history.json`), MiniMed's `pump/`, and `kept.json` once it isn't read. The folder's name says
   whose it is and it never becomes another's; `reads.json` beside only remembers who was read last. The pump stores (`PumpFileStore`, `pump/`, contracts/pump/README.md "The
   stores"): `pump.json` (each source and its last 15 days, the bolus details), `pump-log.jsonl` (one line per change
   since, folded in every 500 lines and at the first read) and `pump-months/YYYY-MM.json` (older rows, every row kept);

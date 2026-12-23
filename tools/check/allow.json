@@ -490,6 +490,9 @@
     "Email": "Settings › Source › LibreLinkUp's sign-in (the LibreLinkUp account whose glucose it reads); Settings › Insulin pump › Medtrum EasyView's sheet titled Sign in to EasyView (the EasyView follower account whose pump it reads): two accounts of two services, each sheet named by its service",
     "Password": "Settings › Source › LibreLinkUp's sign-in (the LibreLinkUp account's); Settings › Insulin pump › Medtrum EasyView's sheet titled Sign in to EasyView, with Sent only to Medtrum under it: two accounts of two services",
     "Settings from": "General's Settings from picker; the mirrored panes' read-only Settings from: Wearer row sits in their own section whose footer says what is in use and To change these on this Mac, choose Custom",
-    "How the trend is calculated": "Readings: the Trend arrow section with the preview; a fast alert's Details: its own Trend arrow section whose footer says it is the same choice as Readings > Trend arrow and that every arrow and spoken trend follow it"
+    "How the trend is calculated": "Readings: the Trend arrow section with the preview; a fast alert's Details: its own Trend arrow section whose footer says it is the same choice as Readings > Trend arrow and that every arrow and spoken trend follow it",
+    "Is it the same person?": "one question about whose history goes on, for two sources (the owner, 2026-12-23: the Juggluco one as Nightscout's): a new Nightscout address names both sites; another Juggluco on the network names its address and says it has none of the sensors this Mac has read",
+    "Same Person": "one question about whose history goes on, for two sources (the owner, 2026-12-23: the Juggluco one as Nightscout's): a new Nightscout address names both sites; another Juggluco on the network names its address and says it has none of the sensors this Mac has read",
+    "Someone Else": "one question about whose history goes on, for two sources (the owner, 2026-12-23: the Juggluco one as Nightscout's): a new Nightscout address names both sites; another Juggluco on the network names its address and says it has none of the sensors this Mac has read"
   }
 }

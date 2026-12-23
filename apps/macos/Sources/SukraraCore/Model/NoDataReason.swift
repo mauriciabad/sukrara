@@ -55,6 +55,9 @@ public enum NoDataReason: Codable, Sendable, Equatable {
     /// Why Juggluco gives no reading (`LanState` in words the widget can carry).
     public enum JugglucoWait: Codable, Sendable, Equatable {
         case looking, notFound, firstReading, refusedSecret, localNetworkDenied
+        /// Another Juggluco answers, and nobody has said yet if it is the same person's (#323). Shown even while the last
+        /// value shows: nothing of it is read.
+        case another
         case unreachable(host: String)
         case notHomeNetwork(typed: String)
     }

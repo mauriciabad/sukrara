@@ -143,6 +143,24 @@ public enum JugglucoApi {
         .sorted { $0.t < $1.t }
     }
 
+    /// The short names of the sensors in a list of entries: `_id` is "3MH00ABCDE#1234" (watchserver.cpp writes the sensor's
+    /// name and the reading's number). None for a server that names them another way.
+    public static func sensors(_ data: Data) -> Set<String> {
+        guard let list = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]] else { return [] }
+        return Set(
+            list.compactMap { e in
+                guard let id = e["_id"] as? String, let end = id.lastIndex(of: "#"), end > id.startIndex else {
+                    return nil
+                }
+                return String(id[..<end])
+            })
+    }
+
+    /// An answer with no entry at all.
+    static func isEmptyList(_ data: Data) -> Bool {
+        ((try? JSONSerialization.jsonObject(with: data)) as? [Any])?.isEmpty == true
+    }
+
     /// One SSE `glucose` event's data line (without "data:") → a reading, or nil.
     public static func live(_ data: Data, now: Date) -> Reading? {
         guard let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
@@ -161,6 +179,20 @@ public enum JugglucoApi {
         let r = rate.flatMap { $0.isFinite ? $0 : nil }
         return GlucoseRange.normalised(
             Reading(t: Date(timeIntervalSince1970: t.rounded()), mgdl: Int(mgdl.rounded()), sensorRate: r))
+    }
+}
+
+extension [Reading] {
+    /// These are the readings `stored` has: of the ones taken near one of them (a minute), most are that same one, to the
+    /// second and the value. Two sensors read at different seconds; where they don't, their values differ.
+    func agree(with stored: [Reading]) -> Bool {
+        let held = Dictionary(stored.map { ($0.t, $0.mgdl) }, uniquingKeysWith: { a, _ in a })
+        let minutes = Set(stored.map { Int($0.t.timeIntervalSince1970) / 60 })
+        let near = filter { r in
+            let m = Int(r.t.timeIntervalSince1970) / 60
+            return minutes.contains(m) || minutes.contains(m - 1) || minutes.contains(m + 1)
+        }
+        return !near.isEmpty && near.filter { held[$0.t] == $0.mgdl }.count * 2 >= near.count
     }
 }
 

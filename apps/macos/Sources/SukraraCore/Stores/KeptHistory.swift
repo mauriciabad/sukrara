@@ -13,7 +13,7 @@ import Foundation
 /// goes only with Settings › Source's *Delete*.
 ///
 /// In a folder: the readings (`ReadingsFileStore`; LibreLinkUp's graph points in `graph/`), the source's `state.json`
-/// (this Mac's treatments, the sensor), MiniMed's pump rows (`pump/`) and, once it isn't read any more, `kept.json` (who,
+/// (this Mac's treatments, the sensor; from Juggluco on the network `treatments.json`), MiniMed's pump rows (`pump/`) and, once it isn't read any more, `kept.json` (who,
 /// when, what continues it). The next identity read after a leave with *Keep it* continues the kept follow: its readings
 /// show before that identity's (`continuing`, merged by `LinkRules.continuing`). Settings › Source lists the others
 /// (*Also saved on this Mac*, *Delete*).
@@ -110,6 +110,12 @@ public enum KeptHistory {
     /// The source's `state.json` in a folder: the person's name, their live treatments, and whether it holds anything of
     /// theirs (nil = none, or a source without one).
     private static func log(_ id: String, in kept: URL) -> (name: String?, live: [Treatment], holds: Bool)? {
+        if Info(id: id, name: nil, keptAt: 0).kind == .lanJuggluco {
+            // Juggluco names nobody, and has nothing but this Mac's treatments
+            let file = folder(id, in: kept).appending(path: TreatmentFileStore.fileName, directoryHint: .notDirectory)
+            return (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode(TreatmentLog.self, from: $0) }
+                .map { (nil, $0.live, !$0.entries.isEmpty) }
+        }
         let file = folder(id, in: kept).appending(path: stateFile, directoryHint: .notDirectory)
         guard let data = try? Data(contentsOf: file) else { return nil }
         switch Info(id: id, name: nil, keptAt: 0).kind {

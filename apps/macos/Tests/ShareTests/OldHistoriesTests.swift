@@ -141,6 +141,10 @@ import Testing
         try await shared.attach(CareLinkPumpMap.info)
         try await shared.store(CareLinkPumpMap.info, pump(anaPump))
         try await shared.store(other, pump([1]))
+        // Juggluco on the network: one history, of whoever answered
+        try await home.readings(anaDays, "juggluco")
+        try home.write(TreatmentLog(entries: [entry("j1", .carbs, 15, 60)]), "juggluco/treatments.json")
+        try home.write(FillMemory(account: "juggluco"), "juggluco/history.json")
         // a follow left with *Keep it*, continued by Ana's LibreLinkUp
         var followed = info("Ana", "sukrara-abcdef")
         followed.continuedBy = "libreLinkUp-" + ana.replacing("-", with: "_")
@@ -183,6 +187,10 @@ import Testing
         let (ana, leo) = try await (rows(home, "eva/ana_g"), rows(home, "eva/leo_g"))
         #expect(ana?.doses.count == Self.anaPump.count && ana?.doses.allSatisfy { $0.units == 0.1 } == true, note)
         #expect(leo?.doses.count == Self.leoPump.count && leo?.doses.allSatisfy { $0.units == 0.9 } == true, note)
+        let juggluco = KeptHistory.id(.lanJuggluco, LanPeople.first)
+        #expect(await KeptHistory.readings(juggluco, in: kept) == Self.anaDays, note)
+        #expect(await ids(.lanJuggluco, LanPeople.first) == ["j1"], note)
+        #expect(home.files.contains("kept/\(juggluco)/history.json"), note)
         // the other pump stays where it was
         let shared = PumpFileStore(directory: home.support.appending(path: "pump"), clock: clock)
         #expect(try await shared.rows(CareLinkPumpMap.info.id) == nil, note)
@@ -204,7 +212,7 @@ import Testing
                 $0.contains("pump.new") || $0.hasPrefix("kept/") && $0.hasSuffix("/pump.json") && !$0.contains("/pump/")
             },
             note)
-        #expect(list.count == 7, note)
+        #expect(list.count == 8, note)
         #expect(home.files.contains { $0.hasPrefix("kept/\(llu.0)/") && $0.hasSuffix("corrupt-1790000000") }, note)
     }
 
@@ -331,7 +339,15 @@ import Testing
         let newer = PumpFileStore(directory: home.support.appending(path: care + "/pump"), clock: clock)
         try await newer.store(CareLinkPumpMap.info, Self.pump(Array(stride(from: 0, to: 1440, by: 300)), units: 0.2))
 
+        let juggluco = "kept/" + KeptHistory.id(.lanJuggluco, LanPeople.first)
+        try await home.readings(day, juggluco)
+        try home.write(TreatmentLog(entries: [Self.entry("j2", .carbs, 5, 1)]), juggluco + "/treatments.json")
+
         await OldHistories(paths: home.paths, clock: clock).carryOver()
+
+        let lan = KeptHistory.id(.lanJuggluco, LanPeople.first)
+        #expect(await KeptHistory.treatments(Self.info(nil, lan), in: kept).map(\.id) == ["j1", "j2"])
+        #expect(await KeptHistory.readings(lan, in: kept).count == Self.anaDays.count + 2)
 
         let lluID = KeptHistory.id(.libreLinkUp, Self.ana)
         let readings = await KeptHistory.readings(lluID, in: kept)

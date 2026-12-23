@@ -24,6 +24,12 @@ public final class JugglucoModel {
     /// This run may read the network (false in dev, fixture and snapshot runs: the switch is dimmed).
     @ObservationIgnored var available: () -> Bool = { false }
     @ObservationIgnored var retry: () -> Void = {}
+    /// The answer about the other Juggluco at that address (`LanState.another`).
+    @ObservationIgnored var answer: (LanAnswer, String) -> Void = { _, _ in }
+    /// *Answer…* opened the question.
+    var asking = false
+    /// The question about this address was closed without an answer: *Answer…* opens it again.
+    var closed: String?
     /// The secret changed (the Keychain posts nothing): the app re-reads the config.
     @ObservationIgnored var secretChanged: (String) -> Void = { _ in }
     private var revision = 0
@@ -95,6 +101,13 @@ public final class JugglucoModel {
                 "exclamationmark.triangle", true, true
             )
         case .connected(let host): (L10n.t("Reading Juggluco at \(host)"), "checkmark.circle", false, false)
+        case .another(let host):
+            (
+                L10n.t(
+                    "Another Juggluco answers at \(host). Nothing of it is read until you say if it's the same person's."
+                ),
+                "person.crop.circle.badge.questionmark", false, false
+            )
         case .unreachable(let host):
             (L10n.t("Can't reach Juggluco at \(host). Retrying…"), "exclamationmark.triangle", true, false)
         case .unauthorized:
@@ -112,6 +125,30 @@ public final class JugglucoModel {
                 "hand.raised", true, true
             )
         }
+    }
+
+    /// The address *Is it the same person?* is about now: asked by itself once, then by *Answer…*.
+    var asked: String? {
+        guard case .another(let host) = state(), asking || (snapshot().asks && closed != host) else { return nil }
+        return host
+    }
+
+    /// The question went without an answer (its window closed too).
+    func close(_ host: String?) {
+        asking = false
+        closed = host
+    }
+
+    static func question(_ host: String, answer: @escaping (LanAnswer, String) -> Void) -> Question {
+        Question(
+            title: L10n.t("Is it the same person?"),
+            text: L10n.t(
+                "Another Juggluco answers at \(host), and it has none of the sensors this Mac has read. If it's the same person's, on a new phone for example, the history on this Mac goes on with it. If it's someone else's, the history stays apart."
+            ),
+            answers: [
+                .init(title: L10n.t("Same Person")) { answer(.samePerson, host) },
+                .init(title: L10n.t("Someone Else")) { answer(.someoneElse, host) },
+            ], cancelled: { answer(.cancel, host) })
     }
 
     /// System Settings › Privacy & Security › Local Network.
@@ -137,6 +174,7 @@ struct JugglucoRows: View {
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer()
                     if line.retry { Button(L10n.t("Try Again"), action: model.retry) }
+                    if case .another = model.state() { Button(L10n.t("Answer…")) { model.asking = true } }
                 }
                 .accessibilityElement(children: .combine)
                 if line.localNetwork {
@@ -159,6 +197,20 @@ struct JugglucoRows: View {
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
+    }
+}
+
+/// *Is it the same person?* about another Juggluco on the network (#323), wherever its page or Settings › Source is open.
+/// `quiet`: another view of the window asks now.
+struct JugglucoWhose: ViewModifier {
+    @Bindable var model: JugglucoModel
+    var quiet = false
+
+    func body(content: Content) -> some View {
+        let host = quiet ? nil : model.asked
+        return content.question(
+            host.map { JugglucoModel.question($0, answer: model.answer) },
+            isPresented: Binding(get: { host != nil }, set: { if !$0 { model.close(host) } }))
     }
 }
 

@@ -13,6 +13,9 @@ public enum LanState: Sendable, Equatable {
     case looking
     /// No Juggluco answered on this Mac's networks (swept again every minute).
     case notFound
+    /// The Juggluco at this address has none of the sensors this Mac has read: nothing of it is read until the person says
+    /// whose it is (`LanSourcing.answer`).
+    case another(String)
     /// Reading Juggluco at this address (history, then the live stream).
     case connected(String)
     /// Juggluco at this address doesn't answer (any more); retried with backoff.
@@ -43,6 +46,10 @@ public struct LanSnapshot: Sendable, Equatable {
     public var fill: FillStatus = .none
     /// A read-back is running: how far back it has got (nil: none runs).
     public var bringingBackTo: Date?
+    /// Whose history it is (`LanPeople.read`; "" = not said yet).
+    public var person = LanPeople.first
+    /// With `another`: the question opens by itself (not after a *Cancel*).
+    public var asks = false
 
     public init(
         state: LanState, readings: [Reading], monitoring: Bool, sensor: WearerSensor? = nil,
@@ -55,7 +62,11 @@ public struct LanSnapshot: Sendable, Equatable {
         self.treatments = treatments
     }
 
-    public static let off = LanSnapshot(state: .off, readings: [], monitoring: false)
+    public static let off: LanSnapshot = {
+        var off = LanSnapshot(state: .off, readings: [], monitoring: false)
+        off.person = ""
+        return off
+    }()
 }
 
 /// What the switch, the address field and the Keychain secret ask for.
@@ -71,13 +82,15 @@ public struct LanConfig: Sendable, Equatable {
 }
 
 /// The Juggluco source as the app sees it (`JugglucoLanSource`; tests use it over a fake `LanHTTP`).
-public protocol LanSourcing: Sendable {
+public protocol LanSourcing: HistoryKeeping {
     /// Each call is one subscriber: the current snapshot first, then every change (only the newest is buffered).
     func snapshots() async -> AsyncStream<LanSnapshot>
     /// Switches it on with `config`, or off (nil). The same config again changes nothing.
     func set(_ config: LanConfig?) async
     /// Try Again: look / connect now instead of after the backoff.
     func retry() async
+    /// *Is it the same person?* answered about the other Juggluco at `host` (`LanState.another`).
+    func answer(_ answer: LanAnswer, host: String) async
     /// Its stored readings since `since`, oldest first (all kept).
     func readings(since: Date) async -> [Reading]
     /// An entry this Mac adds, changes or deletes (a tombstone) in its log; false = not taken (off).
@@ -86,6 +99,10 @@ public protocol LanSourcing: Sendable {
     func bringBack() async
     /// *Stop* on a running read-back: it ends after its page and sticks.
     func stopBringingBack() async
+}
+
+extension LanSourcing {
+    public func answer(_ answer: LanAnswer, host: String) async {}
 }
 
 /// Plain-http GETs on the home network (`URLSessionLanHTTP`; tests use a fake that never touches the network).
@@ -100,25 +117,33 @@ public protocol LanHTTP: Sendable {
 
 /// Reads Juggluco's web server on the home network: finds it (the typed address, else a sweep of the Mac's private
 /// IPv4 networks on :17580 for `status.json` saying "juggluco"), loads the history, then holds the live stream open;
-/// every reading goes into its own store (all kept, apart from a followed wearer's, which an unfollow wipes).
+/// every reading goes into the history of the person whose Juggluco it is (`LanPeople`: known by its sensors; another one
+/// is asked about first, and nothing of it is read meanwhile).
 /// Reconnects with backoff (5 s → 60 s). Plain http, only ever to RFC 1918 addresses: the person turns it on.
 /// Once connected, everything Juggluco holds comes back by itself once (#299, `HistoryFill.plan`; docs/52
 /// "Everything by itself"): every sensor it stored, newest page first, going on where it got to after the app ended,
 /// a failure or a *Stop*.
 public actor JugglucoLanSource: LanSourcing {
     private let http: any LanHTTP
-    private let store: any ReadingsStoring
+    /// Opens a person's history.
+    private let openHistory: @Sendable (String) -> LanHistory
+    /// The histories opened in this run, by the person's key: one store per file.
+    private var histories: [String: LanHistory] = [:]
+    /// Where the histories are (nil = nowhere to list them).
+    private let kept: URL?
+    /// Who has which sensors (`reads.json`; nil = kept in memory only).
+    private let peopleFile: JSONFileStore<LanPeople>?
+    private var people = LanPeople()
+    /// The other Juggluco that waits for an answer, and its sensors.
+    private var stranger: (host: String, sensors: Set<String>)?
     private let clock: any TimeSource
     private let interfaces: @Sendable () -> [LanInterface]
     private let sleep: @Sendable (Double) async throws -> Void
     private let backoff: Backoff
-    /// This Mac's treatment log with Juggluco (`treatments.json`; nil = kept in memory only).
-    private let treatmentLog: JSONFileStore<TreatmentLog>?
-    private var logLoaded = false
-    /// The read-back of everything's memory (`history.json`; nil = kept in memory only).
-    private let history: JSONFileStore<FillMemory>?
-    /// The memory as last saved (read once).
-    private var memory: FillMemory?
+    /// The reading of what the last run left (`load`): one, that every call waits for.
+    private var loading: Task<Void, Never>?
+    /// Each person's memory of the read-back of everything, as last saved (read once).
+    private var memories: [String: FillMemory] = [:]
     /// The wait between two read-back pages (`pagePause`).
     private let pause: @Sendable (Double) async throws -> Void
     /// The read-back running (or waiting for its next check) for this generation's connections (`backGen`).
@@ -153,17 +178,17 @@ public actor JugglucoLanSource: LanSourcing {
     private var generation = 0
 
     public init(
-        http: any LanHTTP, store: any ReadingsStoring, clock: any TimeSource = SystemClock(),
+        http: any LanHTTP, open: @escaping @Sendable (String) -> LanHistory, kept: URL?,
+        people: JSONFileStore<LanPeople>?, clock: any TimeSource = SystemClock(),
         interfaces: @escaping @Sendable () -> [LanInterface] = LanInterface.current,
         sleep: @escaping @Sendable (Double) async throws -> Void = { try await Task.sleep(for: .seconds($0)) },
-        backoff: Backoff = Backoff(base: 5, cap: 60), treatmentLog: JSONFileStore<TreatmentLog>? = nil,
-        history: JSONFileStore<FillMemory>? = nil,
+        backoff: Backoff = Backoff(base: 5, cap: 60),
         pause: @escaping @Sendable (Double) async throws -> Void = { try await Task.sleep(for: .seconds($0)) }
     ) {
         self.http = http
-        self.store = store
-        self.treatmentLog = treatmentLog
-        self.history = history
+        self.openHistory = open
+        self.kept = kept
+        self.peopleFile = people
         self.pause = pause
         self.clock = clock
         self.interfaces = interfaces
@@ -171,8 +196,27 @@ public actor JugglucoLanSource: LanSourcing {
         self.backoff = backoff
     }
 
+    /// The source with its own file under `directory` (`reads.json`), every person's folder under `kept`.
+    public static func files(
+        directory: URL, kept: URL, http: any LanHTTP = URLSessionLanHTTP(), clock: any TimeSource = SystemClock()
+    ) -> JugglucoLanSource {
+        JugglucoLanSource(
+            http: http, open: { .files($0, in: kept, clock: clock) }, kept: kept,
+            people: JSONFileStore(
+                url: directory.appending(path: "reads.json", directoryHint: .notDirectory), clock: clock),
+            clock: clock)
+    }
+
+    /// The history of the person at `who`, open from now on.
+    private func history(_ who: String) -> LanHistory {
+        if let open = histories[who] { return open }
+        let open = openHistory(who)
+        histories[who] = open
+        return open
+    }
+
     public func snapshots() async -> AsyncStream<LanSnapshot> {
-        await loadLog()
+        await load()
         let (stream, continuation) = AsyncStream.makeStream(of: LanSnapshot.self, bufferingPolicy: .bufferingNewest(1))
         let id = UUID()
         subscribers[id] = continuation
@@ -184,6 +228,7 @@ public actor JugglucoLanSource: LanSourcing {
     private func unsubscribe(_ id: UUID) { subscribers[id] = nil }
 
     public func set(_ config: LanConfig?) async {
+        await load()
         guard config != self.config else { return }
         let addressChanged = config?.address != self.config?.address
         self.config = config
@@ -195,32 +240,180 @@ public actor JugglucoLanSource: LanSourcing {
         guard let config else {
             var off = LanSnapshot.off
             off.treatments = current.treatments
+            off.person = people.read
             publish(off)
             return
         }
         start(config)
     }
 
-    /// The log, read once.
-    private func loadLog() async {
-        guard !logLoaded else { return }
-        logLoaded = true
-        current.treatments = (await treatmentLog?.load() ?? TreatmentLog()).live
+    /// Whom it reads and their log, read once.
+    private func load() async {
+        if loading == nil { loading = Task { await self.readBack() } }
+        await loading?.value
     }
+
+    private func readBack() async {
+        people = await peopleFile?.load() ?? LanPeople()
+        let live = await log(people.read).live
+        current.person = people.read
+        current.treatments = live
+    }
+
+    private func log(_ who: String) async -> TreatmentLog { await history(who).log?.load() ?? TreatmentLog() }
+
+    /// Best effort: what isn't saved is asked again.
+    private func savePeople() async { try? await peopleFile?.save(people) }
 
     public func write(_ treatment: Treatment) async -> Bool {
         guard config != nil else { return false }
-        await loadLog()
-        var log = await treatmentLog?.load() ?? TreatmentLog(entries: current.treatments)
+        await load()
+        let who = people.read
+        let file = history(who).log
+        var log = await file?.load() ?? TreatmentLog(entries: current.treatments)
         var t = treatment
         t.o = .mac
         log.merge([t])
         // an entry this Mac couldn't store isn't in the log: the windows say so instead of showing it
-        do { try await treatmentLog?.save(log) } catch { return false }
+        do { try await file?.save(log) } catch { return false }
+        guard people.read == who else { return true }
         var s = current
         s.treatments = log.live
         publish(s)
         return true
+    }
+
+    // MARK: - whose it is
+
+    public func answer(_ answer: LanAnswer, host: String) async {
+        guard let asked = stranger, asked.host == host else { return }
+        switch answer {
+        case .cancel:
+            people.declined.formUnion(asked.sensors)
+            var s = current
+            s.asks = false
+            publish(s)
+            await savePeople()
+            return
+        case .samePerson:
+            people.sensors[people.read, default: []].formUnion(asked.sensors)
+        case .someoneElse:
+            let before = people.read
+            // someone read before comes back to their own history
+            let who = people.other(with: asked.sensors) ?? String(UUID().uuidString.lowercased().prefix(8))
+            people.read = who
+            people.sensors[who, default: []].formUnion(asked.sensors)
+            // nothing of the one before: not a round still on its way, nor what was shown
+            task?.cancel()
+            generation += 1
+            endBack()
+            var s = LanSnapshot(state: .looking, readings: [], monitoring: false)
+            s.person = who
+            publish(s)
+            await listed(before)
+            if let kept { KeptHistory.reading(KeptHistory.id(.lanJuggluco, who), in: kept) }
+            let live = await log(who).live
+            guard people.read == who else { return }
+            current.treatments = live
+        }
+        stranger = nil
+        people.declined.subtract(asked.sensors)
+        await savePeople()
+        await retry()
+    }
+
+    /// The history of `who` stays in its folder, listed from now on.
+    private func listed(_ who: String) async {
+        guard let kept else { return }
+        let logged = await !log(who).live.isEmpty
+        KeptHistory.left(
+            KeptHistory.Info(
+                id: KeptHistory.id(.lanJuggluco, who), name: nil, keptAt: Int(clock.now.timeIntervalSince1970)),
+            logged: logged, in: kept)
+    }
+
+    public func deleted(_ id: String) async {
+        await load()
+        let who = Set(histories.keys).union(people.sensors.keys).first { KeptHistory.id(.lanJuggluco, $0) == id }
+        guard let who else { return }
+        let read = who == people.read
+        if read {
+            task?.cancel()
+            generation += 1
+            endBack()
+        }
+        people.sensors[who] = nil
+        memories[who] = nil
+        await histories[who]?.empty()
+        await savePeople()
+        // what a round still wrote after the app took the folder
+        if let kept { KeptHistory.delete(id, in: kept) }
+        guard read, people.read == who else { return }
+        var s = current
+        s.readings = []
+        s.treatments = []
+        s.fill = .none
+        publish(s)
+        await retry()
+    }
+
+    /// Whether the Juggluco at `base`, which answered `body` with its history, is the one of `who`.
+    private enum Whose {
+        /// Theirs, with these sensors.
+        case theirs(Set<String>)
+        /// It has no reading yet, so nothing says whose it is.
+        case unsaid
+        case stranger(Set<String>)
+    }
+
+    private func whose(
+        _ body: Data, _ base: URL, headers: [String: String], who: String, _ history: LanHistory
+    ) async throws -> Whose {
+        let names = JugglucoApi.sensors(body)
+        let known = people.sensors[who] ?? []
+        if !known.isDisjoint(with: names) { return .theirs(names) }
+        // a list without sensors' names can't be told from any other
+        if names.isEmpty, !JugglucoApi.isEmptyList(body) { return .theirs([]) }
+        let last = await Self.newest(history)
+        // the first one this Mac reads
+        if known.isEmpty && last == nil { return .theirs(names) }
+        if names.isEmpty { return .unsaid }
+        // a new sensor: the same Juggluco still has the one this Mac read last, at the time it read it
+        let before = Int64((last?.t ?? clock.now).timeIntervalSince1970 + 1) * 1000
+        let (status, page) = try await http.get(
+            JugglucoApi.historyURL(base, beforeMs: before), headers: headers, timeout: 30)
+        try Self.check(status)
+        let all = names.union(JugglucoApi.sensors(page))
+        if !known.isDisjoint(with: all) { return .theirs(all) }
+        // read by a version that didn't keep the names: its readings are the ones on this Mac
+        if known.isEmpty, let last,
+            let stored = try? await history.readings.load(since: last.t.addingTimeInterval(-20 * 86_400)),
+            try JugglucoApi.entries(page, now: clock.now).agree(with: stored)
+        {
+            return .theirs(all)
+        }
+        return .stranger(all)
+    }
+
+    private static func newest(_ history: LanHistory) async -> Reading? {
+        (try? await history.readings.load(since: .distantPast))?.last
+    }
+
+    /// Nothing of it is read: the person says whose it is. Asked once, and any time from Settings after a *Cancel*.
+    private func ask(_ host: String, _ sensors: Set<String>, gen: Int) {
+        guard gen == generation else { return }
+        stranger = (host, sensors)
+        var s = current
+        s.state = .another(host)
+        s.asks = people.declined.isDisjoint(with: sensors)
+        if s != current { publish(s) }
+    }
+
+    /// `sensors` are `who`'s too.
+    private func learn(_ sensors: Set<String>, of who: String) async {
+        guard !sensors.isSubset(of: people.sensors[who] ?? []) else { return }
+        people.sensors[who, default: []].formUnion(sensors)
+        await savePeople()
     }
 
     public func retry() async {
@@ -232,7 +425,8 @@ public actor JugglucoLanSource: LanSourcing {
     }
 
     public func readings(since: Date) async -> [Reading] {
-        (try? await store.load(since: since)) ?? []
+        await load()
+        return (try? await history(people.read).readings.load(since: since)) ?? []
     }
 
     private func start(_ config: LanConfig) {
@@ -263,7 +457,14 @@ public actor JugglucoLanSource: LanSourcing {
         var attempt = 0
         var failures = 0
         let headers = JugglucoApi.headers(secret: config.secret)
-        await refreshReadings(gen: gen)
+        // whose it is for this run: another person starts another one (`answer`)
+        let who = people.read
+        let mine = history(who)
+        // the ones that answered and aren't theirs, while the rest of the network is looked at
+        var strangers: [(base: URL, sensors: Set<String>)] = []
+        // it had no reading at all, then sent one, and still lists none: not a Juggluco that can be asked whose it is
+        var listsNothing = false
+        await refreshReadings(mine, gen: gen)
         while !Task.isCancelled && gen == generation {
             let base: URL
             let typed = config.address.trimmingCharacters(in: .whitespaces)
@@ -276,12 +477,19 @@ public actor JugglucoLanSource: LanSourcing {
             } else if let found {
                 base = found
             } else {
-                if current.state != .notFound && current.state != .localNetworkDenied {
-                    publish(state: .looking, gen: gen)
+                switch current.state {
+                case .notFound, .localNetworkDenied, .another: break
+                default: publish(state: .looking, gen: gen)
                 }
-                let sweep = await find(secret: config.secret)
+                let sweep = await find(secret: config.secret, skipping: Set(strangers.map(\.base)))
                 guard let b = sweep.hit else {
                     guard !Task.isCancelled else { return }
+                    if let other = strangers.first {
+                        ask(Self.hostText(other.base), other.sensors, gen: gen)
+                        strangers = []
+                        try? await sleep(Self.sweepAgain)
+                        continue
+                    }
                     // Juggluco answered but wants a (different) API secret: say so, not "not found"; macOS refusing
                     // the local network is its own state too (every probe failed for that)
                     let state: LanState =
@@ -297,18 +505,39 @@ public actor JugglucoLanSource: LanSourcing {
             let host = Self.hostText(base)
             do {
                 let (status, body) = try await http.get(
-                    JugglucoApi.entriesURL(base, count: await historyCount()), headers: headers, timeout: 15)
+                    JugglucoApi.entriesURL(base, count: await historyCount(mine)), headers: headers, timeout: 15)
                 try Self.check(status)
-                try await merge(JugglucoApi.entries(body, now: clock.now), gen: gen)
+                let entries = try JugglucoApi.entries(body, now: clock.now)
+                var unsaid = false
+                switch try await whose(body, base, headers: headers, who: who, mine) {
+                case .theirs(let sensors): await learn(sensors, of: who)
+                case .unsaid: unsaid = !listsNothing
+                case .stranger(let sensors):
+                    guard !Task.isCancelled, gen == generation else { return }
+                    if typed.isEmpty {
+                        // theirs may be on this network too
+                        strangers.append((base, sensors))
+                        found = nil
+                    } else {
+                        ask(host, sensors, gen: gen)
+                        try? await sleep(Self.sweepAgain)
+                    }
+                    continue
+                }
+                guard gen == generation else { return }
+                strangers = []
+                stranger = nil
+                try await merge(entries, into: mine, gen: gen)
                 failures = 0
                 var s = current
                 s.state = .connected(host)
+                s.asks = false
                 s.monitoring = true
                 publish(s, gen: gen)
-                await readSensor(base, headers: headers, gen: gen)
+                if !unsaid { await readSensor(base, headers: headers, who: who, gen: gen) }
                 if gen == generation {
                     connectedTo = (base, headers, gen)
-                    startBack()
+                    if !unsaid { startBack() }
                 }
                 let (liveStatus, lines) = try await http.lines(JugglucoApi.liveURL(base), headers: headers)
                 try Self.check(liveStatus)
@@ -317,16 +546,22 @@ public actor JugglucoLanSource: LanSourcing {
                 for try await line in lines {
                     attempt = 0
                     if let data = parser.feed(line), let r = JugglucoApi.live(data, now: clock.now) {
-                        try await merge([r], gen: gen)
+                        // its first reading: now its history says whose it is
+                        if unsaid {
+                            listsNothing = true
+                            break
+                        }
+                        try await merge([r], into: mine, gen: gen)
                         // a new sensor in Juggluco: read its start again
                         let id = JugglucoApi.liveSensorId(data)
                         if let id, let seen = sensorId, id != seen {
-                            await readSensor(base, headers: headers, gen: gen)
+                            await readSensor(base, headers: headers, who: who, gen: gen)
                         }
                         sensorId = id ?? sensorId
                     }
                 }
                 Self.log.info("live stream ended")
+                if unsaid, listsNothing { continue }
             } catch JugglucoError.unauthorized {
                 guard !Task.isCancelled else { return }
                 publish(state: .unauthorized(host), gen: gen)
@@ -354,30 +589,32 @@ public actor JugglucoLanSource: LanSourcing {
     // MARK: - the read-back of everything (#299)
 
     public func bringBack() async {
-        var m = await loadMemory()
+        await load()
+        let who = people.read
+        var m = await loadMemory(who)
         m = HistoryFill.ask(m, now: clock.now)
-        await saveMemory(m)
+        await saveMemory(m, who)
         publishFill(running: current.bringingBackTo != nil)
         startBack(now: true)
     }
 
     public func stopBringingBack() async { stopAsked = true }
 
-    /// The memory, read once (another account's starts over).
-    private func loadMemory() async -> FillMemory {
-        if let memory { return memory }
-        let m = HistoryFill.memory(await history?.load(), for: Self.account)
-        memory = m
+    /// The memory of `who`'s, read once (another account's starts over).
+    private func loadMemory(_ who: String) async -> FillMemory {
+        if let memory = memories[who] { return memory }
+        let m = HistoryFill.memory(await history(who).fill?.load(), for: Self.account)
+        memories[who] = m
         return m
     }
 
-    private func saveMemory(_ m: FillMemory) async {
-        memory = m
-        try? await history?.save(m)
+    private func saveMemory(_ m: FillMemory, _ who: String) async {
+        memories[who] = m
+        try? await history(who).fill?.save(m)
     }
 
     private func publishFill(running: Bool) {
-        guard let m = memory else { return }
+        guard let m = memories[people.read] else { return }
         var s = current
         s.fill = FillStatus.of(online: s.monitoring, running: running, memory: m)
         if s != current { publish(s) }
@@ -413,7 +650,10 @@ public actor JugglucoLanSource: LanSourcing {
     /// page first, `pagePause` between pages, into the store `mergeEvery` readings at a time (its place kept then).
     private func readBack(_ base: URL, headers: [String: String], gen: Int) async {
         let now = clock.now
-        var m = await loadMemory()
+        // the pages go to the person whose Juggluco it is, whoever is read by the time they come
+        let who = people.read
+        let store = history(who).readings
+        var m = await loadMemory(who)
         publishFill(running: false)
         // the missing days of a source that keeps everything are its own connection's history to read
         guard !backRunning, case .whole(let to) = HistoryFill.plan(m, own: true, now: now) else { return }
@@ -422,7 +662,7 @@ public actor JugglucoLanSource: LanSourcing {
         let until = min(to, now.addingTimeInterval(-HistoryFill.live))
         m = HistoryFill.reached(m, until)
         m.triedAt = now.timeIntervalSince1970
-        await saveMemory(m)
+        await saveMemory(m, who)
         stopAsked = false
         Self.log.info(
             "juggluco: bringing back everything before \(HistoryFill.day(of: until, .current), privacy: .public)")
@@ -462,7 +702,7 @@ public actor JugglucoLanSource: LanSourcing {
                 try? await store.merge(pending)
                 pending = []
                 storedTo = oldest
-                await saveMemory(HistoryFill.reached(await loadMemory(), storedTo))
+                await saveMemory(HistoryFill.reached(await loadMemory(who), storedTo), who)
             }
             upper = oldest
             if gen == generation {
@@ -475,7 +715,7 @@ public actor JugglucoLanSource: LanSourcing {
             try? await store.merge(pending)
             storedTo = upper
         }
-        m = await loadMemory()
+        m = await loadMemory(who)
         switch outcome {
         case "ok": m = HistoryFill.wholeDone(m)
         case "stopped":
@@ -491,35 +731,38 @@ public actor JugglucoLanSource: LanSourcing {
             m.triedAt = now.timeIntervalSince1970
             Self.log.info("juggluco: bringing back failed")
         }
-        await saveMemory(m)
+        await saveMemory(m, who)
         guard gen == generation else { return }
         var done = current
         done.bringingBackTo = nil
         publish(done)
         publishFill(running: false)
-        await refreshReadings(gen: gen)
+        await refreshReadings(history(who), gen: gen)
     }
 
     /// The running sensor's life from Juggluco (best effort: an older Juggluco or a failed request keeps the last
     /// one known; the readings go on either way).
-    private func readSensor(_ base: URL, headers: [String: String], gen: Int) async {
+    private func readSensor(_ base: URL, headers: [String: String], who: String, gen: Int) async {
         guard let (status, body) = try? await http.get(JugglucoApi.sensorURL(base), headers: headers, timeout: 15),
-            status == 200, let sensor = JugglucoApi.sensor(body), sensor != current.sensor
+            status == 200, gen == generation
         else { return }
+        // a sensor started while this Mac was connected is the same person's
+        await learn(JugglucoApi.sensors(body), of: who)
+        guard let sensor = JugglucoApi.sensor(body), sensor != current.sensor else { return }
         var s = current
         s.sensor = sensor
         publish(s, gen: gen)
     }
 
-    private func merge(_ readings: [Reading], gen: Int) async throws {
+    private func merge(_ readings: [Reading], into history: LanHistory, gen: Int) async throws {
         guard !readings.isEmpty else { return }
-        try await store.merge(readings)
-        await refreshReadings(gen: gen)
+        try await history.readings.merge(readings)
+        await refreshReadings(history, gen: gen)
     }
 
-    private func refreshReadings(gen: Int) async {
-        let day = (try? await store.load(since: clock.now.addingTimeInterval(-86_400))) ?? []
-        guard day != current.readings else { return }
+    private func refreshReadings(_ history: LanHistory, gen: Int) async {
+        let day = (try? await history.readings.load(since: clock.now.addingTimeInterval(-86_400))) ?? []
+        guard gen == generation, day != current.readings else { return }
         var s = current
         s.readings = day
         publish(s, gen: gen)
@@ -527,9 +770,9 @@ public actor JugglucoLanSource: LanSourcing {
 
     /// How many minutes of history to ask for: everything since the newest stored reading (a night asleep, days away),
     /// at least `againCount`, at most `gapCount` (a sensor's life); `firstCount` with nothing stored that recent.
-    private func historyCount() async -> Int {
+    private func historyCount(_ history: LanHistory) async -> Int {
         let since = clock.now.addingTimeInterval(-Double(JugglucoApi.gapCount) * 60)
-        guard let newest = (try? await store.load(since: since))?.last else { return JugglucoApi.firstCount }
+        guard let newest = (try? await history.readings.load(since: since))?.last else { return JugglucoApi.firstCount }
         let minutes = Int(clock.now.timeIntervalSince(newest.t) / 60) + 10
         return min(JugglucoApi.gapCount, max(JugglucoApi.againCount, minutes))
     }
@@ -537,8 +780,10 @@ public actor JugglucoLanSource: LanSourcing {
     /// The first host on this Mac's networks whose status says Juggluco, or else one that refused for want of the
     /// right secret. Probed without the secret first; a secret set in Sukrara goes only to the hosts that refused.
     /// `denied`: macOS refused the local network to the probes (nothing found).
-    private func find(secret: String) async -> (hit: URL?, locked: URL?, denied: Bool) {
-        let hosts = LanInterface.hosts(interfaces()).compactMap { JugglucoApi.base($0) }
+    private func find(secret: String, skipping: Set<URL> = []) async -> (hit: URL?, locked: URL?, denied: Bool) {
+        let hosts = LanInterface.hosts(interfaces()).compactMap { JugglucoApi.base($0) }.filter {
+            !skipping.contains($0)
+        }
         Self.log.info("sweeping \(hosts.count) hosts")
         let (hit, locked, denied) = await probe(hosts, headers: [:])
         if let hit { return (hit, nil, false) }

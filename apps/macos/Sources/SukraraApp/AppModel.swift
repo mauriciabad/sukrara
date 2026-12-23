@@ -273,8 +273,8 @@ public final class AppModel {
         switch sourceKind {
         case nil, .sukrara:
             if followMonitoring || followWaits { return Awaited(kind: .sukrara) }
-            return !followMonitoring && lanSent != nil ? Awaited(kind: .lanJuggluco) : nil
-        case .lanJuggluco: return lanSent.map { _ in Awaited(kind: .lanJuggluco) }
+            return followMonitoring ? nil : lanAwaited
+        case .lanJuggluco: return lanAwaited
         case .nightscout:
             return nightscoutSent.map { Awaited(kind: .nightscout, who: NightscoutSite.parse($0.site).root) }
         case .libreLinkUp: return libreLinkUpSent.map { Awaited(kind: .libreLinkUp, who: $0.patient) }
@@ -288,6 +288,9 @@ public final class AppModel {
             guard !s.nobody, picked || !sent.patient.isEmpty else { return nil }
             return Awaited(kind: .miniMed, who: s.username.isEmpty || !picked ? nil : "\(s.username)/\(s.patient)")
         }
+    }
+    private var lanAwaited: Awaited? {
+        lanSent.map { _ in Awaited(kind: .lanJuggluco, who: lanSnapshot.person.isEmpty ? nil : lanSnapshot.person) }
     }
     private struct Awaited: Equatable {
         var kind: SourceKind
@@ -997,6 +1000,7 @@ public final class AppModel {
                 switch lanSnapshot.state {
                 case .off, .looking: newest == nil ? .connecting : .noNewReadings
                 case .connected: Self.silent(newest, at) ? .noNewReadings : .live
+                case .another: .actionNeeded
                 case .notFound, .unreachable, .unauthorized, .refused, .localNetworkDenied: .unreachable
                 }
             online(lanSnapshot.readings, state)
@@ -1200,7 +1204,7 @@ public final class AppModel {
         case .careLink:
             careLinkSnapshot.whose.isEmpty ? nil : KeptHistory.id(.miniMed, careLinkSnapshot.whose)
         case .nightscout: nightscoutSent.map { KeptHistory.id(.nightscout, NightscoutSite.parse($0.site).root) }
-        case .lan: KeptHistory.id(.lanJuggluco, "network")
+        case .lan: KeptHistory.id(.lanJuggluco, lanSnapshot.person.isEmpty ? LanPeople.first : lanSnapshot.person)
         case .none: nil
         }
     }
@@ -1247,6 +1251,7 @@ public final class AppModel {
         toLibreLinkUp { await $0.deleted(id) }
         toCareLink { await $0.deleted(id) }
         toNightscout { await $0.deleted(id) }
+        toLan { await $0.deleted(id) }
     }
 
     /// A follow record found behind another source (a Mac updated in the old state: one person, one link says it
@@ -1828,6 +1833,16 @@ public final class AppModel {
         return await lan.write(treatment)
     }
 
+    /// *Is it the same person?* answered about the other Juggluco at `host`.
+    func answerLan(_ answer: LanAnswer, host: String) {
+        toLan { await $0.answer(answer, host: host) }
+        let task = lanTask
+        Task { [weak self] in
+            await task?.value
+            self?.keptRevision += 1
+        }
+    }
+
     /// Try Again on the Juggluco source.
     func retryLan(byPerson: Bool = true) {
         readSecrets?(byPerson)
@@ -2289,8 +2304,9 @@ public final class AppModel {
     }
 
     /// What is wrong on this Mac with its own online source (`SourceTrouble`): its account can't be read from the
-    /// Keychain or is no longer there, or this Mac's clock is behind (#353; Android's *Phone clock is behind*, #50).
+    /// Keychain or is no longer there, another Juggluco answers and waits for *Is it the same person?* (#323), or this Mac's clock is behind (#353; Android's *Phone clock is behind*, #50).
     private var sourceTrouble: NoDataReason? {
+        if lanActive, case .another = lanSnapshot.state { return .juggluco(.another) }
         if nightscoutActive { return SourceTrouble.of(nightscoutSnapshot) }
         if libreLinkUpActive { return SourceTrouble.of(libreLinkUpSnapshot) }
         return careLinkActive ? SourceTrouble.of(careLinkSnapshot) : nil
@@ -2421,6 +2437,7 @@ public final class AppModel {
         case .looking: .juggluco(.looking)
         case .notFound: .juggluco(.notFound)
         case .connected: .juggluco(.firstReading)
+        case .another: .juggluco(.another)
         case .unreachable(let host): .juggluco(.unreachable(host: host))
         case .unauthorized: .juggluco(.refusedSecret)
         case .refused(let typed): .juggluco(.notHomeNetwork(typed: typed))

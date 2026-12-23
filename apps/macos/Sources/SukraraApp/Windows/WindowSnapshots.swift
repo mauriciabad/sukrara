@@ -296,7 +296,7 @@
             let lanStates: [(String, LanState, FillStatus)] = [
                 ("looking", .looking, .none), ("notfound", .notFound, .none),
                 ("connected", .connected("192.168.1.23"), .fills), ("secret", .unauthorized("192.168.1.23"), .none),
-                ("localnetwork", .localNetworkDenied, .none),
+                ("localnetwork", .localNetworkDenied, .none), ("another", .another("192.168.1.24"), .none),
                 ("history-running", .connected("192.168.1.23"), .running),
                 ("history-stopped", .connected("192.168.1.23"), .stopped),
                 ("history-retrying", .connected("192.168.1.23"), .retrying),

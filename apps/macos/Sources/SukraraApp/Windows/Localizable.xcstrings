@@ -1,6 +1,70 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Another Juggluco answers on this network" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Another Juggluco answers on this network"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Responde otro Juggluco en esta red"
+          }
+        }
+      }
+    },
+    "It has none of the sensors this Mac has read. Say if it's the same person's." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It has none of the sensors this Mac has read. Say if it's the same person's."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No tiene ninguno de los sensores que ha leído este Mac. Di si es de la misma persona."
+          }
+        }
+      }
+    },
+    "Another Juggluco answers at %@. Nothing of it is read until you say if it's the same person's." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Another Juggluco answers at %@. Nothing of it is read until you say if it's the same person's."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Responde otro Juggluco en %@. No se lee nada de él hasta que digas si es de la misma persona."
+          }
+        }
+      }
+    },
+    "Another Juggluco answers at %@, and it has none of the sensors this Mac has read. If it's the same person's, on a new phone for example, the history on this Mac goes on with it. If it's someone else's, the history stays apart." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Another Juggluco answers at %@, and it has none of the sensors this Mac has read. If it's the same person's, on a new phone for example, the history on this Mac goes on with it. If it's someone else's, the history stays apart."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Responde otro Juggluco en %@, y no tiene ninguno de los sensores que ha leído este Mac. Si es de la misma persona, por ejemplo en un móvil nuevo, el historial de este Mac sigue con él. Si es de otra, el historial se guarda aparte."
+          }
+        }
+      }
+    },
     "Choose Try Again and allow it when macOS asks." : {
       "localizations" : {
         "en" : {

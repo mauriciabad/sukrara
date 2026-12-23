@@ -242,12 +242,9 @@ final class AppServices: ServiceStarting {
         case .camera:
             makeCamera = { SystemCamera() }
         case .lan:
-            let juggluco = plan.data.paths.appSupport.appending(path: "juggluco", directoryHint: .isDirectory)
-            lan = JugglucoLanSource(
-                http: URLSessionLanHTTP(), store: ReadingsFileStore(directory: juggluco),
-                treatmentLog: JSONFileStore(
-                    url: juggluco.appending(path: TreatmentFileStore.fileName, directoryHint: .notDirectory)),
-                history: JSONFileStore(url: juggluco.appending(path: "history.json", directoryHint: .notDirectory)))
+            lan = JugglucoLanSource.files(
+                directory: plan.data.paths.appSupport.appending(path: "juggluco", directoryHint: .isDirectory),
+                kept: plan.data.paths.kept)
         case .nightscout:
             nightscout = NightscoutSource.files(kept: plan.data.paths.kept)
         case .libreLinkUp:
