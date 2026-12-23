@@ -46,7 +46,7 @@ data class AlertRecord(
     val pump: PumpAlertsState? = null,
     /** The unexplained-high checklist (SPEC §9): asked in this high, up, swiped, and its recent readings. */
     val highCheck: HighCheckState? = null,
-    /** *Sensor ended* up on a phone that doesn't read your own glucose (SPEC §10), swiped or not; null = not up. */
+    /** *Sensor ended* on a phone that doesn't read your own glucose (SPEC §10): up, or the last one; null = none yet. */
     val sensorEnded: SavedSensorEnded? = null,
 )
 

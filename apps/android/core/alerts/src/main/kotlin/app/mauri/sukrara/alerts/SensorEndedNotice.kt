@@ -6,18 +6,20 @@ package app.mauri.sukrara.alerts
 import app.mauri.sukrara.core.model.SensorPhase
 import app.mauri.sukrara.core.model.SensorTiming
 import kotlinx.serialization.Serializable
+import kotlin.math.abs
 
 /**
  * What the source says now of its sensor's end (epoch s), as [SensorTiming.phase] reads it: [start] (0 = not said: every
- * reading is this sensor's), [end] ([Rules.NEVER] = none known), [endedAt] = when the source said that it ended (null = it
+ * reading is this sensor's), [end] (0 = not known any more, [Rules.NEVER] = none known), [endedAt] = when the source said that it ended (null = it
  * doesn't say; [Rules.NEVER] = it has ended, whatever came before) and [sourceStart] = when the source started, while no
- * reading has come since (null = long ago).
+ * reading has come since (null = long ago). [id]: the source's identity of the sensor (null = none).
  */
 data class SensorEndNow(
     val end: Long,
     val endedAt: Long? = null,
     val sourceStart: Long? = null,
     val start: Long = 0,
+    val id: String? = null,
 ) {
     /** Since when nothing was heard of it: its [latest] reading, or the source's start (one ahead of the clock says nothing). */
     fun heard(
@@ -31,14 +33,20 @@ data class SensorEndNow(
     ): SensorPhase = SensorTiming.phase(start, start, end, latest, now, endedAt, sourceStart?.takeIf { it <= now })
 }
 
-/** What the notice does: ring once, show again without sound (a restart), or go. */
+/** What the notice does: ring once, show without sound (a restart, the same sensor again), or go. */
 enum class SensorEndedEffect { RING, SHOW, CLEAR }
 
-/** As saved: whether it rang (false = *Mute all* holds it) and whether the person swiped it away. */
+/**
+ * As saved, also once it went: the sensor it is about ([id], [end] epoch s), whether it is [up], whether it rang (false =
+ * *Mute all* holds it) and whether the person swiped it away.
+ */
 @Serializable
 data class SavedSensorEnded(
-    val rang: Boolean,
+    val end: Long,
+    val id: String? = null,
+    val rang: Boolean = false,
     val seen: Boolean = false,
+    val up: Boolean = true,
 )
 
 /**
@@ -49,10 +57,11 @@ data class SavedSensorEnded(
 class SensorEndedNotice(
     saved: SavedSensorEnded? = null,
 ) {
-    private var up: SavedSensorEnded? = saved
+    /** What to save: the notice up, or the last one, so that no sensor rings twice. null = none yet. */
+    var state: SavedSensorEnded? = saved
+        private set
 
-    /** What to save, null = nothing up. */
-    val state: SavedSensorEnded? get() = up
+    private val up: SavedSensorEnded? get() = state?.takeIf { it.up }
 
     /**
      * The rules at [now]: the source's [sensor] (null = it says nothing of it now, which changes nothing), its newest
@@ -67,40 +76,48 @@ class SensorEndedNotice(
         now: Long,
     ): SensorEndedEffect? {
         if (!on) return end()
-        val was = up
         val phase = sensor?.phase(latest, now)
-        // another sensor
-        if (phase == SensorPhase.ACTIVE || phase == SensorPhase.WARMING) return end()
+        // running or warming up: another sensor (or the same one, its end moved)
+        if (sensor != null && (phase == SensorPhase.ACTIVE || phase == SensorPhase.WARMING)) {
+            val gone = end()
+            if (sensor.id == null || sensor.id != state?.id) state = null
+            return gone
+        }
         // a reading of now: it still sends, whatever the source says of it. The hub's reading comes before its sensor, and a
         // wearer's phone with 0.26.0 says *ended* at the planned end
         if (latest != null && now - latest <= SensorTiming.STOPPED_AFTER_S) return end()
-        if (phase == SensorPhase.ENDED) {
-            val muted = muteAllUntil > now
-            if (was == null) {
-                val heard = sensor.heard(latest, now)
-                if (heard != null && now - heard <= SensorTiming.STOPPED_AFTER_S) return null
-                val ended = listOfNotNull(sensor.end.takeIf { it in 1..now }, latest).maxOrNull()
-                if (ended == null || now - ended > RECENT_S) return null
-                up = SavedSensorEnded(rang = !muted)
-                return if (muted) null else SensorEndedEffect.RING
-            }
-            val rings = !was.rang && !muted
-            up = was.copy(rang = was.rang || rings)
-            return if (rings) SensorEndedEffect.RING else null
+        if (sensor == null || phase != SensorPhase.ENDED) return null
+        val heard = sensor.heard(latest, now)
+        if (heard != null && now - heard <= SensorTiming.STOPPED_AFTER_S) return null
+        val muted = muteAllUntil > now
+        val was = state?.takeIf { it.isOf(sensor, latest) }
+        if (was == null || !was.up) {
+            val ended = listOfNotNull(sensor.end.takeIf { it in 1..now }, latest).maxOrNull()
+            if (ended == null || now - ended > RECENT_S) return null
+            val again = was?.rang == true
+            state =
+                SavedSensorEnded(
+                    end = sensor.end.takeIf { it > 0 } ?: was?.end ?: ended,
+                    id = sensor.id ?: was?.id,
+                    rang = again || !muted,
+                )
+            return if (again) SensorEndedEffect.SHOW else SensorEndedEffect.RING.takeIf { !muted }
         }
-        return null
+        val rings = !was.rang && !muted
+        state = was.copy(rang = was.rang || rings)
+        return SensorEndedEffect.RING.takeIf { rings }
     }
 
-    /** The person swiped or clicked it away: it stays away until it rings again. */
+    /** The person swiped or clicked it away: it stays away until the readings come back and stop again. */
     fun seen() {
-        up = up?.copy(seen = true)
+        state = up?.copy(seen = true) ?: state
     }
 
     /** After a restart: what is up shows again without sound, unless it was swiped away. */
     fun resume(): SensorEndedEffect? = SensorEndedEffect.SHOW.takeIf { up?.let { it.rang && !it.seen } == true }
 
-    /** Another person's readings, or none any more. */
-    fun clear(): SensorEndedEffect? = end()
+    /** Another person's readings, or none any more: nothing of the last sensor is kept. */
+    fun clear(): SensorEndedEffect? = end().also { state = null }
 
     /** When to evaluate again without a new input: when the readings will have stopped, or Mute all's end; null = never. */
     fun nextCheckAt(
@@ -116,10 +133,25 @@ class SensorEndedNotice(
         return maxOf(sensor.end.takeIf { sensor.endedAt == null } ?: 0, stopped).takeIf { it > now }
     }
 
+    /**
+     * [sensor] is the one this was about: by its id, or without one by its end, which a restart may have lost (the newest
+     * reading then tells). A new sensor in between was seen running, which has dropped this one already.
+     */
+    private fun SavedSensorEnded.isOf(
+        sensor: SensorEndNow,
+        latest: Long?,
+    ): Boolean =
+        when {
+            sensor.id != null && id != null -> sensor.id == id
+            sensor.end > 0 -> abs(sensor.end - end) <= RECENT_S
+            else -> latest == null || latest - end <= RECENT_S
+        }
+
     private fun end(): SensorEndedEffect? {
-        val was = up
-        up = null
-        return SensorEndedEffect.CLEAR.takeIf { was?.rang == true }
+        val was = up ?: return null
+        // held by Mute all it never rang: nothing to remember
+        state = if (was.rang) was.copy(seen = false, up = false) else null
+        return SensorEndedEffect.CLEAR.takeIf { was.rang }
     }
 
     companion object {

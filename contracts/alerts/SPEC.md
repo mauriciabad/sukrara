@@ -913,13 +913,15 @@ Scenarios `sensor-ended.txt`.
   phone says so, also before the planned end) **and its newest reading is over 15 min old, whoever says so**: Sukrara 0.26.0 on the
   wearer's phone says *ended* at the planned end, the sensor still sending. After a start of the app or the source the readings
   get those 15 min to come first.
-- **Once.** It rings one time and never repeats: whoever follows can't start the new sensor, and the wearer's own phone repeats it
-  there. At most 12 h after the sensor ended, so who follows since today hears nothing of last week's.
-- **Clear**: a reading of the last 15 min, whatever the source says of its sensor then (it still sends; it rings again when they stop again), another sensor, another person's
+- **Once per sensor's end.** It rings one time and never repeats: whoever follows can't start the new sensor, and the wearer's own
+  phone repeats it there. The sensor is known by its id or, without one, its end. A sensor past its end with a poor signal, or a
+  site whose start nobody updated, stops many times: after the first ring the notice comes back **without sound**, also after a
+  restart. Another sensor, seen running, rings again. At most 12 h after the sensor ended, so who follows since today hears nothing of last week's.
+- **Clear**: a reading of the last 15 min, whatever the source says of its sensor then (it still sends), another sensor, another person's
   readings or none, the switch or the alerts turned off. A source that says nothing of its sensor for a while changes nothing.
 - **Mute all** holds it: it rings at its end if the sensor is still over. A side's Mute, *Remind less* and the night rules are glucose
   rules: they don't apply.
-- **Seen**: a swipe or a click takes it away for this sensor. A restart shows it again without sound unless it was seen.
+- **Seen**: a swipe or a click takes it away until the readings come back and stop again. A restart shows it again without sound unless it was seen.
 - **Setting**: `sensorEnded` (§3), each device's own: Settings › Alerts, under *No data*. The phone that reads your own glucose
   doesn't show it: Settings › Sensor end is there.
 - **Where it shows**: Android on the channel *Sensor*, as the wearer's own, with the followed person's name and without *Replace

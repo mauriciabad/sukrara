@@ -137,6 +137,36 @@ class SensorEndedRuntimeTest {
         assertEquals(listOf("ring Ana", "clear"), log)
     }
 
+    @Test fun `the same sensor never rings twice, also after a restart, and the next one does`() {
+        ended()
+        at(1000)
+        val back = rig.reading(118)
+        hub(SensorState.PastEnd(end), back)
+        at(1901)
+        hub(SensorState.Ended, back)
+        assertEquals(listOf("ring Ana", "clear", "show Ana"), log)
+        at(2000)
+        val again = rig.reading(119)
+        hub(SensorState.PastEnd(end), again)
+        runtime = rig.runtime()
+        hub(SensorState.Ended, again)
+        at(2901)
+        tick()
+        assertEquals(listOf("ring Ana", "clear", "show Ana", "clear", "show Ana"), log)
+    }
+
+    @Test fun `with an id, another sensor rings although nobody saw it run`() {
+        hub(SensorState.PastEnd(end, "a"))
+        at(901)
+        hub(SensorState.Ended)
+        at(1000)
+        val back = rig.reading(118)
+        hub(SensorState.PastEnd(end.plusSeconds(900), "b"), back)
+        at(1901)
+        hub(SensorState.Ended, back)
+        assertEquals(listOf("ring Ana", "clear", "ring Ana"), log)
+    }
+
     @Test fun `another person takes it away`() {
         ended()
         runBlocking { runtime.reset() }

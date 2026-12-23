@@ -25,7 +25,7 @@ import Testing
 
     /// Past its end since a minute, long running unless `sourceStart`.
     func pastEnd(sourceStart: Int64? = nil) -> SensorEndNow {
-        SensorEndNow(end: now - 60, sourceStart: sourceStart, start: now - 15 * 86400)
+        SensorEndNow(end: now - 60, sourceStart: sourceStart, start: now - 15 * 86400, id: "a")
     }
 
     func read(_ c: AlertController) { c.reading(Reading(t: clock.now, mgdl: 120)) }
@@ -98,6 +98,34 @@ import Testing
         clock.advance(by: 901)
         c.tick()
         #expect(notifier.endedCalls == [true])
+    }
+
+    /// Poor signal in a sensor's last hours: one ring, whatever comes and goes, also after a relaunch.
+    @Test func theSameSensorNeverRingsTwice() {
+        let c = controller()
+        c.sourceStarted("a")
+        read(c)
+        let sensor = pastEnd()
+        c.sensorEnd(sensor)
+        clock.advance(by: 901)
+        c.tick()
+        read(c)
+        clock.advance(by: 901)
+        c.tick()
+        #expect(notifier.endedCalls == [true, nil, false])
+        read(c)
+        let second = controller()
+        second.sourceStarted("a")
+        second.sensorEnd(sensor)
+        read(second)
+        clock.advance(by: 901)
+        second.tick()
+        #expect(notifier.endedCalls == [true, nil, false, nil, false])
+        // the next one, which this Mac never saw running
+        var next = sensor
+        next.id = "b"
+        second.sensorEnd(next)
+        #expect(notifier.endedCalls == [true, nil, false, nil, false, true])
     }
 
     @Test func itsSwitchMuteAllAndAnotherPerson() {

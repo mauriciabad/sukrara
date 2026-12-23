@@ -1295,10 +1295,13 @@ class AlertRuntime(
             since: Long,
         ): SensorEndNow? =
             when (s) {
-                is SensorState.Active -> s.endsAt?.let { SensorEndNow(it.epochSecond) }
-                is SensorState.PastEnd -> SensorEndNow(s.endedAt.epochSecond, sourceStart = s.sourceStart?.epochSecond)
-                is SensorState.WarmingUp -> SensorEndNow(Rules.NEVER)
-                SensorState.Ended -> SensorEndNow(before?.end?.takeIf { it <= now } ?: 0, endedAt = Rules.NEVER, sourceStart = since)
+                is SensorState.Active -> s.endsAt?.let { SensorEndNow(it.epochSecond, id = s.id) }
+                is SensorState.PastEnd -> SensorEndNow(s.endedAt.epochSecond, sourceStart = s.sourceStart?.epochSecond, id = s.id)
+                is SensorState.WarmingUp -> SensorEndNow(Rules.NEVER, id = s.id)
+                SensorState.Ended -> {
+                    SensorEndNow(before?.end?.takeIf { it <= now } ?: 0, endedAt = Rules.NEVER, sourceStart = since, id = before?.id)
+                }
+
                 else -> null
             }
 

@@ -1405,6 +1405,9 @@ public final class AppModel {
         return s
     }
 
+    /// The source's identity of `awaitedSensor` (nil = none: a followed phone's is its start).
+    private var awaitedID: String? { awaited.flatMap { sensor(of: $0.kind)?.id } }
+
     /// What stands behind the end of the sensor of the source in use (SPEC §1 "A source that must be asked"; the owner,
     /// 23 December 2026: a new sensor put on while the Mac was off must never pass for "no sensor").
     private var sensorWord: SensorWindow.Word {
@@ -1521,7 +1524,7 @@ public final class AppModel {
             awaitedSensor.map {
                 SensorEndNow(
                     end: Int64($0.end), endedAt: wearerSaidEnded.map { Int64($0) },
-                    sourceStart: Int64(sourceStart ?? launched), start: Int64($0.start))
+                    sourceStart: Int64(sourceStart ?? launched), start: Int64($0.start), id: awaitedID ?? "\($0.start)")
             })
         sensor = s.map {
             SensorInfo(
