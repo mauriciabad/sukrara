@@ -212,19 +212,26 @@ class PumpHubImpl(
 
     /**
      * The same pump under another source id (the person's Nightscout site moved): its stored rows go on under [to], whether
-     * [from] still feeds the hub or has left it already (the site before is no longer read by then, #324).
+     * [from] still feeds the hub or has left it already (the site before is no longer read by then, #324), and whether [to]
+     * feeds it already. False = not moved (the store failed, or isn't open yet): every row is where it was, ask again.
      */
     suspend fun moved(
         from: String,
         to: String,
-    ) = withContext(serial) {
-        lock.withLock {
-            val s = store ?: return@withLock
-            safe("move $from") { s.move(from, to) }
-            feeds -= from
-            publish()
+    ): Boolean =
+        withContext(serial) {
+            lock.withLock {
+                val s = store ?: return@withLock false
+                safe("move") {
+                    s.move(from, to)
+                    true
+                } ?: return@withLock false
+                feeds -= from
+                feeds[to]?.let { feeds[to] = replayed(it.info, now()).apply(it.toUpdate(), now()) }
+                publish()
+                true
+            }
         }
-    }
 
     /**
      * Source [id] was removed while it isn't attached (only replayed): it leaves the hub and no longer replays at start;

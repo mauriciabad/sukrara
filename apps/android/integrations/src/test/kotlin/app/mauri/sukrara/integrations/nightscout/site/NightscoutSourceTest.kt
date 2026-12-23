@@ -188,6 +188,7 @@ class NightscoutSourceTest {
         account: NightscoutAccount = account(),
         own: Boolean = false,
         treatments: TreatmentsRepository = this.treatments,
+        movePump: suspend (String, String) -> Boolean = { _, _ -> true },
     ) = NightscoutSource(
         config,
         account,
@@ -208,6 +209,7 @@ class NightscoutSourceTest {
                 .mapValues { (_, rs) -> rs.map { it.t.epochSecond / 300 }.distinct().size }
         },
         log = { SentLog.line(it) },
+        movePump = movePump,
     )
 
     /** What the phone holds (the hub's store, as far as the fill measures it). */
@@ -715,6 +717,7 @@ class NightscoutSourceTest {
     fun `a site that moved deletes nothing here, and gets this phone's own entries again`() =
         runBlocking {
             val a = connect()
+            config.flow.value = NsSourceSettings(url = otherRoot())
             siteTreatments =
                 """[{"_id":"c1","eventType":"Carb Correction","carbs":15,"created_at":"${now.minusSeconds(600)}"}]"""
             val before = launch(Dispatchers.IO) { source(a).readings.collect { } }
@@ -732,15 +735,52 @@ class NightscoutSourceTest {
                     .single()
             siteTreatments = "[]"
             val s = source(a)
-            s.moved(root)
+            s.moves(otherRoot(), root, pump = true)
+            config.flow.value = NsSourceSettings(url = root)
             val job = launch(Dispatchers.IO) { s.readings.collect { } }
-            withTimeout(10_000) { state.data.first { !it.moved } }
+            withTimeout(10_000) { state.data.first { it.site == root && !it.moved } }
             kotlinx.coroutines.delay(300)
             s.kick()
             kotlinx.coroutines.delay(700)
             job.cancel()
             assertEquals(setOf(pulled), state.data.first().kept)
             assertFalse(treatments.get(pulled)!!.treatment.deleted)
+        }
+
+    /** #324: the phone has no room when the site moves: the pump's rows follow at a later read, from every address before. */
+    @Test
+    fun `a moved site's pump rows follow once the phone can store it`() =
+        runBlocking {
+            val a = connect()
+            val asked = CopyOnWriteArrayList<String>()
+            var full = true
+            val s =
+                source(a, movePump = { from, to ->
+                    asked += "$from>$to"
+                    if (full && asked.size > 1) throw java.io.IOException("disk full")
+                    !full
+                })
+            s.moves("https://first.example", otherRoot(), pump = true)
+            s.moves(otherRoot(), root, pump = true)
+            val job = launch(Dispatchers.IO) { s.readings.collect { } }
+            withTimeout(10_000) { while (asked.isEmpty()) kotlinx.coroutines.delay(20) }
+            s.kick()
+            withTimeout(10_000) { while (asked.size < 2) kotlinx.coroutines.delay(20) }
+            assertEquals(
+                "kept until it is done",
+                listOf("https://first.example", otherRoot()),
+                state.data
+                    .first()
+                    .move
+                    ?.from,
+            )
+            full = false
+            asked.clear()
+            s.kick()
+            withTimeout(10_000) { state.data.first { it.move == null } }
+            job.cancel()
+            val here = NsPump.sourceId(root)
+            assertEquals(listOf("https://first.example", otherRoot()).map { "${NsPump.sourceId(it)}>$here" }, asked.toList())
         }
 
     private fun otherRoot() = if ("localhost" in root) root.replace("localhost", "127.0.0.1") else root.replace("127.0.0.1", "localhost")

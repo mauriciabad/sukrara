@@ -35,7 +35,8 @@ interface PumpStore {
 
     /**
      * What is stored of source [from] is source [to]'s from here on (the person's Nightscout site moved), all of it or, when
-     * the store fails, none; [to] isn't attached by it. Nothing stored = nothing changes.
+     * the store fails, none; a row or status [to] has itself stays, and [to] isn't attached by it. Nothing stored = nothing
+     * changes.
      */
     suspend fun move(
         from: String,

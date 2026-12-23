@@ -1280,6 +1280,7 @@ class AppGraph(
             omnipod5Again = ::omnipod5Again,
             importedPump = { info, u -> monitor.pumpHubImpl.imported(info, u) },
             restartPump = { id -> monitor.pumpHubImpl.restart(id) },
+            movePump = { from, to -> monitor.pumpHubImpl.moved(from, to) },
             omnipod5On = pump.omnipod5,
             whosePump = flow { emitAll(pump.whose) },
             answerPump = ::answerPump,
@@ -1626,7 +1627,6 @@ class AppGraph(
             integrations.nightscoutAccount,
             integrations.nightscoutSource,
             nightscoutSourceConfig,
-            moved = { from, to -> monitor.pumpHubImpl.moved(NsPump.sourceId(from), NsPump.sourceId(to)) },
             unasked = { source.update { it.maybeAnother(SourceKind.Nightscout) } },
         )
     }

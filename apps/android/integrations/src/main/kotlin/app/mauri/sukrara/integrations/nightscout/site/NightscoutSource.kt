@@ -101,6 +101,16 @@ interface NetworkState {
     }
 }
 
+/**
+ * The person's site answers at [to] now ([NightscoutSource.moves]): kept until the pump's rows of the addresses before
+ * ([from]; empty = nobody said whose the site is, so none follow) are under it too (#324).
+ */
+@Serializable
+data class SiteMove(
+    val from: List<String>,
+    val to: String,
+)
+
 /** What the source remembers (typed state file `nightscout-source`): this install's name there and the treatment ledger. */
 @Serializable
 data class NsSourceState(
@@ -121,8 +131,10 @@ data class NsSourceState(
     val sensorStartS: Long = 0,
     /** When the sensor events were last asked for (epoch s). */
     val sensorCheckedS: Long = 0,
-    /** The person's site moved here ([NightscoutSource.moved]): its first read deletes nothing on this phone. */
+    /** The person's site moved here ([NightscoutSource.moves]): its first read deletes nothing on this phone. */
     val moved: Boolean = false,
+    /** A move not finished yet, null = none. */
+    val move: SiteMove? = null,
     /** Entries of the address before that the site doesn't have: they stay here, neither sent nor deleted. */
     val kept: Set<String> = emptySet(),
 ) {
@@ -209,6 +221,8 @@ class NightscoutSource(
     wakes: Wakes = Wakes.none { clock.now().toEpochMilli() },
     /** The highest low alert's limit now (mg/dL), null = none is on: near it a sleeping phone asks more often. */
     private val lowLimit: () -> Int? = { null },
+    /** What is stored of a pump source id goes on under another; false = not now (a full phone), asked again. */
+    private val movePump: suspend (from: String, to: String) -> Boolean = { _, _ -> true },
 ) : ReadingSource,
     PumpSourcing {
     private val statusFlow = MutableStateFlow<SourceStatus>(SourceStatus.NotStarted)
@@ -487,19 +501,45 @@ class NightscoutSource(
     }
 
     /**
-     * The same person's site answers at [root] now: what came from it stays this site's, what was logged here goes up to it
-     * again (by its identifier: no copies), and everything it has is read back once.
+     * The person's site at [from] answers at [to] from the next change of the address on: what came from it stays the site's,
+     * what was logged here goes up to it again (by its identifier: no copies), and everything it has is read back once. The
+     * [pump]'s rows follow when the person said it is the same person's. One write, before the address changes: cut short
+     * between the two, the site before is still read, and nothing is lost or left behind.
      */
-    suspend fun moved(root: String) {
-        store.update {
-            it.copy(
-                site = root,
-                ledger = it.ledger.copy(pushed = emptyMap()),
-                readOnly = false,
-                fill = FillMemory(),
-                sensorCheckedS = 0,
-                moved = true,
-            )
+    suspend fun moves(
+        from: String,
+        to: String,
+        pump: Boolean,
+    ) {
+        store.update { st ->
+            // moved again before the pump's rows had followed: they follow to the newest address
+            val before =
+                st.move
+                    ?.takeIf { it.to == from }
+                    ?.from
+                    .orEmpty()
+            st.copy(move = SiteMove(if (pump) (before + from).distinct() - to else emptyList(), to))
+        }
+    }
+
+    /** The site connected next is another person's: whatever was said of it before, nothing goes on there. */
+    suspend fun movesNowhere() = store.update { it.copy(move = null) }
+
+    /**
+     * The pump's rows follow the site that moved here ([SiteMove]). Tried at every read until they have: a full phone, or
+     * the app ending on the way, never leaves them behind under an address nobody reads. It never fails the read.
+     */
+    @Suppress("TooGenericExceptionCaught")
+    private suspend fun carryPump(st: NsSourceState) {
+        val move = st.move?.takeIf { it.to == st.site } ?: return
+        try {
+            if (move.from.all { movePump(NsPump.sourceId(it), NsPump.sourceId(move.to)) }) {
+                store.update { if (it.move == move) it.copy(move = null) else it }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            log("nightscout source: pump rows not moved: ${e.javaClass.simpleName}")
         }
     }
 
@@ -521,6 +561,7 @@ class NightscoutSource(
             live.value = live.value.copy(newest = null)
             knownSensor = store.data.first().sensorLife
         }
+        carryPump(st)
         val client = NsClient(NsConfig(site.site, auth, NsApi.V1, st.device), http) { clock.now().toEpochMilli() }
         val now = clock.now()
         val known = live.value.newest
@@ -750,10 +791,28 @@ class NightscoutSource(
         }
     }
 
-    /** The source's state for [root]: a new site (or a first call) gets a fresh ledger and this install's name. */
+    /**
+     * The source's state for [root]: a new site (or a first call) gets a fresh ledger and this install's name; the person's
+     * own that moved here ([moves]) goes on with its own.
+     */
     private suspend fun state(root: String): NsSourceState {
         val st = store.data.first()
         if (st.site == root && st.device.isNotEmpty()) return st
+        if (st.move?.to == root) {
+            val device = st.device.ifEmpty { uploadDevice() ?: NightscoutUploader.newDevice() }
+            store.update {
+                it.copy(
+                    site = root,
+                    device = device,
+                    ledger = it.ledger.copy(pushed = emptyMap()),
+                    readOnly = false,
+                    fill = FillMemory(),
+                    sensorCheckedS = 0,
+                    moved = true,
+                )
+            }
+            return store.data.first()
+        }
         val fresh =
             NsSourceState(
                 site = root,

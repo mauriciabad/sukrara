@@ -19,6 +19,7 @@ import app.mauri.sukrara.core.model.pump.PumpSource
 import app.mauri.sukrara.core.model.pump.PumpSourceInfo
 import app.mauri.sukrara.core.model.pump.PumpState
 import app.mauri.sukrara.core.model.pump.PumpStatus
+import app.mauri.sukrara.core.model.pump.PumpStore
 import app.mauri.sukrara.core.model.pump.PumpUpdate
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.FakePumpStore
@@ -37,7 +38,9 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import java.time.Duration
@@ -573,7 +576,7 @@ class PumpHubTest {
                 job.cancel()
                 runCurrent()
             }
-            hub.moved("nightscout:0000000a", "nightscout:0000000b")
+            assertTrue(hub.moved("nightscout:0000000a", "nightscout:0000000b"))
             glucose.value = PumpGlucose(Person.Yours, SourceKind.Nightscout, "nightscout:0000000b")
             runCurrent()
             job.cancel()
@@ -586,5 +589,43 @@ class PumpHubTest {
             )
             assertEquals(listOf("nightscout:0000000b"), hub.state.value.attached)
             assertNull("nothing left under the old address", store.rows("nightscout:0000000a"))
+        }
+
+    /** #324: no room when the site moved: it says so, nothing is lost, and asked again it joins what came since. */
+    @Test
+    fun aMoveThePhoneCantStoreIsDoneLater() =
+        runTest {
+            val glucose = flowOf(PumpGlucose(Person.Yours, SourceKind.Nightscout, "nightscout:0000000b"))
+            val stored = FakePumpStore()
+            var full = true
+            val store =
+                object : PumpStore by stored {
+                    override suspend fun move(
+                        from: String,
+                        to: String,
+                    ) {
+                        if (full) throw java.io.IOException("disk full")
+                        stored.move(from, to)
+                    }
+                }
+            val was = pump("nightscout:0000000a", PumpRank.Online)
+            store.store(was.info, status(2.0).copy(iob = listOf(IobPoint(now() - 3600, 2.0))))
+            val hub = hub(glucose, emptySet())
+            assertFalse("the history isn't open yet", hub.moved("nightscout:0000000a", "nightscout:0000000b"))
+            hub.open(store)
+            val next = pump("nightscout:0000000b", PumpRank.Online)
+            backgroundScope.launch { hub.attach(next) }
+            runCurrent()
+            assertFalse(hub.moved("nightscout:0000000a", "nightscout:0000000b"))
+            clock.advance(Duration.ofMinutes(5))
+            next.emitted.emit(status(1.0).copy(iob = listOf(IobPoint(now(), 1.0))))
+            runCurrent()
+            full = false
+            assertTrue(hub.moved("nightscout:0000000a", "nightscout:0000000b"))
+            val s = hub.state.value
+            assertEquals(listOf(2.0, 1.0), s.iob.map { it.units })
+            assertEquals("the newer status stays", 1.0, s.status?.iob?.units)
+            assertEquals(listOf(2.0, 1.0), stored.rows("nightscout:0000000b")!!.iob.map { it.units })
+            assertNull(stored.rows("nightscout:0000000a"))
         }
 }

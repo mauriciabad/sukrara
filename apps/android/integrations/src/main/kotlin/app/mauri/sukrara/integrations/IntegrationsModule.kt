@@ -272,6 +272,8 @@ class IntegrationsModule(
     private val answerPump: suspend (pump: String, same: Boolean) -> Unit = { _, _ -> },
     /** A pump source reads another person's pump: its rows go and it starts again (`PumpHubImpl.restart`). */
     restartPump: suspend (String) -> Unit = {},
+    /** A pump source's rows go on under another id (the person's Nightscout site moved, `PumpHubImpl.moved`); false = not now. */
+    movePump: suspend (from: String, to: String) -> Boolean = { _, _ -> true },
     /** A debug build's choice: CareLink's sign-in in the WebView even where an Auth Tab could open (release: never). */
     val careLinkWebView: Boolean = false,
     /** A debug build's `LIBREVIEW_WEB` fake page instead of LibreView's site in Import history (release: always null). */
@@ -347,6 +349,7 @@ class IntegrationsModule(
             slots = historyImport::slotsPerHour,
             wakes = wakes,
             lowLimit = lowLimit,
+            movePump = movePump,
         )
 
     /** The LibreLinkUp source's account (apart from THE LibreView account) and *Connect*. */
