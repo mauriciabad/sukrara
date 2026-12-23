@@ -93,7 +93,13 @@ public struct OldHistories: Sendable {
         var whose: String?
         var patients: [CareLinkPatient]?
         var site: String?
+        /// This Mac's treatments and the pump's in it, whatever they are.
+        var entries: [String: Anything]?
+        var fromPump: [String: Anything]?
 
+        struct Anything: Decodable { init(from decoder: any Decoder) {} }
+
+        var holds: Bool { entries?.isEmpty == false || fromPump?.isEmpty == false }
         /// The person's key, as their source names them now (nil = nobody).
         var key: String? {
             let key = patient ?? whose ?? site.map { NightscoutSite.parse($0).root }
@@ -206,8 +212,9 @@ public struct OldHistories: Sendable {
         if let key = said?.key {
             try await bring(from, to: KeptHistory.folder(KeptHistory.id(kind, key), in: kept), kind)
         } else {
-            // signed out, with nobody's history left behind: only an empty log
-            if said != nil { try remove(file(KeptHistory.stateFile, in: from)) }
+            // signed out, with nobody's history left behind: only an empty log. One with treatments (a care partner who had
+            // picked nobody yet could enter some) is nobody's, and listed
+            if let said, !said.holds { try remove(file(KeptHistory.stateFile, in: from)) }
             let graph = from.appending(path: KeptHistory.graphFolder, directoryHint: .isDirectory)
             if exists(graph), contents(graph).isEmpty { try remove(graph) }
             if contents(from).contains(where: { $0 != Self.readsFile }) {

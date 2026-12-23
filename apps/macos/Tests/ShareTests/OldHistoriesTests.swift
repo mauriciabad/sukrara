@@ -620,6 +620,29 @@ import Testing
         #expect(home.files == files)
     }
 
+    /// A care partner entered a treatment before picking anyone, and signed out from the others: the log that names nobody
+    /// is kept for its treatments, an empty one goes.
+    @Test func aLogThatNamesNobodyKeepsItsTreatments() async throws {
+        let home = Home()
+        defer { home.delete() }
+        try home.write(
+            CareLinkState(entries: ["c1": Self.entry("c1", .rapid, 3, 60)]), "carelink/state.json",
+            extra: ["patients": [["username": "ana_g", "name": "Ana"]]])
+        try home.write(
+            LibreLinkUpState(patient: "", entries: ["a1": Self.entry("a1", .carbs, 30, 50)]), "librelinkup/state.json",
+            extra: ["people": []])
+        try home.write(NightscoutState(site: ""), "nightscout/state.json")
+        await OldHistories(paths: home.paths, clock: clock).carryOver()
+        let (care, llu) = (
+            KeptHistory.id(.miniMed, OldHistories.unknown), KeptHistory.id(.libreLinkUp, OldHistories.unknown)
+        )
+        let list = KeptHistory.list(in: home.kept)
+        #expect(Set(list.map(\.id)) == [care, llu])
+        #expect(await KeptHistory.treatments(Self.info(nil, care), in: home.kept).map(\.id) == ["c1"])
+        #expect(await KeptHistory.treatments(Self.info(nil, llu), in: home.kept).map(\.id) == ["a1"])
+        #expect(!OldHistories(paths: home.paths, clock: clock).isThere)
+    }
+
     /// A Mac with nothing of before, or that never read these sources: no folder is made.
     @Test func aNewMacGetsNothing() async {
         let home = Home()
