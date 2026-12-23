@@ -732,6 +732,11 @@
             site.pages = [.service(.nightscout)]
             site.nightscout.siteDraft = "https://ana.example.org"
             site.nightscout.confirmingSite = "https://ana.example.org"
+            let juggluco = settings(.lanJuggluco)
+            juggluco.juggluco.available = { true }
+            juggluco.juggluco.state = { .another("192.168.1.24") }
+            juggluco.pages = [.service(.lanJuggluco)]
+            juggluco.juggluco.asking = true
             let leave = settings(.sukrara)
             leave.leave.linkState = { .active }
             leave.leave.name = { "Marta" }
@@ -739,6 +744,7 @@
             let pen = Treatment(id: "p1", k: .rapid, a: 8.5, t: 1_792_000_000, u: 1, o: .phone, pen: "NP1")
             return [
                 ("settings-question-site", view(site)), ("settings-question-leave", view(leave)),
+                ("settings-question-juggluco", view(juggluco)),
                 (
                     "question-pen",
                     AnyView(QuestionSheet(question: AddTreatmentView.penQuestion(pen, log: {}, cancelled: {})) {})
