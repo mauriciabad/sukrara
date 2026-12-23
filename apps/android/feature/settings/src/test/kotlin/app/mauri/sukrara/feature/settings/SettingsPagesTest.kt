@@ -131,6 +131,8 @@ class SettingsPagesTest {
             "alerts.separate",
             "alerts.rings",
             "alerts.highCheck",
+            // Settings › Alerts, under No data, where another device reads the sensor (SPEC §10)
+            "alerts.sensorEnded",
             "alerts.thresholdsConfirmedAt",
             "alerts.ringsPump",
             // Settings › Source (the app joins it: whose glucose and where from, setup's two steps in place)

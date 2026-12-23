@@ -76,7 +76,7 @@ class NewLanguageTest {
 
         spanish()
         val said = ids.map(::title)
-        assertTrue(said.toString(), said.first().startsWith("Sensor fuera de plazo desde "))
+        assertTrue(said.toString(), said.first().startsWith("Sensor en tiempo extra desde "))
         ids.indices.forEach { assertFalse("still ${english[it]}", said[it] == english[it] || said[it].isEmpty()) }
         assertEquals(
             "Las lecturas pueden parar en cualquier momento",

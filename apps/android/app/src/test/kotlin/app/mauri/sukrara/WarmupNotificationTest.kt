@@ -190,7 +190,7 @@ class WarmupNotificationTest {
                             .getCharSequence(Notification.EXTRA_TITLE)
                             .toString()
                     }
-            assertTrue(titles().toString(), titles().single().startsWith("Sensor fuera de plazo desde "))
+            assertTrue(titles().toString(), titles().single().startsWith("Sensor en tiempo extra desde "))
         }
 
     /** Neither the live update nor *Sensor ended* for a sensor that isn't read any more, now and after the alarm it had. */
