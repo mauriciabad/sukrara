@@ -121,7 +121,7 @@ object SensorEndPlan {
     const val ENDED_GRACE = 12 * 3600L
 
     /** How long the readings get to come back after the app starts and finds that they had stopped (the phone was off). */
-    const val BACK_WAIT = 15 * 60L
+    const val BACK_WAIT = SensorTiming.STOPPED_AFTER_S + 1
 
     /** The app started this long after they stopped or sooner: its own alarm for that moment started it, nothing was missed. */
     const val BACK_SLACK = 120L
@@ -285,6 +285,17 @@ object SensorEndPlan {
             dayOffset(end, now, zone) == 0L && !inNight(end, cfg, zone) -> ReminderText.SPARE
             else -> ReminderText.ENDS
         }
+
+    /**
+     * Until when the readings get to come after a start that asks for [wait] (0 = no start), with [saved] from an earlier one
+     * and no reading since. A wait that still runs is never moved on, nor one that ran out a moment ago, before its alarm
+     * could tell: a service that is started again every few minutes would never say *Sensor ended* (#343).
+     */
+    fun waitUntil(
+        saved: Long,
+        wait: Long,
+        now: Long,
+    ): Long = if (wait == 0L || saved in (now - BACK_WAIT)..wait) saved else wait
 
     fun windowStart(
         end: Long,

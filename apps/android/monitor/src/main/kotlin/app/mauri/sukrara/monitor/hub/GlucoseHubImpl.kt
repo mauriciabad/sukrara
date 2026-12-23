@@ -15,6 +15,7 @@ import app.mauri.sukrara.core.model.LinkState
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.ReadingSource
 import app.mauri.sukrara.core.model.SensorState
+import app.mauri.sukrara.core.model.SensorTiming
 import app.mauri.sukrara.core.model.ServiceState
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.SourceKind
@@ -101,6 +102,9 @@ class GlucoseHubImpl(
      */
     private val sourceStart = MutableStateFlow<Instant?>(null)
 
+    /** The source [sourceStart] is of. */
+    private var startOf: SourceSpec? = null
+
     // serial dispatcher only
     private var attachedJob: Job? = null
 
@@ -172,7 +176,7 @@ class GlucoseHubImpl(
             val self = coroutineContext[Job]
             attachedJob = self
             attachedSource = source
-            sourceStart.value = clock.now()
+            sourceStarts()
             // what was shown while nothing was read (its readings stopped with the source) never passes for this one's word
             sourceSensor.value = source.sensor.value
             mutableState.update {
@@ -309,10 +313,28 @@ class GlucoseHubImpl(
 
     fun setService(service: ServiceState) = mutableState.update { it.copy(service = service) }
 
+    /**
+     * The source starts: its readings get their time to come from now. Not again while the same source's last start still
+     * waits for one: starts a few minutes apart would keep a sensor that has ended past its end for ever.
+     */
+    private fun sourceStarts() {
+        val now = clock.now()
+        val s = state.value
+        val waits =
+            sourceStart.value?.let { was ->
+                startOf == s.spec &&
+                    s.latest?.t.let { it == null || it < was } &&
+                    Duration.between(was, now).seconds in 0..SensorTiming.STOPPED_AFTER_S
+            } == true
+        if (waits) return
+        startOf = s.spec
+        sourceStart.value = now
+    }
+
     /** Bluetooth power changed (the service's receiver): the wearer sees "Bluetooth off"; the source reconnects. */
     fun onBluetoothChanged(on: Boolean) {
         if (bluetoothOn.value == on) return
-        if (on && readsSensor(state.value)) sourceStart.value = clock.now()
+        if (on && readsSensor(state.value)) sourceStarts()
         bluetoothOn.value = on
         attachedSource?.let { if (on) it.onBluetoothOn() else it.onBluetoothOff() }
     }

@@ -500,6 +500,36 @@ class GlucoseHubTest {
             assertEquals(SensorState.Ended, hub.state.value.sensor)
         }
 
+    /** #343: started again every few minutes, or Bluetooth turned off and on, it still ends 15 min after the first start. */
+    @Test
+    fun `starts a few minutes apart never keep an ended sensor past its end`() =
+        runTest {
+            val hub = hub()
+            val end = clock.now().minus(Duration.ofHours(20))
+
+            fun pass(min: Long) {
+                clock.advance(Duration.ofMinutes(min))
+                testScheduler.advanceTimeBy(min * 60_000)
+                runCurrent()
+            }
+            val first = clock.now()
+            var job: Job? = null
+            repeat(3) {
+                job?.cancel()
+                runCurrent()
+                val source = FakeSource().apply { sensor.value = SensorState.PastEnd(end, "s1") }
+                job = backgroundScope.launch { hub.attach(source) }
+                runCurrent()
+                hub.onBluetoothChanged(false)
+                hub.onBluetoothChanged(true)
+                runCurrent()
+                assertEquals(SensorState.PastEnd(end, "s1", first), hub.state.value.sensor)
+                pass(5)
+            }
+            pass(1)
+            assertEquals(SensorState.Ended, hub.state.value.sensor)
+        }
+
     /**
      * #343: a source has no reading yet each time it starts (the app, the service, another source and back): that never
      * says that the sensor ended. The hub takes the stored readings, then gives new ones 15 min to come.

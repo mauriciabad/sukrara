@@ -136,9 +136,9 @@ class SensorEndNotifier(
         if (before.known && (mem.start != before.start || mem.id != before.id)) SensorNotice.entries.forEach(presenter::cancel)
         val newest = latestS?.takeIf { it >= mem.start }
         // its source has just started: the readings get as long as the hub gives them, never *Sensor ended* before
-        val wait = (sensor as? SensorState.PastEnd)?.sourceStart?.let { it.epochSecond + SensorTiming.STOPPED_AFTER_S + 1 } ?: 0
+        val wait = (sensor as? SensorState.PastEnd)?.sourceStart?.let { it.epochSecond + SensorEndPlan.BACK_WAIT } ?: 0
         // also for a sensor just met (a source chosen now): one already past its end may still send
-        val met = mem.copy(lastReading = maxOf(mem.lastReading, newest ?: 0), waitUntil = maxOf(mem.waitUntil, wait))
+        val met = mem.copy(lastReading = maxOf(mem.lastReading, newest ?: 0), waitUntil = SensorEndPlan.waitUntil(mem.waitUntil, wait, now))
         apply(met, newest, s, now)
     }
 
@@ -159,8 +159,8 @@ class SensorEndNotifier(
         // the hub's word: the source said it, or its readings had their time to come back after a start
         if (sensor == SensorState.Ended) return last.copy(stopped = true, waitUntil = 0)
         if (newest == 0L || now - newest > SensorTiming.STOPPED_AFTER_S) return last
-        // Bluetooth off after it ended says nothing about the sensor: only a newer reading does
-        if (m.stopped && newest <= m.lastReading) return last
+        // only a newer reading says something of the sensor: not Bluetooth off after it ended, nor the stored one after a start
+        if (newest <= m.lastReading) return last
         if (m.endedShown) presenter.cancel(SensorNotice.ENDED)
         return last.copy(stopped = false, waitUntil = 0, endedShown = false, lastEnded = 0)
     }

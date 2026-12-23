@@ -170,6 +170,56 @@ class SensorEndNotifierTest {
             assertEquals("ended", shown.last())
         }
 
+    /**
+     * Android ends the app again and again and something starts it every few minutes (at night, the health check's 15 min
+     * too): *Sensor ended* comes 15 min after the first start all the same, no data being silent by then.
+     */
+    @Test fun startsAFewMinutesApartNeverPutEndedOff() =
+        runTest {
+            val last = end + Duration.ofMinutes(1)
+            for ((every, late) in listOf(600L to 0L, 900L to 0L, 905L to 60L)) {
+                store.update { SensorEndMemory() }
+                clock.instant = last
+                hub(SensorState.PastEnd(end))
+                shown.clear()
+                // stopped with its alarms, until an hour later
+                alarm = null
+                val first = last.plusSeconds(3600)
+                var on = notifier
+                var said: Instant? = null
+                for (t in 0L..3600L) {
+                    clock.instant = first.plusSeconds(t)
+                    // its alarm, which Android may bring [late]
+                    if (alarm?.first.let { it != null && it + late <= clock.now().epochSecond }) on.check()
+                    if (t % every == 0L) {
+                        on = restarted()
+                        on.update(true, SensorState.PastEnd(end, sourceStart = clock.now()), last.epochSecond, settings)
+                    }
+                    if ("ended" in shown) {
+                        said = clock.now()
+                        break
+                    }
+                }
+                assertEquals("a start every $every s", first.plusSeconds(if (late > 0) every else 901), said)
+            }
+        }
+
+    /** The last stored reading, still fresh at the first starts, moves nothing either. */
+    @Test fun aStoredReadingNeverMovesTheWait() =
+        runTest {
+            clock.instant = end.plusSeconds(60)
+            hub(SensorState.PastEnd(end))
+            val last = clock.now()
+            clock.advance(Duration.ofMinutes(2))
+            val first = clock.now()
+            repeat(2) {
+                hub(SensorState.PastEnd(end, sourceStart = clock.now()), latest = last)
+                clock.advance(Duration.ofMinutes(7))
+            }
+            hub(SensorState.PastEnd(end, sourceStart = clock.now()), latest = last)
+            assertEquals(first.epochSecond + 901, alarm?.first)
+        }
+
     @Test fun aPhoneThatWasOffAtTheEndFindsItStillSending() =
         runTest {
             clock.instant = end - Duration.ofHours(1)
