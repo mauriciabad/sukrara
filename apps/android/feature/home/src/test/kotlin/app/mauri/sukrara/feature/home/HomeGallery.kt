@@ -101,7 +101,7 @@ class HomeGallery {
             glucose = glucose,
             now = NOW,
             look = look,
-            reason = NoDataReason.of(glucose, look, phoneApp, moveOffered),
+            reason = NoDataReason.of(glucose, look, phoneApp, moveOffered, now = NOW),
             banner = banner,
             firstProblem = AlertReadiness(setOf(AlertRequirement.ExactAlarm)).firstProblem,
             nextSetupStep = "Alert thresholds",

@@ -333,7 +333,8 @@ sealed interface NoDataReason {
                     CoreMissing
                 }
 
-                state.sensor == SensorState.Ended -> {
+                // as the card above it says it, also before the hub does (#362)
+                state.sensorAt(now) == SensorState.Ended -> {
                     val renew = SensorRenew.of(state.spec)
                     SensorEnded(renew, move = moveOffered && renew == SensorRenew.LIBRE_APP, app = sensorApp)
                 }
