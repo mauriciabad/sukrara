@@ -1224,9 +1224,10 @@ min late, backfills; `contracts/sources/sources.json`); its readings are `nights
   delete and undo work on it, the site's arrive read-only; the panel shows a *Nightscout* path badge and each state as
   its no-data reason. **Another site asks whose it is** (both apps; a new token, or the same address written another way, asks
   nothing): its address can't say whether the same person's site moved or it is someone else's. Mac (Settings › Source and
-  setup's Connect): *Is it the same person?*
+  setup's Connect; not for a saved address that never answered): *Is it the same person?*
   → *Same Person* (the readings, the log and the pump's rows go on under the new address) / *Someone Else* (the earlier
-  site's readings and log stay in its own folder on this Mac, and are there when it is read again) / *Cancel*. *Same Person* on
+  site's readings and log stay in its own folder on this Mac, and are there when it is read again) / *Cancel* (the
+  fields go back to the site that is read). *Same Person* on
   a disk that refuses the move: the new address starts its own history and the earlier one is listed in *Also saved on this
   Mac*.
   Android, once the new site answered and while there is a history to lose: *Is this your site too?* → *It's mine* / *Is it

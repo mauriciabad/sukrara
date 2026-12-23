@@ -282,9 +282,8 @@ import Testing
         let dir = FileManager.default.temporaryDirectory.appending(path: "ns-moved-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: dir) }
         let source = NightscoutSource(
-            http: http(other: "other.example.org"), store: InMemoryReadingsStore(),
-            state: JSONFileStore(url: dir.appending(path: "state.json")), kept: dir.appending(path: "kept"),
-            clock: clock, sleep: { _ in try await Task.sleep(for: .seconds(3600)) })
+            http: http(other: "other.example.org"), kept: dir.appending(path: "kept"), clock: clock,
+            sleep: { _ in try await Task.sleep(for: .seconds(3600)) })
         let pumps = PumpFileStore(directory: dir, clock: clock)
         let was = NightscoutPump.sourceId(root: Self.site)
         let goesOn = NightscoutPump.sourceId(root: other)
@@ -319,16 +318,70 @@ import Testing
         await until { model.readings.last?.mgdl == 140 }
         #expect(model.readings.map(\.mgdl) == (same ? [128, 131, 140] : [140]))
         #expect(model.treatments.count == (same ? 2 : 0))
-        let kept = KeptHistory.list(in: dir.appending(path: "kept")).map(\.id)
+        let kept = KeptHistory.notShown(with: KeptHistory.id(.nightscout, other), in: dir.appending(path: "kept")).map(
+            \.id)
         #expect(kept == (same ? [] : [KeptHistory.id(.nightscout, Self.site)]))
         #expect(try await pumps.rows(goesOn)?.iob.map(\.units) == (same ? [2.4] : nil))
         #expect(try await pumps.rows(was)?.iob.map(\.units) == (same ? nil : [2.4]))
-        // Cancel (or Escape) only closes the question: the site read stays
+        // Cancel (or Escape): the site read stays, in the field too, and the token typed for the other one goes
         m.siteDraft = Self.site
+        m.secretDraft = "sukrara-another"
         m.connect()
         m.asksWhose = false
         #expect(m.site == other && m.confirmingSite == nil)
+        #expect(m.siteDraft == other && m.secretDraft.isEmpty)
         await model.stop()
+    }
+
+    /// The answer has the token typed for its site, whether the dialog closes before its button acts or after; one typed for
+    /// a site that was cancelled never goes with another.
+    @MainActor @Test(arguments: [true, false])
+    func theAnswerCarriesTheTokenTypedForIt(closesFirst: Bool) async {
+        let secrets = InMemorySecretStore()
+        let m = NightscoutModel(store: InMemorySettingsStore(), secrets: secrets)
+        m.siteDraft = Self.site
+        m.secretDraft = Self.token
+        m.connect()
+        m.siteDraft = "https://other.example.org"
+        m.secretDraft = "sukrara-cancelled"
+        m.connect()
+        m.asksWhose = false
+        #expect(NightscoutModel.secret(secrets) == Self.token)
+        m.siteDraft = "https://third.example.org"
+        m.secretDraft = "sukrara-third"
+        m.connect()
+        if closesFirst { m.asksWhose = false }
+        m.samePerson("https://third.example.org")
+        if !closesFirst { m.asksWhose = false }
+        await m.moving?.value
+        #expect(m.site == "https://third.example.org" && m.siteDraft == m.site)
+        #expect(NightscoutModel.secret(secrets) == "sukrara-third" && m.secretDraft.isEmpty)
+    }
+
+    /// Setup's Connect with a mistyped address, then the right one: nothing was ever read from the first, so nobody is asked
+    /// whose it is. Once a site has answered, or when the source doesn't say, it is asked.
+    @MainActor @Test func aSiteThatNeverAnsweredAsksNothing() async {
+        let refusing = model(http(refuse: true))
+        let answering = model(http())
+        defer { for m in [refusing, answering] { try? FileManager.default.removeItem(at: m.1) } }
+        for (model, asks) in [(refusing.0, false), (answering.0, true)] {
+            model.run()
+            model.sourceKind = .nightscout
+            model.nightscoutConfig = NightscoutConfig(site: Self.site, secret: Self.token)
+            await until { model.nightscoutSnapshot.outcome != nil }
+            let m = NightscoutModel(store: InMemorySettingsStore(), secrets: InMemorySecretStore())
+            m.siteDraft = Self.site
+            m.connect()
+            m.siteDraft = "https://other.example.org"
+            m.connect()
+            #expect(m.asksWhose, "not known: asked")
+            m.asksWhose = false
+            m.snapshot = { [weak model] in model?.nightscoutSnapshot ?? .off }
+            m.siteDraft = "https://other.example.org"
+            m.connect()
+            #expect(m.asksWhose == asks && m.site == (asks ? Self.site : "https://other.example.org"))
+            await model.stop()
+        }
     }
 
     /// docs/44 "The journey": the Mac asks *Do you have Sukrara on your phone?* first; yes follows it (no source

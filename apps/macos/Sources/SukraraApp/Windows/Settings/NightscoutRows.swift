@@ -38,11 +38,20 @@ public final class NightscoutModel {
     /// Another site typed while one is read: its address can't say whether it is the same person's (a site that moved) or
     /// someone else's, so it is asked first.
     var confirmingSite: String?
-    /// The question shows (`NightscoutWhose`). Closing it, by any button or Escape, forgets the address asked about.
+    /// The question shows (`NightscoutWhose`). Closing it without an answer (Cancel, Escape) puts the fields back to the
+    /// site that is read; the answers bring the address and token they are about (`asked`).
     var asksWhose: Bool {
         get { confirmingSite != nil }
-        set { if !newValue { confirmingSite = nil } }
+        set {
+            guard !newValue, confirmingSite != nil else { return }
+            confirmingSite = nil
+            siteDraft = site
+            secretDraft = ""
+        }
     }
+    /// What the question was about, with the token typed for it: whichever of the dialog's closing and its button's action
+    /// comes first, the answer has both.
+    @ObservationIgnored private var asked: (root: String, token: String)?
     /// The last *Same Person* under way (tests wait for it).
     @ObservationIgnored private(set) var moving: Task<Void, Never>?
     /// The same person's site moved from one root to another: this Mac's history of it goes on under the new one (awaited
@@ -99,7 +108,8 @@ public final class NightscoutModel {
     }
 
     /// Connect (setup) and Return (Settings): checks the address, then saves it and a new token; the source asks the
-    /// site at once. Another site than the one read asks whose it is first (`confirmingSite`).
+    /// site at once. Another site than the one read asks whose it is first (`confirmingSite`); one that never answered (a
+    /// mistyped address in setup) has no history to ask about.
     func connect() {
         let parsed = NightscoutSite.parse(siteDraft)
         if let p = parsed.problem {
@@ -107,16 +117,25 @@ public final class NightscoutModel {
             return
         }
         siteDraft = parsed.root
-        if !site.isEmpty, !NightscoutSite.same(site, parsed.root) {
+        asked = nil
+        if !site.isEmpty, !NightscoutSite.same(site, parsed.root), !neverRead {
             confirmingSite = parsed.root
+            asked = (parsed.root, secretDraft)
             return
         }
         commit(parsed.root)
     }
 
+    /// The source reads the saved site and says it never answered (not known while the source is off).
+    private var neverRead: Bool {
+        let s = snapshot()
+        return s.host == NightscoutSite.parse(site).host && !s.everRead
+    }
+
     /// *Same Person* about `root`: it moved, so what this Mac holds of it goes on with the new address. The answer brings
     /// the address with it: the dialog forgets `confirmingSite` as it closes, before any task runs (#352).
     @MainActor func samePerson(_ root: String) {
+        confirmingSite = nil
         moving = Task {
             await moveSite(site, root)
             commit(root, moved: true)
@@ -126,7 +145,10 @@ public final class NightscoutModel {
     /// Saves `root` and the typed token (after the confirmation when one was asked).
     func commit(_ root: String, moved: Bool = false) {
         confirmingSite = nil
-        let token = secretDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        siteDraft = root
+        let typed = asked?.root == root ? asked?.token ?? "" : secretDraft
+        asked = nil
+        let token = typed.trimmingCharacters(in: .whitespacesAndNewlines)
         if !token.isEmpty, let secrets {
             try? secrets.write(Data(token.utf8), account: MacSettings.nightscoutSecretAccount)
             hasSecret = true

@@ -69,6 +69,11 @@ public struct NightscoutSnapshot: Sendable, Equatable {
     public var keychainRefused = false
     /// How far this Mac's clock is behind, while that is why the newest reading is dropped (`SourceClock`); nil = it isn't.
     public var clockBehind: TimeInterval?
+    /// The log says the site answered in an earlier run, or holds an entry of this Mac's.
+    public var held = false
+    /// The site answered at least once, in this run or before, or this Mac has something logged for it: only then does its
+    /// address changing raise the question whose it is.
+    public var everRead: Bool { held || monitoring || !readings.isEmpty }
 
     public init(
         outcome: SourceHealth.Outcome? = nil, online: Bool = true, host: String = "", readings: [Reading] = [],
@@ -853,6 +858,7 @@ public actor NightscoutSource: NightscoutSourcing {
             online: snap.monitoring, running: snap.bringingBackTo != nil,
             memory: HistoryFill.memory(log.fill, for: log.site))
         snap.sensor = log.sensor?.sensor
+        snap.held = log.fill != nil || log.moved == true || !log.entries.isEmpty
         snap.treatments = log.live
         snap.pulled = log.ledger.pulled
         snap.readOnly = readOnly
