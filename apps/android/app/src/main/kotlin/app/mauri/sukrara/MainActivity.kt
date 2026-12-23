@@ -21,7 +21,6 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.withResumed
 import app.mauri.sukrara.core.model.GlucoseUnit
 import app.mauri.sukrara.core.model.NavTargets
-import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.designsystem.dialog.LocalGlucoseUnit
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
 import app.mauri.sukrara.feature.settings.SettingsRoute
@@ -141,9 +140,8 @@ class MainActivity : ComponentActivity() {
 
     /**
      * The new-sensor flow for [i] (a notification, a widget, a sensor tap), only when Sukrara asked for it
-     * ([SensorSetupGate]: another app's intent just opens the app). A tap only when no sensor is being read: resting
-     * the phone on the running sensor must not re-pair it (a new pairing would interrupt its readings); then the app
-     * just opens. One whose readings stopped at its end (#343) isn't read any more, though it never said it ended.
+     * ([SensorSetupGate]: another app's intent just opens the app). A tap only when no sensor is being read
+     * ([SensorSetupGate.tapOpensPairing]); else the app just opens.
      */
     private fun askNewSensor(i: Intent?) {
         val request = SensorSetupGate.request(i) ?: return
@@ -153,8 +151,7 @@ class MainActivity : ComponentActivity() {
         }
         lifecycleScope.launch {
             val current = (graph.sensor.pairings.load() as? PairingLoad.Ok)?.pairing
-            val stopped = graph.monitor.hub.state.value.sensor == SensorState.Ended
-            if (current == null || current.ended || current.failed != null || stopped) openNewSensor = true
+            if (SensorSetupGate.tapOpensPairing(current, graph.monitor.hub.state.value.sensor)) openNewSensor = true
         }
     }
 

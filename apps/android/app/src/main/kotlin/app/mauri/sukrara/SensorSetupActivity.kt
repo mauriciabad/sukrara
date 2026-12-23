@@ -7,6 +7,8 @@ import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
 import app.mauri.sukrara.core.model.NavTargets
+import app.mauri.sukrara.core.model.SensorState
+import app.mauri.sukrara.sensor.pairing.Pairing
 import java.security.SecureRandom
 import java.util.HexFormat
 
@@ -61,4 +63,14 @@ object SensorSetupGate {
         if (!signed) return null
         return NewSensorRequest(fromSensorTap = intent.getBooleanExtra(NavTargets.EXTRA_FROM_SENSOR_TAP, false))
     }
+
+    /**
+     * Whether a tap on a sensor opens the flow: only when the [paired] one isn't read any more. Resting the phone on the
+     * running sensor must not re-pair it (a new pairing would interrupt its readings). One whose readings stopped at its
+     * end (#343) isn't read, though it never said it ended: the hub says so ([shown]).
+     */
+    fun tapOpensPairing(
+        paired: Pairing?,
+        shown: SensorState,
+    ): Boolean = paired == null || paired.ended || paired.failed != null || shown == SensorState.Ended
 }

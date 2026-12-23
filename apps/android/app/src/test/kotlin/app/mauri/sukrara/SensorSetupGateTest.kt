@@ -8,7 +8,11 @@ import android.content.ComponentName
 import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
 import app.mauri.sukrara.core.model.NavTargets
+import app.mauri.sukrara.core.model.SensorState
+import app.mauri.sukrara.sensor.ble.FailReason
+import app.mauri.sukrara.sensor.pairing.Pairing
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -17,6 +21,7 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import java.time.Instant
 
 /** Only Sukrara's own PendingIntents open the new-sensor flow; another app's intent to the main activity just opens it. */
 @RunWith(RobolectricTestRunner::class)
@@ -54,5 +59,28 @@ class SensorSetupGateTest {
 
     @Test fun `the trampoline's class is the one other modules name`() {
         assertEquals(NavTargets.SENSOR_SETUP_ACTIVITY, SensorSetupActivity::class.java.name)
+    }
+
+    /** #343: once the readings stop at the end, the paired sensor counts as over, though it never said that it ended. */
+    @Test fun `a tap opens the pairing only when the paired sensor isn't read any more`() {
+        val end = Instant.ofEpochSecond(2_000_000_000)
+        val paired =
+            Pairing(
+                serial = "3MH01",
+                address = "AA:BB:CC:DD:EE:FF",
+                startEpoch = end.epochSecond - 14 * 86_400,
+                securityVersion = 0,
+                wearMin = 20_160,
+                warmupMin = 60,
+                pin = ByteArray(4),
+                kAuth = null,
+            )
+        for (read in listOf(SensorState.WarmingUp(end), SensorState.Active(end, "3MH01"), SensorState.PastEnd(end, "3MH01"), SensorState.None)) {
+            assertFalse("still its sensor: $read", SensorSetupGate.tapOpensPairing(paired, read))
+        }
+        assertTrue("its readings stopped", SensorSetupGate.tapOpensPairing(paired, SensorState.Ended))
+        assertTrue("it said that it ended", SensorSetupGate.tapOpensPairing(paired.copy(ended = true), SensorState.Active(end)))
+        assertTrue("its pairing failed", SensorSetupGate.tapOpensPairing(paired.copy(failed = FailReason.Refused), SensorState.None))
+        assertTrue("none paired", SensorSetupGate.tapOpensPairing(null, SensorState.None))
     }
 }
