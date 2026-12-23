@@ -20,6 +20,7 @@ struct AlertsRangesPane: View {
     @State private var editing: AlertKind?
     @State private var editingNight: AlertKind?
     @State private var fineTuning = false
+    @State private var endedOff = false
     @State private var editingQuiet: QuietRuleKind?
 
     var body: some View {
@@ -39,19 +40,21 @@ struct AlertsRangesPane: View {
                     kindRow(kind)
                 }
                 // SPEC §10: no data is quiet from the sensor's end on, and this tells instead: this Mac's own
-                Toggle(isOn: alertBinding(\.sensorEnded)) {
+                Toggle(isOn: sensorEnded) {
                     Text(L10n.t("Sensor ended"))
                     Text(
                         model.alerts.settings[.noData].on
                             ? L10n.t(
-                                "Once, when its readings stop after its end. Sounds like No data"
+                                "When its readings stop after its end. Sounds like No data"
                             )
                             : L10n.t(
-                                "Once, when its readings stop after its end. No sound while No data is off"
+                                "When its readings stop after its end. No sound while No data is off"
                             )
                     )
                 }
                 .greyed(.unless(model.alerts.settings.on, L10n.t("Needs alerts on")))
+                .question(
+                    Self.endedOffQuestion { model.alerts.update { $0.sensorEnded = false } }, isPresented: $endedOff)
             } header: {
                 Text(L10n.t("Alerts"))
             } footer: {
@@ -356,6 +359,21 @@ struct AlertsRangesPane: View {
         if let url = URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=\(id)") {
             NSWorkspace.shared.open(url)
         }
+    }
+
+    /// Off, nothing tells that the readings stopped after the sensor's end: it asks first.
+    private var sensorEnded: Binding<Bool> {
+        Binding(
+            get: { model.alerts.settings.sensorEnded },
+            set: { on in if on { model.alerts.update { $0.sensorEnded = true } } else { endedOff = true } })
+    }
+
+    static func endedOffQuestion(_ off: @escaping () -> Void) -> Question {
+        Question(
+            title: L10n.t("Turn off Sensor ended?"),
+            text: L10n.t(
+                "Nothing will tell you when readings stop after the sensor's end. No data is already quiet by then."),
+            answers: [.init(title: L10n.t("Turn Off"), act: off)])
     }
 
     private func alertBinding<V>(_ path: WritableKeyPath<AlertSettings, V>) -> Binding<V> {

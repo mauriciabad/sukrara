@@ -97,6 +97,22 @@
         }
       }
     },
+    "Nothing will tell you when readings stop after the sensor's end. No data is already quiet by then." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing will tell you when readings stop after the sensor's end. No data is already quiet by then."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada te avisará cuando dejen de llegar lecturas tras el fin del sensor. Sin datos ya no suena entonces."
+          }
+        }
+      }
+    },
     "Sukrara isn't allowed to read your %@ account" : {
       "localizations" : {
         "en" : {
@@ -877,6 +893,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Su cuenta no tiene datos de bomba"
+          }
+        }
+      }
+    },
+    "Turn off Sensor ended?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn off Sensor ended?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Desactivar Sensor finalizado?"
+          }
+        }
+      }
+    },
+    "When its readings stop after its end. No sound while No data is off" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When its readings stop after its end. No sound while No data is off"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuando sus lecturas paran tras su fin. Sin sonido mientras Sin datos esté desactivado"
+          }
+        }
+      }
+    },
+    "When its readings stop after its end. Sounds like No data" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When its readings stop after its end. Sounds like No data"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuando sus lecturas paran tras su fin. Suena como Sin datos"
           }
         }
       }
@@ -7089,38 +7153,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sensor finalizado"
-          }
-        }
-      }
-    },
-    "Once, when its readings stop after its end. Sounds like No data" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Once, when its readings stop after its end. Sounds like No data"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Una vez, cuando sus lecturas paran tras su fin. Suena como Sin datos"
-          }
-        }
-      }
-    },
-    "Once, when its readings stop after its end. No sound while No data is off" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Once, when its readings stop after its end. No sound while No data is off"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Una vez, cuando sus lecturas paran tras su fin. Sin sonido mientras Sin datos esté desactivado"
           }
         }
       }

@@ -281,7 +281,8 @@ fun AlertsSettingsContent(
                     SwitchRow(
                         stringResource(R.string.st_sensor_ended_title),
                         s.sensorEnded,
-                        { on -> actions.edit { it.copy(sensorEnded = on) } },
+                        // off, nothing tells that the readings stopped after the end: it asks first, as No data does
+                        { on -> if (on) actions.edit { it.copy(sensorEnded = true) } else dialog = "sensorEndedOff" },
                         summary =
                             stringResource(
                                 if (s.rule(AlertKind.NO_DATA).on) {
@@ -458,6 +459,15 @@ private fun AlertsDialogs(
                 stringResource(R.string.st_turn_off),
                 close,
             ) { actions.edit(AlertEdits.kindOn(kind, false)) }
+        }
+
+        dialog == "sensorEndedOff" -> {
+            ConfirmDialog(
+                stringResource(R.string.st_sensor_ended_off_title),
+                stringResource(R.string.st_sensor_ended_off_text),
+                stringResource(R.string.st_turn_off),
+                close,
+            ) { actions.edit { it.copy(sensorEnded = false) } }
         }
 
         dialog == "alertsOff" -> {

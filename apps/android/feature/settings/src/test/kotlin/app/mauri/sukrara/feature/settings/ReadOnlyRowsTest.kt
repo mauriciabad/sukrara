@@ -4,6 +4,7 @@
 package app.mauri.sukrara.feature.settings
 
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -89,7 +90,16 @@ class ReadOnlyRowsTest {
             .performScrollTo()
             .assertIsEnabled()
             .performClick()
+        // off, nothing tells that the readings stopped: it says so first
+        compose.onNodeWithText("Turn off Sensor ended?").assertIsDisplayed()
+        assertEquals(true, edited.sensorEnded)
+        compose.onNodeWithText("Turn off").performClick()
         assertEquals(false, edited.sensorEnded)
+        assertEquals(0, compose.onAllNodesWithText("Turn off Sensor ended?").fetchSemanticsNodes().size)
+        // on again without a question
+        ui.value = ui.value.copy(settings = edited)
+        compose.onNodeWithText("Sensor ended").performClick()
+        assertEquals(true, edited.sensorEnded)
         ui.value = AlertsUi(AlertSettings(), AlertUiState())
         compose.waitForIdle()
         assertEquals(0, compose.onAllNodesWithText("Sensor ended").fetchSemanticsNodes().size)
