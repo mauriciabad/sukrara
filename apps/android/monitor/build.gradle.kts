@@ -15,7 +15,8 @@ plugins {
 
 android {
     // The alert sounds come straight from the contract (contracts/alerts/sounds/android/raw), never copied.
-    sourceSets["main"].res.srcDir(repoRoot.dir("contracts/alerts/sounds/android"))
+    // Inside the block: from AGP 9.2 on, `sourceSets["main"]` in a library fails with a ClassCastException.
+    sourceSets { getByName("main").res.directories.add(repoRoot.dir("contracts/alerts/sounds/android").asFile.path) }
     // the slot daemon's main and the LSPosed entry are reached by name
     defaultConfig.consumerProguardFiles("consumer-rules.pro")
 }

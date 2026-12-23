@@ -129,6 +129,8 @@ fun PenMomentScreen(
     onAction: (PenAction) -> Unit,
     onDone: () -> Unit,
     modifier: Modifier = Modifier,
+    /** The close's layer on the content ([PenMomentClose]: it sinks and fades). */
+    contentModifier: Modifier = Modifier,
     penName: String? = null,
     look: PenLook = PenLook.Other,
     glucose: PenGlucoseChip.Chip? = null,
@@ -141,8 +143,6 @@ fun PenMomentScreen(
     onTimeUp: () -> Unit = onDone,
     /** How much of the tint the close has left (1 = all; [PenMomentClose.tint]), read while drawing. */
     tintLeft: () -> Float = { 1f },
-    /** The close's layer on the content ([PenMomentClose]: it sinks and fades). */
-    contentModifier: Modifier = Modifier,
 ) {
     val cs = MaterialTheme.colorScheme
     val error = m.card.error
