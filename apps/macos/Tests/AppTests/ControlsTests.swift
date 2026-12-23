@@ -1,7 +1,9 @@
 // Sukrara — https://github.com/mauriciabad/sukrara
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
+import AppKit
 import Foundation
+import SwiftUI
 import Testing
 
 @testable import SukraraApp
@@ -48,6 +50,37 @@ import Testing
     @Test func dialogButtonsAreRegularSized() throws {
         #expect(try Self.uses(/\.controlSize\(\.large\)/) == [])
         #expect(try Self.uses(/keyboardShortcut\(\.cancelAction\)/) == [])
+    }
+
+    /// Return and Escape both leave a `Question` without an answer; in a window that never shows, by the real keys.
+    @MainActor @Test(arguments: [("\r", 36), ("\u{1b}", 53)] as [(String, UInt16)])
+    func returnAndEscapeCancelAQuestion(_ key: String, _ code: UInt16) throws {
+        var did: [String] = []
+        let question = Question(
+            title: "Is it the same person?", text: "Two histories become one.",
+            answers: [
+                .init(title: "Same Person") { did.append("same") },
+                .init(title: "Stop", destructive: true) { did.append("stop") },
+            ])
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 440, height: 200), styleMask: [.titled], backing: .buffered,
+            defer: true)
+        window.isReleasedWhenClosed = false
+        let view = NSHostingView(rootView: QuestionSheet(question: question) { did.append("closed") })
+        window.contentView = view
+        window.layoutIfNeeded()
+        let event = try #require(
+            NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,
+                characters: key, charactersIgnoringModifiers: key, isARepeat: false, keyCode: code))
+        #expect(view.performKeyEquivalent(with: event))
+        #expect(did == ["closed"])
+    }
+
+    /// In a system dialog a *Cancel* made the default ignores Escape: that question is a `Question`.
+    @Test func noSystemDialogHasCancelAsItsDefault() throws {
+        let cancel = /role: \.cancel\)[^\n]*\n?\s*\.keyboardShortcut\(\.defaultAction\)/
+        #expect(try Self.sources().filter { $0.1.contains(cancel) }.map(\.0) == [])
     }
 
     /// The owner, 2026-11-15: "it doesn't look like warnings that are similar are using a shared component". A warning

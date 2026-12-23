@@ -318,18 +318,19 @@ struct NightscoutWhose: ViewModifier {
     @Bindable var model: NightscoutModel
 
     func body(content: Content) -> some View {
-        content.confirmationDialog(
-            L10n.t("Is it the same person?"), isPresented: $model.asksWhose, presenting: model.confirmingSite
-        ) { root in
-            Button(L10n.t("Same Person")) { model.samePerson(root) }
-            Button(L10n.t("Someone Else")) { model.commit(root) }
-            Button(L10n.t("Cancel"), role: .cancel) {}
-        } message: { root in
-            Text(
-                L10n.t(
+        // joining two people's histories can't be undone: no answer on Return
+        let question = model.confirmingSite.map { root in
+            Question(
+                title: L10n.t("Is it the same person?"),
+                text: L10n.t(
                     "This Mac reads \(NightscoutSite.parse(model.site).host) now. If \(NightscoutSite.parse(root).host) is the same person's, the history on this Mac goes on with it. If it's someone else's, the history stays apart, and comes back if the first site is read again."
-                ))
+                ),
+                answers: [
+                    .init(title: L10n.t("Same Person")) { model.samePerson(root) },
+                    .init(title: L10n.t("Someone Else")) { model.commit(root) },
+                ])
         }
+        return content.question(question, isPresented: $model.asksWhose)
     }
 }
 
