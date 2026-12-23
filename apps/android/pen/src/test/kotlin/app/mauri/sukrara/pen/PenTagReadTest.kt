@@ -114,6 +114,41 @@ class PenTagReadTest {
             assertEquals(PenHaptics.Moment.Nothing, (tap(whole(pen())) as TagRead.Shown).feel)
         }
 
+    /** The countdown lasts as long as the pen is left alone: without the window's close it came back for ever. */
+    @Test fun aPenLeftOnThePhoneIsNotReadAgainWhenItsResultCloses() =
+        runTest {
+            tap(whole(pen()))
+            val result = pens.read.value
+            ms += 500
+            tap(whole(pen()), PenWay.Moment)
+            repeat(3) {
+                // the countdown and the close, then the page behind finds the pen
+                ms += PenMoment.CLOSE_MS + 320
+                read.resultLeft()
+                ms += 600
+                assertEquals(TagRead.Nothing, tap(whole(pen())))
+            }
+            assertEquals("its Undo stays", result, pens.read.value)
+            assertEquals(1, shown)
+            assertEquals(1, told.size)
+            assertEquals("pen tap, Sukrara open, the pen just read, nothing new, answered after 40 ms, 2040 ms in all", lines.last())
+        }
+
+    @Test fun anInjectionGivenWhileTheResultShowsIsLoggedAtTheNextTap() =
+        runTest {
+            tap(whole(pen()))
+            ms += 5_000
+            clock.instant = clock.instant.plusSeconds(60)
+            val r = tap(whole(pen(doses = doubleArrayOf(4.5, 6.0))), PenWay.Moment) as TagRead.Shown
+            assertEquals(2, shown)
+            assertEquals(PenReadState.Stage.Done, r.state.stage)
+            assertEquals(r.state, pens.read.value)
+            // the pen's clock started again: its doses can't be compared, so it is said
+            ms += 1_000
+            val reset = pen(doses = doubleArrayOf()).copy(penRelNow = 5)
+            assertTrue(tap(whole(reset), PenWay.Moment) is TagRead.Shown)
+        }
+
     @Test fun theOtherPenOfAMealIsReadRightAfterTheFirst() =
         runTest {
             tap(whole(pen()))

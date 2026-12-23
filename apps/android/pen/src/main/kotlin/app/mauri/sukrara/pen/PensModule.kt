@@ -304,6 +304,9 @@ class PensModule(
                 )
             }.await()
 
+    /** The window with a read's result left the screen ([PenTagRead.resultLeft]). */
+    fun resultLeft() = tagRead.resultLeft()
+
     /** A pen held to the phone while Add treatment is open; null = nothing to show (not a pen). */
     suspend fun readInDialog(
         tag: Tag,

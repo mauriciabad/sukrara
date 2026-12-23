@@ -1063,8 +1063,8 @@ only on the user's phone, by the user. The full checklist is `poc/spikes/novopen
       the sentence. `PEN_JUGGLUCO --ez installed true` with reading On → footer *A pen tapped while Juggluco is open on screen…*
       (text only); `false` + resume → gone. Main switch: fresh install *Off · asks when you tap a pen*; on → the
       settings and pens show; off → only *Your pens* (if any) and the footers; no row icon twice on the page.
-- [ ] **How a pen is found** (#234; a real pen, on the phone, by the user, held still up to 5 s, lifted well away in
-      between): Android Settings › Apps › Special app access › Launch via NFC has Sukrara on. 3 taps from the phone's home
+- [ ] **How a pen is found** (#234; a real pen, on the phone, by the user, held still up to 5 s, lifted well away, 20 s
+      between taps: sooner, the same pen with nothing new says nothing): Android Settings › Apps › Special app access › Launch via NFC has Sukrara on. 3 taps from the phone's home
       screen, 3 on Sukrara's home, 3 with Add treatment open, 1 from the phone's home screen again. Then Settings ›
       Advanced › Recent activity: one *pen tap* line per tap. *Sukrara open* must be as quick as *Add treatment open*.
       A tap from outside without a line = Android dropped it in its own check (or blocks taps: the log's *Sukrara's pages
@@ -1073,8 +1073,8 @@ only on the user's phone, by the user. The full checklist is `poc/spikes/novopen
 - [ ] Reader mode's owner (a phone with NFC): with reading On and Sukrara on the screen, a payment terminal gets nothing
       and paying works again once Sukrara is left; with reading Off or *Ask* paying works with Sukrara on the screen. Home
       → New sensor → back to home: a pen is still read at once. *Open Sukrara when you scan a sensor* on: a sensor tapped
-      on Sukrara's home opens New sensor and is read there. The pen left on the phone after its read: the result stays
-      (never *Nothing new*). A bank card pulled away fast from another app: nothing shows, and the first touch works again.
+      on Sukrara's home opens New sensor and is read there. The pen left on the phone after its read, until
+      well after the result closed: the result stays its 8 s, then nothing more comes up or vibrates (never *Nothing new*). A bank card pulled away fast from another app: nothing shows, and the first touch works again.
 - [ ] *Model and colour* (`PEN_READ --ez first true`, then the pen's page): *Choose model and colour* → a tap goes back with
       the pen's picture in the header, *Your pens* and the next read's moment; *Plain pen* takes the button away too;
       *Forget this pen* and another read → the plain pen, not chosen. Light, dark, Spanish, largest font, TalkBack (*NovoPen

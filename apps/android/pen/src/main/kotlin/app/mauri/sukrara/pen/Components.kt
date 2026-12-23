@@ -375,6 +375,7 @@ class PenReadActivity : ComponentActivity() {
 
     override fun onPause() {
         readerMode.paused()
+        if (showing.value) module.resultLeft()
         super.onPause()
     }
 

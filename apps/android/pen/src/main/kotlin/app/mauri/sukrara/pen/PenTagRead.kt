@@ -51,8 +51,10 @@ sealed interface TagRead {
 /**
  * THE read of a tag held to the phone, for every way in ([PenWay]): one at a time, the read's states ([Pens.read]), its
  * haptics while it runs, the notification after it, and one line in the diagnostic log (never a dose, a serial number or
- * a card's id). A pen left on the phone after its read is found again when another window takes the reader over: within
- * [SAME_MS] it is left alone, so *Nothing new* never replaces the result it has just brought.
+ * a card's id). A pen left on the phone after its read is found again whenever another window takes the reader over:
+ * until [SAME_MS] after it was last there, or after its result left the screen ([resultLeft]), it is read without a
+ * word, and only a dose it didn't have shows. So *Nothing new* never replaces the result it has just brought nor comes
+ * up again and again while the pen lies there, and an injection given meanwhile is never missed.
  */
 class PenTagRead(
     private val pens: Pens,
@@ -69,12 +71,26 @@ class PenTagRead(
         ): PenRead?
     }
 
-    private class SamePen : IOException("the pen just read is still there")
+    /** The pen read last: its clock and its newest dose then (its own seconds), and when it may last have been there. */
+    private data class Last(
+        val serial: String,
+        val penNow: Long,
+        val newest: Long,
+        val at: Long,
+    ) {
+        /** Whether [read] of this pen has a dose it didn't have (or its clock started again: nothing tells then). */
+        fun misses(read: PenRead) = read.penRelNow in 0 until penNow || read.doses.any { it.relTime > newest }
+    }
 
     private val one = Mutex()
 
-    /** The pen read last, and when it was last there. */
-    private var last: Pair<String, Long>? = null
+    @Volatile
+    private var last: Last? = null
+
+    /** The window with the last read's result left the screen: the pen may still lie there, and the next reader finds it. */
+    fun resultLeft() {
+        last = last?.copy(at = elapsed())
+    }
 
     /**
      * [reading]: it is a pen, *Reading your pen…* can show. [check]: what is known of Android's own check of the tag.
@@ -88,7 +104,7 @@ class PenTagRead(
     ): TagRead =
         one.withLock {
             val start = elapsed()
-            val held = last?.takeIf { start - it.second < SAME_MS }?.first
+            val held = last?.takeIf { start - it.at < SAME_MS }
             var answered: Long? = null
             var shown = false
             var top = 0f
@@ -117,8 +133,7 @@ class PenTagRead(
                                 }
                             },
                             stopBefore = { serial ->
-                                if (serial == held) throw SamePen()
-                                show()
+                                if (serial != held?.serial) show()
                                 runBlocking {
                                     pens.reading(serial)
                                     pens.stopBefore(serial)
@@ -132,10 +147,6 @@ class PenTagRead(
             fun say(what: String) {
                 val times = listOfNotNull(answered?.let { "answered after $it ms" }, "${elapsed() - start} ms in all")
                 log("pen tap, ${(listOfNotNull(way.words, check) + what + times).joinToString(", ")}")
-            }
-            if (error is SamePen) {
-                last = held?.let { it to elapsed() }
-                return@withLock TagRead.Nothing
             }
             val read = res.getOrNull()
             when (PenTag.outcome(answered != null, error ?: if (read == null) NotAPenException() else null)) {
@@ -156,8 +167,13 @@ class PenTagRead(
                 }
 
                 PenTag.Outcome.Pen -> {
-                    if (read!!.serial == held) return@withLock TagRead.Nothing
-                    last = read.serial to elapsed()
+                    if (read!!.serial == held?.serial && !held.misses(read)) {
+                        say("the pen just read, nothing new")
+                        last = held.copy(at = elapsed())
+                        return@withLock TagRead.Nothing
+                    }
+                    show()
+                    last = Last(read.serial, read.penRelNow, read.doses.maxOfOrNull { it.relTime } ?: Long.MIN_VALUE, elapsed())
                     say("read")
                     applied(read)
                 }
@@ -182,7 +198,7 @@ class PenTagRead(
     }
 
     companion object {
-        /** A pen found again this soon after its read is still the same tap. */
+        /** A pen found again this soon is still the same tap (Android's own check of it can take seconds). */
         const val SAME_MS = 8_000L
     }
 }
