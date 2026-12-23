@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.spike.auto
 
+import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Bitmap
@@ -109,11 +110,55 @@ private class GlucoseScreen(
 
     private val s get() = Hub.snap
     private val colours get() = Draw.Look(carContext.isDarkMode)
+
+    override fun onGetTemplate(): Template = Templates(carContext, api, colours, onChange).of(look)
+
+    override fun onSurfaceAvailable(surfaceContainer: SurfaceContainer) {
+        surface = surfaceContainer.surface
+        width = surfaceContainer.width
+        height = surfaceContainer.height
+        Log.i(TAG, "surface: ${width}x$height dpi=${surfaceContainer.dpi}")
+        paint()
+    }
+
+    override fun onVisibleAreaChanged(visibleArea: Rect) {
+        Log.i(TAG, "visible area: $visibleArea")
+        visible = visibleArea
+        paint()
+    }
+
+    override fun onSurfaceDestroyed(surfaceContainer: SurfaceContainer) {
+        surface = null
+    }
+
+    private fun paint() {
+        val to = surface?.takeIf { it.isValid } ?: return
+        val cv = runCatching { to.lockCanvas(null) }.getOrNull() ?: return
+        try {
+            val c = colours
+            cv.drawColor(c.bg)
+            val area = visible?.takeIf { !it.isEmpty }?.let(::RectF) ?: RectF(0f, 0f, width.toFloat(), height.toFloat())
+            draw.card(cv, area, s, c)
+        } finally {
+            to.unlockCanvasAndPost(cv)
+        }
+    }
+}
+
+/** The car app's pages; apart from the screen so that [check] can build them without a car. */
+class Templates(
+    private val context: Context,
+    private val api: Int,
+    private val colours: Draw.Look,
+    private val onTap: () -> Unit,
+) {
+    private val s = Hub.snap
+    private val draw = Draw(context)
     private val title get() = if (s.demo) "Glucose (demo)" else "Glucose"
 
     private fun icon(b: Bitmap) = CarIcon.createOriginalIcon(IconCompat.createWithBitmap(b))
 
-    override fun onGetTemplate(): Template =
+    fun of(look: CarLook): Template =
         when {
             look == CarLook.FULL -> full()
             look == CarLook.MAP && api >= 7 -> MapWithContentTemplate.Builder().setContentTemplate(pane(picture = false)).build()
@@ -133,8 +178,8 @@ private class GlucoseScreen(
                     .addAction(
                         Action
                             .Builder()
-                            .setIcon(CarIcon.createTintedIcon(IconCompat.createWithResource(carContext, R.drawable.ic_drop)))
-                            .setOnClickListener { onChange() }
+                            .setIcon(CarIcon.createTintedIcon(IconCompat.createWithResource(context, R.drawable.ic_drop)))
+                            .setOnClickListener(onTap)
                             .build(),
                     ).build(),
             ).build()
@@ -233,34 +278,16 @@ private class GlucoseScreen(
         return b.build()
     }
 
-    override fun onSurfaceAvailable(surfaceContainer: SurfaceContainer) {
-        surface = surfaceContainer.surface
-        width = surfaceContainer.width
-        height = surfaceContainer.height
-        Log.i(TAG, "surface: ${width}x$height dpi=${surfaceContainer.dpi}")
-        paint()
-    }
-
-    override fun onVisibleAreaChanged(visibleArea: Rect) {
-        Log.i(TAG, "visible area: $visibleArea")
-        visible = visibleArea
-        paint()
-    }
-
-    override fun onSurfaceDestroyed(surfaceContainer: SurfaceContainer) {
-        surface = null
-    }
-
-    private fun paint() {
-        val to = surface?.takeIf { it.isValid } ?: return
-        val cv = runCatching { to.lockCanvas(null) }.getOrNull() ?: return
-        try {
-            val c = colours
-            cv.drawColor(c.bg)
-            val area = visible?.takeIf { !it.isEmpty }?.let(::RectF) ?: RectF(0f, 0f, width.toFloat(), height.toFloat())
-            draw.card(cv, area, s, c)
-        } finally {
-            to.unlockCanvasAndPost(cv)
+    companion object {
+        /** Builds every page at the oldest and the newest level: the builders throw when a rule is broken. */
+        fun check(context: Context) {
+            for (api in listOf(1, 6, 7, 8, 9)) {
+                for (look in CarLook.entries) {
+                    runCatching { Templates(context, api, Draw.Look(dark = true)) {}.of(look) }
+                        .onSuccess { Log.i(TAG, "template api $api $look: ${it.javaClass.simpleName}") }
+                        .onFailure { Log.e(TAG, "template api $api $look: $it") }
+                }
+            }
         }
     }
 }

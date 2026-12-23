@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sukrara — https://github.com/mauriciabad/sukrara -->
+<!-- Copyright (C) 2026 Maurici Abad -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <!-- The lab's flavour makes these with its icons (app/build.gradle.kts); this one has none. -->
+    <integer name="icon_min">40</integer>
+    <integer name="icon_max">400</integer>
+    <integer name="icon_step">5</integer>
+</resources>

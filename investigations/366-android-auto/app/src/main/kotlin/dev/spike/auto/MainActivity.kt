@@ -5,6 +5,7 @@ package dev.spike.auto
 
 import android.Manifest
 import android.app.Activity
+import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Intent
 import android.content.res.Configuration
@@ -28,6 +29,7 @@ class MainActivity : Activity() {
     private lateinit var banner: TextView
     private lateinit var card: ImageView
     private lateinit var art: ImageView
+    private lateinit var icon: ImageView
     private lateinit var draw: Draw
     private val switches = HashMap<Exp, Switch>()
     private val texts = ArrayList<() -> Unit>()
@@ -51,6 +53,9 @@ class MainActivity : Activity() {
         heading("The cover, as the media card gets it")
         art = ImageView(this).also { list.addView(it, MATCH_PARENT, px(260)) }
 
+        heading("The app's icon, as the car gets it")
+        icon = ImageView(this).also { list.addView(it, px(96), px(96)) }
+
         heading("Where the values come from")
         switch("Real readings from Sukrara", "Allow this app first in Sukrara, where it sends readings to other apps. Off: made-up values.") {
             LabService.source(if (it) Source.SUKRARA else Source.DEMO)
@@ -58,13 +63,17 @@ class MainActivity : Activity() {
 
         heading("Experiments, one at a time")
         for (e in Exp.entries) switches[e] = switch(e.title, e.does) { Lab.set(e, it) }
-        note("6 Widget: add “Auto lab glucose” to the home screen. It follows the readings while the lab runs.")
+        button("6 Widget: add it to the home screen") {
+            val m = getSystemService(AppWidgetManager::class.java)
+            m.requestPinAppWidget(ComponentName(this, GlucoseWidget::class.java), null, null)
+        }
 
         heading("How they look")
         cycle("Car app", { Lab.look }) { Lab.look = it }
         cycle("Cover", { Lab.art }) { Lab.art = it }
         cycle("Mirror's text", { Lab.text }) { Lab.text = it }
         switch("Our own card plays", "The car then treats it as the player in use.") { Cards.play(it) }
+        switch("Only its session", "Without the service that car media apps have, as any phone player.") { Lab.bare = it }.isChecked = Lab.bare
         switch("With silent audio", "Real playback, without pausing the other player.") { Lab.sound = it }.isChecked = Lab.sound
         switch("Notifications pop up at every reading", "Off: they update quietly.") { Lab.alert = it }.isChecked = Lab.alert
         switch("Icon only while the car is connected", "Off: it carries the value all the time.") { Lab.carOnly = it }.isChecked = Lab.carOnly
@@ -105,6 +114,7 @@ class MainActivity : Activity() {
         val night = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
         card.setImageBitmap(draw.cardBitmap(960, 520, s, Draw.Look(night), ground = false))
         art.setImageBitmap(draw.art(480, s, if (Cards.mirroring) Cards.mirrored?.cover else null, Lab.art))
+        icon.setImageDrawable(Lab.icon(this))
         for ((e, v) in switches) if (v.isChecked != Lab.has(e)) v.isChecked = Lab.has(e)
         texts.forEach { it() }
     }
@@ -155,8 +165,6 @@ class MainActivity : Activity() {
     }
 
     private fun heading(t: String): View = text(t, 16f).also { it.setPadding(px(16), px(20), px(16), px(4)) }.also { list.addView(it) }
-
-    private fun note(t: String) = text(t, 14f).also { it.setPadding(px(16), px(8), px(16), px(8)) }.let { list.addView(it) }
 
     private fun text(
         t: String,

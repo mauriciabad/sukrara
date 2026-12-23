@@ -150,7 +150,9 @@ class Draw(
         if (pts.isEmpty() || box.width() <= 0 || box.height() <= 0) return
         val label = (box.height() * .11f).coerceIn(12f, 40f)
         val ap = text(look.soft, label)
-        val right = if (axis) box.right - ap.measureText("180") - label * .5f else box.right - box.height() * .05f
+        val stroke = max(3f, box.height() * .045f)
+        val gap = stroke * 1.35f + label * .4f
+        val right = if (axis) box.right - ap.measureText("180") - gap else box.right - box.height() * .05f
         val hi = max(200, pts.maxOf { it.mgdl } + 10).toFloat()
         val lo = min(54, pts.minOf { it.mgdl } - 6).toFloat()
         val span = max(1L, pts.last().t - pts.first().t).toFloat()
@@ -170,8 +172,7 @@ class Draw(
                 }
             for (v in listOf(70f, 180f)) cv.drawLine(box.left, y(v), right, y(v), dash)
         }
-        if (axis) for (v in listOf(70, 180)) cv.drawText("$v", right + label * .5f, y(v.toFloat()) + label * CAP / 2, ap)
-        val stroke = max(3f, box.height() * .045f)
+        if (axis) for (v in listOf(70, 180)) cv.drawText("$v", right + gap, y(v.toFloat()) + label * CAP / 2, ap)
         val line =
             paint(0).apply {
                 style = Paint.Style.STROKE
@@ -325,7 +326,8 @@ class Draw(
                     val box = RectF(m, k * .66f, k * .70f, k - m)
                     cv.drawRoundRect(box, k * .06f, k * .06f, paint(0xE6101012.toInt()))
                     value(cv, RectF(box.left + k * .04f, box.top + k * .04f, box.right - k * .04f, box.bottom - k * .04f), s, look, center = true)
-                    demo(cv, k - m, k - m - k * .05f, k * .045f, s, look)
+                    if (s.demo) cv.drawRoundRect(RectF(k * .73f, k * .84f, k - m, k - m), k * .03f, k * .03f, paint(0xE6101012.toInt()))
+                    demo(cv, k * .905f, k * .855f, k * .04f, s, look)
                 }
             }
         }

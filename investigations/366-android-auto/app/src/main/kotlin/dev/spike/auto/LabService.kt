@@ -25,9 +25,10 @@ import androidx.lifecycle.Observer
  * - `--es source demo|sukrara`
  * - `--es look auto|full|map|pane|grid|message|sections` the car app
  * - `--es art full|band|corner`, `--es text none|title|subtitle`, `--ez artbitmap true` the media card
- * - `--ez play true|false`, `--ez sound true` our own media card
+ * - `--ez play true|false`, `--ez sound true` our own media card; `--ez bare true` its session without the car's service
  * - `--ez alert true` every reading pops up again
  * - `--ez caronly false` the icon carries the value without a car too
+ * - `--ez templates true` builds every template of the car app once and logs the ones that fail
  * - `--ez stop true` everything off, and the service ends
  */
 class LabService : Service() {
@@ -86,6 +87,8 @@ class LabService : Service() {
         i.getStringExtra("text")?.let { s -> entry<CardText>(s)?.let { Lab.text = it } }
         if (i.hasExtra("every")) Lab.every = i.getIntExtra("every", 6)
         if (i.hasExtra("artbitmap")) Lab.artBitmap = i.getBooleanExtra("artbitmap", false)
+        if (i.hasExtra("bare")) Lab.bare = i.getBooleanExtra("bare", false)
+        if (i.getBooleanExtra("templates", false)) Templates.check(this)
         if (i.hasExtra("sound")) Lab.sound = i.getBooleanExtra("sound", false)
         if (i.hasExtra("alert")) Lab.alert = i.getBooleanExtra("alert", false)
         if (i.hasExtra("caronly")) Lab.carOnly = i.getBooleanExtra("caronly", true)

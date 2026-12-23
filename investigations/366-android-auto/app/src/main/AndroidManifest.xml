@@ -112,6 +112,20 @@
             </intent-filter>
         </service>
 
+        <!-- The category of the Google app's own "dashboard" service (seen in its manifest, not documented). -->
+        <service
+            android:name="dev.spike.auto.car.Dash"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_idle"
+            android:label="Dashboard lab"
+            tools:ignore="MissingClass">
+            <intent-filter>
+                <action android:name="androidx.car.app.CarAppService" />
+                <category android:name="com.google.android.gms.car.category.CATEGORY_PROJECTION" />
+            </intent-filter>
+        </service>
+
         <!-- Experiments 3 and 4: the media card, our own or the other player's. -->
         <service
             android:name="dev.spike.auto.media.Card"
@@ -127,7 +141,7 @@
         </service>
         <provider
             android:name=".ArtProvider"
-            android:authorities="dev.spike.auto.art"
+            android:authorities="${applicationId}.art"
             android:exported="true"
             tools:ignore="ExportedContentProvider" />
 

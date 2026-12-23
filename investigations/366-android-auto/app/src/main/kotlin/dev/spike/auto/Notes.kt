@@ -27,6 +27,7 @@ object Notes {
     private const val CAR = 12
     private const val CHAT = 13
     private const val LIVE = 14
+    private const val NAV = 15
     private const val LOUD = "loud"
     private const val QUIET = "quiet"
     private const val HELD = "hold"
@@ -66,6 +67,7 @@ object Notes {
         post(context, Exp.NOTE_CAR, CAR, s) { car(context, s).build() }
         post(context, Exp.NOTE_CHAT, CHAT, s) { chat(context, s).build() }
         post(context, Exp.NOTE_LIVE, LIVE, s) { live(context, s).build() }
+        post(context, Exp.NOTE_NAV, NAV, s) { live(context, s).setCategory(NotificationCompat.CATEGORY_NAVIGATION).build() }
     }
 
     private fun post(

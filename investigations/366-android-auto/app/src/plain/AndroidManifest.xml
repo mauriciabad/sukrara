@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sukrara — https://github.com/mauriciabad/sukrara -->
+<!-- Copyright (C) 2026 Maurici Abad -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission
+        android:name="androidx.car.app.ACCESS_SURFACE"
+        tools:node="remove" />
+    <uses-permission
+        android:name="androidx.car.app.MAP_TEMPLATES"
+        tools:node="remove" />
+    <uses-permission
+        android:name="androidx.car.app.NAVIGATION_TEMPLATES"
+        tools:node="remove" />
+
+    <application
+        android:label="Plain lab"
+        tools:replace="android:label">
+
+        <meta-data
+            android:name="com.google.android.gms.car.application"
+            tools:node="remove" />
+        <meta-data
+            android:name="androidx.car.app.minCarApiLevel"
+            tools:node="remove" />
+        <service
+            android:name="dev.spike.auto.car.Weather"
+            tools:node="remove" />
+        <service
+            android:name="dev.spike.auto.car.Iot"
+            tools:node="remove" />
+        <service
+            android:name="dev.spike.auto.car.Poi"
+            tools:node="remove" />
+        <service
+            android:name="dev.spike.auto.car.Nav"
+            tools:node="remove" />
+        <service
+            android:name="dev.spike.auto.car.Dash"
+            tools:node="remove" />
+        <service
+            android:name="dev.spike.auto.media.Card"
+            tools:node="remove" />
+    </application>
+</manifest>

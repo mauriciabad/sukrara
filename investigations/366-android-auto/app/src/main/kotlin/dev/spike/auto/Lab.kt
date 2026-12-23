@@ -27,12 +27,14 @@ enum class Exp(
     CAR_IOT("2b Car app: IoT", "The same app in the IoT category."),
     CAR_POI("2c Car app: POI", "The same app in the points of interest category."),
     CAR_NAV("2d Car app: navigation", "The same app as if it were a navigation app. Google Play would refuse it."),
+    CAR_DASH("2e Car app: Google's own category", "The category of the Google app's dashboard service. Undocumented: does the car take it from others?"),
     MEDIA_OWN("3 Media: our own", "A media app that plays nothing; its cover, title and subtitle carry the glucose."),
     MEDIA_MIRROR("4 Media: the mirror", "The other player's cover, title and buttons, with the glucose drawn on the cover."),
     NOTE_PLAIN("5a Notification: plain", "What any phone app posts."),
     NOTE_CAR("5b Notification: for the car", "Extended for the car (CarAppExtender)."),
     NOTE_CHAT("5c Notification: a conversation", "Glucose as a person who writes a message."),
     NOTE_LIVE("5d Notification: ongoing", "Ongoing and promoted (a Live Update)."),
+    NOTE_NAV("5e Notification: navigation", "Ongoing in the navigation category, which the taskbar shows for navigation apps."),
     ;
 
     val key get() = name.lowercase()
@@ -71,6 +73,11 @@ object Lab {
     var every: Int
         get() = prefs.getInt("every", 6)
         set(v) = prefs.edit { putInt("every", v.coerceIn(1, 3600)) }
+
+    /** Only the media session, without the service that car media apps have: what every phone player offers. */
+    var bare: Boolean
+        get() = flag("bare", false)
+        set(v) = keep("bare", v)
 
     /** Album art as a bitmap in the metadata instead of a content:// address. */
     var artBitmap: Boolean
@@ -120,8 +127,9 @@ object Lab {
                 if (has(Exp.CAR_IOT)) add("car.Iot")
                 if (has(Exp.CAR_POI)) add("car.Poi")
                 if (has(Exp.CAR_NAV)) add("car.Nav")
+                if (has(Exp.CAR_DASH)) add("car.Dash")
                 if (has(Exp.ICON_CAR)) add("icon.car.$icon")
-                if (media) add(if (has(Exp.ICON_MEDIA)) "icon.media.$icon" else "media.Card")
+                if (media && !bare) add(if (has(Exp.ICON_MEDIA)) "icon.media.$icon" else "media.Card")
             }
         val have = prefs.getStringSet("components", emptySet())!!
         if (want == have) return
@@ -140,6 +148,13 @@ object Lab {
         }
         prefs.edit { putStringSet("components", want) }
         Log.i(TAG, "components: -${have - want} +${want - have}")
+    }
+
+    /** The icon component's picture, for the phone's screen. */
+    fun icon(context: Context): android.graphics.drawable.Drawable? {
+        val name = iconName(context).lowercase().removePrefix("v").removeSuffix("_none")
+        val id = context.resources.getIdentifier("ic_$name", "drawable", ROOT).takeIf { it != 0 } ?: R.drawable.ic_idle
+        return context.getDrawable(id)
     }
 
     /** The drawn icon nearest to the value: V120_FLAT, OLD without a current reading, IDLE without a car. */
@@ -175,6 +190,7 @@ object Lab {
         v: Enum<*>,
     ) = prefs.edit { putString(key, v.name) }
 
+    /** Where the classes are; the application's id has a suffix in the plain flavour. */
     const val ROOT = "dev.spike.auto"
 }
 

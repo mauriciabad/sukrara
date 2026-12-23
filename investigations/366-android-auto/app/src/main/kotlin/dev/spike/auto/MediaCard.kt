@@ -26,6 +26,7 @@ import androidx.media3.common.SimpleBasePlayer
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.CommandButton
 import androidx.media3.session.LibraryResult
+import androidx.media3.session.MediaController
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import androidx.media3.session.MediaSession
@@ -83,6 +84,7 @@ object Cards {
     private lateinit var draw: Draw
     private var session: MediaLibrarySession? = null
     private var player: CardPlayer? = null
+    private var buttons: ListenableFuture<MediaController>? = null
     private var ownPlaying = false
     private var silence: AudioTrack? = null
 
@@ -122,6 +124,13 @@ object Cards {
                 .build()
                 .also {
                     session = it
+                    // media3 puts the extra buttons on the phone's own session only for this controller; a service
+                    // connects one by itself, a session alone doesn't
+                    buttons =
+                        MediaController
+                            .Builder(app, it.token)
+                            .setConnectionHints(Bundle().apply { putBoolean(MediaController.KEY_MEDIA_NOTIFICATION_CONTROLLER_FLAG, true) })
+                            .buildAsync()
                     refresh()
                 }
         }
@@ -140,14 +149,10 @@ object Cards {
     fun content(): Content {
         val s = Hub.snap
         if (!mirroring) {
-            return Content(
-                title = s.line,
-                subtitle = if (s.demo) "Glucose · demo" else "Glucose",
-                album = null,
-                playing = ownPlaying,
-            )
+            return own(s)
         }
-        val m = mirrored?.content ?: return Content(s.line, "No music playing", null, playing = false)
+        // no player to mirror: the glucose alone
+        val m = mirrored?.content ?: return own(s)
         return when (Lab.text) {
             CardText.NONE -> m
             CardText.TITLE -> m.copy(title = "${s.text} · ${m.title}")
@@ -155,10 +160,23 @@ object Cards {
         }
     }
 
+    /** The progress bar is the reading's age, full after the 10 minutes it counts as current. */
+    private fun own(s: Snap) =
+        Content(
+            title = s.line,
+            subtitle = if (s.demo) "Glucose · demo" else "Glucose",
+            album = null,
+            playing = ownPlaying,
+            durationMs = Snap.OLD_MS,
+            positionMs = s.now?.let { (System.currentTimeMillis() - it.t).coerceIn(0, Snap.OLD_MS) } ?: Snap.OLD_MS,
+        )
+
     /** Draws the cover again when the reading, the other cover or the look changed, and tells the session. */
     fun refresh() {
         if (!Lab.media) {
             silent(false)
+            buttons?.let(MediaController::releaseFuture)
+            buttons = null
             session?.release()
             player?.release()
             session = null
@@ -267,7 +285,10 @@ object Cards {
     private val ACTIONS = (0..3).map { SessionCommand("dev.spike.auto.EXTRA_$it", Bundle.EMPTY) }
     private const val ROOT = "root"
 
-    /** What the car browses: the value (tap to play) and the other player's queue. */
+    /**
+     * What the car browses: our card (tap to play) and the other player's queue. Never a value: Android Auto copies
+     * these titles to its suggestions once and doesn't refresh them, and an old glucose would look current.
+     */
     private class Library : MediaLibrarySession.Callback {
         override fun onConnect(
             session: MediaSession,
@@ -332,8 +353,14 @@ object Cards {
                 MediaItem
                     .Builder()
                     .setMediaId("now")
-                    .setMediaMetadata(metadata(content()))
-                    .build()
+                    .setMediaMetadata(
+                        MediaMetadata
+                            .Builder()
+                            .setTitle("Glucose")
+                            .setIsPlayable(true)
+                            .setIsBrowsable(false)
+                            .build(),
+                    ).build()
             val queue =
                 if (!mirroring) {
                     emptyList()
@@ -538,7 +565,7 @@ class ArtProvider : ContentProvider() {
         ): Uri {
             File(dir(c), "$id.png").writeBytes(png)
             dir(c).listFiles()?.sortedByDescending { it.name }?.drop(KEEP)?.forEach { it.delete() }
-            return Uri.parse("content://dev.spike.auto.art/$id.png")
+            return Uri.parse("content://${c.packageName}.art/$id.png")
         }
     }
 }

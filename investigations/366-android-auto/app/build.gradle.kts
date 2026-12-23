@@ -30,6 +30,15 @@ android {
         versionName = "1.0"
         manifestPlaceholders["appIcon"] = "@drawable/$appIcon"
     }
+    flavorDimensions += "declares"
+    productFlavors {
+        create("lab") { dimension = "declares" }
+        // no automotive_app_desc and no car components: what any phone app is (src/plain/AndroidManifest.xml)
+        create("plain") {
+            dimension = "declares"
+            applicationIdSuffix = ".plain"
+        }
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -251,7 +260,7 @@ abstract class GlucoseIcons : DefaultTask() {
 
 androidComponents {
     beforeVariants(selector().withBuildType("release")) { it.enable = false }
-    onVariants { variant ->
+    onVariants(selector().withFlavor("declares" to "lab")) { variant ->
         val icons =
             tasks.register<GlucoseIcons>("${variant.name}GlucoseIcons") {
                 font.set(rootDir.resolve("../../apps/android/core/graph/src/main/assets/fonts/GoogleSansFlexRounded-700.ttf"))
