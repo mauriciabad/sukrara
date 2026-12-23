@@ -465,12 +465,12 @@ public final class AppModel {
     /// What brings Sukrara back after a crash, and the panel's news of it (#321); nil in a run that never does.
     var stops: StopKeeper?
 
-    /// The panel's news of the last stop at `now`, and whether alerts may have been missed: only someone monitored on
-    /// this Mac with an alert on has any to miss.
+    /// The panel's news of the last stop at `now`, and whether alerts may have been missed: only with a source set up on
+    /// this Mac, answered again or not (`awaited`), and an alert on.
     func stopNews(at now: Date) -> (news: StopNews, missed: Bool)? {
         guard let news = stops?.news(at: now) else { return nil }
         let rings = alerts.map { $0.settings.on && $0.settings.rules.values.contains(where: \.on) } ?? false
-        return (news, news.isGap && monitoring && rings)
+        return (news, news.isGap && awaited != nil && rings)
     }
 
     /// The card guide's tip was closed (*See Examples* or *Not Now*; schema `general.guideTipClosed`).

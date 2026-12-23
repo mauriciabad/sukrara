@@ -57,6 +57,24 @@ import Testing
         #expect(missed { for kind in AlertKind.allCases { $0[kind].on = false } } == false)
     }
 
+    /// Back after a crash with the service down: nothing has answered yet, and the alerts were missed all the same.
+    @Test(arguments: NoDataAlarmWorld.Source.allCases)
+    func aSourceThatHasNotAnsweredAgainHasAlertsToMiss(_ source: NoDataAlarmWorld.Source) async {
+        let w = NoDataAlarmWorld(source)
+        await w.working()
+        await w.quit()
+        w.now.set { $0.service = .down }
+        w.open()
+        await w.unanswered()
+        let back = w.clock.now
+        w.model.stops = .showing(StopNews(stopped: back.addingTimeInterval(-90), back: back), directory: w.dir)
+        #expect(w.model.stopNews(at: back)?.missed == true)
+        // nothing set up any more: nothing to miss
+        w.leave()
+        #expect(w.model.stopNews(at: back)?.missed == false)
+        await w.quit()
+    }
+
     @Test func okClosesItForGood() throws {
         let directory = FileManager.default.temporaryDirectory.appending(path: "stops-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: directory) }

@@ -603,7 +603,7 @@ stopped until someone noticed. The same in every version (App Store, GitHub, Hom
 - macOS shows its own *quit unexpectedly* window beside it, as for any app: *Reopen* there does no harm.
 - **Back again**, the panel says it under the graph, below every warning: *Sukrara stopped at 3:12* · *It has worked again
   since 3:13.* From a minute without it on, also *Alerts may have been missed in between*, with the warning's orange
-  symbol, if this Mac monitored someone with an alert on. After a row of crashes it counts from the first. *Force Quit* is told only when Sukrara stayed closed for a
+  symbol, if a source is set up on this Mac (also one that hasn't answered again yet) and an alert is on. After a row of crashes it counts from the first. *Force Quit* is told only when Sukrara stayed closed for a
   minute or more while the Mac was on. It stays a day, or until *OK*.
 - **The last 3 different crashes** are kept on the Mac (`StopFiles`, `crash/crashes.json` in Sukrara's data folder;
   docs/DEVELOPMENT.md "After a crash"): the error, the functions it was in, versions, the Mac's model, how long Sukrara
