@@ -83,8 +83,8 @@ sealed interface SensorState {
      * every place then says that alone, and no countdown, reminder or sensor's end comes from it. The source says it until
      * its first reading. [id]: the source's identity of the sensor (its serial; null = the source doesn't know one).
      * [saidAt]: when a source that doesn't know the end began saying it, no end either: only the no-data alert's quiet
-     * counts from it (`AlertRuntime.windowOf`). [from]: when it was paired, for a sensor started before that (a Dexcom put on
-     * while the last one still sent): the readings up to then are the last sensor's, though newer than this one's start.
+     * counts from it (`AlertRuntime.windowOf`). [from]: when it really started, or was paired if that came later (a Dexcom put
+     * on while the last one still sent): the readings up to then are the last sensor's. null = the source doesn't say.
      */
     data class WarmingUp(
         val readyAt: Instant?,

@@ -8,6 +8,7 @@ import app.mauri.sukrara.core.model.SensorAction
 import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.SourceStatus
+import app.mauri.sukrara.core.model.startS
 import app.mauri.sukrara.core.model.storage.SecureStore
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemorySecureStore
@@ -316,6 +317,26 @@ class SourceManagerTest {
             val warming = r.manager.sensor.value as SensorState.WarmingUp
             assertEquals(Instant.ofEpochSecond(start + 30 * 60), warming.readyAt)
             assertEquals("the stored readings up to its pairing are the last one's", pairedAt, warming.from)
+            r.manager.stop()
+            runCurrent()
+        }
+
+    /**
+     * A G7 paired first and put on later (#343): it warms up for 30 min, less than the default, so its real start is said too.
+     * Else the last one's reading from just before it would end the warm-up.
+     */
+    @Test
+    fun aSensorPutOnAfterItsPairingWarmsUpFromItsStart() =
+        runTest {
+            val r = Rig(this)
+            val start = r.clock.now().epochSecond - 5 * 60
+            val pairedAtMs = (start - 10 * 60) * 1000
+            r.store.saveScanned(Pairing.scanned(SensorProfile.DexcomG7, "", pairedAtMs = pairedAtMs).copy(startEpoch = start))
+            r.manager.start()
+            runCurrent()
+            val warming = r.manager.sensor.value as SensorState.WarmingUp
+            assertEquals(Instant.ofEpochSecond(start), warming.from)
+            assertEquals("the card and the alerts count from it", start, warming.startS(start + 30 * 60))
             r.manager.stop()
             runCurrent()
         }

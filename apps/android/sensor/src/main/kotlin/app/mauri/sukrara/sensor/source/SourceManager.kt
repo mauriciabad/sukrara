@@ -834,8 +834,8 @@ class SourceManager internal constructor(
     private fun lifeState(): SensorState =
         info?.let {
             val state = SensorLife.state(it, (latestReading ?: newestReading)?.epochSecond, clock.now().epochSecond, endedAt)
-            // put on while the last one still sent: up to its pairing the stored readings are the last one's
-            val overlaps = state is SensorState.WarmingUp && pairedS > it.startEpoch
-            if (overlaps) state.copy(from = Instant.ofEpochSecond(pairedS)) else state
+            // up to its start, and up to its pairing when it was put on while the last one still sent, the stored readings are
+            // the last one's
+            if (state is SensorState.WarmingUp) state.copy(from = Instant.ofEpochSecond(maxOf(it.startEpoch, pairedS))) else state
         } ?: SensorState.Active(null)
 }
