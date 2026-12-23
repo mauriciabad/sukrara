@@ -51,6 +51,18 @@ data class SensorEndMemory(
 ) {
     val known: Boolean get() = end > 0
 
+    /**
+     * As it reads at [now]. A time ahead of the clock is from before the clock was set back (#355), and counts as now: else the
+     * readings would pass for still coming, and *Sensor ended* and its repeats wait, until the clock caught up. The end moves
+     * by itself, with the sensor's start (#358).
+     */
+    fun at(now: Long): SensorEndMemory =
+        copy(
+            lastReading = minOf(lastReading, now),
+            lastEnded = minOf(lastEnded, now),
+            waitUntil = minOf(waitUntil, now + SensorEndPlan.BACK_WAIT),
+        )
+
     /** Past its end at [now] and still sending (contracts/sensor/life.json `phases`; #343). */
     fun sending(now: Long): Boolean = now >= end && !stopped && lastReading > 0 && now - lastReading <= SensorTiming.STOPPED_AFTER_S
 

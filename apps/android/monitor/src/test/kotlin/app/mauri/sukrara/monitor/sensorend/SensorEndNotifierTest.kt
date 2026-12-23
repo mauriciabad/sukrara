@@ -95,6 +95,47 @@ class SensorEndNotifierTest {
             assertEquals(listOf("ended"), shown.filter { it == "ended" })
         }
 
+    /** Past the end the clock goes back 3 h, and the end with it (#358): the last reading's time and the wait must follow. */
+    @Test fun aClockSetBackPastTheEndPutsEndedOffByNothing() =
+        runTest {
+            val moved = end - Duration.ofHours(3)
+            for (reads in listOf(true, false)) {
+                store.update { SensorEndMemory() }
+                shown.clear()
+                clock.instant = end + Duration.ofMinutes(10)
+                hub(SensorState.PastEnd(end, id = "s"))
+                clock.instant = moved + Duration.ofMinutes(11)
+                if (reads) {
+                    hub(SensorState.PastEnd(moved, id = "s"))
+                } else {
+                    notifier.update(true, SensorState.PastEnd(moved, id = "s"), (moved - Duration.ofHours(1)).epochSecond, settings)
+                }
+                assertEquals("reads $reads", (moved + Duration.ofMinutes(26)).epochSecond + 1, alarm?.first)
+                clock.instant = moved + Duration.ofMinutes(27)
+                notifier.check()
+                assertEquals("reads $reads", 1, shown.count { it == "ended" })
+            }
+        }
+
+    /** The wait after a start, asked for just before the clock went back, isn't hours long either. */
+    @Test fun aWaitFromBeforeTheClockWasSetBackIsNoLonger() =
+        runTest {
+            clock.instant = end + Duration.ofMinutes(30)
+            val start = clock.instant
+            notifier.update(
+                true,
+                SensorState.PastEnd(end, id = "s", sourceStart = start),
+                (end - Duration.ofHours(1)).epochSecond,
+                settings,
+            )
+            val moved = end - Duration.ofHours(3)
+            clock.instant = moved + Duration.ofMinutes(31)
+            notifier.update(true, SensorState.PastEnd(moved, id = "s"), (moved - Duration.ofHours(1)).epochSecond, settings)
+            clock.instant = moved + Duration.ofMinutes(47)
+            notifier.check()
+            assertTrue("ended" in shown)
+        }
+
     @Test fun remindersThenCountdownThenEndedOnce() =
         runTest {
             hub()

@@ -106,7 +106,7 @@ class SensorEndNotifier(
         s: SensorEndSettings,
     ) = mutex.withLock {
         val now = clock.now().epochSecond
-        val saved = store.data.first()
+        val saved = store.data.first().at(now)
         if (!wearer) return@withLock forget(saved)
         val info = sensor.cardInfo()
         // no sensor, or a new one with no dates yet (MiniMed only says that it warms up): the last one's notices go
@@ -181,19 +181,19 @@ class SensorEndNotifier(
     /** Re-plans from the saved sensor now (alarm, boot, time change). */
     suspend fun check() =
         mutex.withLock {
-            val before = store.data.first()
-            if (!before.known || before.parked) return@withLock alarm.set(null, null)
             val s = settings()
             val now = clock.now().epochSecond
+            val before = store.data.first().at(now)
+            if (!before.known || before.parked) return@withLock alarm.set(null, null)
             apply(SensorEndPlan.remember(before, before.start, before.end, before.warmupEnd, s.config.hashCode(), now), null, s, now)
         }
 
     /** The phone was unlocked: recorded and re-planned only when it brings a reminder forward. */
     suspend fun unlocked() =
         mutex.withLock {
-            val before = store.data.first()
             val s = settings()
             val now = clock.now().epochSecond
+            val before = store.data.first().at(now)
             if (!SensorEndPlan.unlockWanted(before, s.config, now, clock.zone)) return@withLock
             apply(before.copy(lastUnlock = now), null, s, now)
         }
