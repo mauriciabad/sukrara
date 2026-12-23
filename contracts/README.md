@@ -60,6 +60,7 @@ directory. Mac tests resolve `Contracts.url(…)` (env `SUKRARA_CONTRACTS`, else
 | `treatments/merge.json` | SPEC §1 merge: which of two versions of an entry every store keeps (`(u, o)`, equal `u` → the greater origin) | `:core:data` `SukraraDatabaseTest`, `:core:protocol` `TreatmentMergeTest`, `SukraraCore` `TreatmentTests` |
 | `export/libreview-csv.json` (+ `generate.py`, the reference writer) | CSV export cases: inputs → exact lines | `GlucoseCsvTest` (Android), `CoreTests` (Mac) |
 | `pens/scenarios.json` | NovoPen dose engine scenarios | `:pen` tests |
+| `pens/pens.json` | THE insulin pens Sukrara reads: model, name, colour, the drawing of each | `tools/looks/gen.py` → `PenCatalog` on both apps |
 | `sensor/life.json` | THE sensor-life numbers (warm-up grace, default warm-up and wear) and the warm-up cases | `SensorTimingFixtureTest` in `:core:alerts` / `:core:graph` (Android), `SensorTimingTests` in CoreTests / AlertsTests / GraphTests (Mac) |
 | `sensor/sensors.json` | THE glucose sensors a person can say they wear: brand, name, days, the drawing of each, on sale or not, the family Sukrara reads itself, the sources that bring only their maker's | `tools/looks/gen.py` → `SensorCatalog` on both apps; `SensorCatalogTest` (Android `:sensor`), `SensorCatalogTests` (Mac) |
 | `sensor/traces/` | recorded sensor frames from open-source projects' test data (never the owner's sensor) | `:sensor` tests |

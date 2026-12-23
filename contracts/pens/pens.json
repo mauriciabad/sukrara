@@ -1,0 +1,17 @@
+{
+ "_about": [
+  "THE insulin pens a person can say they have, and their drawings (research and links: #338): the models Sukrara reads, in the",
+  "colours each is sold in in Europe. Many people have one pen for rapid and one for long-acting insulin and tell them apart by",
+  "colour. A pen doesn't say its colour, nor its model for sure (PenProfiles.identify), so the person chooses among all of them.",
+  "'look' = its drawing, one for each pen (tools/looks/pen.py: ours, never a maker's picture), and what an app keeps. 'model' =",
+  "Android's PenProfile. 'name' = the maker's, the same in both languages. 'color' = the maker's word: the Echo Plus's blue is a",
+  "teal. 'other' = the plain pen, for one nobody can name or has chosen: never a guess. A change runs python3 tools/looks/gen.py."
+ ],
+ "looks": ["novopen-6-silver", "novopen-6-blue", "novopen-echo-plus-red", "novopen-echo-plus-blue", "other"],
+ "pens": [
+  {"look": "novopen-echo-plus-red", "model": "echoPlus", "name": "NovoPen Echo Plus", "color": "red"},
+  {"look": "novopen-echo-plus-blue", "model": "echoPlus", "name": "NovoPen Echo Plus", "color": "blue"},
+  {"look": "novopen-6-silver", "model": "novopen6", "name": "NovoPen 6", "color": "silver"},
+  {"look": "novopen-6-blue", "model": "novopen6", "name": "NovoPen 6", "color": "blue"}
+ ]
+}

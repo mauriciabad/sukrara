@@ -60,6 +60,7 @@ let package = Package(
             resources: [
                 .process("Windows/Localizable.xcstrings"), .copy("Resources/ServiceIcons"),
                 .copy("Resources/SetLooks"), .copy("Resources/SensorLooks"), .copy("Resources/PumpLooks"),
+                .copy("Resources/PenLooks"),
             ],
             swiftSettings: mainActorByDefault
         ),
