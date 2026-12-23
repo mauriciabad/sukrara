@@ -304,9 +304,7 @@ class MiniMedSource(
             val keys: Set<String>,
         ) : Event
 
-        class Removed(
-            val pkg: String,
-        ) : Event
+        data object Removed : Event
 
         /** Check the installed version (again with [force]: *Check again*, MiniMed updated). */
         class Check(
@@ -469,8 +467,8 @@ class MiniMedSource(
         events.trySend(Event.AlertsShowing(keys))
     }
 
-    override fun removed(pkg: String) {
-        events.trySend(Event.Removed(pkg))
+    override fun removed() {
+        events.trySend(Event.Removed)
     }
 
     override fun updated(pkg: String) {
@@ -542,7 +540,7 @@ class MiniMedSource(
                 store.update { it.copy(lastPostS = now, lastState = MiniMedState.NotRecognised.name, refusedInARow = it.refusedInARow + 1) }
             }
 
-            is Event.Removed -> {
+            Event.Removed -> {
                 store.update { it.copy(removed = true) }
             }
 

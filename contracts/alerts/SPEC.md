@@ -86,7 +86,7 @@ warms up, not until when. No data is then quiet for **2 h 15 min from that messa
 - The message may come and go (the pump out of range, another of MiniMed's words): the time goes on from the first one since the
   last glucose, so no sensor that never starts keeps no data quiet for longer.
 - MiniMed may post it only once, so it counts while its notification is up (contracts/sources/minimed/health.json
-  `warmUpNotPosting_s`).
+  `warmUpNotPosting_s`). Not up when Sukrara begins to read the notifications (the phone restarted), it has stopped.
 - **It says nothing of the sensor's end**, so the rules have none until somebody gives it: no data never goes quiet for a sensor
   that only a default length would have ended. One that an earlier version worked out and saved goes too.
 

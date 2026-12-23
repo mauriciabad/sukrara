@@ -384,7 +384,7 @@ class MiniMedSourceTest {
             assertEquals(SensorState.Active(endsAt = null), r.source.sensor.value)
             post(r, 60, value("120 mg/dL"))
             post(r, 60, message("Sensor getting ready"))
-            r.source.removed(PKG)
+            r.source.removed()
             settle(r)
             assertEquals(MiniMedChannelState.NotPosting, r.source.page.value.channel)
             assertEquals(SensorState.Active(endsAt = null), r.source.sensor.value)
