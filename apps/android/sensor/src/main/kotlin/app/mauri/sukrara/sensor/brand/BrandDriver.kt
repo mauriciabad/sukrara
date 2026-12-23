@@ -6,6 +6,7 @@ package app.mauri.sukrara.sensor.brand
 import app.mauri.sukrara.core.model.GlucoseRange
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.sensor.SensorProfile
+import app.mauri.sukrara.sensor.SensorStart
 import app.mauri.sukrara.sensor.ble.BleLink
 import app.mauri.sukrara.sensor.ble.FailReason
 import app.mauri.sukrara.sensor.ble.LinkStatus
@@ -15,7 +16,6 @@ import app.mauri.sukrara.sensor.ble.SensorEvents
 import app.mauri.sukrara.sensor.pairing.Pairing
 import java.time.Instant
 import java.util.UUID
-import kotlin.math.abs
 
 /** What a scan saw of a device. [bonded]: this phone already has a Bluetooth bond with it. */
 internal data class Advert(
@@ -37,13 +37,15 @@ internal data class ScanSpec(val service: UUID? = null, val name: String? = null
  * - a value is only ever the sensor's own number, in its [validMgdl] range; below it the reading is the flagged LO,
  *   above it HI ([Reading.lo] / [Reading.hi]: the card says "LO" / "HI", the alerts treat it as beyond every
  *   threshold), never a made-up number; 0 (no number at all) is no value;
- * - its time comes from the sensor's own clock; one in the future is dropped, one older than [LIVE_S] is history
- *   (never the current value the alerts read).
+ * - its time comes from the sensor's own count and its start on the phone's clock ([SensorStart]: right again after that
+ *   clock is changed); one in the future is dropped, one older than [LIVE_S] is history (never the current value the
+ *   alerts read).
  */
 internal abstract class BrandDriver(
     protected val pairing: Pairing,
     protected val events: SensorEvents,
     private val clockMs: () -> Long,
+    elapsedMs: () -> Long,
     protected val log: (String) -> Unit,
 ) : SensorDriver {
     val profile: SensorProfile get() = pairing.profile
@@ -78,29 +80,34 @@ internal abstract class BrandDriver(
 
     protected var link: BleLink? = null
 
-    /** The session start (epoch s) as saved with the pairing or reported since; null until the sensor said. */
-    protected var knownStart: Long? = pairing.startEpoch.takeIf { it > 0 }
-        private set
+    private val start = SensorStart(pairing.startEpoch, clockMs, elapsedMs) { events.onSessionStart(it) }
+
+    /** The session start (epoch s) on the phone's clock as it runs now; null until the sensor said. */
+    protected val knownStart: Long? get() = start.epochS
 
     /** Epoch seconds. */
     protected fun now() = clockMs() / 1000
 
     /**
-     * The sensor's session start, derived from its own clock. Reported (and kept) when it is new or moved by more than
-     * [START_JITTER_S]; else the known one stays, so the readings' times don't wobble with the phone's clock.
-     * [authoritative] = false: derived from a value record that the sensor might repeat (Aidex X); once known such a
-     * start never moves, so a repeated record keeps its old time instead of looking current.
+     * The sensor's session start (epoch s): it says that its session has run for [ageS] now, [wholeMinutes] = in whole
+     * minutes ([SensorStart.says]). Reported when it is new or moved.
      */
     protected fun sessionStart(
-        startEpoch: Long,
-        authoritative: Boolean = true,
-    ): Long {
-        val known = knownStart
-        if (known != null && (!authoritative || abs(known - startEpoch) <= START_JITTER_S)) return known
-        knownStart = startEpoch
-        events.onSessionStart(startEpoch)
-        return startEpoch
-    }
+        ageS: Long,
+        wholeMinutes: Boolean = false,
+    ): Long = start.says(ageS, lateS = if (wholeMinutes) 60 else 0)
+
+    /** When the value of the session's minute [minute], maybe a stored one, was measured (epoch s; [SensorStart.measured]). */
+    protected fun timeOf(minute: Int): Long = start.measured(minute * 60L) + minute * 60L
+
+    /**
+     * The same for a sensor that answers with its last value again when it has no new one ([SensorStart.answered]): that one
+     * keeps its time instead of looking current; null = not known yet. [polled]: the answer to this phone's question.
+     */
+    protected fun timeOfAnswer(
+        minute: Int,
+        polled: Boolean,
+    ): Long? = start.answered(minute * 60L, polled)?.plus(minute * 60L)
 
     /** A value from the sensor measured at [epochSec]: live when recent, else history; out of range → LO / HI. */
     protected fun reading(
@@ -221,10 +228,7 @@ internal abstract class BrandDriver(
         /** A reading at most this old (s) is the current value; older ones are history. */
         const val LIVE_S = 180L
 
-        /** A reading this far ahead of the phone's clock (s) is still accepted (clock skew); further is dropped. */
+        /** A reading this far ahead of the phone's clock (s) is still accepted (clock skew); further is dropped. More than [SensorStart.JITTER_S]. */
         const val FUTURE_SLACK_S = 60L
-
-        /** A newly derived session start within this of the known one (s) is the same session (below [FUTURE_SLACK_S]). */
-        const val START_JITTER_S = 30L
     }
 }

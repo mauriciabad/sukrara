@@ -32,8 +32,9 @@ internal class G6Driver(
     events: SensorEvents,
     private val random: (ByteArray) -> Unit = { SecureRandom().nextBytes(it) },
     clockMs: () -> Long = System::currentTimeMillis,
+    elapsedMs: () -> Long = clockMs,
     log: (String) -> Unit = {},
-) : BrandDriver(pairing, events, clockMs, log) {
+) : BrandDriver(pairing, events, clockMs, elapsedMs, log) {
     private val transmitterId = pairing.serial.uppercase()
     private val key = G6Messages.key(transmitterId)
     private val token = ByteArray(8)
@@ -125,7 +126,13 @@ internal class G6Driver(
         G6Messages.Time.parse(value)?.let { t ->
             val epoch = now() - t.currentSeconds
             txEpoch = epoch
-            if (t.sessionInProgress) sessionStart(epoch + t.sessionStartSeconds) else events.onStatus(LinkStatus.NoSession)
+            if (t.sessionInProgress) {
+                sessionStart(
+                    (t.currentSeconds - t.sessionStartSeconds).toLong(),
+                )
+            } else {
+                events.onStatus(LinkStatus.NoSession)
+            }
             return
         }
         G6Messages.Glucose.parse(value)?.let {

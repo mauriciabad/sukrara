@@ -4,6 +4,7 @@
 package app.mauri.sukrara.sensor
 
 import android.content.Context
+import android.os.SystemClock
 import android.util.Log
 import app.mauri.sukrara.core.data.history.FillMemory
 import app.mauri.sukrara.core.data.libreview.LibreViewLogin
@@ -100,6 +101,7 @@ class SensorModule(
             readerApp = { activeReaderApp(app.packageManager) },
             jugglucoHistory = JugglucoHistory(jugglucoHistory, clock, log = log),
             wakes = wakes,
+            elapsed = SystemClock::elapsedRealtime,
         )
 
     val libreView =

@@ -27,8 +27,9 @@ internal class G7Driver(
     pairing: Pairing,
     events: SensorEvents,
     clockMs: () -> Long = System::currentTimeMillis,
+    elapsedMs: () -> Long = clockMs,
     log: (String) -> Unit = {},
-) : BrandDriver(pairing, events, clockMs, log) {
+) : BrandDriver(pairing, events, clockMs, elapsedMs, log) {
     /** Where the reader is. The sensor and the Dexcom app drive it; Sukrara only listens. */
     enum class Phase { Idle, Watching, Streaming }
 
@@ -38,8 +39,8 @@ internal class G7Driver(
     private var lastSequence = -1
     private val backfill = ArrayList<Triple<Long, Int, Double?>>()
 
-    /** The start this connection's messages were timed against (epoch s). */
-    private var start: Long? = null
+    /** A message said how long the sensor has run: the stored values can be timed. */
+    private var timed = false
 
     override val validMgdl = Dexcom.VALID_MGDL
     override val plausibleMgdl = Dexcom.PLAUSIBLE_MGDL
@@ -134,8 +135,8 @@ internal class G7Driver(
         if (first && pairing.pairedAt > 0 && found < pairing.pairedAt / 1000 - CONFIRM_AFTER_S) {
             return events.onStatus(LinkStatus.ConfirmSensor(found))
         }
-        val s = sessionStart(found)
-        start = s
+        val s = sessionStart(egv.secondsSinceStart)
+        timed = true
         when (Dexcom.state(egv.state)) {
             Dexcom.State.WarmingUp -> {
                 events.onStatus(LinkStatus.WarmingUp(minutesLeft(egv.secondsSinceStart)))
@@ -162,7 +163,7 @@ internal class G7Driver(
 
     /** Backfill notifications are buffered until the sensor says it is done (G7SensorKit does the same). */
     fun onBackfillRecords(value: ByteArray) {
-        val s = start ?: return
+        val s = knownStart?.takeIf { timed } ?: return
         if (backfill.size >= MAX_BACKFILL) return
         G7Messages.BackfillRecord
             .parseAll(value)

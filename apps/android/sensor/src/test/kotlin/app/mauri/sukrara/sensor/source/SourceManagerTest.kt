@@ -147,6 +147,16 @@ class SourceManagerTest {
         val scanner = FakeScanner()
         val kind = MutableStateFlow(SensorSourceKind.Direct)
         val clock = FakeClock(start.plus(Duration.ofDays(2)))
+
+        /** By how much the phone's clock was changed ([setClock]). */
+        private var changed = Duration.ZERO
+
+        /** The phone's clock is changed: its monotonic one goes on. */
+        fun setClock(by: Duration) {
+            clock.advance(by)
+            changed += by
+        }
+
         private val dispatcher = StandardTestDispatcher(test.testScheduler)
         val manager =
             SourceManager(
@@ -160,7 +170,57 @@ class SourceManagerTest {
                 dispatcher = dispatcher,
                 io = dispatcher,
                 log = { SentLog.line(it) },
+                elapsed = { (clock.now() - changed).toEpochMilli() },
             )
+    }
+
+    /**
+     * #357: the phone's clock set back or forward an hour: the next value is the live one, timed now, the sensor keeps its age,
+     * and a link that goes silent then is restarted on time, not an hour later.
+     */
+    @Test
+    fun aClockChangeHoldsNeitherTheNextValueNorTheWatchdogBack() {
+        for (by in listOf(Duration.ofHours(-1), Duration.ofHours(1))) {
+            runTest {
+                val r = Rig(this)
+                r.store.saveScanned(Pairing.scanned(SensorProfile.DexcomG7, "", pairedAtMs = 1L))
+                val received = ArrayList<Reading>()
+                backgroundScope.launch { r.manager.readings.collect { received += it } }
+                r.manager.start()
+                try {
+                    runCurrent()
+                    r.scanner.onHit(ScanHit(Advert("aa:bb:cc:dd:ee:01", "DXCMWORN", bonded = true), null))
+                    runCurrent()
+                    g7Message(r, EGV_97)
+
+                    r.setClock(by)
+                    r.clock.advance(Duration.ofMinutes(5))
+                    val now = r.clock.now().epochSecond
+                    // the same sensor 5 min later: 300 s more, its next sequence
+                    val next = EGV_97.copyOf()
+                    val age = 2005 + 300
+                    next[2] = age.toByte()
+                    next[3] = (age shr 8).toByte()
+                    next[6] = (next[6] + 1).toByte()
+                    g7Message(r, next)
+                    assertEquals("$by", now - 5, received.last().t.epochSecond)
+                    assertEquals("$by", SourceStatus.Live(received.last().t), r.manager.status.value)
+                    assertEquals("$by", now - age, (r.store.load() as PairingLoad.Ok).pairing.startEpoch)
+
+                    r.setClock(by.negated())
+                    val opened = r.connector.opened.size
+                    r.clock.advance(Duration.ofMillis(SourceManager.WATCHDOG_MS - 60_000))
+                    advanceTimeBy(61_000)
+                    assertEquals("$by: not yet", opened, r.connector.opened.size)
+                    r.clock.advance(Duration.ofMinutes(2))
+                    advanceTimeBy(61_000)
+                    assertTrue("$by: restarted", r.connector.opened.size > opened)
+                } finally {
+                    r.manager.stop() // its loops would keep a failed test running for ever
+                    runCurrent()
+                }
+            }
+        }
     }
 
     /**

@@ -129,11 +129,17 @@ class EarlierClock(
     ) = mutex.withLock {
         val s = look(base, loaded(base), readings)
         // the very second of a reading left out: a new one replaces it, unless its source only sent the old one again. One
-        // just taken is new whatever its value: MiniMed's come on a 5-minute grid, so after an hour on the old ones' times
+        // just taken is new whatever its value: MiniMed's come on a 5-minute grid and a sensor's on the minutes of its
+        // count, so after an hour on the old ones' times
         val now = clock.now()
         val (taken, same) =
             readings.filter { LeftOut(s).has(it) && stampedHere(it.source) }.partition { r ->
-                Duration.between(r.t, now).let { !it.isNegative && it <= if (r.source == SourceId.MiniMed) LATE_SLOT else JUST_TAKEN }
+                val age = Duration.between(r.t, now)
+                when (r.source) {
+                    SourceId.MiniMed -> !age.isNegative && age <= LATE_SLOT
+                    in COUNTED -> age in JUST_TAKEN.negated()..LATE_SLOT
+                    else -> !age.isNegative && age <= JUST_TAKEN
+                }
             }
         val other =
             if (same.isEmpty()) {
@@ -294,6 +300,13 @@ class EarlierClock(
          * post and the seconds that one settles in (`MiniMedSlots`). It never sends a reading again.
          */
         val LATE_SLOT: Duration = Duration.ofMinutes(3)
+
+        /**
+         * The sensors whose readings are timed by the whole minutes of their own count (`:sensor` `SensorStart`): up to a
+         * minute and a half late, up to half a minute ahead. One of them never sends a reading again at its time from before
+         * the clock changed.
+         */
+        val COUNTED: Set<SourceId> = setOf(SourceId.SmartGuide, SourceId.AidexX)
 
         /** How far ahead the readings are listed at once; those later aren't read before the clock gets there. */
         val HORIZON: Duration = Duration.ofDays(2)

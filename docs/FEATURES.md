@@ -124,6 +124,16 @@ Rules: [contracts/alerts/SPEC.md](../contracts/alerts/SPEC.md); timelines: [cont
   The Mac stamps no reading with its own clock, so it needs none of it (`ClockedReadingsTest`, `ClockSetBackTest`,
   scenario *a low minutes after it alerts at once*). *States and exits*: *left out* (no surface says it: the clock is
   what the person just changed; out: by itself, as above).
+- **A sensor's values keep their right time after the phone's clock is changed** (#357, Android; sensors read
+  directly), set back or forward. A sensor sends no date, only how long it has run, so its values are timed from its start as this phone
+  knows it, and that start was on the clock from before: every value of a SmartGuide or an Aidex X looked an hour ahead and
+  was dropped (only *No data* rang), or an hour old and never reached the alerts. Now the start moves with the clock
+  (`SensorStart`, `:sensor`): while Sukrara runs, by what the monotonic clock shows, so the next value counts; changed while
+  it was closed or the phone off, by what the sensor says at its next message. Only an Aidex X can't say it in one, as it may
+  send an old value again: its first value isn't used then, and the one a minute later counts. The sensor's end, its countdown and
+  the calendar move with the start; *Live*, the restart of a silent link after 10 min and the wait for another app to let
+  go of the sensor stay on real time (`SourceManager`). The network's corrections of up to 30 s, a time zone and daylight saving move nothing.
+  *States and exits*: none of its own.
 - Readings older than 15 min never alert; the alert clears when the reading gets that old.
 - Episodes: one per group and side; a brief exit (back in range for less than the repeat interval, at least 5 min)
   clears the notification but keeps the episode, its repeat count and its treatments; no new "first" alert; out of

@@ -238,6 +238,28 @@ class ClockedReadingsTest {
             }
         }
 
+    /** #357: a SmartGuide's or an Aidex X's readings lie on the minutes of its count, some seconds from when they come. */
+    @Test
+    fun `a new reading of a sensor that counts minutes counts at the time and with the value of one from before`() =
+        runTest {
+            for (source in listOf(SourceId.SmartGuide, SourceId.AidexX)) {
+                for (lateS in listOf(90L, 45L, -30L)) {
+                    readings.deleteAll()
+                    readsFor(60, 62, source)
+                    setBack(Duration.ofHours(1))
+                    readings.clockChanged()
+                    clock.advance(Duration.ofSeconds(lateS))
+                    up = up?.plus(lateS * 1_000)
+                    repeat(5) {
+                        pass(1)
+                        val taken = clock.now() - Duration.ofSeconds(lateS)
+                        readings.upsert(listOf(Reading(taken, 62, null, source)))
+                        assertEquals("${source.id}, $lateS s", taken, readings.latest().first()?.t)
+                    }
+                }
+            }
+        }
+
     @Test
     fun `a source sending its old readings again brings none back, a new one in the same second counts`() =
         runTest {

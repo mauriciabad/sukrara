@@ -425,6 +425,10 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
       that comes again. A follower with its own clock right gets no reading twice. Automatic time on again: the next reading shows at
       once, and 40 min later the readings that were ahead are back on the graph. Another time zone instead: nothing changes
       but the times shown.
+- [ ] The same with a sensor read directly (#357; a real sensor on a spare phone, never the only phone someone is alerted
+      by): the clock an hour back, then an hour forward, with Sukrara running, and once with it closed. The next value
+      (an Aidex X: the second, when closed) shows at the time it is now, home says *Live*, and the sensor's end moves by as much
+      as the clock.
 - [ ] Mac: no fake-reading hook yet; follow the emulator wearer (or `swift test --filter AlertsTests`: the scenarios) and compare the
       headline and timing with Android.
 - [ ] Android Do Not Disturb (#184, emulator, fresh install): setup's *Do Not Disturb* shows a moon, *Sukrara doesn't
