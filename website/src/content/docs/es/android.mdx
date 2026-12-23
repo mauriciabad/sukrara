@@ -28,7 +28,8 @@ otra persona.
 
 ### Si llevas el sensor
 
-- Lee un FreeStyle Libre 3 directamente; otros sensores, directamente o a través de Juggluco.
+- Lee un FreeStyle Libre 3 directamente; otros sensores, directamente, a través de Juggluco o desde una cuenta en internet
+  (LibreLinkUp, Dexcom Share, Nightscout).
 - Muestra [tu bomba de insulina](/es/pumps/): MiniMed 780G, cualquier bomba que maneje AAPS, Loop o Trio, y
   Omnipod 5 (aún sin probar con uno real).
 - Tu glucosa en widgets, la notificación, la barra de estado y la pantalla de bloqueo.
@@ -60,6 +61,7 @@ Las páginas que cambian cómo se ve tu glucosa la muestran arriba, con un ejemp
 - Para leer un sensor: NFC y Bluetooth. Iniciar un Libre 3 necesita una cuenta de LibreView.
 - Para leer una MiniMed 780G: una cuenta de CareLink e internet. Sin internet, su glucosa llega de MiniMed Mobile en el
   mismo móvil, con acceso a notificaciones para Sukrara.
+- Para leer Dexcom Share: la cuenta de la app Dexcom del móvil conectado al sensor, e internet en los dos.
 - Para ver un Omnipod 5: la app de Omnipod 5 en el mismo móvil, con acceso a notificaciones para Sukrara.
 - Widget en la pantalla de bloqueo y texto en la barra de estado: root con LSPosed.
 
@@ -118,6 +120,23 @@ Abbott pueda recuperar el sensor, y Sukrara pueda volver a tomarlo con un toque.
 
 </details>
 
+<details id="dexcom">
+<summary>¿Puedo seguir usando la app Dexcom?</summary>
+
+Sí, de dos formas, ninguna probada aún con un Dexcom real:
+
+- **La app Dexcom está en este móvil:** Sukrara lee un G7, ONE+ o Stelo junto a ella, por Bluetooth, sin internet. Un G6, solo sin
+  la app Dexcom.
+- **Está en otro móvil, o en un iPhone:** Sukrara lee Dexcom Share, con un G6, G7, G7 15 Day u ONE+. En la app Dexcom, activa
+  **Conexiones › Share** con al menos un seguidor (puedes invitarte a ti). En Sukrara, elige **Dexcom Share** en **Ajustes ›
+  Fuente** e inicia sesión con la cuenta de esa app Dexcom. Una cuenta de Dexcom Follow no sirve.
+
+Las condiciones de Dexcom no permiten que otras apps inicien sesión, y Dexcom podría suspender la cuenta: es tuya, así que
+decides tú. Share solo trae la glucosa, necesita internet y se para cuando Dexcom cambia algo; Sukrara te avisa. Deja activadas las
+alarmas de la app Dexcom.
+
+</details>
+
 <details>
 <summary>¿Cuánto tardan mis seguidores en ver mi glucosa?</summary>
 
@@ -131,7 +150,8 @@ Alrededor de un segundo por internet, y al instante por Bluetooth. Si tu móvil 
 
 Directamente: FreeStyle Libre 3 y 3 Plus. Directamente, aún sin probar con uno real: Dexcom G6, G7 / ONE+ y G7 15 Day /
 Stelo, Accu-Chek SmartGuide, Aidex X / LinX. A través de Juggluco, todo lo que lee: FreeStyle Libre 2 y 2 Plus,
-Sibionics GS1, CareSens Air, y Dexcom G7 / ONE+, Accu-Chek SmartGuide y Aidex X. A través de una bomba MiniMed 780G, el
+Sibionics GS1, CareSens Air, y Dexcom G7 / ONE+, Accu-Chek SmartGuide y Aidex X. A través de [Dexcom Share](#dexcom), también sin
+probar: Dexcom G6, G7, G7 15 Day y ONE+. A través de una bomba MiniMed 780G, el
 sensor que lee (Instinct, Simplera Sync, Guardian 4), desde MiniMed Mobile y CareLink.
 
 </details>
