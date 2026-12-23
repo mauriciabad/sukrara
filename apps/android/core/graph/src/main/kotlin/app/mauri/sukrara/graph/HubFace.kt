@@ -18,26 +18,26 @@ fun GlucoseCard.face(
     nowS: Long,
     surface: CardSurface,
     unit: GlucoseUnit,
-): GlucoseLook {
-    val sensor =
-        when (val s = state.sensor) {
-            SensorState.Ended -> {
-                SensorBadge.Look(label = "", life = 0f, ended = true)
-            }
+): GlucoseLook = face(state.latest?.toPoint(), nowS, state.sensor.faceSensor(nowS), surface, unit)
 
-            is SensorState.WarmingUp -> {
-                SensorBadge.Look(
-                    label = "",
-                    life = 0f,
-                    ended = false,
-                    warmup = Freshness.timeText(s.readyAt.epochSecond, nowS),
-                    readyAt = s.readyAt.epochSecond,
-                )
-            }
-
-            else -> {
-                null
-            }
+/** The sensor as the face reads it: only an ended and a warming-up one change what stands in the value's place. */
+fun SensorState.faceSensor(nowS: Long): SensorBadge.Look? =
+    when (this) {
+        SensorState.Ended -> {
+            SensorBadge.Look(label = "", life = 0f, ended = true)
         }
-    return face(state.latest?.toPoint(), nowS, sensor, surface, unit)
-}
+
+        is SensorState.WarmingUp -> {
+            SensorBadge.Look(
+                label = "",
+                life = 0f,
+                ended = false,
+                warmup = Freshness.timeText(readyAt.epochSecond, nowS),
+                readyAt = readyAt.epochSecond,
+            )
+        }
+
+        else -> {
+            null
+        }
+    }

@@ -5,6 +5,7 @@ package app.mauri.sukrara.feature.settings.statusbar
 
 import android.content.Context
 import android.graphics.Paint
+import android.text.format.DateUtils
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -112,6 +113,8 @@ data class BarScene(
     /** When the reading is from and when it is looked at (epoch s): an old one's time is what the chip shows. */
     val at: Long = 0,
     val now: Long = at,
+    /** The end of the warm-up the notification counts down to (epoch s): its chip is the timer; null = none. */
+    val warmupEnd: Long? = null,
 ) {
     val arrows: ArrowStyle get() = config.arrows
     val unit: GlucoseUnit get() = config.unit
@@ -188,6 +191,28 @@ internal fun ChipPicture(
                 softWrap = false,
             )
         }
+    }
+}
+
+/** The chip while a new sensor warms up: the timer to [BarScene.warmupEnd], its icon alone once that is over. */
+@Composable
+private fun WarmupChipPicture(left: Long) {
+    val c = MaterialTheme.colorScheme
+    val line = with(LocalDensity.current) { 2f.toDp() }
+    val text = left.takeIf { it > 0 }?.let(DateUtils::formatElapsedTime)
+    Row(
+        Modifier
+            .height(24.dp)
+            .clip(CircleShape)
+            .background(c.surfaceDim)
+            .border(line, c.outlineVariant, CircleShape)
+            .padding(start = 5.dp, end = if (text == null) 5.dp else 8.dp)
+            .clearAndSetSemantics { this[ChipShown] = listOfNotNull("WARMUP", text) },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        Icon(painterResource(DsR.drawable.ds_ic_timer), null, Modifier.size(16.dp), tint = c.onSurface)
+        text?.let { Text(it, color = c.onSurface, fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
     }
 }
 
@@ -318,6 +343,21 @@ internal fun IconPicture(
     }
 }
 
+/** The notification's icon without a value, as it is posted. */
+@Composable
+private fun StateIcon(
+    look: GlucoseLook?,
+    ink: Color,
+) {
+    val sign =
+        when (look?.state) {
+            GlucoseLook.State.NO_READINGS -> GraphR.drawable.monitor_ic_no_readings
+            GlucoseLook.State.ENDED -> GraphR.drawable.monitor_ic_sensor_ended
+            else -> DsR.drawable.ds_ic_status_sukrara
+        }
+    Icon(painterResource(sign), null, Modifier.size(16.dp), tint = ink)
+}
+
 /** What the pictures of the phone's top show: the choices of the page. */
 data class BarChoice(
     val style: NotificationStyle,
@@ -353,17 +393,15 @@ internal fun StatusBarStrip(
         at(HookPosition.BEFORE_CLOCK)
         Text("19:00", color = ink, fontSize = BAR_TEXT, lineHeight = 20.sp, fontWeight = FontWeight.Medium) // i18n-ok: a clock
         at(HookPosition.AFTER_CLOCK)
-        if (choice.style == NotificationStyle.Chip) {
+        // the warm-up's countdown is a chip whatever the choice (#344)
+        val warmup = scene.warmupEnd?.takeIf { scene.look?.state == GlucoseLook.State.WARMING_UP }
+        if (warmup != null) WarmupChipPicture(warmup - scene.now)
+        if (warmup == null && choice.style == NotificationStyle.Chip) {
             // no value, no chip: the notification's icon alone
-            if (scene.chip(choice.shows) == null) {
-                val sign = if (scene.look == null) DsR.drawable.ds_ic_status_sukrara else GraphR.drawable.monitor_ic_no_readings
-                Icon(painterResource(sign), null, Modifier.size(16.dp), tint = ink)
-            } else {
-                ChipPicture(scene, choice.shows)
-            }
+            if (scene.chip(choice.shows) == null) StateIcon(scene.look, ink) else ChipPicture(scene, choice.shows)
         }
-        if (!all && (choice.style == NotificationStyle.Icon || inText) && choice.icon != NotificationIcon.None) {
-            IconPicture(choice.icon, scene, 16.dp)
+        if (warmup == null && !all && (choice.style == NotificationStyle.Icon || inText) && choice.icon != NotificationIcon.None) {
+            if (scene.look?.shown == false) StateIcon(scene.look, ink) else IconPicture(choice.icon, scene, 16.dp)
         }
         Spacer(Modifier.weight(1f))
         at(HookPosition.LEFT_OF_ICONS)

@@ -84,7 +84,8 @@ class OneNotificationTest {
     }
 
     // the monitoring service runs (it owns the glucose notification)
-    private val live = LiveNotification(ctx, { state() }, serviceRunning = { true })
+    private var hub: GlucoseState = state()
+    private val live = LiveNotification(ctx, { hub }, serviceRunning = { true })
 
     @After fun close() = live.close()
 
@@ -126,16 +127,31 @@ class OneNotificationTest {
     /** #344: an alert during a warm-up takes the notification whole, the warm-up is its second line. */
     @Test fun `an alert over the warm-up has no timer or bar, and says the warm-up under it`() {
         val warming = state().copy(latest = null, recent = emptyList(), sensor = SensorState.WarmingUp(now.plusSeconds(1800)))
+        hub = warming
         val prefs = NotificationPrefs(chip = false, warmup = WarmupCountdown(now.epochSecond + 1800, 460))
         val content = LiveNotificationContent.from(warming, now, LiveNotification::face, prefs)
         live.post(content, now)
-        presenter().show(fire(AlertKind.LOW), settings, silent = false, who = null, relaxedMin = 0)
+        val presenter = presenter()
+        presenter.show(fire(AlertKind.LOW), settings, silent = false, who = null, relaxedMin = 0)
         val n = posted()
         assertFalse(n.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER))
         assertEquals(Notification.BigTextStyle::class.java.name, n.extras.getString(Notification.EXTRA_TEMPLATE))
         val line = n.extras.getCharSequence(Notification.EXTRA_TEXT).toString()
         assertTrue(line, "warming up until" in line)
         assertTrue("the swipe is the alert's", shadowOf(n.deleteIntent).savedIntent.action == AlertActionReceiver.TIDY)
+
+        // cleared: the countdown is back
+        presenter.clear(AlertGroup.LEVEL)
+        val back = posted()
+        assertTrue(back.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER))
+        assertEquals(Notification.ProgressStyle::class.java.name, back.extras.getString(Notification.EXTRA_TEMPLATE))
+
+        // the first reading is a low: it rings before the content that shows it is posted, without *warming up* beside it
+        hub = state()
+        presenter.show(fire(AlertKind.LOW, id = "first"), settings, silent = false, who = null, relaxedMin = 0)
+        val first = posted().extras.getCharSequence(Notification.EXTRA_TEXT).toString()
+        assertTrue(first, "62" in first)
+        assertFalse(first, "warming" in first)
     }
 
     private fun glucose(): Notification? = nm.activeNotifications.firstOrNull { it.id == NotificationIds.GLUCOSE }?.notification

@@ -335,7 +335,7 @@ class MiniMedSourceTest {
             settle(r)
             assertEquals(MiniMedChannelState.WarmingUp, r.source.page.value.channel)
             assertEquals(SourceStatus.Connecting, r.source.status.value)
-            assertTrue(r.source.sensor.value is SensorState.WarmingUp)
+            assertEquals("no end is known", false, (r.source.sensor.value as SensorState.WarmingUp).endKnown)
             assertEquals("Sensor getting ready", r.source.page.value.message)
         }
 

@@ -111,6 +111,8 @@ class MonitoringService : Service() {
         scope.cancel()
         // a post still waiting in the gate must not bring back a notification nothing updates any more
         monitor.notification.ended()
+        // the warm-up countdown it carried goes on as a notification of its own (#344)
+        if (monitor.notification.warmup.value != null) alertsModuleNow?.checkSensorEnd()
         monitor.hubImpl.setService(ServiceState.NotRunning)
         super.onDestroy()
     }

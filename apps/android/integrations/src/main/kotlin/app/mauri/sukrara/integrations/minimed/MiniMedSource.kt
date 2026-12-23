@@ -835,7 +835,8 @@ class MiniMedSource(
                     last == MiniMedState.Message &&
                     kind == MiniMedMessageKind.WarmUp &&
                     channel == MiniMedChannelState.WarmingUp -> {
-                    SensorState.WarmingUp(Instant.ofEpochSecond(st.sinceS))
+                    // MiniMed says that it warms up, not until when
+                    SensorState.WarmingUp(Instant.ofEpochSecond(st.sinceS), endKnown = false)
                 }
 
                 else -> {

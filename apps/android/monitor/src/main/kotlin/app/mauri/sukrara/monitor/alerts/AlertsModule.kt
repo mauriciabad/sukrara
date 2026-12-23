@@ -69,6 +69,7 @@ import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -88,7 +89,7 @@ class AlertsModule(
     val restarter: MonitorRestarter,
     private val clock: Clock,
     /** The process scope: the readiness checklist shares its state there while a screen collects it. */
-    scope: CoroutineScope,
+    private val scope: CoroutineScope,
     dispatchers: DispatcherProvider,
     /** Whether the source talks to the sensor over Bluetooth (the checklist's Bluetooth item). */
     needsBluetooth: Flow<Boolean>,
@@ -337,6 +338,11 @@ class AlertsModule(
         step("alert check") { runtime.tick() }
         step("sensor end check") { sensorEnd.check() }
         step("set care check") { setCare?.let { it.check(withTimeoutOrNull(SET_READ_MS) { setCareInputs.firstOrNull() }) } }
+    }
+
+    /** Plans the sensor's notices again, after the caller is gone (the monitoring service as it ends). */
+    fun checkSensorEnd() {
+        scope.launch { step("sensor end check") { sensorEnd.check() } }
     }
 
     /** Android's switch of a notification or its channel changed: an alert up and the warm-up countdown go where they can show. */

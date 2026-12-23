@@ -172,6 +172,15 @@ class SensorEndNotifierTest {
             assertEquals(HiddenCountdowns(), notifier.hidden.first())
         }
 
+    /** MiniMed's notification says that the sensor warms up, not until when: nothing to count down to. */
+    @Test fun aWarmUpWithoutAKnownEndHasNoCountdown() =
+        runTest {
+            hub(SensorState.WarmingUp(clock.now(), endKnown = false), latest = null)
+            clock.instant = clock.now().plus(Duration.ofMinutes(5))
+            notifier.check()
+            assertTrue(shown.toString(), shown.isEmpty())
+        }
+
     @Test fun anEarlyEndSaysEndedNow() =
         runTest {
             hub()

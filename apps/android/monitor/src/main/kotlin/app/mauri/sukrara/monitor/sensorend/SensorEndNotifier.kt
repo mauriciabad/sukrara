@@ -102,7 +102,9 @@ class SensorEndNotifier(
         val mem =
             when {
                 info != null -> {
-                    SensorEndPlan.remember(before, info.startS, info.endS, info.warmupEndS, s.config.hashCode(), now, sensor.id())
+                    // a warm-up whose end nobody knows has no countdown
+                    val warmupEnd = if ((sensor as? SensorState.WarmingUp)?.endKnown == false) 0 else info.warmupEndS
+                    SensorEndPlan.remember(before, info.startS, info.endS, warmupEnd, s.config.hashCode(), now, sensor.id())
                 }
 
                 // an end before the planned one: the sensor stopped early

@@ -42,6 +42,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Duration
 import java.time.Instant
+import app.mauri.sukrara.core.designsystem.R as DsR
 import app.mauri.sukrara.core.graph.R as GraphR
 
 /** The glucose notification's content (surface notification-text) from the hub state and the card's face rule. */
@@ -427,6 +428,15 @@ class LiveNotificationContentTest {
         assertNull(c.warmup)
         // never "ready at" a time that passed
         assertEquals(R.string.sensor_waiting_first_reading, warming(-60, warmup = null).title.res)
+    }
+
+    @Test
+    fun `a warm-up whose end the source doesn't know says only that`() {
+        // MiniMed's notification: readyAt is when its message came
+        for (ago in listOf(0L, 30L, 3 * 3600L)) {
+            val s = state(mgdl = null, sensor = SensorState.WarmingUp(now.minusSeconds(ago), endKnown = false))
+            assertEquals(DsR.string.ds_minimed_warming, content(s).title.res)
+        }
     }
 
     @Test

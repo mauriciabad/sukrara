@@ -25,6 +25,7 @@ import app.mauri.sukrara.graph.TrendMark
 import app.mauri.sukrara.graph.stats.Bands
 import app.mauri.sukrara.monitor.R
 import java.time.Instant
+import app.mauri.sukrara.core.designsystem.R as DsR
 
 /** Text from resources, resolved when the notification is built (so this model stays testable on the JVM). */
 data class UiText(
@@ -288,12 +289,12 @@ data class LiveNotificationContent(
                 }
 
                 GlucoseLook.State.WARMING_UP -> {
-                    val ready = (state.sensor as? SensorState.WarmingUp)?.readyAt
+                    val sensor = state.sensor as? SensorState.WarmingUp
                     val title =
-                        if (ready != null && !now.isBefore(ready)) {
-                            UiText(R.string.sensor_waiting_first_reading)
-                        } else {
-                            UiText(R.string.monitor_notif_warming_up, listOf(look.warmup.orEmpty()))
+                        when {
+                            sensor?.endKnown == false -> UiText(DsR.string.ds_minimed_warming)
+                            sensor != null && !now.isBefore(sensor.readyAt) -> UiText(R.string.sensor_waiting_first_reading)
+                            else -> UiText(R.string.monitor_notif_warming_up, listOf(look.warmup.orEmpty()))
                         }
                     plain(title, detail, Icon.APP, Target.OpenApp)
                         .copy(hideUnderWidget = true)

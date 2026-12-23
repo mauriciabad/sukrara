@@ -4262,8 +4262,9 @@ Android (`:monitor`, `LiveNotification` = registered surface `notification-text`
   ([Sensor reminders and countdowns](#sensor-reminders-and-countdowns); `WarmupCarrier`). The followers line stays, and a
   line that asks for something (*Bluetooth is off…*) goes under it. An alert takes the whole notification, its line then
   says the warm-up, without a timer that would read as the alert's. A value always wins over the countdown. With the
-  countdown off or swiped away, and on a follower, the words alone: *Sensor warming up · ready at 14:05*, then *Waiting for
-  the first reading*. With the glucose notification off in Android, or monitoring stopped, the countdown is a
+  countdown off or swiped away the words alone: *Sensor warming up · ready at 14:05*, then *Waiting for the first reading*.
+  A follower reads the first until 14:05, then *Waiting for glucose…* or *No readings since …*: the link says no warm-up
+  past its end. MiniMed's notification doesn't say until when: *Sensor warming up*, no countdown (and no *Sensor ready*). With the glucose notification off in Android, or monitoring stopped, the countdown is a
   notification of its own.
 - States: *Waiting for glucose…*; *Not monitoring: no sensor yet* with *Set up sensor* (followers: the tap opens the app) before
   the first reading or while setup isn't done; *Sensor ended* (wearer: tap / *Replace sensor* → sensor setup); *Sensor
@@ -4360,7 +4361,7 @@ Android (`:monitor`, `LiveNotification` = registered surface `notification-text`
   - **What the text shows** (`pump.iobBeside`), each drawn as it would be: *Glucose* · *Glucose and active insulin* ·
     *Active insulin and glucose*. The last needs the status bar text: the chip's arrow is its icon, always first, so with
     the chip it shows the second, and its picture is that chip (#346: with the chip chosen every picture is the chip as the
-    notification posts it, `ChipFace`, held to it by `ChipPictureTest`: an old value's time, the number as the icon at the
+    notification posts it, `ChipFace`, held to it by `ChipPictureTest`: an old value's time, a warm-up's timer in *Your data*, the number as the icon at the
     largest text, no chip without a value; with another choice they are the status bar text). The insulin needs a pump that sends it, and in the chip room at the phone's text size
     (*Not at your text size*).
   - **What the icon shows** (`statusbar.notifIcon`): *Glucose and trend* (default), *Glucose*, *Trend*, *Active insulin*

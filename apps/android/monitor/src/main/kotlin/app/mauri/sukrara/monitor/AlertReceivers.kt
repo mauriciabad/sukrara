@@ -130,9 +130,12 @@ class AlertCheckReceiver : BroadcastReceiver() {
             // a sensor countdown swiped away: kept away for this sensor
             ACTION_COUNTDOWN_DISMISSED, ACTION_WARMUP_DISMISSED -> {
                 runAsync(action) {
-                    context.awaitAlertsModule()?.sensorEnd?.dismissed(warmup = action == ACTION_WARMUP_DISMISSED)
-                    // the warm-up's was the glucose notification (#344): it comes back at once, without the countdown
-                    if (action == ACTION_WARMUP_DISMISSED && MonitoringService.isRunning) context.monitorHost.monitor.repost()
+                    try {
+                        context.awaitAlertsModule()?.sensorEnd?.dismissed(warmup = action == ACTION_WARMUP_DISMISSED)
+                    } finally {
+                        // the warm-up's was the glucose notification (#344): it comes back at once, whatever failed
+                        if (action == ACTION_WARMUP_DISMISSED && MonitoringService.isRunning) context.monitorHost.monitor.repost()
+                    }
                 }
             }
         }

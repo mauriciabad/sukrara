@@ -526,7 +526,9 @@ class LiveNotification(
         if (alert == null) return own
         // without a value on screen (the service's first post, or dead) the alert's own value line says it
         val value = alert.body.takeIf { content.look == null }
-        val warmup = content.warmup?.let { resolve(content.title, now) }
+        // not once the hub has the first reading: a low that rings with it is posted before the content that shows it
+        val read = runCatching { fallbackState()?.let { face(it, now, GlucoseUnit.MGDL).shown } }.getOrNull() == true
+        val warmup = content.warmup?.takeUnless { read }?.let { resolve(content.title, now) }
         val also = alert.also?.let { context.getString(R.string.monitor_alert_also, it) }
         return listOfNotNull(value, also, warmup, own).joinToString(" · ").ifEmpty { null }
     }

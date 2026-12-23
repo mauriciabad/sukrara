@@ -1,0 +1,131 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+package app.mauri.sukrara
+
+import android.app.Application
+import android.app.Notification
+import android.app.NotificationManager
+import android.bluetooth.BluetoothManager
+import android.content.Intent
+import android.os.Looper
+import androidx.test.core.app.ApplicationProvider
+import app.mauri.sukrara.core.model.SourceSpec
+import app.mauri.sukrara.debug.SyntheticSource
+import app.mauri.sukrara.monitor.AlertCheckReceiver
+import app.mauri.sukrara.monitor.AlertsHost
+import app.mauri.sukrara.monitor.MonitorHost
+import app.mauri.sukrara.monitor.MonitorModule
+import app.mauri.sukrara.monitor.MonitoringService
+import app.mauri.sukrara.monitor.alerts.AlertsModule
+import app.mauri.sukrara.monitor.notify.Channels
+import app.mauri.sukrara.monitor.notify.NotificationIds
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
+import org.junit.After
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import java.time.Instant
+
+/** #344 on the app's own graph and service, a made-up sensor warming up: one notification has the countdown at any time. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], application = WarmupNotificationTest.Host::class)
+class WarmupNotificationTest {
+    class Host :
+        Application(),
+        MonitorHost,
+        AlertsHost {
+        val graph by lazy { AppGraph(this) }
+
+        override val monitor: MonitorModule get() = graph.monitor
+
+        override suspend fun awaitReady() = graph.ready.await()
+
+        override suspend fun awaitMonitor() = graph.awaitMonitor()
+
+        override suspend fun awaitAlerts(): AlertsModule? = graph.runningAlerts()
+
+        override val alertsNow: AlertsModule? get() = graph.runningAlertsNow
+    }
+
+    private val host: Host = ApplicationProvider.getApplicationContext()
+    private val nm = host.getSystemService(NotificationManager::class.java)
+
+    @After
+    fun tearDown() = host.graph.end()
+
+    private fun counts(id: Int): Boolean =
+        nm.activeNotifications.any {
+            it.id == id && it.notification.extras.getString(Notification.EXTRA_TEMPLATE) == Notification.ProgressStyle::class.java.name
+        }
+
+    /** The countdown is in the glucose notification ([inGlucose]), or its own: never both, never neither. */
+    private suspend fun awaitCountdown(
+        what: String,
+        inGlucose: Boolean,
+        own: Boolean = !inGlucose,
+    ) {
+        val there =
+            withTimeoutOrNull(20_000) {
+                while (counts(NotificationIds.GLUCOSE) != inGlucose || counts(NotificationIds.SENSOR_WARMUP) != own) step()
+            }
+        assertTrue(
+            "$what: ${nm.activeNotifications.map { it.id to it.notification.extras.getCharSequence(Notification.EXTRA_TITLE) }}",
+            there != null,
+        )
+    }
+
+    /** The service registers its receivers on the main thread, which is this test's. */
+    private suspend fun step() {
+        shadowOf(Looper.getMainLooper()).idle()
+        delay(50)
+    }
+
+    /** The person's switch of the *Glucose* channel (Robolectric hands out the channel it keeps). */
+    private fun glucoseChannel(importance: Int) {
+        nm.getNotificationChannel(Channels.GLUCOSE).importance = importance
+    }
+
+    @Test
+    fun `the countdown is in one notification through a channel switch, a swipe and the service's end`() =
+        runBlocking {
+            shadowOf(host.getSystemService(BluetoothManager::class.java).adapter).setEnabled(true)
+            val graph = host.graph
+            SyntheticSource.set(host, on = true, frozen = false, shift = 0, endsAt = null, readyAt = Instant.now().plusSeconds(1800))
+            graph.monitorReady.start()
+            graph.ready.start()
+            graph.ready.await()
+            graph.source.update { SourceRecord.of(SourceSpec.YourSensor) }
+            val service = Robolectric.buildService(MonitoringService::class.java).create()
+            awaitCountdown("warming up", inGlucose = true)
+
+            val alerts = host.awaitAlerts()!!
+            glucoseChannel(NotificationManager.IMPORTANCE_NONE)
+            alerts.recheckShown()
+            awaitOwn()
+            glucoseChannel(NotificationManager.IMPORTANCE_DEFAULT)
+            alerts.recheckShown()
+            awaitCountdown("the glucose notification on again", inGlucose = true)
+
+            AlertCheckReceiver().onReceive(host, Intent(AlertCheckReceiver.ACTION_WARMUP_DISMISSED))
+            awaitCountdown("swiped away", inGlucose = false, own = false)
+            assertTrue("the words stay", nm.activeNotifications.any { it.id == NotificationIds.GLUCOSE })
+            alerts.sensorEnd.showAgain()
+            awaitCountdown("asked back", inGlucose = true)
+
+            service.destroy()
+            awaitCountdown("the service ended", inGlucose = false)
+        }
+
+    /** With the glucose notification off in Android (which drops its posts; Robolectric keeps the last one). */
+    private suspend fun awaitOwn() {
+        val there = withTimeoutOrNull(20_000) { while (!counts(NotificationIds.SENSOR_WARMUP)) step() }
+        assertTrue("its own while the glucose notification is off", there != null)
+    }
+}

@@ -47,7 +47,8 @@ import java.time.Instant
 
 /**
  * #346: every chip on Settings › Status bar is the one the glucose notification posts for that choice, on this phone: the
- * page's pictures (the phone's top, then *What the text shows*'s three) against [LiveNotificationContent]'s chip.
+ * page's pictures (the phone's top, then *What the text shows*'s three) against [LiveNotificationContent]'s chip,
+ * which the built notification is held to by `PostedChipTest` (:monitor).
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -164,6 +165,24 @@ class ChipPictureTest {
         assertEquals(listOf("ARROW", "212"), posted(Case(), BarText.GLUCOSE))
         assertEquals(listOf("ARROW", "212 2.4u"), posted(Case(), BarText.WITH_INSULIN))
         assertEquals(listOf("ARROW", "212 2.4u"), posted(Case(), BarText.INSULIN_FIRST))
+    }
+
+    /** A warm-up has no value: the timer the notification counts down, and the choices from the example. */
+    @Test fun `your data while a sensor warms up is the timer`() {
+        val config = GraphConfig()
+        val until = now.plusSeconds(1683)
+        val old = reading(Case(ageS = 5 * 60))
+        val look = NotificationIconPreview.look(listOf(old), now, GlucoseUnit.MGDL, SensorState.WarmingUp(until))
+        compose.setContent {
+            SukraraTheme(dark = false, dynamic = false) {
+                StatusBarStrip(
+                    BarChoice(NotificationStyle.Icon),
+                    BarScene(look, old.mgdl, null, config, old.t.epochSecond, now.epochSecond, until.epochSecond),
+                )
+            }
+        }
+        val chips = compose.onAllNodes(SemanticsMatcher.keyIsDefined(ChipShown), useUnmergedTree = true).fetchSemanticsNodes()
+        assertEquals(listOf(listOf("WARMUP", "28:03")), chips.map { it.config.getOrNull(ChipShown) })
     }
 
     @Test

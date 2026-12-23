@@ -40,6 +40,8 @@ import app.mauri.sukrara.core.model.GlucoseNotificationChannel
 import app.mauri.sukrara.core.model.NotificationIcon
 import app.mauri.sukrara.core.model.NotificationStyle
 import app.mauri.sukrara.core.model.Reading
+import app.mauri.sukrara.core.model.SensorState
+import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.SystemAccessPort
 import app.mauri.sukrara.core.model.SystemAccessState
 import app.mauri.sukrara.core.model.pump.PumpState
@@ -128,17 +130,27 @@ class StatusBarViewModel(
     private val clock: Clock? = null,
     pump: Flow<Boolean> = flowOf(false),
     pumpState: Flow<PumpState> = flowOf(PumpState()),
+    sensor: Flow<SensorState> = flowOf(SensorState.None),
+    source: Flow<SourceSpec?> = flowOf(null),
 ) : ViewModel() {
+    /** The sensor, and the end of the warm-up the notification counts down to (the wearer's, *Warm-up countdown* on). */
+    private val warming: Flow<Pair<SensorState, Long?>> =
+        combine(sensor, source, SurfaceSettings.sensorEnd(settings)) { s, spec, config ->
+            val counts = spec?.owner == true && config.warmup
+            s to (s as? SensorState.WarmingUp)?.takeIf { counts && it.endKnown }?.readyAt?.epochSecond
+        }
+
     private val yours: Flow<BarScene> =
-        combine(recent, GraphSettings.config(settings, pump), pumpState) { readings, config, state ->
+        combine(recent, GraphSettings.config(settings, pump), pumpState, warming) { readings, config, state, (worn, ready) ->
             val now = clock?.now()
             BarScene(
-                now?.let { NotificationIconPreview.look(readings, it, config.unit) },
+                now?.let { NotificationIconPreview.look(readings, it, config.unit, worn) },
                 readings.lastOrNull()?.mgdl,
                 now?.let { BarInsulin.of(state, it.epochSecond) },
                 config,
                 at = readings.lastOrNull()?.t?.epochSecond ?: 0,
                 now = now?.epochSecond ?: 0,
+                warmupEnd = ready,
             )
         }.onStart { emit(BarScene(null, null, null, GraphConfig())) }
 
@@ -335,8 +347,9 @@ fun StatusBarContent(
     val example = remember(prefs.config, pump.sendsIob) { BarScene.example(prefs.config, pump.sendsIob) }
     val yours = preview.showsYours(null)
     val scene = if (yours) prefs.yours else example
-    // the choices that need a pump they don't have are drawn with the example's insulin
-    val drawn = if (scene.insulin == null) scene.copy(insulin = BarInsulin(ExampleCard.INSULIN)) else scene
+    // without a value now the choices are the example's; the ones that need a pump they don't have are drawn with the example's insulin
+    val valued = if (scene.look?.shown == false) example else scene
+    val drawn = if (valued.insulin == null) valued.copy(insulin = BarInsulin(ExampleCard.INSULIN)) else valued
     SettingsPage(stringResource(R.string.st_statusbar_title), onBack) {
         PreviewFrame(preview, ground = false) { own ->
             val coloured = prefs.colorize && !chip

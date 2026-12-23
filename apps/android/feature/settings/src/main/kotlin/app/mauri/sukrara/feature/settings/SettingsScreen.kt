@@ -955,7 +955,19 @@ private fun SettingsPages(
         }
 
         SettingsRoute.StatusBar, SettingsRoute.Placement -> {
-            val vm = viewModel { StatusBarViewModel(deps.settings, deps.systemAccess, deps.recent, deps.clock, deps.pumpArrows, deps.pump) }
+            val vm =
+                viewModel {
+                    StatusBarViewModel(
+                        deps.settings,
+                        deps.systemAccess,
+                        deps.recent,
+                        deps.clock,
+                        deps.pumpArrows,
+                        deps.pump,
+                        deps.sensor,
+                        deps.source,
+                    )
+                }
             val prefs by vm.prefs.collectAsStateWithLifecycle()
             val access by vm.access.collectAsStateWithLifecycle()
             val busy by vm.busy.collectAsStateWithLifecycle()

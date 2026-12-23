@@ -78,8 +78,11 @@ sealed interface SensorState {
     /** No sensor set up yet ("Not monitoring: no sensor yet"). */
     data object None : SensorState
 
-    /** [id]: the source's identity of the sensor (its serial; null = the source doesn't know one). */
-    data class WarmingUp(val readyAt: Instant, val id: String? = null) : SensorState
+    /**
+     * [id]: the source's identity of the sensor (its serial; null = the source doesn't know one). [endKnown] false: the
+     * source only says that it warms up (MiniMed's notification), [readyAt] is no end then: nothing counts down to it.
+     */
+    data class WarmingUp(val readyAt: Instant, val id: String? = null, val endKnown: Boolean = true) : SensorState
 
     /** [id]: the source's identity of the sensor (its serial; null = the source doesn't know one). */
     data class Active(val endsAt: Instant?, val id: String? = null) : SensorState
