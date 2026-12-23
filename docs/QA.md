@@ -571,7 +571,7 @@ over nothing:
       Settings › Sensor end for a minute ahead → it shows then ("Sensor ends today at …"). `--ei endsInMin 1` → a
       minute later the countdown is *Sensor past its end since …*, its bar indeterminate, no timer, the chip `−1m` (#343); no
       *Sensor ended* while readings come. Swiped: it stays away, and home's *Show countdown* brings it back. Settings ›
-      Sensor says *1m past its end* in the card's red and *Since …*, Settings › Sensor end *Past its end since …*; the
+      Sensor says *1 min past its end* in the card's red and *Since …*, Settings › Sensor end *Past its end since …*; the
       quick tile and the root status bar show the value alone. *Forget this sensor* or another source: the live update
       goes at once and no *Sensor ended* follows.
 - [ ] Readings that stop past the end (#343; emulator): `SYNTHETIC --ez on true --ez frozen true --ei endsInMin 1` → a

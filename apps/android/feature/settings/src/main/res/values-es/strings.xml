@@ -1239,11 +1239,11 @@
         <item quantity="other">Quedan %1$d días</item>
     </plurals>
     <string name="st_sensor_left">Quedan %1$s</string>
-    <string name="st_sensor_past_end">%1$s fuera de plazo</string>
+    <string name="st_sensor_past_end">Lleva %1$s fuera de plazo</string>
     <plurals name="st_sensor_days_past_end">
-        <item quantity="one">%1$d día fuera de plazo</item>
-        <item quantity="many">%1$d días fuera de plazo</item>
-        <item quantity="other">%1$d días fuera de plazo</item>
+        <item quantity="one">Lleva %1$d día fuera de plazo</item>
+        <item quantity="many">Lleva %1$d días fuera de plazo</item>
+        <item quantity="other">Lleva %1$d días fuera de plazo</item>
     </plurals>
     <string name="st_sensor_ended_title">Sensor finalizado</string>
     <string name="st_sensor_warming_title">Calentando el sensor</string>

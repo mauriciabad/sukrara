@@ -1246,7 +1246,7 @@
         <item quantity="other">%1$d days left</item>
     </plurals>
     <string name="st_sensor_left">%1$s left</string>
-    <!-- its end has passed and it still gives readings; %1$s = "9m", "2h" -->
+    <!-- its end has passed and it still gives readings; %1$s = "9 min", "2 h 5 min" -->
     <string name="st_sensor_past_end">%1$s past its end</string>
     <plurals name="st_sensor_days_past_end">
         <item quantity="one">%1$d day past its end</item>

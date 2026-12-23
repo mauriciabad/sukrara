@@ -393,7 +393,7 @@ internal fun WornRow(
             }
 
             else -> {
-                timeLeft(stringResource(R.string.st_sensor_left, Durations.whole(left, CardWords.of(res).durations)))
+                timeLeft(stringResource(R.string.st_sensor_left, Durations.text(left, CardWords.of(res).durations)))
             }
         }
     WornCard(
@@ -412,7 +412,7 @@ internal fun WornRow(
     )
 }
 
-/** "9m past its end", "2 days past its end": [min] minutes since it, never "0m". */
+/** "9 min past its end", "2 days past its end": [min] minutes since it, never "0 min". */
 private fun pastEndText(
     res: Resources,
     min: Long,
@@ -420,7 +420,7 @@ private fun pastEndText(
     if (min >= MIN_PER_DAY) {
         (min / MIN_PER_DAY).toInt().let { res.getQuantityString(R.plurals.st_sensor_days_past_end, it, it) }
     } else {
-        res.getString(R.string.st_sensor_past_end, Durations.whole(min.coerceAtLeast(1), CardWords.of(res).durations))
+        res.getString(R.string.st_sensor_past_end, Durations.text(min.coerceAtLeast(1), CardWords.of(res).durations))
     }
 
 /** "Fri 25 Dec, 08:12". */

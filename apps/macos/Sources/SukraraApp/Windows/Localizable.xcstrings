@@ -9077,18 +9077,18 @@
         }
       }
     },
-    "%@ past its end" : {
+    "%@ · %@ ago, still gives readings" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ past its end"
+            "value" : "%1$@ · %2$@ ago, still gives readings"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lleva %@ fuera de plazo"
+            "value" : "%1$@ · hace %2$@, aún da lecturas"
           }
         }
       }

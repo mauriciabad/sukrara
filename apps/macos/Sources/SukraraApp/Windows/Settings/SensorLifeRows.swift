@@ -53,16 +53,21 @@ public final class SensorLifeModel {
         return SensorLifeSettings(store: store).life(kind, said: nil, now: now().timeIntervalSince1970)
     }
 
-    /// The *End* row: the day it ends, how long it is past it while its readings still come (#343), or *Ended*.
+    /// The *End* row: the day it ends; past it the day stays (a wrong length is found by it), with how long ago that was while
+    /// its readings still come (#343), else *Ended*. Its source has just started: the day alone, nobody knows yet.
     func endText(_ kind: SourceKind) -> String {
         guard let s = life(kind) else { return L10n.t("Not known") }
         let end = Date(timeIntervalSince1970: TimeInterval(s.end))
-        guard end <= now() else { return SensorLifeRows.day(end) }
-        let info = SensorInfo(
-            start: TimeInterval(s.start), end: TimeInterval(s.end), warmupEnd: TimeInterval(s.warmupEnd),
-            sourceStart: sourceStart())
-        return info.pastEnd(latest: latest(), now: now().timeIntervalSince1970)
-            .map { L10n.t("\($0) past its end") } ?? L10n.t("Ended")
+        let day = SensorLifeRows.day(end)
+        guard end <= now() else { return day }
+        let t = now().timeIntervalSince1970
+        var info = SensorInfo(
+            start: TimeInterval(s.start), end: TimeInterval(s.end), warmupEnd: TimeInterval(s.warmupEnd))
+        if let ago = info.pastEnd(latest: latest(), now: t) {
+            return L10n.t("\(day) · \(ago) ago, still gives readings")
+        }
+        info.sourceStart = sourceStart()
+        return info.pastEnd(latest: latest(), now: t) == nil ? "\(day) · \(L10n.t("Ended"))" : day
     }
 
     /// Opens the picker on the manual start, else now (the usual case: the sensor was just applied).

@@ -162,14 +162,14 @@ class SensorSettingsTest {
         compose.setContent {
             SukraraTheme(dark = false, dynamic = false) { SensorSettingsContent(state, now, ZoneOffset.UTC, SensorSettingsActions()) {} }
         }
-        compose.onNodeWithText("9m past its end").assertExists()
+        compose.onNodeWithText("9 min past its end").assertExists()
         compose.onNodeWithText("Since Tue, Oct 27", substring = true).assertExists()
         compose.onNodeWithText("Readings can stop at any moment", substring = true).assertExists()
         compose.onNodeWithText("Pair new sensor").assertExists()
         compose.onNodeWithText("Working: Sukrara reads the sensor").assertExists()
         compose.onNodeWithText("ended", substring = true, ignoreCase = true).assertDoesNotExist()
         state = past(10)
-        compose.onNodeWithText("1m past its end").assertExists()
+        compose.onNodeWithText("1 min past its end").assertExists()
         state = past(2 * 86_400 + 3600)
         compose.onNodeWithText("2 days past its end").assertExists()
     }
@@ -187,7 +187,7 @@ class SensorSettingsTest {
                 worn = WornSensor(canChoose = true),
             ),
         )
-        compose.onNodeWithText("2h past its end").assertExists()
+        compose.onNodeWithText("2 h past its end").assertExists()
         compose.onNodeWithText("Applied a new one?", substring = true).assertExists()
         compose.onNodeWithText("Set start").assertExists()
         compose.onNodeWithText("Running").assertDoesNotExist()
@@ -260,7 +260,7 @@ class SensorSettingsTest {
         compose.onAllNodesWithTextFirst("No sensor paired yet").assertExists()
         compose.onNodeWithText("Your sensor").assertDoesNotExist()
         state = working.copy(sensor = sensor.copy(endsAt = now.plusSeconds(5 * 3600)))
-        compose.onNodeWithText("5h left").assertExists()
+        compose.onNodeWithText("5 h left").assertExists()
     }
 
     @Test

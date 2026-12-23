@@ -44,8 +44,10 @@ dated after now counts as taken now. A clock set forward needs nothing: what cam
 
 **Past the sensor's end** (#343). A sensor can go on sending after its end (a Libre 3 Plus for minutes, a Dexcom for 12 hours,
 one with a wrong length for a day) and stop at any moment. Those readings are real, so every other alert goes on as before.
-No data is quiet from the end on, whether readings still come (`past_end`) or have stopped (`ended`): *Sensor ended* says that
-they stopped. A sensor whose readings stop before its end rings no data as any other, until the end (scenarios `other.txt`).
+No data is quiet from the end on, whether readings still come (`past_end`) or have stopped (`ended`). A sound says that they
+stopped only on the Android phone that reads your own glucose: its notice *Sensor ended* (docs/FEATURES.md, sensor end), which
+is no alert of these rules. A phone that follows or reads someone else's glucose, and the Mac whatever it reads, say *Sensor
+ended* on the card alone, without a sound (whether they should ring is the owner's to decide, #343). A sensor whose readings stop before its end rings no data as any other, until the end (scenarios `other.txt`).
 
 **LO / HI.** A sensor that reads below / above what it can measure sends a flagged reading, LO (`sgv < 40`, sent as
 39) or HI (`sgv > 400`, sent as 401), never a made-up number. Its real value is beyond every threshold: LO matches

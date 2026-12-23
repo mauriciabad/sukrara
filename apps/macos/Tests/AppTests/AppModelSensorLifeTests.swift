@@ -118,7 +118,8 @@ import Testing
         #expect(store.value(MacSettings.manualStart) == 0)
     }
 
-    /// Settings › Source › *End* (#343): the day, how long past it while readings come, then *Ended*.
+    /// Settings › Source › *End* (#343): the day, which a wrong length is found by; past it how long ago while readings come,
+    /// then *Ended*. A source that has just started has no reading yet: that isn't *Ended*.
     @Test func theEndRowSaysHowLongPastItsEndWhileReadingsCome() {
         let store = InMemorySettingsStore()
         let m = SensorLifeModel(store: store)
@@ -130,11 +131,14 @@ import Testing
             m.latest = { newest.map { t - $0 } }
             return m.endText(.nightscout)
         }
-        #expect(row(ends: 3600, newest: 60) == SensorLifeRows.day(Date(timeIntervalSince1970: t + 3600)))
-        #expect(row(ends: -540, newest: 60) == "9 min past its end")
-        #expect(row(ends: -2 * 86_400, newest: 900) == "2 days past its end")
-        #expect(row(ends: -3600, newest: 901) == "Ended")
-        #expect(row(ends: -3600, newest: nil) == "Ended")
+        func day(_ ends: TimeInterval) -> String { SensorLifeRows.day(Date(timeIntervalSince1970: t + ends)) }
+        #expect(row(ends: 3600, newest: 60) == day(3600))
+        #expect(row(ends: -540, newest: 60) == "\(day(-540)) · 9 min ago, still gives readings")
+        #expect(row(ends: -2 * 86_400, newest: 900) == "\(day(-2 * 86_400)) · 2 days ago, still gives readings")
+        #expect(row(ends: -3600, newest: 901) == "\(day(-3600)) · Ended")
+        #expect(row(ends: -3600, newest: nil) == "\(day(-3600)) · Ended")
+        m.sourceStart = { t - 60 }
+        #expect(row(ends: -3600, newest: nil) == day(-3600))
     }
 
     @Test func thePickerRefusesAStartAheadOfNowOrAlreadyEnded() {
