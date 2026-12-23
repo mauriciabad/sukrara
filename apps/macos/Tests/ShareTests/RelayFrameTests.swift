@@ -7,7 +7,7 @@ import Testing
 @testable import SukraraShare
 
 /// A relay frame is decoded once, the event included (no re-encode and second decode per EVENT).
-struct RelayFrameTests {
+@Suite(.endsInTime) struct RelayFrameTests {
     func frame(_ text: String) -> RelayFrame? { try? JSONDecoder().decode(RelayFrame.self, from: Data(text.utf8)) }
 
     @Test func eventFramesCarryTheEvent() throws {

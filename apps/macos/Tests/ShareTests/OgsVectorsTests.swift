@@ -5,7 +5,7 @@ import Foundation
 import SukraraShare
 import Testing
 
-struct OgsVectorsTests {
+@Suite(.endsInTime) struct OgsVectorsTests {
     let v = OgsVectors.shared
     let crypto = NostrSDKCrypto()
 

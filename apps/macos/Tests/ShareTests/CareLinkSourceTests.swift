@@ -11,7 +11,7 @@ import Testing
 /// The MiniMed source's CareLink channel over a fake CareLink (no network, no real account): the sign-in through
 /// Medtronic's page (PKCE, the redirect), the tokens (rotation written before use, reuse = signed out), whose glucose,
 /// display/message anchored, the pump's manual boluses and meals, its health.
-@Suite struct CareLinkSourceTests {
+@Suite(.endsInTime) struct CareLinkSourceTests {
     let clock = FakeClock()
     static let tz = 3600
 

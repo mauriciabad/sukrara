@@ -9,7 +9,7 @@ import Synchronization
 import Testing
 
 /// The Nightscout source's loop over a fake site (no network): sign-in, glucose, health and treatments both ways.
-@Suite struct NightscoutSourceTests {
+@Suite(.endsInTime) struct NightscoutSourceTests {
     let clock = FakeClock()
     static let site = "https://ns.example.org"
     static let token = "sukrara-0123456789abcdef"

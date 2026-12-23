@@ -7,7 +7,7 @@ import Testing
 
 /// The `alert` event's content (PROTOCOL-v2 "Alerts"), with #39's escalation: `esc` on a very low's `fire` and the
 /// `answered` state.
-struct AlertPayloadTests {
+@Suite(.endsInTime) struct AlertPayloadTests {
     @Test func anEscalatedFireAndItsAnswerAreRead() throws {
         let fire = try AlertPayload.decode(
             #"{"v":5,"type":"alert","id":"a1","k":"very_low","state":"fire","at":100,"t":90,"sgv":52,"th":55,"n":2,"tr":0,"esc":5}"#

@@ -10,7 +10,7 @@ import Testing
 
 /// The LibreLinkUp source's loop over a fake LibreLinkUp (no network, no real account): sign-in across a region, the
 /// token kept, whose glucose, the graph, its health, the person's treatment log.
-@Suite struct LibreLinkUpSourceTests {
+@Suite(.endsInTime) struct LibreLinkUpSourceTests {
     let clock = FakeClock()
     static let email = "alex@example.com"
     static let password = "synthetic-password"

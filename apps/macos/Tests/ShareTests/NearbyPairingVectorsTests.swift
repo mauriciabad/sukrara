@@ -9,7 +9,7 @@ import Testing
 /// contracts/protocol/ble/nearby-pairing.json (PROTOCOL-v2 "Nearby pairing"), the same file Android's
 /// `NearbyPairingVectorsTest` makes and reads: commitment, pairing code, offer expiry, the messages, and a follower
 /// sequence of real signed gift wraps.
-struct NearbyPairingVectorsTests {
+@Suite(.endsInTime) struct NearbyPairingVectorsTests {
     let fx = loadJSON("protocol/ble/nearby-pairing.json")
     let crypto = NostrSDKCrypto()
 

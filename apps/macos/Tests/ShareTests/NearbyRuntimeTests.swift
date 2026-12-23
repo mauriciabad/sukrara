@@ -28,7 +28,7 @@ final class FakeNearby: NearbyTransport {
 }
 
 /// Which phones the follower avoids, and for how long (B§6 "Which owner").
-struct NearbyRuntimeTests {
+@Suite(.endsInTime) struct NearbyRuntimeTests {
     let v = OgsVectors.shared
 
     private func runtime(_ h: RuntimeHarness, _ nearby: FakeNearby) -> FollowerRuntime {

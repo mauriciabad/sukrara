@@ -6,7 +6,7 @@ import SukraraShare
 import Testing
 
 /// The follower acceptance rules: the OGS 27-step scenario (every verdict + the final state) and the cases it lacks.
-struct AcceptanceRulesTests {
+@Suite(.endsInTime) struct AcceptanceRulesTests {
     let v = OgsVectors.shared
     let crypto = NostrSDKCrypto()
 

@@ -249,8 +249,13 @@ jobs:
       - name: swift format lint --strict (apps/macos/.swift-format)
         working-directory: apps/macos
         run: swift format lint --strict --recursive Sources Tests
+      # Unbuffered, so the log of a run that hangs shows every test that ended: through a pipe the tests write in blocks,
+      # and the last ones never come (#306).
       - name: swift build + swift test (contract tests over contracts/)
         working-directory: apps/macos
+        timeout-minutes: 30
+        env:
+          NSUnbufferedIO: "YES"
         run: |
           xcodebuild -version
           swift build

@@ -8,7 +8,7 @@ import Testing
 @testable import SukraraShare
 
 /// A *Set changed* entry on the wire (contracts/treatments/SPEC.md §1 `site`, `st`, `sd`; treatment format 2).
-struct TreatmentSiteTests {
+@Suite(.endsInTime) struct TreatmentSiteTests {
     static let id = "6f1c2b9a-0d3e-4c5f-8a7b-0123456789ab"
 
     static func json(_ extra: String) -> String {

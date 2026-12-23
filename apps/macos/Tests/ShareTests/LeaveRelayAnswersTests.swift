@@ -9,7 +9,7 @@ import Testing
 
 /// The leave sender over the real `RelayPool` and scripted relay sockets (PROTOCOL-v2 "Leave" and "Relay answers"):
 /// what a relay answers in NIP-01 `OK` frames, as it says it, decides when the leave is told and done. No network.
-struct LeaveRelayAnswersTests {
+@Suite(.endsInTime) struct LeaveRelayAnswersTests {
     let crypto = NostrSDKCrypto()
     let now = 1_792_087_200
 

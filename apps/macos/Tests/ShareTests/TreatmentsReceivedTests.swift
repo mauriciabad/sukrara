@@ -10,7 +10,7 @@ import Testing
 
 /// contracts/treatments/received.json: what is in the follower's log after each entry the wearer's phone sends (Android's
 /// FollowerEngineTest the same, #324).
-struct TreatmentsReceivedTests {
+@Suite(.endsInTime) struct TreatmentsReceivedTests {
     let v = OgsVectors.shared
 
     @Test func whatAFollowerKeepsOfAnEntry() async throws {

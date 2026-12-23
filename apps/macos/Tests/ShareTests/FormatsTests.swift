@@ -7,7 +7,7 @@ import Testing
 
 /// contracts/apps/formats.json, THE shared formats: the version each format the Mac speaks is the registry's, and so
 /// is what never moves in it.
-struct FormatsTests {
+@Suite(.endsInTime) struct FormatsTests {
     static var formats: [String: [String: Any]] {
         let list = loadJSON("apps/formats.json")["formats"] as! [[String: Any]]
         return Dictionary(uniqueKeysWithValues: list.map { ($0["format"] as! String, $0) })

@@ -9,7 +9,7 @@ import Synchronization
 import Testing
 
 /// Juggluco on the home network, without a network: the answers are Juggluco's documented formats.
-@Suite struct JugglucoApiTests {
+@Suite(.endsInTime) struct JugglucoApiTests {
     let now = Date(timeIntervalSince1970: 1_800_000_000)
 
     @Test func entriesTakeTheRateFromDeltaAndDropWhatIsNoMeasurement() throws {
@@ -118,7 +118,7 @@ import Testing
 }
 
 /// The source's loop over a fake home network.
-@Suite struct JugglucoLanSourceTests {
+@Suite(.endsInTime) struct JugglucoLanSourceTests {
     static let phone = "192.168.1.7"
     static let mac = [LanInterface(address: LanAddress("192.168.1.10")!, netmask: LanAddress("255.255.255.0")!)]
     let clock = FakeClock()

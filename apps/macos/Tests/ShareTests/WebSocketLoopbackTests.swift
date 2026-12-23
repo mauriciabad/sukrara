@@ -11,7 +11,7 @@ import Testing
 /// The production WebSocket factory against a relay on this Mac's loopback (127.0.0.1, plain ws://): never a real
 /// relay. #263: a relay that answers and then closes, met every 2 s for a day and a half, left 62,134 sockets in
 /// memory (4.7 GB): every `URLSessionWebSocketTask` stayed alive after it ended, with its connection and TLS chain.
-@Suite(.serialized)
+@Suite(.serialized, .endsInTime)
 struct WebSocketLoopbackTests {
     let factory = RelayWebSocketFactory()
 

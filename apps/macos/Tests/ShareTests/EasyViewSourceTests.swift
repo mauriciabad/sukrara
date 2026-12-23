@@ -40,7 +40,7 @@ final class FakeEasyViewHTTP: EasyViewHTTP {
 
 /// The Medtrum pump source over a fake EasyView (docs/54 I5): sign-in, the status into a pump update, a refused
 /// cookie signing in once more, a refused password forgotten, whose pump. Never the real host.
-@Suite struct EasyViewSourceTests {
+@Suite(.endsInTime) struct EasyViewSourceTests {
     static func monitor(_ index: Int) throws -> Data {
         let data = try Data(contentsOf: Contracts.url("sources/medtrum/monitor.json"))
         let doc = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])

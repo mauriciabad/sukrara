@@ -54,7 +54,7 @@ func eventually(_ condition: @Sendable () async -> Bool) async -> Bool {
     return false
 }
 
-struct FollowerRuntimeTests {
+@Suite(.endsInTime) struct FollowerRuntimeTests {
     let v = OgsVectors.shared
     let crypto = NostrSDKCrypto()
 
@@ -489,7 +489,7 @@ final class HistoryGate: @unchecked Sendable {
 
 /// PROTOCOL-v2 "Missing history" on a fake clock: 90 s after the backfill the runtime asks once for the empty hours
 /// of a live stream, checks again 90 s later without asking twice, and asks again only 30 min after its last request.
-struct FollowerRuntimeHistoryTests {
+@Suite(.endsInTime) struct FollowerRuntimeHistoryTests {
     static let historyDelay: Double = 90
     let v = OgsVectors.shared
     let crypto = NostrSDKCrypto()
@@ -586,7 +586,7 @@ final class FlakySecretStore: SecretStoring, @unchecked Sendable {
 
 /// r-code-mac H2: an unreadable Keychain at start is retried (backoff and every reconnect) and the snapshot says this
 /// Mac still follows, so the app keeps alerting on the stored readings.
-struct KeychainRetryTests {
+@Suite(.endsInTime) struct KeychainRetryTests {
     let v = OgsVectors.shared
     let requested = LinkState.requested(code: "0000", wearer: nil, pairing: nil)
 
