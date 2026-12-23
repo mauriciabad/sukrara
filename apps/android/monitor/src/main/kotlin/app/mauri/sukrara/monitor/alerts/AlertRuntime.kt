@@ -385,10 +385,15 @@ class AlertRuntime(
 
     /** The exact alarm fired (or a boot / clock change): evaluate now, also with the service dead. */
     suspend fun tick() {
-        if (mutex.withLock { waiting != null }) {
-            safely { hub?.first()?.let { onFeed(AlertFeed.of(it)) } }
+        mutex.withLock {
+            if (waiting == null) return@withLock
+            safely {
+                // read in its turn: read before it, the state from before a change could follow the one of the change
+                val state = hub?.first()?.let(AlertFeed::of)
+                if (state?.role != null) withContext(NonCancellable) { feed(state) }
+            }
             // the alarm runs by the time that passed: early by the phone's clock when that was set back meanwhile
-            mutex.withLock { resumeAt?.takeIf { it > now() }?.let { at -> attempt(Step.Alarm) { setAlarm(at) } } }
+            resumeAt?.takeIf { it > now() }?.let { at -> attempt(Step.Alarm) { setAlarm(at) } }
         }
         process(AlertInput.Tick)
     }
