@@ -1434,11 +1434,10 @@ public final class AppModel {
         }
     }
 
-    /// The followed phone says itself that its sensor has ended or that it has none. Saying anything else after the end, it
-    /// is there at least, for as long as it counts as connected (`WearerStatus`).
+    /// The followed phone is there, whatever it says after the end (*ended* and *no sensor* too), for as long as it counts as
+    /// connected (`WearerStatus`): a phone gone silent since could have a new sensor by now.
     private var followedSensorWord: SensorWindow.Word {
         guard let s = wearerStatus else { return .asked(nil) }
-        if s.st == "ended" || s.st == "noSensor" { return .holds }
         let connected = 2 * WearerStatus.everyOf(s.every) + WearerStatus.grace
         let wait = Int((alerts?.settings[.noData].threshold ?? 0) * 60)
         return .asked(Date(timeIntervalSince1970: TimeInterval(s.at + max(0, connected - wait))))

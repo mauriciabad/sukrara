@@ -361,8 +361,8 @@ import Testing
         }
     }
 
-    /// Past the end of the wearer's sensor, a follower's Mac is quiet while their phone says so, or at least is there; not
-    /// when the phone has been silent since before the end.
+    /// Past the end of the wearer's sensor, a follower's Mac is quiet while their phone is there, whatever it says; not when
+    /// the phone has been silent since before the end, nor for good after it said *ended* and went silent.
     @Test(arguments: ["ended", "noSensor", "connecting", nil])
     func aFollowedSensorsEndIsThePhonesToSay(_ said: String?) {
         let clock = FakeClock(steady: true), notifier = RecordingNotifier(), wake = RecordingWake()
@@ -389,7 +389,51 @@ import Testing
             if let at = wake.at, at <= clock.now { alerts.tick() }
             if notifier.posts.count > before { rang.append(minute) }
         }
-        #expect(rang == (said == nil ? [20] : said == "connecting" ? [30] : []))
+        #expect(rang == [said == nil ? 20 : 30])
+    }
+
+    /// The wearer's phone said that its sensor ended, and the Mac slept or was off since: what it said then is no word
+    /// about now (the status is kept over a restart).
+    @Test(arguments: ["ended", "noSensor"], [false, true])
+    func whatAPhoneSaidBeforeTheNightIsNoWordForTheMorning(_ said: String, _ reopened: Bool) {
+        let clock = FakeClock(steady: true), notifier = RecordingNotifier(), wake = RecordingWake()
+        let kept = MemoryAlertStore()
+        let plan = LaunchPlan(mode: .normal, services: .all, data: .user(home: URL(fileURLWithPath: "/Users/u")))
+        func open() -> (AppModel, AlertController) {
+            let alerts = AlertController(
+                settings: AlertSettings(), clock: clock, store: kept, notifier: notifier, wake: wake)
+            let model = AppModel(plan: plan, clock: clock, alerts: alerts)
+            model.sourceKind = .sukrara
+            return (model, alerts)
+        }
+        let now = Int(clock.now.timeIntervalSince1970)
+        var snapshot = FollowerSnapshot.empty
+        snapshot.link = .following(wearer: "Ana", canWrite: false)
+        snapshot.readings = [Reading(t: clock.now, mgdl: 112, sensorRate: 0)]
+        snapshot.sensor = WearerSensor(start: now + 60 - 15 * 86_400, end: now + 60, warmupEnd: now - 14 * 86_400)
+        var (model, alerts) = open()
+        model.apply(snapshot)
+        clock.advance(by: 300)
+        snapshot.wearerStatus = WearerStatus(src: "sensor", st: said, at: now + 300)
+        model.apply(snapshot)
+        if reopened {
+            alerts.stop()
+            clock.advance(by: 9 * 3600)
+            (model, alerts) = open()
+        } else {
+            clock.sleep(for: 9 * 3600)
+            alerts.tick()
+            model.didWake()
+        }
+        model.apply(snapshot)
+        var rang: [Int] = []
+        for minute in 1...40 {
+            clock.advance(by: 60)
+            let before = notifier.posts.count
+            if let at = wake.at, at <= clock.now { alerts.tick() }
+            if notifier.posts.count > before { rang.append(minute) }
+        }
+        #expect(rang == [20])
     }
 
     /// The Mac slept while the source had never answered: the network comes back with the Mac, so it is asked first.
