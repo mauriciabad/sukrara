@@ -13,7 +13,6 @@ import app.mauri.sukrara.monitor.service.StartReason
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * The monitor's broadcasts (not exported; system broadcasts still arrive):
@@ -118,7 +117,7 @@ abstract class MonitorReceiver : BroadcastReceiver() {
     /** Alerts first (they don't wait for the graph): no data, a mute ending or a sensor end while the phone was off. */
     private suspend fun checkAlerts(context: Context) {
         val alerts = context.awaitAlertsModule() ?: return
-        withTimeoutOrNull(ALERT_CHECK_BUDGET_MS) { alerts.check() } ?: Log.w(TAG, "alert check timed out")
+        afterAlertCheck({ alerts.check() }) {}
     }
 
     private suspend fun restart(

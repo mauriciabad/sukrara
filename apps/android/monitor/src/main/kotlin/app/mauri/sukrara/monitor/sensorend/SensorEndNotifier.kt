@@ -10,12 +10,14 @@ import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SensorTiming
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.graph.cardInfo
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /** The sensor notices the notifier shows (each its own notification). */
 enum class SensorNotice { REMINDER, COUNTDOWN, WARMUP, READY, ENDED }
@@ -232,7 +234,8 @@ class SensorEndNotifier(
 
     /**
      * Shows what [SensorEndPlan.plan] says for [m0] at [now]. The memory is saved **before** anything is posted: a
-     * process killed in between (an app update, Android) never announces the same step twice (#102).
+     * process killed in between (an app update, Android) never announces the same step twice (#102). Once saved, it is
+     * posted: a check whose time is over ends after it (#361).
      */
     private suspend fun apply(
         m0: SensorEndMemory,
@@ -252,8 +255,18 @@ class SensorEndNotifier(
         if (first != null && mem.firstReading == 0L) mem = mem.copy(firstReading = first)
         p.remind?.let { mem = mem.copy(lastReminder = it) }
         if (p.ended) mem = mem.copy(endedShown = true, lastEnded = now)
-        store.update { mem }
+        withContext(NonCancellable) {
+            store.update { mem }
+            show(p, mem, s, now)
+        }
+    }
 
+    private fun show(
+        p: SensorEndPlan.Plan,
+        mem: SensorEndMemory,
+        s: SensorEndSettings,
+        now: Long,
+    ) {
         if (p.warmup) {
             presenter.warmup(mem.start, mem.warmupEnd, now, p.warmupWaiting)
         } else {

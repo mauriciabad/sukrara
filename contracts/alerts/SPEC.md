@@ -239,6 +239,10 @@ extremely high) alerts at once. The card shows "LO" / "HI" (scenarios `levels.tx
     guidance lists "alerts" as an inappropriate use; it is guidance, not enforced (docs/36 §8.4), and a monitoring Live
     Update whose state turns urgent is not a promotion to grab attention. The Mac has no ongoing notification (the
     menu bar shows the value): its alert is its only notification.
+- **A ring that is decided sounds** (#361). The rules count a ring from the moment they decide it, so nothing after that may stop it.
+  Android's checks have a time limit (6 s of the 10 a broadcast may take): it can cut off reading what was saved, and then nothing
+  counts as rung, never a ring on its way, which may wait a second for its turn. The state is saved after the ring, and until then the
+  alarm is a minute away: an app that Android ends in between rings again rather than not at all.
 - **On the wrist** (#248; the owner, 2026-11-23: "I only want the garmin glucose alerts to show up if the phone is
   locked and at the same time i get the phone notification. otherwise it makes alarm fatigue"; scenarios `wrist.txt`).
   The owner again, the same day: "if the phone was unlocked when i got the notification, i already saw it, so no need

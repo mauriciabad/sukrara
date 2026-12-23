@@ -7,13 +7,11 @@ import android.app.RemoteInput
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.util.Log
 import app.mauri.sukrara.alerts.AlertKind
 import app.mauri.sukrara.alerts.AlertLimits
 import app.mauri.sukrara.core.model.Durations
 import app.mauri.sukrara.monitor.alerts.AlertsModule
 import app.mauri.sukrara.monitor.notify.NotificationGroups
-import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * The Application implements this, so receivers, the service and the sound provider reach the one [AlertsModule].
@@ -34,8 +32,6 @@ internal suspend fun Context.awaitAlertsModule(): AlertsModule? = (applicationCo
 /** [awaitAlertsModule] without waiting (System UI's binder thread). */
 internal val Context.alertsModuleNow: AlertsModule?
     get() = (applicationContext as? AlertsHost)?.alertsNow
-
-private const val TAG = "Sukrara.alerts"
 
 /**
  * The alert's buttons (non-exported; immutable PendingIntents except the direct reply's): *Mute* (a chip like "1h" or
@@ -132,8 +128,7 @@ class AlertCheckReceiver : BroadcastReceiver() {
             ACTION_CHECK -> {
                 runAsync(action) {
                     val module = context.awaitAlertsModule() ?: return@runAsync
-                    withTimeoutOrNull(ALERT_CHECK_BUDGET_MS) { module.check() } ?: Log.w(TAG, "alert check timed out")
-                    module.restarter.restart()
+                    afterAlertCheck({ module.check() }) { module.restarter.restart() }
                 }
             }
 

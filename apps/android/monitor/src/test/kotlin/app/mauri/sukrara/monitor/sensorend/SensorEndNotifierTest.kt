@@ -6,12 +6,16 @@ package app.mauri.sukrara.monitor.sensorend
 import app.mauri.sukrara.core.model.HiddenCountdowns
 import app.mauri.sukrara.core.model.SensorEndConfig
 import app.mauri.sukrara.core.model.SensorState
+import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemoryStateStore
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Duration
@@ -73,6 +77,23 @@ class SensorEndNotifierTest {
         clock.instant = Instant.ofEpochSecond(requireNotNull(listOfNotNull(alarm?.first, alarm?.second).minOrNull()))
         notifier.check()
     }
+
+    /** #361: *Sensor ended* is saved as said before it shows; a check whose time is over in between shows it all the same. */
+    @Test fun whatIsSavedAsSaidIsSaidWhenTheTimeIsOver() =
+        runTest {
+            hub()
+            val slow =
+                object : StateStore<SensorEndMemory> by store {
+                    override suspend fun update(transform: (SensorEndMemory) -> SensorEndMemory) {
+                        store.update(transform)
+                        delay(1_000)
+                    }
+                }
+            val receiver = SensorEndNotifier(slow, presenter, { event, tick -> alarm = event to tick }, clock) { settings }
+            clock.instant = end
+            assertNull(withTimeoutOrNull(100) { receiver.check() })
+            assertEquals(listOf("ended"), shown.filter { it == "ended" })
+        }
 
     @Test fun remindersThenCountdownThenEndedOnce() =
         runTest {

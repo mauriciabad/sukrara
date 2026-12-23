@@ -17,10 +17,10 @@ import app.mauri.sukrara.alerts.AlertKind
 import app.mauri.sukrara.core.data.userUnlocked
 import app.mauri.sukrara.core.model.SystemClock
 import app.mauri.sukrara.graph.ClockText
-import app.mauri.sukrara.monitor.ALERT_CHECK_BUDGET_MS
 import app.mauri.sukrara.monitor.AlertsHost
 import app.mauri.sukrara.monitor.MonitorHost
 import app.mauri.sukrara.monitor.R
+import app.mauri.sukrara.monitor.afterAlertCheck
 import app.mauri.sukrara.monitor.alerts.AlertCategory
 import app.mauri.sukrara.monitor.alerts.AlertChannels
 import app.mauri.sukrara.monitor.notify.AppActivities
@@ -31,7 +31,6 @@ import app.mauri.sukrara.monitor.service.AndroidAlarms
 import app.mauri.sukrara.monitor.service.StartReason
 import app.mauri.sukrara.monitor.service.StartResult
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.withTimeoutOrNull
 import app.mauri.sukrara.core.graph.R as GraphR
 
 /**
@@ -107,9 +106,10 @@ class LockedBootReceiver : BroadcastReceiver() {
                     if (alerts == null) {
                         StartResult.NotNeeded
                     } else {
-                        withTimeoutOrNull(ALERT_CHECK_BUDGET_MS) { alerts.check() } ?: Log.w(TAG, "alert check timed out")
-                        ctx.monitor.healthCheck.schedule()
-                        ctx.monitor.starter.start(StartReason.LockedBoot)
+                        afterAlertCheck({ alerts.check() }) {
+                            ctx.monitor.healthCheck.schedule()
+                            ctx.monitor.starter.start(StartReason.LockedBoot)
+                        }
                     }
                 } catch (e: CancellationException) {
                     throw e

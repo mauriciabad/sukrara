@@ -58,6 +58,7 @@ import app.mauri.sukrara.monitor.hub.GlucoseHubImpl
 import app.mauri.sukrara.monitor.lockedboot.LockedBootPlan
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
@@ -66,6 +67,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.ZoneId
 import app.mauri.sukrara.alerts.AlertUiState as EngineUiState
@@ -80,6 +82,9 @@ import app.mauri.sukrara.alerts.TreatmentKind as EngineTreatmentKind
  * Every input runs under one [Mutex], in this order: the machine decides → the effects are applied (notifications,
  * followers, the one exact alarm) → the state is saved → the summary is published to the hub. Applying before saving
  * means a process death in between rings again after the restart (the safe failure) instead of resuming silently.
+ *
+ * What the machine decided is done to the end ([decided]): it counts as rung from then on, so a check that runs out of its
+ * time, or a service that stops, may cut off only what comes before (#361).
  *
  * No phantom alarms: until the hub says monitoring started, `no_data` is off; without a role (setup not
  * done, or the hub still loading) nothing runs.
@@ -256,7 +261,24 @@ class AlertRuntime(
      */
     private var alarmAt: Long? = null
 
+    /**
+     * While a ring is on its way ([turn]) until it is saved, the alarm is no later than this: an app that Android ends before it
+     * sounded starts again by it and rings, instead of at the ring's repeat; and a phone that falls asleep in that second wakes.
+     */
+    private var ringing: Long? = null
+
     private fun now(): Long = clock.now().epochSecond
+
+    /**
+     * [block] as this runtime's one input at a time. Waiting for its turn and reading what was saved ([ensureStarted]) can be
+     * cut off, and then nothing has been decided. From there on [block] runs to its end, also in a check whose time is over: the
+     * rules note a ring before it sounds, and a ring may wait a second for its turn ([AlertPresenter.beforeRing]).
+     */
+    private suspend fun <T> decided(block: suspend () -> T): T =
+        mutex.withLock {
+            ensureStarted()
+            withContext(NonCancellable) { block() }
+        }
 
     /** Feeds the runtime while the monitoring service runs (cancelled with [scope]). */
     fun observe(
@@ -303,46 +325,49 @@ class AlertRuntime(
      * on [RESUME_AFTER_S] later (#354), by the exact alarm, so also on a sleeping phone.
      */
     suspend fun reset() {
-        mutex.withLock {
-            started = true
-            // a second reset for the same change still knows the first one's start
-            waiting = (hubStart ?: waiting?.start)?.let { Waiting(it, now()) }
-            before = fedReading ?: before
-            (firing.keys + mutedCards.keys).forEach { g -> attempt(Step.Notify, g) { presenter.clear(g) } }
-            applyPump(pumpAlerts.clearAll())
-            pumpAlerts = PumpAlerts()
-            pumpFeed = null
-            applyHigh(highCheck.clearAll())
-            applySensorEnded(sensorEnded.clear())
-            sensorEnd = null
-            newestRead = null
-            sensorEndedAt = null
-            sensorRead = null
-            waitsSince = null
-            firing.clear()
-            lastFired.clear()
-            mutedCards.clear()
-            shownRelax.clear()
-            machine = null
-            role = null
-            monitoring = false
-            sensor = null
-            sourceStart = null
-            hubStart = null
-            fedReading = null
-            failed.clear()
-            notes = emptyList()
-            muteAllSeen = 0
-            unposted.clear()
-            forgetShown()
-            latest = null
-            attempt(Step.Alarm) { setAlarm(resumeAt) }
-            attempt(Step.Save) {
-                store.save { AlertRecord() }
-                lockedBoot(LockedBootPlan())
-            }
-            attempt(Step.Publish) { publishUi(now()) }
+        mutex.withLock { withContext(NonCancellable) { forgetAll() } }
+    }
+
+    private suspend fun forgetAll() {
+        started = true
+        // a second reset for the same change still knows the first one's start
+        waiting = (hubStart ?: waiting?.start)?.let { Waiting(it, now()) }
+        before = fedReading ?: before
+        (firing.keys + mutedCards.keys).forEach { g -> attempt(Step.Notify, g) { presenter.clear(g) } }
+        applyPump(pumpAlerts.clearAll())
+        pumpAlerts = PumpAlerts()
+        pumpFeed = null
+        applyHigh(highCheck.clearAll())
+        applySensorEnded(sensorEnded.clear())
+        sensorEnd = null
+        newestRead = null
+        sensorEndedAt = null
+        sensorRead = null
+        waitsSince = null
+        firing.clear()
+        lastFired.clear()
+        mutedCards.clear()
+        shownRelax.clear()
+        machine = null
+        role = null
+        monitoring = false
+        sensor = null
+        sourceStart = null
+        hubStart = null
+        fedReading = null
+        failed.clear()
+        notes = emptyList()
+        muteAllSeen = 0
+        unposted.clear()
+        forgetShown()
+        latest = null
+        ringing = null
+        attempt(Step.Alarm) { setAlarm(resumeAt) }
+        attempt(Step.Save) {
+            store.save { AlertRecord() }
+            lockedBoot(LockedBootPlan())
         }
+        attempt(Step.Publish) { publishUi(now()) }
     }
 
     /** Publishes the alert state now, without an input. */
@@ -352,12 +377,10 @@ class AlertRuntime(
 
     /** The exact alarm fired (or a boot / clock change): evaluate now, also with the service dead. */
     suspend fun tick() {
-        mutex.withLock {
-            if (waiting != null) {
-                safely { hub?.first()?.let { feed(AlertFeed.of(it)) } }
-                // the alarm runs by the time that passed: early by the phone's clock when that was set back meanwhile
-                resumeAt?.takeIf { it > now() }?.let { at -> attempt(Step.Alarm) { setAlarm(at) } }
-            }
+        if (mutex.withLock { waiting != null }) {
+            safely { hub?.first()?.let { onFeed(AlertFeed.of(it)) } }
+            // the alarm runs by the time that passed: early by the phone's clock when that was set back meanwhile
+            mutex.withLock { resumeAt?.takeIf { it > now() }?.let { at -> attempt(Step.Alarm) { setAlarm(at) } } }
         }
         process(AlertInput.Tick)
     }
@@ -411,9 +434,9 @@ class AlertRuntime(
      * re-post takes the reply's spinner away.
      */
     suspend fun reshow(kind: String) {
-        mutex.withLock {
-            val group = AlertKind.fromWire(kind)?.group ?: return
-            val m = machine ?: return
+        decided {
+            val group = AlertKind.fromWire(kind)?.group ?: return@decided
+            val m = machine ?: return@decided
             val f = firing[group]
             if (f != null) {
                 dismissed.remove(group) // the person acted on it: it is on screen
@@ -449,11 +472,12 @@ class AlertRuntime(
 
     internal suspend fun onState(state: GlucoseState) = onFeed(AlertFeed.of(state))
 
-    private suspend fun onFeed(state: AlertFeed) = mutex.withLock { feed(state) }
+    private suspend fun onFeed(state: AlertFeed) {
+        if (state.role != null) decided { feed(state) }
+    }
 
     private suspend fun feed(state: AlertFeed) {
         val r = state.role ?: return // setup not done, or the hub hasn't loaded yet: never act on that
-        ensureStarted()
         val now = now()
         clockSeen(now)
         val hubStarted = state.monitoringStartedAt
@@ -520,7 +544,7 @@ class AlertRuntime(
             sensor = known
             run(AlertInput.Sensor(known), now)
         }
-        if (sensorEnded.state != kept || waitsSince != waited) attempt(Step.Save) { save() }
+        if (sensorEnded.state != kept || waitsSince != waited) saved()
     }
 
     /**
@@ -536,8 +560,7 @@ class AlertRuntime(
     }
 
     internal suspend fun onSettings(settings: AlertSettings) {
-        mutex.withLock {
-            ensureStarted()
+        decided {
             val sourceChanged = settings.source != own.source
             own = settings
             if (sourceChanged) rebuildOrUpdate(role, now()) else run(AlertInput.Settings(effectiveSettings()), now())
@@ -545,16 +568,14 @@ class AlertRuntime(
     }
 
     internal suspend fun onWearerSettings(settings: AlertSettings?) {
-        mutex.withLock {
-            ensureStarted()
+        decided {
             wearer = settings
             run(AlertInput.Settings(effectiveSettings()), now())
         }
     }
 
     internal suspend fun onDoses(d: Doses) {
-        mutex.withLock {
-            ensureStarted()
+        decided {
             doses = d
             run(AlertInput.Treatments(d), now())
         }
@@ -562,32 +583,29 @@ class AlertRuntime(
 
     /** The wearer's pump alarms as the newest pump event says them (SPEC §8): a follower's pump alerts. */
     internal suspend fun onPumpAlarms(feed: PumpAlarmsNow?) {
-        mutex.withLock {
-            ensureStarted()
+        decided {
             pumpFeed = feed
             pumpAlerts.feed(feed)
             pumpStep(now())
-            attempt(Step.Save) { save() }
+            saved()
         }
     }
 
     /** The wearer's pump set as the checklist reads it (SPEC §9): null = not a pump wearer. */
     internal suspend fun onPumpSet(set: PumpSetNow?) {
-        mutex.withLock {
-            ensureStarted()
+        decided {
             pumpSet = set
             pumpSetHeard = true
             highStep(now())
-            attempt(Step.Save) { save() }
+            saved()
         }
     }
 
     /** The person swiped the checklist away (SPEC §9): it stays away for the rest of the high. */
     suspend fun highCheckSeen() {
-        mutex.withLock {
-            ensureStarted()
+        decided {
             highCheck.seen()
-            attempt(Step.Save) { save() }
+            saved()
         }
     }
 
@@ -616,10 +634,9 @@ class AlertRuntime(
 
     /** The person swiped a pump alarm away (SPEC §8): it stays away until its next ring. */
     suspend fun pumpSeen(kind: String) {
-        mutex.withLock {
-            ensureStarted()
-            pumpAlerts.seen(PumpAlertKind.fromWire(kind) ?: return)
-            attempt(Step.Save) { save() }
+        decided {
+            pumpAlerts.seen(PumpAlertKind.fromWire(kind) ?: return@decided)
+            saved()
         }
     }
 
@@ -663,7 +680,7 @@ class AlertRuntime(
     private suspend fun applySensorEnded(effect: SensorEndedEffect?) {
         when (effect) {
             SensorEndedEffect.RING -> {
-                presenter.beforeRing()
+                turn()
                 if (attempt(Step.Notify) {
                         presenter.showSensorEnded(who, sensorEnded.sure, noDataAlarm(), silent = false)
                     }
@@ -708,11 +725,10 @@ class AlertRuntime(
 
     /** The person swiped *Sensor ended* away (SPEC §10): it stays away until it rings again. */
     suspend fun sensorEndedSeen() {
-        mutex.withLock {
-            ensureStarted()
+        decided {
             sensorEnded.seen()
             attempt(Step.Notify) { presenter.sensorEndedSeen() }
-            attempt(Step.Save) { save() }
+            saved()
         }
     }
 
@@ -720,7 +736,7 @@ class AlertRuntime(
         for (e in effects) {
             when (e) {
                 is PumpAlertEffect.Ring -> {
-                    presenter.beforeRing()
+                    turn()
                     if (attempt(Step.Notify) { presenter.showPump(e.kind, e.cause, who, silent = false) }) logEvent("pump alert: rang")
                 }
 
@@ -737,8 +753,7 @@ class AlertRuntime(
 
     /** Runs [input] and returns the effects applied (the scenario tests read them). */
     internal suspend fun process(input: AlertInput): List<AlertEffect> =
-        mutex.withLock {
-            ensureStarted()
+        decided {
             clockSeen(now())
             when (input) {
                 is AlertInput.Settings -> own = input.settings
@@ -757,9 +772,31 @@ class AlertRuntime(
     private suspend fun ensureStarted(): List<AlertEffect> {
         if (started) return emptyList()
         // everything is read before the runtime counts as started: a failed or cancelled load is tried again next time
-        val settings = store.settings.first()
-        val loadedDoses = dosesOf(treatments.first())
-        val record = store.load()
+        val settings = reading("the settings") { store.settings.first() }
+        val loadedDoses = dosesOf(reading("the treatments") { treatments.first() })
+        val record = reading("the saved alerts") { store.load() }
+        return withContext(NonCancellable) { resume(settings, loadedDoses, record) }
+    }
+
+    /** One read of the start; cut off by its caller's time limit, the log says which one took it. */
+    private suspend fun <T> reading(
+        what: String,
+        read: suspend () -> T,
+    ): T =
+        try {
+            read()
+        } catch (e: CancellationException) {
+            log("start cut off while reading $what")
+            // the alarm that woke this check is used up, and nothing is known yet that could set the next one
+            attempt(Step.Alarm) { alarm.set(now() + RING_AGAIN_S) }
+            throw e
+        }
+
+    private suspend fun resume(
+        settings: AlertSettings,
+        loadedDoses: Doses,
+        record: AlertRecord,
+    ): List<AlertEffect> {
         own = settings
         doses = loadedDoses
         started = true
@@ -811,7 +848,7 @@ class AlertRuntime(
         if (alertRole == null) {
             machine = null
             attempt(Step.Alarm) { setAlarm(resumeAt) }
-            attempt(Step.Save) { save() }
+            saved()
             attempt(Step.Publish) { publishUi(now) }
         } else {
             startMachine(alertRole, m?.snapshot(), now, first)
@@ -891,6 +928,7 @@ class AlertRuntime(
         muteAllSeen = muteAll
         effects.filterIsInstance<AlertEffect.Fire>().forEach { lastFired[it.firing.kind.group] = it.firing.kind }
         val scheduled = effects.filterIsInstance<AlertEffect.Schedule>()
+        if (effects.any { it is AlertEffect.Fire && !it.silent && !it.quiet }) ringing = now + RING_AGAIN_S
         scheduled.forEach { e -> attempt(Step.Alarm) { setAlarm(earliest(e.at, valueStepAt(now))) } }
         val firedNow = effects.filterIsInstance<AlertEffect.Fire>().map { it.firing.kind.group }.toSet()
         retryUnposted(m, now, skip = firedNow)
@@ -969,11 +1007,7 @@ class AlertRuntime(
         // the unexplained-high checklist with this input's reading, boluses and settings (SPEC §9)
         highStep(now)
         // a value on screen that turns late or stale needs a wake before the engine's own next check
-        if (scheduled.isNotEmpty()) {
-            val want = earliest(scheduled.last().at, valueStepAt(now))
-            if (want != alarmAt) attempt(Step.Alarm) { setAlarm(want) }
-        }
-        attempt(Step.Save) { save() }
+        saved(if (scheduled.isEmpty()) alarmAt else earliest(scheduled.last().at, valueStepAt(now)))
         attempt(Step.Publish) { publishUi(now) }
         return effects
     }
@@ -1002,7 +1036,7 @@ class AlertRuntime(
         }
         // swiped or tapped away: only a ring brings it back
         if (silent && group in dismissed) return
-        if (!silent) presenter.beforeRing()
+        if (!silent) turn()
         val now = now()
         if (!silent) {
             dismissed.remove(group)
@@ -1187,7 +1221,7 @@ class AlertRuntime(
     ): Long? = listOfNotNull(a, b).minOrNull()
 
     private fun setAlarm(at: Long?) {
-        alarm.set(earliest(at, sensorEndedAt?.takeIf { it > now() }))
+        alarm.set(earliest(earliest(at, sensorEndedAt?.takeIf { it > now() }), ringing))
         alarmAt = at
     }
 
@@ -1211,7 +1245,7 @@ class AlertRuntime(
             if (firingId == null || firing[group]?.id != firingId) return
             dismissed += group
             onWrist -= group
-            attempt(Step.Save) { save() }
+            saved()
             // the watches stop saying it at once (#248: the wrist says only what the phone shows)
             attempt(Step.Publish) { publishUi(now()) }
         }
@@ -1225,7 +1259,7 @@ class AlertRuntime(
         mutex.withLock {
             if (onWrist.isEmpty()) return
             onWrist.clear()
-            attempt(Step.Save) { save() }
+            saved()
             attempt(Step.Publish) { publishUi(now()) }
         }
     }
@@ -1238,6 +1272,21 @@ class AlertRuntime(
             .quiet
             .firstOrNull { it.kind.group == group }
             ?.relaxMin ?: 0
+
+    /** Right before a ring: its turn to sound, with the alarm a minute away until it is [saved]. */
+    private suspend fun turn() {
+        ringing = now() + RING_AGAIN_S
+        attempt(Step.Alarm) { setAlarm(alarmAt) }
+        presenter.beforeRing()
+    }
+
+    /** Saves the state; then nothing is on its way any more and the alarm is the rules' own, [at]. */
+    private suspend fun saved(at: Long? = alarmAt) {
+        attempt(Step.Save) { save() }
+        if (at == alarmAt && ringing == null) return
+        ringing = null
+        attempt(Step.Alarm) { setAlarm(at) }
+    }
 
     private suspend fun save() {
         val m = machine
@@ -1334,6 +1383,9 @@ class AlertRuntime(
     companion object {
         /** A post this recent (s) is on screen whatever Android lists yet ([showing]). */
         const val GONE_GRACE_S = 5L
+
+        /** The alarm while a ring is on its way, or after a start that was cut off (s from now). */
+        private const val RING_AGAIN_S = 60L
 
         /** How long after a [reset] the hub's state is taken as it is (s): longer than a change of source takes. */
         private const val RESUME_AFTER_S = 60L

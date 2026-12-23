@@ -373,6 +373,9 @@ class AlertsModule(
         try {
             block()
         } catch (e: CancellationException) {
+            // the check's time was over in this one, and its alarm is used up: a whole check again in a minute, also asleep
+            log("$name cut off")
+            runCatching { alarms.alertCheck(AndroidAlarms.SENSOR_END_CHECK, clock).set(clock.now().epochSecond + AGAIN_S) }
             throw e
         } catch (e: Exception) {
             log("$name failed: ${e.javaClass.simpleName}")
@@ -394,6 +397,9 @@ class AlertsModule(
 
         /** How long a check waits for the set as it is now (before the first unlock it can't be read) before the saved one. */
         private const val SET_READ_MS = 3_000L
+
+        /** After a check that was cut off, the next one (s). */
+        private const val AGAIN_S = 60L
     }
 
     /** Called by the monitoring service once it runs (cancelled with its [scope]). */

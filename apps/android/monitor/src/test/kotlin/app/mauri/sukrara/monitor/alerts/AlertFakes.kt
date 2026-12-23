@@ -26,6 +26,8 @@ import app.mauri.sukrara.core.testing.InMemorySettingsRepository
 import app.mauri.sukrara.core.testing.InMemoryStateStore
 import app.mauri.sukrara.core.testing.SentLog
 import app.mauri.sukrara.monitor.lockedboot.LockedBootPlan
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.time.Instant
 import java.time.ZoneOffset
@@ -41,8 +43,12 @@ class FakePresenter : AlertPresenter {
     /** How many times an alert waited for its turn to ring ([beforeRing]: every loud post, never a silent one). */
     var waits = 0
 
+    /** How long each of them waits (ms). */
+    var turn = 0L
+
     override suspend fun beforeRing() {
         waits++
+        delay(turn)
     }
 
     /** Every post of an alert: its kind, the value it showed, without sound or not, and when (#195). */
@@ -138,8 +144,12 @@ class FakeHighCheck : HighCheckPresenter {
 class FakeAlarm : AlertAlarm {
     var at: Long? = null
 
+    /** Every time it was set. */
+    val sets = mutableListOf<Long?>()
+
     override fun set(at: Long?) {
         this.at = at
+        sets += at
     }
 }
 
@@ -165,26 +175,34 @@ class AlertRig(val clock: FakeClock = FakeClock(Instant.ofEpochSecond(1_760_000_
 
     /** Whether the phone is locked (the runtime reads it at every ring, #248); it starts so, in a pocket. */
     var locked = true
+
+    /** The diagnostic log's lines. */
+    val logged = mutableListOf<String>()
     private var ids = 0
 
-    fun runtime(ringsHold: (String, Long) -> Boolean = { _, _ -> true }) =
-        AlertRuntime(
-            store,
-            treatments,
-            presenter,
-            alarm,
-            { },
-            { published = it },
-            clock,
-            newId = { "id${++ids}" },
-            lockedBoot = { lockedBoot = it },
-            elapsed = { elapsed },
-            zone = { ZoneOffset.UTC },
-            locked = { locked },
-            highCheckPresenter = highCheck,
-            log = { SentLog.line(it) },
-            ringsHold = ringsHold,
-        )
+    fun runtime(
+        stored: Flow<List<Treatment>> = treatments,
+        ringsHold: (String, Long) -> Boolean = { _, _ -> true },
+    ) = AlertRuntime(
+        store,
+        stored,
+        presenter,
+        alarm,
+        { },
+        { published = it },
+        clock,
+        newId = { "id${++ids}" },
+        lockedBoot = { lockedBoot = it },
+        elapsed = { elapsed },
+        zone = { ZoneOffset.UTC },
+        locked = { locked },
+        highCheckPresenter = highCheck,
+        log = {
+            logged += it
+            SentLog.line(it)
+        },
+        ringsHold = ringsHold,
+    )
 
     fun reading(mgdl: Int, at: Instant = clock.now()) = Reading(at, mgdl, null, SourceId.Libre3)
 
