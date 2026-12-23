@@ -6,6 +6,7 @@ package app.mauri.sukrara.core.data.readings
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SourceId
+import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.storage.ReadingsRepository
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.core.model.storage.StoredSpan
@@ -49,8 +50,9 @@ class LeftOut internal constructor(
 ) {
     private val times: Set<Long> = if (of.ahead.isEmpty() && of.near.isEmpty()) emptySet() else HashSet(of.ahead).apply { addAll(of.near) }
 
-    /** [r] was stamped by the clock from before it was set back, and is listed. */
-    fun has(r: Reading): Boolean = times.isNotEmpty() && r.t.toEpochMilli() in times && EarlierClock.stampedHere(r.source)
+    /** [r] is listed: stamped by the clock from before it was set back, or beside what it stamped ([EarlierClock.BESIDE]). */
+    fun has(r: Reading): Boolean =
+        times.isNotEmpty() && r.t.toEpochMilli() in times && (EarlierClock.stampedHere(r.source) || r.source in EarlierClock.BESIDE)
 
     /** [list] (oldest first) as read at [now]: without the listed ones, nor any this phone would only take in later. */
     internal fun visible(
@@ -59,13 +61,17 @@ class LeftOut internal constructor(
     ): List<Reading> {
         val limit = now + EarlierClock.AHEAD
         val none = times.isEmpty() && list.lastOrNull()?.t?.isAfter(limit) != true
-        return if (none) list else list.filterNot { hides(it, limit) }
+        if (none) return list
+        val beside = EarlierClock.besides(list)
+        return list.filterNot { hides(it, limit, beside) }
     }
 
+    /** [beside]: the online sources whose readings lie among the phone's own ([EarlierClock.besides]). */
     internal fun hides(
         r: Reading,
         limit: Instant,
-    ): Boolean = EarlierClock.stampedHere(r.source) && (r.t.isAfter(limit) || r.t.toEpochMilli() in times)
+        beside: Set<SourceId> = EarlierClock.BESIDE.keys,
+    ): Boolean = has(r) || (r.t.isAfter(limit) && (EarlierClock.stampedHere(r.source) || r.source in beside))
 }
 
 /**
@@ -79,7 +85,8 @@ class LeftOut internal constructor(
  *   minutes, and a trend between one of them and a new reading would say a fall or a rise that never was.
  *
  * Only readings this phone's clock stamped ([stampedHere]): another person's, an online source's or imported ones keep
- * their own. Nothing is moved, deleted or sent again: what was uploaded stays as it is. A time zone or daylight saving
+ * their own. But CareLink's go with the notification's beside it ([BESIDE]): one of an hour ago in a gap of the
+ * notification would be the newest in the new hour, and its low would ring. Nothing is moved, deleted or sent again: what was uploaded stays as it is. A time zone or daylight saving
  * changes no instant, so nothing here. The alert rules move what they keep by themselves (`AlertEngine.shiftBack`).
  */
 class EarlierClock(
@@ -120,7 +127,7 @@ class EarlierClock(
         base: ReadingsRepository,
         readings: List<Reading>,
     ) = mutex.withLock {
-        val s = look(base, loaded(base))
+        val s = look(base, loaded(base), readings)
         // the very second of a reading left out: a new one replaces it, unless its source only sent the old one again
         val same = readings.filter(LeftOut(s)::has)
         val fresh =
@@ -172,11 +179,20 @@ class EarlierClock(
     private suspend fun look(
         base: ReadingsRepository,
         s: EarlierReadings,
+        /** What is about to be stored: it says which source is in use now. */
+        incoming: List<Reading> = emptyList(),
     ): EarlierReadings {
         val at = clock.now()
         val was = seen
         val back = setBack(at)
         return safely("look") {
+            var beside: Set<SourceId>? = null
+
+            // the times (epoch ms) of those the clock stamped, and of those beside them
+            suspend fun List<Reading>.times(): List<Long> {
+                if (beside == null && any { it.source in BESIDE }) beside = besides(incoming + base.range(at - IN_USE, at + HORIZON))
+                return filter { stampedHere(it.source) || it.source in beside.orEmpty() }.map { it.t.toEpochMilli() }.distinct()
+            }
             val later = base.range(at.plusMillis(1), at + HORIZON).times().minus(s.ahead.toSet())
             // no source on this phone's clock is this far ahead of it: the clock went back with the app not running
             val far = later.filter { it > (at + AHEAD).toEpochMilli() }
@@ -212,9 +228,6 @@ class EarlierClock(
             }
         } ?: s.also { seen = was } // the readings couldn't be read: looked at again the next time
     }
-
-    /** The times (epoch ms) of those this phone's clock stamped. */
-    private fun List<Reading>.times(): List<Long> = filter { stampedHere(it.source) }.map { it.t.toEpochMilli() }.distinct()
 
     /** How far the clock went back since it was last seen, null = not by more than a correction ([TOLERANCE]). */
     private fun setBack(at: Instant): Duration? {
@@ -271,6 +284,28 @@ class EarlierClock(
 
         /** How long they stay listed: what the graph and the averages look back on. */
         val KEPT: Duration = Duration.ofDays(90)
+
+        /** A source with readings this recent is in use: MiniMed's notification beside CareLink ([besides]). */
+        val IN_USE: Duration = Duration.ofDays(1)
+
+        /**
+         * An online source that fills the gaps of one this phone's clock stamps, and that one's readings: CareLink beside
+         * MiniMed Mobile's notification ([SourceKind.MiniMed]).
+         */
+        val BESIDE: Map<SourceId, Set<SourceId>> by lazy {
+            SourceId.Online
+                .associateWith { o ->
+                    SourceKind.entries
+                        .filter { o in it.readings }
+                        .flatMap { it.readings }
+                        .filter(::stampedHere)
+                        .toSet()
+                }.filterValues { it.isNotEmpty() }
+        }
+
+        /** Of [BESIDE], those whose phone-stamped source has a reading in [list]: CareLink alone keeps its own times. */
+        fun besides(list: List<Reading>): Set<SourceId> =
+            BESIDE.filterValues { here -> list.any { it.source in here } }.keys
 
         /** This phone's clock stamps what [source] reads (a sensor, an app on this phone); any other brings its own times. */
         fun stampedHere(source: SourceId): Boolean =

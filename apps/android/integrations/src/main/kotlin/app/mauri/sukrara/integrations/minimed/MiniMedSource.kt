@@ -220,16 +220,19 @@ data class MiniMedPage(
 
 /**
  * The CareLink channel as the MiniMed source reads it (docs/51 D1, [CareLinkChannel]): its [health] (null = not signed
- * in), the readings each answer brings, CareLink's 5-min grid ([phase], seconds into a slot) and the sensor it says.
+ * in), the readings each answer brings, CareLink's 5-min grid ([phase], seconds into a slot), the sensor it says and
+ * whether it is [ahead] of this phone's clock.
  */
 class CareLinkFeed(
     val health: Flow<OnlineHealth?> = flowOf(null),
     val readings: Flow<List<Reading>> = emptyFlow(),
     val phase: Flow<Int?> = flowOf(null),
     val sensor: Flow<CareLinkSensor?> = flowOf(null),
+    val ahead: Flow<Boolean> = flowOf(false),
 ) {
     companion object {
-        fun of(c: CareLinkChannel) = CareLinkFeed(c.health, c.readings, c.phase, c.view.map { it.sensor }.distinctUntilChanged())
+        fun of(c: CareLinkChannel) =
+            CareLinkFeed(c.health, c.readings, c.phase, c.view.map { it.sensor }.distinctUntilChanged(), c.ahead)
     }
 }
 
@@ -480,12 +483,18 @@ class MiniMedSource(
         scope.keep("minimed") { careLink.health.collect { events.trySend(Event.Refresh) } }
         scope.keep("minimed") { careLink.sensor.collect { events.trySend(Event.Refresh) } }
         scope.keep("minimed") { careLinkOnly.collect { events.trySend(Event.Refresh) } }
-        // CareLink's grid places the notification's slots (its time is exact)
-        scope.keep("minimed") { careLink.phase.collect { events.trySend(Event.Phase(it)) } }
-        // CareLink's readings join the notification's: the hub ranks them (D2: CareLink only fills gaps)
+        // CareLink's grid places the notification's slots (its time is exact), unless the phone's clock isn't on it
+        scope.keep("minimed") {
+            combine(careLink.phase, careLink.ahead) { p, ahead -> p.takeUnless { ahead } }
+                .distinctUntilChanged()
+                .collect { events.trySend(Event.Phase(it)) }
+        }
+        // CareLink's readings join the notification's: the hub ranks them (D2: CareLink only fills gaps). Not while the
+        // phone's clock is behind CareLink's: the notification is on the phone's, and beside it a value CareLink read an
+        // hour ago would pass for the newest, and ring (#355)
         scope.keep("minimed") {
             careLink.readings.collect { batch ->
-                if (batch.isNotEmpty()) {
+                if (batch.isNotEmpty() && (careLinkOnly.value || !careLink.ahead.first())) {
                     out.trySend(batch)
                     events.trySend(Event.CareLinkRead(batch.maxOf { it.t.epochSecond }))
                 }

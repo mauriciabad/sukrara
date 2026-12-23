@@ -29,6 +29,7 @@ import app.mauri.sukrara.core.testing.SentLog
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
@@ -408,6 +409,29 @@ class MiniMedSourceTest {
             post(r, 65, value("120 mg/dL"))
             settle(r)
             assertTrue(r.got.none { it.source == SourceId.MiniMed })
+        }
+
+    /** The phone's clock set back an hour: CareLink's 62 of an hour ago would look taken now (#355). */
+    @Test
+    fun `beside the notification CareLink's readings wait while its clock is ahead of the phone's`() =
+        runTest {
+            val ahead = MutableStateFlow(true)
+            val batches = MutableSharedFlow<List<Reading>>()
+            val r = run(careLink = CareLinkFeed(readings = batches, ahead = ahead))
+            val old = Reading(t0, 62, null, SourceId.CareLink)
+            batches.emit(listOf(old))
+            runCurrent()
+            assertEquals(emptyList<Reading>(), r.got)
+            ahead.value = false
+            batches.emit(listOf(old))
+            runCurrent()
+            assertEquals(listOf(old), r.got)
+            // CareLink alone has no other clock beside it
+            ahead.value = true
+            r.source.setCareLinkOnly(true)
+            batches.emit(listOf(old))
+            runCurrent()
+            assertEquals(2, r.got.size)
         }
 
     /** MiniMed's alert layout (#288) with [header] as its title, posted as [key] [afterS] seconds on. */

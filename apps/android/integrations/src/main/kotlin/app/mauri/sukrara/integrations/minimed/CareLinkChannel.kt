@@ -284,6 +284,7 @@ class CareLinkChannel(
     private val handing = Mutex()
     private val waiting = store.data.map { it.confirm }.distinctUntilChanged()
     private val phaseFlow = MutableStateFlow<Int?>(null)
+    private val aheadFlow = MutableStateFlow(false)
 
     /** The sign-in under way: its PKCE verifier and state, the country, region and endpoints. */
     private class Pending(
@@ -325,6 +326,12 @@ class CareLinkChannel(
 
     /** CareLink's 5-min grid on the phone's clock (seconds into a slot), null = not known: the notification's slots. */
     val phase: StateFlow<Int?> = phaseFlow.asStateFlow()
+
+    /**
+     * CareLink's last upload was later than this phone's clock: the clock is behind (set back, #355), and what CareLink read
+     * an hour ago looks taken now. Said before the answer's [readings] are handed on.
+     */
+    val ahead: StateFlow<Boolean> = aheadFlow.asStateFlow()
 
     /** What the pages show. */
     val view: Flow<CareLinkView> =
@@ -546,6 +553,7 @@ class CareLinkChannel(
         }
         val d = CareLinkParse.display(body, st.sensor, st.clocks) ?: return Cycle(CareLinkPoll.Outcome.Ok)
         val now = clock.now()
+        aheadFlow.value = Instant.ofEpochSecond(d.lastUploadS).isAfter(now.plus(AHEAD))
         // the whole 24 h at the run's first answer, else what's new (a backfill after the blank is newer than the newest);
         // a newest an older build placed in the future (a pump clock ahead of the phone's) holds nothing back
         val from = if (first || st.newestS == 0L) Long.MIN_VALUE else minOf(st.newestS, d.lastUploadS) - OVERLAP_S

@@ -230,7 +230,7 @@ class ClockedReadingsTest {
     @Test
     fun `readings that bring their own times are left alone`() =
         runTest {
-            for (source in listOf(SourceId.LibreLinkUp, SourceId.Nightscout, SourceId.Relay)) {
+            for (source in listOf(SourceId.LibreLinkUp, SourceId.Nightscout, SourceId.Relay, SourceId.CareLink)) {
                 stored.deleteAll()
                 readsFor(3, 120, source)
                 setBack(Duration.ofHours(1))
@@ -239,6 +239,52 @@ class ClockedReadingsTest {
                 setBack(Duration.ofHours(-1))
                 readings.clockChanged()
             }
+        }
+
+    /** CareLink fills the gaps of MiniMed Mobile's notification: what it filled before the change goes with it. */
+    @Test
+    fun `CareLink's readings beside the notification's are left out with them`() =
+        runTest {
+            repeat(12) { i ->
+                pass(5)
+                // 62 at 9:40 by CareLink, in the notification's gap
+                if (i == 7) reads(62, SourceId.CareLink) else reads(200, SourceId.MiniMed)
+            }
+            val back = Duration.ofMinutes(30)
+            setBack(back) // 9:30
+            readings.clockChanged()
+            assertNull("9:40 is ahead of the clock", latest())
+            setBack(Duration.ofMinutes(-13)) // 9:43 on the clock: the 62 would look 3 minutes old
+            assertNull(latest())
+            reads(120, SourceId.MiniMed)
+            assertEquals(120, latest())
+            assertEquals("nothing is deleted", 1, stored.all.count { it.mgdl == 62 })
+        }
+
+    @Test
+    fun `CareLink's reading of the minutes before the new time is left out too`() =
+        runTest {
+            readsFor(1, 200, SourceId.MiniMed)
+            pass(54)
+            reads(62, SourceId.CareLink) // 9:55
+            pass(65)
+            reads(200, SourceId.MiniMed) // 11:00
+            setBack(Duration.ofHours(1)) // 10:00
+            readings.clockChanged()
+            assertEquals("the 62 isn't 5 minutes old", listOf(200), shown().map { it.mgdl })
+        }
+
+    @Test
+    fun `set back by years, CareLink's readings beside the notification's aren't the newest`() =
+        runTest {
+            reads(200, SourceId.MiniMed)
+            pass(6)
+            reads(62, SourceId.CareLink)
+            clock.instant = Instant.parse("2020-01-01T00:00:00Z")
+            readings.clockChanged()
+            assertTrue(shown().isEmpty())
+            reads(120, SourceId.MiniMed)
+            assertEquals(120, latest())
         }
 
     /** A phone that starts at a date years ago until the network says the time. */

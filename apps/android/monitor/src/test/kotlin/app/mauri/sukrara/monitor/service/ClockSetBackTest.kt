@@ -9,10 +9,12 @@ import app.mauri.sukrara.core.data.readings.ClockedReadings
 import app.mauri.sukrara.core.data.readings.EarlierClock
 import app.mauri.sukrara.core.data.readings.EarlierReadings
 import app.mauri.sukrara.core.data.readings.TrendReadings
+import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.ReadingSource
 import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SourceId
+import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.SourceStatus
 import app.mauri.sukrara.core.model.TrendSetting
@@ -58,7 +60,12 @@ class ClockSetBackTest {
         override fun onBluetoothOff() = Unit
     }
 
-    private class Phone(private val test: TestScope) {
+    /** A phone reading [spec], whose own readings are [own]. */
+    private class Phone(
+        private val test: TestScope,
+        spec: SourceSpec = SourceSpec.YourSensor,
+        private val own: SourceId = SourceId.Libre3,
+    ) {
         private val rig = AlertRig(FakeClock(Instant.parse("2026-01-15T09:00:00Z"))).apply { elapsed = 5_000 }
         private val dispatchers = TestDispatchers(StandardTestDispatcher(test.testScheduler))
         private val scope = CoroutineScope(test.backgroundScope.coroutineContext + dispatchers.dispatcher)
@@ -89,7 +96,7 @@ class ClockSetBackTest {
                     clock,
                     readings,
                     InMemoryStateStore(MonitorRecord()),
-                    MutableStateFlow<SourceSpec?>(SourceSpec.YourSensor),
+                    MutableStateFlow<SourceSpec?>(spec),
                 )
             hub.start()
             test.runCurrent()
@@ -117,11 +124,14 @@ class ClockSetBackTest {
                 clock.advance(Duration.ofMinutes(1))
                 rig.elapsed = rig.elapsed!! + 60
                 if (mgdl != null) {
-                    source.readings.emit(listOf(Reading(clock.now(), mgdl, null, SourceId.Libre3)))
+                    source.readings.emit(listOf(Reading(clock.now(), mgdl, null, own)))
                     test.runCurrent()
                 }
                 runtime.tick()
             }
+
+        /** [r] comes now, whenever it was taken. */
+        suspend fun brings(r: Reading) = noting { source.readings.emit(listOf(r)) }
 
         suspend fun minutes(
             n: Int,
@@ -263,6 +273,36 @@ class ClockSetBackTest {
             phone.minute(62)
             assertEquals(62, phone.shown)
             assertEquals(listOf(71), phone.lows)
+        }
+
+    private val miniMed = SourceSpec(Person.Yours, SourceKind.MiniMed)
+
+    /**
+     * MiniMed Mobile's notification every 5 minutes, and CareLink's 62 in its gap at 9:40, come at 9:46 when it was over: in
+     * the hour that comes again it is never the newest, so it neither rings nor holds the new readings back.
+     */
+    @Test
+    fun `CareLink's low of an hour ago never rings beside the notification`() =
+        runTest {
+            for (told in listOf(true, false)) {
+                val phone = Phone(this, miniMed, SourceId.MiniMed)
+                val start = phone.clock.now()
+                for (m in 1..60) {
+                    phone.minute(if (m % 5 == 0 && m != 40) 110 else null)
+                    if (m == 46) phone.brings(Reading(start + Duration.ofMinutes(40), 62, null, SourceId.CareLink))
+                }
+                assertEquals("CareLink's is stored", 1, phone.stored.all.count { it.mgdl == 62 })
+                phone.setClock(hour.negated(), told)
+                for (m in 1..100) {
+                    phone.minute(if (m % 5 == 0) 120 else null)
+                    if (m >= 5) assertEquals("told=$told, $m min after", 120, phone.shown)
+                }
+                assertEquals("told=$told", emptyList<Int>(), phone.lows)
+                assertEquals("told=$told", emptyList<Int>(), phone.noData)
+                phone.minutes(4, null)
+                phone.minute(62)
+                assertEquals("told=$told: a new low rings", listOf(165), phone.lows)
+            }
         }
 
     @Test

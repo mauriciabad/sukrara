@@ -108,7 +108,9 @@ Rules: [contracts/alerts/SPEC.md](../contracts/alerts/SPEC.md); timelines: [cont
   per time, the new one. Nothing is moved, deleted (but a reading of the very same second, which the new one replaces, as
   ever) or sent again: Nightscout, Tidepool and Health Connect keep a minute they already have. Put forward again, the
   readings whose time didn't come again are back 40 minutes later. Only readings that this phone's clock stamps (a sensor
-  or an app on the phone); an online source's, a followed person's and imported ones bring their own times. A time zone or
+  or an app on the phone); an online source's, a followed person's and imported ones bring their own times. CareLink's go
+  with the readings of MiniMed Mobile's notification beside it: one that filled a gap an hour ago would look new, and its
+  low would ring; while CareLink's clock is ahead of the phone's by more than 5 minutes it fills no gaps. A time zone or
   daylight saving changes nothing. The alert up, its value and the unexplained-high checklist move back with the rules.
   The Mac stamps no reading with its own clock, so it needs none of it (`ClockedReadingsTest`, `ClockSetBackTest`,
   scenario *a low minutes after it alerts at once*). *States and exits*: *left out* (no surface says it: the clock is
