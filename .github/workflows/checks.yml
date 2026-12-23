@@ -122,8 +122,8 @@ jobs:
       - name: The Connect IQ upload against a local stand-in of Garmin's pages (nothing leaves the runner)
         run: |
           sudo apt-get install -y -qq --no-install-recommends libarchive-tools >/dev/null
-          pipx run uv==0.13.1 lock --check --script tools/release/garmin-upload.py
-          pipx run uv==0.13.1 run tools/release/test_garmin_upload.py
+          pipx run uv==0.13.17 lock --check --script tools/release/garmin-upload.py
+          pipx run uv==0.13.17 run tools/release/test_garmin_upload.py
 
   # `./gradlew check` runs as two jobs side by side: `android` is all of it but Android Lint (`check -x lint`: unit +
   # contract tests, spotlessCheck, the screenshot goldens' verifyGoldens), `android-lint` is `lint`; together exactly
