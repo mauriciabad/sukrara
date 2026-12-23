@@ -324,6 +324,9 @@ object NotificationIds {
     const val SENSOR_ENDED = 12
     const val SENSOR_WARMUP = 13
     const val SENSOR_READY = 14
+
+    /** *Sensor ended* on a phone that doesn't read your own glucose (contracts/alerts/SPEC.md §10). */
+    const val SENSOR_ENDED_THERE = 15
     const val PEN_RESULTS = 20
 
     /** The set's reminder and the reservoir prompt (`pumpcare`). */

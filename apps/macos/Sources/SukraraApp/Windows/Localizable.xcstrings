@@ -7024,7 +7024,23 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sensor terminado"
+            "value" : "Sensor finalizado"
+          }
+        }
+      }
+    },
+    "Once, when the readings stop after a sensor's end. No data is quiet by then" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Once, when the readings stop after a sensor's end. No data is quiet by then"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una vez, cuando las lecturas paran tras el fin de un sensor. Sin datos ya no avisa entonces"
           }
         }
       }

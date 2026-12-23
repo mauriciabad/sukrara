@@ -1,0 +1,59 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+package app.mauri.sukrara.monitor.alerts
+
+import android.app.Notification
+import android.app.NotificationManager
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import app.mauri.sukrara.monitor.notify.Channels
+import app.mauri.sukrara.monitor.notify.NotificationIds
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/** *Sensor ended* on a phone that doesn't read your own glucose (SPEC §10), as Android gets it. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
+class SensorEndedNotificationTest {
+    private val app: Context = ApplicationProvider.getApplicationContext()
+    private val nm = app.getSystemService(NotificationManager::class.java)
+    private val notifier = AlertNotifier(app)
+
+    @Before fun setUp() {
+        // a library test has no launcher icon; the notifier uses the app's
+        app.applicationInfo.icon = android.R.drawable.star_on
+    }
+
+    private fun posted(): Notification? = nm.activeNotifications.firstOrNull { it.id == NotificationIds.SENSOR_ENDED_THERE }?.notification
+
+    @Test fun `it says whose sensor ended, on the sensor's channel, with nothing to press`() {
+        notifier.showSensorEnded("Ana", silent = false)
+        val n = posted()!!
+        assertEquals("Sensor ended", n.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
+        assertEquals("No readings until a new sensor starts.", n.extras.getCharSequence(Notification.EXTRA_TEXT).toString())
+        assertEquals("Ana", n.extras.getCharSequence(Notification.EXTRA_SUB_TEXT).toString())
+        assertEquals(Channels.SENSOR, n.channelId)
+        assertNull("no Replace sensor: it is started where it is read", n.actions)
+        assertNotNull("a swipe is told", n.deleteIntent)
+        assertEquals("it stays: no glucose notification says it", 0, n.timeoutAfter)
+        notifier.clearSensorEnded()
+        assertNull(posted())
+    }
+
+    @Test fun `beside the glucose notification it goes after a minute`() {
+        AlertChannels.ensure(app)
+        nm.notify(
+            NotificationIds.GLUCOSE,
+            Notification.Builder(app, Channels.GLUCOSE).setSmallIcon(android.R.drawable.star_on).build(),
+        )
+        notifier.showSensorEnded(null, silent = false)
+        assertEquals(60_000, posted()!!.timeoutAfter)
+    }
+}

@@ -804,6 +804,13 @@ object SettingsIndex {
             rows(alerts, null, R.string.st_high_check to R.string.st_high_check_summary, pumpOnly = true)
             // each alert's row opens its page
             for ((kind, group) in kindGroups) pageRow(SettingsRoute.AlertKindPage(kind), group, keywords = kindKeywords(kind))
+            // *Sensor ended* where another device reads the sensor (SPEC §10)
+            rows(
+                alerts,
+                R.string.st_group_signal,
+                R.string.st_sensor_ended_title to R.string.st_sensor_ended_alert_summary,
+                seen = Seen.Follower,
+            )
             pageRow(SettingsRoute.NightAlerts, null, R.string.st_night_use_summary)
             rows(
                 alerts,

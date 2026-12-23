@@ -9,6 +9,7 @@ import app.mauri.sukrara.alerts.AlertSettingsCodec
 import app.mauri.sukrara.alerts.AlertState
 import app.mauri.sukrara.alerts.HighCheckState
 import app.mauri.sukrara.alerts.PumpAlertsState
+import app.mauri.sukrara.alerts.SavedSensorEnded
 import app.mauri.sukrara.alerts.SensorWindow
 import app.mauri.sukrara.core.data.settings.SchemaSettings
 import app.mauri.sukrara.core.model.storage.SettingSpec
@@ -45,6 +46,8 @@ data class AlertRecord(
     val pump: PumpAlertsState? = null,
     /** The unexplained-high checklist (SPEC §9): asked in this high, up, swiped, and its recent readings. */
     val highCheck: HighCheckState? = null,
+    /** *Sensor ended* up on a phone that doesn't read your own glucose (SPEC §10), swiped or not; null = not up. */
+    val sensorEnded: SavedSensorEnded? = null,
 )
 
 /** [SensorWindow] as saved. */

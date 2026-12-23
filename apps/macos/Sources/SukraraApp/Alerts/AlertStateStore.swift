@@ -23,6 +23,8 @@ struct AlertState: Codable, Equatable {
     var dismissed: Set<AlertGroup>?
     /// SPEC §8: the follower's pump alerts up (what rang, what was dismissed), nil = none.
     var pump: PumpAlerts.State?
+    /// SPEC §10: *Sensor ended* up (rang or held by Mute All, dismissed), nil = not up.
+    var sensorEnded: SensorEndedNotice.State?
     /// SPEC §9: the unexplained-high checklist (asked in this high, up, dismissed, its recent readings), nil = none.
     var highCheck: HighCheck.State?
     /// Whose readings no data counts for (the source, and the person, site or account; nil = none, or not kept yet): what

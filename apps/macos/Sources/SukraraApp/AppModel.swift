@@ -1480,6 +1480,13 @@ public final class AppModel {
                     end: Date(timeIntervalSince1970: TimeInterval($0.end)),
                     warmupEnd: Date(timeIntervalSince1970: TimeInterval($0.warmupEnd)))
             })
+        // *Sensor ended* is told once (SPEC §10), and never before the readings had the time to come after a launch
+        alerts?.sensorEnd(
+            awaitedSensor.map {
+                SensorEndNow(
+                    end: Int64($0.end), endedAt: wearerSaidEnded.map { Int64($0) },
+                    sourceStart: Int64(sourceStart ?? launched), start: Int64($0.start))
+            })
         sensor = s.map {
             SensorInfo(
                 start: TimeInterval($0.start), end: TimeInterval($0.end), warmupEnd: TimeInterval($0.warmupEnd),
@@ -1490,6 +1497,8 @@ public final class AppModel {
     /// When what is read now began to be, or the Mac woke: until its readings had the time to come, a sensor past its end
     /// isn't said to have ended (#343, contracts/sensor/life.json `sourceStart`).
     @ObservationIgnored private(set) var sourceStart: TimeInterval?
+    /// When this run began: no source has started yet.
+    @ObservationIgnored private lazy var launched = clock.now.timeIntervalSince1970
 
     /// When the followed phone said its sensor ended (its status `ended`; true until a newer reading), nil = it hasn't, or
     /// another source.

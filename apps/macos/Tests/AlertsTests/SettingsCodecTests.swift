@@ -158,7 +158,8 @@ import Testing
         #expect(
             Set(out.keys) == [
                 "v", "on", "alerts", "muteAfterInsulin", "muteFallingHigh", "muteRisingLow", "muteAfterCarbs", "sounds",
-                "notificationActions", "persistence", "night", "escalation", "pump", "source", "rings", "ringsPump",
+                "notificationActions", "persistence", "night", "escalation", "pump", "sensorEnded", "source",
+                "rings", "ringsPump",
                 "highCheck",
             ])
         let alerts = try #require(out["alerts"] as? [String: [String: Any]])

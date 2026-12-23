@@ -276,6 +276,16 @@ fun AlertsSettingsContent(
                         switchGreyed = greyedReadOnly(ui.mirrors(kind)),
                     )
                 }
+                // SPEC §10: no data is quiet from the sensor's end on, and this tells instead. Your own sensor's is on Sensor end
+                if (AlertKind.NO_DATA in kinds && !ui.owner) {
+                    SwitchRow(
+                        stringResource(R.string.st_sensor_ended_title),
+                        s.sensorEnded,
+                        { on -> actions.edit { it.copy(sensorEnded = on) } },
+                        summary = stringResource(R.string.st_sensor_ended_alert_summary),
+                        icon = DsR.drawable.ds_ic_dia_sensor,
+                    )
+                }
             }
         }
         // #38: a second set of the rules for the night, with its hours; says when it is on now

@@ -57,6 +57,7 @@ object AlertSettingsCodec {
                 put("follow", s.escalation.follow)
             }
             put("pump", PumpAlertKind.encode(s.pump))
+            put("sensorEnded", s.sensorEnded)
             putJsonObject("night") {
                 put("on", s.night.on)
                 put("from", s.night.fromMin)
@@ -124,6 +125,7 @@ object AlertSettingsCodec {
                     follow = escalation?.bool("follow") ?: d.escalation.follow,
                 ),
             pump = j.str("pump")?.let(PumpAlertKind::decode) ?: d.pump,
+            sensorEnded = j.bool("sensorEnded") ?: d.sensorEnded,
             night =
                 NightProfile(
                     on = night?.bool("on") ?: d.night.on,

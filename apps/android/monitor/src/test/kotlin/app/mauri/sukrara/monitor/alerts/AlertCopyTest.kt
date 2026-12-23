@@ -252,6 +252,14 @@ class AlertCopyTest {
                 AlertCopy.pumpHeadline(PumpAlertKind.fromWire(c.str("kind"))!!, w)
             }
 
+            "sensor_ended" -> {
+                AlertCopy.sensorEndedTitle(w)
+            }
+
+            "sensor_ended_body" -> {
+                AlertCopy.sensorEndedBody(w)
+            }
+
             "pump_body" -> {
                 AlertCopy.pumpBody(AlarmKind.of(c.str("alarm"))!!, w)
             }

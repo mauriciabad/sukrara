@@ -209,6 +209,9 @@ internal class AlertActions(
         /** A pump alarm's swipe (SPEC §8), one per pump kind. */
         const val PUMP_SEEN_REQUEST = 3300
 
+        /** *Sensor ended*'s swipe on a phone that follows (SPEC §10). */
+        const val SENSOR_ENDED_SEEN_REQUEST = 3400
+
         /** *Update*'s request code (one: it does the same for every kind). */
         private const val UPDATE_REQUEST = 3200
 

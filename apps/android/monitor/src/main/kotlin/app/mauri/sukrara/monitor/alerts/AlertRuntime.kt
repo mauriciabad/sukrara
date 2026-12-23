@@ -26,6 +26,9 @@ import app.mauri.sukrara.alerts.PumpAlerts
 import app.mauri.sukrara.alerts.PumpSetNow
 import app.mauri.sukrara.alerts.QuietReason
 import app.mauri.sukrara.alerts.Rules
+import app.mauri.sukrara.alerts.SensorEndNow
+import app.mauri.sukrara.alerts.SensorEndedEffect
+import app.mauri.sukrara.alerts.SensorEndedNotice
 import app.mauri.sukrara.alerts.SensorWindow
 import app.mauri.sukrara.alerts.Side
 import app.mauri.sukrara.core.model.AlertControls
@@ -192,6 +195,15 @@ class AlertRuntime(
     private var pumpAlerts = PumpAlerts()
     private var pumpFeed: PumpAlarmsNow? = null
 
+    /**
+     * SPEC §10: *Sensor ended* on a phone that doesn't read your own glucose, what the hub last said of that sensor's end and
+     * of its source's newest reading (epoch s), and when the notice needs to look again.
+     */
+    private var sensorEnded = SensorEndedNotice()
+    private var sensorEnd: SensorEndNow? = null
+    private var newestRead: Long? = null
+    private var sensorEndedAt: Long? = null
+
     /** SPEC §9: the unexplained-high checklist on the wearer's own phone, and her pump's set (null = no pump). */
     private var highCheck = HighCheck()
     private var pumpSet: PumpSetNow? = null
@@ -225,7 +237,10 @@ class AlertRuntime(
     /** When the hub's state is taken as it is, no change having come (null: no reset waits). */
     private val resumeAt: Long? get() = waiting?.let { it.since + RESUME_AFTER_S }
 
-    /** The exact alarm as last set (the engine's next check, or earlier: a shown value's next freshness step). */
+    /**
+     * The exact alarm the rules asked for last (the engine's next check, or earlier: a shown value's next freshness step);
+     * [setAlarm] sets it, or [sensorEndedAt] when that is earlier.
+     */
     private var alarmAt: Long? = null
 
     private fun now(): Long = clock.now().epochSecond
@@ -285,6 +300,10 @@ class AlertRuntime(
             pumpAlerts = PumpAlerts()
             pumpFeed = null
             applyHigh(highCheck.clearAll())
+            applySensorEnded(sensorEnded.clear())
+            sensorEnd = null
+            newestRead = null
+            sensorEndedAt = null
             firing.clear()
             lastFired.clear()
             mutedCards.clear()
@@ -428,6 +447,8 @@ class AlertRuntime(
         waiting = null
         hubStart = hubStarted
         who = state.wearerName
+        sensorEnd = endOf(state.sensor, sensorEnd, now)
+        newestRead = state.latest?.t?.epochSecond
         val monitoringNow = hubStarted != null
         val id = idOf(state.sensor)
         val window = windowAfter(state.sensor, sensor.takeIf { id == sensorId }, now)
@@ -458,6 +479,10 @@ class AlertRuntime(
             fedReading = newest
             run(reading, now)
         }
+        // what the engine doesn't see: a source that has just started, readings that are back after the end
+        val kept = sensorEnded.state
+        sensorEndedStep(now)
+        if (sensorEnded.state != kept) attempt(Step.Save) { save() }
     }
 
     internal suspend fun onSettings(settings: AlertSettings) {
@@ -561,6 +586,59 @@ class AlertRuntime(
         applyPump(pumpAlerts.evaluate(kinds, m?.uiState(now)?.muteAllUntil ?: 0, now))
     }
 
+    /**
+     * SPEC §10 at [now]: *Sensor ended* here, with this phone's switch and its Mute all. The phone that reads your own glucose
+     * says it by itself (`SensorEndNotifier`), so what was up goes. Its next look rides on the runtime's one alarm: the
+     * readings stop without a word, also while the phone sleeps.
+     */
+    private suspend fun sensorEndedStep(now: Long) {
+        val m = machine ?: return
+        val muteAll = m.uiState(now).muteAllUntil
+        val follower = m.role != AlertRole.WEARER
+        applySensorEnded(
+            if (follower) {
+                sensorEnded.evaluate(sensorEnd, newestRead, own.on && own.sensorEnded, muteAll, now)
+            } else {
+                sensorEnded.clear()
+            },
+        )
+        val on = follower && own.on && own.sensorEnded
+        val next = if (on) sensorEnded.nextCheckAt(sensorEnd, newestRead, muteAll, now) else null
+        if (next == sensorEndedAt) return
+        sensorEndedAt = next
+        attempt(Step.Alarm) { setAlarm(alarmAt) }
+    }
+
+    private suspend fun applySensorEnded(effect: SensorEndedEffect?) {
+        when (effect) {
+            SensorEndedEffect.RING -> {
+                presenter.beforeRing()
+                if (attempt(Step.Notify) { presenter.showSensorEnded(who, silent = false) }) logEvent("sensor ended: rang")
+            }
+
+            SensorEndedEffect.SHOW -> {
+                attempt(Step.Notify) { presenter.showSensorEnded(who, silent = true) }
+            }
+
+            SensorEndedEffect.CLEAR -> {
+                attempt(Step.Notify) { presenter.clearSensorEnded() }
+            }
+
+            null -> {
+                Unit
+            }
+        }
+    }
+
+    /** The person swiped *Sensor ended* away (SPEC §10): it stays away until it rings again. */
+    suspend fun sensorEndedSeen() {
+        mutex.withLock {
+            ensureStarted()
+            sensorEnded.seen()
+            attempt(Step.Save) { save() }
+        }
+    }
+
     private suspend fun applyPump(effects: List<PumpAlertEffect>) {
         for (e in effects) {
             when (e) {
@@ -623,6 +701,8 @@ class AlertRuntime(
         applyPump(pumpAlerts.resume())
         highCheck = HighCheck(record.highCheck)
         applyHigh(highCheck.resume())
+        sensorEnded = SensorEndedNotice(record.sensorEnded)
+        applySensorEnded(sensorEnded.resume())
         val saved = record.machine ?: return emptyList()
         latest = saved.local.last
         role = if (saved.role == AlertRole.WEARER) AlertSide.Wearer else AlertSide.Stream
@@ -697,6 +777,8 @@ class AlertRuntime(
         latest = latest?.shiftedBack(delta)
         firing.replaceAll { _, f -> f.shiftedBack(delta) }
         highCheck.shiftBack(delta)
+        sensorEnded.shiftBack(delta)
+        newestRead = newestRead?.minus(delta)
     }
 
     private suspend fun run(input: AlertInput, now: Long): List<AlertEffect> {
@@ -804,6 +886,8 @@ class AlertRuntime(
         reconcileMutedCards(now)
         // the pump alarms with this input's settings and Mute all (its end wakes the engine: SPEC §8)
         pumpStep(now)
+        // *Sensor ended* with this input's settings and Mute all, or the moment the readings have stopped (SPEC §10)
+        sensorEndedStep(now)
         // the unexplained-high checklist with this input's reading, boluses and settings (SPEC §9)
         highStep(now)
         // a value on screen that turns late or stale needs a wake before the engine's own next check
@@ -1025,7 +1109,7 @@ class AlertRuntime(
     ): Long? = listOfNotNull(a, b).minOrNull()
 
     private fun setAlarm(at: Long?) {
-        alarm.set(at)
+        alarm.set(earliest(at, sensorEndedAt?.takeIf { it > now() }))
         alarmAt = at
     }
 
@@ -1092,6 +1176,7 @@ class AlertRuntime(
                 wrist = onWrist.toSet(),
                 pump = pumpAlerts.snapshot(),
                 highCheck = highCheck.snapshot(),
+                sensorEnded = sensorEnded.state,
             )
         }
         // the machine's settings already have no data off before monitoring started
@@ -1194,6 +1279,23 @@ class AlertRuntime(
             if (s !is SensorState.Active || warming == null || warming.warmupEndEpoch == 0L) return w
             return warming.running(now).copy(endEpoch = w?.endEpoch ?: Rules.NEVER)
         }
+
+        /**
+         * What [s] says of the sensor's end for *Sensor ended* (SPEC §10), after [before]; null = nothing now (no sensor, its
+         * source has just started, Bluetooth off). The hub's *ended* has no date: the end known until then stays.
+         */
+        fun endOf(
+            s: SensorState,
+            before: SensorEndNow?,
+            now: Long,
+        ): SensorEndNow? =
+            when (s) {
+                is SensorState.Active -> s.endsAt?.let { SensorEndNow(it.epochSecond) }
+                is SensorState.PastEnd -> SensorEndNow(s.endedAt.epochSecond, sourceStart = s.sourceStart?.epochSecond)
+                is SensorState.WarmingUp -> SensorEndNow(Rules.NEVER)
+                SensorState.Ended -> SensorEndNow(before?.end?.takeIf { it <= now } ?: 0, endedAt = Rules.NEVER)
+                else -> null
+            }
 
         /** The sensor's id in [s] (null: none known, or no sensor). */
         fun idOf(s: SensorState): String? =

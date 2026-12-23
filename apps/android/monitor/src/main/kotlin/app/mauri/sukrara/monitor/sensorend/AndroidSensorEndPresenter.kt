@@ -368,7 +368,7 @@ class AndroidSensorEndPresenter(
         private const val READY_SHOWN_MS = 10 * 60_000L
 
         /** *Sensor ended* beside the glucose notification that says the same: long enough to be seen after its sound. */
-        private const val ENDED_SHOWN_MS = 60_000L
+        internal const val ENDED_SHOWN_MS = 60_000L
         private const val REQUEST_OPEN = 10
         private const val REQUEST_SETUP = 11
         private const val REQUEST_DISMISSED = 12

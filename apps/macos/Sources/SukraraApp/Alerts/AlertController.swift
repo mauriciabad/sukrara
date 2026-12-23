@@ -94,6 +94,9 @@ final class AlertController {
     /// then do they run).
     @ObservationIgnored private var pumpAlerts = PumpAlerts()
     @ObservationIgnored private var pumpFollowing = false
+    /// SPEC §10: *Sensor ended* on this Mac, and what its source last said of the sensor's end (nil = nothing now).
+    @ObservationIgnored private var sensorEnded = SensorEndedNotice()
+    @ObservationIgnored private var sensorEnd: SensorEndNow?
     /// SPEC §9: the unexplained-high checklist on her own Mac, and her pump's set (nil = she uses no pump).
     @ObservationIgnored private var highCheck = HighCheck()
     @ObservationIgnored private var pumpSet: PumpSetNow?
@@ -139,6 +142,8 @@ final class AlertController {
         run(effects)
         // what was up shows again without sound (unless dismissed)
         presentPump(pumpAlerts.resume())
+        sensorEnded = SensorEndedNotice(saved?.sensorEnded)
+        presentSensorEnded(sensorEnded.resume())
         highCheck = HighCheck(saved?.highCheck)
         presentHigh(highCheck.resume())
     }
@@ -288,6 +293,45 @@ final class AlertController {
             case .resume: notifier.postHighCheck(sound: false)
             case .clear: notifier.clearHighCheck()
             }
+        }
+    }
+
+    // MARK: *Sensor ended* (SPEC §10)
+
+    /// What the source says now of its sensor's end (nil = nothing, which changes nothing): `AppModel`, with every change
+    /// of the sensor, the source or the wearer's status.
+    func sensorEnd(_ now: SensorEndNow?) {
+        guard now != sensorEnd else { return }
+        sensorEnd = now
+        evaluateSensorEnded()
+    }
+
+    /// The person dismissed or clicked it away: it stays away until it rings again.
+    func sensorEndedSeen() {
+        sensorEnded.seen()
+        save()
+    }
+
+    /// With every input (a reading, Mute all, the settings, the timer) and every word of the source.
+    private func evaluateSensorEnded() {
+        let was = sensorEnded.state
+        let on = settings.on && settings.sensorEnded
+        presentSensorEnded(
+            sensorEnded.evaluate(
+                sensorEnd, latest: newestRead, on: on, muteAllUntil: pumpMuteAll,
+                now: Int64(clock.now.timeIntervalSince1970)))
+        if sensorEnd != nil || was != nil { scheduleWake() }
+        if sensorEnded.state != was { save() }
+    }
+
+    private var newestRead: Int64? { latest.map { Int64($0.at.timeIntervalSince1970) } }
+
+    private func presentSensorEnded(_ effect: SensorEndedNotice.Effect?) {
+        switch effect {
+        case .ring: notifier.postSensorEnded(sound: true)
+        case .show: notifier.postSensorEnded(sound: false)
+        case .clear: notifier.clearSensorEnded()
+        case nil: break
         }
     }
 
@@ -508,6 +552,8 @@ final class AlertController {
             snapshot, context: AlertContext(settings: settings, scope: engine.context.scope), at: clock.now)
         engine = fresh
         presentPump(pumpAlerts.clearAll())
+        presentSensorEnded(sensorEnded.clear())
+        sensorEnd = nil
         mirror = AlertMirror()
         mirrored = [:]
         muteAllSeen = nil
@@ -536,6 +582,7 @@ final class AlertController {
         run(effects)
         expireMirror()
         evaluateHigh()
+        evaluateSensorEnded()
         return effects
     }
 
@@ -544,6 +591,7 @@ final class AlertController {
         let back = engine.observeClock(clock.now, monotonic: clock.monotonic)
         if back > 0 {
             mirror.shiftBack(back)
+            sensorEnded.shiftBack(Int64(back))
             anew?.addTimeInterval(-back)
         }
         noteSleep()
@@ -556,6 +604,8 @@ final class AlertController {
         guard let slept = clock.asleep else { return }
         defer { asleep = slept }
         guard let asleep, slept - asleep > 60 else { return }
+        // nor does a sensor past its end have ended because no reading came meanwhile (#343)
+        sensorEnd?.sourceStart = Int64(clock.now.timeIntervalSince1970)
         engine.slept(slept - asleep, until: clock.now)
     }
 
@@ -601,7 +651,13 @@ final class AlertController {
         // a pump alarm held by Mute all rings when it ends (SPEC §8)
         let pump = pumpAlerts.nextCheckAt(muteAllUntil: pumpMuteAll, now: Int64(clock.now.timeIntervalSince1970))
             .map { Date(timeIntervalSince1970: TimeInterval($0)) }
-        let at = [engineWake, step, held, pump].compactMap { $0 }.min()
+        // the readings stop without a word: the moment *Sensor ended* can be told (SPEC §10)
+        let ended =
+            settings.on && settings.sensorEnded
+            ? sensorEnded.nextCheckAt(
+                sensorEnd, latest: newestRead, muteAllUntil: pumpMuteAll, now: Int64(clock.now.timeIntervalSince1970)
+            ).map { Date(timeIntervalSince1970: TimeInterval($0)) } : nil
+        let at = [engineWake, step, held, pump, ended].compactMap { $0 }.min()
         nextWake = at
         wake.schedule(at: at) { [weak self] in self?.tick() }
     }
@@ -722,6 +778,7 @@ final class AlertController {
                 engine: snapshot, mirror: mirror, mirrored: mirrored, fence: fence,
                 dismissed: dismissed.isEmpty ? nil : dismissed,
                 pump: pumpAlerts.snapshot.up.isEmpty ? nil : pumpAlerts.snapshot,
+                sensorEnded: sensorEnded.state,
                 highCheck: highCheck.state == HighCheck.State() ? nil : highCheck.state, source: source, anew: anew,
                 heard: heard))
     }

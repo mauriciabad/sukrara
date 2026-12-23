@@ -78,6 +78,25 @@ import Testing
         await model.stop()
     }
 
+    /// This Mac used alone (SPEC §10): no data is quiet by then, so *Sensor ended* is what tells it, once, and not before the
+    /// site had 15 min to answer with a reading.
+    @Test func aMacAloneSaysOnceThatTheSensorEnded() async {
+        let notifier = RecordingNotifier()
+        let alerts = AlertController(
+            settings: AlertSettings(), clock: suite.clock, store: MemoryAlertStore(), notifier: notifier,
+            wake: RecordingWake())
+        let (model, dir) = await run(
+            sensorAgo: -3600, settings: settings(wearDays: 14, manualAgo: 14 * 86_400 + 600), alerts: alerts)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        #expect(notifier.endedCalls.isEmpty)
+        suite.clock.advance(by: 1000)
+        alerts.tick()
+        #expect(notifier.endedCalls == [true])
+        alerts.tick()
+        #expect(notifier.endedCalls == [true])
+        await model.stop()
+    }
+
     @Test func aNewerSensorStartFromTheSiteWins() async {
         let (model, dir) = await run(sensorAgo: 30 * 60, settings: settings(manualAgo: 2 * 86_400))
         defer { try? FileManager.default.removeItem(at: dir) }

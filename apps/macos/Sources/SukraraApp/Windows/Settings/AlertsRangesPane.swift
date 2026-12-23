@@ -38,6 +38,12 @@ struct AlertsRangesPane: View {
                 ForEach(AlertKind.allCases, id: \.self) { kind in
                     kindRow(kind)
                 }
+                // SPEC §10: no data is quiet from the sensor's end on, and this tells instead: this Mac's own
+                Toggle(isOn: alertBinding(\.sensorEnded)) {
+                    Text(L10n.t("Sensor ended"))
+                    Text(L10n.t("Once, when the readings stop after a sensor's end. No data is quiet by then"))
+                }
+                .greyed(.unless(model.alerts.settings.on, L10n.t("Needs alerts on")))
             } header: {
                 Text(L10n.t("Alerts"))
             } footer: {

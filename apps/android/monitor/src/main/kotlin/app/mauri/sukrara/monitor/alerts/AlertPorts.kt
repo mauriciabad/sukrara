@@ -79,6 +79,14 @@ interface AlertPresenter {
     fun showPump(kind: PumpAlertKind, cause: PumpAlarm, who: String?, silent: Boolean) = Unit
 
     fun clearPump(kind: PumpAlertKind) = Unit
+
+    /**
+     * *Sensor ended* on a phone that doesn't read your own glucose (SPEC §10), as the wearer's own notice looks, without
+     * *Replace sensor*: [who] the followed person; [silent]: shown again without sound.
+     */
+    fun showSensorEnded(who: String?, silent: Boolean) = Unit
+
+    fun clearSensorEnded() = Unit
 }
 
 /** The one exact wake-up of the alert runtime: [AlertRuntime.tick] at [at] (epoch s); null = none needed. */

@@ -99,6 +99,8 @@ object AlertScenarios {
         val sound: Boolean = false,
         /** `mirror own`: that follower runs its own rules (the wearer's settings), its no data too (SPEC §7). */
         val own: Boolean = false,
+        /** `ended`: also a follower's phone's, or any Mac's, own *Sensor ended* (SPEC §10), with or without `mirror`. */
+        val ended: Boolean = false,
     )
 
     /** The scenarios' pump source sends every minute (SPEC §7): its data is old 5 min after its `t`. */
@@ -132,6 +134,7 @@ object AlertScenarios {
         var end: Int? = null
         var mirror = false
         var own = false
+        var ended = false
         var shows = false
         var at: Int? = null
         var wrist = false
@@ -139,13 +142,14 @@ object AlertScenarios {
 
         fun flush() {
             val t = title ?: return
-            out += Scenario(file, t, settings, lines, end ?: lines.maxOf { it.minute }, mirror, shows, at, wrist, sound, own)
+            out += Scenario(file, t, settings, lines, end ?: lines.maxOf { it.minute }, mirror, shows, at, wrist, sound, own, ended)
             title = null
             settings = emptyList()
             lines = mutableListOf()
             end = null
             mirror = false
             own = false
+            ended = false
             shows = false
             at = null
             wrist = false
@@ -175,6 +179,10 @@ object AlertScenarios {
                 l == "mirror own" -> {
                     mirror = true
                     own = true
+                }
+
+                l == "ended" -> {
+                    ended = true
                 }
 
                 l == "shows" -> {
@@ -293,6 +301,11 @@ object AlertScenarios {
             // SPEC §9: the unexplained-high checklist (Settings, or the notification's Turn off)
             "highcheck" -> {
                 s.copy(highCheck = v == "on")
+            }
+
+            // SPEC §10: *Sensor ended* on a follower's phone and on every Mac
+            "sensor.ended" -> {
+                s.copy(sensorEnded = v == "on")
             }
 
             // SPEC §2 "Alert sources": where her alarms ring, joined by `+` (`none` = not answered)
@@ -496,6 +509,24 @@ object AlertScenarios {
             )
             pumpEvaluate()
             nextPumpEvent = if (pumpFlow && !pumpGone) t + PUMP_EVERY_S else null
+        }
+
+        // SPEC §10 (`ended`): the follower's *Sensor ended*, what its source says of the sensor's end and its newest reading
+        var sensorEnded = SensorEndedNotice()
+        var sensorNow: SensorEndNow? = null
+        var newestRead: Long? = null
+
+        fun endedSaw(e: SensorEndedEffect?) {
+            when (e) {
+                SensorEndedEffect.RING -> note("follower Sensor ended")
+                SensorEndedEffect.SHOW -> note("follower resume sensor_ended")
+                SensorEndedEffect.CLEAR -> note("follower clear sensor_ended")
+                null -> Unit
+            }
+        }
+
+        fun endedEvaluate() {
+            if (sc.ended) endedSaw(sensorEnded.evaluate(sensorNow, newestRead, s.on && s.sensorEnded, pumpMuteAll, t))
         }
 
         // a mirroring follower's own no_data isn't run (SPEC §7)
@@ -703,17 +734,20 @@ object AlertScenarios {
                             "ended" -> {
                                 sensorOn = false
                                 sensor = SensorWindow(wall() - 15 * 86_400L, wall(), wall() - 15 * 86_400L + 3600)
+                                sensorNow = SensorEndNow(t, start = t - 15 * 86_400L)
                                 shared(AlertInput.Sensor(sensor))
                             }
 
                             "started" -> {
                                 sensorOn = false
+                                sensorNow = SensorEndNow(t + 15 * 86_400L, start = t)
                                 sensor = SensorWindow.started(wall(), 15 * 1440)
                                 shared(AlertInput.Sensor(sensor))
                             }
 
                             "warming" -> {
                                 sensorOn = false
+                                sensorNow = null
                                 sensor = SensorWindow.said(wall())
                                 shared(AlertInput.Sensor(sensor))
                             }
@@ -867,6 +901,14 @@ object AlertScenarios {
                                 val saved = PumpAlerts.decode(PumpAlerts.encode(pumpAlerts.snapshot()))
                                 pumpAlerts = PumpAlerts(saved)
                                 pumpAlerts.resume().forEach { note("follower resume ${it.kind.wire}") }
+                                sensorEnded = SensorEndedNotice(sensorEnded.state)
+                                sensorNow = sensorNow?.copy(sourceStart = t)
+                                if (sc.ended) endedSaw(sensorEnded.resume())
+                                return@forEach
+                            }
+
+                            w[1] == "swipe" && w[2] == "sensor_ended" -> {
+                                sensorEnded.seen()
                                 return@forEach
                             }
 
@@ -992,6 +1034,7 @@ object AlertScenarios {
                 highCheck.reading(r)
                 follow(AlertInput.Reading(r.copy(t = t - age * 60L)))
                 ownNewest = maxOf(ownNewest, t - age * 60L)
+                newestRead = ownNewest
                 nextReading = t + every * 60L
             } else if (timer.let { it != null && it <= t }) {
                 wearerDid(wearer(AlertInput.Tick))
@@ -1002,6 +1045,7 @@ object AlertScenarios {
             sendImports()
             if (muteAll in 1..wall()) muteAll = 0
             highEvaluate()
+            endedEvaluate()
             tellWrist()
             t =
                 listOfNotNull(
@@ -1012,6 +1056,7 @@ object AlertScenarios {
                     imports.minOfOrNull { it.t + IMPORTED_HOLD_S },
                     nextPumpEvent,
                     pumpAlerts.nextCheckAt(pumpMuteAll, t),
+                    sensorEnded.nextCheckAt(sensorNow, newestRead, pumpMuteAll, t).takeIf { sc.ended },
                 ).filter { it > t }.minOrNull()
                     ?: break
         }

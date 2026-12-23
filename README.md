@@ -65,7 +65,8 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   - Followers see where your glucose comes from (your sensor, Juggluco, Nightscout, LibreLinkUp or MiniMed) and the
     sensor when your phone reads it. When readings stop, they see which side went quiet: your phone (off, offline, no
     battery) or its source (*No readings from LibreLinkUp*, Bluetooth off, the sensor out of range, the pump out of
-    range of the phone, LibreView maintenance), and the no-data alert says it too.
+    range of the phone, LibreView maintenance), and the no-data alert says it too. When the sensor has ended, their
+    phone or Mac tells them once.
   - When the phones (or the phone and the watch) run different versions, the one you look at says which app to
     update, with one button to that update; the watch keeps showing your glucose meanwhile. The older phone is told
     too, even when nobody looks at the newer one.

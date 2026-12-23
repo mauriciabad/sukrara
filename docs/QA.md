@@ -585,6 +585,10 @@ over nothing:
 - [ ] Readings that stop past the end (#343; emulator): `SYNTHETIC --ez on true --ez frozen true --ei endsInMin 1` → a
       minute later past its end; 15 min after its last reading *Sensor ended* (also asleep, `cmd deviceidle force-idle`), on
       the card, in the notification and in Settings › Sensor at the same time.
+- [ ] *Sensor ended* where another device reads the sensor (#343; two emulators over a local relay, and a Mac): the wearer's
+      sensor stops past its end → 15 min after its last reading the follower's phone and the Mac say *Sensor ended* once with
+      a sound, *No data* stays quiet, nothing repeats; the Android one goes after a minute beside the glucose notification.
+      Settings › Alerts › *Sensor ended* off → nothing. The wearer's own phone has no such row.
 - [ ] A start past the end never says *Sensor ended* (#343; emulator, a sensor past its end that sends): force-stop and open
       Sukrara, `adb reboot`, Settings › Source to another source and back after 20 min: no *Sensor ended* on the card, in a
       notice or on a follower before the first reading; without one, 15 min later. Mac: the same after quitting and

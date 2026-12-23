@@ -154,6 +154,14 @@ struct AlertText: Equatable {
         return base + (f.treated == 1 ? " · sigue tras la insulina" : " · sigue tras más insulina")
     }
 
+    /// *Sensor ended* (SPEC §10, copy.json `sensor_ended`).
+    var sensorEnded: String { language == .en ? "Sensor ended" : "Sensor finalizado" }
+
+    var sensorEndedBody: String {
+        language == .en
+            ? "No readings until a new sensor starts." : "No hay lecturas hasta que empiece un sensor nuevo."
+    }
+
     /// A follower's notification title for the wearer's pump alarm (SPEC §8, copy.json `pump_headline`).
     func pumpHeadline(_ k: PumpAlertKind) -> String {
         let en = language == .en

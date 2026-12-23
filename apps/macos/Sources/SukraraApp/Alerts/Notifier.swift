@@ -12,6 +12,9 @@ protocol AlertNotifying {
     /// = shown again without sound (another cause, a relaunch).
     func postPump(_ kind: PumpAlertKind, cause: PumpAlarm, sound: Bool)
     func clearPump(_ kind: PumpAlertKind)
+    /// *Sensor ended* (SPEC §10): `sound` false = shown again without sound (a relaunch).
+    func postSensorEnded(sound: Bool)
+    func clearSensorEnded()
     /// The unexplained-high checklist (SPEC §9): `sound` false = shown without sound (a relaunch, or her Alert sources
     /// quiet highs).
     func postHighCheck(sound: Bool)
@@ -36,6 +39,8 @@ protocol AlertNotifying {
 extension AlertNotifying {
     func postHighCheck(sound: Bool) {}
     func clearHighCheck() {}
+    func postSensorEnded(sound: Bool) {}
+    func clearSensorEnded() {}
 
     func post(_ firing: AlertFiring, sound: Bool, category: String) {
         post(firing, sound: sound, category: category, escalated: false)
@@ -65,6 +70,9 @@ final class Notifier: AlertNotifying {
     /// The unexplained-high checklist's notification (SPEC §9): its value is `highCheckSide`.
     nonisolated static let highCheckKey = "highCheck"
     nonisolated static let highCheckSide = "high_check"
+    /// *Sensor ended*'s notification (SPEC §10): its value is `sensorEndedSide`.
+    nonisolated static let sensorEndedKey = "sensorEnded"
+    nonisolated static let sensorEndedSide = "sensor_ended"
     /// The one "Sukrara stopped monitoring" note (a new one replaces it).
     nonisolated static let monitoringStoppedID = "app.mauri.sukrara.monitoring-stopped"
 
@@ -328,6 +336,27 @@ final class Notifier: AlertNotifying {
         center.removeDelivered(ids: [AlertNotificationIDs.pumpNotificationID(kind)])
     }
 
+    /// *Sensor ended* (SPEC §10): `.active` (a ring) or `.passive` (shown again), the pack's no-data sound: it says what no
+    /// data no longer does. No actions (a new sensor is started where it is read); the click opens the panel.
+    func postSensorEnded(sound: Bool) {
+        let content = UNMutableNotificationContent()
+        content.title = text.sensorEnded
+        content.body = text.sensorEndedBody
+        content.categoryIdentifier = AlertNotificationIDs.sensorEndedCategory
+        content.userInfo = [Self.sensorEndedKey: Self.sensorEndedSide]
+        content.interruptionLevel = sound ? .active : .passive
+        content.sound = sound ? notificationSound(.noData, settings()) : nil
+        add(
+            UNNotificationRequest(identifier: AlertNotificationIDs.sensorEndedID, content: content, trigger: nil),
+            "sensor ended")
+        eventLog?.write("sensor ended \(sound ? "posted" : "shown silently")")
+    }
+
+    func clearSensorEnded() {
+        eventLog?.write("sensor ended cleared")
+        center.removeDelivered(ids: [AlertNotificationIDs.sensorEndedID])
+    }
+
     /// The unexplained-high checklist (SPEC §9): `.active` at notification volume (never Time Sensitive) with the pack's
     /// high sound, or `.passive` without sound; *Set Changed* and *Turn Off*; its dismissal reaches the app.
     func postHighCheck(sound: Bool) {
@@ -393,6 +422,10 @@ final class Notifier: AlertNotifying {
         let pump = UNNotificationCategory(
             identifier: AlertNotificationIDs.pumpCategory, actions: [], intentIdentifiers: [],
             options: [.customDismissAction])
+        // *Sensor ended* (SPEC §10): the same
+        let ended = UNNotificationCategory(
+            identifier: AlertNotificationIDs.sensorEndedCategory, actions: [], intentIdentifiers: [],
+            options: [.customDismissAction])
         // the unexplained-high checklist (SPEC §9): Set Changed, Turn Off; its dismissal reaches the app
         let check = UNNotificationCategory(
             identifier: AlertNotificationIDs.highCheckCategory,
@@ -402,7 +435,7 @@ final class Notifier: AlertNotifying {
                 UNNotificationAction(identifier: AlertNotificationIDs.highCheckOffAction, title: text.highCheckOff),
             ], intentIdentifiers: [], options: [.customDismissAction])
         return Set(
-            [pump, check]
+            [pump, ended, check]
                 + plain.flatMap { id, actions in
                     // an alert's dismissal reaches the app (#195: dismissed, it stays away until its next ring)
                     let options: UNNotificationCategoryOptions =
@@ -426,7 +459,7 @@ final class Notifier: AlertNotifying {
         let silentAlert =
             content.interruptionLevel == .passive
             && (content.userInfo[firingKey] != nil || content.userInfo[pumpKey] != nil
-                || content.userInfo[highCheckKey] != nil)
+                || content.userInfo[highCheckKey] != nil || content.userInfo[sensorEndedKey] != nil)
         return silentAlert ? [.list] : [.banner, .sound, .list]
     }
 

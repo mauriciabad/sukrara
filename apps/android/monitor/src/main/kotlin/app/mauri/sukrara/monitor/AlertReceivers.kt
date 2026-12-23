@@ -75,6 +75,12 @@ class AlertActionReceiver : BroadcastReceiver() {
                     NotificationGroups.tidy(context, NotificationGroups.Group.ALERTS)
                 }
 
+                // *Sensor ended* swiped away on a phone that follows (SPEC §10)
+                SENSOR_ENDED_SEEN -> {
+                    runtime.sensorEndedSeen()
+                    NotificationGroups.tidy(context, NotificationGroups.Group.INFO)
+                }
+
                 TIDY -> {
                     // a swipe is an answer on this phone (#39) and keeps the alert away until its next ring (#195);
                     // the glucose notification that carried it comes back at once without it (silently), a separate
@@ -97,6 +103,10 @@ class AlertActionReceiver : BroadcastReceiver() {
         const val UNMUTE = "app.mauri.sukrara.alert.UNMUTE"
         const val TIDY = "app.mauri.sukrara.alert.TIDY"
         const val PUMP_SEEN = "app.mauri.sukrara.alert.PUMP_SEEN"
+        const val SENSOR_ENDED_SEEN = "app.mauri.sukrara.alert.SENSOR_ENDED_SEEN"
+
+        /** [KIND] of [SENSOR_ENDED_SEEN]: it is no alert's. */
+        const val SENSOR_ENDED = "sensor_ended"
         val ACTIONS = listOf(MUTE, REMIND_LESS, REMIND_AS_USUAL, UNMUTE, TIDY, PUMP_SEEN)
         const val KIND = "kind"
 

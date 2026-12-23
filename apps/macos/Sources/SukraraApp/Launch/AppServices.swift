@@ -175,6 +175,12 @@ final class AppServices: ServiceStarting {
                     }
                     return
                 }
+                // *Sensor ended* (SPEC §10): dismissed or clicked = seen; a click opens the panel
+                if side == Notifier.sensorEndedSide {
+                    self?.alerts?.sensorEndedSeen()
+                    if actionID == UNNotificationDefaultActionIdentifier { self?.openPanel?() }
+                    return
+                }
                 // a pump alarm (SPEC §8): dismissed or clicked = seen until its next ring; a click opens the panel
                 if let pump = side.flatMap(PumpAlertKind.init(rawValue:)) {
                     if actionID == UNNotificationDismissActionIdentifier
@@ -349,7 +355,7 @@ final class NotificationResponder: NSObject, UNUserNotificationCenterDelegate {
         let info = response.notification.request.content.userInfo
         let side =
             (info[Notifier.sideKey] as? String) ?? (info[Notifier.pumpKey] as? String)
-            ?? (info[Notifier.highCheckKey] as? String)
+            ?? (info[Notifier.highCheckKey] as? String) ?? (info[Notifier.sensorEndedKey] as? String)
         let typed = (response as? UNTextInputNotificationResponse)?.userText
         let firing = response.notification.request.content.userInfo[Notifier.firingKey] as? String
         await MainActor.run { handle?(actionID, side, typed, firing) }

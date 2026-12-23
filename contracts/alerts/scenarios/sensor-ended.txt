@@ -1,0 +1,86 @@
+# *Sensor ended* on a device that doesn't read the wearer's own sensor: a follower's phone, every Mac (SPEC.md §10, #343)
+
+scenario A sensor goes on 11 min past its end and stops: a follower hears it once, 15 min after the last reading
+ended
+  0  glucose 120
+  1  sensor ended, sensor on      # past its end, still sending: nothing to say
+ 13  sensor off                   # the last reading at 12
+ 27                               => follower Sensor ended   # and no more: No data stays quiet, nothing repeats
+300
+
+scenario Out of range before the end: No data as ever, and at the end Sensor ended takes its place
+ended
+  0  glucose 120
+  1  sensor off
+ 20                               => No glucose data
+ 40  sensor ended                 => clear no_data; follower Sensor ended
+200
+
+scenario Readings that come back take it away, and it comes again when they stop again
+ended
+  0  glucose 120
+  1  sensor ended, sensor on
+  5  sensor off
+ 19                               => follower Sensor ended
+ 30  sensor on                    => follower clear sensor_ended
+ 31  sensor off
+ 45                               => follower Sensor ended
+ 46
+
+scenario A new sensor takes it away
+ended
+  0  glucose 120
+  1  sensor ended, sensor on
+  5  sensor off
+ 19                               => follower Sensor ended
+ 30  sensor started               => follower clear sensor_ended
+ 60
+
+scenario The follower's Mute all holds it until its end
+ended
+  0  glucose 120
+  1  sensor ended, sensor on
+  5  follower mute all 1h
+  6  sensor off
+ 65                               => follower Sensor ended
+ 66
+
+scenario A restart shows it again without sound; swiped away it stays away
+ended
+  0  glucose 120
+  1  sensor ended, sensor on
+  5  sensor off
+ 19                               => follower Sensor ended
+ 25  follower restart             => follower resume sensor_ended
+ 45  follower swipe sensor_ended
+ 46  follower restart
+120
+
+scenario The follower's app starts after the readings stopped: they get 15 min to come first
+ended
+  0  glucose 120
+  1  sensor ended, sensor on
+  5  sensor off
+ 10  follower restart
+ 25                               => follower Sensor ended
+ 60
+
+scenario Turned off on this device it says nothing; turned on again it does
+ended
+settings sensor.ended=off
+  0  glucose 120
+  1  sensor ended, sensor on
+  5  sensor off
+ 60  set sensor.ended=on          => follower Sensor ended
+ 70  set sensor.ended=off         => follower clear sensor_ended
+ 71
+
+scenario A follower whose own low is up past the sensor's end hears both
+mirror
+ended
+settings low.repeat=0
+  0  glucose 62                   => Low glucose; follower Low glucose
+  1  sensor ended, sensor on
+  5  sensor off
+ 19                               => clear low; follower clear low; follower Sensor ended   # too old for a level alert
+ 60

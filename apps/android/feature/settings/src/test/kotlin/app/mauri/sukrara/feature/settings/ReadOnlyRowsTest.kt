@@ -3,11 +3,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.feature.settings
 
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import app.mauri.sukrara.alerts.AlertKind
 import app.mauri.sukrara.alerts.AlertSettings
 import app.mauri.sukrara.core.model.AlertUiState
@@ -70,6 +73,26 @@ class ReadOnlyRowsTest {
             }
         }
         assertEquals(0, compose.onAllNodesWithText("Review alert levels").fetchSemanticsNodes().size)
+    }
+
+    /** SPEC §10: this phone's own, only where another device reads the sensor (yours is on Settings › Sensor end). */
+    @Test fun sensorEndedIsASwitchOnlyWhereSomeoneElsesGlucoseShows() {
+        val ui = mutableStateOf(AlertsUi(AlertSettings(), AlertUiState(), mirrored = true, follower = true, owner = false))
+        var edited = AlertSettings()
+        compose.setContent {
+            SukraraTheme(dark = false, dynamic = false) {
+                AlertsSettingsContent(ui.value, null, clock, AlertsActions(edit = { edited = it(edited) })) {}
+            }
+        }
+        compose
+            .onNodeWithText("Sensor ended")
+            .performScrollTo()
+            .assertIsEnabled()
+            .performClick()
+        assertEquals(false, edited.sensorEnded)
+        ui.value = AlertsUi(AlertSettings(), AlertUiState())
+        compose.waitForIdle()
+        assertEquals(0, compose.onAllNodesWithText("Sensor ended").fetchSemanticsNodes().size)
     }
 
     @Test fun graphMirroredSectionsReadOnlyPerPlaceTimeEditable() {

@@ -60,10 +60,10 @@ dated after now counts as taken now. A clock set forward needs nothing: what cam
 
 **Past the sensor's end** (#343). A sensor can go on sending after its end (a Libre 3 Plus for minutes, a Dexcom for 12 hours,
 one with a wrong length for a day) and stop at any moment. Those readings are real, so every other alert goes on as before.
-No data is quiet from the end on, whether readings still come (`past_end`) or have stopped (`ended`). A sound says that they
-stopped only on the Android phone that reads your own glucose: its notice *Sensor ended* (docs/FEATURES.md, sensor end), which
-is no alert of these rules. A phone that follows or reads someone else's glucose, and the Mac whatever it reads, say *Sensor
-ended* on the card alone, without a sound (whether they should ring is the owner's to decide, #343). A sensor whose readings stop before its end rings no data as any other, until the end (scenarios `other.txt`).
+No data is quiet from the end on, whether readings still come (`past_end`) or have stopped (`ended`). One notice, *Sensor ended*,
+says with a sound that they stopped, on every device: the Android phone that reads your own glucose has its own
+(docs/FEATURES.md, sensor end), a phone that follows or reads someone else's glucose and every Mac have §10's. A sensor whose
+readings stop before its end rings no data as any other, until the end (scenarios `other.txt`).
 
 **A warm-up without its end** (#344, the owner's decision of 23 December 2026). MiniMed Mobile's notification says that a sensor
 warms up, not until when. No data is then quiet for **2 h 15 min from that message**: the longest warm-up, 2 h, and the usual
@@ -530,6 +530,7 @@ at once: no after-treatment pill, and the mute line and ring of the entries logg
   "persistence": {"lowMin": 0, "highMin": 0, "marginMgdl": 0},
   "escalation": {"on": true, "min": 5, "follow": true},
   "pump": "pump_stopped,pump_blocked,pump_empty",
+  "sensorEnded": true,
   "night": {"on": false, "from": 1320, "to": 420,
     "alerts": {
       "very_low":     {"on": true,  "mgdl": 55,  "repeatMin": 5,  "alarm": true},
@@ -557,6 +558,8 @@ at once: no after-treatment pill, and the mute line and ring of the entries logg
   follower's (show those escalations here; default on).
 - `pump` (docs/54 P2, §8; a follower's, each device's own, never mirrored): the wearer's pump alarms this device sounds,
   comma-separated kinds of §8; the three that stop insulin by default.
+- `sensorEnded` (#343, §10; each device's own, never mirrored, unused on the phone that reads your own glucose): *Sensor ended*
+  on this device, on by default.
 - `persistence` (#37, §1 "Waiting before the first alert", "Back by the margin"; rules like the thresholds, so the
   wearer's run for the followers uses them and a follower in *Wearer* mode shows them): `lowMin` (0–15) for low,
   `highMin` (0–240) for high and very high, `marginMgdl` (0–20, both sides).
@@ -725,6 +728,10 @@ settings low.repeat=5 carbs.mute=5          # on top of the defaults (§3)
 - `sound` (a line of its own, like `settings`; §2 "Alert sources"): also compare how each of the wearer's rings
   sounds on her own phone: `<headline> (alarm)` like an alarm, `<headline> (silent)` shown without sound, the bare
   headline at notification volume. The follower's rings stay bare.
+- `ended` (a line of its own, like `settings`; §10): also compare *Sensor ended* on a follower's phone or any Mac, with or without
+  `mirror`: `follower Sensor ended`, `follower clear sensor_ended`, `follower resume sensor_ended` (a `follower restart` shows it
+  again without sound). `sensor ended|started` is what its source says of the sensor's end; events `follower swipe sensor_ended`,
+  `follower restart` (its source starts again too) and `follower mute all …`; settings key `sensor.ended=on|off`.
 - `at HH:MM` (a line of its own, like `settings`): the wearer's local time at minute 0 (the drivers run in UTC on the
   same day; without it minute 0 is 08:54), for the night window.
 - `import <mg/dL> age <min>` (an event): Import history brings back a reading taken that long ago on the wearer's phone (§1
@@ -883,3 +890,29 @@ she knows why it asked.
 - **One place each**: Android `:core:alerts` `HighCheck` (run by the alert runtime on the wearer's own phone and by the
   scenario driver), Mac `SukraraAlerts` `HighCheck`. Timelines: `scenarios/prompts.txt`.
 
+## 10. *Sensor ended* for who doesn't read the sensor (#343)
+
+No data is quiet from a sensor's end on (§1 "Past the sensor's end"), so something else has to say that the readings stopped. The
+Android phone that reads your own glucose has its sensor notices for that. This section is every other device: a phone that
+follows someone or reads someone else's glucose, and every Mac, also one used alone (the owner's decision of 23 December 2026).
+Scenarios `sensor-ended.txt`.
+
+- **When**: the sensor has ended (contracts/sensor/life.json `phases`: at its end or after it once its newest reading is over 15 min
+  old, or at once when the source or the wearer's phone says so, also before the planned end). After a start of the app or
+  the source the readings get those 15 min to come first.
+- **Once.** It rings one time and never repeats: whoever follows can't start the new sensor, and the wearer's own phone repeats it
+  there. At most 12 h after the sensor ended, so who follows since today hears nothing of last week's.
+- **Clear**: a newer reading (the sensor still sends; it rings again when they stop again), another sensor, another person's
+  readings or none, the switch or the alerts turned off. A source that says nothing of its sensor for a while changes nothing.
+- **Mute all** holds it: it rings at its end if the sensor is still over. A side's Mute, *Remind less* and the night rules are glucose
+  rules: they don't apply.
+- **Seen**: a swipe or a click takes it away for this sensor. A restart shows it again without sound unless it was seen.
+- **Setting**: `sensorEnded` (§3), each device's own: Settings › Alerts, under *No data*. The phone that reads your own glucose
+  doesn't show it: Settings › Sensor end is there.
+- **Where it shows**: Android on the channel *Sensor*, as the wearer's own, with the followed person's name and without *Replace
+  sensor*; the glucose notification says *Sensor ended* too, so while that shows this one goes after a minute. The Mac a
+  notification of its own (`.active`, the pack's no-data sound). The tap or click opens the app or the panel.
+- **Copy**: `copy.json` `sensor_ended`, `sensor_ended_body`.
+- **One place each**: Android `:core:alerts` `SensorEndedNotice`, Mac `SukraraAlerts` `SensorEndedNotice`.
+- **What it can't tell**: a device that lost its own connection over 15 min ago past the sensor's end reads that as ended, as its card
+  does.

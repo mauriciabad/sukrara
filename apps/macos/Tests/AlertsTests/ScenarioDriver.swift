@@ -34,6 +34,8 @@ struct Scenario: CustomTestStringConvertible, Sendable {
     var sound = false
     /// `mirror own`: that follower runs its own rules (the wearer's settings), its no data too (SPEC §7).
     var own = false
+    /// `ended`: also a follower's phone's, or any Mac's, own *Sensor ended* (SPEC §10), with or without `mirror`.
+    var ended = false
 
     var testDescription: String { "\(file): \(title)" }
 
@@ -67,12 +69,14 @@ struct Scenario: CustomTestStringConvertible, Sendable {
         var wrist = false
         var sound = false
         var own = false
+        var ended = false
         func flush() {
             guard let t = title else { return }
             out.append(
                 Scenario(
                     file: file, title: t, settings: settings, lines: lines, end: end ?? lines.map(\.minute).max() ?? 0,
-                    mirror: mirror, shows: shows, at: at, wrist: wrist, sound: sound, own: own))
+                    mirror: mirror, shows: shows, at: at, wrist: wrist, sound: sound, own: own,
+                    ended: ended))
             title = nil
             settings = []
             lines = []
@@ -83,6 +87,7 @@ struct Scenario: CustomTestStringConvertible, Sendable {
             wrist = false
             sound = false
             own = false
+            ended = false
         }
         for raw in text.components(separatedBy: "\n") {
             let l = trim(raw.split(separator: "#", maxSplits: 1, omittingEmptySubsequences: false).first ?? "")
@@ -99,6 +104,8 @@ struct Scenario: CustomTestStringConvertible, Sendable {
             } else if l == "mirror own" {
                 mirror = true
                 own = true
+            } else if l == "ended" {
+                ended = true
             } else if l == "shows" {
                 shows = true
             } else if l == "wrist" {
@@ -210,6 +217,8 @@ func applySetting(_ s: inout AlertSettings, _ kv: String) throws {
         if k == "night.from" { s.night.from = m } else { s.night.to = m }
     // SPEC §9: the unexplained-high checklist (Settings, or the notification's Turn Off)
     case "highcheck": s.highCheck = v == "on"
+    // SPEC §10: *Sensor ended* on a follower's phone and on every Mac
+    case "sensor.ended": s.sensorEnded = v == "on"
     // SPEC §2 "Alert sources": where her alarms ring, joined by `+` (`none` = not answered)
     case "rings":
         let words = v == "none" ? [] : v.split(separator: "+").map(String.init)
@@ -471,6 +480,18 @@ func runScenario(_ sc: Scenario) throws -> [String] {
     var nextPumpEvent: Int?
     var pumpMuteAll: Int64 = 0
     var pumpAlerts = PumpAlerts()
+    // SPEC §10 (`ended`): the follower's *Sensor ended*, what its source says of the sensor's end and its newest reading
+    var sensorEnded = SensorEndedNotice()
+    var sensorNow: SensorEndNow?
+    var newestRead: Int64?
+    func endedSaw(_ e: SensorEndedNotice.Effect?) {
+        switch e {
+        case .ring: record("follower Sensor ended")
+        case .show: record("follower resume sensor_ended")
+        case .clear: record("follower clear sensor_ended")
+        case nil: break
+        }
+    }
     func pumpHeadline(_ k: PumpAlertKind) -> String {
         switch k {
         case .stopped: "Insulin stopped"
@@ -574,15 +595,18 @@ func runScenario(_ sc: Scenario) throws -> [String] {
                 switch w[1] {
                 case "ended":
                     sensorOn = false
+                    sensorNow = SensorEndNow(end: Int64(t), start: Int64(t) - 15 * 86400)
                     both(
                         .sensor(
                             SensorWindow(start: clock - 15 * 86400, end: clock, warmupEnd: clock - 15 * 86400 + 3600)))
                 case "started":
                     sensorOn = false
+                    sensorNow = SensorEndNow(end: Int64(t) + 15 * 86400, start: Int64(t))
                     both(.sensor(SensorWindow(start: clock, end: clock + 15 * 86400, warmupEnd: clock + 3600)))
                 case "warming":
                     // MiniMed Mobile's message, which only the wearer's Android phone reads: a warm-up without its end
                     sensorOn = false
+                    sensorNow = nil
                     both(.sensor(SensorWindow(start: clock, end: .distantFuture, warmupEnd: clock + 2 * 3600)))
                 default:
                     sensorOn = w[1] == "on"
@@ -696,6 +720,10 @@ func runScenario(_ sc: Scenario) throws -> [String] {
                     let data = try JSONEncoder().encode(pumpAlerts.snapshot)
                     pumpAlerts = PumpAlerts(try JSONDecoder().decode(PumpAlerts.State.self, from: data))
                     for e in pumpAlerts.resume() { record("follower resume \(e.kind.rawValue)") }
+                    sensorEnded = SensorEndedNotice(sensorEnded.state)
+                    sensorNow?.sourceStart = Int64(t)
+                    if sc.ended { endedSaw(sensorEnded.resume()) }
+                case ("swipe", "sensor_ended"): sensorEnded.seen()
                 case ("swipe", let k) where PumpAlertKind(rawValue: k) != nil:
                     pumpAlerts.seen(PumpAlertKind(rawValue: k)!)
                 case ("lock", _), ("unlock", _): followerWrist.lock(w[1] == "lock")
@@ -784,6 +812,7 @@ func runScenario(_ sc: Scenario) throws -> [String] {
             followerReading(fr)
             followerOwn(.reading(fr))
             ownNewest = max(ownNewest, t - age * 60)
+            newestRead = Int64(ownNewest)
             nextReading = t + every * 60
         } else if let tm = timer, tm <= t {
             both(.tick)
@@ -802,6 +831,11 @@ func runScenario(_ sc: Scenario) throws -> [String] {
         }
         followerExpire()
         highEvaluate()
+        if sc.ended {
+            endedSaw(
+                sensorEnded.evaluate(
+                    sensorNow, latest: newestRead, on: s.on && s.sensorEnded, muteAllUntil: pumpMuteAll, now: Int64(t)))
+        }
         tellWrist()
         func onScenarioTime(_ d: Date?) -> Int? { d.map { Int(($0.timeIntervalSince1970 - offset).rounded(.up)) } }
         timer = onScenarioTime(
@@ -817,6 +851,9 @@ func runScenario(_ sc: Scenario) throws -> [String] {
                 byTime.keys.filter({ $0 > t }).min(), sensorOn ? nextReading : nil, timer, followerTimer, nextPumpEvent,
                 pumpAlerts.nextCheckAt(muteAllUntil: pumpMuteAll, now: Int64(t)).map { Int($0) },
                 imports.map { $0.t + importedHold }.min(),
+                sc.ended
+                    ? sensorEnded.nextCheckAt(sensorNow, latest: newestRead, muteAllUntil: pumpMuteAll, now: Int64(t))
+                        .map { Int($0) } : nil,
             ]
             .compactMap({ $0 }).filter({ $0 > t }).min()
         else {

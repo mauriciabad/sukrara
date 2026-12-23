@@ -1,0 +1,118 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+import Foundation
+import SukraraAlerts
+import SukraraCore
+import SukraraTesting
+import Testing
+
+@testable import SukraraApp
+
+/// *Sensor ended* on this Mac (contracts/alerts/SPEC.md §10), following someone or used alone: told once, by the Mac's own
+/// timer, and kept across a relaunch; the rules themselves are the scenarios' (`sensor-ended.txt`).
+@Suite struct SensorEndedControllerTests {
+    let clock = FakeClock()
+    let store = MemoryAlertStore()
+    let notifier = RecordingNotifier()
+    let wake = RecordingWake()
+
+    func controller(_ settings: AlertSettings = AlertSettings()) -> AlertController {
+        AlertController(settings: settings, clock: clock, store: store, notifier: notifier, wake: wake)
+    }
+
+    var now: Int64 { Int64(clock.now.timeIntervalSince1970) }
+
+    /// Past its end since a minute, long running unless `sourceStart`.
+    func pastEnd(sourceStart: Int64? = nil) -> SensorEndNow {
+        SensorEndNow(end: now - 60, sourceStart: sourceStart, start: now - 15 * 86400)
+    }
+
+    func read(_ c: AlertController) { c.reading(Reading(t: clock.now, mgdl: 120)) }
+
+    @Test func toldOnceByTheTimer15MinAfterTheLastReading() {
+        let c = controller()
+        c.sourceStarted("a")
+        read(c)
+        c.sensorEnd(pastEnd())
+        #expect(notifier.endedCalls.isEmpty)
+        clock.advance(by: 901)
+        c.tick()
+        #expect(notifier.endedCalls == [true])
+        clock.advance(by: 6 * 3600)
+        c.tick()
+        #expect(notifier.endedCalls == [true])
+        read(c)
+        #expect(notifier.endedCalls == [true, nil])
+    }
+
+    @Test func theWearersPhoneSayingItTellsItAtOnce() {
+        let c = controller()
+        c.sourceStarted("a")
+        read(c)
+        clock.advance(by: 120)
+        // it failed, days before its end
+        c.sensorEnd(SensorEndNow(end: now + 5 * 86400, endedAt: now, start: now - 86400))
+        #expect(notifier.endedCalls == [true])
+    }
+
+    @Test func aRelaunchWaitsForTheReadingsAndNeverTellsItTwice() {
+        let c = controller()
+        c.sourceStarted("a")
+        read(c)
+        let sensor = pastEnd()
+        c.sensorEnd(sensor)
+        clock.advance(by: 2400)
+        // it had slept: its source has just started
+        var back = sensor
+        back.sourceStart = now
+        let second = controller()
+        second.sourceStarted("a")
+        second.sensorEnd(back)
+        second.tick()
+        #expect(notifier.endedCalls.isEmpty)
+        clock.advance(by: 901)
+        second.tick()
+        #expect(notifier.endedCalls == [true])
+        let third = controller()
+        #expect(notifier.endedCalls == [true, false])
+        third.sensorEndedSeen()
+        _ = controller()
+        #expect(notifier.endedCalls == [true, false])
+    }
+
+    /// The timer that was due while the Mac slept fires on waking, before a source could answer.
+    @Test func aMacThatSleptWaitsForTheReadingsFirst() {
+        let c = controller()
+        clock.sleep(for: 0)
+        c.sourceStarted("a")
+        read(c)
+        c.sensorEnd(pastEnd())
+        clock.sleep(for: 3 * 3600)
+        c.tick()
+        #expect(notifier.endedCalls.isEmpty)
+        clock.advance(by: 901)
+        c.tick()
+        #expect(notifier.endedCalls == [true])
+    }
+
+    @Test func itsSwitchMuteAllAndAnotherPerson() {
+        var s = AlertSettings()
+        s.sensorEnded = false
+        let c = controller(s)
+        c.sourceStarted("a")
+        read(c)
+        c.sensorEnd(pastEnd())
+        clock.advance(by: 901)
+        c.tick()
+        #expect(notifier.endedCalls.isEmpty)
+        c.perform(.muteAll(until: clock.now.addingTimeInterval(600)))
+        c.settings(AlertSettings())
+        #expect(notifier.endedCalls.isEmpty)
+        clock.advance(by: 601)
+        c.tick()
+        #expect(notifier.endedCalls == [true])
+        c.resetMonitoring()
+        #expect(notifier.endedCalls == [true, nil])
+    }
+}

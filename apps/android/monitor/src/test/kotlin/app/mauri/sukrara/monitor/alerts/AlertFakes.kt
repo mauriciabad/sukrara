@@ -105,6 +105,17 @@ class FakePresenter : AlertPresenter {
         pump.remove(kind)
         pumpLog += "clear ${kind.wire}"
     }
+
+    /** *Sensor ended* on a phone that doesn't read your own glucose (SPEC §10). */
+    val endedLog = mutableListOf<String>()
+
+    override fun showSensorEnded(who: String?, silent: Boolean) {
+        endedLog += (if (silent) "show " else "ring ") + who
+    }
+
+    override fun clearSensorEnded() {
+        endedLog += "clear"
+    }
 }
 
 /** The checklist's notification (SPEC §9): `true` a post with sound, `false` without, null a clear. */

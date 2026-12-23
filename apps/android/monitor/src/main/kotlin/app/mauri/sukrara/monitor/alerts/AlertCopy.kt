@@ -114,6 +114,8 @@ object AlertCopy {
             "alert_kind_falling_fast" to R.string.alert_kind_falling_fast,
             "alert_kind_rising_fast" to R.string.alert_kind_rising_fast,
             "alert_kind_no_data" to R.string.alert_kind_no_data,
+            "sensor_ended_there_title" to R.string.sensor_ended_there_title,
+            "sensor_ended_there_text" to R.string.sensor_ended_there_text,
             "alert_headline_pump_stopped" to R.string.alert_headline_pump_stopped,
             "alert_headline_pump_blocked" to R.string.alert_headline_pump_blocked,
             "alert_headline_pump_empty" to R.string.alert_headline_pump_empty,
@@ -132,6 +134,11 @@ object AlertCopy {
             "alert_pump_automation_exit" to R.string.alert_pump_automation_exit,
             "alert_pump_bg_required" to R.string.alert_pump_bg_required,
         )
+
+    /** *Sensor ended* on a phone that doesn't read your own glucose (SPEC §10, copy.json `sensor_ended`). */
+    fun sensorEndedTitle(w: AlertWords): String = w.get("sensor_ended_there_title")
+
+    fun sensorEndedBody(w: AlertWords): String = w.get("sensor_ended_there_text")
 
     /** A follower's pump alarm (SPEC §8): the title is the kind, what happened (copy.json `pump_headline`). */
     fun pumpHeadline(

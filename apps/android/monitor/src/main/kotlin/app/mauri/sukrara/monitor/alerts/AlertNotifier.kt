@@ -43,6 +43,7 @@ import app.mauri.sukrara.monitor.notify.GlucoseAlert
 import app.mauri.sukrara.monitor.notify.NotificationGroups
 import app.mauri.sukrara.monitor.notify.NotificationIds
 import app.mauri.sukrara.monitor.notify.SoundGap
+import app.mauri.sukrara.monitor.sensorend.AndroidSensorEndPresenter
 import kotlinx.coroutines.delay
 import java.time.Instant
 import java.util.Locale
@@ -433,6 +434,49 @@ class AlertNotifier(
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
+    /**
+     * SPEC §10: on *Sensor*, the wearer's own notice's channel, so it sounds as that one. The glucose notification says
+     * *Sensor ended* too: while it shows, this one rings and goes a minute later, as the wearer's (#226).
+     */
+    override fun showSensorEnded(who: String?, silent: Boolean) {
+        ready()
+        val leaves = Channels.glucoseShown(nm)
+        // the runtime waited for its turn to sound ([beforeRing])
+        NotificationGroups.postNow(ctx, NotificationIds.SENSOR_ENDED_THERE, Channels.SENSOR) {
+            val w = words()
+            Notification
+                .Builder(ctx, Channels.SENSOR)
+                .setSmallIcon(ctx.applicationInfo.icon)
+                .setCategory(Notification.CATEGORY_REMINDER)
+                .setVisibility(Notification.VISIBILITY_PUBLIC)
+                .setContentIntent(openApp())
+                .setDeleteIntent(sensorEndedSeen())
+                .setContentTitle(AlertCopy.sensorEndedTitle(w))
+                .setContentText(AlertCopy.sensorEndedBody(w))
+                .setOnlyAlertOnce(silent)
+                .apply {
+                    if (silent) setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY)
+                    if (leaves) setTimeoutAfter(AndroidSensorEndPresenter.ENDED_SHOWN_MS)
+                    who?.let(::setSubText)
+                }
+        }
+    }
+
+    override fun clearSensorEnded() {
+        NotificationGroups.cancel(ctx, NotificationIds.SENSOR_ENDED_THERE, NotificationGroups.Group.INFO)
+    }
+
+    /** Its swipe or its minute: seen, it stays away until it rings again. */
+    private fun sensorEndedSeen(): PendingIntent =
+        PendingIntent.getBroadcast(
+            ctx,
+            AlertActions.SENSOR_ENDED_SEEN_REQUEST,
+            Intent(ctx, AlertActionReceiver::class.java)
+                .setAction(AlertActionReceiver.SENSOR_ENDED_SEEN)
+                .putExtra(AlertActionReceiver.KIND, AlertActionReceiver.SENSOR_ENDED),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
     override fun isShowing(group: AlertGroup): Boolean = nm.activeNotifications.any { it.id == idOf(group) }
 
     override fun clear(group: AlertGroup) {
@@ -452,12 +496,15 @@ class AlertNotifier(
 
     private fun post(group: AlertGroup, n: Notification, channelId: String) = post(idOf(group), n, channelId)
 
+    /** The channels exist before the first alert of this process (also created by AlertsModule.attach). */
+    private fun ready() {
+        if (channelsReady) return
+        AlertChannels.ensure(ctx)
+        channelsReady = true
+    }
+
     private fun post(id: Int, n: Notification, channelId: String) {
-        // the channels exist before the first alert of this process (also created by AlertsModule.attach)
-        if (!channelsReady) {
-            AlertChannels.ensure(ctx)
-            channelsReady = true
-        }
+        ready()
         NotificationGroups.postAlert(ctx, id, n, channelId)
     }
 
