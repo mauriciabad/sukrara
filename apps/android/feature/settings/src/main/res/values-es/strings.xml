@@ -661,10 +661,10 @@
     <string name="st_pens_title">Plumas de insulina</string>
     <string name="st_overview_pens">NovoPen · acércala para registrar insulina</string>
     <string name="st_pens_needs_nfc">Necesita NFC, y este móvil no lo tiene</string>
-    <string name="st_pens_needs_on">Necesita Leer plumas de insulina activado</string>
+    <string name="st_pens_needs_on">Necesita la lectura de plumas activada</string>
     <string name="st_pens_reading">Leer plumas de insulina</string>
     <string name="st_pens_reading_ask">Desactivado · pregunta cuando tocas una pluma</string>
-    <string name="st_pens_reading_footer">Acerca la pluma a la parte trasera del móvil, desbloqueado, desde cualquier app: Sukrara registra la insulina inyectada y separa el purgado. Con esto activado, el móvil no puede pagar mientras Sukrara está en pantalla: sal de Sukrara para pagar. Desactivado: acercar la pluma no hace nada; tus plumas y tratamientos se mantienen.</string>
+    <string name="st_pens_reading_footer">Con esto activado, el móvil no puede pagar mientras Sukrara está en pantalla: sal de Sukrara para pagar. Las plumas se leen desde cualquier app, con el móvil desbloqueado: Sukrara registra la insulina inyectada y separa el purgado. Desactivado: acercar la pluma no hace nada; tus plumas y tratamientos se mantienen.</string>
     <string name="st_pens_notify">Notificación tras cada lectura</string>
     <string name="st_pens_notify_summary">Con Deshacer y Añadir tratamiento. Las dosis por revisar siempre notifican.</string>
     <string name="st_pens_detection">Detección automática</string>

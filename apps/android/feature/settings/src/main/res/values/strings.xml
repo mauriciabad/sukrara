@@ -673,10 +673,10 @@
     <string name="st_pens_title">Insulin pens</string>
     <string name="st_overview_pens">NovoPen · tap to log insulin</string>
     <string name="st_pens_needs_nfc">Needs NFC, which this phone doesn\'t have</string>
-    <string name="st_pens_needs_on">Needs Read insulin pens on</string>
+    <string name="st_pens_needs_on">Needs pen reading on</string>
     <string name="st_pens_reading">Read insulin pens</string>
     <string name="st_pens_reading_ask">Off · asks when you tap a pen</string>
-    <string name="st_pens_reading_footer">Hold your pen to the back of the phone, unlocked, from any app: Sukrara logs the insulin you injected and keeps priming apart. With this on, the phone can\'t pay while Sukrara is on the screen: leave Sukrara to pay. Off: pen taps do nothing; your pens and treatments stay.</string>
+    <string name="st_pens_reading_footer">With this on, the phone can\'t pay while Sukrara is on the screen: leave Sukrara to pay. Pens are read from any app, with the phone unlocked: Sukrara logs the insulin you injected and keeps priming apart. Off: pen taps do nothing; your pens and treatments stay.</string>
     <string name="st_pens_notify">Notification after each read</string>
     <string name="st_pens_notify_summary">With Undo and Add treatment. Doses to check always notify.</string>
     <string name="st_pens_detection">Automatic detection</string>
