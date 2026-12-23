@@ -38,6 +38,7 @@ import app.mauri.sukrara.pen.engine.Ledger
 import app.mauri.sukrara.pen.engine.PenEngine
 import app.mauri.sukrara.pen.engine.PenRules
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.awaitClose
@@ -74,6 +75,10 @@ class PensModule(
     private val tapHints: StateStore<PenTapHint>? = null,
     /** The diagnostic log: never a dose or a pen's serial number. */
     private val diag: (String) -> Unit = {},
+    /** The exchange with a tag (the tests' made-up pens; Robolectric's tags answer nothing). */
+    private val exchange: (Tag) -> PenTagRead.Exchange = { tag ->
+        PenTagRead.Exchange { onSelected, progress, stopBefore -> PenTag.read(tag, onSelected, progress, stopBefore) }
+    },
 ) {
     private val hasNfc = context.packageManager.hasSystemFeature(PackageManager.FEATURE_NFC)
     private val log = log
@@ -290,19 +295,29 @@ class PensModule(
         view: View,
         way: PenWay,
         reading: () -> Unit = {},
-    ): TagRead =
-        scope
-            .async {
-                ready()
-                if (!availableNow()) return@async TagRead.Nothing
-                tagRead.read(
-                    way,
-                    { onSelected, progress, stopBefore -> PenTag.read(tag, onSelected, progress, stopBefore) },
-                    check = if (way == PenWay.Android) "its NDEF check ${if (Ndef.get(tag) != null) "passed" else "failed"}" else null,
-                    feel = { m -> view.post { PenHaptics.play(view, m) } },
-                    reading = { view.post(reading) },
-                )
-            }.await()
+    ): TagRead = readingTag(tag, view, way, reading).await()
+
+    /** [readTag] under way: the read's window keeps it ([windowRead]), so a window recreated meanwhile goes on with it. */
+    internal fun readingTag(
+        tag: Tag,
+        view: View,
+        way: PenWay,
+        reading: () -> Unit = {},
+    ): Deferred<TagRead> =
+        scope.async {
+            ready()
+            if (!availableNow()) return@async TagRead.Nothing
+            tagRead.read(
+                way,
+                exchange(tag),
+                check = if (way == PenWay.Android) "its NDEF check ${if (Ndef.get(tag) != null) "passed" else "failed"}" else null,
+                feel = { m -> view.post { PenHaptics.play(view, m) } },
+                reading = { view.post(reading) },
+            )
+        }
+
+    /** The read of [PenReadActivity] that it hasn't shown yet (main thread). */
+    internal var windowRead: Deferred<TagRead>? = null
 
     /** The window with a read's result left the screen ([PenTagRead.resultLeft]). */
     fun resultLeft() = tagRead.resultLeft()

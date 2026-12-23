@@ -16,11 +16,14 @@ import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.storage.TreatmentRecord
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemorySettingsRepository
+import app.mauri.sukrara.pen.opennov.PenDose
+import app.mauri.sukrara.pen.opennov.PenRead
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -29,11 +32,14 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.util.ReflectionHelpers
 import org.robolectric.util.ReflectionHelpers.ClassParameter
 import java.time.Duration
 import java.time.Instant
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /** The app around the read's window: a wearer's phone with NFC, nothing read yet. */
 class PenTestApp :
@@ -41,6 +47,10 @@ class PenTestApp :
     PensHost {
     val settings = InMemorySettingsRepository()
     val lines = mutableListOf<String>()
+
+    /** The pen that answers; null = the tag is gone. */
+    @Volatile
+    var pen: PenTagRead.Exchange? = null
 
     override val pens by lazy {
         PensModule(
@@ -64,6 +74,7 @@ class PenTestApp :
             scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
             ports = PenNotificationPorts("reads", "check", "group", post = { _, _ -> }, cancel = {}),
             diag = { synchronized(lines) { lines += it } },
+            exchange = { tag -> pen ?: PenTagRead.Exchange { a, b, c -> PenTag.read(tag, a, b, c) } },
         )
     }
 }
@@ -88,23 +99,36 @@ class PenSecondTryTest {
             ClassParameter.from(Long::class.javaPrimitiveType!!, 0L),
         )
 
-    private fun tapped(reading: PenReading): PenReadActivity {
+    private fun tapped(reading: PenReading): PenReadActivity = tap(reading).get()
+
+    private fun tap(reading: PenReading): ActivityController<PenReadActivity> {
+        val c = open(reading)
+        until { synchronized(app.lines) { app.lines.isNotEmpty() } }
+        assertTrue("${app.lines}", app.lines.first().contains("through Android, its NDEF check failed, lost before it answered"))
+        return c
+    }
+
+    private fun open(reading: PenReading): ActivityController<PenReadActivity> {
         shadowOf(app.packageManager).setSystemFeature(PackageManager.FEATURE_NFC, true)
         shadowOf(NfcAdapter.getDefaultAdapter(app)).setEnabled(true)
         runBlocking { app.settings.set(PensModule.Reading, reading.value) }
         val i = Intent(app as Context, PenReadActivity::class.java).putExtra(NfcAdapter.EXTRA_TAG, tag())
-        val a = Robolectric.buildActivity(PenReadActivity::class.java, i).setup().get()
-        // the read runs on another thread: until its line is in the log
+        return Robolectric.buildActivity(PenReadActivity::class.java, i).setup()
+    }
+
+    /** The read runs on another thread: until [done]. */
+    private fun until(done: () -> Boolean) {
         val until = System.nanoTime() + 5_000_000_000L
-        while (System.nanoTime() < until && synchronized(app.lines) { app.lines.isEmpty() }) {
+        while (System.nanoTime() < until && !done()) {
             Thread.sleep(10)
             shadowOf(app.mainLooper).idle()
         }
         Thread.sleep(50)
         shadowOf(app.mainLooper).idle()
-        assertTrue("${app.lines}", app.lines.first().contains("through Android, its NDEF check failed, lost before it answered"))
-        return a
     }
+
+    private fun read(serial: String = "AB1234567") =
+        PenRead(serial, "NovoPen", 1_792_503_000, 1_000_000, listOf(PenDose(1_000, 1_792_416_600, 4.5, 0x08000000)))
 
     private fun looks(a: PenReadActivity) = shadowOf(NfcAdapter.getDefaultAdapter(a)).isInReaderMode
 
@@ -124,6 +148,51 @@ class PenSecondTryTest {
         val t = SystemClock.uptimeMillis()
         a.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 10f, 10f, 0))
         assertTrue(a.isFinishing)
+    }
+
+    /** A bank card pulled away fast, and the phone turned: an old dose came up as if it had just been read. */
+    @Test
+    fun `recreated while it waits, it never shows the read of before`() {
+        runBlocking { app.settings.set(PensModule.Reading, PenReading.On.value) }
+        shadowOf(app.packageManager).setSystemFeature(PackageManager.FEATURE_NFC, true)
+        runBlocking { app.pens.pens.onRead(read()) }
+        assertEquals(
+            PenReadState.Stage.Done,
+            app.pens.pens.read.value
+                ?.stage,
+        )
+        val c = tap(PenReading.On)
+        assertFalse(c.get().isFinishing)
+        c.recreate()
+        shadowOf(app.mainLooper).idle()
+        assertTrue(c.get().isFinishing)
+    }
+
+    @Test
+    fun `recreated while the pen is read, it shows what comes of it`() {
+        val answer = CountDownLatch(1)
+        app.pen =
+            PenTagRead.Exchange { onSelected, _, _ ->
+                answer.await(5, TimeUnit.SECONDS)
+                onSelected()
+                read()
+            }
+        val c = open(PenReading.On)
+        c.recreate()
+        shadowOf(app.mainLooper).idle()
+        assertFalse(c.get().isFinishing)
+        answer.countDown()
+        until { app.pens.windowRead == null }
+        assertFalse(c.get().isFinishing)
+        assertEquals(
+            PenReadState.Stage.Done,
+            app.pens.pens.read.value
+                ?.stage,
+        )
+        // turned once more, the result stays
+        c.recreate()
+        shadowOf(app.mainLooper).idle()
+        assertFalse(c.get().isFinishing)
     }
 
     @Test

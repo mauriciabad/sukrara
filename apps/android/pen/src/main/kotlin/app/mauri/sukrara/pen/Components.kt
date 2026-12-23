@@ -33,6 +33,7 @@ import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
 import app.mauri.sukrara.feature.treatments.TreatmentsHost
 import app.mauri.sukrara.feature.treatments.TreatmentsModule
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -127,12 +128,13 @@ class PenReadActivity : ComponentActivity() {
                     .toMap(),
             )
         lifecycleScope.launch { treatments?.let { t -> runCatching { order.value = t.order() } } }
-        // a debug preview (a made-up read the debug receiver applied) shows the moment it left; a recreated window
-        // (rotation, dark mode) shows the moment it had and never reads the tag again
+        // a debug preview (a made-up read the debug receiver applied) shows the moment it left
         val preview = savedInstanceState == null && intent.getBooleanExtra(PREVIEW, false)
-        if (savedInstanceState != null || preview) {
+        if (preview) {
             showing.value = true
             lookForPens()
+        } else if (savedInstanceState != null) {
+            recreated(savedInstanceState.getBoolean(SHOWING))
         } else {
             start(intent)
         }
@@ -226,6 +228,7 @@ class PenReadActivity : ComponentActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
+        outState.putBoolean(SHOWING, showing.value)
         also.texts().forEach { (k, v) -> outState.putString(ALSO + k.name, v) }
     }
 
@@ -282,6 +285,8 @@ class PenReadActivity : ComponentActivity() {
     /** What [i] brings: a tag Android found, or the read Sukrara has just made itself ([LAST]). */
     private fun start(i: Intent) {
         if (i.getBooleanExtra(LAST, false)) {
+            // an earlier window's read, left before it ended, isn't this one's
+            module.windowRead = null
             showing.value = true
             lookForPens()
             return
@@ -294,6 +299,21 @@ class PenReadActivity : ComponentActivity() {
         read(tag, PenWay.Android)
     }
 
+    /**
+     * Recreated (rotation, dark mode): it goes on with the read it had, else with the moment it showed ([shown]), and
+     * never reads its tag again. One that showed nothing (a tap that lost its pen) has nothing to go on with: it leaves,
+     * and never brings up the last read of before.
+     */
+    private fun recreated(shown: Boolean) {
+        showing.value = shown
+        val read = module.windowRead
+        when {
+            read != null -> lifecycleScope.launch { came(read) }
+            shown -> lookForPens()
+            else -> finish()
+        }
+    }
+
     /** Reads [tag] ([PensModule.readTag]) and shows what came of it; the window only shows [Pens.read]. */
     private fun read(
         tag: Tag,
@@ -304,32 +324,38 @@ class PenReadActivity : ComponentActivity() {
         // another pen while the moment shows: once it is one, what was typed for the last read is saved first
         val before = module.pens.read.value
         val typedFor = fields
-        lifecycleScope.launch {
-            val r =
-                module.readTag(tag, window.decorView, way) {
-                    if (showing.value && !left) saveTyped(before, typedFor)
-                    showing.value = true
-                }
-            when (r) {
-                is TagRead.Shown -> {
-                    showing.value = true
-                    // the haptic as the result settles; a moment closed while reading shows nothing more (what the read
-                    // logged is in the treatment list)
-                    if (!left && !isFinishing) PenHaptics.play(window.decorView, r.feel)
-                }
-
-                // not a pen, or one that may be: no moment, no vibration, no notification
-                TagRead.Lost -> {
-                    if (!showing.value) waitForPen()
-                }
-
-                TagRead.Nothing -> {
-                    if (!showing.value) finish()
-                }
+        val read =
+            module.readingTag(tag, window.decorView, way) {
+                if (showing.value && !left) saveTyped(before, typedFor)
+                showing.value = true
             }
-            // only now, never while the first tag is being read: the pen is looked for here, without Android's check
-            if (!isFinishing) lookForPens()
+        module.windowRead = read
+        lifecycleScope.launch { came(read) }
+    }
+
+    /** What came of the window's [read]. */
+    private suspend fun came(read: Deferred<TagRead>) {
+        val r = read.await()
+        if (module.windowRead === read) module.windowRead = null
+        when (r) {
+            is TagRead.Shown -> {
+                showing.value = true
+                // the haptic as the result settles; a moment closed while reading shows nothing more (what the read
+                // logged is in the treatment list)
+                if (!left && !isFinishing) PenHaptics.play(window.decorView, r.feel)
+            }
+
+            // not a pen, or one that may be: no moment, no vibration, no notification
+            TagRead.Lost -> {
+                if (!showing.value) waitForPen()
+            }
+
+            TagRead.Nothing -> {
+                if (!showing.value) finish()
+            }
         }
+        // only now, never while the first tag is being read: the pen is looked for here, without Android's check
+        if (!isFinishing) lookForPens()
     }
 
     /** Looks for a pen directly while this window is in front: the one just lost, or the other pen of a meal. */
@@ -387,6 +413,7 @@ class PenReadActivity : ComponentActivity() {
         const val PREVIEW = "app.mauri.sukrara.pen.extra.PREVIEW"
         private const val TAG = "SukraraPen"
         private const val ALSO = "also."
+        private const val SHOWING = "showing"
 
         /** The blur of the app behind (dp). */
         private const val BLUR_DP = 32
