@@ -43,18 +43,7 @@ struct TestAlertRow: View {
 
     var body: some View {
         let hold = sent ? model.testAlertHold(kind) : nil
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                if sent && hold == nil {
-                    Label(L10n.t("Sent"), systemImage: "checkmark.circle").foregroundStyle(.secondary)
-                }
-                Spacer()
-                Button(L10n.t("Send Test Alert")) {
-                    model.checkNotifications()
-                    send()
-                    sent = true
-                }
-            }
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
             if let hold {
                 Notice(hold.title, tone: hold == .noSound ? .note : .warning) {
                     switch hold {
@@ -66,7 +55,16 @@ struct TestAlertRow: View {
                     case .noSound: EmptyView()
                     }
                 }
+            } else if sent {
+                Label(L10n.t("Sent"), systemImage: "checkmark.circle").foregroundStyle(.secondary)
             }
+            Spacer(minLength: 0)
+            Button(L10n.t("Send Test Alert")) {
+                model.checkNotifications()
+                send()
+                sent = true
+            }
+            .fixedSize()
         }
     }
 }
