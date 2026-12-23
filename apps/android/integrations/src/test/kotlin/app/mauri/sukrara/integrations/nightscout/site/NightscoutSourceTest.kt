@@ -783,6 +783,43 @@ class NightscoutSourceTest {
             assertEquals(listOf("https://first.example", otherRoot()).map { "${NsPump.sourceId(it)}>$here" }, asked.toList())
         }
 
+    /** #323: a full phone's log refuses entries. Glucose and pump go on as if it didn't. */
+    @Test
+    fun `treatments the phone can't store never slow the site down, and come once it can`() =
+        runBlocking {
+            entries = "[${entry(now.minusSeconds(60), 120)}]"
+            val at = NsDocs.isoUtc(now.minusSeconds(60))
+            deviceStatus =
+                """[{"device":"loop://iPhone","created_at":"$at","pump":{"clock":"$at","manufacturer":"Insulet","model":"Dash"},""" +
+                """"loop":{"iob":{"timestamp":"$at","iob":1.21}}}]"""
+            siteTreatments = """[{"_id":"c1","eventType":"Carb Correction","carbs":12,"created_at":"${now.minusSeconds(600)}"}]"""
+            var refused = 0
+            var full = true
+            val refusing =
+                object : TreatmentsRepository by treatments {
+                    override suspend fun upsertIfNewer(record: TreatmentRecord): Boolean {
+                        if (full) {
+                            refused++
+                            throw java.io.IOException("full")
+                        }
+                        return treatments.upsertIfNewer(record)
+                    }
+                }
+            val s = source(connect(), treatments = refusing)
+            val job = launch(Dispatchers.IO) { s.readings.collect { } }
+            // the pump is read after the treatments of the same call
+            withTimeout(10_000) { s.pumps.first { it != null } }
+            assertTrue(refused > 0)
+            assertEquals(OnlineHealth.Live, withTimeout(10_000) { s.view.first { it.newest != null } }.health)
+            assertEquals(emptyList<TreatmentRecord>(), treatments.all)
+
+            full = false
+            s.kick()
+            withTimeout(10_000) { while (treatments.all.isEmpty()) kotlinx.coroutines.delay(20) }
+            job.cancel()
+            assertEquals(listOf(12.0), treatments.all.map { it.treatment.amount })
+        }
+
     private fun otherRoot() = if ("localhost" in root) root.replace("localhost", "127.0.0.1") else root.replace("127.0.0.1", "localhost")
 
     /** A batch the hub takes late (it is storing the one before) is the earlier site's: the site changed meanwhile. */

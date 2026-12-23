@@ -1134,7 +1134,8 @@ min late, backfills; `contracts/sources/sources.json`); its readings are `nights
   it.*); *Keep this site* goes back. No glucose value shows in setup (a value is a card surface). Mac: the same
   (`NightscoutRows.swift`), Return presses *Connect* until the site answers.
 - **Treatments both ways** (`source.nightscoutTreatments`, on; `contracts/sources/nightscout/treatments.json`): the
-  site's last 24 h are read after each glucose read; another app's boluses, carbs, notes and long-acting doses arrive
+  site's last 24 h are read after each glucose read (entries the phone can't store are read again at a later call, and never
+  slow the glucose down); another app's boluses, carbs, notes and long-acting doses arrive
   here **read-only** (*from Nightscout, change it there*; no edit, no swipe), a meal bolus as two entries; the loop's own
   insulin (the automatic-dose guard: SMBs, temp basals, Loop's `automatic` boluses, Control-IQ's *Automatic Bolus*
   through tconnectsync) and other events (profile switches, site and sensor changes) are not treatments the person

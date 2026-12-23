@@ -543,6 +543,26 @@ class NightscoutSource(
         }
     }
 
+    /**
+     * [syncTreatments], never failing the call: a phone that can't store them (full, #323)
+     * gets them at a later one, while the glucose and the pump go on at their pace.
+     */
+    @Suppress("TooGenericExceptionCaught")
+    private suspend fun storeTreatments(
+        client: NsClient,
+        st: NsSourceState,
+        now: Instant,
+        site: List<JsonObject>,
+    ) {
+        try {
+            syncTreatments(client, st, now, site)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            log("nightscout source: treatments not stored: ${e.javaClass.simpleName}")
+        }
+    }
+
     /** One call: the new entries (a backfill when due), then the treatments. */
     private suspend fun cycle(out: ProducerScope<Pair<String, List<Reading>>>): Cycle {
         val s = config.data.first()
@@ -574,7 +594,7 @@ class NightscoutSource(
         checkSensor(client, now)
         val window = if (s.treatments || pumpDue(site.root, now)) readWindow(client, now) else null
         if (!reads(site.root)) return Cycle(null)
-        if (s.treatments && window != null) syncTreatments(client, st, now, window)
+        if (s.treatments && window != null) storeTreatments(client, st, now, window)
         readPump(client, site.root, now, window)
         return Cycle(CallOutcome.Ok, read.newest ?: known, read.previous, latest = read.latest)
     }
