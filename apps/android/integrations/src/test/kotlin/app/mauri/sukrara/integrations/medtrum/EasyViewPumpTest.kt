@@ -284,7 +284,8 @@ class EasyViewPumpTest {
             p.retry()
             val next = withTimeout(10_000) { p.pumps.first { it != null && it.info.id != first.info.id } }!!
             assertEquals(EasyViewPump.idOf("ana@example.com", "70003"), next.info.id)
-            assertEquals("Marc", p.view.value.name)
+            // the account's view follows the pump a moment later, on another thread
+            assertEquals("Marc", withTimeout(10_000) { p.view.first { it.name != "Lucía" } }.name)
             p.retry()
             delay(300)
             assertEquals("nothing of Marc's came as the first one's", listOf(0.5), said.distinct())
