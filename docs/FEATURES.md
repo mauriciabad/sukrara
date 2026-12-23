@@ -986,8 +986,9 @@ mirrors the wearer; every other → this device's own rules): today's wearers an
   *Forget* and *Delete* destructive; *Cancel*), a tap of haptic when done; hidden when empty. **Each person has a history
   of their own on the Mac** (#323, `KeptHistory`): each LibreLinkUp person, CareLink person and Nightscout site has a
   folder, with their readings, this Mac's treatments and MiniMed's pump rows. Reading another person opens their folder and
-  leaves the earlier one as it is, so nothing is lost or mixed on a full disk, after a crash or going back and forth, and the
-  new person's glucose and alerts start at once. While the disk has no room, new readings stay in memory (they show and
+  leaves the earlier one as it is (the source says whose it is, also while the account can't be read:
+  `CareLinkSnapshot.whose`; someone who has brought nothing has no folder), so nothing is lost or mixed on a full disk,
+  after a crash or going back and forth, and the new person's glucose and alerts start at once. While the disk has no room, new readings stay in memory (they show and
   alert) and are saved when there is room; a treatment says it couldn't be saved. Settings › Sharing on any other source says sharing is for your own
   glucose read on this device, with a row to Source. **The name** of whose glucose (*Someone else's · Leo Example*, the
   start page's summary, alerts, the glucose notification, widgets' descriptions) comes from the source in use only: the

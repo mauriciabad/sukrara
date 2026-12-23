@@ -545,7 +545,8 @@ public final class AppModel {
     /// its stored rows and stores every update. Sources come from the launch plan only (the debug synthetic pump on a
     /// fixture run today; I1, I2 later): a test or snapshot run attaches none of the person's.
     /// `after`: a task on its stored rows (a change of person taking them out) that runs first.
-    /// `from`: the stores its rows are in, when they aren't the shared ones (`careLinkPumpStore`).
+    /// `from`: the stores its rows are in, when they aren't the shared ones (`careLinkPumpStore`): a person's own, where only
+    /// rows are written, never that a source was attached (a history of nobody's would be there from then on).
     func attachPump(
         _ source: any PumpSource, after: Task<Void, Never>? = nil, from ownStore: (any PumpStoring)? = nil
     ) {
@@ -558,7 +559,7 @@ public final class AppModel {
         pumpTasks[id] = Task { [weak self] in
             await after?.value
             if let store {
-                try? await store.attach(info)
+                if ownStore == nil { try? await store.attach(info) }
                 var replay = try? await store.replay(id, now: self?.pumpNow ?? 0)
                 // a followed wearer's other pump starts clean, as on their own phone: one source of theirs carries every
                 // pump they ever shared, and an older version could share one that wasn't theirs
@@ -604,10 +605,7 @@ public final class AppModel {
 
     private func syncCareLinkPump() {
         let snap = careLinkSnapshot
-        let whose =
-            snap.username.isEmpty
-            ? nil
-            : CareLinkState.whose(account: snap.username, patient: snap.role == .carepartner ? snap.patient : nil)
+        let whose = snap.whose.isEmpty ? nil : snap.whose
         if let was = careLinkPumpWhose, let whose, was != whose {
             stopCareLinkPump()
             // only a new answer feeds the new person's pump (the snapshot may still hold the one before's)

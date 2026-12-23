@@ -251,6 +251,8 @@ extension CareLinkSourceTests {
         await next.set(CareLinkConfig(patient: "wearer_e"))
         let leo = try #require(await wait(next) { $0.keychainUnreadable })
         #expect(leo.patient == "wearer_e" && leo.readings.isEmpty)
+        // never the account's own: the care partner has none
+        #expect(leo.whose == "partner_c/wearer_e" && leo.role == nil && !leo.nobody)
         let carbs = Treatment(k: .carbs, a: 20, t: 1, u: 1, o: .mac)
         #expect(await next.write(carbs))
         await next.set(nil)

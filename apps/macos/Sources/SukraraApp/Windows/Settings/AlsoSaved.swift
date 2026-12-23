@@ -93,12 +93,7 @@ public final class AlsoSavedModel {
             items.compactMap { item in
                 switch item {
                 case .libreLinkUp: KeptHistory.id(.libreLinkUp, libreLinkUp.patient)
-                case .careLink:
-                    KeptHistory.id(
-                        .miniMed,
-                        CareLinkState.whose(
-                            account: careLink.username,
-                            patient: careLink.role == .carepartner ? careLink.patient : nil))
+                case .careLink: KeptHistory.id(.miniMed, careLink.whose)
                 case .nightscout: KeptHistory.id(.nightscout, NightscoutSite.parse(site).root)
                 case .easyView, .juggluco, .kept: nil
                 }

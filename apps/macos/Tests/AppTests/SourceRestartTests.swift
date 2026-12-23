@@ -344,7 +344,7 @@ import Testing
         let alerts = AlertController(
             settings: AlertSettings(), clock: clock, store: MemoryAlertStore(), notifier: notifier, wake: wake)
         let plan = LaunchPlan(mode: .normal, services: .all, data: .user(home: URL(fileURLWithPath: "/Users/u")))
-        let model = AppModel(plan: plan, clock: clock, alerts: alerts, careLink: SilentCareLink())
+        let model = AppModel(plan: plan, clock: clock, alerts: alerts, careLink: AppModelCareLinkTests.Silent())
         model.sourceKind = .miniMed
         model.careLinkConfig = CareLinkConfig(patient: "")
         clock.advance(by: 20 * 60)
@@ -355,19 +355,6 @@ import Testing
         nobody.nobody = true
         model.apply(careLink: nobody)
         #expect(wake.at == nil)
-    }
-
-    private struct SilentCareLink: CareLinkSourcing {
-        func snapshots() async -> AsyncStream<CareLinkSnapshot> { AsyncStream { _ in } }
-        func set(_ config: CareLinkConfig?) async {}
-        func begin(country: String) async -> CareLinkBegin { .unreachable }
-        func finish(callback: URL?) async -> CareLinkConnectResult { .cancelled }
-        func recheck(saved: String?) async -> CareLinkConnectResult { .unreachable }
-        func signOut() async {}
-        func retry(byPerson: Bool) async {}
-        func network(online: Bool) async {}
-        func readings(since: Date) async -> [Reading] { [] }
-        func write(_ treatment: Treatment) async -> Bool { false }
     }
 
     /// Nothing counted since Sukrara opened, and another person is picked: nothing of the one before is theirs.

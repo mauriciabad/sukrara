@@ -157,6 +157,49 @@ import Testing
         #expect(try await ana.rows("minimed")?.iob.map(\.units) == [2.5])
     }
 
+    /// A care partner's Mac opened with the Keychain closed: the role isn't known, and the pump is still the person's they
+    /// read, never one of the account's own. An account that has brought nothing yet leaves nothing on the disk either.
+    @Test func noHistoryIsNobodys() async throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: "nobody-\(UUID().uuidString)")
+        let kept = root.appending(path: "kept")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let clock = FakeClock(Date(timeIntervalSince1970: 1_800_000_000))
+        let now = Int64(clock.now.timeIntervalSince1970)
+        let plan = LaunchPlan(mode: .normal, services: .all, data: .user(home: URL(fileURLWithPath: "/Users/u")))
+        func open() -> AppModel {
+            let model = AppModel(
+                plan: plan, clock: clock, careLink: AppModelCareLinkTests.Silent(), kept: kept,
+                pumpStore: PumpFileStore(directory: root.appending(path: "shared"), clock: clock))
+            model.sourceKind = .miniMed
+            model.careLinkConfig = CareLinkConfig(patient: "wearer_a")
+            return model
+        }
+        let first = open()
+        var s = CareLinkSnapshot(
+            username: "partner_c", role: .carepartner, patient: "wearer_a", running: true, monitoring: true)
+        s.pump = PumpUpdate(status: PumpStatus(t: now), iob: [IobPoint(t: now, units: 2.5)])
+        s.pumpSeq = 1
+        first.apply(careLink: s)
+        await until { !KeptHistory.list(in: kept).isEmpty }
+        let alex = KeptHistory.id(.miniMed, "partner_c/wearer_a")
+        #expect(KeptHistory.list(in: kept).map(\.id) == [alex])
+        try? await Task.sleep(for: .milliseconds(100))
+        // the next run, without the account: whose it is, the source knows from the last time
+        let locked = open()
+        var unread = CareLinkSnapshot(
+            username: "partner_c", patient: "wearer_a", running: true, whose: "partner_c/wearer_a")
+        unread.keychainUnreadable = true
+        locked.apply(careLink: unread)
+        await until { locked.pump.iob.last?.units == 2.5 }
+        #expect(locked.pump.iob.map(\.units) == [2.5], "the real person's rows, before the account is read")
+        // another account, with the pick of the one before, that shares nothing with it
+        locked.apply(
+            careLink: CareLinkSnapshot(username: "partner_d", role: .carepartner, patient: "wearer_a", running: true))
+        await until { locked.pump.iob.isEmpty }
+        try? await Task.sleep(for: .milliseconds(200))
+        #expect(KeptHistory.list(in: kept).map(\.id) == [alex])
+    }
+
     func until(_ ok: () -> Bool) async {
         for _ in 0..<500 where !ok() { try? await Task.sleep(for: .milliseconds(10)) }
     }
