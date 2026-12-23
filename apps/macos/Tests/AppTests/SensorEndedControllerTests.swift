@@ -182,7 +182,8 @@ import Testing
         func now() -> Int64 { Int64(clock.now.timeIntervalSince1970) }
         c.sourceStarted("a")
         c.reading(Reading(t: clock.now, mgdl: 120))
-        c.sensorEnd(SensorEndNow(end: now() - 60, start: now() - 15 * 86400, id: "a"))
+        // two hours past its end: also by the clock set back it has ended
+        c.sensorEnd(SensorEndNow(end: now() - 7200, start: now() - 15 * 86400, id: "a"))
         clock.advance(by: 901)
         c.tick()
         #expect(notifier.endedCalls == [true])

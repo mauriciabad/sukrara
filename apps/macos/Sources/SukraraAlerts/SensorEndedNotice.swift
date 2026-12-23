@@ -36,7 +36,8 @@ public struct SensorEndNow: Equatable, Sendable {
     public func said(_ latest: Int64?) -> Bool {
         guard let saidAt, let end else { return false }
         if let latest, latest - end > SensorEndedNotice.another { return false }
-        return saidAt > max(endedAt == nil ? end : 0, latest.map { $0 + SensorEndedNotice.stopped } ?? 0)
+        // from the very second of the end, as no data is quiet from then on (`SensorWindow.saidEnded`)
+        return saidAt >= (endedAt == nil ? end : 0) && saidAt > latest.map { $0 + SensorEndedNotice.stopped } ?? 0
     }
 
     /// Since when nothing was heard of it: its `latest` reading, or the source's start (one ahead of the clock says

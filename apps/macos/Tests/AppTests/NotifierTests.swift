@@ -52,15 +52,19 @@ final class FakeCenter: NotificationPosting {
             "app.mauri.sukrara.muted",
         ]
         // and the wearer's pump alarms' (SPEC §8): no actions, its dismissal reaches the app; the unexplained-high
-        // checklist's (SPEC §9): Set Changed, Turn Off
+        // checklist's (SPEC §9): Set Changed, Turn Off; *Sensor ended*'s (SPEC §10): as the pump's
         #expect(
             ids
                 == Set(
                     plain + plain.map { $0 + ".treatment" } + plain.dropLast().map { $0 + ".update" }
-                        + [AlertNotificationIDs.pumpCategory, AlertNotificationIDs.highCheckCategory]))
+                        + [
+                            AlertNotificationIDs.pumpCategory, AlertNotificationIDs.highCheckCategory,
+                            AlertNotificationIDs.sensorEndedCategory,
+                        ]))
         let categories = Notifier.categories(AlertText(language: .en))
         func actions(_ id: String) -> [String]? { categories.first { $0.identifier == id }?.actions.map(\.identifier) }
         #expect(actions(AlertNotificationIDs.pumpCategory) == [])
+        #expect(actions(AlertNotificationIDs.sensorEndedCategory) == [])
         #expect(
             actions(AlertNotificationIDs.highCheckCategory) == [
                 AlertNotificationIDs.highCheckChangedAction, AlertNotificationIDs.highCheckOffAction,
@@ -70,6 +74,9 @@ final class FakeCenter: NotificationPosting {
                 .customDismissAction) == true)
         #expect(
             categories.first { $0.identifier == AlertNotificationIDs.pumpCategory }?.options.contains(
+                .customDismissAction) == true)
+        #expect(
+            categories.first { $0.identifier == AlertNotificationIDs.sensorEndedCategory }?.options.contains(
                 .customDismissAction) == true)
         // the order everywhere: Remind less / as usual, then Mute; the muted note only Unmute (no Change time)
         #expect(

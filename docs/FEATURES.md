@@ -5426,7 +5426,8 @@ Wearer only (`sensorend/`; rules in `SensorEndPlan`, tests `SensorEndPlanTest`);
 - ***Sensor ended* where another device reads the sensor** (#343; contracts/alerts/SPEC.md §10, scenarios `sensor-ended.txt`): a phone
   that follows someone or reads someone else's glucose, and every Mac, also one used alone, say it too, with a sound: no data
   is quiet from the end on, so nothing else would. *Sensor ended · No readings until a new sensor starts.*, 15 min after the last
-  reading, whoever says that it ended, at most 12 h after it, after a start only once the readings had 15 min to come.
+  reading, whoever says that it ended, at most 12 h after it, after a start only once the readings had 15 min to come. A Mac
+  that has read that sensor says it later too: it may have slept through the end (`NoDataAlarmTests`).
   - **It sounds as *No data* does on that device** (the owner's reason: a parent asleep would otherwise not know that the alerts have
     stopped): its sound, vibration, *Like an alarm* (full screen on Android) and Do Not Disturb or Focus choice, its night rule too.
     With *No data* off it shows without sound. It stays until it is dismissed or a reading comes.
