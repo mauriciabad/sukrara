@@ -171,7 +171,7 @@ extension AlertEngine {
         for ep in snapshot.episodes { kept[ep.kind.group] = ep }
         e.episodes = kept
         e.clock = ClockWatch(lastNow: snapshot.lastNow)
-        e.observeClock(t, monotonic: nil)
+        e.movedBack = e.observeClock(t, monotonic: nil)
         e.snoozes.sanitize(at: t)
         if let all = e.muteAllUntil {
             e.muteAllUntil =

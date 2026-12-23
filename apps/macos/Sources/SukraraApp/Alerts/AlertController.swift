@@ -155,6 +155,7 @@ final class AlertController {
         // what was up shows again without sound (unless dismissed)
         presentPump(pumpAlerts.resume())
         sensorEnded = SensorEndedNotice(saved?.sensorEnded)
+        if engine.movedBack > 0 { sensorEnded.shiftBack(Int64(engine.movedBack)) }
         presentSensorEnded(sensorEnded.resume())
         highCheck = HighCheck(saved?.highCheck)
         presentHigh(highCheck.resume())

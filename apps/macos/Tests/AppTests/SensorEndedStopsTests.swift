@@ -149,6 +149,22 @@ import Testing
         #expect(n.sounds.count == 2 && n.sounds.last?.hasSuffix("ended") == true, "\(n.sounds)")
     }
 
+    /// The same, put right while Sukrara was closed. It then missed readings, cut off, that stopped 40 min after it opened.
+    @Test func aClockPutRightWhileClosedHidesNoLaterStop() {
+        let n = Night(from: 180)
+        n.walk(to: 180) { _ in true }
+        n.walk(to: 196) { _ in false }
+        #expect(n.sounds == ["196 ended"])
+        n.c.stop()
+        n.clock.set(forward: -3 * 3600)
+        n.closed(until: 200)
+        n.walk(to: 260) { _ in false }
+        #expect(n.sounds == ["196 ended"])
+        n.c.reading(Reading(t: Date(timeIntervalSince1970: TimeInterval(n.end + 60 * 60)), mgdl: 118))
+        n.walk(to: 300) { _ in false }
+        #expect(n.sounds.count == 2 && n.sounds.last?.hasSuffix("ended") == true, "\(n.sounds)")
+    }
+
     /// The clock goes back 3 h, and the readings keep the source's own time: they count as taken now, and age from there.
     @Test func aClockSetBackPutsNothingOff() {
         let n = Night(from: 300)

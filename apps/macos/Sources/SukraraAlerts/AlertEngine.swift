@@ -109,6 +109,9 @@ public struct AlertEngine: Sendable {
     public internal(set) var muteAllUntil: Date?
     /// The device's clock as last seen: a clock set back moves every time kept here back with it.
     var clock = ClockWatch()
+    /// How far the clock had been set back while Sukrara was closed (s, 0 = not), as `restore` found it: what the app keeps
+    /// beside this engine moves by as much.
+    public internal(set) var movedBack: TimeInterval = 0
     /// A reading came since the source started: no data counts from the readings alone (also an old first one).
     var sourceDelivered = false
     /// The last reading from before Sukrara opened. Only no data counts from it and names it. The other rules never judge it:
