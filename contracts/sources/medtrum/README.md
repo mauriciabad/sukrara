@@ -69,7 +69,8 @@ Sukrara asks whose it is (`../sources.json` `pumps`: `account`; docs/44 "Whose p
 **Left out, and why.** `basalRate`: the one real answer says 0 U/h while the code says delivering basal and
 `autobasalstatus` is 2, so its meaning under Medtrum's automated mode is unknown (no live rate; the card shows the
 neutral shape). Automation (`autobasalstatus`, `AutoModeEnabledNew`, `AutoModeSGTarget`, `bGTarget`): no source
-explains the values, so it stays unknown and *Take insulin* stays. Boluses (`bolusDeliveried`, `lastBolusType`):
+explains the values, so it stays unknown and a high shows no *Take insulin* while insulin flows (the pump may be
+correcting it by itself, #339); a pause brings it back. Boluses (`bolusDeliveried`, `lastBolusType`):
 no source says which are automatic, so none becomes a treatment or a dose (docs/54 Risks: *Automatic corrections*
 hidden, `separatesAutoBoluses` false). Battery level: none sent (only code 102). `runningMins`,
 `suspendRemainingTime`, `exercise*`, `basalType`: in the trace, unexplained. `sensor_status`: glucose is the glucose

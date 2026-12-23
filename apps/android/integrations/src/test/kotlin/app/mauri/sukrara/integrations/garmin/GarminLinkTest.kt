@@ -432,17 +432,23 @@ class GarminLinkTest {
     fun noInsulinAskedOnTheWristWhileThePumpMayCorrect() =
         runTest {
             fun sent(
-                automation: Automation,
+                automation: Automation?,
                 ageS: Long,
             ): Any? {
                 val t = clock.now().epochSecond - ageS
-                val pump = PumpState(source = Omnipod5Pump.INFO, status = PumpStatus(t, automation = PumpAutomation(automation, t = t)))
+                val pump =
+                    PumpState(
+                        source = Omnipod5Pump.INFO,
+                        status = PumpStatus(t, automation = automation?.let { PumpAutomation(it, t = t) }),
+                    )
                 val port = FakePort()
                 link(port, MutableStateFlow(state(-30L to 202).copy(alerts = AlertUiState(status = CardStatus.Needed(false)))), pump = pump)
                 settle()
                 return port.sent.last()["st"]
             }
             assertNull("automatic", sent(Automation.Automatic, 60))
+            assertNull("unknown", sent(Automation.Unknown, 60))
+            assertNull("never said (Medtrum)", sent(null, 60))
             assertNull("old", sent(Automation.Manual, 7_200))
             assertEquals("needed", (sent(Automation.Manual, 60) as Map<*, *>)["k"])
         }

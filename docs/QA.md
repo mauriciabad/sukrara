@@ -1959,7 +1959,9 @@ CareLink (`tools/carelink-probe/fake.py`) or a fake Nightscout site serving the 
       per badge after the sensor's.
 - [ ] *Take insulin* and automatic doses (L1): with the glucose high (a fake source above 180) and the synthetic pump
       `auto`, the high alert rings and the card shows no *Take insulin* (TalkBack / VoiceOver don't say it either);
-      `old` shows none either; `manual`, `limited`, `pause` and no pump (`--ez on false`) bring it back; `enter-bg` shows *Enter BG*.
+      `old` shows none either, nor does a pump that never says its automation (the fake EasyView, below: only its pause
+      brings the pill back); `manual`, `limited`, `pause` and no pump (`--ez on false`) bring it back; `enter-bg` shows
+      *Enter BG*.
       A rapid dose logged meanwhile shows its countdown pill on every state. The timelines `scenarios/pump.txt` pass
       on both apps (automatic doses ring, a pump bolus quiets 60 min).
 - [ ] The treatment row's pump marks (G5): the goldens `pump-marks-<theme>` and `treatment-icons-<theme>`
@@ -2117,7 +2119,7 @@ CareLink (`tools/carelink-probe/fake.py`) or a fake Nightscout site serving the 
       battery when low). Settings › Insulin pump appears with it; on an install that never answered the pump question
       the mute lines go once. The site's loop stops uploading: the card strikes "22m ago", then *no data*. Another source
       picked (or another site): the pump leaves the card; the first site back: its own day returns. A Loop site
-      without its profile and a tconnectsync site: automation unknown (no *Take insulin* hiding, no automatic slot).
+      without its profile and a tconnectsync site: automation unknown (a high shows no *Take insulin*, no automatic slot).
 - [ ] The set's reminders and the reservoir prompt (S3, Android) on the emulator: the goldens `apps/android/feature/home`
       `pump-page-<light|dark>` and `feature/settings` `pump-page-*` and `infusion-set-*`. Log a set due today (*Days it lasts* at 1 day,
       *Log change* › *Yesterday*), set a reminder a minute ahead: the *Pump care* notification "Set change due today" with

@@ -170,22 +170,39 @@ object StatusBadge {
     /**
      * Whether [p]'s pump corrects highs by itself at [now], or could and nobody knows (contracts/alerts/SPEC.md §2
      * "Automatic doses"; docs/50 "Pills: only for actions"): its automation is *automatic* and insulin flows or the
-     * algorithm holds it; or its data, or only its automation's, is older than the source's freshness, whatever it said last
-     * (a dose on top of the pump's own would be a double one, #315). Fresh data that says limited (Safe Basal), manual, off,
-     * unknown, a pause or a stop: it doesn't, so *Take insulin* shows. No card ([p] null): the hub answers for a pump
-     * nothing is heard of (`GlucoseHubImpl.setPumpUnheard`).
+     * algorithm holds it; or its source doesn't say its automation, or says one Sukrara doesn't know (#339); or its data, or
+     * only its automation's, is older than the source's freshness, whatever it said last (a dose on top of the pump's own
+     * would be a double one, #315). Fresh data that says limited (Safe Basal), manual, off, a pause or a stop: it doesn't, so
+     * *Take insulin* shows. No card ([p] null): the hub answers for a pump nothing is heard of
+     * (`GlucoseHubImpl.setPumpUnheard`).
      */
     fun automatic(
         p: PumpCard?,
         now: Long,
     ): Boolean =
         when {
-            p == null -> false
-            !PumpSlots.live(p, now) -> true
-            p.flow != PumpFlow.Flowing && p.flow != PumpFlow.Holding -> false
-            p.automation == null || p.automation == Automation.Unknown -> false
-            now - (p.automationT ?: p.t) >= p.stale -> true
-            else -> p.automation == Automation.Automatic
+            p == null -> {
+                false
+            }
+
+            !PumpSlots.live(p, now) -> {
+                true
+            }
+
+            p.flow != PumpFlow.Flowing && p.flow != PumpFlow.Holding -> {
+                false
+            }
+
+            now - (p.automationT ?: p.t) >= p.stale -> {
+                true
+            }
+
+            else -> {
+                when (p.automation) {
+                    Automation.Limited, Automation.Manual, Automation.Off -> false
+                    Automation.Automatic, Automation.Unknown, null -> true
+                }
+            }
         }
 
     /**

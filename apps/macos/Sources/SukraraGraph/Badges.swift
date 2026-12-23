@@ -96,15 +96,20 @@ enum StatusBadge {
 
     /// Whether `p`'s pump corrects highs by itself at `now`, or could and nobody knows (contracts/alerts/SPEC.md §2
     /// "Automatic doses"; docs/50 "Pills: only for actions"): its automation is *automatic* and insulin flows or the
-    /// algorithm holds it; or its data, or only its automation's, is older than the source's freshness, whatever it said
-    /// last (a dose on top of the pump's own would be a double one, #315). Fresh data that says limited (Safe Basal),
-    /// manual, off, unknown, a pause or a stop: it doesn't, so *Take insulin* shows. No card (`p` nil): the app answers for
-    /// a pump nothing is heard of (`AppModel.pumpUnheard`).
+    /// algorithm holds it; or its source doesn't say its automation, or says one Sukrara doesn't know (#339); or its data,
+    /// or only its automation's, is older than the source's freshness, whatever it said last (a dose on top of the pump's
+    /// own would be a double one, #315). Fresh data that says limited (Safe Basal), manual, off, a pause or a stop: it
+    /// doesn't, so *Take insulin* shows. No card (`p` nil): the app answers for a pump nothing is heard of
+    /// (`AppModel.pumpUnheard`).
     static func automatic(_ p: PumpCard?, now: TimeInterval) -> Bool {
         guard let p else { return false }
         guard PumpSlots.live(p, now: Int64(now)) else { return true }
-        guard p.flow == .flowing || p.flow == .holding, let said = p.automation, said != .unknown else { return false }
-        return Int64(now) - (p.automationT ?? p.t) >= p.stale || said == .automatic
+        guard p.flow == .flowing || p.flow == .holding else { return false }
+        guard Int64(now) - (p.automationT ?? p.t) < p.stale else { return true }
+        return switch p.automation {
+        case .limited, .manual, .off: false
+        case .automatic, .unknown, nil: true
+        }
     }
 
     /// The card's one pill: an alert's (`look` of `s`) or the pump's (`pump`). By what she must do first: *Eat carbs*,

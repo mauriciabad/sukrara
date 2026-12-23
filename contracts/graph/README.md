@@ -409,10 +409,10 @@ every card, the Live Update and the spoken sentence take:
   stopped*), then *Take insulin*, then the grey ones (`pump-bg` *Enter BG*, `pump-limited` *Automation limited*), then a
   mute's countdown. *Take insulin* never shows while the pump corrects by itself (`StatusBadge.automatic`: automation
   `automatic`, insulin flowing or held; ../alerts/SPEC.md §2 "Automatic doses"), nor while nobody knows whether it does:
-  the pump's data, or only its automation's, is old by the source's cadence, whatever it said last, or a pump is used that
-  nothing is heard of (no pump card: the app takes the status off, Android `GlucoseHubImpl.setPumpUnheard`, Mac
-  `AppModel.pumpUnheard`). Fresh data that says manual, limited, off, unknown, a pause or a stop keeps it; the
-  alert's status stays `needed` (the alert still rings). `spoken/slots.json` cases with `state` say one state's slot.
+  its source doesn't say its automation (Medtrum through EasyView) or says `unknown`, the pump's data, or only its
+  automation's, is old by the source's cadence, whatever it said last, or a pump is used that nothing is heard of (no pump
+  card: the app takes the status off, Android `GlucoseHubImpl.setPumpUnheard`, Mac `AppModel.pumpUnheard`). Fresh data that
+  says manual, limited, off, a pause or a stop keeps it; the alert's status stays `needed` (the alert still rings). `spoken/slots.json` cases with `state` say one state's slot.
 
 ## The pump's badge stack (`pump/badges.json`)
 
