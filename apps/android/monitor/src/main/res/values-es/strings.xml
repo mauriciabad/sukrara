@@ -92,7 +92,7 @@
     <string name="sensor_waiting_first_reading">Esperando la primera lectura</string>
     <string name="sensor_ready_title">Sensor listo</string>
     <string name="sensor_ready_text">Ya llegan las lecturas. Las primeras 12 horas pueden ser menos precisas.</string>
-    <string name="sensor_ended_title">Sensor terminado</string>
+    <string name="sensor_ended_title">Sensor finalizado</string>
     <string name="sensor_ended_text">No hay lecturas hasta que pongas un sensor nuevo.</string>
     <string name="sensor_ended_there_title">Sensor finalizado</string>
     <string name="sensor_ended_there_text">No hay lecturas hasta que empiece un sensor nuevo.</string>
@@ -156,9 +156,9 @@
     <string name="monitor_notif_not_monitoring">Sin monitorizar: aún no hay sensor</string>
     <string name="monitor_notif_public_title">Sukrara</string>
     <string name="monitor_notif_public_text">Monitorizando</string>
-    <string name="monitor_notif_sensor_ended">Sensor terminado</string>
+    <string name="monitor_notif_sensor_ended">Sensor finalizado</string>
     <string name="monitor_notif_sensor_past_end_line">Sensor en tiempo extra · Cambiar sensor</string>
-    <string name="monitor_notif_sensor_ended_line">Sensor terminado · Cambiar sensor</string>
+    <string name="monitor_notif_sensor_ended_line">Sensor finalizado · Cambiar sensor</string>
     <string name="monitor_notif_warming_up">Sensor calentando · listo a las %1$s</string>
     <string name="monitor_notif_bluetooth_off">El Bluetooth está apagado: actívalo para recibir lecturas</string>
     <string name="monitor_notif_core_missing">Esta versión no puede leer un sensor Libre 3</string>
