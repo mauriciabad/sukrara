@@ -118,10 +118,10 @@ class HomeViewModelTest {
             return stored.treatment
         }
 
-        override suspend fun undoTreatment(previous: Treatment) {
+        override suspend fun undoTreatment(previous: Treatment): Boolean {
             room()
             writes += "undo ${previous.id}"
-            treatments.upsertIfNewer(TreatmentRecord(previous.copy(modifiedAt = clock.now().plusSeconds(1))))
+            return mayChange && treatments.upsertIfNewer(TreatmentRecord(previous.copy(modifiedAt = clock.now().plusSeconds(1))))
         }
 
         /** The pen entries the log holds (id → its doses), and whether this phone has pens to correct them. */
@@ -574,6 +574,27 @@ class HomeViewModelTest {
             vm.undoNote(vm.penNotice.value!!.noteUndo!!)
             runCurrent()
             assertEquals(false, stored().deleted)
+        }
+
+    /** #324: the wearer took the right to write away between the delete and its *Undo*: nothing came back, and it is said. */
+    @Test fun `an Undo this phone may no longer write is said, never as done`() =
+        runTest(dispatcher) {
+            val deps = Deps()
+            val t = Samples.treatment()
+            deps.treatments.upsertIfNewer(TreatmentRecord(t))
+            val vm = HomeViewModel(deps)
+            backgroundScope.launch { vm.state.collect {} }
+            vm.delete(t)
+            runCurrent()
+            deps.mayChange = false
+            vm.undoDelete()
+            runCurrent()
+            assertEquals(PenNotice.Kind.NotUndone, vm.penNotice.value?.kind)
+            assertTrue(
+                deps.treatments
+                    .get(t.id)!!
+                    .treatment.deleted,
+            )
         }
 
     /** The snackbar decides how long Undo is offered (longer with TalkBack), not a timer of the view model's (#74). */

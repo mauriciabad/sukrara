@@ -154,8 +154,11 @@ interface HomeDeps {
         note: String,
     ): Treatment? = null
 
-    /** Brings [previous] (what [deleteTreatment] returned) back as the newest version, through the treatment log. */
-    suspend fun undoTreatment(previous: Treatment)
+    /**
+     * Brings [previous] (what [deleteTreatment] returned) back as the newest version, through the treatment log; false when
+     * it stayed as it was (this phone may no longer change it).
+     */
+    suspend fun undoTreatment(previous: Treatment): Boolean
 
     /** Whether this phone may delete treatment [id] (a follower only the entries it added). */
     suspend fun mayChangeTreatment(id: String): Boolean
@@ -244,7 +247,7 @@ data class PenNotice(
     /** A note change's *Undo*: the version before it. */
     val noteUndo: Treatment? = null,
 ) {
-    /** [NotDeleted], [NotSaved], [NotUndone]: the phone couldn't store it (no room), so nothing changed. */
+    /** [NotDeleted], [NotSaved], [NotUndone]: the phone couldn't store it (no room) or no longer may, so nothing changed. */
     enum class Kind { Changed, Removed, ChangedSince, UndoFailed, NoteChanged, NotDeleted, NotSaved, NotUndone }
 }
 
@@ -647,7 +650,8 @@ class HomeViewModel(
     /** [previous] back as the newest version; not stored, the snackbar says so and still offers it. */
     private fun bringBack(previous: Treatment) {
         viewModelScope.launch {
-            stored(PenNotice(PenNotice.Kind.NotUndone, noteUndo = previous)) { deps.undoTreatment(previous) }
+            val refused = PenNotice(PenNotice.Kind.NotUndone, noteUndo = previous)
+            if (stored(refused) { deps.undoTreatment(previous) } == false) _penNotice.value = refused
         }
     }
 

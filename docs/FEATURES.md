@@ -3323,7 +3323,8 @@ phone can't store is kept as the dialog's draft: *Treatment not saved* offers it
 and carbs saved together, one may be). **An edit, a delete or an *Undo*** says it is done only once it is stored (#324, both
 apps): the edit sheet stays open with what was typed and says *Treatment not saved. Try again.* / *Treatment not deleted. Try
 again.*; a delete from a list or a pen treatment's sheet says the same (Android's snackbar, a line under the Mac's list) and the
-treatment is still listed; *Undo* says *Not undone. Try again.* and is offered again (`QuickSetTest`, `HomeViewModelTest`, the
+treatment is still listed; *Undo* says *Not undone. Try again.* and is offered again, also when the wearer took the right to
+add treatments away meanwhile (Android; `EditAndRetryTest`) (`QuickSetTest`, `HomeViewModelTest`, the
 Mac's `TreatmentsUndoTests`). The history and older days may be missing from the card meanwhile.
 *States and exits*: *saving* → storage full → *not saving* (the banner) → free space → *saving* (by itself). Restarted
 while not saving: the readings since it began are gone from this phone (the source's own backfill brings back what it has).

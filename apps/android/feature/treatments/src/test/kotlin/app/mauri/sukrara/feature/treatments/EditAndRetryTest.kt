@@ -93,6 +93,26 @@ class EditAndRetryTest {
             assertEquals(2, sync.published.size)
         }
 
+    /** #324: the wearer takes the right to add treatments away between a save, an edit or a delete and its *Undo*. */
+    @Test fun anUndoThisPhoneMayNoLongerWriteIsNeverSaidAsDone() =
+        runTest {
+            val sync = Sync(TreatmentWriter("ana", throughOutbox = true))
+            val m = module(sync, SourceSpec.TheirSukrara)
+
+            suspend fun only() = repo.changedSince(Instant.EPOCH).single().treatment
+            val dose = NewEntry(TreatmentKind.RapidInsulin, 4.0)
+            val added = m.save(listOf(dose), null)!!
+            val edited = m.edit(only(), dose.copy(amount = 5.0), null)!!
+            val deleted = m.delete(only())!!
+            sync.writer.value = null
+            for (undo in listOf(added, edited, deleted)) assertFalse(undo.undo())
+            assertTrue(only().deleted)
+            sync.writer.value = TreatmentWriter("ana", throughOutbox = true)
+            assertTrue(deleted.undo())
+            assertEquals(5.0, only().amount, 0.0)
+            assertFalse(only().deleted)
+        }
+
     @Test fun onlyWhatThisPhoneMayChangeOpensForEditing() =
         runTest {
             repo.upsertIfNewer(TreatmentRecord(stored))

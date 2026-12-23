@@ -399,9 +399,7 @@ class HomeModule(
         return treatmentLog().edit(stored.copy(note = note))
     }
 
-    override suspend fun undoTreatment(previous: Treatment) {
-        treatmentLog().undo(previous)
-    }
+    override suspend fun undoTreatment(previous: Treatment): Boolean = treatmentLog().undo(previous)
 
     override suspend fun mayChangeTreatment(id: String): Boolean = treatmentLog().mayChange(id)
 

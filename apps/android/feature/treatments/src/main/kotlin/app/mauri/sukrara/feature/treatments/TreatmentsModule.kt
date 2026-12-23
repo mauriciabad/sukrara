@@ -170,11 +170,17 @@ class TreatmentsModule(
                 }
             }
         // a newer deleted version of each, synced like any delete (Undo on home's list works the same way)
-        return undo { added.await().forEach { log.delete(it.id) } }
+        return undo { takeBack(added.await()) }
     }
 
-    /** What takes a write back: waited for like the write itself ([written]), so *Undone* is never said of what stayed. */
-    private fun undo(back: suspend () -> Unit) = Saved { written("treatment undo") { back() } != null }
+    /**
+     * What takes a write back: waited for like the write itself ([written]), so *Undone* is never said of what stayed: the
+     * phone refused it, or this phone may no longer change it ([back] false: the wearer took it away meanwhile, #324).
+     */
+    private fun undo(back: suspend () -> Boolean) = Saved { written("treatment undo", back) == true }
+
+    /** Deletes what one save [added]; false = one of them is still there. */
+    private suspend fun takeBack(added: List<Treatment>): Boolean = added.map { log.delete(it.id) != null }.all { it }
 
     /**
      * A write, waited for (#315, #324): the dialog says *Set changed* or *Changed* only once it is stored, and keeps what
@@ -205,7 +211,7 @@ class TreatmentsModule(
         if (!canAdd()) return null
         if (original == null) {
             val added = written("set change") { log.add(listOf(entry), at) } ?: return null
-            return undo { added.forEach { log.delete(it.id) } }
+            return undo { takeBack(added) }
         }
         return edit(original, entry, at)
     }
