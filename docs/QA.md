@@ -291,6 +291,7 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
       panel's Mute all Custom…, How You Appear, Juggluco, the invite link, Custom numbers). Amounts and
       Custom numbers: field + stepper + unit, ↑ ↓ step (rapid 0.5u, long 1u, carbs 5g); Cancel and Save at
       the regular height, Escape / Return; the alert sheets' Done closes with Escape. Synthetic: `sukrara-snap windows` → `treatment-*.png`.
+- [ ] Add Treatment, type *1*, click another Sukrara window (Settings), back, type *2*: the amount says 12 (#315).
 - [ ] How the readings come (2026-11-15), following on a test build: the end of the *Mute All Alerts* row (and of Mute
       all's *Unmute* / *Change Time*) says *Internet* with the globe; with the wearer's phone in Bluetooth range
       *Nearby* with the Bluetooth mark within a minute; Wi-Fi off and the phone out of range: *Offline* in red; back:
@@ -606,6 +607,7 @@ over nothing:
       known reached its end…* on the phone, the glucose notification beside it *No readings since …* (#369), *No data* on the Mac.
       *Night alerts* on with *No data* off in them, the night's end in 20 min, and the readings stopped (#362): *Sensor ended* without
       sound, and it rings when the night ends; swiped away before, it doesn't.
+      Shown without sound, then `adb reboot` and the phone left locked: *No data · unlock your phone* when the night ends.
       Settings › Alerts › *Sensor ended* off → it asks first; *Turn off* → nothing. The wearer's own phone has no such row.
 - [ ] A start past the end never says *Sensor ended* (#343; emulator, a sensor past its end that sends): force-stop and open
       Sukrara, `adb reboot`, Settings › Source to another source and back after 20 min: no *Sensor ended* on the card, in a
