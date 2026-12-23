@@ -144,7 +144,7 @@ class HubReadings(
      * While the history refuses, tries it again every [every] without waiting for the next reading: what waited is saved,
      * and home's word that nothing is saved goes, as soon as there is room. Runs for the process's life.
      */
-    suspend fun recover(every: Duration = RETRY) =
+    suspend fun recover(every: Duration = RETRY): Nothing =
         refused.collectLatest { r ->
             while (r && refused.value) {
                 delay(every.toMillis())
