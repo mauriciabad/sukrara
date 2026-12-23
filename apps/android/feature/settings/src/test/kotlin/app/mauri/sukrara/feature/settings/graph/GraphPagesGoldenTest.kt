@@ -4,6 +4,8 @@
 package app.mauri.sukrara.feature.settings.graph
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
 import app.mauri.sukrara.graph.ClockText
@@ -45,7 +47,10 @@ class GraphPagesGoldenTest {
         dark: Boolean = false,
     ) {
         val content: @Composable () -> Unit = GraphScenes.pages(if (pump) GraphScenes.PUMP else GraphScenes.PEN).getValue(name)
-        compose.setContent { SukraraTheme(dark = dark, dynamic = false) { content() } }
+        // the app icons load at once, so a picture never depends on how fast they came
+        compose.setContent {
+            CompositionLocalProvider(LocalInspectionMode provides true) { SukraraTheme(dark = dark, dynamic = false) { content() } }
+        }
         compose.waitForIdle()
         val who = if (pump) "pump" else "pen"
         captureScreenRoboImage("build/goldens/$who-$name-${if (dark) "dark" else "light"}.png", roborazziOptions = GOLDEN)

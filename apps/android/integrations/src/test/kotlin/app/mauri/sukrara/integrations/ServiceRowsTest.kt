@@ -9,7 +9,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasTestTag
@@ -77,8 +79,12 @@ class ServiceRowsTest {
 
     private fun show(content: @Composable () -> Unit) =
         compose.setContent {
-            SukraraTheme(dark = false, dynamic = false) {
-                Column(Modifier.background(MaterialTheme.colorScheme.surfaceContainer).verticalScroll(rememberScrollState())) { content() }
+            CompositionLocalProvider(LocalInspectionMode provides true) {
+                SukraraTheme(dark = false, dynamic = false) {
+                    Column(Modifier.background(MaterialTheme.colorScheme.surfaceContainer).verticalScroll(rememberScrollState())) {
+                        content()
+                    }
+                }
             }
         }
 
@@ -99,9 +105,7 @@ class ServiceRowsTest {
     /** The row titled [title] carries an icon of some kind (a symbol: SPA's 24 dp icon). */
     private fun assertRowSymbol(title: String) = assertRowIcon(title, ROW_ICON_TAG)
 
-    /** The icons load off the main thread: let them arrive before the review image. */
     private fun capture(name: String) {
-        Thread.sleep(300)
         compose.waitForIdle()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/icons-$name.png")
     }
