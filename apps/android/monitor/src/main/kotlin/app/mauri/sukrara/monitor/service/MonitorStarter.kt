@@ -73,7 +73,8 @@ class MonitorStarter(
     private val sourceLost: () -> Boolean = { false },
 ) {
     suspend fun start(reason: StartReason): StartResult {
-        val now = readinessNow()
+        val source = spec()
+        val now = source?.let { readiness(it) }
         if (now != Readiness.Ready) {
             // nothing to resume any more: an earlier "stopped" goes away
             if (hub.state.value.service is ServiceState.Stopped) hub.setService(ServiceState.NotRunning)
@@ -83,6 +84,8 @@ class MonitorStarter(
             log("start ($reason): ${StartResult.NotNeeded} (${now ?: "no source"})")
             return StartResult.NotNeeded
         }
+        // whatever reset it before: a source that runs and has something to read rings no data (#354)
+        hub.expectReadings(source)
         return if (launcher.launch()) {
             notice.cancel()
             StartResult.Started
@@ -96,9 +99,7 @@ class MonitorStarter(
      * The running service found nothing to read after a source change (the sensor chosen with none paired) and stops:
      * the same as a start that finds it ([settle]), without waiting for the next start.
      */
-    suspend fun nothingToRead() = settle(readinessNow())
-
-    private suspend fun readinessNow(): Readiness? = spec()?.let { readiness(it) }
+    suspend fun nothingToRead() = settle(spec()?.let { readiness(it) })
 
     /**
      * Nothing set up to read (the sensor forgotten, the sensor chosen before one is paired) is not monitoring, as after
@@ -106,7 +107,7 @@ class MonitorStarter(
      * for a reading that can't come; readings still on their way can't arm it again.
      */
     private suspend fun settle(now: Readiness?) {
-        if (now == Readiness.Nothing && hub.state.value.monitoringStartedAt != null) hub.resetMonitoring(fence = true)
+        if (now == Readiness.Nothing) hub.expectNothing()
     }
 
     /** The service itself couldn't go to the foreground (or Android refused the start). */

@@ -1556,6 +1556,10 @@ docs/44 Person × Source; FEATURES.md *Source*. Emulator / a dev Mac with synthe
       *Someone else's* → Source at once, *Their Sukrara* first. Back from Source returns to the pumps, then to the cards;
       nothing stored but the pump's answer. *MiniMed 780G* goes straight to its own step, *Omnipod 5* opens its page over the
       source step, which then starts with *With your Omnipod 5*.
+- [ ] No data after a change of person (#354, Android, *No data* at 5 min): the phone reads yours; Settings › Source → someone
+      else's → LibreLinkUp (the fake), signed in two minutes later, its newest reading 2 h old and nothing newer: the graph
+      shows, and *No data* rings at once. The same with a Nightscout site that has no readings: it rings 5 min after
+      connecting. The same without signing in, for 30 min: it never rings.
 - [ ] Settings › Source, each of: a pen user, a 780G (also with MiniMed Mobile out of the pump's reach, and beside a Libre 3),
       an Omnipod 5 (also without the notification access), AAPS, a Nightscout site with a pump, Tandem, *Pump not listed*, a
       followed Sukrara, nothing yet: the map and the rows say the same thing, nothing that isn't shown looks in use,

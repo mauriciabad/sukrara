@@ -47,15 +47,21 @@ import app.mauri.sukrara.core.model.pump.PumpAlarmsNow
 import app.mauri.sukrara.graph.Freshness
 import app.mauri.sukrara.graph.stats.GlucosePoint
 import app.mauri.sukrara.graph.stats.toPoint
+import app.mauri.sukrara.monitor.hub.GlucoseHubImpl
 import app.mauri.sukrara.monitor.lockedboot.LockedBootPlan
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.time.Instant
@@ -201,6 +207,9 @@ class AlertRuntime(
     /** An update held back by the guard after a ring: when it may be posted (the runtime wakes then). */
     private var deferredAt: Long? = null
 
+    /** Counts [reset]: each is followed, a while later, by the hub's state as it is then ([RESUME_AFTER_MS]). */
+    private val resets = MutableStateFlow(0)
+
     /** The exact alarm as last set (the engine's next check, or earlier: a shown value's next freshness step). */
     private var alarmAt: Long? = null
 
@@ -222,6 +231,14 @@ class AlertRuntime(
         // only what the rules read: the hub's alerts field is this runtime's own output (publishUi → hub.setAlerts), so
         // observing the whole state took the mutex again after every publish (#44)
         scope.keep("alerts", vital = true) { state.map(AlertFeed::of).distinctUntilChanged().collect { safely { onFeed(it) } } }
+        // a reset waits for the change it was made for; one that never came (it failed half way, its screen was closed) left
+        // the source that reads on without its alerts, as the hub's state then says nothing new (#354)
+        scope.keep("alerts", vital = true) {
+            resets.drop(1).collectLatest {
+                delay(RESUME_AFTER_MS)
+                safely { onFeed(AlertFeed.of(state.first())) }
+            }
+        }
         scope.keep("alerts", vital = true) { remoteEvents.collect { safely { process(AlertInput.Remote(it)) } } }
         scope.keep("alerts", vital = true) { phoneLocked.filter { !it }.collect { safely { unlocked() } } }
         scope.keep("alerts", vital = true) { pumpAlarms.distinctUntilChanged().collect { safely { onPumpAlarms(it) } } }
@@ -244,9 +261,10 @@ class AlertRuntime(
 
     /**
      * "Start fresh" / leaving a role: every alert notification goes, the alarm is cancelled, the saved state
-     * is dropped and nothing runs until the hub reports a role again.
+     * is dropped and nothing runs until the hub reports a role again, or what it still says [RESUME_AFTER_MS] later.
      */
     suspend fun reset() {
+        resets.update { it + 1 }
         mutex.withLock {
             started = true
             (firing.keys + mutedCards.keys).forEach { g -> attempt(Step.Notify, g) { presenter.clear(g) } }
@@ -389,7 +407,7 @@ class AlertRuntime(
             val newest = state.latest
             if (newest != null && (newest.t.epochSecond to newest.mgdl) != fedReading) {
                 fedReading = newest.t.epochSecond to newest.mgdl
-                run(AlertInput.Reading(readingOf(newest)), now)
+                run(AlertInput.Reading(readingOf(newest), state.delivered), now)
             }
         }
     }
@@ -1063,6 +1081,9 @@ class AlertRuntime(
         /** A post this recent (s) is on screen whatever Android lists yet ([showing]). */
         const val GONE_GRACE_S = 5L
 
+        /** How long after a [reset] the hub's state is taken as it is: longer than a change of source takes. */
+        private const val RESUME_AFTER_MS = 60_000L
+
         /** [r] with THE trend it was read with (`TrendRate.annotate`): its rate, what the fast alerts judge, its band. */
         fun readingOf(r: Reading) = AlertReading(r.t.epochSecond, r.mgdl, r.rate, r.trend?.held, r.trend?.band)
 
@@ -1187,9 +1208,19 @@ internal data class AlertFeed(
     val monitoringStartedAt: Instant?,
     val sensor: SensorState,
     val latest: Reading?,
+    /** The source in use brought [latest]: the one before it left a reading that is no news of this one. */
+    val delivered: Boolean,
 ) {
     companion object {
-        fun of(s: GlucoseState) = AlertFeed(s.spec?.let(AlertSide::of), s.name, s.monitoringStartedAt, s.sensor, s.latest)
+        fun of(s: GlucoseState) =
+            AlertFeed(
+                s.spec?.let(AlertSide::of),
+                s.name,
+                s.monitoringStartedAt,
+                s.sensor,
+                s.latest,
+                s.latest?.let { GlucoseHubImpl.comesFrom(it, s.spec) } ?: false,
+            )
     }
 }
 

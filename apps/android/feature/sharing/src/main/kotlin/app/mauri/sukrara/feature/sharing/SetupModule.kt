@@ -194,7 +194,7 @@ interface SharingDeps {
  *   in [sources]).
  * - [resetAlerts]: the alert runtime's `AlertsModule.reset()`, called when whose glucose (or how it alerts) changes,
  *   before any monitoring, so no phantom no-data alarm survives. Not on identity "Start fresh": by then the sensor
- *   runs, and a reset stops alerts until the hub reports a source again.
+ *   runs, and a reset stops alerts until the hub reports a source again (or for a minute, when it never does).
  * - [readiness]: THE alert checklist, the same instance home's reliability row reads.
  */
 class SetupModule(

@@ -54,6 +54,13 @@ Rules: [contracts/alerts/SPEC.md](../contracts/alerts/SPEC.md); timelines: [cont
   *No glucose data · No reading yet* 20 min later (after a new sensor's warm-up and its 15 min grace). A new source
   never rings at once because of an older one's last reading. Removing the sensor, changing the role or stopping
   following ends it.
+- **Whatever order the steps come in** (#354, Android): once something is set up to read and it runs, no data counts, also
+  when what started over came after the source had started (whose glucose changed, another person's site or account in
+  the same source, a sign-in into a source chosen before it, *Keep following*). The start, a sign-in and the 15-minute
+  health check all say it to the hub (`GlucoseHubImpl.expectReadings`), so a phone that lost it gets it back by itself.
+  Another source of the same person counts from its own start. A change that fails half way, or whose screen is closed,
+  leaves the alerts of the source that stays: they go on within a minute (`NoDataAfterChangeTest`). Never while nothing
+  is set up, after *Forget this sensor*, or for a follow that isn't allowed yet or has ended.
 - **Endings fence queued readings** (#128, both apps): when a follow ends (declined, removed, the invite used), is
   stopped (*Stop following*) or its nearby codes differ, a reading still on its way (a relay or Bluetooth one, stamped
   before the ending) is stored but can't arm *No glucose data* again (no hourly false alarm for a follow that's over);

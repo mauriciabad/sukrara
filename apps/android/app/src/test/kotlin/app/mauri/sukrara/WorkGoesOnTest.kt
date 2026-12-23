@@ -26,6 +26,7 @@ import app.mauri.sukrara.core.model.pump.PumpSourcing
 import app.mauri.sukrara.core.model.storage.SettingSpec
 import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.core.testing.InMemoryStateStore
+import app.mauri.sukrara.integrations.nightscout.site.NsSourceSettings
 import app.mauri.sukrara.monitor.AlertsHost
 import app.mauri.sukrara.monitor.BootReceiver
 import app.mauri.sukrara.monitor.MonitorHost
@@ -169,6 +170,45 @@ class WorkGoesOnTest {
 
         override fun onBluetoothOff() = Unit
     }
+
+    /**
+     * #354: the app's own change of whose glucose. Its reset lands while the source reads on, and a source is stored before
+     * its sign-in: *No data* counts anew each time, and not while nothing is set up (`NoDataAfterChangeTest` has the ways).
+     */
+    @Test
+    fun `no data counts through a change of whose glucose, a sign-in after it and another site`() =
+        runBlocking {
+            val graph = host.graph
+            graph.monitorReady.start()
+            graph.ready.start()
+            withTimeout(30_000) { graph.ready.await() }
+
+            suspend fun counts(since: (Instant?) -> Boolean): Instant? =
+                withTimeout(10_000) {
+                    graph.monitor.hub.state
+                        .first { since(it.monitoringStartedAt) }
+                        .monitoringStartedAt
+                }
+            graph.setup.sources.set(SourceSpec(Person.Yours, SourceKind.MiniMed))
+            graph.startMonitoring(StartReason.App)
+            running.launch { graph.monitor.read(object : ReadingSource by WithBrokenPump() {}) }
+            val yours = counts { it != null }!!
+
+            // someone else's site, stored before it is connected
+            graph.setup.sources.set(SourceSpec(Person.Theirs, SourceKind.Nightscout))
+            graph.startMonitoring(StartReason.App)
+            counts { it == null }
+            graph.nightscoutSourceConfig.set(NsSourceSettings("https://site.invalid"))
+            graph.startMonitoring(StartReason.App)
+            val theirs = counts { it != null }!!
+            assertTrue(theirs > yours)
+
+            // another person's site in the source already read
+            graph.setup.sources.leavePerson(SourceKind.Nightscout)
+            graph.startMonitoring(StartReason.App)
+            counts { it != null && it > theirs }
+            Unit
+        }
 
     @Test
     fun `a pump that fails never stops the glucose beside it`() =

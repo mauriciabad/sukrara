@@ -197,15 +197,21 @@ class AlertEngine(
      * A new reading (an older one than [last] only re-evaluates), then [evaluate]. [last] sent again with another value
      * (a corrected one: MiniMed's value from before, then the new one, at one time) is judged at once unless it would
      * alert less ([milder]: the next reading clears it); the episodes, their repeats and the Mutes go on. A reading dated after [now] (a sensor or phone clock ahead) counts as
-     * taken now: otherwise it would hide every reading until the clock caught up.
+     * taken now: otherwise it would hide every reading until the clock caught up. [delivered]: [AlertInput.Reading.delivered].
      */
-    fun reading(r: AlertReading, s: AlertSettings, d: Doses, now: Long): List<RuleAction> {
+    fun reading(
+        r: AlertReading,
+        s: AlertSettings,
+        d: Doses,
+        now: Long,
+        delivered: Boolean = true,
+    ): List<RuleAction> {
         val at = r.notAfter(now)
         // an older one (a late or backfilled reading) still fills the trend's window
         recent = Recent.keep(recent, at)
         val was = last
         if (was != null && was.t == at.t && was.mgdl != at.mgdl && !milder(at, was, inForce(s, now), now)) last = at else seed(at)
-        sourceDelivered = true
+        if (delivered) sourceDelivered = true
         return evaluate(s, d, now)
     }
 

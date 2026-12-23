@@ -35,6 +35,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
@@ -55,6 +56,8 @@ data class MonitorRecord(
      * fence: a forgotten sensor, a follow that ended); saved, so a restart can't drop it (#128). null = no fence.
      */
     val armAfterEpochMs: Long? = null,
+    /** The source [startedAtEpochMs] is of ([GlucoseHubImpl.sourceId]); null = saved before it was kept. */
+    val source: String? = null,
 )
 
 /**
@@ -96,6 +99,15 @@ class GlucoseHubImpl(
 
     private val inputsLoaded = CompletableDeferred<Unit>()
 
+    /** What is set up to read, as the starter last found it ([expectReadings]); null = nothing, or not asked yet. */
+    private val expected = MutableStateFlow<SourceSpec?>(null)
+
+    /** The starter found nothing set up to read: a source that connects all the same (no account yet) arms nothing. */
+    @Volatile private var nothingToRead = false
+
+    /** Counts [resetMonitoring]: each is followed by a look at whether a source still reads. */
+    private val resets = MutableStateFlow(0)
+
     /** Completes once the source and the record have been read (after [start]). */
     suspend fun awaitInputs() = inputsLoaded.await()
 
@@ -111,10 +123,23 @@ class GlucoseHubImpl(
                 }
             }
             // a source that starts arms monitoring, also before its first reading: a sensor paired but silent from the
-            // start still rings no data, counted from then. On the start itself (a transition), so a reset while the
-            // old source still runs doesn't arm it again
+            // start still rings no data, counted from then. On the start itself (a transition): it needs no
+            // word of the starter (Android brought the service back)
             launch {
-                state.map { sourceStarted(it) }.distinctUntilChanged().collect { started -> if (started) arm(clock.now()) }
+                state.map { sourceStarted(it) }.distinctUntilChanged().collect { started ->
+                    if (started && !nothingToRead) state.value.spec?.let { arm(it) }
+                }
+            }
+            // the start is one moment, and a reset can land after it while the source reads on (another person's glucose, a
+            // sign-in into a source already attached): then nothing would arm no data until a reading comes, maybe never.
+            // So what is set up to read and runs is armed whatever came first (#354)
+            launch {
+                combine(state.map { it.spec to sourceStarted(it) }.distinctUntilChanged(), expected, resets) { (now, started), e, _ ->
+                    e.takeIf { started && it == now }
+                }.collect { reads ->
+                    // THE source, not the hub's copy: one just replaced by a source that doesn't run yet arms nothing
+                    if (reads != null && spec.first() == reads) arm(reads) { expected.value == reads }
+                }
             }
             launch { windowStarts().flatMapLatest { from -> readings.window(from) }.collect(::applyWindow) }
             launch {
@@ -232,11 +257,36 @@ class GlucoseHubImpl(
      * follow that ended, was stopped or whose nearby codes differed, #128) a reading still on its way (queued in the
      * source, a relay or Bluetooth before it stopped) is stored but doesn't arm monitoring again: only a reading
      * stamped after this moment does. Without (a join: its backfill is stamped before the join, and must arm no data)
-     * any earlier fence goes. The fence is saved with the record.
+     * any earlier fence goes, and a source that is set up and reads on counts again from now ([expectReadings]). The
+     * fence is saved with the record.
      */
     suspend fun resetMonitoring(fence: Boolean = false) {
+        // an ending: nothing is expected until a start finds something to read
+        if (fence) expected.value = null
         val at = if (fence) clock.now().toEpochMilli() else null
-        record.update { MonitorRecord(armAfterEpochMs = at) }
+        try {
+            record.update { MonitorRecord(armAfterEpochMs = at) }
+        } finally {
+            resets.update { it + 1 }
+        }
+    }
+
+    /**
+     * [source] is set up to read ([Readiness.Ready][app.mauri.sukrara.monitor.service.Readiness]): said by the starter on
+     * every start and health check. As long as it is the source and runs, no data is armed: counted from its start, or
+     * from the reset that came after it. The same again changes nothing.
+     */
+    fun expectReadings(source: SourceSpec) {
+        nothingToRead = false
+        expected.value = source
+    }
+
+    /** Nothing is set up to read: not monitoring, as after an ending, until [expectReadings]. */
+    suspend fun expectNothing() {
+        nothingToRead = true
+        expected.value = null
+        // the record itself, not the state's copy of it: a source that connected just now armed it
+        if (record.data.first().startedAtEpochMs != null) resetMonitoring(fence = true)
     }
 
     fun setService(service: ServiceState) = mutableState.update { it.copy(service = service) }
@@ -257,23 +307,42 @@ class GlucoseHubImpl(
         // a reading still on its way from the source used before a source change is dropped: after a change of whose
         // glucose it would be the previous person's (docs/44 edge case 15)
         val spec = state.value.spec
-        val current = batch.filter { spec == null || it.source !in SOURCE_READINGS || it.source in spec.kind.readings(spec.person) }
+        val current = batch.filter { comesFrom(it, spec) }
         val (future, valid) = current.mapNotNull(GlucoseRange::normalise).partition { it.t.isAfter(now + FUTURE_TOLERANCE) }
         noteClock(future.maxOfOrNull { it.t }, valid.maxOfOrNull { it.t }, now)
         if (valid.isEmpty()) return
         readings.upsert(valid)
         val startedAt = now.toEpochMilli()
+        val of = spec?.let(::sourceId)
         record.update {
             // the fence is read inside the update (and saved with it): a reset landing meanwhile still holds
             val fence = it.armAfterEpochMs?.let(Instant::ofEpochMilli)
             val arms = fence == null || valid.any { r -> r.t.isAfter(fence) }
-            if (it.startedAtEpochMs == null && arms) it.copy(startedAtEpochMs = startedAt, armAfterEpochMs = null) else it
+            if (it.startedAtEpochMs == null && arms) MonitorRecord(startedAt, source = of) else it
         }
     }
 
-    /** Monitoring starts at [at] unless it already has (the first reading, or the source's start). */
-    private suspend fun arm(at: Instant) {
-        record.update { if (it.startedAtEpochMs == null) it.copy(startedAtEpochMs = at.toEpochMilli()) else it }
+    /**
+     * Monitoring [source] starts now, unless it already has (the first reading, or its start) or is no longer [wanted].
+     * Another source than the one it started with counts anew, never from the older one's last reading (SPEC §1).
+     */
+    private suspend fun arm(
+        source: SourceSpec,
+        wanted: () -> Boolean = { true },
+    ) {
+        val at = clock.now().toEpochMilli()
+        val of = sourceId(source)
+        record.update {
+            when {
+                // read inside the update: an ending that landed meanwhile holds
+                !wanted() || (it.startedAtEpochMs != null && it.source == of) -> it
+
+                // armed by a version that didn't say of what: the start stays
+                it.startedAtEpochMs != null && it.source == null -> it.copy(source = of)
+
+                else -> MonitorRecord(at, source = of)
+            }
+        }
     }
 
     /**
@@ -333,8 +402,17 @@ class GlucoseHubImpl(
             return if (spec.stream) s.link?.active == true else s.source !is SourceStatus.NotStarted
         }
 
+        /** [MonitorRecord.source]: whose glucose and where from. */
+        private fun sourceId(s: SourceSpec) = "${s.person.id}:${s.kind.id}"
+
         /** Every reading id a source declares (contracts/sources): one of another source is dropped ([accept]). */
         private val SOURCE_READINGS = SourceKind.entries.flatMapTo(HashSet()) { it.readings }
+
+        /** [r] isn't another source's than [spec] (an id no source declares is anyone's). */
+        fun comesFrom(
+            r: Reading,
+            spec: SourceSpec?,
+        ): Boolean = spec == null || r.source !in SOURCE_READINGS || r.source in spec.kind.readings(spec.person)
 
         /** The recent window every surface can draw (the graph's longest setting is 24 h). */
         val WINDOW: Duration = Duration.ofHours(24)

@@ -215,6 +215,13 @@ scenario A source whose first reading arrives already old: no data counts from t
  7                       => No glucose data
  8
 
+scenario Another person's source whose phone is off: only old readings come, and no data alerts at once, then repeats
+ 0  source started                     # a parent signs in to the child's LibreLinkUp (#354)
+ 1  glucose 120 age 120  => No glucose data   # the graph's last reading is two hours old
+ 2  sensor off
+61                       => No glucose data
+62
+
 scenario The clock set back an hour: a Mute and the repeats stay on real time
  0  glucose 65           => Low glucose
  2  mute low 10          => clear low

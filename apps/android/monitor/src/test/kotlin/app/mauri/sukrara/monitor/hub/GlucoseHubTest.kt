@@ -367,6 +367,51 @@ class GlucoseHubTest {
             assertNull(record.data.first().armAfterEpochMs)
         }
 
+    /** #354: what is set up to read is armed after any reset, but an ending holds until a start finds something again. */
+    @Test
+    fun `a source that reads on counts again after a reset, after an ending only once it is expected again`() =
+        runTest {
+            val hub = hub()
+            val source = FakeSource()
+            backgroundScope.launch { hub.attach(source) }
+            hub.expectReadings(role.value!!)
+            runCurrent()
+            clock.advance(Duration.ofMinutes(5))
+            hub.resetMonitoring()
+            runCurrent()
+            assertEquals(clock.now(), hub.state.value.monitoringStartedAt)
+
+            hub.resetMonitoring(fence = true)
+            runCurrent()
+            assertNull(hub.state.value.monitoringStartedAt)
+            clock.advance(Duration.ofMinutes(5))
+            hub.expectReadings(role.value!!)
+            runCurrent()
+            assertEquals(clock.now(), hub.state.value.monitoringStartedAt)
+        }
+
+    @Test
+    fun `a start saved before it said of which source stays, another source's counts anew`() =
+        runTest {
+            record.update { MonitorRecord(startedAtEpochMs = 1_000) }
+            val hub = hub()
+            backgroundScope.launch { hub.attach(FakeSource()) }
+            hub.expectReadings(role.value!!)
+            runCurrent()
+            assertEquals(Instant.ofEpochMilli(1_000), hub.state.value.monitoringStartedAt)
+
+            role.value = SourceSpec(Person.Yours, SourceKind.LibreLinkUp)
+            runCurrent()
+            hub.expectReadings(role.value!!)
+            runCurrent()
+            val started = clock.now()
+            assertEquals(started, hub.state.value.monitoringStartedAt)
+            clock.advance(Duration.ofMinutes(5))
+            hub.expectReadings(role.value!!)
+            runCurrent()
+            assertEquals("the same again changes nothing", started, hub.state.value.monitoringStartedAt)
+        }
+
     @Test
     fun `a reading of a forgotten sensor still on its way doesn't arm monitoring again, the next sensor's does`() =
         runTest {

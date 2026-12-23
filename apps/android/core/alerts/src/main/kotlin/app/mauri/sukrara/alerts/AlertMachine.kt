@@ -7,8 +7,11 @@ import java.time.ZoneId
 
 /** Everything that can change what alerts (one call of [AlertMachine.handle] each). */
 sealed interface AlertInput {
-    /** A new reading (any source; an older one than the newest only re-evaluates). */
-    data class Reading(val reading: AlertReading) : AlertInput
+    /**
+     * A new reading (any source; an older one than the newest only re-evaluates). [delivered]: the source in use brought it;
+     * false = one the source before it left, which is no first reading of this one (SPEC §1 "The source's start").
+     */
+    data class Reading(val reading: AlertReading, val delivered: Boolean = true) : AlertInput
 
     /** The timer ([AlertEffect.Schedule]) or any re-check. */
     data object Tick : AlertInput
@@ -259,9 +262,9 @@ class AlertMachine(
         val out = mutableListOf<AlertEffect>()
         when (input) {
             is AlertInput.Reading -> {
-                out += published(shared?.reading(input.reading, settings, doses, now))
+                out += published(shared?.reading(input.reading, settings, doses, now, input.delivered))
                 out += mirrorReading(input.reading, now)
-                out += own(local.reading(input.reading, localSettings(now), doses, now))
+                out += own(local.reading(input.reading, localSettings(now), doses, now, input.delivered))
             }
 
             AlertInput.Tick -> {
