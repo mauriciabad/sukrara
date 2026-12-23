@@ -154,6 +154,23 @@ class OneNotificationTest {
         assertFalse(first, "warming" in first)
     }
 
+    /** The service ended mid warm-up, so its last words stay as they were: once their time has passed they aren't said. */
+    @Test fun `an alert after the warm-up's end doesn't repeat its time`() {
+        val warming = state().copy(latest = null, recent = emptyList(), sensor = SensorState.WarmingUp(now.minusSeconds(60)))
+        hub = warming
+        val then = now.minusSeconds(1800)
+        val prefs = NotificationPrefs(chip = false, warmup = WarmupCountdown(now.epochSecond - 60, 460))
+        live.post(LiveNotificationContent.from(warming, then, LiveNotification::face, prefs), then)
+        presenter().show(fire(AlertKind.LOW), settings, silent = false, who = null, relaxedMin = 0)
+        val line =
+            posted()
+                .extras
+                .getCharSequence(Notification.EXTRA_TEXT)
+                ?.toString()
+                .orEmpty()
+        assertFalse(line, "warming up until" in line)
+    }
+
     private fun glucose(): Notification? = nm.activeNotifications.firstOrNull { it.id == NotificationIds.GLUCOSE }?.notification
 
     private fun posted(): Notification = glucose().also(::assertNotNull)!!

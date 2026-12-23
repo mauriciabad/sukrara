@@ -83,7 +83,7 @@ class GlucoseNotificationPageTest {
     @After fun tearDown() = Dispatchers.resetMain()
 
     /** A port whose `su` answers [answer]; counts the requests. */
-    private class FakeAccess(
+    internal class FakeAccess(
         var answer: RootAccess,
         seen: Boolean = false,
     ) : SystemAccessPort {

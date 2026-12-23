@@ -10,7 +10,7 @@ import app.mauri.sukrara.graph.stats.toPoint
 
 /**
  * [GlucoseCard.face] for a hub [state]: its newest reading and the sensor states the face decides on (ended; warming
- * up with its ready time where the number goes). The badge's label and life ring aren't used by the face. Kept out
+ * up with its ready time, when known, where the number goes). The badge's label and life ring aren't used by the face. Kept out
  * of GlucoseCard.kt: that file runs inside System UI (HookCodeTest), and the app-side glyph surfaces only need this.
  */
 fun GlucoseCard.face(
@@ -32,8 +32,8 @@ fun SensorState.faceSensor(nowS: Long): SensorBadge.Look? =
                 label = "",
                 life = 0f,
                 ended = false,
-                warmup = Freshness.timeText(readyAt.epochSecond, nowS),
-                readyAt = readyAt.epochSecond,
+                warmup = readyAt?.let { Freshness.timeText(it.epochSecond, nowS) }.orEmpty(),
+                readyAt = readyAt?.epochSecond,
             )
         }
 

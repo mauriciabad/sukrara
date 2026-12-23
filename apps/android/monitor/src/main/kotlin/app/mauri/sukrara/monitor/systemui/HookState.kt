@@ -33,6 +33,7 @@ data class HookState(
     val rate: Double? = null,
     val band: Int? = null,
     val sensorEnded: Boolean = false,
+    /** The warm-up's end; 0 = not known, or not [warming] up. */
     val readyAtS: Long = 0,
     /** The slot daemon's icons are on screen now (a `slot:` placement with root and a running daemon). */
     val iconsShown: Boolean = false,
@@ -61,6 +62,8 @@ data class HookState(
     val pumpAtS: Long = 0,
     val pumpStaleS: Long = 0,
     val pumpLostS: Long = 0,
+    /** A new sensor warms up, also when its source doesn't say until when. */
+    val warming: Boolean = false,
 ) {
     /** The newest reading for the card's decision, or null. */
     fun latest(): GlucosePoint? = if (mgdl > 0) GlucosePoint(atS, mgdl, rate, band ?: rate?.let(TrendAngle::step), staleS) else null
@@ -88,6 +91,7 @@ data class HookState(
             staleS?.let { putLong(STALE, it) }
             putBoolean(ENDED, sensorEnded)
             putLong(READY_AT, readyAtS)
+            putBoolean(WARMING, warming)
             putBoolean(ICONS_SHOWN, iconsShown)
             putString(UNIT, unit.key)
             putString(ARROWS, arrows.key)
@@ -118,6 +122,7 @@ data class HookState(
         private const val STALE = "staleS"
         private const val ENDED = "sensorEnded"
         private const val READY_AT = "readyAt"
+        private const val WARMING = "sensorWarming"
         private const val ICONS_SHOWN = "iconsShown"
         private const val UNIT = "unit"
         private const val ARROWS = "arrows"
@@ -162,6 +167,7 @@ data class HookState(
                 staleS = if (b.containsKey(STALE)) b.getLong(STALE) else null,
                 sensorEnded = b.getBoolean(ENDED, false),
                 readyAtS = b.getLong(READY_AT, 0).coerceAtLeast(0),
+                warming = b.getBoolean(WARMING, false),
                 iconsShown = b.getBoolean(ICONS_SHOWN, false),
                 unit = GlucoseUnit.of(b.getString(UNIT)),
                 arrows = ArrowStyle.of(b.getString(ARROWS)),

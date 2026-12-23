@@ -105,9 +105,10 @@ object SystemUiWords {
                 }
 
                 is SensorState.WarmingUp -> {
-                    val ready = s.readyAt.epochSecond
-                    val start = maxOf(ready - WARMUP_S, latest + 1).coerceAtMost(nowS)
-                    SensorInfo(startS = start, endS = start + LIFE_S, warmupEndS = ready)
+                    s.readyAt?.epochSecond?.let { ready ->
+                        val start = maxOf(ready - WARMUP_S, latest + 1).coerceAtMost(nowS)
+                        SensorInfo(startS = start, endS = start + LIFE_S, warmupEndS = ready)
+                    } ?: model.sensor
                 }
 
                 else -> {

@@ -1048,6 +1048,7 @@ class AppGraph(
             infusionSet = infusionSet,
             pump = monitor.pumpHub.state,
             sourceNow = flow { emitAll(pump.now) },
+            hiddenCountdowns = alerts.sensorEnd.hidden,
             clinicBanner =
                 combine(integrations.clinicUploadSet, home.bannerMemory.data) { set, memory ->
                     set == false && !memory.dismissed(BannerKind.ShareWithClinic, clock.now())

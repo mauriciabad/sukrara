@@ -118,6 +118,7 @@
         <item quantity="one">Sensor calentando, queda %1$s</item>
         <item quantity="other">Sensor calentando, quedan %1$s</item>
     </plurals>
+    <string name="a11y_warming_up_only">Sensor calentando</string>
     <string name="a11y_almost_ready">Sensor casi listo, esperando la primera lectura</string>
     <string name="a11y_sensor_ended">Sensor terminado. Cambiar sensor</string>
     <string name="a11y_sensor_ended_in">Sensor terminado. Cámbialo en %1$s</string>

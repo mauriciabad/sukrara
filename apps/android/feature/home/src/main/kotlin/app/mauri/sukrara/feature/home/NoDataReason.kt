@@ -274,6 +274,7 @@ sealed interface NoDataReason {
             val latest = state.latest
             val valueShown = look.shown
             val sensor = state.sensor
+            val ready = (sensor as? SensorState.WarmingUp)?.readyAt
             val needed = (sensor as? SensorState.ActionNeeded)?.action?.reason()
             val clock = state.clockBehind
             return when {
@@ -316,8 +317,9 @@ sealed interface NoDataReason {
                     UpdateToFollow(state.link!!.update!!, state.link?.wearerName)
                 }
 
-                sensor is SensorState.WarmingUp && look.state == GlucoseLook.State.WARMING_UP -> {
-                    WarmingUp(sensor.readyAt)
+                // one whose end the source doesn't know has its own reason below ([MiniMedSilent]): there is no time to say
+                ready != null && look.state == GlucoseLook.State.WARMING_UP -> {
+                    WarmingUp(ready)
                 }
 
                 valueShown -> {

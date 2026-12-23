@@ -128,6 +128,8 @@
         <item quantity="one">Sensor warming up, %1$s left</item>
         <item quantity="other">Sensor warming up, %1$s left</item>
     </plurals>
+    <!-- The source doesn't say until when (MiniMed's notification) -->
+    <string name="a11y_warming_up_only">Sensor warming up</string>
     <string name="a11y_almost_ready">Sensor almost ready, waiting for the first reading</string>
     <string name="a11y_sensor_ended">Sensor ended. Replace sensor</string>
     <!-- %1$s = card_app_* ("Libre app") -->

@@ -79,10 +79,13 @@ sealed interface SensorState {
     data object None : SensorState
 
     /**
-     * [id]: the source's identity of the sensor (its serial; null = the source doesn't know one). [endKnown] false: the
-     * source only says that it warms up (MiniMed's notification), [readyAt] is no end then: nothing counts down to it.
+     * Warming up until [readyAt]; null = the source only says that it warms up, not until when (MiniMed's notification):
+     * every place then says that alone, and no countdown, reminder or sensor's end comes from it. The source says it until
+     * its first reading. [id]: the source's identity of the sensor (its serial; null = the source doesn't know one).
+     * [saidAt]: when a source that doesn't know the end began saying it, no end either: only the no-data alert's quiet
+     * counts from it (`AlertRuntime.windowOf`).
      */
-    data class WarmingUp(val readyAt: Instant, val id: String? = null, val endKnown: Boolean = true) : SensorState
+    data class WarmingUp(val readyAt: Instant?, val id: String? = null, val saidAt: Instant? = null) : SensorState
 
     /** [id]: the source's identity of the sensor (its serial; null = the source doesn't know one). */
     data class Active(val endsAt: Instant?, val id: String? = null) : SensorState

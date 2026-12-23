@@ -487,7 +487,8 @@ object WatchPayload {
      * state held until a reading after `start` or until `hold`; its life's `end` when known), `active` (its life's
      * `start` when known, `end` and `warn`, the start of the countdown's last [countdownHours] hours, when known),
      * `ended`, or `none` (not monitoring: nothing paired). The life ([life], the sensor screen's dates) counts only for
-     * the same sensor: one whose serial differs from the hub's is a sensor that is no longer there.
+     * the same sensor: one whose serial differs from the hub's is a sensor that is no longer there. The payload has no
+     * warm-up without its end (MiniMed's): `active` without dates, so the watch says the readings' age and no made-up time.
      */
     internal fun sensor(
         state: GlucoseState,
@@ -497,6 +498,7 @@ object WatchPayload {
         if (state.notMonitoring != null) return linkedMapOf("s" to "none")
         val s = state.sensor
         val info = s.cardInfo()
+        val ready = info?.warmupEndS
         val id = (s as? SensorState.Active)?.id ?: (s as? SensorState.WarmingUp)?.id
         val dates = life?.takeIf { id == null || it.serial == id }
         return when {
@@ -504,12 +506,12 @@ object WatchPayload {
                 linkedMapOf("s" to "ended")
             }
 
-            s is SensorState.WarmingUp && info != null -> {
+            s is SensorState.WarmingUp && info != null && ready != null -> {
                 linkedMapOf(
                     "s" to "warmup",
                     "start" to info.startS.toInt(),
-                    "ready" to info.warmupEndS.toInt(),
-                    "hold" to (info.warmupEndS + SensorTiming.WARMUP_GRACE_S).toInt(),
+                    "ready" to ready.toInt(),
+                    "hold" to (ready + SensorTiming.WARMUP_GRACE_S).toInt(),
                 ).apply { dates?.let { put("end", it.end.epochSecond.toInt()) } }
             }
 

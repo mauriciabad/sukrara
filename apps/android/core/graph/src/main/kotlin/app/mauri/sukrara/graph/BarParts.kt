@@ -129,7 +129,8 @@ data class BarParts(
                     }
 
                     GlucoseLook.State.WARMING_UP -> {
-                        listOf(Word(look.warmup.orEmpty()))
+                        // no time to show: as without readings
+                        listOf(look.warmup?.let { Word(it) } ?: Sign(Mark.NO_READINGS))
                     }
 
                     GlucoseLook.State.ENDED -> {

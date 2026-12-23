@@ -35,6 +35,7 @@ import app.mauri.sukrara.feature.settings.sensorend.SensorEndActions
 import app.mauri.sukrara.feature.settings.sensorend.SensorEndContent
 import app.mauri.sukrara.feature.settings.sensorend.SensorEndPrefs
 import app.mauri.sukrara.feature.settings.sensorend.SensorEndViewModel
+import app.mauri.sukrara.feature.settings.sensorend.currentSensor
 import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.graph.GraphPlace
 import app.mauri.sukrara.graph.GraphSettings
@@ -124,6 +125,15 @@ class SecondPlacesTest {
         compose.onNodeWithText("On on widgets", substring = true).performScrollTo().performClick()
         assertEquals(1, opened)
         assertTrue(runBlocking { GraphSettings.config(settings).first() }.sensorTime(GraphPlace.WIDGETS))
+    }
+
+    /** MiniMed's notification doesn't say until when: no time that would read as the sensor's. */
+    @Test
+    fun `a warm-up without a known end is only that on Sensor end`() {
+        var said = ""
+        show { said = currentSensor(SensorState.WarmingUp(readyAt = null, saidAt = now), now) }
+        compose.waitForIdle()
+        assertEquals("Sensor warming up", said)
     }
 
     @Test

@@ -557,7 +557,7 @@ object A11y {
         when {
             look.ended -> w.sensorEndedSpoken(look.renew)
             look.waiting(now) -> w.string(R.string.a11y_almost_ready)
-            else -> left(R.plurals.a11y_warming_up, look.readyAt, now, w)
+            else -> look.readyAt?.let { left(R.plurals.a11y_warming_up, it, now, w) } ?: w.string(R.string.a11y_warming_up_only)
         }
 
     private fun range(

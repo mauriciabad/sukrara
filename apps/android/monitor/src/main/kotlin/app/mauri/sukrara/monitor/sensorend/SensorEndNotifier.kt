@@ -52,6 +52,7 @@ data class SensorEndSettings(val config: SensorEndConfig, val countdownHours: In
  * ([SensorEndPlan] has the rules). Every trigger recomputes what should show **now** and sets one alarm for the next
  * moment that matters, so a changed sensor, zone or setting never leaves a stale alarm:
  * - [update]: the hub's sensor and newest reading while the service runs, and every settings change;
+ * - [gone]: the sensor isn't read any more, also with the service stopped;
  * - [check]: the alarm, boot, app update, time change (from the saved sensor alone: the hub may not know it yet);
  * - [unlocked]: an unlock that brings a reminder forward; [dismissed]: a countdown swiped away (kept away for it);
  * - [showAgain]: the person asked for the swiped countdowns back (home's *Show countdown*, #226).
@@ -85,8 +86,9 @@ class SensorEndNotifier(
     /**
      * The hub's [sensor] and the newest reading's time ([latestS]); [wearer] false (a follower, no role) clears
      * everything: only the phone that wears the sensor reminds. No sensor ([SensorState.None]: forgotten, or not read
-     * yet after a restart or before the first unlock) takes every notice down but keeps what was announced for the
-     * sensor, so the same sensor coming back never announces it again (#102).
+     * yet after a restart or before the first unlock), or a new one whose dates its source doesn't say, takes every
+     * notice down but keeps what was announced for the sensor, so the same sensor coming back never announces it again
+     * (#102).
      */
     suspend fun update(
         wearer: Boolean,
@@ -97,13 +99,13 @@ class SensorEndNotifier(
         val now = clock.now().epochSecond
         val before = store.data.first()
         if (!wearer) return@withLock forget(before)
-        if (sensor == SensorState.None) return@withLock park(before)
         val info = sensor.cardInfo()
+        // no sensor, or a new one with no dates yet (MiniMed only says that it warms up): the last one's notices go
+        if (sensor == SensorState.None || (sensor is SensorState.WarmingUp && info == null)) return@withLock park(before)
         val mem =
             when {
                 info != null -> {
-                    // a warm-up whose end nobody knows has no countdown
-                    val warmupEnd = if ((sensor as? SensorState.WarmingUp)?.endKnown == false) 0 else info.warmupEndS
+                    val warmupEnd = info.warmupEndS ?: 0
                     SensorEndPlan.remember(before, info.startS, info.endS, warmupEnd, s.config.hashCode(), now, sensor.id())
                 }
 
@@ -126,6 +128,12 @@ class SensorEndNotifier(
         if (before.known && (mem.start != before.start || mem.id != before.id)) SensorNotice.entries.forEach(presenter::cancel)
         apply(mem, latestS?.takeIf { it >= mem.start }, s, now)
     }
+
+    /**
+     * The sensor planned for isn't read any more (forgotten, another source chosen, monitoring turned off), whether or not
+     * the service runs to hear it from the hub: its notices go, as for no sensor in [update].
+     */
+    suspend fun gone() = mutex.withLock { park(store.data.first()) }
 
     /** Re-plans from the saved sensor now (alarm, boot, time change). */
     suspend fun check() =

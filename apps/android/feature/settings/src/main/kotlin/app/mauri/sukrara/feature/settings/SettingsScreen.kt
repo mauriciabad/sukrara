@@ -966,6 +966,7 @@ private fun SettingsPages(
                         deps.pump,
                         deps.sensor,
                         deps.source,
+                        deps.hiddenCountdowns,
                     )
                 }
             val prefs by vm.prefs.collectAsStateWithLifecycle()

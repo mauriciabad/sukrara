@@ -27,6 +27,7 @@ import app.mauri.sukrara.core.model.QuietWarning
 import app.mauri.sukrara.core.model.SensorAction
 import app.mauri.sukrara.core.model.SensorEndConfig
 import app.mauri.sukrara.core.model.SensorState
+import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.SourceStatus
 import app.mauri.sukrara.core.model.Struggling
 import app.mauri.sukrara.core.model.Treatment
@@ -304,6 +305,23 @@ class AlertsModule(
             alarms.sensorEnd(clock),
             clock,
         ) { sensorEndSettings.first() }
+
+    init {
+        // a countdown never outlives the sensor it counts for (#344): *Forget this sensor*, another source, monitoring turned
+        // off. Here and not in [attach]: the service may not run, or stops because of it before it hears of it
+        scope.keep("sensor gone") {
+            var source: SourceSpec? = null
+            hub.state
+                .map { it.spec to (it.notMonitoring != null) }
+                .distinctUntilChanged()
+                .collect { (spec, idle) ->
+                    val changed = source != null && spec != source
+                    // a process that just started knows no source yet: that says nothing about the sensor
+                    if (spec != null) source = spec
+                    if (changed || (spec != null && idle)) step("sensor gone") { sensorEnd.gone() }
+                }
+        }
+    }
 
     private val setCareSettings: Flow<SetCareSettings> =
         combine(

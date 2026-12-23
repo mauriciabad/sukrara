@@ -485,6 +485,7 @@ class RootStatusBar(
                 staleS = latest?.toPoint()?.staleS,
                 sensorEnded = sensor == SensorState.Ended,
                 readyAtS = (sensor as? SensorState.WarmingUp)?.readyAt?.epochSecond ?: 0,
+                warming = sensor is SensorState.WarmingUp,
                 unit = unit,
                 lockWidget = lock.on,
                 lockLook = lock.look,

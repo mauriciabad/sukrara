@@ -10,6 +10,8 @@ import android.bluetooth.BluetoothManager
 import android.content.Intent
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
+import app.mauri.sukrara.core.model.Person
+import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.debug.SyntheticSource
 import app.mauri.sukrara.monitor.AlertCheckReceiver
@@ -22,6 +24,7 @@ import app.mauri.sukrara.monitor.notify.Channels
 import app.mauri.sukrara.monitor.notify.NotificationIds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.After
 import org.junit.Assert.assertTrue
@@ -30,6 +33,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.android.controller.ServiceController
 import org.robolectric.annotation.Config
 import java.time.Instant
 
@@ -49,7 +53,10 @@ class WarmupNotificationTest {
 
         override suspend fun awaitMonitor() = graph.awaitMonitor()
 
-        override suspend fun awaitAlerts(): AlertsModule? = graph.runningAlerts()
+        /** The alerts can't be reached (a store that fails, a phone too slow for the broadcast's time). */
+        @Volatile var alertsFail = false
+
+        override suspend fun awaitAlerts(): AlertsModule? = if (alertsFail) error("made up") else graph.runningAlerts()
 
         override val alertsNow: AlertsModule? get() = graph.runningAlertsNow
     }
@@ -92,18 +99,77 @@ class WarmupNotificationTest {
         nm.getNotificationChannel(Channels.GLUCOSE).importance = importance
     }
 
+    /** The service reading a made-up sensor that warms up, its countdown in the glucose notification. */
+    private suspend fun warmingUp(): ServiceController<MonitoringService> {
+        shadowOf(host.getSystemService(BluetoothManager::class.java).adapter).setEnabled(true)
+        val graph = host.graph
+        SyntheticSource.set(host, on = true, frozen = false, shift = 0, endsAt = null, readyAt = Instant.now().plusSeconds(1800))
+        graph.monitorReady.start()
+        graph.ready.start()
+        graph.ready.await()
+        graph.source.update { SourceRecord.of(SourceSpec.YourSensor) }
+        val service = Robolectric.buildService(MonitoringService::class.java).create()
+        awaitCountdown("warming up", inGlucose = true)
+        return service
+    }
+
+    /** No countdown anywhere, and none that comes back. */
+    private suspend fun awaitNoCountdown(what: String) {
+        awaitCountdown(what, inGlucose = false, own = false)
+        repeat(20) { step() }
+        awaitCountdown("$what, a second later", inGlucose = false, own = false)
+    }
+
+    @Test
+    fun `forgetting the sensor takes its countdown away, also as the service ends`() =
+        runBlocking {
+            val service = warmingUp()
+            SyntheticSource.set(host, on = false, frozen = false, shift = 0, endsAt = null)
+            host.graph.sensorSettings.forget()
+            withTimeout(20_000) {
+                while (host.graph.monitor.hub.state.value.notMonitoring == null) step()
+            }
+            service.destroy()
+            awaitNoCountdown("forgotten")
+            // the alarm that was planned, a restart
+            host.awaitAlerts()!!.check()
+            awaitNoCountdown("an alarm later")
+        }
+
+    @Test
+    fun `forgetting the sensor with the service stopped takes the countdown it left`() =
+        runBlocking {
+            val service = warmingUp()
+            service.destroy()
+            awaitCountdown("the service ended", inGlucose = false)
+            SyntheticSource.set(host, on = false, frozen = false, shift = 0, endsAt = null)
+            host.graph.sensorSettings.forget()
+            awaitNoCountdown("forgotten")
+        }
+
+    @Test
+    fun `another source takes the last one's countdown away`() =
+        runBlocking {
+            warmingUp()
+            // it says no dates of its own
+            host.graph.source.update { SourceRecord.of(SourceSpec(Person.Yours, SourceKind.MiniMed)) }
+            awaitNoCountdown("another source")
+        }
+
+    @Test
+    fun `a swipe that can't be remembered doesn't bring the countdown back`() =
+        runBlocking {
+            warmingUp()
+            host.alertsFail = true
+            AlertCheckReceiver().onReceive(host, Intent(AlertCheckReceiver.ACTION_WARMUP_DISMISSED))
+            awaitNoCountdown("swiped away")
+            assertTrue("the words stay", nm.activeNotifications.any { it.id == NotificationIds.GLUCOSE })
+        }
+
     @Test
     fun `the countdown is in one notification through a channel switch, a swipe and the service's end`() =
         runBlocking {
-            shadowOf(host.getSystemService(BluetoothManager::class.java).adapter).setEnabled(true)
-            val graph = host.graph
-            SyntheticSource.set(host, on = true, frozen = false, shift = 0, endsAt = null, readyAt = Instant.now().plusSeconds(1800))
-            graph.monitorReady.start()
-            graph.ready.start()
-            graph.ready.await()
-            graph.source.update { SourceRecord.of(SourceSpec.YourSensor) }
-            val service = Robolectric.buildService(MonitoringService::class.java).create()
-            awaitCountdown("warming up", inGlucose = true)
+            val service = warmingUp()
 
             val alerts = host.awaitAlerts()!!
             glucoseChannel(NotificationManager.IMPORTANCE_NONE)

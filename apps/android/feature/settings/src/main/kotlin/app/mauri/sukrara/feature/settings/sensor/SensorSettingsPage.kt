@@ -797,6 +797,15 @@ private fun ThisPhoneGroup(
     }
 }
 
+/** *Warming up · first reading at 19:45*, or the warm-up alone when the source doesn't say until when. */
+@Composable
+private fun warmingText(
+    s: SensorState.WarmingUp,
+    zone: ZoneId,
+): String =
+    s.readyAt?.let { stringResource(R.string.st_sensor_status_warming, ClockText.time(it.epochSecond, zone = zone)) }
+        ?: stringResource(R.string.st_sensor_warming_title)
+
 /** The sensor's state in words, for the Status row. */
 @Composable
 private fun statusText(
@@ -813,7 +822,7 @@ private fun statusText(
             }
 
             is SensorState.WarmingUp -> {
-                stringResource(R.string.st_sensor_status_warming, ClockText.time(s.readyAt.epochSecond, zone = zone))
+                warmingText(s, zone)
             }
 
             SensorState.Ended -> {
@@ -851,7 +860,7 @@ private fun statusText(
         }
 
         is SensorState.WarmingUp -> {
-            stringResource(R.string.st_sensor_status_warming, ClockText.time(s.readyAt.epochSecond, zone = zone))
+            warmingText(s, zone)
         }
 
         is SensorState.Active -> {

@@ -54,6 +54,8 @@ class TileSubtitleTest {
         // past its end but still sending (#3): the value, as the card shows it
         assertEquals(true, subtitle(state(30, SensorState.Ended))!!.startsWith("123 "))
         assertEquals(true, subtitle(state(null, SensorState.WarmingUp(Instant.ofEpochSecond(nowS + 600))))!!.startsWith("warming "))
+        // MiniMed's notification: no time to say
+        assertEquals("warming null", subtitle(state(6 * 60, SensorState.WarmingUp(readyAt = null))))
         assertNull(subtitle(state(null)))
     }
 }

@@ -116,6 +116,14 @@ interface SettingsDeps {
     /** What the phone runs on (Settings › Source's row on the start page; docs/44 Person × Source). */
     val source: Flow<app.mauri.sukrara.core.model.SourceSpec?> get() = flowOf(null)
 
+    /** The sensor countdowns swiped away: the status bar's preview has no chip for them. */
+    val hiddenCountdowns: Flow<app.mauri.sukrara.core.model.HiddenCountdowns>
+        get() =
+            flowOf(
+                app.mauri.sukrara.core.model
+                    .HiddenCountdowns(),
+            )
+
     /** The name of the person a Sukrara stream follows (the Source row's summary). */
     val sourceName: Flow<String?> get() = flowOf(null)
 

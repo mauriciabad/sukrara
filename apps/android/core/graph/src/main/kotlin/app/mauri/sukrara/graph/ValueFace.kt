@@ -132,7 +132,8 @@ internal class ValueFace(
 
     /**
      * A new sensor warming up, labelled so it can never pass for a value (#27): the sensor's disc filling over the warm-up
-     * and "Warming up · 42m" ("Almost ready" past the warm-up's end) at the size of "Sensor ended" (at most
+     * and "Warming up · 42m" ("Almost ready" past the warm-up's end; "Warming up" alone, the disc empty, when the source
+     * doesn't say until when) at the size of "Sensor ended" (at most
      * [WARMUP_TEXT_DP], never the number's), with "Ready at 19:45" / "Waiting for the first reading" under it when
      * there is room. Two layouts (#226, the owner: "left aligned … not artistic nor information hierarchy"):
      * - **stacked**, wherever it fits (every widget, the lock screen; the owner: small widgets "should center too"): the
@@ -151,7 +152,7 @@ internal class ValueFace(
     ) {
         val s = look.warmup ?: return
         val waiting = look.waiting(nowS)
-        val title = if (waiting) w.almostReady else "${w.warmingUp} · $s"
+        val title = look.warmupTitle(nowS, w)
         val line = look.warmupLine(nowS, w)
         val p =
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -161,7 +162,8 @@ internal class ValueFace(
         val sub = Paint(small).apply { textSize = min(small.textSize, 15 * d) }
         if (drawWarmupStacked(cv, box, look, s, title, line, waiting, p, sub)) return
         val subH = sub.textSize * 1.3f
-        val withSub = box.height() - subH >= 20 * d
+        val under = line?.takeIf { box.height() - subH >= 20 * d }
+        val withSub = under != null
         val textBox = if (withSub) RectF(box.left, box.top, box.right, box.bottom - subH) else box
         p.textSize = min(textBox.height() * 0.5f, WARMUP_TEXT_DP * d)
 
@@ -169,7 +171,7 @@ internal class ValueFace(
         fun iconW() = p.textSize * 1.3f
         val one = iconW() + p.measureText(title)
         val lines =
-            if (one <= box.width() || waiting || box.width() / one >= 0.6f) {
+            if (one <= box.width() || waiting || s.isEmpty() || box.width() / one >= 0.6f) {
                 if (one > box.width()) p.textSize *= (box.width() / one).coerceAtLeast(0.45f)
                 listOf(title)
             } else {
@@ -190,9 +192,9 @@ internal class ValueFace(
         val ds = if (big) tall else p.textSize * 1.05f
         val indent = if (big) ds + gap else iconW()
         val room = box.width() - indent
-        if (withSub && sub.measureText(line) > room) sub.textSize *= room / sub.measureText(line)
+        if (under != null && sub.measureText(under) > room) sub.textSize *= room / sub.measureText(under)
         // the disc and its lines as one group, centred in the box (#226, the owner: small widgets "should center too")
-        val groupW = indent + max(textW, if (withSub) sub.measureText(line) else 0f)
+        val groupW = indent + max(textW, if (under != null) sub.measureText(under) else 0f)
         val left = box.left + ((box.width() - groupW) / 2).coerceAtLeast(0f)
         val x = left + indent
         val groupH = lines.size * lh + if (withSub) sub.textSize * 1.3f else 0f
@@ -203,9 +205,9 @@ internal class ValueFace(
         lines.forEachIndexed { i, t -> cv.drawText(t, x, base + i * lh, p) }
         rec.add("value.warmup", RectF(left, base - p.textSize, x + textW, base), s)
         rec.add("value.warmup.text", info = title)
-        if (withSub) {
-            cv.drawText(line, x, top + lines.size * lh + sub.textSize * 1.05f, sub)
-            if (!waiting) rec.add("time.text", info = line)
+        if (under != null) {
+            cv.drawText(under, x, top + lines.size * lh + sub.textSize * 1.05f, sub)
+            if (!waiting) rec.add("time.text", info = under)
         }
     }
 
@@ -220,7 +222,7 @@ internal class ValueFace(
         look: SensorBadge.Look,
         s: String,
         title: String,
-        line: String,
+        line: String?,
         waiting: Boolean,
         p: Paint,
         sub: Paint,
@@ -230,8 +232,8 @@ internal class ValueFace(
         p.textSize = max
         // the line under the words keeps its share of their size
         val subShare = sub.textSize / max
-        val subUnit = sub.measureText(line) / sub.textSize * subShare
-        val options = if (waiting) listOf(listOf(title)) else listOf(listOf(title), listOf(w.warmingUp, s))
+        val subUnit = sub.measureText(line.orEmpty()) / sub.textSize * subShare
+        val options = if (waiting || s.isEmpty()) listOf(listOf(title)) else listOf(listOf(title), listOf(w.warmingUp, s))
 
         fun size(
             lines: List<String>,
@@ -242,7 +244,7 @@ internal class ValueFace(
             return minOf(max, box.width() / wUnit, box.height() / hUnit, if (withSub) box.width() / subUnit else Float.MAX_VALUE)
         }
         val (lines, withSub, t) =
-            listOf(true, false)
+            listOfNotNull(true.takeIf { line != null }, false)
                 .firstNotNullOfOrNull { withSub ->
                     options
                         .map { Triple(it, withSub, size(it, withSub)) }
@@ -263,7 +265,7 @@ internal class ValueFace(
         val titleW = p.measureText(lines.first())
         rec.add("value.warmup", RectF(cx - titleW / 2, base - t, cx + titleW / 2, base), s)
         rec.add("value.warmup.text", info = title)
-        if (withSub) {
+        if (withSub && line != null) {
             cv.drawText(line, cx - sub.measureText(line) / 2, base + (lines.size - 1) * lh + sub.textSize * 1.45f, sub)
             if (!waiting) rec.add("time.text", info = line)
         }

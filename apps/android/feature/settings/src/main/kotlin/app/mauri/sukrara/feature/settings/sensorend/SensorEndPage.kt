@@ -427,9 +427,9 @@ private fun againText(
 /** The evening reminder comes this long before bedtime (the planner's rule). */
 private const val EVENING_BEFORE_MIN = 2 * 60
 
-/** "Ends 17 Jan 2026, 14:30" / "Ended …" / "Warming up, readings at 19:45" / "No sensor yet". */
+/** "Ends 17 Jan 2026, 14:30" / "Ended …" / "Warming up, readings at 19:45" ("Sensor warming up": no time known) / "No sensor yet". */
 @Composable
-private fun currentSensor(
+internal fun currentSensor(
     sensor: SensorState,
     now: Instant,
 ): String =
@@ -448,7 +448,8 @@ private fun currentSensor(
         }
 
         is SensorState.WarmingUp -> {
-            stringResource(R.string.st_sensorend_current_warming, ClockText.time(sensor.readyAt.epochSecond))
+            sensor.readyAt?.let { stringResource(R.string.st_sensorend_current_warming, ClockText.time(it.epochSecond)) }
+                ?: stringResource(R.string.st_sensor_warming_title)
         }
 
         SensorState.Ended -> {

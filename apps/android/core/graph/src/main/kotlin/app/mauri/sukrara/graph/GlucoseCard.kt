@@ -160,7 +160,7 @@ object GlucoseCard {
         val paused = pause?.takeIf { warmup == null && !ended && age == Freshness.AgeMark.NO_READINGS }
         val text =
             when {
-                warmup != null -> if (sensor?.waiting(nowS) == true) warmup else "${w.warmingUp} · $warmup"
+                warmup != null -> checkNotNull(sensor).warmupTitle(nowS, w)
                 ended -> w.sensorEnded
                 paused != null -> w.pauseLines(paused).joinToString(" · ")
                 else -> Freshness.timeText(t, nowS)

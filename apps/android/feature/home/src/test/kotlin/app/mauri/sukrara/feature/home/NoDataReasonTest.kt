@@ -20,7 +20,9 @@ import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.StopReason
 import app.mauri.sukrara.core.model.WearerSource
+import app.mauri.sukrara.core.model.minimed.MiniMedChannelState
 import app.mauri.sukrara.feature.home.Samples.NOW
+import app.mauri.sukrara.graph.GlucoseLook
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -262,6 +264,18 @@ class NoDataReasonTest {
         assertEquals(NoDataReason.SensorEnded(), reason(Samples.wearer(sensor = SensorState.Ended)))
         val ready = NOW.plus(Duration.ofMinutes(40))
         assertEquals(NoDataReason.WarmingUp(ready), reason(Samples.wearer(ageMin = 25, sensor = SensorState.WarmingUp(ready))))
+    }
+
+    /** MiniMed's notification doesn't say until when: its own words, never "the first reading comes at about 14:02". */
+    @Test fun `a warm-up without a known end gives no time`() {
+        val state =
+            Samples
+                .wearer(ageMin = 5, sensor = SensorState.WarmingUp(readyAt = null, saidAt = NOW))
+                .copy(spec = SourceSpec(Person.Yours, SourceKind.MiniMed))
+        val look = homeLook(state, NOW, GlucoseUnit.MGDL)
+        assertEquals("the old sensor's value doesn't show", GlucoseLook.State.WARMING_UP, look.state)
+        val home = MiniMedHome(MiniMedChannelState.WarmingUp)
+        assertEquals(NoDataReason.MiniMedSilent(home), NoDataReason.of(state, look, miniMed = home))
     }
 
     @Test fun `native core missing has no action but says why`() {

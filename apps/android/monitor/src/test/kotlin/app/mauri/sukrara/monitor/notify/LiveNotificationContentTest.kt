@@ -432,9 +432,9 @@ class LiveNotificationContentTest {
 
     @Test
     fun `a warm-up whose end the source doesn't know says only that`() {
-        // MiniMed's notification: readyAt is when its message came
+        // MiniMed's notification
         for (ago in listOf(0L, 30L, 3 * 3600L)) {
-            val s = state(mgdl = null, sensor = SensorState.WarmingUp(now.minusSeconds(ago), endKnown = false))
+            val s = state(mgdl = null, sensor = SensorState.WarmingUp(readyAt = null, saidAt = now.minusSeconds(ago)))
             assertEquals(DsR.string.ds_minimed_warming, content(s).title.res)
         }
     }

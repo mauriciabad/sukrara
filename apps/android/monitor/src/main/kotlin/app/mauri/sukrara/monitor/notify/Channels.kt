@@ -70,7 +70,7 @@ object Channels {
     const val STATUS = "status"
     const val REQUESTS = "requests"
     const val SENSOR = "sensor"
-    const val SENSOR_COUNTDOWN = "sensor.countdowns"
+    const val SENSOR_COUNTDOWN = app.mauri.sukrara.core.model.CountdownChannel.ID
     const val PEN_RESULTS = "pen.results"
     const val PEN_CHECK = "pen.check"
     const val TREATMENT_DRAFT = "treatment.draft"

@@ -172,13 +172,53 @@ class SensorEndNotifierTest {
             assertEquals(HiddenCountdowns(), notifier.hidden.first())
         }
 
-    /** MiniMed's notification says that the sensor warms up, not until when: nothing to count down to. */
-    @Test fun aWarmUpWithoutAKnownEndHasNoCountdown() =
+    /**
+     * MiniMed's notification says that the sensor warms up, not until when: nothing to count down to, and no sensor's end
+     * is made up from it, so 15 days on there is no reminder and no *Sensor ended*.
+     */
+    @Test fun aWarmUpWithoutAKnownEndHasNoCountdownAndNoEnd() =
         runTest {
-            hub(SensorState.WarmingUp(clock.now(), endKnown = false), latest = null)
-            clock.instant = clock.now().plus(Duration.ofMinutes(5))
+            hub(SensorState.WarmingUp(readyAt = null, saidAt = clock.now()), latest = null)
+            assertEquals(SensorEndMemory(), store.data.first())
+            repeat(16) {
+                clock.instant = clock.now().plus(Duration.ofDays(1))
+                hub(SensorState.Active(null))
+                notifier.check()
+            }
+            assertTrue(shown.toString(), shown.isEmpty())
+            assertEquals(null to null, alarm)
+        }
+
+    /** It is a new sensor all the same: the one before has no countdown any more. */
+    @Test fun aWarmUpWithoutAKnownEndTakesTheOldSensorsCountdownDown() =
+        runTest {
+            hub(SensorState.Active(clock.now().plus(Duration.ofHours(3))))
+            assertTrue(shown.last().startsWith("countdown"))
+            cancelled.clear()
+            shown.clear()
+            hub(SensorState.WarmingUp(readyAt = null, saidAt = clock.now()))
+            assertTrue(SensorNotice.COUNTDOWN in cancelled)
+            hub(SensorState.Active(null))
             notifier.check()
             assertTrue(shown.toString(), shown.isEmpty())
+            assertEquals(null to null, alarm)
+        }
+
+    /** Forgotten, or another source, with the service stopped: no alarm brings a notice back; the same sensor read again does. */
+    @Test fun aSensorThatIsGoneTakesItsCountdownWithIt() =
+        runTest {
+            val warming = SensorState.WarmingUp(clock.now().plus(Duration.ofMinutes(50)), id = "A")
+            hub(warming, latest = null)
+            assertEquals("warmup", shown.last())
+            shown.clear()
+            cancelled.clear()
+            notifier.gone()
+            assertTrue(SensorNotice.WARMUP in cancelled)
+            assertEquals(null to null, alarm)
+            notifier.check()
+            assertTrue(shown.toString(), shown.isEmpty())
+            hub(warming, latest = null)
+            assertEquals("warmup", shown.last())
         }
 
     @Test fun anEarlyEndSaysEndedNow() =

@@ -61,7 +61,8 @@ private data class QuietRule(
 
 /**
  * The sensor's dates as the card needs them; null when nothing is known (the card then shows no sensor badge). The hub
- * knows only the end (active) or the warm-up's end: the rest comes from [SensorTiming]'s defaults, as in the alerts.
+ * knows only the end (active) or the warm-up's end: the rest comes from [SensorTiming]'s defaults, as in the alerts. A
+ * warm-up whose end the source doesn't know has no dates.
  */
 fun SensorState.cardInfo(renew: SensorRenew = SensorRenew.HERE): SensorInfo? =
     when (this) {
@@ -70,8 +71,10 @@ fun SensorState.cardInfo(renew: SensorRenew = SensorRenew.HERE): SensorInfo? =
         }
 
         is SensorState.WarmingUp -> {
-            val start = readyAt.epochSecond - SensorTiming.DEFAULT_WARMUP_MIN * 60L
-            SensorInfo(startS = start, endS = start + WEAR_S, warmupEndS = readyAt.epochSecond, renew = renew)
+            readyAt?.epochSecond?.let { ready ->
+                val start = ready - SensorTiming.DEFAULT_WARMUP_MIN * 60L
+                SensorInfo(startS = start, endS = start + WEAR_S, warmupEndS = ready, renew = renew)
+            }
         }
 
         else -> {
@@ -93,14 +96,27 @@ fun GlucoseState.nextCardChangeAt(nowS: Long): Long? {
 /**
  * The sensor as a card draws it at [now]: [cardInfo], and an ended sensor whose dates the source didn't send
  * ([SensorState.Ended]) as ending at [now], so every card says *Sensor ended* with *Replace sensor* in the value's
- * place (as the app panel and the text surfaces do) instead of the last reading's age.
+ * place (as the app panel and the text surfaces do) instead of the last reading's age; a warm-up without a known end as
+ * one without a time ([SensorInfo.warmupEndS] null).
  */
 fun SensorState.cardSensor(
     now: Instant,
     renew: SensorRenew = SensorRenew.HERE,
 ): SensorInfo? =
     cardInfo(renew)
-        ?: if (this == SensorState.Ended) SensorInfo(startS = now.epochSecond - WEAR_S, endS = now.epochSecond, renew = renew) else null
+        ?: when (this) {
+            SensorState.Ended -> {
+                SensorInfo(startS = now.epochSecond - WEAR_S, endS = now.epochSecond, renew = renew)
+            }
+
+            is SensorState.WarmingUp -> {
+                SensorInfo(startS = now.epochSecond, endS = now.epochSecond + WEAR_S, warmupEndS = null, renew = renew)
+            }
+
+            else -> {
+                null
+            }
+        }
 
 private const val WEAR_S = SensorTiming.DEFAULT_WEAR_MIN * 60L
 
@@ -129,10 +145,11 @@ fun sensorNextChangeAt(
         times += info.endS - (left / unit) * unit + 1
         times += info.endS
     }
-    if (SensorLife.warming(info, latestT, now)) {
-        val left = info.warmupEndS - now
+    val ready = info.warmupEndS
+    if (ready != null && SensorLife.warming(info, latestT, now)) {
+        val left = ready - now
         // rounded up: "42m" until 41 minutes are left
-        times += if (left > 0) info.warmupEndS - ((left + 59) / 60 - 1) * 60 else info.warmupEndS + SensorTiming.WARMUP_GRACE_S
+        times += if (left > 0) ready - ((left + 59) / 60 - 1) * 60 else ready + SensorTiming.WARMUP_GRACE_S
     }
     return times.filter { it > now }.minOrNull()
 }

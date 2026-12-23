@@ -289,11 +289,11 @@ data class LiveNotificationContent(
                 }
 
                 GlucoseLook.State.WARMING_UP -> {
-                    val sensor = state.sensor as? SensorState.WarmingUp
+                    val ready = (state.sensor as? SensorState.WarmingUp)?.readyAt
                     val title =
                         when {
-                            sensor?.endKnown == false -> UiText(DsR.string.ds_minimed_warming)
-                            sensor != null && !now.isBefore(sensor.readyAt) -> UiText(R.string.sensor_waiting_first_reading)
+                            ready == null -> UiText(DsR.string.ds_minimed_warming)
+                            !now.isBefore(ready) -> UiText(R.string.sensor_waiting_first_reading)
                             else -> UiText(R.string.monitor_notif_warming_up, listOf(look.warmup.orEmpty()))
                         }
                     plain(title, detail, Icon.APP, Target.OpenApp)

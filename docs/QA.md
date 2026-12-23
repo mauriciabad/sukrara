@@ -570,6 +570,7 @@ over nothing:
       *Waiting for the first reading* without a timer, then, 15 min later, no countdown and the same words. Swiped, and with
       *Warm-up countdown* off: the words, no bar; home's *Show countdown* brings it back. The *Glucose* channel off in
       Android: the countdown is its own notification, and moves back when it is on again.
+      *Forget this sensor* during it, and another source chosen during it: no countdown is left, also a minute later.
 - [ ] Swipe the countdown away: it doesn't come back for that sensor (also after the app restarts).
 - [ ] Settings → Sensor → Sensor end: add / edit / delete a reminder (the sheet: *Days before* with − and + and the time, *Hours before* with one wheel and its keyboard; the bin, then *Undo*), countdown hours,
       both switches; the card's countdown ring follows the hours. Spanish texts.
@@ -1803,7 +1804,8 @@ adb (a sideloaded APK: Developer options stay off, MiniMed's blocker can't fire)
       restringidos*). An `adb install`: the one line until a return without access.
 - [ ] Every fake state reads right on home (once the value hides), Settings › Source and the checklist: value with each
       arrow (0, ±1..3), `high` / `low` (HI / LO), `novalue`, `updating`, `reconnecting` (*Pump out of range of the
-      phone · since …*), `message` (MiniMed's words quoted), `warmup` (*Warming up*), the fake's double post (one
+      phone · since …*), `message` (MiniMed's words quoted), `warmup` (*Warming up* alone, no time and no sensor's end, on home, the
+      widgets, the notification, the quick tile, the root status bar and Settings › Sensor end, also after 15 min), the fake's double post (one
       reading), its mmol/L (the unit question once; *Show mmol/L* switches Sukrara), its Spanish and German.
 - [ ] The fake's notification cancelled, then 6 min: *No notification from MiniMed Mobile since …* with *Open MiniMed Mobile* and
       *Its notifications*; a post clears it.

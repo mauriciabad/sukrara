@@ -117,6 +117,13 @@ class SystemUiWordsTest {
         val wh = w.copy(spoken = SystemUiWords.text(warming, w, Bands(), nowS, en))
         assertEquals("Sukrara. Sensor warming up, 40 min left", said(wh, nowS))
         assertEquals("Sukrara. Sensor warming up, 39 min left", said(wh, nowS + 60))
+        // MiniMed's notification doesn't say until when
+        val unknown = state(sensor = SensorState.WarmingUp(readyAt = null, saidAt = now))
+        val u = hook(unknown)
+        val uh = u.copy(spoken = SystemUiWords.text(unknown, u, Bands(), nowS, en))
+        assertEquals("Sukrara. Sensor warming up", said(uh, nowS + 3600))
+        val spanish = u.copy(spoken = SystemUiWords.text(unknown, u, Bands(), nowS, es))
+        assertEquals("Sukrara. Sensor calentando", said(spanish, nowS))
     }
 
     @Test fun `the sentences reach System UI unchanged`() {

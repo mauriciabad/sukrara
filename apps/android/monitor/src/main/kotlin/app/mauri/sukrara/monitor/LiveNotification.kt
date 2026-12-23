@@ -528,7 +528,9 @@ class LiveNotification(
         val value = alert.body.takeIf { content.look == null }
         // not once the hub has the first reading: a low that rings with it is posted before the content that shows it
         val read = runCatching { fallbackState()?.let { face(it, now, GlucoseUnit.MGDL).shown } }.getOrNull() == true
-        val warmup = content.warmup?.takeUnless { read }?.let { resolve(content.title, now) }
+        // nor once its time has passed: without the service nothing brings the content up to date
+        val passed = content.warmup?.until?.let { !now.isBefore(it) } == true
+        val warmup = content.warmup?.takeUnless { read || passed }?.let { resolve(content.title, now) }
         val also = alert.also?.let { context.getString(R.string.monitor_alert_also, it) }
         return listOfNotNull(value, also, warmup, own).joinToString(" · ").ifEmpty { null }
     }

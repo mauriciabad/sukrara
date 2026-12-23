@@ -834,9 +834,11 @@ class MiniMedSource(
                 !online &&
                     last == MiniMedState.Message &&
                     kind == MiniMedMessageKind.WarmUp &&
-                    channel == MiniMedChannelState.WarmingUp -> {
+                    channel == MiniMedChannelState.WarmingUp &&
+                    // a reading since (CareLink's) ends it: a value never waits behind an older message
+                    st.lastReadingS <= st.sinceS -> {
                     // MiniMed says that it warms up, not until when
-                    SensorState.WarmingUp(Instant.ofEpochSecond(st.sinceS), endKnown = false)
+                    SensorState.WarmingUp(readyAt = null, saidAt = Instant.ofEpochSecond(st.sinceS))
                 }
 
                 else -> {

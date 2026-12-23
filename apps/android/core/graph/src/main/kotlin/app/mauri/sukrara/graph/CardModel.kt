@@ -64,12 +64,13 @@ fun interface MuteRule {
 
 /**
  * The sensor as the card needs it: start, end and warm-up end (epoch s), and [renew]: where a new one is started, so
- * an ended sensor's pill says where to replace it (contracts/graph/sensor `renew`).
+ * an ended sensor's pill says where to replace it (contracts/graph/sensor `renew`). [warmupEndS] null: it warms up and
+ * the source doesn't say until when, so the card says that alone (its other dates are never shown).
  */
 data class SensorInfo(
     val startS: Long,
     val endS: Long,
-    val warmupEndS: Long = startS + 60L * SensorTiming.DEFAULT_WARMUP_MIN,
+    val warmupEndS: Long? = startS + 60L * SensorTiming.DEFAULT_WARMUP_MIN,
     val renew: SensorRenew = SensorRenew.HERE,
 ) {
     val lengthS: Long get() = (endS - startS).coerceAtLeast(1)

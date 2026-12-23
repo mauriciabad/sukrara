@@ -133,8 +133,13 @@ class AlertCheckReceiver : BroadcastReceiver() {
                     try {
                         context.awaitAlertsModule()?.sensorEnd?.dismissed(warmup = action == ACTION_WARMUP_DISMISSED)
                     } finally {
-                        // the warm-up's was the glucose notification (#344): it comes back at once, whatever failed
-                        if (action == ACTION_WARMUP_DISMISSED && MonitoringService.isRunning) context.monitorHost.monitor.repost()
+                        // the warm-up's was the glucose notification (#344): it comes back at once, whatever failed, and
+                        // without the countdown just swiped away
+                        if (action == ACTION_WARMUP_DISMISSED && MonitoringService.isRunning) {
+                            val monitor = context.monitorHost.monitor
+                            monitor.notification.carry(null)
+                            monitor.repost()
+                        }
                     }
                 }
             }

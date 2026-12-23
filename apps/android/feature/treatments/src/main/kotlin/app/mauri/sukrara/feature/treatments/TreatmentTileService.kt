@@ -83,13 +83,16 @@ class TreatmentTileService : TileService() {
                 subtitle(look, state.latest?.t?.epochSecond, nowS) { words ->
                     when (words) {
                         TileWords.SensorEnded -> getString(R.string.tile_sensor_ended)
-                        is TileWords.WarmingUp -> getString(R.string.tile_warming_up, words.left)
+                        is TileWords.WarmingUp -> warmingUp(words)
                         is TileWords.NoReadingSince -> getString(R.string.tile_no_reading_since, words.time)
                     }
                 }
             }
         tile.updateTile()
     }
+
+    private fun warmingUp(words: TileWords.WarmingUp): String =
+        words.left?.let { getString(R.string.tile_warming_up, it) } ?: getString(R.string.tile_warming_up_only)
 
     override fun onClick() {
         val intent = QuickTreatmentIntents.open(this, QuickSource.Tile)
@@ -100,7 +103,8 @@ class TreatmentTileService : TileService() {
     sealed interface TileWords {
         data object SensorEnded : TileWords
 
-        data class WarmingUp(val left: String) : TileWords
+        /** [left] null = the source doesn't say until when. */
+        data class WarmingUp(val left: String?) : TileWords
 
         data class NoReadingSince(val time: String) : TileWords
     }
@@ -122,7 +126,7 @@ class TreatmentTileService : TileService() {
             when (look.state) {
                 GlucoseLook.State.VALUE -> listOfNotNull(look.plain, look.arrowText).joinToString(" ")
                 GlucoseLook.State.ENDED -> words(TileWords.SensorEnded)
-                GlucoseLook.State.WARMING_UP -> words(TileWords.WarmingUp(look.warmup.orEmpty()))
+                GlucoseLook.State.WARMING_UP -> words(TileWords.WarmingUp(look.warmup))
                 GlucoseLook.State.NO_READINGS -> latestS?.let { words(TileWords.NoReadingSince(Freshness.timeText(it, nowS))) }
                 GlucoseLook.State.NONE -> null
             }

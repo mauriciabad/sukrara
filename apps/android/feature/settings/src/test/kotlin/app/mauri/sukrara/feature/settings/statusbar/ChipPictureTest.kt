@@ -4,6 +4,7 @@
 package app.mauri.sukrara.feature.settings.statusbar
 
 import android.content.Context
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -14,13 +15,17 @@ import androidx.test.core.app.ApplicationProvider
 import app.mauri.sukrara.core.data.settings.HookPosition
 import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.GlucoseUnit
+import app.mauri.sukrara.core.model.HiddenCountdowns
 import app.mauri.sukrara.core.model.NotificationIcon
 import app.mauri.sukrara.core.model.NotificationStyle
 import app.mauri.sukrara.core.model.Reading
+import app.mauri.sukrara.core.model.RootAccess
 import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.SystemAccessState
+import app.mauri.sukrara.core.testing.FakeClock
+import app.mauri.sukrara.core.testing.InMemorySettingsRepository
 import app.mauri.sukrara.core.testing.trended
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
 import app.mauri.sukrara.feature.settings.OwnPreview
@@ -35,7 +40,11 @@ import app.mauri.sukrara.graph.PumpGlance
 import app.mauri.sukrara.monitor.LiveNotification
 import app.mauri.sukrara.monitor.notify.LiveNotificationContent
 import app.mauri.sukrara.monitor.notify.NotificationPrefs
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -165,6 +174,57 @@ class ChipPictureTest {
         assertEquals(listOf("ARROW", "212"), posted(Case(), BarText.GLUCOSE))
         assertEquals(listOf("ARROW", "212 2.4u"), posted(Case(), BarText.WITH_INSULIN))
         assertEquals(listOf("ARROW", "212 2.4u"), posted(Case(), BarText.INSULIN_FIRST))
+    }
+
+    /** The timer chip shows only while the notification has it: not swiped away, its channel and Live Updates on. */
+    @Test fun `your data has no timer where Android shows none`() {
+        val until = now.plusSeconds(1683)
+        val hidden = MutableStateFlow(HiddenCountdowns())
+        val vm =
+            StatusBarViewModel(
+                InMemorySettingsRepository(),
+                GlucoseNotificationPageTest.FakeAccess(RootAccess.Missing),
+                flowOf(listOf(reading(Case(ageS = 5 * 60)))),
+                FakeClock(now),
+                sensor = flowOf(SensorState.WarmingUp(until)),
+                source = flowOf(SourceSpec.YourSensor),
+                hidden = hidden,
+            )
+        var android by mutableStateOf(AndroidNotification(liveUpdates = true, shown = true))
+        compose.setContent {
+            val prefs by vm.prefs.collectAsState()
+            SukraraTheme(dark = false, dynamic = false) {
+                prefs?.let {
+                    StatusBarContent(
+                        it,
+                        android,
+                        SystemAccessState(),
+                        busy = false,
+                        problem = null,
+                        NotificationPageActions(),
+                        PumpHere(user = true, source = PumpScenes.SOURCE),
+                        OwnPreview(choice = PreviewChoice().apply { this.yours = true }),
+                    ) {}
+                }
+            }
+        }
+
+        fun timer(): Boolean {
+            compose.waitForIdle()
+            return compose
+                .onAllNodes(SemanticsMatcher.keyIsDefined(ChipShown), useUnmergedTree = true)
+                .fetchSemanticsNodes()
+                .any { it.config.getOrNull(ChipShown)?.first() == "WARMUP" }
+        }
+        compose.waitUntil(5_000) { timer() }
+        android = android.copy(countdowns = false)
+        assertFalse("the countdowns' channel off", timer())
+        android = android.copy(countdowns = true, liveUpdates = false)
+        assertFalse("Live Updates refused", timer())
+        android = android.copy(liveUpdates = true)
+        assertTrue(timer())
+        hidden.value = HiddenCountdowns(warmup = true)
+        compose.waitUntil(5_000) { !timer() }
     }
 
     /** A warm-up has no value: the timer the notification counts down, and the choices from the example. */

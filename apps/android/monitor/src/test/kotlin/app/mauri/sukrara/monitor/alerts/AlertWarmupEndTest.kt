@@ -61,6 +61,22 @@ class AlertWarmupEndTest {
             assertTrue(rig.presenter.log.joinToString(), rig.presenter.log.any { it == "show no_data" })
         }
 
+    /** MiniMed's notification: *No data* rings when it always has, 15 min after the message (the owner decides otherwise, #344). */
+    @Test
+    fun `a warm-up without a known end keeps no data's timing, counted from when it was said`() =
+        runBlocking {
+            val unknown = SensorState.WarmingUp(readyAt = null, saidAt = start)
+            assertEquals(AlertRuntime.windowOf(SensorState.WarmingUp(start)), AlertRuntime.windowOf(unknown))
+            val runtime = rig.runtime()
+            runtime.onState(state(old, unknown))
+            clock.instant = start.plusSeconds(14 * 60L)
+            runtime.tick()
+            assertFalse(rig.presenter.log.joinToString(), rig.presenter.log.any { "no_data" in it })
+            clock.instant = start.plusSeconds(16 * 60L)
+            runtime.tick()
+            assertTrue(rig.presenter.log.joinToString(), rig.presenter.log.any { it == "show no_data" })
+        }
+
     @Test
     fun `another sensor running keeps no warm-up of the one before`() {
         val warming = AlertRuntime.windowOf(SensorState.WarmingUp(ready, "A"))

@@ -4,7 +4,9 @@
 package app.mauri.sukrara.graph
 
 import android.graphics.Canvas
+import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.GlucoseUnit
+import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.graph.Fixtures.double
 import app.mauri.sukrara.graph.Fixtures.long
 import app.mauri.sukrara.graph.Fixtures.str
@@ -15,6 +17,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -22,6 +25,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import java.time.Instant
 import java.util.Locale
 import java.util.TimeZone
 
@@ -174,6 +178,48 @@ class GraphOnlyAgeTest {
                 assertTrue("${w}x$h: the pill's size", lay.first("graph.age")!!.box!!.height() <= 18f * 1.7f)
             }
         }
+    }
+
+    /**
+     * MiniMed's notification says that the sensor warms up, not until when: *Warming up* alone on every kind of card and
+     * for TalkBack, no time, no ring, no sensor's end made up from it, nothing planned to redraw.
+     */
+    @Test fun aWarmUpWithoutAKnownEndSaysOnlyThat() {
+        val state = SensorState.WarmingUp(readyAt = null, saidAt = Instant.ofEpochSecond(now - 3600))
+        assertNull("no dates for the alarms and reminders", state.cardInfo())
+        val sensor = state.cardSensor(Instant.ofEpochSecond(now))
+        val readings = listOf(GlucosePoint(now - 600, 110, 0.0))
+        val words = Scenes.words()
+        val model = CardModel(readings, emptyList(), now, words, sensor = sensor)
+        val look = SensorBadge.look(sensor, now, now - 600, words)!!
+        assertNull(SensorBadge.ring(look, sensor, now, 8))
+        assertNull(look.warmupLine(now, words))
+        assertNull(GlucoseState.Initial.copy(sensor = state).nextCardChangeAt(now))
+        for (value in listOf(true, false)) {
+            val st =
+                CardStyle(
+                    graph = GraphStyle(),
+                    rings = emptyList(),
+                    value = value,
+                    sensorTime = true,
+                    bands = Bands(),
+                    unit = GlucoseUnit.MGDL,
+                )
+            for ((w, h) in listOf(170f to 170f, 320f to 80f, 320f to 170f, 60f to 60f)) {
+                val lay = GlucoseCard.draw(Canvas(), w, h, model, st, GraphPalette.of(false), 1f, CardSurface.WIDGET_GRAPH, CardPart.ALL)
+                val said = lay.first(if (value) "value.warmup.text" else "graph.age.text")?.info
+                assertEquals("${w}x$h value=$value", "Warming up", said)
+                // the chart's hour labels alone: no "Ready at", nor the old sensor's last reading
+                val times = lay.all("time.text").map { it.info.orEmpty() }
+                assertTrue("${w}x$h value=$value: $times", times.none { "eady" in it || it == Freshness.timeText(now - 600, now) })
+            }
+        }
+        val spoken = A11y.value(model, Bands(), CardSurface.WIDGET_GRAPH, GlucoseUnit.MGDL)
+        assertEquals("Sensor warming up", spoken)
+        val face = GlucoseCard.face(GlucoseState.Initial.copy(sensor = state), now, CardSurface.QUICK_TILE, GlucoseUnit.MGDL)
+        assertEquals(GlucoseLook.State.WARMING_UP, face.state)
+        assertNull(face.warmup)
+        assertEquals(listOf(BarParts.Sign(BarParts.Mark.NO_READINGS)), BarParts.of(face, null, BarText.GLUCOSE).parts)
     }
 
     /** The pill never grows past the chart, however narrow the widget (the widest label: icon + time). */

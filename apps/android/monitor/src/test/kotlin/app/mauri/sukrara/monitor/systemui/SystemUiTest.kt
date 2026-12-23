@@ -217,8 +217,22 @@ class SystemUiTest {
         rate: Double? = 1.2,
         ended: Boolean = false,
         readyAt: Long = 0,
+        warming: Boolean = readyAt > 0,
         position: String = HookPosition.AFTER_CLOCK,
-    ) = HookState(true, position, true, true, Bands(), mgdl, nowS - ageS, rate, rate?.let(TrendAngle::step), ended, readyAt)
+    ) = HookState(
+        true,
+        position,
+        true,
+        true,
+        Bands(),
+        mgdl,
+        nowS - ageS,
+        rate,
+        rate?.let(TrendAngle::step),
+        ended,
+        readyAt,
+        warming = warming,
+    )
 
     @Test fun `without the app's words TalkBack hears the short English line, range included`() {
         val white = 0xFFFFFFFF.toInt()
@@ -244,6 +258,7 @@ class SystemUiTest {
         // a warm-up's minutes left, rounded up as the sentence says them; 0 = almost ready
         assertEquals("warmup:30", key(hook(mgdl = 0, readyAt = nowS + 1790)))
         assertEquals("warmup:0", key(hook(mgdl = 0, readyAt = nowS - 60)))
+        assertEquals("no minutes known", "warmup", key(hook(warming = true)))
         val s = hook().copy(spoken = mapOf("value" to "Sukrara: 138", "old" to "Sukrara: 138 old"))
         assertEquals("Sukrara: 138", HookText.spoken(s, HookText.face(s, nowS), nowS))
         val later = nowS + 6 * 60
@@ -282,6 +297,10 @@ class SystemUiTest {
         assertEquals(sign(BarParts.Mark.ARROW), parts(hook(ended = true)).last())
         val warm = HookText.face(hook(mgdl = 0, readyAt = nowS + 1800), nowS)
         assertEquals(GlucoseLook.State.WARMING_UP, warm.state)
+        // MiniMed's notification doesn't say until when: no time in the number's place
+        val unknown = HookText.of(HookText.face(hook(warming = true), nowS), true, null, white)
+        assertEquals(listOf(sign(BarParts.Mark.NO_READINGS)), unknown.parts.parts)
+        assertEquals("Sensor warming up", unknown.desc)
         assertTrue(CardSurface.STATUS_HOOK in seen)
         RootStatusBar.look(state(), nowS)
         assertTrue(CardSurface.STATUS_ICONS in seen)
@@ -317,6 +336,10 @@ class SystemUiTest {
                 GlucoseUnit.MGDL,
             )
         assertEquals(nowS + 60, w.readyAtS)
+        assertTrue(w.warming)
+        val miniMed = state(sensor = SensorState.WarmingUp(readyAt = null, saidAt = now))
+        val u = RootStatusBar.hookState(miniMed, p, Bands(), GlucoseUnit.MGDL)
+        assertEquals(true to 0L, u.warming to u.readyAtS)
         assertTrue(RootStatusBar.hookState(state(ageS = 6 * 60, sensor = SensorState.Ended), p, Bands(), GlucoseUnit.MGDL).sensorEnded)
     }
 

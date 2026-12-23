@@ -36,7 +36,9 @@ import app.mauri.sukrara.core.data.settings.NotificationStyleSettings
 import app.mauri.sukrara.core.data.settings.RootSettings
 import app.mauri.sukrara.core.data.settings.SurfaceSettings
 import app.mauri.sukrara.core.model.Clock
+import app.mauri.sukrara.core.model.CountdownChannel
 import app.mauri.sukrara.core.model.GlucoseNotificationChannel
+import app.mauri.sukrara.core.model.HiddenCountdowns
 import app.mauri.sukrara.core.model.NotificationIcon
 import app.mauri.sukrara.core.model.NotificationStyle
 import app.mauri.sukrara.core.model.Reading
@@ -116,11 +118,12 @@ data class NotificationPagePrefs(
 /**
  * What Android allows and shows now (re-read on resume: the person changes them in Android's settings):
  * [liveUpdates] = Sukrara may post Live Updates, [shown] = the glucose notification's channel, its group and the app's
- * notifications are on.
+ * notifications are on, [countdowns] = the same for the sensor countdowns' channel.
  */
 data class AndroidNotification(
     val liveUpdates: Boolean,
     val shown: Boolean,
+    val countdowns: Boolean = true,
 )
 
 class StatusBarViewModel(
@@ -132,12 +135,13 @@ class StatusBarViewModel(
     pumpState: Flow<PumpState> = flowOf(PumpState()),
     sensor: Flow<SensorState> = flowOf(SensorState.None),
     source: Flow<SourceSpec?> = flowOf(null),
+    hidden: Flow<HiddenCountdowns> = flowOf(HiddenCountdowns()),
 ) : ViewModel() {
-    /** The sensor, and the end of the warm-up the notification counts down to (the wearer's, *Warm-up countdown* on). */
+    /** The sensor, and the end of the warm-up the notification counts down to (the wearer's, *Warm-up countdown* on, not swiped away). */
     private val warming: Flow<Pair<SensorState, Long?>> =
-        combine(sensor, source, SurfaceSettings.sensorEnd(settings)) { s, spec, config ->
-            val counts = spec?.owner == true && config.warmup
-            s to (s as? SensorState.WarmingUp)?.takeIf { counts && it.endKnown }?.readyAt?.epochSecond
+        combine(sensor, source, SurfaceSettings.sensorEnd(settings), hidden) { s, spec, config, swiped ->
+            val counts = spec?.owner == true && config.warmup && !swiped.warmup
+            s to (s as? SensorState.WarmingUp)?.takeIf { counts }?.readyAt?.epochSecond
         }
 
     private val yours: Flow<BarScene> =
@@ -273,15 +277,18 @@ fun Context.liveUpdatesAllowed(): Boolean =
  * Whether Android shows the glucose notification: its channel, the channel's group and Sukrara's notifications are on
  * (any of them off drops every post; docs/36 §14). No channel yet (before monitoring ever ran): shown.
  */
-fun Context.glucoseNotificationShown(): Boolean =
+fun Context.glucoseNotificationShown(): Boolean = channelShown(GlucoseNotificationChannel.ID)
+
+private fun Context.channelShown(id: String): Boolean =
     runCatching {
         val nm = getSystemService(NotificationManager::class.java)
-        val channel = nm.getNotificationChannel(GlucoseNotificationChannel.ID) ?: return@runCatching nm.areNotificationsEnabled()
+        val channel = nm.getNotificationChannel(id) ?: return@runCatching nm.areNotificationsEnabled()
         val groupOff = channel.group?.let { nm.getNotificationChannelGroup(it)?.isBlocked } == true
         nm.areNotificationsEnabled() && channel.importance != NotificationManager.IMPORTANCE_NONE && !groupOff
     }.getOrDefault(true)
 
-fun Context.androidNotification() = AndroidNotification(liveUpdatesAllowed(), glucoseNotificationShown())
+fun Context.androidNotification() =
+    AndroidNotification(liveUpdatesAllowed(), glucoseNotificationShown(), channelShown(CountdownChannel.ID))
 
 /** Android's per-app Live Updates switch. */
 fun Context.openLiveUpdateSettings() {
@@ -346,7 +353,9 @@ fun StatusBarContent(
         }
     val example = remember(prefs.config, pump.sendsIob) { BarScene.example(prefs.config, pump.sendsIob) }
     val yours = preview.showsYours(null)
-    val scene = if (yours) prefs.yours else example
+    // Android refuses the countdown its chip or its channel: the notification has none, the picture neither
+    val counts = android.liveUpdates && android.countdowns
+    val scene = if (yours) prefs.yours.let { if (counts) it else it.copy(warmupEnd = null) } else example
     // without a value now the choices are the example's; the ones that need a pump they don't have are drawn with the example's insulin
     val valued = if (scene.look?.shown == false) example else scene
     val drawn = if (valued.insulin == null) valued.copy(insulin = BarInsulin(ExampleCard.INSULIN)) else valued

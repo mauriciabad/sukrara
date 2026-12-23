@@ -165,7 +165,7 @@ enum class Freshness(
         /**
          * THE look of the latest reading ([sgv] at [t], its trend's [rate] mg/dL/min and text [band]) at [nowS], behind every card and glyph
          * surface (the Mac's `Freshness.look` is the same rule; both run contracts/graph/freshness). [warmup] = a new
-         * sensor's warm-up time left ("42m"): its own state, before any value. [ended] = the sensor is past its end: while
+         * sensor's warm-up time left ("42m"; "" = not known): its own state, before any value. [ended] = the sensor is past its end: while
          * its readings keep arriving (the value is neither struck nor gone) the value with the [GlucoseLook.ended] flag,
          * since whether a reading is valid is the sensor's own call and the alerts act on it (#3); once they stop, the
          * ended state. The value is written in [unit] with [locale]'s decimal separator; [staleS] = the age it turns old
@@ -186,7 +186,7 @@ enum class Freshness(
             val fr = of(t?.let { nowS - it }, staleS)
             return when {
                 warmup != null -> {
-                    GlucoseLook(GlucoseLook.State.WARMING_UP, fr, null, false, null, warmup)
+                    GlucoseLook(GlucoseLook.State.WARMING_UP, fr, null, false, null, warmup.ifEmpty { null })
                 }
 
                 ended && (sgv == null || t == null || !fr.showValue || fr.strike) -> {
@@ -329,7 +329,7 @@ data class GlucoseLook(
         /** The sensor has ended and its readings have stopped (struck or gone): a fresh one shows as a [VALUE]. */
         ENDED,
 
-        /** A new sensor warming up: its time left ([warmup]) where the number goes. */
+        /** A new sensor warming up: its time left ([warmup], null = not known) where the number goes. */
         WARMING_UP,
     }
 

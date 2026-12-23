@@ -93,6 +93,12 @@ class SettingsModule(
         ),
     /** The sensor and the pump now ([SettingsDeps.sourceNow]). */
     sourceNow: Flow<app.mauri.sukrara.feature.settings.source.SourceNow?> = flowOf(null),
+    /** The sensor countdowns swiped away ([SettingsDeps.hiddenCountdowns]). */
+    hiddenCountdowns: Flow<app.mauri.sukrara.core.model.HiddenCountdowns> =
+        flowOf(
+            app.mauri.sukrara.core.model
+                .HiddenCountdowns(),
+        ),
 ) {
     val deps: SettingsDeps =
         object : SettingsDeps {
@@ -157,6 +163,7 @@ class SettingsModule(
             override val infusionSet = infusionSet
             override val pump = pump
             override val sourceNow = sourceNow
+            override val hiddenCountdowns = hiddenCountdowns
             override val pumpArrows = pumpArrows
         }
 

@@ -25,25 +25,33 @@ object SensorLife {
             "m-160 0v-80h80v80h-80Zm160-320v-80h80v80h-80Zm-240 80v-80h80v80h-80ZM200-160v-640h80v80h80v80h-80v80h80v80h-80v" +
             "320h-80Zm400-320v-80h80v80h-80Zm-160 0v-80h80v80h-80Zm-80-80v-80h80v80h-80Zm160 0v-80h80v80h-80Zm80-80v-80h80v80h-80Z"
 
-    /** Warming up: started, no reading since its start ([latestT], null = none), not more than the grace past its end. */
+    /**
+     * Warming up: started, no reading since its start ([latestT], null = none), not more than the grace past its end. One
+     * whose end isn't known does as long as its source says so.
+     */
     fun warming(
         info: SensorInfo,
         latestT: Long?,
         now: Long,
-    ): Boolean = SensorTiming.warming(info.startS, info.warmupEndS, latestT, now)
+    ): Boolean = info.warmupEndS?.let { SensorTiming.warming(info.startS, it, latestT, now) } ?: true
 
-    /** The warm-up's time left: whole minutes rounded up, from 60 of them hours; "Almost ready" once it is over. */
+    /** The warm-up's time left: whole minutes rounded up, from 60 of them hours; "Almost ready" once it is over; "" = not known. */
     fun warmupLabel(
         info: SensorInfo,
         now: Long,
         w: CardWords,
-    ): String =
-        if (now >= info.warmupEndS) w.almostReady else Durations.whole((info.warmupEndS - now + 59) / 60, w.durations)
+    ): String {
+        val ready = info.warmupEndS ?: return ""
+        return if (now >= ready) w.almostReady else Durations.whole((ready - now + 59) / 60, w.durations)
+    }
 
     fun warmupFraction(
         info: SensorInfo,
         now: Long,
-    ): Double = ((now - info.startS).toDouble() / (info.warmupEndS - info.startS).coerceAtLeast(1)).coerceIn(0.0, 1.0)
+    ): Double {
+        val ready = info.warmupEndS ?: return 0.0
+        return ((now - info.startS).toDouble() / (ready - info.startS).coerceAtLeast(1)).coerceIn(0.0, 1.0)
+    }
 
     fun ended(
         endS: Long,
@@ -83,7 +91,8 @@ object SensorLife {
 object SensorBadge {
     /**
      * [label]/[life]: time left and share of life left; [ended]: past its end. Warming up: [warmup] holds the figure
-     * ("42m") and [fill] the warm-up done (0 → 1).
+     * ("42m") and [fill] the warm-up done (0 → 1); when the source doesn't say until when, [warmup] is "" and [readyAt]
+     * null: the words alone, the disc empty.
      */
     data class Look(
         val label: String,
@@ -91,18 +100,30 @@ object SensorBadge {
         val ended: Boolean,
         val warmup: String? = null,
         val fill: Float = 0f,
-        val readyAt: Long = 0,
+        val readyAt: Long? = null,
         val end: Long = 0,
         /** Where a new sensor is started ([SensorInfo.renew]): the ended sensor's words. */
         val renew: SensorRenew = SensorRenew.HERE,
     ) {
         /** Warming up past the warm-up's end: "Almost ready", "Waiting for the first reading". */
-        fun waiting(now: Long) = warmup != null && now >= readyAt
+        fun waiting(now: Long) = warmup != null && readyAt != null && now >= readyAt
 
+        /** "Warming up · 42m", "Almost ready", or "Warming up" when the source doesn't say until when. */
+        fun warmupTitle(
+            now: Long,
+            w: CardWords,
+        ): String =
+            when {
+                waiting(now) -> w.almostReady
+                warmup.isNullOrEmpty() -> w.warmingUp
+                else -> "${w.warmingUp} · $warmup"
+            }
+
+        /** The line under it: "Ready at 19:45", "Waiting for the first reading"; null = nothing more is known. */
         fun warmupLine(
             now: Long,
             w: CardWords,
-        ) = if (waiting(now)) w.waitingReading else w.readyAt(Freshness.timeText(readyAt, now))
+        ): String? = readyAt?.let { if (waiting(now)) w.waitingReading else w.readyAt(Freshness.timeText(it, now)) }
     }
 
     /** [latestT] = the newest reading's time (null = none): a reading since the sensor's start ends the warm-up. */
@@ -135,7 +156,7 @@ object SensorBadge {
     ): Double? =
         when {
             look == null || info == null -> null
-            look.warmup != null -> look.fill.toDouble()
+            look.warmup != null -> look.fill.toDouble().takeIf { look.readyAt != null }
             else -> SensorLife.countdownFraction(info.endS, now, hours)
         }
 
