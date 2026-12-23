@@ -50,11 +50,17 @@ public struct NightscoutState: Codable, Equatable, Sendable {
         moved = true
         guard let there else { return }
         device = there.device
+        join(there)
+    }
+
+    /// `there`'s entries and what it took from a site, added to this log of the same person: each entry still what it was,
+    /// the newer version of one both have.
+    private mutating func join(_ there: NightscoutState) {
         sensor = sensor ?? there.sensor
         entries.merge(there.entries) { $0.u >= $1.u ? $0 : $1 }
         ledger.pulled.formUnion(there.ledger.pulled)
         if let more = there.kept { kept = (kept ?? []).union(more) }
-        // two addresses of one site: what one log sent, the other took back as the site's. One entry, this Mac's own.
+        // two logs of one site: what one log sent, the other took back as the site's. One entry, this Mac's own.
         for own in entries.keys where !ledger.pulled.contains(own) && kept?.contains(own) != true {
             for field in ["insulin", "carbs", "note"] {
                 let copy = NightscoutTreatments.id(own, field)
@@ -63,6 +69,15 @@ public struct NightscoutState: Codable, Equatable, Sendable {
                 kept?.remove(copy)
             }
         }
+    }
+
+    /// `newer`, a log this Mac started for the same site while it couldn't open this one, joined to it: what either sent
+    /// stays sent, and the missing days are looked for again.
+    public mutating func join(newer: NightscoutState) {
+        sensor = newer.sensor ?? sensor
+        fill = nil
+        ledger.pushed.merge(newer.ledger.pushed, uniquingKeysWith: max)
+        join(newer)
     }
 
     /// Whether it holds anything of the person worth keeping (`KeptHistory`).

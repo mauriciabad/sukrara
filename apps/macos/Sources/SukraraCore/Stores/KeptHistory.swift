@@ -48,7 +48,7 @@ public enum KeptHistory {
         }
     }
 
-    static let infoFile = "kept.json"
+    public static let infoFile = "kept.json"
     /// The source's own state file (LibreLinkUp's, Nightscout's) and LibreLinkUp's graph folder, as kept.
     public static let stateFile = "state.json"
     public static let graphFolder = "graph"

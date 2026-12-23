@@ -1596,6 +1596,10 @@ docs/44 Person × Source; FEATURES.md *Source*. Emulator / a dev Mac with synthe
       with *Try Again*. English and Spanish.
 - [ ] Mac, a low up (the fake at 62), quit, stop the fake and open Sukrara within a few minutes: the low is still shown, no
       sound; start the fake at 110: it goes at the first reading.
+- [ ] Mac, the update from 0.23.0 (#323, once, before the first release with it): a Mac account with 0.23.0 that has read two
+      LibreLinkUp people (or Nightscout sites) with treatments entered on it, then the new version over it: the person read
+      has their whole graph and treatments, the other is in *Also saved on this Mac* with their name and date, and
+      `~/Library/Application Support/app.mauri.sukrara/librelinkup` holds only `reads.json`.
 - [ ] Mac, *Also saved on this Mac* never offers whoever is read (#323): open Sukrara with the fake stopped, the password
       refused, or the Keychain locked → Settings › Source doesn't list them. Read another person → the first one is listed;
       *Delete…*, pick them again → their glucose comes at once, with nothing from before.

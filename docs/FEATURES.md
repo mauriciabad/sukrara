@@ -1009,7 +1009,12 @@ mirrors the wearer; every other → this device's own rules): today's wearers an
   leaves the earlier one as it is (the source says whose it is, also while the account can't be read:
   `CareLinkSnapshot.whose`; someone who has brought nothing has no folder), so nothing is lost or mixed on a full disk,
   after a crash or going back and forth, and the new person's glucose and alerts start at once. While the disk has no room, new readings stay in memory (they show and
-  alert) and are saved when there is room; a treatment says it couldn't be saved. Settings › Sharing on any other source says sharing is for your own
+  alert) and are saved when there is room; a treatment says it couldn't be saved. **What 0.23.0 and earlier saved comes along,
+  once** (the owner's one exception to "no migrations"; `OldHistories`, which says when it can go): at the first start, before
+  anything opens a history, the readings, treatments, sensor and pump rows of LibreLinkUp, CareLink and Nightscout, and
+  the ones kept aside, go to their person's folder and nothing is left behind. Cut short by a full disk or a crash, the next start goes
+  on; a history started meanwhile is joined, nothing twice. Whose it is comes from the files alone: a pump's rows that
+  could be two people's, or a log that says nobody, are listed in *Also saved on this Mac* as *MiniMed*, *LibreLinkUp* or *Nightscout*, with *Delete…*. Settings › Sharing on any other source says sharing is for your own
   glucose read on this device, with a row to Source. **The name** of whose glucose (*Someone else's · Leo Example*, the
   start page's summary, alerts, the glucose notification, widgets' descriptions) comes from the source in use only: the
   stream's wearer, LibreLinkUp's person; none from a source that gives none (Android `GlucoseState.name`; a follow
