@@ -116,8 +116,7 @@ abstract class MonitorReceiver : BroadcastReceiver() {
 
     /** Alerts first (they don't wait for the graph): no data, a mute ending or a sensor end while the phone was off. */
     private suspend fun checkAlerts(context: Context) {
-        val alerts = context.awaitAlertsModule() ?: return
-        afterAlertCheck({ alerts.check() }) {}
+        afterAlertCheck({ context.checkAlerts() }) {}
     }
 
     private suspend fun restart(

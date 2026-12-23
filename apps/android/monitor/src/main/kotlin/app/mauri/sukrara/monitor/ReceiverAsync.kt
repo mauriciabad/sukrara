@@ -75,6 +75,19 @@ internal suspend fun <T> afterAlertCheck(
         next()
     }
 
+/**
+ * An alert [check] that Android may end before it is done: it runs [again] in a minute, set before it starts and called off once
+ * it is over ([app.mauri.sukrara.monitor.service.AndroidAlarms.checkAgain]). Cut off, it stays set.
+ */
+internal suspend fun checkOrAgain(
+    again: (Boolean) -> Unit,
+    check: suspend () -> Unit,
+) {
+    again(true)
+    check()
+    again(false)
+}
+
 /** The alert check's share of [RECEIVER_BUDGET_MS] (alarm, boot): the service start after it always gets the rest. */
 internal const val ALERT_CHECK_BUDGET_MS = 6_000L
 

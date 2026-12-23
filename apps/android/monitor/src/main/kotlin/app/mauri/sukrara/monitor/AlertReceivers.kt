@@ -12,6 +12,7 @@ import app.mauri.sukrara.alerts.AlertLimits
 import app.mauri.sukrara.core.model.Durations
 import app.mauri.sukrara.monitor.alerts.AlertsModule
 import app.mauri.sukrara.monitor.notify.NotificationGroups
+import app.mauri.sukrara.monitor.service.AndroidAlarms
 
 /**
  * The Application implements this, so receivers, the service and the sound provider reach the one [AlertsModule].
@@ -28,6 +29,9 @@ interface AlertsHost {
 
 /** The one [AlertsModule], or null before the first unlock when this phone doesn't monitor then. */
 internal suspend fun Context.awaitAlertsModule(): AlertsModule? = (applicationContext as? AlertsHost)?.awaitAlerts()
+
+/** The saved alerts checked now, and again in a minute should Android end the app before this is done. */
+internal suspend fun Context.checkAlerts() = checkOrAgain(AndroidAlarms(this)::checkAgain) { awaitAlertsModule()?.check() }
 
 /** [awaitAlertsModule] without waiting (System UI's binder thread). */
 internal val Context.alertsModuleNow: AlertsModule?
@@ -127,8 +131,7 @@ class AlertCheckReceiver : BroadcastReceiver() {
         when (val action = intent.action) {
             ACTION_CHECK -> {
                 runAsync(action) {
-                    val module = context.awaitAlertsModule() ?: return@runAsync
-                    afterAlertCheck({ module.check() }) { module.restarter.restart() }
+                    afterAlertCheck({ context.checkAlerts() }) { context.awaitAlertsModule()?.restarter?.restart() }
                 }
             }
 

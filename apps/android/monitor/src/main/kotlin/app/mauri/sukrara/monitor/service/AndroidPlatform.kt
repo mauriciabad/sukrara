@@ -170,6 +170,18 @@ class AndroidAlarms(
         }
 
     /**
+     * The alert check that starts now may never end: Android can end the app while it reads what was saved, or the app takes
+     * longer to start than a broadcast may, and the alarm that woke it is used up. So this one is set as it starts ([on]), a
+     * minute away, and cancelled once the check is done.
+     */
+    fun checkAgain(on: Boolean) {
+        val pi = alertIntent(ALERT_CHECK_AGAIN)
+        runCatching {
+            if (on) set(Wakeup.AlertCheck, SystemClock.elapsedRealtime() + CHECK_AGAIN_MS, pi) else am.cancel(pi)
+        }.onFailure { Log.w(TAG, "alert check not scheduled again: ${it.javaClass.simpleName}") }
+    }
+
+    /**
      * THE one wake-up of [app.mauri.sukrara.core.model.wake.Wakes], [inMs] from now, replacing the last; null cancels it.
      * [SourceReadReceiver] runs what is due and keeps the phone awake until it ended.
      */
@@ -263,6 +275,10 @@ class AndroidAlarms(
         const val SET_CARE_CHECK = 5
 
         const val SOURCE_READ = 6
+
+        /** [checkAgain]: beside the checks' own alarms, which a finished check has set anew. */
+        const val ALERT_CHECK_AGAIN = 7
+        private const val CHECK_AGAIN_MS = 60_000L
     }
 }
 
