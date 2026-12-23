@@ -2004,8 +2004,9 @@ also draw it from the synthetic pump (docs/DEVELOPMENT.md "The synthetic pump").
   inserted (a pause), and the pump stopping itself (auto off, a delivery limit, occlusion, patch expired, empty,
   patch or base errors, battery depleted, delivery stopped: *Delivery stopped* with its alarm, *Insulin flow blocked*
   for an occlusion). EasyView's basal rate, automation and boluses are left out until a real answer shows what they
-  mean: the shape has no rate line, *Take insulin* stays, nothing becomes a treatment and *Automatic corrections* is
-  hidden. Ranked as an online service (a pump on the phone wins). The first time it speaks, as for MiniMed, an
+  mean: the shape has no rate line, a high shows no *Take insulin* while insulin flows (#339), nothing becomes a treatment
+  and *Automatic corrections* is hidden. Ranked as an online service (a pump on the phone wins). The first time it speaks,
+  as for MiniMed, an
   install that never answered the pump question takes it as a yes. The page says the status in words: connecting,
   the last pump data's age, no internet, EasyView doesn't answer, refused (*Sign in again*), asked to wait, nobody
   with a Medtrum pump shares with the account, several people (*The account follows*), the person's account has no pump data.
@@ -2170,16 +2171,21 @@ also draw it from the synthetic pump (docs/DEVELOPMENT.md "The synthetic pump").
   high rings and repeats while the pump corrects; a bolus she gave on the pump is a read-only treatment and quiets
   highs for 60 min like rapid insulin she logs ("still high after insulin" counts only those). A delivery type Sukrara
   doesn't know counts as automatic (never silences by a guess).
-- ***Take insulin* hidden while the pump is automatic, or may be** (L1, `StatusBadge.automatic`; contracts/graph/status.json):
+- ***Take insulin* hidden while the pump is automatic, or may be** (L1, `StatusBadge.shown`; contracts/graph/status.json):
   the high alert still rings, but the card's pill doesn't ask for insulin while the pump's automation is automatic
   (insulin flowing or held), since the pump corrects by itself; the pump's own pill (*Enter BG*) takes the place. The same
   while nobody knows (#315: a dose on top of the pump's own would be a double one): the pump's source never says its
   automation (Medtrum through EasyView, a Tandem through Nightscout) or says one Sukrara doesn't know (#339), the pump's
   data or its automation state is old, whatever it said last, or a pump is used that nothing is heard of (chosen and not
   read, or home's *Choose your pump* is open; followed, a set change in the last month's log). It shows as always while
-  fresh data says manual (an open loop too), automation limited (Safe Basal: no auto corrections), off or a pause, and
+  fresh data says manual (an open loop too, when the source says it: AAPS's broadcast on the phone, an OpenAPS rig and
+  Loop without its profile in Nightscout never do, so there a high shows no *Take insulin*), automation limited
+  (Safe Basal: no auto corrections), off or a pause, and
   without any sign of a pump; after a restart of the phone only once it is unlocked (the signs can't be read before).
-  *Eat carbs*, a mute's countdown and a bolus's countdown are unchanged.
+  *Eat carbs*, a mute's countdown and a bolus's countdown are unchanged. What the pill does when tapped, what TalkBack
+  says of it, the glucose alert's notification and the watch go by the pill the card draws, never by the alert alone:
+  over the pump's own pill there is no *Add treatment*, and the notification says it (*High · insulin stopped*). Pump
+  data that can't be worked out counts as not known.
 - **The pump's action pills** (G2, `StatusBadge.pump`; contracts/graph/status.json): only for something she must do on
   the pump: *Insulin flow blocked* (an occlusion) and *Delivery stopped* (the pump stopped itself), *Insulin stopped* (a
   pause past its end), red; *Enter BG* (a fingerstick restores automation) and *Automation limited* (only when she can

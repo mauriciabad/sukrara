@@ -407,7 +407,7 @@ every card, the Live Update and the spoken sentence take:
 - `status.json` cases with `pump` (the same input) expect `pill`: the card's one pill (`StatusBadge.card`): *Eat
   carbs*, then the pump's red pills (`pump-stop` *Insulin flow blocked* / *Delivery stopped*, `pump-over` *Insulin
   stopped*), then *Take insulin*, then the grey ones (`pump-bg` *Enter BG*, `pump-limited` *Automation limited*), then a
-  mute's countdown. *Take insulin* never shows while the pump corrects by itself (`StatusBadge.automatic`: automation
+  mute's countdown. *Take insulin* never shows while the pump corrects by itself (`StatusBadge.shown`: automation
   `automatic`, insulin flowing or held; ../alerts/SPEC.md §2 "Automatic doses"), nor while nobody knows whether it does:
   its source doesn't say its automation (Medtrum through EasyView) or says `unknown`, the pump's data, or only its
   automation's, is old by the source's cadence, whatever it said last, or a pump is used that nothing is heard of (no pump

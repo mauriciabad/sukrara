@@ -687,7 +687,7 @@ steps; [`spoken/`](../contracts/graph/spoken) the shape's sentence and a pump ca
   deferral the value already has (the daily reload budget).
 - ***Take insulin* follows the pump everywhere:** the widgets, the lock screen and the notification's card take the
   card's pill (`StatusBadge.card`), and the glucose alert's notification drops *Take insulin* from its line while the
-  pump corrects, or may (`StatusBadge.automatic`); the alert itself rings as before.
+  pump corrects, or may (`StatusBadge.shown`); the alert itself rings as before.
 - **The spoken order:** the value (and its pill), then the shape as its own sentence ("Active insulin 2.4 units, 0.8
   units per hour"; 0 while held, paused or stopped), each state's slot, the sensor and the parts, the chart's summary,
   then the chart's pump words without what the header already said: the active insulin and the state now (a slot or
@@ -749,13 +749,15 @@ Tidepool import):** automatic doses never quiet an alert and *Take insulin* hide
   Source*, Tidepool's `subType`): a bolus missing from the chart costs her less than a high silenced by a dose she
   never gave. Nightscout only flags the loop's doses, so an unflagged one is hers (else every xDrip+ or careportal
   bolus would be lost).
-- ***Take insulin* with old or no pump data (#315): hidden**, the other way round from the line below. A pump that corrected
+- ***Take insulin* with old or no pump data (#315): hidden**, the other way round from what was first decided. A pump that
+  corrected
   when last heard most likely still does, and a dose on top of its own is a double one; *High* without the pill only
   leaves the advice out.
-- ***Take insulin* hides only while the pump corrects now:** automation automatic, its state fresh by the source's
-  cadence (its own time, else the status's), insulin flowing or held. Limited shows it (Safe Basal, Omnipod 5 Limited:
-  no auto corrections), as do manual, off, unknown, a pause and old data: hiding an action on an old or guessed state
-  is the riskier mistake. The high alert itself is unchanged; *Enter BG* takes the pill when the pump asks.
+- ***Take insulin* and an automation nobody said (#339): hidden**, for the same reason (the owner, 2026-12-17): a source
+  that never says it (Medtrum through EasyView) or says a word Sukrara doesn't know.
+- ***Take insulin* shows only when the pump surely doesn't correct now:** fresh data (by the source's cadence, the state's
+  own time, else the status's) that says limited (Safe Basal, Omnipod 5 Limited: no auto corrections), manual, off or a
+  pause. The high alert itself is unchanged; *Enter BG* takes the pill when the pump asks.
 - **Elsewhere:** the unexplained-high checklist is L3's and where the alarms ring L2's (below). (Android's widgets, notification and
   lock screen, and the glucose alert's notification, hide *Take insulin* too since G7.)
 

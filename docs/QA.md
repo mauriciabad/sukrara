@@ -1961,7 +1961,8 @@ CareLink (`tools/carelink-probe/fake.py`) or a fake Nightscout site serving the 
       `auto`, the high alert rings and the card shows no *Take insulin* (TalkBack / VoiceOver don't say it either);
       `old` shows none either, nor does a pump that never says its automation (the fake EasyView, below: only its pause
       brings the pill back); `manual`, `limited`, `pause` and no pump (`--ez on false`) bring it back; `enter-bg` shows
-      *Enter BG*.
+      *Enter BG*. On each, the pill's button is the pill drawn: *Take insulin* opens Add treatment (the Mac's panel too),
+      *Enter BG* and *Insulin stopped* are no button, *Replace sensor* pairs one, and TalkBack / VoiceOver say the same.
       A rapid dose logged meanwhile shows its countdown pill on every state. The timelines `scenarios/pump.txt` pass
       on both apps (automatic doses ring, a pump bolus quiets 60 min).
 - [ ] The treatment row's pump marks (G5): the goldens `pump-marks-<theme>` and `treatment-icons-<theme>`
