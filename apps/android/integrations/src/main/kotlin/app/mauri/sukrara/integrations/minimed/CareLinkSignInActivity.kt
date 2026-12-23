@@ -33,7 +33,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -187,10 +190,9 @@ internal fun WebSignIn(
     done: (String?) -> Unit,
 ) {
     val holder = remember { arrayOfNulls<WebView>(1) }
-    BackHandler {
-        val w = holder[0]
-        if (w != null && w.canGoBack()) w.goBack() else done(null)
-    }
+    // Back inside the site goes back a page of it; on its first page the activity closes with the system's own motion
+    var inside by remember { mutableStateOf(false) }
+    BackHandler(enabled = inside) { holder[0]?.goBack() }
     DisposableEffect(Unit) {
         onDispose {
             CareLinkSignInActivity.clear(holder[0])
@@ -221,7 +223,7 @@ internal fun WebSignIn(
                     .consumeWindowInsets(padding)
                     .imePadding()
                     .fillMaxSize(),
-            factory = { context -> signInWebView(context, url, catches, done).also { holder[0] = it } },
+            factory = { context -> signInWebView(context, url, catches, done) { inside = it }.also { holder[0] = it } },
         )
     }
 }
@@ -232,6 +234,7 @@ private fun signInWebView(
     url: String,
     catches: (Uri) -> Boolean,
     done: (String?) -> Unit,
+    onHistory: (canGoBack: Boolean) -> Unit,
 ): WebView =
     WebView(context).apply {
         // a fresh sign-in: nothing left from an earlier one
@@ -243,6 +246,12 @@ private fun signInWebView(
         settings.allowContentAccess = false
         webViewClient =
             object : WebViewClient() {
+                override fun doUpdateVisitedHistory(
+                    view: WebView,
+                    url: String?,
+                    isReload: Boolean,
+                ) = onHistory(view.canGoBack())
+
                 override fun shouldOverrideUrlLoading(
                     view: WebView,
                     request: WebResourceRequest,

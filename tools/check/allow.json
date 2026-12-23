@@ -272,6 +272,18 @@
     }
   ],
   "durations_ok": {},
+  "back_ok": [
+    {"path": "apps/android/integrations/src/main/kotlin/app/mauri/sukrara/integrations/minimed/CareLinkSignInActivity.kt", "contains": "BackHandler(enabled = inside)", "reason": "a site in a window of its own: Back goes back inside the site; on its first page it is off and the system closes the window"},
+    {"path": "apps/android/integrations/src/main/kotlin/app/mauri/sukrara/integrations/history/LibreViewDownloadActivity.kt", "contains": "BackHandler(enabled = inside)", "reason": "a site in a window of its own: Back goes back inside the site; on its first page it is off and the system closes the window"},
+    {"path": "apps/android/feature/treatments/src/main/kotlin/app/mauri/sukrara/feature/treatments/QuickTreatmentActivity.kt", "contains": "BackHandler(enabled = stored.isNotEmpty() && !leaving)", "reason": "the quick actions window, not a page: with a side already saved, Back closes it saying so, with Undo"},
+    {"path": "apps/android/feature/treatments/src/main/kotlin/app/mauri/sukrara/feature/treatments/TreatmentDialog.kt", "contains": "BackHandler(enabled = open)", "reason": "the treatment dialog, not a page: Back folds what is unfolded in it first"},
+    {"path": "apps/android/feature/treatments/src/main/kotlin/app/mauri/sukrara/feature/treatments/TreatmentDialog.kt", "contains": "BackHandler(enabled = choosing)", "reason": "the treatment dialog, not a page: Back leaves the choice open in it first"},
+    {"path": "apps/android/pen/src/main/kotlin/app/mauri/sukrara/pen/Components.kt", "contains": "PredictiveBackHandler(", "reason": "the pen moment, a window of its own: its preview shrinks it toward the edge swiped"},
+    {"path": "apps/android/app/src/main/kotlin/app/mauri/sukrara/AddSetActivity.kt", "contains": "rememberNavBackStack(", "reason": "Add infusion set over the quick actions window: the same pages in the shared host, Back on the first returns to that window"},
+    {"path": "apps/android/app/src/main/kotlin/app/mauri/sukrara/AddSetActivity.kt", "contains": "ScreenHost(", "reason": "Add infusion set over the quick actions window: the same pages in the shared host, Back on the first returns to that window"},
+    {"path": "apps/android/app/src/main/kotlin/app/mauri/sukrara/help/HelpActivity.kt", "contains": "ScreenHost(", "reason": "the report in a process of its own, where the app's navigation can't run: the shared host over its own pages"},
+    {"path": "apps/android/feature/sharing/src/main/kotlin/app/mauri/sukrara/feature/sharing/setup/SetupScreens.kt", "contains": "ScreenHost(", "reason": "the steps a setup step opened from Settings goes on to: one view model, pages in the shared host over each other"}
+  ],
   "greyed_ok": [
     {"path": "apps/macos/Sources/SukraraApp/StatusItem/ContextMenu.swift", "contains": "item.isEnabled = enabled", "reason": "an NSMenuItem: its reason is the item's help tag, set beside it"},
     {"path": "apps/macos/Sources/SukraraApp/Windows/Settings/SettingPages.swift", "contains": ".disabled(page != nil)", "reason": "the pane under another page, invisible there: nothing greyed is seen"},

@@ -136,9 +136,9 @@ fun NewSensorRoute(
     // on for the whole flow, also while a tag is being read (turning it off mid-read restarts polling and can cut the
     // exchange, and the system's own tag dispatch would take the tag); the view model takes a tag only when it may
     NfcReaderMode(enabled = !step.isFinal, onTag = viewModel::onTag)
-    // Back cancels the flow (ignored while the tap is being read); on a final step it closes the page like Done, with
-    // the page's back motion
-    PageBackHandler(enabled = !step.isFinal, onBack = viewModel::onCancel)
+    // Back cancels the step (ignored while the tap is being read): where that leaves the flow, and on a final step, the
+    // page closes with the back gesture's motion
+    PageBackHandler(enabled = !step.isFinal, closes = NewSensorMachine.cancelLeaves(state), onBack = viewModel::onCancel)
 
     val afterPermission: (Boolean) -> Unit = {
         // a paired sensor waiting for Nearby devices connects again; before the tap the gates move on

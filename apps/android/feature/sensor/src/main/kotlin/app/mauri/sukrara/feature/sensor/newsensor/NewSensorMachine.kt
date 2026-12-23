@@ -274,6 +274,10 @@ object NewSensorMachine {
         this in GATES || this is NewSensorStep.SensorSetupStep || this is NewSensorStep.TakeoverFromLibreApp ||
             this is NewSensorStep.StopOtherApps
 
+    /** Whether Cancel (and Back) ends the flow from [state], instead of going back a step or being ignored. */
+    fun cancelLeaves(state: NewSensorState): Boolean =
+        !state.step.isFinal && reduce(state, NewSensorEvent.Cancel, Instant.EPOCH).step.isFinal
+
     fun reduce(state: NewSensorState, event: NewSensorEvent, now: Instant): NewSensorState {
         val step = state.step
         if (step.isFinal) return state

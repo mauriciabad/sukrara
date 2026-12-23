@@ -295,10 +295,9 @@ private fun LibreViewPage(
     val scope = rememberCoroutineScope()
     val haptics = rememberHaptics()
     val context = LocalContext.current
-    BackHandler {
-        val w = holder[0]
-        if (w != null && w.canGoBack()) w.goBack() else close()
-    }
+    // Back inside LibreView goes back a page of it; on its first page the activity closes with the system's own motion
+    var inside by remember { mutableStateOf(false) }
+    BackHandler(enabled = inside) { holder[0]?.goBack() }
     LaunchedEffect(strip) {
         if (strip == Strip.Failed || strip == Strip.NotGlucose) haptics.reject()
         // no download after the export: back to the guide line (the person may tap Download glucose data again)
@@ -416,6 +415,7 @@ private fun LibreViewPage(
                     start,
                     fake,
                     onProgress = { progress = it },
+                    onHistory = { inside = it },
                     onNoPage = { strip = Strip.NoPage },
                     onExport = { if (strip != Strip.Taking) strip = Strip.Preparing },
                     onDownload = take,
@@ -506,6 +506,7 @@ private fun libreViewWebView(
     start: String,
     fake: String?,
     onProgress: (Int) -> Unit,
+    onHistory: (canGoBack: Boolean) -> Unit,
     onNoPage: () -> Unit,
     onExport: () -> Unit,
     onDownload: (String, String?) -> Unit,
@@ -537,6 +538,12 @@ private fun libreViewWebView(
             }
         webViewClient =
             object : WebViewClient() {
+                override fun doUpdateVisitedHistory(
+                    view: WebView,
+                    url: String?,
+                    isReload: Boolean,
+                ) = onHistory(view.canGoBack())
+
                 override fun shouldOverrideUrlLoading(
                     view: WebView,
                     request: WebResourceRequest,

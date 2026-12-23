@@ -4019,15 +4019,19 @@ notification. Back leaves the page.
 
 How the app's screens come and go (#169: the PoC's motion, docs/10-showcase.md "Motion and back"). One host draws
 every screen of the back stack (`:core:designsystem` `motion/ScreenHost`, every number in `ScreenMoves`); the app
-names each route's kind in one place (`:app` `screenMotion`). Tests: `ScreenMovesTest`, `ScreenHostTest`
-(`:core:designsystem`), `ScreenMotionTest` (`:app`).
+names each route's kind and the page it is under in one place (`:app` `AppPages.kt`: `screenMotion`, `parentOf`, and
+`AppBackStack`, the one way pages open and close). A page does nothing itself to move or go back: a new route doesn't
+compile without its parent, check `back` fails for a page with a back handler, a back stack or a host of its own, and
+`ScreenMotionTest` finds every route through the sealed types (#341). Tests: `ScreenMovesTest`, `ScreenHostTest`
+(`:core:designsystem`), `ScreenMotionTest` (`:app`), `SetupFlowTest` (`:feature:sharing`).
 
 - **Pages** (every screen opened from another one, Back returns there): home → Settings and every settings page
   (alerts and each alert, ranges, graph, pens and a pen, Settings › Sensor, about, advanced, log…), Sharing,
   Following, Share, How you appear, Backup, Replace this identity, Share with apps and each of its pages (LibreView,
   Tidepool, Nightscout upload and API, Send glucose to apps, Health Connect, Export, Import), Data problems, New
-  sensor, LibreView sign-in, an invite link's *where it works* page; also when a notification or a link opens them on
-  top of what's shown. They move like the Settings app's pages on Android 16/17 (system activities): **open**: both
+  sensor, LibreView sign-in, an invite link's *where it works* page, and every setup step opened on its own (Settings ›
+  Source's *Choose pump*, *Choose source* and *Whose glucose*, Sharing's *Set up*, the history step); also when a
+  notification or a link opens them. They move like the Settings app's pages on Android 16/17 (system activities): **open**: both
   pages slide 96 dp to the start in 450 ms (fast-out-extra-slow-in), the new page on top fades in over 83 ms after
   50 ms; **back** (system Back, the page's back button, *Done*): the reverse, the closing page fades out over 83 ms
   after 35 ms.
@@ -4036,15 +4040,30 @@ names each route's kind in one place (`:app` `screenMotion`). Tests: `ScreenMove
   at the same scale under a black scrim (20 % light theme, 80 % dark). Releasing finishes the back in 450 ms from
   there (the page leaves 96 dp to the end, gone by 20 % of the way); letting go early springs it back. On home (no
   page under it) Back is the system's back-to-home.
-- **Setup** (first run over home, a single step from Settings › Sharing or Following, the history step once per
-  launch, an invite link's join step) has no parent/child relation to what's under it: it **fades through** both
+- **Where Back goes** (#341). The back gesture, the system back and the page's back arrow are one action (`ScreenHost`,
+  `LocalPageBack`), so they never differ. A page opened from another page returns to **that page**,
+  also when the same page is open further down (Source → Sensor → *Source* → Back shows Sensor). A page opened from
+  outside (a notification, a link, the icon's shortcut, App info, a CSV) goes up **its own pages**: the update
+  notification's About → Settings → home, wherever Sukrara was before. The exceptions:
+  - *Something half-way is open* (setup, the new-sensor flow, a sign-in, an import or export, Share, a custom set being
+    made…: `AppRoute.keepsWork`): the page from outside opens over it and Back returns to it, so nothing is lost.
+  - *A settings search result* opens with the pages above it, so Back walks up them as from the menus: it is the row's
+    place that was searched for.
+  - *A setup step* or the *new-sensor flow* goes back one step first (its Back is its Cancel); while a sensor tap is
+    being read, Back does nothing: stopping could leave a started sensor without its pairing.
+  - *A pump or source chosen* closes the lists it was chosen from: Back returns to Source, where the result shows.
+  - *Help and feedback*'s report and *Add infusion set* over the quick actions are windows of their own: Back on their
+    first page closes the window.
+- **Setup** (the whole walk: first run, *Finish setup*) has no parent/child relation to what's under it: it **fades through** both
   ways (the old screen fades out in 90 ms, then setup fades in and grows from 92 % in 210 ms, emphasized
   decelerate), like the PoC's onboarding; its steps move on M3's shared axis X (forward slides in from the end, Back
   from the start, 30 dp with a fade through; reduced motion: the fade only). Mac: a step comes in from the trailing
   edge (Back: the leading one) and fades in while the one left fades out; Reduce Motion: a cross-fade.
-- A screen with its own Back handles it first, without a gesture preview: setup (Back = the previous step), the
-  new-sensor flow (Back = its Cancel; on a finished step Back closes the page like any page, predictive back
-  included), settings search (Back clears it), Replace this identity's restore step (`PageBackHandler`).
+- A screen with its own Back (`PageBackHandler`) handles it first, without a gesture preview while the page stays:
+  setup's walk (Back = the previous step), the new-sensor flow (Back = its Cancel), settings search (Back clears it),
+  Replace this identity's restore step. Where that Back leaves the page (setup's first step, a step opened on its own,
+  the new-sensor flow's first and last steps) the gesture previews the page under it like on any page. A site in a
+  window (LibreView, CareLink, Tandem): Back goes back inside the site, on its first page the system closes the window.
 - Dialogs and sheets (choices, numbers, the access request, treatments, home's quiet sheet) keep Material 3's own
   motion and predictive back; the quick treatment window, the system share sheet and system settings are other
   windows with the system's motion.
@@ -5039,7 +5058,7 @@ its own payload from THE glucose state, with only what it draws (`contracts/watc
   row's text colour.
 - **The watch app's *Open on phone*** (its SPEC §4.3, *Not set up*): `https://sukrara.mauri.app/garmin/setup/` (or
   `/es/garmin/setup/`) is an App Link (the manifest's second verified filter, beside `/join`; `isGarminSetupLink`):
-  Sukrara opens Settings › Share with apps › Garmin on top of what is open (a wearer and a follower alike), or setup
+  Sukrara opens Settings › Share with apps › Garmin (Back: Share with apps, Settings, home; a wearer and a follower alike), or setup
   while it isn't done. Without Sukrara the website's page says it in three steps: get Sukrara for Android, check *Send
   to Sukrara on your watch* in Share with apps › Garmin, keep Garmin Connect running (en / es; `npm run check` holds
   the URL to the site, the Garmin apps' Monkey C too).

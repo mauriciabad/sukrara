@@ -115,6 +115,13 @@ Checks
               fades itself (alpha 0.38, `alphaForEnabled`) or sets `disabled()`. Mac: `.disabled(` and `isEnabled =` only in
               Greyed.swift: everything else is `.greyed(reason)`. An empty reason fails. What isn't a greyed control is in
               allow.json 'greyed_ok' (path, a piece of the line, the reason). Whole tree.
+  back        every page goes back the same way (#341: "Many new settings pages don't have proper back gesture animation";
+              docs/FEATURES.md "Screen motion"). Android app source: Back is ScreenHost's and the open pages are
+              AppBackStack's, so only their files touch the platform's back (BackHandler, NavigationBackHandler,
+              OnBackPressedCallback, onBackPressed…), a back stack (NavBackStack, NavDisplay, NavHost) or ScreenHost
+              itself, and a new AppRoute says its parent to compile (sealed). A page's own Back is
+              PageBackHandler. No manifest turns the back gesture's preview off. What isn't a page (a window, a site in
+              a WebView) is in allow.json 'back_ok' (path, a piece of the line, the reason). Whole tree.
   fixtures    the source fixtures are their generator's output: for each contracts/sources/<source>/generate.py whose
               folder changed, the folder at the change's revision is copied to a temp dir, the generator runs there
               (python3 -I) and every .json it writes must equal the committed one (edit the generator, never its
@@ -1197,6 +1204,49 @@ def check_greyed(ch, rep):
                     % (e["path"], e["contains"]))
 
 
+BACK_HOST = ANDROID + "core/designsystem/src/main/kotlin/app/mauri/sukrara/designsystem/motion/ScreenHost.kt"
+BACK_PAGES = ANDROID + "app/src/main/kotlin/app/mauri/sukrara/AppPages.kt"
+BACK_RAW = re.compile(r"(?<!\w)(?:Predictive|Navigation)?BackHandler\b|\bNavigationEventHandler\b|\bOnBackPressedCallback\b|\bonBackPressed\w*|"
+                      r"\bOnBackInvoked\w*|\bonBackInvoked\w*")
+BACK_STACK = re.compile(r"\bNavBackStack\b|\brememberNavBackStack\b|\bNavDisplay\b|\bNavHost\b|\bScreenHost\s*(?=[({])")
+
+
+def check_back(ch, rep):
+    """back: see the module doc. Whole tree at the change's revision."""
+    ok = load("allow.json").get("back_ok", [])
+    used = set()
+    files = tree_files(ch)
+
+    def bad(p, n, line, why):
+        for i, e in enumerate(ok):
+            if e["path"] == p and e["contains"] in line:
+                used.add(i)
+                return
+        rep.add("FAIL", "back", "%s:%d %s (%s).\nEvery page goes back the same way (docs/FEATURES.md \"Screen motion\")."
+                % (p, n, why, line.strip()[:70]))
+
+    for p in files:
+        if p.startswith(ANDROID) and p.endswith("AndroidManifest.xml"):
+            for n, l in enumerate((ch.blob(p) or "").splitlines(), 1):
+                if re.search(r"enableOnBackInvokedCallback\s*=\s*\"false\"", l):
+                    bad(p, n, l, "turns the back gesture's preview off")
+            continue
+        if app_code(p) != "kt" or p == BACK_HOST:
+            continue
+        for n, l in code_lines(ch.blob(p) or ""):
+            if l.startswith("import "):
+                continue
+            if BACK_RAW.search(l):
+                bad(p, n, l, "handles Back by itself: PageBackHandler (closes = true when it leaves the page)")
+            elif p != BACK_PAGES and BACK_STACK.search(l):
+                bad(p, n, l, "keeps pages of its own: an AppRoute opened with AppBackStack.push")
+    present = set(files)
+    for i, e in enumerate(ok):
+        if i not in used and e["path"] in present:
+            rep.add("FAIL", "back", "allow.json back_ok lists %s '%s', which isn't there any more: take it off the list."
+                    % (e["path"], e["contains"]))
+
+
 SETTINGS_SCHEMA = CONTRACTS + "settings/settings.json"
 SETTINGS_KT = ANDROID + "core/model/src/main/kotlin/app/mauri/sukrara/settings/SettingsSpec.kt"
 SETTINGS_SWIFT = MAC_SOURCES + "SukraraCore/Settings/SettingsSpec.swift"
@@ -2029,6 +2079,7 @@ STATIC = (
     (check_reused, ("reused",)),
     (check_durations, ("durations",)),
     (check_greyed, ("greyed",)),
+    (check_back, ("back",)),
     (check_prerelease, ("prerelease",)),
     (check_rewritten, ("rewritten",)),
     (check_fixtures, ("fixtures",)),

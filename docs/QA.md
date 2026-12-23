@@ -47,7 +47,7 @@ screenshot goldens: fingerprints in each module's `goldens/`, re-recorded by `gh
       it. Without a voice for the language (emulator without the Spanish voice): the toast says where to add one.
 - [ ] Screen transitions (a change to `ScreenHost` / `ScreenMotion.kt` / `screenMotion`, a page's scaffold or a
       vendored SPA widget; FEATURES.md "Screen motion"): set Animator duration scale to 5×, `screenrecord` home ↔
-      settings, a settings page push / pop, setup opening over home (fade through, no slide), and a predictive back
+      settings, a settings page push / pop, Settings › Source › *Choose pump* › a pump and back (each list a page), setup opening over home (fade through, no slide), and a predictive back
       swipe held, cancelled and released (the page shrinks to 90 % with rounded corners over the scrimmed page under
       it, follows the finger up / down, springs back; released, it leaves to the end), and step the frames: no page
       drawn from scratch at the start or end of a move (empty chart, rows in another layout for one frame). Then

@@ -257,7 +257,11 @@ object SettingsIndex {
             SettingsRoute.SettingsFrom -> R.string.st_from_title
         }
 
-    /** The page whose row opens [route] (null: the start page's): an alert's page is under Alerts. */
+    /**
+     * The page whose row opens [route] (null: the start page's): an alert's page is under Alerts. Back walks up these when
+     * the page was opened from outside (a notification, a link) or from a search result. No `else`: a new page says its
+     * parent to compile.
+     */
     fun parent(route: SettingsRoute): SettingsRoute? =
         when (route) {
             is SettingsRoute.AlertKindPage,
@@ -341,7 +345,26 @@ object SettingsIndex {
                 SettingsRoute.Pen(route.serial)
             }
 
-            else -> {
+            // the start page's own rows, and the start page
+            SettingsRoute.Overview,
+            SettingsRoute.Alerts,
+            SettingsRoute.Readings,
+            SettingsRoute.Graph,
+            SettingsRoute.Metrics,
+            SettingsRoute.ImportExport,
+            SettingsRoute.LockScreen,
+            SettingsRoute.Pens,
+            SettingsRoute.Pump,
+            SettingsRoute.InfusionSet,
+            SettingsRoute.Reliability,
+            SettingsRoute.StatusBar,
+            SettingsRoute.SensorEnd,
+            SettingsRoute.About,
+            SettingsRoute.Help,
+            SettingsRoute.Guides,
+            SettingsRoute.Advanced,
+            SettingsRoute.SettingsFrom,
+            -> {
                 null
             }
         }

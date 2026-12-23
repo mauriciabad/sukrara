@@ -81,6 +81,8 @@ import app.mauri.sukrara.designsystem.icons.ServiceIcon
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.motion.Motion
 import app.mauri.sukrara.designsystem.motion.PageBackHandler
+import app.mauri.sukrara.designsystem.motion.ScreenHost
+import app.mauri.sukrara.designsystem.motion.ScreenMotion
 import app.mauri.sukrara.designsystem.notification.GlucoseNotificationChoice
 import app.mauri.sukrara.designsystem.openPage
 import app.mauri.sukrara.designsystem.root.AccessStepBanner
@@ -158,16 +160,17 @@ fun SetupScreen(
     val direct by viewModel.direct.collectAsStateWithLifecycle()
     val sensor by viewModel.sensor.collectAsStateWithLifecycle()
     val u =
-        ui?.copy(
-            nearby = search,
-            site = site,
-            llu = llu,
-            miniMed = miniMed,
-            garminApps = garminApps,
-            garminUpdate = garminUpdate,
-            direct = direct,
-            sensor = sensor,
-        )
+        ui
+            ?.copy(
+                nearby = search,
+                site = site,
+                llu = llu,
+                miniMed = miniMed,
+                garminApps = garminApps,
+                garminUpdate = garminUpdate,
+                direct = direct,
+                sensor = sensor,
+            )?.let(viewModel::placed)
             ?: return
     val haptics = rememberHaptics()
     // nothing left to show (the view model decides: the walk's end, the last Finish-setup step, the one step answered)
@@ -188,7 +191,7 @@ fun SetupScreen(
             currentMoveBack()
         }
     }
-    PageBackHandler { viewModel.back(onDone) }
+    PageBackHandler(closes = u.backLeaves) { viewModel.back(onDone) }
     val actions =
         viewModel.actions(
             onOpenSensorSetup,
@@ -441,17 +444,29 @@ fun SetupContent(
     modifier: Modifier = Modifier,
 ) {
     val step = u.step ?: return
-    val reduced = LocalReducedMotion.current
-    // opened from Settings › Source, the two lists are its pages
-    if (u.visit && (step == SetupStep.Pump || step == SetupStep.Source)) {
-        AnimatedContent(
-            step,
-            modifier,
-            transitionSpec = { Motion.fadeThrough(reduced) },
-            label = "source-list",
-        ) { if (it == SetupStep.Pump) ChoosePumpPage(u, actions) else ChooseSourcePage(u, actions) }
-        return
+    // opened from Settings, its steps are pages: one it went on to is over the one before, moving and going back as any
+    if (u.visit) {
+        ScreenHost(u.under + step, { it }, { ScreenMotion.Page }, actions.back, modifier) {
+            when (it) {
+                SetupStep.Pump -> ChoosePumpPage(u, actions)
+                SetupStep.Source -> ChooseSourcePage(u, actions)
+                else -> SetupSteps(u, it, actions)
+            }
+        }
+    } else {
+        SetupSteps(u, step, actions, modifier)
     }
+}
+
+/** Setup's steps on their own ground: the walk (with its counter), or [step] alone. */
+@Composable
+private fun SetupSteps(
+    u: SetupUi,
+    step: SetupStep,
+    actions: SetupActions,
+    modifier: Modifier = Modifier,
+) {
+    val reduced = LocalReducedMotion.current
     Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.groupsBackground) {
         Column(Modifier.fillMaxSize().safeDrawingPadding()) {
             Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {

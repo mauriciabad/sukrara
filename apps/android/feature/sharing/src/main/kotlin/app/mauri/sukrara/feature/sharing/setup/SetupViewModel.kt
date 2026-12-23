@@ -148,6 +148,10 @@ data class SetupUi(
     val single: Boolean,
     /** Back shows the previous step ([SetupMachine.previous]); false = Back leaves setup. */
     val canBack: Boolean,
+    /** The steps under this one, the one Back shows last ([SetupViewModel.back]); empty = Back leaves setup. */
+    val under: List<SetupStep> = emptyList(),
+    /** Back leaves setup, or the page the step was opened as: the back gesture shows what is under it. */
+    val backLeaves: Boolean = false,
     /** Opened from Settings on one step (Whose glucose, Where it comes from…): no walk, no step counter. */
     val visit: Boolean = false,
     /** Whose glucose picked on the person step (null = not picked in this visit: what the phone runs on). */
@@ -452,22 +456,14 @@ class SetupViewModel(
         searching.value = null
         val u = ui.value ?: return onLeave()
         val step = u.step ?: return onLeave()
+        val to = stepsUnder(u).lastOrNull()
         // a source waiting to connect: Back from its Connect step returns to the picker, nothing changed (#267)
-        if (u.connecting != null && step == SetupStep.Sensor) {
-            connecting.value = null
-            if (u.single) alone.value = SetupStep.Source.name else shown.value = SetupStep.Source.name
-            return
-        }
+        if (u.connecting != null && step == SetupStep.Sensor) connecting.value = null
         if (u.single) {
-            // *Choose pump* went on to the source: Back there returns to the pumps, nothing changed
-            if (step == SetupStep.Source && openedOn == SetupStep.Pump && mode.value == Mode.Visit.name) {
-                pendingPump.value = null
-                alone.value = SetupStep.Pump.name
-                return
-            }
-            // Settings › Source's *Whose glucose* goes on to the source: Back there returns to the cards (the pick kept)
-            if (step == SetupStep.Source && openedOn == SetupStep.Person && mode.value == Mode.Visit.name) {
-                alone.value = SetupStep.Person.name
+            if (to != null) {
+                // *Choose pump* went on to the source: Back there returns to the pumps, nothing changed
+                if (to == SetupStep.Pump) pendingPump.value = null
+                alone.value = to.name
                 return
             }
             if (step != SetupStep.History) return onLeave()
@@ -481,11 +477,32 @@ class SetupViewModel(
             }
             return
         }
-        val previous = SetupMachine.previous(step, u.facts) ?: return onLeave()
+        shown.value = (to ?: return onLeave()).name
+    }
+
+    /** The steps under [u]'s, the one Back shows last; empty = Back leaves setup. */
+    private fun stepsUnder(u: SetupUi): List<SetupStep> {
+        val step = u.step ?: return emptyList()
+        if (u.single) {
+            // *Choose pump* and Settings › Source's *Whose glucose* (the pick kept) go on to the source, a source that
+            // switches only once connected (#267) to its Connect step
+            val first = listOfNotNull(openedOn.takeIf { u.visit && (it == SetupStep.Pump || it == SetupStep.Person) })
+            return when {
+                step == SetupStep.Source -> first
+                step == SetupStep.Sensor && u.connecting != null -> first + SetupStep.Source
+                else -> emptyList()
+            }
+        }
+        if (step == SetupStep.Sensor && u.connecting != null) return listOf(SetupStep.Source)
+        val previous = SetupMachine.previous(step, u.facts) ?: return emptyList()
         // someone else's glucose was just picked (not stored yet): no pump was asked on the way here
         val asked = previous != SetupStep.Pump || u.person != Person.Theirs
-        shown.value = (if (asked) previous else SetupStep.Person).name
+        return listOf(if (asked) previous else SetupStep.Person)
     }
+
+    /** [u] with what [back] does there: the steps under it, and whether it leaves setup. */
+    fun placed(u: SetupUi): SetupUi =
+        stepsUnder(u).let { u.copy(under = it, backLeaves = it.isEmpty() && u.join !is JoinUi.Confirm) }
 
     fun readinessFix(r: app.mauri.sukrara.core.model.AlertRequirement) = m.readiness.fix(r)
 

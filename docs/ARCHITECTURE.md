@@ -242,11 +242,12 @@ directly: the filled, rounded box with its label inside that the moment picker a
 as a `String`, one for a `TextFieldState`; both drawn by the same code. The fields still on Material's move to it page by
 page; SettingsLib's own five stay until the first ones have been seen on a phone.
 
-**Screens: `:app` `SukraraNavigation` + `:core:designsystem` `motion/ScreenHost`.** The back stack is Navigation 3's
-(`rememberNavBackStack`, one `NavKey` per screen; `rememberDecoratedNavEntries` gives each entry its saved state and
+**Screens: `:app` `SukraraNavigation`, `AppPages.kt` + `:core:designsystem` `motion/ScreenHost`.** The back stack is
+Navigation 3's, inside `AppBackStack`, the one way pages open and close (one `AppRoute` per screen, sealed: a new one
+says the page it is under in `parentOf` to compile; `rememberDecoratedNavEntries` gives each entry its saved state and
 view models). `ScreenHost` draws it, not Navigation 3's `NavDisplay`: one page at rest, two while moving, each in a
-fixed slot so no page is composed again mid-move; it owns Back and the predictive back gesture (pages' own back
-handlers, composed inside, come first) and gives each page a lifecycle that is RESUMED only at rest. How a screen
+fixed slot so no page is composed again mid-move; it owns Back, the predictive back gesture and the pages' back arrow (a page's own Back registers with it:
+`PageBackHandler`; check `back` fails for any other) and gives each page a lifecycle that is RESUMED only at rest. How a screen
 moves is its `ScreenMotion` (Page or FadeThrough), named per route by `screenMotion` in `:app`; every number is in
 `ScreenMoves` (pure, tested). `NavDisplay` was dropped because its predictive back scrubs one seekable transition
 with the gesture's progress, which can't draw the system's two-phase cross-activity back (preview, then a full

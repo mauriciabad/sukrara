@@ -263,6 +263,18 @@ case_ "an empty reason fails" fail greyed $greykt "$KTUI
 @Composable private fun Row(on: Boolean) = SwitchRow(title, on, {}, greyed = greyedUnless(on, \"\"))"
 case_ "a back handler's enabled passes" pass greyed $greykt "$KTUI
 @Composable private fun Back(on: Boolean) = PageBackHandler(enabled = on) {}"
+backkt=apps/android/x/src/main/kotlin/app/mauri/sukrara/B.kt
+case_ "a page with a back handler of its own fails" fail back $backkt "$HDR
+@Composable private fun Page() = BackHandler { close() }"
+case_ "a page with a predictive back of its own fails" fail back $backkt "$HDR
+@Composable private fun Page() = NavigationBackHandler(state, onBackCompleted = {})"
+case_ "a second back stack fails" fail back $backkt "$HDR
+@Composable private fun Pages() { val stack = rememberNavBackStack(HomeRoute) }"
+case_ "pages in a host of their own fail" fail back $backkt "$HDR
+@Composable private fun Pages() = ScreenHost(stack, key, motion, onBack) {}"
+case_ "a page's own Back through the host passes" pass back $backkt "$HDR
+@Composable private fun Page(on: Boolean) = PageBackHandler(enabled = on, closes = true) {}"
+case_ "a manifest that turns the back preview off fails" fail back apps/android/x/src/main/AndroidManifest.xml "<manifest><application android:enableOnBackInvokedCallback=\"false\" /></manifest>"
 case_ "a Mac control dimmed without a reason fails" fail greyed apps/macos/Sources/SukraraApp/G.swift "$HDR
 struct G: View { var body: some View { Toggle(title, isOn: value).disabled(!on) } }"
 case_ "a Mac control greyed with its reason passes" pass greyed apps/macos/Sources/SukraraApp/G.swift "$HDR

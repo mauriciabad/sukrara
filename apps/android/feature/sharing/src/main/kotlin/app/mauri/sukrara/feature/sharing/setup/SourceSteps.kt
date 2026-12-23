@@ -84,6 +84,8 @@ internal fun ColumnScope.PersonStep(
         val picked = tapped ?: return@LaunchedEffect
         if (!reduced) delay(PICK_BEAT_MS)
         actions.choosePerson(picked)
+        // Back while the sources still slide in: this page is the same one, and takes a tap again
+        tapped = null
     }
     StepHeader(stringResource(R.string.sh_setup_person_title), null)
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
