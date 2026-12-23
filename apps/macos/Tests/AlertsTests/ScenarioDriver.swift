@@ -484,6 +484,7 @@ func runScenario(_ sc: Scenario) throws -> [String] {
     var sensorEnded = SensorEndedNotice()
     var sensorNow: SensorEndNow?
     var newestRead: Int64?
+    var disproved = false
     func endedSaw(_ e: SensorEndedNotice.Effect?) {
         switch e {
         case .ring: record("follower Sensor ended")
@@ -837,6 +838,13 @@ func runScenario(_ sc: Scenario) throws -> [String] {
             endedSaw(
                 sensorEnded.evaluate(
                     sensorNow, latest: newestRead, on: s.on && s.sensorEnded, muteAllUntil: pumpMuteAll, now: Int64(t)))
+            // SPEC §1 "A disproved end": the follower's own rules hear of it from its *Sensor ended*, as the apps' do
+            let now = sensorEnded.disproves(sensorNow, latest: newestRead)
+            if sc.own, now != disproved, var w = wearer.context.sensor {
+                w.disproved = now
+                followerOwn(.sensor(w))
+            }
+            disproved = now
         }
         tellWrist()
         func onScenarioTime(_ d: Date?) -> Int? { d.map { Int(($0.timeIntervalSince1970 - offset).rounded(.up)) } }

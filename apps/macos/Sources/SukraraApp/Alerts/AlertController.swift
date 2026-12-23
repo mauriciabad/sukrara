@@ -227,7 +227,19 @@ final class AlertController {
     }
 
     func treatments(_ list: [AlertTreatment]) { handle(.treatments(list)) }
-    func sensor(_ window: SensorWindow?) { handle(.sensor(window)) }
+    func sensor(_ window: SensorWindow?) {
+        self.window = window
+        judge()
+    }
+
+    /// The rules get the sensor's life, and that another sensor is on once its readings have shown it
+    /// (`SensorEndedNotice.disproves`).
+    private func judge() {
+        var w = window
+        w?.disproved = sensorEnded.disproves(sensorEnd, latest: newestRead)
+        judged = w
+        handle(.sensor(w))
+    }
 
     /// The reading source started (following someone, a source set up on this Mac, whether or not it has answered): no
     /// data counts from now until a reading, also with none ever. A source already running keeps its start, across
@@ -341,6 +353,7 @@ final class AlertController {
                 now: Int64(clock.now.timeIntervalSince1970)))
         if sensorEnd != nil || was != nil { scheduleWake() }
         if sensorEnded.state != was { save() }
+        if let judged, judged.disproved != sensorEnded.disproves(sensorEnd, latest: newestRead) { judge() }
     }
 
     /// Also the last one from before Sukrara opened (`AlertEngine.kept`): this Mac has read that sensor.
@@ -580,6 +593,8 @@ final class AlertController {
         presentPump(pumpAlerts.clearAll())
         presentSensorEnded(sensorEnded.clear())
         sensorEnd = nil
+        window = nil
+        judged = nil
         mirror = AlertMirror()
         mirrored = [:]
         muteAllSeen = nil

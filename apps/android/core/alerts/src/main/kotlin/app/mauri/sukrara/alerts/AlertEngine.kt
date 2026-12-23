@@ -78,7 +78,7 @@ class AlertEngine(
     /** Since when no data counts: the newer of the last reading and the source's start; null = nothing to count from. */
     fun noDataSince(): Long? = (if (sourceDelivered) last?.t ?: 0 else maxOf(last?.t ?: 0, sourceStart)).takeIf { it > 0 }
 
-    private fun sensorSilent(now: Long) = sensor?.silent(last?.t, now) ?: false
+    private fun sensorSilent(now: Long) = sensor?.with(last?.t)?.silent(last?.t, now) ?: false
 
     /** A stored reading newer than [last] (after a restart): no data counts from it. No evaluation: old news never alerts. */
     fun seed(r: AlertReading?) {

@@ -64,6 +64,8 @@ public struct SensorWindow: Codable, Equatable, Sendable {
     public var end: Date
     public var warmupEnd: Date
     public var word: Word
+    /// Another sensor is on, although nobody has said so: this end quiets nothing any more (`SensorEndedNotice.disproves`).
+    public var disproved = false
 
     public init(start: Date, end: Date, warmupEnd: Date, word: Word = .holds) {
         self.start = start
@@ -89,8 +91,9 @@ public struct SensorWindow: Codable, Equatable, Sendable {
     /// A reading this long past the end (s) is another sensor's, which the source doesn't know of: none sends on for so long.
     public static let outlivedAfter: TimeInterval = 24 * 3600
 
+    /// Its end is over as a reason for quiet: disproved, or the newest `reading` is another sensor's.
     public func isOutlived(by reading: Date?) -> Bool {
-        reading.map { $0.timeIntervalSince(end) > Self.outlivedAfter } ?? false
+        disproved || reading.map { $0.timeIntervalSince(end) > Self.outlivedAfter } ?? false
     }
 
     /// The sensor has ended by its time, and that is the source's to confirm.

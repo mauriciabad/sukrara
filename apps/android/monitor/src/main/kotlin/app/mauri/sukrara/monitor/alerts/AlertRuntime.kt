@@ -463,7 +463,7 @@ class AlertRuntime(
         val waited = waitsSince
         newestRead = state.latest?.t?.epochSecond
         sensorEnd =
-            endOf(state.sensor, sensorEnd, now, since)
+            endOf(state.sensor, sensorEnd ?: sensor?.knownEnd?.let(::SensorEndNow), now, since)
                 ?.let {
                     it.copy(
                         sourceStart = waitFrom(it.sourceStart, now),
@@ -473,7 +473,7 @@ class AlertRuntime(
                 }
         val monitoringNow = hubStarted != null
         val id = idOf(state.sensor)
-        val window = windowAfter(state.sensor, sensor.takeIf { id == sensorId }, now)
+        val window = windowAfter(state.sensor, sensor.takeIf { id == sensorId }, now)?.let(::withWhatIsKnown)
         sensorId = id
         // what an alert up shows is the newest reading, also for what this input posts before the reading's turn
         state.latest?.let(::readingOf)?.let { n -> if (latest.let { it == null || n.t >= it.t }) latest = n }
@@ -504,7 +504,22 @@ class AlertRuntime(
         // what the engine doesn't see: a source that has just started, readings that are back after the end
         val kept = sensorEnded.state
         sensorEndedStep(now)
+        // readings of another sensor, for an hour now: from here on no data counts whatever the end known is
+        val known = sensor?.let(::withWhatIsKnown)
+        if (known != sensor) {
+            sensor = known
+            run(AlertInput.Sensor(known), now)
+        }
         if (sensorEnded.state != kept || waitsSince != waited) attempt(Step.Save) { save() }
+    }
+
+    /**
+     * [window] with what else is known of its end: when it was, for a sensor that only has *ended*, and that another sensor
+     * is on ([SensorEndedNotice.disproves]).
+     */
+    private fun withWhatIsKnown(window: SensorWindow): SensorWindow {
+        val end = sensorEnd?.takeIf { it.endedAt == Rules.NEVER && it.end > 0 }?.end ?: window.endEpoch
+        return window.copy(endEpoch = end, disproved = sensorEnded.disproves(sensorEnd, newestRead))
     }
 
     internal suspend fun onSettings(settings: AlertSettings) {
@@ -1230,7 +1245,13 @@ class AlertRuntime(
         }
         // the machine's settings already have no data off before monitoring started
         lockedBoot(
-            LockedBootPlan.of(m?.settings, monitoring, m?.engine?.noDataSince(), m?.uiState(now())?.muteAllUntil ?: 0, sensor),
+            LockedBootPlan.of(
+                m?.settings,
+                monitoring,
+                m?.engine?.noDataSince(),
+                m?.uiState(now())?.muteAllUntil ?: 0,
+                sensor?.with(m?.engine?.last?.t),
+            ),
         )
     }
 

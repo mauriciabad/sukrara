@@ -129,3 +129,87 @@ settings low.repeat=0
   5  sensor off
  19                               => clear low; follower clear low; follower Sensor ended   # too old for a level alert
  60
+
+scenario Readings that have come back for an hour are another sensor's, which nobody logged: when they stop, No data rings as ever
+mirror own
+ended
+  0  glucose 120
+  1  sensor ended, sensor on
+  5  sensor off                   # the last reading at 4
+ 19                               => follower Sensor ended
+ 30  sensor on                    => follower clear sensor_ended
+ 95  sensor off                   # the last reading at 94, 64 min after the first one
+114                               => follower No glucose data
+130  sensor on                    => follower clear no_data
+131
+
+scenario Readings that come back for less than an hour may still be the same sensor's: Sensor ended is there again without sound
+mirror own
+ended
+  0  glucose 120
+  1  sensor ended, sensor on
+  5  sensor off
+ 19                               => follower Sensor ended
+ 30  sensor on                    => follower clear sensor_ended
+ 85  sensor off                   # the last reading at 84
+ 99                               => follower resume sensor_ended
+130
+
+scenario The hour starts again when they stop in between
+mirror own
+ended
+  0  glucose 120
+  1  sensor ended, sensor on
+  5  sensor off
+ 19                               => follower Sensor ended
+ 30  sensor on                    => follower clear sensor_ended
+ 70  sensor off
+ 84                               => follower resume sensor_ended
+ 90  sensor on                    => follower clear sensor_ended
+130  sensor off
+144                               => follower resume sensor_ended
+180
+
+scenario A new sensor that somebody does log starts anew: past its own end No data is quiet and Sensor ended rings
+mirror own
+ended
+  0  glucose 120
+  1  sensor ended, sensor on
+  5  sensor off
+ 19                               => follower Sensor ended
+ 30  sensor on                    => follower clear sensor_ended
+ 95  sensor started
+160  sensor on
+170  sensor ended, sensor off
+184                               => follower Sensor ended
+260
+
+scenario A reading more than a day past the end is another sensor's: No data rings on every device, and Sensor ended doesn't
+mirror own
+ended
+   0  readings every 10, glucose 120
+   1  sensor ended, sensor on
+1455  sensor off                  # the last reading at 1451, a day and 10 min past the end
+1471                              => No glucose data; follower No glucose data
+1500
+
+scenario A reading less than a day past the end may still be the same sensor's
+mirror own
+ended
+   0  readings every 10, glucose 120
+   1  sensor ended, sensor on
+1430  sensor off                  # the last reading at 1421
+1436                              => follower Sensor ended
+1500
+
+scenario A ring that a reading of the same answer takes back at once told nothing: the next stop rings, and that one counts
+ended
+  0      glucose 120
+  1      sensor ended, sensor on
+  5      sensor off               # the last reading at 4, so it rings at 19:01
+ 19:05   sensor on                => follower Sensor ended; follower clear sensor_ended
+ 25      sensor off               # the last reading at 24:05
+ 39:10   sensor on                => follower Sensor ended; follower clear sensor_ended
+ 45      sensor off               # the last reading at 44:10
+ 59                               => follower resume sensor_ended
+ 90

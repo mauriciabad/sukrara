@@ -589,7 +589,8 @@ over nothing:
       sensor stops past its end → 15 min after its last reading the follower's phone and the Mac say *Sensor ended* once, with
       *No data*'s sound (*Like an alarm* on: at alarm volume, full screen on a locked Android phone, through a Focus the Mac may
       pass; *No data* off: without sound), *No data* stays quiet, nothing repeats, it stays until it is swiped away. Readings back
-      for 5 min and gone again: it comes back without sound. The follower offline instead: *No readings · The last sensor
+      for 5 min and gone again: it comes back without sound. Back for more than an hour and gone again: *No data* rings after 20 min,
+      with no *Sensor ended*. The follower offline instead: *No readings · The last sensor
       known reached its end…* on the phone, *No data* on the Mac.
       Settings › Alerts › *Sensor ended* off → nothing. The wearer's own phone has no such row.
 - [ ] A start past the end never says *Sensor ended* (#343; emulator, a sensor past its end that sends): force-stop and open

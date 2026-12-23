@@ -54,10 +54,15 @@ data class AlertRecord(
 
 /** [SensorWindow] as saved. */
 @Serializable
-data class SavedSensor(val start: Long, val end: Long, val warmupEnd: Long) {
-    constructor(w: SensorWindow) : this(w.startEpoch, w.endEpoch, w.warmupEndEpoch)
+data class SavedSensor(
+    val start: Long,
+    val end: Long,
+    val warmupEnd: Long,
+    val disproved: Boolean = false,
+) {
+    constructor(w: SensorWindow) : this(w.startEpoch, w.endEpoch, w.warmupEndEpoch, w.disproved)
 
-    val window: SensorWindow get() = SensorWindow(start, end, warmupEnd)
+    val window: SensorWindow get() = SensorWindow(start, end, warmupEnd, disproved)
 }
 
 /**

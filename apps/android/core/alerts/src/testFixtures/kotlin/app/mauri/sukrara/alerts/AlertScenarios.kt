@@ -525,10 +525,6 @@ object AlertScenarios {
             }
         }
 
-        fun endedEvaluate() {
-            if (sc.ended) endedSaw(sensorEnded.evaluate(sensorNow, newestRead, s.on && s.sensorEnded, pumpMuteAll, t))
-        }
-
         // a mirroring follower's own no_data isn't run (SPEC §7)
         fun followerSettings() = if (sc.own) s else s.withRule(AlertKind.NO_DATA, s.rule(AlertKind.NO_DATA).copy(on = false))
         val follower =
@@ -589,6 +585,17 @@ object AlertScenarios {
         // the follower is another device: its clock is the scenario's
         fun follow(input: AlertInput) {
             if (sc.mirror) followerSaw(follower.handle(input, t, t))
+        }
+
+        // SPEC §1 "A disproved end": the follower's own rules hear of it from its *Sensor ended*, as the apps' do
+        var disproved = false
+
+        fun endedEvaluate() {
+            if (!sc.ended) return
+            endedSaw(sensorEnded.evaluate(sensorNow, newestRead, s.on && s.sensorEnded, pumpMuteAll, t))
+            val now = sensorEnded.disproves(sensorNow, newestRead)
+            if (sc.own && now != disproved) follow(AlertInput.Sensor(sensor?.copy(disproved = now)))
+            disproved = now
         }
 
         fun wearer(input: AlertInput) = wearer.handle(input, wall(), t)

@@ -54,10 +54,24 @@ data class Doses(val carbs: List<Long> = emptyList(), val rapid: List<Long> = em
  * The current sensor's life (epoch s), so no `no_data` alerts while no reading is expected: the sensor has ended or
  * is warming up (SPEC §1 `no_data`). A warm-up counts until [WARMUP_GRACE_S] past its end, or until a reading of this
  * sensor arrives: the one rule the card's badge uses too ([SensorTiming], contracts/sensor/life.json; parity with the
- * Mac: contracts/alerts scenarios `sensor ended|started`). [endEpoch] is only one somebody gave, else [Rules.NEVER].
+ * Mac: contracts/alerts scenarios `sensor ended|started`). [endEpoch] is only one somebody gave, else [Rules.NEVER], or 1
+ * when it has ended and nobody said when. [disproved]: another sensor is on, so that end quiets nothing any more
+ * ([SensorEndedNotice.disproves]).
  */
-data class SensorWindow(val startEpoch: Long, val endEpoch: Long, val warmupEndEpoch: Long) {
-    fun ended(now: Long): Boolean = now >= endEpoch
+data class SensorWindow(
+    val startEpoch: Long,
+    val endEpoch: Long,
+    val warmupEndEpoch: Long,
+    val disproved: Boolean = false,
+) {
+    fun ended(now: Long): Boolean = !disproved && now >= endEpoch
+
+    /** The end somebody gave (null = none). */
+    val knownEnd: Long? get() = endEpoch.takeIf { it > 1 && it != Rules.NEVER }
+
+    /** This window with the newest reading at [latestT]: one more than a day past the end is another sensor's (SPEC §1). */
+    fun with(latestT: Long?): SensorWindow =
+        if (!disproved && knownEnd?.let { SensorEndedNotice.outlived(it, latestT) } == true) copy(disproved = true) else this
 
     fun warming(latestT: Long?, now: Long): Boolean = SensorTiming.warming(startEpoch, warmupEndEpoch, latestT, now)
 

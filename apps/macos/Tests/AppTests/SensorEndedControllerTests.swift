@@ -131,6 +131,7 @@ import Testing
         c.sensorEnd(sensor)
         clock.advance(by: 901)
         c.tick()
+        clock.advance(by: 60)
         read(c)
         clock.advance(by: 901)
         c.tick()

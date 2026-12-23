@@ -62,8 +62,7 @@ another Sukrara. Two rules of its own follow, not in the scenarios, whose sensor
 - *A sensor's end must be said.* Past the end of the last sensor it knows, its source's word that it has ended (an answer that
   brings nothing newer, the followed phone's *ended* or *no sensor*) counts as a reading does: no data stays quiet while
   it keeps saying so, and rings `min` minutes after its last answer. After a wake or an opening the source has `min` minutes
-  awake to say it. A reading more than a day past that end is another sensor's (none sends on for so long): from then on the
-  end keeps nothing quiet, however long the source answers. So a new sensor put on while the Mac was off, or while the service is down, never passes for "no sensor".
+  awake to say it. So a new sensor put on while the Mac was off, or while the service is down, never passes for "no sensor".
 
 **The clock.** A device clock set back (by more than a minute: NTP corrections are ignored) moves every time the rules
 keep back with it: a repeat, a treatment or mute window, Mute all, the last reading's age and the source's start stay
@@ -78,6 +77,18 @@ No data is quiet from the end on, whether readings still come (`past_end`) or ha
 says with a sound that they stopped, on every device: the Android phone that reads your own glucose has its own
 (docs/FEATURES.md, sensor end), a phone that follows or reads someone else's glucose and every Mac have §10's. A sensor whose
 readings stop before its end rings no data as any other, until the end (scenarios `other.txt`).
+
+**A disproved end** (#343, #353; decided 23 December 2026). The end known can be an old sensor's: a Nightscout site whose *Sensor Start* nobody
+updates, a wear length set too short, a start typed in wrong. Its readings show it, and from then on that end keeps nothing
+quiet, whatever the source says: no data counts as for a sensor that runs, and §10's *Sensor ended* says nothing of it. Either:
+
+- **readings have come back for an hour** after §10's *Sensor ended* rang, from the first one that took it away, none of them more
+  than 15 min apart (then it shows again, and the hour starts anew); or
+- **a reading is more than a day past the end**: no sensor sends for longer than its 12 extra hours. This holds on every device, also
+  one where nothing rang.
+
+It lasts until the source tells of another sensor. So no data and *Sensor ended* are never both silent about a stop, but for the
+one case §10 "Once per sensor's end" leaves on purpose: readings that came back for less than an hour. Scenarios `sensor-ended.txt`.
 
 **A warm-up without its end** (#344, the owner's decision of 23 December 2026). MiniMed Mobile's notification says that a sensor
 warms up, not until when. No data is then quiet for **2 h 15 min from that message**: the longest warm-up, 2 h, and the usual
@@ -922,10 +933,13 @@ Scenarios `sensor-ended.txt`.
   restart. Another sensor, seen running, rings again. A device that has read nothing of that sensor says it at most 12 h after it
   ended, so who follows since today hears nothing of last week's. A Mac that has read it says it whenever it learns of the end: it
   can sleep through it for days, and its no data is quiet by then.
+- **A ring taken back at once doesn't count.** A reading within 10 s of the ring came with the same answer of the source: nothing had
+  stopped, so the next stop rings. Only once per sensor. The apps hear an answer's readings before its word on the sensor's end, so
+  it shouldn't happen.
 - **Who says so.** The end known may be an old sensor's: a new one was put on while this device was cut off, or nobody typed its
   start in on the site. *Sensor ended* is said only while **the source itself** stands behind it: it answered after the
-  readings had stopped and knows no other sensor, or the followed phone says *ended* or *no sensor*. A reading more than a day
-  past the end proves another sensor. When it doesn't:
+  readings had stopped and knows no other sensor, or the followed phone says *ended* or *no sensor*. A disproved end (§1) says nothing
+  on any device: no data rings. When the source doesn't:
   - *A Mac* says nothing here: its no data rings (§1 "A source that must be asked"). One of the two always tells.
   - *Android*, whose no data is quiet from the end known on, rings all the same, with words that claim nothing: `copy.json`
     `sensor_ended_unsure`. Once the source says it, the words change without a sound.

@@ -578,6 +578,42 @@ import Testing
         await w.quit()
     }
 
+    /// The site's new sensor, which nobody logged, reads for hours after *Sensor ended* rang, and stops in the night: the site
+    /// answers on and still names the old one, so only *No data* can tell (SPEC §1 "A disproved end").
+    @Test(arguments: [Source.libreLinkUp, .nightscout], [false, true])
+    func readingsThatComeBackForAnHourMakeNoDataCountAgain(_ source: Source, _ closed: Bool) async {
+        let w = World(source)
+        let end = Int(w.clock.now.timeIntervalSince1970) + 60
+        w.now.set { $0.sensorStart = end - 15 * 86_400 }
+        await w.working()
+        await w.until { w.model.sensor != nil }
+        /// The source is asked every five minutes: with a new reading each time (`reads`), or with the last one again.
+        func go(_ minutes: Int, reads: Bool) async -> [Int] {
+            var rang: [Int] = []
+            for i in 0..<minutes / 5 {
+                rang += w.pass(5).map { i * 5 + $0 }
+                w.now.set { $0.age = reads ? 60 : $0.age + 300 }
+                let asked = w.clock.now
+                w.ask()
+                await w.until { w.answered == asked }
+            }
+            return rang
+        }
+        #expect(await go(20, reads: false).isEmpty)
+        #expect(w.notifier.endedCalls == [true])
+        #expect(await go(75, reads: true).isEmpty)
+        #expect(w.notifier.endedCalls == [true, nil])
+        if closed {
+            await w.quit()
+            w.open()
+            await w.until { w.answered == w.clock.now }
+        }
+        let rang = await go(30, reads: false)
+        #expect(rang.count == 1 && (19...20).contains(rang.first ?? 0), "\(rang)")
+        #expect(w.notifier.endedCalls == [true, nil])
+        await w.quit()
+    }
+
     /// A sensor past its end goes on sending, and the internet is away for 25 minutes. The first answer brings the readings and
     /// the source's word together: nothing has ended. The real end rings.
     @Test(arguments: [Source.libreLinkUp, .nightscout])
@@ -611,8 +647,37 @@ import Testing
         await w.quit()
     }
 
+    /// Between two sensors, with someone else's Juggluco on the network that waits for the person's answer: theirs still
+    /// answers there, so *Sensor ended* tells it and *No data* stays quiet, until theirs has gone.
+    @Test func anotherJugglucoThatWaitsForAnAnswerDoesNotMakeBothRing() async {
+        let w = World(.juggluco)
+        w.now.set { $0.service = .down }
+        w.open()
+        await w.unanswered()
+        // from here on the network says what this does
+        let now = Int(w.clock.now.timeIntervalSince1970)
+        var lan = LanSnapshot(
+            state: .connected("192.168.1.50"), readings: [Reading(t: w.clock.now, mgdl: 112, sensorRate: 0)],
+            monitoring: true,
+            sensor: WearerSensor(start: now + 60 - 15 * 86_400, end: now + 60, warmupEnd: now - 14 * 86_400))
+        w.model.apply(lan: lan)
+        var rang: [Int] = []
+        for minute in 1...120 {
+            rang += w.pass(1).map { _ in minute }
+            if minute >= 16 { lan.state = .another("192.168.1.77") }
+            // the network is looked at every minute; theirs leaves it after an hour and a half
+            if minute >= 16, minute <= 90 { lan.theirsAnswered = w.clock.now }
+            w.model.apply(lan: lan)
+        }
+        #expect(w.notifier.endedCalls == [true])
+        #expect(rang == [110], "\(rang)")
+        await w.quit()
+    }
+
     /// Whatever happens to a Mac that has read a sensor (its end passes, the source answers or not, another sensor's
-    /// readings come and go, sleeps, new starts): 45 minutes awake without a reading, and one of the two has told.
+    /// readings come and go, sleeps, new starts): 45 minutes awake without a reading, and one of the two has sounded since the
+    /// last one, or *No data* in the last hour (its repeat). But for what SPEC §10 leaves silent: it rang, and readings came
+    /// back for less than an hour. Android walks the same (`SensorEndedRuntimeTest`).
     @Test func noDataAndSensorEndedAreNeverBothQuiet() {
         for seed in 1...150 {
             var rng = Steps(state: UInt64(seed))
@@ -622,7 +687,10 @@ import Testing
             let end = now() + Int64(rng.pick(20)) * 1800
             var c = AlertController(
                 settings: AlertSettings(), clock: clock, store: kept, notifier: notifier, wake: wake)
-            var started = now(), said: Date?, told = false, seen = 0, quiet = 0
+            var started = now(), said: Date?, told = false, quiet = 0
+            // since when readings come without a stop, the last one, and whether *Sensor ended* ever rang
+            var (back, last, rang) = (now(), now(), false)
+            var (ended, posts, noDataAt) = (0, 0, Int64(0))
             var log: [String] = []
             func says() {
                 c.sensor(
@@ -666,14 +734,21 @@ import Testing
                     quiet += 1
                     if answers || reads { said = clock.now }
                     if reads {
+                        if now() - last > 900 { back = now() }
+                        last = now()
                         c.reading(Reading(t: clock.now, mgdl: 120))
                         (quiet, told) = (0, false)
                     }
                     says()
                     if let at = wake.at, at <= clock.now { c.tick() }
-                    for call in notifier.endedCalls[seen...] { told = call != nil }
-                    seen = notifier.endedCalls.count
-                    guard quiet < 45 || told || c.ui.active[.noData] != nil else {
+                    // only what sounds has told
+                    if notifier.endedCalls[ended...].contains(true) { (rang, told) = (true, true) }
+                    ended = notifier.endedCalls.count
+                    for case .post(.noData, _, true, _) in notifier.posts[posts...] { noDataAt = now() }
+                    posts = notifier.posts.count
+                    if now() - noDataAt < 3600 { told = true }
+                    let short = rang && last - back < 3600 && last - end <= 86_400
+                    guard quiet < 45 || told || short else {
                         Issue.record("both quiet, seed \(seed): \(log.suffix(8))")
                         return
                     }

@@ -5,6 +5,7 @@ package app.mauri.sukrara.monitor.alerts
 
 import app.mauri.sukrara.alerts.AlertKind
 import app.mauri.sukrara.alerts.AlertSettings
+import app.mauri.sukrara.alerts.SensorEndedNotice
 import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.Reading
@@ -17,6 +18,7 @@ import app.mauri.sukrara.core.model.WearerSource
 import app.mauri.sukrara.core.testing.SentLog
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import java.time.Instant
@@ -271,6 +273,165 @@ class SensorEndedRuntimeTest {
             runtime.retell()
         }
         assertEquals(2, log.size)
+    }
+
+    private val noData get() = rig.presenter.log.filter { it.endsWith("no_data") }
+
+    /** Readings every five minutes from [from] to [to] (s), past the end known. */
+    private fun reads(
+        from: Long,
+        to: Long,
+    ) {
+        for (s in from..to step 300) {
+            at(s)
+            hub(SensorState.PastEnd(end), rig.reading(118))
+        }
+    }
+
+    /** At [s], the hub's word once the readings (the newest at [newest]) have stopped: *ended*, without its date. */
+    private fun stop(
+        newest: Long,
+        s: Long,
+    ) {
+        at(s)
+        hub(SensorState.Ended, rig.reading(118, t0.plusSeconds(newest)))
+        tick()
+    }
+
+    /** Nobody logged the new sensor on the site: one ring, and then silence for every later gap (#353). */
+    @Test fun `once readings have come back for an hour no data counts again, also after a restart`() {
+        ended()
+        reads(1200, 4800)
+        stop(4800, 4800 + 901)
+        assertEquals("nothing of an end that is over", listOf("ring Ana", "clear"), log)
+        assertEquals(emptyList<String>(), noData)
+        runtime = rig.runtime()
+        stop(4800, 4800 + 1200)
+        assertEquals(listOf("show no_data"), noData)
+        assertEquals(listOf("ring Ana", "clear"), log)
+    }
+
+    @Test fun `readings that come back for less than an hour leave it without sound`() {
+        ended()
+        reads(1200, 4500)
+        stop(4500, 4500 + 901)
+        stop(4500, 4500 + 1200)
+        assertEquals(listOf("ring Ana", "clear", "show Ana"), log)
+        assertEquals(emptyList<String>(), noData)
+    }
+
+    @Test fun `a reading a day past the end is another sensor's, on the wearer's phone too`() {
+        for (wearer in listOf(false, true)) {
+            val rig = AlertRig()
+            val t = rig.clock.now()
+            val end = t.minusSeconds(86_400 + 60)
+            val runtime = rig.runtime()
+            val r = rig.reading(118)
+
+            fun hub(sensor: SensorState) =
+                runBlocking {
+                    val s = if (wearer) rig.wearerState(r) else rig.followerState(r)
+                    runtime.onState(s.copy(sensor = sensor, monitoringStartedAt = t.minusSeconds(3600)))
+                }
+            hub(SensorState.PastEnd(end))
+            rig.clock.instant = t.plusSeconds(901)
+            hub(SensorState.Ended)
+            rig.clock.instant = t.plusSeconds(1200)
+            runBlocking { runtime.tick() }
+            assertEquals("wearer $wearer", listOf("show no_data"), rig.presenter.log)
+            assertEquals(emptyList<String>(), rig.presenter.endedLog)
+        }
+    }
+
+    /** The internet was away for 25 min, and one answer brings the readings and the source's word: they are one state here. */
+    @Test fun `an answer that brings readings never says that they stopped`() {
+        hub(SensorState.PastEnd(end))
+        // Android held the alarm back while the phone slept
+        at(1500)
+        hub(SensorState.Ended, rig.reading(118))
+        hub(SensorState.PastEnd(end), rig.reading(118))
+        assertEquals(emptyList<String>(), log)
+    }
+
+    /**
+     * Whatever comes and goes past an end that a new sensor's readings may have outlived: 45 min without a reading, and one of
+     * the two has sounded since the last one, or no data in the last hour (its repeat). But for what SPEC §10 leaves silent: it
+     * rang, and readings came back for less than an hour; or the app started more than 12 h after the sensor had ended. The Mac
+     * walks the same (`NoDataAlarmTests`).
+     */
+    @Test fun `no data and Sensor ended are never both quiet`() {
+        for (seed in 1..150) Walk(seed).run()
+    }
+
+    private class Walk(
+        val seed: Int,
+    ) {
+        private val random = kotlin.random.Random(seed)
+        private val rig = AlertRig()
+        private val start = rig.clock.now()
+        private val end = start.plusSeconds(random.nextLong(20) * 1800)
+        private var runtime = rig.runtime()
+        private var reading = rig.reading(120)
+
+        /** When this run of the app began. */
+        private var started = start
+
+        private fun hub() {
+            val now = rig.clock.now()
+            val heard = maxOf(reading.t, started)
+            val sensor =
+                when {
+                    now < end -> SensorState.Active(end)
+                    now.epochSecond - heard.epochSecond <= 900 -> SensorState.PastEnd(end, sourceStart = started.takeIf { it > reading.t })
+                    else -> SensorState.Ended
+                }
+            runBlocking { runtime.onState(rig.followerState(reading).copy(sensor = sensor, monitoringStartedAt = start)) }
+        }
+
+        fun run() {
+            // since when readings come without a stop, whether the notice ever rang, whether anything sounded since the last reading
+            var back = 0L
+            var rang = false
+            var told = false
+            var noDataAt = 0L
+            var seen = 0 to 0
+            hub()
+            for (step in 0..<60) {
+                val reads = random.nextInt(4) == 0
+                if (random.nextInt(6) == 0) {
+                    rig.clock.instant = rig.clock.now().plusSeconds(random.nextLong(16) * 3600 + 5)
+                    runtime = rig.runtime()
+                    started = rig.clock.now()
+                }
+                repeat(random.nextInt(70) + 1) {
+                    rig.clock.instant = rig.clock.now().plusSeconds(60)
+                    val now = rig.clock.now().epochSecond
+                    if (reads) {
+                        if (now - reading.t.epochSecond > 900) back = now
+                        reading = rig.reading(120)
+                        told = false
+                    }
+                    hub()
+                    runBlocking { runtime.tick() }
+                    val ended =
+                        rig.presenter.endedLog
+                            .drop(seen.first)
+                            .any { it.startsWith("ring") }
+                    val noData =
+                        rig.presenter.log
+                            .drop(seen.second)
+                            .any { it == "show no_data" }
+                    seen = rig.presenter.endedLog.size to rig.presenter.log.size
+                    rang = rang || ended
+                    if (noData) noDataAt = now
+                    told = told || ended || now - noDataAt < 3600
+                    val short = rang && reading.t.epochSecond - back < 3600 && reading.t.epochSecond - end.epochSecond <= 86_400
+                    val late = started.epochSecond - maxOf(reading.t, end).epochSecond > SensorEndedNotice.RECENT_S - 900
+                    val quiet = now - maxOf(reading.t, started).epochSecond
+                    assertFalse("both quiet, seed $seed, step $step", quiet >= 45 * 60 && !told && !short && !late)
+                }
+            }
+        }
     }
 
     @Test fun `another person takes it away`() {
