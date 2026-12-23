@@ -127,6 +127,9 @@ class AlertRuntime(
      * until the source delivers a reading, also with none ever.
      */
     private var sourceStart: Long? = null
+
+    /** [sourceStart] as the hub said it: another start in the same second is another one. */
+    private var hubStart: Instant? = null
     private var who: String? = null
 
     /** The last reading given to the machine: its time and value (the same one again is no news, another value is). */
@@ -208,9 +211,9 @@ class AlertRuntime(
     /** The reading given before a [reset]: still there after it, it is no news of a source that starts then. */
     private var before: Pair<Long, Int>? = null
 
-    /** A [reset] waits for its change: the source's start known before it, and when it was (epoch s). */
+    /** A [reset] waits for its change: the source's start known before it, and when the reset was (epoch s). */
     private class Waiting(
-        val start: Long,
+        val start: Instant,
         val since: Long,
     )
 
@@ -272,7 +275,7 @@ class AlertRuntime(
         mutex.withLock {
             started = true
             // a second reset for the same change still knows the first one's start
-            waiting = (sourceStart ?: waiting?.start)?.let { Waiting(it, now()) }
+            waiting = (hubStart ?: waiting?.start)?.let { Waiting(it, now()) }
             before = fedReading ?: before
             (firing.keys + mutedCards.keys).forEach { g -> attempt(Step.Notify, g) { presenter.clear(g) } }
             applyPump(pumpAlerts.clearAll())
@@ -288,6 +291,7 @@ class AlertRuntime(
             monitoring = false
             sensor = null
             sourceStart = null
+            hubStart = null
             fedReading = null
             failed.clear()
             notes = emptyList()
@@ -311,7 +315,13 @@ class AlertRuntime(
 
     /** The exact alarm fired (or a boot / clock change): evaluate now, also with the service dead. */
     suspend fun tick() {
-        safely { mutex.withLock { if (waiting != null) hub?.first()?.let { feed(AlertFeed.of(it)) } } }
+        mutex.withLock {
+            if (waiting != null) {
+                safely { hub?.first()?.let { feed(AlertFeed.of(it)) } }
+                // the alarm runs by the time that passed: early by the phone's clock when that was set back meanwhile
+                resumeAt?.takeIf { it > now() }?.let { at -> attempt(Step.Alarm) { setAlarm(at) } }
+            }
+        }
         process(AlertInput.Tick)
     }
 
@@ -391,12 +401,14 @@ class AlertRuntime(
         val r = state.role ?: return // setup not done, or the hub hasn't loaded yet: never act on that
         ensureStarted()
         val now = now()
-        val started = state.monitoringStartedAt?.epochSecond
+        val hubStarted = state.monitoringStartedAt
+        val started = hubStarted?.epochSecond
         // the change a reset was made for hasn't come yet
-        if (waiting?.let { started == it.start && now >= it.since && now < it.since + RESUME_AFTER_S } == true) return
+        if (waiting?.let { hubStarted == it.start && now >= it.since && now < it.since + RESUME_AFTER_S } == true) return
         waiting = null
+        hubStart = hubStarted
         who = state.wearerName
-        val monitoringNow = state.monitoringStartedAt != null
+        val monitoringNow = hubStarted != null
         val id = idOf(state.sensor)
         val window = windowAfter(state.sensor, sensor.takeIf { id == sensorId })
         sensorId = id

@@ -161,6 +161,17 @@ class NoDataAfterChangeTest {
                 test.runCurrent()
             }
 
+        /** A minute really goes by and the exact alarm set for its end comes, while the phone's clock is set back by [back]. */
+        suspend fun minuteWithClockSetBack(back: Duration) {
+            clock.advance(Duration.ofMinutes(1) - back)
+            test.testScheduler.advanceTimeBy(60_000)
+            test.runCurrent()
+            assertTrue("an alarm is set", rig.alarm.at != null)
+            rig.alarm.at = null
+            runtime.tick()
+            test.runCurrent()
+        }
+
         /** When *No data* rang (with sound). */
         val rang: List<Instant>
             get() =
@@ -562,6 +573,34 @@ class NoDataAfterChangeTest {
             phone.quietly("the reset again") { runtime.reset() }
             phone.neverRings("after a failed change, asleep", 19)
             phone.ringsBy(phone.clock.now() + Duration.ofMinutes(2), "the last reading 20 min ago")
+        }
+
+    /** The alarm that looks again counts the time that passes, the wait the phone's clock: early, it is set again. */
+    @Test
+    fun `a change that fails while the phone's clock is set back still rings`() =
+        runTest {
+            val phone = reading(yours(SourceKind.Sensor))
+            phone.quietly("the reset") { runtime.reset() }
+            phone.minuteWithClockSetBack(Duration.ofSeconds(10))
+            phone.ringsBy(phone.clock.now() + Duration.ofMinutes(20), "the clock set back")
+        }
+
+    @Test
+    fun `another start in the same second is the change a reset waits for`() =
+        runTest {
+            val rig = AlertRig()
+            val runtime = rig.runtime()
+            val second = rig.clock.now()
+
+            fun startedAt(ms: Long) = rig.wearerState(null).copy(monitoringStartedAt = second.plusMillis(ms))
+            runtime.onState(startedAt(100))
+            val noData = rig.alarm.at
+            runtime.reset()
+            assertEquals("waits for the change", second.epochSecond + 60, rig.alarm.at)
+            runtime.onState(startedAt(100))
+            assertEquals("the old start is no change", second.epochSecond + 60, rig.alarm.at)
+            runtime.onState(startedAt(500))
+            assertEquals("no data counts at once", noData, rig.alarm.at)
         }
 
     @Test

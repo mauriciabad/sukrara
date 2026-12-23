@@ -59,9 +59,10 @@ Rules: [contracts/alerts/SPEC.md](../contracts/alerts/SPEC.md); timelines: [cont
   the same source, a sign-in into a source chosen before it, *Keep following*). The start, a sign-in and the 15-minute
   health check all say it to the hub (`GlucoseHubImpl.expectReadings`), so a phone that lost it gets it back by itself.
   Another source of the same person counts from its own start. A change that fails half way, or whose screen is closed,
-  leaves the alerts of the source that stays: they go on a minute later, also on a sleeping phone, and nothing rings by
-  the change itself (`NoDataAfterChangeTest`). Never while nothing
-  is set up, after *Forget this sensor*, or for a follow that isn't allowed yet or has ended.
+  leaves the alerts of the source that stays: they go on a minute later, also on a sleeping phone, and *No data*
+  never rings by the change itself (`NoDataAfterChangeTest`). The change did drop what was answered or muted, so another
+  alert that still holds, such as a low, can ring again then. Never while nothing is set up, after
+  *Forget this sensor*, or for a follow that isn't allowed yet or has ended.
 - **Endings fence queued readings** (#128, both apps): when a follow ends (declined, removed, the invite used), is
   stopped (*Stop following*) or its nearby codes differ, a reading still on its way (a relay or Bluetooth one, stamped
   before the ending) is stored but can't arm *No glucose data* again (no hourly false alarm for a follow that's over);
