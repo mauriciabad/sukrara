@@ -141,7 +141,7 @@ import Testing
         if source == .libreLinkUp || source == .careLink {
             w.model.sourceKind = source.kind
             if source == .careLink { w.configure() }
-            try? await Task.sleep(for: .milliseconds(100))
+            await w.nobody()
             #expect(w.pass(180).isEmpty)
         }
         await w.quit()
@@ -170,7 +170,7 @@ import Testing
         // and not after the next start either
         w.open(setUp: source == .careLink)
         if source == .libreLinkUp { w.model.sourceKind = .libreLinkUp }
-        try? await Task.sleep(for: .milliseconds(100))
+        await w.nobody()
         #expect(w.pass(180).isEmpty)
         await w.quit()
     }

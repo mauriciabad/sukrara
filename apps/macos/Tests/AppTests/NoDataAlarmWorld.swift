@@ -195,6 +195,15 @@ import Testing
         try? await Task.sleep(for: .milliseconds(20))
     }
 
+    /// Nobody is signed in, and the source has said so (CareLink counts until it does).
+    func nobody() async {
+        if source == .careLink {
+            await until { self.model.careLinkSnapshot.nobody }
+            #expect(model.careLinkSnapshot.nobody)
+        }
+        try? await Task.sleep(for: .milliseconds(100))
+    }
+
     private var failed: Bool {
         switch source {
         case .libreLinkUp: model.libreLinkUpSnapshot.outcome.map { $0 != .ok } ?? false

@@ -113,7 +113,7 @@ import Testing
         let plan = LaunchPlan(mode: .normal, services: .all, data: .user(home: URL(fileURLWithPath: "/Users/u")))
         func open() -> AppModel {
             let model = AppModel(
-                plan: plan, clock: clock, kept: kept,
+                plan: plan, clock: clock, careLink: AppModelCareLinkTests.Silent(), kept: kept,
                 pumpStore: PumpFileStore(directory: kept.appending(path: "shared"), clock: clock))
             model.sourceKind = .miniMed
             model.careLinkConfig = CareLinkConfig(patient: "")

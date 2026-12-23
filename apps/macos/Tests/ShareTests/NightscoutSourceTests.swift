@@ -244,6 +244,8 @@ import Testing
         // learn this install's device name from the log it made
         await r.source.set(NightscoutConfig(site: Self.site, secret: "long-api-secret", treatments: false))
         _ = await wait(r.source) { $0.outcome == .ok }
+        // (it is saved with the round, a moment after its outcome)
+        for _ in 0..<500 where (try? r.state(Self.site)) == nil { try await Task.sleep(for: .milliseconds(10)) }
         let device = try r.state(Self.site).device
         site.entries = [entry(60, 150, device: device), entry(120, 149, device: "Sukrara-9f8e7d")]
         await r.source.retry()

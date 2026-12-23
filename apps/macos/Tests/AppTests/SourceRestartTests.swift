@@ -206,7 +206,7 @@ import Testing
         await w.until { w.model.sensor != nil }
         #expect(w.model.sensor != nil)
         w.leave()
-        await w.until { w.model.readings.isEmpty }
+        await w.until { !w.model.libreLinkUpSnapshot.monitoring && !w.model.careLinkSnapshot.monitoring }
         w.clock.advance(by: 21 * 86_400)
         w.now.set {
             $0.service = .empty

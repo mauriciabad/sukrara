@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Observation
 import SukraraCore
+import SukraraShare
 import SwiftUI
 
 /// Settings › Source's *Also saved on this Mac* (docs/44 Appendix G finding 12; Android *Also saved on this phone*):

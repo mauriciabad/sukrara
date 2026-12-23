@@ -95,7 +95,8 @@ import Testing
             guard case .clear(let f)? = s.first else { return false }
             return s.count == 1 && f.kind == .low
         }
-        var (old, effects) = lowReopened(after: 2)
+        var (old, _) = lowReopened(after: 2)
+        var effects = old.handle(.tick, at: minute(2))
         guard case .schedule(let at)? = effects.last else {
             Issue.record("no timer")
             return

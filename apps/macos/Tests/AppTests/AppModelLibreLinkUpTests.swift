@@ -114,10 +114,10 @@ import Testing
         model.sourceKind = .libreLinkUp
         #expect(await source.connect(email: "alex@example.com", password: "wrong") == .badCredentials)
         model.libreLinkUpConfig = LibreLinkUpConfig(patient: Self.ana)
-        // no account saved: nothing to read
+        // someone is picked and no account is saved: there is nothing to read them with
         await until { model.libreLinkUpSnapshot.outcome != nil }
         #expect(model.readings.isEmpty)
-        #expect(model.noDataReason == .libreLinkUp(.notSignedIn))
+        #expect(model.noDataReason == .accountLost(service: "LibreLinkUp"))
         await model.stop()
     }
 
