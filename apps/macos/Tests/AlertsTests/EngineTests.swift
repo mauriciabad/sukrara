@@ -145,6 +145,26 @@ import Testing
         #expect(rings { m in .asked(at(min(m, 25))) } == [45])
     }
 
+    /// The end the source knows is an older sensor's (one Sensor Start typed into the site, the later ones not): once a
+    /// reading came a day after it, the source's answers keep nothing quiet, over a restart and a sleep too.
+    @Test(arguments: [SensorWindow.Word.holds, .asked(nil)]) func anEndThatReadingsHaveOutlivedQuietsNothing(
+        _ word: SensorWindow.Word
+    ) {
+        for (past, expected) in [(23 * 60, []), (25 * 60, [20])] as [(Int, [Int])] {
+            var e = AlertEngine(context: AlertContext())
+            let end = at(-past)
+            func said(_ m: Int) -> AlertInput {
+                .sensor(
+                    SensorWindow(
+                        start: end.addingTimeInterval(-15 * 86_400), end: end,
+                        warmupEnd: end.addingTimeInterval(-14 * 86_400), word: word == .holds ? .holds : .asked(at(m))))
+            }
+            _ = e.handle(said(0), at: at(0))
+            _ = e.handle(.reading(GlucoseSample(at: at(0), mgdl: 120, rate: 0)), at: at(0))
+            #expect((1...50).filter { kinds(e.handle(said($0), at: at($0))).contains("fire no_data") } == expected)
+        }
+    }
+
     /// The clock was set back after an alert: repeats keep coming instead of stalling until the clock catches up.
     @Test func clockSetBackDoesNotStallRepeats() {
         var e = AlertEngine(context: AlertContext())

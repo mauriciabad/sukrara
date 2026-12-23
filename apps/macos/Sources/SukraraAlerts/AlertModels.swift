@@ -86,6 +86,13 @@ public struct SensorWindow: Codable, Equatable, Sendable {
         (hasEnded(at: t) && word == .holds) || isWarmingUp(at: t, latestReading: latestReading)
     }
 
+    /// A reading this long past the end (s) is another sensor's, which the source doesn't know of: none sends on for so long.
+    public static let outlivedAfter: TimeInterval = 24 * 3600
+
+    public func isOutlived(by reading: Date?) -> Bool {
+        reading.map { $0.timeIntervalSince(end) > Self.outlivedAfter } ?? false
+    }
+
     /// The sensor has ended by its time, and that is the source's to confirm.
     func mustAsk(at t: Date) -> Bool { hasEnded(at: t) && word != .holds }
 

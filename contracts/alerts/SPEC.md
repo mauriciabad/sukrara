@@ -60,7 +60,8 @@ another Sukrara. Two rules of its own follow, not in the scenarios, whose sensor
 - *A sensor's end must be said.* Past the end of the last sensor it knows, its source's word that it has ended (an answer that
   brings nothing newer, the followed phone's *ended* or *no sensor*) counts as a reading does: no data stays quiet while
   it keeps saying so, and rings `min` minutes after its last answer. After a wake or an opening the source has `min` minutes
-  awake to say it. So a new sensor put on while the Mac was off, or while the service is down, never passes for "no sensor".
+  awake to say it. A reading more than a day past that end is another sensor's (none sends on for so long): from then on the
+  end keeps nothing quiet, however long the source answers. So a new sensor put on while the Mac was off, or while the service is down, never passes for "no sensor".
 
 **The clock.** A device clock set back (by more than a minute: NTP corrections are ignored) moves every time the rules
 keep back with it: a repeat, a treatment or mute window, Mute all, the last reading's age and the source's start stay

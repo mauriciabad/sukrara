@@ -235,6 +235,26 @@ import Testing
         await w.quit()
     }
 
+    /// The source knows only a sensor that ended three days ago, and its readings went on: they are another one's. When they
+    /// stop, it rings, although the source answers.
+    @Test(arguments: [Source.libreLinkUp, .nightscout])
+    func aSensorThatReadingsHaveOutlivedHidesNothing(_ source: Source) async {
+        let w = World(source)
+        let end = Int(w.clock.now.timeIntervalSince1970) - 3 * 86_400
+        w.now.set { $0.sensorStart = end - 15 * 86_400 }
+        await w.working()
+        await w.until { w.model.sensor != nil }
+        #expect(w.model.sensor != nil)
+        #expect(w.pass(15).isEmpty)
+        w.now.set { $0.age += 15 * 60 }
+        let asked = w.clock.now
+        w.ask()
+        await w.until { w.answered == asked }
+        #expect(w.answered == asked)
+        #expect(w.pass(15) == [4])
+        await w.quit()
+    }
+
     /// A weekend: the sensor ended on Saturday with the Mac asleep, a new one was put on, and on Monday the service is down.
     /// It has the 20 minutes any silence has, not the 2 of a waking: someone may be between two sensors.
     @Test(arguments: Source.allCases, [false, true])

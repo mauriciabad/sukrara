@@ -84,6 +84,7 @@ Rules: [contracts/alerts/SPEC.md](../contracts/alerts/SPEC.md); timelines: [cont
     off must not pass for "no sensor"): each answer with nothing newer, Juggluco connected, the followed phone's *ended* or
     *no sensor*. The source silent, it rings 20 min after its last answer; after a wake or an opening it has 20 min awake
     to say it (`SensorWindow.Word`, `AppModel.sensorWord`). Between two sensors with no internet it therefore rings: *Mute*.
+    A reading more than a day after that end is another sensor's: the end keeps nothing quiet any more.
   - *Quiet*: nothing set up, signed out, a sensor that ended (above) or warms up (the source's own, kept over the restart). Not a
     sensor that had ended before the source was picked again: until it answers with a reading or a sensor that says nothing
     about now (`AlertController.anew`).

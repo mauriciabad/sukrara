@@ -200,6 +200,9 @@ public struct AlertEngine: Sendable {
     /// The newest reading known, from before the opening or since: what no data counts from and names.
     var lastKnown: GlucoseSample? { [kept, context.latest].compactMap { $0 }.max { $0.at < $1.at } }
 
+    /// The sensor whose end or warm-up can keep no data quiet: not one that readings of another have outlived.
+    private var sensor: SensorWindow? { context.sensor.flatMap { $0.isOutlived(by: lastKnown?.at) ? nil : $0 } }
+
     /// Since when no data counts: the newer of the last reading and the source's start; nil = nothing to count from.
     public var noDataSince: Date? {
         sourceDelivered ? lastKnown?.at : [lastKnown?.at, context.sourceStart].compactMap { $0 }.max()
@@ -238,16 +241,16 @@ public struct AlertEngine: Sendable {
     private func askedUntil(at t: Date) -> Date? {
         guard let a = asking else { return nil }
         let wait =
-            context.sensor?.mustAsk(at: t) == true
+            sensor?.mustAsk(at: t) == true
             ? max(Self.asks, settingsInForce(at: t)[.noData].threshold * 60) : Self.asks
         return a.from.addingTimeInterval(wait - a.awake)
     }
 
     /// Since when the source has said nothing: no data counts from here. Its word that the sensor has ended counts as a
-    /// reading does.
+    /// reading does, until a reading of another sensor (`sensor`): it answers on, and knows no better.
     private func silentSince(at t: Date) -> Date? {
         guard let since = noDataSince else { return nil }
-        guard let sensor = context.sensor, sensor.mustAsk(at: t), let said = sensor.saidEnded else { return since }
+        guard let sensor, sensor.mustAsk(at: t), let said = sensor.saidEnded else { return since }
         return max(since, said)
     }
 
@@ -342,7 +345,7 @@ public struct AlertEngine: Sendable {
 
     /// No reading is expected now: the sensor has ended for sure, or warms up.
     private func expectsNoReading(at t: Date) -> Bool {
-        context.sensor?.expectsNoReading(at: t, latestReading: lastKnown?.at) ?? false
+        sensor?.expectsNoReading(at: t, latestReading: lastKnown?.at) ?? false
     }
 
     private mutating func evaluate(at t: Date, rng: inout some RandomNumberGenerator, out: inout [AlertEffect]) {
