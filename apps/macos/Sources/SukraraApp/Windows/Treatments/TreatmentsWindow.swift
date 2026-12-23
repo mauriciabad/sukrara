@@ -189,30 +189,33 @@ public struct AddTreatmentView: View {
             .onChange(of: focusRequests?.count) {
                 if let field = focusRequests?.field, penAsk == nil { focus = field }
             }
-            .alert(
-                L10n.t("Already logged by the pen?"),
-                isPresented: Binding(get: { penAsk != nil }, set: { if !$0 { penAsk = nil } }),
-                presenting: penAsk
-            ) { ask in
-                Button(L10n.t("Cancel"), role: .cancel) { keepInsulin(ask) }
-                Button(L10n.t("Log Anyway")) { finish(ask.entries) }
-            } message: { ask in
-                Text(Self.penLine(ask.pen))
-            }
-            .alert(
-                L10n.t("Already given by your pump?"),
-                isPresented: Binding(get: { pumpAsk != nil }, set: { if !$0 { pumpAsk = nil } }),
-                presenting: pumpAsk
-            ) { ask in
-                Button(L10n.t("Cancel"), role: .cancel) { pumpAsk = nil }
-                Button(L10n.t("Log Anyway")) {
-                    pumpAsk = nil
-                    finish(ask.entries)
-                }
-            } message: { ask in
-                let at = Clock.time(Date(timeIntervalSince1970: TimeInterval(ask.t)))
-                Text(L10n.t("Your pump gave \(TreatmentsView.amount(ask.units))u at \(at). Log this dose too?"))
-            }
+            .question(
+                penAsk.map { ask in
+                    Self.penQuestion(ask.pen, log: { finish(ask.entries) }, cancelled: { keepInsulin(ask) })
+                }, isPresented: Binding(get: { penAsk != nil }, set: { if !$0 { penAsk = nil } })
+            )
+            .question(
+                pumpAsk.map { ask in
+                    Self.pumpQuestion(t: ask.t, units: ask.units) {
+                        pumpAsk = nil
+                        finish(ask.entries)
+                    }
+                }, isPresented: Binding(get: { pumpAsk != nil }, set: { if !$0 { pumpAsk = nil } }))
+    }
+
+    /// The same insulin logged twice counts twice as active, and can keep a high quiet: no answer on Return.
+    static func penQuestion(_ pen: Treatment, log: @escaping () -> Void, cancelled: @escaping () -> Void) -> Question {
+        Question(
+            title: L10n.t("Already logged by the pen?"), text: penLine(pen),
+            answers: [.init(title: L10n.t("Log Anyway"), act: log)], cancelled: cancelled)
+    }
+
+    static func pumpQuestion(t: Int64, units: Double, log: @escaping () -> Void) -> Question {
+        let at = Clock.time(Date(timeIntervalSince1970: TimeInterval(t)))
+        return Question(
+            title: L10n.t("Already given by your pump?"),
+            text: L10n.t("Your pump gave \(TreatmentsView.amount(units))u at \(at). Log this dose too?"),
+            answers: [.init(title: L10n.t("Log Anyway"), act: log)])
     }
 
     private func form(_ now: Date) -> some View {

@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import AppKit
 import Foundation
+import SukraraCore
 import SwiftUI
 import Testing
 
@@ -52,8 +53,29 @@ import Testing
         #expect(try Self.uses(/keyboardShortcut\(\.cancelAction\)/) == [])
     }
 
-    /// Return and Escape both leave a `Question` without an answer; in a window that never shows, by the real keys.
-    @MainActor @Test(arguments: [("\r", 36), ("\u{1b}", 53)] as [(String, UInt16)])
+    /// Return, Escape.
+    private static let keys: [(String, UInt16)] = [("\r", 36), ("\u{1b}", 53)]
+
+    /// Presses a real key on `question` in a window that never shows, then `closed` is called.
+    @MainActor private static func press(
+        _ key: (String, UInt16), on question: Question, closed: @escaping () -> Void
+    ) throws {
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 440, height: 200), styleMask: [.titled], backing: .buffered,
+            defer: true)
+        window.isReleasedWhenClosed = false
+        let view = NSHostingView(rootView: QuestionSheet(question: question, close: closed))
+        window.contentView = view
+        window.layoutIfNeeded()
+        let event = try #require(
+            NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,
+                characters: key.0, charactersIgnoringModifiers: key.0, isARepeat: false, keyCode: key.1))
+        #expect(view.performKeyEquivalent(with: event))
+    }
+
+    /// Return and Escape both leave a `Question` without an answer.
+    @MainActor @Test(arguments: keys)
     func returnAndEscapeCancelAQuestion(_ key: String, _ code: UInt16) throws {
         var did: [String] = []
         let question = Question(
@@ -62,18 +84,25 @@ import Testing
                 .init(title: "Same Person") { did.append("same") },
                 .init(title: "Stop", destructive: true) { did.append("stop") },
             ])
-        let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 440, height: 200), styleMask: [.titled], backing: .buffered,
-            defer: true)
-        window.isReleasedWhenClosed = false
-        let view = NSHostingView(rootView: QuestionSheet(question: question) { did.append("closed") })
-        window.contentView = view
-        window.layoutIfNeeded()
-        let event = try #require(
-            NSEvent.keyEvent(
-                with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,
-                characters: key, charactersIgnoringModifiers: key, isARepeat: false, keyCode: code))
-        #expect(view.performKeyEquivalent(with: event))
+        try Self.press((key, code), on: question) { did.append("closed") }
+        #expect(did == ["closed"])
+    }
+
+    /// A dose the pen or the pump already brought is never logged again by Return: the pen's *Cancel* keeps the insulin
+    /// in the form and saves the rest.
+    @MainActor @Test(arguments: keys)
+    func returnNeverLogsADoseTwice(_ key: String, _ code: UInt16) throws {
+        var did: [String] = []
+        let pen = Treatment(id: "p1", k: .rapid, a: 8.5, t: 1_792_000_000, u: 1, o: .phone, pen: "NP1")
+        try Self.press(
+            (key, code),
+            on: AddTreatmentView.penQuestion(pen, log: { did.append("log") }, cancelled: { did.append("kept") })
+        ) { did.append("closed") }
+        #expect(did == ["kept", "closed"])
+        did = []
+        try Self.press(
+            (key, code), on: AddTreatmentView.pumpQuestion(t: 1_792_000_000, units: 3) { did.append("log") }
+        ) { did.append("closed") }
         #expect(did == ["closed"])
     }
 

@@ -357,7 +357,8 @@ struct UpdateNotice: View {
     }
 }
 
-/// A question with an answer that joins, overwrites or ends something for good, where a reflex Return must not give it:
+/// A question with an answer that joins, overwrites or ends something for good, or counts insulin twice, where a reflex
+/// Return must not give it:
 /// Return and Escape both take `cancel`. A system dialog can't do that (seen on macOS 27): its first plain button is the
 /// default wherever *Cancel* stands, and once *Cancel* is the default, Escape does nothing. A dialog whose answer has the
 /// destructive role is fine as it is: Return does nothing there.
@@ -372,11 +373,12 @@ struct Question {
     let text: String
     let answers: [Answer]
     var cancel = L10n.t("Cancel")
+    /// What cancelling does before the sheet closes (never run when its window is closed from elsewhere).
+    var cancelled: () -> Void = {}
 }
 
 extension View {
-    /// Asks `question` in a sheet while `isPresented`. An answer acts, then closes it; closing it without one cancels, so
-    /// what *Cancel* does belongs in the binding.
+    /// Asks `question` in a sheet while `isPresented`. An answer, or `cancelled`, acts, then closes it.
     func question(_ question: Question?, isPresented: Binding<Bool>) -> some View {
         sheet(isPresented: isPresented) {
             QuestionSheet(question: question) { isPresented.wrappedValue = false }
@@ -417,7 +419,7 @@ struct QuestionSheet: View {
 
     private func buttons(_ question: Question, @ViewBuilder leading: @escaping () -> some View) -> some View {
         DialogButtons(
-            action: question.cancel, cancel: nil, confirm: { finish {} }, leading: leading)
+            action: question.cancel, cancel: nil, confirm: { finish(question.cancelled) }, leading: leading)
     }
 
     private func answers(_ question: Question) -> some View {
