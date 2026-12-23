@@ -1,0 +1,163 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sukrara — https://github.com/mauriciabad/sukrara -->
+<!-- Copyright (C) 2026 Maurici Abad -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
+
+    <!-- The car's templates. Google Play refuses an app with both MAP_ and NAVIGATION_: fine in a lab. -->
+    <uses-permission android:name="androidx.car.app.ACCESS_SURFACE" />
+    <uses-permission android:name="androidx.car.app.MAP_TEMPLATES" />
+    <uses-permission android:name="androidx.car.app.NAVIGATION_TEMPLATES" />
+
+    <application
+        android:name=".LabApp"
+        android:allowBackup="false"
+        android:appComponentFactory="dev.spike.auto.LabFactory"
+        android:icon="${appIcon}"
+        android:label="Auto lab"
+        android:theme="@android:style/Theme.DeviceDefault.DayNight"
+        tools:replace="android:appComponentFactory">
+
+        <meta-data
+            android:name="com.google.android.gms.car.application"
+            android:resource="@xml/automotive_app_desc" />
+        <meta-data
+            android:name="androidx.car.app.minCarApiLevel"
+            android:value="1" />
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTask">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Keeps the lab running and takes adb's commands (README). Only the shell and this app may start it. -->
+        <service
+            android:name=".LabService"
+            android:exported="true"
+            android:foregroundServiceType="specialUse"
+            android:permission="android.permission.DUMP">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Android Auto lab: moves a made-up glucose while a car is connected" />
+        </service>
+
+        <!-- Real readings from the installed Sukrara, only with the source set to it (docs/22). -->
+        <receiver
+            android:name=".SukraraReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="glucodata.Minute" />
+                <action android:name="com.eveningoutpost.dexdrip.BgEstimate" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Experiment 2: the same car app in each category. LabFactory makes them all from GlucoseCarService. -->
+        <service
+            android:name="dev.spike.auto.car.Weather"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_idle"
+            android:label="Weather lab"
+            tools:ignore="MissingClass">
+            <intent-filter>
+                <action android:name="androidx.car.app.CarAppService" />
+                <category android:name="androidx.car.app.category.WEATHER" />
+            </intent-filter>
+        </service>
+        <service
+            android:name="dev.spike.auto.car.Iot"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_idle"
+            android:label="IoT lab"
+            tools:ignore="MissingClass">
+            <intent-filter>
+                <action android:name="androidx.car.app.CarAppService" />
+                <category android:name="androidx.car.app.category.IOT" />
+            </intent-filter>
+        </service>
+        <service
+            android:name="dev.spike.auto.car.Poi"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_idle"
+            android:label="POI lab"
+            tools:ignore="MissingClass">
+            <intent-filter>
+                <action android:name="androidx.car.app.CarAppService" />
+                <category android:name="androidx.car.app.category.POI" />
+            </intent-filter>
+        </service>
+        <service
+            android:name="dev.spike.auto.car.Nav"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_idle"
+            android:label="Navigation lab"
+            tools:ignore="MissingClass">
+            <intent-filter>
+                <action android:name="androidx.car.app.CarAppService" />
+                <category android:name="androidx.car.app.category.NAVIGATION" />
+            </intent-filter>
+        </service>
+
+        <!-- Experiments 3 and 4: the media card, our own or the other player's. -->
+        <service
+            android:name="dev.spike.auto.media.Card"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_idle"
+            android:label="Glucose card"
+            tools:ignore="MissingClass">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaLibraryService" />
+                <action android:name="android.media.browse.MediaBrowserService" />
+            </intent-filter>
+        </service>
+        <provider
+            android:name=".ArtProvider"
+            android:authorities="dev.spike.auto.art"
+            android:exported="true"
+            tools:ignore="ExportedContentProvider" />
+
+        <!-- Experiment 4: a notification listener may read and drive the other apps' media sessions. -->
+        <service
+            android:name=".Mirror"
+            android:exported="true"
+            android:label="Auto lab: media mirror"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
+        <!-- Experiment 5: the conversation's reply and mark-as-read, which Android Auto demands. -->
+        <receiver
+            android:name=".ChatActions"
+            android:exported="false" />
+
+        <!-- Experiment 6: a home screen widget, which Android Auto's new design is to show beside the media card. -->
+        <receiver
+            android:name=".GlucoseWidget"
+            android:exported="true"
+            android:label="Auto lab glucose">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info" />
+        </receiver>
+    </application>
+</manifest>
