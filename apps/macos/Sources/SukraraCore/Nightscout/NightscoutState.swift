@@ -39,11 +39,30 @@ public struct NightscoutState: Codable, Equatable, Sendable {
 
     /// The person's site has another address now, `site`: what came from it stays the site's, what was logged here goes up
     /// again, and everything it has is read back once.
-    public mutating func move(to site: String) {
+    ///
+    /// `there`: this Mac's own log of that address, when it read it before (*Someone Else* first, then *Same Person*). The
+    /// two become one, each entry still what it was: what either took from a site is never this Mac's to send, so no
+    /// insulin or carbs go up a second time.
+    public mutating func move(to site: String, joining there: NightscoutState? = nil) {
         self.site = site
         fill = nil
-        ledger.pushed = [:]
+        ledger.pushed = there?.ledger.pushed ?? [:]
         moved = true
+        guard let there else { return }
+        device = there.device
+        sensor = sensor ?? there.sensor
+        entries.merge(there.entries) { $0.u >= $1.u ? $0 : $1 }
+        ledger.pulled.formUnion(there.ledger.pulled)
+        if let more = there.kept { kept = (kept ?? []).union(more) }
+        // two addresses of one site: what one log sent, the other took back as the site's. One entry, this Mac's own.
+        for own in entries.keys where !ledger.pulled.contains(own) && kept?.contains(own) != true {
+            for field in ["insulin", "carbs", "note"] {
+                let copy = NightscoutTreatments.id(own, field)
+                guard entries.removeValue(forKey: copy) != nil else { continue }
+                ledger.pulled.remove(copy)
+                kept?.remove(copy)
+            }
+        }
     }
 
     /// Whether it holds anything of the person worth keeping (`KeptHistory`).
@@ -55,7 +74,8 @@ public struct NightscoutState: Codable, Equatable, Sendable {
     /// Entries written here that haven't reached the site as they are now (they go up when the site is read again).
     public var unsent: Int {
         entries.values.filter { t in
-            !ledger.pulled.contains(t.id) && (t.del ? ledger.pushed[t.id] != nil : (ledger.pushed[t.id] ?? -1) < t.u)
+            !ledger.pulled.contains(t.id) && kept?.contains(t.id) != true
+                && (t.del ? ledger.pushed[t.id] != nil : (ledger.pushed[t.id] ?? -1) < t.u)
         }.count
     }
 }

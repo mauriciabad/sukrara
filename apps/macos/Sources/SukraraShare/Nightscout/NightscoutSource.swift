@@ -441,7 +441,8 @@ public actor NightscoutSource: NightscoutSourcing {
 
     /// The same person's site moved to another address: its folder takes the new one's name and its log says so. What came
     /// from it stays the site's, what was logged here goes up again (by its identifier: no copies), and everything it has
-    /// is read back once; its first read deletes nothing here. What this Mac already had of the new address joins it.
+    /// is read back once; its first read deletes nothing here. What this Mac already had of the new address joins it
+    /// (`NightscoutState.move`).
     ///
     /// A disk that refuses the move (full) leaves both as they are: the new address starts its own history, and the earlier
     /// one is listed with *Also saved on this Mac*.
@@ -462,8 +463,12 @@ public actor NightscoutSource: NightscoutSourcing {
                 let there = try await had.readings.load(since: .distantPast)
                 if !there.isEmpty { try await was.readings.merge(there) }
                 var log = was.log
-                log.entries.merge(had.log.entries) { $0.u >= $1.u ? $0 : $1 }
-                if log != was.log { try await was.file.save(log) }
+                log.move(to: new, joining: had.log.holds ? had.log : nil)
+                try await was.file.save(log)
+                // from here on the earlier history has both, whether the folder takes its new name or not
+                var both = log
+                both.move(to: old)
+                histories.setLog(both, of: old)
                 try KeptHistory.rename(oldID, to: newID, in: kept)
                 histories.close { $0 == old || $0 == new }
             } catch {
@@ -697,6 +702,8 @@ public actor NightscoutSource: NightscoutSourcing {
             s.ledger.pulled.subtract(plan.delete)
             plan.delete = []
         }
+        // the site has it after all (back at the address it came from): the site's again
+        for e in plan.upsert { s.kept?.remove(e.id) }
         for e in plan.upsert {
             if let sent = s.ledger.pushed[e.id], var own = s.entries[e.id] {
                 // ours, changed on the site: its version, at the version that went up (nothing to send back)
@@ -751,17 +758,23 @@ public actor NightscoutSource: NightscoutSourcing {
     }
 
     /// Upsert by identifier (as Android's upload): the site's copies that moved or changed kind are deleted, then the
-    /// document goes up. The outcome: ok, refused (the token can only read), or another failure.
+    /// document goes up, unless the site already has it as it is (sent through another address of the site, or before this
+    /// Mac could save that it was): a treatment never goes up twice. The outcome: ok, refused (the token can only read), or
+    /// another failure.
     private func upsert(_ root: URL, _ t: Treatment, device: String, config: NightscoutConfig) async -> WriteResult {
         let doc = NightscoutTreatments.document(t, device: device)
         do {
+            var there = false
             for old in try await copies(root, identifier: t.id, config: config) {
                 let moved = old["created_at"] as? String != doc["created_at"] as? String
                 let retyped = old["eventType"] as? String != doc["eventType"] as? String
                 if moved || retyped, let id = old["_id"] as? String {
                     _ = try await call(NightscoutApi.delete(root, documentId: id), config: config)
+                } else if !moved, !retyped, NightscoutTreatments.says(old, t) {
+                    there = true
                 }
             }
+            if there { return .ok }
             let data = try JSONSerialization.data(withJSONObject: [doc])
             _ = try await call(NightscoutApi.post(root, treatment: data), config: config)
             return .ok

@@ -307,6 +307,72 @@ extension NightscoutSourceTests {
         await r.source.set(nil)
     }
 
+    /// Every way of three changes of address, each answered *Same Person* or *Someone Else*, between a site, another address
+    /// of the same site and someone else's site: no insulin or carbs are ever on a site twice, one site's own never reach the
+    /// other, and this Mac counts each once too. Something is logged at every stop, so every log has entries to send.
+    @Test(arguments: 0..<64) func noTreatmentIsEverOnASiteTwice(_ way: Int) async throws {
+        let mine = Site(), leos = Site()
+        let since = clock.now.timeIntervalSince1970 - 7200
+        mine.entries = [entry(60, 120)]
+        mine.treatments = [
+            [
+                "_id": "a1", "eventType": "Meal Bolus", "insulin": 40.5, "carbs": 400,
+                "created_at": NightscoutTime.iso(since),
+            ]
+        ]
+        leos.entries = [entry(60, 140)]
+        leos.treatments = [
+            [
+                "_id": "b1", "eventType": "Correction Bolus", "insulin": 20.25,
+                "created_at": NightscoutTime.iso(since + 60),
+            ]
+        ]
+        let dir = FileManager.default.temporaryDirectory.appending(path: "ns-twice-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let source = NightscoutSource(
+            http: FakeNightscoutHTTP { $0.path.hasPrefix("/leo/") ? leos.answer($0) : mine.answer($0) },
+            kept: dir, clock: clock, sleep: { _ in try await Task.sleep(for: .seconds(3600)) }, pause: { _ in })
+        let addresses = [Self.site, Self.site + "/new", Self.site + "/leo"]
+        var at = 0
+        var said = "mine"
+        var logged = 0
+        for step in 0...3 {
+            if step > 0 {
+                let bits = way >> ((step - 1) * 2)
+                let next = (at + 1 + bits & 1) % 3
+                let same = bits & 2 != 0
+                said += " > \(same ? "same" : "else") \(["mine", "new", "leo"][next])"
+                if same { await source.move(from: addresses[at], to: addresses[next]) }
+                at = next
+            }
+            await source.set(NightscoutConfig(site: addresses[at], secret: Self.token))
+            // two rounds at least at every stop: the second must leave everything as it is
+            for _ in 0..<2 {
+                logged += 1
+                let dose = Treatment(
+                    k: .rapid, a: Double(logged), t: Int64(since) + 600 + Int64(logged) * 60, u: Int64(logged), o: .mac)
+                #expect(await source.write(dose), "\(said)")
+                let host = NightscoutSite.parse(addresses[at]).host
+                let s = try #require(
+                    await wait(source) {
+                        $0.host == host && $0.unsent == 0 && $0.treatments.contains { $0.id == dose.id }
+                    }, "\(said)")
+                let here = s.treatments.filter { $0.k == .rapid }.map(\.a).sorted()
+                #expect(Set(here).count == here.count, "on this Mac, \(said): \(here)")
+            }
+            for (name, site) in [("mine", mine), ("leo's", leos)] {
+                for field in ["insulin", "carbs"] {
+                    let there = site.treatments.compactMap { ($0[field] as? NSNumber)?.doubleValue }.sorted()
+                    #expect(Set(there).count == there.count, "\(field) on \(name), \(said): \(there)")
+                }
+            }
+            #expect(!leos.treatments.contains { $0["_id"] as? String != "b1" && $0["insulin"] as? Double == 20.25 })
+            #expect(!leos.treatments.contains { $0["insulin"] as? Double == 40.5 || $0["carbs"] != nil }, "\(said)")
+            #expect(!mine.treatments.contains { $0["insulin"] as? Double == 20.25 }, "\(said)")
+        }
+        await source.set(nil)
+    }
+
     /// A site that moved, on a disk that refuses it: the earlier history stays whole, under its old address.
     @Test func aMoveTheDiskRefusesLosesNothing() async throws {
         let site = Site()

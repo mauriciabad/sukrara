@@ -1585,6 +1585,8 @@ docs/44 Person × Source; FEATURES.md *Source*. Emulator / a dev Mac with synthe
 - [ ] Mac, *Also saved on this Mac* never offers whoever is read (#323): open Sukrara with the fake stopped, the password
       refused, or the Keychain locked → Settings › Source doesn't list them. Read another person → the first one is listed;
       *Delete…*, pick them again → their glucose comes at once, with nothing from before.
+- [ ] Mac, Nightscout with *Treatments both ways* and a test site with insulin and carbs of today (#323): type another
+      address → *Someone Else*; type the first one again → *Same Person*. The site's treatments page has each entry once.
 - [ ] Mac, *Deny* on macOS's question about the Keychain (a build signed another way asks): one question, then *Sukrara
       isn't allowed to read your LibreLinkUp account*; sleep and wake the Mac, turn Wi-Fi off and on: no question comes
       back; *Try Again* asks, *Always Allow*: glucose comes.

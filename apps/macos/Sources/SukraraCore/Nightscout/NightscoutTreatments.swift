@@ -146,6 +146,12 @@ public enum NightscoutTreatments {
         return [Entry(id: id(key, "note"), k: .note, a: 0, t: t, n: notes)]
     }
 
+    /// Whether the site's document `doc` already says this Mac's `t` as it is.
+    public static func says(_ doc: [String: Any], _ t: Treatment) -> Bool {
+        if t.k == .site { return (doc["notes"] as? String ?? "") == t.n }
+        return entries(of: doc).first?.same(as: t) ?? false
+    }
+
     /// Events that are not a treatment the person gave: the loop's own insulin and the site's other records (sensor
     /// life from the site is step 2's).
     static let skipped: Set<String> = [
