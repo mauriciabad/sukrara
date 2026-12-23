@@ -12,6 +12,7 @@ import android.content.Context
 import android.content.Intent
 import android.util.Log
 import androidx.car.app.notification.CarAppExtender
+import androidx.car.app.notification.CarNotificationManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.Person
@@ -63,19 +64,21 @@ object Notes {
 
     fun refresh(context: Context) {
         val s = Hub.snap
-        post(context, Exp.NOTE_PLAIN, PLAIN, s) { plain(context, s).build() }
-        post(context, Exp.NOTE_CAR, CAR, s) { car(context, s).build() }
-        post(context, Exp.NOTE_CHAT, CHAT, s) { chat(context, s).build() }
-        post(context, Exp.NOTE_LIVE, LIVE, s) { live(context, s).build() }
-        post(context, Exp.NOTE_NAV, NAV, s) { live(context, s).setCategory(NotificationCompat.CATEGORY_NAVIGATION).build() }
+        post(context, Exp.NOTE_PLAIN, PLAIN, s) { plain(context, s) }
+        post(context, Exp.NOTE_CAR, CAR, s, car = true) { car(context, s) }
+        post(context, Exp.NOTE_CHAT, CHAT, s) { chat(context, s) }
+        post(context, Exp.NOTE_LIVE, LIVE, s, car = true) { live(context, s) }
+        post(context, Exp.NOTE_NAV, NAV, s, car = true) { live(context, s).setCategory(NotificationCompat.CATEGORY_NAVIGATION) }
     }
 
+    /** [car]: through the car library's own manager, as its documentation asks. */
     private fun post(
         context: Context,
         e: Exp,
         id: Int,
         s: Snap,
-        make: () -> Notification,
+        car: Boolean = false,
+        make: () -> NotificationCompat.Builder,
     ) {
         val m = NotificationManagerCompat.from(context)
         if (!Lab.has(e)) {
@@ -90,7 +93,7 @@ object Notes {
             return
         }
         @Suppress("MissingPermission")
-        m.notify(id, make())
+        if (car) CarNotificationManager.from(context).notify(id, make()) else m.notify(id, make().build())
     }
 
     private fun title(s: Snap) = if (s.demo) "${s.line} (demo)" else s.line
