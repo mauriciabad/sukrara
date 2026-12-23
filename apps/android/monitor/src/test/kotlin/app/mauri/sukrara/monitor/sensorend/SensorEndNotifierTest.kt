@@ -471,7 +471,13 @@ class SensorEndNotifierTest {
     /** Replaced past its end by one whose dates nobody says (MiniMed's warm-up) or by one with its own: nothing of the old one. */
     @Test fun aSensorPastItsEndThatIsReplacedLeavesNothing() =
         runTest {
-            for (new in listOf(SensorState.WarmingUp(null, saidAt = end), SensorState.Active(end.plus(Duration.ofDays(15)), "B"))) {
+            // the second one's dates are known, and it has no reading yet: its own warm-up shows, and that alone
+            val cases =
+                listOf(
+                    SensorState.WarmingUp(null, saidAt = end) to emptySet<String>(),
+                    SensorState.Active(end.plus(Duration.ofDays(15)), "B") to setOf("warmup"),
+                )
+            for ((new, own) in cases) {
                 store.update { SensorEndMemory() }
                 clock.instant = end.plusSeconds(60)
                 hub(SensorState.PastEnd(end, "A"))
@@ -482,7 +488,7 @@ class SensorEndNotifierTest {
                 assertTrue("$new", SensorNotice.COUNTDOWN in cancelled)
                 clock.advance(Duration.ofMinutes(16))
                 notifier.check()
-                assertTrue("$new: $shown", shown.isEmpty())
+                assertEquals("$new", own, shown.toSet())
             }
         }
 
