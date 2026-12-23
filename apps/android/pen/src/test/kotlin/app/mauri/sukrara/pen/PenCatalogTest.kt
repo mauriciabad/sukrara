@@ -5,6 +5,7 @@ package app.mauri.sukrara.pen
 
 import app.mauri.sukrara.core.model.PenCatalog
 import app.mauri.sukrara.core.model.PenLook
+import app.mauri.sukrara.core.model.UNTESTED_PEN_MODELS
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -15,6 +16,17 @@ class PenCatalogTest {
         assertEquals(
             PenProfiles.ALL.map { it.id to it.name }.toSet(),
             PenCatalog.PENS.map { it.model to it.name }.toSet(),
+        )
+    }
+
+    @Test
+    fun `setup says untested of the pens that log nothing until they are checked`() {
+        assertEquals(
+            PenProfiles.ALL
+                .filter { !it.verified }
+                .map { it.id }
+                .toSet(),
+            UNTESTED_PEN_MODELS,
         )
     }
 

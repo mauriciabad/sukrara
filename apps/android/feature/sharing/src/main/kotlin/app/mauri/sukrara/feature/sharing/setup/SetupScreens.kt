@@ -70,6 +70,7 @@ import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.RootAccess
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
+import app.mauri.sukrara.core.model.UNTESTED_PEN_MODELS
 import app.mauri.sukrara.core.model.UnlockedSound
 import app.mauri.sukrara.core.model.pump.PumpSystem
 import app.mauri.sukrara.designsystem.alerts.AlertSourcesChoice
@@ -1095,6 +1096,14 @@ private fun ColumnScope.PensStep(
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                 LookImage(pen.look.drawable, 96.dp)
                 Text(pen.name, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
+                if (pen.model in UNTESTED_PEN_MODELS) {
+                    Text(
+                        stringResource(R.string.sh_setup_pens_untested),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
+                }
             }
         }
     }

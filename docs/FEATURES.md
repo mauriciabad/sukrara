@@ -741,7 +741,8 @@ source lives in its own store (`source`), so a damaged setup file never asks for
   high). Nothing is saved until *Confirm levels*; *Later* leaves them unconfirmed (never silently defaulted).
 - **Insulin pens** (optional; the wearer's phone with NFC, `SetupStep.Pens`, `SetupFacts.pens`): what a pen
   does here (*Hold one of these pens to the back of the phone after you inject: Sukrara logs the dose. With Sukrara on
-  the screen, you can't pay with the phone.*, and the pens it reads, each a drawing with its name), **Read my pens** (reading On), *I don't use a smart pen* (final; reading stays
+  the screen, you can't pay with the phone.*, and the pens it reads, each a drawing with its name; under NovoPen 6 *Untested: check it once against its
+  display before Sukrara logs it*), **Read my pens** (reading On), *I don't use a smart pen* (final; reading stays
   *Ask* (*Off · asks when you tap a pen*), so a pen bought later still asks) and *Later*. Done too once reading is answered anywhere
   (Settings › Insulin pens, a pen tap's card); reached again it says *Pens are read…* with *Continue*.
 - **Your Garmin watch** (optional, #199; `SetupStep.Garmin`, `SetupFacts.garmin`, `GarminStep`): only while Garmin

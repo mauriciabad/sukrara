@@ -15,11 +15,13 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -289,6 +291,8 @@ class SetupFlowTest {
         shows(
             "Hold one of these pens to the back of the phone after you inject: Sukrara logs the dose. With Sukrara on the screen, you can't pay with the phone.",
         )
+        // NovoPen 6's alone: the other one is logged from the first tap
+        compose.onAllNodesWithText("Untested: check it once against its display before Sukrara logs it").assertCountEquals(1)
         tap("Read my pens")
         shows("Bring your history back")
         assertEquals(true, penReading.value)

@@ -710,6 +710,8 @@
     <string name="sh_setup_sets_body">Tap each one. Sukrara counts its days and reminds you to change it.</string>
     <string name="sh_setup_pens_title">Insulin pens</string>
     <string name="sh_setup_pens_body">Hold one of these pens to the back of the phone after you inject: Sukrara logs the dose. With Sukrara on the screen, you can\'t pay with the phone.</string>
+    <!-- Under NovoPen 6's picture: nothing of it is logged until the person checks it -->
+    <string name="sh_setup_pens_untested">Untested: check it once against its display before Sukrara logs it</string>
     <string name="sh_setup_pens_on">Read my pens</string>
     <string name="sh_setup_pens_none">I don\'t use a smart pen</string>
     <string name="sh_setup_pens_done">Pens are read. Hold one to the back of the phone, unlocked, from any app.</string>

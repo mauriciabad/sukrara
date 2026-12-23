@@ -975,6 +975,8 @@ Every app change (CLAUDE.md *Complete flows*; user, 2026-10-21: "There's no way 
       *Finish setup* with their titles (and no updates suggestion beside it) → *Optional step 1 of N*; *Later* on
       *Your followers* keeps it on the row, *Not now* / *Start empty* don't. `PEN_TAGS --ez blocked false` (made-up NFC):
       *Insulin pens* → *Read my pens* turns Settings › Insulin pens' reading On; *I don't use a smart pen* leaves *Ask*.
+      Under NovoPen 6's picture: *Untested: check it once against its display before Sukrara logs it*; nothing under the
+      other. Largest text and Spanish: whole.
       Dark mode and Spanish (*Paso opcional 1 de 3*, *Termina la configuración*); TalkBack reads each step's counter.
 - [ ] Setup's *Root* and *Status bar* (docs/36 §11; GitHub build): *Root* asks *Is this phone rooted?*; *Yes,
       it's rooted* asks for root at once (Magisk's prompt; KernelSU not allowed → *Allow root for Sukrara* with *Check

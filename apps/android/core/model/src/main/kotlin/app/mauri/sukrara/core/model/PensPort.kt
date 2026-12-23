@@ -313,3 +313,9 @@ fun interface PenDuplicates {
         at: Long,
     ): PenNearEntry?
 }
+
+/**
+ * The models of [PenCatalog] nobody has confirmed yet: nothing of them is logged until the person checks the pen once
+ * against its display (`PenProfile.verified` in `:pen`; `PenCatalogTest` keeps both the same).
+ */
+val UNTESTED_PEN_MODELS = setOf("novopen6")
