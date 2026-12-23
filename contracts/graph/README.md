@@ -184,7 +184,9 @@ the place is the first of:
    of 0.15 pill heights), the number and the row centred together in the box.
 2. **Beside it, the number whole**: after the arrow, when the pill's short words (or the range word) fit there.
 3. **Under it, the number down to 85 %.**
-4. **Beside it with the pill's icon**, the number whole or down to 85 % to make room.
+4. **Beside it with the pill's icon**, the number whole or down to 85 % to make room. In Android's notification the
+   sensor's pill keeps a word there when 85 % makes room for it, and that word is the action (*Replace* / *Cambiar*,
+   Android's `badge_replace_sensor_verb`), not *Sensor*: collapsed, nothing else there says what to do (#343).
 5. **Under it, the number as large as the row allows**, while the number's box keeps 26 dp (the last resort: a
    110 × 48 value widget); else the pill is left out (`(no room)`).
 

@@ -16,6 +16,7 @@
     </plurals>
     <string name="badge_replace_sensor">Cambiar sensor</string>
     <string name="badge_replace_sensor_short">Sensor</string>
+    <string name="badge_replace_sensor_verb">Cambiar</string>
     <string name="badge_sensor_ended">Terminado · Cambiar sensor</string>
     <string name="badge_sensor_ended_short">Terminado</string>
     <string name="badge_replace_in">Cambiar en %1$s</string>

@@ -112,15 +112,27 @@ object StatusBadge {
         renew: SensorRenew = SensorRenew.HERE,
     ) = Look("sensor", w.sensorEndedPill(renew), w.sensorEndedPillShort, false)
 
-    /** The sensor's pill for [face] (contracts/graph/sensor `pill`): past its end, ended with its last value or without one, or none. */
+    /**
+     * The sensor's pill for [face] (contracts/graph/sensor `pill`): past its end, ended with its last value or without one, or none.
+     * [verb] = its one short word is the action (*Replace*), not *Sensor*: the notification's row, where nothing else says what to do.
+     */
     fun sensor(
         face: GlucoseLook,
         w: CardWords,
+        verb: Boolean = false,
     ): Look? =
         when {
-            face.state == GlucoseLook.State.ENDED || face.pastEnd -> replaceSensor(w, face.renew)
-            face.ended -> sensorEnded(w, face.renew)
-            else -> null
+            face.state == GlucoseLook.State.ENDED || face.pastEnd -> {
+                replaceSensor(w, face.renew).let { if (verb) it.copy(short = w.replaceSensorVerb) else it }
+            }
+
+            face.ended -> {
+                sensorEnded(w, face.renew)
+            }
+
+            else -> {
+                null
+            }
         }
 
     /** The pill over a scrolled chart. */

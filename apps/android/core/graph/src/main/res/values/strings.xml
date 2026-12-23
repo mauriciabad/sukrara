@@ -16,6 +16,8 @@
     </plurals>
     <string name="badge_replace_sensor">Replace sensor</string>
     <string name="badge_replace_sensor_short">Sensor</string>
+    <!-- "Replace sensor" where only one word fits beside the value in the notification: the action, next to the sensor's icon -->
+    <string name="badge_replace_sensor_verb">Replace</string>
     <string name="badge_sensor_ended">Ended · Replace sensor</string>
     <string name="badge_sensor_ended_short">Ended</string>
     <!-- The ended sensor's pill when a new one is started in another app: %1$s = card_app_* ("Libre app") -->

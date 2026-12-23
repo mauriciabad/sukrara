@@ -74,15 +74,30 @@ internal class ValueFace(
             }
         val face = GlucoseCard.face(model.latest, nowS, sensor, rec.surface, rec.style.unit, w.locale)
         when (face.state) {
-            GlucoseLook.State.WARMING_UP -> drawWarmup(cv, box, checkNotNull(sensor), small)
+            GlucoseLook.State.WARMING_UP -> {
+                drawWarmup(cv, box, checkNotNull(sensor), small)
+            }
 
             // an ended sensor says so once its last value is old, instead of "No reading since" (not an error)
-            GlucoseLook.State.ENDED -> drawEnded(cv, box, face.renew)
+            GlucoseLook.State.ENDED -> {
+                drawEnded(cv, box, face.renew)
+            }
 
-            GlucoseLook.State.NO_READINGS, GlucoseLook.State.NONE -> drawNone(cv, box, face, small)
+            GlucoseLook.State.NO_READINGS, GlucoseLook.State.NONE -> {
+                drawNone(cv, box, face, small)
+            }
 
             // a sensor past its end that still sends, or has just ended: the value, and its pill when no alert's takes the place
-            GlucoseLook.State.VALUE -> drawNumber(cv, box, face, look ?: StatusBadge.sensor(face, w), ink, small)
+            GlucoseLook.State.VALUE -> {
+                drawNumber(
+                    cv,
+                    box,
+                    face,
+                    look ?: StatusBadge.sensor(face, w, verb = rec.surface == CardSurface.NOTIFICATION),
+                    ink,
+                    small,
+                )
+            }
         }
     }
 
@@ -336,7 +351,7 @@ internal class ValueFace(
      * number keeps [PILL_KEEP] of its size without the pill or more, in this order: a row right under the number's
      * baseline when the number keeps its whole size (the digits have no descent: the gap is [ROW_GAP] of the pill), else
      * beside the arrow when its words fit there, else the row under a number made smaller down to [PILL_KEEP], else
-     * beside with its icon (the number down to [PILL_KEEP] if needed), else under a number as large as the row allows
+     * beside with its icon (the number down to [PILL_KEEP] if needed; the sensor's pill in the notification: with its word), else under a number as large as the row allows
      * (while its box keeps [MIN_ROW_NUMBER_DP]), else it is left out.
      */
     private fun drawNumber(
@@ -391,12 +406,21 @@ internal class ValueFace(
         // what is left beside the number + arrow at [size] for the pill's icon at least
         val iconH = min((box.height() - timeRow) * 0.5f, 24 * d)
 
-        // beside: the pill's icon at least, or the range word alone
-        val besideNeed = if (look != null) iconH else rangeText?.let { RangeTag.width(it, min(iconH, 20 * d)) } ?: Float.MAX_VALUE
-
         fun besideRoom(size: Float) = box.width() - (num.apply { textSize = size }.measureText(s) + size * ValueGlyphs.MARK_BOX * 1.2f)
+        val rangeNeed = rangeText?.let { RangeTag.width(it, min(iconH, 20 * d)) } ?: Float.MAX_VALUE
         // beside with words: the pill's short words (a range word alone is words)
-        val wordsNeed = look?.let { StatusBadge.width(it, iconH, pal.dark, short = true) } ?: besideNeed
+        val wordsNeed = look?.let { StatusBadge.width(it, iconH, pal.dark, short = true) } ?: rangeNeed
+        // past the sensor's end the notification's row says what to do: the number gives its word room within PILL_KEEP
+        // (where the pill starts, after the arrow's gaps, is a little right of [besideRoom]'s)
+        val askNeed = wordsNeed + full * (ValueGlyphs.MARK_GAP - ValueGlyphs.MARK_BOX * 0.05f).coerceAtLeast(0f) + 1f
+        val asks = look?.kind == "sensor" && rec.surface == CardSurface.NOTIFICATION && besideRoom(full * PILL_KEEP) >= askNeed
+        // beside: the pill's icon at least, or the range word alone
+        val besideNeed =
+            when {
+                look == null -> rangeNeed
+                asks -> askNeed
+                else -> iconH
+            }
         val rowFits = rowSize >= MIN_ROW_NUMBER_DP * 1.18f * d
         val mode =
             when {
@@ -406,7 +430,7 @@ internal class ValueFace(
                 rowFits && rowSize >= full * 0.999f -> PillMode.ROW
 
                 // the number as without the pill: beside it, with words
-                besideRoom(full) >= wordsNeed -> PillMode.BESIDE
+                besideRoom(full) >= (if (asks) askNeed else wordsNeed) -> PillMode.BESIDE
 
                 // the number a little smaller (never under PILL_KEEP): under it
                 rowFits && rowSize >= full * PILL_KEEP * 0.999f -> PillMode.ROW
