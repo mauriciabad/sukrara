@@ -274,6 +274,9 @@ class AlertRuntime(
      */
     private var ringing: Long? = null
 
+    /** The words last published for the sensor's end ([endSure]). */
+    private var saidSure = true
+
     private fun now(): Long = clock.now().epochSecond
 
     /**
@@ -687,6 +690,7 @@ class AlertRuntime(
                 sensorEnded.clear()
             },
         )
+        if (endSure() != saidSure) attempt(Step.Publish) { publishUi(now) }
         planSensorEnded(m, now)
     }
 
@@ -702,6 +706,9 @@ class AlertRuntime(
         sensorEndedAt = next
         attempt(Step.Alarm) { setAlarm(alarmAt) }
     }
+
+    /** *Sensor ended*, or only *No readings* ([SensorEndedNotice.sureOf]): your own glucose has its own notice, always sure. */
+    private fun endSure(): Boolean = machine?.role.let { it == null || it == AlertRole.WEARER } || sensorEnded.sureOf(sensorEnd, newestRead)
 
     private suspend fun applySensorEnded(effect: SensorEndedEffect?) {
         when (effect) {
@@ -1374,8 +1381,10 @@ class AlertRuntime(
     private fun publishUi(now: Long) {
         val m = machine
         val ui = m?.uiState(now) ?: EngineUiState()
+        saidSure = endSure()
         publish(
             AlertUiState(
+                sensorEndSure = saidSure,
                 firingKinds = firing.values.map { it.kind.wire }.toSet(),
                 // what the wrist says (#248): an alert whose notification is up, its own or a stand-in that rang, and
                 // whose ring found the phone locked, with no unlock since

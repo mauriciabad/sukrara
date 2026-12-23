@@ -277,8 +277,11 @@ data class LiveNotificationContent(
             why: UiText?,
             prefs: NotificationPrefs,
             now: Instant,
-        ): LiveNotificationContent =
-            when (look.state) {
+        ): LiveNotificationContent {
+            val last = state.latest
+            // the notice beside it doesn't say that the sensor ended either (SPEC §10)
+            if (look.state == GlucoseLook.State.ENDED && !state.alerts.sensorEndSure && last != null) return noReadings(last.t, why)
+            return when (look.state) {
                 GlucoseLook.State.ENDED -> {
                     plain(
                         UiText(R.string.monitor_notif_sensor_ended),
@@ -315,18 +318,7 @@ data class LiveNotificationContent(
                 }
 
                 GlucoseLook.State.NO_READINGS -> {
-                    val at = state.latest!!.t
-                    LiveNotificationContent(
-                        title = UiText(R.string.monitor_notif_no_readings_since, listOf(at)),
-                        text = why,
-                        strike = false,
-                        chip = null,
-                        icon = Icon.NO_READINGS,
-                        readingAt = at,
-                        tap = Target.QuickTreatment(),
-                        actions = emptyList(),
-                        hideUnderWidget = true,
-                    )
+                    noReadings(state.latest!!.t, why)
                 }
 
                 GlucoseLook.State.VALUE -> {
@@ -335,6 +327,22 @@ data class LiveNotificationContent(
                     }
                 }
             }
+        }
+
+        private fun noReadings(
+            at: Instant,
+            why: UiText?,
+        ) = LiveNotificationContent(
+            title = UiText(R.string.monitor_notif_no_readings_since, listOf(at)),
+            text = why,
+            strike = false,
+            chip = null,
+            icon = Icon.NO_READINGS,
+            readingAt = at,
+            tap = Target.QuickTreatment(),
+            actions = emptyList(),
+            hideUnderWidget = true,
+        )
 
         /**
          * A value: a Live Update when the chip is wanted and allowed and the root value isn't in the bar, else the card
@@ -386,7 +394,7 @@ data class LiveNotificationContent(
                 // a sensor past its end that still sends (#343), or has just ended (#3): the value, and under it that
                 text =
                     when {
-                        look.ended -> UiText(R.string.monitor_notif_sensor_ended_line)
+                        look.ended && state.alerts.sensorEndSure -> UiText(R.string.monitor_notif_sensor_ended_line)
 
                         look.pastEnd -> UiText(R.string.monitor_notif_sensor_past_end_line)
 

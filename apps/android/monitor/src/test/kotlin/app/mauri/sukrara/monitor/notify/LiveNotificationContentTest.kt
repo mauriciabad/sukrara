@@ -243,6 +243,25 @@ class LiveNotificationContentTest {
         assertTrue(content(state(sensor = SensorState.Ended, role = SourceSpec.TheirSukrara)).actions.isEmpty())
     }
 
+    /** #369: the notice beside it says *No readings* then, so *Sensor ended* here would contradict it. */
+    @Test
+    fun `an end that its source doesn't stand behind reads as no readings`() {
+        fun unsure(
+            ageS: Long,
+            sensor: SensorState,
+        ) = state(
+            ageS = ageS,
+            sensor = sensor,
+            role = SourceSpec.TheirSukrara,
+        ).let { it.copy(alerts = it.alerts.copy(sensorEndSure = false)) }
+        for (sensor in listOf(SensorState.Ended, SensorState.PastEnd(now.minusSeconds(540)))) {
+            val c = content(unsure(16 * 60, sensor))
+            assertEquals(UiText(R.string.monitor_notif_no_readings_since, listOf(now.minusSeconds(16 * 60))), c.title)
+            assertEquals(Icon.NO_READINGS, c.icon)
+        }
+        assertNull("nor under its last value", content(unsure(30, SensorState.Ended)).text)
+    }
+
     @Test
     fun `sensor ended asks the wearer to replace it`() {
         val c = content(state(ageS = 6 * 60, sensor = SensorState.Ended))

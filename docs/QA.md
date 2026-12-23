@@ -603,7 +603,7 @@ over nothing:
       for 5 min and gone again: it comes back without sound. Back for 20 min and gone again: it rings again. Back for more than an
       hour and gone again: *No data* rings after 20 min, with no *Sensor ended*. The follower's phone off from before the end until
       13 h after it: it rings 15 min after Sukrara opens. The follower offline instead: *No readings · The last sensor
-      known reached its end…* on the phone, *No data* on the Mac.
+      known reached its end…* on the phone, the glucose notification beside it *No readings since …* (#369), *No data* on the Mac.
       *Night alerts* on with *No data* off in them, the night's end in 20 min, and the readings stopped (#362): *Sensor ended* without
       sound, and it rings when the night ends; swiped away before, it doesn't.
       Settings › Alerts › *Sensor ended* off → it asks first; *Turn off* → nothing. The wearer's own phone has no such row.

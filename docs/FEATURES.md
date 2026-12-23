@@ -5551,7 +5551,8 @@ Wearer only (`sensorend/`; rules in `SensorEndPlan`, tests `SensorEndPlanTest`);
     logged never stops unheard. After an hour *No data* counts again (below), which limits the rings (`SensorEndedStopsTest(s)`).
   - **It claims only what the source says.** This device may be the one that was cut off while a new sensor went on, and a
     Nightscout site's start may be an old sensor's. Then a Mac rings *No data* instead, and an Android phone, whose *No data* is quiet
-    past the end it knows, says *No readings · The last sensor known reached its end. A new one may have started.*; a Nightscout
+    past the end it knows, says *No readings · The last sensor known reached its end. A new one may have started.*
+    (the glucose notification beside it *No readings since 14:05*, by the same decision, #369); a Nightscout
     site, and a start set by hand on a Mac (Dexcom Share's only one), always have these words. When the source says it, the words change without a sound.
   - Its switch, each device's own, is under *No data* in Settings › Alerts (`alerts.sensorEnded`, on by default) and says how it
     sounds; turning it off asks first (*Turn off Sensor ended?* · *Nothing will tell you when readings stop after the sensor's end.

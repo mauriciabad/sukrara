@@ -32,6 +32,9 @@ data class SensorEndNow(
         saidAt != null &&
             saidAt > maxOf(if (endedAt == null) end else 0L, (latest ?: 0L) + SensorTiming.STOPPED_AFTER_S)
 
+    /** Its end can be told as *Sensor ended* after the [latest] reading: else only that no readings come. */
+    fun sure(latest: Long?): Boolean = dated && said(latest)
+
     /** Since when nothing was heard of it: its [latest] reading, or the source's start (one ahead of the clock says nothing). */
     fun heard(
         latest: Long?,
@@ -99,6 +102,15 @@ class SensorEndedNotice(
     private val up: SavedSensorEnded? get() = state?.takeIf { it.up }
 
     /**
+     * THE words for [sensor]'s end after the [latest] reading, wherever this device says it: the notice's own while it is up,
+     * and by the same rule while it isn't (off, its readings just stopping).
+     */
+    fun sureOf(
+        sensor: SensorEndNow?,
+        latest: Long?,
+    ): Boolean = up?.sure ?: sensor?.sure(latest) ?: true
+
+    /**
      * The rules at [now]: the source's [sensor] (null = it says nothing of it now, which changes nothing), its newest
      * reading's time ([latest]), whether the notice and the alerts are on, and this device's Mute all ([muteAllUntil], 0 =
      * off). [read]: a reading of that sensor came here while it was new, so its end is news however late this device learns it.
@@ -135,7 +147,7 @@ class SensorEndedNotice(
         if (disproves(sensor, latest)) return end()
         val muted = muteAllUntil > now
         val quiet = !muted && quietUntil > now
-        val sure = sensor.dated && sensor.said(latest)
+        val sure = sensor.sure(latest)
         val was = state?.takeIf { it.isOf(sensor, latest) }
         // readings were back for long enough since the last ring: this is another stop, to be told as the first one
         val again = was != null && was.rang && was.stoppedAgain(latest)

@@ -187,12 +187,31 @@ class SensorEndedRuntimeTest {
         at(901)
         hub(SensorState.Ended, state = cut)
         assertEquals(listOf("ring Ana, not sure"), log)
+        assertEquals("the glucose notification has its words", false, rig.published.sensorEndSure)
         at(4000)
         hub(SensorState.Ended, state = said(cut))
+        assertEquals(true, rig.published.sensorEndSure)
         assertEquals("the same notice, now for sure", listOf("ring Ana, not sure", "show Ana"), log)
         at(5000)
         hub(SensorState.Ended, state = cut)
         assertEquals(2, log.size)
+        assertEquals("said for sure once, both keep it", true, rig.published.sensorEndSure)
+    }
+
+    /** #369, with the notice off, before it rings, and on the wearer's phone. */
+    @Test fun `the glucose notification's words follow the same rule while no notice is up`() {
+        val cut = rig.followerState(last)
+        hub(SensorState.PastEnd(end))
+        assertEquals(true, rig.published.sensorEndSure)
+        hub(SensorState.PastEnd(end), state = cut)
+        assertEquals("before the ring", false, rig.published.sensorEndSure)
+        runBlocking { runtime.onSettings(AlertSettings(sensorEnded = false)) }
+        at(901)
+        hub(SensorState.Ended, state = cut)
+        assertEquals(emptyList<String>(), log)
+        assertEquals("the notice is off", false, rig.published.sensorEndSure)
+        hub(SensorState.Ended, state = rig.wearerState(last))
+        assertEquals("your own", true, rig.published.sensorEndSure)
     }
 
     @Test fun `an online source says it while it answers, a Nightscout site never for sure`() {

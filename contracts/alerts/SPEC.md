@@ -974,7 +974,8 @@ Scenarios `sensor-ended.txt`.
   on any device: no data rings. When the source doesn't:
   - *A Mac* says nothing here: its no data rings (§1 "A source that must be asked"). One of the two always tells.
   - *Android*, whose no data is quiet from the end known on, rings all the same, with words that claim nothing: `copy.json`
-    `sensor_ended_unsure`. Once the source says it, the words change without a sound.
+    `sensor_ended_unsure`. Once the source says it, the words change without a sound. The glucose notification beside it follows
+    the same decision (#369): *No readings since 14:05* there, never *Sensor ended*, also with this notice off.
   - *A start that someone typed in* (a Nightscout site's, one set by hand) always has those words, on both.
 - **Clear**: a reading of the last 15 min, whatever the source says of its sensor then (it still sends), another sensor, another person's
   readings or none, the switch or the alerts turned off. A source that says nothing of its sensor for a while changes nothing.

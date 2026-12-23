@@ -234,6 +234,12 @@ data class AlertUiState(
     /** The night alerts apply until then (contracts/alerts/SPEC.md §1 "Night alerts", #38); null = the day rules. */
     val nightUntil: Instant? = null,
     /**
+     * A sensor whose readings have stopped past its end is told as *Sensor ended*; false = only as *No readings*, on a phone
+     * that shows someone else's glucose while the source doesn't stand behind that end (contracts/alerts/SPEC.md §10): it
+     * can't be reached, or somebody typed the sensor's start in. A new sensor may be on.
+     */
+    val sensorEndSure: Boolean = true,
+    /**
      * The runtime's steps that failed on their last attempt, each with the exception's class (`Show:level
      * NotFoundException`, `Alarm SecurityException`, `Save IOException`…; never a value), each until it works again.
      * The alert checklist ([AlertReadiness]) reads it: a `Show` step is [AlertRequirement.AlertShown], the others
