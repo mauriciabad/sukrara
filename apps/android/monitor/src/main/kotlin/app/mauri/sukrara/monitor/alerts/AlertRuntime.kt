@@ -1347,7 +1347,8 @@ class AlertRuntime(
         if (m.role == AlertRole.WEARER) return now <= stops
         if (!own.sensorEnded) return false
         val up = sensorEnded.state?.takeIf { it.up } ?: return now <= stops || sensorEndedAt != null
-        return !up.rang && !up.shown
+        // rang, unless it still has another stop to tell
+        return !up.shown && (!up.rang || sensorEndedAt != null)
     }
 
     private fun publishUi(now: Long) {

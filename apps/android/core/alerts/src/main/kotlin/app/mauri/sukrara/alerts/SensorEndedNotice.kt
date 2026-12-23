@@ -210,8 +210,9 @@ class SensorEndedNotice(
     ): Long? {
         val stopped = sensor?.heard(latest, now)?.let { it + SensorTiming.STOPPED_AFTER_S + 1 } ?: 0L
         up?.let {
-            if (it.rang) return null
-            // held; after a start the readings get their time first
+            // told, and nothing has come back since
+            if (it.rang && !it.stoppedAgain(latest)) return null
+            // held, or another stop to tell; after a start the readings get their time first
             val until = if (muteAllUntil > now) muteAllUntil else quietUntil
             return maxOf(until, stopped).takeIf { at -> at > now && at != Rules.NEVER }
         }

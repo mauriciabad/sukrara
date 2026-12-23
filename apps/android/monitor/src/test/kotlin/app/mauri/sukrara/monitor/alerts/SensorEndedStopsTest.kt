@@ -112,6 +112,45 @@ class SensorEndedStopsTest {
         assertEquals(listOf(16 to "ended", 356 to "ended", 696 to "ended"), sounds)
     }
 
+    /** From [from] to [to] on a sleeping phone: only the runtime's exact alarm wakes it. */
+    private fun asleep(
+        from: Int,
+        to: Int,
+    ) {
+        for (m in from..to) {
+            rig.clock.instant = end.plusSeconds(m * 60L)
+            if (rig.alarm.at?.let { it <= rig.clock.now().epochSecond } != true) continue
+            val before = rig.presenter.endedLog.size
+            runBlocking { runtime.tick() }
+            if (rig.presenter.endedLog
+                    .drop(before)
+                    .any { it.startsWith("ring") }
+            ) {
+                sounds += m to "ended"
+            }
+        }
+    }
+
+    /** Another stop to tell while the notice is still up from the last ring. */
+    @Test fun `a phone asleep since the app opened again tells the stop on time`() {
+        ended()
+        restart()
+        reading = rig.reading(118, end.plusSeconds(300 * 60))
+        minute(340, reads = false)
+        asleep(341, 900)
+        assertEquals(listOf(16 to "ended", 356 to "ended"), sounds)
+    }
+
+    @Test fun `so does one whose Mute all ended while the app was closed`() {
+        walk(-30, 0, reads = true)
+        runBlocking { runtime.muteAll(300) }
+        walk(1, 200, reads = false)
+        restart()
+        minute(340, reads = false)
+        asleep(341, 900)
+        assertEquals(listOf(356 to "ended"), sounds)
+    }
+
     @Test fun `a phone off from before the end until 13 h after it says that the readings stopped`() {
         walk(-60, -10, reads = true)
         restart()

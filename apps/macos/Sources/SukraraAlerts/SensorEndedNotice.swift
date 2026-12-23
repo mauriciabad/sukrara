@@ -242,8 +242,9 @@ public struct SensorEndedNotice: Sendable {
     ) -> Int64? {
         let stopped = sensor?.heard(latest: latest, now: now).map { $0 + Self.stopped + 1 } ?? 0
         if let up {
-            guard !up.rang else { return nil }
-            // held; after a start or a wake the readings get their time first
+            // told, and nothing has come back since
+            guard !up.rang || up.stoppedAgain(latest) else { return nil }
+            // held, or another stop to tell; after a start or a wake the readings get their time first
             let at = max(muteAllUntil > now ? muteAllUntil : quietUntil, stopped)
             return at > now && at != Int64.max ? at : nil
         }
