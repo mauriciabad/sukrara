@@ -97,8 +97,8 @@ import Testing
     @MainActor func model(_ http: FakeCareLinkHTTP, alerts: AlertController? = nil) -> (AppModel, URL) {
         let dir = FileManager.default.temporaryDirectory.appending(path: "carelink-app-\(UUID().uuidString)")
         let source = CareLinkSource(
-            http: http, live: InMemoryReadingsStore(), state: JSONFileStore(url: dir.appending(path: "state.json")),
-            secrets: InMemorySecretStore(), clock: clock, sleep: { _ in try await Task.sleep(for: .seconds(3600)) })
+            http: http, directory: dir, kept: dir.appending(path: "kept"), secrets: InMemorySecretStore(), clock: clock,
+            sleep: { _ in try await Task.sleep(for: .seconds(3600)) })
         let plan = LaunchPlan(mode: .normal, services: .all, data: .user(home: URL(fileURLWithPath: "/Users/u")))
         return (AppModel(plan: plan, clock: clock, alerts: alerts, careLink: source), dir)
     }

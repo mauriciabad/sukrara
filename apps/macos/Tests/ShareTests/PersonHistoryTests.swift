@@ -1,0 +1,275 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+import Foundation
+import SukraraCore
+import SukraraTesting
+import Testing
+
+@testable import SukraraShare
+
+/// #323: each person's history is in their own folder, so a change of person never copies, moves or empties one. Whatever
+/// the disk does, the next person is read at once, two people's data never mix, and the earlier history is still there.
+extension LibreLinkUpSourceTests {
+    private static let anaID = KeptHistory.id(.libreLinkUp, ana)
+    private static let leoID = KeptHistory.id(.libreLinkUp, leo)
+
+    /// Every file under `folder` by its path, with what it holds.
+    private static func files(_ folder: URL) -> [String: Data] {
+        let names = FileManager.default.enumerator(atPath: folder.path)?.allObjects.compactMap { $0 as? String } ?? []
+        return Dictionary(
+            uniqueKeysWithValues: names.compactMap { name in
+                (try? Data(contentsOf: folder.appending(path: name))).map { (name, $0) }
+            })
+    }
+
+    /// A new run of the app over the same files.
+    private func again(_ r: Rig) -> LibreLinkUpSource {
+        LibreLinkUpSource(
+            http: r.http, directory: r.dir, kept: r.kept, secrets: r.secrets, clock: clock,
+            sleep: { _ in try await Task.sleep(for: .seconds(3600)) })
+    }
+
+    /// Ana read with a treatment of this Mac's, Leo shared too.
+    private func anaRead() async throws -> (Rig, Treatment) {
+        let s = server()
+        s.people.withLock { $0 = [(Self.ana, "Ana"), (Self.leo, "Leo")] }
+        let r = rig(s)
+        _ = await r.source.connect(email: Self.email, password: Self.password)
+        await r.source.set(LibreLinkUpConfig(patient: Self.ana))
+        _ = try #require(await wait(r.source) { $0.monitoring })
+        let carbs = Treatment(
+            id: UUID().uuidString.lowercased(), k: .carbs, a: 30, t: Int64(clock.now.timeIntervalSince1970), n: "",
+            u: Int64(clock.now.timeIntervalSince1970 * 1000), o: .mac)
+        #expect(await r.source.write(carbs))
+        return (r, carbs)
+    }
+
+    @Test func aFullDiskNeverHoldsUpTheNextPersonNorLosesTheOneBefore() async throws {
+        let (r, carbs) = try await anaRead()
+        defer {
+            try? DiskFull.allow(r.dir)
+            try? FileManager.default.removeItem(at: r.dir)
+        }
+        let ana = await r.source.readings(since: .distantPast)
+        let before = Self.files(KeptHistory.folder(Self.anaID, in: r.kept))
+        try DiskFull.refuse(r.dir)
+        await r.source.set(LibreLinkUpConfig(patient: Self.leo))
+        let leo = try #require(await wait(r.source) { $0.patient == Self.leo && $0.monitoring })
+        #expect(!leo.readings.isEmpty && leo.readings.allSatisfy { $0.mgdl >= 150 } && leo.treatments.isEmpty)
+        #expect(await r.source.readings(since: .distantPast).allSatisfy { $0.mgdl >= 150 })
+        // Ana's files are as they were, and she is listed
+        #expect(Self.files(KeptHistory.folder(Self.anaID, in: r.kept)) == before)
+        #expect(KeptHistory.notShown(with: Self.leoID, in: r.kept).map(\.name) == ["Ana Example"])
+        // back to Ana and to Leo, still full: each finds their own
+        await r.source.set(LibreLinkUpConfig(patient: Self.ana))
+        let back = try #require(await wait(r.source) { $0.patient == Self.ana && $0.monitoring })
+        #expect(back.treatments.map(\.id) == [carbs.id])
+        #expect(await r.source.readings(since: .distantPast) == ana)
+        let first = leo.readings
+        clock.advance(by: 120)
+        await r.source.set(LibreLinkUpConfig(patient: Self.leo))
+        _ = try #require(await wait(r.source) { $0.patient == Self.leo && $0.monitoring })
+        #expect(Set(await r.source.readings(since: .distantPast)).isSuperset(of: first))
+        // there is room again: the next answer puts what waited in memory on the disk too
+        try DiskFull.allow(r.dir)
+        clock.advance(by: 120)
+        await r.source.retry()
+        _ = try #require(await wait(r.source) { $0.lastAnswer == clock.now })
+        let kept = await KeptHistory.readings(Self.leoID, in: r.kept)
+        #expect(Set(kept.map(\.t)).isSuperset(of: first.map(\.t)) && kept.allSatisfy { $0.mgdl >= 150 })
+        #expect(await KeptHistory.readings(Self.anaID, in: r.kept) == ana)
+        await r.source.set(nil)
+    }
+
+    /// The app ends in the middle, with nothing of the change on the disk: the next run reads whoever is picked now.
+    @Test(arguments: [true, false]) func aCrashAfterTheChangeKeepsBothApart(full: Bool) async throws {
+        let (r, carbs) = try await anaRead()
+        defer {
+            try? DiskFull.allow(r.dir)
+            try? FileManager.default.removeItem(at: r.dir)
+        }
+        let ana = await r.source.readings(since: .distantPast)
+        if full { try DiskFull.refuse(r.dir) }
+        await r.source.set(LibreLinkUpConfig(patient: Self.leo))
+        if !full { _ = try #require(await wait(r.source) { $0.patient == Self.leo && $0.monitoring }) }
+        await r.source.set(nil)
+        try DiskFull.allow(r.dir)
+
+        let next = again(r)
+        await next.set(LibreLinkUpConfig(patient: Self.leo))
+        let leo = try #require(await wait(next) { $0.patient == Self.leo && $0.monitoring })
+        #expect(leo.readings.allSatisfy { $0.mgdl >= 150 } && leo.treatments.isEmpty)
+        #expect(await next.readings(since: .distantPast).allSatisfy { $0.mgdl >= 150 })
+        await next.set(nil)
+
+        let last = again(r)
+        await last.set(LibreLinkUpConfig(patient: Self.ana))
+        let back = try #require(await wait(last) { $0.patient == Self.ana && $0.monitoring })
+        #expect(back.treatments.map(\.id) == [carbs.id])
+        #expect(await last.readings(since: .distantPast) == ana)
+        await last.set(nil)
+    }
+
+    /// Back and forth faster than the answers come, from several places at once: each one's stay in their own folder.
+    @Test func quickChangesNeverMixTwoPeople() async throws {
+        let (r, carbs) = try await anaRead()
+        defer { try? FileManager.default.removeItem(at: r.dir) }
+        let source = r.source
+        await withTaskGroup(of: Void.self) { group in
+            for i in 0..<40 {
+                group.addTask {
+                    await source.set(LibreLinkUpConfig(patient: i.isMultiple(of: 2) ? Self.leo : Self.ana))
+                    if i.isMultiple(of: 5) { await source.retry() }
+                    if i.isMultiple(of: 7) { await source.network(online: false) }
+                    if i.isMultiple(of: 7) { await source.network(online: true) }
+                }
+            }
+        }
+        for (who, id) in [(Self.leo, Self.leoID), (Self.ana, Self.anaID)] {
+            clock.advance(by: 60)
+            await source.set(LibreLinkUpConfig(patient: who))
+            await source.retry()
+            let now = clock.now
+            let s = try #require(await wait(source) { $0.patient == who && $0.lastAnswer == now && $0.monitoring })
+            let theirs: (Reading) -> Bool = { ($0.mgdl >= 150) == (who == Self.leo) }
+            #expect(s.readings.allSatisfy(theirs) && s.treatments.map(\.id) == (who == Self.ana ? [carbs.id] : []))
+            #expect(await source.readings(since: .distantPast).allSatisfy(theirs))
+            let kept = await KeptHistory.readings(id, in: r.kept)
+            #expect(!kept.isEmpty && kept.allSatisfy(theirs))
+        }
+        await source.set(nil)
+    }
+
+    /// Settings' *Delete*: nothing of it comes back from memory when the person is read again.
+    @Test func aDeletedHistoryStartsWithNothing() async throws {
+        let (r, _) = try await anaRead()
+        defer { try? FileManager.default.removeItem(at: r.dir) }
+        let old = await r.source.readings(since: .distantPast)
+        await r.source.set(LibreLinkUpConfig(patient: Self.leo))
+        _ = try #require(await wait(r.source) { $0.patient == Self.leo && $0.monitoring })
+        KeptHistory.delete(Self.anaID, in: r.kept)
+        await r.source.deleted(Self.anaID)
+        clock.advance(by: 3600)
+        await r.source.set(LibreLinkUpConfig(patient: Self.ana))
+        let back = try #require(await wait(r.source) { $0.patient == Self.ana && $0.monitoring })
+        #expect(back.treatments.isEmpty)
+        #expect(Set(await r.source.readings(since: .distantPast)).isDisjoint(with: old))
+        await r.source.set(nil)
+    }
+}
+
+extension CareLinkSourceTests {
+    /// A care partner goes from one person to another and back on a full disk.
+    @Test func aCarePartnersPeopleStayApartOnAFullDisk() async throws {
+        let r = rig()
+        defer {
+            try? DiskFull.allow(r.dir)
+            try? FileManager.default.removeItem(at: r.dir)
+        }
+        r.server.role.withLock { $0 = "CARE_PARTNER_OUS" }
+        r.server.patients.withLock { $0 = [("wearer_a", "Alex"), ("wearer_e", "Leo")] }
+        let (_, callback) = try await signIn(r)
+        _ = await r.source.finish(callback: callback)
+        await r.source.set(CareLinkConfig(patient: "wearer_a"))
+        let alex = try #require(await wait(r.source) { $0.patient == "wearer_a" && $0.monitoring })
+        let his = await r.source.readings(since: .distantPast)
+        try DiskFull.refuse(r.dir)
+        await r.source.set(CareLinkConfig(patient: "wearer_e"))
+        let leo = try #require(await wait(r.source) { $0.patient == "wearer_e" && $0.monitoring })
+        #expect(leo.name == "Leo Example" && leo.readings.last?.mgdl == 161 && leo.readings.last != alex.readings.last)
+        let leos = await r.source.readings(since: .distantPast)
+        #expect(Set(leos).isDisjoint(with: his))
+        let alexID = KeptHistory.id(.miniMed, "partner_c/wearer_a")
+        #expect(await KeptHistory.readings(alexID, in: r.kept) == his)
+        await r.source.set(CareLinkConfig(patient: "wearer_a"))
+        _ = try #require(await wait(r.source) { $0.patient == "wearer_a" && $0.monitoring })
+        #expect(await r.source.readings(since: .distantPast) == his)
+        await r.source.set(nil)
+    }
+}
+
+extension CareLinkSourceTests {
+    /// The Keychain won't give the account, and another of its people is picked: their own history opens, and what is logged
+    /// goes to them.
+    @Test func anotherPersonPickedWithoutTheAccountIsStillThem() async throws {
+        let r = rig()
+        defer { try? FileManager.default.removeItem(at: r.dir) }
+        r.server.role.withLock { $0 = "CARE_PARTNER_OUS" }
+        r.server.patients.withLock { $0 = [("wearer_a", "Alex"), ("wearer_e", "Leo")] }
+        let (_, callback) = try await signIn(r)
+        _ = await r.source.finish(callback: callback)
+        await r.source.set(CareLinkConfig(patient: "wearer_a"))
+        _ = try #require(await wait(r.source) { $0.patient == "wearer_a" && $0.monitoring })
+        let his = await r.source.readings(since: .distantPast)
+        await r.source.set(nil)
+        let locked = LockableSecretStore()
+        locked.lock(true)
+        let next = CareLinkSource(
+            http: r.http, directory: r.dir, kept: r.kept, secrets: locked, clock: clock,
+            sleep: { _ in try await Task.sleep(for: .seconds(3600)) })
+        await next.set(CareLinkConfig(patient: "wearer_e"))
+        let leo = try #require(await wait(next) { $0.keychainUnreadable })
+        #expect(leo.patient == "wearer_e" && leo.readings.isEmpty)
+        let carbs = Treatment(k: .carbs, a: 20, t: 1, u: 1, o: .mac)
+        #expect(await next.write(carbs))
+        await next.set(nil)
+        await next.set(CareLinkConfig(patient: "wearer_a"))
+        let alex = try #require(await wait(next) { $0.patient == "wearer_a" && $0.keychainUnreadable })
+        #expect(!alex.treatments.map(\.id).contains(carbs.id))
+        #expect(await next.readings(since: .distantPast) == his)
+        await next.set(nil)
+    }
+}
+
+extension NightscoutSourceTests {
+    /// Another site on a full disk: read at once, and the first one's history is there again with it.
+    @Test func anotherSiteIsReadOnAFullDisk() async throws {
+        let site = Site()
+        site.entries = [entry(60, 120)]
+        let r = rig(site)
+        defer {
+            try? DiskFull.allow(r.dir)
+            try? FileManager.default.removeItem(at: r.dir)
+        }
+        await r.source.set(NightscoutConfig(site: Self.site, secret: Self.token, treatments: false))
+        _ = try #require(await wait(r.source) { $0.readings.count == 1 })
+        try DiskFull.refuse(r.dir)
+        let other = Self.site + "/leo"
+        site.entries = [entry(30, 200)]
+        await r.source.set(NightscoutConfig(site: other, secret: Self.token, treatments: false))
+        let leo = try #require(await wait(r.source) { $0.host == "ns.example.org/leo" && !$0.readings.isEmpty })
+        #expect(leo.readings.map(\.mgdl) == [200])
+        #expect(await KeptHistory.readings(KeptHistory.id(.nightscout, Self.site), in: r.kept).map(\.mgdl) == [120])
+        // not back at the first one's answers yet: its own history
+        site.entries = []
+        await r.source.set(NightscoutConfig(site: Self.site, secret: Self.token, treatments: false))
+        let back = try #require(await wait(r.source) { $0.host == "ns.example.org" && $0.outcome == .ok })
+        #expect(back.readings.map(\.mgdl) == [120])
+        await r.source.set(nil)
+    }
+
+    /// A site that moved, on a disk that refuses it: the earlier history stays whole, under its old address.
+    @Test func aMoveTheDiskRefusesLosesNothing() async throws {
+        let site = Site()
+        site.entries = [entry(60, 120)]
+        let r = rig(site)
+        defer {
+            try? DiskFull.allow(r.dir)
+            try? FileManager.default.removeItem(at: r.dir)
+        }
+        await r.source.set(NightscoutConfig(site: Self.site, secret: Self.token, treatments: false))
+        _ = try #require(await wait(r.source) { $0.readings.count == 1 })
+        try DiskFull.refuse(r.dir)
+        let moved = Self.site + "/new"
+        await r.source.move(from: Self.site, to: moved)
+        site.entries = [entry(30, 130)]
+        await r.source.set(NightscoutConfig(site: moved, secret: Self.token, treatments: false))
+        let now = try #require(await wait(r.source) { $0.host == "ns.example.org/new" && !$0.readings.isEmpty })
+        #expect(now.readings.map(\.mgdl) == [130])
+        let first = KeptHistory.id(.nightscout, Self.site)
+        #expect(KeptHistory.notShown(with: KeptHistory.id(.nightscout, moved), in: r.kept).map(\.id) == [first])
+        #expect(await KeptHistory.readings(first, in: r.kept).map(\.mgdl) == [120])
+        await r.source.set(nil)
+    }
+}

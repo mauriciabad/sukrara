@@ -119,9 +119,10 @@ import Testing
         let secrets: InMemorySecretStore
         let waits: Waits
         let dir: URL
+        var kept: URL { dir.appending(path: "kept") }
     }
 
-    func rig(_ server: Server, offline: Bool = false, kept: Bool = false, status: FakeLibreLinkUpHTTP? = nil) -> Rig {
+    func rig(_ server: Server, offline: Bool = false, status: FakeLibreLinkUpHTTP? = nil) -> Rig {
         let http = FakeLibreLinkUpHTTP(unanswered: offline ? URLError(.notConnectedToInternet) : URLError(.timedOut)) {
             offline ? nil : server.answer($0)
         }
@@ -129,9 +130,7 @@ import Testing
         let secrets = InMemorySecretStore()
         let waits = Waits()
         let source = LibreLinkUpSource(
-            http: http, live: InMemoryReadingsStore(), graph: InMemoryReadingsStore(),
-            state: JSONFileStore(url: dir.appending(path: "state.json")), secrets: secrets,
-            kept: kept ? dir.appending(path: "kept") : nil, clock: clock,
+            http: http, directory: dir, kept: dir.appending(path: "kept"), secrets: secrets, clock: clock,
             sleep: { s in
                 waits.list.withLock { $0.append(s) }
                 try await Task.sleep(for: .seconds(3600))
@@ -347,8 +346,7 @@ import Testing
         await r.source.set(nil)
         // a restart (a new source over the same Keychain) sends it from its first call
         let restarted = LibreLinkUpSource(
-            http: r.http, live: InMemoryReadingsStore(), graph: InMemoryReadingsStore(),
-            state: JSONFileStore(url: r.dir.appending(path: "state.json")), secrets: r.secrets, clock: clock,
+            http: r.http, directory: r.dir, kept: r.kept, secrets: r.secrets, clock: clock,
             sleep: { _ in try await Task.sleep(for: .seconds(3600)) })
         let before = r.http.requests.count
         await restarted.set(LibreLinkUpConfig(patient: Self.ana))
@@ -527,7 +525,7 @@ import Testing
         let change = Treatment(
             id: UUID().uuidString.lowercased(), k: .site, a: 0, t: Int64(clock.now.timeIntervalSince1970),
             u: Int64(clock.now.timeIntervalSince1970 * 1000), o: .mac, st: "extended", sd: 7)
-        let file = r.dir.appending(path: "state.json")
+        let file = KeptHistory.folder(KeptHistory.id(.libreLinkUp, Self.ana), in: r.kept).appending(path: "state.json")
         // a folder in the file's place: every write fails, as on a full disk
         try? FileManager.default.removeItem(at: file)
         try FileManager.default.createDirectory(
@@ -543,8 +541,8 @@ import Testing
     @Test func anotherPersonIsKeptApartAndSigningOutKeepsTheReadings() async throws {
         let s = server()
         s.people.withLock { $0 = [(Self.ana, "Ana"), (Self.leo, "Leo")] }
-        let r = rig(s, kept: true)
-        let kept = r.dir.appending(path: "kept")
+        let r = rig(s)
+        let kept = r.kept
         defer { try? FileManager.default.removeItem(at: r.dir) }
         _ = await r.source.connect(email: Self.email, password: Self.password)
         await r.source.set(LibreLinkUpConfig(patient: Self.ana))
@@ -562,7 +560,7 @@ import Testing
         #expect(r.secrets.read(account: MacSettings.libreLinkUpSecretAccount) == nil)
         #expect(await !r.source.readings(since: .distantPast).isEmpty)
         #expect(await !r.source.write(carbs))  // off: nothing logged
-        // Leo: Ana's readings and log are kept apart (two people's data never mix, none is lost)
+        // Leo has his own history; Ana's stays in hers (two people's data never mix, none is lost)
         let ana = await r.source.readings(since: .distantPast)
         _ = await r.source.connect(email: Self.email, password: Self.password)
         await r.source.set(LibreLinkUpConfig(patient: Self.leo))
@@ -571,19 +569,18 @@ import Testing
         #expect(leo.readings.allSatisfy { $0.mgdl >= 150 })
         #expect(await r.source.readings(since: .distantPast).allSatisfy { $0.mgdl >= 150 })
         let anaID = KeptHistory.id(.libreLinkUp, Self.ana)
-        #expect(
-            KeptHistory.list(in: kept).map(\.id) == [anaID]
-                && KeptHistory.info(anaID, in: kept)?.name?.hasPrefix("Ana") == true)
+        #expect(KeptHistory.notShown(with: KeptHistory.id(.libreLinkUp, Self.leo), in: kept).map(\.id) == [anaID])
+        #expect(KeptHistory.info(anaID, in: kept)?.name?.hasPrefix("Ana") == true)
         #expect(await KeptHistory.readings(anaID, in: kept) == ana)
         #expect(await KeptHistory.treatments(try #require(KeptHistory.info(anaID, in: kept)), in: kept).count == 1)
-        // Ana again: hers come back, Leo's are kept apart
+        // Ana again: hers are there, and Leo's stay in his
         await r.source.set(LibreLinkUpConfig(patient: Self.ana))
         let back = try #require(await wait(r.source) { $0.patient == Self.ana && $0.monitoring })
         #expect(back.treatments.map(\.id) == [carbs.id])
         #expect(await r.source.readings(since: .distantPast).allSatisfy { $0.mgdl < 150 })
-        #expect(KeptHistory.list(in: kept).map(\.id) == [KeptHistory.id(.libreLinkUp, Self.leo)])
+        #expect(KeptHistory.notShown(with: anaID, in: kept).map(\.id) == [KeptHistory.id(.libreLinkUp, Self.leo)])
         await r.source.set(nil)
-        // signed out while another source is read (Also saved on this Mac): Ana is kept apart too, nothing left here
+        // signed out while another source is read (Also saved on this Mac): it reads nobody's
         await r.source.signOut()
         #expect(Set(KeptHistory.list(in: kept).map(\.id)) == [anaID, KeptHistory.id(.libreLinkUp, Self.leo)])
         #expect(await r.source.readings(since: .distantPast).isEmpty)

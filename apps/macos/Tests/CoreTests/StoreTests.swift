@@ -194,6 +194,25 @@ struct StoreTests {
         #expect(await KeptHistory.readings(info.id, in: kept, since: clock.now.addingTimeInterval(-86_400)).count == 1)
     }
 
+    /// A disk that refuses writes (full): what comes in is there to read all the same, also with months to seal, and the
+    /// next write that works puts it all in the file.
+    @Test func aRefusedWriteKeepsTheReadingsInMemoryUntilOneWorks() async throws {
+        let old = ReadingsFileStore(directory: directory, clock: clock)
+        try await old.merge([reading(10, 90)])
+        // months later: what is in the file belongs to a sealed month now, and nothing can be written
+        clock.advance(by: 200 * 86_400)
+        try DiskFull.refuse(directory)
+        let store = ReadingsFileStore(directory: directory, clock: clock)
+        #expect(try await store.load(since: .distantPast).map(\.mgdl) == [90])
+        await #expect(throws: (any Error).self) { try await store.merge([reading(5, 110)]) }
+        await #expect(throws: (any Error).self) { try await store.merge([reading(4, 111)]) }
+        #expect(try await store.load(since: .distantPast).map(\.mgdl) == [90, 110, 111])
+        try DiskFull.allow(directory)
+        try await store.merge([reading(3, 112)])
+        let reopened = ReadingsFileStore(directory: directory, clock: clock)
+        #expect(try await reopened.load(since: .distantPast).map(\.mgdl) == [90, 110, 111, 112])
+    }
+
     @Test func treatmentsRoundTripAndCorruption() async throws {
         let store = TreatmentFileStore(directory: directory, clock: clock)
         let entry = FollowedTreatments.Entry(

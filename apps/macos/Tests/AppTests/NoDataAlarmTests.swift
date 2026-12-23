@@ -320,8 +320,8 @@ import Testing
         secrets.lock(true)
         let waits = Waits(), reads = secrets.reads
         let source = LibreLinkUpSource(
-            http: FakeLibreLinkUpHTTP { _ in nil }, live: InMemoryReadingsStore(), graph: InMemoryReadingsStore(),
-            state: JSONFileStore(url: w.dir.appending(path: "other.json")), secrets: secrets, clock: w.clock,
+            http: FakeLibreLinkUpHTTP { _ in nil }, directory: w.dir.appending(path: "other"),
+            kept: w.dir.appending(path: "other-kept"), secrets: secrets, clock: w.clock,
             sleep: { s in
                 if waits.add(s) == 3 { secrets.lock(false) }
                 if waits.all.count > 3 { try await Task.sleep(for: .seconds(3600)) }

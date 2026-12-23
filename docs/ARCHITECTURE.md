@@ -398,7 +398,7 @@ WidgetFeed (SukraraApp) ── glucose.json in the App Group + WidgetReloadPolic
   countdown's minutes in its last hour) and sensor warm-up / end, each drawing the same snapshot with `now` = the
   entry's date; the policy is `.after(last entry)`, `.never` when there is nothing to age.
 
-- **Stores** (`SukraraCore/Stores`): readings with no time limit (`ReadingsFileStore`, one per source folder):
+- **Stores** (`SukraraCore/Stores`): readings with no time limit (`ReadingsFileStore`, one per folder):
   `readings.csv` (`t_ms,mgdl,rate`, oldest first, the open part: the last 90–121 days, read once at launch and kept in
   memory, appended) and `readings-months/YYYY-MM.csv` (the same format, one per UTC month sealed once it ended more than
   `hotWindow` = 90 days ago: a view's load reads none, an older `since` reads the months it reaches). A backfill
@@ -406,7 +406,10 @@ WidgetFeed (SukraraApp) ── glucose.json in the App Group + WidgetReloadPolic
   leaves a reading twice: the first per `t` is kept, and the next seal repairs it). Damage is quarantined per file. A
   single `readings.csv` from before the months is an open part with months to seal: its first load seals them (no
   migration code). Also `treatments.json` (`TreatmentLog` v1: entry + creator + delivery),
-  `sensor.json`, `wearer-settings.json`. The pump stores (`PumpFileStore`, `pump/`, contracts/pump/README.md "The
+  `sensor.json`, `wearer-settings.json`. A source of the Mac's own (LibreLinkUp, CareLink, Nightscout) has one folder per
+  person or site, `kept/<id>/` (`KeptHistory`, `Histories`): `readings.csv` and its months, LibreLinkUp's `graph/`,
+  `state.json` (the treatments, the sensor), MiniMed's `pump/`, and `kept.json` once it isn't read. The folder's name says
+  whose it is and it never becomes another's; `reads.json` beside only remembers who was read last. The pump stores (`PumpFileStore`, `pump/`, contracts/pump/README.md "The
   stores"): `pump.json` (each source and its last 15 days, the bolus details), `pump-log.jsonl` (one line per change
   since, folded in every 500 lines and at the first read) and `pump-months/YYYY-MM.json` (older rows, every row kept);
   `AppModel` stores each pump update and replays the attached sources at start. An unreadable file is copied to `<name>.corrupt-<unix s>` and reported as a

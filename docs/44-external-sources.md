@@ -721,8 +721,8 @@ Added on the Mac (decisions 7 and 9: the Mac on its own, a parent with their own
   30 min, the graph each minute (12 h at first and after a gap). Live readings and graph points in **two stores**
   merged by the rank rule (`LibreLinkUp.merge`, tested equal to `ReadingRank.merge`): the Mac's readings store keeps
   no reading id, and a live reading arriving after a nearby graph point must still replace it.
-- **Its own treatment log** (`librelinkup/state.json`, as Nightscout's minus the sync); another person starts readings
-  and log again, asked first in Settings when this Mac holds someone's.
+- **Its own treatment log** (as Nightscout's minus the sync), with the readings in the person's own folder
+  (`kept/<id>`, #323); another person is asked first in Settings when this Mac holds someone's.
 - **Setup and Settings › Source**: *Sign in to LibreLinkUp* (the form with AutoFill, *Whose glucose?*, no one shared,
   *Reading received*), the rows (status and exit, account, whose glucose, sensor, *Sign Out of LibreLinkUp…*), the
   panel's reasons and path badge, the widgets' words.
@@ -2240,6 +2240,7 @@ Platform; journey and repro; what's left behind or broken; fix.
 5. **HIGH, Android: history overwritten across sources and people; "The history on this phone stays" is false** (`android/14`).
    - Fix: key someone else's readings by source identity; within one person, fence backfill at the previous source's last reading; correct the dialog copy.
    - **Mac fixed** (30645e8cd, 7b3f274e0): every identity's history apart under `kept/` (`KeptHistory`): LibreLinkUp per patient and Nightscout per site are kept aside and taken back, never deleted (*Read Ana Example's glucose?* still asks: the alerts change person); a follow left with *Keep it* is continued by the next identity read, merged by the fence (`LinkRules.continuing`, checked against link.json's fence cases). `LibreLinkUpSourceTests`, `NightscoutSourceTests`, `KeptHistoryTests`, `AppModelLinkTests.theNextIdentityReadContinuesTheKeptHistory`; walked on a dev run with the fake LibreLinkUp (Alex → Ana: Alex kept apart).
+   - **Mac, since #323**: nothing is kept aside any more. Each person's folder under `kept/` is where their source reads and writes, from the first reading; a change of person opens another. Discarded: copying aside (a full disk lost the history), waiting until the copy works (the next person had no alerts), and moving the folder: on a full 40 MB APFS image a rename failed with `ENOSPC` in one of two tries, as did making a folder.
    - **Android fixed** (f58cb2e77, 705ca9364): one person's history at a time (no database change). `ReadingRank.plan` takes the fence (link.json `fence`, `LinkContractTest`): set at the last reading at every source change for the same person (`AppSources`, `AppSourcesTest`) and at a leave with *Keep it*, so the next source fills gaps and never replaces a kept reading. That makes "The history on this phone stays" true; a person change still deletes it (asked).
 6. **HIGH, Android: another LibreLinkUp person is read without asking, and readings mix.**
    - Fix: port the Mac's confirmation (`M/Windows/Settings/LibreLinkUpRows.swift:129-140`).

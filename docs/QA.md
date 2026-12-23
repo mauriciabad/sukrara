@@ -2214,6 +2214,10 @@ CareLink (`tools/carelink-probe/fake.py`) or a fake Nightscout site serving the 
       following one person: the same. Someone else's LibreLinkUp → CareLink: *Is it the same person?*. The Mac: another site
       → *Same Person* keeps the graph, *Someone Else* empties it and *Also saved on this Mac* lists the first. TalkBack /
       VoiceOver read the question and both answers.
+- [ ] **Another person on a full Mac disk** (#323; a dev run whose data folder is on a small disk image filled to the end,
+      the fake LibreLinkUp with two people): pick the other person → their glucose shows and a low one rings at once, nothing of
+      the first one's on the card, the chart, the report or the export. Quit and open: the same. Pick the first one: everything
+      is there. Make room → at the next reading the second one's are saved (quit and open: still there).
 - [ ] **Whose pump** (docs/44, #328; the emulator, synthetic data; the fake EasyView below): your own glucose, Settings ›
       Source › *Choose pump* › *Medtrum Nano* → sign in → *Is this your pump?* names the person the account follows. *Cancel*:
       no pump on the card, a widget, the notification, the pump page or the watch (the log's hub line says no source), the

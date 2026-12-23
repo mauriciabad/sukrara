@@ -977,7 +977,12 @@ mirrors the wearer; every other → this device's own rules): today's wearers an
   address and API secret (*Forget…*), each only while that source isn't the one in use, then every kept history not
   shown (the person's name or the source's, *Sukrara on a phone · kept 18 Nov 2026*, *Delete…*: *Delete Ana's
   history?* · *This can't be undone.*); one pattern for all: a button with an ellipsis, a confirmation (*Sign Out*;
-  *Forget* and *Delete* destructive; *Cancel*), a tap of haptic when done; hidden when empty. Settings › Sharing on any other source says sharing is for your own
+  *Forget* and *Delete* destructive; *Cancel*), a tap of haptic when done; hidden when empty. **Each person has a history
+  of their own on the Mac** (#323, `KeptHistory`): each LibreLinkUp person, CareLink person and Nightscout site has a
+  folder, with their readings, this Mac's treatments and MiniMed's pump rows. Reading another person opens their folder and
+  leaves the earlier one as it is, so nothing is lost or mixed on a full disk, after a crash or going back and forth, and the
+  new person's glucose and alerts start at once. While the disk has no room, new readings stay in memory (they show and
+  alert) and are saved when there is room; a treatment says it couldn't be saved. Settings › Sharing on any other source says sharing is for your own
   glucose read on this device, with a row to Source. **The name** of whose glucose (*Someone else's · Leo Example*, the
   start page's summary, alerts, the glucose notification, widgets' descriptions) comes from the source in use only: the
   stream's wearer, LibreLinkUp's person; none from a source that gives none (Android `GlucoseState.name`; a follow
@@ -1215,12 +1220,14 @@ min late, backfills; `contracts/sources/sources.json`); its readings are `nights
 - **The Mac without Sukrara on the phone**: setup's first question *Do you have Sukrara on your phone?* (two cards,
   *Yes* preselected and *Recommended*): *Yes · Follow it* → *Follow someone*; *No · Read it here* → the
   sources (*Juggluco on this network*, *Nightscout*, *LibreLinkUp*) → Connect → alerts. A Mac set up before the
-  question isn't asked it. The Mac keeps its own treatment log with a Nightscout source (`nightscout/state.json`): *Add Treatment*, edit,
+  question isn't asked it. The Mac keeps its own treatment log with a Nightscout source (in the site's folder, `KeptHistory`): *Add Treatment*, edit,
   delete and undo work on it, the site's arrive read-only; the panel shows a *Nightscout* path badge and each state as
   its no-data reason. **Another site asks whose it is** (both apps; a new token, or the same address written another way, asks
   nothing): its address can't say whether the same person's site moved or it is someone else's. Mac: *Is it the same person?*
   → *Same Person* (the readings, the log and the pump's rows go on under the new address) / *Someone Else* (the earlier
-  site's readings and log are kept apart on this Mac, `kept/` per site, and come back when it is read again) / *Cancel*.
+  site's readings and log stay in its own folder on this Mac, and are there when it is read again) / *Cancel*. *Same Person* on
+  a disk that refuses the move: the new address starts its own history and the earlier one is listed in *Also saved on this
+  Mac*.
   Android, once the new site answered and while there is a history to lose: *Is this your site too?* → *It's mine* / *Is it
   the same person?* → *Same person* (the history stays, the pump's rows go on under the new address (`PumpStore.move`, #324): the move is noted before the address changes and
   tried at every read until it is done (`NightscoutSource.moves`), so a full phone or the app ending on the way leaves none behind; what was logged here goes up to the new address; its first read
@@ -1508,7 +1515,7 @@ older one, so the sign-in says so).
   E4). The tokens live only in the Keychain (`source.careLinkSecret`); every refresh goes through one task and a
   rotated refresh token is written there before its access token is used (a reused one ends the session). A care
   partner account reads its links: the only one, or *Whose glucose?* (`source.careLinkPatient`; another person than
-  the one held is asked first, the other kept apart: `KeptHistory`).
+  the one held is asked first, each has a history of their own: `KeptHistory`).
 - **Treatments (D4)**: the pump's manual boluses and meals are read-only entries (*From your pump · read-only*, a
   stopped bolus *2.1 of 4u*, a lock instead of edit / delete) beside this Mac's own log; automatic corrections and
   auto-basal are never imported (they would quiet highs all day). They mark the chart, quiet the alerts as a logged dose

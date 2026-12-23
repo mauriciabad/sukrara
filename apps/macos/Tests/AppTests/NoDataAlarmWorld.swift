@@ -70,7 +70,6 @@ import Testing
     let dir = FileManager.default.temporaryDirectory.appending(path: "no-data-\(UUID().uuidString)")
     var secrets: any SecretStoring = InMemorySecretStore()
     private let live = InMemoryReadingsStore()
-    private let graph = InMemoryReadingsStore()
     private(set) var model: AppModel!
     private(set) var alerts: AlertController!
 
@@ -88,10 +87,10 @@ import Testing
 
     /// Opens the app over what the last run kept, set up as the app delegate does (`setUp`: with its source).
     func open(setUp: Bool = true) {
-        let state = dir.appending(path: "state.json")
+        let kept = dir.appending(path: "kept")
         let sleep: @Sendable (Double) async throws -> Void = { _ in try await Task.sleep(for: .seconds(3600)) }
         alerts = AlertController(
-            settings: AlertSettings(), clock: clock, store: kept, notifier: notifier, wake: wake)
+            settings: AlertSettings(), clock: clock, store: self.kept, notifier: notifier, wake: wake)
         let plan = LaunchPlan(mode: .normal, services: .all, data: .user(home: URL(fileURLWithPath: "/Users/u")))
         var lan: (any LanSourcing)?
         var nightscout: (any NightscoutSourcing)?
@@ -100,15 +99,12 @@ import Testing
         switch source {
         case .libreLinkUp:
             libreLinkUp = LibreLinkUpSource(
-                http: libreLinkUpHTTP(), live: live, graph: graph, state: JSONFileStore(url: state), secrets: secrets,
-                clock: clock, sleep: sleep)
+                http: libreLinkUpHTTP(), directory: dir, kept: kept, secrets: secrets, clock: clock, sleep: sleep)
         case .nightscout:
-            nightscout = NightscoutSource(
-                http: nightscoutHTTP(), store: live, state: JSONFileStore(url: state), clock: clock, sleep: sleep)
+            nightscout = NightscoutSource(http: nightscoutHTTP(), kept: kept, clock: clock, sleep: sleep)
         case .careLink:
             careLink = CareLinkSource(
-                http: careLinkHTTP(), live: live, state: JSONFileStore(url: state), secrets: secrets, clock: clock,
-                sleep: sleep)
+                http: careLinkHTTP(), directory: dir, kept: kept, secrets: secrets, clock: clock, sleep: sleep)
         case .juggluco:
             lan = JugglucoLanSource(http: lanHTTP(), store: live, clock: clock, interfaces: { [] }, sleep: sleep)
         }

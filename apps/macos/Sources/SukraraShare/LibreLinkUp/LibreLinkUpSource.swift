@@ -117,11 +117,11 @@ public struct LibreLinkUpSnapshot: Sendable, Equatable {
 }
 
 /// The LibreLinkUp source as the app sees it (`LibreLinkUpSource`; tests use it over a fake `LibreLinkUpHTTP`).
-public protocol LibreLinkUpSourcing: Sendable {
+public protocol LibreLinkUpSourcing: HistoryKeeping {
     /// Each call is one subscriber: the current snapshot first, then every change (only the newest is buffered).
     func snapshots() async -> AsyncStream<LibreLinkUpSnapshot>
-    /// Switches it on with `config`, or off (nil). The same config again changes nothing. Another person than the
-    /// one whose readings and log it holds: theirs are kept aside (`KeptHistory.shelve`) and the other's taken back.
+    /// Switches it on with `config`, or off (nil). The same config again changes nothing. Another person: their own
+    /// history is opened, the one before's stays in its folder (`KeptHistory`).
     func set(_ config: LibreLinkUpConfig?) async
     /// Signs in (Connect): saved only when LibreLinkUp accepts it; whom the account follows, and whom to read (the
     /// only connection, the account's own included; several: the person picks).
@@ -154,23 +154,31 @@ extension LibreLinkUpSourcing {
 /// sensor's serial and start as its life. The account (email, password, token, region) lives only in the Keychain
 /// (`source.libreLinkUpSecret`); the token is reused until 5 minutes before it expires (each login counts towards
 /// LibreLinkUp's lockout), a token refused early signs in again once, a refused password is never retried by itself,
-/// new terms are never accepted for the person. Readings go into its own stores (live and graph apart, all kept), this
-/// Mac's treatment log into `state.json`; one person's at a time, the others kept aside under `kept` (per patient,
-/// `KeptHistory`). HTTPS only, redirects never followed; nothing is ever uploaded.
+/// new terms are never accepted for the person. Each person's readings (live and graph apart, all kept) and this Mac's
+/// treatment log for them live in their own folder under `kept` (`Histories`). HTTPS only, redirects never
+/// followed; nothing is ever uploaded.
 public actor LibreLinkUpSource: LibreLinkUpSourcing {
     private let http: any LibreLinkUpHTTP
     /// Abbott's status page (nil = never asked: tests, offline runs).
     private let status: (any LibreLinkUpHTTP)?
     /// When the status page was last asked (nil = not yet).
     private var statusAsked: Date?
-    private let live: any ReadingsStoring
-    private let graph: any ReadingsStoring
-    private let state: JSONFileStore<LibreLinkUpState>
-    /// The log as last saved (`log()`).
-    private var cached: LibreLinkUpState?
+    /// The histories opened in this run, by patient id, and the one read now.
+    private var histories = Histories<LibreLinkUpState>()
+    /// Where every person's folder is (`SukraraPaths.kept`).
+    private let kept: URL
+    /// Whom it reads and whom the account follows, for the next start.
+    private let accountFile: JSONFileStore<Reads>
+    private var reads = Reads()
+
+    struct Reads: Codable, Sendable, Equatable {
+        /// Whose history was read last ("" = nobody's).
+        var patient = ""
+        /// The people the account followed at the last connections answer (a pick that's gone lists them).
+        var people: [LluPerson] = []
+    }
+
     private let secrets: any SecretStoring
-    /// Where the people it doesn't read now are kept (`SukraraPaths.kept`; nil = nowhere: they are deleted).
-    private let kept: URL?
     private let clock: any TimeSource
     private let sleep: @Sendable (Double) async throws -> Void
     private static let log = Logger(subsystem: SukraraIDs.appBundleID, category: "librelinkup")
@@ -188,7 +196,8 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
     /// Bumped by every config change, sign-in, sign-out and Try Again: a run of an older generation publishes nothing.
     private var generation = 0
     private var online = true
-    private var loaded = false
+    /// The reading of what the last run left (`load`): one, that every call waits for.
+    private var loading: Task<Void, Never>?
     /// When whom the account follows was last read (nil = not yet in this run).
     private var peopleChecked: Date?
     /// The version header sent; raised by a 403 that names a minimum (kept with the account, poll.json `versions`).
@@ -210,35 +219,26 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
     }
 
     public init(
-        http: any LibreLinkUpHTTP, live: any ReadingsStoring, graph: any ReadingsStoring,
-        state: JSONFileStore<LibreLinkUpState>, secrets: any SecretStoring, kept: URL? = nil,
+        http: any LibreLinkUpHTTP, directory: URL, kept: URL, secrets: any SecretStoring,
         clock: any TimeSource = SystemClock(),
         sleep: @escaping @Sendable (Double) async throws -> Void = { try await Task.sleep(for: .seconds($0)) },
         status: (any LibreLinkUpHTTP)? = nil
     ) {
         self.http = http
         self.status = status
-        self.live = live
-        self.graph = graph
-        self.state = state
+        self.accountFile = JSONFileStore(url: directory.appending(path: "reads.json", directoryHint: .notDirectory))
         self.secrets = secrets
         self.kept = kept
         self.clock = clock
         self.sleep = sleep
     }
 
-    /// The source over the files under `directory` (`readings.csv`, `graph/readings.csv`, `state.json`), the people
-    /// it doesn't read now under `kept`.
+    /// The source with its own file under `directory` (`reads.json`), every person's folder under `kept`.
     public static func files(
         directory: URL, kept: URL, secrets: any SecretStoring, http: any LibreLinkUpHTTP = URLSessionLibreLinkUpHTTP(),
         status: (any LibreLinkUpHTTP)? = URLSessionLibreLinkUpHTTP()
     ) -> LibreLinkUpSource {
-        LibreLinkUpSource(
-            http: http, live: ReadingsFileStore(directory: directory),
-            graph: ReadingsFileStore(
-                directory: directory.appending(path: KeptHistory.graphFolder, directoryHint: .isDirectory)),
-            state: JSONFileStore(url: directory.appending(path: KeptHistory.stateFile, directoryHint: .notDirectory)),
-            secrets: secrets, kept: kept, status: status)
+        LibreLinkUpSource(http: http, directory: directory, kept: kept, secrets: secrets, status: status)
     }
 
     public func snapshots() async -> AsyncStream<LibreLinkUpSnapshot> {
@@ -271,8 +271,8 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
             return
         }
         peopleChecked = nil
-        await open(config.patient)
-        start(config)
+        // `restart`: the network may have come back while the history opened, and started a loop of its own
+        if await open(config) { restart() }
     }
 
     public func connect(email: String, password: String) async -> LluConnectResult {
@@ -332,19 +332,20 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
     }
 
     public func signOut() async {
+        await load()
         let running = config != nil
         stop()
         try? secrets.delete(account: MacSettings.libreLinkUpSecretAccount)
         item = .read(nil)
         version = LibreLinkUp.version
         peopleChecked = nil
-        var s = await log()
-        s.people = []
-        if !running, !s.patient.isEmpty {
-            // signed out while another source is read (*Also saved on this Mac*): the person read is kept apart,
-            // listed with its *Delete* (nothing of it would be reachable otherwise)
-            await shelve(s)
-            s = LibreLinkUpState()
+        reads.people = []
+        if !running {
+            // signed out while another source is read (*Also saved on this Mac*): the person's history is listed there with
+            // its *Delete*
+            leave()
+            histories.readNobody()
+            reads.patient = ""
             var snap = current
             snap.patient = ""
             snap.name = ""
@@ -353,7 +354,7 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
             snap.readings = []
             current = snap
         }
-        await save(s)
+        await saveReads()
         // off until a new sign-in picks whom to read (the app clears the pick too)
         config = nil
         var snap = current
@@ -397,26 +398,42 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
     }
 
     public func readings(since: Date) async -> [Reading] {
-        let l = (try? await live.load(since: since)) ?? []
-        let g = (try? await graph.load(since: since)) ?? []
-        return LibreLinkUp.merge(live: l, graph: g)
+        await Self.readings(histories.current, since: since)
+    }
+
+    private static func readings(_ history: OpenHistory<LibreLinkUpState>?, since: Date) async -> [Reading] {
+        guard let history else { return [] }
+        let live = (try? await history.readings.load(since: since)) ?? []
+        let graph = (try? await history.graph.load(since: since)) ?? []
+        return LibreLinkUp.merge(live: live, graph: graph)
+    }
+
+    public func deleted(_ id: String) async {
+        histories.close { KeptHistory.id(.libreLinkUp, $0) == id }
     }
 
     public func write(_ treatment: Treatment) async -> Bool {
-        guard config != nil else { return false }
-        var s = await log()
+        // only into the log of whoever is read (another person's may still be opening)
+        guard let patient = config?.patient, histories.key == patient, let history = histories.current else {
+            return false
+        }
+        var s = history.log
         if let have = s.entries[treatment.id], have.u >= treatment.u { return true }
         var t = treatment
         t.o = .mac
         let before = s.entries[t.id]
         s.entries[t.id] = t
         // in memory first: another write meanwhile goes on from this one
-        cached = s
-        do { try await state.save(s) } catch {
+        histories.setLog(s, of: patient)
+        do { try await history.file.save(s) } catch {
             // an entry this Mac couldn't store isn't in the log: the windows say so instead of showing it
-            cached?.entries[t.id] = before
+            if var now = histories[patient]?.log {
+                now.entries[t.id] = before
+                histories.setLog(now, of: patient)
+            }
             return false
         }
+        guard histories.key == patient else { return true }
         var snap = current
         snap.treatments = s.live
         publish(snap)
@@ -443,98 +460,84 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
         task = Task { [weak self] in await self?.run(config, gen: gen, after: first) }
     }
 
-    /// The account and the log, read once.
+    /// Whom it read last, whom the account follows and the account, read once.
     private func load() async {
-        guard !loaded else { return }
-        loaded = true
-        let s = await log()
+        if loading == nil { loading = Task { await self.readBack() } }
+        await loading?.value
+    }
+
+    private func readBack() async {
+        reads = await accountFile.load() ?? Reads()
         var snap = current
-        snap.patient = s.patient
-        snap.name = s.name
-        snap.people = s.people
-        snap.treatments = s.live
-        snap.sensor = s.sensor
+        snap.people = reads.people
+        if !reads.patient.isEmpty {
+            let history = await opened(reads.patient)
+            histories.read(reads.patient, history)
+            snap.patient = reads.patient
+            snap.name = history.log.name
+            snap.treatments = history.log.live
+            snap.sensor = history.log.sensor
+        }
         current = snap
         publishAccount()
     }
 
-    /// The person's readings and log: another person's are kept aside first and this one's taken back when kept
-    /// (`KeptHistory`, per patient: two people's data never mix, and none is lost).
-    private func open(_ patient: String) async {
-        var s = await log()
-        if s.patient != patient {
-            await shelve(s)
-            s = await unshelve(patient, people: s.people)
-            await save(s)
+    /// `config`'s person's own history from now on; false = another person or a sign-out came meanwhile.
+    private func open(_ config: LibreLinkUpConfig) async -> Bool {
+        let patient = config.patient
+        let history = await opened(patient)
+        guard self.config == config else { return false }
+        if histories.key != patient { leave() }
+        histories.read(patient, history)
+        KeptHistory.reading(KeptHistory.id(.libreLinkUp, patient), in: kept)
+        if var log = histories[patient]?.log, log.name.isEmpty,
+            let name = reads.people.first(where: { $0.id == patient })?.name
+        {
+            log.name = name
+            histories.setLog(log, of: patient)
         }
+        if reads.patient != patient {
+            reads.patient = patient
+            await saveReads()
+        }
+        let day = await Self.readings(histories[patient], since: clock.now.addingTimeInterval(-86_400))
+        guard self.config == config, let log = histories[patient]?.log else { return false }
         var snap = current
         snap.patient = patient
-        snap.name = s.name
-        snap.people = s.people
-        snap.sensor = s.sensor
-        snap.treatments = s.live
+        snap.name = log.name
+        snap.people = reads.people
+        snap.sensor = log.sensor
+        snap.treatments = log.live
         snap.running = true
         // asked to wait: it still is (no call before then), not "connecting"
         snap.outcome = holding ? .rateLimited : nil
         snap.monitoring = false
         snap.clockBehind = nil
         snap.online = online
-        snap.readings = await day()
+        snap.readings = day
         publish(snap)
+        return true
     }
 
-    /// The log (`state.json`, read once): every change reads it and saves it with no wait in between, so a treatment
-    /// written here while a round talks to LibreLinkUp is never overwritten by the round's older copy (as Nightscout's).
-    private func log() async -> LibreLinkUpState {
-        if let cached { return cached }
-        let s = await state.load() ?? LibreLinkUpState()
-        // another call may have read it meanwhile
-        if let cached { return cached }
-        cached = s
-        return s
+    /// `patient`'s history: open already in this run, else its folder's.
+    private func opened(_ patient: String) async -> OpenHistory<LibreLinkUpState> {
+        if let history = histories[patient] { return history }
+        return await .open(
+            KeptHistory.id(.libreLinkUp, patient), new: LibreLinkUpState(patient: patient), in: kept, clock: clock)
     }
 
-    /// `s` as the log: in memory at once (every read after this sees it), then in `state.json`.
-    private func save(_ s: LibreLinkUpState) async {
-        cached = s
-        try? await state.save(s)
-    }
-
-    /// The readings stores as kept (`KeptHistory.Shelf`): the live ones in the folder, the graph's in `graph/`.
-    private var shelves: [KeptHistory.Shelf] { [("", live), (KeptHistory.graphFolder, graph)] }
-
-    /// `s`'s person (their readings, sensor and log; not whom the account follows) kept aside; without a kept folder,
-    /// deleted.
-    private func shelve(_ s: LibreLinkUpState) async {
-        guard !s.patient.isEmpty else { return }
-        guard let kept else {
-            try? await live.removeAll()
-            try? await graph.removeAll()
-            return
-        }
-        let person = LibreLinkUpState(patient: s.patient, name: s.name, sensor: s.sensor, entries: s.entries)
-        let log = s.entries.isEmpty ? nil : try? JSONEncoder().encode(person)
-        await KeptHistory.shelve(
+    /// Whoever was read stays in their folder, listed from now on.
+    private func leave() {
+        guard let log = histories.current?.log else { return }
+        KeptHistory.left(
             KeptHistory.Info(
-                id: KeptHistory.id(.libreLinkUp, s.patient), name: s.name.isEmpty ? nil : s.name,
+                id: KeptHistory.id(.libreLinkUp, histories.key), name: log.name.isEmpty ? nil : log.name,
                 keptAt: Int(clock.now.timeIntervalSince1970)),
-            readings: shelves, log: log, in: kept)
+            logged: log.holds, in: kept)
     }
 
-    /// `patient`'s state: taken back from the kept ones (readings, sensor, log), else new.
-    private func unshelve(_ patient: String, people: [LluPerson]) async -> LibreLinkUpState {
-        let name = people.first { $0.id == patient }?.name
-        var fresh = LibreLinkUpState(patient: patient, name: name ?? "", people: people)
-        guard let kept,
-            let data = await KeptHistory.unshelve(KeptHistory.id(.libreLinkUp, patient), readings: shelves, in: kept)
-        else { return fresh }
-        if let back = try? JSONDecoder().decode(LibreLinkUpState.self, from: data) {
-            fresh.name = name ?? back.name
-            fresh.sensor = back.sensor
-            fresh.entries = back.entries
-        }
-        return fresh
-    }
+    /// Best effort: whom it reads comes with `set` again, whom the account follows with the next answer.
+    private func saveReads() async { try? await accountFile.save(reads) }
 
     private func run(_ config: LibreLinkUpConfig, gen: Int, after first: TimeInterval) async {
         if first > 0 {
@@ -659,7 +662,8 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
             }
             return Cycle(outcome: Self.outcome(r.outcome), retryAfter: r.retryAfter)
         }
-        guard gen == generation else { return Cycle(outcome: nil) }
+        // each answer goes into the history of the person it was asked for
+        guard gen == generation, let history = histories[patient] else { return Cycle(outcome: nil) }
         let g = LibreLinkUp.graph(body)
         let known = current.readings.last?.t
         // the whole 12 hours at the first call and after a gap, else only what's new (old graph points don't change)
@@ -669,15 +673,18 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
         }
         let liveBatch = batch.filter(\.live).map { GlucoseRange.normalised($0.reading) }
         let graphBatch = batch.filter { !$0.live }.map { GlucoseRange.normalised($0.reading) }
-        if !liveBatch.isEmpty { try? await live.merge(liveBatch) }
-        if !graphBatch.isEmpty { try? await graph.merge(graphBatch) }
-        guard gen == generation else { return Cycle(outcome: nil) }
-        var s = await log()
+        if !liveBatch.isEmpty { try? await history.readings.merge(liveBatch) }
+        if !graphBatch.isEmpty { try? await history.graph.merge(graphBatch) }
+        // the log as it is now, with no wait before it is set: a treatment written meanwhile stays
+        guard gen == generation, var s = histories[patient]?.log else { return Cycle(outcome: nil) }
         if !g.name.isEmpty { s.name = g.name }
         if let sensor = g.sensor { s.sensor = sensor }
-        await save(s)
+        histories.setLog(s, of: patient)
+        try? await history.file.save(s)
+        let day = await Self.readings(history, since: now.addingTimeInterval(-86_400))
+        guard gen == generation else { return Cycle(outcome: nil) }
         var snap = current
-        snap.readings = await day()
+        snap.readings = day
         snap.name = s.name
         snap.sensor = s.sensor
         snap.outcome = .ok
@@ -711,9 +718,8 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
         guard gen == generation else { return (Cycle(outcome: nil), ready) }
         let people = LibreLinkUp.people(body)
         peopleChecked = now
-        var s = await log()
-        s.people = people
-        await save(s)
+        reads.people = people
+        await saveReads()
         if current.people != people {
             var snap = current
             snap.people = people
@@ -770,9 +776,8 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
         var p = LibreLinkUp.pick(people, saved: saved)
         if p.state == .gone { p = LibreLinkUp.pick(people, saved: nil) }
         peopleChecked = clock.now
-        var s = await log()
-        s.people = people
-        await save(s)
+        reads.people = people
+        await saveReads()
         var snap = current
         snap.people = people
         publish(snap)
@@ -1036,6 +1041,4 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
         current = snapshot
         for c in subscribers.values { c.yield(snapshot) }
     }
-
-    private func day() async -> [Reading] { await readings(since: clock.now.addingTimeInterval(-86_400)) }
 }

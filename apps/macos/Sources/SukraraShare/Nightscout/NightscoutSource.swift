@@ -100,7 +100,7 @@ public struct NightscoutSnapshot: Sendable, Equatable {
 }
 
 /// The Nightscout source as the app sees it (`NightscoutSource`; tests use it over a fake `NightscoutHTTP`).
-public protocol NightscoutSourcing: Sendable {
+public protocol NightscoutSourcing: HistoryKeeping {
     /// Each call is one subscriber: the current snapshot first, then every change (only the newest is buffered).
     func snapshots() async -> AsyncStream<NightscoutSnapshot>
     /// Switches it on with `config`, or off (nil). The same config again changes nothing.
@@ -115,7 +115,7 @@ public protocol NightscoutSourcing: Sendable {
     func readings(since: Date) async -> [Reading]
     /// An entry this Mac adds, changes or deletes (a tombstone); false = not taken (read-only from the site, or off).
     func write(_ treatment: Treatment) async -> Bool
-    /// Settings › Source's *Forget* while another source is read: the site's readings and log are kept aside.
+    /// Settings › Source's *Forget* while another source is read: the site's history stays, listed with its *Delete*.
     func forget() async
     /// The same person's site moved: the history of the site at `from` goes on as `to`'s (call it before `set`).
     func move(from: String, to: String) async
@@ -130,16 +130,16 @@ public protocol NightscoutSourcing: Sendable {
 
 /// Reads a Nightscout site (docs/44 step 1): the last 24 hours of glucose at first and after a gap, then what's new,
 /// asking again when the next reading is due (`NightscoutPoll`); with *Treatments both ways* the site's treatments
-/// arrive read-only and this Mac's own go up (`NightscoutTreatments.plan`). Every reading goes into its own store (all
-/// kept), the treatment log into `nightscout/state.json`; another site's are kept aside under `kept` (per site,
-/// `KeptHistory`) and taken back when it is read again. HTTPS only (loopback http
-/// for a site on this Mac), redirects never followed, the token or secret only ever to the site's own address.
+/// arrive read-only and this Mac's own go up (`NightscoutTreatments.plan`). Each site's readings (all kept) and treatment
+/// log live in their own folder under `kept` (`Histories`): another site opens its own. HTTPS only (loopback http for a
+/// site on this Mac), redirects never followed, the token or secret only ever to the site's own address.
 public actor NightscoutSource: NightscoutSourcing {
     private let http: any NightscoutHTTP
-    private let store: any ReadingsStoring
-    private let state: JSONFileStore<NightscoutState>
-    /// Where the sites it doesn't read now are kept (`SukraraPaths.kept`; nil = nowhere: they are deleted).
-    private let kept: URL?
+    /// The histories opened in this run, by the site's root, and the one read now. A round reads its site's log and sets it
+    /// back with no wait in between, so a treatment written here while it talks to the site is never overwritten.
+    private var histories = Histories<NightscoutState>()
+    /// Where every site's folder is (`SukraraPaths.kept`).
+    private let kept: URL
     private let clock: any TimeSource
     private let sleep: @Sendable (Double) async throws -> Void
     /// The wait between two pages of a read-back (`pagePause`).
@@ -175,10 +175,6 @@ public actor NightscoutSource: NightscoutSourcing {
     private var jwt: (token: String, exp: TimeInterval)?
     /// The site refused a treatment write with this config: pulling goes on, pushing stops until the token changes.
     private var readOnly = false
-    /// The site's log as last saved (`state.json`, read once): a change reads it and sets it with no wait in between,
-    /// so a treatment written here while a round talks to the site is never overwritten by the round's older copy
-    /// (reading the file again was a wait: a round's save could land after Add Treatment's and drop it).
-    private var cached: NightscoutState?
     /// When the site's sensor events were last asked for (every `sensorEvery`; nil = not yet with this config).
     private var sensorChecked: Date?
     /// How often the newest Sensor Start / Sensor Change is asked for (the 24-hour window is read more often).
@@ -215,29 +211,20 @@ public actor NightscoutSource: NightscoutSourcing {
     ]
 
     public init(
-        http: any NightscoutHTTP, store: any ReadingsStoring, state: JSONFileStore<NightscoutState>, kept: URL? = nil,
-        clock: any TimeSource = SystemClock(),
+        http: any NightscoutHTTP, kept: URL, clock: any TimeSource = SystemClock(),
         sleep: @escaping @Sendable (Double) async throws -> Void = { try await Task.sleep(for: .seconds($0)) },
         pause: @escaping @Sendable (Double) async throws -> Void = { try await Task.sleep(for: .seconds($0)) }
     ) {
         self.http = http
-        self.store = store
-        self.state = state
         self.kept = kept
         self.clock = clock
         self.sleep = sleep
         self.pause = pause
     }
 
-    /// The source over the files under `directory` (`readings.csv`, `state.json`), the sites it doesn't read now under
-    /// `kept`.
-    public static func files(
-        directory: URL, kept: URL, http: any NightscoutHTTP = URLSessionNightscoutHTTP()
-    ) -> NightscoutSource {
-        NightscoutSource(
-            http: http, store: ReadingsFileStore(directory: directory),
-            state: JSONFileStore(url: directory.appending(path: KeptHistory.stateFile, directoryHint: .notDirectory)),
-            kept: kept)
+    /// The source with every site's folder under `kept`.
+    public static func files(kept: URL, http: any NightscoutHTTP = URLSessionNightscoutHTTP()) -> NightscoutSource {
+        NightscoutSource(http: http, kept: kept)
     }
 
     public func snapshots() -> AsyncStream<NightscoutSnapshot> {
@@ -286,8 +273,8 @@ public actor NightscoutSource: NightscoutSourcing {
             publish(.off)
             return
         }
-        await open(config)
-        start(config)
+        // `retry`: the network may have come back while the history opened, and started a loop of its own
+        if await open(config) { await retry() }
     }
 
     public func retry() async {
@@ -320,12 +307,22 @@ public actor NightscoutSource: NightscoutSourcing {
     }
 
     public func readings(since: Date) async -> [Reading] {
-        (try? await store.load(since: since)) ?? []
+        await Self.readings(histories.current, since: since)
+    }
+
+    private static func readings(_ history: OpenHistory<NightscoutState>?, since: Date) async -> [Reading] {
+        (try? await history?.readings.load(since: since)) ?? []
+    }
+
+    public func deleted(_ id: String) async {
+        histories.close { KeptHistory.id(.nightscout, $0) == id }
     }
 
     public func write(_ treatment: Treatment) async -> Bool {
-        guard let config else { return false }
-        var s = await log(for: config)
+        // only into the log of the site read (another's may still be opening)
+        guard let config, let history = histories[Self.root(config)] else { return false }
+        let root = Self.root(config)
+        var s = history.log
         if s.ledger.pulled.contains(treatment.id) { return false }
         if let have = s.entries[treatment.id], have.u >= treatment.u { return true }
         var t = treatment
@@ -333,12 +330,16 @@ public actor NightscoutSource: NightscoutSourcing {
         let before = s.entries[t.id]
         s.entries[t.id] = t
         // in memory first: another write meanwhile goes on from this one
-        cached = s
-        do { try await state.save(s) } catch {
+        histories.setLog(s, of: root)
+        do { try await history.file.save(s) } catch {
             // an entry this Mac couldn't store isn't in the log: the windows say so instead of showing it
-            cached?.entries[t.id] = before
+            if var now = histories[root]?.log {
+                now.entries[t.id] = before
+                histories.setLog(now, of: root)
+            }
             return false
         }
+        guard reads(root) else { return true }
         await publishLog(s)
         if config.treatments && !readOnly { await retry() }  // up now, not at the next reading
         return true
@@ -351,86 +352,78 @@ public actor NightscoutSource: NightscoutSourcing {
         task = Task { [weak self] in await self?.run(config, gen: gen) }
     }
 
-    /// The site's log (another site's is dropped with its readings) and the snapshot's first values.
-    private func open(_ config: NightscoutConfig) async {
-        let s = await log(for: config)
+    /// The site's own history from now on, and the snapshot's first values; false = another config came meanwhile.
+    private func open(_ config: NightscoutConfig) async -> Bool {
+        let root = Self.root(config)
+        let history = await opened(root)
+        guard self.config == config else { return false }
+        if histories.key != root { leave() }
+        histories.read(root, history)
+        KeptHistory.reading(KeptHistory.id(.nightscout, root), in: kept)
+        let day = await day(root)
+        guard self.config == config, let log = histories[root]?.log else { return false }
         var snap = NightscoutSnapshot(
             online: online, host: NightscoutSite.parse(config.site).host, treatmentsOn: config.treatments)
-        snap.readings = await day()
+        snap.readings = day
         snap.keychainUnreadable = config.unreadable
         snap.keychainRefused = config.refused
-        fill(&snap, s)
+        fill(&snap, log)
         publish(snap)
+        return true
     }
 
-    /// The treatment log of `config`'s site. One that belonged to another site is kept aside with its readings
-    /// (`KeptHistory`, per site), and this site's taken back when kept, else started new.
-    ///
-    /// Only the site read now is opened: a round of the one before still waiting for its answer gets an empty log that is
-    /// never saved. Opened, it would take that site's history back from the kept ones into the new site's.
-    private func log(for config: NightscoutConfig) async -> NightscoutState {
-        let root = NightscoutSite.parse(config.site).root
-        if let cached, cached.site == root { return cached }
-        guard reads(root) else { return NightscoutState(site: root) }
-        let old = await state.load()
-        // another call may have read or started it meanwhile
-        if let cached, cached.site == root { return cached }
-        guard reads(root) else { return NightscoutState(site: root) }
-        if let old, old.site == root {
-            cached = old
-            return old
-        }
-        if let old { await shelve(old) }
-        var fresh = NightscoutState(site: root, device: old?.device ?? NightscoutTreatments.newDevice())
-        if let kept,
-            let data = await KeptHistory.unshelve(
-                KeptHistory.id(.nightscout, root), readings: [("", store)], in: kept),
-            var back = try? JSONDecoder().decode(NightscoutState.self, from: data)
-        {
-            back.device = fresh.device
-            fresh = back
-        }
-        if let cached, cached.site == root { return cached }
-        await save(fresh)
-        return fresh
+    private static func root(_ config: NightscoutConfig) -> String { NightscoutSite.parse(config.site).root }
+
+    /// `root`'s history: open already in this run, else its folder's. A log of another address moved here (`move`) and the
+    /// app ended before it said so.
+    private func opened(_ root: String) async -> OpenHistory<NightscoutState> {
+        if let history = histories[root] { return history }
+        var history = await OpenHistory.open(
+            KeptHistory.id(.nightscout, root), new: NightscoutState(site: root), in: kept, clock: clock)
+        if history.log.site != root { history.log.move(to: root) }
+        return history
+    }
+
+    /// `config`'s site's log as it is now; before it is open, an empty one (`save` then drops it).
+    private func log(for config: NightscoutConfig) -> NightscoutState {
+        let root = Self.root(config)
+        return histories[root]?.log ?? NightscoutState(site: root)
     }
 
     /// `root` is the site read now (not one a round under way still reads).
-    private func reads(_ root: String) -> Bool { config.map { NightscoutSite.parse($0.site).root } == root }
+    private func reads(_ root: String) -> Bool { config.map(Self.root) == root }
 
-    /// `s` as the log: in memory at once (every read after this sees it), then in `state.json`. Another site read
-    /// meanwhile: nothing of `s` is kept over its log.
-    private func save(_ s: NightscoutState?) async {
-        if let s, config != nil, !reads(s.site) { return }
-        cached = s
-        try? await state.save(s)
+    /// `s` as its own site's log: in memory at once (every read after this sees it), then in `state.json`.
+    private func save(_ s: NightscoutState) async {
+        guard let history = histories[s.site] else { return }
+        histories.setLog(s, of: s.site)
+        try? await history.file.save(s)
     }
 
-    /// `old`'s site (its readings and log) kept aside; without a kept folder, deleted.
-    private func shelve(_ old: NightscoutState) async {
-        guard let kept, !old.site.isEmpty else {
-            try? await store.removeAll()
-            return
-        }
-        let log = old.entries.isEmpty && old.sensor == nil ? nil : try? JSONEncoder().encode(old)
-        await KeptHistory.shelve(
+    /// The site read stays in its folder, listed from now on.
+    private func leave() {
+        guard let log = histories.current?.log else { return }
+        KeptHistory.left(
             KeptHistory.Info(
-                id: KeptHistory.id(.nightscout, old.site), name: NightscoutSite.parse(old.site).host,
+                id: KeptHistory.id(.nightscout, histories.key), name: NightscoutSite.parse(histories.key).host,
                 keptAt: Int(clock.now.timeIntervalSince1970)),
-            readings: [("", store)], log: log, in: kept)
+            logged: log.holds, in: kept)
     }
 
-    /// Settings › Source's *Forget* (Nightscout not the source): the site's readings and log are kept aside as a kept
-    /// history (listed, with *Delete*); the address and token go with the app's settings.
+    /// Settings › Source's *Forget* (Nightscout not the source): the site's history stays, listed with its *Delete*; the
+    /// address and token go with the app's settings.
     public func forget() async {
-        guard config == nil, let old = await cachedOrLoaded() else { return }
-        await shelve(old)
-        await save(nil)
+        guard config == nil else { return }
+        leave()
+        histories.readNobody()
     }
 
-    /// The same person's site moved to another address: its log says the new one, so nothing is kept aside when that one is
-    /// opened. What came from it stays the site's, what was logged here goes up again (by its identifier: no copies), and
-    /// everything it has is read back once; its first read deletes nothing here.
+    /// The same person's site moved to another address: its folder takes the new one's name and its log says so. What came
+    /// from it stays the site's, what was logged here goes up again (by its identifier: no copies), and everything it has
+    /// is read back once; its first read deletes nothing here. What this Mac already had of the new address joins it.
+    ///
+    /// A disk that refuses the move (full) leaves both as they are: the new address starts its own history, and the earlier
+    /// one is listed with *Also saved on this Mac*.
     public func move(from: String, to: String) async {
         let old = NightscoutSite.parse(from).root
         let new = NightscoutSite.parse(to).root
@@ -440,17 +433,24 @@ public actor NightscoutSource: NightscoutSourcing {
         task = nil
         generation += 1
         config = nil
-        guard var s = await cachedOrLoaded(), s.site == old else { return }
-        s.site = new
-        s.fill = nil
-        s.ledger.pushed = [:]
-        s.moved = true
-        await save(s)
-    }
-
-    private func cachedOrLoaded() async -> NightscoutState? {
-        if let cached { return cached }
-        return await state.load()
+        let (oldID, newID) = (KeptHistory.id(.nightscout, old), KeptHistory.id(.nightscout, new))
+        if FileManager.default.fileExists(atPath: KeptHistory.folder(oldID, in: kept).path) {
+            let was = await opened(old)
+            let had = await opened(new)
+            do {
+                let there = try await had.readings.load(since: .distantPast)
+                if !there.isEmpty { try await was.readings.merge(there) }
+                var log = was.log
+                log.entries.merge(had.log.entries) { $0.u >= $1.u ? $0 : $1 }
+                if log != was.log { try await was.file.save(log) }
+                try KeptHistory.rename(oldID, to: newID, in: kept)
+                histories.close { $0 == old || $0 == new }
+            } catch {
+                Self.log.error("nightscout: a site's history couldn't move to its new address")
+                leave()
+            }
+        }
+        histories.readNobody()
     }
 
     private func run(_ config: NightscoutConfig, gen: Int) async {
@@ -506,7 +506,7 @@ public actor NightscoutSource: NightscoutSourcing {
         let body = try await call(
             NightscoutApi.entries(root, sinceMs: Int64(since.timeIntervalSince1970 * 1000), count: min(2000, minutes)),
             config: config)
-        let s = await log(for: config)
+        let s = log(for: config)
         guard let json = try? JSONSerialization.jsonObject(with: body) else { throw Failure(outcome: .server) }
         let entries = NightscoutEntries.parse(json, device: s.device)
         let readings = entries.compactMap { e -> Reading? in
@@ -515,11 +515,12 @@ public actor NightscoutSource: NightscoutSourcing {
             return GlucoseRange.normalised(e.reading)
         }
         // another site meanwhile: these may be another person's
-        guard reads(s.site) else { return }
-        if !readings.isEmpty { try? await store.merge(readings) }
+        guard reads(s.site), let history = histories[s.site] else { return }
+        if !readings.isEmpty { try? await history.readings.merge(readings) }
+        let day = await day(s.site)
         guard gen == generation else { return }
         var snap = current
-        snap.readings = await day()
+        snap.readings = day
         snap.outcome = .ok
         snap.online = true
         online = true
@@ -619,7 +620,7 @@ public actor NightscoutSource: NightscoutSourcing {
     /// treatments. Kept in `state.json`. A failure keeps the last one known.
     private func readSensor(_ root: URL, window: [[String: Any]]?, config: NightscoutConfig, gen: Int) async {
         let now = clock.now
-        var life = await log(for: config).sensor
+        var life = log(for: config).sensor
         if sensorChecked.map({ now.timeIntervalSince($0) >= Self.sensorEvery }) ?? true {
             var docs = window ?? []
             for event in ["Sensor Start", "Sensor Change"] {
@@ -637,7 +638,7 @@ public actor NightscoutSource: NightscoutSourcing {
             life = newer
         }
         // the log as it is now: what was written while the site answered stays
-        var s = await log(for: config)
+        var s = log(for: config)
         if life != s.sensor {
             s.sensor = life
             await save(s)
@@ -658,7 +659,7 @@ public actor NightscoutSource: NightscoutSourcing {
         guard let body = try? await call(NightscoutApi.treatments(root, since: from), config: config),
             let docs = (try? JSONSerialization.jsonObject(with: body)) as? [[String: Any]], gen == generation
         else { return nil }
-        let planned = await log(for: config)
+        let planned = log(for: config)
         let before = planned.kept ?? []
         var plan = NightscoutTreatments.plan(
             site: docs, local: planned.entries.values.filter { !before.contains($0.id) }, ledger: planned.ledger,
@@ -667,7 +668,7 @@ public actor NightscoutSource: NightscoutSourcing {
         let ms = Int64(now * 1000)
         // the site's changes go into the log as it is now (read again right before saving, no wait in between): an
         // entry written here while this round asked the site is never overwritten by the copy the plan was made from
-        var s = await log(for: config)
+        var s = log(for: config)
         if s.moved == true {
             // a site that moved without its earlier entries: they aren't deleted there, it never had them
             s.moved = nil
@@ -720,7 +721,7 @@ public actor NightscoutSource: NightscoutSourcing {
                 if readOnly { break }
             }
         }
-        var latest = await log(for: config)
+        var latest = log(for: config)
         for (id, u) in sent { latest.ledger.pushed[id] = u }
         await save(latest)
         guard reads(latest.site) else { return nil }
@@ -859,7 +860,8 @@ public actor NightscoutSource: NightscoutSourcing {
     }
 
     public func bringBack() async {
-        if var s = await cachedOrLoaded() {
+        if let config, histories[Self.root(config)] != nil {
+            var s = log(for: config)
             s.fill = HistoryFill.ask(HistoryFill.memory(s.fill, for: s.site), now: clock.now)
             await save(s)
         }
@@ -878,7 +880,8 @@ public actor NightscoutSource: NightscoutSourcing {
     private func bringBack(_ root: URL, config: NightscoutConfig, gen: Int) async {
         let now = clock.now
         let zone = TimeZone.current
-        let s = await log(for: config)
+        let s = log(for: config)
+        guard let history = histories[s.site] else { return }
         let memory = HistoryFill.memory(s.fill, for: s.site)
         let status = FillStatus.of(online: current.monitoring, running: false, memory: memory)
         if gen == generation, current.fill != status {
@@ -902,7 +905,7 @@ public actor NightscoutSource: NightscoutSourcing {
             m = HistoryFill.reached(m, until)
         case .missing:
             let held = HistoryFill.slots(
-                await stored(since: now.addingTimeInterval(-Double(Self.fillDays + 1) * 86_400)))
+                await Self.readings(history, since: now.addingTimeInterval(-Double(Self.fillDays + 1) * 86_400)))
             let days = HistoryFill.missing(
                 now: now, zone: zone, slots: held, settled: memory.settled, days: Self.fillDays, asked: memory.asked)
             guard let first = days.first, let last = days.last else { return }
@@ -913,7 +916,7 @@ public actor NightscoutSource: NightscoutSourcing {
         }
         let whole = from.timeIntervalSince1970 <= 0
         // the log as it is now, with no wait before the save (a treatment written meanwhile stays)
-        var start = await log(for: config)
+        var start = log(for: config)
         start.fill = m
         await save(start)
         stopAsked = false
@@ -966,7 +969,7 @@ public actor NightscoutSource: NightscoutSourcing {
                     ?? NightscoutEntries.parse(json, device: nil).first.map({ Date(timeIntervalSince1970: $0.t) })
             else { break }
             if pending.count >= Self.mergeEvery {
-                try? await store.merge(pending)
+                try? await history.readings.merge(pending)
                 pending = []
                 storedTo = oldest
                 if whole { await keep(reached: storedTo, config: config) }
@@ -984,14 +987,16 @@ public actor NightscoutSource: NightscoutSourcing {
         guard reads(s.site) else { return }
         // what came stays, also after *Stop*, a failure or a new round
         if !pending.isEmpty {
-            try? await store.merge(pending)
+            try? await history.readings.merge(pending)
             storedTo = Date(timeIntervalSince1970: Double(upper) / 1000)
         }
         // what is held of the days the fill looks after, before the log is read: no wait between reading and saving it
         let settleFrom = max(from, HistoryFill.start(lookBack, zone))
-        let held = outcome == "ok" ? HistoryFill.slots(await stored(since: settleFrom.addingTimeInterval(-3_600))) : [:]
+        let held =
+            outcome == "ok"
+            ? HistoryFill.slots(await Self.readings(history, since: settleFrom.addingTimeInterval(-3_600))) : [:]
         // the log as it is now (a treatment written meanwhile stays)
-        var after = await log(for: config)
+        var after = log(for: config)
         m = HistoryFill.memory(after.fill, for: after.site)
         if whole && outcome != "ok" { m = HistoryFill.reached(m, storedTo) }
         switch outcome {
@@ -1018,24 +1023,24 @@ public actor NightscoutSource: NightscoutSourcing {
         }
         after.fill = m
         await save(after)
+        let day = await day(s.site)
         guard gen == generation else { return }
         var done = current
         done.bringingBackTo = nil
-        done.readings = await day()
+        done.readings = day
         fill(&done, after)
         publish(done)
     }
 
     /// A read-back of everything got back to `t` with all it read stored: it goes on from there after the app ends.
     private func keep(reached t: Date, config: NightscoutConfig) async {
-        var s = await log(for: config)
+        var s = log(for: config)
         s.fill = HistoryFill.reached(HistoryFill.memory(s.fill, for: s.site), t)
         await save(s)
     }
 
-    private func stored(since: Date) async -> [Reading] { (try? await store.load(since: since)) ?? [] }
-
-    private func day() async -> [Reading] {
-        (try? await store.load(since: clock.now.addingTimeInterval(-86_400))) ?? []
+    /// The last 24 hours of `root`'s readings.
+    private func day(_ root: String) async -> [Reading] {
+        await Self.readings(histories[root], since: clock.now.addingTimeInterval(-86_400))
     }
 }

@@ -243,9 +243,7 @@ final class AppServices: ServiceStarting {
                     url: juggluco.appending(path: TreatmentFileStore.fileName, directoryHint: .notDirectory)),
                 history: JSONFileStore(url: juggluco.appending(path: "history.json", directoryHint: .notDirectory)))
         case .nightscout:
-            nightscout = NightscoutSource.files(
-                directory: plan.data.paths.appSupport.appending(path: "nightscout", directoryHint: .isDirectory),
-                kept: plan.data.paths.kept)
+            nightscout = NightscoutSource.files(kept: plan.data.paths.kept)
         case .libreLinkUp:
             libreLinkUp = LibreLinkUpSource.files(
                 directory: plan.data.paths.appSupport.appending(path: "librelinkup", directoryHint: .isDirectory),
@@ -288,9 +286,7 @@ final class AppServices: ServiceStarting {
             if DevOnline.allowed(plan, env) {
                 let support = plan.data.paths.appSupport
                 if nightscout == nil, DevOnline.nightscout(env) {
-                    nightscout = NightscoutSource.files(
-                        directory: support.appending(path: "nightscout", directoryHint: .isDirectory),
-                        kept: plan.data.paths.kept)
+                    nightscout = NightscoutSource.files(kept: plan.data.paths.kept)
                 }
                 if libreLinkUp == nil, let base = DevOnline.libreLinkUp(env) {
                     libreLinkUp = LibreLinkUpSource.files(

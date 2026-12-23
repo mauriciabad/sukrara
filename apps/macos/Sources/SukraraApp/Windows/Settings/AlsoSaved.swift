@@ -79,7 +79,30 @@ public final class AlsoSavedModel {
         if running != .lanJuggluco, !address.isEmpty || jugglucoSecret {
             out.append(.juggluco(address: address))
         }
-        return out + keptNotShown().map(Item.kept)
+        let listed = Self.standsFor(
+            out, libreLinkUp: settings.libreLinkUp.snapshot(), careLink: settings.careLink.snapshot(), site: site)
+        return out + keptNotShown().filter { !listed.contains($0.id) }.map(Item.kept)
+    }
+
+    /// The histories (`KeptHistory.id`) the sign-ins and the site in `items` stand for: listed on their own once those are
+    /// signed out of or forgotten, never twice.
+    static func standsFor(
+        _ items: [Item], libreLinkUp: LibreLinkUpSnapshot, careLink: CareLinkSnapshot, site: String
+    ) -> Set<String> {
+        Set(
+            items.compactMap { item in
+                switch item {
+                case .libreLinkUp: KeptHistory.id(.libreLinkUp, libreLinkUp.patient)
+                case .careLink:
+                    KeptHistory.id(
+                        .miniMed,
+                        CareLinkState.whose(
+                            account: careLink.username,
+                            patient: careLink.role == .carepartner ? careLink.patient : nil))
+                case .nightscout: KeptHistory.id(.nightscout, NightscoutSite.parse(site).root)
+                case .easyView, .juggluco, .kept: nil
+                }
+            })
     }
 
     /// The confirmed removal.

@@ -52,8 +52,12 @@ public struct FollowerStores: Sendable {
                 let id = KeptHistory.id(.sukrara, identity)
                 let log = await TreatmentFileStore(directory: KeptHistory.folder(id, in: paths.kept), clock: clock)
                     .load()
-                guard await KeptHistory.unshelve(id, readings: [("", readings)], in: paths.kept) != nil else { return }
-                if !log.entries.isEmpty { try? await treatments.save(log) }
+                // the kept ones go only once they are written here (a full disk refuses that)
+                do {
+                    try await KeptHistory.restore(id, into: readings, in: paths.kept)
+                    if !log.entries.isEmpty { try await treatments.save(log) }
+                } catch { return }
+                KeptHistory.delete(id, in: paths.kept)
             })
     }
 }

@@ -15,7 +15,7 @@ import Testing
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         try Data("t_ms,mgdl,rate\n".utf8).write(to: root.appending(path: "readings.csv"))
         let id = KeptHistory.id(.sukrara, "AB:cd/12")
-        #expect(id == "sukrara-ab_cd_12")
+        #expect(id.hasPrefix("sukrara-ab_cd_12-"))
         KeptHistory.keep(
             from: root, files: ["readings.csv", "treatments.json"],
             as: KeptHistory.Info(id: id, name: "Ana", keptAt: 100), in: kept)
@@ -31,5 +31,39 @@ import Testing
         #expect(list.map(\.id) == ["libreLinkUp-leo", id] && list.last?.name == "Ana" && list.last?.kind == .sukrara)
         KeptHistory.delete(id, in: kept)
         #expect(KeptHistory.list(in: kept).map(\.id) == ["libreLinkUp-leo"])
+    }
+
+    /// A folder is one person's: two keys that look alike as file names, or alike in their first letters, have two.
+    @Test func twoPeopleNeverShareAFolder() {
+        let partner = "a.very.long.care.partner.name@some-hospital.example.org"
+        let keys = [
+            "ana.b/ana.b", "ana-b/ana-b", "ana_b/ana_b", "ANA.b/ana.b", partner + "/ana@example.org",
+            partner + "/leo@example.org", "https://ns.example.org/Ana", "https://ns.example.org/ana",
+        ]
+        #expect(Set(keys.map { KeptHistory.id(.miniMed, $0) }).count == keys.count)
+        // on any Mac's disk, whatever its letter case
+        #expect(Set(keys.map { KeptHistory.id(.miniMed, $0).lowercased() }).count == keys.count)
+        #expect(KeptHistory.id(.libreLinkUp, "leo") == "libreLinkUp-leo")
+    }
+
+    /// A history whose `kept.json` never got written (a full disk, a crash) is listed with what its folder says; one that
+    /// holds nothing isn't.
+    @Test func aHistoryIsListedWithoutItsKeptFile() async throws {
+        let kept = FileManager.default.temporaryDirectory.appending(path: "kept-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: kept) }
+        let id = KeptHistory.id(.libreLinkUp, "ana")
+        let folder = KeptHistory.folder(id, in: kept)
+        let state = folder.appending(path: KeptHistory.stateFile)
+        try StoreFiles.write(JSONEncoder().encode(LibreLinkUpState(patient: "ana", name: "Ana")), to: state)
+        #expect(KeptHistory.list(in: kept).isEmpty)
+        try await ReadingsFileStore(directory: folder).merge([Reading(t: Date(timeIntervalSince1970: 1), mgdl: 100)])
+        let info = try #require(KeptHistory.list(in: kept).first)
+        #expect(info.id == id && info.name == "Ana" && info.kind == .libreLinkUp && info.keptAt > 0)
+        // left for good: what holds nothing goes, the rest says who it is
+        KeptHistory.left(KeptHistory.Info(id: id, name: "Ana", keptAt: 7), logged: false, in: kept)
+        #expect(KeptHistory.info(id, in: kept)?.keptAt == 7)
+        try FileManager.default.removeItem(at: folder.appending(path: "readings-months"))
+        KeptHistory.left(KeptHistory.Info(id: id, name: "Ana", keptAt: 8), logged: false, in: kept)
+        #expect(!FileManager.default.fileExists(atPath: folder.path))
     }
 }

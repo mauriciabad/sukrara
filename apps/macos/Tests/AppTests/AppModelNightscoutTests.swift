@@ -47,8 +47,8 @@ import Testing
     func model(_ http: FakeNightscoutHTTP, alerts: AlertController? = nil) -> (AppModel, URL) {
         let dir = FileManager.default.temporaryDirectory.appending(path: "ns-app-\(UUID().uuidString)")
         let source = NightscoutSource(
-            http: http, store: InMemoryReadingsStore(), state: JSONFileStore(url: dir.appending(path: "state.json")),
-            clock: clock, sleep: { _ in try await Task.sleep(for: .seconds(3600)) })
+            http: http, kept: dir.appending(path: "kept"), clock: clock,
+            sleep: { _ in try await Task.sleep(for: .seconds(3600)) })
         let plan = LaunchPlan(mode: .normal, services: .all, data: .user(home: URL(fileURLWithPath: "/Users/u")))
         return (AppModel(plan: plan, clock: clock, alerts: alerts, nightscout: source), dir)
     }
