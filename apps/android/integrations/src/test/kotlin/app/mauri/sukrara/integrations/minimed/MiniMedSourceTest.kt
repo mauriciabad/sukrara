@@ -159,6 +159,9 @@ class MiniMedSourceTest {
         val got: MutableList<Reading>,
     )
 
+    /** The monotonic clock less the wall clock, ms. */
+    private var up = 0L
+
     private val logged = mutableListOf<String>()
     private val news = mutableListOf<Long>()
     private val changes = mutableListOf<Long>()
@@ -180,6 +183,7 @@ class MiniMedSourceTest {
                 onNews = { news += it },
                 onChanged = { changes += it },
                 wakes = wakes,
+                elapsed = { clock.now().toEpochMilli() + up },
             )
         source.start(backgroundScope)
         val got = mutableListOf<Reading>()
@@ -349,6 +353,50 @@ class MiniMedSourceTest {
             r.source.posted(PKG, 1, snap(t0.plusSeconds(65), value("120 mg/dL")), vocab(1))
             settle(r)
             assertEquals(1, r.got.size)
+        }
+
+    /** Its posts are on the phone's clock: until that caught up they all looked read already (#355). */
+    @Test
+    fun `after the phone's clock is set back every post is a reading, also with the value from before`() =
+        runTest {
+            val r = run()
+            post(r, 65, value("62 mg/dL"))
+            post(r, 300, value("62 mg/dL"))
+            settle(r)
+            assertEquals(2, r.got.size)
+            // 62 minutes: the pump's grid falls elsewhere on the phone's clock too
+            clock.advance(Duration.ofMinutes(-62))
+            r.source.posted(PKG, 1, snap(t0.plusSeconds(365), value("62 mg/dL")), vocab(1))
+            settle(r)
+            assertEquals("the post from before, handed again", 2, r.got.size)
+            repeat(3) {
+                post(r, if (it == 0) 60 else 294, value("62 mg/dL"))
+                val posted = clock.now()
+                settle(r)
+                assertEquals("post $it", 3 + it, r.got.size)
+                assertEquals("post $it", posted.minusSeconds(65), r.got.last().t)
+            }
+            assertEquals(SourceStatus.Live(r.got.last().t), r.source.status.value)
+        }
+
+    /** Put right again, or set back by less than the time between two posts: the grid falls elsewhere on the clock. */
+    @Test
+    fun `after the phone's clock is changed by minutes either way a steady value is a reading at once`() =
+        runTest {
+            val r = run()
+            post(r, 65, value("62 mg/dL"))
+            post(r, 300, value("62 mg/dL"))
+            settle(r)
+            assertEquals(2, r.got.size)
+            for ((i, by) in listOf(-2L, 62L).withIndex()) {
+                clock.advance(Duration.ofMinutes(by))
+                up -= by * 60_000 // the monotonic clock never jumps
+                post(r, 294, value("62 mg/dL"))
+                val posted = clock.now()
+                settle(r)
+                assertEquals("changed by $by min", 3 + i, r.got.size)
+                assertEquals(posted.minusSeconds(65), r.got.last().t)
+            }
         }
 
     @Test

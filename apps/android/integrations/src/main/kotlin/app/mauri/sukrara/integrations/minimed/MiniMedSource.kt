@@ -63,6 +63,7 @@ import kotlinx.serialization.Serializable
 import java.time.Duration
 import java.time.Instant
 import java.util.Locale
+import kotlin.math.abs
 
 /** What the phone tells the source of MiniMed Mobile and Sukrara's notification access (Android's; a fake in tests). */
 interface MiniMedPhone {
@@ -264,6 +265,8 @@ class MiniMedSource(
     private val onChanged: (Long) -> Unit = {},
     /** Wakes a sleeping phone to decide a post that waits for its double ([settle]). */
     wakes: Wakes = Wakes.none { clock.now().toEpochMilli() },
+    /** The monotonic clock in ms (`SystemClock.elapsedRealtime`), null = unknown: a phone's clock that was changed shows. */
+    private val elapsed: () -> Long? = { null },
 ) : ReadingSource,
     MiniMedFeed.Receiver {
     private sealed interface Event {
@@ -579,8 +582,16 @@ class MiniMedSource(
         if (careLinkOnly.value) return
         var st = store.data.first()
         val t = e.snapshot.postTime.epochSecond
+        // the last post is later than now: the phone's clock was set back since (#355)
+        val now = clock.now().epochSecond
+        val back = st.lastPostS > now
+        if (clockJumped() || back) slots.restart()
         // the listener's connect hands the current post again: one already read is skipped
-        if (t <= st.lastPostS && st.lastState != null) return
+        val read = if (back) t >= st.lastPostS else t <= st.lastPostS
+        if (read && st.lastState != null) return
+        if (back) {
+            store.update { it.copy(lastReadingS = minOf(it.lastReadingS, now), sinceS = minOf(it.sinceS, now)) }
+        }
         val rec = record(st, e.pkg, e.versionCode) ?: check(e.vocabulary)
         st = store.data.first()
         if (rec.check == MiniMedCheck.Failed.id) {
@@ -619,6 +630,18 @@ class MiniMedSource(
                 ?.shown == true
         if (shown != null && iobShown) post.iob?.let { iobOut.tryEmit(IobPoint(t, it)) }
         emit(slots.offer(MiniMedSlots.Post(t, post.state, post.mgdl, post.arrows)))
+    }
+
+    /** The phone's clock and the monotonic one at the last post. */
+    private var seen: Pair<Long, Long>? = null
+
+    /** The phone's clock was changed since the last post, either way: the pump's grid falls elsewhere on it now. */
+    private fun clockJumped(): Boolean {
+        val mono = elapsed() ?: return false
+        val now = clock.now().toEpochMilli()
+        val was = seen
+        seen = now to mono
+        return was != null && abs((now - was.first) - (mono - was.second)) > JUMP_MS
     }
 
     /**
@@ -883,6 +906,9 @@ class MiniMedSource(
 
         /** When a waiting post is decided at the latest: a moment past [MiniMedSlots.SETTLE_S]. */
         private const val SETTLED_MS = (MiniMedSlots.SETTLE_S + 2) * 1000
+
+        /** The clock moved by more than this between two posts: changed. The slots' windows forgive less. */
+        private const val JUMP_MS = 15_000L
         private const val BUFFERED_BATCHES = 64
         private const val KEEP_CHECKS = 3
         private const val MAX_FAILED = 20

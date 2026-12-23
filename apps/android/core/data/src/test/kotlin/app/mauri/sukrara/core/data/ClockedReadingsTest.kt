@@ -215,6 +215,27 @@ class ClockedReadingsTest {
             assertEquals(clock.now(), readings.latest().first()!!.t)
         }
 
+    /** An hour later MiniMed's 5-minute grid falls on the very times of the hour before. */
+    @Test
+    fun `a new reading at the time of one from before counts with the same value too`() =
+        runTest {
+            repeat(12) {
+                pass(5)
+                reads(62, SourceId.MiniMed)
+            }
+            setBack(Duration.ofHours(1))
+            readings.clockChanged()
+            repeat(12) {
+                pass(5)
+                val taken = clock.now()
+                clock.advance(Duration.ofSeconds(140)) // the notification's delay at its longest
+                readings.upsert(listOf(Reading(taken, 62, null, SourceId.MiniMed)))
+                clock.advance(Duration.ofSeconds(-140))
+                assertEquals(taken, readings.latest().first()?.t)
+                assertEquals(it + 1, shown().size)
+            }
+        }
+
     @Test
     fun `a source sending its old readings again brings none back, a new one in the same second counts`() =
         runTest {

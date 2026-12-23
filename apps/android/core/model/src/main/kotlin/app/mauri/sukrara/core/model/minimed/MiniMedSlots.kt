@@ -66,6 +66,14 @@ class MiniMedSlots(
         s = s.copy(careLinkPhase = phase?.let { Math.floorMod(it, SLOT_S) })
     }
 
+    /**
+     * The phone's clock was set back (#355): the grid and the last reading are of the clock from before. The next post is a
+     * first one again, a reading whatever its value.
+     */
+    fun restart() {
+        s = State()
+    }
+
     /** One post (in post order): the readings of the post this one settles, if any. */
     fun offer(post: Post): List<Slot> {
         val pending = s.pending

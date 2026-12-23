@@ -128,15 +128,21 @@ class EarlierClock(
         readings: List<Reading>,
     ) = mutex.withLock {
         val s = look(base, loaded(base), readings)
-        // the very second of a reading left out: a new one replaces it, unless its source only sent the old one again
-        val same = readings.filter(LeftOut(s)::has)
-        val fresh =
+        // the very second of a reading left out: a new one replaces it, unless its source only sent the old one again. One
+        // just taken is new whatever its value: MiniMed's come on a 5-minute grid, so after an hour on the old ones' times
+        val now = clock.now()
+        val (taken, same) =
+            readings.filter { LeftOut(s).has(it) && stampedHere(it.source) }.partition { r ->
+                Duration.between(r.t, now).let { !it.isNegative && it <= if (r.source == SourceId.MiniMed) LATE_SLOT else JUST_TAKEN }
+            }
+        val other =
             if (same.isEmpty()) {
-                emptySet()
+                emptyList()
             } else {
                 val stored = base.range(same.minOf { it.t }, same.maxOf { it.t }.plusMillis(1)).associate { (it.t to it.source) to it.mgdl }
-                same.filter { stored[it.t to it.source] != it.mgdl }.map { it.t.toEpochMilli() }.toSet()
+                same.filter { stored[it.t to it.source] != it.mgdl }
             }
+        val fresh = (taken + other).map { it.t.toEpochMilli() }.toSet()
         set(if (fresh.isEmpty()) s else s.copy(ahead = s.ahead - fresh, near = s.near - fresh))
     }
 
@@ -275,6 +281,15 @@ class EarlierClock(
 
         /** A clock set back by less is a correction (the alert rules' `CLOCK_BACK_TOLERANCE_S`). */
         val TOLERANCE: Duration = Duration.ofMinutes(1)
+
+        /** A reading this young was taken now: a sensor's is stamped as it comes, one sent again is older. */
+        val JUST_TAKEN: Duration = Duration.ofSeconds(30)
+
+        /**
+         * The same for MiniMed's notification: its reading sits on the pump's 5-minute grid, up to 2.5 minutes before the
+         * post and the seconds that one settles in (`MiniMedSlots`). It never sends a reading again.
+         */
+        val LATE_SLOT: Duration = Duration.ofMinutes(3)
 
         /** How far ahead the readings are listed at once; those later aren't read before the clock gets there. */
         val HORIZON: Duration = Duration.ofDays(2)

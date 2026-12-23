@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.net.Uri
 import android.os.BatteryManager
+import android.os.SystemClock
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -468,6 +469,7 @@ class IntegrationsModule(
             onNews = careLinkChannel::news,
             onChanged = careLinkChannel::changed,
             wakes = wakes,
+            elapsed = SystemClock::elapsedRealtime,
         ).also {
             MiniMedApp.extra = miniMedPackage
         }

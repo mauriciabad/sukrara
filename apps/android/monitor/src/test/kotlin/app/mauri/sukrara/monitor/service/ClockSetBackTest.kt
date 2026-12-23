@@ -306,6 +306,21 @@ class ClockSetBackTest {
         }
 
     @Test
+    fun `MiniMed's low rings at the time and with the value of one an hour ago`() =
+        runTest {
+            val phone = Phone(this, miniMed, SourceId.MiniMed)
+            for (m in 1..60) phone.minute(if (m % 5 != 0) null else if (m in 5..10) 62 else 110)
+            assertEquals(listOf(5, 10), phone.lows)
+            phone.setClock(hour.negated())
+            for (m in 1..20) {
+                phone.minute(if (m % 5 == 0) 62 else null)
+                if (m >= 5) assertEquals("$m min after", 62, phone.shown)
+            }
+            assertEquals(listOf(5, 10, 65, 70, 75, 80), phone.lows)
+            assertEquals(emptyList<Int>(), phone.noData)
+        }
+
+    @Test
     fun `travelling and daylight saving change nothing`() =
         runTest {
             val phone = Phone(this)
