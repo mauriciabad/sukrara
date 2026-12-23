@@ -262,6 +262,70 @@ interface PumpDao {
     @Query("DELETE FROM pump_bolus WHERE source = :source")
     suspend fun deleteBoluses(source: String)
 
+    @Query("UPDATE OR REPLACE pump_status SET source = :to, attached = 0 WHERE source = :from")
+    suspend fun moveStatus(
+        from: String,
+        to: String,
+    )
+
+    @Query("UPDATE OR REPLACE iob SET source = :to WHERE source = :from")
+    suspend fun moveIob(
+        from: String,
+        to: String,
+    )
+
+    @Query("UPDATE OR REPLACE auto_dose SET source = :to WHERE source = :from")
+    suspend fun moveDoses(
+        from: String,
+        to: String,
+    )
+
+    @Query("UPDATE OR REPLACE delivery SET source = :to WHERE source = :from")
+    suspend fun moveIntervals(
+        from: String,
+        to: String,
+    )
+
+    @Query("UPDATE OR REPLACE mode SET source = :to WHERE source = :from")
+    suspend fun moveModes(
+        from: String,
+        to: String,
+    )
+
+    @Query("UPDATE OR REPLACE pump_part SET source = :to WHERE source = :from")
+    suspend fun moveParts(
+        from: String,
+        to: String,
+    )
+
+    @Query("UPDATE OR REPLACE pump_alarm SET source = :to WHERE source = :from")
+    suspend fun moveAlarms(
+        from: String,
+        to: String,
+    )
+
+    @Query("UPDATE OR REPLACE pump_bolus SET source = :to WHERE source = :from")
+    suspend fun moveBoluses(
+        from: String,
+        to: String,
+    )
+
+    /** The same person's pump under another source: its rows and status go on as [to]'s, in one transaction. */
+    @Transaction
+    suspend fun move(
+        from: String,
+        to: String,
+    ) {
+        moveStatus(from, to)
+        moveIob(from, to)
+        moveDoses(from, to)
+        moveIntervals(from, to)
+        moveModes(from, to)
+        moveParts(from, to)
+        moveAlarms(from, to)
+        moveBoluses(from, to)
+    }
+
     /** Another person's pump read by [source]: its rows and status go, in one transaction. */
     @Transaction
     suspend fun deleteSource(source: String) {

@@ -1200,7 +1200,7 @@ min late, backfills; `contracts/sources/sources.json`); its readings are `nights
   → *Same Person* (the readings, the log and the pump's rows go on under the new address) / *Someone Else* (the earlier
   site's readings and log are kept apart on this Mac, `kept/` per site, and come back when it is read again) / *Cancel*.
   Android, once the new site answered and while there is a history to lose: *Is this your site too?* → *It's mine* / *Is it
-  the same person?* → *Same person* (the history stays; what was logged here goes up to the new address; its first read
+  the same person?* → *Same person* (the history stays, the pump's rows go on under the new address (`PumpStore.move`, #324); what was logged here goes up to the new address; its first read
   deletes nothing here), or *Someone else* → *Delete the earlier history?* (what goes, *Export CSV first*) → deleted
   before the new site is read; over your own site the glucose becomes someone else's, so it is never shared as yours. *Cancel*
   keeps the site read. A site still answering when it is changed never reaches the next one's history.

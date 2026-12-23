@@ -552,7 +552,13 @@ class PumpHubTest {
 
     /** The person's Nightscout site moved: the pump's days go on under the new address. */
     @Test
-    fun aSiteThatMovedKeepsItsPumpsRows() =
+    fun aSiteThatMovedKeepsItsPumpsRows() = siteMoves(leftBefore = false)
+
+    /** As it happens on the phone: the site before is no longer read, so its pump left the hub, when the rows move. */
+    @Test
+    fun aSiteThatMovedKeepsItsPumpsRowsOnceItsPumpLeft() = siteMoves(leftBefore = true)
+
+    private fun siteMoves(leftBefore: Boolean) =
         runTest {
             val glucose = MutableStateFlow<PumpGlucose?>(PumpGlucose(Person.Yours, SourceKind.Nightscout, "nightscout:0000000a"))
             val store = FakePumpStore()
@@ -563,6 +569,10 @@ class PumpHubTest {
             runCurrent()
             was.emitted.emit(status(2.0).copy(iob = listOf(IobPoint(now() - 3600, 2.0))))
             runCurrent()
+            if (leftBefore) {
+                job.cancel()
+                runCurrent()
+            }
             hub.moved("nightscout:0000000a", "nightscout:0000000b")
             glucose.value = PumpGlucose(Person.Yours, SourceKind.Nightscout, "nightscout:0000000b")
             runCurrent()
@@ -575,5 +585,6 @@ class PumpHubTest {
                     .map { it.units },
             )
             assertEquals(listOf("nightscout:0000000b"), hub.state.value.attached)
+            assertNull("nothing left under the old address", store.rows("nightscout:0000000a"))
         }
 }

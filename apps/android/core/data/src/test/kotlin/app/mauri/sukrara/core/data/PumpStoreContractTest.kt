@@ -91,6 +91,48 @@ class PumpStoreContractTest {
     @Test
     fun fake() = cases { FakePumpStore() to {} }
 
+    /** The person's Nightscout site moved (#324): every row goes on as the new source's; what is there already stays once. */
+    @Test
+    fun movedRowsGoOnUnderTheNewSource() =
+        runTest {
+            val db =
+                Room
+                    .inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), PumpDatabase::class.java)
+                    .allowMainThreadQueries()
+                    .build()
+            try {
+                for (store in listOf(RoomPumpStore(db.pump()), FakePumpStore())) {
+                    fun info(id: String) = PumpSourceInfo(id, null, PumpAlgorithm.Pump, caps(null), PumpRank.Online, 300, 60)
+                    val u =
+                        PumpUpdate(
+                            status = PumpStatus(now, insulin = PumpInsulin(80.0, t = now)),
+                            iob = listOf(IobPoint(now, 1.5)),
+                            doses = listOf(AutoDose(now, 0.1, bolus = true)),
+                            intervals = listOf(DeliveryInterval(DeliveryKind.Suspended, now - 600, now)),
+                            modes = listOf(PumpMode("m", ModeKind.Pause, start = now - 600)),
+                            parts = listOf(PumpPart(PartKind.Insulin, start = now - 86_400)),
+                            alarms = listOf(PumpAlarm(AlarmKind.Occlusion, t = now)),
+                            boluses = listOf(PumpBolusDetail("r", now, "t", 2.0)),
+                        )
+                    store.attach(info("a"))
+                    store.store(info("a"), u)
+                    val was = store.rows("a")
+                    store.store(info("b"), PumpUpdate(iob = listOf(IobPoint(now, 1.5), IobPoint(now + 300, 1.2))))
+                    store.detach("a")
+                    store.move("a", "b")
+                    assertEquals(null, store.rows("a"))
+                    assertEquals(emptyList<String>(), store.attached().map { it.id })
+                    val moved = store.rows("b")!!
+                    assertEquals(was, moved.copy(iob = moved.iob.filter { it.t == now }))
+                    assertEquals(listOf(1.5, 1.2), moved.iob.map { it.units })
+                    store.move("nowhere", "b")
+                    assertEquals(moved, store.rows("b"))
+                }
+            } finally {
+                db.close()
+            }
+        }
+
     /** Another person's pump read by one source: its rows and status go, the other sources' stay (the Mac's `take`). */
     @Test
     fun deleteDropsOneSource() =

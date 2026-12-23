@@ -210,18 +210,17 @@ class PumpHubImpl(
             }
         }
 
-    /** The same pump under another source id (the person's Nightscout site moved): its stored rows go on under [to]. */
+    /**
+     * The same pump under another source id (the person's Nightscout site moved): its stored rows go on under [to], whether
+     * [from] still feeds the hub or has left it already (the site before is no longer read by then, #324).
+     */
     suspend fun moved(
         from: String,
         to: String,
     ) = withContext(serial) {
         lock.withLock {
             val s = store ?: return@withLock
-            val info = feeds[from]?.info ?: return@withLock
-            safe("move $from") {
-                s.rows(from)?.let { s.store(info.copy(id = to), it) }
-                s.delete(from)
-            }
+            safe("move $from") { s.move(from, to) }
             feeds -= from
             publish()
         }
