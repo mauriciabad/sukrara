@@ -464,7 +464,8 @@ class AlertRuntime(
         // what the rules have been given: they judge the sensor's life by it until this state's reading has its turn
         val given = newestRead ?: fedReading?.first
         val newest = state.latest?.let { it.t.epochSecond to it.mgdl }
-        newestRead = newest?.first
+        // one dated after now counts as taken now, once: the hub hands it on with every change (SPEC §1 "The clock")
+        if (newest == null || newestRead == null || newest != fedReading) newestRead = newest?.first?.let { minOf(it, now) }
         sensorEnd =
             endOf(state.sensor, sensorEnd ?: sensor?.knownEnd?.let(::SensorEndNow), now, since)
                 ?.let {

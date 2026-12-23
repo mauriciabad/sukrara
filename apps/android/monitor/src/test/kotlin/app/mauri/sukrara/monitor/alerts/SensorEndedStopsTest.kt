@@ -84,4 +84,16 @@ class SensorEndedStopsTest {
         assertEquals(was, sounds)
         assertEquals("not even for a moment", log, rig.presenter.log)
     }
+
+    /** The clock goes back 3 h, and the readings keep the source's own time: they count as taken now, and age from there. */
+    @Test fun `a clock set back puts nothing off`() {
+        rig.elapsed = 1_000
+        walk(300, 310, reads = true)
+        ahead = 3 * 3600L
+        for (m in 311..500) {
+            rig.elapsed = 1_000L + (m - 310) * 60
+            minute(m, reads = m <= 315)
+        }
+        assertEquals(listOf(331 to "ended"), sounds)
+    }
 }
