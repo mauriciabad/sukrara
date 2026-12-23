@@ -140,7 +140,7 @@ extension SettingsModel.Pane {
         switch self {
         case .general: L10n.t("Settings from, reading aloud, open at login and updates")
         case .source:
-            L10n.t("Where the glucose comes from: another Sukrara, Juggluco on this network, Nightscout or LibreLinkUp")
+            L10n.t("Where the glucose comes from: another Sukrara, Juggluco on this network or an online account")
         case .alerts: L10n.t("When to alert, night alerts, automatic mute, sounds and fine-tuning")
         case .readings: L10n.t("The unit, the ranges and the trend arrow")
         case .graph: L10n.t("Time shown, lines, treatments and the sensor on the graph")

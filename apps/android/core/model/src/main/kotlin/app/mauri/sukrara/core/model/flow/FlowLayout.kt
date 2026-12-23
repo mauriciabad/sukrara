@@ -241,7 +241,10 @@ object FlowLayout {
 
         private val starts = puts.filter { into(it).isEmpty() && out(it).isNotEmpty() }
 
-        /** Two ways that start apart: the upper one, and the lower one, which is longer as it passes more stops. */
+        /** The one sensor of two ways that both pass other stops before they meet in Sukrara: neither is the straight one. */
+        val fork: Put?
+
+        /** Two ways that start apart, or part at the [fork]: the upper one, and the lower one. */
         val upper: List<Put>
         val lower: List<Put>
 
@@ -251,12 +254,15 @@ object FlowLayout {
         val twin: Twin?
 
         init {
-            val own =
-                if (starts.size == 2) {
-                    starts.map { p -> listOf(p) + after(p).filter { q -> q !in after(starts.first { it !== p }) && q !in ends } }
-                } else {
-                    listOf(emptyList(), emptyList())
+            fork =
+                starts.singleOrNull()?.takeIf { s ->
+                    out(s).size == 2 && out(s).all { it.b !== sukrara && sukrara in after(it.b) } &&
+                        out(s).none { l -> out(s).any { it.b in after(l.b) } }
                 }
+            val heads = if (starts.size == 2) starts else fork?.let { f -> out(f).map { it.b } }
+            val own =
+                heads?.map { p -> listOf(p) + after(p).filter { q -> q !in after(heads.first { it !== p }) && q !in ends } }
+                    ?: listOf(emptyList(), emptyList())
             // a start with listeners of its own runs below: they stand under Sukrara
             val heard = own.map { o -> o.any { p -> out(p).any { it.b in ends } } }
             val swap = if (heard[0] != heard[1]) heard[0] else own[1].size > own[0].size
@@ -447,7 +453,8 @@ object FlowLayout {
             }
 
             else -> {
-                for (p in pumps) p.y = -24.0
+                // over the way it isn't on; a stop of that way in its column needs a row of its own
+                for (p in pumps) p.y = if (m.puts.any { it !== p && it !in m.ends && it.col == p.col }) -2 * ROW else -24.0
                 for (p in apps) {
                     p.y = (
                         m.puts
@@ -530,7 +537,7 @@ object FlowLayout {
                 }
 
                 // out of one sensor, or out of Sukrara
-                l.b in m.ends || l.b in m.outs || (l.a === m.fan && !turned) -> {
+                l.b in m.ends || l.b in m.outs || l.a === m.fork || (l.a === m.fan && !turned) -> {
                     cubic(a, b, 1.7 * s, 0.3 * s)
                 }
 

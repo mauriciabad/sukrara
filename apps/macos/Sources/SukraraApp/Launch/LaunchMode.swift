@@ -43,6 +43,9 @@ public enum Service: CaseIterable, Sendable {
     case nightscout
     /// LibreLinkUp over the internet (created idle; it calls LibreLinkUp only while it is the person's source).
     case libreLinkUp
+    /// Dexcom Share over the internet (created idle; it calls Dexcom only while it is the person's source, or when they
+    /// sign in).
+    case dexcomShare
     /// MiniMed's CareLink over the internet (created idle; it calls CareLink only while MiniMed is the person's source
     /// and someone signed in).
     case careLink
@@ -58,12 +61,12 @@ public enum Service: CaseIterable, Sendable {
 /// (`limited(by:)`) and starts services only through `ServicesPlan.start(using:)`.
 public struct ServicesPlan: Equatable, Sendable {
     public var ble, relays, alerts, widgetFeed, notifications, updater, loginItem, lan, nightscout, libreLinkUp: Bool
-    public var careLink, easyView, camera, restart: Bool
+    public var dexcomShare, careLink, easyView, camera, restart: Bool
 
     public init(
         ble: Bool, relays: Bool, alerts: Bool, widgetFeed: Bool, notifications: Bool, updater: Bool = false,
         loginItem: Bool = false, lan: Bool = false, nightscout: Bool = false, libreLinkUp: Bool = false,
-        careLink: Bool = false, easyView: Bool = false, camera: Bool = false,
+        dexcomShare: Bool = false, careLink: Bool = false, easyView: Bool = false, camera: Bool = false,
         restart: Bool = false
     ) {
         self.ble = ble
@@ -76,6 +79,7 @@ public struct ServicesPlan: Equatable, Sendable {
         self.lan = lan
         self.nightscout = nightscout
         self.libreLinkUp = libreLinkUp
+        self.dexcomShare = dexcomShare
         self.careLink = careLink
         self.easyView = easyView
         self.camera = camera
@@ -84,8 +88,8 @@ public struct ServicesPlan: Equatable, Sendable {
 
     public static let all = ServicesPlan(
         ble: true, relays: true, alerts: true, widgetFeed: true, notifications: true, updater: true,
-        loginItem: true, lan: true, nightscout: true, libreLinkUp: true, careLink: true, easyView: true,
-        camera: true, restart: true)
+        loginItem: true, lan: true, nightscout: true, libreLinkUp: true, dexcomShare: true, careLink: true,
+        easyView: true, camera: true, restart: true)
     /// Everything the installed app of `distribution` starts: all, except the updater in the App Store version
     /// (only the store updates it).
     public static func all(for distribution: Distribution) -> ServicesPlan {
@@ -108,6 +112,7 @@ public struct ServicesPlan: Equatable, Sendable {
         case .lan: lan
         case .nightscout: nightscout
         case .libreLinkUp: libreLinkUp
+        case .dexcomShare: dexcomShare
         case .careLink: careLink
         case .easyView: easyView
         case .camera: camera
@@ -131,6 +136,7 @@ public struct ServicesPlan: Equatable, Sendable {
             lan: lan && wanted.lan,
             nightscout: nightscout && wanted.nightscout,
             libreLinkUp: libreLinkUp && wanted.libreLinkUp,
+            dexcomShare: dexcomShare && wanted.dexcomShare,
             careLink: careLink && wanted.careLink,
             easyView: easyView && wanted.easyView,
             camera: camera && wanted.camera,

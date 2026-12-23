@@ -17,6 +17,7 @@ import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.minimed.AccessRestriction
 import app.mauri.sukrara.core.model.minimed.MiniMedChannelState
 import app.mauri.sukrara.core.model.minimed.MiniMedCheck
+import app.mauri.sukrara.designsystem.agoText
 import app.mauri.sukrara.designsystem.icons.Service
 import app.mauri.sukrara.designsystem.icons.ServiceIcon
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
@@ -124,14 +125,7 @@ private fun MiniMedChannelRows(
     reduced: Boolean,
 ) {
     run {
-        val ago =
-            page.lastReading?.let {
-                if (now.toEpochMilli() - it.toEpochMilli() < DateUtils.MINUTE_IN_MILLIS) {
-                    stringResource(DsR.string.ds_online_just_now)
-                } else {
-                    DateUtils.getRelativeTimeSpanString(it.toEpochMilli(), now.toEpochMilli(), DateUtils.MINUTE_IN_MILLIS).toString()
-                }
-            }
+        val ago = page.lastReading?.let { agoText(it, now) }
         val state =
             // the page's *Last reading* row says the age: the row says only that it's live
             if (page.channel == MiniMedChannelState.Live) {

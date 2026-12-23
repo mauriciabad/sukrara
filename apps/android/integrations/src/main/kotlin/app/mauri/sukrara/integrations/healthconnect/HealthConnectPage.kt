@@ -15,6 +15,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import app.mauri.sukrara.designsystem.agoText
 import app.mauri.sukrara.designsystem.icons.Service
 import app.mauri.sukrara.designsystem.icons.ServiceIcon
 import app.mauri.sukrara.designsystem.open
@@ -26,7 +27,6 @@ import app.mauri.sukrara.designsystem.rows.OpenRow
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import app.mauri.sukrara.designsystem.rows.SettingsIntro
 import app.mauri.sukrara.integrations.R
-import app.mauri.sukrara.integrations.ui.ago
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -197,12 +197,12 @@ fun healthStatusText(
         }
 
         is HcStatus.Written -> {
-            stringResource(R.string.in_hc_written, ago(status.at, now))
+            stringResource(R.string.in_hc_written, agoText(status.at, now))
         }
 
         is HcStatus.Failed -> {
             if (status.code == HealthConnectSync.ERROR_RATE_LIMIT) {
-                stringResource(R.string.in_hc_rate_limited, ago(status.at, now))
+                stringResource(R.string.in_hc_rate_limited, agoText(status.at, now))
             } else {
                 stringResource(R.string.in_hc_failed, status.code)
             }

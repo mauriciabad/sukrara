@@ -375,6 +375,18 @@ struct Question {
     var cancel = L10n.t("Cancel")
     /// What cancelling does before the sheet closes (never run when its window is closed from elsewhere).
     var cancelled: () -> Void = {}
+
+    /// *Is it the same person?*, before another site or account is read (`text`: which): joining two people's histories
+    /// can't be undone.
+    static func whose(
+        _ text: String, same: @escaping () -> Void, another: @escaping () -> Void, cancelled: @escaping () -> Void = {}
+    ) -> Question {
+        Question(
+            title: L10n.t("Is it the same person?"), text: text,
+            answers: [
+                .init(title: L10n.t("Same Person"), act: same), .init(title: L10n.t("Someone Else"), act: another),
+            ], cancelled: cancelled)
+    }
 }
 
 extension View {

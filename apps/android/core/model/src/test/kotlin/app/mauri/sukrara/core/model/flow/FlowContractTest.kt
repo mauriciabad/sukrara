@@ -320,7 +320,8 @@ class FlowContractTest {
                 null -> Unit
                 FlowSource.Sensor -> add(FlowLink.Sensor)
                 FlowSource.PhoneApp, FlowSource.LanJuggluco -> add(FlowLink.Juggluco)
-                FlowSource.Nightscout, FlowSource.LibreLinkUp -> addAll(listOf(FlowLink.Account, FlowLink.Upload))
+                FlowSource.DexcomApp -> add(FlowLink.DexcomApp)
+                FlowSource.Nightscout, FlowSource.LibreLinkUp, FlowSource.DexcomShare -> addAll(listOf(FlowLink.Account, FlowLink.Upload))
                 FlowSource.Sukrara -> addAll(listOf(FlowLink.Other, FlowLink.OtherSource))
                 FlowSource.MiniMed -> addAll(listOfNotNull(FlowLink.Pump, FlowLink.CareLink, FlowLink.PumpApp.takeIf { phone }))
             }
@@ -534,6 +535,9 @@ class FlowContractTest {
                 "Medtrum Nano + a Libre 3: nobody said whose it is",
                 "Tandem + Dexcom G7",
                 "Tandem + Dexcom G7: sensor lost",
+                "Omnipod 5 + Dexcom Share",
+                "Omnipod 5 + the Dexcom app's notification",
+                "Tandem + Dexcom Share",
                 "AAPS + Juggluco: AAPS silent",
                 "Dexcom G7, no pump: Tidepool could be set up",
                 "Libre 3, no pump: LibreView and Tidepool set up",

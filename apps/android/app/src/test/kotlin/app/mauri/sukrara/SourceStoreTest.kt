@@ -40,7 +40,10 @@ class SourceStoreTest {
     }
 
     @Test fun anUnknownIdOrAPairNoSourceOffersIsNoAnswer() {
-        assertNull(SourceRecord("yours", "dexcomShare").spec)
+        assertEquals(SourceSpec(Person.Yours, SourceKind.DexcomShare), SourceRecord("yours", "dexcomShare").spec)
+        // the Dexcom app's notification is your own phone's
+        assertNull(SourceRecord("theirs", "dexcomApp").spec)
+        assertNull(SourceRecord("yours", "eversense").spec)
         assertNull(SourceRecord("theirs", "sensor").spec)
         assertNull(SourceRecord("someone", "sensor").spec)
     }

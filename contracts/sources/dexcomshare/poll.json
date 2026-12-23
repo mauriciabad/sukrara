@@ -1,0 +1,564 @@
+{
+ "_about": [
+  "Written by generate.py: the rules are there. Synthetic, never a real account's.",
+  "When the next call goes: 'after' (at 'now'), what each answer teaches the margin ('learned', at 'now'), and what that gives over hours ('simulated', no case to run).",
+  "'tries' = one account's sign-ins over time ('at_s' from 'now'): how long the source waits before it signs in by itself (0 = it may, null = only the person); 'signedIn' = Dexcom took one. 'renewals' = whether odd answers ask for a new session (at 'now')."
+ ],
+ "now": 1797940800,
+ "poll": {
+  "cadence_s": 300,
+  "margin_s": 20,
+  "margin_down_s": 5,
+  "margin_hold": 2,
+  "margin_max_s": 150,
+  "retry_s": [
+   30,
+   60,
+   90
+  ],
+  "min_s": 15,
+  "backoff_s": [
+   60,
+   120,
+   300,
+   600
+  ],
+  "refused_s": [
+   900
+  ],
+  "locked_s": [
+   1800,
+   3600
+  ],
+  "rateLimited_min_s": 600,
+  "retired_s": 1800,
+  "renew_after": 3,
+  "renew_every_s": 3600
+ },
+ "after": [
+  {
+   "name": "in time: a cadence after the reading, plus the margin",
+   "outcome": "ok",
+   "newest": 1797940780,
+   "wait_s": 300
+  },
+  {
+   "name": "a reading 4 min old",
+   "outcome": "ok",
+   "newest": 1797940560,
+   "wait_s": 80
+  },
+  {
+   "name": "the one due isn't there: soon again",
+   "outcome": "ok",
+   "newest": 1797940480,
+   "misses": 1,
+   "wait_s": 30
+  },
+  {
+   "name": "still not there",
+   "outcome": "ok",
+   "newest": 1797940450,
+   "misses": 2,
+   "wait_s": 60
+  },
+  {
+   "name": "a third time",
+   "outcome": "ok",
+   "newest": 1797940390,
+   "misses": 3,
+   "wait_s": 90
+  },
+  {
+   "name": "after that, once for each reading due",
+   "outcome": "ok",
+   "newest": 1797940300,
+   "misses": 4,
+   "wait_s": 120
+  },
+  {
+   "name": "nothing new for an hour: still once for each",
+   "outcome": "ok",
+   "newest": 1797937100,
+   "misses": 15,
+   "wait_s": 220
+  },
+  {
+   "name": "no glucose at all yet: a cadence",
+   "outcome": "ok",
+   "newest": null,
+   "wait_s": 300
+  },
+  {
+   "name": "a reading stamped ahead of this clock counts as now",
+   "outcome": "ok",
+   "newest": 1797941000,
+   "wait_s": 320
+  },
+  {
+   "name": "a learned margin",
+   "outcome": "ok",
+   "newest": 1797940725,
+   "margin": 75,
+   "wait_s": 300
+  },
+  {
+   "name": "a failure",
+   "outcome": "server",
+   "wait_s": 60
+  },
+  {
+   "name": "the second",
+   "outcome": "server",
+   "failures": 2,
+   "wait_s": 120
+  },
+  {
+   "name": "many: at most 10 min apart",
+   "outcome": "network",
+   "failures": 9,
+   "wait_s": 600
+  },
+  {
+   "name": "the password refused: once more, in 15 min",
+   "outcome": "refused",
+   "wait_s": 900
+  },
+  {
+   "name": "refused twice: never again by itself",
+   "outcome": "refused",
+   "failures": 2,
+   "wait_s": null
+  },
+  {
+   "name": "locked: half an hour",
+   "outcome": "locked",
+   "wait_s": 1800
+  },
+  {
+   "name": "still locked: an hour",
+   "outcome": "locked",
+   "failures": 2,
+   "wait_s": 3600
+  },
+  {
+   "name": "asked to wait, no time said",
+   "outcome": "rateLimited",
+   "wait_s": 600
+  },
+  {
+   "name": "asked to wait 15 min",
+   "outcome": "rateLimited",
+   "retryAfter": 900,
+   "wait_s": 900
+  },
+  {
+   "name": "the service is gone",
+   "outcome": "retired",
+   "wait_s": 1800
+  },
+  {
+   "name": "not set up",
+   "outcome": null,
+   "wait_s": null
+  }
+ ],
+ "tries": [
+  {
+   "name": "refused: once more in 15 min, then only the person",
+   "steps": [
+    {
+     "at_s": 0,
+     "outcome": "refused",
+     "wait_s": 900
+    },
+    {
+     "at_s": 300,
+     "outcome": null,
+     "wait_s": 600
+    },
+    {
+     "at_s": 900,
+     "outcome": null,
+     "wait_s": 0
+    },
+    {
+     "at_s": 900,
+     "outcome": "refused",
+     "wait_s": null
+    },
+    {
+     "at_s": 90000,
+     "outcome": null,
+     "wait_s": null
+    }
+   ]
+  },
+  {
+   "name": "refused, locked, refused: the second refusal, whatever was between",
+   "steps": [
+    {
+     "at_s": 0,
+     "outcome": "refused",
+     "wait_s": 900
+    },
+    {
+     "at_s": 900,
+     "outcome": "locked",
+     "wait_s": 1800
+    },
+    {
+     "at_s": 1800,
+     "outcome": null,
+     "wait_s": 900
+    },
+    {
+     "at_s": 2700,
+     "outcome": "refused",
+     "wait_s": null
+    },
+    {
+     "at_s": 90000,
+     "outcome": null,
+     "wait_s": null
+    }
+   ]
+  },
+  {
+   "name": "no network, a server in trouble or being asked to wait between two refusals grant no try",
+   "steps": [
+    {
+     "at_s": 0,
+     "outcome": "refused",
+     "wait_s": 900
+    },
+    {
+     "at_s": 900,
+     "outcome": "network",
+     "wait_s": 0
+    },
+    {
+     "at_s": 960,
+     "outcome": "server",
+     "wait_s": 0
+    },
+    {
+     "at_s": 1080,
+     "outcome": "rateLimited",
+     "wait_s": 0
+    },
+    {
+     "at_s": 1680,
+     "outcome": "refused",
+     "wait_s": null
+    }
+   ]
+  },
+  {
+   "name": "locked again and again: longer waits",
+   "steps": [
+    {
+     "at_s": 0,
+     "outcome": "locked",
+     "wait_s": 1800
+    },
+    {
+     "at_s": 1800,
+     "outcome": "locked",
+     "wait_s": 3600
+    },
+    {
+     "at_s": 5400,
+     "outcome": "locked",
+     "wait_s": 3600
+    }
+   ]
+  },
+  {
+   "name": "refused, and the person met the lock in the form: the lock's wait is the longer one",
+   "steps": [
+    {
+     "at_s": 0,
+     "outcome": "refused",
+     "wait_s": 900
+    },
+    {
+     "at_s": 600,
+     "outcome": "locked",
+     "wait_s": 1800
+    },
+    {
+     "at_s": 900,
+     "outcome": null,
+     "wait_s": 1500
+    },
+    {
+     "at_s": 2400,
+     "outcome": null,
+     "wait_s": 0
+    }
+   ]
+  },
+  {
+   "name": "locked in the form while the kept session still reads: the readings end no lock",
+   "steps": [
+    {
+     "at_s": 0,
+     "outcome": "locked",
+     "wait_s": 1800
+    },
+    {
+     "at_s": 200,
+     "outcome": "ok",
+     "wait_s": 1600
+    },
+    {
+     "at_s": 500,
+     "outcome": "ok",
+     "wait_s": 1300
+    },
+    {
+     "at_s": 1800,
+     "outcome": "ok",
+     "wait_s": 0
+    }
+   ]
+  },
+  {
+   "name": "an accepted sign-in clears both",
+   "steps": [
+    {
+     "at_s": 0,
+     "outcome": "refused",
+     "wait_s": 900
+    },
+    {
+     "at_s": 900,
+     "outcome": "locked",
+     "wait_s": 1800
+    },
+    {
+     "at_s": 2700,
+     "outcome": "signedIn",
+     "wait_s": 0
+    },
+    {
+     "at_s": 90000,
+     "outcome": "refused",
+     "wait_s": 900
+    }
+   ]
+  },
+  {
+   "name": "the clock set back an hour: never longer than the wait was",
+   "steps": [
+    {
+     "at_s": 0,
+     "outcome": "locked",
+     "wait_s": 1800
+    },
+    {
+     "at_s": -3600,
+     "outcome": null,
+     "wait_s": 1800
+    }
+   ]
+  }
+ ],
+ "renewals": [
+  {
+   "name": "two odd answers",
+   "odd": 2,
+   "renewed": null,
+   "renew": false
+  },
+  {
+   "name": "three: a new session",
+   "odd": 3,
+   "renewed": null,
+   "renew": true
+  },
+  {
+   "name": "still odd with it: not again so soon",
+   "odd": 9,
+   "renewed": 1797937201,
+   "renew": false
+  },
+  {
+   "name": "an hour later: once more",
+   "odd": 20,
+   "renewed": 1797937200,
+   "renew": true
+  }
+ ],
+ "learned": [
+  {
+   "name": "the first answer says nothing",
+   "margin": 20,
+   "streak": 0,
+   "misses": 0,
+   "before": null,
+   "found": 1797940600,
+   "expect": {
+    "margin": 20,
+    "streak": 0,
+    "misses": 0
+   }
+  },
+  {
+   "name": "in time",
+   "margin": 50,
+   "streak": 0,
+   "misses": 0,
+   "before": 1797940450,
+   "found": 1797940750,
+   "expect": {
+    "margin": 50,
+    "streak": 1,
+    "misses": 0
+   }
+  },
+  {
+   "name": "not there yet",
+   "margin": 20,
+   "streak": 1,
+   "misses": 0,
+   "before": 1797940480,
+   "found": 1797940480,
+   "expect": {
+    "margin": 20,
+    "streak": 1,
+    "misses": 1
+   }
+  },
+  {
+   "name": "found 30 s later: half the way there",
+   "margin": 20,
+   "streak": 1,
+   "misses": 1,
+   "before": 1797940450,
+   "found": 1797940750,
+   "expect": {
+    "margin": 35,
+    "streak": 0,
+    "misses": 0
+   }
+  },
+  {
+   "name": "very late: at most the longest margin",
+   "margin": 120,
+   "streak": 0,
+   "misses": 3,
+   "before": 1797940280,
+   "found": 1797940580,
+   "expect": {
+    "margin": 150,
+    "streak": 0,
+    "misses": 0
+   }
+  },
+  {
+   "name": "in time twice in a row: a little sooner",
+   "margin": 50,
+   "streak": 1,
+   "misses": 0,
+   "before": 1797940450,
+   "found": 1797940750,
+   "expect": {
+    "margin": 45,
+    "streak": 0,
+    "misses": 0
+   }
+  },
+  {
+   "name": "never sooner than the first margin",
+   "margin": 20,
+   "streak": 1,
+   "misses": 0,
+   "before": 1797940480,
+   "found": 1797940780,
+   "expect": {
+    "margin": 20,
+    "streak": 0,
+    "misses": 0
+   }
+  },
+  {
+   "name": "a phone that was away caught up with old readings: nothing learned",
+   "margin": 20,
+   "streak": 1,
+   "misses": 8,
+   "before": 1797937200,
+   "found": 1797940100,
+   "expect": {
+    "margin": 20,
+    "streak": 0,
+    "misses": 0
+   }
+  }
+ ],
+ "simulated": [
+  {
+   "name": "Share has it after 10 s",
+   "lags": [
+    10
+   ],
+   "hours": 6,
+   "expect": {
+    "callsPerHour": 12.2,
+    "lateMedian_s": 10,
+    "lateMax_s": 12,
+    "margin": 20
+   }
+  },
+  {
+   "name": "after 45 s",
+   "lags": [
+    45
+   ],
+   "hours": 6,
+   "expect": {
+    "callsPerHour": 14.2,
+    "lateMedian_s": 6,
+    "lateMax_s": 26,
+    "margin": 56
+   }
+  },
+  {
+   "name": "between 15 and 90 s",
+   "lags": [
+    15,
+    40,
+    90,
+    25,
+    60,
+    20,
+    75
+   ],
+   "hours": 6,
+   "expect": {
+    "callsPerHour": 14.2,
+    "lateMedian_s": 31,
+    "lateMax_s": 56,
+    "margin": 66
+   }
+  },
+  {
+   "name": "the phone away for an hour",
+   "lags": [
+    30
+   ],
+   "hours": 6,
+   "gap": [
+    120,
+    180
+   ],
+   "expect": {
+    "callsPerHour": 14.2,
+    "lateMedian_s": 11,
+    "lateMax_s": 36,
+    "margin": 36
+   }
+  }
+ ]
+}

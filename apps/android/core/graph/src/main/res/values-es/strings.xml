@@ -24,6 +24,7 @@
     <string name="badge_replace_on_pump">Cambiar en tu bomba</string>
     <string name="badge_sensor_ended_on_pump">Terminado · Cambiar en tu bomba</string>
     <string name="card_app_libre">la app Libre</string>
+    <string name="card_app_dexcom">la app Dexcom</string>
     <string name="card_app_juggluco">Juggluco</string>
     <string name="card_app_its">su app</string>
     <string name="chart_back_to_now">Ahora</string>

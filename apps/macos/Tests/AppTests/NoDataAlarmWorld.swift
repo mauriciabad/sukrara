@@ -16,7 +16,7 @@ import Testing
 /// Keychain, no file outside a temporary folder.
 @MainActor final class NoDataAlarmWorld {
     nonisolated enum Source: CaseIterable, Sendable {
-        case libreLinkUp, nightscout, careLink, juggluco
+        case libreLinkUp, nightscout, careLink, juggluco, dexcomShare
 
         var kind: SourceKind {
             switch self {
@@ -24,6 +24,26 @@ import Testing
             case .nightscout: .nightscout
             case .careLink: .miniMed
             case .juggluco: .lanJuggluco
+            case .dexcomShare: .dexcomShare
+            }
+        }
+        /// Its name in what the panel says of its account.
+        var service: String {
+            switch self {
+            case .libreLinkUp: "LibreLinkUp"
+            case .nightscout: "Nightscout"
+            case .careLink: "CareLink"
+            case .juggluco: "Juggluco"
+            case .dexcomShare: "Dexcom Share"
+            }
+        }
+        /// Where the source keeps its account in the Keychain (nil = the app hands it over, or it has none).
+        var secret: String? {
+            switch self {
+            case .libreLinkUp: MacSettings.libreLinkUpSecretAccount
+            case .careLink: MacSettings.careLinkSecretAccount
+            case .dexcomShare: MacSettings.dexcomShareSecretAccount
+            case .nightscout, .juggluco: nil
             }
         }
     }
@@ -37,8 +57,9 @@ import Testing
         var account = "ana_g"
         var age: TimeInterval = 60
         var mgdl = 131
+        /// (Dexcom Share says nothing of it: set by hand as the app opens.)
         var sensorStart: Int?
-        /// How far this Mac's clock is behind the service's (LibreLinkUp, Nightscout: their readings and `Date` header).
+        /// How far this Mac's clock is behind the service's (LibreLinkUp, Nightscout: Dexcom Share: their readings and `Date` header).
         var behind: TimeInterval = 0
         /// Nightscout: one more entry, dated this far ahead of the site's own time.
         var stray: TimeInterval?
@@ -70,6 +91,7 @@ import Testing
     let dir = FileManager.default.temporaryDirectory.appending(path: "no-data-\(UUID().uuidString)")
     var secrets: any SecretStoring = InMemorySecretStore()
     private let live = InMemoryReadingsStore()
+    private let settings = InMemorySettingsStore()
     private(set) var model: AppModel!
     private(set) var alerts: AlertController!
 
@@ -96,6 +118,7 @@ import Testing
         var nightscout: (any NightscoutSourcing)?
         var libreLinkUp: (any LibreLinkUpSourcing)?
         var careLink: (any CareLinkSourcing)?
+        var dexcomShare: (any DexcomShareSourcing)?
         switch source {
         case .libreLinkUp:
             libreLinkUp = LibreLinkUpSource(
@@ -107,10 +130,15 @@ import Testing
                 http: careLinkHTTP(), directory: dir, kept: kept, secrets: secrets, clock: clock, sleep: sleep)
         case .juggluco:
             lan = JugglucoLanSource(http: lanHTTP(), store: live, clock: clock, interfaces: { [] }, sleep: sleep)
+        case .dexcomShare:
+            dexcomShare = DexcomShareSource(
+                http: dexcomShareHTTP(), directory: dir, kept: kept, secrets: secrets, clock: clock, sleep: sleep)
+            if let start = now.value.sensorStart { settings.set(Double(start), for: MacSettings.manualStart) }
         }
         model = AppModel(
             plan: plan, clock: clock, alerts: alerts, lan: lan, nightscout: nightscout, libreLinkUp: libreLinkUp,
-            careLink: careLink, kept: kept)
+            dexcomShare: dexcomShare, careLink: careLink, kept: kept)
+        if source == .dexcomShare { model.sensorLifeSettings = SensorLifeSettings(store: settings) }
         if setUp { pick() }
         model.run()
     }
@@ -129,7 +157,15 @@ import Testing
                 site: "https://\(leo ? "leo" : "ana").example.org", secret: "sukrara-0123456789abcdef")
         case .careLink: model.careLinkConfig = CareLinkConfig(patient: "")
         case .juggluco: model.lanConfig = LanConfig(address: Self.phone)
+        case .dexcomShare:
+            model.dexcomShareConfig = DexcomShareConfig(account: FakeDexcomShareHTTP.identity(leo ? "leo" : "ana"))
         }
+    }
+
+    /// Leo picked while Ana is read. Dexcom Share: his account signed in (*Someone Else*), as only that says who he is.
+    func another() async {
+        if source == .dexcomShare { await signIn(leo: true) }
+        configure(leo: true)
     }
 
     /// Another source picked that gives nothing here: following a phone, nobody followed yet.
@@ -139,6 +175,10 @@ import Testing
         model.nightscoutConfig = nil
         model.careLinkConfig = nil
         model.lanConfig = nil
+        model.dexcomShareConfig = nil
+        // the start set by hand goes with the source (`SourceSpec.store`)
+        settings.set(0, for: MacSettings.manualStart)
+        if source == .dexcomShare { model.sensorLifeSettings = SensorLifeSettings(store: settings) }
     }
 
     func quit() async { await model.stop() }
@@ -150,6 +190,7 @@ import Testing
         case .nightscout: KeptHistory.id(.nightscout, "https://ana.example.org")
         case .careLink: KeptHistory.id(.miniMed, "ana_g/ana_g")
         case .juggluco: KeptHistory.id(.lanJuggluco, "network")
+        case .dexcomShare: KeptHistory.id(.dexcomShare, FakeDexcomShareHTTP.identity("ana"))
         }
     }
     var keptFolder: URL { dir.appending(path: "kept") }
@@ -169,12 +210,16 @@ import Testing
         #expect(model.readings.last.map { $0.t >= want } ?? false, "\(source) reads")
     }
 
-    func signIn() async {
+    func signIn(leo: Bool = false) async {
         switch source {
         case .libreLinkUp: _ = await model.connectLibreLinkUp(email: "alex@example.com", password: "pw")
         case .careLink:
             guard case .page(let page) = await model.beginCareLink(country: "ES") else { return }
             _ = await model.finishCareLink(callback: AppModelCareLinkTests.callback(page))
+        case .dexcomShare:
+            let answer = await model.connectDexcomShare(
+                region: .ous, name: leo ? "leo" : "ana", password: FakeDexcomShareHTTP.password)
+            if case .connected(_, _, other: true) = answer { await model.settleDexcomShare(same: false) }
         case .nightscout, .juggluco: break
         }
     }
@@ -184,6 +229,7 @@ import Testing
         model.retryLibreLinkUp()
         model.retryNightscout()
         model.retryCareLink()
+        model.retryDexcomShare()
         model.retryLan()
     }
 
@@ -209,6 +255,7 @@ import Testing
         case .libreLinkUp: model.libreLinkUpSnapshot.outcome.map { $0 != .ok } ?? false
         case .nightscout: model.nightscoutSnapshot.outcome.map { $0 != .ok } ?? false
         case .careLink: model.careLinkSnapshot.outcome.map { $0 != .ok } ?? false
+        case .dexcomShare: model.dexcomShareSnapshot.outcome.map { $0 != .ok } ?? false
         case .juggluco:
             switch model.lanSnapshot.state {
             case .unreachable, .notFound, .unauthorized: true
@@ -243,10 +290,18 @@ import Testing
 
     /// How far behind the source says this Mac's clock is, and when it last answered.
     var behind: TimeInterval? {
-        source == .nightscout ? model.nightscoutSnapshot.clockBehind : model.libreLinkUpSnapshot.clockBehind
+        switch source {
+        case .nightscout: model.nightscoutSnapshot.clockBehind
+        case .dexcomShare: model.dexcomShareSnapshot.clockBehind
+        default: model.libreLinkUpSnapshot.clockBehind
+        }
     }
     var lastAnswer: Date? {
-        source == .nightscout ? model.nightscoutSnapshot.lastAnswer : model.libreLinkUpSnapshot.lastAnswer
+        switch source {
+        case .nightscout: model.nightscoutSnapshot.lastAnswer
+        case .dexcomShare: model.dexcomShareSnapshot.lastAnswer
+        default: model.libreLinkUpSnapshot.lastAnswer
+        }
     }
 
     /// How often *No data* rang.
@@ -359,6 +414,28 @@ import Testing
             }
             return FakeCareLinkHTTP.json(["patientData": pd])
         }
+    }
+
+    private func dexcomShareHTTP() -> FakeDexcomShareHTTP {
+        let clock = self.clock, box = now
+        let http = FakeDexcomShareHTTP(clock: clock)
+        http.change {
+            $0.count = 1
+            $0.before = { [weak http] _ in
+                let n = box.value
+                let dated = Self.dated((200, Data(), [:]), clock.now.addingTimeInterval(n.behind))
+                http?.change {
+                    $0.headers = dated?.headers ?? [:]
+                    $0.unanswered = n.service == .down ? .cannotConnectToHost : nil
+                    $0.signIn = n.service == .refuses ? FakeDexcomShareHTTP.State.fault("AccountPasswordInvalid") : nil
+                    if n.service == .refuses { $0.sessions = [] }
+                    $0.noGlucose = n.service == .empty || n.service == .signsIn
+                    $0.age = n.age - n.behind
+                    $0.value = n.mgdl
+                }
+            }
+        }
+        return http
     }
 
     private func lanHTTP() -> FakeLanHTTP {

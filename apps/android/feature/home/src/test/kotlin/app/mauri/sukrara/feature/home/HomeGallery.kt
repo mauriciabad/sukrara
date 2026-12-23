@@ -44,6 +44,7 @@ import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.pump.PumpSystem
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
 import app.mauri.sukrara.feature.home.Samples.NOW
+import app.mauri.sukrara.feature.home.Samples.from
 import app.mauri.sukrara.feature.home.banners.BannerKind
 import app.mauri.sukrara.feature.home.banners.CrashNews
 import app.mauri.sukrara.feature.home.banners.GarminUpdateTip
@@ -141,8 +142,8 @@ class HomeGallery {
             "sensor-ended-sending" to ui(Samples.wearer(sensor = SensorState.Ended)),
             "bluetooth-off" to ui(Samples.wearer(ageMin = 25, sensor = SensorState.BluetoothOff)),
             // Juggluco as the source: its own reasons, never the sensor's
-            "juggluco-missing" to ui(Samples.wearer(ageMin = 25).copy(spec = juggluco), phoneApp = PhoneAppProblem.Missing),
-            "juggluco-silent" to ui(Samples.wearer(ageMin = 25).copy(spec = juggluco)),
+            "juggluco-missing" to ui(Samples.wearer(ageMin = 25).from(juggluco), phoneApp = PhoneAppProblem.Missing),
+            "juggluco-silent" to ui(Samples.wearer(ageMin = 25).from(juggluco)),
             // LibreLinkUp's sensor ended: replaced in the Libre app
             "sensor-ended-librelinkup" to ui(Samples.wearer(ageMin = 25, sensor = SensorState.Ended).copy(spec = libreLinkUp)),
             "core-missing" to ui(Samples.wearer(sensor = SensorState.CoreMissing)),
@@ -229,8 +230,7 @@ class HomeGallery {
             // MoveRules allow it), and a window ahead under the card
             "maintenance" to
                 ui(
-                    Samples.wearer(ageMin = 25).copy(
-                        spec = libreLinkUp,
+                    Samples.wearer(ageMin = 25).from(libreLinkUp).copy(
                         source =
                             SourceStatus.Interrupted(
                                 NOW.minus(Duration.ofMinutes(25)),
@@ -242,8 +242,7 @@ class HomeGallery {
                 ),
             "maintenance-open" to
                 ui(
-                    Samples.wearer(ageMin = 25).copy(
-                        spec = libreLinkUp,
+                    Samples.wearer(ageMin = 25).from(libreLinkUp).copy(
                         source = SourceStatus.Interrupted(NOW.minus(Duration.ofMinutes(25)), SourceProblem.Maintenance),
                     ),
                 ),

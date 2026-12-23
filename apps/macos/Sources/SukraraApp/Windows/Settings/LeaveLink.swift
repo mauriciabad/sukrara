@@ -169,6 +169,7 @@ public final class LeaveLinkModel {
         case .lanJuggluco: "Juggluco"
         case .nightscout: "Nightscout"
         case .libreLinkUp: "LibreLinkUp"
+        case .dexcomShare: "Dexcom Share"
         case .miniMed: "MiniMed CareLink"
         case .sukrara: "Sukrara"
         }

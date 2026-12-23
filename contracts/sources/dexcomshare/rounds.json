@@ -1,0 +1,534 @@
+{
+ "_about": [
+  "Written by generate.py: the rules are there. Synthetic, never a real account's.",
+  "One round of calls: from the ids kept, the answers it gets -> the calls it makes, its outcome and the ids to keep. 'health' = the outcome in contracts/sources/health.json. 'maySignIn' false = its time hasn't come (poll.json 'tries'); 'renew' = a new session is asked for first (poll.json 'renewals'); 'signedIn' = Dexcom gave a session in it; 'odd' = the answer was one nobody knows."
+ ],
+ "health": {
+  "ok": "ok",
+  "network": "network",
+  "server": "server",
+  "refused": "refused",
+  "locked": "rateLimited",
+  "rateLimited": "rateLimited",
+  "retired": "retired"
+ },
+ "cases": [
+  {
+   "name": "signing in: the account, a session, the readings",
+   "account": null,
+   "session": null,
+   "answers": [
+    {
+     "code": 200,
+     "text": "\"0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0\""
+    },
+    {
+     "code": 200,
+     "text": "\"11111111-2222-4333-8444-555555555555\""
+    },
+    {
+     "code": 200,
+     "text": "[{\"WT\": \"Date(1797940740817)\", \"ST\": \"Date(1797940740817)\", \"DT\": \"Date(1797940740817+0100)\", \"Value\": 112, \"Trend\": \"Flat\"}, {\"WT\": \"Date(1797940440817)\", \"ST\": \"Date(1797940440817)\", \"DT\": \"Date(1797940440817+0100)\", \"Value\": 110, \"Trend\": \"Flat\"}]"
+    }
+   ],
+   "expect": {
+    "calls": [
+     "authenticate",
+     "login",
+     "read"
+    ],
+    "outcome": "ok",
+    "signedIn": true,
+    "account": "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0",
+    "session": "11111111-2222-4333-8444-555555555555",
+    "readings": 2
+   }
+  },
+  {
+   "name": "signing in, and Share has no glucose: signed in, nothing to show",
+   "account": null,
+   "session": null,
+   "answers": [
+    {
+     "code": 200,
+     "text": "\"0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0\""
+    },
+    {
+     "code": 200,
+     "text": "\"11111111-2222-4333-8444-555555555555\""
+    },
+    {
+     "code": 200,
+     "text": "[]"
+    }
+   ],
+   "expect": {
+    "calls": [
+     "authenticate",
+     "login",
+     "read"
+    ],
+    "outcome": "ok",
+    "signedIn": true,
+    "account": "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0",
+    "session": "11111111-2222-4333-8444-555555555555",
+    "readings": 0
+   }
+  },
+  {
+   "name": "signing in with a wrong password, name or region: one try, no other region is tried",
+   "account": null,
+   "session": null,
+   "answers": [
+    {
+     "code": 500,
+     "text": "{\"Code\": \"AccountPasswordInvalid\", \"Message\": \"\", \"SubCode\": null, \"TypeName\": \"FaultException\"}"
+    }
+   ],
+   "expect": {
+    "calls": [
+     "authenticate"
+    ],
+    "outcome": "refused",
+    "signedIn": false,
+    "account": null,
+    "session": null
+   }
+  },
+  {
+   "name": "signing in to a locked account",
+   "account": null,
+   "session": null,
+   "answers": [
+    {
+     "code": 500,
+     "text": "{\"Code\": \"SSO_AuthenticateMaxAttemptsExceeded\", \"Message\": \"\", \"SubCode\": null, \"TypeName\": \"FaultException\"}"
+    }
+   ],
+   "expect": {
+    "calls": [
+     "authenticate"
+    ],
+    "outcome": "locked",
+    "signedIn": false,
+    "account": null,
+    "session": null
+   }
+  },
+  {
+   "name": "signing in while Dexcom is down",
+   "account": null,
+   "session": null,
+   "answers": [
+    {
+     "code": 503,
+     "text": ""
+    }
+   ],
+   "expect": {
+    "calls": [
+     "authenticate"
+    ],
+    "outcome": "server",
+    "signedIn": false,
+    "account": null,
+    "session": null
+   }
+  },
+  {
+   "name": "the account answers, the session doesn't",
+   "account": null,
+   "session": null,
+   "answers": [
+    {
+     "code": 200,
+     "text": "\"0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0\""
+    },
+    {
+     "code": 503,
+     "text": ""
+    }
+   ],
+   "expect": {
+    "calls": [
+     "authenticate",
+     "login"
+    ],
+    "outcome": "server",
+    "signedIn": false,
+    "account": "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0",
+    "session": null
+   }
+  },
+  {
+   "name": "an ordinary round: one call",
+   "account": "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0",
+   "session": "11111111-2222-4333-8444-555555555555",
+   "answers": [
+    {
+     "code": 200,
+     "text": "[{\"WT\": \"Date(1797940740817)\", \"ST\": \"Date(1797940740817)\", \"DT\": \"Date(1797940740817+0100)\", \"Value\": 112, \"Trend\": \"Flat\"}, {\"WT\": \"Date(1797940440817)\", \"ST\": \"Date(1797940440817)\", \"DT\": \"Date(1797940440817+0100)\", \"Value\": 110, \"Trend\": \"Flat\"}]"
+    }
+   ],
+   "expect": {
+    "calls": [
+     "read"
+    ],
+    "outcome": "ok",
+    "signedIn": false,
+    "account": "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0",
+    "session": "11111111-2222-4333-8444-555555555555",
+    "readings": 2
+   }
+  },
+  {
+   "name": "the session is over: a new one, and the readings in the same round",
+   "account": "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0",
+   "session": "11111111-2222-4333-8444-555555555555",
+   "answers": [
+    {
+     "code": 500,
+     "text": "{\"Code\": \"SessionIdNotFound\", \"Message\": \"\", \"SubCode\": null, \"TypeName\": \"FaultException\"}"
+    },
+    {
+     "code": 200,
+     "text": "\"66666666-7777-4888-9999-aaaaaaaaaaaa\""
+    },
+    {
+     "code": 200,
+     "text": "[{\"WT\": \"Date(1797940740817)\", \"ST\": \"Date(1797940740817)\", \"DT\": \"Date(1797940740817+0100)\", \"Value\": 112, \"Trend\": \"Flat\"}, {\"WT\": \"Date(1797940440817)\", \"ST\": \"Date(1797940440817)\", \"DT\": \"Date(1797940440817+0100)\", \"Value\": 110, \"Trend\": \"Flat\"}]"
+    }
+   ],
+   "expect": {
+    "calls": [
+     "read",
+     "login",
+     "read"
+    ],
+    "outcome": "ok",
+    "signedIn": true,
+    "account": "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0",
+    "session": "66666666-7777-4888-9999-aaaaaaaaaaaa",
+    "readings": 2
+   }
+  },
+  {
+   "name": "nothing at all in the answer: the same",
+   "account": "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0",
+   "session": "11111111-2222-4333-8444-555555555555",
+   "answers": [
+    {
+     "code": 200,
+     "text": ""
+    },
+    {
+     "code": 200,
+     "text": "\"66666666-7777-4888-9999-aaaaaaaaaaaa\""
+    },
+    {
+     "code": 200,
+     "text": "[{\"WT\": \"Date(1797940740817)\", \"ST\": \"Date(1797940740817)\", \"DT\": \"Date(1797940740817+0100)\", \"Value\": 112, \"Trend\": \"Flat\"}, {\"WT\": \"Date(1797940440817)\", \"ST\": \"Date(1797940440817)\", \"DT\": \"Date(1797940440817+0100)\", \"Value\": 110, \"Trend\": \"Flat\"}]"
+    }
+   ],
+   "expect": {
+    "calls": [
+     "read",
+     "login",
+     "read"
+    ],
+    "outcome": "ok",
+    "signedIn": true,
+    "account": "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0",
+    "session": "66666666-7777-4888-9999-aaaaaaaaaaaa",
+    "readings": 2
+   }
+  },
+  {
+   "name": "the new session is refused too: trouble, no second sign-in this round",
+   "account": "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0",
+   "session": "11111111-2222-4333-8444-555555555555",
+   "answers": [
+    {
+     "code": 500,
+     "text": "{\"Code\": \"SessionIdNotFound\", \"Message\": \"\", \"SubCode\": null, \"TypeName\": \"FaultException\"}"
+    },
+    {
+     "code": 200,
+     "text": "\"66666666-7777-4888-9999-aaaaaaaaaaaa\""
+    },
+    {
+     "code": 500,
+     "text": "{\"Code\": \"SessionIdNotFound\", \"Message\": \"\", \"SubCode\": null, \"TypeName\": \"FaultException\"}"
+    }
+   ],
+   "expect": {
+    "calls": [
+     "read",
+     "login",
+     "read"
+    ],
+    "outcome": "server",
+    "signedIn": true,
+    "account": "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0",
+    "session": null
+   }
+  },
+  {
+   "name": "the password was changed: refused at the new session",
+   "account": "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0",
+   "session": "11111111-2222-4333-8444-555555555555",
+   "answers": [
+    {
+     "code": 500,
+     "text": "{\"Code\": \"SessionIdNotFound\", \"Message\": \"\", \"SubCode\": null, \"TypeName\": \"FaultException\"}"
+    },
+    {
+     "code": 500,
+     "text": "{\"Code\": \"AccountPasswordInvalid\", \"Message\": \"\", \"SubCode\": null, \"TypeName\": \"FaultException\"}"
+    }
+   ],
+   "expect": {
+    "calls": [
+     "read",
+     "login"
+    ],
+    "outcome": "refused",
+    "signedIn": false,
+    "account": "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0",
+    "session": null
+   }
+  },
+  {
+   "name": "locked at the new session",
+   "account": "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0",
+   "session": "11111111-2222-4333-8444-555555555555",
+   "answers": [
+    {
+     "code": 500,
+     "text": "{\"Code\": \"SessionIdNotFound\", \"Message\": \"\", \"SubCode\": null, \"TypeName\": \"FaultException\"}"
+    },
+    {
+     "code": 500,
+     "text": "{\"Code\": \"SSO_AuthenticateMaxAttemptsExceeded\", \"Message\": \"\", \"SubCode\": null, \"TypeName\": \"FaultException\"}"
+    }
+   ],
+   "expect": {
+    "calls": [
+     "read",
+     "login"
+    ],
+    "outcome": "locked",
+    "signedIn": false,
+    "account": "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0",
+    "session": null
+   }
+  },
+  {
+   "name": "Dexcom is down: the session stays",
+   "account": "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0",
+   "session": "11111111-2222-4333-8444-555555555555",
+   "answers": [
+    {
+     "code": 503,
+     "text": ""
+    }
+   ],
+   "expect": {
+    "calls": [
+     "read"
+    ],
+    "outcome": "server",
+    "signedIn": false,
+    "account": "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0",
+    "session": "11111111-2222-4333-8444-555555555555"
+   }
+  },
+  {
+   "name": "asked to wait: the session stays",
+   "account": "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0",
+   "session": "11111111-2222-4333-8444-555555555555",
+   "answers": [
+    {
+     "code": 429,
+     "retryAfter": 900,
+     "text": ""
+    }
+   ],
+   "expect": {
+    "calls": [
+     "read"
+    ],
+    "outcome": "rateLimited",
+    "signedIn": false,
+    "account": "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0",
+    "session": "11111111-2222-4333-8444-555555555555",
+    "retryAfter_s": 900
+   }
+  },
+  {
+   "name": "started again with no session kept: the account's id is known",
+   "account": "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0",
+   "session": null,
+   "answers": [
+    {
+     "code": 200,
+     "text": "\"11111111-2222-4333-8444-555555555555\""
+    },
+    {
+     "code": 200,
+     "text": "[{\"WT\": \"Date(1797940740817)\", \"ST\": \"Date(1797940740817)\", \"DT\": \"Date(1797940740817+0100)\", \"Value\": 112, \"Trend\": \"Flat\"}, {\"WT\": \"Date(1797940440817)\", \"ST\": \"Date(1797940440817)\", \"DT\": \"Date(1797940440817+0100)\", \"Value\": 110, \"Trend\": \"Flat\"}]"
+    }
+   ],
+   "expect": {
+    "calls": [
+     "login",
+     "read"
+    ],
+    "outcome": "ok",
+    "signedIn": true,
+    "account": "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0",
+    "session": "11111111-2222-4333-8444-555555555555",
+    "readings": 2
+   }
+  },
+  {
+   "name": "an odd answer: trouble, and the session stays",
+   "account": "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0",
+   "session": "11111111-2222-4333-8444-555555555555",
+   "answers": [
+    {
+     "code": 401,
+     "text": ""
+    }
+   ],
+   "expect": {
+    "calls": [
+     "read"
+    ],
+    "outcome": "server",
+    "signedIn": false,
+    "account": "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0",
+    "session": "11111111-2222-4333-8444-555555555555",
+    "odd": true
+   }
+  },
+  {
+   "name": "too many odd ones: a new session first, though nobody said the old one is over",
+   "account": "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0",
+   "session": "11111111-2222-4333-8444-555555555555",
+   "renew": true,
+   "answers": [
+    {
+     "code": 200,
+     "text": "\"66666666-7777-4888-9999-aaaaaaaaaaaa\""
+    },
+    {
+     "code": 200,
+     "text": "[{\"WT\": \"Date(1797940740817)\", \"ST\": \"Date(1797940740817)\", \"DT\": \"Date(1797940740817+0100)\", \"Value\": 112, \"Trend\": \"Flat\"}, {\"WT\": \"Date(1797940440817)\", \"ST\": \"Date(1797940440817)\", \"DT\": \"Date(1797940440817+0100)\", \"Value\": 110, \"Trend\": \"Flat\"}]"
+    }
+   ],
+   "expect": {
+    "calls": [
+     "login",
+     "read"
+    ],
+    "outcome": "ok",
+    "signedIn": true,
+    "account": "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0",
+    "session": "66666666-7777-4888-9999-aaaaaaaaaaaa",
+    "readings": 2
+   }
+  },
+  {
+   "name": "the new session brings an odd answer too: it stays, no second sign-in",
+   "account": "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0",
+   "session": "11111111-2222-4333-8444-555555555555",
+   "renew": true,
+   "answers": [
+    {
+     "code": 200,
+     "text": "\"66666666-7777-4888-9999-aaaaaaaaaaaa\""
+    },
+    {
+     "code": 401,
+     "text": ""
+    }
+   ],
+   "expect": {
+    "calls": [
+     "login",
+     "read"
+    ],
+    "outcome": "server",
+    "signedIn": true,
+    "account": "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0",
+    "session": "66666666-7777-4888-9999-aaaaaaaaaaaa",
+    "odd": true
+   }
+  },
+  {
+   "name": "a new session asked for while Dexcom is down: the old one stays",
+   "account": "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0",
+   "session": "11111111-2222-4333-8444-555555555555",
+   "renew": true,
+   "answers": [
+    {
+     "code": 503,
+     "text": ""
+    }
+   ],
+   "expect": {
+    "calls": [
+     "login"
+    ],
+    "outcome": "server",
+    "signedIn": false,
+    "account": "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0",
+    "session": "11111111-2222-4333-8444-555555555555"
+   }
+  },
+  {
+   "name": "a new session refused: the password was changed",
+   "account": "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0",
+   "session": "11111111-2222-4333-8444-555555555555",
+   "renew": true,
+   "answers": [
+    {
+     "code": 500,
+     "text": "{\"Code\": \"AccountPasswordInvalid\", \"Message\": \"\", \"SubCode\": null, \"TypeName\": \"FaultException\"}"
+    }
+   ],
+   "expect": {
+    "calls": [
+     "login"
+    ],
+    "outcome": "refused",
+    "signedIn": false,
+    "account": "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0",
+    "session": null
+   }
+  },
+  {
+   "name": "the session is over before a sign-in may be tried (locked in the form a moment ago): none is",
+   "account": "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0",
+   "session": "11111111-2222-4333-8444-555555555555",
+   "maySignIn": false,
+   "answers": [
+    {
+     "code": 500,
+     "text": "{\"Code\": \"SessionIdNotFound\", \"Message\": \"\", \"SubCode\": null, \"TypeName\": \"FaultException\"}"
+    }
+   ],
+   "expect": {
+    "calls": [
+     "read"
+    ],
+    "outcome": "rateLimited",
+    "signedIn": false,
+    "account": "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0",
+    "session": null,
+    "retryAfter_s": null
+   }
+  }
+ ]
+}

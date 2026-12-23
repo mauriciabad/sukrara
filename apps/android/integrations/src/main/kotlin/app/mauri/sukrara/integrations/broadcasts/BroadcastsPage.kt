@@ -24,6 +24,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import app.mauri.sukrara.designsystem.agoText
 import app.mauri.sukrara.designsystem.icons.PackageIcon
 import app.mauri.sukrara.designsystem.rows.ActionRow
 import app.mauri.sukrara.designsystem.rows.FooterText
@@ -32,7 +33,6 @@ import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import app.mauri.sukrara.designsystem.rows.SettingsIntro
 import app.mauri.sukrara.designsystem.rows.SwitchRow
 import app.mauri.sukrara.integrations.R
-import app.mauri.sukrara.integrations.ui.ago
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -335,6 +335,6 @@ fun broadcastStatusText(
             Hold.Follower -> stringResource(R.string.in_bc_follower)
             Hold.TooSoon, Hold.Repeated, null -> null
         }
-    val sent = status.lastSent?.let { stringResource(R.string.in_bc_last_sent, ago(it, now)) }
+    val sent = status.lastSent?.let { stringResource(R.string.in_bc_last_sent, agoText(it, now)) }
     return listOfNotNull(sent ?: stringResource(R.string.in_bc_waiting), hold).joinToString(" · ")
 }

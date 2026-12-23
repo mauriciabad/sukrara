@@ -50,6 +50,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -160,6 +161,7 @@ fun SetupScreen(
     val search by viewModel.nearbySearch.collectAsStateWithLifecycle()
     val site by viewModel.site.collectAsStateWithLifecycle()
     val llu by viewModel.llu.collectAsStateWithLifecycle()
+    val dexcom by viewModel.dexcom.collectAsStateWithLifecycle()
     val miniMed by viewModel.miniMed.collectAsStateWithLifecycle()
     val garminApps by viewModel.garminApps.collectAsStateWithLifecycle()
     val garminUpdate by viewModel.garminUpdate.collectAsStateWithLifecycle()
@@ -171,6 +173,7 @@ fun SetupScreen(
                 nearby = search,
                 site = site,
                 llu = llu,
+                dexcom = dexcom,
                 miniMed = miniMed,
                 garminApps = garminApps,
                 garminUpdate = garminUpdate,
@@ -295,6 +298,15 @@ data class SetupActions(
     /** *Cancel* on another person a sign-in found: the person read stays. */
     val keepLluPerson: () -> Unit = {},
     val clearLluResult: () -> Unit = {},
+    /** Dexcom Share's step: *Sign in*; on an account without glucose *Try again*, *Use it anyway*, *Change account*. */
+    val connectDexcom: (country: DexcomCountry, name: String, password: String) -> Unit = { _, _, _ -> },
+    val recheckDexcom: () -> Unit = {},
+    val useDexcomAnyway: () -> Unit = {},
+    val changeDexcom: () -> Unit = {},
+    /** *Same person* / *Someone else* on another account ([DexcomWhose]), and *Cancel* (the account read stays). */
+    val answerDexcom: (same: Boolean) -> Unit = {},
+    val cancelDexcomAnswer: () -> Unit = {},
+    val clearDexcomResult: () -> Unit = {},
     /** *Read MiniMed Mobile*: keep the listener bound while shown, look again, *Check again*, its screens, the unit. */
     val miniMedHold: () -> AutoCloseable = { AutoCloseable {} },
     val miniMedRefresh: () -> Unit = {},
@@ -405,6 +417,13 @@ private fun SetupViewModel.actions(
             chooseLlu = ::chooseLlu,
             keepLluPerson = ::keepLluPerson,
             clearLluResult = ::clearLluResult,
+            connectDexcom = ::connectDexcom,
+            recheckDexcom = ::recheckDexcom,
+            useDexcomAnyway = ::useDexcomAnyway,
+            changeDexcom = ::changeDexcom,
+            answerDexcom = ::answerDexcom,
+            cancelDexcomAnswer = ::cancelDexcomAnswer,
+            clearDexcomResult = ::clearDexcomResult,
             miniMedHold = ::miniMedHold,
             miniMedRefresh = ::miniMedRefresh,
             miniMedCheckAgain = ::miniMedCheckAgain,
@@ -563,6 +582,7 @@ private fun SetupSteps(
                                 SourceKind.PhoneApp -> JugglucoStep(u, actions)
                                 SourceKind.Nightscout -> SiteStep(u, actions)
                                 SourceKind.LibreLinkUp -> LluStep(u, actions)
+                                SourceKind.DexcomShare -> DexcomStep(u, actions)
                                 SourceKind.MiniMed -> MiniMedStep(u, actions)
                                 else -> SensorStep(u, actions)
                             }
@@ -633,12 +653,21 @@ internal fun StepButtons(
     greyed: Greyed? = null,
     secondary: List<Pair<String, () -> Unit>> = emptyList(),
 ) {
+    // the keyboard goes with the tap: it covered what the step answers (*Dexcom refused it…*)
+    val focus = LocalFocusManager.current
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (primary !=
             null
         ) {
             Greyable(greyed) { usable ->
-                Button(onClick = onPrimary, enabled = usable, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(primary) }
+                Button(
+                    onClick = {
+                        focus.clearFocus()
+                        onPrimary()
+                    },
+                    enabled = usable,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                ) { Text(primary) }
             }
         }
         for ((label, action) in secondary) {
@@ -983,6 +1012,20 @@ private fun ColumnScope.HistoryStep(
     if ((u.facts.spec ?: u.facts.running)?.kind == SourceKind.PhoneApp) {
         StepHeader(stringResource(R.string.sh_setup_history_coming_title), stringResource(R.string.sh_setup_history_juggluco_coming))
         StepButtons(stringResource(R.string.sh_setup_continue), actions.historyComing)
+        return
+    }
+    // Dexcom Share gave its last 24 hours, all it has: the rest is in Tidepool or a file. An account used without glucose
+    // (*Use it anyway*) gave nothing
+    if ((u.facts.spec ?: u.facts.running)?.kind == SourceKind.DexcomShare) {
+        val came = u.dexcom.connection.newest != null
+        val body = if (came) R.string.sh_setup_history_dexcom_body else R.string.sh_setup_history_dexcom_none
+        StepHeader(stringResource(R.string.sh_setup_history_title), stringResource(body))
+        NoticeCard(stringResource(R.string.sh_setup_history_note))
+        StepButtons(
+            stringResource(R.string.sh_setup_history_open),
+            actions.openHistoryImport,
+            secondary = listOf(stringResource(R.string.sh_setup_history_skip) to { actions.skip(SetupStep.History) }),
+        )
         return
     }
     // your own site keeps the history: it comes back by itself (#299), nothing to choose

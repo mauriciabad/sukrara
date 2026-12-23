@@ -15,6 +15,8 @@ public final class AlsoSavedModel {
     enum Item: Equatable, Identifiable {
         /// LibreLinkUp's account (its email): *Sign Out…*.
         case libreLinkUp(email: String)
+        /// Dexcom Share's account (its name): *Sign Out…*.
+        case dexcomShare(name: String)
         /// MiniMed's CareLink sign-in (its username): *Sign Out…* (the session ends at CareLink too).
         case careLink(username: String)
         /// The EasyView account (its email) of a Medtrum pump that isn't the one in use: *Sign Out…*.
@@ -29,6 +31,7 @@ public final class AlsoSavedModel {
         var id: String {
             switch self {
             case .libreLinkUp: "libreLinkUp"
+            case .dexcomShare: "dexcomShare"
             case .careLink: "careLink"
             case .easyView: "easyView"
             case .nightscout: "nightscout"
@@ -65,6 +68,8 @@ public final class AlsoSavedModel {
         var out: [Item] = []
         let email = settings.libreLinkUp.snapshot().email
         if running != .libreLinkUp, !email.isEmpty { out.append(.libreLinkUp(email: email)) }
+        let dexcom = settings.dexcomShare.snapshot().name
+        if running != .dexcomShare, !dexcom.isEmpty { out.append(.dexcomShare(name: dexcom)) }
         let username = settings.careLink.snapshot().username
         if running != .miniMed, !username.isEmpty { out.append(.careLink(username: username)) }
         let pumps = settings.easyView.current.email
@@ -81,19 +86,22 @@ public final class AlsoSavedModel {
             out.append(.juggluco(address: address))
         }
         let listed = Self.standsFor(
-            out, libreLinkUp: settings.libreLinkUp.snapshot(), careLink: settings.careLink.snapshot(), site: site)
+            out, libreLinkUp: settings.libreLinkUp.snapshot(), dexcomShare: settings.dexcomShare.snapshot(),
+            careLink: settings.careLink.snapshot(), site: site)
         return out + keptNotShown().filter { !listed.contains($0.id) }.map(Item.kept)
     }
 
     /// The histories (`KeptHistory.id`) the sign-ins and the site in `items` stand for: listed on their own once those are
     /// signed out of or forgotten, never twice.
     static func standsFor(
-        _ items: [Item], libreLinkUp: LibreLinkUpSnapshot, careLink: CareLinkSnapshot, site: String
+        _ items: [Item], libreLinkUp: LibreLinkUpSnapshot, dexcomShare: DexcomShareSnapshot = .off,
+        careLink: CareLinkSnapshot, site: String
     ) -> Set<String> {
         Set(
             items.compactMap { item in
                 switch item {
                 case .libreLinkUp: KeptHistory.id(.libreLinkUp, libreLinkUp.patient)
+                case .dexcomShare: KeptHistory.id(.dexcomShare, dexcomShare.held)
                 case .careLink: KeptHistory.id(.miniMed, careLink.whose)
                 case .nightscout: KeptHistory.id(.nightscout, NightscoutSite.parse(site).root)
                 case .easyView, .juggluco, .kept: nil
@@ -107,6 +115,7 @@ public final class AlsoSavedModel {
         guard let settings else { return }
         switch item {
         case .libreLinkUp: settings.libreLinkUp.signOut()
+        case .dexcomShare: settings.dexcomShare.signOut()
         case .careLink: settings.careLink.signOut()
         case .easyView: settings.easyView.signOut()
         case .nightscout:
@@ -139,6 +148,13 @@ public final class AlsoSavedModel {
                 L10n.t("Sign out of LibreLinkUp?"),
                 L10n.t(
                     "Sukrara forgets this account's sign-in on this Mac. The account and whom it follows stay as they are in LibreLinkUp."
+                ), L10n.t("Sign Out"), false
+            )
+        case .dexcomShare:
+            (
+                L10n.t("Sign out of Dexcom Share?"),
+                L10n.t(
+                    "Sukrara forgets this account's sign-in on this Mac. The account and its followers stay as they are in the Dexcom app."
                 ), L10n.t("Sign Out"), false
             )
         case .careLink:
@@ -216,6 +232,8 @@ struct AlsoSavedRows: View {
             line(email, button: L10n.t("Sign Out…"), item: item) {
                 ServiceLabel("LibreLinkUp", service: .libreLinkUp)
             }
+        case .dexcomShare(let name):
+            line(name, button: L10n.t("Sign Out…"), item: item) { ServiceLabel("Dexcom Share", service: .dexcom) }
         case .careLink(let username):
             line(username, button: L10n.t("Sign Out…"), item: item) {
                 ServiceLabel("MiniMed CareLink", service: .careLink)

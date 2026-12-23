@@ -27,7 +27,10 @@
   "State 'maintenance': an expected wait, not an error (no error colour, no troubleshooting): what is happening, when",
   "it ends when Abbott's status page says (contracts/sources/librelinkup/status.json 'until'), and the two real",
   "options, wait or change the source. It says so whatever the network and the warm-up (the last answer said it),",
-  "and ends with the first normal answer."
+  "and ends with the first normal answer.",
+  "Dexcom Share (contracts/sources/dexcomshare/rounds.json 'health') uses these as they are: a locked account is",
+  "'rateLimited' (Sukrara waits and tries again by itself). Share never says why it has no glucose (Share turned off, no",
+  "follower, another account, no sensor running): 'noNewReadings', whose words name what to look at."
  ],
  "late_after_s": 420,
  "silent_after_s": 900,

@@ -401,7 +401,8 @@ The owner's words (the issue), condensed:
   dashboard, Alexa, Siri and Shortcuts, Home Assistant, MCP (Claude, ChatGPT), a DIY display, a Garmin widget and a data
   field that records glucose into activities; full-screen Day / Night / Car views; a floating capsule; the glucose as a
   contact photo; readings in a calendar.
-- Sources: Dexcom Share, Apple Health / Health Connect, manual entry.
+- Sources: Apple Health / Health Connect, manual entry (Dexcom Share too when this was written; Sukrara reads it since
+  2026-12-23: [56](56-dexcom-share.md)).
 - Alerts: heading low (predictive), a phone call with an emergency contact, voice on every reading, priority per
   alert, quiet hours by days, medication reminders that log the dose from the notification, a delivery diagnosis when
   testing an alert.

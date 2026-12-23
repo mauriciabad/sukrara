@@ -8,6 +8,7 @@ import app.mauri.sukrara.feature.sensor.R
 import app.mauri.sukrara.feature.sensor.anyRunning
 import app.mauri.sukrara.graph.Freshness
 import app.mauri.sukrara.sensor.IdKind
+import app.mauri.sukrara.sensor.SensorProfile
 import app.mauri.sukrara.sensor.SensorSetup
 import app.mauri.sukrara.sensor.ble.LinkStatus
 
@@ -27,6 +28,9 @@ enum class NewSensorAction(
     Pair(R.string.newsensor_action_pair),
     NotNow(R.string.newsensor_action_not_now),
     UseJuggluco(R.string.newsensor_action_use_juggluco),
+
+    /** The Dexcom app is on another phone, so nothing can be read beside it here: what it shares online instead. */
+    UseDexcomShare(R.string.newsensor_action_use_dexcom_share),
 
     /** Goes on past the takeover warning. */
     TakeOver(R.string.newsensor_action_take_over),
@@ -54,6 +58,8 @@ data class NewSensorPage(
     @param:StringRes val text: Int,
     val actions: List<NewSensorAction>,
     @param:StringRes val note: Int? = null,
+    /** The button [note] is about: it stands right over that one, not over them all. */
+    val noteOf: NewSensorAction? = null,
     val busy: Boolean = false,
     /** Filled into the title's and the text's `%1$s` (a family's brand name, not translated; a found sensor's start). */
     val arg: String? = null,
@@ -88,6 +94,7 @@ fun NewSensorStep.page(): NewSensorPage =
         }
 
         is NewSensorStep.SensorSetupStep -> {
+            val dexcom = profile in DEXCOM
             NewSensorPage(
                 R.string.newsensor_setup_title,
                 when (val setup = profile.setup) {
@@ -109,7 +116,13 @@ fun NewSensorStep.page(): NewSensorPage =
                         R.string.newsensor_setup_vendor_text
                     }
                 },
-                listOf(NewSensorAction.Pair, NewSensorAction.Cancel),
+                if (dexcom) {
+                    listOf(NewSensorAction.Pair, NewSensorAction.UseDexcomShare, NewSensorAction.Cancel)
+                } else {
+                    listOf(NewSensorAction.Pair, NewSensorAction.Cancel)
+                },
+                note = R.string.newsensor_dexcom_elsewhere.takeIf { dexcom },
+                noteOf = NewSensorAction.UseDexcomShare,
                 arg = profile.label,
             )
         }
@@ -354,3 +367,6 @@ fun NewSensorStep.page(): NewSensorPage =
             NewSensorPage(R.string.newsensor_screen_title, R.string.newsensor_checking_text, listOf(NewSensorAction.Done))
         }
     }
+
+/** The families whose app can share with Dexcom Share. */
+private val DEXCOM = setOf(SensorProfile.DexcomG7, SensorProfile.DexcomG7Long, SensorProfile.DexcomG6)

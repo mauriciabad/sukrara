@@ -411,7 +411,7 @@ private struct FlowCircle: View {
         }
     }
 
-    /// The app's or the account's own icon; nil = a sign in a disc (Android's apps too: a Mac's map has none of them).
+    /// The app's or the account's own icon; nil = a sign in a disc (Android's other apps too: a Mac's map has none of them).
     static func service(_ place: FlowPlace) -> AppService? {
         switch place {
         case .juggluco: .juggluco
@@ -420,10 +420,11 @@ private struct FlowCircle: View {
         case .easyPatch: .easyPatch
         case .careLink: .careLink
         case .libreLinkUp: .libreLinkUp
+        case .dexcomApp, .dexcomShare: .dexcom
         case .nightscout: .nightscout
         case .easyView: .easyView
         case .other, .sukrara: .sukrara
-        case .sensor, .pump, .app, .account, .dexcomApp, .omnipod5, .aaps, .libreView, .tidepool: nil
+        case .sensor, .pump, .app, .account, .omnipod5, .aaps, .libreView, .tidepool: nil
         }
     }
 }

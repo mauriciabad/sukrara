@@ -17,6 +17,8 @@ enum AppService: String, CaseIterable {
     case nightscout
     /// LibreLinkUp's app icon, as its App Store and Google Play listings show it.
     case libreLinkUp
+    /// The Dexcom app (Dexcom G7's icon): Dexcom Share, which it uploads to, and the app itself on the map.
+    case dexcom
     /// Another Sukrara (the phone a follower reads): Sukrara's own app icon, the one the running app has
     /// (`NSApplication.applicationIconImage`: the bundle's `AppIcon.icns`), so it always matches the installed brand.
     case sukrara
@@ -41,6 +43,7 @@ enum AppService: String, CaseIterable {
         case .juggluco: ("juggluco", "png")
         case .nightscout: ("nightscout", "svg")
         case .libreLinkUp: ("librelinkup", "png")
+        case .dexcom: ("dexcom", "png")
         case .careLink: ("carelink", "png")
         case .miniMed: ("minimed", "png")
         case .libreApp: ("libreapp", "png")
@@ -74,6 +77,7 @@ enum AppService: String, CaseIterable {
         case .lanJuggluco: .juggluco
         case .nightscout: .nightscout
         case .libreLinkUp: .libreLinkUp
+        case .dexcomShare: .dexcom
         case .miniMed: .careLink
         }
     }

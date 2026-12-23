@@ -331,7 +331,7 @@ the standard domain with schema keys, URL scheme `sukrara`, widget kinds `app.ma
 - `ServicesPlan` is an **upper limit**: the app ANDs it with the user's settings (`limited(by:)`) and starts services
   only through `ServicesPlan.start(using: some ServiceStarting)`. The app's `ServiceStarting` is the only code that
   creates a Bluetooth central, relay pool, alert engine, widget feed, notification request, the Juggluco source
-  (`lan`) or an online source (`nightscout`, `libreLinkUp`, `careLink`: created idle, calling out only while it is the
+  (`lan`) or an online source (`nightscout`, `libreLinkUp`, `dexcomShare`, `careLink`: created idle, calling out only while it is the
   person's source), and the only place that may hand out the Mac's camera (`camera`: `SystemCamera` for the follow step's QR
   scanner, which runs the capture session only while the scanner is on screen). A dev, fixture or snapshot run never
   gets it: a debug run's scanner reads the made-up `SyntheticCamera` feed, a release dev copy says it doesn't use the
@@ -406,8 +406,8 @@ WidgetFeed (SukraraApp) ── glucose.json in the App Group + WidgetReloadPolic
   leaves a reading twice: the first per `t` is kept, and the next seal repairs it). Damage is quarantined per file. A
   single `readings.csv` from before the months is an open part with months to seal: its first load seals them (no
   migration code). Also `treatments.json` (`TreatmentLog` v1: entry + creator + delivery),
-  `sensor.json`, `wearer-settings.json`. A source of the Mac's own (LibreLinkUp, CareLink, Nightscout, Juggluco on the network) has one folder per
-  person or site, `kept/<id>/` (`KeptHistory`, `Histories`): `readings.csv` and its months, LibreLinkUp's `graph/`,
+  `sensor.json`, `wearer-settings.json`. A source of the Mac's own (LibreLinkUp, Dexcom Share, CareLink, Nightscout, Juggluco on the network) has one folder per
+  person, account or site, `kept/<id>/` (`KeptHistory`, `Histories`): `readings.csv` and its months, LibreLinkUp's `graph/`,
   `state.json` (the treatments, the sensor; Juggluco: `treatments.json`, `history.json`), MiniMed's `pump/`, and `kept.json` once it isn't read. The folder's name says
   whose it is and it never becomes another's; `reads.json` beside only remembers who was read last. The pump stores (`PumpFileStore`, `pump/`, contracts/pump/README.md "The
   stores"): `pump.json` (each source and its last 15 days, the bolus details), `pump-log.jsonl` (one line per change
@@ -432,6 +432,9 @@ WidgetFeed (SukraraApp) ── glucose.json in the App Group + WidgetReloadPolic
   → live, backoff, its own `ReadingsFileStore` under `juggluco/`) behind `LanSourcing`; every request goes
   through `LanHTTP` (`URLSessionLanHTTP`; tests `FakeLanHTTP`). `ServicesPlan.lan` creates it idle; `AppModel` turns
   it on from the setting while not following and feeds its readings to the card and the alerts.
+- **Dexcom Share** (docs/56; `SukraraCore/DexcomShare` pure: requests, answers, the round and the poll's timing, over
+  `contracts/sources/dexcomshare`; `SukraraShare/DexcomShare`: `DexcomShareSource` actor with its own treatment log, one
+  sign-in at a time, the account in one Keychain item).
 - **MiniMed CareLink** (docs/51 M4; `SukraraCore/CareLink` pure: discovery, the PKCE sign-in URL and redirect,
   `display/message` parsed and anchored, the markers, the poll's timing, over `contracts/sources/carelink`;
   `SukraraShare/CareLink`: `CareLinkSource` actor, the generation loop of `LibreLinkUpSource`, one refresh at a time, the
@@ -518,7 +521,7 @@ read (new app id, no migration). Nothing is in cloud backup or device transfer (
 | Typed state (alert episodes, the wearer's last mirrored settings `wearer_settings`, …) | `files/state/<name>.json` (DataStore + kotlinx JSON); `role`, `role-backup`, `monitor-record`, `alert_state`, `sensor_end`, `earlier-clock` (the times of the readings a clock set back leaves out, `EarlierClock`) device-protected (`DeviceProtected.STATES`) | `DataModule.typedStore(name, serializer, initial, whenCorrupt)` |
 | A follower's settings in use | the stored settings, the mirrored graph rows resolved per `follower.settingsFrom` (Wearer / Default / Custom) | `FollowerSettingsRepository` (`:core:data`), built by `FollowerSettingsBridge` (`:app`, also the alert runtime's mirrored values, the alert pages' values in use and `alerts.source`) |
 | The wearer's settings for its followers | this phone's mirrored graph rows under their wire keys + the whole alert settings (SPEC §3); the owner engine keeps the `"mirror": true` rows and publishes the settings event when they change | `WearerSettingsSource` (`:app`) → `MirroredSettingsSource` of `ShareOwnerModule` |
-| Secrets | `files/secure/<name>.bin` = `0x01` ‖ IV ‖ AES-256-GCM (AAD = name); Keystore alias `sukrara.<name>`, one key per purpose (none bound to user authentication or `setUnlockedDeviceRequired`): `identity.owner`, `identity.follower`, `nightscout`, `nightscout-api`, `nightscout-api-lan`, `nightscoutSource`, `libreLinkUpSource`, `careLinkSource` (the MiniMed source's CareLink tokens: never backed up or copied, a copy would reuse a refresh token), `easyViewPump` (the Medtrum pump source's EasyView follower account), `tidepool`, `tidepool-email`, `libreview` (the upload's token), `libreview-account` (THE LibreView account: email + password), `sensor` (device-protected: `DeviceProtected.SECRETS`), `juggluco` | `SecureStore` (`KeystoreSecureStore` on `SecretBox`) |
+| Secrets | `files/secure/<name>.bin` = `0x01` ‖ IV ‖ AES-256-GCM (AAD = name); Keystore alias `sukrara.<name>`, one key per purpose (none bound to user authentication or `setUnlockedDeviceRequired`): `identity.owner`, `identity.follower`, `nightscout`, `nightscout-api`, `nightscout-api-lan`, `nightscoutSource`, `libreLinkUpSource`, `dexcomShareSource` (the Dexcom account: country, name, password, session), `careLinkSource` (the MiniMed source's CareLink tokens: never backed up or copied, a copy would reuse a refresh token), `easyViewPump` (the Medtrum pump source's EasyView follower account), `tidepool`, `tidepool-email`, `libreview` (the upload's token), `libreview-account` (THE LibreView account: email + password), `sensor` (device-protected: `DeviceProtected.SECRETS`), `juggluco` | `SecureStore` (`KeystoreSecureStore` on `SecretBox`) |
 | History | `databases/sukrara.db` (Room; only the current version's schema in `core/data/schemas/`; **no migrations**: a database of any other version, older or newer, is dropped, every table, and created empty: `fallbackToDestructiveMigration(dropAllTables = true)`, which covers downgrades too, `DataModule.databaseReplaced`, `DatabaseSchemaTest`, check `room-schema`): `readings` (PK t+source), `treatments` (LWW on `modified_at`, tombstones), `seen_wraps`, `rejects`, `outbox`, `pen_ledger` (the pen ledger, one JSON row, written with its entries in one transaction) | `ReadingsRepository`, `TreatmentsRepository`, `PenLedgerRepository`, DAOs for the sharing ledger |
 | Pump data | `databases/pump.db` (Room `PumpDatabase`, its own version and the same no-migration policy, so a pump change never replaces `sukrara.db`; schema in `core/data/schemas/`): `pump_status` (per source: info, attached, status), `iob`, `auto_dose`, `delivery`, `mode`, `pump_part`, `pump_alarm`, `pump_bolus` (a bolus's pump details by treatment id); every row kept, contracts/pump/README.md "The stores" | `DataModule.pumpStore` (`PumpStore`), stored and replayed by `PumpHubImpl` |
 | Imported history | the same tables: readings under `SourceId.Imported` (`import-libreview`, `import-tidepool`, `import-file`, `import-carelink`), entries with `imported_from`; stored only through THE import path (`HistoryImport` rules in `:core:model`, pure and property-tested; `RoomHistoryImport`, one transaction per batch); `ReadingDao.upsertOwnFirst` lets the sensor's own reading replace an imported copy | `DataModule.historyImport` (`HistoryImportStore`) |
@@ -742,6 +745,9 @@ content the app wraps in the settings page frame (`AppsRoute`, `LibreViewRoute`,
   back to a year of nothing; CareLink online its 90 days; one job in the app scope, *Stop* keeps what was stored, a
   429 / 503 waits for `Retry-After`; `ImportState` for the page and the Share with apps row), `ImportPage`. Imported readings / entries
   (`SourceId.Imported`, `TreatmentRecord.importedFrom`) are left out of every upload.
+- `dexcomshare/` — the Dexcom Share source (docs/56): `DexcomShareSource` (the wait through `Wakes` / `SleepPoll`),
+  `DexcomShareAccount` (SecureStore `dexcomShareSource`; refusals and locks survive a restart), over `:core:data`
+  `dexcomshare/` (`DexcomShare`: https only, three fixed hosts, no redirects; `DexcomRound`, `DexcomPoll`: pure).
 - `minimed/` — the MiniMed source (docs/51), one `ReadingSource` (`MiniMedSource`) over two channels. The notification:
   `MiniMedListener` (a `NotificationListenerService`; MiniMed's packages, Medtronic's pinned certificate, ongoing posts
   only; unbinds while MiniMed isn't the source, `ListenerAccess` rebinds it) reads each post with `MiniMedExtractor`

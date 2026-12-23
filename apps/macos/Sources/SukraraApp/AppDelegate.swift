@@ -76,6 +76,14 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         return LibreLinkUpConfig(patient: patient)
     }
 
+    /// The Dexcom account read while Dexcom Share is the source, else nil (its name and password are the source's own, in
+    /// the Keychain).
+    private var dexcomShareConfig: DexcomShareConfig? {
+        let account = store.value(MacSettings.dexcomShareAccount)
+        guard storedKind == .dexcomShare, !account.isEmpty else { return nil }
+        return DexcomShareConfig(account: account)
+    }
+
     /// Whom CareLink reads while MiniMed is the source ("" = the account's own, or no one picked yet: the source
     /// says so); its account is the source's own, in the Keychain.
     private var careLinkConfig: CareLinkConfig? {
@@ -144,6 +152,17 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         libreLinkUp.recheckSource = { [weak model] saved in await model?.recheckLibreLinkUp(saved: saved) }
         libreLinkUp.signOutSource = { [weak model] in model?.signOutLibreLinkUp() }
+        let dexcomShare = windows.settings.dexcomShare
+        dexcomShare.available = { [weak model] in model?.dexcomShare != nil }
+        dexcomShare.snapshot = { [weak model] in model?.dexcomShareSnapshot ?? .off }
+        dexcomShare.sensor = { [weak model] in model?.dexcomShareSensor }
+        dexcomShare.retry = { [weak model] in model?.retryDexcomShare() }
+        dexcomShare.signIn = { [weak model] region, name, password in
+            await model?.connectDexcomShare(region: region, name: name, password: password)
+        }
+        dexcomShare.checkSource = { [weak model] in await model?.checkDexcomShare() }
+        dexcomShare.settle = { [weak model] same in await model?.settleDexcomShare(same: same) }
+        dexcomShare.signOutSource = { [weak model] in model?.signOutDexcomShare() }
         let careLink = windows.settings.careLink
         careLink.available = { [weak model] in model?.careLink != nil }
         careLink.snapshot = { [weak model] in model?.careLinkSnapshot ?? .off }
@@ -250,6 +269,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         model.lanConfig = lanConfig
         model.nightscoutConfig = nightscoutConfig
         model.libreLinkUpConfig = libreLinkUpConfig
+        model.dexcomShareConfig = dexcomShareConfig
         model.careLinkConfig = careLinkConfig
         model.sensorLifeSettings = SensorLifeSettings(store: store)
         model.alerts?.ringsHold = { [weak model] s in
@@ -394,7 +414,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     private func observeNetwork() {
         guard
             model.follower != nil || model.lan != nil || model.nightscout != nil || model.libreLinkUp != nil
-                || model.careLink != nil
+                || model.dexcomShare != nil || model.careLink != nil
         else {
             return
         }
@@ -441,6 +461,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         model.lanConfig = lanConfig
         model.nightscoutConfig = nightscoutConfig
         model.libreLinkUpConfig = libreLinkUpConfig
+        model.dexcomShareConfig = dexcomShareConfig
         model.careLinkConfig = careLinkConfig
         model.sensorLifeSettings = SensorLifeSettings(store: store)
         model.setConfig = SetConfig(store: store)

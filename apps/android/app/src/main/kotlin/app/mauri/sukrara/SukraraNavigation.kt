@@ -1055,6 +1055,10 @@ fun SukraraNavigation(
                                             viewModel = viewModel(factory = graph.sensorUi.newSensorViewModels),
                                             onSignIn = { backStack.push(LibreViewSignInKey) },
                                             onDone = { backStack.pop(NewSensorKey) },
+                                            onUseDexcomShare = {
+                                                backStack.pop(NewSensorKey)
+                                                backStack.push(SetupStepRoute(SetupStep.Source, review = SourceKind.DexcomShare.id))
+                                            },
                                         )
                                     }
                                 }

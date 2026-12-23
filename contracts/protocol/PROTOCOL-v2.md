@@ -346,17 +346,19 @@ working phone means the child's phone shows the problem too (and often its fix),
 
 - `src`: where the wearer's phone gets the glucose, a [sources.json](../sources/sources.json) id a wearer shares from:
   `sensor` (Sukrara reads it), `phoneApp` (Juggluco on the phone), `nightscout`, `libreLinkUp`, `miniMed` (MiniMed
-  Mobile's notification and / or CareLink, docs/51).
+  Mobile's notification and / or CareLink, docs/51), `dexcomApp` (the Dexcom app's notification), `dexcomShare`
+  (docs/56).
 - `st`: how that source is doing, one of [sources/status.json](../sources/status.json) `states`: the online sources'
   [health](../sources/health.json) states (`live`, `late`, `connecting`, `noNewReadings`, `offline`, `unreachable`,
   `signedOut`, `rateLimited`, `actionNeeded`, `notShared`, `stopped`, `warmingUp`, `maintenance`) and the phone's own
   no-data reasons (`noReadings`, `bluetoothOff`, `twoApps`, `scanNeeded`, `pairAgain`, `needsThem`, `ended`,
   `noSensor`, `monitoringStopped`, `clockBehind`, `appMissing`, `appUnreachable`, `appRefused`; MiniMed's
-  `notificationAccess`, `pumpOutOfRange`, `pumpAppQuiet`, `pumpAppChanged`). Which wearer state
+  `notificationAccess`, `pumpOutOfRange`, `pumpAppQuiet`, `pumpAppChanged`; the Dexcom app's `dexcomAccess`,
+  `dexcomMissing`, `dexcomQuiet`, `dexcomChanged`). Which wearer state
   gives which: status.json `wearer` (Android `WearerStatus`, `WearerStatusTest`).
 - `sensor`: the sensor family when the phone reads the sensor itself (`src` `sensor`: `libre3`, `dexcom-g7`,
   `dexcom-g6`, `accu-chek-smartguide`, `aidex-x`, the reading ids of sources.json). Left out when the source doesn't
-  say it (LibreLinkUp, Nightscout, Juggluco). Never a serial: the family is all a follower shows.
+  say it (LibreLinkUp, Nightscout, Juggluco, the Dexcom app, Dexcom Share). Never a serial: the family is all a follower shows.
 - `until`: LibreView's maintenance end, with `st` `maintenance`, when Abbott's status page gives one.
 - `every`: the most seconds until the phone's next sign of life (its next status or reading): 300, or the
   *Upload interval* when longer (60–3600; a receiver clamps it, missing = 300).
@@ -375,7 +377,7 @@ Followers already see the glucose; this only says where it stopped.
   settings subscription). Accept iff the signature is valid, author ∈ `roster.devices`, `gk` is a known epoch, it
   decrypts, `d` matches, `v == 4`, `type == "status"`; `created_at` later than now + 300 s is `rejected:status-in-future`
   (a clock ahead would keep a dead phone "connected"); the newest `created_at` wins (`ignored:status-older`). Unknown
-  `src`, `st` or `sensor` values are kept and shown as unknown (so MiniMed's, #216, came with no version change).
+  `src`, `st` or `sensor` values are kept and shown as unknown (so MiniMed's, #216, and Dexcom's, docs/56, came with no version change).
   Pinned by [sync/source-status.json](sync/source-status.json).
 - **Heard** = the newest of the newest reading's `t` and the newest status's `created_at` (never later than now),
   persisted. **Connected** = heard within `2 × every + 120` s (12 min at 300): status.json `connected`.

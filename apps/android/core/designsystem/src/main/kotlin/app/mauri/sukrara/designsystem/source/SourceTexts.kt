@@ -28,6 +28,8 @@ fun SourceSpec.titleRes(careLinkOnly: Boolean = false): Int =
         SourceKind.PhoneApp -> R.string.ds_source_phone_app
         SourceKind.Nightscout -> R.string.ds_source_nightscout
         SourceKind.LibreLinkUp -> R.string.ds_source_librelinkup
+        SourceKind.DexcomApp -> R.string.ds_source_dexcom_app
+        SourceKind.DexcomShare -> R.string.ds_source_dexcom_share
         SourceKind.MiniMed -> if (readsMiniMedMobile(careLinkOnly)) R.string.ds_source_minimed else R.string.ds_source_carelink
         SourceKind.Sukrara -> if (person == Person.Yours) R.string.ds_source_sukrara_yours else R.string.ds_source_sukrara_theirs
     }
@@ -60,6 +62,14 @@ fun SourceSpec.meansRes(careLinkOnly: Boolean = false): Int =
 
         SourceKind.LibreLinkUp -> {
             if (person == Person.Yours) R.string.ds_source_librelinkup_means else R.string.ds_source_librelinkup_means_theirs
+        }
+
+        SourceKind.DexcomApp -> {
+            R.string.ds_source_dexcom_app_means
+        }
+
+        SourceKind.DexcomShare -> {
+            if (person == Person.Yours) R.string.ds_source_dexcom_share_means else R.string.ds_source_dexcom_share_means_theirs
         }
 
         SourceKind.MiniMed -> {
@@ -111,6 +121,8 @@ fun SourceKind.shortRes(): Int =
         SourceKind.PhoneApp -> R.string.ds_source_short_phone_app
         SourceKind.Nightscout -> R.string.ds_source_nightscout
         SourceKind.LibreLinkUp -> R.string.ds_source_librelinkup
+        SourceKind.DexcomApp -> R.string.ds_source_dexcom_app
+        SourceKind.DexcomShare -> R.string.ds_source_dexcom_share
         SourceKind.MiniMed -> R.string.ds_source_short_minimed
         SourceKind.Sukrara -> R.string.ds_source_short_sukrara
     }
@@ -130,8 +142,8 @@ fun sourceSummary(
 fun SourceKind.iconRes(): Int =
     when (this) {
         SourceKind.Sensor -> R.drawable.ds_ic_dia_sensor
-        SourceKind.PhoneApp -> R.drawable.ds_ic_smartphone
-        SourceKind.Nightscout, SourceKind.LibreLinkUp -> R.drawable.ds_ic_public
+        SourceKind.PhoneApp, SourceKind.DexcomApp -> R.drawable.ds_ic_smartphone
+        SourceKind.Nightscout, SourceKind.LibreLinkUp, SourceKind.DexcomShare -> R.drawable.ds_ic_public
         SourceKind.MiniMed -> R.drawable.ds_ic_dia_pump
         SourceKind.Sukrara -> R.drawable.ds_ic_status_sukrara
     }
@@ -151,6 +163,7 @@ fun SourceIcon(
         SourceKind.PhoneApp -> ServiceIcon(Service.Juggluco, modifier)
         SourceKind.Nightscout -> ServiceIcon(Service.Nightscout, modifier)
         SourceKind.LibreLinkUp -> ServiceIcon(Service.LibreLinkUp, modifier)
+        SourceKind.DexcomApp, SourceKind.DexcomShare -> ServiceIcon(Service.Dexcom, modifier)
         SourceKind.Sukrara -> ServiceIcon(Service.Sukrara, modifier)
         SourceKind.MiniMed -> ServiceIcon(if (spec.readsMiniMedMobile(careLinkOnly)) Service.MiniMed else Service.CareLink, modifier)
         SourceKind.Sensor -> RowIcon(spec.kind.iconRes())

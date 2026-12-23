@@ -48,6 +48,9 @@ internal object BuildVariant {
     /** The `TANDEM` command's local fake Tandem Source (scheme to host:port), or null: Tandem's hosts. */
     fun tandemServer(context: Context): Pair<String, String>? = DebugFakes.tandemServer(context)
 
+    /** The `DEXCOMSHARE` command's fake server (a URL each region is a path of), null = Dexcom's own. */
+    fun dexcomShareServer(context: Context): String? = DebugFakes.dexcomShareServer(context)
+
     /** The `CARELINK` command's `webview` choice: the sign-in's WebView even where an Auth Tab could open. */
     fun careLinkWebView(context: Context): Boolean = DebugFakes.careLinkWebView(context)
 

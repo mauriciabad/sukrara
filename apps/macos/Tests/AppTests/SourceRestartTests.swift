@@ -21,7 +21,7 @@ import Testing
 
     /// A high quieted by the insulin logged, Sukrara opens again and the service is down: at that moment the insulin isn't
     /// known yet. *No data* still counts from that reading, and names it.
-    @Test(arguments: [Source.libreLinkUp, .nightscout, .careLink])
+    @Test(arguments: [Source.libreLinkUp, .nightscout, .careLink, .dexcomShare])
     func openingNeverRingsAQuietedHigh(_ source: Source) async {
         let w = World(source)
         await w.working()
@@ -32,6 +32,7 @@ import Testing
             switch source {
             case .libreLinkUp: await w.model.writeLibreLinkUp(dose)
             case .careLink: await w.model.writeCareLink(dose)
+            case .dexcomShare: await w.model.writeDexcomShare(dose)
             default: await w.model.writeNightscout(dose)
             }
         #expect(logged)
@@ -76,7 +77,7 @@ import Testing
 
     /// A low that was up when Sukrara closed is still up when it opens, without a sound, while the service is down; the
     /// first answer decides.
-    @Test(arguments: [Source.libreLinkUp, .nightscout, .careLink])
+    @Test(arguments: [Source.libreLinkUp, .nightscout, .careLink, .dexcomShare])
     func aLowThatWasUpStaysUpOverARestart(_ source: Source) async {
         let w = World(source)
         w.now.set { $0.mgdl = 62 }
@@ -224,7 +225,7 @@ import Testing
 
     /// Back in a source whose sensor ended while another one was read: nothing comes, so it rings; also when Sukrara opens
     /// again meanwhile.
-    @Test(arguments: [Source.libreLinkUp, .nightscout, .careLink], [false, true])
+    @Test(arguments: [Source.libreLinkUp, .nightscout, .careLink, .dexcomShare], [false, true])
     func backInASourceWhoseSensorEndedRings(_ source: Source, _ reopened: Bool) async {
         let w = World(source)
         let end = Int(w.clock.now.timeIntervalSince1970) + 3600
@@ -319,19 +320,19 @@ import Testing
 
     /// The saved account is missing or damaged (an update that reads another format): someone was being read, so it counts,
     /// the panel says what is wrong, and signing in again reads on.
-    @Test(arguments: [Source.libreLinkUp, .careLink], [false, true])
+    @Test(arguments: [Source.libreLinkUp, .careLink, .dexcomShare], [false, true])
     func anAccountThatIsGoneCountsAndSaysSo(_ source: Source, _ damaged: Bool) async throws {
         let w = World(source)
         await w.working()
         await w.quit()
-        let item = source == .careLink ? MacSettings.careLinkSecretAccount : MacSettings.libreLinkUpSecretAccount
+        let item = try #require(source.secret)
         if damaged {
             try w.secrets.write(Data(#"{"v":9}"#.utf8), account: item)
         } else {
             try w.secrets.delete(account: item)
         }
         w.open()
-        let reason = NoDataReason.accountLost(service: source == .careLink ? "CareLink" : "LibreLinkUp")
+        let reason = NoDataReason.accountLost(service: source.service)
         await w.until { w.model.noDataReason == reason }
         #expect(w.model.noDataReason == reason && reason.action == .source)
         #expect(w.pass(30) == [19])
@@ -453,7 +454,7 @@ import Testing
 
     /// *Deny*: asked once at the start, never again by itself (the network, the Mac waking); *Try Again* asks, and a yes
     /// brings the glucose back. It says so meanwhile, and *No data* counts.
-    @Test(arguments: [Source.libreLinkUp, .careLink], [Int32(-128), -25293])
+    @Test(arguments: [Source.libreLinkUp, .careLink, .dexcomShare], [Int32(-128), -25293])
     func aRefusedKeychainIsAskedAgainOnlyByThePerson(_ source: Source, _ status: Int32) async {
         let w = World(source)
         let secrets = LockableSecretStore()
@@ -463,7 +464,7 @@ import Testing
         secrets.refuse(status)
         let reads = secrets.reads
         w.open()
-        let reason = NoDataReason.accountRefused(service: source == .careLink ? "CareLink" : "LibreLinkUp")
+        let reason = NoDataReason.accountRefused(service: source.service)
         await w.until { w.model.noDataReason == reason }
         #expect(w.model.noDataReason == reason && reason.action == .retry)
         #expect(secrets.reads - reads == 1)

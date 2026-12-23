@@ -76,6 +76,7 @@
     <string name="newsensor_needs_fields">Finish what is above first</string>
     <string name="newsensor_action_try_again">Try again</string>
     <string name="newsensor_action_use_juggluco">Use Juggluco instead</string>
+    <string name="newsensor_action_use_dexcom_share">Use Dexcom Share</string>
     <string name="newsensor_action_sign_in">Sign in to LibreView</string>
     <string name="newsensor_action_nfc_settings">Open NFC settings</string>
     <string name="newsensor_action_bt_settings">Open Bluetooth settings</string>
@@ -118,6 +119,7 @@
     <string name="newsensor_setup_transmitter_text">Type the 6-character transmitter ID printed on the transmitter or its box. The Dexcom app or receiver must have started the sensor session.</string>
     <string name="newsensor_setup_serial_text">Type the 10-character serial number printed on the sensor\'s box.</string>
     <string name="newsensor_setup_vendor_text">Pair the sensor in the Dexcom app first and keep the Dexcom app installed and running. Sukrara reads along with it and sends nothing to the sensor.</string>
+    <string name="newsensor_dexcom_elsewhere">Is the Dexcom app on another phone, or an iPhone?</string>
     <string name="newsensor_setup_pin_text">Have the sensor cap at hand: when Android asks, type the 6-digit PIN printed on it.</string>
     <string name="newsensor_setup_id_label">ID</string>
     <string name="newsensor_setup_id_invalid">%1$d letters and digits</string>

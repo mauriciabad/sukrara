@@ -30,12 +30,13 @@ import Testing
         #expect(AppService.sukrara.image === NSApplication.shared.applicationIconImage)
     }
 
-    /// Android's `SourceIcon`: Juggluco, Nightscout, LibreLinkUp and another Sukrara show their own app icon; MiniMed
+    /// Android's `SourceIcon`: Juggluco, Nightscout, LibreLinkUp, Dexcom Share and another Sukrara show their own app icon; MiniMed
     /// (CareLink alone on the Mac) CareLink's, the CareLink Connect app's.
     @Test func sourcesShowTheirService() {
         #expect(AppService.of(.lanJuggluco) == .juggluco)
         #expect(AppService.of(.nightscout) == .nightscout)
         #expect(AppService.of(.libreLinkUp) == .libreLinkUp)
+        #expect(AppService.of(.dexcomShare) == .dexcom)
         #expect(AppService.of(.sukrara) == .sukrara)
         #expect(AppService.of(.miniMed) == .careLink)
         // the rest stand on the map of how the glucose arrives, and AAPS in the list of pumps

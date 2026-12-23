@@ -68,6 +68,7 @@ object DebugFakes {
             PREFIX + "MINIMED" to ::miniMed,
             PREFIX + "CARELINK" to ::careLink,
             PREFIX + "TANDEM" to ::tandem,
+            PREFIX + "DEXCOMSHARE" to ::dexcomShare,
             PREFIX + "MEDTRUM" to ::medtrum,
             PREFIX + "CARELINK_REPORT" to ::careLinkReport,
             PREFIX + "LIBREVIEW_WEB" to ::libreViewPage,
@@ -617,6 +618,45 @@ object DebugFakes {
     }
 
     private const val TANDEM_PREFS = "debug_tandem"
+
+    /**
+     * `DEXCOMSHARE --es server http://127.0.0.1:8772|off`: Dexcom Share's sign-in and readings (docs/56) go to a local fake
+     * (`python3 tools/dexcom-share-fake/fake.py`, synthetic data; `adb reverse tcp:8772 tcp:8772` and 127.0.0.1), each
+     * region at its own path of it (`/us`, `/ous`, `/jp`). Saved, then the app process ends: open the app. `off` =
+     * Dexcom's servers. Release builds have no such choice.
+     */
+    private fun dexcomShare(
+        context: Context,
+        intent: Intent,
+    ) {
+        val server = intent.getStringExtra("server")?.trim().orEmpty()
+        val prefs = context.getSharedPreferences(DEXCOMSHARE_PREFS, Context.MODE_PRIVATE)
+        if (server == "off") {
+            prefs.edit(commit = true) { clear() }
+        } else {
+            // cleartext reaches 10.0.2.2 / loopback only (the debug network security config)
+            val url = server.toHttpUrlOrNull()
+            if (url == null || url.encodedPath != "/" || url.query != null || url.host !in setOf("127.0.0.1", "localhost", "10.0.2.2")) {
+                Log.w(
+                    "SukraraDebug",
+                    "DEXCOMSHARE: '$server' isn't off or a loopback server URL such as http://127.0.0.1:8772; nothing changed",
+                )
+                return
+            }
+            prefs.edit(commit = true) { putString("server", server.trimEnd('/')) }
+        }
+        Log.i("SukraraDebug", "DEXCOMSHARE: $server from the next start; ending the app process now")
+        android.os.Process.killProcess(android.os.Process.myPid())
+    }
+
+    /** The `DEXCOMSHARE` command's fake (BuildVariant), or null: Dexcom's servers. */
+    fun dexcomShareServer(context: Context): String? {
+        // its preferences are credential-encrypted: none before the first unlock
+        if (!context.userUnlocked) return null
+        return context.getSharedPreferences(DEXCOMSHARE_PREFS, Context.MODE_PRIVATE).getString("server", null)
+    }
+
+    private const val DEXCOMSHARE_PREFS = "debug_dexcomshare"
 
     /**
      * `LIBREVIEW_WEB --es page http://127.0.0.1:8766/web/|off`: Import history's LibreView page (docs/52 "LibreView in

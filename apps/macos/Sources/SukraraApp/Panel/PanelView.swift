@@ -110,7 +110,7 @@ struct PanelView: View {
         case nil: nil
         case .follow: links.openFollow
         case .following, .source: { links.openSettingsPane(.source) }
-        case .juggluco, .nightscout, .libreLinkUp, .careLink: { links.openSettingsPane(.source) }
+        case .juggluco, .nightscout, .libreLinkUp, .dexcomShare, .careLink: { links.openSettingsPane(.source) }
         case .update: links.updateSukrara
         case .clock: SourceTrouble.openClockSettings
         case .retry: { model.retrySource() }

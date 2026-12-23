@@ -16,12 +16,16 @@ import app.mauri.sukrara.core.model.SensorAction
 import app.mauri.sukrara.core.model.SensorConflict
 import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.ServiceState
+import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.SourceKind
+import app.mauri.sukrara.core.model.SourceProblem
 import app.mauri.sukrara.core.model.SourceSpec
+import app.mauri.sukrara.core.model.SourceStatus
 import app.mauri.sukrara.core.model.StopReason
 import app.mauri.sukrara.core.model.WearerSource
 import app.mauri.sukrara.core.model.minimed.MiniMedChannelState
 import app.mauri.sukrara.feature.home.Samples.NOW
+import app.mauri.sukrara.feature.home.Samples.from
 import app.mauri.sukrara.graph.GlucoseLook
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -63,6 +67,87 @@ class NoDataReasonTest {
         assertFalse(r!!.fullPage) // the chart keeps the readings from before
     }
 
+    @Test fun `an online account without a reading ever says its own reason, never to pair a sensor`() {
+        val dexcom = SourceSpec(Person.Yours, SourceKind.DexcomShare)
+        val state = Samples.noSensorYet(dexcom).copy(source = SourceStatus.Interrupted(NOW, SourceProblem.NoNewReadings))
+        val r = reason(state)
+        assertEquals(NoDataReason.SourceTrouble(SourceProblem.NoNewReadings, null, SourceKind.DexcomShare), r)
+        assertEquals(HomeAction.OpenSource, r?.action)
+    }
+
+    @Test fun `Dexcom Share signed out says so at once, a server that is down only when the value goes`() {
+        val fresh = dexcom()
+        val at = fresh.latest!!.t
+
+        fun with(p: SourceProblem) = reason(fresh.copy(source = SourceStatus.Interrupted(at, p)))
+        assertEquals(NoDataReason.SourceTrouble(SourceProblem.SignedOut, at, SourceKind.DexcomShare), with(SourceProblem.SignedOut))
+        assertNull(with(SourceProblem.Unreachable))
+    }
+
+    private fun dexcom(
+        ageMin: Long = 1,
+        source: SourceId = SourceId.DexcomShare,
+    ) = Samples.wearer(ageMin = ageMin).let { s ->
+        val readings = s.recent.map { it.copy(source = source) }
+        s.copy(spec = SourceSpec(Person.Yours, SourceKind.DexcomShare), recent = readings, latest = readings.last())
+    }
+
+    @Test fun `Dexcom Share without glucose never calls another source's last reading its own`() {
+        fun said(s: GlucoseState) = reason(s.copy(source = SourceStatus.Interrupted(NOW, SourceProblem.NoNewReadings)))
+        val kept = dexcom(ageMin = 120, source = SourceId.Juggluco)
+        assertEquals(NoDataReason.SourceTrouble(SourceProblem.NoNewReadings, null, SourceKind.DexcomShare), said(kept))
+        // its own reading before the other source's newer ones is still its last
+        val own = kept.recent.first().copy(source = SourceId.DexcomShare)
+        assertEquals(own.t, (said(kept.copy(recent = listOf(own) + kept.recent.drop(1))) as NoDataReason.SourceTrouble).since)
+        val late = dexcom(ageMin = 120)
+        assertEquals(late.latest!!.t, (said(late) as NoDataReason.SourceTrouble).since)
+    }
+
+    @Test fun `no source's reason calls another source's last reading its own`() {
+        fun said(spec: SourceSpec, state: GlucoseState) =
+            when (val r = reason(state.copy(source = SourceStatus.Connecting))) {
+                is NoDataReason.SourceTrouble -> r.since
+                is NoDataReason.PhoneAppSilent -> r.since
+                is NoDataReason.NoReadings -> r.since
+                else -> error("${spec.kind}: $r")
+            }
+        val kinds = listOf(SourceKind.Sensor, SourceKind.PhoneApp, SourceKind.Nightscout, SourceKind.LibreLinkUp, SourceKind.DexcomShare)
+        for (kind in kinds) {
+            val spec = SourceSpec(Person.Yours, kind)
+            val own = Samples.wearer(ageMin = 25).from(spec)
+            assertEquals("$kind", own.latest!!.t, said(spec, own))
+            val before = SourceSpec(Person.Yours, if (kind == SourceKind.Nightscout) SourceKind.LibreLinkUp else SourceKind.Nightscout)
+            assertNull("$kind", said(spec, Samples.wearer(ageMin = 25).from(before).copy(spec = spec)))
+        }
+    }
+
+    @Test fun `an online source with nobody signed in asks to sign in, never to pair a sensor`() {
+        val online =
+            listOf(
+                SourceSpec(Person.Yours, SourceKind.DexcomShare),
+                SourceSpec(Person.Theirs, SourceKind.DexcomShare),
+                SourceSpec(Person.Yours, SourceKind.LibreLinkUp),
+                SourceSpec(Person.Yours, SourceKind.Nightscout),
+                SourceSpec(Person.Theirs, SourceKind.MiniMed),
+            )
+        for (spec in online) {
+            val kept = Samples.wearer(ageMin = 25).from(spec).copy(monitoringStartedAt = null, source = SourceStatus.NotStarted)
+            assertEquals("$spec", NoDataReason.NotConnected(spec.kind, history = true), reason(kept))
+            assertEquals("$spec", HomeAction.OpenSource, reason(kept)?.action)
+            // signed out a moment ago: the value still shows, and why nothing newer comes is said at once
+            val shown = Samples.wearer(ageMin = 2).from(spec).copy(monitoringStartedAt = null, source = SourceStatus.NotStarted)
+            assertEquals("$spec", NoDataReason.NotConnected(spec.kind, history = true), reason(shown))
+            assertFalse("$spec", reason(shown)!!.fullPage)
+            assertNull("$spec signed in", reason(Samples.wearer(ageMin = 2).from(spec)))
+            val never = Samples.noSensorYet(spec)
+            assertEquals("$spec", NoDataReason.NotConnected(spec.kind, history = false), reason(never))
+            assertTrue("$spec", reason(never)!!.fullPage)
+        }
+        // read and refused: its own words
+        val refused = dexcom().copy(source = SourceStatus.Interrupted(NOW, SourceProblem.SignedOut), monitoringStartedAt = null)
+        assertEquals(SourceProblem.SignedOut, (reason(refused) as NoDataReason.SourceTrouble).problem)
+    }
+
     @Test fun `25 min without readings names the last one`() {
         val state = Samples.wearer(ageMin = 25)
         assertEquals(NoDataReason.NoReadings(state.latest!!.t), reason(state))
@@ -70,7 +155,7 @@ class NoDataReasonTest {
 
     @Test fun `Juggluco as the source says Juggluco's reason and opens Source, never the sensor's`() {
         val juggluco = SourceSpec(Person.Yours, SourceKind.PhoneApp)
-        val state = Samples.wearer(ageMin = 25).copy(spec = juggluco)
+        val state = Samples.wearer(ageMin = 25).from(juggluco)
         val look = homeLook(state, NOW, GlucoseUnit.MGDL)
         // not installed: says so, with Source (choose another, or install it)
         val missing = NoDataReason.of(state, look, PhoneAppProblem.Missing)

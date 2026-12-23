@@ -41,6 +41,8 @@ public enum NoDataReason: Codable, Sendable, Equatable {
     case libreLinkUp(LibreLinkUpWait)
     /// MiniMed's CareLink gives no reading (docs/51 "States and exits").
     case careLink(CareLinkWait)
+    /// Dexcom Share gives no reading (docs/56 "States and exits").
+    case dexcomShare(DexcomShareWait)
 
     /// The Keychain won't give the account of an online source (its name, "LibreLinkUp") now: read again by itself (#353).
     case accountUnreadable(service: String)
@@ -140,11 +142,32 @@ public enum NoDataReason: Codable, Sendable, Equatable {
         case stopped
     }
 
+    /// Why Dexcom Share gives no reading (contracts/sources/health.json, docs/56).
+    public enum DexcomShareWait: Codable, Sendable, Equatable {
+        /// Dexcom Share is the source, no account signed in: sign in.
+        case notSignedIn
+        /// The first call is on its way.
+        case connecting
+        /// Signed in, and the account has no glucose at all: Share is off or has no follower, another account, no sensor.
+        case noGlucose
+        /// Nothing new since `since` (epoch s): the phone with the Dexcom app is the place to look.
+        case silent(since: TimeInterval)
+        case offline
+        /// A network, but no answer from Dexcom: it tries again by itself.
+        case unreachable
+        /// Dexcom refused the password.
+        case signedOut
+        /// Dexcom asked to wait, or locked the account for a while: it tries again by itself.
+        case rateLimited
+        /// Dexcom Share stopped answering Sukrara: Dexcom changed it.
+        case stopped
+    }
+
     /// What the panel offers for it: follow someone (a new invite), the Following settings (cancel a request, stop
     /// following), Juggluco's settings (address, secret), the Nightscout source's (site, token) or LibreLinkUp's
     /// (sign in, whose glucose), this Mac's date and time, or the source asked again.
     public enum Action: Sendable, Equatable {
-        case follow, following, source, juggluco, nightscout, libreLinkUp, careLink, update, clock, retry
+        case follow, following, source, juggluco, nightscout, libreLinkUp, careLink, dexcomShare, update, clock, retry
     }
 
     /// LibreView's maintenance: an expected wait (the clock symbol, never the "no readings" or an error mark).
@@ -175,6 +198,9 @@ public enum NoDataReason: Codable, Sendable, Equatable {
             .careLink(.choose), .careLink(.stopped):
             .careLink
         case .careLink: nil
+        case .dexcomShare(.notSignedIn), .dexcomShare(.noGlucose), .dexcomShare(.signedOut), .dexcomShare(.stopped):
+            .dexcomShare
+        case .dexcomShare: nil
         case .updateToFollow(let thisApp): thisApp ? .update : nil
         case .offlineBuild, .wearer: nil
         }

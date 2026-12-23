@@ -40,10 +40,13 @@ public struct WearerStatus: Codable, Sendable, Equatable {
         "monitoringStopped", "clockBehind", "appMissing", "appUnreachable", "appRefused", "noNewReadings", "offline",
         "unreachable", "signedOut", "rateLimited", "actionNeeded", "notShared", "stopped", "maintenance",
         "notificationAccess", "pumpOutOfRange", "pumpAppQuiet", "pumpAppChanged",
+        "dexcomAccess", "dexcomMissing", "dexcomQuiet", "dexcomChanged",
     ])
 
     /// The sources a wearer shares from (status.json `sources`).
-    public static let sources = ["sensor", "phoneApp", "nightscout", "libreLinkUp", "miniMed"]
+    public static let sources = [
+        "sensor", "phoneApp", "nightscout", "libreLinkUp", "miniMed", "dexcomApp", "dexcomShare",
+    ]
 
     /// A known state that says why nothing comes.
     public var problem: Bool { Self.states.contains(st) && !Self.fine.contains(st) }
@@ -113,6 +116,8 @@ public struct StatusWords: Sendable {
         case "nightscout": "Nightscout"
         case "libreLinkUp": "LibreLinkUp"
         case "miniMed": "MiniMed"
+        case "dexcomApp": en ? "Dexcom app" : "App Dexcom"
+        case "dexcomShare": "Dexcom Share"
         default: nil
         }
     }
@@ -125,6 +130,8 @@ public struct StatusWords: Sendable {
         case "nightscout": en ? "their Nightscout site" : "su sitio de Nightscout"
         case "libreLinkUp": "LibreLinkUp"
         case "miniMed": "MiniMed"
+        case "dexcomApp": en ? "their Dexcom app" : "su app Dexcom"
+        case "dexcomShare": "Dexcom Share"
         default: en ? "their phone" : "su móvil"
         }
     }
@@ -210,6 +217,20 @@ public struct StatusWords: Sendable {
             en
                 ? "Sukrara can't read MiniMed Mobile since its update."
                 : "Sukrara no puede leer MiniMed Mobile desde su actualización."
+        case "dexcomAccess":
+            en
+                ? "Sukrara on their phone can't read the Dexcom app's notification."
+                : "Sukrara en su móvil no puede leer la notificación de la app Dexcom."
+        case "dexcomMissing":
+            en ? "The Dexcom app isn't installed on their phone." : "La app Dexcom no está instalada en su móvil."
+        case "dexcomQuiet":
+            en
+                ? "The Dexcom app on their phone shows no notification with the glucose."
+                : "La app Dexcom no muestra ninguna notificación con la glucosa en su móvil."
+        case "dexcomChanged":
+            en
+                ? "Sukrara can't read the Dexcom app since its update."
+                : "Sukrara no puede leer la app Dexcom desde su actualización."
         default: nil
         }
     }

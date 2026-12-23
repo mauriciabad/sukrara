@@ -47,6 +47,7 @@ private fun tidepoolSend(p: TpPageState): FlowSend? {
             when (p.role?.kind) {
                 SourceKind.Nightscout, SourceKind.MiniMed -> s.fromSource
                 SourceKind.LibreLinkUp -> s.fromLibreLinkUp
+                SourceKind.DexcomApp, SourceKind.DexcomShare -> s.fromDexcom
                 else -> true
             }
     if (!s.on || !(glucose || s.treatments)) return null

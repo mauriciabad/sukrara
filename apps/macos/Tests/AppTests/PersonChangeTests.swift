@@ -15,14 +15,14 @@ import Testing
     typealias World = NoDataAlarmTests.World
 
     /// The next person's readings show, a low one rings, and *No data* rings when the service stops.
-    @Test(arguments: [World.Source.libreLinkUp, .nightscout])
+    @Test(arguments: [World.Source.libreLinkUp, .nightscout, .dexcomShare])
     func aFullDiskNeverSilencesTheNextPerson(_ source: World.Source) async throws {
         let w = World(source)
         await w.working()
         try DiskFull.refuse(w.dir)
         defer { try? DiskFull.allow(w.dir) }
         w.now.set { $0.mgdl = 60 }
-        w.configure(leo: true)
+        await w.another()
         await w.until { w.model.readings.last?.mgdl == 60 }
         #expect(!w.model.readings.isEmpty && w.model.readings.allSatisfy { $0.mgdl == 60 })
         #expect(w.otherRings == 1, "a low one rings")
@@ -37,7 +37,7 @@ import Testing
     /// not at the opening, before it has spoken, nor while it is down, refuses the sign-in or the Keychain won't give the
     /// account. Asked for all the same (the question was open), nothing goes, and the glucose comes with the next answer.
     @Test(
-        arguments: [World.Source.libreLinkUp, .nightscout, .careLink],
+        arguments: [World.Source.libreLinkUp, .nightscout, .careLink, .dexcomShare],
         [NoDataAlarmWorld.Service.down, .refuses, .answers])
     func theHistoryInUseIsNeverOffered(_ source: World.Source, _ service: World.Service) async throws {
         let w = World(source)

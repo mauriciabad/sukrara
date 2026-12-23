@@ -26,6 +26,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.mauri.sukrara.core.model.storage.StateStore
+import app.mauri.sukrara.designsystem.agoText
 import app.mauri.sukrara.designsystem.icons.Service
 import app.mauri.sukrara.designsystem.icons.ServiceIcon
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
@@ -137,12 +138,7 @@ fun omnipod5StatusText(
 
         else -> {
             val s = v.status
-            val ago =
-                if (now.epochSecond - s.t < 60) {
-                    stringResource(DsR.string.ds_online_just_now)
-                } else {
-                    DateUtils.getRelativeTimeSpanString(s.t * 1000, now.toEpochMilli(), DateUtils.MINUTE_IN_MILLIS).toString()
-                }
+            val ago = agoText(Instant.ofEpochSecond(s.t), now)
             val what =
                 when {
                     s.noPod -> s.modeWord ?: stringResource(R.string.in_op5_no_pod)

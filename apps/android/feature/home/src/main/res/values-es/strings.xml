@@ -8,7 +8,6 @@
     <string name="home_add_treatment">Añadir tratamiento</string>
     <string name="home_treatment">Tratamiento</string>
 
-    <string name="home_a11y_just_now">ahora mismo</string>
 
     <string name="reason_setup_title">Sukrara aún no está configurada</string>
     <string name="reason_setup_body">Elige de quién es la glucosa que muestra este móvil y de dónde viene.</string>
@@ -53,7 +52,9 @@
     <string name="reason_ended_body">Este sensor ha llegado a su fin. Ponte uno nuevo y emparéjalo.</string>
     <string name="reason_ended_body_libre">Este sensor ha llegado a su fin. Ponte uno nuevo e inícialo en la app Libre.</string>
     <string name="reason_ended_body_libre_move">Este sensor ha llegado a su fin. Inicia el nuevo en la app Libre, o en Sukrara para leerlo directamente.</string>
+    <string name="reason_ended_body_dexcom">Este sensor ha llegado a su fin. Ponte uno nuevo e inícialo en la app Dexcom.</string>
     <string name="reason_ended_open_libre">Abrir la app Libre</string>
+    <string name="reason_ended_open_dexcom">Abrir la app Dexcom</string>
     <string name="reason_ended_open_juggluco">Abrir Juggluco</string>
     <string name="reason_ended_start_here">Iniciarlo en Sukrara</string>
     <string name="banner_minimed_title">Lee también MiniMed Mobile</string>
@@ -85,12 +86,17 @@
     <string name="reason_wearer_silent_never">Aún no ha llegado nada. Puede que su móvil esté apagado, sin conexión o sin batería.</string>
     <string name="reason_site_title">No hay lecturas de Nightscout</string>
     <string name="reason_llu_title">No hay lecturas de LibreLinkUp</string>
+    <string name="reason_dexcom_title">No hay lecturas de Dexcom Share</string>
     <string name="reason_site_unreachable">Tu sitio de Nightscout no responde. Sukrara sigue intentándolo; revisa la dirección en Ajustes › Fuente.</string>
     <string name="reason_site_action">Fuente</string>
     <string name="reason_maintenance_body">Abbott está haciendo mantenimiento de LibreView, así que LibreLinkUp no envía glucosa. Vuelve sola cuando acabe. Para tener glucosa mientras tanto, cambia la fuente.</string>
     <string name="reason_maintenance_action">Cambiar fuente</string>
     <string name="reason_maintenance_read_sensor">Leer el sensor en Sukrara</string>
-    <string name="reason_site_not_connected">Conecta tu sitio de Nightscout en Ajustes › Fuente, o espera un momento mientras Sukrara llega a él.</string>
+    <string name="reason_not_signed_in_title">Sin iniciar sesión en %1$s</string>
+    <string name="reason_not_signed_in_body">Inicia sesión para ver la glucosa aquí. Ninguna alerta suena hasta entonces.</string>
+    <string name="reason_sign_in_action">Iniciar sesión</string>
+    <string name="reason_no_site_title">Ningún sitio de Nightscout conectado</string>
+    <string name="reason_no_site_body">Conéctalo para ver la glucosa aquí. Ninguna alerta suena hasta entonces.</string>
     <string name="reason_no_readings_title">No llegan lecturas del sensor</string>
     <string name="reason_no_readings_body">Última lectura %1$s. Mantén el móvil cerca del sensor; se reconecta solo.</string>
     <string name="reason_no_readings_never">Aún no hay lecturas. Mantén el móvil cerca del sensor; se reconecta solo.</string>

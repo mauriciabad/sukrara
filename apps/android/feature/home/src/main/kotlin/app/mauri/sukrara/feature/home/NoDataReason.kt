@@ -180,6 +180,7 @@ sealed interface NoDataReason {
      */
     data class SourceTrouble(
         val problem: SourceProblem,
+        /** The newest reading (of Dexcom Share: its own newest), null = none. */
         val since: Instant?,
         /** Which online source (its words: a site's uploader, or the Libre app behind LibreLinkUp). */
         val kind: SourceKind = SourceKind.Nightscout,
@@ -197,9 +198,16 @@ sealed interface NoDataReason {
         val waitOnly: Boolean get() = problem == SourceProblem.Maintenance
     }
 
-    /** An online source that isn't reading: no site connected yet, or its first call is on its way (Settings › Source). */
-    data object SiteNotConnected : NoDataReason {
+    /**
+     * An online source ([kind]) with nobody signed in, or no site connected: nothing is read and no alarm is armed. Its account is
+     * what is missing, never a sensor to pair here. [history]: older readings stay on the card's chart.
+     */
+    data class NotConnected(
+        val kind: SourceKind,
+        val history: Boolean,
+    ) : NoDataReason {
         override val action = HomeAction.OpenSource
+        override val fullPage = !history
     }
 
     /**
@@ -277,6 +285,29 @@ sealed interface NoDataReason {
             val ready = (sensor as? SensorState.WarmingUp)?.readyAt
             val needed = (sensor as? SensorState.ActionNeeded)?.action?.reason()
             val clock = state.clockBehind
+            val problem = (state.source as? SourceStatus.Interrupted)?.problem
+            val signedOut = state.spec?.kind == SourceKind.DexcomShare && problem == SourceProblem.SignedOut
+
+            // nobody signed in, no site connected: nothing comes until the person does it
+            val notConnected =
+                state.spec
+                    ?.takeIf { it.online && state.notMonitoring == NotMonitoringReason.NoSensorYet && problem == null }
+                    ?.let { NotConnected(it.kind, history = latest != null) }
+
+            // the words speak of the source's own last reading: one kept from another source isn't that
+            val since = state.lastOfSource?.t
+
+            fun trouble(why: SourceProblem): SourceTrouble {
+                val maintenance = why == SourceProblem.Maintenance
+                return SourceTrouble(
+                    why,
+                    since,
+                    state.spec?.kind ?: SourceKind.Nightscout,
+                    until = (state.source as? SourceStatus.Interrupted)?.until.takeIf { maintenance },
+                    move = maintenance && moveOffered,
+                )
+            }
+
             return when {
                 // the way back: midway even while LibreLinkUp shows a value (its steps are still open); given back without it,
                 // nothing comes here
@@ -322,19 +353,29 @@ sealed interface NoDataReason {
                     WarmingUp(ready)
                 }
 
+                // the same: no reading of Dexcom Share comes until the person signs in again
+                signedOut -> {
+                    trouble(SourceProblem.SignedOut)
+                }
+
+                // signed out by hand: said at once too, the last value staying on the card
                 valueShown -> {
-                    null
+                    notConnected
                 }
 
                 // Juggluco on this phone: its reason and way out, never the sensor's (Sukrara doesn't read one here)
                 state.spec?.kind == SourceKind.PhoneApp && state.service !is ServiceState.Stopped -> {
-                    PhoneAppSilent(phoneApp, latest?.t)
+                    PhoneAppSilent(phoneApp, since)
                 }
 
                 // MiniMed Mobile on this phone: its notification's reason and way out, never the sensor's (the pump reads it)
                 state.spec?.kind == SourceKind.MiniMed && state.service !is ServiceState.Stopped &&
                     miniMed != null && miniMed.channel != MiniMedChannelState.Live -> {
                     MiniMedSilent(miniMed)
+                }
+
+                notConnected != null -> {
+                    notConnected
                 }
 
                 // the sensor was forgotten: nothing reconnects, so never "it reconnects on its own"
@@ -348,6 +389,11 @@ sealed interface NoDataReason {
 
                 state.sensor == SensorState.BluetoothOff && !follower -> {
                     BluetoothOff
+                }
+
+                // an online account that never had a reading: its own reason, no sensor is paired here
+                latest == null && state.spec?.online == true && problem != null -> {
+                    trouble(problem)
                 }
 
                 latest == null && state.notMonitoring == NotMonitoringReason.NoSensorYet -> {
@@ -369,30 +415,22 @@ sealed interface NoDataReason {
                     ) {
                         WearerSourceQuiet(source, heard)
                     } else {
-                        WearerSilent(heard ?: latest?.t)
+                        WearerSilent(heard ?: since)
                     }
                 }
 
                 // an online source knows why nothing comes: say it, with the way to fix it
-                (state.source as? SourceStatus.Interrupted)?.problem != null -> {
-                    val s = state.source as SourceStatus.Interrupted
-                    val maintenance = s.problem == SourceProblem.Maintenance
-                    SourceTrouble(
-                        s.problem!!,
-                        latest?.t,
-                        state.spec?.kind ?: SourceKind.Nightscout,
-                        until = s.until.takeIf { maintenance },
-                        move = maintenance && moveOffered,
-                    )
+                problem != null -> {
+                    trouble(problem)
                 }
 
                 // an online source without a known problem: its page, not the sensor's
                 state.spec?.online == true -> {
-                    SourceTrouble(SourceProblem.NoNewReadings, latest?.t, state.spec?.kind ?: SourceKind.Nightscout)
+                    SourceTrouble(SourceProblem.NoNewReadings, since, state.spec?.kind ?: SourceKind.Nightscout)
                 }
 
                 else -> {
-                    NoReadings((state.source as? SourceStatus.Interrupted)?.since ?: latest?.t)
+                    NoReadings((state.source as? SourceStatus.Interrupted)?.since ?: since)
                 }
             }
         }
@@ -415,7 +453,7 @@ data class MiniMedHome(
 )
 
 /** The app on this phone that starts the source's new sensor: *Sensor ended*'s button opens it. */
-enum class SensorApp { MiniMedMobile, Libre, Juggluco }
+enum class SensorApp { MiniMedMobile, Libre, Dexcom, Juggluco }
 
 /** Why Juggluco on this phone sends nothing (home's no-data reason). */
 enum class PhoneAppProblem {

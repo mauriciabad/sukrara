@@ -149,6 +149,9 @@ class SettingsPagesTest {
             // Settings › Source › LibreLinkUp (`:integrations`' rows; the account through setup's Connect)
             "source.libreLinkUpPatient",
             "source.libreLinkUpSecret",
+            // Settings › Source › Dexcom Share (`:integrations`' rows; the account through setup's Connect)
+            "source.dexcomShareAccount",
+            "source.dexcomShareSecret",
             // Settings › Source › MiniMed › CareLink (`:integrations`' CareLinkPage; the tokens through its sign-in)
             "source.careLinkCountry",
             "source.careLinkPatient",
@@ -201,6 +204,7 @@ class SettingsPagesTest {
             "widget.overrides",
             // Settings › Sensor (the app joins the source file to it): a source's sensor length and your start
             "source.libreLinkUpWear",
+            "source.dexcomWear",
             "source.nightscoutWear",
             "source.jugglucoWear",
             "source.sensorLook",

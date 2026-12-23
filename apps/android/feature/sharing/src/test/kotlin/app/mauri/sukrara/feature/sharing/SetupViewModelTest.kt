@@ -28,6 +28,11 @@ import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemorySettingsRepository
 import app.mauri.sukrara.core.testing.InMemoryStateStore
 import app.mauri.sukrara.feature.sharing.setup.AlertSettingsAccess
+import app.mauri.sukrara.feature.sharing.setup.DexcomConnectOutcome
+import app.mauri.sukrara.feature.sharing.setup.DexcomConnection
+import app.mauri.sukrara.feature.sharing.setup.DexcomCountry
+import app.mauri.sukrara.feature.sharing.setup.DexcomSourcePort
+import app.mauri.sukrara.feature.sharing.setup.DexcomWhose
 import app.mauri.sukrara.feature.sharing.setup.JoinUi
 import app.mauri.sukrara.feature.sharing.setup.LluConnectOutcome
 import app.mauri.sukrara.feature.sharing.setup.LluConnection
@@ -58,8 +63,10 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
@@ -108,10 +115,12 @@ class SetupViewModelTest {
             follower = follower,
             systemAccess = FakeSystemAccess(),
             llu = llu,
+            dexcom = dexcom,
             site = site,
             directOffer = { direct },
             link = link,
             untoldLeave = untold,
+            sourceReads = { reads(it) },
             pump =
                 SetupPump(pump) {
                     pump.value = it
@@ -119,6 +128,9 @@ class SetupViewModelTest {
                 }.takeIf { asksPump },
         )
     }
+
+    /** Whether a source is set up to read (the starter's rule); false = nobody signed in, no sensor paired, nobody followed. */
+    private var reads: (SourceSpec) -> Boolean = { true }
 
     /** The pump used (`source.pump`). */
     private val pump = MutableStateFlow<PumpSystem?>(null)
@@ -194,6 +206,35 @@ class SetupViewModelTest {
             override suspend fun choose(patient: String) = Unit
 
             override fun keepPerson() = Unit
+        }
+
+    /** What Dexcom Share's *Sign in* answers, then *Try again*. */
+    private var dexcomOutcome = DexcomConnectOutcome.Unreachable
+    private val dexcom =
+        object : DexcomSourcePort {
+            override val connection = MutableStateFlow(DexcomConnection())
+
+            override suspend fun connect(
+                country: DexcomCountry,
+                name: String,
+                password: String,
+            ): DexcomConnectOutcome {
+                events += "dexcom:$country:$name"
+                return dexcomOutcome
+            }
+
+            override suspend fun recheck() = dexcomOutcome
+
+            override suspend fun useAnyway() = accept(false)
+
+            override suspend fun accept(samePerson: Boolean): DexcomConnectOutcome {
+                events += "accept:$samePerson"
+                return DexcomConnectOutcome.Connected
+            }
+
+            override fun discard() {
+                events += "discard"
+            }
         }
 
     private fun vm(
@@ -280,6 +321,7 @@ class SetupViewModelTest {
     @Test
     fun `Use LibreLinkUp goes on and isn't asked again, someone else's glucose or no direct read never asks`() =
         runTest {
+            reads = { false }
             direct = DirectOffer(recommended = true)
             val vm = vm()
             vm.ui.launchIn(backgroundScope)
@@ -737,8 +779,9 @@ class SetupViewModelTest {
         }
 
     @Test
-    fun `Back to the picker and another pick replaces a source that never delivered, without a question`() =
+    fun `Back to the picker and another pick replaces a source that isn't set up, without a question`() =
         runTest {
+            reads = { false }
             val vm = vm()
             vm.ui.launchIn(backgroundScope)
             vm.continueWelcome()
@@ -872,6 +915,175 @@ class SetupViewModelTest {
             assertEquals(listOf("reset", "source:theirs:nightscout", "site:leo", "start"), events)
         }
 
+    /** [other] tapped while [used] is the source: true = asked first and nothing stored, false = stored at once. */
+    private suspend fun TestScope.asks(
+        used: SourceSpec,
+        other: SourceSpec,
+        readings: List<Reading>,
+    ): Boolean {
+        roles.role.value = used
+        record.update { SetupRecord(completed = SetupStep.entries.toSet()) }
+        hub.state.value = hub.state.value.copy(spec = used, latest = readings.lastOrNull(), recent = readings)
+        val vm = vm(startAt = SetupStep.Source)
+        vm.ui.launchIn(backgroundScope)
+        vm.ui.first { it?.step == SetupStep.Source }
+        vm.reviewSource(other)
+        val asked = vm.ui.first { it?.sourceChange != null || roles.role.value == other }!!.sourceChange != null
+        assertEquals("nothing stored while it asks", if (asked) used else other, roles.role.value)
+        return asked
+    }
+
+    /**
+     * The walks of Dexcom Share: LibreLinkUp in use, without a reading of its own yet or with the newest one still the
+     * source's before, was dropped unasked by a tap on Dexcom Share, signed out: nothing was read any more.
+     */
+    @Test
+    fun `a source set up to read is never replaced unasked, whatever it brought`() =
+        runTest {
+            val llu = SourceSpec(Person.Yours, SourceKind.LibreLinkUp)
+            val share = SourceSpec(Person.Yours, SourceKind.DexcomShare)
+            val own = Reading(clock.now().minusSeconds(240), 118, null, SourceId.LibreLinkUp)
+            val before = Reading(clock.now().minusSeconds(60), 120, null, SourceId.DexcomShare)
+            assertTrue("no reading at all", asks(llu, share, emptyList()))
+            assertTrue("only the one before's", asks(llu, share, listOf(before)))
+            assertTrue("the newest is the one before's", asks(llu, share, listOf(own, before)))
+            assertTrue("a sensor paired and silent", asks(SourceSpec.YourSensor, share, emptyList()))
+            assertTrue("a Sukrara followed and silent", asks(SourceSpec(Person.Yours, SourceKind.Sukrara), share, emptyList()))
+        }
+
+    @Test
+    fun `a source that isn't set up has nothing to lose, though the history has its readings`() =
+        runTest {
+            val llu = SourceSpec(Person.Yours, SourceKind.LibreLinkUp)
+            val share = SourceSpec(Person.Yours, SourceKind.DexcomShare)
+            val old = Reading(clock.now().minusSeconds(60), 120, null, SourceId.DexcomShare)
+            reads = { it != share && it != SourceSpec.YourSensor }
+            assertFalse("signed out", asks(share, llu, listOf(old)))
+            assertFalse("no sensor paired", asks(SourceSpec.YourSensor, llu, emptyList()))
+        }
+
+    /** What the question promises: the source in use reads on until the other one connects. */
+    @Test
+    fun `after the question too, nothing is stored before the other source connects`() =
+        runTest {
+            val llu = SourceSpec(Person.Yours, SourceKind.LibreLinkUp)
+            val share = SourceSpec(Person.Yours, SourceKind.DexcomShare)
+            roles.role.value = llu
+            record.update { SetupRecord(completed = SetupStep.entries.toSet()) }
+            val vm = vm(startAt = SetupStep.Source)
+            vm.ui.launchIn(backgroundScope)
+            vm.ui.first { it?.step == SetupStep.Source }
+            vm.reviewSource(share)
+            vm.ui.first { it?.sourceChange != null }
+            vm.chooseSource(share)
+            vm.ui.first { it?.connecting == share }
+            assertEquals(llu, roles.role.value)
+        }
+
+    /** Dexcom Share picked over the sensor: nothing changes until an account is read, one without glucose too. */
+    @Test
+    fun `Dexcom Share replaces the source once it is signed in, an account without glucose only when the person says so`() =
+        runTest {
+            val share = SourceSpec(Person.Yours, SourceKind.DexcomShare)
+            roles.role.value = SourceSpec.YourSensor
+            record.update { SetupRecord(completed = SetupStep.entries.toSet()) }
+            hub.live(clock)
+            val vm = vm(startAt = SetupStep.Source)
+            vm.ui.launchIn(backgroundScope)
+            vm.dexcom.launchIn(backgroundScope)
+            vm.reviewSource(share)
+            vm.ui.first { it?.sourceChange != null }
+            vm.chooseSource(share)
+            assertEquals(SetupStep.Sensor, vm.ui.first { it?.connecting == share }!!.step)
+            assertTrue(events.isEmpty())
+
+            dexcomOutcome = DexcomConnectOutcome.Refused
+            runCurrent()
+            vm.connectDexcom(DexcomCountry.Another, "ana", "typo")
+            assertEquals(DexcomConnectOutcome.Refused, vm.dexcom.value.result)
+            assertFalse(vm.dexcom.value.waiting)
+
+            dexcomOutcome = DexcomConnectOutcome.NoGlucose
+            vm.connectDexcom(DexcomCountry.UnitedStates, "ana", "right")
+            assertTrue(vm.dexcom.value.waiting)
+            // no answer on *Try again*: the step stays, and says it
+            dexcomOutcome = DexcomConnectOutcome.Unreachable
+            vm.recheckDexcom()
+            assertTrue(vm.dexcom.value.waiting)
+            assertEquals(DexcomConnectOutcome.Unreachable, vm.dexcom.value.result)
+            assertEquals(listOf("dexcom:Another:ana", "dexcom:UnitedStates:ana"), events)
+            assertEquals(SourceSpec.YourSensor, roles.role.value)
+            vm.changeDexcom()
+            assertFalse(vm.dexcom.value.waiting)
+            events.clear()
+
+            dexcomOutcome = DexcomConnectOutcome.NoGlucose
+            vm.connectDexcom(DexcomCountry.UnitedStates, "ana", "right")
+            vm.useDexcomAnyway()
+            vm.ui.first { it?.connecting == null && roles.role.value == share }
+            assertEquals(listOf("dexcom:UnitedStates:ana", "accept:false", "source:yours:dexcomShare", "start"), events.take(4))
+        }
+
+    /** Share never says whose an account is: another one asks, and only someone else's deletes the history. */
+    @Test
+    fun `another Dexcom account asks whose it is, and only someone else's deletes the history`() =
+        runTest {
+            roles.role.value = SourceSpec(Person.Theirs, SourceKind.DexcomShare)
+            roles.held = held
+            dexcomOutcome = DexcomConnectOutcome.Whose
+            record.update { SetupRecord(completed = SetupStep.entries.toSet()) }
+            val vm = vm(startAt = SetupStep.Sensor)
+            vm.ui.launchIn(backgroundScope)
+            vm.dexcom.launchIn(backgroundScope)
+            val sign = { vm.connectDexcom(DexcomCountry.Japan, "leo", "right") }
+            runCurrent()
+            sign()
+            assertEquals(DexcomWhose(Person.Theirs, held), vm.dexcom.value.whose)
+            vm.cancelDexcomAnswer()
+            assertEquals(null, vm.dexcom.value.whose)
+            assertEquals(listOf("dexcom:Japan:leo", "discard"), events)
+            events.clear()
+
+            sign()
+            vm.answerDexcom(same = true)
+            assertEquals(listOf("dexcom:Japan:leo", "accept:true", "start"), events)
+            events.clear()
+
+            sign()
+            vm.answerDexcom(same = false)
+            assertTrue(
+                vm.dexcom.value.whose!!
+                    .deleting,
+            )
+            assertEquals(listOf("dexcom:Japan:leo"), events)
+            vm.answerDexcom(same = false)
+            assertEquals(listOf("dexcom:Japan:leo", "reset", "leave:null", "accept:false", "start"), events)
+            events.clear()
+
+            // over your own: it becomes someone else's glucose, never uploaded nor shared as yours
+            roles.role.value = SourceSpec(Person.Yours, SourceKind.DexcomShare)
+            roles.held = held
+            sign()
+            vm.answerDexcom(same = false)
+            vm.answerDexcom(same = false)
+            assertEquals(listOf("dexcom:Japan:leo", "reset", "source:theirs:dexcomShare", "accept:false", "start"), events)
+        }
+
+    /** With nothing here to lose, or while another source is read, another account isn't asked about. */
+    @Test
+    fun `another Dexcom account with no history here is read at once`() =
+        runTest {
+            roles.role.value = SourceSpec(Person.Theirs, SourceKind.DexcomShare)
+            dexcomOutcome = DexcomConnectOutcome.Whose
+            record.update { SetupRecord(completed = SetupStep.entries.toSet()) }
+            val vm = vm(startAt = SetupStep.Sensor)
+            vm.ui.launchIn(backgroundScope)
+            vm.dexcom.launchIn(backgroundScope)
+            runCurrent()
+            vm.connectDexcom(DexcomCountry.Another, "leo", "right")
+            assertEquals(listOf("dexcom:Another:leo", "accept:false", "start"), events)
+        }
+
     /** Ana on LibreLinkUp, then CareLink: two people can be someone else, so the history asks whose it is. */
     @Test
     fun `someone else's glucose from another source asks whether it is the same person`() =
@@ -914,6 +1126,7 @@ class SetupViewModelTest {
     fun `someone else's glucose from another source with no history isn't taken for the same person's`() =
         runTest {
             roles.held = null
+            reads = { false }
             record.update { SetupRecord(completed = SetupStep.entries.toSet()) }
             roles.role.value = SourceSpec(Person.Theirs, SourceKind.LibreLinkUp)
             val vm = vm(startAt = SetupStep.Source)
@@ -925,9 +1138,9 @@ class SetupViewModelTest {
             assertFalse(roles.same)
         }
 
-    /** Your own glucose is yours wherever it comes from: nothing is asked. */
+    /** Your own glucose is yours wherever it comes from: whose it is isn't asked. */
     @Test
-    fun `your own glucose from another source keeps the history, unasked`() =
+    fun `your own glucose from another source keeps the history, and nobody asks whose it is`() =
         runTest {
             roles.role.value = SourceSpec(Person.Yours, SourceKind.LibreLinkUp)
             roles.held = held
@@ -935,7 +1148,12 @@ class SetupViewModelTest {
             val vm = vm(startAt = SetupStep.Source)
             vm.ui.launchIn(backgroundScope)
             vm.ui.first { it?.step == SetupStep.Source }
-            vm.reviewSource(SourceSpec(Person.Yours, SourceKind.MiniMed))
+            val miniMed = SourceSpec(Person.Yours, SourceKind.MiniMed)
+            vm.reviewSource(miniMed)
+            val change = vm.ui.first { it?.sourceChange != null }!!.sourceChange!!
+            assertNull(change.whose)
+            assertNull(change.loss)
+            vm.chooseSource(miniMed)
             vm.ui.first { roles.role.value?.kind == SourceKind.MiniMed }
             assertTrue(events.none { it.startsWith("leave") })
         }

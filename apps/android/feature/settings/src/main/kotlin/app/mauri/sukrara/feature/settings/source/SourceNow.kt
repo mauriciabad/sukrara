@@ -64,6 +64,8 @@ data class SourceNow(
     val clinic: FlowClinic = FlowClinic(),
     /** What the followed phone last said of its own source; null = nothing, or no Sukrara is followed. */
     val other: WearerSource? = null,
+    /** An online source with nobody signed in, or no site connected: nothing is read, whatever the history keeps of it. */
+    val signedOut: Boolean = false,
 ) {
     private val kind get() = spec?.kind
 
@@ -100,10 +102,23 @@ data class SourceNow(
     val glucoseNow: FlowNow
         get() =
             when {
+                signedOut -> FlowNow.Broken
                 latest == null -> FlowNow.Waiting
                 status is SourceStatus.Interrupted -> FlowNow.Broken
                 else -> FlowNow.Works
             }
+
+    /**
+     * What stopped an online source, null = it reads, or only nothing new came (the row's age says that): its row says the reason,
+     * as home does. MiniMed's two ways say theirs on their own page.
+     */
+    val trouble: OnlineHealth?
+        get() =
+            (status as? SourceStatus.Interrupted)
+                ?.problem
+                ?.takeIf { !signedOut && spec?.online == true && kind != SourceKind.MiniMed }
+                ?.let { p -> OnlineHealth.entries.firstOrNull { it.problem == p } }
+                ?.takeIf { it != OnlineHealth.NoNewReadings }
 
     private fun pumpNow(nowS: Long): FlowNow =
         when {
@@ -132,8 +147,12 @@ data class SourceNow(
                 link(FlowLink.Juggluco, glucoseNow)
             }
 
-            SourceKind.Nightscout, SourceKind.LibreLinkUp -> {
+            SourceKind.Nightscout, SourceKind.LibreLinkUp, SourceKind.DexcomShare -> {
                 link(FlowLink.Account, glucoseNow)
+            }
+
+            SourceKind.DexcomApp -> {
+                link(FlowLink.DexcomApp, glucoseNow)
             }
 
             SourceKind.Sukrara -> {

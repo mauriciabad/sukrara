@@ -23,7 +23,11 @@
   "CareLink, 'carelink-treatments' = the manual boluses and meals CareLink brings (read-only here, D4). LibreView 'no'",
   "(the pump's sensor: the clinic reads CareLink); CareLink is no target at all (MiniMed Mobile uploads there, Sukrara",
   "never sends anything back); Tidepool 'off' (CareLink may already reach Tidepool: twice would count double);",
-  "broadcasts 'no' this round (a loop must not dose from a notification read); every other target 'yes'."
+  "broadcasts 'no' this round (a loop must not dose from a notification read); every other target 'yes'.",
+  "Dexcom (docs/56 D8): 'dexcom-app' = glucose read from the Dexcom app's notification, 'dexcom-share' = glucose read from",
+  "Dexcom Share. Nothing is ever sent to Dexcom. LibreView 'no' (Abbott's sensors only; a Dexcom's clinic reads Clarity,",
+  "where the Dexcom app uploads by itself). Tidepool 'on', as LibreLinkUp: Tidepool can link a Dexcom account itself, US",
+  "only, so one switch for both sources says it would count twice there. Broadcasts 'no' (rule 7)."
  ],
  "targets": ["libreView", "tidepool", "nightscoutSame", "nightscoutOther", "healthConnect", "followers", "garmin", "broadcasts"],
  "rows": {
@@ -32,6 +36,8 @@
   "librelinkup": {"libreView": "no", "tidepool": "on", "nightscoutSame": "yes", "nightscoutOther": "yes", "healthConnect": "yes", "followers": "yes", "garmin": "yes", "broadcasts": "no"},
   "minimed": {"libreView": "no", "tidepool": "off", "nightscoutSame": "yes", "nightscoutOther": "yes", "healthConnect": "yes", "followers": "yes", "garmin": "yes", "broadcasts": "no"},
   "carelink": {"libreView": "no", "tidepool": "off", "nightscoutSame": "yes", "nightscoutOther": "yes", "healthConnect": "yes", "followers": "yes", "garmin": "yes", "broadcasts": "no"},
-  "carelink-treatments": {"libreView": "no", "tidepool": "off", "nightscoutSame": "yes", "nightscoutOther": "yes", "healthConnect": "yes", "followers": "yes", "garmin": "yes", "broadcasts": "no"}
+  "carelink-treatments": {"libreView": "no", "tidepool": "off", "nightscoutSame": "yes", "nightscoutOther": "yes", "healthConnect": "yes", "followers": "yes", "garmin": "yes", "broadcasts": "no"},
+  "dexcom-app": {"libreView": "no", "tidepool": "on", "nightscoutSame": "yes", "nightscoutOther": "yes", "healthConnect": "yes", "followers": "yes", "garmin": "yes", "broadcasts": "no"},
+  "dexcom-share": {"libreView": "no", "tidepool": "on", "nightscoutSame": "yes", "nightscoutOther": "yes", "healthConnect": "yes", "followers": "yes", "garmin": "yes", "broadcasts": "no"}
  }
 }

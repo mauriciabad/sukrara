@@ -33,6 +33,16 @@ final class LibreLinkUpTreatmentActions: TreatmentActions {
     func send(_ treatment: Treatment) async -> Bool { await model?.writeLibreLinkUp(treatment) ?? false }
 }
 
+/// The treatment windows' actions while Dexcom Share is the source: each entry goes into this Mac's own log (Dexcom Share
+/// takes no treatments; nothing is uploaded).
+final class DexcomShareTreatmentActions: TreatmentActions {
+    private weak var model: AppModel?
+
+    init(model: AppModel) { self.model = model }
+
+    func send(_ treatment: Treatment) async -> Bool { await model?.writeDexcomShare(treatment) ?? false }
+}
+
 /// The treatment windows' actions while MiniMed is the source: each entry goes into this Mac's own log beside the
 /// pump's (CareLink takes no treatments; nothing is uploaded).
 final class CareLinkTreatmentActions: TreatmentActions {

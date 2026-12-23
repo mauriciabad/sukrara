@@ -55,6 +55,12 @@ enum class NoDataWhy(
     /** A follower: their phone is heard and LibreLinkUp brings nothing. */
     WearerLibreLinkUp("alert_context_wearer_libre_link_up"),
 
+    /** A follower: their phone is heard and the Dexcom app on it brings nothing. */
+    WearerDexcomApp("alert_context_wearer_dexcom_app"),
+
+    /** A follower: their phone is heard and Dexcom Share brings nothing. */
+    WearerDexcomShare("alert_context_wearer_dexcom_share"),
+
     /** A follower: their phone is heard and MiniMed (its notification or CareLink) brings nothing. */
     WearerMiniMed("alert_context_wearer_mini_med"),
 }
@@ -94,6 +100,8 @@ object AlertCopy {
             "alert_context_wearer_phone_app" to R.string.alert_context_wearer_phone_app,
             "alert_context_wearer_nightscout" to R.string.alert_context_wearer_nightscout,
             "alert_context_wearer_libre_link_up" to R.string.alert_context_wearer_libre_link_up,
+            "alert_context_wearer_dexcom_app" to R.string.alert_context_wearer_dexcom_app,
+            "alert_context_wearer_dexcom_share" to R.string.alert_context_wearer_dexcom_share,
             "alert_context_wearer_mini_med" to R.string.alert_context_wearer_mini_med,
             "alert_text_no_data_maintenance" to R.string.alert_text_no_data_maintenance,
             "alert_text_value" to R.string.alert_text_value,

@@ -31,11 +31,11 @@ data class PumpAnswer(
 
 /**
  * The typed state file `source.json` (schema `source.person`, `source.kind`, `source.nightscoutUrl`,
- * `source.nightscoutTreatments`, `source.libreLinkUpPatient`, `source.careLinkCountry`, `source.careLinkPatient`, `source.careLinkTreatments`, `source.careLinkOnly`): whose glucose this phone shows, where it comes from (by
- * their contract ids), the Nightscout source's site and treatments switch, and whom LibreLinkUp reads. Empty person / kind = setup has no answer yet; an id this version
+ * `source.nightscoutTreatments`, `source.libreLinkUpPatient`, `source.dexcomShareAccount`, `source.careLinkCountry`, `source.careLinkPatient`, `source.careLinkTreatments`, `source.careLinkOnly`): whose glucose this phone shows, where it comes from (by
+ * their contract ids), the Nightscout source's site and treatments switch, whom LibreLinkUp reads and which Dexcom account. Empty person / kind = setup has no answer yet; an id this version
  * doesn't know, or a pair no source offers, reads as no answer ([spec]). The site stays when the source changes, so
  * going back to Nightscout needs no new address (its token stays in the secure store); a change of whose glucose clears
- * the site and LibreLinkUp's pick ([forAnotherPerson]): they were the other person's.
+ * the site, LibreLinkUp's pick and the Dexcom account ([forAnotherPerson]): they were the other person's.
  */
 @Serializable
 data class SourceRecord(
@@ -45,6 +45,11 @@ data class SourceRecord(
     val nightscoutTreatments: Boolean = true,
     /** Whom the LibreLinkUp source reads (schema `source.libreLinkUpPatient`): kept when the source changes (the way back). */
     val libreLinkUpPatient: String = "",
+    /**
+     * The Dexcom Share source's account, `<region>:<account id>` (schema `source.dexcomShareAccount`, "" = not signed in):
+     * whose glucose it is, never its name. Kept when the source changes (the way back).
+     */
+    val dexcomShareAccount: String = "",
     /**
      * The MiniMed source's CareLink country (schema `source.careLinkCountry`, an ISO code; "" = the phone's region) and
      * whose glucose a care partner account reads (`source.careLinkPatient`, "" = the account's own or not picked).
@@ -67,6 +72,8 @@ data class SourceRecord(
     val nightscoutWear: Int = 0,
     val jugglucoWear: Int = 0,
     val miniMedWear: Int = 0,
+    /** One length for both ways a Dexcom app's glucose comes ([SourceKind.DexcomApp], [SourceKind.DexcomShare]). */
+    val dexcomWear: Int = 0,
     /**
      * Which sensor the person said they wear, by source ([SourceKind.id] to a [SensorCatalog] id; schema
      * `source.sensorLook`), for a source that doesn't say: its name and drawing, remembered across sensors.
@@ -175,12 +182,13 @@ data class SourceRecord(
             SettingsSpec.Keys.NIGHTSCOUT_WEAR -> nightscoutWear
             SettingsSpec.Keys.JUGGLUCO_WEAR -> jugglucoWear
             SettingsSpec.Keys.MINI_MED_WEAR -> miniMedWear
+            SettingsSpec.Keys.DEXCOM_WEAR -> dexcomWear
             else -> 0
         }
 
     /**
-     * This record after a change of whose glucose: the Nightscout site and LibreLinkUp's pick were the other person's,
-     * so neither is read for the new one until the person confirms the site or LibreLinkUp picks again (docs/44
+     * This record after a change of whose glucose: the Nightscout site, LibreLinkUp's pick and the Dexcom account were the
+     * other person's, so none is read for the new one until the person confirms the site, picks again or signs in (docs/44
      * Appendix G finding 4). [except]: the source that reads the new person already keeps its own. The sensor's start set by
      * hand and which sensor it is were the other person's.
      */
@@ -188,6 +196,7 @@ data class SourceRecord(
         copy(
             nightscoutUrl = nightscoutUrl.takeIf { except == SourceKind.Nightscout }.orEmpty(),
             libreLinkUpPatient = libreLinkUpPatient.takeIf { except == SourceKind.LibreLinkUp }.orEmpty(),
+            dexcomShareAccount = dexcomShareAccount.takeIf { except == SourceKind.DexcomShare }.orEmpty(),
             careLinkPatient = careLinkPatient.takeIf { except == SourceKind.MiniMed }.orEmpty(),
             sensorLook = sensorLook.filterKeys { it == except?.id },
             manualStart = 0,
@@ -203,6 +212,7 @@ data class SourceRecord(
             SettingsSpec.Keys.NIGHTSCOUT_WEAR -> copy(nightscoutWear = minutes)
             SettingsSpec.Keys.JUGGLUCO_WEAR -> copy(jugglucoWear = minutes)
             SettingsSpec.Keys.MINI_MED_WEAR -> copy(miniMedWear = minutes)
+            SettingsSpec.Keys.DEXCOM_WEAR -> copy(dexcomWear = minutes)
             else -> this
         }
 

@@ -122,6 +122,10 @@ object WearerStatus {
             SourceProblem.PumpOutOfRange -> "pumpOutOfRange"
             SourceProblem.PumpAppQuiet -> "pumpAppQuiet"
             SourceProblem.PumpAppChanged -> "pumpAppChanged"
+            SourceProblem.DexcomAccess -> "dexcomAccess"
+            SourceProblem.DexcomMissing -> "dexcomMissing"
+            SourceProblem.DexcomQuiet -> "dexcomQuiet"
+            SourceProblem.DexcomChanged -> "dexcomChanged"
         }
 }
 

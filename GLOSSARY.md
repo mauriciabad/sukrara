@@ -279,7 +279,7 @@ To read a sensor that another app was reading, which then stops.
 _Avoid_: steal, switch · relevo
 
 **Untested** · Sin probar:
-A sensor, pen or pump Sukrara should read but nobody has confirmed yet.
+A sensor, pen, pump, app or account Sukrara should read but nobody has confirmed yet.
 _Avoid_: experimental, beta
 
 ## Where the glucose comes from
@@ -322,6 +322,14 @@ _Avoid_: watching, running · **vigilancia**, vigilar, seguimiento
 **The Libre app** · la app Libre:
 Abbott's app for the sensor, whichever of its names it has in the store.
 _Avoid_: official app, LibreLink (only where it is that app's name)
+
+**The Dexcom app** · la app Dexcom:
+Dexcom's app for the sensor, whichever of its names it has in the store.
+_Avoid_: official app, Dexcom Follow (another app) · la app de Dexcom
+
+**Dexcom Share** · Dexcom Share:
+Dexcom's online account that the Dexcom app sends the glucose to. Always both words: *Share · Compartir* alone is Sukrara's own.
+_Avoid_: Dexcom Follow (the app that reads it), the cloud · la nube
 
 **Nightscout site** · Sitio de Nightscout:
 A person's own Nightscout website. "Site" never goes alone: an infusion set has one too.

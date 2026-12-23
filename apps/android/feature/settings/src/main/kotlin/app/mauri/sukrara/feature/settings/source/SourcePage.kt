@@ -18,12 +18,14 @@ import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
+import app.mauri.sukrara.core.model.SourceStatus
 import app.mauri.sukrara.core.model.flow.FlowMap
 import app.mauri.sukrara.core.model.flow.FlowNow
 import app.mauri.sukrara.core.model.minimed.MiniMedChannelState
 import app.mauri.sukrara.core.model.pump.PumpLink
 import app.mauri.sukrara.core.model.pump.PumpPicture
 import app.mauri.sukrara.core.model.pump.PumpSystem
+import app.mauri.sukrara.designsystem.agoText
 import app.mauri.sukrara.designsystem.icons.Service
 import app.mauri.sukrara.designsystem.icons.ServiceIcon
 import app.mauri.sukrara.designsystem.looks.drawable
@@ -41,6 +43,7 @@ import app.mauri.sukrara.designsystem.source.flow.FlowClinicActions
 import app.mauri.sukrara.designsystem.source.flow.FlowRow
 import app.mauri.sukrara.designsystem.source.labelRes
 import app.mauri.sukrara.designsystem.source.nameRes
+import app.mauri.sukrara.designsystem.source.onlineHealthText
 import app.mauri.sukrara.designsystem.source.service
 import app.mauri.sukrara.designsystem.source.sourceSummary
 import app.mauri.sukrara.designsystem.source.titleRes
@@ -50,6 +53,7 @@ import app.mauri.sukrara.feature.settings.pump.PumpBrands
 import app.mauri.sukrara.feature.settings.search.Section
 import app.mauri.sukrara.feature.settings.search.SectionIcon
 import app.mauri.sukrara.graph.CardWords
+import app.mauri.sukrara.graph.ClockText
 import app.mauri.sukrara.graph.drawable
 import app.mauri.sukrara.graph.picture
 import java.time.Duration
@@ -75,17 +79,18 @@ data class SourcePageState(
 
 /**
  * What this phone keeps for a source it doesn't read now (docs/44 Appendix G finding 12): the LibreLinkUp account (its
- * email) and the Nightscout site (its address, with its token). Null = nothing kept.
+ * email), the Dexcom account (its name) and the Nightscout site (its address, with its token). Null = nothing kept.
  */
 data class AlsoSaved(
     val libreLinkUp: String? = null,
+    val dexcomShare: String? = null,
     val nightscout: String? = null,
     /** Sukrara's notification access, still on while MiniMed isn't the source (it reads nothing then: docs/51). */
     val notificationAccess: Boolean = false,
     /** The MiniMed source's CareLink sign-in (its username), kept while MiniMed isn't the source. */
     val careLink: String? = null,
 ) {
-    val empty: Boolean get() = libreLinkUp == null && nightscout == null && !notificationAccess && careLink == null
+    val empty: Boolean get() = libreLinkUp == null && dexcomShare == null && nightscout == null && !notificationAccess && careLink == null
 }
 
 /** Where Settings › Source leads: setup's two questions in place, and the pages beside it. */
@@ -111,6 +116,8 @@ class SourceActions(
     val openImport: () -> Unit = {},
     /** *Sign out of LibreLinkUp* (another source in use): the account is forgotten, nothing reconnects. */
     val signOutLibreLinkUp: () -> Unit = {},
+    /** *Sign out of Dexcom Share* (another source in use), the same. */
+    val signOutDexcomShare: () -> Unit = {},
     /** *Forget Nightscout site* (another source in use): the address and its token are forgotten. */
     val forgetNightscout: () -> Unit = {},
     /** Sukrara's notification access page, where the person turns it off (MiniMed's channel, not in use). */
@@ -188,7 +195,7 @@ internal fun age(
     return when {
         min < 1 -> stringResource(DsR.string.ds_online_just_now)
         min < MIN_PER_H -> stringResource(R.string.st_source_ago, minutesText(min))
-        else -> DateUtils.getRelativeTimeSpanString(at.toEpochMilli(), now.toEpochMilli(), DateUtils.MINUTE_IN_MILLIS).toString()
+        else -> agoText(at, now)
     }
 }
 
@@ -205,10 +212,34 @@ private fun GlucoseRow(
     val both = n.together && n.pumpAt != null
     val what = stringResource(if (both) R.string.st_source_both else R.string.st_source_glucose)
     val latest = n.latest
-    val stopped = n.glucoseNow == FlowNow.Broken
+    val trouble = n.trouble
+    val stopped = trouble != null || n.glucoseNow == FlowNow.Broken
     val minutes = latest?.let { Duration.between(it, now).toMinutes().toInt() } ?: 0
     val text =
         when {
+            n.signedOut -> {
+                stringResource(
+                    if (spec.kind ==
+                        SourceKind.Nightscout
+                    ) {
+                        R.string.st_source_not_connected
+                    } else {
+                        R.string.st_source_not_signed_in
+                    },
+                )
+            }
+
+            trouble != null -> {
+                onlineHealthText(
+                    trouble,
+                    latest,
+                    now,
+                    stringResource(spec.titleRes(careLinkOnly)),
+                    spec.kind,
+                    until = (n.status as? SourceStatus.Interrupted)?.until?.let { ClockText.time(it.epochSecond) },
+                )
+            }
+
             latest == null -> {
                 stringResource(R.string.st_source_none_yet)
             }
@@ -515,6 +546,17 @@ private fun AlsoSavedGroup(
                 stringResource(R.string.st_source_saved_llu_action),
                 actions.signOutLibreLinkUp,
                 summary = email,
+                icon = DsR.drawable.ds_ic_logout,
+            )
+        }
+        saved.dexcomShare?.let { name ->
+            DangerRow(
+                stringResource(R.string.st_source_saved_dexcom),
+                stringResource(R.string.st_source_saved_dexcom_title),
+                stringResource(R.string.st_source_saved_dexcom_text),
+                stringResource(R.string.st_source_saved_dexcom_action),
+                actions.signOutDexcomShare,
+                summary = name,
                 icon = DsR.drawable.ds_ic_logout,
             )
         }

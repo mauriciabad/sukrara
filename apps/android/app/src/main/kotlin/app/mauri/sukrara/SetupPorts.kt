@@ -66,10 +66,10 @@ class AppSources(
 
     override suspend fun held(): HistoryLoss? = HistoryLoss.of(readings.span(), treatments.span())
 
-    override suspend fun leavePerson(next: SourceKind) {
-        // a site or a LibreLinkUp person is connected before it replaces the source: the new person's already. Any other
-        // source's sign-in is checked on its own step
-        val except = next.takeIf { it == SourceKind.Nightscout || it == SourceKind.LibreLinkUp }
+    override suspend fun leavePerson(next: SourceKind?) {
+        // connected before it replaces the source: the new person's already. Any other source's sign-in is checked on its own
+        // step
+        val except = next.takeIf { it?.connectsFirst == true }
         store.update { it.forAnotherPerson(except) }
         delete(except)
     }

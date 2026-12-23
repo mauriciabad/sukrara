@@ -13,6 +13,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.mauri.sukrara.core.data.carelink.CareLink
+import app.mauri.sukrara.core.data.dexcomshare.DexcomShare
 import app.mauri.sukrara.core.data.history.FillStatus
 import app.mauri.sukrara.core.data.libreview.LibreLinkUp
 import app.mauri.sukrara.core.data.libreview.LibreViewLogin
@@ -51,6 +52,10 @@ import app.mauri.sukrara.integrations.broadcasts.Broadcaster
 import app.mauri.sukrara.integrations.broadcasts.BroadcastsViewModel
 import app.mauri.sukrara.integrations.broadcasts.LiveReading
 import app.mauri.sukrara.integrations.broadcasts.PlatformApps
+import app.mauri.sukrara.integrations.dexcomshare.DexcomShareAccount
+import app.mauri.sukrara.integrations.dexcomshare.DexcomShareConfig
+import app.mauri.sukrara.integrations.dexcomshare.DexcomShareSource
+import app.mauri.sukrara.integrations.dexcomshare.DexcomShareState
 import app.mauri.sukrara.integrations.export.ExportPeriod
 import app.mauri.sukrara.integrations.export.ExportViewModel
 import app.mauri.sukrara.integrations.export.Exporter
@@ -191,6 +196,10 @@ class IntegrationsModule(
     libreLinkUpState: StateStore<LluSourceState>,
     /** Whom the LibreLinkUp source reads (kept with whose glucose and where from). */
     libreLinkUpConfig: LluSourceConfig,
+    /** Whose Dexcom Share readings this phone holds, and what its refusals and locks left. */
+    dexcomShareState: StateStore<DexcomShareState>,
+    /** The Dexcom Share account read (kept with whose glucose and where from). */
+    dexcomShareConfig: DexcomShareConfig,
     /** The MiniMed source's checks of MiniMed's versions, its newest post and the pump's grid. */
     miniMedState: StateStore<MiniMedSourceState>,
     /** What the MiniMed source's CareLink channel keeps: whose glucose, the sensor, the pump's entries. */
@@ -244,6 +253,8 @@ class IntegrationsModule(
     connectIq: ConnectIqPort = ConnectIq(context, log),
     /** A debug build's fake LibreLinkUp (scheme to host:port, every region), null = Abbott's hosts (release: always). */
     libreLinkUpServer: Pair<String, String>? = null,
+    /** A debug build's fake Dexcom Share (`tools/dexcom-share-fake`; each region at `/<region>` of it), null = Dexcom's hosts (release: always). */
+    dexcomShareServer: () -> String? = { null },
     /** A debug build's MiniMed Mobile stand-in (tools/minimed-fake), read without Medtronic's pin; null = MiniMed's only. */
     miniMedPackage: String? = null,
     /** A debug build's fake CareLink (scheme to host:port, tools/carelink-probe/fake.py), null = Medtronic's hosts (release: always). */
@@ -381,6 +392,24 @@ class IntegrationsModule(
                 } ?: LibreViewStatus.URL,
             ),
             maintenanceAhead,
+            wakes,
+            lowLimit,
+        )
+
+    /** The Dexcom Share source's account (the secure store only) and Dexcom's client (https, its three hosts only). */
+    val dexcomShareAccount = DexcomShareAccount(secure, DexcomShare(http, dexcomShareServer), clock, log)
+
+    /** Glucose from Dexcom Share, when it is the source (docs/56). */
+    val dexcomShareSource =
+        DexcomShareSource(
+            dexcomShareConfig,
+            dexcomShareAccount,
+            dexcomShareState,
+            network,
+            clock,
+            dispatchers.io,
+            sensorLife(SourceKind.DexcomShare),
+            log,
             wakes,
             lowLimit,
         )
@@ -678,7 +707,8 @@ class IntegrationsModule(
 
     /**
      * Another person's glucose from now on: an import under way ends before the history goes, and the sign-ins that stay
-     * (LibreLinkUp's, CareLink's) read nothing until the person says whose they are, [except] the source that reads the
+     * (LibreLinkUp's, CareLink's) read nothing until the person says whose they are, and Dexcom Share's, one person's by
+     * nature, goes, [except] the source that reads the
      * new person already. Call it before the delete.
      */
     suspend fun leavePerson(except: SourceKind? = null) {
@@ -687,6 +717,7 @@ class IntegrationsModule(
         miniMedSource.leavePerson()
         careLinkTreatments.settle()
         if (except != SourceKind.LibreLinkUp) libreLinkUpSource.forgetPick()
+        dexcomShareSource.leavePerson(stays = except == SourceKind.DexcomShare)
         if (except != SourceKind.Nightscout) nightscoutSource.leavePerson()
     }
 
@@ -753,6 +784,7 @@ class IntegrationsModule(
                 "carelink" to { careLinkAccount.load() },
                 "nightscout source" to { nightscoutAccount.load() },
                 "librelinkup" to { libreLinkUpAccount.load() },
+                "dexcom share" to { dexcomShareAccount.load() },
                 "easyview" to { medtrumPump.load() },
                 "nightscout" to { nightscout.load() },
                 "libreview" to { libreView.load() },

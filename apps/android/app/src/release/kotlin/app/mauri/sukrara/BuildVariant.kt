@@ -47,6 +47,10 @@ internal object BuildVariant {
     @Suppress("UNUSED_PARAMETER")
     fun tandemServer(context: Context): Pair<String, String>? = null
 
+    /** Dexcom Share's sign-in and readings always go to Dexcom in a release build. */
+    @Suppress("UNUSED_PARAMETER")
+    fun dexcomShareServer(context: Context): String? = null
+
     /** CareLink's sign-in opens in the browser's Auth Tab wherever it can (the WebView only where it can't). */
     @Suppress("UNUSED_PARAMETER")
     fun careLinkWebView(context: Context): Boolean = false

@@ -399,3 +399,101 @@ extension NightscoutSourceTests {
         await r.source.set(nil)
     }
 }
+
+extension DexcomShareSourceTests {
+    private static let anaID = KeptHistory.id(.dexcomShare, ana)
+    private static let leoID = KeptHistory.id(.dexcomShare, leo)
+
+    /// Leo signs in while Ana is read, and the person says whose he is.
+    private func leo(_ r: Rig, _ source: DexcomShareSource, same: Bool) async {
+        r.http.change { $0.value = 200 }
+        #expect(
+            await source.connect(region: .ous, name: "leo_example", password: Self.password)
+                == .connected(identity: Self.leo, glucose: true, other: true))
+        await source.adopt(same: same)
+        await source.set(DexcomShareConfig(account: Self.leo))
+    }
+
+    @Test func anotherAccountIsReadOnAFullDisk() async throws {
+        let r = Rig(clock)
+        let source = await Self.reading(r)
+        let carbs = Self.carbs(clock)
+        #expect(await source.write(carbs))
+        let ana = await source.readings(since: .distantPast)
+        try DiskFull.refuse(r.dir)
+        defer { try? DiskFull.allow(r.dir) }
+        await leo(r, source, same: false)
+        let s = await Self.until(source) { $0.monitoring && $0.held == Self.leo }
+        #expect(!s.readings.isEmpty && s.readings.allSatisfy { $0.mgdl == 200 } && s.treatments.isEmpty)
+        #expect(await KeptHistory.readings(Self.anaID, in: r.kept) == ana)
+        #expect(KeptHistory.notShown(with: Self.leoID, in: r.kept).map(\.name) == ["ana_example"])
+        // Ana again, still full: her own
+        r.http.change { $0.value = 120 }
+        _ = await source.connect(region: .ous, name: "ana_example", password: Self.password)
+        await source.adopt(same: false)
+        await source.set(DexcomShareConfig(account: Self.ana))
+        let back = await Self.until(source) { $0.monitoring && $0.held == Self.ana }
+        #expect(back.treatments.map(\.id) == [carbs.id] && back.readings.allSatisfy { $0.mgdl == 120 })
+        await source.set(nil)
+    }
+
+    /// *Same Person* on a disk that refuses it: nothing is lost, the earlier history is listed.
+    @Test func aMoveTheDiskRefusesLosesNothing() async throws {
+        let r = Rig(clock)
+        let source = await Self.reading(r)
+        #expect(await source.write(Self.carbs(clock)))
+        let ana = await source.readings(since: .distantPast)
+        try DiskFull.refuse(r.dir)
+        await leo(r, source, same: true)
+        _ = await Self.until(source) { $0.monitoring && $0.held == Self.leo }
+        try DiskFull.allow(r.dir)
+        #expect(await KeptHistory.readings(Self.anaID, in: r.kept) == ana)
+        let kept = try #require(KeptHistory.notShown(with: Self.leoID, in: r.kept).first)
+        #expect(await KeptHistory.treatments(kept, in: r.kept).count == 1)
+        await source.set(nil)
+    }
+
+    @Test func theHistoryInUseDeletedIsReadAgainAtOnce() async throws {
+        let r = Rig(clock)
+        let source = await Self.reading(r)
+        #expect(await source.write(Self.carbs(clock)))
+        let asked = r.http.calls.count
+        KeptHistory.delete(Self.anaID, in: r.kept)
+        await source.deleted(Self.anaID)
+        let s = await Self.until(source) { $0.monitoring }
+        #expect(s.treatments.isEmpty && s.readings.count == 12 && r.http.calls.count == asked + 1)
+        #expect(await KeptHistory.readings(Self.anaID, in: r.kept).count == 12)
+        await source.set(nil)
+    }
+
+    /// The Keychain won't give the account at a start: Dexcom isn't asked, it is no refused password, and it is read again
+    /// by itself, once a round.
+    @Test func aKeychainThatCannotBeReadIsReadAgainByItself() async {
+        let r = Rig(clock)
+        let secrets = LockableSecretStore()
+        func source() -> DexcomShareSource {
+            DexcomShareSource(
+                http: r.http, directory: r.dir, kept: r.kept, secrets: secrets, clock: clock,
+                sleep: { [waits = r.waits] in try await waits.sleep($0) })
+        }
+        let first = source()
+        _ = await first.connect(region: .ous, name: "ana_example", password: Self.password)
+        await first.set(nil)
+        secrets.lock(true)
+        let (reads, asked, waited) = (secrets.reads, r.http.calls.count, r.waits.asked.count)
+        let next = source()
+        await next.set(DexcomShareConfig(account: Self.ana))
+        await Self.until { r.waits.asked.count == waited + 1 }
+        var s = await Self.now(next)
+        #expect(s.keychainUnreadable && !s.keychainRefused && !s.signInAgain && !s.accountLost && s.outcome == nil)
+        r.waits.wake()
+        await Self.until { r.waits.asked.count == waited + 2 }
+        #expect(Array(r.waits.asked.suffix(2)) == [5, 10] && secrets.reads - reads == 2)
+        #expect(r.http.calls.count == asked)
+        secrets.lock(false)
+        r.waits.wake()
+        s = await Self.until(next) { $0.monitoring }
+        #expect(!s.keychainUnreadable && s.name == "ana_example" && r.http.signIns == 1)
+        await next.set(nil)
+    }
+}

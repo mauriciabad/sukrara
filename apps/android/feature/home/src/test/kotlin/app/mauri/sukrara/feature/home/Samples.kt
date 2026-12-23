@@ -56,6 +56,12 @@ object Samples {
         )
     }
 
+    /** The same glucose read from [spec], its readings that source's own. */
+    fun GlucoseState.from(spec: SourceSpec): GlucoseState {
+        val source = spec.kind.readings.first()
+        return copy(spec = spec, latest = latest?.copy(source = source), recent = recent.map { it.copy(source = source) })
+    }
+
     fun noSensorYet(role: SourceSpec = SourceSpec.YourSensor) =
         GlucoseState.Initial.copy(
             spec = role,

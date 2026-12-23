@@ -696,6 +696,15 @@ object SettingsIndex {
             // LibreLinkUp's rows (`:integrations`' LibreLinkUpSourceRows): the account (its password with it), whose glucose
             add(SearchEntry(R.string.st_source_llu_account, service, listOf(R.string.st_source_title), group = R.string.st_source_llu))
             add(SearchEntry(R.string.st_source_llu_whose, service, listOf(R.string.st_source_title), group = R.string.st_source_llu))
+            // Dexcom Share's (`:integrations`' DexcomShareSourceRows): the account (its country, name and password)
+            add(
+                SearchEntry(
+                    R.string.st_source_dexcom_account,
+                    service,
+                    listOf(R.string.st_source_title),
+                    group = R.string.st_source_dexcom,
+                ),
+            )
             // MiniMed's CareLink (`:integrations`' CareLinkPage): the account (its tokens with it), the region, whose glucose,
             // the pump's boluses and meals
             add(
@@ -749,6 +758,14 @@ object SettingsIndex {
                 ),
             )
             add(SearchEntry(R.string.st_source_saved_llu, source, listOf(R.string.st_source_title), group = R.string.st_source_saved_title))
+            add(
+                SearchEntry(
+                    R.string.st_source_saved_dexcom,
+                    source,
+                    listOf(R.string.st_source_title),
+                    group = R.string.st_source_saved_title,
+                ),
+            )
             add(SearchEntry(R.string.st_source_saved_ns, source, listOf(R.string.st_source_title), group = R.string.st_source_saved_title))
             // Sensor → Source: where the glucose comes from is chosen there
             add(

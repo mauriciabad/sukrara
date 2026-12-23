@@ -122,6 +122,8 @@ class AlertCopyTest {
                 "wearer_phoneApp" to NoDataWhy.WearerPhoneApp,
                 "wearer_nightscout" to NoDataWhy.WearerNightscout,
                 "wearer_libreLinkUp" to NoDataWhy.WearerLibreLinkUp,
+                "wearer_dexcomApp" to NoDataWhy.WearerDexcomApp,
+                "wearer_dexcomShare" to NoDataWhy.WearerDexcomShare,
                 "wearer_miniMed" to NoDataWhy.WearerMiniMed,
             )
     }

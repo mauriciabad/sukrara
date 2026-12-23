@@ -167,6 +167,15 @@ public enum MacSettings {
     /// How long a sensor read through LibreLinkUp lasts (minutes: 14 or 15 days; it says the start, not the length).
     public static let libreLinkUpWear = number(
         "source.libreLinkUpWear", SettingsSpec.Keys.libreLinkUpWear, SettingsSpec.wearLibre)
+    /// The Dexcom account the Dexcom Share source reads (schema `source.dexcomShareAccount`: `<region>:<account id>`;
+    /// "" = none used yet).
+    public static let dexcomShareAccount = SettingSpec(key: SettingsSpec.Keys.dexcomShareAccount, defaultValue: "")
+    /// The Keychain account of the Dexcom Share source's region, name, password and session (schema
+    /// `source.dexcomShareSecret`).
+    public static let dexcomShareSecretAccount = "dexcomShareSourceSecret"
+    /// How long a sensor read through Dexcom Share lasts (minutes: 10 or 15 days; Share says nothing of the sensor).
+    public static let dexcomWear = number(
+        "source.dexcomWear", SettingsSpec.Keys.dexcomWear, SettingsSpec.wearDexcom)
     /// The MiniMed source's CareLink country (schema `source.careLinkCountry`: an ISO code; "" = this Mac's region).
     public static let careLinkCountry = SettingSpec(key: SettingsSpec.Keys.careLinkCountry, defaultValue: "")
     /// Whom a CareLink care partner account reads (schema `source.careLinkPatient`: a username; "" = its own, or pick).

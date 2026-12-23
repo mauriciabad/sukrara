@@ -28,7 +28,7 @@ screenshot goldens: fingerprints in each module's `goldens/`, re-recorded by `gh
   Connect IQ simulator instead of Garmin Connect: Q27), `GARMIN_FAKE --es apps aura,app,field|none|off` (a
   made-up Garmin Connect with one connected watch that has those Sukrara apps: home's Garmin tip, setup's Garmin step,
   the store links, #199), `LIBRELINKUP --es server http://127.0.0.1:8766|off` (LibreLinkUp,
-  the LibreView sign-in and the LibreView upload go to the local fake `tools/librelinkup-probe/fake.py`: Q30), `MINIMED --es package app.mauri.sukrara.fake.minimed|off` (the MiniMed source also reads `tools/minimed-fake`'s notification: Q33), `CARELINK --es server http://127.0.0.1:8767|off [--ez webview true]` (the CareLink channel goes to `tools/carelink-probe/fake.py` through `adb reverse tcp:8767 tcp:8767`; `webview` = the sign-in's WebView fallback: Q33), `MEDTRUM --es server http://127.0.0.1:8768|off` (the Medtrum EasyView pump source goes to a local fake EasyView through `adb reverse`: Q34), `TANDEM --es server http://127.0.0.1:8771|off` (Import history's Tandem Source sign-in page and download go to `tools/tandem-probe/fake.py` through `adb reverse tcp:8771 tcp:8771`: Q23), `LIBREVIEW_WEB --es page http://127.0.0.1:8766/web/|off` (Import history's LibreView page opens the synthetic download step of `tools/librelinkup-probe/fake.py` instead of www.libreview.com: Q23), `CARELINK_REPORT --es from 2026-12-10 --es to 2026-12-12` (docs/52 X1: the report API with the MiniMed source's own CareLink session, logs statuses and sizes only under `Sukrara.CareLinkProbe`; run once on the phone the experiment is agreed for), `HISTORY_BENCH --ei treatmentsPerDay 10 --ei days 1095` (after `SYNTHETIC --ei history 1095`: times every read of three years of history under `SukraraBench`; emulator only), `PUMP --es state bolus,set-late [--es kind loop] [--ez on false] [--ez dump true]` (the synthetic pump feeds the pump hub, every state of `contracts/pump/synthetic.json`; the hub's state in logcat `SukraraDebug`; stored in `pump.db`, so `--ez dump true` after a restart shows the same day; every card surface draws it), `AAPS …` (AAPS's broadcast: its own extras, typed as AAPS puts them, docs/53 §3.2, to the receiver's read without the AAPS-installed check: Q34), `OMNIPOD …` (Omnipod 5-like posts from the debug build's own stand-in channel, its own words under Omnipod 5's resource names, read by the Omnipod 5 reader; `--ez reader true|false` turns the reader on or off: Q34). No other commands or extras (`tools/check` rule `debug-docs`). Treatments are added in the app; a
+  the LibreView sign-in and the LibreView upload go to the local fake `tools/librelinkup-probe/fake.py`: Q30), `MINIMED --es package app.mauri.sukrara.fake.minimed|off` (the MiniMed source also reads `tools/minimed-fake`'s notification: Q33), `CARELINK --es server http://127.0.0.1:8767|off [--ez webview true]` (the CareLink channel goes to `tools/carelink-probe/fake.py` through `adb reverse tcp:8767 tcp:8767`; `webview` = the sign-in's WebView fallback: Q33), `MEDTRUM --es server http://127.0.0.1:8768|off` (the Medtrum EasyView pump source goes to a local fake EasyView through `adb reverse`: Q34), `DEXCOMSHARE --es server http://127.0.0.1:8772|off` (Dexcom Share's sign-in and readings go to `tools/dexcom-share-fake/fake.py` through `adb reverse tcp:8772 tcp:8772`: Q38), `TANDEM --es server http://127.0.0.1:8771|off` (Import history's Tandem Source sign-in page and download go to `tools/tandem-probe/fake.py` through `adb reverse tcp:8771 tcp:8771`: Q23), `LIBREVIEW_WEB --es page http://127.0.0.1:8766/web/|off` (Import history's LibreView page opens the synthetic download step of `tools/librelinkup-probe/fake.py` instead of www.libreview.com: Q23), `CARELINK_REPORT --es from 2026-12-10 --es to 2026-12-12` (docs/52 X1: the report API with the MiniMed source's own CareLink session, logs statuses and sizes only under `Sukrara.CareLinkProbe`; run once on the phone the experiment is agreed for), `HISTORY_BENCH --ei treatmentsPerDay 10 --ei days 1095` (after `SYNTHETIC --ei history 1095`: times every read of three years of history under `SukraraBench`; emulator only), `PUMP --es state bolus,set-late [--es kind loop] [--ez on false] [--ez dump true]` (the synthetic pump feeds the pump hub, every state of `contracts/pump/synthetic.json`; the hub's state in logcat `SukraraDebug`; stored in `pump.db`, so `--ez dump true` after a restart shows the same day; every card surface draws it), `AAPS …` (AAPS's broadcast: its own extras, typed as AAPS puts them, docs/53 §3.2, to the receiver's read without the AAPS-installed check: Q34), `OMNIPOD …` (Omnipod 5-like posts from the debug build's own stand-in channel, its own words under Omnipod 5's resource names, read by the Omnipod 5 reader; `--ez reader true|false` turns the reader on or off: Q34). No other commands or extras (`tools/check` rule `debug-docs`). Treatments are added in the app; a
   stage, sensor family or pen model is reached through the app's own flows.
   **These fake commands exist only in the emulator's debug build**: the release app never shows a glucose value, an
   alert, a treatment or a sensor state that isn't real (a release build has no DebugReceiver).
@@ -2446,3 +2446,69 @@ always works).
 - [ ] With the app broken: touch and hold the icon › *Help and feedback* and App info › *Additional settings in the app* open the
       page, and the email app can open the attached files.
 - [ ] TalkBack (the cover page says what *Done* does), the largest font, Spanish, light and dark, *Remove animations*.
+
+## Q38 Dexcom Share source
+
+FEATURES.md *Dexcom Share as a source*, docs/56. Android first, on the emulator against the fake only, never Dexcom's servers and never a real
+account (a real one locks after a few wrong passwords, in the Dexcom app too): `python3 tools/dexcom-share-fake/fake.py`, `adb
+reverse tcp:8772 tcp:8772`, the debug `DEXCOMSHARE --es server http://127.0.0.1:8772`. Its accounts live in *Another country*
+(`_fake?region=us` moves them); `_fake` alone shows its switches with the sign-ins counted.
+
+- [ ] Source → *Dexcom Share* over a source in use: *Switch* → the form, *Nothing changes until this connects*. *United States* or
+      the password `wrong`: refused, naming the three; again: the warning about the lock. `login=locked`: *Sign in* greyed with
+      its time, also after ending the app; another name isn't greyed. `login=ok`, 15 minutes later (`date` on the emulator): it signs in.
+- [ ] `share=off`, sign in: *Signed in, but no glucose yet*; *Try again*; *Change account* → the form; *Use it anyway* → home says that
+      Dexcom Share has no glucose, never *Connecting*, and the history step doesn't say that 24 hours came. `share=on` → the readings
+      come, 24 hours of them.
+- [ ] **Watched without a reading**: with `share=off`, each way to an account, then nothing for 20 minutes → *No data* rings: a first
+      setup; from another source of yours; from yours to someone else's; *Change account* → `other…` → *Someone else*; *Sign out*, 16
+      minutes, sign in again. The same with LibreLinkUp's and Nightscout's fakes when the source or whose glucose changes.
+- [ ] The card is live; ages up to about 6 minutes. `twice=1`: no double points. `value=39`: LOW; `value=401`: HIGH.
+- [ ] `stopped=1` → *Late*, after 15 minutes *No readings from Dexcom Share* and the no-data alert at its own time; `stopped=0` → what
+      was missed comes at once and only the newest alerts.
+- [ ] `read=down&login=down` → *Dexcom doesn't answer*, *Try again*, *Dexcom's status page*; back by itself. `read=retired` →
+      *stopped answering Sukrara*.
+- [ ] `read=expired`: the glucose goes on, one more sign-in in `_fake`. With `login=refused` too: *Dexcom refused the password* on home
+      and Source at once; `_fake` counts one more sign-in after 15 minutes and no other, whatever is tapped or restarted.
+      *Sign in again*: the country and the name are there, the password isn't.
+- [ ] `login=refused&read=expired`, `login=locked` before the 15 minutes are over, `login=refused` again: after the lock's half hour one
+      last sign-in in `_fake`, then none. `read=odd`: after three 401s one new sign-in and the glucose is back.
+- [ ] From Juggluco or a sensor with readings to an account with `share=off`, 25 minutes later: home says that Dexcom Share has no glucose,
+      never *its last reading was…*.
+- [ ] Another name (`other…`): *Is it the same person?* → *Cancel* (nothing changed), *Same person* (the history stays), *Someone else*
+      → what goes, *Delete and continue*; from your own glucose the Source page then says *Someone else's*.
+- [ ] Signed out in Settings: home says *Not signed in to Dexcom Share* with *Sign in* at once, under the last value while that shows, Source *Not signed in*, Settings › Sensor
+      keeps the start set by hand. The same with LibreLinkUp.
+- [ ] Change to LibreLinkUp (its fake) and, before its first reading and a minute after it, tap *Dexcom Share*, signed out: it asks both times, and
+      *Nothing changes until this connects*; Back leaves LibreLinkUp read.
+- [ ] To Juggluco and back: *Also saved on this phone* lists the account, no call in the fake's log meanwhile; back: no sign-in.
+      *Sign out*: the readings stay, the row goes.
+- [ ] Phone asleep (`dumpsys battery unplug`, `dumpsys deviceidle force-idle`) for 30 minutes: the fake's log has a read for every
+      reading, within a minute of it.
+- [ ] Settings › Sensor: *Choose sensor* has the Dexcom G7, ONE+ and G7 15 Day, and the G6 (*No longer made*) by its search; *Started* and
+      *Lasts* (10, 15 days). *Lasts* 15 days, started 11 days ago, then *Lasts* 10 days: *−1d* and *Replace in Dexcom app* while readings come;
+      `stopped=1` → after 15 minutes *Sensor ended*.
+- [ ] Tidepool: *Glucose from Dexcom*, on; LibreView: nothing goes up.
+- [ ] The Dexcom pairing page: *Use Dexcom Share* → the switch's question. Omnipod 5 and Tandem: *Dexcom Share* among what brings the
+      glucose, with its map.
+- [ ] Spanish, dark, 200 % text, TalkBack on the form (the menu, the greyed button's reason, the answers read out).
+
+The Mac, against the same fake:
+
+- [ ] `python3 tools/dexcom-share-fake/fake.py`, then a debug run with its own data: `SUKRARA_DEV=1 SUKRARA_DEV_HOME=<a new folder>
+      SUKRARA_DEV_DEXCOMSHARE=http://127.0.0.1:8772 swift run Sukrara` in `apps/macos`. Setup → *No · Read it here* → *Dexcom Share*:
+      password `wrong` once → what to check; twice → also the lock; `curl 'http://127.0.0.1:8772/_fake?login=locked'` → *Sign In*
+      greyed with the time, another name isn't; `login=down` → *Dexcom doesn't answer* with the status page; `login=ok` → *Reading
+      received*, the value in the menu bar.
+- [ ] `share=off` and a new sign-in → *Signed in, but no glucose yet*; *Use It Anyway* → the panel says *Dexcom Share has no glucose*;
+      `share=on` → it comes by itself.
+- [ ] *Change Account…* → a name starting with `other` → *Is it the same person?*: each of its three answers; *Someone Else* lists the
+      first history in *Also saved on this Mac*; signing in as the first one again brings it back.
+- [ ] `stopped=1` → *Nothing new from Dexcom Share*; `read=expired` → one new sign-in, no state shown; `login=refused&read=expired` →
+      *Dexcom refused the password*, *Sign In Again* with the country and the name filled in.
+- [ ] Settings › Source › Dexcom Share: *Set Start…*, *Lasts* 10 → the card's time left; past its end *Replace in Dexcom app* beside
+      the value, *Sensor ended* once the readings stop.
+- [ ] Dexcom Share signed in, then another source chosen → no more calls in the fake's output; *Also saved on this Mac* › *Sign Out…*.
+      Back to it an hour later with `read=down`: no sound at first, *Dexcom doesn't answer*, never *Nothing new*, and *No data* 20 min
+      later (also after quitting and opening Sukrara); `read=ok` → the glucose.
+- [ ] *Is it the same person?*: Return and Escape both cancel, and no button but *Cancel* is the blue one.

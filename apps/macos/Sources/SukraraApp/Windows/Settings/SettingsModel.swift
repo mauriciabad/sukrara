@@ -34,6 +34,8 @@ public final class SettingsModel {
     public let nightscout: NightscoutModel
     /// LibreLinkUp (Settings › Source, setup's Connect).
     public let libreLinkUp: LibreLinkUpModel
+    /// Dexcom Share (Settings › Source, setup's Connect).
+    public let dexcomShare: DexcomShareModel
     /// MiniMed's CareLink (Settings › Source, setup's sign-in).
     public let careLink: CareLinkModel
     /// Medtrum EasyView, a pump source (Settings › Insulin Pump).
@@ -113,6 +115,7 @@ public final class SettingsModel {
         self.juggluco = JugglucoModel(store: store)
         self.nightscout = NightscoutModel(store: store)
         self.libreLinkUp = LibreLinkUpModel(store: store)
+        self.dexcomShare = DexcomShareModel(store: store)
         self.careLink = CareLinkModel(store: store)
         self.easyView = EasyViewModel()
         self.source = SourceChoiceModel(store: store)
