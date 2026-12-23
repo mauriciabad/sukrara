@@ -578,6 +578,39 @@ import Testing
         await w.quit()
     }
 
+    /// A sensor past its end goes on sending, and the internet is away for 25 minutes. The first answer brings the readings and
+    /// the source's word together: nothing has ended. The real end rings.
+    @Test(arguments: [Source.libreLinkUp, .nightscout])
+    func theAnswerThatBringsReadingsNeverSaysThatTheyStopped(_ source: Source) async {
+        let w = World(source)
+        let end = Int(w.clock.now.timeIntervalSince1970) + 60
+        w.now.set { $0.sensorStart = end - 15 * 86_400 }
+        await w.working()
+        await w.until { w.model.sensor != nil }
+        #expect(w.pass(5).isEmpty)
+        w.now.set { $0.age = 60 }
+        let first = w.clock.now
+        w.ask()
+        await w.until { w.answered == first }
+        w.now.set { $0.service = .down }
+        w.ask()
+        await w.unanswered()
+        // short of the 20 minutes of *No data*
+        #expect(w.pass(17).isEmpty)
+        w.now.set { $0.service = .answers }
+        let back = w.clock.now
+        w.ask()
+        await w.until { w.answered == back }
+        #expect(w.answered == back && w.notifier.endedCalls.isEmpty)
+        w.now.set { $0.age += 16 * 60 }
+        #expect(w.pass(16).isEmpty)
+        let asked = w.clock.now
+        w.ask()
+        await w.until { w.answered == asked }
+        #expect(w.notifier.endedCalls == [true])
+        await w.quit()
+    }
+
     /// Whatever happens to a Mac that has read a sensor (its end passes, the source answers or not, another sensor's
     /// readings come and go, sleeps, new starts): 45 minutes awake without a reading, and one of the two has told.
     @Test func noDataAndSensorEndedAreNeverBothQuiet() {

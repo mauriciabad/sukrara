@@ -56,8 +56,7 @@ public final class AppModel {
             guard monitoring != wasMonitoring else { return }
             // switched off: its readings (and its sensor) leave the card and the alerts at once
             monitoringChanged(from: wasMonitoring)
-            applySensor()
-            apply(readings: monitoredReadings)
+            applySource()
             feedWidget()
         }
     }
@@ -78,8 +77,7 @@ public final class AppModel {
             applyTreatments()
             guard monitoring != wasMonitoring else { return }
             monitoringChanged(from: wasMonitoring)
-            applySensor()
-            apply(readings: monitoredReadings)
+            applySource()
             feedWidget()
         }
     }
@@ -101,8 +99,7 @@ public final class AppModel {
             applyTreatments()
             guard monitoring != wasMonitoring else { return }
             monitoringChanged(from: wasMonitoring)
-            applySensor()
-            apply(readings: monitoredReadings)
+            applySource()
             feedWidget()
         }
     }
@@ -125,8 +122,7 @@ public final class AppModel {
             applyTreatments()
             guard monitoring != wasMonitoring else { return }
             monitoringChanged(from: wasMonitoring)
-            applySensor()
-            apply(readings: monitoredReadings)
+            applySource()
             feedWidget()
         }
     }
@@ -162,8 +158,7 @@ public final class AppModel {
             if monitoring != wasMonitoring {
                 // an online source switched off: its readings and sensor leave the card and the alerts at once
                 monitoringChanged(from: wasMonitoring)
-                applySensor()
-                apply(readings: monitoredReadings)
+                applySource()
                 feedWidget()
             }
             onNightscout?(nightscoutSnapshot)
@@ -177,6 +172,7 @@ public final class AppModel {
         didSet {
             guard sensorLifeSettings != oldValue else { return }
             applySensor()
+            applySensorEnd()
             feedWidget()
         }
     }
@@ -1160,9 +1156,8 @@ public final class AppModel {
         if let alerts { alerts.setMirroring(followMonitoring && alerts.settings.source == .wearer) }
         syncFollowsSomeoneElse()
         applyTreatments()
-        applySensor()
         // only a followed wearer's (or, not following, Juggluco's) readings are shown or alerted on
-        apply(readings: monitoredReadings)
+        applySource()
         // dropped out (the wearer stopped sharing, the follow broke): say so even with the panel shut; the person's
         // own Stop following needs no note
         if wasMonitoring && !monitoring {
@@ -1310,8 +1305,7 @@ public final class AppModel {
         onLan?(snapshot)
         guard !followMonitoring else { return }
         applyTreatments()
-        applySensor()
-        apply(readings: monitoredReadings)
+        applySource()
         feedWidget()
         if readBack { loadHistory() }
     }
@@ -1328,8 +1322,7 @@ public final class AppModel {
         followNightscoutPump(nightscoutActive ? snapshot.pump : nil)
         guard nightscoutActive else { return }
         applyTreatments()
-        applySensor()
-        apply(readings: monitoredReadings)
+        applySource()
         feedWidget()
         if readBack { loadHistory() }
     }
@@ -1349,8 +1342,7 @@ public final class AppModel {
         }
         guard libreLinkUpActive || wasMonitoring else { return }
         applyTreatments()
-        applySensor()
-        apply(readings: monitoredReadings)
+        applySource()
         feedWidget()
     }
 
@@ -1367,8 +1359,7 @@ public final class AppModel {
         onCareLink?(snapshot)
         guard careLinkActive || wasActive || wasMonitoring else { return }
         applyTreatments()
-        applySensor()
-        apply(readings: monitoredReadings)
+        applySource()
         feedWidget()
     }
 
@@ -1523,6 +1514,14 @@ public final class AppModel {
         alerts?.setPumpSet(PumpSetNow(start: start.map { Date(timeIntervalSince1970: TimeInterval($0)) }))
     }
 
+    /// What the source said now, in the one order the alert rules need: the sensor's life before the readings (a warm-up keeps
+    /// *No data* quiet), its word about the end after them (an answer with a new reading never says that they stopped).
+    private func applySource() {
+        applySensor()
+        apply(readings: monitoredReadings)
+        applySensorEnd()
+    }
+
     /// The card's sensor life and the alert rules' sensor window follow the monitored source.
     private func applySensor() {
         let s = monitoredSensor
@@ -1533,7 +1532,15 @@ public final class AppModel {
                     end: Date(timeIntervalSince1970: TimeInterval($0.end)),
                     warmupEnd: Date(timeIntervalSince1970: TimeInterval($0.warmupEnd)), word: sensorWord)
             })
-        // *Sensor ended* is told once (SPEC §10), and never before the readings had the time to come after a launch
+        sensor = s.map {
+            SensorInfo(
+                start: TimeInterval($0.start), end: TimeInterval($0.end), warmupEnd: TimeInterval($0.warmupEnd),
+                renew: sensorRenew, endedAt: wearerSaidEnded, sourceStart: sourceStart)
+        }
+    }
+
+    /// *Sensor ended* is told once (SPEC §10), and never before the readings had the time to come after a launch.
+    private func applySensorEnd() {
         alerts?.sensorEnd(
             awaitedSensor.map {
                 SensorEndNow(
@@ -1541,11 +1548,6 @@ public final class AppModel {
                     sourceStart: Int64(sourceStart ?? launched), start: Int64($0.start), id: awaitedID ?? "\($0.start)",
                     saidAt: sensorSaidAt, dated: awaited?.kind != .nightscout && !awaitedStartTyped)
             })
-        sensor = s.map {
-            SensorInfo(
-                start: TimeInterval($0.start), end: TimeInterval($0.end), warmupEnd: TimeInterval($0.warmupEnd),
-                renew: sensorRenew, endedAt: wearerSaidEnded, sourceStart: sourceStart)
-        }
     }
 
     /// When what is read now began to be, or the Mac woke: until its readings had the time to come, a sensor past its end
@@ -2560,6 +2562,7 @@ public final class AppModel {
         // no reading came while it slept: that says nothing about the sensor
         sourceStart = clock.now.timeIntervalSince1970
         applySensor()
+        applySensorEnd()
         systemTimeChanged()
         feedWidget()
         networkCameBack()

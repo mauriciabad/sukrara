@@ -99,6 +99,11 @@ final class AlertController {
     /// SPEC §10: *Sensor ended* on this Mac, and what its source last said of the sensor's end (nil = nothing now).
     @ObservationIgnored private var sensorEnded = SensorEndedNotice()
     @ObservationIgnored private var sensorEnd: SensorEndNow?
+    /// The sensor's life as the source says it, and as last given to the rules: with whether its end is disproved.
+    @ObservationIgnored private var window: SensorWindow?
+    @ObservationIgnored private var judged: SensorWindow?
+    /// When the Mac last woke, for a moment too (macOS wakes by itself): the readings get their time from there.
+    @ObservationIgnored private var wokeAt: Int64?
     /// When the newest reading came, on this Mac's clock as it is now: `latest` keeps the source's own time, which is ahead of
     /// a clock set back since.
     @ObservationIgnored private var newest: Date?
@@ -313,6 +318,8 @@ final class AlertController {
     /// What the source says now of its sensor's end (nil = nothing, which changes nothing): `AppModel`, with every change
     /// of the sensor, the source or the wearer's status.
     func sensorEnd(_ now: SensorEndNow?) {
+        var now = now
+        if let wokeAt, let start = now?.sourceStart { now?.sourceStart = max(start, wokeAt) }
         guard now != sensorEnd else { return }
         sensorEnd = now
         evaluateSensorEnded()
@@ -629,7 +636,8 @@ final class AlertController {
         defer { asleep = slept }
         guard let asleep, slept - asleep > 60 else { return }
         // nor does a sensor past its end have ended because no reading came meanwhile (#343)
-        sensorEnd?.sourceStart = Int64(clock.now.timeIntervalSince1970)
+        wokeAt = Int64(clock.now.timeIntervalSince1970)
+        sensorEnd?.sourceStart = wokeAt
         engine.slept(slept - asleep, until: clock.now)
     }
 

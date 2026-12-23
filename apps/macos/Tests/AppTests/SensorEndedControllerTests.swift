@@ -100,6 +100,28 @@ import Testing
         #expect(notifier.endedCalls == [true])
     }
 
+    /// macOS wakes for some seconds by itself, and the source answers then: the readings get their 15 min from there, although
+    /// the app has seen no waking.
+    @Test func aShortWakingLeavesTheReadingsTheirTime() {
+        let c = controller()
+        clock.sleep(for: 0)
+        c.sourceStarted("a")
+        read(c)
+        let sensor = pastEnd(sourceStart: now)
+        c.sensorEnd(sensor)
+        clock.sleep(for: 2 * 3600)
+        c.tick()
+        // the model's own start is from before the sleep
+        var answered = sensor
+        answered.saidAt = now
+        c.sensorEnd(answered)
+        #expect(notifier.endedCalls.isEmpty)
+        clock.advance(by: 901)
+        answered.saidAt = now
+        c.sensorEnd(answered)
+        #expect(notifier.endedCalls == [true])
+    }
+
     /// Poor signal in a sensor's last hours: one ring, whatever comes and goes, also after a relaunch.
     @Test func theSameSensorNeverRingsTwice() {
         let c = controller()
