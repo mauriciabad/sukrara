@@ -284,6 +284,12 @@ scenario The clock set back an hour: no data still comes 20 min after the last r
 20                       => No glucose data
 21
 
+scenario The clock set back an hour: a low minutes after it alerts at once  # #355
+ 0  glucose 110
+ 1  clock back 1h                      # the reading of minute 0 is dated after everything that follows
+ 6  glucose 62           => Low glucose
+ 7
+
 scenario Readings lost, one comes, lost again: No data goes on ringing at its repeat
  0  glucose 120, readings every 5
  1  sensor off

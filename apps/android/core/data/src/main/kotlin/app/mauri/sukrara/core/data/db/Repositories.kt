@@ -42,10 +42,13 @@ class RoomReadingsRepository(
     private val live: LiveDao<ReadingDao>,
     /** What was set aside of this database: it goes with a person's readings ([DamagedDatabase.emptied]). */
     private val damaged: DamagedDatabase<*>? = null,
+    /** A stored reading of the clock from before it was set back (`EarlierClock`): never a new one's measurement (#355). */
+    private val earlier: (Reading) -> Boolean = { false },
     private val fence: suspend () -> Instant? = { null },
 ) : ReadingsRepository {
     /** On one database for good. */
-    constructor(dao: ReadingDao, fence: suspend () -> Instant? = { null }) : this(LiveDao.of(dao), null, fence)
+    constructor(dao: ReadingDao, earlier: (Reading) -> Boolean = { false }, fence: suspend () -> Instant? = { null }) :
+        this(LiveDao.of(dao), null, earlier, fence)
 
     private val dao get() = live.now
 
@@ -78,7 +81,7 @@ class RoomReadingsRepository(
         val window = ReadingRank.REACH.toMillis()
         val kept = fence()
         dao.upsertRanked(readings.minOf { it.t.toEpochMilli() } - window, readings.maxOf { it.t.toEpochMilli() } + window) { stored ->
-            val plan = ReadingRank.plan(stored.map { it.toReading() }, readings, kept)
+            val plan = ReadingRank.plan(stored.map { it.toReading() }.filterNot(earlier), readings, kept)
             plan.upsert.map { it.toEntity() } to plan.remove.map { it.toEntity() }
         }
     }

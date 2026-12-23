@@ -44,7 +44,9 @@ class Libre3DriverTest {
 
     private val pin = hex("9A948F6E")
     private val start = 1_700_000_000L
-    private val nowMs = 1_700_001_000_000L
+
+    /** The sensor's minute 1000, the packets'. */
+    private val nowMs = (start + 60L * 1001) * 1000
     private val savedAuth = ByteArray(149) { 7 }
     private val kEnc = ByteArray(16) { 0x11 }
     private val ivEnc = ByteArray(8) { 0x22 }
@@ -354,6 +356,19 @@ class Libre3DriverTest {
                 .last()
                 .mgdl,
         )
+    }
+
+    /** #355: the phone's clock set back since the pairing: a stored value timed later than now never passes for the newest. */
+    @Test
+    fun aStoredValueLaterThanNowIsNoHistory() {
+        val s = Session()
+        s.connect()
+        s.challenge()
+        s.clockMs = (start + 60L * 995) * 1000 // 6 min back: the stored value's time, 996, is a minute ahead
+        s.packet(CH_GLUCOSE, hex("e803" + "7800" + "3200" + "00000000" + "e303" + "7600" + "00" + "7900") + ByteArray(12), 33, 5)
+        assertEquals(listOf(reading(start + 60L * 995, 121, 0.5)), s.events.readings)
+        assertTrue(s.events.history.isEmpty())
+        assertEquals("LibreView counts by the sensor's minute", 1, s.events.sensorGlucose.size)
     }
 
     /** A restarted driver (watchdog, Bluetooth on) doesn't report the last life count again as a new reading. */

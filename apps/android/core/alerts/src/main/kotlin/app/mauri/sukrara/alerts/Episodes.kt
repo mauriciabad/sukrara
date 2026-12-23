@@ -22,7 +22,10 @@ data class Firing(
     val treated: Int = 0,
     /** A follower shows the wearer's very low escalated: nobody answered it on the wearer's phone (#39). */
     val escalated: Boolean = false,
-)
+) {
+    /** The clock was set back by [delta] s: its reading and when it rang move with it, so a newer reading is newer (#355). */
+    fun shiftedBack(delta: Long): Firing = copy(reading = reading?.shiftedBack(delta), at = at.shiftedBack(delta))
+}
 
 /**
  * This device's notification actions on one side: muted until [until] (0 = not), repeats relaxed to [relaxMin]
@@ -78,6 +81,7 @@ class Episode(val side: Side, var start: Long, var kind: AlertKind) {
         next = next.shiftedBack(delta)
         lifted = lifted.shiftedBack(delta)
         outSince = outSince.shiftedBack(delta)
+        shown = shown?.shiftedBack(delta)
     }
 
     fun copy(): Episode =

@@ -4,6 +4,7 @@
 package app.mauri.sukrara.core.data
 
 import android.content.Context
+import android.os.SystemClock
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.room.Room
 import androidx.room.RoomDatabase
@@ -25,6 +26,9 @@ import app.mauri.sukrara.core.data.files.FileStore
 import app.mauri.sukrara.core.data.json.SukraraJson
 import app.mauri.sukrara.core.data.libreview.LibreViewLogin
 import app.mauri.sukrara.core.data.net.Http
+import app.mauri.sukrara.core.data.readings.ClockedReadings
+import app.mauri.sukrara.core.data.readings.EarlierClock
+import app.mauri.sukrara.core.data.readings.EarlierReadings
 import app.mauri.sukrara.core.data.readings.HubReadings
 import app.mauri.sukrara.core.data.readings.RecentReadings
 import app.mauri.sukrara.core.data.secure.KeystoreSecretBox
@@ -248,11 +252,25 @@ class DataModule(
     /** THE pump stores: the pump hub stores every update here and replays it at start; a person change empties them. */
     val pumpStore: PumpStore by lazy { RoomPumpStore(pumpHistory.dao { it.pump() }, damagedPump) }
 
+    /** THE readings a clock set back leaves out (#355): one for [readings] and [hubReadings], which both read without them. */
+    private val earlierClock by lazy {
+        EarlierClock(
+            typedStore("earlier-clock", EarlierReadings.serializer(), EarlierReadings(), whenCorrupt = EarlierReadings()),
+            clock,
+            SystemClock::elapsedRealtime,
+        ) { diagLog.log("readings", it) }
+    }
+
+    /** Every reading in the database, also those a clock set back leaves out. */
+    private val stored: ReadingsRepository by lazy {
+        RoomReadingsRepository(history.dao { it.readings() }, damagedHistory, { earlierClock.leavesOut(it) }) { fence() }
+    }
+
     /**
-     * Every stored reading: the current person's (a person change deletes them). What the hub, the history, the report,
-     * the export and the uploads read.
+     * Every stored reading: the current person's (a person change deletes them), without those a clock set back leaves
+     * out ([ClockedReadings]). What the hub, the history, the report, the export and the uploads read.
      */
-    val readings: ReadingsRepository by lazy { RoomReadingsRepository(history.dao { it.readings() }, damagedHistory) { fence() } }
+    val readings: ReadingsRepository by lazy { ClockedReadings(stored, earlierClock, clock) }
 
     /**
      * The kept history's fence every store of [readings] respects (`ReadingRank.plan`); the app points it at its
@@ -295,15 +313,15 @@ class DataModule(
 
     /**
      * THE glucose hub's readings ([HubReadings]): the history once it is open ([readings]), this phone's own recent
-     * readings in device-protected storage before. One per process.
+     * readings in device-protected storage before; without those a clock set back leaves out, as [readings]. One per process.
      */
     @Synchronized
-    fun hubReadings(): HubReadings {
+    fun hubReadings(): ReadingsRepository {
         check(hub == null) { "one hub per process: share the instance" }
-        return HubReadings({ readings }, recentReadings, historyOpen, storage) { diagLog.log("readings", it) }.also { h ->
-            hub = h
-            scope.keep("history again") { h.recover() }
-        }
+        val h = HubReadings({ stored }, recentReadings, historyOpen, storage) { diagLog.log("readings", it) }
+        hub = h
+        scope.keep("history again") { h.recover() }
+        return ClockedReadings(h, earlierClock, clock)
     }
 
     /**
@@ -316,7 +334,7 @@ class DataModule(
         if (h != null) {
             h.unlock()
         } else {
-            recentReadings.mergeInto(readings)
+            recentReadings.mergeInto(stored)
             historyOpen.value = true
         }
     }

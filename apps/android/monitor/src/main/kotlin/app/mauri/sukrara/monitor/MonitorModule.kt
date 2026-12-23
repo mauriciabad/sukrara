@@ -293,9 +293,13 @@ class MonitorModule(
      */
     fun onDisplayChanged() = repost()
 
-    /** Settings' 12/24-hour or the time zone changed: the widgets redraw their times at once (the notification too). */
-    internal fun onClockChanged() {
+    /**
+     * The clock, Settings' 12/24-hour or the time zone changed: the widgets redraw their times at once (the notification
+     * too), and a clock set back leaves out the readings from before it ([GlucoseHubImpl.onClockChanged]).
+     */
+    internal suspend fun onClockChanged() {
         ticks.tryEmit(Unit)
+        hubImpl.onClockChanged()
     }
 
     internal fun onFreshnessStep() {

@@ -114,6 +114,10 @@ class AlertMachine(
     /** [lastNow]'s moment on the monotonic clock (null = not seen in this process). */
     private var lastElapsed: Long? = null
 
+    /** How far every kept time was moved back since this machine was made (s): whoever keeps times beside it moves them too. */
+    var movedBack = 0L
+        private set
+
     /**
      * The rules [local] runs at [now]: a mirroring follower checks only `no_data` itself (its day or night rule, read at
      * [now]: the night set would turn very low on again).
@@ -241,9 +245,9 @@ class AlertMachine(
      * Notes [now] at [elapsed] (the monotonic clock in s, `SystemClock.elapsedRealtime`; null = unknown). A clock set
      * back (beyond NTP noise) moves every kept time back with it ([AlertEngine.shiftBack]): by exactly the jump when
      * the monotonic clock says how much time passed since the last input, else (the first input after a restart) as if
-     * none had, so what was due comes at most that long later.
+     * none had, so what was due comes at most that long later. Every input does it by itself ([handle]).
      */
-    private fun observe(now: Long, elapsed: Long?) {
+    fun observe(now: Long, elapsed: Long?) {
         val passed = lastElapsed?.let { prev -> elapsed?.minus(prev)?.takeIf { it >= 0 } }
         val delta = lastNow + (passed ?: 0) - now
         if (delta > Rules.CLOCK_BACK_TOLERANCE_S) {
@@ -251,6 +255,7 @@ class AlertMachine(
             shared?.shiftBack(delta)
             mirror?.shiftBack(delta)
             escalation = escalation.copy(since = escalation.since.shiftedBack(delta))
+            movedBack += delta
         }
         if (passed != null || delta > Rules.CLOCK_BACK_TOLERANCE_S || now > lastNow) lastNow = now
         if (elapsed != null) lastElapsed = elapsed

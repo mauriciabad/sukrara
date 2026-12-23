@@ -108,6 +108,29 @@ class ClockAndSideTest {
         assertEquals(listOf(AlertKind.NO_DATA), out.fires())
     }
 
+    /** #355: the alert up keeps its reading's age too, so what it shows follows the readings after the change. */
+    @Test fun clockSetBackMovesTheAlertUpWithIt() {
+        val m = machine()
+        m.handle(AlertInput.Reading(AlertReading(t0, 60)), t0, elapsed = 100)
+        m.handle(AlertInput.Tick, t0 + 60 - 3600, elapsed = 160)
+        assertEquals(3600, m.movedBack)
+        val up = m.engine.episodes().getValue(AlertGroup.LEVEL).shown!!
+        assertEquals(t0 - 3600, up.reading!!.t)
+        assertEquals(t0 - 3600, up.at)
+        // the same moment again moves nothing twice
+        m.observe(t0 + 60 - 3600, 160)
+        assertEquals(3600, m.movedBack)
+    }
+
+    /** #355: the unexplained-high checklist judges the readings after the change, not the last one before it. */
+    @Test fun clockSetBackMovesTheHighChecklistsReadings() {
+        val c = HighCheck()
+        c.reading(AlertReading(t0, 300))
+        c.shiftBack(3600)
+        c.reading(AlertReading(t0 + 300 - 3600, 200))
+        assertEquals(listOf(300, 200), c.snapshot().recent.map { it.mgdl })
+    }
+
     /** NTP-sized corrections (under a minute back) change nothing. */
     @Test fun smallBackwardCorrectionsAreIgnored() {
         val m = machine()

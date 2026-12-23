@@ -69,6 +69,8 @@ class TrendReadings(
 
     override suspend fun deleteAll(): Int = base.deleteAll()
 
+    override suspend fun clockChanged() = base.clockChanged()
+
     private fun annotated(
         readings: List<Reading>,
         c: TrendUse,

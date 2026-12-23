@@ -311,6 +311,12 @@ class GlucoseHubImpl(
         if (record.data.first().startedAtEpochMs != null) resetMonitoring(fence = true)
     }
 
+    /**
+     * The phone's clock or its zone changed: what a clock set back leaves out goes from the state at once ([readings]), not
+     * only with the next reading (#355).
+     */
+    suspend fun onClockChanged() = readings.clockChanged()
+
     fun setService(service: ServiceState) = mutableState.update { it.copy(service = service) }
 
     /**

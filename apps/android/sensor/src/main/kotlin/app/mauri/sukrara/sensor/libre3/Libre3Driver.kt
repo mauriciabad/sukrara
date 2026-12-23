@@ -338,8 +338,18 @@ internal class Libre3Driver(
             } else {
                 null
             }
-        histPoint?.let { events.onHistory(listOf(reading(it.epochSec, it.mgdl, null))) }
+        histPoint?.let { stored(listOf(it)) }
         events.onSensorGlucose(sensorGlucose, listOfNotNull(histPoint))
+    }
+
+    /**
+     * The sensor's stored 5-minute values, timed from its start: never one later than now. With the phone's clock set back
+     * since the pairing they would be, and pass for newer than the live reading (#355).
+     */
+    private fun stored(values: List<SensorGlucose>) {
+        val now = clockMs() / 1000
+        val past = values.filter { it.epochSec <= now }.map { reading(it.epochSec, it.mgdl, null) }
+        if (past.isNotEmpty()) events.onHistory(past)
     }
 
     /** Encrypts a command and writes it to PatchControl (same framing as incoming packets). */
@@ -416,7 +426,7 @@ internal class Libre3Driver(
         }
         if (out.isNotEmpty()) {
             log("history: ${out.size} values from lifeCount $start")
-            events.onHistory(out.map { reading(it.epochSec, it.mgdl, null) })
+            stored(out)
             events.onSensorGlucose(null, out)
         }
     }

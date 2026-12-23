@@ -147,6 +147,9 @@ interface ReadingsRepository {
 
     /** A person change: deletes every reading (they were the previous person's); returns how many. */
     suspend fun deleteAll(): Int
+
+    /** The phone's clock or its time zone changed: the readings of a clock set back are left out at once (#355). */
+    suspend fun clockChanged() = Unit
 }
 
 /**

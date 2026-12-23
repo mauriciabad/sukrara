@@ -52,6 +52,7 @@ class PublishReadings(private val ctx: OwnerContext) {
     fun onReadings(s: OwnerState, new: List<Reading>, now: Long): List<SignedEvent> {
         val minT = Wire.hourOf(now) - (BACKFILL_HOURS - 1) * Wire.HOUR
         val out = mutableListOf<SignedEvent>()
+        clockSetBack(new, now)
         for (r in new.sortedBy { it.t }) {
             val w = WireReading(r.t.epochSecond, r.mgdl, r.sensorRate)
             if (w.t < minT || w.t > now + FUTURE_SLACK) continue
@@ -65,6 +66,18 @@ class PublishReadings(private val ctx: OwnerContext) {
         }
         prune(now)
         return out + flush(s, now, force = false)
+    }
+
+    /**
+     * What went live last is ahead of the clock and no longer among the hub's readings ([new]): the clock was set back, and
+     * the hub leaves out those from before (#355). They go from here too, so the next reading is live at once instead of
+     * waiting until the clock is past them. What followers already have stays theirs.
+     */
+    private fun clockSetBack(new: List<Reading>, now: Long) {
+        if (newestLive <= now || new.any { it.t.epochSecond >= newestLive }) return
+        val still = new.mapTo(HashSet()) { it.t.epochSecond }
+        readings.keys.retainAll(still)
+        newestLive = readings.lastEntry()?.key ?: 0
     }
 
     /** Every hour of the last 24 h again under the current epoch (start, approval, rotation, a follower's request). */
@@ -127,7 +140,8 @@ class PublishReadings(private val ctx: OwnerContext) {
         val current = Wire.hourOf(now)
         val out = mutableListOf<SignedEvent>()
         for (h in dirty.descendingSet().toList()) {
-            if (!force && h >= current && now - (chunkSentAt[h] ?: 0) < chunkEvery) continue
+            // one sent later than now was sent before the clock went back: long ago
+            if (!force && h >= current && now - (chunkSentAt[h] ?: 0) in 0 until chunkEvery) continue
             dirty -= h
             val rows = readings.subMap(h, h + Wire.HOUR).values
             val pump = if (pumpOn) pumpRows[h] ?: PumpRows() else null

@@ -418,6 +418,13 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
       a notification-forwarding app) gets the alert (note whether it buzzes on the silent updates too); the glucose
       notification stays its own (never merged). Mac following the emulator: the same value updates, no second
       banner, a dismissed alert stays away until its repeat.
+- [ ] The phone's clock set back (#355, emulator only, never the owner's phone: a wrong clock also puts wrong times on what is
+      shared): readings coming for an hour, then Android's Settings › System › Date & time › automatic time off and the
+      time an hour back. At once no value, or an older one struck; the next reading shows on home, a widget and the glucose
+      notification, and one low then (`SYNTHETIC --ei cycle 135`) rings once. The graph ends at now and has one line in the hour
+      that comes again. A follower with its own clock right gets no reading twice. Automatic time on again: the next reading shows at
+      once, and 40 min later the readings that were ahead are back on the graph. Another time zone instead: nothing changes
+      but the times shown.
 - [ ] Mac: no fake-reading hook yet; follow the emulator wearer (or `swift test --filter AlertsTests`: the scenarios) and compare the
       headline and timing with Android.
 - [ ] Android Do Not Disturb (#184, emulator, fresh install): setup's *Do Not Disturb* shows a moon, *Sukrara doesn't

@@ -98,6 +98,21 @@ Rules: [contracts/alerts/SPEC.md](../contracts/alerts/SPEC.md); timelines: [cont
   measured on the monotonic clock (Android `elapsedRealtime`, Mac `CLOCK_MONOTONIC`), so a repeat, a Mute, Mute all
   and no data stay on real time to the second; a reading dated ahead counts as taken now. Both apps re-check at once
   on the system's clock-change notice.
+- **A new reading counts at once after the phone's clock is set back** (#355, Android): by hand, or a wrong network time
+  put right. A reading stored before would stay the newest until the clock caught up, and a new one, a low too, reached
+  neither the alerts, the card, the widgets, the glucose notification nor the followers (only *No data* rang). Now the
+  readings from before are left out wherever readings are read (`ClockedReadings` / `EarlierClock`, `:core:data`): those
+  later than the new time, and those of the 40 minutes before it until the clock is 40 minutes further, as they would
+  pass for the last minutes and make up a fall or a rise. So between the change and the next reading the card shows no
+  value, or an older one struck; in the hour that comes again the graph, the averages and the export have one reading
+  per time, the new one. Nothing is moved, deleted (but a reading of the very same second, which the new one replaces, as
+  ever) or sent again: Nightscout, Tidepool and Health Connect keep a minute they already have. Put forward again, the
+  readings whose time didn't come again are back 40 minutes later. Only readings that this phone's clock stamps (a sensor
+  or an app on the phone); an online source's, a followed person's and imported ones bring their own times. A time zone or
+  daylight saving changes nothing. The alert up, its value and the unexplained-high checklist move back with the rules.
+  The Mac stamps no reading with its own clock, so it needs none of it (`ClockedReadingsTest`, `ClockSetBackTest`,
+  scenario *a low minutes after it alerts at once*). *States and exits*: *left out* (no surface says it: the clock is
+  what the person just changed; out: by itself, as above).
 - Readings older than 15 min never alert; the alert clears when the reading gets that old.
 - Episodes: one per group and side; a brief exit (back in range for less than the repeat interval, at least 5 min)
   clears the notification but keeps the episode, its repeat count and its treatments; no new "first" alert; out of

@@ -206,6 +206,9 @@ class AlertRuntime(
     /** An update held back by the guard after a ring: when it may be posted (the runtime wakes then). */
     private var deferredAt: Long? = null
 
+    /** How much of [AlertMachine.movedBack] what this runtime keeps has moved too ([clockSeen]). */
+    private var movedBack = 0L
+
     /** The hub's state ([observe]), read again when a [reset]'s change never came. */
     private var hub: Flow<GlucoseState>? = null
 
@@ -402,6 +405,7 @@ class AlertRuntime(
         val r = state.role ?: return // setup not done, or the hub hasn't loaded yet: never act on that
         ensureStarted()
         val now = now()
+        clockSeen(now)
         val hubStarted = state.monitoringStartedAt
         val started = hubStarted?.epochSecond
         // the change a reset was made for hasn't come yet
@@ -565,6 +569,7 @@ class AlertRuntime(
     internal suspend fun process(input: AlertInput): List<AlertEffect> =
         mutex.withLock {
             ensureStarted()
+            clockSeen(now())
             when (input) {
                 is AlertInput.Settings -> own = input.settings
                 is AlertInput.Treatments -> doses = input.doses
@@ -648,7 +653,9 @@ class AlertRuntime(
     ): List<AlertEffect> {
         val m = AlertMachine(alertRole, effectiveSettings(alertRole), doses, newId, zone)
         machine = m
+        movedBack = 0
         val effects = m.start(saved, saved?.local?.last, sensor, now, elapsed())
+        moveBack(m)
         fedReading = (first?.reading ?: saved?.local?.last)?.let { it.t to it.mgdl }
         val reading = first?.let { m.handle(it, now, elapsed()) }.orEmpty()
         // a machine that starts without a saved state of its role (a new role) learns when monitoring started
@@ -657,8 +664,29 @@ class AlertRuntime(
         return applyAndSave(m, effects + reading + source, now)
     }
 
+    /**
+     * The phone's clock at [now]: when it was set back, what this runtime keeps beside the rules moves with what they keep
+     * ([AlertMachine.observe]). Before an input's reading is compared with [latest]: the one from before the clock went back
+     * would pass for the newest until the clock caught up (#355).
+     */
+    private fun clockSeen(now: Long) {
+        val m = machine ?: return
+        m.observe(now, elapsed())
+        moveBack(m)
+    }
+
+    private fun moveBack(m: AlertMachine) {
+        val delta = m.movedBack - movedBack
+        if (delta <= 0) return
+        movedBack = m.movedBack
+        latest = latest?.shiftedBack(delta)
+        firing.replaceAll { _, f -> f.shiftedBack(delta) }
+        highCheck.shiftBack(delta)
+    }
+
     private suspend fun run(input: AlertInput, now: Long): List<AlertEffect> {
         val m = machine ?: return emptyList()
+        clockSeen(now)
         if (input is AlertInput.Settings) {
             return applyAndSave(m, m.handle(AlertInput.Settings(effectiveSettings()), now, elapsed()), now, input)
         }

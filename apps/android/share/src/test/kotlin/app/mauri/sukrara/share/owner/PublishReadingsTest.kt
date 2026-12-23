@@ -112,6 +112,28 @@ class PublishReadingsTest {
         assertTrue(live(publisher.tick(s, now + PublishReadings.CHUNK_EVERY)).isEmpty())
     }
 
+    /** #355: the hub leaves out the readings from before the clock was set back; the next one goes live at once. */
+    @Test fun afterTheClockIsSetBackTheNextReadingIsLiveAtOnce() {
+        val old = listOf(reading(now - 7200, 130), reading(now - 60, 110))
+        publisher.onReadings(s, old, now)
+        val back = now - 3600
+        assertTrue(live(publisher.onReadings(s, old.take(1), back + 60)).isEmpty())
+        val hub = old.take(1) + reading(back + 300, 62)
+        assertEquals(listOf(62), live(publisher.onReadings(s, hub, back + 300)).map { it.reading!!.sgv })
+        assertTrue("not again", live(publisher.onReadings(s, hub, back + 310)).isEmpty())
+        // the old hour's chunk isn't sent again with the reading from before in it
+        val chunks = publisher.republish(s, back + 320).map { ReadingsCodec.decodeChunk(decrypt(it.content)) }
+        assertEquals(listOf(130, 62), chunks.flatMap { it.readings }.sortedBy { it.t }.map { it.sgv })
+    }
+
+    /** The chunk of an hour sent before the change counts as long ago: its next one doesn't wait for the clock. */
+    @Test fun aChunkSentBeforeTheClockWasSetBackDoesntHoldTheNextOneBack() {
+        publisher.onReadings(s, listOf(reading(now + 1200, 110)), now + 1200)
+        val out = publisher.onReadings(s, listOf(reading(now + 60, 62)), now + 60)
+        assertEquals(Wire.chunkD(s.sid, Wire.hourOf(now)), out.single { it.kind == Wire.KIND_DATA }.tag("d"))
+        assertEquals(1, live(out).size)
+    }
+
     @Test fun republishedChunksHaveStrictlyIncreasingCreatedAt() {
         publisher.onReadings(s, listOf(reading(now - 3700, 100)), now)
         val first = publisher.republish(s, now).single()

@@ -29,6 +29,9 @@ data class AlertReading(
     /** This reading, dated no later than [now]. */
     fun notAfter(now: Long): AlertReading = if (t > now) copy(t = now) else this
 
+    /** This reading, as old as it was on a clock set back by [delta] s. */
+    fun shiftedBack(delta: Long): AlertReading = copy(t = t - delta)
+
     /** The sensor's LO (below what it measures): below every low threshold (SPEC §1). */
     val isLo: Boolean get() = mgdl < FLOOR
 
