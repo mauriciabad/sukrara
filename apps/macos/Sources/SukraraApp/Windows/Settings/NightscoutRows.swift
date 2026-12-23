@@ -38,6 +38,13 @@ public final class NightscoutModel {
     /// Another site typed while one is read: its address can't say whether it is the same person's (a site that moved) or
     /// someone else's, so it is asked first.
     var confirmingSite: String?
+    /// The question shows (`NightscoutWhose`). Closing it, by any button or Escape, forgets the address asked about.
+    var asksWhose: Bool {
+        get { confirmingSite != nil }
+        set { if !newValue { confirmingSite = nil } }
+    }
+    /// The last *Same Person* under way (tests wait for it).
+    @ObservationIgnored private(set) var moving: Task<Void, Never>?
     /// The same person's site moved from one root to another: this Mac's history of it goes on under the new one (awaited
     /// before the new site is read, or it would start without it).
     @ObservationIgnored var moveSite: (_ from: String, _ to: String) async -> Void = { _, _ in }
@@ -107,12 +114,13 @@ public final class NightscoutModel {
         commit(parsed.root)
     }
 
-    /// *Same Person* on another site: it moved, so what this Mac holds of it goes on with the new address.
-    @MainActor func commitMoved() async {
-        guard let root = confirmingSite else { return }
-        confirmingSite = nil
-        await moveSite(site, root)
-        commit(root, moved: true)
+    /// *Same Person* about `root`: it moved, so what this Mac holds of it goes on with the new address. The answer brings
+    /// the address with it: the dialog forgets `confirmingSite` as it closes, before any task runs (#352).
+    @MainActor func samePerson(_ root: String) {
+        moving = Task {
+            await moveSite(site, root)
+            commit(root, moved: true)
+        }
     }
 
     /// Saves `root` and the typed token (after the confirmation when one was asked).
@@ -282,6 +290,27 @@ struct NightscoutStatusRow: View {
     }
 }
 
+/// *Is it the same person?*, asked wherever the address is typed (Settings › Source, setup's Connect) before another
+/// site is read. Each answer holds the address it is about.
+struct NightscoutWhose: ViewModifier {
+    @Bindable var model: NightscoutModel
+
+    func body(content: Content) -> some View {
+        content.confirmationDialog(
+            L10n.t("Is it the same person?"), isPresented: $model.asksWhose, presenting: model.confirmingSite
+        ) { root in
+            Button(L10n.t("Same Person")) { model.samePerson(root) }
+            Button(L10n.t("Someone Else")) { model.commit(root) }
+            Button(L10n.t("Cancel"), role: .cancel) {}
+        } message: { root in
+            Text(
+                L10n.t(
+                    "This Mac reads \(NightscoutSite.parse(model.site).host) now. If \(NightscoutSite.parse(root).host) is the same person's, the history on this Mac goes on with it. If it's someone else's, the history stays apart, and comes back if the first site is read again."
+                ))
+        }
+    }
+}
+
 /// The site and token fields (Settings › Source and setup's Connect), with the address problem and the help under them.
 struct NightscoutFields: View {
     @Bindable var model: NightscoutModel
@@ -340,21 +369,7 @@ struct NightscoutRows: View {
         } header: {
             PageHeader(title: SourceChoiceModel.title(.nightscout), service: .nightscout, back: back)
         }
-        .confirmationDialog(
-            L10n.t("Is it the same person?"),
-            isPresented: Binding(get: { model.confirmingSite != nil }, set: { if !$0 { model.confirmingSite = nil } })
-        ) {
-            Button(L10n.t("Same Person")) { Task { await model.commitMoved() } }
-            Button(L10n.t("Someone Else")) {
-                if let root = model.confirmingSite { model.commit(root) }
-            }
-            Button(L10n.t("Cancel"), role: .cancel) { model.confirmingSite = nil }
-        } message: {
-            Text(
-                L10n.t(
-                    "This Mac reads \(NightscoutSite.parse(model.site).host) now. If \(NightscoutSite.parse(model.confirmingSite ?? "").host) is the same person's, the history on this Mac goes on with it. If it's someone else's, the history stays apart, and comes back if the first site is read again."
-                ))
-        }
+        .modifier(NightscoutWhose(model: model))
         Section {
             let snap = model.snapshot()
             Toggle(isOn: $model.treatments) {
@@ -436,6 +451,7 @@ struct NightscoutConnect: View {
                 .accessibilityElement(children: .combine)
             }
             .modifier(Effects(model: model, received: $received, isIn: stage == .received))
+            .modifier(NightscoutWhose(model: model))
         case .settings:
             // rows of Settings › Source's section, as `NightscoutRows`; Connect at the trailing edge as the pane's
             // other buttons
@@ -448,6 +464,7 @@ struct NightscoutConnect: View {
             .animation(stageAnimation, value: stage)
             .accessibilityElement(children: .combine)
             .modifier(Effects(model: model, received: $received, isIn: stage == .received))
+            .modifier(NightscoutWhose(model: model))
         }
     }
 

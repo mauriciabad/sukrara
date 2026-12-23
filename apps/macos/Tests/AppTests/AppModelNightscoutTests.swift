@@ -18,8 +18,9 @@ import Testing
     static let site = "https://ns.example.org"
     static let token = "sukrara-0123456789abcdef"
 
-    /// The site: two readings, one AndroidAPS meal bolus; `refuse` = every call 401.
-    func http(refuse: Bool = false) -> FakeNightscoutHTTP {
+    /// The site: two readings, one AndroidAPS meal bolus; `refuse` = every call 401. `other`: a second host, with a
+    /// newer reading and no treatments.
+    func http(refuse: Bool = false, other: String? = nil) -> FakeNightscoutHTTP {
         let now = clock.now.timeIntervalSince1970
         let entries = Data(
             """
@@ -29,15 +30,18 @@ import Testing
             """
             [{"_id":"a1","eventType":"Meal Bolus","insulin":4.5,"carbs":40,"created_at":"\(NightscoutTime.iso(now - 600))"}]
             """.utf8)
+        let newer = Data(#"[{"type":"sgv","sgv":140,"date":\#((now - 30) * 1000)}]"#.utf8)
         return FakeNightscoutHTTP { r in
+            let elsewhere = r.url.host() == other
             if refuse { return (401, Data(), [:]) }
             if r.path.hasPrefix("/api/v2/authorization/request/") {
                 return FakeNightscoutHTTP.json(#"{"token":"jwt","exp":1900000000}"#)
             }
             switch (r.method, r.path) {
-            case ("GET", "/api/v1/entries/sgv.json"): return (200, entries, [:])
+            case ("GET", "/api/v1/entries/sgv.json"): return (200, elsewhere ? newer : entries, [:])
             case ("GET", "/api/v1/treatments.json"):
-                return (200, r.query("find[identifier]") == nil ? treatments : Data("[]".utf8), [:])
+                let known = !elsewhere && r.query("find[identifier]") == nil
+                return (200, known ? treatments : Data("[]".utf8), [:])
             case ("POST", "/api/v1/treatments"): return (200, Data("[]".utf8), [:])
             default: return (404, Data(), [:])
             }
@@ -261,10 +265,70 @@ import Testing
         store.set(5.0, for: MacSettings.manualStart)
         m.siteDraft = "https://third.example.org"
         m.connect()
-        await m.commitMoved()
+        m.samePerson("https://third.example.org")
+        m.asksWhose = false
+        await m.moving?.value
         #expect(moves == ["https://other.example.org>https://third.example.org"])
         #expect(store.value(MacSettings.nightscoutURL) == "https://third.example.org" && m.confirmingSite == nil)
         #expect(store.value(MacSettings.manualStart) == 5)
+    }
+
+    /// The answer to *Is it the same person?* as the dialog gives it (#352): the button's action, then the dialog's binding
+    /// goes false, and only then any task the action started. *Same Person* did nothing: it read the address too late.
+    /// The same person's readings, treatments and pump go on under the new address; another person's never meet them.
+    @MainActor @Test(arguments: [true, false])
+    func theAnswerCarriesTheSiteItIsAbout(same: Bool) async throws {
+        let other = "https://other.example.org"
+        let dir = FileManager.default.temporaryDirectory.appending(path: "ns-moved-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let source = NightscoutSource(
+            http: http(other: "other.example.org"), store: InMemoryReadingsStore(),
+            state: JSONFileStore(url: dir.appending(path: "state.json")), kept: dir.appending(path: "kept"),
+            clock: clock, sleep: { _ in try await Task.sleep(for: .seconds(3600)) })
+        let pumps = PumpFileStore(directory: dir, clock: clock)
+        let was = NightscoutPump.sourceId(root: Self.site)
+        let goesOn = NightscoutPump.sourceId(root: other)
+        var pump = FollowerPumpTests.info()
+        pump.id = was
+        let t = Int64(clock.now.timeIntervalSince1970) - 600
+        try await pumps.store(pump, FollowerPumpTests.update(t, iob: 2.4))
+        let plan = LaunchPlan(mode: .normal, services: .all, data: .user(home: URL(fileURLWithPath: "/Users/u")))
+        let model = AppModel(plan: plan, clock: clock, nightscout: source, pumpStore: pumps)
+        // Settings › Source › Nightscout, wired as `AppDelegate` does
+        let store = InMemorySettingsStore()
+        let m = NightscoutModel(store: store, secrets: InMemorySecretStore())
+        m.moveSite = { [weak model] from, to in await model?.moveNightscout(from: from, to: to) }
+        m.secretChanged = { [weak model] secret in
+            model?.nightscoutConfig = NightscoutConfig(site: store.value(MacSettings.nightscoutURL), secret: secret)
+        }
+        model.run()
+        model.sourceKind = .nightscout
+        m.siteDraft = Self.site
+        m.secretDraft = Self.token
+        m.connect()
+        await until { model.readings.count == 2 && model.treatments.count == 2 }
+
+        m.siteDraft = other
+        m.connect()
+        #expect(m.asksWhose)
+        let asked = try #require(m.confirmingSite)
+        if same { m.samePerson(asked) } else { m.commit(asked) }
+        m.asksWhose = false
+        await m.moving?.value
+        #expect(m.site == other && !m.asksWhose)
+        await until { model.readings.last?.mgdl == 140 }
+        #expect(model.readings.map(\.mgdl) == (same ? [128, 131, 140] : [140]))
+        #expect(model.treatments.count == (same ? 2 : 0))
+        let kept = KeptHistory.list(in: dir.appending(path: "kept")).map(\.id)
+        #expect(kept == (same ? [] : [KeptHistory.id(.nightscout, Self.site)]))
+        #expect(try await pumps.rows(goesOn)?.iob.map(\.units) == (same ? [2.4] : nil))
+        #expect(try await pumps.rows(was)?.iob.map(\.units) == (same ? nil : [2.4]))
+        // Cancel (or Escape) only closes the question: the site read stays
+        m.siteDraft = Self.site
+        m.connect()
+        m.asksWhose = false
+        #expect(m.site == other && m.confirmingSite == nil)
+        await model.stop()
     }
 
     /// docs/44 "The journey": the Mac asks *Do you have Sukrara on your phone?* first; yes follows it (no source
