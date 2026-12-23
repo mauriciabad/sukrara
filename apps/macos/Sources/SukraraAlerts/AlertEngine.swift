@@ -126,6 +126,10 @@ public struct AlertEngine: Sendable {
     /// How long the source is waited for, awake, before no data rings.
     public static let asks: TimeInterval = 2 * 60
 
+    /// The shortest time awake in which it can answer. A Mac asleep wakes by itself for some seconds many times a night:
+    /// those never count, and none of them, nor the real waking after them, rings before the source had this long.
+    public static let answers: TimeInterval = 30
+
     /// Since when it is being asked, and the time awake before that which counts too: a Mac opened for a minute at a time
     /// rings all the same.
     public struct Asking: Codable, Equatable, Sendable {
@@ -216,7 +220,8 @@ public struct AlertEngine: Sendable {
     private mutating func ask(after d: TimeInterval, until t: Date, early: TimeInterval) {
         if var a = asking {
             // still not heard: the time awake since then counts, so waking again and again never puts it off for good
-            a.awake += max(0, t.timeIntervalSince(a.from) - d)
+            let awake = t.timeIntervalSince(a.from) - d
+            if awake >= Self.answers { a.awake += awake }
             a.from = t
             asking = a
             return
@@ -243,7 +248,7 @@ public struct AlertEngine: Sendable {
         let wait =
             sensor?.mustAsk(at: t) == true
             ? max(Self.asks, settingsInForce(at: t)[.noData].threshold * 60) : Self.asks
-        return a.from.addingTimeInterval(wait - a.awake)
+        return a.from.addingTimeInterval(max(Self.answers, wait - a.awake))
     }
 
     /// Since when the source has said nothing: no data counts from here. Its word that the sensor has ended counts as a

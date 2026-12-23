@@ -127,6 +127,27 @@ import Testing
         #expect(kinds(e.handle(.tick, at: at(602))) == ["fire no_data"])
     }
 
+    /// A Mac asleep wakes by itself for some seconds, many times a night: too short to ask, so they never add up to a ring,
+    /// not at the real waking either. What was counted before leaves the source its half minute at every waking.
+    @Test func theShortWakesOfTheNightDoNotCount() {
+        func sec(_ s: Int) -> Date { at(0).addingTimeInterval(TimeInterval(s)) }
+        for counted in [0, 110] {
+            var e = AlertEngine(context: AlertContext())
+            _ = e.handle(.reading(GlucoseSample(at: at(0), mgdl: 120, rate: 0)), at: at(0))
+            var t = 3600
+            func wakes(_ slept: Int, for awake: Int) -> [Int] {
+                t += slept
+                e.slept(TimeInterval(slept), until: sec(t))
+                let rang = (0...awake).filter { kinds(e.handle(.tick, at: sec(t + $0))).contains("fire no_data") }
+                t += awake
+                return rang
+            }
+            #expect(wakes(600, for: counted).isEmpty)
+            for _ in 0..<40 { #expect(wakes(900, for: 7).isEmpty) }
+            #expect(wakes(900, for: 200) == [counted == 0 ? 120 : 30])
+        }
+    }
+
     /// SPEC §1, a sensor's end that is the source's to say: each answer counts as a reading, its silence never as "no
     /// sensor"; the phone's own sensor needs nobody's word.
     @Test func aSensorsEndMustBeSaid() {

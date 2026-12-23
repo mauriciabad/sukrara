@@ -73,7 +73,8 @@ Rules: [contracts/alerts/SPEC.md](../contracts/alerts/SPEC.md); timelines: [cont
     shows again without sound. If the 20 min ran out while Sukrara was closed (a Mac turned on in the morning), as below.
   - *The Mac wakes, or Sukrara is opened after a long time* (the owner, 2026-12-23; a follower's Mac too): it asks the
     source first and rings 2 min later if nothing newer came (`AlertEngine.asking`), also the next ring of one that is up.
-    The minutes awake add up over short sleeps and openings, so they never put it off for good.
+    The minutes awake add up over short sleeps and openings, so they never put it off for good; the seconds for which
+    macOS wakes by itself at night (under 30 s) don't count, and never ring.
   - *Opening rings no high, low or fast change by itself*: the last reading from before only serves *No data*, its count and
     its text (`AlertEngine.kept`). What was logged, and whose alerts these are, isn't known yet at that moment. One that was
     up when Sukrara closed stays up without a sound (`AlertEngine.resumed`) until a new reading decides, or as long as it

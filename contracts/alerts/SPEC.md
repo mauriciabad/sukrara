@@ -57,6 +57,8 @@ another Sukrara. Two rules of its own follow, not in the scenarios, whose sensor
 - *It asks first.* A Mac that wakes, or Sukrara opened after a long time, never rings no data for the time nobody could
   hear: it asks, and rings 2 minutes later if nothing newer came. This holds for the next ring of one that is up too. The
   minutes awake add up over short sleeps and openings until it rings or is answered, so they never put it off for good.
+  Less than half a minute awake is too short to ask (macOS wakes by itself for some seconds, many times a night): it doesn't
+  count, and every waking leaves the source at least that long.
 - *A sensor's end must be said.* Past the end of the last sensor it knows, its source's word that it has ended (an answer that
   brings nothing newer, the followed phone's *ended* or *no sensor*) counts as a reading does: no data stays quiet while
   it keeps saying so, and rings `min` minutes after its last answer. After a wake or an opening the source has `min` minutes
