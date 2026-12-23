@@ -1,13 +1,21 @@
 # Sukrara — https://github.com/mauriciabad/sukrara
 # Copyright (C) 2026 Maurici Abad
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Every `uses:` in .github/workflows is pinned to a commit SHA with its release tag in a comment; Dependabot opens a
-# weekly PR that moves the SHA and the comment together when an action publishes a new release; and the website's npm
-# packages.
+# Which versions Dependabot watches. Its PRs open against `next`, where work lands. Actions and the website: weekly,
+# one PR each. The two apps' libraries and build tools: once a month, one PR per app, a week after a release at the
+# earliest; a major version isn't in it, it is read and tested on its own. By hand, now and then: what no Dependabot
+# reads (tools/ci/garmin.lock, uv and the Python scripts' versions, the Java version in .github/actions/gradle).
 version: 2
 updates:
+  # Every `uses:` is pinned to a commit SHA with its release tag in a comment; the PR moves both together. "/" is only
+  # .github/workflows, so each composite action's own folder is named too (setup-java fell a major behind unseen).
   - package-ecosystem: github-actions
-    directory: /
+    directories:
+      - /
+      - /.github/actions/garmin
+      - /.github/actions/gradle
+      - /.github/actions/gradle/save
+    target-branch: next
     schedule:
       interval: weekly
     groups:
@@ -17,8 +25,38 @@ updates:
   # moved together (Astro and Starlight are released in step).
   - package-ecosystem: npm
     directory: /website
+    target-branch: next
     schedule:
       interval: weekly
     groups:
       website:
         patterns: ["*"]
+  # apps/android/gradle/libs.versions.toml and the Gradle wrapper. Its CI compares the screenshot goldens, so a PR
+  # that moves one says so by failing.
+  - package-ecosystem: gradle
+    directory: /apps/android
+    target-branch: next
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      android:
+        patterns: ["*"]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+  # apps/macos/Package.swift: nostr-sdk (the same version as Android's, moved together by hand) and Sparkle.
+  - package-ecosystem: swift
+    directory: /apps/macos
+    target-branch: next
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      mac:
+        patterns: ["*"]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]

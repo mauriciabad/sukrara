@@ -60,7 +60,8 @@ test that reads a file directly (not through the classpath or `Contracts`) gets 
 (QualityConventionPlugin) or declares it in its build file (app, monitor, designsystem). `gh workflow run checks.yml
 --ref next -f full=true` runs every job whatever changed, at once. Every `uses:` is pinned to a
 commit SHA with its release tag in a comment (`actions/checkout@<sha> # v7.0.1`); Dependabot
-(`.github/dependabot.yml`) moves both weekly. Look a tag's SHA up with `gh api repos/<owner>/<action>/commits/<tag>
+(`.github/dependabot.yml`) moves both weekly, the composite actions' too, and opens a monthly PR per app for its
+libraries and build tools, all against `next`. Look a tag's SHA up with `gh api repos/<owner>/<action>/commits/<tag>
 --jq .sha`.
 
 ## Devices
