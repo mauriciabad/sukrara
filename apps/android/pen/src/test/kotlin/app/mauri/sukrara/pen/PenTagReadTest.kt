@@ -194,6 +194,18 @@ class PenTagReadTest {
             assertTrue(lines.last().contains("broke off"))
         }
 
+    /** The first tap's question answered *Turn on*, but the save failed: the pen held again shows it, and its *Turn on* works. */
+    @Test fun aReadThatStillAsksIsReadAgainAtOnce() =
+        runTest {
+            reading = PenReading.Ask
+            repeat(2) {
+                ms += 500
+                val r = tap(whole(pen())) as TagRead.Shown
+                assertEquals(PenReadState.Stage.Ask, r.state.stage)
+                assertEquals(it + 1, shown)
+            }
+        }
+
     @Test fun aLostTagIsSilentButInTheLog() =
         runTest {
             val lost =

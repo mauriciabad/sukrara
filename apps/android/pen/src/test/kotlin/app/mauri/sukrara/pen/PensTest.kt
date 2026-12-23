@@ -182,6 +182,23 @@ class PensTest {
             )
         }
 
+    @Test fun aTurnOnThatCouldNotBeSavedCanBeTriedAgain() =
+        runTest {
+            reading = PenReading.Ask
+            pens.onRead(read(600 to 4.5))
+            log.fails = 1
+            assertTrue(runCatching { pens.turnOn() }.isFailure)
+            assertEquals("its card stays", PenReadState.Stage.Ask, pens.read.value!!.stage)
+            assertTrue(pens.turnOn())
+            assertEquals(PenReadState.Stage.Done, pens.read.value!!.stage)
+            assertTrue(log.ledger!!.contains("AB1234567"))
+            // a phone that can't log it never says that it did
+            reading = PenReading.Ask
+            pens.onRead(read(600 to 4.5))
+            log.writer = false
+            assertFalse(pens.turnOn())
+        }
+
     @Test fun declineTurnsReadingOffAndDropsTheRead() =
         runTest {
             reading = PenReading.Ask

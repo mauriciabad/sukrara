@@ -375,13 +375,15 @@ class Pens(
         )
     }
 
-    /** *Turn on* on the first tap's question: reading on, and the held read goes in as a first scan. */
-    suspend fun turnOn() {
+    /**
+     * *Turn on* on the first tap's question: reading on, and the held read goes in as a first scan. The read is held until it
+     * is stored, so after a failure the same button tries it again. false = this phone can't log it.
+     */
+    suspend fun turnOn(): Boolean {
         setReading(PenReading.On)
-        mutex.withLock {
-            val r = held ?: return
-            held = null
-            if (!allowed()) return
+        return mutex.withLock {
+            val r = held ?: return@withLock true
+            if (!allowed()) return@withLock false
             val profile = profileOf(r, current())
             _read.value =
                 if (usable(r.serial, profile)) {
@@ -389,6 +391,8 @@ class Pens(
                 } else {
                     untestedLocked(r, profile)
                 }
+            held = null
+            true
         }
     }
 

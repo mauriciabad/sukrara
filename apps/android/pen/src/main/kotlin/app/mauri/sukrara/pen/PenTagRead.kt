@@ -179,10 +179,12 @@ class PenTagRead(
                     }
                     show()
                     val result = applied(read)
-                    // one that couldn't be saved is no read to leave alone: the same pen is read again at once
-                    val kept = result is TagRead.Shown && result.state.stage != PenReadState.Stage.Failed
+                    // one that couldn't be saved is no read to leave alone: the same pen is read again at once. Nor is one that
+                    // still asks: nothing of it is logged
+                    val stage = (result as? TagRead.Shown)?.state?.stage
+                    val kept = stage != null && stage != PenReadState.Stage.Failed
                     last =
-                        if (kept) {
+                        if (kept && stage != PenReadState.Stage.Ask) {
                             Last(read.serial, read.penRelNow, read.doses.maxOfOrNull { it.relTime } ?: Long.MIN_VALUE, elapsed())
                         } else {
                             null

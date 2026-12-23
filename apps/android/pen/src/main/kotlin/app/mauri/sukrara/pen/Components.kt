@@ -468,7 +468,7 @@ class PenReadActivity : ComponentActivity() {
                         // the read on the screen, never one that came in meanwhile
                         PenAction.Undo -> (st.undo?.let { module.pens.undo(it) } ?: false).also { if (it) module.notices.cancelRead() }
 
-                        PenAction.TurnOn -> module.pens.turnOn().let { true }
+                        PenAction.TurnOn -> module.pens.turnOn()
 
                         PenAction.No -> module.pens.decline().let { true }
 
