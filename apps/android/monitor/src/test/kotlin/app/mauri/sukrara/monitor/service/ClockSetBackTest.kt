@@ -148,7 +148,9 @@ class ClockSetBackTest {
                 hub.onClockChanged()
             }
 
-        val shown: Int? get() = hub.state.value.latest?.mgdl
+        val shown: Int? get() =
+            hub.state.value.latest
+                ?.mgdl
 
         /** The value the low alert up shows now, null without one. */
         val alertSays: Int?
@@ -175,7 +177,11 @@ class ClockSetBackTest {
                 phone.minute(62) // 9:06
                 assertEquals("told=$told", listOf(66), phone.lows)
                 assertEquals("told=$told: the card", 62, phone.shown)
-                assertEquals(listOf(62), phone.hub.state.value.recent.map { it.mgdl })
+                assertEquals(
+                    listOf(62),
+                    phone.hub.state.value.recent
+                        .map { it.mgdl },
+                )
             }
         }
 
@@ -198,7 +204,12 @@ class ClockSetBackTest {
             }
             assertEquals("the new low, once", before + 80, phone.lows)
             assertTrue("no data never rang", phone.noData.isEmpty())
-            assertTrue("never two readings of one minute", phone.hub.state.value.recent.zipWithNext().all { (a, b) -> a.t < b.t })
+            assertTrue(
+                "never two readings of one minute",
+                phone.hub.state.value.recent
+                    .zipWithNext()
+                    .all { (a, b) -> a.t < b.t },
+            )
         }
 
     @Test

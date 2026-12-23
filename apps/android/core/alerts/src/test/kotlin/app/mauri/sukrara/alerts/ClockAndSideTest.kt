@@ -114,7 +114,11 @@ class ClockAndSideTest {
         m.handle(AlertInput.Reading(AlertReading(t0, 60)), t0, elapsed = 100)
         m.handle(AlertInput.Tick, t0 + 60 - 3600, elapsed = 160)
         assertEquals(3600, m.movedBack)
-        val up = m.engine.episodes().getValue(AlertGroup.LEVEL).shown!!
+        val up =
+            m.engine
+                .episodes()
+                .getValue(AlertGroup.LEVEL)
+                .shown!!
         assertEquals(t0 - 3600, up.reading!!.t)
         assertEquals(t0 - 3600, up.at)
         // the same moment again moves nothing twice
