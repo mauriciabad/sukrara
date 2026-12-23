@@ -7093,34 +7093,34 @@
         }
       }
     },
-    "Once per sensor, when its readings stop after its end. Sounds like No data, which is quiet then" : {
+    "Once, when its readings stop after its end. Sounds like No data" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Once per sensor, when its readings stop after its end. Sounds like No data, which is quiet then"
+            "value" : "Once, when its readings stop after its end. Sounds like No data"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Una vez por sensor, cuando sus lecturas paran tras su fin. Suena como Sin datos, que entonces ya no avisa"
+            "value" : "Una vez, cuando sus lecturas paran tras su fin. Suena como Sin datos"
           }
         }
       }
     },
-    "Once per sensor, when its readings stop after its end. Without a sound while No data is off" : {
+    "Once, when its readings stop after its end. No sound while No data is off" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Once per sensor, when its readings stop after its end. Without a sound while No data is off"
+            "value" : "Once, when its readings stop after its end. No sound while No data is off"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Una vez por sensor, cuando sus lecturas paran tras su fin. Sin sonido mientras Sin datos esté desactivado"
+            "value" : "Una vez, cuando sus lecturas paran tras su fin. Sin sonido mientras Sin datos esté desactivado"
           }
         }
       }

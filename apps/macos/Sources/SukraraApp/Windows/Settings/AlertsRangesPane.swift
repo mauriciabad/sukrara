@@ -44,10 +44,10 @@ struct AlertsRangesPane: View {
                     Text(
                         model.alerts.settings[.noData].on
                             ? L10n.t(
-                                "Once per sensor, when its readings stop after its end. Sounds like No data, which is quiet then"
+                                "Once, when its readings stop after its end. Sounds like No data"
                             )
                             : L10n.t(
-                                "Once per sensor, when its readings stop after its end. Without a sound while No data is off"
+                                "Once, when its readings stop after its end. No sound while No data is off"
                             )
                     )
                 }

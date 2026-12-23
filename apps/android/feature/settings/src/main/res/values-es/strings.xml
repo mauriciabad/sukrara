@@ -86,8 +86,8 @@
     <string name="st_escalation_follow_summary">Avisarme, también si he silenciado aquí, si nadie la responde en su móvil</string>
     <string name="st_escalation_footer">Responder es tocar o deslizar la alerta, abrir la app, usar uno de sus botones, Silenciar todo o registrar hidratos.</string>
     <!-- a follower's pump alarms (contracts/alerts/SPEC.md §8) -->
-    <string name="st_sensor_ended_alert_summary">Una vez por sensor, cuando sus lecturas paran tras su fin. Suena como Sin datos, que entonces ya no avisa</string>
-    <string name="st_sensor_ended_alert_quiet_summary">Una vez por sensor, cuando sus lecturas paran tras su fin. Sin sonido mientras Sin datos esté desactivado</string>
+    <string name="st_sensor_ended_alert_summary">Una vez, cuando sus lecturas paran tras su fin. Suena como Sin datos</string>
+    <string name="st_sensor_ended_alert_quiet_summary">Una vez, cuando sus lecturas paran tras su fin. Sin sonido mientras Sin datos esté desactivado</string>
     <string name="st_pump_alarms_title">Su bomba</string>
     <string name="st_pump_alarms_footer">Su bomba ya les avisa. Estas te avisan aquí; las tres primeras significan que no entra insulina.</string>
     <string name="st_pump_alarm_pump_stopped">Insulina detenida</string>
