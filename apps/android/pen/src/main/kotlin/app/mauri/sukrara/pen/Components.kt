@@ -190,7 +190,7 @@ class PenReadActivity : ComponentActivity() {
                         m = m,
                         text = text,
                         nowS = nowS,
-                        onAction = ::act,
+                        onAction = { act(it, s) },
                         onDone = { leave(animated = true) },
                         modifier = with(close) { Modifier.screen() },
                         penName = s.serial?.let { Pens.displayName(it, s.ledger.pens) },
@@ -431,7 +431,10 @@ class PenReadActivity : ComponentActivity() {
     }
 
     /** The moment's buttons, in the module's scope (closing it never cancels an answer half way). */
-    private fun act(a: PenAction) {
+    private fun act(
+        a: PenAction,
+        st: PenReadState,
+    ) {
         val view = window.decorView
         when (a) {
             is PenAction.Choose -> {
@@ -462,12 +465,19 @@ class PenReadActivity : ComponentActivity() {
             val done =
                 runCatching {
                     when (a) {
-                        PenAction.Undo -> module.pens.undoLast().also { if (it) module.notices.cancelRead() }
+                        // the read on the screen, never one that came in meanwhile
+                        PenAction.Undo -> (st.undo?.let { module.pens.undo(it) } ?: false).also { if (it) module.notices.cancelRead() }
+
                         PenAction.TurnOn -> module.pens.turnOn().let { true }
+
                         PenAction.No -> module.pens.decline().let { true }
+
                         is PenAction.Suggest -> module.pens.acceptSuggestion(a.question, a.keys)
+
                         is PenAction.AllPriming -> module.pens.allPriming(a.question, a.keys)
+
                         is PenAction.Same -> module.pens.answerMatch(a.question, a.entry, a.keys)
+
                         PenAction.AddTreatment, is PenAction.OpenPen, is PenAction.Review, is PenAction.Choose -> true
                     }
                 }.onFailure { Log.e(TAG, "pen action failed", it) }
