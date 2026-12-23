@@ -44,6 +44,7 @@ import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.TreatmentQuiet
 import app.mauri.sukrara.core.model.keep
 import app.mauri.sukrara.core.model.pump.PumpAlarmsNow
+import app.mauri.sukrara.core.model.startS
 import app.mauri.sukrara.graph.Freshness
 import app.mauri.sukrara.graph.stats.GlucosePoint
 import app.mauri.sukrara.graph.stats.toPoint
@@ -1169,13 +1170,13 @@ class AlertRuntime(
                     SensorWindow(startEpoch = 0, endEpoch = s.endedAt.epochSecond, warmupEndEpoch = 0)
                 }
 
-                // the card's dates for the same state (`cardInfo`): start = ready − the default warm-up. An end the source
-                // doesn't know: *No data* keeps the timing it has always had, as if the warm-up ended when the source began
-                // saying it (quiet for 15 min more, SPEC §1). How long it should be quiet is the owner's to decide (#344)
+                // the card's dates for the same state (`cardInfo`): start = ready − the default warm-up, or its pairing when
+                // later. An end the source doesn't know: *No data* keeps the timing it has always had, as if the warm-up
+                // ended when the source began saying it (quiet for 15 min more, SPEC §1). How long it should be quiet is the owner's to decide (#344)
                 is SensorState.WarmingUp -> {
                     (s.readyAt ?: s.saidAt)?.epochSecond?.let { ready ->
-                        val start = ready - SensorTiming.DEFAULT_WARMUP_MIN * 60L
-                        SensorWindow(start, start + SensorTiming.DEFAULT_WEAR_MIN * 60L, ready)
+                        val end = ready + (SensorTiming.DEFAULT_WEAR_MIN - SensorTiming.DEFAULT_WARMUP_MIN) * 60L
+                        SensorWindow(s.startS(ready), end, ready)
                     }
                 }
 

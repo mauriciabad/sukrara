@@ -83,9 +83,15 @@ sealed interface SensorState {
      * every place then says that alone, and no countdown, reminder or sensor's end comes from it. The source says it until
      * its first reading. [id]: the source's identity of the sensor (its serial; null = the source doesn't know one).
      * [saidAt]: when a source that doesn't know the end began saying it, no end either: only the no-data alert's quiet
-     * counts from it (`AlertRuntime.windowOf`).
+     * counts from it (`AlertRuntime.windowOf`). [from]: when it was paired, for a sensor started before that (a Dexcom put on
+     * while the last one still sent): the readings up to then are the last sensor's, though newer than this one's start.
      */
-    data class WarmingUp(val readyAt: Instant?, val id: String? = null, val saidAt: Instant? = null) : SensorState
+    data class WarmingUp(
+        val readyAt: Instant?,
+        val id: String? = null,
+        val saidAt: Instant? = null,
+        val from: Instant? = null,
+    ) : SensorState
 
     /** [id]: the source's identity of the sensor (its serial; null = the source doesn't know one). */
     data class Active(val endsAt: Instant?, val id: String? = null) : SensorState
@@ -118,6 +124,13 @@ val SensorState.endsAt: Instant?
             is SensorState.PastEnd -> endedAt
             else -> null
         }
+
+/**
+ * When the warm-up that ends at [readyS] began (epoch s), for the card and the alerts alike: the default length before, or
+ * [SensorState.WarmingUp.from] when that is later. A reading since then is the sensor's first and ends its warm-up.
+ */
+fun SensorState.WarmingUp.startS(readyS: Long): Long =
+    maxOf(readyS - SensorTiming.DEFAULT_WARMUP_MIN * 60L, from?.epochSecond ?: Long.MIN_VALUE)
 
 /** What the person has to do so the sensor can be read again (home's no-data reason and Settings › Sensor say it). */
 enum class SensorAction {

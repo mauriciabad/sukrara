@@ -291,6 +291,36 @@ class SourceManagerTest {
         }
 
     /**
+     * A new G7 put on while the last one still sends, and paired later (#343): the last one's newest reading, newer than the
+     * new one's start, isn't the new one's, so it warms up.
+     */
+    @Test
+    fun theLastSensorsReadingsNeverCountForANewPairing() =
+        runTest {
+            val r = Rig(this)
+            r.store.saveScanned(Pairing.scanned(SensorProfile.DexcomG7, "", pairedAtMs = 1L))
+            r.manager.start()
+            runCurrent()
+            r.scanner.onHit(ScanHit(Advert("aa:bb:cc:dd:ee:01", "DXCMLAST", bonded = true), null))
+            runCurrent()
+            g7Message(r, EGV_97)
+            assertTrue(r.manager.sensor.value is SensorState.Active)
+
+            // 5 min later the new one is paired; it began 20 min ago
+            r.clock.advance(Duration.ofMinutes(5))
+            val pairedAt = r.clock.now()
+            val start = pairedAt.epochSecond - 20 * 60
+            r.store.saveScanned(Pairing.scanned(SensorProfile.DexcomG7, "", pairedAtMs = pairedAt.toEpochMilli()).copy(startEpoch = start))
+            r.manager.paired()
+            runCurrent()
+            val warming = r.manager.sensor.value as SensorState.WarmingUp
+            assertEquals(Instant.ofEpochSecond(start + 30 * 60), warming.readyAt)
+            assertEquals("the stored readings up to its pairing are the last one's", pairedAt, warming.from)
+            r.manager.stop()
+            runCurrent()
+        }
+
+    /**
      * An old G7 still bonded (past its 10 days: ended or in its grace period) found first: it is never adopted, its
      * address is kept out of every later scan, and the scan goes on to the new sensor.
      */

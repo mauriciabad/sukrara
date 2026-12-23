@@ -10,6 +10,7 @@ import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SensorTiming
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentQuiet
+import app.mauri.sukrara.core.model.startS
 import app.mauri.sukrara.graph.stats.MetricsCache
 import app.mauri.sukrara.graph.stats.toPoint
 import java.time.Instant
@@ -82,8 +83,8 @@ fun SensorState.cardInfo(renew: SensorRenew = SensorRenew.HERE): SensorInfo? =
 
         is SensorState.WarmingUp -> {
             readyAt?.epochSecond?.let { ready ->
-                val start = ready - SensorTiming.DEFAULT_WARMUP_MIN * 60L
-                SensorInfo(startS = start, endS = start + WEAR_S, warmupEndS = ready, renew = renew)
+                val end = ready - SensorTiming.DEFAULT_WARMUP_MIN * 60L + WEAR_S
+                SensorInfo(startS = startS(ready), endS = end, warmupEndS = ready, renew = renew)
             }
         }
 

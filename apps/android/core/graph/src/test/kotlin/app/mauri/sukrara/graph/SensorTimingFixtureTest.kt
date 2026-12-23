@@ -96,6 +96,21 @@ class SensorTimingFixtureTest {
         assertFalse(SensorLife.warming(active, latestT = ready.epochSecond - 60, now = ready.epochSecond))
     }
 
+    /** A new sensor paired while the last one still sent: the last one's readings, newer than its start, don't end its warm-up. */
+    @Test
+    fun theLastSensorsReadingDoesNotEndTheWarmUp() {
+        val ready = Instant.ofEpochSecond(1_800_000_000L)
+        val paired = ready.minusSeconds(40 * 60)
+        val warming = SensorState.WarmingUp(ready, "B", from = paired)
+        val info = warming.cardInfo()!!
+        assertEquals("its other dates stay", SensorState.WarmingUp(ready, "B").cardInfo()!!.endS, info.endS)
+        val now = ready.epochSecond - 30 * 60
+        assertEquals(true, SensorLife.warming(info, latestT = paired.epochSecond - 60, now = now))
+        assertFalse("its own first reading", SensorLife.warming(info, latestT = now - 10, now = now))
+        val unpaired = SensorState.WarmingUp(ready, "B").cardInfo()!!
+        assertFalse("without it, any reading since the start", SensorLife.warming(unpaired, paired.epochSecond - 60, now))
+    }
+
     /** #343: a source that has just started has no reading yet: no card says that the sensor ended, and each redraws after the wait. */
     @Test
     fun noReadingYetIsNotEnded() {

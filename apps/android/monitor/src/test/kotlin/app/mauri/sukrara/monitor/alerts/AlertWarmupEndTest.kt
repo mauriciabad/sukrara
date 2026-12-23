@@ -61,6 +61,24 @@ class AlertWarmupEndTest {
             assertTrue(rig.presenter.log.joinToString(), rig.presenter.log.any { it == "show no_data" })
         }
 
+    /** A sensor paired while the last one still sent: that one's last reading, from after its start, is no reading of it. */
+    @Test
+    fun `the last sensor's readings don't end the quiet of a new sensor's warm-up`() =
+        runBlocking {
+            val runtime = rig.runtime()
+            val paired = start.plusSeconds(20 * 60L)
+            val last = rig.reading(170, paired.minusSeconds(60))
+            val warming = SensorState.WarmingUp(ready, "0D00NEW456", from = paired)
+            clock.instant = paired
+            runtime.onState(state(last, warming))
+            clock.instant = ready
+            runtime.tick()
+            assertFalse(rig.presenter.log.joinToString(), rig.presenter.log.any { "no_data" in it })
+            clock.instant = ready.plusSeconds(16 * 60L)
+            runtime.tick()
+            assertTrue(rig.presenter.log.joinToString(), rig.presenter.log.any { it == "show no_data" })
+        }
+
     /** MiniMed's notification: *No data* rings when it always has, 15 min after the message (the owner decides otherwise, #344). */
     @Test
     fun `a warm-up without a known end keeps no data's timing, counted from when it was said`() =

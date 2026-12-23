@@ -150,8 +150,14 @@ class SourceManager internal constructor(
         }
     private var latestReading: Instant? = null
 
-    /** The newest reading since the app started, kept when the link starts over: past its end the sensor ends by it. */
+    /** The newest reading of the pairing being read ([readsNow]), kept when its link starts over: it isn't warming up again. */
     private var newestReading: Instant? = null
+
+    /** Whose [newestReading] is: [SensorStatus.Direct.keyOf], or Juggluco's. */
+    private var newestOf: String? = null
+
+    /** When the pairing being read was made (epoch s; 0 = not known: a Libre's scan starts it or takes it over). */
+    private var pairedS = 0L
 
     /** When the sensor itself said it ended (epoch s); null = it hasn't. A newer reading takes it back. */
     private var endedAt: Long? = null
@@ -311,7 +317,9 @@ class SourceManager internal constructor(
                     load.pairing
                 }
             }
+        readsNow(SensorStatus.Direct.keyOf(pairing))
         info = pairing.info
+        pairedS = pairing.pairedAt / 1000
         val core = security
         if (pairing.profile == SensorProfile.Libre3) {
             if (core == null) return publish(SensorStatus.CoreMissing)
@@ -694,6 +702,7 @@ class SourceManager internal constructor(
     // MARK: Juggluco
 
     private suspend fun runJuggluco() {
+        readsNow(SensorProfile.Juggluco.id)
         publish(SensorStatus.Juggluco(JugglucoStatus.FetchingHistory))
         _status.value = SourceStatus.Connecting
         val source = juggluco()
@@ -749,8 +758,16 @@ class SourceManager internal constructor(
 
     // MARK: state
 
+    /** [sensor] is read from now on: another one's newest reading never counts for it (#343). */
+    private fun readsNow(sensor: String) {
+        if (newestOf == sensor) return
+        newestOf = sensor
+        newestReading = null
+    }
+
     private fun resetState() {
         info = null
+        pairedS = 0
         running = null
         latestReading = null
         endedAt = null
@@ -816,6 +833,9 @@ class SourceManager internal constructor(
 
     private fun lifeState(): SensorState =
         info?.let {
-            SensorLife.state(it, (latestReading ?: newestReading)?.epochSecond, clock.now().epochSecond, endedAt)
+            val state = SensorLife.state(it, (latestReading ?: newestReading)?.epochSecond, clock.now().epochSecond, endedAt)
+            // put on while the last one still sent: up to its pairing the stored readings are the last one's
+            val overlaps = state is SensorState.WarmingUp && pairedS > it.startEpoch
+            if (overlaps) state.copy(from = Instant.ofEpochSecond(pairedS)) else state
         } ?: SensorState.Active(null)
 }
