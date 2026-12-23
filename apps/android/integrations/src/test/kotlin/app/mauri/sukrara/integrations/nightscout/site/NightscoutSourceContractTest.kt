@@ -75,6 +75,7 @@ class NightscoutSourceContractTest {
                 when (sensor.state(latest, now)) {
                     is SensorState.WarmingUp -> "warming"
                     is SensorState.Active -> "active"
+                    is SensorState.PastEnd -> "past_end"
                     SensorState.Ended -> "ended"
                     else -> "other"
                 }

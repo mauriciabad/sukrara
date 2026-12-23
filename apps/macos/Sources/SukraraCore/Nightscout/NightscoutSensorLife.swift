@@ -26,10 +26,6 @@ public enum NightscoutSensorLife {
         public var sensor: WearerSensor { WearerSensor(start: start, end: end, warmupEnd: warmupEnd) }
     }
 
-    public enum State: String, Sendable {
-        case warming, active, ended
-    }
-
     static let events: Set<String> = ["Sensor Start", "Sensor Change"]
 
     /// The sensor `site`'s documents start at `now`, nil when none does (life unknown).
@@ -51,11 +47,10 @@ public enum NightscoutSensorLife {
             end: start + Int(SensorTiming.defaultWear))
     }
 
-    /// Warming until a reading newer than the start (at most the grace past the warm-up), ended from `end` on.
-    public static func state(_ life: Life, latest: TimeInterval?, now: TimeInterval) -> State {
-        if now >= TimeInterval(life.end) { return .ended }
-        let warming = SensorTiming.warming(
-            start: TimeInterval(life.start), warmupEnd: TimeInterval(life.warmupEnd), latest: latest, now: now)
-        return warming ? .warming : .active
+    /// The state at `now`, the newest reading at `latest` (`SensorTiming.phase`).
+    public static func state(_ life: Life, latest: TimeInterval?, now: TimeInterval) -> SensorPhase {
+        SensorTiming.phase(
+            start: TimeInterval(life.start), warmupEnd: TimeInterval(life.warmupEnd), end: TimeInterval(life.end),
+            latest: latest, now: now)
     }
 }

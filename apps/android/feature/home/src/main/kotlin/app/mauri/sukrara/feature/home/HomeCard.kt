@@ -141,6 +141,10 @@ fun homeLook(
                 SensorBadge.Look(label = "", life = 0f, ended = true, renew = SensorRenew.of(state.spec))
             }
 
+            is SensorState.PastEnd -> {
+                SensorBadge.Look(label = "", life = 0f, ended = false, pastEnd = true, renew = SensorRenew.of(state.spec))
+            }
+
             is SensorState.WarmingUp -> {
                 if (warming) SensorBadge.Look(label = "", life = 1f, ended = false, warmup = "", readyAt = s.readyAt?.epochSecond) else null
             }

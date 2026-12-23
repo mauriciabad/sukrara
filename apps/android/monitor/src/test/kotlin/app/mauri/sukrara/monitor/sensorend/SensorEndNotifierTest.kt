@@ -38,6 +38,10 @@ class SensorEndNotifierTest {
                 shown += "countdown:promote=$promote"
             }
 
+            override fun pastEnd(end: Long, now: Long, promote: Boolean) {
+                shown += "past-end:promote=$promote"
+            }
+
             override fun warmup(start: Long, warmupEnd: Long, now: Long, waiting: Boolean) {
                 shown += if (waiting) "almost-ready" else "warmup"
             }
@@ -85,6 +89,146 @@ class SensorEndNotifierTest {
             assertEquals("ended", shown.last())
             notifier.check()
             assertEquals(1, shown.count { it == "ended" })
+        }
+
+    /**
+     * #343, the owner's Libre 3 Plus: it sends for 12 min after its end. The countdown goes on without a timer, and *Sensor
+     * ended* comes when the readings stop: at once when the sensor says so.
+     */
+    @Test fun aSensorThatStillSendsAtItsEndHasNotEnded() =
+        runTest {
+            clock.instant = end - Duration.ofHours(2)
+            hub()
+            clock.instant = end
+            hub(SensorState.PastEnd(end))
+            assertEquals("past-end:promote=false", shown.last())
+            repeat(12) {
+                clock.advance(Duration.ofMinutes(1))
+                hub(SensorState.PastEnd(end))
+            }
+            assertFalse("ended" in shown)
+            assertEquals("the alarm for the readings' stop", clock.now().epochSecond + 901, alarm?.first)
+            clock.advance(Duration.ofSeconds(20))
+            hub(SensorState.Ended, latest = clock.now().minusSeconds(20))
+            assertEquals("ended", shown.last())
+            assertTrue(SensorNotice.COUNTDOWN in cancelled)
+            notifier.check()
+            assertEquals(1, shown.count { it == "ended" })
+            assertEquals("its repeat counts from there", clock.now().plus(Duration.ofHours(2)).epochSecond, alarm?.first)
+        }
+
+    /** A source that never says it: 15 min after the last reading, by the alarm alone (the phone asleep). */
+    @Test fun readingsThatStopPastTheEndSayEndedByTheAlarm() =
+        runTest {
+            clock.instant = end - Duration.ofHours(2)
+            hub()
+            clock.instant = end.plus(Duration.ofHours(20)) // a Dexcom's extra hours, a wrong length: past 12 h too
+            hub(SensorState.PastEnd(end))
+            assertFalse("ended" in shown)
+            clock.instant = end.plus(Duration.ofHours(20)).plusSeconds(900)
+            notifier.check()
+            assertFalse("a reading 15 min old still counts", "ended" in shown)
+            wake()
+            assertEquals(end.plus(Duration.ofHours(20)).plusSeconds(901), clock.now())
+            assertEquals("ended", shown.last())
+        }
+
+    /** They come back: *Sensor ended* goes, and it says it again when they stop again (no data is quiet by then). */
+    @Test fun readingsBackAfterEndedTakeItBackAndItComesAgain() =
+        runTest {
+            clock.instant = end.plusSeconds(60)
+            hub(SensorState.PastEnd(end))
+            clock.advance(Duration.ofMinutes(16))
+            hub(SensorState.Ended, latest = end.plusSeconds(60))
+            assertEquals("ended", shown.last())
+            cancelled.clear()
+            clock.advance(Duration.ofMinutes(5))
+            hub(SensorState.BluetoothOff, latest = end.plusSeconds(60))
+            assertFalse("no new reading: it stays", SensorNotice.ENDED in cancelled)
+            hub(SensorState.PastEnd(end))
+            assertTrue(SensorNotice.ENDED in cancelled)
+            assertTrue(shown.last().startsWith("past-end"))
+            clock.advance(Duration.ofSeconds(901))
+            notifier.check()
+            assertEquals(2, shown.count { it == "ended" })
+        }
+
+    /** The phone was off at the end: 15 min for the readings to come back, then *Sensor ended*; days later nothing. */
+    @Test fun aPhoneThatWasOffAtTheEndWaitsForTheReadingsFirst() =
+        runTest {
+            clock.instant = end - Duration.ofHours(1)
+            hub()
+            clock.instant = end.plus(Duration.ofHours(3))
+            val on = restarted()
+            shown.clear()
+            on.check()
+            on.update(true, SensorState.Ended, (end - Duration.ofHours(1)).epochSecond, settings)
+            assertFalse("ended" in shown)
+            assertEquals(clock.now().epochSecond + 900, alarm?.first)
+            clock.advance(Duration.ofMinutes(15))
+            on.check()
+            assertEquals("ended", shown.last())
+        }
+
+    @Test fun aPhoneThatWasOffAtTheEndFindsItStillSending() =
+        runTest {
+            clock.instant = end - Duration.ofHours(1)
+            hub()
+            clock.instant = end.plus(Duration.ofHours(3))
+            val on = restarted()
+            shown.clear()
+            on.update(true, SensorState.Ended, (end - Duration.ofHours(1)).epochSecond, settings) // nothing read yet
+            clock.advance(Duration.ofMinutes(2))
+            on.update(true, SensorState.PastEnd(end), clock.now().epochSecond, settings)
+            clock.advance(Duration.ofMinutes(13))
+            on.check()
+            assertEquals(setOf("past-end:promote=false"), shown.toSet())
+        }
+
+    /** A source chosen when its sensor is already past its end: it still sends, so it hasn't ended. */
+    @Test fun aSensorMetPastItsEndHasNotEndedWhileItSends() =
+        runTest {
+            clock.instant = end.plus(Duration.ofHours(1))
+            hub(SensorState.PastEnd(end))
+            assertEquals(listOf("past-end:promote=false"), shown)
+        }
+
+    /** Swiped past the end: gone for this sensor; swiped before it: nothing past it either. *Show countdown* brings it back. */
+    @Test fun aSwipePastTheEndKeepsItAway() =
+        runTest {
+            clock.instant = end.plusSeconds(60)
+            hub(SensorState.PastEnd(end))
+            notifier.dismissed(warmup = false, pastEnd = true)
+            assertTrue(store.data.first().countdownDismissed)
+            shown.clear()
+            hub(SensorState.PastEnd(end))
+            assertTrue(shown.isEmpty())
+            notifier.showAgain()
+            assertTrue(shown.last().startsWith("past-end"))
+        }
+
+    /** The countdown's own timeout at the end, heard late: what comes after it is there. */
+    @Test fun theCountdownsTimeoutLeavesThePastEndShowing() =
+        runTest {
+            clock.instant = end
+            hub(SensorState.PastEnd(end))
+            notifier.dismissed(warmup = false)
+            assertTrue(shown.last().startsWith("past-end"))
+        }
+
+    /** A wrong length corrected (14 → 15 days) while it sends: the countdown is back. A new sensor: nothing of the old one. */
+    @Test fun aLaterEndOrANewSensorLeavesTheState() =
+        runTest {
+            clock.instant = end.plusSeconds(60)
+            hub(SensorState.PastEnd(end))
+            hub(SensorState.Active(end.plus(Duration.ofHours(5))))
+            assertTrue(shown.last().startsWith("countdown"))
+            hub(SensorState.PastEnd(end))
+            cancelled.clear()
+            shown.clear()
+            hub(SensorState.WarmingUp(clock.now().plus(Duration.ofMinutes(60)), id = "new"), latest = clock.now().minusSeconds(60))
+            assertTrue(SensorNotice.COUNTDOWN in cancelled)
+            assertEquals(listOf("warmup"), shown)
         }
 
     @Test fun theEndCountdownAsksForTheChipOnlyWhileTheGlucoseChipIsOff() =

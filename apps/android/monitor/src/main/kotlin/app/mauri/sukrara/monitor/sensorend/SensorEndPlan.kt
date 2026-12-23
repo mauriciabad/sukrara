@@ -4,6 +4,7 @@
 package app.mauri.sukrara.monitor.sensorend
 
 import app.mauri.sukrara.core.model.SensorEndConfig
+import app.mauri.sukrara.core.model.SensorTiming
 import kotlinx.serialization.Serializable
 import java.time.Instant
 import java.time.LocalDate
@@ -23,6 +24,9 @@ import java.time.temporal.ChronoUnit
  * with (a change means the slots already past never fire); [lastEnded] = when *Sensor ended* last showed (its repeats
  * count from it); [parked] = the hub has no sensor right now (forgotten, or
  * not read yet): nothing is shown or planned, and the same sensor coming back keeps what was announced (#102).
+ * [lastReading] = its newest reading: past its end it ends when they stop; [stopped] = it was heard to have ended (the hub
+ * said so), true until a newer reading; [waitUntil] = the app wasn't running when the readings seemed to stop: they get
+ * until then to come back before *Sensor ended* (0 = no wait).
  */
 @Serializable
 data class SensorEndMemory(
@@ -41,8 +45,23 @@ data class SensorEndMemory(
     val lastEnded: Long = 0,
     val parked: Boolean = false,
     val id: String = "",
+    val lastReading: Long = 0,
+    val stopped: Boolean = false,
+    val waitUntil: Long = 0,
 ) {
     val known: Boolean get() = end > 0
+
+    /** Past its end at [now] and still sending (contracts/sensor/life.json `phases`; #343). */
+    fun sending(now: Long): Boolean = now >= end && !stopped && lastReading > 0 && now - lastReading <= SensorTiming.STOPPED_AFTER_S
+
+    /** Its end is behind it at [now] and its readings have stopped. */
+    fun over(now: Long): Boolean = now >= end && !sending(now)
+
+    /** When it stopped, once it is [over]: its last reading, or its end when the readings stopped before it. */
+    val stoppedAt: Long get() = maxOf(end, lastReading)
+
+    /** [over], but the readings may only be on their way back ([waitUntil]). */
+    fun waiting(now: Long): Boolean = over(now) && !stopped && !endedShown && now < waitUntil
 }
 
 /** Which words a reminder uses. */
@@ -80,13 +99,14 @@ data class Slot(
  * - Slots that passed before the planner knew them (a new sensor, edited settings) never fire; a slot missed while
  *   the phone was off fires late if the sensor hasn't ended, and of several missed only the latest one.
  * - The end countdown runs from end − countdownHours (1–24 h) to the end while its switch is on, unless dismissed for
- *   this sensor.
+ *   this sensor. **Past the end** (#343), while the sensor still sends, it goes on without a timer: readings can stop at
+ *   any moment.
  * - **One sensor-end notice at a time** (#226): while the countdown shows, no reminder does. One shown before the
  *   window goes when it starts (it says the same, #140), and a slot due during it is only recorded (it never fires
  *   later, also if the countdown is swiped away after it).
- * - At the end one "Sensor ended", at most [ENDED_GRACE] after it (not days later after a reboot); then, with
- *   `endedRepeatHours`, again every so many hours from the last one until a new sensor, at most [ENDED_REPEAT_FOR]
- *   after the end, never in the night window (one due then waits for the wake-up time).
+ * - When its readings stop, at the end or after it ([SensorEndMemory.over]), one "Sensor ended", at most [ENDED_GRACE]
+ *   after they did (not days later after a reboot); then, with `endedRepeatHours`, again every so many hours from the last
+ *   one until a new sensor, at most [ENDED_REPEAT_FOR] after they stopped, never in the night window (one due then waits for the wake-up time).
  * - Warm-up: a countdown from the start to the warm-up end while no reading came, unless dismissed. **It never goes
  *   below zero**: at the warm-up end it becomes "Almost ready" without a timer and gives up `grace` later. The first
  *   reading ends it; one "Sensor ready" follows if the countdown was shown, within [READY_GRACE] of that reading.
@@ -99,6 +119,12 @@ object SensorEndPlan {
     const val WARMUP_TICK = 5 * 60L
     const val TICK_WINDOW = 60L
     const val ENDED_GRACE = 12 * 3600L
+
+    /** How long the readings get to come back after the app starts and finds that they had stopped (the phone was off). */
+    const val BACK_WAIT = 15 * 60L
+
+    /** The app started this long after they stopped or sooner: its own alarm for that moment started it, nothing was missed. */
+    const val BACK_SLACK = 120L
     const val ENDED_REPEAT_FOR = 3 * 86_400L
     const val READY_GRACE = 3600L
     const val WARMUP_GRACE = 15 * 60L
@@ -124,6 +150,8 @@ object SensorEndPlan {
         val remindText: ReminderText = ReminderText.ENDS,
         /** The countdown shows: the reminder goes (#226: one sensor-end notice at a time). */
         val dropReminder: Boolean = false,
+        /** Past its end and still sending: the countdown's place, without a timer (#343). */
+        val pastEnd: Boolean = false,
     ) {
         /** [remind] is posted: not while the countdown says the same. */
         val showReminder: Boolean get() = remind != null && !countdown
@@ -185,7 +213,7 @@ object SensorEndPlan {
         return epoch(if (wake.isAfter(l)) wake else wake.plusDays(1), zone)
     }
 
-    /** When *Sensor ended* comes again after the one at [last] (0 = none yet: from the [end]), or null (off, past it). */
+    /** When *Sensor ended* comes again after the one at [last] (0 = none yet: from [end], when it stopped), or null (off, past it). */
     fun endedAgainAt(
         end: Long,
         last: Long,
@@ -288,24 +316,32 @@ object SensorEndPlan {
         val last = maxOf(mem.lastReminder, remind ?: 0)
         val win = if (cfg.countdown && hours > 0) windowStart(end, hours) else null
         val countdown = win != null && now in win until end && !mem.countdownDismissed
-        val firstEnded = now >= end && now < end + ENDED_GRACE && !mem.endedShown
-        val againAt = if (now >= end) endedAgainAt(end, mem.lastEnded, cfg, zone) else null
+        val sending = mem.sending(now)
+        val waiting = mem.waiting(now)
+        val over = mem.over(now) && !waiting
+        val stoppedAt = mem.stoppedAt
+        val pastEnd = win != null && sending && !mem.countdownDismissed
+        val firstEnded = over && now < stoppedAt + ENDED_GRACE && !mem.endedShown
+        val againAt = if (over) endedAgainAt(stoppedAt, mem.lastEnded, cfg, zone) else null
         val ended = firstEnded || (againAt != null && now >= againAt && !inNight(now, cfg, zone))
         // a repeat due in the night waits for the wake-up
         val nextEnded =
-            endedAgainAt(end, if (ended) now else mem.lastEnded, cfg, zone)
+            endedAgainAt(stoppedAt, if (ended) now else mem.lastEnded, cfg, zone)
                 ?.let { maxOf(it, outOfNight(now, cfg, zone)) }
-                ?.takeIf { it > now && it < end + ENDED_REPEAT_FOR }
-        val dropReminder = countdown
+                ?.takeIf { !sending && !waiting && it > now && it < stoppedAt + ENDED_REPEAT_FOR }
+        val dropReminder = countdown || pastEnd
         val warmingUp = cfg.warmup && warmupEnd > start && now in start until warmupEnd + grace && first == null && now < end
         val warmup = warmingUp && !mem.warmupDismissed
         val ready = first != null && mem.warmupShown && !mem.warmupDismissed && !mem.readyShown && now < first + READY_GRACE && now < end
-        val waiting = warmup && now >= warmupEnd
+        val almostReady = warmup && now >= warmupEnd
         val event =
             listOfNotNull(
                 slots.firstOrNull { it.at > now && it.at > last }?.at,
                 win?.takeIf { it > now },
                 end.takeIf { it > now },
+                // the last reading's time to count as still sending, then *Sensor ended*
+                (mem.lastReading + SensorTiming.STOPPED_AFTER_S + 1).takeIf { sending },
+                mem.waitUntil.takeIf { waiting },
                 warmupEnd.takeIf { warmingUp && it > now },
                 (warmupEnd + grace).takeIf { warmingUp && it > now },
                 nextEnded,
@@ -313,11 +349,11 @@ object SensorEndPlan {
         // "Almost ready" has no timer and no bar to refresh: no tick
         val tick =
             when {
-                warmup && !waiting -> now + WARMUP_TICK
-                countdown -> now + TICK
+                warmup && !almostReady -> now + WARMUP_TICK
+                countdown || pastEnd -> now + TICK
                 else -> null
             }?.takeIf { event == null || it + TICK_WINDOW < event }
-        return Plan(remind, countdown, ended, event, tick, warmup, waiting, ready, remindText, dropReminder)
+        return Plan(remind, countdown, ended, event, tick, warmup, almostReady, ready, remindText, dropReminder, pastEnd)
     }
 
     /** Calendar days from [now] to [end] in [zone]: 0 = today, 1 = tomorrow … */
@@ -381,8 +417,9 @@ object SensorEndPlan {
                 }
         val m =
             if (same) {
-                // an early end already past stays: a source still reporting the planned end can't bring the countdown back
-                val stays = mem.end < end && mem.end <= now
+                // an early end already past stays: a source still reporting the planned end can't bring the countdown back (a
+                // sensor that still sends takes a later one: its wear length was corrected)
+                val stays = mem.end < end && mem.end <= now && mem.stopped
                 mem.copy(
                     end = if (stays) mem.end else end,
                     warmupEnd = if (mem.firstReading > 0) mem.warmupEnd else warmupEnd,

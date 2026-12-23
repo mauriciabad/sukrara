@@ -20,7 +20,9 @@ import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.SourceStatus
+import app.mauri.sukrara.core.model.at
 import app.mauri.sukrara.core.model.keep
+import app.mauri.sukrara.core.model.nextPhaseAt
 import app.mauri.sukrara.core.model.storage.ReadingsRepository
 import app.mauri.sukrara.core.model.storage.StateStore
 import kotlinx.coroutines.CompletableDeferred
@@ -33,6 +35,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -146,9 +149,10 @@ class GlucoseHubImpl(
                 // your glucose read here: its sensor needs Bluetooth (a stream has its own Bluetooth state; an online source
                 // needs none)
                 val wearer = state.map { s -> s.spec?.let { it.owner && it.kind.offline } == true }.distinctUntilChanged()
-                combine(sourceSensor, bluetoothOn, wearer) { sensor, on, isWearer ->
-                    if (isWearer && !on) SensorState.BluetoothOff else sensor
-                }.collect { shown -> mutableState.update { it.copy(sensor = shown) } }
+                val latest = state.map { it.latest?.t?.epochSecond }.distinctUntilChanged()
+                combine(sourceSensor, bluetoothOn, wearer, latest) { sensor, on, isWearer, latestS ->
+                    (if (isWearer && !on) SensorState.BluetoothOff else sensor) to latestS
+                }.collectLatest { (sensor, latestS) -> showSensor(sensor, latestS) }
             }
         }
 
@@ -370,6 +374,23 @@ class GlucoseHubImpl(
                     s
                 }
             }
+        }
+    }
+
+    /**
+     * [sensor] in the state, and again by itself at its end and when its readings have stopped after it (#343: a source that
+     * polls, or a wearer's phone, says nothing at those moments).
+     */
+    private suspend fun showSensor(
+        sensor: SensorState,
+        latestS: Long?,
+    ) {
+        // running → past its end → ended: two moments at most
+        repeat(3) {
+            val now = clock.now().epochSecond
+            mutableState.update { it.copy(sensor = sensor.at(latestS, now)) }
+            val next = sensor.nextPhaseAt(latestS, now) ?: return
+            delay((next - now) * 1000)
         }
     }
 

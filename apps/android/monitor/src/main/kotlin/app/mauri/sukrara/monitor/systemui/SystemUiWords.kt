@@ -101,7 +101,7 @@ object SystemUiWords {
         val sensor =
             when (val s = state.sensor) {
                 SensorState.Ended -> {
-                    SensorInfo(startS = nowS - LIFE_S, endS = nowS)
+                    SensorInfo(startS = nowS - LIFE_S, endS = nowS, endedAtS = nowS)
                 }
 
                 is SensorState.WarmingUp -> {

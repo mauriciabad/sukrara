@@ -5,6 +5,7 @@ package app.mauri.sukrara.graph
 
 import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.GlucoseUnit
+import app.mauri.sukrara.core.model.SensorPhase
 import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.graph.stats.toPoint
 
@@ -18,13 +19,27 @@ fun GlucoseCard.face(
     nowS: Long,
     surface: CardSurface,
     unit: GlucoseUnit,
-): GlucoseLook = face(state.latest?.toPoint(), nowS, state.sensor.faceSensor(nowS), surface, unit)
+): GlucoseLook = state.latest?.toPoint().let { face(it, nowS, state.sensor.faceSensor(it?.t, nowS), surface, unit) }
 
-/** The sensor as the face reads it: only an ended and a warming-up one change what stands in the value's place. */
-fun SensorState.faceSensor(nowS: Long): SensorBadge.Look? =
+/**
+ * The sensor as the face reads it, the newest reading at [latestT]: only one past its end, an ended and a warming-up one
+ * change what stands in the value's place or beside it. The end by the card's own rule ([SensorLife.phase]).
+ */
+fun SensorState.faceSensor(
+    latestT: Long?,
+    nowS: Long,
+): SensorBadge.Look? =
     when (this) {
         SensorState.Ended -> {
             SensorBadge.Look(label = "", life = 0f, ended = true)
+        }
+
+        is SensorState.Active, is SensorState.PastEnd -> {
+            when (cardInfo()?.let { SensorLife.phase(it, latestT, nowS) }) {
+                SensorPhase.PAST_END -> SensorBadge.Look(label = "", life = 0f, ended = false, pastEnd = true)
+                SensorPhase.ENDED -> SensorBadge.Look(label = "", life = 0f, ended = true)
+                else -> null
+            }
         }
 
         is SensorState.WarmingUp -> {

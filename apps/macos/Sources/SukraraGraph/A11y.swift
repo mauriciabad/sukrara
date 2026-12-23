@@ -131,6 +131,8 @@ public struct CardWords: Sendable {
         p.until.map { maintenanceUntil(Clock.time(Date(timeIntervalSince1970: $0))) } ?? maintenance
     }
     let sensorEnds: @Sendable (_ left: String) -> String
+    /// "Sensor 9 min past its end": it still sends (#343).
+    let sensorPastEnd: @Sendable (_ since: String) -> String
     let days, hours: @Sendable (Int) -> String
     /// The status pill's sentence: the action an alert asks for, and the mutes with the time left.
     let eatCarbs, takeInsulin, mutedForever: String
@@ -198,7 +200,8 @@ public struct CardWords: Sendable {
         almostReady: "Sensor almost ready, waiting for the first reading", sensorEnded: "Sensor ended. Replace sensor",
         sensorEndedInApp: { "Sensor ended. Replace it in \($0)" },
         sensorEndedOnPump: "Sensor ended. Replace it on your pump",
-        sensorEnds: { "Sensor ends in \($0)" }, days: { $0 == 1 ? "1 day" : "\($0) days" },
+        sensorEnds: { "Sensor ends in \($0)" }, sensorPastEnd: { "Sensor \($0) past its end" },
+        days: { $0 == 1 ? "1 day" : "\($0) days" },
         hours: { $0 == 1 ? "1 hour" : "\($0) hours" },
         eatCarbs: "Eat carbs", takeInsulin: "Take insulin", mutedForever: "Alerts muted until you turn it off",
         mutedLeft: { left, _ in "Alerts muted, \(left) left" },
@@ -266,7 +269,8 @@ public struct CardWords: Sendable {
         almostReady: "Sensor casi listo, esperando la primera lectura", sensorEnded: "Sensor terminado. Cambiar sensor",
         sensorEndedInApp: { "Sensor terminado. Cámbialo en \($0)" },
         sensorEndedOnPump: "Sensor terminado. Cámbialo en tu bomba",
-        sensorEnds: { "El sensor termina en \($0)" }, days: { $0 == 1 ? "1 día" : "\($0) días" },
+        sensorEnds: { "El sensor termina en \($0)" },
+        sensorPastEnd: { "El sensor lleva \($0) fuera de plazo" }, days: { $0 == 1 ? "1 día" : "\($0) días" },
         hours: { $0 == 1 ? "1 hora" : "\($0) horas" },
         eatCarbs: "Come hidratos", takeInsulin: "Ponte insulina",
         mutedForever: "Alertas silenciadas hasta que lo desactives",
@@ -440,9 +444,12 @@ enum A11y {
                 pill.kind.hasPrefix("pump-") ? pill.text : status(data.alerts.status, now: data.now, words: w)
             } else { nil }
         let alert = style.badge && look.state == .value ? said : nil
-        // a sensor past its end whose readings keep arriving: its pill's words after the value (#3)
-        let ended = look.ended ? w.sensorEnded(look.renew) : nil
-        return sentences([glucose, alert, ended].compactMap { $0 }, w)
+        // a sensor past its end (#343) or just ended: that and its pill's words after the value
+        var over = look.ended ? w.sensorEnded(look.renew) : nil
+        if look.pastEnd, let end = data.sensor?.end {
+            over = sentences([pastEnd(data.now - end, words: w), w.drawn.replaceIn(look.renew)], w)
+        }
+        return sentences([glucose, alert, over].compactMap { $0 }, w)
     }
 
     /// "Last 12 hours: 82% in range, 3% below, 15% above" (or "no data"): the window the chart shows.
@@ -470,8 +477,13 @@ enum A11y {
         let spoken = slots.compactMap { slot($0, now: data.now, unit: unit, words: w) }
         let now = data.now
         let fr = Freshness.of(data.latest, now: now)
-        let life = SensorBadge.look(style.sensor, now: now, latest: data.latest?.t, words: w).flatMap { s in
-            GlucoseCard.sensorSpot(style, s, fr) == .graph
+        let life = SensorBadge.look(style.sensor, now: now, latest: data.latest?.t, words: w).flatMap { s -> String? in
+            // past its end the value's sentence says it already
+            if s.pastEnd {
+                let drawn = !style.value && GlucoseCard.sensorSpot(style, s, fr) == .graph
+                return drawn ? pastEnd(now - s.end, words: w) : nil
+            }
+            return GlucoseCard.sensorSpot(style, s, fr) == .graph
                 || (s.warmup == nil && !s.ended && !slots.isEmpty
                     && SensorLife.countdownFraction(end: s.end, now: now, hours: style.countdownHours) != nil)
                 ? sensorLeft(s.end - now, words: w) : nil
@@ -502,7 +514,7 @@ enum A11y {
         let face = GlucoseCard.face(data, unit: .mgdl, surface: surface)
         switch face.state {
         case .ended, .warmingUp: return sensorState(data, words: w)
-        default: if face.ended { return sensorState(data, words: w) }
+        default: if face.ended { return sensorState(data, words: w) }  // past its end: the reading's time, as any other
         }
         guard let t = data.latest?.t else { return w.noReadings }
         let time = Freshness.timeText(t, now: data.now)
@@ -687,8 +699,17 @@ enum A11y {
 
     /// "Sensor ends in 13 days" (whole days from 24 h, as the badge), "… in 5 h", "… in 45 min".
     private static func sensorLeft(_ s: TimeInterval, words w: CardWords) -> String {
-        let min = Int(max(0, s)) / 60
-        return w.sensorEnds(min >= 1440 ? w.days(min / 1440) : Durations.text(min))
+        w.sensorEnds(span(Int(max(0, s)) / 60, w))
+    }
+
+    /// "Sensor 9 min past its end", `s` seconds after it (at least 1 min: its badge says "0m" then).
+    private static func pastEnd(_ s: TimeInterval, words w: CardWords) -> String {
+        w.sensorPastEnd(span(max(1, Int(s) / 60), w))
+    }
+
+    /// "13 days" (whole days from 24 h), "5 h 20 min", "45 min".
+    private static func span(_ min: Int, _ w: CardWords) -> String {
+        min >= 1440 ? w.days(min / 1440) : Durations.text(min)
     }
 
     /// The sensor's own states where the value goes: warming up (its time left) or ended.

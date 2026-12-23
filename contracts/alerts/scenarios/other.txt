@@ -180,6 +180,53 @@ scenario A sensor past its end that keeps sending: its readings alert as usual; 
  8  glucose 75           => clear low
  9
 
+scenario A sensor goes on past its end and stops 12 min later: No data never rings, Sensor ended says it (#343)
+ 0  readings every 1, glucose 120
+ 1  sensor ended, sensor on                  # past its end, still sending (a Libre 3 Plus, 12 and 35 min)
+13  sensor off                               # the readings really stop
+300
+
+scenario Past its end a low rings and repeats; when the readings stop with it No data stays quiet (#343)
+settings low.repeat=5
+ 0  readings every 1, glucose 120
+ 1  sensor ended, sensor on
+ 5  glucose 62               => Low glucose
+10                           => Low glucose
+12  sensor off
+15                           => Low glucose
+20                           => Low glucose
+25                           => Low glucose
+26                           => clear low       # the last reading, at 11, is too old for a level alert (§1)
+200
+
+scenario Out of range past its end, then back: nothing for the gap, and the readings alert again (#343)
+ 0  readings every 1, glucose 120
+ 1  sensor ended, sensor on
+ 5  sensor off
+45  sensor on, glucose 61    => Low glucose
+46  glucose 110              => clear low
+47
+
+scenario Its readings stop an hour before its end: No data rings and repeats until the end, as for any sensor (#343)
+settings no_data.repeat=15
+ 0  readings every 1, glucose 120
+ 1  sensor off
+20                           => No glucose data
+35                           => No glucose data
+50                           => No glucose data
+60  sensor ended             => clear no_data
+200
+
+scenario The sensor after one that went on past its end: No data is back with its warm-up over (#343)
+ 0  readings every 1, glucose 120
+ 1  sensor ended, sensor on
+13  sensor off
+40  sensor started           # warm-up 60 min: ends at 100
+100 sensor on
+120 sensor off
+139                          => No glucose data
+140
+
 scenario A new sensor's warm-up doesn't alert no data; a warm-up that brings nothing does, 15 min after its end
  0  glucose 120
  1  sensor ended
@@ -236,3 +283,14 @@ scenario The clock set back an hour: no data still comes 20 min after the last r
  5  clock back 1h
 20                       => No glucose data
 21
+
+scenario Readings lost, one comes, lost again: No data goes on ringing at its repeat
+ 0  glucose 120, readings every 5
+ 1  sensor off
+20                          => No glucose data
+25  sensor on, glucose 122  => clear no_data
+26  sensor off
+80                          => No glucose data        # its repeat, an hour after it rang
+140                         => No glucose data
+200                         => No glucose data
+201

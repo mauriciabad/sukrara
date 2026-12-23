@@ -1152,6 +1152,7 @@ class AlertRuntime(
         fun idOf(s: SensorState): String? =
             when (s) {
                 is SensorState.Active -> s.id
+                is SensorState.PastEnd -> s.id
                 is SensorState.WarmingUp -> s.id
                 else -> null
             }
@@ -1161,6 +1162,11 @@ class AlertRuntime(
             when (s) {
                 is SensorState.Active -> {
                     s.endsAt?.let { SensorWindow(startEpoch = 0, endEpoch = it.epochSecond, warmupEndEpoch = 0) }
+                }
+
+                // no data stays quiet from the end on, whether readings still come or not (SPEC §1); every other alert goes on
+                is SensorState.PastEnd -> {
+                    SensorWindow(startEpoch = 0, endEpoch = s.endedAt.epochSecond, warmupEndEpoch = 0)
                 }
 
                 // the card's dates for the same state (`cardInfo`): start = ready − the default warm-up. An end the source

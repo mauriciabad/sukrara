@@ -80,15 +80,11 @@ public enum SensorLives {
         return nil
     }
 
-    /// The state at `now`, the newest reading at `latest`: ended from the end on, warming by `SensorTiming`, else
-    /// active.
-    public enum State: String, Sendable { case warming, active, ended }
-
-    public static func state(_ s: Sensor, latest: TimeInterval?, now: TimeInterval) -> State {
-        if now >= TimeInterval(s.end) { return .ended }
-        let warming = SensorTiming.warming(
-            start: TimeInterval(s.start), warmupEnd: TimeInterval(s.warmupEnd), latest: latest, now: now)
-        return warming ? .warming : .active
+    /// The state at `now`, the newest reading at `latest` (`SensorTiming.phase`).
+    public static func state(_ s: Sensor, latest: TimeInterval?, now: TimeInterval) -> SensorPhase {
+        SensorTiming.phase(
+            start: TimeInterval(s.start), warmupEnd: TimeInterval(s.warmupEnd), end: TimeInterval(s.end),
+            latest: latest, now: now)
     }
 
     /// The earliest manual start that still leaves the sensor running at `now` with `wearMin` (a start before it

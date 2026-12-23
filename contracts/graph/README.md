@@ -76,15 +76,16 @@ its treatment labels slide clear (`labels/*.json` `hourDent`). Run by `PumpBadge
 The sensor badge and the countdown ring (docs/FEATURES.md, "Sensor life"). Run by `GraphFixtureTest.sensor` (Android)
 and `-graphselftest` (Mac). A case: `name`; `start`, `end` (the sensor's, seconds relative to "now"); `countdownHours`
 (the window); `latest` (the newest reading's time, `null` = none); optional `warmup` (the warm-up's end; default
-start + 60 min). `expect`:
+start + 60 min) and `said` (when the source said the sensor ended). `expect`:
 
 | key | meaning |
 |---|---|
-| `label` | the badge text, English words: ≥ 24 h left → whole days (`13d`), ≥ 1 h → hours (`20h`), else minutes (`45m`, `0m` once ended) |
-| `ended` | `now ≥ end`: while readings keep arriving the value stays (with the `pill`), "Sensor ended" once they stop (#3) |
+| `label` | the badge text, English words: ≥ 24 h left → whole days (`13d`), ≥ 1 h → hours (`20h`), else minutes (`45m`); past the end the time since it, floored the same and negative (`−9m`, `−2h`, `−1d`; `0m` in its first minute) |
+| `pastEnd` | past its end, its readings still come (#343; `../sensor/life.json` `phases`; absent = false): the value stays, with the `pill` |
+| `ended` | its readings have stopped, or the source said it ended: "Sensor ended" once its last value is old (#3) |
 | `life` | the disc's arc: share of the sensor's life left, 1 → 0 (± 0.001) |
 | `warmup` | while warming up (no reading since the start, ≤ 15 min past the warm-up's end) the card's figure, minutes rounded up (`42m`), from 60 of them hours (`1h`: one rounding, so 59:15 left is `1h`), `Almost ready` from the warm-up's end until the first reading (never `0m` or less); `null` = not warming |
-| `pill` | the sensor's pill for a reading at `latest` (`StatusBadge.sensor`, English words), `{kind: "sensor", text, short, tonal}`: ended with a fresh or late reading → "Ended · Replace sensor" beside the value; ended without one (none, or ≥ 5 min old) → "Replace sensor" under "Sensor ended"; else `null`. With `renew` (where a new sensor is started: `here`, the default, or `libreApp` / `juggluco` / `itsApp` for LibreLinkUp, Juggluco and a Nightscout site's uploader, `pump` for MiniMed: the pump reads its sensor) the words name that app: "Ended · Replace in Libre app", "Replace in Juggluco", "Replace on your pump" |
+| `pill` | the sensor's pill for a reading at `latest` (`StatusBadge.sensor`, English words), `{kind: "sensor", text, short, tonal}`: past its end → "Replace sensor" beside the value; ended with a fresh or late reading → "Ended · Replace sensor" beside it; ended without one (none, or old) → "Replace sensor" under "Sensor ended"; else `null`. With `renew` (where a new sensor is started: `here`, the default, or `libreApp` / `juggluco` / `itsApp` for LibreLinkUp, Juggluco and a Nightscout site's uploader, `pump` for MiniMed: the pump reads its sensor) the words name that app: "Ended · Replace in Libre app", "Replace in Juggluco", "Replace on your pump" |
 | `ring` | the ring over the main ring: warming → the warm-up done (fills 0 → 1); else the countdown, share of the window left; `null` = no ring (more than the window left, or ended) (± 0.001) |
 
 ## Clock (`clock/*.json`)
@@ -243,7 +244,8 @@ newest 6 readings' gaps, within 1–5 min; before 6 readings the source's declar
 MiniMed's 300) and `delay` its `delay_s` in [sources.json](../sources/sources.json) (Android
 per reading id, the Mac by its one source). Each point carries it (`GlucosePoint.staleS`, `GraphReading.stale`); a case
 with `stale_s` pins a 5-minute source's steps; a sensor past its end keeps
-its value with the `ended` flag while its readings keep arriving, and is "Sensor ended" once they stop (#3). The file also holds the
+its value with the `past_end` flag while its readings come (#343); one that has ended keeps its last value with the `ended`
+flag until it is old, then is "Sensor ended" (#3). The file also holds the
 **surface registry** (`surfaces.android` / `surfaces.mac`: id → files): `FreshnessFixtureTest` (Android, Robolectric on
 JDK 21) and `-graphselftest` (Mac) render every case through one adapter per surface id and fail when a listed surface
 has none; `tools/check` `freshness-surface` scans the listed files (no value formatted outside the look, no own

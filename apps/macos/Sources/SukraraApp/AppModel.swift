@@ -1407,8 +1407,15 @@ public final class AppModel {
         sensor = s.map {
             SensorInfo(
                 start: TimeInterval($0.start), end: TimeInterval($0.end), warmupEnd: TimeInterval($0.warmupEnd),
-                renew: sensorRenew)
+                renew: sensorRenew, endedAt: wearerSaidEnded)
         }
+    }
+
+    /// When the followed phone said its sensor ended (its status `ended`; true until a newer reading), nil = it hasn't, or
+    /// another source.
+    private var wearerSaidEnded: TimeInterval? {
+        guard followMonitoring, let s = wearerStatus, s.st == "ended" else { return nil }
+        return TimeInterval(s.at)
     }
 
     /// Where the monitored source's new sensor is started: the ended sensor's pill names that app (the followed phone:
@@ -2288,7 +2295,15 @@ public final class AppModel {
             times.append(now + (step > 0 ? step : 60) + 0.5)
         }
         if let s = sensor {
-            if s.end > now { times.append(s.end + 0.5) }
+            if s.end > now {
+                times.append(s.end + 0.5)
+            } else if let latest, latest >= s.start, latest + SensorTiming.stoppedAfter >= now {
+                // past its end (#343): the badge's next minute (hour, day), and the moment its readings have stopped
+                let since = now - s.end
+                let unit: TimeInterval = since >= 86_400 ? 86_400 : since >= 3600 ? 3600 : 60
+                times.append(s.end + ((since / unit).rounded(.down) + 1) * unit + 0.5)
+                times.append(latest + SensorTiming.stoppedAfter + 1)
+            }
             if s.start <= now, s.warmupEnd + 15 * 60 > now, latest.map({ $0 < s.start }) ?? true {
                 // the figure rounds the time left up to whole minutes: it changes as each minute before the end passes
                 let left = s.warmupEnd - now

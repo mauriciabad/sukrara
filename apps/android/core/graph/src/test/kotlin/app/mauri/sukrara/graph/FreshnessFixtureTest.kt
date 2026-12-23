@@ -124,6 +124,7 @@ class FreshnessFixtureTest {
                         rate = c["rate"].double(),
                         nowS = now,
                         ended = c["ended"].bool() ?: false,
+                        pastEnd = c["past_end"].bool() ?: false,
                         staleS = staleS,
                     )
                 val x = c["expect"] as JsonObject
@@ -137,6 +138,7 @@ class FreshnessFixtureTest {
                         "graph" to look.fresh.showGraph.toString(),
                         "graph_only" to Freshness.of(age, staleS).ageMark.key,
                         "ended" to look.ended.toString(),
+                        "past_end" to look.pastEnd.toString(),
                     )
                 val want =
                     mapOf(
@@ -148,6 +150,7 @@ class FreshnessFixtureTest {
                         "graph" to x["graph"].bool().toString(),
                         "graph_only" to x["graph_only"].str(),
                         "ended" to (x["ended"].bool() ?: false).toString(),
+                        "past_end" to (x["past_end"].bool() ?: false).toString(),
                     )
                 if (got == want) null else "${c["name"].str()}: got $got, want $want"
             }

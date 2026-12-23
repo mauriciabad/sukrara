@@ -53,6 +53,11 @@ public enum WidgetTimeline {
                 for k in countdownTicks(through: 120) { changes.append(sensor.warmupEnd - TimeInterval(k * 60)) }
                 changes.append(sensor.warmupEnd + SensorTiming.warmupGrace)
             }
+            // past its end without a new reading (#343): the badge's minutes (each of the first 15, then every 5), then ended
+            if let latest, latest >= sensor.start, latest + SensorTiming.stoppedAfter >= sensor.end {
+                for k in countdownTicks(through: 60) { changes.append(sensor.end + TimeInterval(k * 60)) }
+                changes.append(latest + SensorTiming.stoppedAfter + 1)
+            }
         }
 
         // a pump card's own steps: its data turning old, then lost, a state's end while fresh (`PumpCard.nextChangeAt`)

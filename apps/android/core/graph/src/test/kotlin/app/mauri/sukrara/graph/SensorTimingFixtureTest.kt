@@ -8,6 +8,7 @@ import app.mauri.sukrara.core.model.SensorTiming
 import app.mauri.sukrara.core.testing.Contracts
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -17,9 +18,14 @@ import kotlinx.serialization.json.longOrNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import java.time.Instant
 
 /** The card's badge decides the warm-up with THE numbers and rule (contracts/sensor/life.json), as the alerts do. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
 class SensorTimingFixtureTest {
     private val file = Json.parseToJsonElement(Contracts.file("sensor/life.json").readText()).jsonObject
 
@@ -40,6 +46,38 @@ class SensorTimingFixtureTest {
             val info = SensorInfo(start, start + SensorTiming.DEFAULT_WEAR_MIN * 60L, warmupEnd)
             assertEquals(c["name"]!!.jsonPrimitive.content, want, SensorLife.warming(info, latest, now))
         }
+    }
+
+    /** The card, whatever its sensor's source: past its end while its readings come, ended once they stopped (`phases`). */
+    @Test
+    fun badgeEndsWhenTheReadingsStop() {
+        val now = 1_800_000_000L
+        val words = Scenes.words()
+        for (e in file["phases"]!!.jsonArray) {
+            val c = e.jsonObject
+
+            fun at(k: String) = (c[k] as? JsonPrimitive)?.longOrNull?.let { now + it }
+            val info = SensorInfo(at("start")!!, at("end")!!, at("warmupEnd")!!, endedAtS = at("said"))
+            val look = SensorBadge.look(info, now, at("latest"), words)!!
+            val want = c["expect"]!!.jsonPrimitive.content
+            val name = c["name"]!!.jsonPrimitive.content
+            assertEquals(name, want == "past_end", look.pastEnd)
+            assertEquals(name, want == "ended", look.ended)
+            assertEquals(name, want == "warming", look.warmup != null)
+        }
+    }
+
+    /** A card drawn once redraws at each minute past the end, then when the readings have stopped; nothing after that. */
+    @Test
+    fun aCardPastItsEndSaysWhenItChanges() {
+        val end = 1_800_000_000L
+        val info = SensorInfo(end - 15 * 86_400L, end)
+        assertEquals(end, sensorNextChangeAt(info, end - 30, end - 20))
+        assertEquals(end + 60, sensorNextChangeAt(info, end - 30, end))
+        assertEquals(end + 180, sensorNextChangeAt(info, end + 100, end + 130))
+        assertEquals("the readings stopped at the end", end + 871, sensorNextChangeAt(info, end - 30, end + 850))
+        assertEquals("an hour at a time", end + 3 * 3600L, sensorNextChangeAt(info, end + 10_200, end + 10_260))
+        assertEquals(null, sensorNextChangeAt(info, end - 30, end + 871))
     }
 
     /** The hub's states get the defaults: a warm-up starts the default warm-up before its end; an active sensor never warms. */

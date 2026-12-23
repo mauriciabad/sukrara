@@ -19,8 +19,8 @@ import app.mauri.sukrara.core.model.pump.PumpFlow
  * The pill under the glucose value, from [CardStatus]: nothing in range; "Eat carbs" / "Take insulin" filled in the
  * colour of what to log; tonal with the "paused" bell and the time left while a treatment or this device's mute
  * covers it ("45m left", "Muted" without an end); the neutral "Muted · 1h 20m" with the "off" bell for Mute all.
- * The same pill says "Replace sensor" on an ended sensor ("Ended · Replace sensor" beside a value while its readings
- * keep arriving) and "Now" over a scrolled chart.
+ * The same pill says "Replace sensor" on a sensor past its end or ended ("Ended · Replace sensor" beside its last
+ * value) and "Now" over a scrolled chart.
  */
 object StatusBadge {
     /** [kind] = the treatment kind whose colour and marker the pill uses ("muted", "sensor", "now": neutral). */
@@ -94,7 +94,8 @@ object StatusBadge {
         }
 
     /**
-     * The action pill on an ended sensor whose readings have stopped, under "Sensor ended": where the new one is started
+     * The action pill beside the value of a sensor past its end that still sends (the badge says since when, "−9m"), and
+     * under "Sensor ended": where the new one is started
      * ([renew]: *Replace sensor* in Sukrara, *Replace in Libre app* with LibreLinkUp).
      */
     fun replaceSensor(
@@ -103,7 +104,7 @@ object StatusBadge {
     ) = Look("sensor", w.replaceSensor(renew), w.replaceSensorShort, false)
 
     /**
-     * The pill beside the value of a sensor past its end whose readings keep arriving (#3): "Ended · Replace sensor".
+     * The pill beside the last value of a sensor that has just ended (it said so itself): "Ended · Replace sensor".
      * An alert's pill wins over it (the action that matters now); it comes back once that one is gone.
      */
     fun sensorEnded(
@@ -111,13 +112,13 @@ object StatusBadge {
         renew: SensorRenew = SensorRenew.HERE,
     ) = Look("sensor", w.sensorEndedPill(renew), w.sensorEndedPillShort, false)
 
-    /** The sensor's pill for [face] (contracts/graph/sensor `pill`): ended with a value, ended without one, or none. */
+    /** The sensor's pill for [face] (contracts/graph/sensor `pill`): past its end, ended with its last value or without one, or none. */
     fun sensor(
         face: GlucoseLook,
         w: CardWords,
     ): Look? =
         when {
-            face.state == GlucoseLook.State.ENDED -> replaceSensor(w, face.renew)
+            face.state == GlucoseLook.State.ENDED || face.pastEnd -> replaceSensor(w, face.renew)
             face.ended -> sensorEnded(w, face.renew)
             else -> null
         }

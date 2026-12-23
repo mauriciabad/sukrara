@@ -20,7 +20,7 @@
    "sensor": {"start": -1213200, "end": -3600, "warmupEnd": -1209600}},
   {"id": "ended-sending", "lo": 90, "hi": 170, "period": 28800, "days": 8, "age": 60, "last": 120, "rate": 0.0,
    "sensor": {"start": -1213200, "end": -3600, "warmupEnd": -1209600},
-   "about": "a sensor past its end that keeps sending (#3): the value with the 'Ended · Replace sensor' pill on every surface with a value; graph-only cards say 'Sensor ended' over the chart"},
+   "about": "a sensor past its end that keeps sending (#3): the value with the 'Replace sensor' pill on every surface with a value, and the time since its end ('−1h') where the time left was (#343); graph-only cards say the reading's time, as any other"},
   {"id": "maintenance", "lo": 90, "hi": 170, "period": 28800, "days": 8, "age": 1500, "last": 72, "rate": -0.3,
    "pause": {"until": 1800},
    "about": "LibreLinkUp's region down for LibreView's maintenance (contracts/sources/health.json 'maintenance', docs/45), its end from Abbott's status page in 30 min: past 20 min the value's place says 'LibreView maintenance' / 'until 23:00' (the until time as the clock writes it), graph-only cards the same over the chart, never as an error"},

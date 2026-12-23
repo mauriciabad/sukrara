@@ -377,10 +377,12 @@ data class LiveNotificationContent(
                 title =
                     range?.let { UiText(R.string.monitor_notif_value_range, listOf(look.text!!, look.arrowText!!, UiText(it.words))) }
                         ?: UiText(R.string.monitor_notif_value, listOf(look.text!!, look.arrowText!!)),
-                // a sensor past its end whose readings keep arriving (#3): the value, and under it that it has ended
+                // a sensor past its end that still sends (#343), or has just ended (#3): the value, and under it that
                 text =
                     when {
                         look.ended -> UiText(R.string.monitor_notif_sensor_ended_line)
+
+                        look.pastEnd -> UiText(R.string.monitor_notif_sensor_past_end_line)
 
                         // LibreView's maintenance says why the value ages (the value's age is struck already)
                         state.source.maintenance != null -> detail
@@ -397,7 +399,7 @@ data class LiveNotificationContent(
                 arrows = prefs.arrows,
                 readingAt = if (look.fresh.showTime) reading.t else null,
                 tap = Target.QuickTreatment(),
-                actions = if (look.ended && state.spec?.owner == true) listOf(REPLACE_SENSOR) else emptyList(),
+                actions = if (look.sensorOver && state.spec?.owner == true) listOf(REPLACE_SENSOR) else emptyList(),
                 layout = if (live) Layout.LIVE_UPDATE else Layout.CARD,
                 look = look,
                 mgdl = reading.mgdl,

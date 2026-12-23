@@ -156,8 +156,9 @@ restarted after the install): the emulators have no LSPosed. Synthetic data or c
 - [ ] *Glucose on the lock screen* (#94; real phone): on, the value and arrow show locked with the phone's *Hide silent
   notifications* on and off and with *Sensitive notifications* off, and on the always-on display; off, only *Sukrara ·
   Monitoring* shows locked, also on the Live Update chip, and the value is back after unlocking.
-- [ ] A sensor past its end that keeps sending (#3; emulator, synthetic sensor ended a few minutes ago): the value with
-  *Sensor ended · Replace sensor* under it; once the readings stop, *Sensor ended* with *Replace sensor*.
+- [ ] A sensor past its end that keeps sending (#343; emulator, `SYNTHETIC --ez on true --ei endsInMin 2`, wait 4 min): the
+  value with *Sensor past its end · Replace sensor* under it, `−2m` in red on the card's hour row, *Replace sensor* beside
+  the value, no *Sensor ended* anywhere; once the readings stop, *Sensor ended* with *Replace sensor* 15 min later.
 - [ ] Live Update chip / status bar value if the change touched them (phone).
 - [ ] The glucose stays in the chip (#315; Android 17 emulator, *Chip* and *Glucose and active insulin*, `SYNTHETIC
   --ei level 124` and an `AAPS` with 12.5 units of active insulin, home screen): with `settings put system font_scale` 1.0, 1.15, 1.3, 1.5
@@ -565,8 +566,9 @@ over nothing:
 
 - [ ] Emulator (wearer): `SYNTHETIC --ez on true --ei endsInMin 300` → the end countdown in the shade (bar, timer);
       with Settings › Status bar › *Notification icon* chosen the status bar chip shows the timer. A reminder set in
-      Settings › Sensor end for a minute ahead → it shows then ("Sensor ends today at …"). `--ei endsInMin 1` →
-      "Sensor ended" a minute later.
+      Settings › Sensor end for a minute ahead → it shows then ("Sensor ends today at …"). `--ei endsInMin 1` → a
+      minute later the countdown is *Sensor past its end since …*, its bar indeterminate, no timer, the chip `−1m` (#343); no
+      *Sensor ended* while readings come. Swiped: it stays away, and home's *Show countdown* brings it back.
 - [ ] `SYNTHETIC --ez on true --ei warmupMin 20` → the warm-up countdown (bar filling, chip timer) in the glucose
       notification: **one** Sukrara notification (#344, `dumpsys notification`: id 1 alone), with every *Glucose in the
       status bar*; at its end the first reading → the glucose and "Sensor ready". `--ei warmupMin 2 --ei lateMin 20` →

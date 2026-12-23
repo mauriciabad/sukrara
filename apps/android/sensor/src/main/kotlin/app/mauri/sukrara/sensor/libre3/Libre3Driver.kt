@@ -76,6 +76,7 @@ internal class Libre3Driver(
     private var outSeq = 1 // outgoing CCM sequence, restarts at 1 each session
     private var backfillRequested = false
     private var endedSeen = false // the patch status said the sensor has ended (PatchState)
+    private var patchLifeCount = 0 // the newest patch status's life count (min)
     private var rejections = 0 // authorization rejections in a row (another app took the sensor over)
     private val glucoseTimeout = Runnable { onGlucoseTimeout() }
 
@@ -374,14 +375,15 @@ internal class Libre3Driver(
         val currentLifeCount = (d[8].toInt() and 0xFF) or ((d[9].toInt() and 0xFF) shl 8)
         val state = d[7].toInt() and 0xFF
         log("patch status: state=$state currentLifeCount=$currentLifeCount")
-        if (PatchState.ended(state, currentLifeCount, pairing.wearMin)) {
+        if (PatchState.ended(state)) {
             if (!endedSeen) {
                 endedSeen = true
                 events.onSensorEnded(pairing.serial)
             }
             if (PatchState.stopNow(state)) return stopForGood("patch state $state")
-            events.onStatus(LinkStatus.SensorEnded) // an expired sensor gets one glucose wait (grace period)
+            events.onStatus(LinkStatus.SensorEnded) // an expired sensor gets one glucose wait
         }
+        patchLifeCount = currentLifeCount
         if (currentLifeCount in 0 until pairing.warmupMin) {
             // no glucose yet: wait for the end of the warm-up instead of reconnecting every 2 minutes
             events.onStatus(LinkStatus.WarmingUp(pairing.warmupMin - currentLifeCount))
@@ -419,9 +421,9 @@ internal class Libre3Driver(
         }
     }
 
-    /** Authorized but no glucose: reconnect. */
+    /** Authorized but no glucose: reconnect, also past the wear length (it may still send), until it says it ended. */
     private fun onGlucoseTimeout() {
-        if (endedSeen) return stopForGood("no glucose after the sensor's end")
+        if (endedSeen || PatchState.giveUp(patchLifeCount, pairing.wearMin)) return stopForGood("no glucose after the sensor's end")
         fail("no glucose data after authorizing")
     }
 

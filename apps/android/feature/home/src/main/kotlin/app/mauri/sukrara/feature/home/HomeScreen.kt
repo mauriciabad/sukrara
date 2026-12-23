@@ -101,6 +101,7 @@ import app.mauri.sukrara.core.model.SourceProblem
 import app.mauri.sukrara.core.model.StorageTrouble
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
+import app.mauri.sukrara.core.model.endsAt
 import app.mauri.sukrara.core.model.minimed.MiniMedChannelState
 import app.mauri.sukrara.core.model.pump.PumpState
 import app.mauri.sukrara.core.model.storage.TreatmentDelivery
@@ -854,7 +855,7 @@ private fun SensorLine(
     Reveal(state.hiddenCountdowns.warmup && state.look.state == GlucoseLook.State.WARMING_UP) {
         ShowCountdownButton(onShowCountdown, Modifier.padding(horizontal = 4.dp))
     }
-    val ends = (state.glucose.sensor as? SensorState.Active)?.endsAt ?: return
+    val ends = state.glucose.sensor.endsAt ?: return
     val left = Duration.between(state.now, ends).seconds
     val early = EarlyReadings.until(state.glucose.sensor, state.now)
     Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp)) {
@@ -875,13 +876,13 @@ private fun SensorLine(
                     // partial minutes up: never "in 0 min" while it still runs
                     stringResource(R.string.home_sensor_ends, spanText((left + 59) / 60))
                 } else {
-                    stringResource(R.string.home_sensor_ended, spanText((-left / 60).coerceAtLeast(1)))
+                    stringResource(R.string.home_sensor_past_end, spanText((-left / 60).coerceAtLeast(1)))
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f),
             )
-            AnimatedVisibility(state.hiddenCountdowns.end && left > 0, enter = fadeIn(), exit = fadeOut()) {
+            AnimatedVisibility(state.hiddenCountdowns.end, enter = fadeIn(), exit = fadeOut()) {
                 ShowCountdownButton(onShowCountdown)
             }
         }
@@ -915,7 +916,7 @@ private fun ShowCountdownButton(
 
 /** The wearer's sensor ends within a day: home offers *Pair new sensor*. */
 internal fun lastDay(state: HomeUiState): Boolean {
-    val ends = (state.glucose.sensor as? SensorState.Active)?.endsAt ?: return false
+    val ends = state.glucose.sensor.endsAt ?: return false
     return state.glucose.spec?.owner == true && Duration.between(state.now, ends) <= Duration.ofDays(1)
 }
 
@@ -940,16 +941,16 @@ internal fun pillAction(
 }
 
 /**
- * The card draws the ended sensor's pill where the status pill goes ([StatusBadge.sensor]): *Replace sensor* once its
- * readings stop, *Ended · Replace sensor* beside a value while they keep arriving, unless an alert's or the [pump]'s pill
- * takes the place.
+ * The card draws the ended sensor's pill where the status pill goes ([StatusBadge.sensor]): *Replace sensor* past its
+ * end and once it has ended, *Ended · Replace sensor* beside its last value, unless an alert's or the [pump]'s pill takes
+ * the place.
  */
 internal fun sensorPill(
     state: HomeUiState,
     pump: PumpCard?,
 ): Boolean =
     state.look.state == GlucoseLook.State.ENDED ||
-        (state.look.ended && !StatusBadge.shows(state.glucose.alerts.status, pump, state.now.epochSecond))
+        (state.look.sensorOver && !StatusBadge.shows(state.glucose.alerts.status, pump, state.now.epochSecond))
 
 /** TalkBack's words for the pill: what it shows, as the card's sentence says it ([A11y.status]). */
 internal fun pillWords(

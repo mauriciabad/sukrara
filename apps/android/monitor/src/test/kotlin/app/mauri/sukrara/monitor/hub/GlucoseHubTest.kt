@@ -458,6 +458,46 @@ class GlucoseHubTest {
             assertEquals(1, source.bluetoothOn)
         }
 
+    /** #343: a source that says only the end (a poll, a wearer's phone): the hub says past it and, once the readings stop, ended. */
+    @Test
+    fun `a sensor is past its end while readings come and ends when they stop`() =
+        runTest {
+            val hub = hub()
+            val source = FakeSource()
+            backgroundScope.launch { hub.attach(source) }
+            runCurrent()
+            val end = clock.now().plusSeconds(120)
+
+            fun pass(min: Long) {
+                clock.advance(Duration.ofMinutes(min))
+                testScheduler.advanceTimeBy(min * 60_000)
+                runCurrent()
+            }
+            source.sensor.value = SensorState.Active(end, "s1")
+            source.emitted.emit(listOf(reading(120)))
+            runCurrent()
+            assertEquals(SensorState.Active(end, "s1"), hub.state.value.sensor)
+            pass(2)
+            assertEquals(SensorState.PastEnd(end, "s1"), hub.state.value.sensor)
+            pass(10)
+            source.emitted.emit(listOf(reading(118)))
+            runCurrent()
+            pass(15)
+            assertEquals("a reading 15 min old still counts", SensorState.PastEnd(end, "s1"), hub.state.value.sensor)
+            pass(1)
+            assertEquals(SensorState.Ended, hub.state.value.sensor)
+
+            // they come back: past its end again
+            source.emitted.emit(listOf(reading(131)))
+            runCurrent()
+            assertEquals(SensorState.PastEnd(end, "s1"), hub.state.value.sensor)
+
+            // the source itself says it ended: at once, whatever the last reading's age
+            source.sensor.value = SensorState.Ended
+            runCurrent()
+            assertEquals(SensorState.Ended, hub.state.value.sensor)
+        }
+
     @Test
     fun `the recent window holds the last 24 hours`() =
         runTest {

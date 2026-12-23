@@ -76,12 +76,12 @@ internal class ValueFace(
         when (face.state) {
             GlucoseLook.State.WARMING_UP -> drawWarmup(cv, box, checkNotNull(sensor), small)
 
-            // an ended sensor says so as soon as it has ended, instead of a value or "No reading since" (not an error)
+            // an ended sensor says so once its last value is old, instead of "No reading since" (not an error)
             GlucoseLook.State.ENDED -> drawEnded(cv, box, face.renew)
 
             GlucoseLook.State.NO_READINGS, GlucoseLook.State.NONE -> drawNone(cv, box, face, small)
 
-            // a sensor past its end whose readings keep arriving: the value, and its pill when no alert's takes the place
+            // a sensor past its end that still sends, or has just ended: the value, and its pill when no alert's takes the place
             GlucoseLook.State.VALUE -> drawNumber(cv, box, face, look ?: StatusBadge.sensor(face, w), ink, small)
         }
     }

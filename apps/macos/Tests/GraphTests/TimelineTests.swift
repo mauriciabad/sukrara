@@ -108,6 +108,14 @@ import Testing
         #expect(!read.contains(2940) && read.contains(3000) && read.contains(7200))
     }
 
+    /// #343: past its end without a new reading: each minute of the badge, then *Sensor ended* 15 min after the last reading.
+    @Test func aSensorPastItsEndThenEndedAreEntries() {
+        let sensor = SensorInfo(start: now - 15 * 86_400, end: now - 120, warmupEnd: now - 14 * 86_400)
+        let o = offsets(WidgetTimeline.dates(snapshot(readingAge: 30, sensor: sensor), now: nowDate))
+        #expect(o.contains(60) && o.contains(120) && o.contains(871))
+        #expect(!offsets(WidgetTimeline.dates(snapshot(readingAge: 1200, sensor: sensor), now: nowDate)).contains(60))
+    }
+
     /// #277: an entry a minute through a warm-up made a timeline of 99 full pictures, which the Mac's chronod refused
     /// to archive: the widget stayed blank the whole warm-up, every size. The countdown fits the budget and is never
     /// low; the rest of the warm-up comes with the next timeline.

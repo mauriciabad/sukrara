@@ -88,7 +88,7 @@ internal interface SensorEvents {
     /** Readings by the sensor's own index (the Libre 3's life count), for the LibreView upload. */
     fun onSensorGlucose(current: SensorGlucose?, history: List<SensorGlucose>) {}
 
-    /** The sensor said it has reached its end (patch state, life count). It may still send in a grace period. */
+    /** The sensor said it has ended (its own state, never its age): a newer reading takes it back. */
     fun onSensorEnded(serial: String) {}
 
     /** The device the scan picked isn't this pairing's sensor (an old one still bonded): skip it, scan again. */

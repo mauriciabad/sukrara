@@ -24,4 +24,27 @@ public enum SensorTiming {
     {
         now >= start && now < warmupEnd + warmupGrace && (latest.map { $0 < start } ?? true)
     }
+
+    /// A sensor past its end has ended once its newest reading is older than this: the age from which it no longer alerts.
+    public static let stoppedAfter: TimeInterval = 15 * 60
+
+    /// The sensor's phase at `now` (all unix s): it ends when its readings stop, not at its end. `latest` = the newest
+    /// reading's time (one from before `start` is the sensor's before); `endedAt` = when the source said it ended (nil = it
+    /// doesn't say), true until a newer reading comes. Without that, from `end` on it is past its end while the newest
+    /// reading is at most `stoppedAfter` old.
+    public static func phase(
+        start: TimeInterval, warmupEnd: TimeInterval, end: TimeInterval, latest: TimeInterval?, now: TimeInterval,
+        endedAt: TimeInterval? = nil
+    ) -> SensorPhase {
+        let newest = latest.flatMap { $0 >= start ? $0 : nil }
+        if let endedAt, newest.map({ $0 <= endedAt }) ?? true { return .ended }
+        if now < end {
+            return warming(start: start, warmupEnd: warmupEnd, latest: latest, now: now) ? .warming : .active
+        }
+        if let newest, now - newest <= stoppedAfter { return .pastEnd }
+        return .ended
+    }
 }
+
+/// What a sensor is doing (#343, contracts/sensor/life.json `phases`): `pastEnd` = past its end, its readings still come.
+public enum SensorPhase: String, Sendable { case warming, active, ended, pastEnd = "past_end" }

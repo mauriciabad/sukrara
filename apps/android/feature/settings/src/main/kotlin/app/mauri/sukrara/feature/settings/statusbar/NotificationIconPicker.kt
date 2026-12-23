@@ -47,8 +47,8 @@ object NotificationIconPreview {
         unit: GlucoseUnit,
         sensor: SensorState = SensorState.None,
     ): GlucoseLook? {
-        val state = sensor.faceSensor(now.epochSecond)
         val newest = readings.lastOrNull()?.toPoint()
+        val state = sensor.faceSensor(newest?.t, now.epochSecond)
         if (newest == null && state == null) return null
         return GlucoseCard.face(newest, now.epochSecond, state, CardSurface.NOTIFICATION_ICON_PREVIEW, unit)
     }

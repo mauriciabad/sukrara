@@ -252,11 +252,16 @@ How many days a sensor lasts.
 _Avoid_: wear, session · duración, sesión
 
 **Sensor end** · Fin del sensor:
-The moment a sensor stops giving readings, planned from its start.
+The moment a sensor should stop giving readings, planned from its start.
 _Avoid_: expiry · caducidad
 
+**Past its end** · Fuera de plazo:
+The sensor's end has passed and it still gives readings, which can stop at any moment. With the time: *Sensor 9 min past
+its end* · *El sensor lleva 9 min fuera de plazo*; on the card, *−9m* · *−9 min*.
+_Avoid_: expired, overdue, grace period · caducado, vencido, periodo de gracia
+
 **Sensor ended** · Sensor finalizado:
-The sensor's life is over and it gives no more readings. Before that, the verb is *ends* · *termina*: *termina en 3 días*.
+The sensor's life is over and it gives no more readings: never said while they still come. Before that, the verb is *ends* · *termina*: *termina en 3 días*.
 _Avoid_: expired · **sensor terminado**, caducado
 
 **Pair** · Emparejar:

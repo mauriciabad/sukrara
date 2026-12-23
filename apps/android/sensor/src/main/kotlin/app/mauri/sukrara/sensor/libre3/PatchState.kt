@@ -15,12 +15,21 @@ internal object PatchState {
     const val NEVER_STARTED = 1
     const val EXPIRED = 5
 
-    /** The sensor has reached its end: an expired/terminated/error state, or the life count past its wear length. */
-    fun ended(state: Int, lifeCount: Int, wearMin: Int): Boolean = state >= EXPIRED || (wearMin > 0 && lifeCount >= wearMin)
+    /** A sensor this far past its wear length that never said it expired and sends nothing isn't waited for (min). */
+    const val GIVE_UP_MIN = 12 * 60
 
     /**
-     * Stop connecting at once: terminated or error states never send glucose again. An expired sensor (5) or one past
-     * its wear length may still be in a grace period, so it gets one glucose wait first.
+     * The sensor says it has ended: an expired, terminated or error state. Its life count past the wear length doesn't: a
+     * Libre 3 Plus goes on sending for minutes in state 4 (#343: 12 and 35 min on the owner's).
+     */
+    fun ended(state: Int): Boolean = state >= EXPIRED
+
+    /**
+     * Stop connecting at once: terminated or error states never send glucose again. An expired sensor (5) gets one glucose
+     * wait first.
      */
     fun stopNow(state: Int): Boolean = state > EXPIRED
+
+    /** No glucose came after authorizing, and none is worth reconnecting for: [GIVE_UP_MIN] past the wear length. */
+    fun giveUp(lifeCount: Int, wearMin: Int): Boolean = wearMin > 0 && lifeCount >= wearMin + GIVE_UP_MIN
 }

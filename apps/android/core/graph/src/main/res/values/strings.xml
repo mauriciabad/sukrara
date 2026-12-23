@@ -135,6 +135,8 @@
     <!-- %1$s = card_app_* ("Libre app") -->
     <string name="a11y_sensor_ended_in">Sensor ended. Replace it in %1$s</string>
     <string name="a11y_sensor_ended_on_pump">Sensor ended. Replace it on your pump</string>
+    <!-- A sensor past its end that still sends readings: %1$s = the time since its end (9 min, 2 days) -->
+    <string name="a11y_sensor_past_end">Sensor %1$s past its end</string>
     <string name="a11y_sensor_ends">Sensor ends in %1$s</string>
     <plurals name="a11y_muted_left">
         <item quantity="one">Alerts muted, %1$s left</item>

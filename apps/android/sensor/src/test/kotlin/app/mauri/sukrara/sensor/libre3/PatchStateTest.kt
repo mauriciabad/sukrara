@@ -11,29 +11,34 @@ import org.junit.Test
 class PatchStateTest {
     @Test
     fun running() {
-        assertFalse(PatchState.ended(4, 10_000, 21_600))
-        assertFalse(PatchState.ended(4, 21_599, 21_600))
+        assertFalse(PatchState.ended(4))
         assertFalse(PatchState.stopNow(4))
     }
 
     @Test
     fun theOwnersExpiredSensor() {
         // state=5 currentLifeCount=21635 — ended, one glucose wait (grace) then stop
-        assertTrue(PatchState.ended(5, 21_635, 21_600))
+        assertTrue(PatchState.ended(5))
         assertFalse(PatchState.stopNow(5))
     }
 
+    /** #343: past its wear length and still in state 4 it goes on sending; only its own word, or 12 h of nothing, ends it. */
     @Test
-    fun pastWearLength() = assertTrue(PatchState.ended(4, 21_600, 21_600))
+    fun pastWearLength() {
+        assertFalse(PatchState.ended(4))
+        assertFalse(PatchState.giveUp(21_612, 21_600))
+        assertFalse(PatchState.giveUp(21_600 + 719, 21_600))
+        assertTrue(PatchState.giveUp(21_600 + 720, 21_600))
+    }
 
     @Test
     fun terminatedOrErrorStopsAtOnce() {
         for (s in 6..8) {
-            assertTrue(PatchState.ended(s, 100, 21_600))
+            assertTrue(PatchState.ended(s))
             assertTrue(PatchState.stopNow(s))
         }
     }
 
     @Test
-    fun unknownWearLength() = assertFalse(PatchState.ended(4, 30_000, 0))
+    fun unknownWearLength() = assertFalse(PatchState.giveUp(30_000, 0))
 }

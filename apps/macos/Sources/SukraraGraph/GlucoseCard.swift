@@ -141,7 +141,7 @@ public enum GlucoseCard {
     ) -> GlucoseLook {
         var look = Freshness.look(
             sgv: latest?.sgv, t: latest?.t, rate: latest?.rate, band: latest?.trendBand, now: now,
-            ended: sensor?.ended == true,
+            ended: sensor?.ended == true, pastEnd: sensor?.pastEnd == true,
             warmup: sensor?.warmup, stale: latest?.staleAge ?? Freshness.staleS, format: format)
         look.renew = sensor?.renew ?? .here
         return look

@@ -262,6 +262,7 @@ object GlucoseCard {
                 nowS,
                 band = latest?.band,
                 ended = sensor?.ended == true,
+                pastEnd = sensor?.pastEnd == true,
                 warmup = sensor?.warmup,
                 unit = unit,
                 locale = locale,

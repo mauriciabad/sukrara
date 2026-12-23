@@ -90,6 +90,13 @@ sealed interface SensorState {
     /** [id]: the source's identity of the sensor (its serial; null = the source doesn't know one). */
     data class Active(val endsAt: Instant?, val id: String? = null) : SensorState
 
+    /**
+     * Past its end at [endedAt] and still sending readings, which can stop at any moment (#343,
+     * [SensorTiming.phase]); [id] as in [Active].
+     */
+    data class PastEnd(val endedAt: Instant, val id: String? = null) : SensorState
+
+    /** Past its end and its readings have stopped, or the sensor itself said it ended. */
     data object Ended : SensorState
 
     /** This build has no Libre 3 native core (a debug build made without Juggluco). */
@@ -100,6 +107,15 @@ sealed interface SensorState {
     /** The sensor can't be read until the person does something (the UI words live in the new-sensor flow and Settings › Sensor). */
     data class ActionNeeded(val action: SensorAction) : SensorState
 }
+
+/** When this sensor ends or ended while it sends readings ([SensorState.Active], [SensorState.PastEnd]); null = not known. */
+val SensorState.endsAt: Instant?
+    get() =
+        when (this) {
+            is SensorState.Active -> endsAt
+            is SensorState.PastEnd -> endedAt
+            else -> null
+        }
 
 /** What the person has to do so the sensor can be read again (home's no-data reason and Settings › Sensor say it). */
 enum class SensorAction {

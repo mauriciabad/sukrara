@@ -24,6 +24,7 @@ import app.mauri.sukrara.core.model.SensorEndConfig
 import app.mauri.sukrara.core.model.SensorLook
 import app.mauri.sukrara.core.model.SensorReminder
 import app.mauri.sukrara.core.model.SensorState
+import app.mauri.sukrara.core.model.endsAt
 import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.designsystem.dialog.NumberDialog
 import app.mauri.sukrara.designsystem.dialog.NumberInput
@@ -178,7 +179,7 @@ internal fun weekdayTime(
         .getDisplayName(TextStyle.SHORT, locale) + " " + ClockText.time(t, zone = zone)
 
 /** The sensor's end as the page knows it (epoch s), or null. */
-private fun SensorState.endS(): Long? = (this as? SensorState.Active)?.endsAt?.epochSecond
+private fun SensorState.endS(): Long? = endsAt?.epochSecond
 
 /**
  * Settings › Sensor end (the wearer): this sensor's end, the reminders (rows; a row opens its sheet,
@@ -445,6 +446,10 @@ internal fun currentSensor(
                     stringResource(R.string.st_sensorend_current_ends, at)
                 }
             } ?: stringResource(R.string.st_sensorend_current_unknown)
+        }
+
+        is SensorState.PastEnd -> {
+            stringResource(R.string.st_sensorend_current_ended, ClockText.dateTime(sensor.endedAt.epochSecond))
         }
 
         is SensorState.WarmingUp -> {

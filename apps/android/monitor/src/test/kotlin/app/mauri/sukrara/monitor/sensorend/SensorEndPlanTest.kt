@@ -307,7 +307,7 @@ class SensorEndPlanTest {
     fun `an early end stays when the source still reports the planned end`() {
         val m = mem("2026-03-10T14:30").copy(config = cfg.hashCode())
         val now = t("2026-03-09T12:00")
-        val ended = m.copy(end = now - 60)
+        val ended = m.copy(end = now - 60, stopped = true)
         val again = SensorEndPlan.remember(ended, m.start, m.end, m.warmupEnd, cfg.hashCode(), now)
         assertEquals(now - 60, again.end)
     }

@@ -5,6 +5,7 @@ package app.mauri.sukrara.graph
 
 import app.mauri.sukrara.core.model.AlertUiState
 import app.mauri.sukrara.core.model.GlucoseState
+import app.mauri.sukrara.core.model.SensorPhase
 import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SensorTiming
 import app.mauri.sukrara.core.model.Treatment
@@ -70,6 +71,10 @@ fun SensorState.cardInfo(renew: SensorRenew = SensorRenew.HERE): SensorInfo? =
             endsAt?.let { SensorInfo(startS = it.epochSecond - WEAR_S, endS = it.epochSecond, renew = renew) }
         }
 
+        is SensorState.PastEnd -> {
+            SensorInfo(startS = endedAt.epochSecond - WEAR_S, endS = endedAt.epochSecond, renew = renew)
+        }
+
         is SensorState.WarmingUp -> {
             readyAt?.epochSecond?.let { ready ->
                 val start = ready - SensorTiming.DEFAULT_WARMUP_MIN * 60L
@@ -106,7 +111,7 @@ fun SensorState.cardSensor(
     cardInfo(renew)
         ?: when (this) {
             SensorState.Ended -> {
-                SensorInfo(startS = now.epochSecond - WEAR_S, endS = now.epochSecond, renew = renew)
+                SensorInfo(startS = now.epochSecond - WEAR_S, endS = now.epochSecond, renew = renew, endedAtS = now.epochSecond)
             }
 
             is SensorState.WarmingUp -> {
@@ -124,7 +129,8 @@ private const val WEAR_S = SensorTiming.DEFAULT_WEAR_MIN * 60L
  * The next moment the sensor's part of a card changes by itself after [now] (#226: a widget kept "Warming up · 1h"
  * for 40 minutes, nothing redrew it): while warming up, each whole minute of its figure (rounded up), *Almost
  * ready* at its end and the give-up [SensorTiming.WARMUP_GRACE_S] later; the badge's figure (days, hours, then
- * minutes left, rounded down) and the end. null = nothing more (no sensor, or past its end).
+ * minutes left, rounded down) and the end; past it the time since (rounded down too) and the moment its readings have
+ * stopped ([SensorTiming.STOPPED_AFTER_S]). null = nothing more (no sensor, or it has ended).
  */
 fun sensorNextChangeAt(
     info: SensorInfo?,
@@ -144,6 +150,17 @@ fun sensorNextChangeAt(
         // the figure is left / unit, rounded down: it drops once the time left goes under its multiple
         times += info.endS - (left / unit) * unit + 1
         times += info.endS
+    }
+    if (SensorLife.phase(info, latestT, now) == SensorPhase.PAST_END) {
+        val since = now - info.endS
+        val unit =
+            when {
+                since >= 86_400 -> 86_400L
+                since >= 3600 -> 3600L
+                else -> 60L
+            }
+        times += info.endS + (since / unit + 1) * unit
+        latestT?.let { times += it + SensorTiming.STOPPED_AFTER_S + 1 }
     }
     val ready = info.warmupEndS
     if (ready != null && SensorLife.warming(info, latestT, now)) {

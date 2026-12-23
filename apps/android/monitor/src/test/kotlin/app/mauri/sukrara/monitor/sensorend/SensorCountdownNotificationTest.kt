@@ -107,6 +107,28 @@ class SensorCountdownNotificationTest {
         assertEquals(250, style.progress) // 2 h of 8 gone
     }
 
+    /** #343: past the end the same notification has no timer, no end of its own and an indeterminate bar. */
+    @Test fun `past the end the countdown's notification says since when, with an indeterminate bar`() {
+        val now = System.currentTimeMillis() / 1000
+        val end = now - 9 * 60
+        presenter.countdown(now + 60, hours = 8, now = now, promote = false)
+        presenter.pastEnd(end, now, promote = true)
+        val n = posted(SensorNotice.COUNTDOWN)
+        assertEquals(0L, n.timeoutAfter)
+        assertFalse(n.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER))
+        assertEquals(end * 1000, n.`when`)
+        assertEquals("−9m", n.shortCriticalText)
+        assertEquals("Readings can stop at any moment", n.extras.getCharSequence(Notification.EXTRA_TEXT).toString())
+        assertTrue(
+            n.extras
+                .getCharSequence(Notification.EXTRA_TITLE)
+                .toString()
+                .startsWith("Sensor past its end since "),
+        )
+        assertTrue((Notification.Builder.recoverBuilder(ctx, n).style as Notification.ProgressStyle).isProgressIndeterminate)
+        assertTrue(n.flags and Notification.FLAG_ONGOING_EVENT != 0)
+    }
+
     @Test fun `the warm-up countdown has no timeout`() {
         presenter.warmup(start = now - 600, warmupEnd = now + 3000, now = now, waiting = false)
         assertEquals(0L, posted(SensorNotice.WARMUP).timeoutAfter)

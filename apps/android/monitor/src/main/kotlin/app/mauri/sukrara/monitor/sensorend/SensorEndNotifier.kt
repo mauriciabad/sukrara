@@ -7,6 +7,7 @@ import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.HiddenCountdowns
 import app.mauri.sukrara.core.model.SensorEndConfig
 import app.mauri.sukrara.core.model.SensorState
+import app.mauri.sukrara.core.model.SensorTiming
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.graph.cardInfo
 import kotlinx.coroutines.flow.Flow
@@ -25,6 +26,9 @@ interface SensorEndPresenter {
 
     /** The end countdown; [promote] = ask for a Live Update (only while the glucose chip is off). */
     fun countdown(end: Long, hours: Int, now: Long, promote: Boolean)
+
+    /** Past its [end] and still sending: in the countdown's place, no timer; readings can stop at any moment (#343). */
+    fun pastEnd(end: Long, now: Long, promote: Boolean)
 
     /** The warm-up countdown to [warmupEnd]; [waiting] = past it, "Almost ready" without a timer. */
     fun warmup(start: Long, warmupEnd: Long, now: Long, waiting: Boolean)
@@ -66,6 +70,12 @@ class SensorEndNotifier(
 ) {
     private val mutex = Mutex()
 
+    /** When this process began to listen: readings that stopped before it may only be on their way back. */
+    private val since = clock.now().epochSecond
+
+    /** This process has heard of a sensor that sends or warms up: an [SensorState.Ended] after that is news. */
+    private var heardRunning = false
+
     /** What a swipe hid for this sensor (#226). The Live Update guide: never reposted by itself, only when asked. */
     val hidden: Flow<HiddenCountdowns> =
         store.data
@@ -97,11 +107,12 @@ class SensorEndNotifier(
         s: SensorEndSettings,
     ) = mutex.withLock {
         val now = clock.now().epochSecond
-        val before = store.data.first()
-        if (!wearer) return@withLock forget(before)
+        val saved = store.data.first()
+        if (!wearer) return@withLock forget(saved)
         val info = sensor.cardInfo()
         // no sensor, or a new one with no dates yet (MiniMed only says that it warms up): the last one's notices go
-        if (sensor == SensorState.None || (sensor is SensorState.WarmingUp && info == null)) return@withLock park(before)
+        if (sensor == SensorState.None || (sensor is SensorState.WarmingUp && info == null)) return@withLock park(saved)
+        val before = heard(saved, sensor, latestS, now)
         val mem =
             when {
                 info != null -> {
@@ -126,7 +137,36 @@ class SensorEndNotifier(
             }
         // a new sensor: the old one's notices go
         if (before.known && (mem.start != before.start || mem.id != before.id)) SensorNotice.entries.forEach(presenter::cancel)
-        apply(mem, latestS?.takeIf { it >= mem.start }, s, now)
+        val newest = latestS?.takeIf { it >= mem.start }
+        // also for a sensor just met (a source chosen now): one already past its end may still send
+        apply(mem.copy(lastReading = maxOf(mem.lastReading, newest ?: 0)), newest, s, now)
+    }
+
+    /**
+     * What [m] knows of its sensor's readings with the hub's [sensor] and the newest reading at [latestS] (#343). Readings
+     * that come back after *Sensor ended* take it down, and it comes again when they stop again: no data is quiet by then
+     * (contracts/alerts/SPEC.md §1), so it is what tells the person.
+     */
+    private fun heard(
+        m: SensorEndMemory,
+        sensor: SensorState,
+        latestS: Long?,
+        now: Long,
+    ): SensorEndMemory {
+        if (!m.known) return m.also { heardRunning = heardRunning || sensor.sends() }
+        val newest = latestS?.takeIf { it >= m.start } ?: 0
+        val last = m.copy(lastReading = maxOf(m.lastReading, newest))
+        if (sensor == SensorState.Ended) {
+            // the hub's first word after a start may only mean that no reading has come yet
+            val news = heardRunning || now < m.end
+            return last.copy(stopped = m.stopped || news)
+        }
+        heardRunning = heardRunning || sensor.sends()
+        if (newest == 0L || now - newest > SensorTiming.STOPPED_AFTER_S) return last
+        // Bluetooth off after it ended says nothing about the sensor: only a newer reading does
+        if (m.stopped && newest <= m.lastReading) return last
+        if (m.endedShown) presenter.cancel(SensorNotice.ENDED)
+        return last.copy(stopped = false, waitUntil = 0, endedShown = false, lastEnded = 0)
     }
 
     /**
@@ -156,16 +196,25 @@ class SensorEndNotifier(
         }
 
     /**
-     * A countdown was swiped away: not shown again for this sensor ([warmup] = the warm-up one, and no "ready"). The end
-     * countdown also goes by itself at the end (its timeout sends the same intent): that is no swipe.
+     * A countdown was swiped away: not shown again for this sensor ([warmup] = the warm-up one, and no "ready"; [pastEnd] =
+     * the end's, past it). The end countdown also goes by itself at the end (its timeout sends the same intent): that is no
+     * swipe, and what comes after it is shown.
      */
-    suspend fun dismissed(warmup: Boolean) =
-        mutex.withLock {
-            val now = clock.now().epochSecond
-            val timedOut = !warmup && store.data.first().let { it.known && now >= it.end - SensorEndPlan.TICK_WINDOW }
-            if (!timedOut) store.update { if (warmup) it.copy(warmupDismissed = true) else it.copy(countdownDismissed = true) }
-            presenter.cancel(if (warmup) SensorNotice.WARMUP else SensorNotice.COUNTDOWN)
-        }
+    suspend fun dismissed(
+        warmup: Boolean,
+        pastEnd: Boolean = false,
+    ) {
+        val timedOut =
+            mutex.withLock {
+                val now = clock.now().epochSecond
+                val timedOut =
+                    !warmup && !pastEnd && store.data.first().let { it.known && now >= it.end - SensorEndPlan.TICK_WINDOW }
+                if (!timedOut) store.update { if (warmup) it.copy(warmupDismissed = true) else it.copy(countdownDismissed = true) }
+                presenter.cancel(if (warmup) SensorNotice.WARMUP else SensorNotice.COUNTDOWN)
+                timedOut
+            }
+        if (timedOut) check()
+    }
 
     private suspend fun forget(before: SensorEndMemory) {
         SensorNotice.entries.forEach(presenter::cancel)
@@ -190,8 +239,12 @@ class SensorEndNotifier(
         s: SensorEndSettings,
         now: Long,
     ) {
-        val p = SensorEndPlan.plan(s.config, s.countdownHours, now, clock.zone, m0, first)
-        var mem = m0
+        // the readings stopped while the app wasn't running (the phone was off at the end): time for them to come back
+        val stop = maxOf(m0.end, m0.lastReading + SensorTiming.STOPPED_AFTER_S)
+        val missed = m0.over(now) && !m0.stopped && !m0.endedShown && m0.waitUntil == 0L && since > stop + SensorEndPlan.BACK_SLACK
+        val m = if (missed) m0.copy(waitUntil = now + SensorEndPlan.BACK_WAIT) else m0
+        val p = SensorEndPlan.plan(s.config, s.countdownHours, now, clock.zone, m, first)
+        var mem = m
         if (p.warmup) mem = mem.copy(warmupShown = true)
         if (p.ready) mem = mem.copy(readyShown = true)
         // remembered: after a restart the warm-up must not come back before the next reading
@@ -215,6 +268,8 @@ class SensorEndNotifier(
                 now,
                 promote = !s.chip,
             )
+        } else if (p.pastEnd) {
+            presenter.pastEnd(mem.end, now, promote = !s.chip)
         } else {
             presenter.cancel(SensorNotice.COUNTDOWN)
         }
@@ -232,5 +287,10 @@ private fun SensorState.id(): String? =
     when (this) {
         is SensorState.WarmingUp -> id
         is SensorState.Active -> id
+        is SensorState.PastEnd -> id
         else -> null
     }
+
+/** The source reads a sensor that warms up or sends. */
+private fun SensorState.sends(): Boolean =
+    this is SensorState.WarmingUp || this is SensorState.PastEnd || (this is SensorState.Active && endsAt != null)

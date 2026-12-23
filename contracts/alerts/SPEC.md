@@ -13,7 +13,7 @@ One rule set for **Sukrara for Android** (wearer + follower) and **Sukrara for M
 | `extremely_high` | `sgv ≥ mgdl` | on | 300 mg/dL | 5 min, alarm volume | *final boss*: the most insistent high |
 | `falling_fast` | `held ≤ −rate` (*Fast alerts read the trend*, below) | off | 2.0 mg/dL/min | 30 min | quick down sweep |
 | `rising_fast` | `held ≥ +rate` | off | 2.0 mg/dL/min | 30 min | quick up sweep |
-| `no_data` | no reading for `min` minutes since the last reading, or since the reading source started when that is newer (a source that never delivers a first reading alerts too), unless the sensor has ended or is warming up (core/SensorLife; a running one clears) | on | 20 min | 60 min | *connection lost* blip |
+| `no_data` | no reading for `min` minutes since the last reading, or since the reading source started when that is newer (a source that never delivers a first reading alerts too), unless the sensor is past its end or is warming up (contracts/sensor/life.json; a running one clears) | on | 20 min | 60 min | *connection lost* blip |
 
 The defaults are the user's own settings (2026-10-18). Low alerts **strictly below** its threshold, very low **at or
 below** its own, the highs at or above theirs (the owner, 2026-11-12: "the 70 is the threshold, but 70 itself is
@@ -41,6 +41,11 @@ as far away as they were, measured exactly on a clock that never jumps (Android 
 `CLOCK_MONOTONIC`; the first input after a restart has none, so what was due comes at most one input later). A reading
 dated after now counts as taken now. A clock set forward needs nothing: what came due alerts at once (scenarios
 `other.txt`).
+
+**Past the sensor's end** (#343). A sensor can go on sending after its end (a Libre 3 Plus for minutes, a Dexcom for 12 hours,
+one with a wrong length for a day) and stop at any moment. Those readings are real, so every other alert goes on as before.
+No data is quiet from the end on, whether readings still come (`past_end`) or have stopped (`ended`): *Sensor ended* says that
+they stopped. A sensor whose readings stop before its end rings no data as any other, until the end (scenarios `other.txt`).
 
 **LO / HI.** A sensor that reads below / above what it can measure sends a flagged reading, LO (`sgv < 40`, sent as
 39) or HI (`sgv > 400`, sent as 401), never a made-up number. Its real value is beyond every threshold: LO matches

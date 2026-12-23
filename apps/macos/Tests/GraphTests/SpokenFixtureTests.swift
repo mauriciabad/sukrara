@@ -33,7 +33,8 @@ import Testing
         let sensor = s.number("start").map { start in
             SensorInfo(
                 start: now + start, end: now + s.number("end")!, warmupEnd: now + start + 3600,
-                renew: s.string("renew").flatMap(SensorRenew.init(rawValue:)))
+                renew: s.string("renew").flatMap(SensorRenew.init(rawValue:)),
+                endedAt: s.number("said").map { now + $0 })
         }
         let card = c.child("card")
         let rings = (card["rings"] as? [[String: Any]] ?? []).map(JSON.init).map {

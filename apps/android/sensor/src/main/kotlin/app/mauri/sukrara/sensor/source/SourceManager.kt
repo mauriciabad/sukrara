@@ -149,6 +149,12 @@ class SourceManager internal constructor(
             infoState.value = value
         }
     private var latestReading: Instant? = null
+
+    /** The newest reading since the app started, kept when the link starts over: past its end the sensor ends by it. */
+    private var newestReading: Instant? = null
+
+    /** When the sensor itself said it ended (epoch s); null = it hasn't. A newer reading takes it back. */
+    private var endedAt: Long? = null
     private var link: GattLink? = null
 
     /** The [watchdog]'s restarts since the last reading. */
@@ -659,6 +665,7 @@ class SourceManager internal constructor(
 
         override fun onSensorEnded(serial: String) {
             val now = clock.now().epochSecond
+            endedAt = now
             info = info?.let { if (it.endEpoch > now) it.copy(endEpoch = now) else it }
             refreshSensor()
         }
@@ -668,6 +675,7 @@ class SourceManager internal constructor(
         }
 
         override fun onSessionStart(startEpoch: Long) {
+            if (info?.startEpoch != startEpoch) endedAt = null // another session: what the last one said is over
             info = SensorLife.fromStart(label, startEpoch, pairing.wearMin, pairing.warmupMin)
             refreshSensor()
             scope.launch { pairings.setStart(pairing, startEpoch) }
@@ -745,6 +753,7 @@ class SourceManager internal constructor(
         info = null
         running = null
         latestReading = null
+        endedAt = null
         _status.value = SourceStatus.NotStarted
     }
 
@@ -757,6 +766,7 @@ class SourceManager internal constructor(
             latestReading = newest
             restartsInARow = 0
         }
+        if (newestReading.let { it == null || newest > it }) newestReading = newest
         if (live) _status.value = SourceStatus.Live(newest)
         refreshSensor()
     }
@@ -805,5 +815,7 @@ class SourceManager internal constructor(
     }
 
     private fun lifeState(): SensorState =
-        info?.let { SensorLife.state(it, latestReading?.epochSecond, clock.now().epochSecond) } ?: SensorState.Active(null)
+        info?.let {
+            SensorLife.state(it, (latestReading ?: newestReading)?.epochSecond, clock.now().epochSecond, endedAt)
+        } ?: SensorState.Active(null)
 }

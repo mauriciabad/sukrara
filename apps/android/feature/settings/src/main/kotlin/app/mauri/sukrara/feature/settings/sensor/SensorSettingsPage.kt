@@ -317,6 +317,9 @@ private fun hasNotices(state: SensorSettingsState): Boolean {
     }
 }
 
+/** It warms up or sends readings, past its end too. */
+private fun SensorState.runs(): Boolean = this is SensorState.Active || this is SensorState.WarmingUp || this is SensorState.PastEnd
+
 /** Sukrara reads the sensor itself and has none. */
 private fun noSensor(state: SensorSettingsState): Boolean =
     state.state == SensorState.None && !state.online && state.worn.name == null && state.source == SourceChoice.Libre3Direct
@@ -337,7 +340,7 @@ internal fun WornRow(
     val name = if (none) null else state.worn.name ?: stringResource(if (theirs) R.string.st_sensor_theirs else R.string.st_sensor_yours)
     val end = state.life?.end ?: state.sensor?.endsAt
     // only a running sensor has time left: an ended one (also ended early) has none
-    val running = !state.stopped && (state.state is SensorState.Active || state.state is SensorState.WarmingUp)
+    val running = !state.stopped && state.state.runs()
     val left = end?.takeIf { running }?.let { Duration.between(at, it).toMinutes() }?.takeIf { it > 0 }
     val res = LocalContext.current.resources
     val ended = Color(GraphPalette.of(MaterialTheme.colorScheme.surface.luminance() < 0.5f).veryLow)
@@ -460,7 +463,7 @@ private fun StateNotice(
         return
     }
     val skipped = state.family?.skippedOld ?: 0
-    val running = state.state is SensorState.Active || state.state is SensorState.WarmingUp
+    val running = state.state.runs()
     if (running && state.link == SourceLink.Searching && skipped > 0) {
         val text = pluralStringResource(R.plurals.st_sensor_skipped_old, skipped, skipped, state.family?.label.orEmpty())
         StateStrip(DsR.drawable.ds_ic_dia_sensor, text, listOf(pair))
@@ -558,7 +561,7 @@ private fun StateNotice(
             }
         }
 
-        is SensorState.WarmingUp, is SensorState.Active -> {
+        is SensorState.WarmingUp, is SensorState.Active, is SensorState.PastEnd -> {
             Unit
         }
     }
@@ -841,6 +844,10 @@ private fun statusText(
                 )
             }
 
+            is SensorState.PastEnd -> {
+                stringResource(R.string.st_sensor_status_running)
+            }
+
             else -> {
                 stringResource(R.string.st_sensor_status_unknown)
             }
@@ -863,7 +870,7 @@ private fun statusText(
             warmingText(s, zone)
         }
 
-        is SensorState.Active -> {
+        is SensorState.Active, is SensorState.PastEnd -> {
             when (state.link) {
                 SourceLink.JugglucoUnreachable -> {
                     stringResource(R.string.st_sensor_status_juggluco_unreachable)

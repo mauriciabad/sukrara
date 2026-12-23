@@ -8,7 +8,9 @@ import app.mauri.sukrara.core.model.LinkState
 import app.mauri.sukrara.core.model.LinkUpdate
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.ReadingSource
+import app.mauri.sukrara.core.model.SensorPhase
 import app.mauri.sukrara.core.model.SensorState
+import app.mauri.sukrara.core.model.SensorTiming
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.SourceStatus
 import app.mauri.sukrara.core.model.WearerSource
@@ -345,7 +347,7 @@ class FollowerEngine(
         follower = StreamFollower(crypto, r.stream)
         persistedAt = now()
         latestSettings.value = r.settings
-        _sensor.value = sensorState(r.sensor)
+        _sensor.value = sensorState(r)
         render()
     }
 
@@ -1047,7 +1049,6 @@ class FollowerEngine(
                         item.live.reading?.let { next = heard(next, listOf(it), relay, ev.createdAt) }
                         if (item.sensorChanged) {
                             next = next.copy(sensor = item.live.sensor)
-                            _sensor.value = sensorState(item.live.sensor)
                         }
                     }
 
@@ -1109,6 +1110,7 @@ class FollowerEngine(
         val trustChanged =
             before.copy(seen = emptyMap(), rekeyAt = emptyMap(), alertsSeen = emptyMap(), sensorCreatedAt = 0) !=
                 f.state.copy(seen = emptyMap(), rekeyAt = emptyMap(), alertsSeen = emptyMap(), sensorCreatedAt = 0)
+        _sensor.value = sensorState(next)
         commit(
             next,
             force =
@@ -1457,13 +1459,24 @@ class FollowerEngine(
         send(events.gift(r.stream.follower, identity, Rumor.Version, now, now + Wire.TTL_VERSION))
     }
 
-    private fun sensorState(life: SensorLife?): SensorState =
-        when {
-            life == null -> SensorState.None
-            now() < life.warmupEnd -> SensorState.WarmingUp(Instant.ofEpochSecond(life.warmupEnd))
-            now() >= life.end -> SensorState.Ended
-            else -> SensorState.Active(Instant.ofEpochSecond(life.end))
+    /**
+     * The wearer's sensor as [r] knows it. Past its end it ends when the wearer's readings stop coming, or at once when the
+     * wearer's phone said it ended (its status `ended`) and no reading is newer (contracts/sensor/life.json `phases`).
+     */
+    private fun sensorState(r: FollowerRecord): SensorState {
+        val life = r.sensor ?: return SensorState.None
+        val now = now()
+        if (now < life.warmupEnd) return SensorState.WarmingUp(Instant.ofEpochSecond(life.warmupEnd))
+        val newest = said.lastEntry()?.key
+        val endedAt = r.status?.takeIf { it.status.st == "ended" }?.at
+        // before the end only the dates count: a sensor that failed early sends its new end
+        val phase = SensorTiming.phase(life.start, life.start, life.end, newest, now, endedAt?.takeIf { now >= life.end })
+        return when (phase) {
+            SensorPhase.WARMING, SensorPhase.ACTIVE -> SensorState.Active(Instant.ofEpochSecond(life.end))
+            SensorPhase.PAST_END -> SensorState.PastEnd(Instant.ofEpochSecond(life.end))
+            SensorPhase.ENDED -> SensorState.Ended
         }
+    }
 
     companion object {
         const val JOIN_TIMEOUT_MS = 25_000L

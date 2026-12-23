@@ -62,6 +62,7 @@ class SpokenFixtureTest {
                         now + it["end"].long()!!,
                         start + 60L * SensorTiming.DEFAULT_WARMUP_MIN,
                         SensorRenew.of(it["renew"].str()),
+                        it["said"].long()?.let { s -> now + s },
                     )
                 }
             val card = c["card"]?.jsonObject

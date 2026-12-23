@@ -16,21 +16,21 @@ enum StatusBadge {
     /// `kind` = the treatment kind whose colour and marker the badge uses; `tonal` = taken.
     struct Look: Equatable { var kind: String; var text: String; var short: String; var tonal: Bool }
 
-    /// The action pill on an ended sensor whose readings have stopped (round sensor-life), under "Sensor ended": the
+    /// The action pill beside the value of a sensor past its end that still sends (#343), and under "Sensor ended": the
     /// same pill, kind "sensor" (neutral colour, sensor disc).
     /// `renew`: where the new one is started (*Replace sensor* in Sukrara, *Replace in Libre app* with LibreLinkUp).
     static func replaceSensor(_ w: CardWords, _ renew: SensorRenew = .here) -> Look {
         Look(kind: "sensor", text: w.drawn.replaceIn(renew), short: w.drawn.replaceSensorShort, tonal: false)
     }
-    /// The pill beside the value of a sensor past its end whose readings keep arriving (#3): "Ended · Replace sensor".
+    /// The pill beside the last value of a sensor that has just ended (it said so itself): "Ended · Replace sensor".
     /// An alert's pill wins over it (the action that matters now); it comes back once that one is gone.
     static func sensorEnded(_ w: CardWords, _ renew: SensorRenew = .here) -> Look {
         Look(kind: "sensor", text: w.drawn.sensorEndedIn(renew), short: w.drawn.sensorEndedPillShort, tonal: false)
     }
-    /// The sensor's pill for `face` (contracts/graph/sensor `pill`; StatusBadge.sensor on Android): ended with a value,
-    /// ended without one, or none.
+    /// The sensor's pill for `face` (contracts/graph/sensor `pill`; StatusBadge.sensor on Android): past its end, ended
+    /// with its last value or without one, or none.
     static func sensor(_ face: GlucoseLook, _ w: CardWords) -> Look? {
-        if face.state == .ended { return replaceSensor(w, face.renew) }
+        if face.state == .ended || face.pastEnd { return replaceSensor(w, face.renew) }
         return face.ended ? sensorEnded(w, face.renew) : nil
     }
     /// The pill over a scrolled chart (GlucoseGraph, `ChartView.now`): the same pill, kind "now" (neutral colour, arrow).

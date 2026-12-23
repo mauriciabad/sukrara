@@ -11,7 +11,10 @@ import android.content.Intent
 import android.os.Build
 import android.util.Log
 import app.mauri.sukrara.core.model.NavTargets
+import app.mauri.sukrara.graph.CardWords
 import app.mauri.sukrara.graph.ClockText
+import app.mauri.sukrara.graph.Freshness
+import app.mauri.sukrara.graph.SensorLife
 import app.mauri.sukrara.monitor.AlertCheckReceiver
 import app.mauri.sukrara.monitor.R
 import app.mauri.sukrara.monitor.notify.AppActivities
@@ -36,7 +39,8 @@ import java.util.concurrent.ConcurrentHashMap
  * buttons**: the way out is a swipe (the delete intent keeps it away for this sensor, as the Live Update guide asks)
  * or Settings › Sensor end. The end countdown times out at the end (`setTimeoutAfter`), so its timer never runs below
  * zero however late the end's alarm is (#140); that timeout sends the delete intent too, which the notifier doesn't
- * take for a swipe at the end. The end countdown asks for promotion only while the glucose chip is off: the status
+ * take for a swipe at the end. A sensor that still sends then gets the past-end one in its place (#343): an indeterminate
+ * bar, no timer, since when, and that readings can stop at any moment. The end countdown asks for promotion only while the glucose chip is off: the status
  * bar shows one chip, and the glucose value keeps it.
  *
  * The warm-up countdown is in the glucose notification ([WarmupCarrier], #344: "i should have only 1"); only where that one
@@ -91,6 +95,26 @@ class AndroidSensorEndPresenter(
             perMille = bar,
             promote = promote,
             timeoutAt = end,
+        )
+    }
+
+    override fun pastEnd(
+        end: Long,
+        now: Long,
+        promote: Boolean,
+    ) {
+        // since when as the card's badge says it ("−9m"): the chip's text
+        val label = SensorLife.label(end, now, CardWords.of(ctx.resources))
+        // countdown → past the end: a fresh post, so the countdown's timeout and timer can't outlive it
+        if (posted[SensorNotice.COUNTDOWN]?.firstOrNull() != PAST_END) nm.cancel(id(SensorNotice.COUNTDOWN))
+        live(
+            SensorNotice.COUNTDOWN,
+            listOf(PAST_END, end, label, promote),
+            ctx.getString(R.string.sensor_past_end_title, Freshness.timeText(end, now)),
+            until = null,
+            perMille = null,
+            promote = promote,
+            past = Past(end, label),
         )
     }
 
@@ -199,21 +223,29 @@ class AndroidSensorEndPresenter(
         }
     }
 
+    /** The end that is behind ([end], epoch s: the notification's own "9m ago") and its [label] for the chip. */
+    private class Past(
+        val end: Long,
+        val label: String,
+    )
+
+    /** [perMille] null = an indeterminate bar. */
     private fun live(
         notice: SensorNotice,
         key: List<Any?>,
         title: String,
         until: Long?,
-        perMille: Int,
+        perMille: Int?,
         promote: Boolean,
         timeoutAt: Long? = null,
+        past: Past? = null,
     ) {
         if (posted[notice] == key) return
         val style =
             Notification
                 .ProgressStyle()
                 .setProgressSegments(listOf(Notification.ProgressStyle.Segment(1000)))
-                .setProgress(perMille)
+                .apply { if (perMille == null) setProgressIndeterminate(true) else setProgress(perMille) }
         val b =
             builder(Channels.SENSOR_COUNTDOWN)
                 .setSmallIcon(R.drawable.monitor_ic_timer)
@@ -224,8 +256,15 @@ class AndroidSensorEndPresenter(
                 .setOnlyAlertOnce(true)
                 .setCategory(Notification.CATEGORY_PROGRESS)
                 .setContentIntent(openApp())
-                .setDeleteIntent(dismissed(notice == SensorNotice.WARMUP))
-                .setGroup(NotificationGroups.Group.INFO.key)
+                .setDeleteIntent(
+                    dismissed(
+                        when {
+                            notice == SensorNotice.WARMUP -> AlertCheckReceiver.ACTION_WARMUP_DISMISSED
+                            past != null -> AlertCheckReceiver.ACTION_PAST_END_DISMISSED
+                            else -> AlertCheckReceiver.ACTION_COUNTDOWN_DISMISSED
+                        },
+                    ),
+                ).setGroup(NotificationGroups.Group.INFO.key)
         // until == null: no timer at all (a countdown is never left running past its end)
         if (until != null) {
             b
@@ -233,6 +272,12 @@ class AndroidSensorEndPresenter(
                 .setShowWhen(true)
                 .setUsesChronometer(true)
                 .setChronometerCountDown(true)
+        } else if (past != null) {
+            b
+                .setContentText(ctx.getString(R.string.sensor_past_end_text))
+                .setWhen(past.end * 1000)
+                .setShowWhen(true)
+                .setShortCriticalText(past.label)
         } else {
             b.setShowWhen(false)
         }
@@ -292,13 +337,12 @@ class AndroidSensorEndPresenter(
         return PendingIntent.getActivity(ctx, REQUEST_SETUP, setup, PendingIntent.FLAG_IMMUTABLE)
     }
 
-    private fun dismissed(warmup: Boolean): PendingIntent =
+    /** [action] tells the countdowns apart (a different action = a different PendingIntent). */
+    private fun dismissed(action: String): PendingIntent =
         PendingIntent.getBroadcast(
             ctx,
-            if (warmup) REQUEST_WARMUP_DISMISSED else REQUEST_COUNTDOWN_DISMISSED,
-            Intent(ctx, AlertCheckReceiver::class.java).setAction(
-                if (warmup) AlertCheckReceiver.ACTION_WARMUP_DISMISSED else AlertCheckReceiver.ACTION_COUNTDOWN_DISMISSED,
-            ),
+            REQUEST_DISMISSED,
+            Intent(ctx, AlertCheckReceiver::class.java).setAction(action),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
 
@@ -310,8 +354,10 @@ class AndroidSensorEndPresenter(
         private const val ENDED_SHOWN_MS = 60_000L
         private const val REQUEST_OPEN = 10
         private const val REQUEST_SETUP = 11
-        private const val REQUEST_COUNTDOWN_DISMISSED = 12
-        private const val REQUEST_WARMUP_DISMISSED = 13
+        private const val REQUEST_DISMISSED = 12
+
+        /** The past-end notification in [posted]: another key than the countdown's, on the same id. */
+        private const val PAST_END = "past end"
 
         fun id(notice: SensorNotice): Int =
             when (notice) {

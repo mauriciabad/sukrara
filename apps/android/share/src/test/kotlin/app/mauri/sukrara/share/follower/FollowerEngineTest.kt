@@ -408,6 +408,26 @@ class FollowerEngineTest {
             assertTrue(received.isEmpty())
         }
 
+    /** #343: the wearer's sensor past its end is that here too while its readings come. */
+    @Test fun aSensorPastItsEndStaysThatWhileReadingsCome() =
+        runTest {
+            val e = engine()
+            val (wearer, published) = approve(joined(e))
+            deliverAll(published)
+            runCurrent()
+            val publisher = PublishReadings(ctx)
+            val life = SensorLife(NOW - 15 * Wire.DAY, NOW + 60, NOW - 15 * Wire.DAY + 3600)
+            deliverAll(publisher.onSensor(wearer, life, NOW))
+            runCurrent()
+            val end = Instant.ofEpochSecond(NOW + 60)
+            assertEquals(SensorState.Active(end), e.sensor.value)
+            clock.instant = Instant.ofEpochSecond(NOW + 600)
+            val r = Reading(Instant.ofEpochSecond(NOW + 590), 123, 0.5, SourceId.Libre3)
+            deliverAll(publisher.onReadings(wearer, listOf(r), NOW + 600).filter { it.kind == Wire.KIND_LIVE })
+            runCurrent()
+            assertEquals(SensorState.PastEnd(end), e.sensor.value)
+        }
+
     @Test fun aStrangerSigningLiveEventsIsNotBelieved() =
         runTest {
             val e = engine()

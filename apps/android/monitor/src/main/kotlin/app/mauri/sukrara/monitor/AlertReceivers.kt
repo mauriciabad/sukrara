@@ -128,10 +128,13 @@ class AlertCheckReceiver : BroadcastReceiver() {
             }
 
             // a sensor countdown swiped away: kept away for this sensor
-            ACTION_COUNTDOWN_DISMISSED, ACTION_WARMUP_DISMISSED -> {
+            ACTION_COUNTDOWN_DISMISSED, ACTION_WARMUP_DISMISSED, ACTION_PAST_END_DISMISSED -> {
                 runAsync(action) {
                     try {
-                        context.awaitAlertsModule()?.sensorEnd?.dismissed(warmup = action == ACTION_WARMUP_DISMISSED)
+                        context.awaitAlertsModule()?.sensorEnd?.dismissed(
+                            warmup = action == ACTION_WARMUP_DISMISSED,
+                            pastEnd = action == ACTION_PAST_END_DISMISSED,
+                        )
                     } finally {
                         // the warm-up's was the glucose notification (#344): it comes back at once, whatever failed, and
                         // without the countdown just swiped away
@@ -150,5 +153,6 @@ class AlertCheckReceiver : BroadcastReceiver() {
         const val ACTION_CHECK = "app.mauri.sukrara.alert.CHECK"
         const val ACTION_COUNTDOWN_DISMISSED = "app.mauri.sukrara.sensor.COUNTDOWN_DISMISSED"
         const val ACTION_WARMUP_DISMISSED = "app.mauri.sukrara.sensor.WARMUP_DISMISSED"
+        const val ACTION_PAST_END_DISMISSED = "app.mauri.sukrara.sensor.PAST_END_DISMISSED"
     }
 }

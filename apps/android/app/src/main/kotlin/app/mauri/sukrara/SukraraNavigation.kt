@@ -748,7 +748,7 @@ fun SukraraNavigation(
                     // a cold start: the source says its sensor's state a moment later
                     withTimeoutOrNull(SENSOR_STATE_WAIT_MS) {
                         graph.monitor.hub.state
-                            .first { it.sensor == SensorState.Ended }
+                            .first { it.sensor == SensorState.Ended || it.sensor is SensorState.PastEnd }
                     } != null
                 }
             if (itsApp != null) {

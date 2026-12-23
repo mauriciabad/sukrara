@@ -45,15 +45,16 @@ data class SensorSpan(
     /** The length it was given (minutes). */
     val wearMin: Int get() = ((endS - startS) / 60).toInt()
 
-    /** The hub's state at [nowS], the newest reading taken at [latestS]: ended, warming (THE warm-up rule) or active. */
+    /** The hub's state at [nowS], the newest reading taken at [latestS] ([SensorTiming.phase]). */
     fun state(
         latestS: Long?,
         nowS: Long,
     ): SensorState =
-        when {
-            nowS >= endS -> SensorState.Ended
-            SensorTiming.warming(startS, warmupEndS, latestS, nowS) -> SensorState.WarmingUp(warmupEnd, id)
-            else -> SensorState.Active(end, id)
+        when (SensorTiming.phase(startS, warmupEndS, endS, latestS, nowS)) {
+            SensorPhase.WARMING -> SensorState.WarmingUp(warmupEnd, id)
+            SensorPhase.ACTIVE -> SensorState.Active(end, id)
+            SensorPhase.PAST_END -> SensorState.PastEnd(end, id)
+            SensorPhase.ENDED -> SensorState.Ended
         }
 }
 

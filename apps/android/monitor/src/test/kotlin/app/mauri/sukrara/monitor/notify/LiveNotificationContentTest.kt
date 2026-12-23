@@ -222,7 +222,20 @@ class LiveNotificationContentTest {
     }
 
     @Test
-    fun `an ended sensor that keeps sending shows its value and says under it that it ended`() {
+    fun `a sensor past its end shows its value and says under it that it is past its end`() {
+        val past = SensorState.PastEnd(now.minusSeconds(540))
+        val c = content(state(sensor = past))
+        assertEquals(UiText(R.string.monitor_notif_value, listOf("138", "↗")), c.title)
+        assertEquals(UiText(R.string.monitor_notif_sensor_past_end_line), c.text)
+        assertEquals(listOf(Target.SensorSetup), c.actions.map { it.target })
+        assertTrue(content(state(sensor = past, role = SourceSpec.TheirSukrara)).actions.isEmpty())
+        // an old reading is struck as any other; it has not ended until 15 min
+        assertTrue(content(state(ageS = 6 * 60, sensor = past)).strike)
+        assertEquals(R.string.monitor_notif_sensor_ended, content(state(ageS = 16 * 60, sensor = past)).title.res)
+    }
+
+    @Test
+    fun `a sensor that has just ended shows its last value and says under it that it ended`() {
         val c = content(state(sensor = SensorState.Ended))
         assertEquals(UiText(R.string.monitor_notif_value, listOf("138", "↗")), c.title)
         assertEquals(UiText(R.string.monitor_notif_sensor_ended_line), c.text)

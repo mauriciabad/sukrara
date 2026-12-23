@@ -72,6 +72,8 @@ data class SensorInfo(
     val endS: Long,
     val warmupEndS: Long? = startS + 60L * SensorTiming.DEFAULT_WARMUP_MIN,
     val renew: SensorRenew = SensorRenew.HERE,
+    /** When the source said it ended (epoch s; true until a newer reading): null = it doesn't say, its readings decide. */
+    val endedAtS: Long? = null,
 ) {
     val lengthS: Long get() = (endS - startS).coerceAtLeast(1)
 }

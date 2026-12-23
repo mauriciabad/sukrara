@@ -19,6 +19,7 @@ import app.mauri.sukrara.sensor.libre3.Libre3Protocol.CH_HISTORIC
 import app.mauri.sukrara.sensor.libre3.Libre3Protocol.CH_PATCH_STATUS
 import app.mauri.sukrara.sensor.pairing.Pairing
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -524,6 +525,22 @@ class Libre3DriverTest {
         assertEquals(listOf("3MH0001"), s.events.endedForGood)
         assertEquals(listOf("close"), s.link.take())
         assertEquals(LinkStatus.SensorEnded, s.events.lastStatus())
+    }
+
+    /** #343: at its wear length in state 4 the sensor still sends: no end said, and a lost link is tried again. */
+    @Test
+    fun aSensorPastItsWearLengthIsReadUntilItSaysItEnded() {
+        val s = Session()
+        s.connect()
+        s.challenge()
+        s.link.take()
+        // state 4, currentLifeCount 21605 = 0x5465
+        s.packet(CH_PATCH_STATUS, hex("6554" + "0000" + "0000" + "00" + "04" + "6554" + "0000"), cipherLen = 12, seq = 9)
+        assertTrue(s.events.ended.isEmpty())
+        s.link.take()
+        s.link.fire() // no glucose in 2 min: reconnect, never given up
+        assertTrue(s.events.endedForGood.isEmpty())
+        assertFalse("close" in s.link.take())
     }
 
     @Test
