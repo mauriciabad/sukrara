@@ -586,6 +586,7 @@
                 out.append((name, AnyView(about.aboutWindow())))
             }
             out += nightscoutScenes(follow: follow(.notFollowing))
+            out += questionScenes(follow: following)
             out += libreLinkUpScenes(follow: follow(.notFollowing))
             out += careLinkScenes(follow: follow(.notFollowing))
             out += waitingScenes(follow: following)
@@ -708,6 +709,45 @@
                 scene("treatment-time-day", .at(today.adding(-6), minute: 20 * 60 + 14)),
                 scene("treatment-time-later", .at(today, minute: minute(90))),
                 scene("treatment-time-later-folded", .at(today, minute: minute(90)), open: false),
+            ]
+        }
+
+        /// The questions Return and Escape cancel (`Question`), over their windows.
+        private static func questionScenes(follow: FollowModel) -> [(String, AnyView)] {
+            func settings(_ kind: SourceKind) -> SettingsModel {
+                let store = InMemorySettingsStore()
+                store.set(kind.rawValue, for: MacSettings.sourceKind)
+                store.set("https://ns.example.org", for: MacSettings.nightscoutURL)
+                let m = SettingsModel(store: store, follow: follow, version: "0.24.0")
+                m.pane = .source
+                return m
+            }
+            func view(_ m: SettingsModel) -> AnyView {
+                AnyView(
+                    SettingsView(model: m, loginItem: nil, updates: Self.updates, openFollow: {}, openAbout: {})
+                        .settingsWindow(m, width: 560, height: 620))
+            }
+            let site = settings(.nightscout)
+            site.nightscout.available = { true }
+            site.pages = [.service(.nightscout)]
+            site.nightscout.siteDraft = "https://ana.example.org"
+            site.nightscout.confirmingSite = "https://ana.example.org"
+            let leave = settings(.sukrara)
+            leave.leave.linkState = { .active }
+            leave.leave.name = { "Marta" }
+            leave.leave.pick(.libreLinkUp, from: .settings)
+            let pen = Treatment(id: "p1", k: .rapid, a: 8.5, t: 1_792_000_000, u: 1, o: .phone, pen: "NP1")
+            return [
+                ("settings-question-site", view(site)), ("settings-question-leave", view(leave)),
+                (
+                    "question-pen",
+                    AnyView(QuestionSheet(question: AddTreatmentView.penQuestion(pen, log: {}, cancelled: {})) {})
+                ),
+                (
+                    "question-pump",
+                    AnyView(
+                        QuestionSheet(question: AddTreatmentView.pumpQuestion(t: 1_792_000_000, units: 3, log: {})) {})
+                ),
             ]
         }
 

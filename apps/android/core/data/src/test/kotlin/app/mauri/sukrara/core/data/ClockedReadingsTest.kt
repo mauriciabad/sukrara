@@ -255,7 +255,12 @@ class ClockedReadingsTest {
         runTest {
             for (source in listOf(SourceId.LibreLinkUp, SourceId.Nightscout, SourceId.Relay, SourceId.CareLink)) {
                 stored.deleteAll()
-                readsFor(3, 120, source)
+                // 5 minutes apart: one value of CareLink's closer than that is one reading (ReadingRank)
+                repeat(3) {
+                    pass(5)
+                    reads(120, source)
+                }
+                assertEquals(source.id, 3, shown().size)
                 setBack(Duration.ofHours(1))
                 readings.clockChanged()
                 assertEquals(source.id, 3, shown().size)

@@ -309,7 +309,17 @@ class ClockSetBackTest {
     fun `MiniMed's low rings at the time and with the value of one an hour ago`() =
         runTest {
             val phone = Phone(this, miniMed, SourceId.MiniMed)
-            for (m in 1..60) phone.minute(if (m % 5 != 0) null else if (m in 5..10) 62 else 110)
+            for (m in 1..60) {
+                phone.minute(
+                    if (m % 5 != 0) {
+                        null
+                    } else if (m in 5..10) {
+                        62
+                    } else {
+                        110
+                    },
+                )
+            }
             assertEquals(listOf(5, 10), phone.lows)
             phone.setClock(hour.negated())
             for (m in 1..20) {

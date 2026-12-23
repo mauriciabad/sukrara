@@ -87,11 +87,13 @@ import Testing
         #expect(model.noDataReason == nil)
         #expect(model.onlinePath?.site == "LibreLinkUp" && model.onlinePath?.path == .internet)
         #expect(!alerts.mirroring && alerts.nextWake != nil)
-        // the sensor LibreLinkUp says, with the default warm-up and wear
+        // the sensor LibreLinkUp says, with the default warm-up and wear; its readings are awaited from now (#343)
         let start = clock.now.timeIntervalSince1970 - 2 * 86_400
         #expect(
             model.sensor
-                == SensorInfo(start: start, end: start + 15 * 86_400, warmupEnd: start + 3600, renew: .libreApp))
+                == SensorInfo(
+                    start: start, end: start + 15 * 86_400, warmupEnd: start + 3600, renew: .libreApp,
+                    sourceStart: clock.now.timeIntervalSince1970))
         // this Mac's own treatment log
         let carbs = Treatment(
             id: UUID().uuidString.lowercased(), k: .carbs, a: 30, t: Int64(clock.now.timeIntervalSince1970), n: "",

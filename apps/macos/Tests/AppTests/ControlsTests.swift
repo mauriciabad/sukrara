@@ -54,7 +54,7 @@ import Testing
     }
 
     /// Return, Escape.
-    private static let keys: [(String, UInt16)] = [("\r", 36), ("\u{1b}", 53)]
+    private nonisolated static let keys: [(String, UInt16)] = [("\r", 36), ("\u{1b}", 53)]
 
     /// Presses a real key on `question` in a window that never shows, then `closed` is called.
     @MainActor private static func press(
