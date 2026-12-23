@@ -139,7 +139,9 @@ class EarlierClock(
             if (same.isEmpty()) {
                 emptyList()
             } else {
-                val stored = base.range(same.minOf { it.t }, same.maxOf { it.t }.plusMillis(1)).associate { (it.t to it.source) to it.mgdl }
+                // not readable: each counts as new, a low never waits for the storage
+                val there = safely("read") { base.range(same.minOf { it.t }, same.maxOf { it.t }.plusMillis(1)) }.orEmpty()
+                val stored = there.associate { (it.t to it.source) to it.mgdl }
                 same.filter { stored[it.t to it.source] != it.mgdl }
             }
         val fresh = (taken + other).map { it.t.toEpochMilli() }.toSet()
@@ -158,9 +160,11 @@ class EarlierClock(
         var next = s
         if (newest >= s.at + NEAR.toMillis()) next = next.copy(near = emptyList())
         if (s.until > 0 && newest >= s.until + NEAR.toMillis()) {
+            // not readable: looked at again with the next reading
+            val passed =
+                safely("read") { base.range(Instant.ofEpochMilli(s.at), Instant.ofEpochMilli(s.until + 1)) } ?: return@withLock
             val again =
-                base
-                    .range(Instant.ofEpochMilli(s.at), Instant.ofEpochMilli(s.until + 1))
+                passed
                     .filterNot(out::has)
                     .maxOfOrNull { it.t.toEpochMilli() } ?: s.at
             val oldest = clock.now().minus(KEPT).toEpochMilli()

@@ -11,6 +11,7 @@ import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.TrendSetting
 import app.mauri.sukrara.core.model.TrendUse
+import app.mauri.sukrara.core.model.storage.ReadingsRepository
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemoryReadingsRepository
 import app.mauri.sukrara.core.testing.InMemoryStateStore
@@ -21,6 +22,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.IOException
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
@@ -361,6 +363,36 @@ class ClockedReadingsTest {
             }
             assertEquals(120, before.size)
             assertEquals(EarlierReadings(), saved.data.first())
+        }
+
+    /** Readings that can't be read back never stop a new one from being taken in. */
+    @Test
+    fun `a storage that can't be read keeps no new reading out`() =
+        runTest {
+            var fails = false
+            val failing =
+                object : ReadingsRepository by stored {
+                    override suspend fun range(
+                        from: Instant,
+                        to: Instant,
+                    ): List<Reading> = if (fails) throw IOException("disk") else stored.range(from, to)
+                }
+            val earlier = EarlierClock(saved, clock, { up })
+            stored.earlier = earlier::leavesOut
+            readings = ClockedReadings(failing, earlier, clock)
+            readsFor(60, 200)
+            setBack(Duration.ofHours(1))
+            readings.clockChanged()
+            fails = true
+            pass(5)
+            // at a time of one left out, a few minutes late
+            readings.upsert(listOf(Reading(clock.now() - Duration.ofMinutes(2), 62, null, SourceId.Libre3)))
+            assertEquals(62, latest())
+            fails = false
+            readsFor(94, 100)
+            fails = true
+            readsFor(2, 62) // the clock is 40 minutes past the last one left out
+            assertEquals(62, latest())
         }
 
     /** A source a little ahead of the phone's clock is taken in as it is (the hub's 5 minutes). */
