@@ -600,7 +600,6 @@ final class AlertController {
         let back = engine.observeClock(clock.now, monotonic: clock.monotonic)
         if back > 0 {
             mirror.shiftBack(back)
-            sensorEnded.shiftBack(Int64(back))
             anew?.addTimeInterval(-back)
         }
         noteSleep()

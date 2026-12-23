@@ -34,13 +34,9 @@ data class SensorEndNow(
 /** What the notice does: ring once, show again without sound (a restart), or go. */
 enum class SensorEndedEffect { RING, SHOW, CLEAR }
 
-/**
- * As saved: the newest reading it knew of ([last], epoch s, 0 = none), whether it rang (false = *Mute all* holds it) and
- * whether the person swiped it away.
- */
+/** As saved: whether it rang (false = *Mute all* holds it) and whether the person swiped it away. */
 @Serializable
 data class SavedSensorEnded(
-    val last: Long,
     val rang: Boolean,
     val seen: Boolean = false,
 )
@@ -70,27 +66,29 @@ class SensorEndedNotice(
         muteAllUntil: Long,
         now: Long,
     ): SensorEndedEffect? {
-        val was = up
         if (!on) return end()
+        val was = up
         val phase = sensor?.phase(latest, now)
+        // another sensor
+        if (phase == SensorPhase.ACTIVE || phase == SensorPhase.WARMING) return end()
+        // a reading of now: it still sends, whatever the source says of it. The hub's reading comes before its sensor, and a
+        // wearer's phone with 0.26.0 says *ended* at the planned end
+        if (latest != null && now - latest <= SensorTiming.STOPPED_AFTER_S) return end()
         if (phase == SensorPhase.ENDED) {
             val muted = muteAllUntil > now
             if (was == null) {
-                // whoever says so: a wearer's phone with 0.26.0 says it at the planned end, the sensor still sending
                 val heard = sensor.heard(latest, now)
                 if (heard != null && now - heard <= SensorTiming.STOPPED_AFTER_S) return null
                 val ended = listOfNotNull(sensor.end.takeIf { it in 1..now }, latest).maxOrNull()
                 if (ended == null || now - ended > RECENT_S) return null
-                up = SavedSensorEnded(latest ?: 0, rang = !muted)
+                up = SavedSensorEnded(rang = !muted)
                 return if (muted) null else SensorEndedEffect.RING
             }
             val rings = !was.rang && !muted
-            up = was.copy(last = maxOf(was.last, latest ?: 0), rang = was.rang || rings)
+            up = was.copy(rang = was.rang || rings)
             return if (rings) SensorEndedEffect.RING else null
         }
-        // another sensor, or a reading since: this one still sends (or the source doesn't say which one it is of)
-        val back = phase == SensorPhase.ACTIVE || phase == SensorPhase.WARMING || (latest ?: 0) > (was?.last ?: 0)
-        return if (back) end() else null
+        return null
     }
 
     /** The person swiped or clicked it away: it stays away until it rings again. */
@@ -103,11 +101,6 @@ class SensorEndedNotice(
 
     /** Another person's readings, or none any more. */
     fun clear(): SensorEndedEffect? = end()
-
-    /** This device's clock was set back by [delta] s. */
-    fun shiftBack(delta: Long) {
-        up = up?.let { it.copy(last = it.last.shiftedBack(delta)) }
-    }
 
     /** When to evaluate again without a new input: when the readings will have stopped, or Mute all's end; null = never. */
     fun nextCheckAt(

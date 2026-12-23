@@ -126,6 +126,17 @@ class SensorEndedRuntimeTest {
         assertEquals("clear", log.last())
     }
 
+    /** The hub hands a new reading on before its sensor (`GlucoseHubImpl.start`): for a moment the sensor is still *ended*. */
+    @Test fun `the first reading that comes back takes it away, before the hub's sensor follows`() {
+        ended()
+        at(1000)
+        val back = rig.reading(118)
+        hub(SensorState.Ended, back)
+        assertEquals(listOf("ring Ana", "clear"), log)
+        hub(SensorState.PastEnd(end), back)
+        assertEquals(listOf("ring Ana", "clear"), log)
+    }
+
     @Test fun `another person takes it away`() {
         ended()
         runBlocking { runtime.reset() }

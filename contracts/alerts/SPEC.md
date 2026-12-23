@@ -915,7 +915,7 @@ Scenarios `sensor-ended.txt`.
   get those 15 min to come first.
 - **Once.** It rings one time and never repeats: whoever follows can't start the new sensor, and the wearer's own phone repeats it
   there. At most 12 h after the sensor ended, so who follows since today hears nothing of last week's.
-- **Clear**: a newer reading (the sensor still sends; it rings again when they stop again), another sensor, another person's
+- **Clear**: a reading of the last 15 min, whatever the source says of its sensor then (it still sends; it rings again when they stop again), another sensor, another person's
   readings or none, the switch or the alerts turned off. A source that says nothing of its sensor for a while changes nothing.
 - **Mute all** holds it: it rings at its end if the sensor is still over. A side's Mute, *Remind less* and the night rules are glucose
   rules: they don't apply.

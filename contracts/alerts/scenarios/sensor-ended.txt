@@ -44,6 +44,15 @@ ended
  45                               => follower Sensor ended
  46
 
+scenario A reading that comes back takes it away, although the wearer's phone still says that the sensor ended
+ended
+  0  glucose 120
+  1  sensor ended, sensor on
+  5  sensor off
+ 19                               => follower Sensor ended
+ 30  sensor said, sensor on       => follower clear sensor_ended
+ 31
+
 scenario A new sensor takes it away
 ended
   0  glucose 120

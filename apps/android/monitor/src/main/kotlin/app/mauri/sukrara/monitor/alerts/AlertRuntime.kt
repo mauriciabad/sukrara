@@ -781,7 +781,6 @@ class AlertRuntime(
         latest = latest?.shiftedBack(delta)
         firing.replaceAll { _, f -> f.shiftedBack(delta) }
         highCheck.shiftBack(delta)
-        sensorEnded.shiftBack(delta)
         newestRead = newestRead?.minus(delta)
     }
 

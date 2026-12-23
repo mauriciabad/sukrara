@@ -41,14 +41,11 @@ public struct SensorEndedNotice: Sendable {
     /// What it does: ring once, show again without sound (a restart), or go.
     public enum Effect: Equatable, Sendable { case ring, show, clear }
 
-    /// As saved: the newest reading it knew of (`last`, unix s, 0 = none), whether it rang (false = *Mute All* holds it)
-    /// and whether the person dismissed it.
+    /// As saved: whether it rang (false = *Mute All* holds it) and whether the person dismissed it.
     public struct State: Codable, Equatable, Sendable {
-        public var last: Int64
         public var rang: Bool
         public var seen = false
-        public init(last: Int64, rang: Bool, seen: Bool = false) {
-            self.last = last
+        public init(rang: Bool, seen: Bool = false) {
             self.rang = rang
             self.seen = seen
         }
@@ -56,6 +53,8 @@ public struct SensorEndedNotice: Sendable {
 
     /// Told at most this long after it ended (s), as the wearer's own notice: not days later, to who follows since today.
     public static let recent: Int64 = 12 * 3600
+    /// A reading this old (s) or newer is one of now.
+    static let stopped = Int64(SensorTiming.stoppedAfter)
 
     /// What to save, nil = nothing up.
     public private(set) var state: State?
@@ -70,29 +69,27 @@ public struct SensorEndedNotice: Sendable {
     ) -> Effect? {
         guard on else { return end() }
         let phase = sensor?.phase(latest: latest, now: now)
+        // another sensor
+        if phase == .active || phase == .warming { return end() }
+        // a reading of now: it still sends, whatever the source says of it: a wearer's phone with 0.26.0 says *ended* at the
+        // planned end
+        if let latest, now - latest <= Self.stopped { return end() }
         if phase == .ended {
             let muted = muteAllUntil > now
             guard var was = state else {
-                // whoever says so: a wearer's phone with 0.26.0 says it at the planned end, the sensor still sending
-                if let heard = sensor?.heard(latest: latest, now: now), now - heard <= Int64(SensorTiming.stoppedAfter)
-                {
-                    return nil
-                }
+                if let heard = sensor?.heard(latest: latest, now: now), now - heard <= Self.stopped { return nil }
                 let ended = [sensor?.end.flatMap { (1...max(1, now)).contains($0) ? $0 : nil }, latest]
                     .compactMap { $0 }.max()
                 guard let ended, now - ended <= Self.recent else { return nil }
-                state = State(last: latest ?? 0, rang: !muted)
+                state = State(rang: !muted)
                 return muted ? nil : .ring
             }
             let rings = !was.rang && !muted
-            was.last = max(was.last, latest ?? 0)
             if rings { was.rang = true }
             state = was
             return rings ? .ring : nil
         }
-        // another sensor, or a reading since: this one still sends (or the source doesn't say which one it is of)
-        let back = phase == .active || phase == .warming || (latest ?? 0) > (state?.last ?? 0)
-        return back ? end() : nil
+        return nil
     }
 
     /// The person dismissed or clicked it away: it stays away until it rings again.
@@ -104,18 +101,13 @@ public struct SensorEndedNotice: Sendable {
     /// Another person's readings, or none any more.
     public mutating func clear() -> Effect? { end() }
 
-    /// This Mac's clock was set back by `delta` s.
-    public mutating func shiftBack(_ delta: Int64) {
-        if let last = state?.last, last > 0 { state?.last = last - delta }
-    }
-
     /// When to evaluate again without a new input: when the readings will have stopped, or Mute all's end; nil = never.
     public func nextCheckAt(_ sensor: SensorEndNow?, latest: Int64?, muteAllUntil: Int64, now: Int64) -> Int64? {
         if let state {
             return !state.rang && muteAllUntil > now && muteAllUntil != Int64.max ? muteAllUntil : nil
         }
         guard let sensor, let end = sensor.end else { return nil }
-        let stopped = sensor.heard(latest: latest, now: now).map { $0 + Int64(SensorTiming.stoppedAfter) + 1 } ?? 0
+        let stopped = sensor.heard(latest: latest, now: now).map { $0 + Self.stopped + 1 } ?? 0
         // said to have ended, its planned end doesn't count
         let at = max(sensor.endedAt == nil ? end : 0, stopped)
         return at > now ? at : nil
