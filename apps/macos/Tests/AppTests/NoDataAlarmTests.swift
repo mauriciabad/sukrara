@@ -677,7 +677,8 @@ import Testing
     /// Whatever happens to a Mac that has read a sensor (its end passes, the source answers or not, another sensor's
     /// readings come and go, sleeps, new starts): 45 minutes awake without a reading, and one of the two has sounded since the
     /// last one, or *No data* in the last hour (its repeat). But for what SPEC §10 leaves silent: it rang, and readings came
-    /// back for less than an hour. Android walks the same (`SensorEndedRuntimeTest`).
+    /// back for less than 15 min. Some come while the Mac is off, and it gets the last one on opening. Android walks the
+    /// same (`SensorEndedRuntimeTest`).
     @Test func noDataAndSensorEndedAreNeverBothQuiet() {
         for seed in 1...150 {
             var rng = Steps(state: UInt64(seed))
@@ -688,8 +689,8 @@ import Testing
             var c = AlertController(
                 settings: AlertSettings(), clock: clock, store: kept, notifier: notifier, wake: wake)
             var started = now(), said: Date?, told = false, quiet = 0
-            // since when readings come without a stop, the last one, and whether *Sensor ended* ever rang
-            var (back, last, rang) = (now(), now(), false)
+            // the last reading, when *Sensor ended* last rang, and the first reading back since (nil = none)
+            var last = now(), rang: Int64?, back: Int64?, missed = false
             var (ended, posts, noDataAt) = (0, 0, Int64(0))
             var log: [String] = []
             func says() {
@@ -718,12 +719,22 @@ import Testing
                 case 1:
                     log.append("new start")
                     c.stop()
-                    clock.advance(by: TimeInterval(rng.pick(16) * 3600 + 5))
+                    let closed = Int64(rng.pick(16) * 3600 + 5), from = now()
+                    clock.advance(by: TimeInterval(closed))
                     c = AlertController(
                         settings: AlertSettings(), clock: clock, store: kept, notifier: notifier, wake: wake)
                     (started, said, quiet) = (now(), nil, 0)
                     says()
                     c.sourceStarted("a")
+                    if rng.pick(3) == 0 {
+                        // until it sees one come, how long they were back counts from the ring
+                        let ago = Int64(rng.pick(Int(closed)))
+                        last = from + closed - ago
+                        log.append("missed until \((last - end) / 60)")
+                        if back == nil || missed { (back, missed) = ago > 900 ? (rang, true) : (last, false) }
+                        told = false
+                        c.reading(Reading(t: Date(timeIntervalSince1970: TimeInterval(last)), mgdl: 120))
+                    }
                 default: break
                 }
                 let minutes = rng.pick(70) + 1
@@ -734,7 +745,7 @@ import Testing
                     quiet += 1
                     if answers || reads { said = clock.now }
                     if reads {
-                        if now() - last > 900 { back = now() }
+                        if back == nil || missed { (back, missed) = (now(), false) }
                         last = now()
                         c.reading(Reading(t: clock.now, mgdl: 120))
                         (quiet, told) = (0, false)
@@ -742,12 +753,14 @@ import Testing
                     says()
                     if let at = wake.at, at <= clock.now { c.tick() }
                     // only what sounds has told
-                    if notifier.endedCalls[ended...].contains(true) { (rang, told) = (true, true) }
+                    if notifier.endedCalls[ended...].contains(true) {
+                        (rang, back, missed, told) = (now(), nil, false, true)
+                    }
                     ended = notifier.endedCalls.count
                     for case .post(.noData, _, true, _) in notifier.posts[posts...] { noDataAt = now() }
                     posts = notifier.posts.count
                     if now() - noDataAt < 3600 { told = true }
-                    let short = rang && last - back < 3600 && last - end <= 86_400
+                    let short = rang != nil && back.map { last - $0 < 900 } == true && last - end <= 86_400
                     guard quiet < 45 || told || short else {
                         Issue.record("both quiet, seed \(seed): \(log.suffix(8))")
                         return

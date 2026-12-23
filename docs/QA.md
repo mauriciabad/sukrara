@@ -586,13 +586,14 @@ over nothing:
       minute later past its end; 15 min after its last reading *Sensor ended* (also asleep, `cmd deviceidle force-idle`), on
       the card, in the notification and in Settings › Sensor at the same time.
 - [ ] *Sensor ended* where another device reads the sensor (#343; two emulators over a local relay, and a Mac): the wearer's
-      sensor stops past its end → 15 min after its last reading the follower's phone and the Mac say *Sensor ended* once, with
+      sensor stops past its end → 15 min after its last reading the follower's phone and the Mac say *Sensor ended* with
       *No data*'s sound (*Like an alarm* on: at alarm volume, full screen on a locked Android phone, through a Focus the Mac may
       pass; *No data* off: without sound), *No data* stays quiet, nothing repeats, it stays until it is swiped away. Readings back
-      for 5 min and gone again: it comes back without sound. Back for more than an hour and gone again: *No data* rings after 20 min,
-      with no *Sensor ended*. The follower offline instead: *No readings · The last sensor
+      for 5 min and gone again: it comes back without sound. Back for 20 min and gone again: it rings again. Back for more than an
+      hour and gone again: *No data* rings after 20 min, with no *Sensor ended*. The follower's phone off from before the end until
+      13 h after it: it rings 15 min after Sukrara opens. The follower offline instead: *No readings · The last sensor
       known reached its end…* on the phone, *No data* on the Mac.
-      Settings › Alerts › *Sensor ended* off → nothing. The wearer's own phone has no such row.
+      Settings › Alerts › *Sensor ended* off → it asks first; *Turn off* → nothing. The wearer's own phone has no such row.
 - [ ] A start past the end never says *Sensor ended* (#343; emulator, a sensor past its end that sends): force-stop and open
       Sukrara, `adb reboot`, Settings › Source to another source and back after 20 min: no *Sensor ended* on the card, in a
       notice or on a follower before the first reading; without one, 15 min later. Mac: the same after quitting and

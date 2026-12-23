@@ -82,13 +82,20 @@ readings stop before its end rings no data as any other, until the end (scenario
 updates, a wear length set too short, a start typed in wrong. Its readings show it, and from then on that end keeps nothing
 quiet, whatever the source says: no data counts as for a sensor that runs, and §10's *Sensor ended* says nothing of it. Either:
 
-- **readings have come back for an hour** after §10's *Sensor ended* rang, from the first one that took it away, none of them more
-  than 15 min apart (then it shows again, and the hour starts anew); or
+- **readings still come an hour after the first one back**, once §10's *Sensor ended* has rung, gaps or not: a stop in between,
+  and its ring, don't start the hour anew; or
 - **a reading is more than a day past the end**: no sensor sends for longer than its 12 extra hours. This holds on every device, also
   one where nothing rang.
 
-It lasts until the source tells of another sensor. So no data and *Sensor ended* are never both silent about a stop, but for the
-one case §10 "Once per sensor's end" leaves on purpose: readings that came back for less than an hour. Scenarios `sensor-ended.txt`.
+It lasts until the source tells of another sensor. So no data and *Sensor ended* are never both silent about a stop, but for what
+§10 leaves so on purpose:
+
+- a stop less than 15 min after the first reading back since the last ring, as this device saw them;
+- an end more than 12 h ago of a sensor this device never read: on Android, none of whose readings came to this phone while it was
+  new (history that a new follower gets doesn't count, nor does a sensor that ran only while the phone was off);
+- with *Sensor ended* off, every stop past the end until one of the two above has disproved it; with no data off, it has no sound.
+
+Scenarios `sensor-ended.txt`; whole nights with every ring, `SensorEndedStopsTest(s)` in both apps.
 
 **A warm-up without its end** (#344, the owner's decision of 23 December 2026). MiniMed Mobile's notification says that a sensor
 warms up, not until when. No data is then quiet for **2 h 15 min from that message**: the longest warm-up, 2 h, and the usual
@@ -927,12 +934,18 @@ Scenarios `sensor-ended.txt`.
   phone says so, also before the planned end) **and its newest reading is over 15 min old, whoever says so**: Sukrara 0.26.0 on the
   wearer's phone says *ended* at the planned end, the sensor still sending. After a start of the app or the source the readings
   get those 15 min to come first.
-- **Once per sensor's end.** It rings one time and never repeats: whoever follows can't start the new sensor, and the wearer's own
-  phone repeats it there. The sensor is known by its id or, without one, its end. A sensor past its end with a poor signal, or a
-  site whose start nobody updated, stops many times: after the first ring the notice comes back **without sound**, also after a
-  restart. Another sensor, seen running, rings again. A device that has read nothing of that sensor says it at most 12 h after it
-  ended, so who follows since today hears nothing of last week's. A Mac that has read it says it whenever it learns of the end: it
-  can sleep through it for days, and its no data is quiet by then.
+- **Once per stop.** It rings one time and never repeats: whoever follows can't start the new sensor, and the wearer's own
+  phone repeats it there. A sensor past its end with a poor signal, or a site whose start nobody updated, stops many times:
+  - **readings back for less than 15 min**, from the first one back since the last ring to the newest, gaps or not: the notice comes
+    back **without sound**, also after a restart;
+  - **for 15 min or more**: that stop is told too, it rings again. Readings that came while this device was closed or cut off
+    count from the ring;
+  - **after an hour** the end is disproved (§1): no data's own rules count from there, so the rings have a limit. A new sensor that
+    nobody logged, with a reading every 18 min for 12 h: three rings, then no data 20 min after the last reading.
+- **Whose end.** The sensor is known by its id or, without one, its end. Another sensor, seen running, starts anew. A device that has
+  read nothing of that sensor says it at most 12 h after it ended, so who follows since today hears nothing of last week's. One
+  that has read it says it whenever it learns of the end: a Mac can sleep through it for days, a phone can be off or have ended the
+  app, and no data is quiet by then. Android counts a reading that came while it was new (saved with the alerts' state).
 - **A ring taken back at once doesn't count.** A reading within 10 s of the ring came with the same answer of the source: nothing had
   stopped, so the next stop rings. Only once per sensor. The apps hear an answer's readings before its word on the sensor's end, so
   it shouldn't happen.
@@ -949,11 +962,12 @@ Scenarios `sensor-ended.txt`.
 - **Mute all** holds it: it rings at its end if the sensor is still over. A side's Mute, *Remind less* and the night rules are glucose
   rules: they don't apply.
 - **Seen**: a swipe or a click takes it away until the readings come back and stop again. A restart shows it again without sound unless it was seen.
-- **Setting**: `sensorEnded` (§3), each device's own: Settings › Alerts, under *No data*. The phone that reads your own glucose
+- **Setting**: `sensorEnded` (§3), each device's own: Settings › Alerts, under *No data*. Turning it off asks first, because
+  nothing else tells that readings stopped past the end. The phone that reads your own glucose
   doesn't show it: Settings › Sensor end is there.
 - **How it sounds**: as **no data** does on this device at that moment (its night rule too), because it takes no data's place and a
   parent asleep has to know that the alerts have stopped: its sound, its vibration, *like an alarm* and the Do Not Disturb or Focus
-  choice. With no data off it shows without sound. One ring: it doesn't repeat every hour.
+  choice. With no data off it shows without sound. It doesn't repeat every hour.
 - **Where it shows**: a notification of its own, with the followed person's name and without *Replace sensor*, until it is dismissed
   or a reading comes, also beside Android's glucose notification. Android on no data's channel (like an alarm: full screen), on
   *Sensor* with no data off; the Mac `.timeSensitive` like an alarm where the person lets Sukrara through a Focus, else

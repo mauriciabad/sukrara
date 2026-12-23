@@ -25,7 +25,7 @@ import java.time.Instant
 
 /**
  * contracts/alerts/SPEC.md §10 in the Android runtime (the rules themselves: the scenarios `sensor-ended.txt`): a phone that
- * doesn't read your own glucose says once that the sensor ended, by its own alarm, and the wearer's phone never does here.
+ * doesn't read your own glucose says that the sensor ended, by its own alarm, and the wearer's phone never does here.
  */
 class SensorEndedRuntimeTest {
     /** Every line logged here could go in a report (#312). */
@@ -150,7 +150,7 @@ class SensorEndedRuntimeTest {
         assertEquals(listOf("ring Ana", "clear"), log)
     }
 
-    @Test fun `the same sensor never rings twice, also after a restart, and the next one does`() {
+    @Test fun `a reading back for a moment brings it back without sound, and the next stop rings, also after a restart`() {
         ended()
         at(1000)
         val back = rig.reading(118)
@@ -165,7 +165,7 @@ class SensorEndedRuntimeTest {
         hub(SensorState.Ended, again)
         at(2901)
         tick()
-        assertEquals(listOf("ring Ana", "clear", "show Ana", "clear", "show Ana"), log)
+        assertEquals(listOf("ring Ana", "clear", "show Ana", "clear", "ring Ana"), log)
     }
 
     @Test fun `with an id, another sensor rings although nobody saw it run`() {
@@ -311,12 +311,12 @@ class SensorEndedRuntimeTest {
         assertEquals(listOf("ring Ana", "clear"), log)
     }
 
-    @Test fun `readings that come back for less than an hour leave it without sound`() {
+    @Test fun `readings that come back for less than an hour ring it again when they stop, once`() {
         ended()
         reads(1200, 4500)
         stop(4500, 4500 + 901)
         stop(4500, 4500 + 1200)
-        assertEquals(listOf("ring Ana", "clear", "show Ana"), log)
+        assertEquals(listOf("ring Ana", "clear", "ring Ana"), log)
         assertEquals(emptyList<String>(), noData)
     }
 
@@ -356,8 +356,8 @@ class SensorEndedRuntimeTest {
     /**
      * Whatever comes and goes past an end that a new sensor's readings may have outlived: 45 min without a reading, and one of
      * the two has sounded since the last one, or no data in the last hour (its repeat). But for what SPEC §10 leaves silent: it
-     * rang, and readings came back for less than an hour; or the app started more than 12 h after the sensor had ended. The Mac
-     * walks the same (`NoDataAlarmTests`).
+     * rang, and readings came back for less than 15 min. Some come while the app is closed, and it gets them on opening. The
+     * Mac walks the same (`NoDataAlarmTests`).
      */
     @Test fun `no data and Sensor ended are never both quiet`() {
         for (seed in 1..150) Walk(seed).run()
@@ -389,25 +389,43 @@ class SensorEndedRuntimeTest {
         }
 
         fun run() {
-            // since when readings come without a stop, whether the notice ever rang, whether anything sounded since the last reading
+            // when the notice last rang and the first reading back since (0 = none), whether anything sounded since the last one
+            var rang = 0L
             var back = 0L
-            var rang = false
+            var missed = false
             var told = false
             var noDataAt = 0L
+            val log = mutableListOf<String>()
+
+            fun min(t: Long) = (t - end.epochSecond) / 60
             var seen = 0 to 0
             hub()
             for (step in 0..<60) {
                 val reads = random.nextInt(4) == 0
                 if (random.nextInt(6) == 0) {
-                    rig.clock.instant = rig.clock.now().plusSeconds(random.nextLong(16) * 3600 + 5)
+                    val closed = random.nextLong(16) * 3600 + 5
+                    if (random.nextInt(3) == 0) {
+                        // it gets the last one only: until it sees one come, how long they were back counts from the ring
+                        val ago = random.nextLong(closed)
+                        reading = rig.reading(120, rig.clock.now().plusSeconds(closed - ago))
+                        if (back == 0L || missed) {
+                            missed = ago > 900
+                            back = if (missed) rang else reading.t.epochSecond
+                        }
+                        told = false
+                    }
+                    rig.clock.instant = rig.clock.now().plusSeconds(closed)
                     runtime = rig.runtime()
                     started = rig.clock.now()
+                    log += "opens ${min(started.epochSecond)}, last ${min(reading.t.epochSecond)}"
                 }
+                if (reads) log += "reads ${min(rig.clock.now().epochSecond)}"
                 repeat(random.nextInt(70) + 1) {
                     rig.clock.instant = rig.clock.now().plusSeconds(60)
                     val now = rig.clock.now().epochSecond
                     if (reads) {
-                        if (now - reading.t.epochSecond > 900) back = now
+                        if (back == 0L || missed) back = now
+                        missed = false
                         reading = rig.reading(120)
                         told = false
                     }
@@ -422,13 +440,19 @@ class SensorEndedRuntimeTest {
                             .drop(seen.second)
                             .any { it == "show no_data" }
                     seen = rig.presenter.endedLog.size to rig.presenter.log.size
-                    rang = rang || ended
+                    if (ended || noData) log += "rang ${min(now)}"
+                    if (ended) {
+                        rang = now
+                        back = 0
+                        missed = false
+                    }
                     if (noData) noDataAt = now
                     told = told || ended || now - noDataAt < 3600
-                    val short = rang && reading.t.epochSecond - back < 3600 && reading.t.epochSecond - end.epochSecond <= 86_400
-                    val late = started.epochSecond - maxOf(reading.t, end).epochSecond > SensorEndedNotice.RECENT_S - 900
+                    val short =
+                        rang > 0 && back > 0 && reading.t.epochSecond - back < SensorEndedNotice.AGAIN_S &&
+                            reading.t.epochSecond - end.epochSecond <= 86_400
                     val quiet = now - maxOf(reading.t, started).epochSecond
-                    assertFalse("both quiet, seed $seed, step $step", quiet >= 45 * 60 && !told && !short && !late)
+                    assertFalse("both quiet, seed $seed, step $step, ${min(now)}: ${log.takeLast(10)}", quiet >= 45 * 60 && !told && !short)
                 }
             }
         }

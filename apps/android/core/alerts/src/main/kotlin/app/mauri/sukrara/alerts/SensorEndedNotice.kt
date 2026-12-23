@@ -44,14 +44,15 @@ data class SensorEndNow(
     ): SensorPhase = SensorTiming.phase(start, start, end, latest, now, endedAt, sourceStart?.takeIf { it <= now })
 }
 
-/** What the notice does: ring once, show without sound (a restart, the same sensor again, surer words), or go. */
+/** What the notice does: ring, show without sound (a restart, readings that were back only for a moment, surer words), or go. */
 enum class SensorEndedEffect { RING, SHOW, CLEAR }
 
 /**
- * As saved, also once it went: the sensor it is about ([id], [end] epoch s), whether it is [up], whether it rang (false =
- * *Mute all* holds it) and when ([rangAt]), whether the person swiped it away, and whether it says for sure that the sensor
- * ended ([sure]). After the ring: since when readings come again ([backAt], null = they don't), whether they have proved
- * another sensor ([disproved]), and whether a ring was taken back at once and so doesn't count ([takenBack], once).
+ * As saved, also once it went: the sensor it is about ([id], [end] epoch s), whether it is [up], whether this stop rang
+ * (false = *Mute all* holds it), when it last did ([rangAt]), whether the person swiped it away, and whether it says for sure
+ * that the sensor ended ([sure]). The first reading back after its first ring ([backAt]) and after its last one ([againAt]),
+ * null = none; whether those readings have proved another sensor ([disproved]), and whether a ring was taken back at once and
+ * so doesn't count ([takenBack], once).
  */
 @Serializable
 data class SavedSensorEnded(
@@ -63,6 +64,7 @@ data class SavedSensorEnded(
     val sure: Boolean = true,
     val rangAt: Long? = null,
     val backAt: Long? = null,
+    val againAt: Long? = null,
     val disproved: Boolean = false,
     val takenBack: Boolean = false,
 )
@@ -80,7 +82,7 @@ data class SavedSensorEnded(
 class SensorEndedNotice(
     saved: SavedSensorEnded? = null,
 ) {
-    /** What to save: the notice up, or the last one, so that no sensor rings twice. null = none yet. */
+    /** What to save: the notice up, or the last one, so that the same stop never rings twice. null = none yet. */
     var state: SavedSensorEnded? = saved
         private set
 
@@ -121,24 +123,35 @@ class SensorEndedNotice(
         val muted = muteAllUntil > now
         val sure = sensor.dated && sensor.said(latest)
         val was = state?.takeIf { it.isOf(sensor, latest) }
+        // readings were back for long enough since the last ring: this is another stop, to be told as the first one
+        val again = was != null && was.rang && was.stoppedAgain(latest)
         if (was == null || !was.up) {
             val ended = listOfNotNull(sensor.end.takeIf { it in 1..now }, latest).maxOrNull()
-            if (ended == null || (!read && now - ended > RECENT_S)) return null
-            val again = was?.rang == true
+            if (ended == null || (was == null && !read && now - ended > RECENT_S)) return null
+            val told = was?.rang == true && !again
+            val rings = !told && !muted
             state =
                 SavedSensorEnded(
                     end = sensor.end.takeIf { it > 0 } ?: was?.end ?: ended,
                     id = sensor.id ?: was?.id,
-                    rang = again || !muted,
+                    rang = told || rings,
                     sure = sure,
-                    rangAt = if (again) was.rangAt else now.takeIf { !muted },
+                    rangAt = if (rings) now else was?.rangAt,
+                    // the hour goes on over a stop and its ring
+                    backAt = was?.backAt,
+                    againAt = was?.againAt.takeIf { !rings },
                     takenBack = was?.takenBack == true,
                 )
-            return if (again) SensorEndedEffect.SHOW else SensorEndedEffect.RING.takeIf { !muted }
+            return if (told) SensorEndedEffect.SHOW else SensorEndedEffect.RING.takeIf { rings }
         }
-        val rings = !was.rang && !muted
+        if (again && muted) {
+            state = was.copy(rang = false, seen = false)
+            return SensorEndedEffect.CLEAR
+        }
+        val rings = (!was.rang || again) && !muted
         val surer = sure && !was.sure
-        state = was.copy(rang = was.rang || rings, sure = sure || was.sure, rangAt = if (rings) now else was.rangAt)
+        state = was.copy(rang = was.rang || rings, sure = sure || was.sure)
+        if (rings) state = state?.copy(rangAt = now, againAt = null, seen = false)
         return when {
             rings -> SensorEndedEffect.RING
             surer && was.rang && !was.seen -> SensorEndedEffect.SHOW
@@ -148,7 +161,7 @@ class SensorEndedNotice(
 
     /**
      * Another sensor is on, although nobody has said so: the end [sensor] tells of quiets no data no more (SPEC §1). Its
-     * readings came for an hour after this had rung, or its [latest] one is more than a day past the end.
+     * readings still came an hour after the first one that followed the ring, or its [latest] one is more than a day past the end.
      */
     fun disproves(
         sensor: SensorEndNow?,
@@ -196,10 +209,17 @@ class SensorEndedNotice(
             else -> latest == null || latest - end <= RECENT_S
         }
 
+    /**
+     * Readings were back for [AGAIN_S] since the last ring, gaps or not, the newest at [latest]. None seen coming back: they came
+     * while this device was closed or cut off, and count from the ring.
+     */
+    private fun SavedSensorEnded.stoppedAgain(latest: Long?): Boolean =
+        latest != null && (againAt ?: rangAt)?.let { latest - it >= AGAIN_S } == true
+
     private fun end(): SensorEndedEffect? {
         val was = up ?: return null
         // held by Mute all it never rang: nothing to remember
-        state = if (was.rang || was.takenBack) was.copy(seen = false, up = false) else null
+        state = if (was.rang || was.takenBack || was.backAt != null) was.copy(seen = false, up = false) else null
         return SensorEndedEffect.CLEAR.takeIf { was.rang }
     }
 
@@ -208,28 +228,38 @@ class SensorEndedNotice(
         latest: Long,
         now: Long,
     ): SensorEndedEffect? {
-        val was = state?.takeIf { it.rang } ?: return end()
+        val was = state?.takeIf { it.rang || it.backAt != null } ?: return end()
         // the answer it rang at brought them: that ring told nothing
-        val sameAnswer = was.up && !was.takenBack && was.rangAt?.let { now - it in 0..SAME_ANSWER_S } == true
+        val sameAnswer = was.up && was.rang && !was.takenBack && was.rangAt?.let { now - it in 0..SAME_ANSWER_S } == true
         val since = was.backAt?.takeIf { it <= latest } ?: latest
         state =
             if (sameAnswer) {
                 was.copy(up = false, seen = false, rang = false, takenBack = true)
             } else {
-                was.copy(up = false, seen = false, backAt = since, disproved = was.disproved || latest - since >= BACK_S)
+                was.copy(
+                    up = false,
+                    seen = false,
+                    backAt = since,
+                    againAt = was.againAt?.takeIf { it <= latest } ?: latest,
+                    disproved = was.disproved || latest - since >= BACK_S,
+                )
             }
-        return SensorEndedEffect.CLEAR.takeIf { was.up }
+        return SensorEndedEffect.CLEAR.takeIf { was.up && was.rang }
     }
 
     companion object {
-        /** Told at most this long after it ended (s), as the wearer's own notice: not days later, to who follows since today. */
+        /** Told at most this long after it ended (s) where no reading of that sensor came while it was new: who follows since
+         * today hears nothing of last week's. */
         const val RECENT_S = 12 * 3600L
 
         /** A reading this long past the end (s) is another sensor's: no sensor sends for longer than its 12 extra hours. */
         const val ANOTHER_S = 24 * 3600L
 
-        /** Readings that come this long after the ring (s) are another sensor's, or of one that hasn't ended. */
+        /** Readings that come this long after the first one back (s) are another sensor's, or of one that hasn't ended. */
         const val BACK_S = 3600L
+
+        /** Readings back for this long since the last ring (s), and the next stop rings too. */
+        const val AGAIN_S = 15 * 60L
 
         /** A reading this soon after the ring (s) came with the same answer of the source. */
         const val SAME_ANSWER_S = 10L

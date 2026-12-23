@@ -9,7 +9,7 @@ import Testing
 
 @testable import SukraraApp
 
-/// *Sensor ended* on this Mac (contracts/alerts/SPEC.md §10), following someone or used alone: told once, by the Mac's own
+/// *Sensor ended* on this Mac (contracts/alerts/SPEC.md §10), following someone or used alone: told by the Mac's own
 /// timer, and kept across a relaunch; the rules themselves are the scenarios' (`sensor-ended.txt`).
 @Suite struct SensorEndedControllerTests {
     let clock = FakeClock()
@@ -122,8 +122,9 @@ import Testing
         #expect(notifier.endedCalls == [true])
     }
 
-    /// Poor signal in a sensor's last hours: one ring, whatever comes and goes, also after a relaunch.
-    @Test func theSameSensorNeverRingsTwice() {
+    /// Poor signal in a sensor's last hours: a reading back for a moment brings it back without sound, and the next stop
+    /// rings, also after a relaunch.
+    @Test func aMomentOfReadingsIsQuietAndTheNextStopRings() {
         let c = controller()
         c.sourceStarted("a")
         read(c)
@@ -143,12 +144,12 @@ import Testing
         second.sensorEnd(sensor)
         clock.advance(by: 901)
         second.tick()
-        #expect(notifier.endedCalls == [true, nil, false, nil, false])
+        #expect(notifier.endedCalls == [true, nil, false, nil, true])
         // the next one, which this Mac never saw running
         var next = sensor
         next.id = "b"
         second.sensorEnd(next)
-        #expect(notifier.endedCalls == [true, nil, false, nil, false, true])
+        #expect(notifier.endedCalls == [true, nil, false, nil, true, true])
     }
 
     /// This Mac was cut off while a new sensor went on: *No data* rings, and this says nothing that isn't known.

@@ -74,6 +74,44 @@ class SensorEndedStopsTest {
         assertEquals(listOf(16 to "ended"), sounds)
     }
 
+    /** The sensor was changed at 10 pm and nobody logged it; its readings are back an hour later and stop past midnight. */
+    @Test fun `readings back for 50 min and a stop in the night ring again`() {
+        ended()
+        walk(80, 130, reads = true)
+        walk(131, 600, reads = false)
+        assertEquals(listOf(16 to "ended", 146 to "ended"), sounds)
+    }
+
+    /** A bad signal: the rings have an end, because an hour after the first reading back *No data*'s own rules count. */
+    @Test fun `a reading every 18 min for 12 h rings three times, and the last stop within 20 min`() {
+        ended()
+        for (m in 31..751) minute(m, reads = (m - 31) % 18 == 0)
+        assertEquals(listOf(16 to "ended", 65 to "ended", 101 to "ended"), sounds)
+        walk(752, 800, reads = false)
+        assertEquals(listOf(771 to "no data"), sounds.drop(3))
+    }
+
+    @Test fun `less than 15 min of readings stay without sound`() {
+        ended()
+        walk(40, 54, reads = true)
+        walk(55, 300, reads = false)
+        assertEquals(listOf(16 to "ended"), sounds)
+        assertEquals("show Ana, not sure", rig.presenter.endedLog.last())
+    }
+
+    /** Killed before the readings came back, it opens when they are about to stop, or once they have. */
+    @Test fun `readings that this phone missed count`() {
+        ended()
+        restart()
+        reading = rig.reading(118, end.plusSeconds(300 * 60))
+        walk(340, 400, reads = false)
+        assertEquals(listOf(16 to "ended", 356 to "ended"), sounds)
+        restart()
+        walk(640, 680, reads = true)
+        walk(681, 900, reads = false)
+        assertEquals(listOf(16 to "ended", 356 to "ended", 696 to "ended"), sounds)
+    }
+
     @Test fun `a phone off from before the end until 13 h after it says that the readings stopped`() {
         walk(-60, -10, reads = true)
         restart()
