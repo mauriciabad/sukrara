@@ -133,7 +133,8 @@ channel, as below, keeps every per-kind channel choice and DND override, which t
   but not on the lock screen or by *Clear all*
   ([Android 14 changes](https://developer.android.com/about/versions/14/behavior-changes-all#non-dismissable-notifications)).
   A full-screen intent or `CATEGORY_ALARM` doesn't change that.
-- **Full-screen intent.** Android 14+ allows it only for calling and alarm apps (`canUseFullScreenIntent`). When
+- **Full-screen intent.** (What it opens: until #368 the app, which Android keeps behind the lock screen; since then the
+  alarm's own page, `AlarmActivity`.) Android 14+ allows it only for calling and alarm apps (`canUseFullScreenIntent`). When
   denied, Android removes the intent and the notification becomes a sticky heads-up (`FLAG_FSI_REQUESTED_BUT_DENIED`)
   ([Android 14](https://developer.android.com/about/versions/14/behavior-changes-14)). SystemUI starts it from
   `onEntryAdded`. In the prototype it also fired on an update that made a silent notification an alerting one, but not

@@ -24,18 +24,21 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.lifecycleScope
 import app.mauri.sukrara.alerts.AlertKind
 import app.mauri.sukrara.alerts.MuteLine
+import app.mauri.sukrara.core.model.AlarmUp
+import app.mauri.sukrara.core.model.AlertQuietSide
 import app.mauri.sukrara.core.model.NavTargets
 import app.mauri.sukrara.designsystem.alerts.AlertWords
 import app.mauri.sukrara.designsystem.alerts.MuteText
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
 import app.mauri.sukrara.feature.home.alarm.AlarmActions
+import app.mauri.sukrara.feature.home.alarm.AlarmGlucose
 import app.mauri.sukrara.feature.home.alarm.AlarmPage
 import app.mauri.sukrara.feature.home.alarm.AlarmScreen
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
@@ -53,7 +56,56 @@ import kotlinx.coroutines.launch
  * the screen off. With the screen off and the alert still up it stays, so the next look at the phone finds it; another ring
  * turns this same page to its alert. On an unlocked phone it goes when something else comes in front.
  */
-class AlarmActivity : ComponentActivity() {
+open class AlarmActivity : ComponentActivity() {
+    /** What the page reads and does in the app ([of]; a test's are made up). */
+    internal interface Ports {
+        /** The alerts up in their notifications' words, and the sides that are muted; null = no alerts run here now. */
+        suspend fun alerts(): Flow<Pair<List<AlarmUp>, List<AlertQuietSide>>>?
+
+        fun glucose(): Flow<AlarmGlucose>
+
+        suspend fun firstLength(): Int
+
+        suspend fun mute(
+            kind: String,
+            minutes: Int,
+        )
+
+        suspend fun unmute(kind: String)
+
+        companion object {
+            fun of(graph: AppGraph) =
+                object : Ports {
+                    override suspend fun alerts() =
+                        graph.runningAlerts()?.let { alerts ->
+                            combine(
+                                alerts.alarmsUp,
+                                graph.monitor.hub.state
+                                    .map { it.alerts.quiet }
+                                    .distinctUntilChanged(),
+                            ) { up, quiet -> up to quiet }
+                        }
+
+                    override fun glucose() = graph.alarmGlucose()
+
+                    override suspend fun firstLength() = graph.firstMuteLength()
+
+                    override suspend fun mute(
+                        kind: String,
+                        minutes: Int,
+                    ) {
+                        graph.runningAlerts()?.runtime?.mute(kind, minutes)
+                    }
+
+                    override suspend fun unmute(kind: String) {
+                        graph.runningAlerts()?.runtime?.unmute(kind)
+                    }
+                }
+        }
+    }
+
+    internal open val ports: Ports by lazy { Ports.of(graph) }
+
     /** What the page shows, kept while it is turned. */
     internal class Shown : ViewModel() {
         var page by mutableStateOf<AlarmPage>(AlarmPage.Opening(null))
@@ -72,7 +124,7 @@ class AlarmActivity : ComponentActivity() {
         lifecycleScope.launch { follow() }
         setContent {
             SukraraTheme {
-                val glucose by remember { graph.alarmGlucose() }.collectAsState(null)
+                val glucose by remember { ports.glucose() }.collectAsState(null)
                 AlarmScreen(
                     shown.page,
                     glucose,
@@ -103,13 +155,8 @@ class AlarmActivity : ComponentActivity() {
 
     /** The page follows what is up for as long as it exists, the screen off too: an alert that ends then takes it away. */
     private suspend fun follow() {
-        val alerts = graph.runningAlerts() ?: return finish()
-        combine(
-            alerts.alarmsUp,
-            graph.monitor.hub.state
-                .map { it.alerts.quiet }
-                .distinctUntilChanged(),
-        ) { up, quiet -> up to quiet }.collect { (up, quiet) ->
+        val alerts = ports.alerts() ?: return finish()
+        alerts.collect { (up, quiet) ->
             shown.page = shown.page.next(up, quiet)
             if (shown.page.done) {
                 shown.muting = null
@@ -143,7 +190,7 @@ class AlarmActivity : ComponentActivity() {
     private fun Lengths(kind: AlertKind) {
         val words = remember { AlertWords.of(this) }
         val haptics = rememberHaptics()
-        val first by produceState<Int?>(null) { value = graph.firstMuteLength() }
+        val first by produceState<Int?>(null) { value = ports.firstLength() }
         first?.let { min ->
             MuteSheet(
                 side = MuteText.sideName(kind.side, words).lowercase(resources.configuration.locales[0]),
@@ -152,7 +199,7 @@ class AlarmActivity : ComponentActivity() {
                 onMute = { m ->
                     haptics.confirm()
                     shown.muting = null
-                    lifecycleScope.launch { graph.runningAlerts()?.runtime?.mute(kind.wire, m) }
+                    lifecycleScope.launch { ports.mute(kind.wire, m) }
                 },
                 onCancel = { shown.muting = null },
             )
@@ -161,7 +208,7 @@ class AlarmActivity : ComponentActivity() {
 
     private fun unmute() {
         val kind = (shown.page as? AlarmPage.Muted)?.alarm?.kind ?: return
-        lifecycleScope.launch { graph.runningAlerts()?.runtime?.unmute(kind) }
+        lifecycleScope.launch { ports.unmute(kind) }
     }
 
     /** The quick treatment dialog over this page, on its *Treatment* side; no alert kind in it (opening is no answer). */

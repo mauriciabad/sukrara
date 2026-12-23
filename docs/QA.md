@@ -188,7 +188,7 @@ restarted after the install): the emulators have no LSPosed. Synthetic data or c
       (the card), only *Treatment* and *Unmute*; the value's label is the trend in words, never *Now*; no "glucose" in
       any title (*Very low*, *Low · eat carbs*); swipe it
       during a ring: it comes straight back on `glucose.live` without the alert and doesn't ring again; an alarm-level kind
-      (very low) locked, screen off, on Android 16 and 17: full screen on the first ring (its own notification on
+      (very low) locked, screen off, on Android 16 and 17: its page over the lock screen (Q8) on the first ring (its own notification on
       `alert_alarm.very_low`, ids 1000+, gone 10 s later with the glucose notification carrying the alert); a very low and
       falling fast on one reading: *Very low glucose* in front on its channel, *Also: Falling fast*; the glucose channel
       turned off in Android's settings during an alert: the alert shows as a notification of its own. Graph: the value smaller than the
@@ -393,6 +393,17 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
 ## Q8 Alerts on a device
 
 - [ ] New/changed rule: a scenario in `contracts/alerts/scenarios` covers it (the checks enforce this).
+- [ ] An alarm over the lock screen (#368), Android 16 and 17, with a PIN (`adb shell locksettings set-pin 1234`), screen
+      off, `SYNTHETIC --ei cycle 135` (*Very low*; `ALERTS` posts a notification without an alert behind it, so the page
+      closes after 5 s): the phone wakes on the alarm's page, still locked. *Treatment*: the dialog without unlocking;
+      *Cancel* is back on the page. *Mute* → a length: *Low alerts muted*, *Until …*, then the lock screen. *Close* and
+      back: the lock screen with the alert. *Open Sukrara*: the PIN, then the app; back from the PIN: the page. Screen off
+      and on: the page. The curve back in range (`--ei cycle 0`): *The alert has ended*, then the lock screen. During a call
+      (`adb emu gsm call 5551234`) and a clock alarm on the lock screen: the notification on top, the call can be answered.
+      *Falling fast* beside it: *Also: Falling fast*. *Full-screen alerts* off (`appops set app.mauri.sukrara
+      USE_FULL_SCREEN_INTENT deny`): the ring as a heads-up, Settings › Alerts › Very low says so with *Allow*. The sound and
+      the vibration are the same in each (`logcat -b events -s notification_alert`). Turned, largest text, TalkBack (it says
+      the alert, then the card), Spanish, light and dark.
 - [ ] Quiet while heading back into range (#193): emulator `SYNTHETIC --ei cycle 135` (the trough now): *Very low
       glucose* rings; about 10 min later, rising, its repeat doesn't come and Active now / the home sheet say *Low
       alerts muted while rising back into range* with **Alert me anyway** (es *… mientras sube hacia el rango*);
