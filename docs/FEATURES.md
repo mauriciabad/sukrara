@@ -4045,8 +4045,8 @@ compile without its parent, check `back` fails for a page with a back handler, a
   also when the same page is open further down (Source → Sensor → *Source* → Back shows Sensor). A page opened from
   outside (a notification, a link, the icon's shortcut, App info, a CSV) goes up **its own pages**: the update
   notification's About → Settings → home, wherever Sukrara was before. The exceptions:
-  - *Something half-way is open* (setup, the new-sensor flow, a sign-in, an import or export, Share, a custom set being
-    made…: `AppRoute.keepsWork`): the page from outside opens over it and Back returns to it, so nothing is lost.
+  - *Something half-way is open* (setup, the new-sensor flow, a sign-in, an import or export, Share, an alert review not
+    confirmed yet, a set being made…: `AppRoute.keepsWork`): the page from outside opens over it and Back returns to it, so nothing is lost.
   - *A settings search result* opens with the pages above it, so Back walks up them as from the menus: it is the row's
     place that was searched for.
   - *A setup step* or the *new-sensor flow* goes back one step first (its Back is its Cancel); while a sensor tap is
@@ -4060,8 +4060,8 @@ compile without its parent, check `back` fails for a page with a back handler, a
   from the start, 30 dp with a fade through; reduced motion: the fade only). Mac: a step comes in from the trailing
   edge (Back: the leading one) and fades in while the one left fades out; Reduce Motion: a cross-fade.
 - A screen with its own Back (`PageBackHandler`) handles it first, without a gesture preview while the page stays:
-  setup's walk (Back = the previous step), the new-sensor flow (Back = its Cancel), settings search (Back clears it),
-  Replace this identity's restore step. Where that Back leaves the page (setup's first step, a step opened on its own,
+  setup's walk (Back = the previous step), the new-sensor flow (Back = its Cancel), Replace this identity's restore
+  step. An open search is a window over the page: Back closes it. Where that Back leaves the page (setup's first step, a step opened on its own,
   the new-sensor flow's first and last steps) the gesture previews the page under it like on any page. A site in a
   window (LibreView, CareLink, Tandem): Back goes back inside the site, on its first page the system closes the window.
 - Dialogs and sheets (choices, numbers, the access request, treatments, home's quiet sheet) keep Material 3's own

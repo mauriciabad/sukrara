@@ -148,7 +148,7 @@ class HelpActivity : ComponentActivity() {
         val places = rememberSaveableStateHolder()
         LaunchedEffect(ui.stack) { (HelpScreen.entries - ui.stack.toSet()).forEach(places::removeState) }
         SettingsChrome {
-            ScreenHost(ui.stack, { it }, { ScreenMotion.Page }, model::pop) { screen ->
+            ScreenHost(ui.stack, { it }, { ScreenMotion.Page }, { model.pop() }) { screen ->
                 places.SaveableStateProvider(screen) { Page(screen, ui) }
             }
         }

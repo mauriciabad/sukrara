@@ -46,6 +46,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.mauri.sukrara.core.model.Treatment
+import app.mauri.sukrara.designsystem.motion.LocalPageBack
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.motion.Motion
 import app.mauri.sukrara.designsystem.pen.PenEntrySheet
@@ -121,7 +122,7 @@ fun TreatmentHistoryContent(
             TopAppBar(
                 title = { Text(stringResource(R.string.history_title)) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(onClick = LocalPageBack.current ?: onBack) {
                         Icon(painterResource(DsR.drawable.ds_ic_arrow_back), contentDescription = stringResource(R.string.history_back))
                     }
                 },

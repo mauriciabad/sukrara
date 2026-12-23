@@ -273,6 +273,8 @@
   ],
   "durations_ok": {},
   "back_ok": [
+    {"path": "apps/android/core/designsystem/src/main/kotlin/app/mauri/sukrara/designsystem/field/ListSearchBar.kt", "contains": "ds_ic_arrow_back", "reason": "the open search's arrow, a window over the page: it closes the search, as Back does there"},
+    {"path": "apps/android/feature/settings/src/main/kotlin/app/mauri/sukrara/feature/settings/search/SettingsSearch.kt", "contains": "ds_ic_arrow_back", "reason": "the open search's arrow, a window over the page: it closes the search, as Back does there"},
     {"path": "apps/android/integrations/src/main/kotlin/app/mauri/sukrara/integrations/minimed/CareLinkSignInActivity.kt", "contains": "BackHandler(enabled = inside)", "reason": "a site in a window of its own: Back goes back inside the site; on its first page it is off and the system closes the window"},
     {"path": "apps/android/integrations/src/main/kotlin/app/mauri/sukrara/integrations/history/LibreViewDownloadActivity.kt", "contains": "BackHandler(enabled = inside)", "reason": "a site in a window of its own: Back goes back inside the site; on its first page it is off and the system closes the window"},
     {"path": "apps/android/feature/treatments/src/main/kotlin/app/mauri/sukrara/feature/treatments/QuickTreatmentActivity.kt", "contains": "BackHandler(enabled = stored.isNotEmpty() && !leaving)", "reason": "the quick actions window, not a page: with a side already saved, Back closes it saying so, with Undo"},

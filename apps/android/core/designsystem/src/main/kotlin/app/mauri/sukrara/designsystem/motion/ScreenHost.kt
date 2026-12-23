@@ -53,7 +53,7 @@ import kotlinx.coroutines.launch
  * The app's screens: [stack] bottom to top (the last one shows), each drawn by [content], moving between them the
  * way their [ScreenMotion] says ([ScreenMoves]). One page at rest, two while moving. Back is this host's alone: the
  * system back, the predictive back gesture and the pages' back arrow ([LocalPageBack]) all do the same, the top page's
- * own Back if it has one ([PageBackHandler]), else [onBack] while there is a page under it. So a page moves with the
+ * own Back if it has one ([PageBackHandler]), else [onBack] with that page while there is one under it. So a page moves with the
  * gesture and goes where it was opened from without doing anything itself. A page's lifecycle is RESUMED only while
  * it's at rest on top, STARTED while it moves.
  *
@@ -67,7 +67,7 @@ fun <E : Any> ScreenHost(
     stack: List<E>,
     key: (E) -> Any,
     motion: (E) -> ScreenMotion,
-    onBack: () -> Unit,
+    onBack: (E) -> Unit,
     modifier: Modifier = Modifier,
     content: @Composable (E) -> Unit,
 ) {
@@ -111,6 +111,7 @@ fun <E : Any> ScreenHost(
 
     val currentOnBack by rememberUpdatedState(onBack)
     val currentMotion by rememberUpdatedState(motion)
+    val onTop = LocalOnTop.current
     val currentTop by rememberUpdatedState(top)
     val currentParent by rememberUpdatedState(parent)
     // the pages' own Back ([PageBackHandler]), by page
@@ -135,7 +136,7 @@ fun <E : Any> ScreenHost(
         if (page != null) {
             page.onBack()
         } else if (currentParent != null) {
-            currentOnBack()
+            entries[from]?.let(currentOnBack)
         }
         if (move == ScreenMove.Gesture) {
             scope.launch {
@@ -148,7 +149,8 @@ fun <E : Any> ScreenHost(
     val navState = rememberNavigationEventState(NavigationEventInfo.None)
     NavigationBackHandler(
         navState,
-        isBackEnabled = parent != null || own != null,
+        // pages inside a page (a setup step's lists) go back only while that page is on top itself
+        isBackEnabled = onTop && (parent != null || own != null),
         onBackCancelled = { scope.launch { settle() } },
         onBackCompleted = goBack,
     )
@@ -273,6 +275,7 @@ fun <E : Any> ScreenHost(
                             CompositionLocalProvider(
                                 LocalLifecycleOwner provides lifecycle,
                                 LocalPageBack provides if (alone) outer else arrow(s),
+                                LocalOnTop provides (onTop && s == top),
                                 LocalPageBacks provides owns.getOrPut(s) { PageBacks() },
                             ) { content(entry) }
                         }
@@ -313,6 +316,9 @@ private class PageBack(
     val closes: Boolean,
     val onBack: () -> Unit,
 )
+
+/** Whether the page around is the one on top, in every [ScreenHost] around it. */
+private val LocalOnTop = compositionLocalOf { true }
 
 private val LocalPageBacks = staticCompositionLocalOf<PageBacks?> { null }
 

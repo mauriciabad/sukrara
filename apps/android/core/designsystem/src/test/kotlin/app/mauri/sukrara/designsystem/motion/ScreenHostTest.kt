@@ -360,6 +360,26 @@ class ScreenHostTest {
         assertEquals("a second tap while it leaves closes nothing more", listOf("home", "settings"), stack.toList())
     }
 
+    /** Pages inside a page (a setup step's lists) don't take the Back of the page opening over them. */
+    @Test fun pagesInsideACoveredPageStay() {
+        val inner = mutableStateListOf("pumps", "sources")
+        host { s ->
+            if (s == "step") ScreenHost(inner.toList(), { it }, { ScreenMotion.Page }, { inner.remove(it) }) {}
+        }
+        settle()
+        compose.runOnIdle { stack += "step" }
+        settle()
+        compose.runOnIdle { stack += "export" }
+        frames(6)
+        release()
+        settle()
+        assertEquals(listOf("home", "step"), stack.toList())
+        assertEquals(listOf("pumps", "sources"), inner.toList())
+        release()
+        settle()
+        assertEquals(listOf("pumps"), inner.toList())
+    }
+
     /** Settings › Source › Sensor › *Source* again opens forward; only fewer pages is a back. */
     @Test fun aPageOpenedAgainOpens() {
         assertFalse(goesBack(listOf("home", "source", "sensor"), listOf("home", "source", "sensor", "source")))

@@ -122,9 +122,9 @@ class ScreenMotionTest {
         assertEquals(listOf(HomeRoute, overview, SourceKey, SensorSettingsKey), s.routes)
         s.push(SourceKey)
         s.push(SourceKey)
-        s.back()
+        s.pop(s.last())
         assertEquals(listOf(HomeRoute, overview, SourceKey, SensorSettingsKey), s.routes)
-        repeat(9) { s.back() }
+        repeat(9) { s.pop(s.last()) }
         assertEquals(listOf<AppRoute>(HomeRoute), s.routes)
         s.pop(HomeRoute)
         assertEquals(listOf<AppRoute>(HomeRoute), s.routes)
@@ -146,7 +146,13 @@ class ScreenMotionTest {
         val s = stack(HomeRoute, SetupRoute, NewSensorKey)
         s.openFromOutside(PumpRoute)
         assertEquals(listOf(HomeRoute, SetupRoute, NewSensorKey, PumpRoute), s.routes)
-        s.back()
+        s.pop(PumpRoute)
         assertEquals(NewSensorKey, s.last())
+        // alert levels changed and not confirmed yet, a set's own page before its Save
+        for (draft in listOf(SettingsRoute.ThresholdReview, SettingsRoute.OneSet("x")).map(SettingsKey::of)) {
+            val open = stack(HomeRoute, overview, draft)
+            open.openFromOutside(PumpRoute)
+            assertEquals(listOf(HomeRoute, overview, draft, PumpRoute), open.routes)
+        }
     }
 }

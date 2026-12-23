@@ -113,19 +113,32 @@ fun pathTo(route: AppRoute): List<AppRoute> = generateSequence(route, ::parentOf
 fun screenMotion(route: AppRoute): ScreenMotion = if (route == SetupRoute) ScreenMotion.FadeThrough else ScreenMotion.Page
 
 /**
- * Something the person is half-way through, or that runs while its page is open: a page asked for from outside opens over
- * it, and Back returns to it.
+ * Something the person is half-way through (a flow, a sign-in, a form that waits for its *Save*), or that runs while its
+ * page is open: a page asked for from outside opens over it, and Back returns to it. The other pages save each change at
+ * once. No `else` for the screens: a new one says it.
  */
 internal fun AppRoute.keepsWork(): Boolean =
     when (this) {
         SetupRoute, is SetupStepRoute, NewSensorKey, LibreViewSignInKey, ReplaceIdentityRoute, MoveBackKey, KeepHereKey,
         ImportRoute, ImportLibreViewRoute, ExportRoute, ExportAllRoute, CareLinkKey, MedtrumRoute, Omnipod5Route, ShareRoute,
-        is ConnectPumpKey,
-        -> true
+        TidepoolRoute, NightscoutUploadRoute, ProfileRoute, BackupRoute, is ConnectPumpKey,
+        -> {
+            true
+        }
 
-        is SettingsKey -> route() == SettingsRoute.CustomSet
+        HomeRoute, SharingRoute, is InviteHereRoute, NearbyRoute, DataProblemsRoute, AppsRoute, TreatmentsRoute, PumpRoute,
+        LibreViewRoute, NightscoutApiRoute, BroadcastsRoute, GarminRoute, is GarminWatchRoute, XdripRoute, HealthConnectRoute,
+        SensorSettingsKey, ChooseSensorKey, SourceKey, SourceServiceKey,
+        -> {
+            false
+        }
 
-        else -> false
+        is SettingsKey -> {
+            when (route()) {
+                SettingsRoute.ThresholdReview, SettingsRoute.CustomSet, is SettingsRoute.OneSet -> true
+                else -> false
+            }
+        }
     }
 
 /**
@@ -151,11 +164,6 @@ class AppBackStack(
     fun pop(route: AppRoute) {
         val i = keys.lastIndexOf(route)
         if (i > 0) keys.removeAt(i)
-    }
-
-    /** Back: closes the page on top. Home stays. */
-    fun back() {
-        if (keys.size > 1) keys.removeAt(keys.lastIndex)
     }
 
     /**
@@ -209,6 +217,6 @@ fun AppScreens(
         stack = routes.zip(entries),
         key = { (_, entry) -> entry.contentKey },
         motion = { (route, _) -> screenMotion(route) },
-        onBack = backStack::back,
+        onBack = { (route, _) -> backStack.pop(route) },
     ) { (_, entry) -> entry.Content() }
 }

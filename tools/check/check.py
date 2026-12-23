@@ -120,7 +120,8 @@ Checks
               AppBackStack's, so only their files touch the platform's back (BackHandler, NavigationBackHandler,
               OnBackPressedCallback, onBackPressed…), a back stack (NavBackStack, NavDisplay, NavHost) or ScreenHost
               itself, and a new AppRoute says its parent to compile (sealed). A page's own Back is
-              PageBackHandler. No manifest turns the back gesture's preview off. What isn't a page (a window, a site in
+              PageBackHandler; a back arrow outside the shared scaffold calls LocalPageBack. No manifest turns the
+              back gesture's preview off. What isn't a page (a window, a site in
               a WebView) is in allow.json 'back_ok' (path, a piece of the line, the reason). Whole tree.
   fixtures    the source fixtures are their generator's output: for each contracts/sources/<source>/generate.py whose
               folder changed, the folder at the change's revision is copied to a temp dir, the generator runs there
@@ -1208,7 +1209,8 @@ BACK_HOST = ANDROID + "core/designsystem/src/main/kotlin/app/mauri/sukrara/desig
 BACK_PAGES = ANDROID + "app/src/main/kotlin/app/mauri/sukrara/AppPages.kt"
 BACK_RAW = re.compile(r"(?<!\w)(?:Predictive|Navigation)?BackHandler\b|\bNavigationEventHandler\b|\bOnBackPressedCallback\b|\bonBackPressed\w*|"
                       r"\bOnBackInvoked\w*|\bonBackInvoked\w*")
-BACK_STACK = re.compile(r"\bNavBackStack\b|\brememberNavBackStack\b|\bNavDisplay\b|\bNavHost\b|\bScreenHost\s*(?=[({])")
+BACK_ARROW = re.compile(r"\bIcon\(.*\b(?:\w*_ic_(?:arrow_)?back\b|ArrowBack\b)")
+BACK_STACK = re.compile(r"\bNavBackStack\b|\brememberNavBackStack\b|\bNavDisplay\b|\bNavHost\b|\bScreenHost\s*(?:<[^(]*>)?\s*(?=[({])")
 
 
 def check_back(ch, rep):
@@ -1233,9 +1235,12 @@ def check_back(ch, rep):
             continue
         if app_code(p) != "kt" or p == BACK_HOST:
             continue
-        for n, l in code_lines(ch.blob(p) or ""):
+        text = ch.blob(p) or ""
+        for n, l in code_lines(text):
             if l.startswith("import "):
                 continue
+            if BACK_ARROW.search(l) and "LocalPageBack.current" not in text:
+                bad(p, n, l, "draws a back arrow that isn't the page's Back: LocalPageBack.current ?: onBack")
             if BACK_RAW.search(l):
                 bad(p, n, l, "handles Back by itself: PageBackHandler (closes = true when it leaves the page)")
             elif p != BACK_PAGES and BACK_STACK.search(l):

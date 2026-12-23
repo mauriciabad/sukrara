@@ -78,6 +78,7 @@ import app.mauri.sukrara.designsystem.banner.NoticeTone
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
 import app.mauri.sukrara.designsystem.icons.Service
 import app.mauri.sukrara.designsystem.icons.ServiceIcon
+import app.mauri.sukrara.designsystem.motion.LocalPageBack
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.motion.Motion
 import app.mauri.sukrara.designsystem.motion.PageBackHandler
@@ -446,11 +447,14 @@ fun SetupContent(
     val step = u.step ?: return
     // opened from Settings, its steps are pages: one it went on to is over the one before, moving and going back as any
     if (u.visit) {
-        ScreenHost(u.under + step, { it }, { ScreenMotion.Page }, actions.back, modifier) {
+        ScreenHost(u.under + step, { it }, { ScreenMotion.Page }, { actions.back() }, modifier) {
+            // a step that leaves keeps what it showed: Back already dropped the source it was connecting
+            val last = remember { arrayOf(u) }
+            if (it == step) last[0] = u
             when (it) {
-                SetupStep.Pump -> ChoosePumpPage(u, actions)
-                SetupStep.Source -> ChooseSourcePage(u, actions)
-                else -> SetupSteps(u, it, actions)
+                SetupStep.Pump -> ChoosePumpPage(last[0], actions)
+                SetupStep.Source -> ChooseSourcePage(last[0], actions)
+                else -> SetupSteps(last[0], it, actions)
             }
         }
     } else {
@@ -471,7 +475,7 @@ private fun SetupSteps(
         Column(Modifier.fillMaxSize().safeDrawingPadding()) {
             Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (u.canBack || u.single) {
-                    IconButton(onClick = actions.back) {
+                    IconButton(onClick = LocalPageBack.current ?: actions.back) {
                         Icon(painterResource(R.drawable.sharing_ic_back), contentDescription = stringResource(R.string.sh_setup_back))
                     }
                 } else {

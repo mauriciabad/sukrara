@@ -272,6 +272,8 @@ case_ "a second back stack fails" fail back $backkt "$HDR
 @Composable private fun Pages() { val stack = rememberNavBackStack(HomeRoute) }"
 case_ "pages in a host of their own fail" fail back $backkt "$HDR
 @Composable private fun Pages() = ScreenHost(stack, key, motion, onBack) {}"
+case_ "a back arrow that isn't the page's Back fails" fail back $backkt "$HDR
+@Composable private fun Bar() = IconButton(onClick = close) { Icon(painterResource(DsR.drawable.ds_ic_arrow_back), text) }"
 case_ "a page's own Back through the host passes" pass back $backkt "$HDR
 @Composable private fun Page(on: Boolean) = PageBackHandler(enabled = on, closes = true) {}"
 case_ "a manifest that turns the back preview off fails" fail back apps/android/x/src/main/AndroidManifest.xml "<manifest><application android:enableOnBackInvokedCallback=\"false\" /></manifest>"
