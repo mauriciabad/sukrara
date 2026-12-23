@@ -247,6 +247,34 @@ class HealthConnectSyncTest {
             assertEquals(HcStatus.NeedsPermission, sync.status.first())
         }
 
+    /** #324: a new reading Health Connect refuses, or has no permission for, longer than the last day it looks at goes in. */
+    @Test fun `a new reading refused for days goes in`() =
+        runBlocking {
+            readings.upsert(listOf(r(3 * 24 * 60)))
+            sync.setOn(true)
+            sync.pass()
+            assertEquals(1, health.written.size)
+
+            val refused = r(2 * 24 * 60, mgdl = 61)
+            readings.upsert(listOf(refused))
+            health.fail = IllegalStateException("boom")
+            // a pass while it was new: what it looks at then is the last day only
+            store.update { it.copy(backfillDone = true) }
+            readings.upsert(listOf(r(1, mgdl = 72)))
+            sync.pass()
+            assertEquals(false, store.data.first().backfillDone)
+            health.fail = null
+            store.update { it.copy(retryAtMs = 0) }
+            sync.pass()
+            assertEquals(61, health.shows(refused))
+            assertEquals(72, health.shows(r(1)))
+            assertEquals(true, store.data.first().backfillDone)
+
+            health.granted = false
+            sync.pass()
+            assertEquals(false, store.data.first().backfillDone)
+        }
+
     @Test fun `a follower's phone writes nothing and says so`() =
         runBlocking {
             role.value = SourceSpec.TheirSukrara

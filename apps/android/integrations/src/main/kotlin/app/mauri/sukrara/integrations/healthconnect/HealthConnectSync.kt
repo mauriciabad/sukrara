@@ -78,8 +78,8 @@ data class HcState(
     /** The last write's [HcGlucose.version], saved before it is sent: the clock may go back, the next one must be higher. */
     val version: Long = 0,
     /**
-     * The stored history (up to [HealthConnectSync.BACKFILL]) went in completely since switching on, and since the last
-     * correction.
+     * The stored history (up to [HealthConnectSync.BACKFILL]) is in completely; false from switching on, a correction, a new
+     * reading or a lost permission until everything is.
      */
     val backfillDone: Boolean = false,
     val lastWriteMs: Long = 0,
@@ -275,6 +275,8 @@ class HealthConnectSync(
     private suspend fun write() {
         if (!health.available() || !health.granted()) {
             granted.value = false
+            // what comes until it is granted again may be older than [RECHECK] by then
+            store.update { it.copy(backfillDone = false) }
             return
         }
         val now = clock.now()
@@ -302,7 +304,8 @@ class HealthConnectSync(
             if (!st.backfillDone) store.update { it.copy(backfillDone = true) }
             return
         }
-        store.update { it.copy(version = version) }
+        // refused now, they are looked for in the whole history until they are in, however long that takes (#324)
+        store.update { it.copy(version = version, backfillDone = false) }
         // oldest first, and the written minutes saved after each batch: a failure mid-way keeps what went in
         for (batch in rows.chunked(BATCH)) {
             health.insert(batch)

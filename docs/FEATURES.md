@@ -5940,7 +5940,7 @@ digit by digit).
   written again however many times it changes; while that can't be done (refused, backing off, a full phone, the app closed)
   its minute counts as not written, so it goes in later, however long that takes within the 30 days (#324).
   The written minutes are remembered, so each pass writes only new minutes (a new reading, or a gap a reconnect filled
-  in the last day; the 30 days while a correction waits); a rate limit backs off from 15 min. Status: "On · last written 1 min ago", "waiting for a reading",
+  in the last day; the 30 days while a correction or a new reading waits to go in, or the permission is missing); a rate limit backs off from 15 min. Status: "On · last written 1 min ago", "waiting for a reading",
   "Health Connect asked to slow down", "refused the last write (error N)", "Health Connect doesn't allow writing now"
   (permission removed in Health Connect: nothing is written until it's allowed again). *Health Connect* opens this
   app's Health Connect permissions (allow again, see or delete what was written). Health Connect's "why this app needs
