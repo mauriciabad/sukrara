@@ -583,8 +583,7 @@ func runScenario(_ sc: Scenario) throws -> [String] {
                 case "warming":
                     // MiniMed Mobile's message, which only the wearer's Android phone reads: a warm-up without its end
                     sensorOn = false
-                    let end = clock + 14 * 86400 + 23 * 3600
-                    both(.sensor(SensorWindow(start: clock, end: end, warmupEnd: clock + 2 * 3600)))
+                    both(.sensor(SensorWindow(start: clock, end: .distantFuture, warmupEnd: clock + 2 * 3600)))
                 default:
                     sensorOn = w[1] == "on"
                     if sensorOn { nextReading = t }

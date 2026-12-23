@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.monitor.alerts
 
+import app.mauri.sukrara.alerts.Rules
 import app.mauri.sukrara.alerts.SensorWindow
 import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.Reading
@@ -144,6 +145,28 @@ class AlertWarmupEndTest {
             runtime.onState(state(rig.reading(120), SensorState.Active(null)))
             assertEquals(emptyList<String>(), noData())
         }
+
+    /** Nobody said when that sensor ends (#344): worked out as 15 days, it kept a real *No data* silent from then on. */
+    @Test
+    fun `15 days after a warm-up without an end no data still rings`() =
+        runBlocking {
+            val runtime = rig.runtime()
+            runtime.onState(state(old, said))
+            clock.instant = start.plusSeconds(16 * 86_400L)
+            runtime.onState(state(rig.reading(120), SensorState.Active(null)))
+            clock.instant = clock.instant.plusSeconds(20 * 60L)
+            runtime.tick()
+            assertEquals(listOf("show no_data"), noData())
+        }
+
+    @Test
+    fun `an end made up by an earlier version goes, one the source gives stays`() {
+        val saved = SensorWindow(start.epochSecond - 3600, end.epochSecond - 3600, start.epochSecond)
+        val now = end.epochSecond
+        assertEquals(Rules.NEVER, AlertRuntime.windowAfter(SensorState.Active(null), saved, now)?.endEpoch)
+        assertEquals(now, AlertRuntime.windowAfter(SensorState.Active(end), saved, now)?.endEpoch)
+        assertEquals(Rules.NEVER, AlertRuntime.windowOf(SensorState.WarmingUp(ready, "A"))?.endEpoch)
+    }
 
     @Test
     fun `another sensor running keeps no warm-up of the one before`() {

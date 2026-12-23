@@ -109,6 +109,11 @@ class SensorEndNotifier(
         val info = sensor.cardInfo()
         // no sensor, or a new one with no dates yet (MiniMed only says that it warms up): the last one's notices go
         if (sensor == SensorState.None || (sensor is SensorState.WarmingUp && info == null)) return@withLock park(saved)
+        // one of no identity, and a source that gives neither that nor an end: the end planned for was worked out from MiniMed's
+        // warm-up message (until 0.26), nobody said it (#344). A sensor with an id only waits for its source to say it again
+        if (sensor is SensorState.Active && info == null && saved.known && !saved.parked && saved.id.isEmpty()) {
+            return@withLock forget(saved)
+        }
         val before = heard(saved, sensor, latestS, now)
         val mem =
             when {

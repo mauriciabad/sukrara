@@ -37,7 +37,6 @@ import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SensorState
-import app.mauri.sukrara.core.model.SensorTiming
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
@@ -1183,7 +1182,8 @@ class AlertRuntime(
          * (`SensorTiming.warming`). The hub shows the sensor running as soon as its source has that reading, which can
          * reach the engine a moment later (through the store, or after the sensor in the same state): no data rang for
          * that moment (the owner's phone, 2026-11-18, a new Libre 3 behind LibreLinkUp). A warm-up the source only said is
-         * over at [now], when it stops saying it ([SensorWindow.running], #344).
+         * over at [now], when it stops saying it ([SensorWindow.running]). The end is the one the source says now, or none:
+         * never one from the warm-up, also in a window saved by a version that made one up (#344).
          */
         fun windowAfter(
             s: SensorState,
@@ -1192,7 +1192,7 @@ class AlertRuntime(
         ): SensorWindow? {
             val w = windowOf(s)
             if (s !is SensorState.Active || warming == null || warming.warmupEndEpoch == 0L) return w
-            return warming.running(now).let { it.copy(endEpoch = w?.endEpoch ?: it.endEpoch) }
+            return warming.running(now).copy(endEpoch = w?.endEpoch ?: Rules.NEVER)
         }
 
         /** The sensor's id in [s] (null: none known, or no sensor). */
@@ -1217,14 +1217,14 @@ class AlertRuntime(
                 }
 
                 // the card's dates for the same state (`cardInfo`): start = ready − the default warm-up, or its pairing when
-                // later. An end the source doesn't know: *No data* is quiet for the longest warm-up from when it said so (#344)
+                // later. An end the source doesn't know: *No data* is quiet for the longest warm-up from when it said so (#344).
+                // A warm-up says nothing of the sensor's end: a made-up one would silence *No data* from that day on
                 is SensorState.WarmingUp -> {
                     val ready = s.readyAt?.epochSecond
                     if (ready == null) {
                         s.saidAt?.let { SensorWindow.said(it.epochSecond) }
                     } else {
-                        val end = ready + (SensorTiming.DEFAULT_WEAR_MIN - SensorTiming.DEFAULT_WARMUP_MIN) * 60L
-                        SensorWindow(s.startS(ready), end, ready)
+                        SensorWindow(s.startS(ready), Rules.NEVER, ready)
                     }
                 }
 

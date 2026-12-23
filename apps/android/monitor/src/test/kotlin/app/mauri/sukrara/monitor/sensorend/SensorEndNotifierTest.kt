@@ -416,6 +416,31 @@ class SensorEndNotifierTest {
             assertEquals(null to null, alarm)
         }
 
+    /** Saved by a version that worked an end out from MiniMed's message: it goes with its countdown, and never says *ended*. */
+    @Test fun anEndNobodyGaveIsForgotten() =
+        runTest {
+            val start = clock.now().epochSecond - 14 * 86_400L - 20 * 3600L
+            store.update { SensorEndMemory(start = start, end = start + 15 * 86_400L, warmupEnd = start + 3600) }
+            hub(SensorState.Active(null))
+            assertTrue(SensorNotice.COUNTDOWN in cancelled)
+            assertEquals(SensorEndMemory(), store.data.first())
+            clock.instant = clock.now().plus(Duration.ofDays(1))
+            hub(SensorState.Active(null), latest = clock.now().minus(Duration.ofHours(3)))
+            notifier.check()
+            assertTrue(shown.toString(), shown.isEmpty())
+            assertEquals(null to null, alarm)
+        }
+
+    /** A source that has just started doesn't know its sensor yet: what was planned for one with an identity holds. */
+    @Test fun aSensorWithAnIdKeepsItsEndWhileItsSourceStarts() =
+        runTest {
+            hub(SensorState.Active(clock.now().plus(Duration.ofHours(3)), "0D00NEW456"))
+            val planned = store.data.first()
+            hub(SensorState.Active(null))
+            assertEquals(planned.end, store.data.first().end)
+            assertTrue(shown.toString(), shown.last().startsWith("countdown"))
+        }
+
     /** It is a new sensor all the same: the one before has no countdown any more. */
     @Test fun aWarmUpWithoutAKnownEndTakesTheOldSensorsCountdownDown() =
         runTest {

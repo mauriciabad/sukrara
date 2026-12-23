@@ -54,7 +54,7 @@ data class Doses(val carbs: List<Long> = emptyList(), val rapid: List<Long> = em
  * The current sensor's life (epoch s), so no `no_data` alerts while no reading is expected: the sensor has ended or
  * is warming up (SPEC §1 `no_data`). A warm-up counts until [WARMUP_GRACE_S] past its end, or until a reading of this
  * sensor arrives: the one rule the card's badge uses too ([SensorTiming], contracts/sensor/life.json; parity with the
- * Mac: contracts/alerts scenarios `sensor ended|started`).
+ * Mac: contracts/alerts scenarios `sensor ended|started`). [endEpoch] is only one somebody gave, else [Rules.NEVER].
  */
 data class SensorWindow(val startEpoch: Long, val endEpoch: Long, val warmupEndEpoch: Long) {
     fun ended(now: Long): Boolean = now >= endEpoch
@@ -87,14 +87,10 @@ data class SensorWindow(val startEpoch: Long, val endEpoch: Long, val warmupEndE
 
         /**
          * A sensor whose source says at [saidAt] that it warms up, not until when (MiniMed's message, #344): the longest
-         * warm-up from there, so quiet for 2 h 15 min with the grace. The readings before it are the last sensor's.
+         * warm-up from there, so quiet for 2 h 15 min with the grace. The readings before it are the last sensor's. Nobody
+         * said when it ends, so it never does ([Rules.NEVER]).
          */
-        fun said(saidAt: Long) =
-            SensorWindow(
-                saidAt,
-                saidAt + (SensorTiming.DEFAULT_WEAR_MIN - SensorTiming.DEFAULT_WARMUP_MIN) * 60L,
-                saidAt + SAID_WARMUP_S,
-            )
+        fun said(saidAt: Long) = SensorWindow(saidAt, Rules.NEVER, saidAt + SAID_WARMUP_S)
     }
 }
 

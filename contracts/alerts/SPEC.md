@@ -75,7 +75,11 @@ warms up, not until when. No data is then quiet for **2 h 15 min from that messa
 - The message may come and go (the pump out of range, another of MiniMed's words): the time goes on from the first one since the
   last glucose, so no sensor that never starts keeps no data quiet for longer.
 - MiniMed may post it only once, so it counts while its notification is up (contracts/sources/minimed/health.json
-  `warmUpNotPosting_s`). Only the Android phone that reads MiniMed Mobile has this message (scenarios `other.txt`).
+  `warmUpNotPosting_s`).
+- **It says nothing of the sensor's end**, so the rules have none until somebody gives it: no data never goes quiet for a sensor
+  that only a default length would have ended. One that an earlier version worked out and saved goes too.
+
+Only the Android phone that reads MiniMed Mobile has this message (scenarios `other.txt`).
 
 **LO / HI.** A sensor that reads below / above what it can measure sends a flagged reading, LO (`sgv < 40`, sent as
 39) or HI (`sgv > 400`, sent as 401), never a made-up number. Its real value is beyond every threshold: LO matches
