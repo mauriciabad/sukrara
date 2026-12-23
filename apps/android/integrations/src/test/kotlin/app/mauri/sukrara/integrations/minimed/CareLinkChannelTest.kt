@@ -424,6 +424,7 @@ class CareLinkChannelTest {
                 assertEquals(first.last().t, v.newest)
                 assertEquals(Math.floorMod(first.last().t.epochSecond, 300L).toInt(), c.phase.value)
                 assertFalse(c.ahead.value)
+                assertFalse(c.old.value)
                 // MiniMed Mobile offline: the blank payload
                 payload = displayCase("the offline-blank").getValue("payload").jsonObject
                 c.retry()
@@ -436,18 +437,28 @@ class CareLinkChannelTest {
             }
         }
 
-    /** The phone's clock was set back an hour (#355): CareLink's last upload is later than its now. */
+    /** The phone's clock was set back half an hour (#355): what CareLink read then would look taken now. */
     @Test
-    fun `an upload later than the phone's clock says that CareLink is ahead`() =
+    fun `an upload much later than the phone's clock says that its readings are old`() = phoneSlowBy(30, old = true)
+
+    /** A phone 7 min behind CareLink: its newest readings are new, and a low among them has to ring. */
+    @Test
+    fun `a phone a few minutes slow still gets CareLink's newest readings`() = phoneSlowBy(8, old = false)
+
+    private fun phoneSlowBy(
+        minutes: Long,
+        old: Boolean,
+    ) =
         runBlocking {
             val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
             try {
                 val c = channel()
                 signIn(c)
-                clock.advance(Duration.ofMinutes(-30))
+                clock.advance(Duration.ofMinutes(-minutes))
                 c.start(scope)
                 withTimeout(10_000) { c.readings.first() }
                 assertTrue(c.ahead.value)
+                assertEquals(old, c.old.value)
             } finally {
                 scope.cancel()
             }

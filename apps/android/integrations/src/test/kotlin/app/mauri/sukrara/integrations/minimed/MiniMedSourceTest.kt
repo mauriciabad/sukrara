@@ -461,21 +461,22 @@ class MiniMedSourceTest {
 
     /** The phone's clock set back an hour: CareLink's 62 of an hour ago would look taken now (#355). */
     @Test
-    fun `beside the notification CareLink's readings wait while its clock is ahead of the phone's`() =
+    fun `beside the notification CareLink's old readings that look new are left out`() =
         runTest {
-            val ahead = MutableStateFlow(true)
+            val hourAgo = MutableStateFlow(true)
             val batches = MutableSharedFlow<List<Reading>>()
-            val r = run(careLink = CareLinkFeed(readings = batches, ahead = ahead))
+            val r = run(careLink = CareLinkFeed(readings = batches, ahead = MutableStateFlow(true), old = hourAgo))
             val old = Reading(t0, 62, null, SourceId.CareLink)
             batches.emit(listOf(old))
             runCurrent()
             assertEquals(emptyList<Reading>(), r.got)
-            ahead.value = false
+            // a phone a few minutes slow: a new low, also with the notification dead
+            hourAgo.value = false
             batches.emit(listOf(old))
             runCurrent()
             assertEquals(listOf(old), r.got)
             // CareLink alone has no other clock beside it
-            ahead.value = true
+            hourAgo.value = true
             r.source.setCareLinkOnly(true)
             batches.emit(listOf(old))
             runCurrent()

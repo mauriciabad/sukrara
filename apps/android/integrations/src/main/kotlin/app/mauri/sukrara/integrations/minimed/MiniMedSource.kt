@@ -221,8 +221,8 @@ data class MiniMedPage(
 
 /**
  * The CareLink channel as the MiniMed source reads it (docs/51 D1, [CareLinkChannel]): its [health] (null = not signed
- * in), the readings each answer brings, CareLink's 5-min grid ([phase], seconds into a slot), the sensor it says and
- * whether it is [ahead] of this phone's clock.
+ * in), the readings each answer brings, CareLink's 5-min grid ([phase], seconds into a slot), the sensor it says,
+ * whether it is [ahead] of this phone's clock, and whether its readings are [old] ones that look new for that.
  */
 class CareLinkFeed(
     val health: Flow<OnlineHealth?> = flowOf(null),
@@ -230,10 +230,11 @@ class CareLinkFeed(
     val phase: Flow<Int?> = flowOf(null),
     val sensor: Flow<CareLinkSensor?> = flowOf(null),
     val ahead: Flow<Boolean> = flowOf(false),
+    val old: Flow<Boolean> = flowOf(false),
 ) {
     companion object {
         fun of(c: CareLinkChannel) =
-            CareLinkFeed(c.health, c.readings, c.phase, c.view.map { it.sensor }.distinctUntilChanged(), c.ahead)
+            CareLinkFeed(c.health, c.readings, c.phase, c.view.map { it.sensor }.distinctUntilChanged(), c.ahead, c.old)
     }
 }
 
@@ -492,12 +493,12 @@ class MiniMedSource(
                 .distinctUntilChanged()
                 .collect { events.trySend(Event.Phase(it)) }
         }
-        // CareLink's readings join the notification's: the hub ranks them (D2: CareLink only fills gaps). Not while the
-        // phone's clock is behind CareLink's: the notification is on the phone's, and beside it a value CareLink read an
-        // hour ago would pass for the newest, and ring (#355)
+        // CareLink's readings join the notification's: the hub ranks them (D2: CareLink only fills gaps). Not old ones
+        // while the phone's clock is behind CareLink's: the notification is on the phone's, and beside it a value CareLink
+        // read an hour ago would pass for the newest, and ring (#355)
         scope.keep("minimed") {
             careLink.readings.collect { batch ->
-                if (batch.isNotEmpty() && (careLinkOnly.value || !careLink.ahead.first())) {
+                if (batch.isNotEmpty() && (careLinkOnly.value || !careLink.old.first())) {
                     out.trySend(batch)
                     events.trySend(Event.CareLinkRead(batch.maxOf { it.t.epochSecond }))
                 }

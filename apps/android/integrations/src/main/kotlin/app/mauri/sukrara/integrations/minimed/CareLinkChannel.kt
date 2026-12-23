@@ -285,6 +285,7 @@ class CareLinkChannel(
     private val waiting = store.data.map { it.confirm }.distinctUntilChanged()
     private val phaseFlow = MutableStateFlow<Int?>(null)
     private val aheadFlow = MutableStateFlow(false)
+    private val oldFlow = MutableStateFlow(false)
 
     /** The sign-in under way: its PKCE verifier and state, the country, region and endpoints. */
     private class Pending(
@@ -327,11 +328,15 @@ class CareLinkChannel(
     /** CareLink's 5-min grid on the phone's clock (seconds into a slot), null = not known: the notification's slots. */
     val phase: StateFlow<Int?> = phaseFlow.asStateFlow()
 
-    /**
-     * CareLink's last upload was later than this phone's clock: the clock is behind (set back, #355), and what CareLink read
-     * an hour ago looks taken now. Said before the answer's [readings] are handed on.
-     */
+    /** CareLink's last upload was later than this phone's clock: the clock is behind (set back, #355). */
     val ahead: StateFlow<Boolean> = aheadFlow.asStateFlow()
+
+    /**
+     * [ahead], and the newest of the answer's [readings] is from long before that upload: what CareLink read an hour ago
+     * looks taken now. Not when they reach up to it (a phone a few minutes slow): a new low is among them. Said before they
+     * are handed on.
+     */
+    val old: StateFlow<Boolean> = oldFlow.asStateFlow()
 
     /** What the pages show. */
     val view: Flow<CareLinkView> =
@@ -558,6 +563,7 @@ class CareLinkChannel(
         // a newest an older build placed in the future (a pump clock ahead of the phone's) holds nothing back
         val from = if (first || st.newestS == 0L) Long.MIN_VALUE else minOf(st.newestS, d.lastUploadS) - OVERLAP_S
         val batch = d.readings.filter { it.t.epochSecond > from && !it.t.isAfter(now.plus(AHEAD)) }
+        oldFlow.value = aheadFlow.value && batch.none { it.t.epochSecond >= d.lastUploadS - NEW_S }
         if (batch.isNotEmpty()) out.trySend(batch)
         val keepFrom = now.epochSecond - KEEP_PUMP_S
         // the pump's entries mirror the answer where it speaks: a stamp CareLink rewrote never leaves a copy
@@ -907,6 +913,9 @@ class CareLinkChannel(
 
         /** A reading stamped a little ahead (the phone's clock behind) still counts; the hub drops what is too far. */
         private val AHEAD: Duration = Duration.ofMinutes(5)
+
+        /** A reading this close to CareLink's last upload is new: two of its readings. */
+        private const val NEW_S = 600L
     }
 }
 
