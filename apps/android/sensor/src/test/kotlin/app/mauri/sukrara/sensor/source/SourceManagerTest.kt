@@ -335,10 +335,11 @@ class SourceManagerTest {
             r.manager.start()
             runCurrent()
             val warming = r.manager.sensor.value as SensorState.WarmingUp
-            assertEquals(Instant.ofEpochSecond(start), warming.from)
-            assertEquals("the card and the alerts count from it", start, warming.startS(start + 30 * 60))
+            // before the checks: a source left running never lets a failed test end
             r.manager.stop()
             runCurrent()
+            assertEquals(Instant.ofEpochSecond(start), warming.from)
+            assertEquals("the card and the alerts count from it", start, warming.startS(start + 30 * 60))
         }
 
     /**
