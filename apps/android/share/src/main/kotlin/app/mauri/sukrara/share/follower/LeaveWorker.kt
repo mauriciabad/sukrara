@@ -62,7 +62,7 @@ class LeaveNotifications(
     private val channel: String,
     private val group: String,
 ) {
-    fun untold(wearer: String): Notification {
+    fun untold(wearer: String): Notification.Builder {
         val name = Profile.shownName(wearer).ifEmpty { context.getString(R.string.share_follow_someone) }
         val text = context.getString(R.string.share_leave_untold_text)
         val builder =
@@ -78,6 +78,6 @@ class LeaveNotifications(
         context.packageManager.getLaunchIntentForPackage(context.packageName)?.let {
             builder.setContentIntent(PendingIntent.getActivity(context, 0, it, PendingIntent.FLAG_IMMUTABLE))
         }
-        return builder.build()
+        return builder
     }
 }

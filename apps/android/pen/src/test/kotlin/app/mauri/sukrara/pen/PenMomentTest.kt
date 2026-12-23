@@ -256,7 +256,7 @@ class PenMomentTest {
                 readsChannel = "pen.results",
                 checkChannel = "pen.check",
                 group = "info",
-                post = { kind, n -> posted += kind to n },
+                post = { kind, build -> posted += kind to build().build() },
                 cancel = { },
             )
     }

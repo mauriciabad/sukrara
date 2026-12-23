@@ -1636,7 +1636,7 @@ class AppGraph(
         val info = NotificationGroups.Group.INFO
         val notifications =
             FollowerNotifications(app, Channels.REQUESTS, info.key) {
-                NotificationGroups.post(app, NotificationIds.FOLLOWING, it, info, Channels.REQUESTS)
+                NotificationGroups.post(app, NotificationIds.FOLLOWING, Channels.REQUESTS, it)
             }
         FollowerModule(
             context = app,
@@ -1682,7 +1682,7 @@ class AppGraph(
                     NotificationGroups.cancel(app, NotificationIds.LEAVE_UNTOLD, info)
                 } else {
                     delay(LeaveSender.WAIT_MS)
-                    NotificationGroups.post(app, NotificationIds.LEAVE_UNTOLD, untold.untold(wearer), info, Channels.REQUESTS)
+                    NotificationGroups.post(app, NotificationIds.LEAVE_UNTOLD, Channels.REQUESTS) { untold.untold(wearer) }
                 }
             }
         }
@@ -2201,9 +2201,9 @@ class AppGraph(
                     channel = Channels.REQUESTS,
                     group = info.key,
                     time = { ClockText.time(it) },
-                    post = { NotificationGroups.post(app, NotificationIds.REQUESTS, it, info, Channels.REQUESTS) },
+                    post = { NotificationGroups.post(app, NotificationIds.REQUESTS, Channels.REQUESTS, it) },
                     remove = { NotificationGroups.cancel(app, NotificationIds.REQUESTS, info) },
-                    postLeft = { NotificationGroups.post(app, NotificationIds.FOLLOWER_LEFT, it, info, Channels.REQUESTS) },
+                    postLeft = { NotificationGroups.post(app, NotificationIds.FOLLOWER_LEFT, Channels.REQUESTS, it) },
                 ),
             // what followers on *Settings from: Wearer* use (cold: the alert runtime is built when the engine reads it)
             mirrored = WearerSettingsSource(data.settings, flow { emitAll(alerts.store.settings) }),
@@ -2271,9 +2271,7 @@ class AppGraph(
                         DraftNotificationPorts(
                             channel = Channels.TREATMENT_DRAFT,
                             group = info.key,
-                            post = { n ->
-                                NotificationGroups.post(app, NotificationIds.TREATMENT_DRAFT, n, info, Channels.TREATMENT_DRAFT)
-                            },
+                            post = { NotificationGroups.post(app, NotificationIds.TREATMENT_DRAFT, Channels.TREATMENT_DRAFT, it) },
                             cancel = { NotificationGroups.cancel(app, NotificationIds.TREATMENT_DRAFT, info) },
                         )
                     },
@@ -2358,7 +2356,7 @@ class AppGraph(
                     readsChannel = Channels.PEN_RESULTS,
                     checkChannel = Channels.PEN_CHECK,
                     group = info.key,
-                    post = { kind, n -> NotificationGroups.post(app, id(kind), n, info, channel(kind)) },
+                    post = { kind, build -> NotificationGroups.post(app, id(kind), channel(kind), build) },
                     cancel = { kind -> NotificationGroups.cancel(app, id(kind), info) },
                 ),
         )

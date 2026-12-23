@@ -61,8 +61,6 @@ class AndroidSensorEndPresenter(
         now: Long,
         text: ReminderText,
     ) {
-        val title =
-            if (text == ReminderText.TONIGHT) ctx.getString(R.string.sensor_end_tonight, ClockText.time(end)) else endsText(end, now)
         val body =
             when (text) {
                 ReminderText.ENDS -> R.string.sensor_end_reminder_text
@@ -72,13 +70,16 @@ class AndroidSensorEndPresenter(
         info(
             SensorNotice.REMINDER,
             listOf(end, now, text),
+        ) {
+            val title =
+                if (text == ReminderText.TONIGHT) ctx.getString(R.string.sensor_end_tonight, ClockText.time(end)) else endsText(end, now)
             builder(Channels.SENSOR)
                 .setContentTitle(title)
                 .setContentText(ctx.getString(body))
                 .setCategory(Notification.CATEGORY_REMINDER)
                 .setContentIntent(openApp())
-                .setAutoCancel(true),
-        )
+                .setAutoCancel(true)
+        }
     }
 
     override fun countdown(
@@ -92,12 +93,12 @@ class AndroidSensorEndPresenter(
         live(
             SensorNotice.COUNTDOWN,
             listOf(end, bar / 10, promote, timed),
-            ctx.getString(R.string.sensor_countdown_title, ClockText.time(end)),
+            { ctx.getString(R.string.sensor_countdown_title, ClockText.time(end)) },
             until = end.takeIf { timed },
             perMille = bar,
             promote = promote,
             timeoutAt = (end - TIMEOUT_BEFORE).takeIf { timed },
-            chip = lastMinute().takeUnless { timed },
+            chip = ::lastMinute.takeUnless { timed },
         )
     }
 
@@ -107,15 +108,15 @@ class AndroidSensorEndPresenter(
         promote: Boolean,
     ) {
         // since when as the card's badge says it ("−9m"): the chip's text
-        val label = SensorLife.label(end, now, CardWords.of(ctx.resources))
+        fun label() = SensorLife.label(end, now, CardWords.of(ctx.resources))
         live(
             SensorNotice.COUNTDOWN,
-            listOf(PAST_END, end, label, promote),
-            ctx.getString(R.string.sensor_past_end_title, Freshness.timeText(end, now)),
+            listOf(PAST_END, end, label(), promote),
+            { ctx.getString(R.string.sensor_past_end_title, Freshness.timeText(end, now)) },
             until = null,
             perMille = null,
             promote = promote,
-            chip = label,
+            chip = ::label,
             pastEnd = end,
         )
     }
@@ -135,7 +136,7 @@ class AndroidSensorEndPresenter(
             live(
                 SensorNotice.WARMUP,
                 listOf(true),
-                ctx.getString(R.string.sensor_waiting_first_reading),
+                { ctx.getString(R.string.sensor_waiting_first_reading) },
                 until = null,
                 perMille = 1000,
                 promote = true,
@@ -144,11 +145,11 @@ class AndroidSensorEndPresenter(
             live(
                 SensorNotice.WARMUP,
                 listOf(false, warmupEnd, bar / 20, timed),
-                ctx.getString(R.string.sensor_warmup_title, ClockText.time(warmupEnd)),
+                { ctx.getString(R.string.sensor_warmup_title, ClockText.time(warmupEnd)) },
                 until = warmupEnd.takeIf { timed },
                 perMille = bar,
                 promote = true,
-                chip = lastMinute().takeUnless { timed },
+                chip = ::lastMinute.takeUnless { timed },
             )
         }
     }
@@ -160,6 +161,7 @@ class AndroidSensorEndPresenter(
         info(
             SensorNotice.READY,
             listOf(System.nanoTime()),
+        ) {
             // good news, the warm-up countdown's follow-up: on its quiet channel, never a sound
             builder(Channels.SENSOR_COUNTDOWN)
                 .setContentTitle(ctx.getString(R.string.sensor_ready_title))
@@ -167,12 +169,15 @@ class AndroidSensorEndPresenter(
                 .setCategory(Notification.CATEGORY_STATUS)
                 .setContentIntent(openApp())
                 .setTimeoutAfter(READY_SHOWN_MS)
-                .setAutoCancel(true),
-        )
+                .setAutoCancel(true)
+        }
 
     override fun ended() {
         val replace = sensorSetup()
-        val b =
+        // #226: the glucose notification says *Sensor ended* with *Replace sensor* too; this one rings and then leaves
+        // it alone (one notice stays). Without the glucose notification (its channel off, swiped) it stays.
+        val leaves = Channels.glucoseShown(nm)
+        info(SensorNotice.ENDED, listOf(System.nanoTime())) {
             builder(Channels.SENSOR)
                 .setContentTitle(ctx.getString(R.string.sensor_ended_title))
                 .setContentText(ctx.getString(R.string.sensor_ended_text))
@@ -180,10 +185,8 @@ class AndroidSensorEndPresenter(
                 .setContentIntent(replace)
                 .addAction(Notification.Action.Builder(null, ctx.getString(R.string.monitor_action_replace_sensor), replace).build())
                 .setAutoCancel(true)
-        // #226: the glucose notification says *Sensor ended* with *Replace sensor* too; this one rings and then leaves
-        // it alone (one notice stays). Without the glucose notification (its channel off, swiped) it stays.
-        if (Channels.glucoseShown(nm)) b.setTimeoutAfter(ENDED_SHOWN_MS)
-        info(SensorNotice.ENDED, listOf(System.nanoTime()), b)
+                .apply { if (leaves) setTimeoutAfter(ENDED_SHOWN_MS) }
+        }
     }
 
     override fun cancel(notice: SensorNotice) {
@@ -238,63 +241,69 @@ class AndroidSensorEndPresenter(
     private fun live(
         notice: SensorNotice,
         key: List<Any?>,
-        title: String,
+        title: () -> String,
         until: Long?,
         perMille: Int?,
         promote: Boolean,
         timeoutAt: Long? = null,
-        chip: String? = null,
+        chip: (() -> String)? = null,
         pastEnd: Long? = null,
     ) {
         if (posted[notice] == key) return
         // from a timer to none: a fresh post, so the timer and its timeout can't outlive it (Android 16 keeps a timeout whose
         // notification is updated without one)
         if (until == null && timers[notice] != false) nm.cancel(id(notice))
-        val style =
-            Notification
-                .ProgressStyle()
-                .setProgressSegments(listOf(Notification.ProgressStyle.Segment(1000)))
-                .apply { if (perMille == null) setProgressIndeterminate(true) else setProgress(perMille) }
-        val b =
-            builder(Channels.SENSOR_COUNTDOWN)
-                .setSmallIcon(R.drawable.monitor_ic_timer)
-                // the title alone (#226): the timer and the bar say the rest
-                .setContentTitle(title)
-                .setStyle(style)
-                .setOngoing(true)
-                .setOnlyAlertOnce(true)
-                .setCategory(Notification.CATEGORY_PROGRESS)
-                .setContentIntent(openApp())
-                .setDeleteIntent(
-                    dismissed(
-                        when {
-                            notice == SensorNotice.WARMUP -> AlertCheckReceiver.ACTION_WARMUP_DISMISSED
-                            // no timeout: only a swipe sends it
-                            timeoutAt == null -> AlertCheckReceiver.ACTION_PAST_END_DISMISSED
-                            else -> AlertCheckReceiver.ACTION_COUNTDOWN_DISMISSED
-                        },
-                    ),
-                ).setGroup(NotificationGroups.Group.INFO.key)
-        // until == null: no timer at all (a countdown is never left running past its end)
-        if (until != null) {
-            b
-                .setWhen(until * 1000)
-                .setShowWhen(true)
-                .setUsesChronometer(true)
-                .setChronometerCountDown(true)
-        } else if (pastEnd != null) {
-            b
-                .setContentText(ctx.getString(R.string.sensor_past_end_text))
-                .setWhen(pastEnd * 1000)
-                .setShowWhen(true)
-        } else {
-            b.setShowWhen(false)
+
+        fun build(): Notification.Builder {
+            val style =
+                Notification
+                    .ProgressStyle()
+                    .setProgressSegments(listOf(Notification.ProgressStyle.Segment(1000)))
+                    .apply { if (perMille == null) setProgressIndeterminate(true) else setProgress(perMille) }
+            val b =
+                builder(Channels.SENSOR_COUNTDOWN)
+                    .setSmallIcon(R.drawable.monitor_ic_timer)
+                    // the title alone (#226): the timer and the bar say the rest
+                    .setContentTitle(title())
+                    .setStyle(style)
+                    .setOngoing(true)
+                    .setOnlyAlertOnce(true)
+                    .setCategory(Notification.CATEGORY_PROGRESS)
+                    .setContentIntent(openApp())
+                    .setDeleteIntent(
+                        dismissed(
+                            when {
+                                notice == SensorNotice.WARMUP -> AlertCheckReceiver.ACTION_WARMUP_DISMISSED
+
+                                // no timeout: only a swipe sends it
+                                timeoutAt == null -> AlertCheckReceiver.ACTION_PAST_END_DISMISSED
+
+                                else -> AlertCheckReceiver.ACTION_COUNTDOWN_DISMISSED
+                            },
+                        ),
+                    )
+            // until == null: no timer at all (a countdown is never left running past its end)
+            if (until != null) {
+                b
+                    .setWhen(until * 1000)
+                    .setShowWhen(true)
+                    .setUsesChronometer(true)
+                    .setChronometerCountDown(true)
+            } else if (pastEnd != null) {
+                b
+                    .setContentText(ctx.getString(R.string.sensor_past_end_text))
+                    .setWhen(pastEnd * 1000)
+                    .setShowWhen(true)
+            } else {
+                b.setShowWhen(false)
+            }
+            chip?.let { b.setShortCriticalText(it()) }
+            timeoutAt?.let { b.setTimeoutAfter((it * 1000 - System.currentTimeMillis()).coerceAtLeast(1)) }
+            if (promote && canPromote()) runCatching { b.setRequestPromotedOngoing(true) }
+            return b
         }
-        chip?.let(b::setShortCriticalText)
-        timeoutAt?.let { b.setTimeoutAfter((it * 1000 - System.currentTimeMillis()).coerceAtLeast(1)) }
-        if (promote && canPromote()) runCatching { b.setRequestPromotedOngoing(true) }
         // the countdown channel never sounds: posted at once, with the group's summary
-        runCatching { NotificationGroups.post(ctx, id(notice), b.build(), NotificationGroups.Group.INFO, Channels.SENSOR_COUNTDOWN) }
+        runCatching { NotificationGroups.post(ctx, id(notice), Channels.SENSOR_COUNTDOWN, ::build) }
             .onSuccess {
                 posted[notice] = key
                 timers[notice] = until != null
@@ -304,17 +313,10 @@ class AndroidSensorEndPresenter(
     private fun info(
         notice: SensorNotice,
         key: List<Any?>,
-        b: Notification.Builder,
+        build: () -> Notification.Builder,
     ) {
-        runCatching {
-            NotificationGroups.post(
-                ctx,
-                id(notice),
-                b.setGroup(NotificationGroups.Group.INFO.key).build(),
-                NotificationGroups.Group.INFO,
-                Channels.SENSOR,
-            )
-        }.onSuccess { posted[notice] = key }
+        runCatching { NotificationGroups.post(ctx, id(notice), Channels.SENSOR, build) }
+            .onSuccess { posted[notice] = key }
             .onFailure { Log.w(TAG, "post $notice: ${it.javaClass.simpleName}") }
     }
 

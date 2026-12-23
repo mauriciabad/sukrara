@@ -393,6 +393,22 @@ class AlertRuntime(
         }
     }
 
+    /**
+     * The app's language changed: every alert and muted note on screen is said again in it, without sound. One the person
+     * swiped away stays away.
+     */
+    suspend fun retell() {
+        mutex.withLock {
+            val m = machine ?: return
+            val now = now()
+            for ((group, f) in firing.toMap()) {
+                if (group !in dismissed && group !in unposted && showing(group)) post(m, group, f, silent = true, relaxedMin(m, group, now))
+            }
+            mutedCards.keys.removeAll { showing(it) }
+            reconcileMutedCards(now)
+        }
+    }
+
     private suspend fun action(kind: String, input: (AlertKind) -> AlertInput) {
         AlertKind.fromWire(kind)?.let { process(input(it)) }
     }

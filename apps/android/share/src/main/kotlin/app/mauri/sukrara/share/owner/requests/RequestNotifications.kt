@@ -72,15 +72,18 @@ class AndroidRequestNotifications(
     private val group: String,
     /** The app's clock format ("14:02" / "2:02 PM", the phone's 24-hour setting) for an epoch second. */
     private val time: (Long) -> String,
-    private val post: (Notification) -> Unit,
+    /** Gets what builds the notification: it is built again when the app's language changes. */
+    private val post: (() -> Notification.Builder) -> Unit,
     private val remove: () -> Unit,
     /** Posts *Ana stopped following you* (its own id: a request waiting stays). */
-    private val postLeft: (Notification) -> Unit = {},
+    private val postLeft: (() -> Notification.Builder) -> Unit = {},
 ) : RequestNotifications {
     /** The follower's name, or *Someone* when it has none (an empty or blank name never shows as "?" or nothing). */
     private fun shown(name: String) = Profile.shownName(name).ifEmpty { context.getString(R.string.share_request_someone) }
 
-    override fun show(request: PendingRequest) {
+    override fun show(request: PendingRequest) = post { asked(request) }
+
+    private fun asked(request: PendingRequest): Notification.Builder {
         val time = time(request.at)
         val text =
             when {
@@ -99,31 +102,29 @@ class AndroidRequestNotifications(
             builder.addAction(action(RequestActionReceiver.ACTION_DENY, R.string.share_request_deny, request.follower, auth = false))
             builder.addAction(action(RequestActionReceiver.ACTION_ALLOW, R.string.share_request_allow, request.follower, auth = true))
         }
-        post(builder.build())
+        return builder
     }
 
-    override fun showNotAllowed() {
-        val text = context.getString(R.string.share_request_failed_text)
-        val builder =
+    override fun showNotAllowed() =
+        post {
+            val text = context.getString(R.string.share_request_failed_text)
             base()
                 .setContentTitle(context.getString(R.string.share_request_failed_title))
                 .setContentText(text)
                 .setStyle(Notification.BigTextStyle().bigText(text))
-        post(builder.build())
-    }
+        }
 
     override fun cancel() = remove()
 
-    override fun showLeft(follower: FollowerRecord) {
-        val text = context.getString(R.string.share_left_text)
-        val builder =
+    override fun showLeft(follower: FollowerRecord) =
+        postLeft {
+            val text = context.getString(R.string.share_left_text)
             base()
                 .setContentTitle(context.getString(R.string.share_left_title, shown(follower.name)))
                 .setContentText(text)
                 .setStyle(Notification.BigTextStyle().bigText(text))
                 .setCategory(Notification.CATEGORY_STATUS)
-        postLeft(builder.build())
-    }
+        }
 
     private fun base(): Notification.Builder {
         val builder =

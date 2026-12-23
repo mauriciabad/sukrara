@@ -30,12 +30,12 @@ object MaintenanceNotice {
     ) {
         runCatching {
             Channels.create(ctx)
-            val from = ClockText.time(start.epochSecond)
-            val to = ClockText.time(end.epochSecond)
             val open = PendingIntent.getActivity(ctx, REQUEST_OPEN, AppActivities.launch(ctx), PendingIntent.FLAG_IMMUTABLE)
             // the glucose notification says it from the start on (#344): this one goes then; without it, at the end
             val until = if (Channels.glucoseShown(ctx.getSystemService(NotificationManager::class.java))) start else end
-            val n =
+            NotificationGroups.post(ctx, NotificationIds.MAINTENANCE, Channels.MAINTENANCE) {
+                val from = ClockText.time(start.epochSecond)
+                val to = ClockText.time(end.epochSecond)
                 Notification
                     .Builder(ctx, Channels.MAINTENANCE)
                     .setSmallIcon(app.mauri.sukrara.core.designsystem.R.drawable.ds_ic_status_sukrara)
@@ -46,9 +46,7 @@ object MaintenanceNotice {
                     .setContentIntent(open)
                     .setAutoCancel(true)
                     .setTimeoutAfter((until.toEpochMilli() - now.toEpochMilli()).coerceAtLeast(60_000L))
-                    .setGroup(NotificationGroups.Group.INFO.key)
-                    .build()
-            NotificationGroups.post(ctx, NotificationIds.MAINTENANCE, n, NotificationGroups.Group.INFO, Channels.MAINTENANCE)
+            }
         }.onFailure { Log.w(TAG, "maintenance notice: ${it.javaClass.simpleName}") }
     }
 }

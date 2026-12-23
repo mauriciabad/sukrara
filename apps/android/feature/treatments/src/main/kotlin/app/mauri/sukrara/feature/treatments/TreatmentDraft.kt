@@ -120,11 +120,14 @@ interface DraftNotice {
     }
 }
 
-/** Where the draft notification goes (`AppGraph` wires the `:monitor` channel and Sukrara's info group). */
+/**
+ * Where the draft notification goes (`AppGraph` wires the `:monitor` channel and Sukrara's info group); [post] gets what
+ * builds it: it is built again when the app's language changes.
+ */
 class DraftNotificationPorts(
     val channel: String,
     val group: String,
-    val post: (Notification) -> Unit,
+    val post: (() -> Notification.Builder) -> Unit,
     val cancel: () -> Unit,
 )
 
@@ -138,7 +141,9 @@ class AndroidDraftNotice(
     private val ctx: Context,
     private val ports: DraftNotificationPorts,
 ) : DraftNotice {
-    override fun show(summary: String) {
+    override fun show(summary: String) = ports.post { notice(summary) }
+
+    private fun notice(summary: String): Notification.Builder {
         val title = ctx.getString(R.string.treatment_draft_title)
         val text =
             if (summary.isEmpty()) {
@@ -161,23 +166,20 @@ class AndroidDraftNotice(
                 .setSmallIcon(ctx.applicationInfo.icon)
                 .setContentTitle(title)
                 .build()
-        val n =
-            Notification
-                .Builder(ctx, ports.channel)
-                .setSmallIcon(ctx.applicationInfo.icon)
-                .setContentTitle(title)
-                .setContentText(text)
-                .setStyle(Notification.BigTextStyle().bigText(text))
-                .setContentIntent(open)
-                .setAutoCancel(true)
-                .setShowWhen(true)
-                .setCategory(Notification.CATEGORY_REMINDER)
-                .setVisibility(Notification.VISIBILITY_PRIVATE)
-                .setPublicVersion(public)
-                .setTimeoutAfter(TreatmentDraft.KEEP.toMillis())
-                .setGroup(ports.group)
-                .build()
-        ports.post(n)
+        return Notification
+            .Builder(ctx, ports.channel)
+            .setSmallIcon(ctx.applicationInfo.icon)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setStyle(Notification.BigTextStyle().bigText(text))
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .setShowWhen(true)
+            .setCategory(Notification.CATEGORY_REMINDER)
+            .setVisibility(Notification.VISIBILITY_PRIVATE)
+            .setPublicVersion(public)
+            .setTimeoutAfter(TreatmentDraft.KEEP.toMillis())
+            .setGroup(ports.group)
     }
 
     override fun clear() = ports.cancel()

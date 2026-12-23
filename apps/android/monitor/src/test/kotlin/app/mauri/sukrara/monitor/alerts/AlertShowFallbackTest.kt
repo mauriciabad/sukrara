@@ -195,6 +195,23 @@ class AlertShowFallbackTest {
             assertTrue("Show:level IllegalStateException" in rig.published.failedSteps)
         }
 
+    /** The app's language changed: what is up is said again silently; one swiped away stays away. */
+    @Test fun aNewLanguageSaysAgainOnlyWhatIsUp() =
+        runTest {
+            val runtime = runtime()
+            runtime.onState(rig.wearerState(latest = rig.reading(60)))
+            runtime.retell()
+            assertEquals(listOf("show low", "resume low"), rig.presenter.log)
+            runtime.dismissed(
+                AlertKind.LOW.wire,
+                rig.presenter.posts
+                    .last()
+                    .id,
+            )
+            runtime.retell()
+            assertEquals(listOf("show low", "resume low"), rig.presenter.log)
+        }
+
     @Test fun failureLinesCarryNoGlucoseValues() =
         runTest {
             presenter.showFails += level

@@ -103,7 +103,10 @@ class AndroidStoppedNotice(
         button: Int,
         tap: PendingIntent,
     ) {
-        val notification =
+        // at once, never waiting in SoundGap: Android is stopping the service, a waiting post could die with the process.
+        // Its sound holds back an alert that comes within the second (it waits the rest instead of ringing muted). In the
+        // info group: never ungrouped beside the glucose notification, Android would bundle the two (#156)
+        NotificationGroups.postNow(context, NotificationIds.MONITORING_STOPPED, Channels.STATUS) {
             Notification
                 .Builder(context, Channels.STATUS)
                 .setSmallIcon(GraphR.drawable.monitor_ic_no_readings)
@@ -114,12 +117,7 @@ class AndroidStoppedNotice(
                 .setContentIntent(tap)
                 .addAction(Notification.Action.Builder(null, context.getString(button), tap).build())
                 .setAutoCancel(true)
-                // never ungrouped beside the glucose notification: Android would bundle the two, and it could be missed (#156)
-                .setGroup(GROUP.key)
-                .build()
-        // at once, never waiting in SoundGap: Android is stopping the service, a waiting post could die with the process.
-        // Its sound holds back an alert that comes within the second (it waits the rest instead of ringing muted)
-        NotificationGroups.postNow(context, NotificationIds.MONITORING_STOPPED, notification, GROUP, Channels.STATUS)
+        }
     }
 
     override fun cancel() = NotificationGroups.cancel(context, NotificationIds.MONITORING_STOPPED, GROUP)

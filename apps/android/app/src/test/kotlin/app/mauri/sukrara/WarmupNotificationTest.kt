@@ -32,6 +32,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ServiceController
 import org.robolectric.annotation.Config
@@ -173,6 +174,24 @@ class WarmupNotificationTest {
         assertTrue("past its end", there != null)
         return service
     }
+
+    @Test
+    fun `a new language reaches the live update past the end at once`() =
+        runBlocking {
+            pastItsEnd()
+            RuntimeEnvironment.setQualifiers("+es")
+            host.graph.monitor.onLocaleChanged()
+
+            fun titles() =
+                nm.activeNotifications
+                    .filter { it.id == NotificationIds.SENSOR_COUNTDOWN }
+                    .map {
+                        it.notification.extras
+                            .getCharSequence(Notification.EXTRA_TITLE)
+                            .toString()
+                    }
+            assertTrue(titles().toString(), titles().single().startsWith("Sensor fuera de plazo desde "))
+        }
 
     /** Neither the live update nor *Sensor ended* for a sensor that isn't read any more, now and after the alarm it had. */
     private suspend fun awaitNoEnd(what: String) {

@@ -458,7 +458,7 @@ class AlertNotifier(
             AlertChannels.ensure(ctx)
             channelsReady = true
         }
-        NotificationGroups.post(ctx, id, n, NotificationGroups.Group.ALERTS, channelId)
+        NotificationGroups.postAlert(ctx, id, n, channelId)
     }
 
     private fun base(
