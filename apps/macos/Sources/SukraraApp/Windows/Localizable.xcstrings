@@ -9152,7 +9152,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El sensor lleva %@ fuera de plazo. Las lecturas pueden parar en cualquier momento."
+            "value" : "El sensor lleva %@ en tiempo extra. Las lecturas pueden parar en cualquier momento."
           }
         }
       }
@@ -24320,7 +24320,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hasta que termine, y luego fuera de plazo (−9 min)"
+            "value" : "Hasta que termine, y luego en tiempo extra (−9 min)"
           }
         }
       }

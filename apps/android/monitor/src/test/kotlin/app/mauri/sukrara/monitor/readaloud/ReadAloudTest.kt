@@ -84,7 +84,7 @@ class ReadAloudTest {
             ReadAloud.sentence(past, Bands(), GlucoseUnit.MGDL, nowS, res(Locale.ENGLISH)),
         )
         assertEquals(
-            "112 miligramos por decilitro, bajando, en rango, hace 2 min. El sensor lleva 9 min fuera de plazo. Cambiar sensor",
+            "112 miligramos por decilitro, bajando, en rango, hace 2 min. El sensor lleva 9 min en tiempo extra. Cambiar sensor",
             ReadAloud.sentence(past, Bands(), GlucoseUnit.MGDL, nowS, res(Locale.forLanguageTag("es"))),
         )
     }

@@ -124,7 +124,7 @@
     <string name="a11y_sensor_ended">Sensor terminado. Cambiar sensor</string>
     <string name="a11y_sensor_ended_in">Sensor terminado. Cámbialo en %1$s</string>
     <string name="a11y_sensor_ended_on_pump">Sensor terminado. Cámbialo en tu bomba</string>
-    <string name="a11y_sensor_past_end">El sensor lleva %1$s fuera de plazo</string>
+    <string name="a11y_sensor_past_end">El sensor lleva %1$s en tiempo extra</string>
     <string name="a11y_sensor_ends">El sensor termina en %1$s</string>
     <plurals name="a11y_muted_left">
         <item quantity="one">Alertas silenciadas, queda %1$s</item>

@@ -255,10 +255,10 @@ _Avoid_: wear, session · duración, sesión
 The moment a sensor should stop giving readings, planned from its start.
 _Avoid_: expiry · caducidad
 
-**Past its end** · Fuera de plazo:
+**Past its end** · En tiempo extra:
 The sensor's end has passed and it still gives readings, which can stop at any moment. With the time: *Sensor 9 min past
-its end* · *El sensor lleva 9 min fuera de plazo*; on the card, *−9m* · *−9 min*.
-_Avoid_: expired, overdue, grace period · caducado, vencido, periodo de gracia
+its end* · *El sensor lleva 9 min en tiempo extra*; on the card, *−9m* · *−9 min*.
+_Avoid_: expired, overdue, grace period · caducado, vencido, periodo de gracia, fuera de plazo
 
 **Sensor ended** · Sensor finalizado:
 The sensor's life is over and it gives no more readings: never said while they still come. Before that, the verb is *ends* · *termina*: *termina en 3 días*.

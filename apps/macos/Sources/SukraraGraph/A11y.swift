@@ -270,7 +270,7 @@ public struct CardWords: Sendable {
         sensorEndedInApp: { "Sensor terminado. Cámbialo en \($0)" },
         sensorEndedOnPump: "Sensor terminado. Cámbialo en tu bomba",
         sensorEnds: { "El sensor termina en \($0)" },
-        sensorPastEnd: { "El sensor lleva \($0) fuera de plazo" }, days: { $0 == 1 ? "1 día" : "\($0) días" },
+        sensorPastEnd: { "El sensor lleva \($0) en tiempo extra" }, days: { $0 == 1 ? "1 día" : "\($0) días" },
         hours: { $0 == 1 ? "1 hora" : "\($0) horas" },
         eatCarbs: "Come hidratos", takeInsulin: "Ponte insulina",
         mutedForever: "Alertas silenciadas hasta que lo desactives",
