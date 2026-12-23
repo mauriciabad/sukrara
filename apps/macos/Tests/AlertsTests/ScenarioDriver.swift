@@ -32,6 +32,8 @@ struct Scenario: CustomTestStringConvertible, Sendable {
     /// `sound`: also compare how each of the wearer's rings sounds (SPEC §2 "Alert sources"): `<headline> (alarm)` like
     /// an alarm, `<headline> (silent)` shown without sound, the bare headline at notification volume.
     var sound = false
+    /// `mirror own`: that follower runs its own rules (the wearer's settings), its no data too (SPEC §7).
+    var own = false
 
     var testDescription: String { "\(file): \(title)" }
 
@@ -64,12 +66,13 @@ struct Scenario: CustomTestStringConvertible, Sendable {
         var at: Int?
         var wrist = false
         var sound = false
+        var own = false
         func flush() {
             guard let t = title else { return }
             out.append(
                 Scenario(
                     file: file, title: t, settings: settings, lines: lines, end: end ?? lines.map(\.minute).max() ?? 0,
-                    mirror: mirror, shows: shows, at: at, wrist: wrist, sound: sound))
+                    mirror: mirror, shows: shows, at: at, wrist: wrist, sound: sound, own: own))
             title = nil
             settings = []
             lines = []
@@ -79,6 +82,7 @@ struct Scenario: CustomTestStringConvertible, Sendable {
             at = nil
             wrist = false
             sound = false
+            own = false
         }
         for raw in text.components(separatedBy: "\n") {
             let l = trim(raw.split(separator: "#", maxSplits: 1, omittingEmptySubsequences: false).first ?? "")
@@ -92,6 +96,9 @@ struct Scenario: CustomTestStringConvertible, Sendable {
                 end = Int(trim(l.dropFirst(4)))
             } else if l == "mirror" {
                 mirror = true
+            } else if l == "mirror own" {
+                mirror = true
+                own = true
             } else if l == "shows" {
                 shows = true
             } else if l == "wrist" {
@@ -367,9 +374,34 @@ func runScenario(_ sc: Scenario) throws -> [String] {
     // mirror: the wearer's shared engine (no notification actions: what it publishes), feeding `follower`
     var shared = AlertEngine(context: AlertContext(settings: s, timeZone: utc))
     var mono: TimeInterval { real.timeIntervalSince1970 }
+    // `mirror own`: a follower with its own rules, on what the wearer's phone shares as it is; no `alert` event
+    var ownRules = AlertEngine(context: AlertContext(settings: s, timeZone: utc))
+    func followerOwn(_ input: AlertInput) {
+        guard sc.own else { return }
+        for e in ownRules.handle(input, at: real, monotonic: mono) {
+            switch e {
+            case .fire(let f):
+                followerWrist.rang(f.kind)
+                record("follower \(label(f))")
+            case .show(let f), .resume(let f):
+                followerWrist.shown(f.kind)
+                shown(f, "follower ")
+            case .clear(let f):
+                followerWrist.gone(f.kind)
+                cleared(f, "follower ")
+            case .back(let side): record("follower back \(side.rawValue)")
+            case .schedule: break
+            }
+        }
+    }
+    // SPEC §1 "Imported readings": what Import history brought back on the wearer's phone that it hasn't sent yet, and the
+    // time of the source's own newest reading
+    let importedHold = 5 * 3600
+    var imports: [(t: Int, mgdl: Double)] = []
+    var ownNewest = 0
     /// What the followers get after a wearer input: the shared run's `effects`, `answer` = an answer on the wearer's phone.
     func share(_ effects: [AlertEffect], answer: Bool) {
-        guard sc.mirror else { return }
+        guard sc.mirror, !sc.own else { return }
         publishedEvents(
             watch.step(
                 shared: effects, answer: answer, newest: shared.showing(.level), settings: s.escalation, at: clock))
@@ -382,13 +414,20 @@ func runScenario(_ sc: Scenario) throws -> [String] {
     func both(_ input: AlertInput) {
         wearerEffects(wearer.handle(input, at: clock, monotonic: mono))
         guard sc.mirror else { return }
+        if sc.own {
+            switch input {
+            case .sensor, .treatments, .settings: followerOwn(input)
+            default: break
+            }
+            return
+        }
         var answer = false
         if case .treatments(let list) = input { answer = watch.answeredBy(list) }
         share(shared.handle(input, at: clock, monotonic: mono), answer: answer)
     }
     // the follower is another device: its clock is the scenario's
     func followerReading(_ r: GlucoseSample?) {
-        guard sc.mirror else { return }
+        guard sc.mirror, !sc.own else { return }
         for side in follower.reading(r, s, at: real) { record("follower back \(side.rawValue)") }
     }
     func followerShow(_ id: String?) {
@@ -548,6 +587,12 @@ func runScenario(_ sc: Scenario) throws -> [String] {
             case "source":
                 guard w.count > 1, w[1] == "started" else { throw ScenarioError.bad("unknown event: \(ev)") }
                 both(.source(since: clock))
+            case "import":
+                // the Mac imports nothing: the wearer's rules never get it, a follower as the wearer's phone sends it
+                guard w.count == 4, let mgdl = Double(w[1]), w[2] == "age", let old = Int(w[3]) else {
+                    throw ScenarioError.bad("unknown event: \(ev)")
+                }
+                imports.append((t - old * 60, mgdl))
             case "clock":
                 guard w.count > 2, w[1] == "back", let m = try minutes(w, 2) else {
                     throw ScenarioError.bad("unknown event: \(ev)")
@@ -653,6 +698,15 @@ func runScenario(_ sc: Scenario) throws -> [String] {
                 case ("swipe", let k):
                     guard let kind = AlertKind(rawValue: k) else { throw ScenarioError.bad("unknown event: \(ev)") }
                     followerWrist.swipe(kind)
+                // a follower with its own rules: the wearer's actions, on its own engine
+                case ("mute", "all") where sc.own:
+                    followerOwn(.muteAll(until: try allEnd(w, 3, from: real)))
+                case ("mute", let k) where sc.own:
+                    followerOwn(.mute(try side(k), minutes: try minutes(w, 3) ?? s.notificationActions.muteMin))
+                case ("relax", let k) where sc.own: followerOwn(.remindLess(try side(k)))
+                case ("unmute", "all") where sc.own: followerOwn(.unmuteAll)
+                case ("unmute", let k) where sc.own: followerOwn(.unmute(try side(k)))
+                case ("unrelax", let k) where sc.own: followerOwn(.remindAsUsual(try side(k)))
                 case ("mute", "all"):
                     pumpMuteAll = epoch(try allEnd(w, 3, from: real))
                     pumpEvaluate(t)
@@ -724,12 +778,23 @@ func runScenario(_ sc: Scenario) throws -> [String] {
             var fr = rd
             fr.at = rd.at.addingTimeInterval(-offset)
             followerReading(fr)
+            followerOwn(.reading(fr))
+            ownNewest = max(ownNewest, t - age * 60)
             nextReading = t + every * 60
         } else if let tm = timer, tm <= t {
             both(.tick)
             followerReading(wearer.context.latest)
+            followerOwn(.tick)
         } else if sc.mirror, let ft = followerTimer, ft <= t {
             followerReading(wearer.context.latest)
+            followerOwn(.tick)
+        }
+        let due = imports.filter { $0.t <= ownNewest || t - $0.t >= importedHold }.sorted { $0.t < $1.t }
+        imports.removeAll { $0.t <= ownNewest || t - $0.t >= importedHold }
+        for i in due {
+            let r = GlucoseSample(at: Date(timeIntervalSince1970: TimeInterval(i.t)), mgdl: i.mgdl)
+            followerReading(r)
+            followerOwn(.reading(r))
         }
         followerExpire()
         highEvaluate()
@@ -737,16 +802,17 @@ func runScenario(_ sc: Scenario) throws -> [String] {
         func onScenarioTime(_ d: Date?) -> Int? { d.map { Int(($0.timeIntervalSince1970 - offset).rounded(.up)) } }
         timer = onScenarioTime(
             [
-                wearer.nextCheck(after: clock), sc.mirror ? shared.nextCheck(after: clock) : nil,
+                wearer.nextCheck(after: clock), sc.mirror && !sc.own ? shared.nextCheck(after: clock) : nil,
                 sc.mirror ? watch.due(s.escalation).flatMap { $0 > clock ? $0 : nil } : nil,
             ]
             .compactMap { $0 }.min())
-        followerTimer =
-            sc.mirror ? follower.nextCheck(after: real).map { Int($0.timeIntervalSince1970.rounded(.up)) } : nil
+        let followerNext = sc.own ? ownRules.nextCheck(after: real) : follower.nextCheck(after: real)
+        followerTimer = sc.mirror ? followerNext.map { Int($0.timeIntervalSince1970.rounded(.up)) } : nil
         guard
             let next = [
                 byTime.keys.filter({ $0 > t }).min(), sensorOn ? nextReading : nil, timer, followerTimer, nextPumpEvent,
                 pumpAlerts.nextCheckAt(muteAllUntil: pumpMuteAll, now: Int64(t)).map { Int($0) },
+                imports.map { $0.t + importedHold }.min(),
             ]
             .compactMap({ $0 }).filter({ $0 > t }).min()
         else {

@@ -5,6 +5,7 @@ package app.mauri.sukrara.share.owner
 
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SourceId
+import app.mauri.sukrara.core.testing.Contracts
 import app.mauri.sukrara.protocol.SignedEvent
 import app.mauri.sukrara.protocol.Wire
 import app.mauri.sukrara.protocol.event.LivePayload
@@ -15,6 +16,10 @@ import app.mauri.sukrara.share.OwnerFixtures
 import app.mauri.sukrara.share.OwnerFixtures.crypto
 import app.mauri.sukrara.share.owner.usecase.CreateIdentity
 import app.mauri.sukrara.share.owner.usecase.PublishReadings
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -59,6 +64,57 @@ class PublishReadingsTest {
         assertTrue(publisher.onReadings(s, listOf(reading(now - 840, 121)), now + 60).none { it.kind == Wire.KIND_DATA })
         assertTrue(publisher.tick(s, now + 120).isEmpty())
         assertEquals(Wire.chunkD(s.sid, Wire.hourOf(now)), publisher.tick(s, now + PublishReadings.CHUNK_EVERY).single().tag("d"))
+    }
+
+    private fun imported(t: Long, mgdl: Int) = reading(t, mgdl).copy(source = SourceId("import-file"))
+
+    /** Every reading in [events], live or in a chunk. */
+    private fun sent(events: List<SignedEvent>): Set<Int> =
+        events
+            .flatMap {
+                if (it.kind == Wire.KIND_LIVE) {
+                    listOfNotNull(ReadingsCodec.decodeLive(decrypt(it.content)).reading)
+                } else {
+                    ReadingsCodec.decodeChunk(decrypt(it.content)).readings
+                }
+            }.map { it.sgv }
+            .toSet()
+
+    /** #324: on a follower's device it would end or put off *No data* although the source is still silent. */
+    @Test fun anImportNewerThanTheSourcesLastReadingWaitsForTheNextOne() {
+        val before = listOf(imported(now - 3000, 90), reading(now - 2400, 120))
+        assertEquals("older than the source's own: at once", setOf(90, 120), sent(publisher.onReadings(s, before, now)))
+        val import = before + imported(now - 900, 130) + imported(now - 1200, 125)
+        assertTrue(publisher.onReadings(s, import, now + 1).isEmpty())
+        assertEquals("a new follower doesn't get them either", setOf(90, 120), sent(publisher.republish(s, now + 2)))
+        assertTrue(publisher.tick(s, now + 600).isEmpty())
+        assertEquals(now - 2400, publisher.newestReading)
+
+        val back = publisher.onReadings(s, import + reading(now + 890, 140), now + 900)
+        assertEquals("the source's own first", listOf(140), live(back).map { it.reading!!.sgv })
+        assertEquals(Wire.KIND_LIVE, back.first().kind)
+        assertEquals(setOf(125, 130, 140), sent(back))
+    }
+
+    /** #324: the source stays silent: followers get them once no *No data* limit can still be waiting for them. */
+    @Test fun anImportReachesFollowersFiveHoursOldWhenTheSourceStaysSilent() {
+        publisher.onReadings(s, listOf(reading(now - 2400, 120), imported(now - 900, 130)), now)
+        val due = now - 900 + PublishReadings.IMPORTED_HOLD
+        assertTrue(publisher.tick(s, due - 1).isEmpty())
+        val out = publisher.tick(s, due)
+        assertTrue(live(out).isEmpty())
+        assertEquals(setOf(130), sent(out))
+        val limit =
+            Json
+                .parseToJsonElement(Contracts.file("settings/settings.json").readText())
+                .jsonObject
+                .getValue("numbers")
+                .jsonObject
+                .getValue("thresholdNoData")
+                .jsonObject
+                .getValue("max")
+                .jsonPrimitive.long
+        assertTrue("$limit min", PublishReadings.IMPORTED_HOLD > limit * 60)
     }
 
     private fun live(events: List<SignedEvent>) =

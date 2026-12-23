@@ -3802,8 +3802,10 @@ an empty one, docs/ARCHITECTURE.md). The history comes back from where it alread
 - **What comes back** (the owner, 2026-12-14: "Everything everywhere", #302): everything a file (LibreView's, a
   Sukrara export, CareLink's) and Tidepool hold, and CareLink online's last 90 days (all its report API keeps: its row
   and tip say so); the phone keeps all of it with no time limit; readings up to 15 minutes ago (newer ones are the
-  sensor's: an imported reading never alerts, the alert rules ignore readings older than 15 minutes, and never shows as
-  the current value), insulin (rapid / long), carbs and notes. A LibreView file's note row on the minute of a dose of
+  sensor's: an imported reading never alerts, the alert rules never see one, and it never shows as
+  the current value; it doesn't end a ringing *No data* or put it off either, on this phone or a follower's, only the source's own
+  reading does, #324; so while the source is silent followers get what is newer than its last reading only with its next one, or once
+  it is 5 h old, `PublishReadings`; CareLink's automatic fill counts as an import too), insulin (rapid / long), carbs and notes. A LibreView file's note row on the minute of a dose of
   the same device is that dose's note again (#228: the Libre app and Sukrara's upload send a dose's note as its own
   row; insulin first, then carbs, one note per dose; another note there stays a note). Tidepool keeps a dose's note on
   the dose, so it comes back as it was.

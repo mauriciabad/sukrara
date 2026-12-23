@@ -28,6 +28,22 @@ there was none, a more severe one, the other side) counts at once, as a new read
 go on, and the same kind rings no second time. One that would alert less changes nothing by itself: the next reading
 clears the alert, as for readings that arrive out of order (`librelinkup.txt`; `online.txt` has both).
 
+**Imported readings.** A reading Import history brought back (rank `imported` in contracts/sources/dedup.json) is never the
+source speaking again, however new. So an import while the source is silent neither clears a ringing no data nor puts it off,
+on any device (#324; scenarios in `other.txt`):
+
+- **The wearer's phone** gives its rules the source's own newest reading, never an imported one.
+- **Followers**, Android and Mac: the sharing format doesn't say which readings are imported, so the wearer's phone keeps back those
+  newer than the source's own last reading. They go out **with the source's next reading newer than them**, or **once they are
+  5 h old** if none comes: no data comes after 240 min at most, so by then they change nothing. An imported reading older than
+  the source's last one goes out at once.
+- **An import Sukrara starts by itself counts the same**: CareLink's missing days of the last 90, for a MiniMed. It starts right after a
+  new CareLink reading and leaves out the last 15 min, so it holds nothing newer than the source unless CareLink goes silent while
+  it runs. Then no data rings on although the card may show a reading 15 min old or more. That is the safe side:
+  such a reading says nothing about now.
+- **A source filling its own gaps isn't an import** (a sensor's backfill, a Nightscout site's missing days): those readings are the
+  source's own, and count.
+
 **The source's start.** No data needs something to count from: the last reading, or the moment the reading source
 started (a sensor paired and connecting, Juggluco chosen or reached, a follow the wearer allowed), whichever is newer,
 until the source delivers its first reading; from then on its readings alone (a first reading that arrives already old
@@ -694,11 +710,15 @@ settings low.repeat=5 carbs.mute=5          # on top of the defaults (§3)
   headline at notification volume. The follower's rings stay bare.
 - `at HH:MM` (a line of its own, like `settings`): the wearer's local time at minute 0 (the drivers run in UTC on the
   same day; without it minute 0 is 08:54), for the night window.
+- `import <mg/dL> age <min>` (an event): Import history brings back a reading taken that long ago on the wearer's phone (§1
+  "Imported readings"). The Android runtime gets it as the hub's newest reading; a follower gets it when the wearer's phone sends it.
+  With `mirror own` (below) that follower's own no data runs too, and it gets the sensor and treatments the wearer's phone shares.
 - `mirror` (a line of its own, like `settings`): also run a follower (a phone or the Mac) that mirrors the wearer:
   the wearer's second engine, which gets everything but the wearer's `mute` / `relax` / `mute all` (what it publishes,
   §2), feeds the platform's `AlertMirror`, which also gets every reading (its Mute / Remind less end by the margin). Its
   actions are expected as `follower <headline>` / `follower clear <kind>` / `follower back <side>`, compared
   apart from the wearer's (the order between the two within a minute is free); the follower's own `no_data` isn't run.
+  `mirror own`: that follower runs its own rules instead (the wearer's settings), on the same readings.
 - The readings' trend: the driver keeps every reading it delivered and gives the engine the newest with THE trend
   of contracts/trend (`TrendRate.annotate` over them, as the app does: its rate and `held`); `trend=quick|balanced|
   smooth|sensor` is the person's own choice with *Same as…* off, `trend=pump` is *Same as your pump* on (without either,

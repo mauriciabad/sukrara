@@ -36,6 +36,14 @@ interface ScenarioDevice {
      */
     fun wrist(): Set<String>? = null
 
+    /** Import history stored a reading of [mgdl] taken at [at] (epoch s), the newest there is: nothing for the bare machine. */
+    fun imported(
+        mgdl: Int,
+        at: Long,
+        t: Long,
+        elapsed: Long,
+    ) {}
+
     /** The phone was locked or unlocked (SPEC §1 "On the wrist"; it starts locked). */
     fun lock(locked: Boolean) {}
 
@@ -63,6 +71,9 @@ class MachineDevice(settings: AlertSettings, t0: Long) : ScenarioDevice {
  * [AlertEffect.Mirror] events. Strict: an unknown line, event or setting fails the scenario.
  */
 object AlertScenarios {
+    /** How old an imported reading newer than the source's own last one is when followers get it all the same (SPEC §1). */
+    private const val IMPORTED_HOLD_S = 5 * 3600L
+
     data class Line(val minute: Int, val at: Int, val events: List<String>, val expect: List<String>)
 
     data class Scenario(
@@ -86,6 +97,8 @@ object AlertScenarios {
          * like an alarm, `<headline> (silent)` shown without sound, the bare headline at notification volume.
          */
         val sound: Boolean = false,
+        /** `mirror own`: that follower runs its own rules (the wearer's settings), its no data too (SPEC §7). */
+        val own: Boolean = false,
     )
 
     /** The scenarios' pump source sends every minute (SPEC §7): its data is old 5 min after its `t`. */
@@ -118,6 +131,7 @@ object AlertScenarios {
         var lines = mutableListOf<Line>()
         var end: Int? = null
         var mirror = false
+        var own = false
         var shows = false
         var at: Int? = null
         var wrist = false
@@ -125,12 +139,13 @@ object AlertScenarios {
 
         fun flush() {
             val t = title ?: return
-            out += Scenario(file, t, settings, lines, end ?: lines.maxOf { it.minute }, mirror, shows, at, wrist, sound)
+            out += Scenario(file, t, settings, lines, end ?: lines.maxOf { it.minute }, mirror, shows, at, wrist, sound, own)
             title = null
             settings = emptyList()
             lines = mutableListOf()
             end = null
             mirror = false
+            own = false
             shows = false
             at = null
             wrist = false
@@ -155,6 +170,11 @@ object AlertScenarios {
 
                 l == "mirror" -> {
                     mirror = true
+                }
+
+                l == "mirror own" -> {
+                    mirror = true
+                    own = true
                 }
 
                 l == "shows" -> {
@@ -478,11 +498,11 @@ object AlertScenarios {
             nextPumpEvent = if (pumpFlow && !pumpGone) t + PUMP_EVERY_S else null
         }
 
-        // the follower's own no_data isn't run (SPEC §7)
-        fun followerSettings() = s.withRule(AlertKind.NO_DATA, s.rule(AlertKind.NO_DATA).copy(on = false))
+        // a mirroring follower's own no_data isn't run (SPEC §7)
+        fun followerSettings() = if (sc.own) s else s.withRule(AlertKind.NO_DATA, s.rule(AlertKind.NO_DATA).copy(on = false))
         val follower =
             AlertMachine(
-                AlertRole.FOLLOWER_MIRROR,
+                if (sc.own) AlertRole.FOLLOWER_OWN else AlertRole.FOLLOWER_MIRROR,
                 followerSettings(),
                 zone = { ZoneOffset.UTC },
             ).also { it.start(null, null, null, t0, t0) }
@@ -595,6 +615,23 @@ object AlertScenarios {
                 }
             }
 
+        /** What the wearer's phone shares as it is (the sensor, the treatments): a follower's own rules get it too. */
+        fun shared(input: AlertInput) {
+            wearerDid(wearer(input))
+            if (sc.own) follow(input)
+        }
+
+        // SPEC §1 "Imported readings": what Import history brought back that the wearer's phone hasn't sent yet, and the time of
+        // the source's own newest reading (`:share` PublishReadings), on the scenario's time
+        val imports = mutableListOf<AlertReading>()
+        var ownNewest = 0L
+
+        fun sendImports() {
+            val due = imports.filter { it.t <= ownNewest || t - it.t >= IMPORTED_HOLD_S }
+            imports -= due
+            due.sortedBy { it.t }.forEach { follow(AlertInput.Reading(it)) }
+        }
+
         fun doses() =
             Doses(
                 carbs = doses.filterIndexed { i, d -> i !in deleted && d.first == TreatmentKind.CARBS }.map { it.second },
@@ -666,13 +703,13 @@ object AlertScenarios {
                             "ended" -> {
                                 sensorOn = false
                                 sensor = SensorWindow(wall() - 15 * 86_400L, wall(), wall() - 15 * 86_400L + 3600)
-                                wearerDid(wearer(AlertInput.Sensor(sensor)))
+                                shared(AlertInput.Sensor(sensor))
                             }
 
                             "started" -> {
                                 sensorOn = false
                                 sensor = SensorWindow.started(wall(), 15 * 1440)
-                                wearerDid(wearer(AlertInput.Sensor(sensor)))
+                                shared(AlertInput.Sensor(sensor))
                             }
 
                             "on", "off" -> {
@@ -691,6 +728,12 @@ object AlertScenarios {
                         wearerDid(wearer(AlertInput.Source(wall())))
                     }
 
+                    "import" -> {
+                        require(w.size == 4 && w[2] == "age") { "unknown event: $ev" }
+                        wearer.imported(w[1].toInt(), wall() - w[3].toInt() * 60L, wall(), t)
+                        imports += AlertReading(t - w[3].toInt() * 60L, w[1].toInt(), null, null)
+                    }
+
                     "clock" -> {
                         require(w.getOrNull(1) == "back") { "unknown event: $ev" }
                         offset -= minutes(w.drop(2).joinToString(" ")) * 60L
@@ -699,7 +742,7 @@ object AlertScenarios {
 
                     "carbs", "insulin" -> {
                         doses += (if (w[0] == "carbs") TreatmentKind.CARBS else TreatmentKind.RAPID) to wall()
-                        wearerDid(wearer(AlertInput.Treatments(doses())))
+                        shared(AlertInput.Treatments(doses()))
                     }
 
                     "pump" -> {
@@ -735,7 +778,7 @@ object AlertScenarios {
                         val fields = w.drop(3).associate { it.substringBefore('=') to it.substringAfter('=', "").replace('_', ' ') }
                         if (!AutomaticDose.of(w[2], fields)) {
                             doses += TreatmentKind.RAPID to wall()
-                            wearerDid(wearer(AlertInput.Treatments(doses())))
+                            shared(AlertInput.Treatments(doses()))
                         }
                     }
 
@@ -760,7 +803,7 @@ object AlertScenarios {
                     "delete" -> {
                         val k = if (w[1] == "carbs") TreatmentKind.CARBS else TreatmentKind.RAPID
                         deleted += doses.indices.last { it !in deleted && doses[it].first == k }
-                        wearerDid(wearer(AlertInput.Treatments(doses())))
+                        shared(AlertInput.Treatments(doses()))
                     }
 
                     "mute" -> {
@@ -942,6 +985,7 @@ object AlertScenarios {
                 wearerDid(wearer(AlertInput.Reading(r)))
                 highCheck.reading(r)
                 follow(AlertInput.Reading(r.copy(t = t - age * 60L)))
+                ownNewest = maxOf(ownNewest, t - age * 60L)
                 nextReading = t + every * 60L
             } else if (timer.let { it != null && it <= t }) {
                 wearerDid(wearer(AlertInput.Tick))
@@ -949,6 +993,7 @@ object AlertScenarios {
             } else if (sc.mirror && followerTimer.let { it != null && it <= t }) {
                 follow(AlertInput.Tick)
             }
+            sendImports()
             if (muteAll in 1..wall()) muteAll = 0
             highEvaluate()
             tellWrist()
@@ -958,6 +1003,7 @@ object AlertScenarios {
                     nextReading?.takeIf { sensorOn },
                     timer,
                     followerTimer?.takeIf { sc.mirror },
+                    imports.minOfOrNull { it.t + IMPORTED_HOLD_S },
                     nextPumpEvent,
                     pumpAlerts.nextCheckAt(pumpMuteAll, t),
                 ).filter { it > t }.minOrNull()

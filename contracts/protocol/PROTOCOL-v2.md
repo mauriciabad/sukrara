@@ -32,6 +32,10 @@ it (null / absent without one), never the trend the wearer's phone shows: every 
 readings it has, with the mirrored *Trend arrow* setting ([contracts/trend](../trend/README.md), #204). An alert
 event's `r` is the trend's rate the wearer's alert showed ([Alerts](#alerts--v2-addition-2026-10-17-investigation-15)).
 
+No reading says it was **imported** (Import history), and a follower's *No data* must not take one for the source speaking: the
+wearer's phone sends an imported reading newer than its source's own last one only with the source's next reading, or once it is
+5 h old ([SPEC §1 "Imported readings"](../alerts/SPEC.md)).
+
 | Event | kind | signed by | tags | content (decrypted) |
 |---|---|---|---|---|
 | **live** | 21078 | `D` | `["gk", gk_n]`, exp now+1 h | `{"v":5,"t":unix_s,"sgv":mgdl,"r":rate|null,"dev":src,"ss"?,"se"?,"sw"?}` → `G_n`; or reading-less `{"v":5,"ss","se","sw"}` ([sensor life](#sensor-life)) |

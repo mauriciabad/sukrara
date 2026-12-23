@@ -11,6 +11,7 @@ import app.mauri.sukrara.alerts.AlertSettings
 import app.mauri.sukrara.alerts.Doses
 import app.mauri.sukrara.alerts.ScenarioDevice
 import app.mauri.sukrara.alerts.SensorWindow
+import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.SentLog
 import kotlinx.coroutines.runBlocking
@@ -38,6 +39,7 @@ class AlertRuntimeTest(private val name: String, private val sc: AlertScenarios.
         private val clock = FakeClock(Instant.ofEpochSecond(t0))
         private val rig = AlertRig(clock)
         private var runtime = rig.runtime()
+        private val started = clock.now()
 
         init {
             runBlocking {
@@ -65,6 +67,15 @@ class AlertRuntimeTest(private val name: String, private val sc: AlertScenarios.
                 // a process death: a new runtime over the same stores (settings, treatments, saved record)
                 runtime = rig.runtime()
                 runtime.start()
+            }
+
+        override fun imported(mgdl: Int, at: Long, t: Long, elapsed: Long) =
+            runBlocking {
+                clock.instant = Instant.ofEpochSecond(t)
+                rig.elapsed = elapsed
+                val r = rig.reading(mgdl, Instant.ofEpochSecond(at)).copy(source = SourceId("import-file"))
+                // monitoring since the start, as before
+                runtime.onState(rig.wearerState(latest = null).copy(latest = r, recent = listOf(r), monitoringStartedAt = started))
             }
 
         // the runtime's own account of what its watches say (#248), as the watches get it

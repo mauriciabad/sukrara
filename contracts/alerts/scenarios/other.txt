@@ -269,6 +269,41 @@ scenario Another person's source whose phone is off: only old readings come, and
 61                       => No glucose data
 62
 
+scenario Import history never puts off No data: it counts from the source's own readings (#324)
+ 0  glucose 120
+ 1  sensor off
+18  import 130 age 15                  # a file with newer readings than the source's last one, the newest 15 min old
+20                       => No glucose data
+22  import 140 age 15                  # while it rings: it goes on, and repeats at its time
+80                       => No glucose data
+82  sensor on            => clear no_data   # the source's own reading ends it
+83
+
+scenario Nor on a follower's device: it gets the imported readings with the source's next one (#324)
+mirror own
+ 0  glucose 120
+ 1  sensor off
+18  import 130 age 15
+20                       => No glucose data; follower No glucose data
+22  import 140 age 15
+80                       => No glucose data; follower No glucose data
+82  sensor on            => clear no_data; follower clear no_data
+83
+
+scenario The source stays silent, no data after 4 h: followers get an imported reading 5 h old, and it changes nothing (#324)
+mirror own
+settings no_data=240
+  0  glucose 120
+  1  sensor off
+200  import 130 age 15                 # taken at 185: on its way at 485
+240                      => No glucose data; follower No glucose data
+300                      => No glucose data; follower No glucose data
+360                      => No glucose data; follower No glucose data
+420                      => No glucose data; follower No glucose data
+480                      => No glucose data; follower No glucose data
+540                      => No glucose data; follower No glucose data   # still at its time: the late reading left it alone
+541
+
 scenario The clock set back an hour: a Mute and the repeats stay on real time
  0  glucose 65           => Low glucose
  2  mute low 10          => clear low

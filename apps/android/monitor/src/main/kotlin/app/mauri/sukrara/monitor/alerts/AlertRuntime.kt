@@ -1292,7 +1292,8 @@ class AlertRuntime(
 
 /**
  * The part of the hub's [GlucoseState] the alert rules read: the alert side, the stream's name, when monitoring started,
- * the sensor and the newest reading. Never the hub's `alerts` (the runtime's own output), so publishing the alert state
+ * the sensor and the source's newest reading: never one Import history brought back, which would put off *No data* while the
+ * source is silent (SPEC §1 "Imported readings", #324). Never the hub's `alerts` (the runtime's own output), so publishing the alert state
  * doesn't feed back into the runtime (#44).
  */
 internal data class AlertFeed(
@@ -1305,15 +1306,17 @@ internal data class AlertFeed(
     val delivered: Boolean,
 ) {
     companion object {
-        fun of(s: GlucoseState) =
-            AlertFeed(
+        fun of(s: GlucoseState): AlertFeed {
+            val own = s.latest?.takeUnless { it.imported } ?: s.recent.lastOrNull { !it.imported }
+            return AlertFeed(
                 s.spec?.let(AlertSide::of),
                 s.name,
                 s.monitoringStartedAt,
                 s.sensor,
-                s.latest,
-                s.latest?.let { GlucoseHubImpl.comesFrom(it, s.spec) } ?: false,
+                own,
+                own?.let { GlucoseHubImpl.comesFrom(it, s.spec) } ?: false,
             )
+        }
     }
 }
 
