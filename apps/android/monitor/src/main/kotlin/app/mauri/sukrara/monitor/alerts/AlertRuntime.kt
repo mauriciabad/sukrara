@@ -463,7 +463,13 @@ class AlertRuntime(
         newestRead = state.latest?.t?.epochSecond
         sensorEnd =
             endOf(state.sensor, sensorEnd, now, since)
-                ?.let { it.copy(sourceStart = waitFrom(it.sourceStart, now), saidAt = Rules.NEVER.takeIf { state.says }, dated = state.dated) }
+                ?.let {
+                    it.copy(
+                        sourceStart = waitFrom(it.sourceStart, now),
+                        saidAt = Rules.NEVER.takeIf { state.says },
+                        dated = state.dated,
+                    )
+                }
         val monitoringNow = hubStarted != null
         val id = idOf(state.sensor)
         val window = windowAfter(state.sensor, sensor.takeIf { id == sensorId }, now)
@@ -628,7 +634,12 @@ class AlertRuntime(
         when (effect) {
             SensorEndedEffect.RING -> {
                 presenter.beforeRing()
-                if (attempt(Step.Notify) { presenter.showSensorEnded(who, sensorEnded.sure, noDataAlarm(), silent = false) }) logEvent(if (sensorEnded.sure) "sensor ended: rang" else "sensor ended, not sure: rang")
+                if (attempt(Step.Notify) {
+                        presenter.showSensorEnded(who, sensorEnded.sure, noDataAlarm(), silent = false)
+                    }
+                ) {
+                    logEvent(if (sensorEnded.sure) "sensor ended: rang" else "sensor ended, not sure: rang")
+                }
             }
 
             SensorEndedEffect.SHOW -> {
@@ -1329,14 +1340,25 @@ class AlertRuntime(
             since: Long,
         ): SensorEndNow? =
             when (s) {
-                is SensorState.Active -> s.endsAt?.let { SensorEndNow(it.epochSecond, id = s.id) }
-                is SensorState.PastEnd -> SensorEndNow(s.endedAt.epochSecond, sourceStart = s.sourceStart?.epochSecond, id = s.id)
-                is SensorState.WarmingUp -> SensorEndNow(Rules.NEVER, id = s.id)
+                is SensorState.Active -> {
+                    s.endsAt?.let { SensorEndNow(it.epochSecond, id = s.id) }
+                }
+
+                is SensorState.PastEnd -> {
+                    SensorEndNow(s.endedAt.epochSecond, sourceStart = s.sourceStart?.epochSecond, id = s.id)
+                }
+
+                is SensorState.WarmingUp -> {
+                    SensorEndNow(Rules.NEVER, id = s.id)
+                }
+
                 SensorState.Ended -> {
                     SensorEndNow(before?.end?.takeIf { it <= now } ?: 0, endedAt = Rules.NEVER, sourceStart = since, id = before?.id)
                 }
 
-                else -> null
+                else -> {
+                    null
+                }
             }
 
         /** The sensor's id in [s] (null: none known, or no sensor). */

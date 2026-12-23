@@ -354,7 +354,11 @@ class ListenerKeeperTest {
         ) = shadowOf(listener.get()).addActiveNotification(
             pkg,
             id,
-            Notification.Builder(listener.get(), channel).setSmallIcon(android.R.drawable.star_on).setOngoing(ongoing).build(),
+            Notification
+                .Builder(listener.get(), channel)
+                .setSmallIcon(android.R.drawable.star_on)
+                .setOngoing(ongoing)
+                .build(),
         )
         try {
             connect()

@@ -282,12 +282,18 @@ class SettingsGallery {
             // a follower on the wearer's settings: the mirrored rows read-only under the note, no threshold review
             "alerts-follower" to {
                 AlertsSettingsContent(
-                    AlertsUi(AlertSettings(), AlertUiState(), mirrored = true),
+                    AlertsUi(AlertSettings(), AlertUiState(), mirrored = true, follower = true, owner = false),
                     null,
                     clock,
                     AlertsActions(),
                     header = { SettingsFromNote(fromWearer, {}) },
                 ) {}
+            },
+            // someone else's glucose with no data off: *Sensor ended* says that it has no sound
+            "alerts-theirs-no-data-off" to {
+                val set = AlertSettings()
+                val off = set.withRule(AlertKind.NO_DATA, set.rule(AlertKind.NO_DATA).copy(on = false))
+                AlertsSettingsContent(AlertsUi(off, AlertUiState(), owner = false), null, clock, AlertsActions()) {}
             },
             "alerts" to { AlertsSettingsContent(AlertsUi(AlertSettings(), AlertUiState()), null, clock, AlertsActions()) {} },
             "alerts-lately" to {
@@ -853,6 +859,8 @@ class SettingsGallery {
             only =
                 setOf(
                     "alerts",
+                    "alerts-follower",
+                    "alerts-theirs-no-data-off",
                     "alert-kind-low-muted",
                     "threshold-review",
                     "threshold-review-off",

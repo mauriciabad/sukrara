@@ -69,7 +69,10 @@ class SensorEndedRuntimeTest {
     }
 
     @Test fun `someone else's glucose from another source says it too, your own never here`() {
-        hub(SensorState.PastEnd(end), state = rig.wearerState(last).copy(spec = SourceSpec(Person.Theirs, SourceKind.LibreLinkUp), source = SourceStatus.Live(t0)))
+        hub(
+            SensorState.PastEnd(end),
+            state = rig.wearerState(last).copy(spec = SourceSpec(Person.Theirs, SourceKind.LibreLinkUp), source = SourceStatus.Live(t0)),
+        )
         at(901)
         tick()
         assertEquals(listOf("ring null"), log)
