@@ -210,7 +210,7 @@ final class AlertController {
         handle(.source(since: since, last: last))
     }
 
-    /// The source in use has answered: what it says of its sensor is now's.
+    /// The source in use has answered with a reading or a sensor: what it says of its sensor is now's.
     func sourceAnswered() {
         guard anew != nil else { return }
         anew = nil

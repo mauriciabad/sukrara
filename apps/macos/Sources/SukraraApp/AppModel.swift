@@ -1387,14 +1387,15 @@ public final class AppModel {
 
     /// The sensor the alert rules know: the monitored one's, and before the source has answered in this run the one it kept,
     /// so a sensor that ended or warms up keeps *No data* quiet after a restart too (#353). Not one that had ended before
-    /// the source was set up anew (back in it after three weeks): that one says nothing about now until the source answers.
+    /// the source was set up anew (back in it after three weeks): that one says nothing about now until the source answers
+    /// with a sensor or a reading (`heardNow`).
     private var awaitedSensor: WearerSensor? {
         guard let kind = awaited?.kind else { return nil }
         if kind == .sukrara { return followSensor }
         // just after a change the snapshot is still about the person or site before
         if kind == .libreLinkUp && !libreLinkUpRead || kind == .nightscout && !nightscoutRead { return nil }
         let s = sensor(of: kind)?.wearer
-        if !monitoring, let s, let anew = alerts?.anew, TimeInterval(s.end) <= anew.timeIntervalSince1970 { return nil }
+        if let s, let anew = alerts?.anew, TimeInterval(s.end) <= anew.timeIntervalSince1970 { return nil }
         return s
     }
 
@@ -1549,7 +1550,16 @@ public final class AppModel {
         counted = now
         guard let now else { return }
         alerts?.sourceStarted(now.id)
-        if monitoring { alerts?.sourceAnswered() }
+        if heardNow { alerts?.sourceAnswered() }
+    }
+
+    /// The source in use has said something of now: a reading, or its sensor. An online one's empty answer hasn't: the
+    /// sensor it kept from the last time it was read is still the only one known.
+    private var heardNow: Bool {
+        if nightscoutMonitoring { return nightscoutSnapshot.heard }
+        if libreLinkUpMonitoring { return libreLinkUpSnapshot.heard }
+        if careLinkMonitoring { return careLinkSnapshot.heard }
+        return monitoring
     }
 
     /// Hands the switch's state to the Juggluco source: on with its config while nobody is followed, else off.

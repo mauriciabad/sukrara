@@ -69,6 +69,9 @@ public struct NightscoutSnapshot: Sendable, Equatable {
     public var keychainRefused = false
     /// How far this Mac's clock is behind, while that is why the newest reading is dropped (`SourceClock`); nil = it isn't.
     public var clockBehind: TimeInterval?
+    /// An answer since it was switched on had a reading or a sensor in it: from then on the sensor known is now's, not one
+    /// kept from the last time this source was read (#353). An answer with neither says nothing about the sensor.
+    public var heard = false
     /// The log says the site answered in an earlier run, or holds an entry of this Mac's.
     public var held = false
     /// The site answered at least once, in this run or before, or this Mac has something logged for it: only then does its
@@ -551,6 +554,7 @@ public actor NightscoutSource: NightscoutSourcing {
         snap.online = true
         online = true
         snap.monitoring = true
+        snap.heard = snap.heard || !entries.isEmpty
         snap.lastAnswer = now
         snap.clockBehind = clockBehind(newest: entries.map(\.t).max().map { Date(timeIntervalSince1970: $0) })
         publish(snap)
@@ -669,9 +673,10 @@ public actor NightscoutSource: NightscoutSourcing {
             s.sensor = life
             await save(s)
         }
-        guard reads(s.site), current.sensor != life?.sensor else { return }
         var snap = current
         snap.sensor = life?.sensor
+        snap.heard = snap.heard || life != nil
+        guard reads(s.site), snap != current else { return }
         publish(snap)
     }
 

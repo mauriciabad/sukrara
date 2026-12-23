@@ -78,8 +78,8 @@ Rules: [contracts/alerts/SPEC.md](../contracts/alerts/SPEC.md); timelines: [cont
     its text (`AlertEngine.kept`). What was logged, and whose alerts these are, isn't known yet at that moment. An own source
     alerts again with its first answer, a follow with the first reading newer than the ones stored on this Mac.
   - *Quiet*: nothing set up, signed out, a sensor that ended or warms up (the source's own, kept over the restart). Not a
-    sensor that had ended before the source was picked again: until it answers that says nothing about now
-    (`AlertController.anew`).
+    sensor that had ended before the source was picked again: until it answers with a reading or a sensor that says nothing
+    about now (`AlertController.anew`).
   - *The account is gone* from the Keychain, or is damaged (LibreLinkUp, CareLink): it counts too, and the panel says
     *Sukrara no longer has your CareLink account* → *Sign In Again…*. After *Sign Out* nothing counts. With MiniMed the
     settings decide: it counts unless CareLink's source says that nobody is signed in (`CareLinkSnapshot.nobody`), so also

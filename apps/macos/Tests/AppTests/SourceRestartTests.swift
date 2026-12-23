@@ -138,6 +138,43 @@ import Testing
         await w.quit()
     }
 
+    /// It answers, with neither a reading nor a sensor: that says nothing about the sensor kept from three weeks ago either.
+    @Test(arguments: [Source.libreLinkUp, .careLink], [false, true])
+    func anEmptyAnswerDoesNotMakeAnEndedSensorCount(_ source: Source, _ reopened: Bool) async {
+        let w = World(source)
+        let end = Int(w.clock.now.timeIntervalSince1970) + 3600
+        w.now.set { $0.sensorStart = end - 15 * 86_400 }
+        await w.working()
+        await w.until { w.model.sensor != nil }
+        #expect(w.model.sensor != nil)
+        w.leave()
+        await w.until { w.model.readings.isEmpty }
+        w.clock.advance(by: 21 * 86_400)
+        w.now.set {
+            $0.service = .empty
+            $0.sensorStart = nil
+        }
+        func answered() async {
+            func outcome() -> SourceHealth.Outcome? {
+                source == .careLink ? w.model.careLinkSnapshot.outcome : w.model.libreLinkUpSnapshot.outcome
+            }
+            await w.until { outcome() == .ok }
+            #expect(outcome() == .ok)
+            try? await Task.sleep(for: .milliseconds(20))
+        }
+        w.pick()
+        await answered()
+        var rang = w.pass(8)
+        if reopened {
+            await w.quit()
+            w.open()
+            await answered()
+        }
+        rang += w.pass(30).map { 8 + $0 }
+        #expect(rang == [20])
+        await w.quit()
+    }
+
     /// The source answers and says that sensor: it is now's, and ended: quiet, also after the next start.
     @Test func anEndedSensorTheSourceSaysAgainIsQuiet() async {
         let w = World(.libreLinkUp)

@@ -107,6 +107,10 @@ public struct LibreLinkUpSnapshot: Sendable, Equatable {
     /// The person picked no longer shares with the account, others still do (pick again, not "no one shares").
     public var pickedGone: Bool { !patient.isEmpty && !people.isEmpty && !people.contains { $0.id == patient } }
 
+    /// An answer since it was switched on had a reading or a sensor in it: from then on the sensor known is now's, not one
+    /// kept from the last time this source was read (#353). An answer with neither says nothing about the sensor.
+    public var heard = false
+
     /// The state the person sees at `now` (contracts/sources/health.json); a password refused says so first.
     public func health(at now: Date) -> SourceHealth.State {
         if signInAgain { return .signedOut }
@@ -524,6 +528,7 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
         // asked to wait: it still is (no call before then), not "connecting"
         snap.outcome = holding ? .rateLimited : nil
         snap.monitoring = false
+        snap.heard = false
         snap.clockBehind = nil
         snap.online = online
         snap.readings = day
@@ -703,6 +708,7 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
         snap.online = true
         online = true
         snap.monitoring = true
+        snap.heard = snap.heard || g.sensor != nil || !g.readings.isEmpty
         snap.lastAnswer = now
         snap.keychainUnreadable = false
         snap.keychainRefused = false

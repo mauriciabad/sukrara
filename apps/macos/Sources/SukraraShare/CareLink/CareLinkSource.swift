@@ -92,6 +92,10 @@ public struct CareLinkSnapshot: Sendable, Equatable {
     /// An account was signed in, and it is no longer in the Keychain or is damaged: sign in again. Never after *Sign Out*.
     public var accountLost = false
 
+    /// An answer since it was switched on had a reading or a sensor in it: from then on the sensor known is now's, not one
+    /// kept from the last time this source was read (#353). An answer with neither says nothing about the sensor.
+    public var heard = false
+
     public init(
         username: String = "", role: CareLinkRole? = nil, signInAgain: Bool = false, patients: [CareLinkPatient] = [],
         patient: String = "", name: String = "", running: Bool = false, outcome: SourceHealth.Outcome? = nil,
@@ -325,6 +329,7 @@ public actor CareLinkSource: CareLinkSourcing {
             s.outcome = lost ? .refused : nil
             s.signInAgain = lost
             s.monitoring = false
+            s.heard = false
             s.online = online
             s.keychainUnreadable = unreadable
             s.keychainRefused = refused
@@ -761,6 +766,7 @@ public actor CareLinkSource: CareLinkSourcing {
         snap.running = true
         snap.outcome = holding ? .rateLimited : (a.signedOut ? .refused : nil)
         snap.monitoring = false
+        snap.heard = false
         snap.online = online
         snap.blank = false
         snap.lastUpload = nil
@@ -960,6 +966,7 @@ public actor CareLinkSource: CareLinkSourcing {
         snap.online = true
         online = true
         snap.monitoring = true
+        snap.heard = snap.heard || display.map { $0.sensor != nil || !$0.readings.isEmpty } ?? false
         snap.lastAnswer = clock.now
         snap.blank = display?.blank ?? false
         snap.lastUpload = display.map { Date(timeIntervalSince1970: TimeInterval($0.lastUpload)) }
