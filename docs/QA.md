@@ -396,7 +396,7 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
 - [ ] An alarm over the lock screen (#368), Android 16 and 17, with a PIN (`adb shell locksettings set-pin 1234`), screen
       off, `SYNTHETIC --ei cycle 135` (*Very low*; `ALERTS` posts a notification without an alert behind it, so the page
       closes after 5 s): the phone wakes on the alarm's page, still locked. *Treatment*: the dialog without unlocking;
-      *Cancel* is back on the page. *Mute* → a length: *Low alerts muted*, *Until …*, then the lock screen. *Close* and
+      *Cancel* is back on the page. *Mute* → a length: *Lows muted*, *Until …*, then the lock screen. *Close* and
       back: the lock screen with the alert. *Open Sukrara*: the PIN, then the app; back from the PIN: the page. Screen off
       and on: the page. The curve back in range (`--ei cycle 0`): *The alert has ended*, then the lock screen. During a call
       (`adb emu gsm call 5551234`) and a clock alarm on the lock screen: the notification on top, the call can be answered.

@@ -12,7 +12,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,6 +34,7 @@ import app.mauri.sukrara.feature.home.alarm.AlarmActions
 import app.mauri.sukrara.feature.home.alarm.AlarmGlucose
 import app.mauri.sukrara.feature.home.alarm.AlarmPage
 import app.mauri.sukrara.feature.home.alarm.AlarmScreen
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -115,12 +115,13 @@ open class AlarmActivity : ComponentActivity() {
     }
 
     internal val shown: Shown by viewModels()
+    private var leaving: Job? = null
     private val keyguard by lazy { getSystemService(KeyguardManager::class.java) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val page = shown.page
-        if (page is AlarmPage.Opening && page.title == null) opening()
+        if (page is AlarmPage.Opening && page.title == null) opening() else show(page)
         lifecycleScope.launch { follow() }
         setContent {
             SukraraTheme {
@@ -137,7 +138,6 @@ open class AlarmActivity : ComponentActivity() {
                     ),
                 )
                 shown.muting?.let(AlertKind::fromWire)?.let { Lengths(it) }
-                Leaving(shown.page)
             }
         }
     }
@@ -150,14 +150,14 @@ open class AlarmActivity : ComponentActivity() {
     }
 
     private fun opening() {
-        shown.page = AlarmPage.Opening(intent.getStringExtra(NavTargets.EXTRA_ALARM_TITLE).orEmpty())
+        show(AlarmPage.Opening(intent.getStringExtra(NavTargets.EXTRA_ALARM_TITLE).orEmpty()))
     }
 
     /** The page follows what is up for as long as it exists, the screen off too: an alert that ends then takes it away. */
     private suspend fun follow() {
         val alerts = ports.alerts() ?: return finish()
         alerts.collect { (up, quiet) ->
-            shown.page = shown.page.next(up, quiet)
+            show(shown.page.next(up, quiet))
             if (shown.page.done) {
                 shown.muting = null
                 if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) finish()
@@ -165,24 +165,34 @@ open class AlarmActivity : ComponentActivity() {
         }
     }
 
-    /** Closes the page once there is nothing to answer, or when its alert was gone before it opened. */
-    @Composable
-    private fun Leaving(page: AlarmPage) {
-        LaunchedEffect(page::class) {
+    /** Shows [page], and closes it after a while when nothing is left to answer, or when its alert was gone before it opened. */
+    private fun show(page: AlarmPage) {
+        val was = shown.page
+        shown.page = page
+        if (leaving != null && page::class == was::class) return
+        leaving?.cancel()
+        leaving = null
+        val wait =
             when {
                 page.done -> {
-                    val a11y = getSystemService(AccessibilityManager::class.java)
                     val flags = AccessibilityManager.FLAG_CONTENT_TEXT or AccessibilityManager.FLAG_CONTENT_CONTROLS
-                    delay(maxOf(GOODBYE_MS, a11y.getRecommendedTimeoutMillis(GOODBYE_MS, flags)).toLong())
-                    finish()
+                    val a11y = getSystemService(AccessibilityManager::class.java)
+                    maxOf(GOODBYE_MS, a11y.getRecommendedTimeoutMillis(GOODBYE_MS, flags)).toLong()
                 }
 
                 page is AlarmPage.Opening -> {
-                    delay(OPENING_MS)
-                    finish()
+                    OPENING_MS
+                }
+
+                else -> {
+                    return
                 }
             }
-        }
+        leaving =
+            lifecycleScope.launch {
+                delay(wait)
+                finish()
+            }
     }
 
     /** *Mute*: the lengths dialog of the notification's own *Mute* ([MuteSheet]), about the alert it was opened for. */

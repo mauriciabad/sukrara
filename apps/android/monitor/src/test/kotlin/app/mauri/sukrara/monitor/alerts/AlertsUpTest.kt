@@ -64,14 +64,22 @@ class AlertsUpTest {
         reading(65, 0)
         runBlocking { runtime.mute("low", 30) }
         assertEquals(emptyList<AlertKind>(), up())
-        assertEquals("low", rig.published.quiet.single().kind)
+        assertEquals(
+            "low",
+            rig.published.quiet
+                .single()
+                .kind,
+        )
         runBlocking { runtime.unmute("low") }
         assertEquals(listOf(AlertKind.LOW), up())
     }
 
     @Test fun `one swiped away isn't up until it rings again`() {
         reading(65, 0)
-        val id = rig.presenter.posts.single().id
+        val id =
+            rig.presenter.posts
+                .single()
+                .id
         runBlocking { runtime.dismissed("low", id) }
         assertEquals(emptyList<AlertKind>(), up())
         reading(64, 300)
@@ -93,8 +101,15 @@ class AlertsUpTest {
         assertNull(runtime.up.value.sensorEnded)
         rig.clock.instant = start.plusSeconds(901)
         runBlocking { runtime.tick() }
-        assertEquals("Ana", runtime.up.value.sensorEnded?.who)
-        assertTrue(runtime.up.value.alerts.isEmpty())
+        assertEquals(
+            "Ana",
+            runtime.up.value.sensorEnded
+                ?.who,
+        )
+        assertTrue(
+            runtime.up.value.alerts
+                .isEmpty(),
+        )
         runBlocking { runtime.sensorEndedSeen() }
         assertNull(runtime.up.value.sensorEnded)
     }

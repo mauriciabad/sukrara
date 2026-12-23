@@ -6,7 +6,10 @@ package app.mauri.sukrara.feature.home.alarm
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -126,6 +129,9 @@ class AlarmGoldenTest {
         shot("very-low-dark", AlarmPage.Up(veryLow()), needsCarbs)
         press("Treatment", "Mute", "Close", "Open Sukrara")
         assertEquals(listOf("treatment", "mute", "close", "open"), pressed)
+        // TalkBack: the alert is the page's heading, the card is one sentence with the value
+        compose.onNode(isHeading() and hasText("Very low"), useUnmergedTree = true).assertExists()
+        compose.onNodeWithContentDescription("48 milligrams per decilitre", substring = true).assertIsDisplayed()
     }
 
     @Test fun `very low, light`() = shot("very-low-light", AlarmPage.Up(veryLow()), needsCarbs, dark = false)
@@ -148,7 +154,12 @@ class AlarmGoldenTest {
     }
 
     @Test fun `no data says since when`() =
-        shot("no-data-light", AlarmPage.Up(AlarmUp("no_data", "No data", "Last reading 11:35 · 120 mg/dL")), data(120, ageMin = 25), dark = false)
+        shot(
+            "no-data-light",
+            AlarmPage.Up(AlarmUp("no_data", "No data", "Last reading 11:35 AM · 120 mg/dL")),
+            data(120, ageMin = 25),
+            dark = false,
+        )
 
     @Test fun `a sensor that ended has nothing to mute`() {
         shot(
@@ -161,7 +172,8 @@ class AlarmGoldenTest {
     }
 
     @Test fun `muted, until when and the way back`() {
-        shot("muted-dark", AlarmPage.Muted(veryLow(), Instant.parse("2026-01-15T12:30:00Z")), needsCarbs)
+        val until = Instant.parse("2026-01-15T12:30:00Z")
+        shot("muted-dark", AlarmPage.Muted(veryLow(), until), data(48, status = CardStatus.Paused(lowSide = true, until.epochSecond)))
         press("Unmute", "Close")
         assertEquals(listOf("unmute", "close"), pressed)
     }

@@ -20,7 +20,15 @@ class AlarmPageTest {
     private val falling = AlarmUp("falling_fast", "Falling fast", alarm = false)
     private val ended = AlarmUp(AlarmUp.SENSOR_ENDED, "Sensor ended")
 
-    private fun muted(kind: String) = AlertQuietSide(kind, matching = true, AlertQuietReason.Muted, until, relaxMin = 0, canRemindLess = false)
+    private fun muted(kind: String) =
+        AlertQuietSide(
+            kind,
+            matching = true,
+            AlertQuietReason.Muted,
+            until,
+            relaxMin = 0,
+            canRemindLess = false,
+        )
 
     @Test fun `it opens with the ring's own words and waits for the alerts to say what is up`() {
         val opening = AlarmPage.Opening("Very low")

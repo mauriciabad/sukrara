@@ -89,8 +89,9 @@ fun AlarmScreen(
     page: AlarmPage,
     data: AlarmGlucose?,
     actions: AlarmActions,
+    modifier: Modifier = Modifier,
 ) {
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
             if (maxHeight < SHORT && maxWidth > maxHeight) {
                 Row(Modifier.fillMaxSize().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
@@ -101,7 +102,13 @@ fun AlarmScreen(
                     ) { Buttons(page, actions) }
                 }
             } else {
-                Column(Modifier.widthIn(max = 560.dp).fillMaxHeight().align(Alignment.TopCenter).padding(horizontal = 16.dp)) {
+                Column(
+                    Modifier
+                        .widthIn(max = 560.dp)
+                        .fillMaxHeight()
+                        .align(Alignment.TopCenter)
+                        .padding(horizontal = 16.dp),
+                ) {
                     Said(page, data, CARD, Modifier.weight(1f).fillMaxWidth())
                     Buttons(page, actions)
                 }
@@ -116,11 +123,16 @@ private fun Said(
     page: AlarmPage,
     data: AlarmGlucose?,
     card: Dp,
-    modifier: Modifier,
+    modifier: Modifier = Modifier,
 ) {
     Column(modifier.verticalScroll(rememberScrollState()).padding(vertical = 24.dp)) {
         AnimatedContent(page, transitionSpec = { Motion.fadeThrough() }, contentKey = { it.key() }, label = "alarm") { shown ->
-            Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 8.dp).semantics(mergeDescendants = true) {
+                    liveRegion =
+                        LiveRegionMode.Polite
+                },
+            ) {
                 val who = shown.alarm()?.who
                 if (who != null) {
                     Text(who, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -173,19 +185,34 @@ private fun AlarmPage.alarm() =
 private fun AlarmPage.key(): Any =
     when (this) {
         is AlarmPage.Opening -> title.orEmpty()
+
         // the same words as while it opened: nothing moves
         is AlarmPage.Up -> alarm.title
+
         is AlarmPage.Muted -> AlarmPage.Muted::class
+
         is AlarmPage.Over -> AlarmPage.Over::class
     }
 
 @Composable
 private fun title(page: AlarmPage): String =
     when (page) {
-        is AlarmPage.Opening -> page.title.orEmpty()
-        is AlarmPage.Up -> page.alarm.title
-        is AlarmPage.Muted -> AlertKind.fromWire(page.alarm.kind)?.let { MuteText.line(MuteLine.SideMuted(it.side, null), rememberAlertWords()) } ?: page.alarm.title
-        is AlarmPage.Over -> stringResource(R.string.alarm_over)
+        is AlarmPage.Opening -> {
+            page.title.orEmpty()
+        }
+
+        is AlarmPage.Up -> {
+            page.alarm.title
+        }
+
+        is AlarmPage.Muted -> {
+            AlertKind.fromWire(page.alarm.kind)?.let { MuteText.line(MuteLine.SideMuted(it.side, null), rememberAlertWords()) }
+                ?: page.alarm.title
+        }
+
+        is AlarmPage.Over -> {
+            stringResource(R.string.alarm_over)
+        }
     }
 
 @Composable
@@ -232,10 +259,18 @@ private fun Buttons(
             }
         }
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            TextButton(actions.close, Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.alarm_close)) }
-            TextButton(actions.openApp, Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.alarm_open_app)) }
+            Small(R.string.alarm_close, actions.close)
+            Small(R.string.alarm_open_app, actions.openApp)
         }
     }
+}
+
+@Composable
+private fun Small(
+    label: Int,
+    onClick: () -> Unit,
+) {
+    TextButton(onClick, Modifier.heightIn(min = 56.dp)) { Text(stringResource(label), style = MaterialTheme.typography.titleMedium) }
 }
 
 @Composable
@@ -255,4 +290,4 @@ private fun Big(
 /** Below this height a wide screen has no room for the buttons under the card. */
 private val SHORT = 480.dp
 private val CARD = 260.dp
-private val SHORT_CARD = 200.dp
+private val SHORT_CARD = 208.dp

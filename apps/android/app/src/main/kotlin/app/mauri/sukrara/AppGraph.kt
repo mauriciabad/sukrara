@@ -74,8 +74,8 @@ import app.mauri.sukrara.feature.home.HomeAction
 import app.mauri.sukrara.feature.home.MiniMedHome
 import app.mauri.sukrara.feature.home.PenRead
 import app.mauri.sukrara.feature.home.PhoneAppProblem
-import app.mauri.sukrara.feature.home.alarm.AlarmGlucose
 import app.mauri.sukrara.feature.home.SensorApp
+import app.mauri.sukrara.feature.home.alarm.AlarmGlucose
 import app.mauri.sukrara.feature.home.banners.BannerKind
 import app.mauri.sukrara.feature.home.banners.BlockedTaps
 import app.mauri.sukrara.feature.home.banners.HistoryPlace

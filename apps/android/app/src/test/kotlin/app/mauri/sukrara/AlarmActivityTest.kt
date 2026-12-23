@@ -103,7 +103,8 @@ class AlarmActivityTest {
             screen.shown.muting = "low"
             val until = Instant.parse("2026-01-15T03:30:00Z")
             state.value =
-                emptyList<AlarmUp>() to listOf(AlertQuietSide("low", true, AlertQuietReason.Muted, until, relaxMin = 0, canRemindLess = false))
+                emptyList<AlarmUp>() to
+                listOf(AlertQuietSide("low", true, AlertQuietReason.Muted, until, relaxMin = 0, canRemindLess = false))
             idle(500)
             assertEquals(AlarmPage.Muted(low, until), screen.shown.page)
             assertEquals(null, screen.shown.muting)
@@ -142,7 +143,10 @@ class AlarmActivityTest {
             assertTrue(screen.isFinishing)
         }
         running = false
-        opened { _, screen -> assertTrue(screen.isFinishing) }
+        ActivityScenario.launch<Screen>(ring()).use {
+            idle(100)
+            assertEquals(Lifecycle.State.DESTROYED, it.state)
+        }
     }
 
     @Test fun `turned, it keeps what it showed`() =

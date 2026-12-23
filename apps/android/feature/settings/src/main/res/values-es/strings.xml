@@ -165,7 +165,7 @@
     <string name="st_alarm_summary">Suena con el volumen de alarma y se abre sobre la pantalla de bloqueo</string>
     <!-- the same while Android's full-screen permission is off, and the notice above it with *Allow* -->
     <string name="st_alarm_summary_blocked">Suena con el volumen de alarma</string>
-    <string name="st_alarm_blocked">Android no deja que se abra sobre la pantalla de bloqueo</string>
+    <string name="st_alarm_blocked">Android no deja que las alarmas se abran sobre la pantalla de bloqueo</string>
     <string name="st_sound">Sonido</string>
     <string name="st_sound_same">Como el paquete (%1$s)</string>
     <string name="st_sound_chosen_in_android">Android reproduce el sonido elegido en sus ajustes</string>
