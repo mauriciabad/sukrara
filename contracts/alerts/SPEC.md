@@ -93,7 +93,10 @@ It lasts until the source tells of another sensor. So no data and *Sensor ended*
 - a stop less than 15 min after the first reading back since the last ring, as this device saw them;
 - an end more than 12 h ago of a sensor this device never read: on Android, none of whose readings came to this phone while it was
   new (history that a new follower gets doesn't count, nor does a sensor that ran only while the phone was off);
-- with *Sensor ended* off, every stop past the end until one of the two above has disproved it; with no data off, it has no sound.
+- with *Sensor ended* off, every stop until a reading is more than a day past the end; with no data off, it has no sound.
+
+Not on purpose, and still open: a sensor that ends while only the night rule has no data off stays without sound in the morning too;
+and an Android phone that restarts and stays locked says nothing of an end that passes before its first unlock.
 
 Scenarios `sensor-ended.txt`; whole nights with every ring, `SensorEndedStopsTest(s)` in both apps.
 
