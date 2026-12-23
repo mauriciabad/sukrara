@@ -1853,7 +1853,8 @@ adb (a sideloaded APK: Developer options stay off, MiniMed's blocker can't fire)
 - [ ] Every fake state reads right on home (once the value hides), Settings › Source and the checklist: value with each
       arrow (0, ±1..3), `high` / `low` (HI / LO), `novalue`, `updating`, `reconnecting` (*Pump out of range of the
       phone · since …*), `message` (MiniMed's words quoted), `warmup` (*Warming up* alone, no time and no sensor's end, on home, the
-      widgets, the notification, the quick tile, the root status bar and Settings › Sensor end, also after 15 min), the fake's double post (one
+      widgets, the notification, the quick tile, the root status bar and Settings › Sensor end, also after 15 min
+      without another post; *No data* quiet for 2 h 15 min, and back a minute after `reconnecting`), the fake's double post (one
       reading), its mmol/L (the unit question once; *Show mmol/L* switches Sukrara), its Spanish and German.
 - [ ] The fake's notification cancelled, then 6 min: *No notification from MiniMed Mobile since …* with *Open MiniMed Mobile* and
       *Its notifications*; a post clears it.

@@ -21,6 +21,12 @@ object SensorTiming {
     /** The warm-up when the sensor doesn't say (minutes). */
     const val DEFAULT_WARMUP_MIN = 60
 
+    /**
+     * The warm-up for *No data* when the source says only that the sensor warms up, not until when (minutes): 2 h, the
+     * longest there is (a Guardian 4's, a Simplera's). MiniMed Mobile's notification is the one that does (#344).
+     */
+    const val SAID_WARMUP_MIN = 120
+
     /** The wear length when the sensor doesn't say (minutes): 15 days. */
     const val DEFAULT_WEAR_MIN = 15 * 24 * 60
 

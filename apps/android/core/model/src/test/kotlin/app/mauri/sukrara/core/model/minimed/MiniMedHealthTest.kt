@@ -35,6 +35,7 @@ class MiniMedHealthTest {
         for (s in MiniMedChannelState.entries) assertEquals(s.id, st.getValue(s.id).str(), s.st)
         for (h in OnlineHealth.entries) st[MiniMedHealth.careLinkSt(h)]?.let { assertEquals(h.name, it.str(), MiniMedHealth.careLinkSt(h)) }
         assertEquals(Duration.ofSeconds(doc.getValue("notPosting_s").jsonPrimitive.long), MiniMedHealth.NOT_POSTING)
+        assertEquals(Duration.ofSeconds(doc.getValue("warmUpNotPosting_s").jsonPrimitive.long), MiniMedHealth.WARM_UP_NOT_POSTING)
     }
 
     @Test

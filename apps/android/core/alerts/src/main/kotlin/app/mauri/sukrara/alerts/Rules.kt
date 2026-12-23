@@ -64,6 +64,15 @@ data class SensorWindow(val startEpoch: Long, val endEpoch: Long, val warmupEndE
     /** No reading is expected at [now]. */
     fun silent(latestT: Long?, now: Long): Boolean = ended(now) || warming(latestT, now)
 
+    /**
+     * This window once its sensor runs, at [now]: a warm-up that was only [said] is over with the message, so quiet is left
+     * just for the first reading's way here ([SAID_OVER_S]). Every other one stays, and ends at its first reading.
+     */
+    fun running(now: Long): SensorWindow {
+        if (warmupEndEpoch - startEpoch != SAID_WARMUP_S) return this
+        return copy(warmupEndEpoch = minOf(warmupEndEpoch, now + SAID_OVER_S - WARMUP_GRACE_S))
+    }
+
     companion object {
         const val WARMUP_GRACE_S = SensorTiming.WARMUP_GRACE_S
         const val DEFAULT_WARMUP_MIN = SensorTiming.DEFAULT_WARMUP_MIN
@@ -71,6 +80,21 @@ data class SensorWindow(val startEpoch: Long, val endEpoch: Long, val warmupEndE
         /** A sensor started at [startEpoch] lasting [wearMin] minutes with a [warmupMin] warm-up. */
         fun started(startEpoch: Long, wearMin: Int, warmupMin: Int = DEFAULT_WARMUP_MIN) =
             SensorWindow(startEpoch, startEpoch + wearMin * 60L, startEpoch + warmupMin * 60L)
+
+        /** How long a first reading may take to get here once a [said] warm-up is over (s). */
+        const val SAID_OVER_S = 60L
+        private const val SAID_WARMUP_S = SensorTiming.SAID_WARMUP_MIN * 60L
+
+        /**
+         * A sensor whose source says at [saidAt] that it warms up, not until when (MiniMed's message, #344): the longest
+         * warm-up from there, so quiet for 2 h 15 min with the grace. The readings before it are the last sensor's.
+         */
+        fun said(saidAt: Long) =
+            SensorWindow(
+                saidAt,
+                saidAt + (SensorTiming.DEFAULT_WEAR_MIN - SensorTiming.DEFAULT_WARMUP_MIN) * 60L,
+                saidAt + SAID_WARMUP_S,
+            )
     }
 }
 

@@ -712,6 +712,12 @@ object AlertScenarios {
                                 shared(AlertInput.Sensor(sensor))
                             }
 
+                            "warming" -> {
+                                sensorOn = false
+                                sensor = SensorWindow.said(wall())
+                                shared(AlertInput.Sensor(sensor))
+                            }
+
                             "on", "off" -> {
                                 sensorOn = w[1] == "on"
                                 if (sensorOn) nextReading = t

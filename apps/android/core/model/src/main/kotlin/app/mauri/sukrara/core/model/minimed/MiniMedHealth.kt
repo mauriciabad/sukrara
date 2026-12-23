@@ -4,6 +4,7 @@
 package app.mauri.sukrara.core.model.minimed
 
 import app.mauri.sukrara.core.model.OnlineHealth
+import app.mauri.sukrara.core.model.SensorTiming
 import app.mauri.sukrara.core.model.SourceProblem
 import java.time.Duration
 
@@ -97,20 +98,27 @@ data class MiniMedHealth(
         /** No status notification for this long: MiniMed isn't posting (health.json `notPosting_s`). */
         val NOT_POSTING: Duration = Duration.ofSeconds(360)
 
+        /**
+         * The same after its warm-up message (health.json `warmUpNotPosting_s`): no reading makes MiniMed post again, so the
+         * message counts while its notification is up, for as long as *No data* is quiet for it (`SensorWindow.said`, #344).
+         */
+        val WARM_UP_NOT_POSTING: Duration = Duration.ofSeconds(SensorTiming.SAID_WARMUP_MIN * 60L + SensorTiming.WARMUP_GRACE_S)
+
         /** CareLink's states that bring readings (health.json `FLOWING`). */
         private val FLOWING = setOf(OnlineHealth.Live, OnlineHealth.Late, OnlineHealth.WarmingUp)
 
         /** The notification channel's state from what the phone knows (health.json `notification`), first match. */
         fun channel(f: MiniMedFacts): MiniMedChannelState {
             val age = f.lastPostAge
+            val warmUp = f.lastPost == MiniMedState.Message && f.messageKind == MiniMedMessageKind.WarmUp
             return when {
                 !f.access -> MiniMedChannelState.AccessNeeded
                 !f.installed -> MiniMedChannelState.AppMissing
                 f.check == MiniMedCheck.Failed -> MiniMedChannelState.AppChanged
-                f.removed || age == null || age > NOT_POSTING -> MiniMedChannelState.NotPosting
+                f.removed || age == null || age > (if (warmUp) WARM_UP_NOT_POSTING else NOT_POSTING) -> MiniMedChannelState.NotPosting
                 f.lastPost == MiniMedState.Reconnecting -> MiniMedChannelState.PumpOutOfRange
                 f.refusedInARow >= 2 -> MiniMedChannelState.NotRecognised
-                f.lastPost == MiniMedState.Message && f.messageKind == MiniMedMessageKind.WarmUp -> MiniMedChannelState.WarmingUp
+                warmUp -> MiniMedChannelState.WarmingUp
                 f.lastPost == null || !f.lastPost.glucose -> MiniMedChannelState.NoReading
                 else -> MiniMedChannelState.Live
             }

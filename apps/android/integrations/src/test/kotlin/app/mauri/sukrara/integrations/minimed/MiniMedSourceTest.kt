@@ -344,6 +344,52 @@ class MiniMedSourceTest {
             assertEquals("Sensor getting ready", r.source.page.value.message)
         }
 
+    private fun warmingSince(afterS: Long) = SensorState.WarmingUp(readyAt = null, saidAt = t0.plusSeconds(afterS))
+
+    /** *No data*'s quiet counts from the message (#344): one that comes and goes never makes it longer. */
+    @Test
+    fun `a warm-up message that comes back goes on from the first one, until a glucose`() =
+        runTest {
+            val r = run()
+            post(r, 65, message("Sensor getting ready"))
+            post(r, 3600, reconnecting())
+            assertEquals("not said now", SensorState.Active(endsAt = null), r.source.sensor.value)
+            post(r, 60, message("Sensor getting ready"))
+            assertEquals(warmingSince(65), r.source.sensor.value)
+            post(r, 60, message("Sensor out of touch"))
+            post(r, 60, message("Sensor getting ready"))
+            assertEquals(warmingSince(65), r.source.sensor.value)
+            // the sensor runs, and days later another one starts
+            post(r, 60, value("120 mg/dL"))
+            settle(r)
+            assertEquals(SensorState.Active(endsAt = null), r.source.sensor.value)
+            clock.instant = t0.plusSeconds(500_000)
+            post(r, 0, message("Sensor getting ready"))
+            assertEquals(warmingSince(500_000), r.source.sensor.value)
+        }
+
+    /** Nothing new to say, so MiniMed may post its message once: it is said while the notification is up. */
+    @Test
+    fun `a warm-up message goes on without another post, until its notification goes or 2 h 15 min`() =
+        runTest {
+            val r = run()
+            post(r, 65, message("Sensor getting ready"))
+            clock.advance(Duration.ofHours(2))
+            settle(r)
+            assertEquals(MiniMedChannelState.WarmingUp, r.source.page.value.channel)
+            assertEquals(warmingSince(65), r.source.sensor.value)
+            clock.advance(Duration.ofMinutes(15))
+            settle(r)
+            assertEquals(MiniMedChannelState.NotPosting, r.source.page.value.channel)
+            assertEquals(SensorState.Active(endsAt = null), r.source.sensor.value)
+            post(r, 60, value("120 mg/dL"))
+            post(r, 60, message("Sensor getting ready"))
+            r.source.removed(PKG)
+            settle(r)
+            assertEquals(MiniMedChannelState.NotPosting, r.source.page.value.channel)
+            assertEquals(SensorState.Active(endsAt = null), r.source.sensor.value)
+        }
+
     @Test
     fun `the current post handed again at the listener's connect is read once`() =
         runTest {

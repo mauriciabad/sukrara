@@ -548,7 +548,9 @@ dump("slots.json", {
 
 # ================================================================== health.json: the channels -> the source
 
-NOTIFY = {"notPosting_s": 360}
+# a warm-up brings no reading, so MiniMed has nothing to post again: its message counts while its notification is up, at most
+# as long as no data is quiet for it (contracts/sensor/life.json saidWarmupMin + warmupGraceS, #344)
+NOTIFY = {"notPosting_s": 360, "warmUpNotPosting_s": 8100}
 CHANNEL_STATES = ["accessNeeded", "appMissing", "appChanged", "notPosting", "pumpOutOfRange", "notRecognised",
                   "warmingUp", "noReading", "live"]
 # CareLink: contracts/sources/health.json's states
@@ -572,14 +574,16 @@ def channel(f):
         return "appMissing"
     if f["check"] == "failed":
         return "appChanged"
-    if f["removed"] or f["lastPostAge_s"] is None or f["lastPostAge_s"] > NOTIFY["notPosting_s"]:
+    warm_up = f["lastPost"] == "MESSAGE" and f.get("messageKind") == "warmUp"
+    quiet = NOTIFY["warmUpNotPosting_s" if warm_up else "notPosting_s"]
+    if f["removed"] or f["lastPostAge_s"] is None or f["lastPostAge_s"] > quiet:
         return "notPosting"
     last = f["lastPost"]
     if last == "RECONNECTING":
         return "pumpOutOfRange"
     if f["refusedInARow"] >= 2:
         return "notRecognised"
-    if last == "MESSAGE" and f.get("messageKind") == "warmUp":
+    if warm_up:
         return "warmingUp"
     if last in ("UPDATING", "NO_VALUE", "MESSAGE", "NOT_RECOGNISED"):
         return "noReading"
@@ -631,6 +635,10 @@ N("one post refused: no reading yet", F(last="NOT_RECOGNISED", refused=1), "noRe
 N("updating", F(last="UPDATING"), "noReading")
 N("--- (no value)", F(last="NO_VALUE"), "noReading")
 N("the sensor warming up (MiniMed's message)", F(last="MESSAGE", kind="warmUp"), "warmingUp")
+N("warming up, the message posted once an hour ago and still up", F(age=3600, last="MESSAGE", kind="warmUp"), "warmingUp")
+N("warming up, its notification removed", F(age=3600, removed=True, last="MESSAGE", kind="warmUp"), "notPosting")
+N("a warm-up message of over 2 h 15 min ago", F(age=8101, last="MESSAGE", kind="warmUp"), "notPosting")
+N("another sensor message of 7 min ago", F(age=420, last="MESSAGE", kind="noSignal"), "notPosting")
 N("another sensor message", F(last="MESSAGE", kind="noSignal"), "noReading")
 N("HIGH / LOW are glucose", F(last="HIGH"), "live")
 
@@ -667,7 +675,8 @@ dump("health.json", {
         "channel's state from what the phone knows (Android MiniMedHealth), first match: no notification access ->",
         "accessNeeded; MiniMed Mobile not installed -> appMissing; its self-check failed after an update -> appChanged",
         "('reduced', the text path only, still reads); the status notification removed, never seen or older than",
-        "'notPosting_s' -> notPosting; the last post RECONNECTING -> pumpOutOfRange; 'refusedInARow' >= 2 ->",
+        "'notPosting_s' ('warmUpNotPosting_s' after a warm-up message, which nothing makes MiniMed post again, #344)",
+        "-> notPosting; the last post RECONNECTING -> pumpOutOfRange; 'refusedInARow' >= 2 ->",
         "notRecognised; a sensor message of kind warmUp -> warmingUp; UPDATING / NO_VALUE / another MESSAGE / one refusal",
         "-> noReading; else live. 'combine' = both channels -> the source ('path' = which channel speaks, like LinkPath):",
         "the notification live -> it speaks, CareLink's problem (not connecting) as a quiet line; else CareLink flowing",

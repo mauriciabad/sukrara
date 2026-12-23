@@ -27,6 +27,7 @@ class SensorTimingFixtureTest {
     fun numbersAreTheContracts() {
         assertEquals(file["warmupGraceS"]!!.jsonPrimitive.long, SensorTiming.WARMUP_GRACE_S)
         assertEquals(file["defaultWarmupMin"]!!.jsonPrimitive.int, SensorTiming.DEFAULT_WARMUP_MIN)
+        assertEquals(file["saidWarmupMin"]!!.jsonPrimitive.int, SensorTiming.SAID_WARMUP_MIN)
         assertEquals(file["defaultWearMin"]!!.jsonPrimitive.int, SensorTiming.DEFAULT_WEAR_MIN)
         assertEquals(file["stoppedAfterS"]!!.jsonPrimitive.long, SensorTiming.STOPPED_AFTER_S)
         assertEquals("a reading stops alerting then", Rules.FRESH_S, SensorTiming.STOPPED_AFTER_S)

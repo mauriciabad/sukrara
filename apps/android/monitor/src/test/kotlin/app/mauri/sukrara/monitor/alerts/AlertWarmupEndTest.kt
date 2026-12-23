@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.monitor.alerts
 
+import app.mauri.sukrara.alerts.SensorWindow
 import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SensorState
@@ -79,27 +80,79 @@ class AlertWarmupEndTest {
             assertTrue(rig.presenter.log.joinToString(), rig.presenter.log.any { it == "show no_data" })
         }
 
-    /** MiniMed's notification: *No data* rings when it always has, 15 min after the message (the owner decides otherwise, #344). */
+    private fun noData() = rig.presenter.log.filter { "no_data" in it }
+
+    private val said = SensorState.WarmingUp(readyAt = null, saidAt = start)
+
+    /** MiniMed's notification (#344): quiet for the longest warm-up from its message, also right after the old sensor's reading. */
     @Test
-    fun `a warm-up without a known end keeps no data's timing, counted from when it was said`() =
+    fun `a warm-up without a known end keeps no data quiet for 2 h 15 min, then a sensor that never starts rings`() =
         runBlocking {
-            val unknown = SensorState.WarmingUp(readyAt = null, saidAt = start)
-            assertEquals(AlertRuntime.windowOf(SensorState.WarmingUp(start)), AlertRuntime.windowOf(unknown))
+            assertEquals(SensorWindow.said(start.epochSecond), AlertRuntime.windowOf(said))
             val runtime = rig.runtime()
-            runtime.onState(state(old, unknown))
-            clock.instant = start.plusSeconds(14 * 60L)
+            runtime.onState(state(rig.reading(120, start.minusSeconds(5 * 60L)), said))
+            for (minute in listOf(16L, 60, 134)) {
+                clock.instant = start.plusSeconds(minute * 60)
+                runtime.tick()
+                assertEquals("minute $minute", emptyList<String>(), noData())
+            }
+            clock.instant = start.plusSeconds(135 * 60L)
             runtime.tick()
-            assertFalse(rig.presenter.log.joinToString(), rig.presenter.log.any { "no_data" in it })
-            clock.instant = start.plusSeconds(16 * 60L)
+            assertEquals(listOf("show no_data"), noData())
+        }
+
+    @Test
+    fun `no data is back a minute after MiniMed stops saying that the sensor warms up`() =
+        runBlocking {
+            val runtime = rig.runtime()
+            runtime.onState(state(old, said))
+            clock.instant = start.plusSeconds(30 * 60L)
+            // the pump out of range, or a glucose whose reading is on its way
+            runtime.onState(state(old, SensorState.Active(null)))
             runtime.tick()
-            assertTrue(rig.presenter.log.joinToString(), rig.presenter.log.any { it == "show no_data" })
+            assertEquals("the reading may be on its way", emptyList<String>(), noData())
+            clock.instant = clock.instant.plusSeconds(SensorWindow.SAID_OVER_S)
+            runtime.tick()
+            assertEquals(listOf("show no_data"), noData())
+        }
+
+    @Test
+    fun `MiniMed saying it again goes on from its first message`() =
+        runBlocking {
+            val runtime = rig.runtime()
+            runtime.onState(state(old, said))
+            clock.instant = start.plusSeconds(30 * 60L)
+            runtime.onState(state(old, SensorState.Active(null)))
+            clock.instant = clock.instant.plusSeconds(20)
+            runtime.onState(state(old, said))
+            clock.instant = start.plusSeconds(134 * 60L)
+            runtime.tick()
+            assertEquals(emptyList<String>(), noData())
+            clock.instant = start.plusSeconds(135 * 60L)
+            runtime.tick()
+            assertEquals(listOf("show no_data"), noData())
+        }
+
+    @Test
+    fun `the first reading of a sensor that only said it warms up never rings no data`() =
+        runBlocking {
+            val runtime = rig.runtime()
+            runtime.onState(state(old, said))
+            clock.instant = start.plusSeconds(2 * 3600L)
+            runtime.onState(state(old, SensorState.Active(null)))
+            clock.instant = clock.instant.plusSeconds(10)
+            runtime.onState(state(rig.reading(120), SensorState.Active(null)))
+            assertEquals(emptyList<String>(), noData())
         }
 
     @Test
     fun `another sensor running keeps no warm-up of the one before`() {
         val warming = AlertRuntime.windowOf(SensorState.WarmingUp(ready, "A"))
-        assertEquals(warming?.warmupEndEpoch, AlertRuntime.windowAfter(SensorState.Active(end, "A"), warming)?.warmupEndEpoch)
-        assertEquals(0L, AlertRuntime.windowAfter(SensorState.Active(end, "B"), null)?.warmupEndEpoch)
-        assertEquals(1L, AlertRuntime.windowAfter(SensorState.Ended, warming)?.endEpoch)
+        assertEquals(
+            warming?.warmupEndEpoch,
+            AlertRuntime.windowAfter(SensorState.Active(end, "A"), warming, start.epochSecond)?.warmupEndEpoch,
+        )
+        assertEquals(0L, AlertRuntime.windowAfter(SensorState.Active(end, "B"), null, start.epochSecond)?.warmupEndEpoch)
+        assertEquals(1L, AlertRuntime.windowAfter(SensorState.Ended, warming, start.epochSecond)?.endEpoch)
     }
 }

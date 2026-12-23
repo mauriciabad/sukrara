@@ -4354,7 +4354,9 @@ Android (`:monitor`, `LiveNotification` = registered surface `notification-text`
   says the warm-up, without a timer that would read as the alert's. A value always wins over the countdown. With the
   countdown off or swiped away the words alone: *Sensor warming up · ready at 14:05*, then *Waiting for the first reading*.
   A follower reads the first until 14:05, then *Waiting for glucose…* or *No readings since …*: the link says no warm-up
-  past its end. MiniMed's notification doesn't say until when: *Sensor warming up*, no countdown (and no *Sensor ready*). With the glucose notification off in Android, or monitoring stopped, the countdown is a
+  past its end. MiniMed's notification doesn't say until when: *Sensor warming up*, no countdown (and no *Sensor ready*), and *No data* stays
+  quiet for 2 h 15 min from its message, for as long as MiniMed shows it (contracts/alerts/SPEC.md §1); a sensor that never
+  starts rings then. With the glucose notification off in Android, or monitoring stopped, the countdown is a
   notification of its own. It never outlives its sensor: *Forget this sensor*, another glucose source or no source at all
   take it (and the end countdown and reminders) away, also with monitoring stopped; the same sensor read again brings it back.
 - States: *Waiting for glucose…*; *Not monitoring: no sensor yet* with *Set up sensor* (followers: the tap opens the app) before

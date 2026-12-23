@@ -355,8 +355,9 @@ Synthetic data only; each new folder has a `generate.py` that `python3 -I` runs,
   `_SENSOR_STARTING`, `_NO_SENSOR_SIGNAL`, `_SEARCHING_FOR_SENSOR_SIGNAL`, `_CALIBRATION_REQIRED`, `_ENTER_BG_NOW`,
   `_DELIVERY_SUSPEND`, `_SUSPENDED_BEFORE_LOW` / `_ON_LOW`); a message with a number (*warm-up 1 h 20 min*) reads as
   MiniMed's words without a kind. MiniMed's warm-up is `SensorState.WarmingUp` without an end (`readyAt` null;
-  `saidAt` = the message's first post, which only the no-data alert's quiet counts from): *Warming up* alone until the
-  first reading.
+  `saidAt` = the message's first post since the last glucose, which only the no-data alert's quiet counts from, 2 h 15 min:
+  contracts/alerts/SPEC.md §1): *Warming up* alone until the first reading. Nothing makes MiniMed post it again, so it counts
+  while its notification is up, not for the 6 min of a value (health.json `warmUpNotPosting_s`).
 - Posts are decided whether or not the hub collects: readings wait in a buffer (a post at the listener's connect, before
   the hub runs, isn't lost); the slots' grid and the checks live in the typed state `minimed-source`.
 - Tests: `MiniMedReadTest`, `MiniMedSlotsTest`, `MiniMedHealthTest` (contracts), `MiniMedSourceTest` (JVM: trust, the

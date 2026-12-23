@@ -27,6 +27,7 @@ import app.mauri.sukrara.core.model.minimed.MiniMedHealth
 import app.mauri.sukrara.core.model.minimed.MiniMedMessageKind
 import app.mauri.sukrara.core.model.minimed.MiniMedPath
 import app.mauri.sukrara.core.model.minimed.MiniMedPicture
+import app.mauri.sukrara.core.model.minimed.MiniMedPost
 import app.mauri.sukrara.core.model.minimed.MiniMedRead
 import app.mauri.sukrara.core.model.minimed.MiniMedSlots
 import app.mauri.sukrara.core.model.minimed.MiniMedSnapshot
@@ -166,6 +167,11 @@ data class MiniMedSourceState(
     val removed: Boolean = false,
     /** When the newest post's state began (the pump out of range since, warming up since). */
     val sinceS: Long = 0,
+    /**
+     * When MiniMed first said that this sensor warms up (0 = it hasn't since the last glucose): the message may come and go
+     * (the pump out of range, another of its words) and *No data*'s quiet still counts from here (#344).
+     */
+    val warmUpS: Long = 0,
     /** The unit MiniMed Mobile shows (`mgdl` / `mmol`), null = not seen. */
     val unit: String? = null,
     val lastReadingS: Long = 0,
@@ -591,7 +597,13 @@ class MiniMedSource(
         val read = if (back) t >= st.lastPostS else t <= st.lastPostS
         if (read && st.lastState != null) return
         if (back) {
-            store.update { it.copy(lastReadingS = minOf(it.lastReadingS, now), sinceS = minOf(it.sinceS, now)) }
+            store.update {
+                it.copy(
+                    lastReadingS = minOf(it.lastReadingS, now),
+                    sinceS = minOf(it.sinceS, now),
+                    warmUpS = minOf(it.warmUpS, now),
+                )
+            }
         }
         val rec = record(st, e.pkg, e.versionCode) ?: check(e.vocabulary)
         st = store.data.first()
@@ -620,6 +632,7 @@ class MiniMedSource(
                 refusedInARow = if (post.state == MiniMedState.NotRecognised) it.refusedInARow + 1 else 0,
                 removed = false,
                 sinceS = if (changed || it.sinceS == 0L) t else it.sinceS,
+                warmUpS = warmUpS(it, post, changed, t),
                 unit = post.unit?.key ?: it.unit,
                 shown = shown ?: it.shown,
             )
@@ -632,6 +645,20 @@ class MiniMedSource(
         if (shown != null && iobShown) post.iob?.let { iobOut.tryEmit(IobPoint(t, it)) }
         emit(slots.offer(MiniMedSlots.Post(t, post.state, post.mgdl, post.arrows)))
     }
+
+    /** [MiniMedSourceState.warmUpS] after [post] at [t]: a glucose since, MiniMed's or CareLink's, makes the next message a new sensor's. */
+    private fun warmUpS(
+        st: MiniMedSourceState,
+        post: MiniMedPost,
+        changed: Boolean,
+        t: Long,
+    ): Long =
+        when {
+            post.state.glucose -> 0
+            post.messageKind != MiniMedMessageKind.WarmUp -> st.warmUpS
+            st.warmUpS > 0 && (!changed || st.lastReadingS <= st.warmUpS) -> st.warmUpS
+            else -> t
+        }
 
     /** The phone's clock and the monotonic one at the last post. */
     private var seen: Pair<Long, Long>? = null
@@ -869,9 +896,9 @@ class MiniMedSource(
                     kind == MiniMedMessageKind.WarmUp &&
                     channel == MiniMedChannelState.WarmingUp &&
                     // a reading since (CareLink's) ends it: a value never waits behind an older message
-                    st.lastReadingS <= st.sinceS -> {
+                    st.lastReadingS <= st.warmUpS -> {
                     // MiniMed says that it warms up, not until when
-                    SensorState.WarmingUp(readyAt = null, saidAt = Instant.ofEpochSecond(st.sinceS))
+                    SensorState.WarmingUp(readyAt = null, saidAt = Instant.ofEpochSecond(st.warmUpS))
                 }
 
                 else -> {

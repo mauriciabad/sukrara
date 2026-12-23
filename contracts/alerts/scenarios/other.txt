@@ -172,6 +172,22 @@ scenario No data stays quiet once the sensor has ended; a running no-data alert 
 30  sensor ended         => clear no_data
 200                                          # no repeats: nothing more is expected from this sensor
 
+scenario MiniMed says that a sensor warms up, not until when: No data is quiet for 2 h 15 min; one that never starts rings (#344)
+  0  glucose 120
+  5  sensor warming                          # its message, a minute after the last sensor's reading
+140                      => No glucose data  # 5 + 2 h, the longest warm-up, + 15 min
+141
+
+scenario MiniMed's warm-up message takes a ringing No data down, and the sensor's readings count again (#344)
+  0  glucose 120
+  1  sensor off
+ 20                      => No glucose data
+ 30  sensor warming      => clear no_data
+120  sensor on
+121  sensor off                              # it read once
+140                      => No glucose data
+141
+
 scenario A sensor past its end that keeps sending: its readings alert as usual; the card shows them with the ended pill, issue 3
  0  glucose 120
  1  sensor ended, sensor on                  # a Dexcom in its grace period, a sensor kept on past its estimated end

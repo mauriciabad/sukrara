@@ -431,7 +431,7 @@ class AlertRuntime(
         who = state.wearerName
         val monitoringNow = hubStarted != null
         val id = idOf(state.sensor)
-        val window = windowAfter(state.sensor, sensor.takeIf { id == sensorId })
+        val window = windowAfter(state.sensor, sensor.takeIf { id == sensorId }, now)
         sensorId = id
         // what an alert up shows is the newest reading, also for what this input posts before the reading's turn
         state.latest?.let(::readingOf)?.let { n -> if (latest.let { it == null || n.t >= it.t }) latest = n }
@@ -1182,15 +1182,17 @@ class AlertRuntime(
          * warm-up keeps its start and warm-up end, so the engine ends the warm-up itself, at the first reading it gets
          * (`SensorTiming.warming`). The hub shows the sensor running as soon as its source has that reading, which can
          * reach the engine a moment later (through the store, or after the sensor in the same state): no data rang for
-         * that moment (the owner's phone, 2026-11-18, a new Libre 3 behind LibreLinkUp).
+         * that moment (the owner's phone, 2026-11-18, a new Libre 3 behind LibreLinkUp). A warm-up the source only said is
+         * over at [now], when it stops saying it ([SensorWindow.running], #344).
          */
         fun windowAfter(
             s: SensorState,
             warming: SensorWindow?,
+            now: Long,
         ): SensorWindow? {
             val w = windowOf(s)
             if (s !is SensorState.Active || warming == null || warming.warmupEndEpoch == 0L) return w
-            return SensorWindow(warming.startEpoch, w?.endEpoch ?: warming.endEpoch, warming.warmupEndEpoch)
+            return warming.running(now).let { it.copy(endEpoch = w?.endEpoch ?: it.endEpoch) }
         }
 
         /** The sensor's id in [s] (null: none known, or no sensor). */
@@ -1215,11 +1217,12 @@ class AlertRuntime(
                 }
 
                 // the card's dates for the same state (`cardInfo`): start = ready − the default warm-up, or its pairing when
-                // later. An end the source doesn't know: *No data* keeps the timing it has always had, as if the warm-up
-                // ended when the source began saying it (quiet for 15 min more, SPEC §1). How long it should be quiet is the
-                // owner's to decide (#344)
+                // later. An end the source doesn't know: *No data* is quiet for the longest warm-up from when it said so (#344)
                 is SensorState.WarmingUp -> {
-                    (s.readyAt ?: s.saidAt)?.epochSecond?.let { ready ->
+                    val ready = s.readyAt?.epochSecond
+                    if (ready == null) {
+                        s.saidAt?.let { SensorWindow.said(it.epochSecond) }
+                    } else {
                         val end = ready + (SensorTiming.DEFAULT_WEAR_MIN - SensorTiming.DEFAULT_WARMUP_MIN) * 60L
                         SensorWindow(s.startS(ready), end, ready)
                     }

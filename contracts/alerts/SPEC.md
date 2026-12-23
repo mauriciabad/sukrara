@@ -65,6 +65,18 @@ stopped only on the Android phone that reads your own glucose: its notice *Senso
 is no alert of these rules. A phone that follows or reads someone else's glucose, and the Mac whatever it reads, say *Sensor
 ended* on the card alone, without a sound (whether they should ring is the owner's to decide, #343). A sensor whose readings stop before its end rings no data as any other, until the end (scenarios `other.txt`).
 
+**A warm-up without its end** (#344, the owner's decision of 23 December 2026). MiniMed Mobile's notification says that a sensor
+warms up, not until when. No data is then quiet for **2 h 15 min from that message**: the longest warm-up, 2 h, and the usual
+15 min (contracts/sensor/life.json `saidWarmupMin`, `warmupGraceS`).
+
+- Only readings after the message are the new sensor's: one the last sensor gave just before it doesn't end the quiet.
+- It lasts **as long as MiniMed keeps showing it**. When it stops, no data counts again a minute later: a glucose that ended it
+  needs that long to get here.
+- The message may come and go (the pump out of range, another of MiniMed's words): the time goes on from the first one since the
+  last glucose, so no sensor that never starts keeps no data quiet for longer.
+- MiniMed may post it only once, so it counts while its notification is up (contracts/sources/minimed/health.json
+  `warmUpNotPosting_s`). Only the Android phone that reads MiniMed Mobile has this message (scenarios `other.txt`).
+
 **LO / HI.** A sensor that reads below / above what it can measure sends a flagged reading, LO (`sgv < 40`, sent as
 39) or HI (`sgv > 400`, sent as 401), never a made-up number. Its real value is beyond every threshold: LO matches
 every low kind and HI every high kind whatever their thresholds, so the most severe one turned on (very low /
@@ -679,7 +691,8 @@ settings low.repeat=5 carbs.mute=5          # on top of the defaults (§3)
   minute from this line on, `⌊mg/dL + moving × minutes since + 0.5⌋`, else they stay; `rate` = the sensor's own rate
   on every reading, without it the readings have none; #204), `readings every <n>` (default 1 min), `sensor off|on`,
   `sensor ended` (the sensor reaches its end now; readings stop), `sensor started` (a new sensor starts now, 60 min
-  warm-up; readings stay off until `sensor on`), `source started` (the reading source starts now: no data counts from
+  warm-up; readings stay off until `sensor on`), `sensor warming` (the source says now that a sensor warms up, not until when,
+  §1 "A warm-up without its end"; readings stay off until `sensor on`), `source started` (the reading source starts now: no data counts from
   it, §1), `clock back <length>` (the wearer's clock is set back: from then on it gets the scenario's time minus the
   length and stamps readings and treatments with it, and it is ticked at once, as the system's clock-change notice
   does; expectations stay on the scenario's minutes, which are also the monotonic clock the driver passes),
