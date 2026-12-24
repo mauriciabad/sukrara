@@ -214,7 +214,6 @@ class TreatmentRowTest {
             messages.post(AppMessage("Saved: 4.5u rapid insulin", undo = { undone++ }))
             compose.waitForIdle()
             compose.onNodeWithText("Saved: 4.5u rapid insulin").assertExists()
-            compose.onRoot().captureRoboImage("build/outputs/roborazzi/treatment-saved-${if (page) "list" else "home"}.png")
             if (!page) {
                 compose.onNodeWithContentDescription(context.getString(R.string.home_settings)).performClick()
                 assertEquals(HomeAction.OpenSettings, asked.last())
@@ -223,6 +222,31 @@ class TreatmentRowTest {
             compose.waitForIdle()
         }
         assertEquals(2, undone)
+    }
+
+    /** Home with each message, light and dark, at a phone's size: build/outputs/roborazzi. */
+    @Test
+    @Config(sdk = [36], qualifiers = "w411dp-h891dp-xxhdpi")
+    fun `home's messages for a look`() {
+        val messages = AppMessages()
+        var dark by mutableStateOf(false)
+        var shown by mutableStateOf(state())
+        compose.setContent {
+            SukraraTheme(dark = dark, dynamic = false) { HomeContent(shown, HomeCallbacks(), messages = messages) }
+        }
+        for (night in listOf(false, true)) {
+            dark = night
+            val look = if (night) "dark" else "light"
+            shown = state()
+            messages.post(AppMessage("Saved: 4.5u rapid insulin", undo = {}))
+            compose.waitForIdle()
+            compose.onNodeWithText("Saved: 4.5u rapid insulin").assertExists()
+            compose.onRoot().captureRoboImage("build/outputs/roborazzi/treatment-saved-home-$look.png")
+            shown = state(undo = rapid)
+            compose.waitForIdle()
+            compose.onNodeWithText("Deleted: 4.5u rapid insulin").assertExists()
+            compose.onRoot().captureRoboImage("build/outputs/roborazzi/treatment-saved-home-deleted-$look.png")
+        }
     }
 
     /** *Undo* on screen is the last thing done's: never the save's from before while the delete waits its turn. */

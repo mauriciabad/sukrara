@@ -6,6 +6,7 @@ package app.mauri.sukrara.designsystem.theme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -40,6 +41,9 @@ class ThemeContrastTest {
                 // an error notice (NoticeTone.Error): words on the container, the filled action button
                 s.onErrorContainer to s.errorContainer,
                 s.onError to s.error,
+                // a message (MessageBar): its words and ×, *Undo* and the check
+                s.inverseOnSurface to s.inverseSurface,
+                s.inversePrimary to s.inverseSurface,
             )
         for ((fg, bg) in pairs) assertTrue("$fg on $bg = ${ratio(fg, bg)}", ratio(fg, bg) >= 4.5)
     }
@@ -47,6 +51,12 @@ class ThemeContrastTest {
     @Test fun `dark palette text contrast`() = check(SukraraDark)
 
     @Test fun `light palette text contrast`() = check(SukraraLight)
+
+    /** Left out, Material fills these in with its own purple (#373). */
+    @Test fun `a message has Sukrara's blue, not Material's own`() {
+        assertEquals(SukraraDark.primary, SukraraLight.inversePrimary)
+        assertEquals(SukraraLight.primary, SukraraDark.inversePrimary)
+    }
 
     @Test fun `true dark background is near black`() {
         assertTrue(SukraraDark.background.luminance() < 0.01f)
