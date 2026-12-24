@@ -218,8 +218,13 @@ internal class CarController(
                 card.value = OnCard(ownWaits = watching && music == null && s.choices.ownCard && way == null)
             }
 
-            CarCard.Own -> show(s, null)
-            is CarCard.OnMusic -> show(s, c.music)
+            CarCard.Own -> {
+                show(s, null)
+            }
+
+            is CarCard.OnMusic -> {
+                show(s, c.music)
+            }
         }
     }
 
