@@ -1,0 +1,70 @@
+# Sukrara — https://github.com/mauriciabad/sukrara
+# Copyright (C) 2026 Maurici Abad
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Only for the branch `tmp-dexcom-apks`: the debug APKs of the walk with the Dexcom app's notification (#230). Never lands.
+name: TMP Dexcom APKs
+on:
+  push:
+    branches: [tmp-dexcom-apks]
+permissions:
+  contents: read
+concurrency:
+  group: tmp-dexcom-apks
+  cancel-in-progress: true
+jobs:
+  ours:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/gradle
+        with:
+          cache: test
+      - name: Sukrara's full debug APK
+        working-directory: apps/android
+        run: ./gradlew --no-daemon :app:assembleFullDebug
+      - name: The two fakes
+        run: |
+          for x in dexcom minimed; do apps/android/gradlew --no-daemon -p tools/$x-fake :app:assembleDebug; done
+      - name: Which file is which
+        run: |
+          mkdir out
+          cp apps/android/app/build/outputs/apk/full/debug/app-full-debug.apk out/sukrara-pr2-debug.apk
+          for x in dexcom minimed; do cp tools/$x-fake/app/build/outputs/apk/debug/app-debug.apk out/$x-fake.apk; done
+          tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 | sort -V | tail -1)"
+          cd out
+          for f in *.apk; do "$tools/aapt2" dump badging "$f" | head -1; "$tools/apksigner" verify --print-certs "$f" | grep DN; done
+          sha256sum ./*.apk | tee SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dexcom-apks
+          path: out
+          retention-days: 3
+  # what the update in the walk starts from: the released code, as a debug build
+  released:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: 3cfc7825ce19804b16b3c5219335ae0a255decd0 # Android 0.26.1
+      - uses: ./.github/actions/gradle
+        with:
+          cache: test
+      - name: Release 0.26.1's code, full debug
+        working-directory: apps/android
+        run: ./gradlew --no-daemon :app:assembleFullDebug
+      - name: Which file is which
+        run: |
+          mkdir out
+          git log -1 --format='%H %s'
+          cp apps/android/app/build/outputs/apk/full/debug/app-full-debug.apk out/sukrara-0.26.1-debug.apk
+          tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 | sort -V | tail -1)"
+          cd out
+          for f in *.apk; do "$tools/aapt2" dump badging "$f" | head -1; "$tools/apksigner" verify --print-certs "$f" | grep DN; done
+          sha256sum ./*.apk | tee SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: released-apk
+          path: out
+          retention-days: 3

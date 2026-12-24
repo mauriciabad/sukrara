@@ -8,9 +8,6 @@
 # unless every job that should have run passed. A tag starts no run: it names a commit its branch already checked.
 name: Checks
 on:
-  push:
-    branches: ["**"]
-  pull_request:
   workflow_dispatch:
     inputs:
       full:
