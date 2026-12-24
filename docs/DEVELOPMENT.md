@@ -445,7 +445,7 @@ loaded by name like Omnipod 5's: `--es post status|alarm`, `--es mode auto|limit
 `--ez activity true`, `--es alarm occlusion|expired|expired-advisory|low|exit|start|glucose|info|unknown`, `--es title`
 / `--es text` to replace the words, `--es lang en|es`, `--ei id N`, `--ez cancel true` takes post `id` down, `--ez reader true|false` turns the reader on or off (nothing posted); it logs
 `OMNIPOD hub: …`; choose Omnipod 5 in Settings › Source › *Choose pump* first), and `CAR` (docs/58, the bench: what a
-release build takes as unknown about Android Auto and the car, kept over a restart of the app: `--ez on true|false` the
+release build takes for known of Android Auto and the car, kept over a restart of the app: `--ez on true|false` the
 *Glucose in the car* switch, `--es way apart|together` whether the card's picture and the car's own screens' go apart,
 `--es wheel unchecked|works|stays|nocover` the parked check's answer, `--es shape any|cropped|tall|whole` the form of the card's
 picture, `--es away stays|gone|waits` what happens to a card that was swiped away and holds an old number, `--es letter A|off` the parked check's letter; it logs `CAR: …`, what counts and what the car shows). The Mac's:

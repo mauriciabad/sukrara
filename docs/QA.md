@@ -2484,8 +2484,7 @@ LaunchServices entry (`lsregister -u`).
 FEATURES.md *Android Auto*, [docs/58](58-android-auto.md). First the emulator with Android Auto's Desktop Head Unit: docs/58 *Before it
 ships*, in its order. Then here: **parked**, a second person to hold the phone if there is one, in this order. Write down the car and its
 year, cable or wireless, Android Auto's version, and whether the music's card is the older one (the cover grey under the title) or the
-redesign (the cover whole and bright). No picture goes in the repository. A release build shows nothing here until `CarFacts.way` is `Apart`
-(FEATURES.md, the section's first point).
+redesign (the cover whole and bright). No picture goes in the repository.
 
 - [ ] **An alert first.** Connected, *Glucose in the car* off, music at driving volume: Settings › Alerts › Very low › *Send a test alert*,
       then *Low*. Each is heard from the driver's seat, within a few seconds. Write down where it sounds and what the music does. Not

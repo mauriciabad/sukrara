@@ -28,10 +28,10 @@ data class Faces(
 
 /** What Android Auto does with the two pictures. A fact of Android Auto, found on the bench; not a setting. */
 enum class PictureWay {
-    /** The card takes the address, the car's own screens the bitmap. */
+    /** The card takes the address, the car's own screens the bitmap: seen on the bench, with Android Auto's test head unit. */
     Apart,
 
-    /** The car's own screens get the card's picture too, or nobody knows: the strict one, until the bench has shown [Apart]. */
+    /** The car's own screens get the card's picture too: then no number at all in a car that wasn't checked. */
     Together,
 }
 
@@ -51,11 +51,11 @@ enum class WheelCheck {
 }
 
 /**
- * What is known of Android Auto and of the car connected now. The defaults are the strict ones, and a release build has no other
- * way to them than this file; a debug build's `CAR` command tries the rest on the bench.
+ * What is known of Android Auto and of the car connected now. The defaults are what the bench has shown, and the strict ones of
+ * what it hasn't. A release build has no other way to them than this file; a debug build's `CAR` command tries the rest on the bench.
  */
 data class CarFacts(
-    val way: PictureWay = PictureWay.Together,
+    val way: PictureWay = PictureWay.Apart,
     val wheel: WheelCheck = WheelCheck.Unchecked,
     /** Another form of the address's picture than the settings make of it; null = theirs. */
     val shape: CoverShape? = null,

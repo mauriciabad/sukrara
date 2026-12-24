@@ -93,7 +93,7 @@ never more.**
 - **If Sukrara crashes**, Android ends its session with it [P: `MediaSessionRecord.binderDied`]; the music app's own session
   was never touched, so its card and its keys are back [U]. The monitoring service starts again by itself, and the card with
   it.
-- **If the access is taken away**, ours closes at the next look (each reading, song and minute): the music's card is back.
+- **If the access is taken away**, ours closes at the next look (each reading and each minute): the music's card is back.
 - **What our session must give back.** Android gives the media keys to the app that sounded last *and has a session*, and remembers
   that session's receiver for later [P: `MediaSessionStack.updateMediaButtonSessionIfNeeded`,
   `MediaSessionService.rememberMediaButtonReceiverLocked`, Android 13, 16, 17]. Sukrara's own alarm sounds in Sukrara's name, so while our session
@@ -118,8 +118,8 @@ current is the worst thing this feature could do.** So:
 1. **The glucose goes only where Sukrara can replace it.** A song's data has two picture fields. The *address* carries the
    cover with glucose, for Android Auto's card; the *bitmap* carries the song's own cover, untouched, for the car's own
    screens. Behind the wheel the driver sees the cover as without Sukrara. That the card takes the address and the car the
-   bitmap is reported [R], not proven: **the first thing the bench must show.** Until then the code counts them as one
-   picture (`PictureWay.Together`) and shows no number in a car that wasn't checked.
+   bitmap was reported [R], and the bench has shown it (check 1 [B]): `PictureWay.Apart`. What the screens of a real car
+   take is still [U]. If one ever takes the card's picture, `PictureWay.Together` shows no number in a car that wasn't checked.
 2. **The value is never in the title, artist or album.** It would perhaps make the car see a new song and take the new
    picture, but every few minutes a title would scroll or a car announce a song, Android Auto's suggestions keep the title
    they copied ([GlucoDataAuto #12](https://github.com/pachi81/GlucoDataAuto/issues/12) [R]), and a car that keeps the
@@ -563,7 +563,7 @@ taken back [B]).
   opened there, the music's card is in front afterwards and the glucose one swipe away, although nobody swiped. Check 13 says what to do then.
 - **Two values on one card** [B]: if the app that plays is another glucose app with a silent player, ours stands on the cover and theirs is the
   title ("88 → · 1.2 U" under Sukrara's 173). To decide: whether such an app counts as music.
-- [U] Which picture goes where; everything about real cars.
+- [U] Everything about real cars, first of all which of the two pictures their own screens take.
 - [U] The older card's veil by night and with other covers: measured with one cover, by day.
 - [U] Whether the redesign takes the address or the bitmap.
 - [U] Whether *play* reaches a music app that isn't running through `dispatchMediaKeyEvent`.

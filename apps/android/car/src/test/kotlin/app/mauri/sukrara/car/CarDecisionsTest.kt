@@ -121,11 +121,11 @@ class CarDecisionsTest {
         assertEquals(g to g, faces(PictureWay.Together, WheelCheck.NoCover))
     }
 
-    /** Until the bench has shown that card and car take different pictures, no number stands in a car that wasn't checked. */
-    @Test fun `what a release knows of Android Auto and the car is the strictest`() {
-        assertEquals(CarFacts(PictureWay.Together, WheelCheck.Unchecked, null, AwayCard.Waits), CarFacts())
-        assertEquals(nowhere, CarFacts().faces)
-        assertFalse(CarFacts().shows)
+    /** The bench has shown that the card and the car's own screens take different pictures; those get no number in any car. */
+    @Test fun `a release shows the glucose on the card, and never on a screen that the car draws`() {
+        assertEquals(CarFacts(PictureWay.Apart, WheelCheck.Unchecked, null, AwayCard.Waits), CarFacts())
+        assertEquals(glucose, CarFacts().faces)
+        assertTrue(CarFacts().shows)
     }
 
     @Test fun `a glucose that the car holds while it opens no newer one is old from the first of them on`() {

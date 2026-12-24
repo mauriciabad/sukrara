@@ -18,7 +18,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
 /**
- * The `CAR` command (#366, docs/58 "Before it ships"): what a release build takes as unknown about Android Auto and the car, tried on
+ * The `CAR` command (#366, docs/58 "Before it ships"): what a release build takes for known of Android Auto and the car, changed on
  * the bench without a new build. Kept over a restart of the app, because one of the checks ends it while music plays.
  */
 object DebugCar {
