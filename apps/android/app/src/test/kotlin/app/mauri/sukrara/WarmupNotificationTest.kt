@@ -103,17 +103,28 @@ class WarmupNotificationTest {
         nm.getNotificationChannel(Channels.GLUCOSE).importance = importance
     }
 
-    /** The service reading a made-up sensor that warms up, its countdown in the glucose notification. */
-    private suspend fun warmingUp(): ServiceController<MonitoringService> {
+    /**
+     * Monitoring has begun, as for any sensor a person forgets: its start is saved a moment after the countdown shows. Until
+     * then the hub says *not monitoring* already, and waiting for that after *Forget this sensor* waits for nothing (#300).
+     */
+    private suspend fun awaitBegun() =
+        withTimeout(20_000) {
+            while (host.graph.monitor.hub.state.value.notMonitoring != null) step()
+        }
+
+    /** The service reading a made-up sensor that warms up, its countdown in the glucose notification. Not [begun]: see [awaitBegun]. */
+    private suspend fun warmingUp(begun: Boolean = true): ServiceController<MonitoringService> {
         shadowOf(host.getSystemService(BluetoothManager::class.java).adapter).setEnabled(true)
         val graph = host.graph
         SyntheticSource.set(host, on = true, frozen = false, shift = 0, endsAt = null, readyAt = Instant.now().plusSeconds(1800))
         graph.monitorReady.start()
         graph.ready.start()
         graph.ready.await()
+        if (!begun) graph.monitor.hubImpl.expectNothing()
         graph.source.update { SourceRecord.of(SourceSpec.YourSensor) }
         val service = Robolectric.buildService(MonitoringService::class.java).create()
         awaitCountdown("warming up", inGlucose = true)
+        if (begun) awaitBegun()
         return service
     }
 
@@ -136,6 +147,18 @@ class WarmupNotificationTest {
             service.destroy()
             awaitNoCountdown("forgotten")
             // the alarm that was planned, a restart
+            host.awaitAlerts()!!.check()
+            awaitNoCountdown("an alarm later")
+        }
+
+    @Test
+    fun `a sensor forgotten before monitoring has begun takes its countdown away`() =
+        runBlocking {
+            warmingUp(begun = false)
+            assertTrue("not begun", host.graph.monitor.hub.state.value.notMonitoring != null)
+            SyntheticSource.set(host, on = false, frozen = false, shift = 0, endsAt = null)
+            host.graph.sensorSettings.forget()
+            awaitNoCountdown("forgotten")
             host.awaitAlerts()!!.check()
             awaitNoCountdown("an alarm later")
         }
@@ -172,6 +195,7 @@ class WarmupNotificationTest {
         val service = Robolectric.buildService(MonitoringService::class.java).create()
         val there = withTimeoutOrNull(20_000) { while (!counts(NotificationIds.SENSOR_COUNTDOWN)) step() }
         assertTrue("past its end", there != null)
+        awaitBegun()
         return service
     }
 

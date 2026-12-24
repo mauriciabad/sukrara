@@ -465,7 +465,9 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
       time an hour back. At once no value, or an older one struck; the next reading shows on home, a widget and the glucose
       notification, and one low then (`SYNTHETIC --ei cycle 135`) rings once. The graph ends at now and has one line in the hour
       that comes again. A follower with its own clock right gets no reading twice. Automatic time on again: the next reading shows at
-      once, and 40 min later the readings that were ahead are back on the graph. Another time zone instead: nothing changes
+      once, and 40 min later the readings that were ahead are back on the graph. Insulin logged before the change keeps a high
+      quiet for the rest of its hour, and the pill counts down to that; carbs logged before it quiet no low an hour later. The clock an
+      hour ahead for some minutes right after a bolus, then right: the pill never says *Take insulin*. Another time zone instead: nothing changes
       but the times shown.
 - [ ] The same with a sensor read directly (#357; a real sensor on a spare phone, never the only phone someone is alerted
       by): the clock an hour back, then an hour forward, with Sukrara running, and once with it closed. A Libre 3: leave the
@@ -1706,6 +1708,13 @@ docs/44 Person × Source; FEATURES.md *Source*. Emulator / a dev Mac with synthe
       *Delete…*, pick them again → their glucose comes at once, with nothing from before.
 - [ ] Mac, Nightscout with *Treatments both ways* and a test site with insulin and carbs of today (#323): type another
       address → *Someone Else*; type the first one again → *Same Person*. The site's treatments page has each entry once.
+- [ ] Mac, a Nightscout test site reachable at two addresses (#356), *Treatments both ways* on: log three doses on the Mac, a
+      minute between them, and wait for the next reading. Close Sukrara; on the site, Reports › Treatments, correct the first
+      and delete the second. Open Sukrara with the network off, type the second address → *Same Person*, network on: the site
+      and the Mac show the corrected dose and the third, and the deleted one nowhere.
+- [ ] Mac, two Nightscout test sites (#356), *Treatments both ways* on: log two doses with the first, type the second one's
+      address → *Same Person*, delete both doses on the second site and wait for the Mac to lose them. Type the first address
+      again → *Same Person*: both doses are on the first site, once, and on the Mac.
 - [ ] Mac, *Deny* on macOS's question about the Keychain (a build signed another way asks): one question, then *Sukrara
       isn't allowed to read your LibreLinkUp account*; sleep and wake the Mac, turn Wi-Fi off and on: no question comes
       back; *Try Again* asks, *Always Allow*: glucose comes.

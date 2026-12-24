@@ -128,6 +128,9 @@ Checks
               folder changed, the folder at the change's revision is copied to a temp dir, the generator runs there
               (python3 -I) and every .json it writes must equal the committed one (edit the generator, never its
               output). Stdlib generators only write next to themselves.
+  compose-rule  an Android test takes its Compose rule from androidx.compose.ui.test.junit4.v2 (#300). The first
+              version's goes on in whatever thread a background load ends in, so a page that loads an app's icon was now
+              and then drawn by two threads at once and the test failed. Changed files.
   format      changed Mac Swift files pass `swift format lint --strict` (apps/macos/.swift-format; fix with
               `swift format --in-place`). Skipped with a NOTE where no Swift toolchain is installed (the Linux CI
               rules job: the mac job lints the whole package). Kotlin formatting is Spotless in `./gradlew check`;
@@ -1537,6 +1540,9 @@ def image_size(head):
     return None
 
 
+OLD_COMPOSE_RULE = re.compile(r"^import androidx\.compose\.ui\.test\.junit4\.create\w*ComposeRule\b", re.M)
+
+
 def check_static(ch, rep):
     allow = load("allow.json")
     live = ch.live()
@@ -1544,6 +1550,9 @@ def check_static(ch, rep):
         st = ch.files[p][0]
         if p.endswith(".java"):
             rep.add("FAIL", "java", "%s: Android is Kotlin only (JNI/C is fine). Rewrite it in Kotlin." % p)
+        if p.startswith(ANDROID) and p.endswith(".kt") and OLD_COMPOSE_RULE.search(ch.blob(p)):
+            rep.add("FAIL", "compose-rule", "%s: import the Compose rule from androidx.compose.ui.test.junit4.v2: the old one goes\n"
+                    "on in the thread a background load ends in, and the test fails now and then." % p)
         if SECRET_PATHS.search(p):
             rep.add("FAIL", "secrets", "%s: never commit secrets/, keys, APKs/dmgs, build dirs, local.properties." % p)
         if ch.new(p) and not p.startswith(POC) and os.path.splitext(p)[1] in allow["header_exts"] \
@@ -2068,7 +2077,7 @@ def qa(ch):
 
 # The static checks, in the order they run, with the names each reports (--only takes one of them)
 STATIC = (
-    (check_static, ("java", "secrets", "header", "large", "images", "strings")),
+    (check_static, ("java", "compose-rule", "secrets", "header", "large", "images", "strings")),
     (check_change_files, ("changes",)),
     (check_paths, ("paths",)),
     (check_room_schema, ("room-schema",)),

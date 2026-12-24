@@ -35,7 +35,7 @@ public struct GlucoseSample: Codable, Equatable, Sendable, TrendSample {
 }
 
 /// A logged treatment that can quiet alerts (deleted entries are never passed in).
-public struct AlertTreatment: Equatable, Sendable {
+public struct AlertTreatment: Hashable, Sendable {
     public var kind: TreatmentKind
     public var at: Date
 

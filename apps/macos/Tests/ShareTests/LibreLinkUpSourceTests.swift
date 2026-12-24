@@ -234,7 +234,10 @@ import Testing
         // 5 min before it expires: a new sign-in, at the region's host directly
         clock.advance(by: 3600 - 299)
         await r.source.retry()
-        #expect(await eventually { s.logins.withLock { $0 } == first + 1 })
+        // the whole round, not only its sign-in: a retry on top of it would drop the new token and sign in once more
+        let renewed = clock.now
+        #expect(await wait(r.source) { $0.lastAnswer == renewed } != nil)
+        #expect(s.logins.withLock { $0 } == first + 1)
         // refused before its time: one new sign-in, then the same call again
         s.refuseGraphs.withLock { $0 = 1 }
         await r.source.retry()

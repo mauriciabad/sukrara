@@ -105,6 +105,17 @@ Rules: [contracts/alerts/SPEC.md](../contracts/alerts/SPEC.md); timelines: [cont
   measured on the monotonic clock (Android `elapsedRealtime`, Mac `CLOCK_MONOTONIC`), so a repeat, a Mute, Mute all
   and no data stay on real time to the second; a reading dated ahead counts as taken now. Both apps re-check at once
   on the system's clock-change notice.
+- **Insulin and carbs keep their age whatever the clock does** (#359, both apps, also a device used alone or with its own rules; SPEC
+  §1 "Insulin and carbs when the clock changes"): set back or ahead by hand, a wrong network time, one put right. Set back, those
+  logged before were dated after the clock: a high rang as if no insulin was taken, and an hour later a low was quiet for carbs
+  eaten an hour before; ahead, insulin just taken looked an hour old and the pill said *Take insulin*. The alert rules now count
+  them as old as they are (`KnownDoses`). When that isn't sure (the clock set back while Sukrara wasn't running, an entry dated
+  ahead), insulin counts as just taken: **every high alert, extremely high too, is quiet for the length set for insulin**, 60 minutes
+  unless changed. Carbs then quiet nothing, so a low rings. One case stays as it was: a dose of a pump or Nightscout, dated by its
+  own time, that comes **while the clock is ahead** looks older by as much until the clock is right, so a high can ring and the pill
+  say *Take insulin*. What else no device can tell is listed in SPEC §1. The log, the graph, what is shared, uploaded and exported
+  keep their times. A time zone or daylight saving changes nothing.
+  *States and exits*: none of its own: the pill and *Active now* count down to the rules' end, with *Alert me anyway* as ever.
 - **A new reading counts at once after the phone's clock is set back** (#355, Android): by hand, or a wrong network time
   put right. A reading stored before would stay the newest until the clock caught up, and a new one, a low too, reached
   neither the alerts, the card, the widgets, the glucose notification nor the followers (only *No data* rang). Now the
@@ -1282,7 +1293,9 @@ min late, backfills; `contracts/sources/sources.json`); its readings are `nights
   through tconnectsync) and other events (profile switches, site and sensor changes) are not treatments the person
   gave, so they never quiet an alert: a site with a pump turns them into the pump card instead (*Insulin pump* below:
   the automatic doses, the basal, the modes and the parts, whether or not treatments go both ways). This device's entries go to the site by identifier (as the Nightscout upload writes them), edits and deletes
-  follow; one edited or deleted on the site comes back here. Nothing is copied twice (a site entry's id is derived from
+  follow; one edited or deleted on the site comes back here (Mac: an entry of its own missing from the day's read is asked for
+  by its identifier first, so one given another day's time there stays with that time and follows when its day is put right,
+  a *Set changed* stays, and an answer cut off at 1000 documents deletes nothing it left out). Nothing is copied twice (a site entry's id is derived from
   its own). A token that can only read (careportal missing): glucose and the site's entries keep coming, *This token can
   only read: your treatments stay on this phone*; turning the switch off and on, or a new token, tries again. Off:
   *Only glucose comes from the site*.
@@ -1342,7 +1355,17 @@ min late, backfills; `contracts/sources/sources.json`); its readings are `nights
   setup's Connect; not for a saved address that never answered): *Is it the same person?*
   → *Same Person* (the readings, the log and the pump's rows go on under the new address, joined with what this Mac already
   had of it; what came from a site stays that site's and nothing the site already has goes up again, in any order of the
-  two answers: `NightscoutState.move`) / *Someone Else* (the earlier
+  two answers: `NightscoutState.move`). Its first answer settles each entry of the last 24 h, there and here (#356,
+  `NightscoutState.arrive`), whether it is the same site, a copy, a new site or by mistake another person's. What the person did
+  on this Mac goes there: entries it lacks, a newer version, a deletion. What someone did on a site counts on that site: its
+  correction stays and comes here; a dose that another site deleted is back when this one has it, or has nothing of that
+  one. Only a deletion known to be the person's goes to the new address: one from before Sukrara remembered whose it was (up
+  to 0.23.0) counts as a site's. An entry it lacks counts as deleted there only when that is certain: the site says so, or it
+  lies between two entries of this Mac's that are there as the same documents (`_id`) and it reached the site within 2 min of
+  its time; at an address this Mac read before, only an entry it saw there then. In doubt it stays here and goes up: one too
+  many can be seen and deleted. So the last dose, deleted there before this Mac read it, comes back. Another app's entries that
+  the site lacks stay on this Mac; one that this app sent to both sites counts once. An entry changed on both sides: this Mac's
+  change goes up, as without a move. Until the new address answers, nothing changes) / *Someone Else* (the earlier
   site's readings and log stay in its own folder on this Mac, and are there when it is read again) / *Cancel* (also Return and Escape: the
   fields go back to the site that is read). *Same Person* on
   a disk that refuses the move: the new address starts its own history and the earlier one is listed in *Also saved on this

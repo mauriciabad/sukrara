@@ -23,6 +23,7 @@ import app.mauri.sukrara.core.model.AlertReadinessSource
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.DispatcherProvider
 import app.mauri.sukrara.core.model.GlucoseHub
+import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.GlucoseUnit
 import app.mauri.sukrara.core.model.NotificationStyle
 import app.mauri.sukrara.core.model.QuietWarning
@@ -66,7 +67,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.emptyFlow
-import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flowOf
@@ -341,19 +341,20 @@ class AlertsModule(
         ) { sensorEndSettings.first() }
 
     init {
-        // a countdown never outlives the sensor it counts for (#344): *Forget this sensor*, another source, monitoring turned
-        // off. Here and not in [attach]: the service may not run, or stops because of it before it hears of it
-        scope.keep("sensor gone") {
-            var source: SourceSpec? = null
-            hub.state
-                .map { it.spec to (it.notMonitoring != null) }
-                .distinctUntilChanged()
-                .collect { (spec, idle) ->
-                    val changed = source != null && spec != source
-                    // a process that just started knows no source yet: that says nothing about the sensor
-                    if (spec != null) source = spec
-                    if (changed || (spec != null && idle)) step("sensor gone") { sensorEnd.gone() }
-                }
+        // the sensor's notices follow the hub in this one place, one change after the other, each as it was heard: a second place
+        // took a new sensor's countdown for the last one's, or lost it (#300). A countdown never outlives its sensor (#344): *Forget
+        // this sensor*, another source, monitoring turned off. Not in [attach]: the service may not run, or ends because of it
+        // before it hears of it
+        var noticesOf: SourceSpec? = null
+        scope.keep("sensor notices") {
+            combine(hub.state.map { SensorHeard(it) }.distinctUntilChanged(), sensorEndSettings, ::Pair).collect { (now, settings) ->
+                val changed = noticesOf != null && now.spec != noticesOf
+                if (changed || now.over) step("sensor gone") { sensorEnd.gone() }
+                // a process that just started knows no source yet: that says nothing about the sensor
+                if (now.spec != null) noticesOf = now.spec
+                // sensor reminders are your glucose's, read here (docs/44 keying)
+                if (now.sensor != null) sensorEnd.update(now.spec?.owner == true, now.sensor, now.latestS, settings)
+            }
         }
     }
 
@@ -459,19 +460,6 @@ class AlertsModule(
                     .forEach { kind -> runCatching { runtime.reshow(kind) } }
             }
         }
-        scope.keep("alerts") {
-            // the sensor, its first reading and the settings re-plan; the newest reading only matters as "since the start"
-            combine(
-                hub.state
-                    // a fresh process starts at "nothing known" (no source, no sensor): that is no reason to forget the plan
-                    .filter { it.spec != null && it.source != SourceStatus.NotStarted }
-                    // sensor reminders are your glucose's, read here (docs/44 keying)
-                    .map { Triple(it.spec?.owner == true, it.sensor, it.latest?.t?.epochSecond) }
-                    .distinctUntilChanged(),
-                sensorEndSettings,
-            ) { (wearer, sensor, latest), s -> SensorEndInputs(wearer, sensor, latest, s) }
-                .collect { sensorEnd.update(it.wearer, it.sensor, it.latestS, it.settings) }
-        }
         setCare?.let { care ->
             scope.keep("alerts") {
                 combine(setCareInputs.distinctUntilChanged(), setCareSettings) { i, s -> i to s }
@@ -502,7 +490,23 @@ private object NoGlucose : GlucoseAlertSink {
     override fun showing() = false
 }
 
-private data class SensorEndInputs(val wearer: Boolean, val sensor: SensorState, val latestS: Long?, val settings: SensorEndSettings)
+/** What the sensor's notices go by. The source's stop is part of it: it stops at every restart, and its sensor is planned for again. */
+private data class SensorHeard(
+    val spec: SourceSpec?,
+    /** Not read any more. A source that runs may be not monitoring *yet*: its start is saved a moment later. */
+    val over: Boolean,
+    /** The sensor to plan for; null = the source doesn't run, or it is still the last source's. */
+    val sensor: SensorState?,
+    /** The newest reading only matters as "since the start". */
+    val latestS: Long?,
+) {
+    constructor(s: GlucoseState) : this(
+        s.spec,
+        over = s.spec != null && s.source == SourceStatus.NotStarted && s.notMonitoring != null,
+        sensor = s.sensor.takeIf { s.spec != null && s.source != SourceStatus.NotStarted && s.sensorOf == s.spec },
+        latestS = s.latest?.t?.epochSecond,
+    )
+}
 
 /**
  * The alerts' log: each line (what failed and its exception class, never a value) to logcat under [AlertsModule.TAG]
