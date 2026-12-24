@@ -81,7 +81,10 @@ class SoundGap(
 
     /** How long an alert about to ring waits so the info sound just before it can't mute it (0 = none). */
     @Synchronized
-    fun alertWaitMs(): Long = (lastInfoAt + GAP_MS - clock()).coerceIn(0, GAP_MS)
+    fun alertWaitMs(): Long = restOfGap(lastInfoAt)
+
+    /** What is left of the gap after a sound at [at]; never longer than the gap, and none after one that lies ahead of [clock]. */
+    private fun restOfGap(at: Long): Long = (clock() - at).let { ago -> if (ago in 0 until GAP_MS) GAP_MS - ago else 0 }
 
     /** The notification [id] was cancelled: a post still waiting for it never lands. */
     @Synchronized
@@ -104,7 +107,7 @@ class SoundGap(
         val wait =
             synchronized(this) {
                 if (waiting[id] !== token) return
-                (lastAlertAt + GAP_MS - clock()).also { if (it <= 0) waiting.remove(id) }
+                restOfGap(lastAlertAt).also { if (it == 0L) waiting.remove(id) }
             }
         if (wait > 0) {
             schedule(id, token, wait, post)

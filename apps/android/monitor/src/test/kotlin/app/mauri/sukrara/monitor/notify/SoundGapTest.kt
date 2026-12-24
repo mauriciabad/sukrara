@@ -94,6 +94,17 @@ class SoundGapTest {
         assertEquals(0L, gap.alertWaitMs())
     }
 
+    /** A phone's clock never does this; Robolectric's does between two tests of one process. */
+    @Test fun `a sound that lies ahead of the clock holds nothing back`() {
+        gap.postNow(2, sounds = true) {}
+        gap.alertRang()
+        now -= 40_000 // the clock started over
+        assertEquals(0L, gap.alertWaitMs())
+        info("reminder")
+        advance(SoundGap.GAP_MS)
+        assertEquals(listOf("reminder" to 10_000L + SoundGap.GAP_MS), posts)
+    }
+
     @Test fun `different notifications wait on their own`() {
         info("a", id = 1)
         info("b", id = 2)
