@@ -197,9 +197,11 @@ public actor PumpFileStore: PumpStoring {
         if lines >= Self.compactEvery { try compact() }
     }
 
-    /// The log folded into `pump.json`; the rows the hub no longer keeps go into their months.
+    /// The log folded into `pump.json`; the rows the hub no longer keeps go into their months. They leave the memory only once
+    /// everything is written: one that a full disk refused has them all for the next (#385).
     private func compact() throws {
         let now = self.now
+        var next = sources
         var byMonth: [String: [String: PumpUpdate]] = [:]
         for (id, s) in sources {
             let kept = s.feed.window(now)
@@ -209,7 +211,7 @@ public actor PumpFileStore: PumpStoring {
                 byMonth[month, default: [:]][id] = rows
                 sealed = max(sealed ?? .min, Self.latest(rows))
             }
-            sources[id] = (kept, s.attached, sealed)
+            next[id] = (kept, s.attached, sealed)
         }
         for (month, rows) in byMonth {
             var stored = readMonth(month)
@@ -221,14 +223,15 @@ public actor PumpFileStore: PumpStoring {
         }
         let snap = Snapshot(
             v: Self.formatVersion,
-            sources: sources.keys.sorted().map { id in
-                let s = sources[id]!
+            sources: next.keys.sorted().map { id in
+                let s = next[id]!
                 return Source(
                     info: s.feed.info, attached: s.attached, sealedUntil: s.sealedUntil, rows: s.feed.toUpdate())
             })
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
         try StoreFiles.write(try encoder.encode(snap), to: snapshotURL)
+        sources = next
         try? FileManager.default.removeItem(at: logURL)
         lines = 0
     }

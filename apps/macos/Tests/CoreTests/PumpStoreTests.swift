@@ -63,6 +63,26 @@ import Testing
         #expect(try await PumpFileStore(directory: dir, clock: clock).rows("a") == nil)
     }
 
+    /// #385: the disk is full when the log is folded: the rows on their way to a month are still there for the next time.
+    @Test func aFoldTheDiskRefusesLosesNoRow() async throws {
+        let dir = folder()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = PumpFileStore(directory: dir, clock: clock())
+        let info = self.info("a", [:])
+        let old = now - 40 * 86_400
+        try await store.store(info, PumpUpdate(iob: [IobPoint(t: now, units: 1)]))
+        try DiskFull.refuse(dir)
+        await #expect(throws: (any Error).self) {
+            try await store.put(info, PumpUpdate(iob: [IobPoint(t: old, units: 2)]))
+        }
+        try DiskFull.allow(dir)
+        try await store.put(info, PumpUpdate(iob: [IobPoint(t: now - 60, units: 3)]))
+        #expect(try await store.rows("a")?.iob.map(\.t).sorted() == [old, now - 60, now])
+        #expect(
+            try await PumpFileStore(directory: dir, clock: clock()).rows("a")?.iob.map(\.t).sorted()
+                == [old, now - 60, now])
+    }
+
     // MARK: - the cases
 
     func info(_ id: String, _ c: J) -> PumpSourceInfo {

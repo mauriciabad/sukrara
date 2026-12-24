@@ -177,10 +177,10 @@ public struct BleInfo: Equatable, Sendable {
     }
 
     /// The invite a nearby pairing offer stands for (the token is the invite token), nil when it has none or it
-    /// can't be listed at `now`: expired, or claiming to last longer than 10 minutes plus clock skew (a fake offer
+    /// can't be listed at `now`: no invite token (Android's `BleMessages.TOKEN`), expired, or claiming to last longer than 10 minutes plus clock skew (a fake offer
     /// can't stay listed). Nothing in it is trusted until both devices show the same pairing code.
     public func offer(now: Int) -> NearbyOffer? {
-        guard version == Wire.version, let identity, Hex.isKey(identity), let pairing,
+        guard version == Wire.version, let identity, Hex.isKey(identity), let pairing, Self.isToken(pairing.token),
             NearbyPairing.offerExpiryOK(pairing.expiry, now: now)
         else { return nil }
         let invite = Invite(
@@ -188,6 +188,11 @@ public struct BleInfo: Equatable, Sendable {
             profile: pairing.profile)
         return NearbyOffer(invite: invite, commit: pairing.commit)
     }
+
+    private static func isToken(_ s: String) -> Bool {
+        (16...64).contains(s.utf8.count) && s.utf8.allSatisfy { "-_0123456789".utf8.contains($0) || Self.isLetter($0) }
+    }
+    private static func isLetter(_ c: UInt8) -> Bool { (0x41...0x5A).contains(c) || (0x61...0x7A).contains(c) }
 
     /// A *Pair nearby* offer of another version (docs/48 "When versions differ"): `v` isn't this app's and the frozen
     /// `i` and `pair` are there. Only who offers is read (the profile when this version still reads it); it can't be
