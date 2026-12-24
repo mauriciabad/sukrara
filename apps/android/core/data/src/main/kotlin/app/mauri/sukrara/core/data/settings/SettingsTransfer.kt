@@ -23,10 +23,10 @@ import kotlinx.serialization.json.putJsonObject
 /** What [SettingsTransfer.import] did. */
 sealed interface ImportResult {
     /**
-     * [count] settings were applied (the file's others were unknown or invalid and left as they were);
-     * [alertsChanged] = the alert settings were among them (the thresholds should be reviewed).
+     * [count] settings were applied; [alertsChanged] = the alert settings were among them (the thresholds should be
+     * reviewed); [unused] = the file's others: not a setting of this version, or a value it can't take.
      */
-    data class Done(val count: Int, val alertsChanged: Boolean = false) : ImportResult
+    data class Done(val count: Int, val alertsChanged: Boolean = false, val unused: Int = 0) : ImportResult
 
     /** Not a Sukrara settings file (or not JSON): nothing changed. */
     data object NotSettings : ImportResult
@@ -35,7 +35,8 @@ sealed interface ImportResult {
 /**
  * Settings › Advanced › Settings: the person's options as one JSON file (export / import) and back to the defaults
  * (reset), driven by THE schema (`SettingsSpec.SETTINGS`): every Android setting is carried unless [KEPT] names it with
- * the reason. Identity, followers, the sensor pairing and the accounts are not settings of the schema and are never
+ * the reason (`SettingsTransferTest` lists what is carried: a new setting fails it until one of the two is chosen).
+ * Identity, followers, the sensor pairing and the accounts are not settings of the schema and are never
  * touched. Each value goes through the same checks as reading it (a number snaps to its format, an unknown enum reads
  * as its default); [normalize] lets the owning module check a JSON value (the alert settings) before it is written.
  */
@@ -101,7 +102,9 @@ class SettingsTransfer(
             }
         }
         if (alertsChanged) clearConfirmation()
-        return ImportResult.Done(count, alertsChanged)
+        // what this phone keeps of its own ([KEPT]) isn't missed: an older version put some of it in the file
+        val inFile = settings.flatMap { (store, v) -> (v as? JsonObject)?.keys.orEmpty().map { "$store:$it" } }
+        return ImportResult.Done(count, alertsChanged, unused = inFile.count { it !in keptKeys } - count)
     }
 
     /** Every carried setting back to its default (its key is removed, so a later default change applies). */
@@ -204,6 +207,8 @@ class SettingsTransfer(
                 "source.nightscoutWear" to "kept with the source in its own file: its sensors' length, set on Settings › Sensor",
                 "source.jugglucoWear" to "kept with the source in its own file: its sensors' length, set on Settings › Sensor",
                 "source.sensorLook" to "kept with the source in its own file: which sensor it is, chosen on Settings › Sensor",
+                "alerts.unlockedSound" to "what a test on this phone did: another phone's sound has to be tested there",
+                "alerts.quietHidden" to "which of this phone's quiet alert channels the person knows of: another phone warns of its own",
                 CONFIRMED_ID to "a record of the person's review, not an option (cleared when the alert settings change)",
                 "sharing.nostr" to "who receives the data: changed only on the Sharing page, with the followers in view",
                 "sharing.bleFollowers" to "who receives the data: changed only on the Sharing page, with the followers in view",
@@ -221,6 +226,16 @@ class SettingsTransfer(
                 "apps.garmin.watch" to "per watch paired with this phone in Garmin Connect",
                 "pens.pen" to "the pens this phone has read",
             )
+
+        /** [KEPT]'s stored keys, `store:key`. */
+        private val keptKeys: Set<String> by lazy {
+            SettingsSpec.SETTINGS
+                .filter { it.android.isNotEmpty() && it.id in KEPT }
+                .flatMap { info ->
+                    val (store, keys) = info.android.split(":", limit = 2)
+                    keys.split(',').map { "$store:$it" }
+                }.toSet()
+        }
 
         /** The stored keys the file carries (one per key of a per-place setting; settings sharing a key once). */
         internal fun entries(): List<Entry> =

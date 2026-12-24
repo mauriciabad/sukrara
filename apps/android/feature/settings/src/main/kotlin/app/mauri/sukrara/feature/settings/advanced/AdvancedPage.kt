@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.feature.settings.advanced
 
+import android.content.res.Resources
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -75,11 +76,21 @@ data class AdvancedStats(
     val skipped: Int = 0,
 )
 
-/** What a settings file import did. */
+/** What a settings file import did ([Done.unused]: how many of the file's settings this version can't use). */
 sealed interface SettingsImport {
-    data class Done(val count: Int, val alertsChanged: Boolean = false) : SettingsImport
+    data class Done(val count: Int, val alertsChanged: Boolean = false, val unused: Int = 0) : SettingsImport
 
     data object NotSettings : SettingsImport
+}
+
+/** "42 settings imported", "39 settings imported. 3 couldn't be used". */
+internal fun importedText(
+    res: Resources,
+    done: SettingsImport.Done,
+): String {
+    val imported = res.getQuantityString(R.plurals.st_adv_imported, done.count, done.count)
+    if (done.unused <= 0) return imported
+    return res.getQuantityString(R.plurals.st_adv_import_unused, done.unused, imported, done.unused)
 }
 
 /**
@@ -216,7 +227,7 @@ fun ImportExportScreen(
                     when (result) {
                         null -> res.getString(R.string.st_adv_read_failed)
                         SettingsImport.NotSettings -> res.getString(R.string.st_adv_not_settings)
-                        is SettingsImport.Done -> res.getQuantityString(R.plurals.st_adv_imported, result.count, result.count)
+                        is SettingsImport.Done -> importedText(res, result)
                     }
                 say(message)
                 if (result is SettingsImport.Done && result.alertsChanged) openReview()

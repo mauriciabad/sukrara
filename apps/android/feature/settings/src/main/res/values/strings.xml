@@ -904,6 +904,11 @@
         <item quantity="one">%d setting imported</item>
         <item quantity="other">%d settings imported</item>
     </plurals>
+    <!-- After an import: %1$s = "39 settings imported", %2$d = the file's settings this version can't use -->
+    <plurals name="st_adv_import_unused">
+        <item quantity="one">%1$s. %2$d couldn\'t be used</item>
+        <item quantity="other">%1$s. %2$d couldn\'t be used</item>
+    </plurals>
     <plurals name="st_adv_relays_connected">
         <item quantity="one">%1$d of %2$d relay connected</item>
         <item quantity="other">%1$d of %2$d relays connected</item>

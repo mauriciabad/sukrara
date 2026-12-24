@@ -17,6 +17,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import java.time.LocalDate
 
@@ -24,6 +25,13 @@ import java.time.LocalDate
 @Config(sdk = [36])
 class AdvancedPageTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test
+    fun `an import says how many settings it couldn't use, only when there are`() {
+        val res = RuntimeEnvironment.getApplication().resources
+        assertEquals("42 settings imported", importedText(res, SettingsImport.Done(42)))
+        assertEquals("39 settings imported. 3 couldn't be used", importedText(res, SettingsImport.Done(39, unused = 3)))
+    }
 
     @Test
     fun `helpers name the file, the relay host and order the log`() {
