@@ -282,7 +282,7 @@ class CarModuleTest {
     @Test fun `in a car that wasn't checked nothing is listened to and no session is made`() =
         runTest {
             allowed = true
-            facts.value = CarFacts()
+            facts.value = CarFacts(PictureWay.Together)
             choices.value = CarChoices(on = true)
             val music = plays("com.music")
             val port = module().port

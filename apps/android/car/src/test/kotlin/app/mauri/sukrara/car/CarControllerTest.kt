@@ -420,7 +420,7 @@ class CarControllerTest {
                 scene.copy(choices = CarChoices(on = false)),
                 scene.copy(connected = false),
                 scene.copy(glucose = scene.glucose.copy(service = ServiceState.NotRunning)),
-                scene.copy(facts = CarFacts()),
+                scene.copy(facts = CarFacts(PictureWay.Together)),
             )) {
                 driving(run)
                 run.controller.scene(gone)
@@ -484,10 +484,10 @@ class CarControllerTest {
     @Test fun `the parked check's letters need no glucose to be allowed, and are none`() =
         car { run ->
             run.watch.now = a
-            run.controller.scene(scene.copy(facts = CarFacts()))
+            run.controller.scene(scene.copy(facts = CarFacts(PictureWay.Together)))
             runCurrent()
             assertEquals("an unchecked car", emptyList<String>(), run.card.new())
-            run.controller.scene(scene.copy(facts = CarFacts(), letter = 'A'))
+            run.controller.scene(scene.copy(facts = CarFacts(PictureWay.Together), letter = 'A'))
             runCurrent()
             assertEquals(listOf("open", "playing", "One"), run.card.new())
             assertEquals(OnCard(), run.controller.onCard.value)
@@ -496,7 +496,7 @@ class CarControllerTest {
                     .last()
                     .hasGlucose,
             )
-            run.controller.scene(scene.copy(facts = CarFacts()))
+            run.controller.scene(scene.copy(facts = CarFacts(PictureWay.Together)))
             assertEquals(listOf("close"), run.card.new())
         }
 
@@ -651,7 +651,7 @@ class CarControllerTest {
     @Test fun `where no glucose may stand nobody listens to the music`() =
         car { run ->
             run.watch.now = a
-            run.controller.scene(scene.copy(facts = CarFacts()))
+            run.controller.scene(scene.copy(facts = CarFacts(PictureWay.Together)))
             assertNull(run.watch.listener)
         }
 
