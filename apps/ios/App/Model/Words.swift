@@ -103,8 +103,8 @@ nonisolated enum Words {
     /// into range".
     static func muted(_ side: AlertSide, until: Date?, now: Date) -> String {
         if side == .noData {
-            let left = MuteCopy.left(minutesLeft(until ?? now, now))
-            return String(localized: "No readings muted · \(left)")
+            let left = Durations.text(minutesLeft(until ?? now, now))
+            return String(localized: "No readings muted · \(left) left")
         }
         guard let until else { return side == .low ? MuteCopy.sideRising(side) : MuteCopy.sideFalling(side) }
         return MuteCopy.sideMuted(side, leftMin: minutesLeft(until, now))
