@@ -1311,7 +1311,8 @@ min late, backfills; `contracts/sources/sources.json`); its readings are `nights
   insulin (the automatic-dose guard: SMBs, temp basals, Loop's `automatic` boluses, Control-IQ's *Automatic Bolus*
   through tconnectsync) and other events (profile switches, site and sensor changes) are not treatments the person
   gave, so they never quiet an alert: a site with a pump turns them into the pump card instead (*Insulin pump* below:
-  the automatic doses, the basal, the modes and the parts, whether or not treatments go both ways). This device's entries go to the site by identifier (as the Nightscout upload writes them), edits and deletes
+  the automatic doses, the basal, the modes and the parts, whether or not treatments go both ways). A note arrives cut to the 100 bytes a
+  treatment keeps (contracts/treatments/SPEC.md); the site's longer one stays as it is there. This device's entries go to the site by identifier (as the Nightscout upload writes them), edits and deletes
   follow; one edited or deleted on the site comes back here (both apps, #356: an entry of this device's missing from the day's
   read is asked for by its identifier first, so one given another day's time there stays with that time and follows when its day
   is put right, and a *Set changed* stays; an answer cut off deletes nothing it left out: the Mac's at 1000 documents, and on

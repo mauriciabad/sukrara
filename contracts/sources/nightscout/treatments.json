@@ -775,6 +775,142 @@
     "push": [],
     "remove": []
    }
+  },
+  {
+   "name": "a note of 101 bytes arrives cut to 100, never through a character",
+   "site": [
+    {
+     "_id": "n4",
+     "created_at": "2026-10-14T17:40:00.000Z",
+     "eventType": "Note",
+     "notes": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaébc"
+    },
+    {
+     "_id": "n5",
+     "created_at": "2026-10-14T17:41:40.000Z",
+     "eventType": "Correction Bolus",
+     "insulin": 2,
+     "notes": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    }
+   ],
+   "local": [],
+   "ledger": {
+    "pulled": [],
+    "pushed": {}
+   },
+   "expect": {
+    "upsert": [
+     {
+      "id": "4cae71db-784c-5c28-9024-18502d8d25af",
+      "k": "note",
+      "a": 0,
+      "t": 1791999600,
+      "n": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+     },
+     {
+      "id": "5e129ebd-a297-516f-b69a-0cf958f59265",
+      "k": "rapid",
+      "a": 2,
+      "t": 1791999700,
+      "n": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+     }
+    ],
+    "delete": [],
+    "push": [],
+    "remove": []
+   }
+  },
+  {
+   "name": "a note of 101 bytes that comes back, another app's and one of Sukrara's made longer on the site: the same, nothing is written here or there",
+   "site": [
+    {
+     "_id": "n4",
+     "created_at": "2026-10-14T17:40:00.000Z",
+     "eventType": "Note",
+     "notes": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé"
+    },
+    {
+     "_id": "x1",
+     "created_at": "2026-10-14T17:44:40.000Z",
+     "identifier": "6f1c2b9a-0d3e-4c5f-8a7b-0123456789ab",
+     "eventType": "Note",
+     "notes": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "app": "Sukrara",
+     "device": "Sukrara-1a2b3c"
+    }
+   ],
+   "local": [
+    {
+     "id": "4cae71db-784c-5c28-9024-18502d8d25af",
+     "k": "note",
+     "a": 0,
+     "t": 1791999600,
+     "n": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "u": 1791999700000,
+     "del": false
+    },
+    {
+     "id": "6f1c2b9a-0d3e-4c5f-8a7b-0123456789ab",
+     "k": "note",
+     "a": 0,
+     "t": 1791999880,
+     "n": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "u": 1791999900000,
+     "del": false
+    }
+   ],
+   "ledger": {
+    "pulled": [
+     "4cae71db-784c-5c28-9024-18502d8d25af"
+    ],
+    "pushed": {
+     "6f1c2b9a-0d3e-4c5f-8a7b-0123456789ab": 1791999900000
+    }
+   },
+   "expect": {
+    "upsert": [],
+    "delete": [],
+    "push": [],
+    "remove": []
+   }
+  },
+  {
+   "name": "a long-acting dose's note of 100 bytes comes back whole: the words before it on the site don't count",
+   "site": [
+    {
+     "_id": "x1",
+     "created_at": "2026-10-14T17:44:40.000Z",
+     "identifier": "6f1c2b9a-0d3e-4c5f-8a7b-0123456789ab",
+     "eventType": "Note",
+     "insulinType": "long-acting",
+     "notes": "Long-acting insulin 12 U · bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "app": "Sukrara",
+     "device": "Sukrara-1a2b3c"
+    }
+   ],
+   "local": [
+    {
+     "id": "6f1c2b9a-0d3e-4c5f-8a7b-0123456789ab",
+     "k": "long",
+     "a": 12,
+     "t": 1791999880,
+     "n": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "u": 1791999900000,
+     "del": false
+    }
+   ],
+   "ledger": {
+    "pulled": [],
+    "pushed": {
+     "6f1c2b9a-0d3e-4c5f-8a7b-0123456789ab": 1791999900000
+    }
+   },
+   "expect": {
+    "upsert": [],
+    "delete": [],
+    "push": [],
+    "remove": []
+   }
   }
  ],
  "pump_about": [
