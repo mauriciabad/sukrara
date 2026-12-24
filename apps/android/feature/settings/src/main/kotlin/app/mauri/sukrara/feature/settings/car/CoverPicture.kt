@@ -9,6 +9,7 @@ import android.graphics.Paint
 import android.graphics.Shader
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
@@ -20,12 +21,13 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.unit.dp
 import androidx.core.graphics.createBitmap
 import app.mauri.sukrara.feature.settings.LocalExampleQuiet
 import app.mauri.sukrara.graph.CarCover
@@ -46,30 +48,54 @@ internal data class CoverScene(
     val own: CardModel? = null,
 )
 
-/** Android Auto's side card, its width over its height, as the bench measured it (docs/58). */
-internal const val CAR_CARD_ASPECT = 410f / 700f
+/** Android Auto's older side card, its width over its height, as the bench measured it (docs/58). */
+private const val CARD_ASPECT = 410f / 700f
+
+/** How a [CoverPicture] shows the cover. */
+internal enum class CoverView {
+    /** Whole, as cars with the redesign do. */
+    WHOLE,
+
+    /** On the older side card, which cuts it, dims it and writes the title over it; drawn here with bars for its words. */
+    CARD,
+
+    /** The square of it with the glucose, as wide as that card's cut: a look is told from another at a glance. */
+    CLOSE,
+}
 
 /**
- * The cover of an example song with [scene]'s glucose as [cover] draws it: the car's own drawing ([GlucoseCover]).
- * [inCard]: in Android Auto's older side card, which cuts it, dims it and writes the title over it; that card is drawn here
- * with bars for its words. Decorative: what is around it says it.
+ * The cover of an example song with [scene]'s glucose as [cover] draws it: the car's own drawing ([GlucoseCover]), seen as
+ * [view] says. Decorative: what is around it says it.
  */
 @Composable
 internal fun CoverPicture(
     scene: CoverScene,
     cover: CarCover,
     modifier: Modifier = Modifier,
-    inCard: Boolean = false,
+    view: CoverView = CoverView.WHOLE,
 ) {
     val resources = LocalResources.current
     val words = remember(resources) { CardWords.of(resources) }
     val quiet = LocalExampleQuiet.current
     val art = remember { exampleArt() }
+    val inCard = view == CoverView.CARD
+    // the hairline keeps the dark card apart from a dark page
+    val line = MaterialTheme.colorScheme.outlineVariant
     Spacer(
         modifier
-            .aspectRatio(if (inCard) CAR_CARD_ASPECT else 1f / cover.shape.aspect)
-            .drawWithCache {
-                val wide = if (inCard) size.height / cover.shape.aspect else size.width
+            .aspectRatio(
+                when (view) {
+                    CoverView.WHOLE -> 1f / cover.shape.aspect
+                    CoverView.CARD -> CARD_ASPECT
+                    CoverView.CLOSE -> 1f
+                },
+            ).drawWithCache {
+                val wide =
+                    when (view) {
+                        CoverView.WHOLE -> size.width
+                        CoverView.CARD -> size.height / cover.shape.aspect
+                        CoverView.CLOSE -> size.width / closeShare(cover.shape)
+                    }
                 val px = wide.roundToInt().coerceAtLeast(1)
                 val config = scene.config
                 val surface = CardSurface.SETTINGS_EXAMPLE
@@ -89,19 +115,23 @@ internal fun CoverPicture(
                     }
                 val round = CornerRadius(minOf(size.width, size.height) * CORNER)
                 val edge = Path().apply { addRoundRect(RoundRect(Rect(Offset.Zero, size), round)) }
+                val left = (size.width - picture.width) / 2f
+                val top = if (view == CoverView.CLOSE) size.height / 2 - picture.height * closeMiddle(cover.shape) else 0f
                 onDrawBehind {
                     clipPath(edge) {
-                        drawCover(picture)
+                        drawImage(picture, Offset(left, top))
                         if (inCard) drawCard(accent?.let(::Color) ?: PLAIN_PLAY)
                     }
+                    if (inCard) drawPath(edge, line, style = Stroke(1.dp.toPx()))
                 }
             },
     )
 }
 
-/** [picture] over the whole box from its middle, as the car does. */
-private fun DrawScope.drawCover(picture: ImageBitmap) =
-    drawImage(picture, Offset((size.width - picture.width) / 2f, (size.height - picture.height) / 2f))
+/** The share of the cover's width that [CoverView.CLOSE] shows, and where its glucose has its middle, down the height. */
+private fun closeShare(shape: CoverShape) = if (shape == CoverShape.CROPPED) CARD_ASPECT else 1f
+
+private fun closeMiddle(shape: CoverShape) = if (shape == CoverShape.CROPPED) 0.32f else 0.5f
 
 /** What Android Auto puts over the cover on its side card: the grey veil, the song's words, its progress and the buttons. */
 private fun DrawScope.drawCard(play: Color) {

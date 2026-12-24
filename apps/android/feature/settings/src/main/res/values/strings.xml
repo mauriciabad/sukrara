@@ -1944,8 +1944,8 @@
     <string name="st_car_now_none">Android Auto isn\'t connected</string>
     <string name="st_car_now_music">On %1$s\'s cover</string>
     <string name="st_car_now_nothing">Connected, without your glucose</string>
-    <string name="st_car_preview_cut">Many cars cut and dim the cover, as here</string>
-    <string name="st_car_preview_whole">Some cars show it whole, as here</string>
+    <string name="st_car_preview_cut">Many cars cut and dim it like this</string>
+    <string name="st_car_preview_whole">Some cars show it whole</string>
     <string name="st_car_look">Look</string>
     <string name="st_car_look_mini">Mini graph</string>
     <string name="st_car_look_number">Big number</string>

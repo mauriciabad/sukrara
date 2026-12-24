@@ -397,7 +397,7 @@ private fun CoverPreview(
                 scene,
                 cover,
                 Modifier.height(PREVIEW).clearAndSetSemantics { contentDescription = spoken },
-                inCard = !whole,
+                if (whole) CoverView.WHOLE else CoverView.CARD,
             )
         }
         Text(
@@ -444,7 +444,7 @@ private fun Looks(
                 mark = stringResource(R.string.st_recommended).takeIf { look.key == CarChoices.LOOK },
                 greyed = greyedUnless(!waits, needsWhole),
                 spoken = stringResource(coverLookSpoken(look)),
-            ) { CoverPicture(scene, shown, Modifier.fillMaxWidth()) }
+            ) { CoverPicture(scene, shown, Modifier.fillMaxWidth(), CoverView.CLOSE) }
         }
     PreviewTiles(
         tiles,
@@ -471,7 +471,12 @@ private fun SizeRow(
         summary = stringResource(if (whole) R.string.st_car_size_whole_what else R.string.st_car_size_any_what),
         trailing = {
             Box(Modifier.height(SIZE_PICTURE), contentAlignment = Alignment.Center) {
-                CoverPicture(scene, choices.copy(size = size).cover(scene.config), Modifier.height(SIZE_PICTURE), inCard = !whole)
+                CoverPicture(
+                    scene,
+                    choices.copy(size = size).cover(scene.config),
+                    Modifier.height(SIZE_PICTURE),
+                    if (whole) CoverView.WHOLE else CoverView.CARD,
+                )
             }
         },
     )

@@ -1894,8 +1894,8 @@
     <string name="st_car_now_none">Android Auto no está conectado</string>
     <string name="st_car_now_music">En la portada de %1$s</string>
     <string name="st_car_now_nothing">Conectado, sin tu glucosa</string>
-    <string name="st_car_preview_cut">Muchos coches recortan y oscurecen la portada, como aquí</string>
-    <string name="st_car_preview_whole">Algunos coches la muestran entera, como aquí</string>
+    <string name="st_car_preview_cut">Muchos coches la recortan y oscurecen así</string>
+    <string name="st_car_preview_whole">Algunos coches la muestran entera</string>
     <string name="st_car_look">Aspecto</string>
     <string name="st_car_look_mini">Minigráfica</string>
     <string name="st_car_look_number">Número grande</string>

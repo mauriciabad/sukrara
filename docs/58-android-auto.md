@@ -170,34 +170,45 @@ Android Auto*, and still opens.
 |---|---|---|---|---|
 | Start page | **Android Auto** · Glucose on your music's cover | **Android Auto** · La glucosa en la portada de tu música | | *Needs Android Auto* · *Necesita Android Auto* |
 | Main switch | **Glucose in the car** · On the cover of what plays, while Android Auto is connected | **Glucosa en el coche** · En la portada de lo que suena, con Android Auto conectado | off | |
-| Access | **Notification access** · To see what plays and pass its buttons on. No notification is read | **Acceso a las notificaciones** · Para ver qué suena y pasarle los botones. No se lee ninguna notificación | | Under the switch. Given: *Allowed* · *Permitido*. From a file: the text of `in_op5_access_restricted` |
+| Access | **Notification access** · To see what plays and pass its buttons on. No notification is read | **Acceso a las notificaciones** · Para ver qué suena y pasarle los botones. No se lee ninguna notificación | | Under the switch. Given: *Allowed* · *Permitido*. From a file: the way past Android's refusal, below |
+| Now | **In the car now** · *Android Auto isn't connected*, *On Spotify's cover*, *Sukrara's card*, *Connected, without your glucose* | **Ahora en el coche** · *Android Auto no está conectado*, *En la portada de Spotify*, *Tarjeta de Sukrara*, *Conectado, sin tu glucosa* | | |
 | Preview | The cover with this page's choices, *Example* and *Yours* | | example | |
-| **Look** · **Aspecto** | *Mini graph* (Recommended), *Big number*, *Graph*, *Lower half*, *Corner* | *Minigráfica* (Recomendado), *Número grande*, *Gráfica*, *Mitad inferior*, *Esquina* | mini graph | |
+| **Look** · **Aspecto** | *Mini graph* (Recommended), *Big number*, *Graph*, *Lower half*, *Corner* | *Minigráfica* (Recomendado), *Número grande*, *Gráfica*, *Mitad inferior*, *Esquina* | mini graph | *Lower half*, *Corner*: *Needs Whole cover* · *Necesita Portada entera* |
 | Size | **Size on the cover** | **Tamaño en la portada** | fits any car | |
 | · any | *Fits any car* · In the middle, where no car cuts it or writes over it | *Vale para cualquier coche* · En el centro, donde ningún coche la corta ni escribe encima | | |
 | · whole | *Whole cover* · Larger, for a car that shows the cover square and whole | *Portada entera* · Más grande, si tu coche muestra la portada cuadrada y entera | | |
-| Labels | **Axis labels** · Your range and how long ago | **Etiquetas de los ejes** · Tu rango y hace cuánto | off | *Needs Whole cover* · *Necesita Portada entera*; else *Only on Mini graph* · *Solo en Minigráfica* (*Graph always has them* · *Gráfica siempre las tiene*) |
+| Labels | **Axis labels** · Your range and how long ago | **Etiquetas de los ejes** · Tu rango y hace cuánto | off | Other looks: *Only on Mini graph* · *Solo en Minigráfica*. Then *Needs Whole cover*. *Graph*, whole: *Graph always has them* · *Gráfica siempre las tiene* |
 | Metrics | **Metrics shown** (`st_shown`): Same as the app, None, Only 1, Up to 2 | Its existing words | same as the app, two at most | Corner: *No room in the corner* · *No cabe en la esquina* |
 | Without music | **Sukrara's card** · The same picture on a card of its own when no music app is open | **Tarjeta de Sukrara** · La misma imagen en una tarjeta propia cuando no hay ninguna app de música abierta | on | |
-| See also | *Metrics*, *Graph* | | | |
+| Behind the wheel | **Behind the wheel** · Your glucose also on the screen by the speed, if your car shows the cover there | **Detrás del volante** · Tu glucosa también en la pantalla junto a la velocidad, si tu coche muestra ahí la portada | | *Needs a test in your parked car, not ready yet* · *Necesita una prueba con el coche aparcado, aún no está lista* |
+| See also | *Metrics*, *Graph*; and *Metrics shown* leads here | | | |
 | Footer | To browse or search, open your music app from the car's app list. | Para explorar o buscar, abre tu app de música desde la lista de apps del coche. | | |
 
 - **The one question on the way in**, a dialog when the switch goes on without the access: *Notification access* · "Android
   lets Sukrara see what plays only with this access. It uses it for the title, the cover and the buttons, while the car is
-  connected. Nothing leaves your phone." · *Continue* / *Not now*. In Spanish: "Android solo deja que Sukrara vea qué suena
-  con este acceso. Lo usa para el título, la portada y los botones, con el coche conectado. Nada sale de tu móvil." ·
-  *Continuar* / *Ahora no*. With *Not now* the switch stays on, *Sukrara's card* works, and the row says what is missing.
+  connected. Sukrara doesn't store what plays or send it over the internet.", then what Android calls it: "Android calls it
+  “MiniMed Mobile, Omnipod 5 and music in the car”." · *Continue* / *Not now*. In Spanish: "Android solo deja que Sukrara vea
+  qué suena con este acceso. Lo usa para el título, la portada y los botones, con el coche conectado. Sukrara no guarda lo
+  que suena ni lo envía por internet." · *Continuar* / *Ahora no*. With *Not now* the switch stays on, *Sukrara's card*
+  works, and the row says what is missing.
+- **From a file**, Android refuses the access once and only then App info offers *Allow restricted settings*
+  ([docs/51](51-minimed-source.md), measured), so App info can't come first. The dialog and the row say that it will be
+  refused; back from there the row leads to App info, and back from App info the access page opens by itself.
+- **A look that needs the whole cover** (*Lower half*, *Corner*): on any car's cover the drawing would have to move it to the
+  top, against its name. So with *Fits any car* it can't be chosen. Chosen before, it stays ticked and stored, the car shows
+  *Mini graph* (`CarChoices.cover`), and a notice under the size says so: "Lower half needs Whole cover. Until then your car
+  shows Mini graph." · *Use Whole cover*.
 - **Reused, never asked again:** which metrics and their order, ranges, unit, the arrow, *Time shown* (for *Graph*), the
   pump.
 - **Not asked, on purpose:** the car or its screen (it can't be detected, and people don't know it), how dark the cover gets,
   day or night, when to redraw.
 - **Preview:** `ExampleCard.cover(…)` on a drawn example cover, the same call as the car's. *Fits any car* is shown as the
-  car cuts it, *Whole cover* square.
+  older side card shows it: cut, under its measured veil, bars for the title and the buttons over it. *Whole cover* square.
 - **Home's tip** (`BannerKind.AndroidAuto`, last): *Glucose in your car* · *La glucosa en tu coche*; "On your music's cover,
   with Android Auto" · "En la portada de tu música, con Android Auto"; *Set up* · *Configurar*. Only with the switch off and
-  after a car was connected once.
+  after a car was connected once, and never for who had it on and turned it off.
 - **The access's own name** in Android's list (`in_minimed_listener`): *MiniMed Mobile, Omnipod 5 and music in the car* ·
-  *MiniMed Mobile, Omnipod 5 y la música en el coche*.
+  *MiniMed Mobile, Omnipod 5 y música en el coche*.
 
 Schema (`contracts/settings/settings.json`, section `car`, store `car`, Android only, never mirrored: each phone has its own
 car):
@@ -222,7 +233,8 @@ For docs/FEATURES.md, with the engine and the page:
 |---|---|---|
 | Off | The page, its switch | The switch |
 | On, no access | The access row, marked; in the car only *Sukrara's card* | The row; the switch |
-| On, blocked by Android (file install) | The same row says the two steps | App info, then the row |
+| On, blocked by Android (file install) | The same row says each step | The row, App info, the row |
+| A look that waits for *Whole cover* | A notice under the size; the preview | *Use Whole cover*; another look |
 | On, no car | The page and its preview | Connect; the switch |
 | On the music's cover | The car's card | Swipe to another card; the music app; the switch |
 | *Sukrara's card* | The car, one swipe away | Its switch; music that starts |
