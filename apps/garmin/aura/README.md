@@ -74,7 +74,7 @@ names a crash; its `pc` values map to lines with the same build's `bin/SukraraAu
 the Venu 3S, Venu 4 41 mm and vívoactive 6 (`graphicsResourcePoolSize` in `simulator.json`), shared with its other apps.
 What a frame draws stays there until the frame is shown, so a look drawn right after another one (shown, then dimmed at
 once) needs room for both. A look took up to 2.96 MB of it and two never fitted (#365); now one takes 1.36 MB at most and
-the two largest 2.12 MB together. Measured in the simulator (`face_pool.py`), a pixel costs:
+the two largest 2.14 MB together. Measured in the simulator (`face_pool.py`), a pixel costs:
 
 | What | Bytes a pixel |
 |---|---|
