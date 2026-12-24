@@ -2459,30 +2459,32 @@ LaunchServices entry (`lsregister -u`).
 FEATURES.md *Android Auto*, [docs/58](58-android-auto.md). First the emulator with Android Auto's Desktop Head Unit: docs/58 *Before it
 ships*, in its order. Then here: **parked**, a second person to hold the phone if there is one, in this order. Write down the car and its
 year, cable or wireless, Android Auto's version, and whether the music's card is the older one (the cover grey under the title) or the
-redesign (the cover whole and bright). No picture goes in the repository.
+redesign (the cover whole and bright). No picture goes in the repository. A release build shows nothing here until `CarFacts.way` is `Apart`
+(FEATURES.md, the section's first point).
 
 - [ ] **An alert first.** Connected, *Glucose in the car* off, music at driving volume: Settings › Alerts › Very low › *Send a test alert*,
       then *Low*. Each is heard from the driver's seat, within a few seconds. Write down where it sounds and what the music does. Not
       heard: stop here, that is #372 and goes before everything below.
 - [ ] The car as it is without Sukrara: does the screen behind the wheel show the song's cover? Keep a photo to compare.
-- [ ] Set up on the phone: the switch → the question → Android's page → back: *Allowed*. Music on: within seconds the card has the
-      phone's value, arrow and time; the title, the artist and the buttons are the music's.
-- [ ] **Behind the wheel, unchecked**: the song's own cover, or none. Never a number or a graph. Else switch it off and report it.
+- [ ] Set up on the phone: the switch → the question → *Not now*: the switch stays off. Again → *Continue* → Android's page → back: on, and
+      *Allowed*. Music on: within seconds the card has the phone's value, arrow and time; the title, the artist, play, pause and next are the
+      music's. The music app's own buttons are there from some apps; Spotify's like isn't.
+- [ ] **Behind the wheel**: the song's own cover, or none. Never a number or a graph. Else switch it off and report it.
 - [ ] Three readings within one song: the card follows each one, and its time is the phone's. The car announces and scrolls nothing.
 - [ ] The card's buttons and the wheel's keys: pause, play, next, previous, next twice quickly; during a new song; after changing to
       another music app. The music obeys every one, and the card says what the music does.
 - [ ] A test alert while the glucose is on the card: next, pause and a tap on the card don't stop it. Only the phone does.
 - [ ] A call and a spoken direction: the call has the screen; afterwards the music's card with the glucose, playing or paused as the music is.
-- [ ] No music app open: *Sukrara's card*, one swipe away, still there after a minute. *Play* on it: write down what starts. With its switch
-      off: no card of Sukrara's.
+- [ ] No music app open: no card of Sukrara's. With *Sukrara's card* on: one swipe away, still there after a minute (or its row says that it
+      waits: play any music once). *Play* on it: write down what starts.
+- [ ] **The headphones after an alert** (docs/58, check 12): music paused, a test alert, the phone out of the car, *play* on the headphones: the
+      music app starts. Once more with no music app open and *Sukrara's card* on: write down what happens.
 - [ ] Each *Look* in both sizes, by day and at night: what is cut, what the car writes over, what is read at one look from the driver's seat.
 - [ ] Readings stopped (by cable, with the phone's Bluetooth off if it reads the sensor; the no-data alert will ring): from 5 minutes struck
       through and grey, from 20 *no readings since*. Never a value that looks current.
 - [ ] **Taking it away.** The switch off: the song's cover within 2 s. On again, the access removed on Android's page: the music's card within a
       minute. The cable out, or the phone carried away: no glucose on any screen, and none when the car is started again without it.
 - [ ] Sukrara ended (App info › *Force stop*; open it right after, until then nothing alerts): the music's card is back and its keys work.
-- [ ] *Behind the wheel*, the check: *A*, *B*, *C*, then disconnected. A letter stays, or the *C* does: it remains off and says why. Two
-      yes: the glucose there changes with each reading and goes with the switch and with the phone. Another car asks for its own check.
 
 ## Q29 Website
 

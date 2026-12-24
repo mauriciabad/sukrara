@@ -7,7 +7,7 @@ my own estimate. **No car has been tried yet.**
 ## In half a page
 
 **What the person gets.** While they drive with Android Auto, the music's card shows the glucose, its arrow and a mini graph
-on the song's cover. The music's title and buttons stay, and work. Without music, Sukrara has a small card of its own.
+on the song's cover. The music's title and buttons stay, and work. Without music, Sukrara can have a small card of its own (off by default).
 Nothing to do at each start.
 
 | | |
@@ -134,7 +134,7 @@ told apart is an unchecked one, so a rental never inherits the yes.
 | **Finds out** | Home's last tip, once a car was connected and only while none is: *Glucose in your car*. Else the row in Settings, the search, the website's Features page. Never a notification, never in the car | Opens the page, or closes the tip (*Undo*, *Show closed tips*) |
 | **Sets it up**, at home | One switch. Android's own page for the access opens after one sentence that says why | Three taps. With an install from a file, first *Allow restricted settings* |
 | **Starts driving** | Music that starts by itself brings the card to the front | Nothing |
-| **No music** | *Sukrara's card* is one swipe away, and stays after it | One swipe, or nothing |
+| **No music** | Nothing of Sukrara's. With *Sukrara's card* on, it is one swipe away, and stays after it | One swipe, or nothing |
 | **Browses or searches** | Not on our card. The music app is in the car's app list, as always, and voice goes to it. What it starts gets the glucose again | Opens the music app |
 | **A call** | The call's card, by Android Auto. Afterwards ours says what the music says | Nothing |
 | **A low** | [Below](#a-low-while-driving) | Stops, treats; the phone answers the alert |
@@ -252,6 +252,7 @@ For docs/FEATURES.md, with the engine and the page:
 | On, no car | The page and its preview | Connect; the switch |
 | On the music's cover | The car's card | Swipe to another card; the music app; the switch |
 | *Sukrara's card* | The car, one swipe away | Its switch; music that starts |
+| *Sukrara's card* on, and it waits: nobody knows whom the headphones' *play* would be taken from | Its row, in the place of the cost: "Waiting: play any music once and it shows…"; *Connected, without your glucose* | Any music, once; its switch |
 | Value late, old, gone; sensor warming up, ended | On the cover, with the time | A new reading; the phone |
 | A music app that never shows the glucose (it casts, or has no title) | Its own card | None of ours; nothing is lost |
 | The card swiped away | The car's other cards | Swipe back; the next start of the music |

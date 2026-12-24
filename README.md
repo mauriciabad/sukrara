@@ -251,11 +251,11 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   shows; alerts and anything that needs you stay.
 - Root is never needed: Settings › Advanced › Root says what it is, whether your phone has it, and what it adds.
 - Persistent notification with the widget.
-- In the car, with Android Auto: your glucose, its arrow and a mini graph on the cover of what plays, or on a card of Sukrara's own when no
-  music app is open. The music's title and buttons stay; browsing, searching and voice stay in your music app. Five looks. Off until you
-  turn it on in Settings › Android Auto. It needs notification access, to see what plays, and reads no notification for it. The screen
-  behind the wheel shows your glucose only after a check you do parked, for each car. It doesn't replace your alerts. Not yet tried in a real
-  car.
+- In the car, with Android Auto: your glucose, its arrow and a mini graph on the cover of what plays. The music's title, play, pause and
+  next stay; browsing, searching and voice stay in your music app. If you want, a card of Sukrara's own when no music app is open. Five
+  looks. Off until you turn it on in Settings › Android Auto. It needs notification access, to see what plays; for the music, Sukrara reads
+  no notification. A screen that the car draws itself, as some have behind the wheel, keeps the song's own cover. It doesn't replace your
+  alerts. Not yet tried in a real car.
 - macOS companion app with glucose in the menu bar (as text, or a pill when very low or very high, its corners square,
   rounded or round; the arrow and a sparkline of the last hours on the side you pick, or either alone), alarms and widgets.
 - Watch faces for Garmin: Sukrara Aura, for watches with a round 390 × 390 AMOLED screen (Venu 3S, vívoactive 6,
