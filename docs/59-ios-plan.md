@@ -53,8 +53,8 @@ Numbers are stable. **R** = recommended.
 | D9 | #182 is closed: no Kotlin Multiplatform on Apple | docs/63 §3 |
 | D10 | CarPlay app and Apple's private watch Bluetooth permissions: asked for after milestone 1 | Apple will want to see an app |
 
-**Decided:** real iPhones on the latest iOS can be borrowed (the owner, 2026-12-24). Windows is a full C# app, built in its own session (as that session
-reports the owner's words, 2026-12-24); docs/63 §4 had recommended a Kotlin process for its unwritten parts.
+**Decided:** real iPhones on the latest iOS can be borrowed (the owner, 2026-12-24). The owner wants a Windows app now and left its shape to the two sessions: they
+agreed on C# in one process, with its deciding code apart from the UI and tested by the same timelines. docs/63 §4 had recommended a Kotlin process; it needs a trial first.
 
 ## How the apps stay equal
 
