@@ -42,6 +42,18 @@ once and never refreshes them, and an old glucose would look current.
 The icon is rounded to the nearest 5. `-PiconStep=1` builds the full set (361 values, 6 arrow states, a car and a media component
 each). `-PappIcon=ic_120_flat` changes the app's own icon, to try "changed by an update" with `adb install -r`.
 
+## What the bench showed (24 December 2026, Android Auto 18.2.664664, head unit 1280x720)
+
+- **The icon**: no. The car reads the app list when it connects; the taskbar and launcher keep the old value for the
+  whole drive, and a tap on the old icon can crash Android Auto (`No matching component`).
+- **Our own media session** gets the card from an app without any car declaration, *Unknown sources* off. Saying
+  "paused", it stays in view once swiped to, while the keys go to the music.
+- **The mirror** works, but the card shows only the middle 59 % of a square cover, under a veil (about 27 % is left).
+- **The weather category** gives 770x700 px of our own drawing beside Google Maps, without the media card.
+- **An alert** needs `CarAppExtender` and a car app in the manifest (IoT was tried): 8 s over the map, with a chime.
+- **A conversation** leaves a card beside the map, above the media card, that a silent channel updates silently. It also
+  stays for minutes with an old value after the phone has taken it back.
+
 ## Build and install
 
 With the main app's Gradle wrapper; on an emulator (its serial in `$S`), never on the owner's phone unasked.
@@ -69,11 +81,15 @@ lab --ei age 12                              # the same value, 12 minutes old
 lab --ez move true --ei every 6              # the made-up series again, a reading every 6 seconds
 lab --es look full                           # the car app: auto, full, map, pane, grid, message, sections (when it opens)
 lab --es art corner --es text none           # the cover: full, band, corner; the mirror's text: none, title, subtitle
+lab --es art card --es artsize 820x1400      # everything inside what the narrow card shows; any shape
+lab --es art test --es ground black          # a measuring grid; ground: cover, grey, black, white, clear
 lab --ez artbitmap true                      # the cover as a bitmap instead of a content:// address
 lab --es on media_own --ez play true --ez sound true      # our own card says it plays; with real, silent audio
 lab --ez bare true                           # only its session, without the service that car media apps have
 lab --ez templates true                      # builds every page of the car app at each API level; failures in logcat
 lab --ez alert true                          # notifications pop up at every reading
+lab --ez quiet true --ez samemessage true    # the conversation: silent channel; its message keeps its time
+lab --es ring alarm                          # one alert that sounds: alarm, notification, or player (#372)
 lab --ez caronly false                       # the icon carries the value without a car too
 lab --es source sukrara                      # real readings
 lab --ez stop true                           # everything off
@@ -101,7 +117,8 @@ For Plain lab, the service is `dev.spike.auto.plain/dev.spike.auto.LabService`.
   real APK installs over it without a Google account ([tried by others on API 36](https://github.com/kaeawc/auto-mobile/issues/17838),
   [and here](https://helw.net/2026/03/07/running-android-auto-on-an-emulator/)); the bench doesn't download it.
 
-On the first connection Android Auto shows its terms on the phone: accepting them is the owner's decision.
+On the first connection Android Auto shows its terms on the phone: accepting them is the owner's decision. The car sees a
+component that was switched on while it was connected only after reconnecting.
 
 What to check, in this order (note Android Auto's version with every answer):
 

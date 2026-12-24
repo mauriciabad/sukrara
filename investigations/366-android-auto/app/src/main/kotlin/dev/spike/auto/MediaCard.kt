@@ -187,11 +187,11 @@ object Cards {
         val now = session() ?: return
         val s = Hub.snap
         val cover = if (mirroring) mirrored?.cover else null
-        val key = listOf(s.now, s.trend, s.iob, s.old, s.source, cover, Lab.art, Lab.artBitmap)
+        val key = listOf(s.now, s.trend, s.iob, s.old, s.source, cover, Lab.art, Lab.artBitmap, Lab.artSize, Lab.ground)
         if (key != drawn) {
             drawn = key
             val out = ByteArrayOutputStream()
-            draw.art(ART, s, cover, Lab.art).compress(Bitmap.CompressFormat.PNG, 100, out)
+            draw.art(Lab.artSize.first, Lab.artSize.second, s, cover, Lab.art, Lab.ground).compress(Bitmap.CompressFormat.PNG, 100, out)
             version = System.currentTimeMillis()
             bytes = out.toByteArray()
             // a new address for every picture: the car keeps what it loaded from an old one
@@ -281,7 +281,6 @@ object Cards {
                 }
     }
 
-    private const val ART = 640
     private val ACTIONS = (0..3).map { SessionCommand("dev.spike.auto.EXTRA_$it", Bundle.EMPTY) }
     private const val ROOT = "root"
 
