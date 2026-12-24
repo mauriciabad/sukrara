@@ -688,11 +688,12 @@ public actor NightscoutSource: NightscoutSourcing {
     @discardableResult
     private func syncTreatments(_ root: URL, config: NightscoutConfig, gen: Int) async -> [[String: Any]]? {
         let now = clock.now.timeIntervalSince1970
-        let from = now - Self.backfill
-        guard let body = try? await call(NightscoutApi.treatments(root, since: from), config: config),
+        let window = Int64(now - Self.backfill)...Int64(now + 600)
+        // from a second earlier: what is as old as the window is in the answer, whatever the fraction of a second
+        let since = TimeInterval(window.lowerBound - 1)
+        guard let body = try? await call(NightscoutApi.treatments(root, since: since), config: config),
             let docs = (try? JSONSerialization.jsonObject(with: body)) as? [[String: Any]], gen == generation
         else { return nil }
-        let window = Int64(from)...Int64(now + 600)
         var site = docs
         for id in log(for: config).unseen(in: docs, window: window) {
             guard let found = try? await copies(root, identifier: id, config: config) else { return nil }

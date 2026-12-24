@@ -47,6 +47,9 @@ struct NightscoutWorld: Sendable {
         let dir = FileManager.default.temporaryDirectory.appending(path: "ns-world-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: dir) }
         let world = NightscoutWorld(clock: FakeClock(), old: old, new: new ?? old, dir: dir)
+        for site in [old, world.new] {
+            site.clock.withLock { $0 = { world.clock.now.timeIntervalSince1970 } }
+        }
         world.measure([old])
         try await world.round { await world.source.set(Self.config(first)) }
         try await test(world)

@@ -13,13 +13,54 @@ import Testing
         try await NightscoutWorld.run { w in
             let dose = try await w.dose(8)
             try await w.later()
-            let before = w.now - 3 * 86_400
+            // further back than the four days a question without a date gets
+            let before = w.now - 7 * 86_400
             w.old.correct(dose.id, ["created_at": NightscoutTime.iso(TimeInterval(before))])
             for _ in 0..<2 {
                 try await w.later()
                 #expect(await w.here(dose.id)?.t == before)
                 #expect(w.old.units(dose.id) == [8])
             }
+        }
+    }
+
+    @Test func aDosePutOnTheWrongDayOnTheSiteComesBackWhenItIsPutRight() async throws {
+        try await NightscoutWorld.run { w in
+            let dose = try await w.dose(8)
+            try await w.later()
+            w.old.correct(dose.id, ["created_at": NightscoutTime.iso(TimeInterval(w.now - 7 * 86_400))])
+            try await w.later()
+            let right = w.now - 600
+            w.old.correct(dose.id, ["created_at": NightscoutTime.iso(TimeInterval(right))])
+            try await w.later()
+            #expect(await w.here(dose.id)?.t == right)
+            #expect(w.old.units(dose.id) == [8])
+        }
+    }
+
+    /// The question by identifier gets a proxy's page, not the site's answer: that says nothing about the dose.
+    @Test func aPageThatIsNoAnswerDeletesNothing() async throws {
+        try await NightscoutWorld.run { w in
+            let dose = try await w.dose(8)
+            try await w.later()
+            w.old.delete(dose.id)
+            w.old.errorPage.withLock { $0 = true }
+            try await w.later()
+            #expect(await w.here(dose.id)?.a == 8)
+            w.old.errorPage.withLock { $0 = false }
+            try await w.later()
+            #expect(await w.here(dose.id) == nil)
+        }
+    }
+
+    /// Read again exactly a day later, and a fraction of a second: still on the site, so still here.
+    @Test func anotherAppsDoseStaysOnTheSecondItIsADayOld() async throws {
+        try await NightscoutWorld.run { w in
+            w.old.add("loop", 2, at: w.now)
+            try await w.later()
+            #expect(await w.here().map(\.a) == [2])
+            try await w.later(86_400 - 300 + 0.4)
+            #expect(await w.here().map(\.a) == [2])
         }
     }
 

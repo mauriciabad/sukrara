@@ -81,7 +81,8 @@ public enum NightscoutTreatments {
         for id in ledger.pulled where foreign[id] == nil {
             if let have = byId[id], !have.del { plan.delete.append(id) }
         }
-        for t in inWindow where !ledger.pulled.contains(t.id) {
+        // one given another day here is compared too when the site has it in this one: its date was put right there
+        for t in local where !ledger.pulled.contains(t.id) && (window.contains(t.t) || ownSeen[t.id] != nil) {
             let sent = ledger.pushed[t.id]
             if t.del {
                 if sent != nil { plan.remove.append(t.id) }
