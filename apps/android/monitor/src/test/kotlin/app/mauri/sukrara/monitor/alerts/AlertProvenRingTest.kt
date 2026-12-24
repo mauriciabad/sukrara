@@ -454,24 +454,61 @@ class AlertProvenRingTest {
         return runtime
     }
 
-    /** SPEC §8: old pump data never rings. */
-    @Test fun `a pump alarm that nobody heard rings again only while the pump's data is fresh`() =
+    /** SPEC §8: insulin isn't going in, and a wearer who goes out of reach then is when a follower needs to know. */
+    @Test fun `a pump alarm that nobody heard rings again for 15 min, and as long as fresh data has it`() =
         runTest {
             val runtime = bothUnheard()
             later(9)
             runtime.tick()
             assertEquals("fresh", 2, pumpRings())
-            later(1)
+            later(6)
             runtime.tick()
-            assertEquals("old", 2, pumpRings())
-            later(180)
-            runtime.tick()
-            assertEquals("hours old", 2, pumpRings())
-            assertTrue("nothing wakes the phone for it", rig.alarm.at.let { it == null || it > rig.clock.now().epochSecond + 60 })
+            assertEquals("old, 15 min after its first ring", 3, pumpRings())
+            for (min in listOf(1L, 180L)) {
+                later(min)
+                runtime.tick()
+                assertEquals("old", 3, pumpRings())
+                assertTrue("nothing wakes the phone for it", rig.alarm.at.let { it == null || it > rig.clock.now().epochSecond + 60 })
+            }
             runtime.onPumpAlarms(blocked())
+            assertEquals("fresh data still has it", 4, pumpRings())
+            later(9)
+            runtime.tick()
+            assertEquals("hours after the first, and fresh", 5, pumpRings())
+        }
+
+    /** Each status comes in its last moments of being fresh, so a try a minute later always finds it old. */
+    @Test fun `a pump alarm that nobody heard rings as fresh data arrives, however short it stays fresh`() =
+        runTest {
+            fun status() = PumpAlarmsNow(rig.clock.now().epochSecond - 570, 600, listOf(occlusion))
+            phone.by = Rang.By.NOBODY
+            val runtime = rig.runtime(presenter = phone)
+            runtime.onState(rig.followerState(rig.reading(120)))
+            runtime.onPumpAlarms(status())
+            assertEquals(1, pumpRings())
+            later(20)
+            phone.by = Rang.By.SUKRARA
+            runtime.onPumpAlarms(status())
+            assertEquals(2, pumpRings())
             later(1)
             runtime.tick()
-            assertEquals("fresh data still has it", 3, pumpRings())
+            runtime.onPumpAlarms(status())
+            assertEquals("heard", 2, pumpRings())
+        }
+
+    @Test fun `another pump alarm of the same kind has 15 min of its own, also in a new process`() =
+        runTest {
+            val before = bothUnheard()
+            later(10)
+            before.onPumpAlarms(blocked().copy(staleS = 60, open = listOf(occlusion.copy(t = rig.clock.now().epochSecond))))
+            assertEquals(2, pumpRings())
+            later(14)
+            val runtime = rig.runtime(presenter = phone)
+            runtime.tick()
+            assertEquals(3, pumpRings())
+            later(2)
+            runtime.tick()
+            assertEquals(3, pumpRings())
         }
 
     @Test fun `Sensor ended that nobody heard rings again for 15 min`() =
@@ -512,7 +549,7 @@ class AlertProvenRingTest {
                 setOf("pump_blocked", "sensor_ended"),
                 rig.record.data
                     .first()
-                    .unheard,
+                    .unheardSince.keys,
             )
             val runtime = rig.runtime(presenter = phone)
             runtime.acknowledge()
@@ -520,7 +557,7 @@ class AlertProvenRingTest {
                 emptySet<String>(),
                 rig.record.data
                     .first()
-                    .unheard,
+                    .unheardSince.keys,
             )
             runtime.onPumpAlarms(blocked())
             later(1)

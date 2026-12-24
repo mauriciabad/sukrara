@@ -186,11 +186,16 @@ class AlertRuntime(
     private val unposted = HashMap<AlertGroup, Boolean>()
 
     /**
-     * What else rang and nobody heard, and when (epoch s): a pump alarm by its kind ([PumpAlertKind.wire]), [DueRing.SENSOR_ENDED].
-     * It is due again a minute later ([ringUnheard]), as an alert whose [unposted] is false, until it has sounded, the person has
-     * answered it or it is over, and only while it is still news ([inTime]); saved, so also in the next process.
+     * What else rang and nobody heard, and when first and last (epoch s): a pump alarm by its kind ([PumpAlertKind.wire]),
+     * [DueRing.SENSOR_ENDED]. It is due again a minute later ([ringUnheard]), as an alert whose [unposted] is false, until it has
+     * sounded, the person has answered it or it is over, and only while it is still news ([inTime]); saved, so also in the next process.
      */
-    private val unheard = HashMap<String, Long>()
+    private val unheard = HashMap<String, Unheard>()
+
+    private class Unheard(
+        val first: Long,
+        val last: Long,
+    )
 
     /**
      * #195, SPEC §1 "Showing an alert": the newest reading (what an alert shows while it is up), what each group's
@@ -720,6 +725,8 @@ class AlertRuntime(
             pumpFeed = feed
             pumpAlerts.feed(feed)
             pumpStep(now())
+            // at once, not a minute later: data that is always almost old would be old again by then
+            machine?.let { ringUnheard(it, now()) }
             saved()
         }
     }
@@ -787,7 +794,10 @@ class AlertRuntime(
         if (m == null && pumpFeed?.pump != false) return
         val follower = m != null && m.role != AlertRole.WEARER
         val kinds = if (follower && own.on) own.pump else emptySet()
-        applyPump(pumpAlerts.evaluate(kinds, m?.uiState(now)?.muteAllUntil ?: 0, now))
+        val effects = pumpAlerts.evaluate(kinds, m?.uiState(now)?.muteAllUntil ?: 0, now)
+        // another alarm of the kind, with a time of its own
+        effects.forEach { if (it is PumpAlertEffect.Ring) unheard.remove(it.kind.wire) }
+        applyPump(effects)
     }
 
     /** Until when *Sensor ended* is held without sound: no data is off now, by the night rule or by the day's alone (0 = it isn't). */
@@ -976,7 +986,10 @@ class AlertRuntime(
         muteAllSeen = record.muteAllUntil
         dismissed.clear()
         dismissed += record.dismissed
-        for (key in record.unheard) AlertGroup.entries.find { it.wire == key }?.let { unposted[it] = false } ?: unheard.put(key, 0)
+        for ((key, first) in record.unheardSince) {
+            val group = AlertGroup.entries.find { it.wire == key }
+            if (group != null) unposted[group] = false else unheard[key] = Unheard(first, last = 0)
+        }
         onWrist.clear()
         // unlocked meanwhile (the process was dead): seen
         if (calls.runOr(true) { locked() }) onWrist += record.wrist
@@ -1066,6 +1079,7 @@ class AlertRuntime(
         latest = latest?.shiftedBack(delta)
         firing.replaceAll { _, f -> f.shiftedBack(delta) }
         highCheck.shiftBack(delta)
+        unheard.replaceAll { _, rang -> Unheard(rang.first - delta, rang.last - delta) }
         newestRead = newestRead?.minus(delta)
         sensorEnded.shiftBack(delta)
         sensorRead = sensorRead?.let { it.copy(t = it.t - delta) }
@@ -1337,16 +1351,15 @@ class AlertRuntime(
         if (m.uiState(now).muteAllUntil > now) return
         val again =
             unheard
-                .filter { (key, at) -> inTime(key, now) && now - at !in 0 until TRY_AGAIN_S && due.none { it.other == key } }
+                .filter { (key, rang) -> inTime(key, now) && now - rang.last !in 0 until TRY_AGAIN_S && due.none { it.other == key } }
                 .keys
         applyPump(again.mapNotNull { pump[it] }.map { PumpAlertEffect.Ring(it.kind, it.cause) })
         if (DueRing.SENSOR_ENDED in again) applySensorEnded(SensorEndedEffect.RING)
     }
 
     /**
-     * Whether [key]'s ring that nobody heard is still news, as a glucose alert is only while its reading is: a pump alarm while the
-     * pump's data is fresh, as for its first ring (SPEC §8; none heard yet in this process isn't, and once fresh data has it again it
-     * rings); *Sensor ended* for 15 min from that ring, the age at which a reading ends its alert (SPEC §10).
+     * Whether [key]'s ring that nobody heard is still news, as a glucose alert's is ([isNews]): for 15 min from its first ring, the age at
+     * which a reading ends its alert; a pump alarm also as long as the pump's fresh data has it, however long that is (SPEC §8, §10).
      */
     private fun inTime(
         key: String,
@@ -1355,7 +1368,7 @@ class AlertRuntime(
         if (key == DueRing.SENSOR_ENDED) {
             sensorEnded.state?.rangAt?.let { now - it in 0..SensorTiming.STOPPED_AFTER_S } == true
         } else {
-            pumpFeed?.fresh(now) == true
+            pumpFeed?.fresh(now) == true || unheard[key]?.let { now - it.first in 0..SensorTiming.STOPPED_AFTER_S } == true
         }
 
     /** Whether something rang that nobody heard and that is still to ring: the alarm is a minute away then. */
@@ -1643,7 +1656,13 @@ class AlertRuntime(
         rings.forEachIndexed { i, r ->
             val rang = how.getOrNull(i) ?: Rang(Rang.By.NOBODY, "not known whether it sounded")
             logEvent("${r.what}: ${rang.words}")
-            r.other?.let { if (rang.by == Rang.By.NOBODY) unheard[it] = now() else unheard.remove(it) }
+            r.other?.let { key ->
+                if (rang.by == Rang.By.NOBODY) {
+                    unheard[key] = Unheard(unheard[key]?.first ?: now(), now())
+                } else {
+                    unheard.remove(key)
+                }
+            }
             val group = r.group?.takeIf { it in firing } ?: return@forEachIndexed
             // not heard: again, with its sound; heard but not shown: it still has to show, without a second one
             if (rang.by == Rang.By.NOBODY) {
@@ -1670,7 +1689,9 @@ class AlertRuntime(
                 muteAllUntil = muteAllSeen,
                 dismissed = dismissed.toSet(),
                 wrist = onWrist.toSet(),
-                unheard = unheard.keys + unposted.filterValues { silent -> !silent }.keys.map { it.wire },
+                unheardSince =
+                    unheard.mapValues { (_, rang) -> rang.first } +
+                        unposted.filterValues { silent -> !silent }.keys.associate { it.wire to (rangAt[it] ?: 0) },
                 pump = pumpAlerts.snapshot(),
                 highCheck = highCheck.snapshot(),
                 sensorEnded = sensorEnded.state,

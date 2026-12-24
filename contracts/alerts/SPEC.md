@@ -874,8 +874,9 @@ The wearer's own phone never rings them again (her pump and its app do).
   that began long ago and is still open when the follower first hears of it (a reconnect, a new follower) rings: insulin
   still isn't going in.
 - **A ring that the phone couldn't sound** (Android, #372) isn't that one ring yet: it is tried again every minute while the pump data is
-  fresh, until it sounds, the alarm ends, or the person swipes it away or opens the app. Data that turned old holds it, also after a
-  restart; fresh data that still has the alarm lets it ring.
+  fresh, and for 15 min from its first ring also when the data turned old meanwhile (it was true when it rang, and a wearer out of reach
+  is when a follower needs it), until it sounds, the alarm ends, or the person swipes it away or opens the app. After that old data holds
+  it, also after a restart; fresh data that still has the alarm rings it as it arrives.
 - **The same alarm never rings twice**: an alarm is its pump kind and start `t`; the same alarm in every event, after
   a restart or a reconnect stays as it is. A new alarm of the kind after the earlier ones ended (none of the alarms that
   rang is still open) rings again, also when the follower never saw the end. Another cause of a kind already up (an
@@ -884,7 +885,8 @@ The wearer's own phone never rings them again (her pump and its app do).
   off, turning the alerts off, the wearer's pump going away (`{"v":5,"type":"pump"}`), and this device no longer
   following that person (*Stop following*, another person).
 - **Old pump data never rings and never clears.** While the pump data is old (the card strikes it), nothing changes:
-  an alarm first seen in old data doesn't ring (it rings once fresh data still has it), and one that is up stays up
+  an alarm first seen in old data doesn't ring (it rings once fresh data still has it), one that rang in fresh data is only tried
+  again as above, and one that is up stays up
   as it was, without sound, however long the data stays old. The safe side: insulin may still not be going in, and a
   notice that went away would read as fixed. The card says the data's age, and the follower's own no data says when
   nothing arrives at all. Fresh data decides: the alarm still open, nothing new; ended, it goes.

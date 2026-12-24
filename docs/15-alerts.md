@@ -381,10 +381,11 @@ normal notification and says a Focus can hold it back.
     makes one ring, not even another alert's: that one waits for its minute.
   - **How long it stays due.** A glucose alert: until the newest reading is 15 min old. The rules end it then, but the wearer's alerts on a
     follower's phone end only by the wearer's word, which never comes while that phone is offline: there it only stops ringing. *No data*
-    goes on, being still true. A follower's pump alarm rings only from fresh pump data (`PumpAlarmsNow.fresh`, by the source's cadence,
-    5 min at least), so a phone that comes back hours later waits until it hears that the alarm is still open. *Sensor ended* has no
-    data that ages: 15 min from its ring, as a glucose alert after its reading. Longer would ring for a sensor that may be replaced; after that
-    the notice stays up without sound.
+    goes on, being still true. A follower's pump alarm: as long as fresh pump data has it (`PumpAlarmsNow.fresh`), at once as
+    that data arrives, and for 15 min from its first ring also when the data turns old: a wearer who goes out of reach with a blocked
+    pump is when a follower needs it. A phone that comes back hours later waits until it hears that the alarm is still open. *Sensor
+    ended*: 15 min from its ring, since it has no data that ages, and longer would ring for a sensor that may be replaced; after that the
+    notice stays up without sound.
   - **Known gaps:** a new process on a follower's phone doesn't try the wearer's alerts again, their next repeat rings (5 min later for a
     *Very low*); and an unheard *Very low* that becomes a *Low* rings as one also where another app is set to ring the lows.
   - **An answer comes first:** a tap, a swipe, a button, *Mute all* or opening the app is told to `RingProof` before the runtime takes it in
