@@ -12,6 +12,7 @@ import app.mauri.sukrara.alerts.AlertScenarios
 import app.mauri.sukrara.alerts.AlertSettings
 import app.mauri.sukrara.alerts.Doses
 import app.mauri.sukrara.alerts.Firing
+import app.mauri.sukrara.alerts.MachineDevice
 import app.mauri.sukrara.alerts.ScenarioDevice
 import app.mauri.sukrara.alerts.SensorWindow
 import app.mauri.sukrara.alerts.Side
@@ -19,6 +20,7 @@ import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.ReadingTrend
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.TrendFrom
+import app.mauri.sukrara.core.model.TrendRate
 import app.mauri.sukrara.core.testing.FakeClock
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
@@ -133,7 +135,7 @@ class AlertRestartEveryStepTest {
             }
 
         private fun readingOf(r: AlertReading) =
-            Reading(Instant.ofEpochSecond(r.t), r.mgdl, null, SourceId.Libre3, r.rate?.let { ReadingTrend(it, 0, TrendFrom.entries.first(), r.held) })
+            Reading(Instant.ofEpochSecond(r.t), r.mgdl, null, SourceId.Libre3, r.rate?.let { ReadingTrend(it, TrendRate.plainBand(it), TrendFrom.entries.first(), r.held) })
 
         override fun restart(settings: AlertSettings, doses: Doses, sensor: SensorWindow?, t: Long, elapsed: Long): List<AlertEffect> =
             runBlocking {
@@ -230,6 +232,34 @@ class AlertRestartEveryStepTest {
             out.forEach { println("DIFF $name ${sc.file}: ${sc.title} | $it") }
         }
         println("SUMMARY $name: $ran timelines ($idle without an input here), $differ differ in anything, $rang in what rang, $stands in what stands, $against against the contract's own expectations")
+    }
+
+    /** The rules alone, without Android's runtime around them: the same restart after every input. */
+    private class DyingMachine(settings: AlertSettings, t0: Long) : ScenarioDevice {
+        private val machine = MachineDevice(settings, t0)
+        private var settings = settings
+        private var doses = Doses()
+        private var sensor: SensorWindow? = null
+
+        override fun handle(input: AlertInput, t: Long, elapsed: Long): List<AlertEffect> {
+            when (input) {
+                is AlertInput.Settings -> settings = input.settings
+                is AlertInput.Treatments -> doses = input.doses
+                is AlertInput.Sensor -> sensor = input.sensor
+                else -> Unit
+            }
+            val did = machine.handle(input, t, elapsed)
+            return did + machine.restart(settings, doses, sensor, t, elapsed).filterNot { it is AlertEffect.Fire && it.silent || it is AlertEffect.Show }
+        }
+
+        override fun restart(settings: AlertSettings, doses: Doses, sensor: SensorWindow?, t: Long, elapsed: Long) =
+            machine.restart(settings, doses, sensor, t, elapsed)
+    }
+
+    @Test fun theRulesAlone() {
+        val wrong = AlertScenarios.load().associateWith { AlertScenarios.run(it, ::DyingMachine) }.filterValues { it.isNotEmpty() }
+        wrong.forEach { (sc, e) -> e.forEach { println("CONTRACT engine ${sc.file}: ${sc.title}: $it") } }
+        println("SUMMARY engine: ${wrong.size} timelines against the contract's own expectations")
     }
 
     @Test fun startAlone() = compare(feeds = false)
