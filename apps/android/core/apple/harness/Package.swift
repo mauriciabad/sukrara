@@ -4,13 +4,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Probe (never lands): one pushed event opened and judged, in a process of its own, by the Swift packages and by the
 // Kotlin framework, over the same NostrSDK. Each prints its own memory.
-import Foundation
 import PackageDescription
 
-let kotlin = FileManager.default.fileExists(atPath: Context.packageDirectory + "/SukraraKt.xcframework")
-let exported = FileManager.default.fileExists(atPath: Context.packageDirectory + "/SwiftExport/Package.swift")
-// The Swift packages need the newest SDK; the Kotlin half builds without them.
-let swift = Context.environment["PROBE_SWIFT"] != "0"
+// Which halves are built: `kotlin`, `swift`, `export` (from the environment: a file that comes later isn't noticed, SwiftPM
+// remembers what this file said).
+let parts = (Context.environment["PROBE_PARTS"] ?? "").split(separator: " ")
+let kotlin = parts.contains("kotlin")
+let swift = parts.contains("swift")
+let exported = parts.contains("export")
 
 let package = Package(
     name: "Harness",
@@ -21,7 +22,7 @@ let package = Package(
     targets: [
         .target(name: "Footprint"),
         .executableTarget(
-            name: "Base", dependencies: ["Footprint", .product(name: "NostrSDK", package: "nostr-sdk-swift")]),
+            name: "ThinJudge", dependencies: ["Footprint", .product(name: "NostrSDK", package: "nostr-sdk-swift")]),
     ]
         + (swift
             ? [

@@ -7,6 +7,7 @@ package app.mauri.sukrara.apple
 
 import app.mauri.sukrara.alerts.AlertEffect
 import app.mauri.sukrara.alerts.AlertInput
+import app.mauri.sukrara.alerts.AlertKind
 import app.mauri.sukrara.alerts.AlertMachine
 import app.mauri.sukrara.alerts.AlertReading
 import app.mauri.sukrara.alerts.AlertRole
@@ -18,14 +19,18 @@ import app.mauri.sukrara.protocol.SecretKey
 import app.mauri.sukrara.protocol.SignedEvent
 import app.mauri.sukrara.protocol.UnsignedEvent
 import app.mauri.sukrara.protocol.Unwrapped
+import app.mauri.sukrara.protocol.event.WireReading
 import app.mauri.sukrara.protocol.follow.FollowResult
 import app.mauri.sukrara.protocol.follow.FollowerState
 import app.mauri.sukrara.protocol.follow.Item
 import app.mauri.sukrara.protocol.follow.StreamFollower
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 import kotlin.native.runtime.GC
 import kotlin.native.runtime.NativeRuntimeApi
 
@@ -82,7 +87,10 @@ private class Opening(private val c: OpeningCrypto) : NostrCrypto {
     override fun parseNcryptsec(ncryptsec: String, password: String): SecretKey? = no()
 }
 
-/** The notification extension's work: open a pushed event, let the rules judge its reading. */
+/**
+ * The notification extension's work: open a pushed event, let the rules judge its reading. The low threshold is 90 here, so
+ * the fixture's own reading (80) is an alert.
+ */
 class PushJudge(
     crypto: OpeningCrypto,
     followerSecret: String,
@@ -91,11 +99,15 @@ class PushJudge(
 ) {
     private val follower =
         StreamFollower(Opening(crypto), FollowerState(KeyPair(SecretKey.ofHex(followerSecret)!!, PublicKeyHex(followerPublic)), PublicKeyHex(identity)))
-    private val machine = AlertMachine(AlertRole.FOLLOWER_OWN, AlertSettings())
+    private val settings = AlertSettings().let { it.copy(rules = it.rules + (AlertKind.LOW to it.rule(AlertKind.LOW).copy(threshold = 90.0))) }
+    private val machine = AlertMachine(AlertRole.FOLLOWER_OWN, settings)
+    private var reading: WireReading? = null
     private val mgdl = MutableStateFlow(0)
 
     /** The newest value opened. */
     val newest: StateFlow<Int> = mgdl
+
+    fun newestMgdl(): Int = reading?.sgv ?: 0
 
     /** The verdict of one event, as the fixtures write it. */
     fun open(
@@ -103,35 +115,81 @@ class PushJudge(
         now: Long,
     ): String {
         val r = follower.onEvent(SignedEvent.parse(eventJson) ?: return "not an event", now)
-        ((r as? FollowResult.Accepted)?.item as? Item.Live)?.live?.reading?.let { mgdl.value = it.sgv }
+        ((r as? FollowResult.Accepted)?.item as? Item.Live)?.live?.reading?.let {
+            reading = it
+            mgdl.value = it.sgv
+        }
         return r.code
     }
 
-    /** What the alert rules do with a reading. */
-    @Throws(IllegalArgumentException::class)
-    fun judge(
-        mgdl: Int,
-        rate: Double?,
-        now: Long,
-    ): List<AlertEffect> {
-        require(mgdl > 0) { "not a glucose value" }
-        return machine.handle(AlertInput.Reading(AlertReading(now, mgdl, rate)), now)
+    /** What the alert rules do with the newest reading opened. */
+    fun judge(now: Long): List<AlertEffect> {
+        val r = reading ?: return emptyList()
+        machine.start(null, null, null, now)
+        return machine.handle(AlertInput.Reading(AlertReading(r.t, r.sgv, r.rate)), now)
     }
 
     /** The same, as the kinds that ring: for a framework that shows Swift nothing of the engine. */
-    fun rings(
-        mgdl: Int,
-        rate: Double?,
-        now: Long,
-    ): List<String> = judge(mgdl, rate, now).filterIsInstance<AlertEffect.Fire>().map { it.firing.kind.wire }
+    fun rings(now: Long): List<String> = judge(now).filterIsInstance<AlertEffect.Fire>().map { it.firing.kind.wire }
 
-    suspend fun judgeLater(
-        mgdl: Int,
+    /** The whole of one push behind one `try`: the kinds that ring, or null when anything at all went wrong. */
+    @Suppress("TooGenericExceptionCaught", "SwallowedException")
+    fun push(
+        events: List<String>,
         now: Long,
-    ): List<AlertEffect> {
+    ): List<String>? =
+        try {
+            events.forEach { open(it, now) }
+            rings(now)
+        } catch (e: Throwable) {
+            null
+        }
+
+    suspend fun judgeLater(now: Long): List<AlertEffect> {
         delay(10)
-        return judge(mgdl, null, now)
+        return judge(now)
     }
+}
+
+/** What an exception nobody expected does to the process, by where it is thrown and who catches it. */
+@Suppress("TooGenericExceptionCaught")
+object Trouble {
+    private fun fail(): String = error("made up")
+
+    /** A plain function that throws. */
+    fun undeclared(): String = fail()
+
+    /** The same, declared: Swift has to `try`. */
+    @Throws(Throwable::class)
+    fun declared(): String = fail()
+
+    fun caught(): String =
+        try {
+            fail()
+        } catch (e: Throwable) {
+            "Kotlin caught: ${e.message}"
+        }
+
+    /** Thrown on another thread, after the entry point has returned. */
+    fun background(): String {
+        CoroutineScope(Dispatchers.Default).launch { fail() }
+        return "started"
+    }
+
+    fun backgroundCaught(): String {
+        CoroutineScope(Dispatchers.Default + CoroutineExceptionHandler { _, e -> println("handler: ${e.message}") }).launch { fail() }
+        return "started"
+    }
+
+    /** The stack runs out, inside a `try`. */
+    fun tooDeep(): String =
+        try {
+            deep(0).take(1)
+        } catch (e: Throwable) {
+            "Kotlin caught: $e"
+        }
+
+    private fun deep(n: Int): String = if (n < 0) "" else deep(n + 1) + n
 }
 
 /** What an extension sets first and does when it is done. */

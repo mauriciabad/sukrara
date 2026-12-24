@@ -28,12 +28,24 @@ t = t[:a] + '''    export {
 ''' + t[b:]
 open(f, "w").write(t)
 P
-start=$(date +%s)
-./gradlew :core:apple:exportReleaseSwiftPackage 2>&1 | grep -vE 'C/C\+\+|suppressAgp' | grep -E '^e: |^w: .*[Ss]wift|went wrong|BUILD|rror|xport' | cut -c1-300 | head -60
-echo "export: $(( $(date +%s) - start )) s"
-P=core/apple/SwiftPackage/Release; ls $P $P/Sources 2>/dev/null; find $P -name '*.swift' | xargs wc -l | sort -rn | head -12
-grep -rn 'sealedType' $P --include='*.swift' | head -5
-cd "$H"; ln -sfn "$A/$P" SwiftExport
-swift build -c release --scratch-path out/export --product ExportJudge 2>&1 | grep -E 'error|warning: .*(Sendable|isolat)|Build|Compiling Export' | sort -u | head -40
-export PROBE_FIXTURE=$A/../../contracts/protocol/sync/join-readings.json
-out/export/release/ExportJudge
+# the build's own plugins read this newer Kotlin's classes
+sed -i '' 's/^kotlin { jvmToolchain(21) }/kotlin { jvmToolchain(21); compilerOptions { freeCompilerArgs.add("-Xskip-metadata-version-check") } }/' build-logic/convention/build.gradle.kts
+mkdir -p "$H/out"
+SECONDS=0
+./gradlew :core:apple:exportReleaseSwiftPackage > "$H/out/export.gradle.log" 2>&1
+r=$?
+grep -vE 'C/C\+\+|suppressAgp' "$H/out/export.gradle.log" | grep -E '^e: |went wrong|BUILD|rror:|xport' | sort -u | cut -c1-300 | head -40
+echo "export: $SECONDS s, ended with $r"
+[ "$r" = 0 ] || { grep -A30 'went wrong' "$H/out/export.gradle.log" | head -60; exit 1; }
+P=core/apple/SwiftPackage/Release
+ls "$P" "$P/Sources"
+find "$P" -name '*.swift' -print0 | xargs -0 wc -l | sort -rn | head -12
+grep -rn 'func sealedType' "$P" --include='*.swift' | head -5
+cd "$H" || exit 1
+ln -sfn "$A/$P" SwiftExport
+export PROBE_PARTS=export PROBE_FIXTURE=$A/../../contracts/protocol/sync/join-readings.json
+swift build -c release --scratch-path out/export-build --product ExportJudge > out/export-ExportJudge.build.log 2>&1
+r=$?
+grep -E 'error' out/export-ExportJudge.build.log | sort -u | cut -c1-300 | head -40
+echo "swift build ended with $r"
+[ "$r" = 0 ] && out/export-build/release/ExportJudge

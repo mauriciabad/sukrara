@@ -1,7 +1,8 @@
 # Sukrara — https://github.com/mauriciabad/sukrara
 # Copyright (C) 2026 Maurici Abad
 # SPDX-License-Identifier: GPL-3.0-or-later
-# TEMPORARY, never lands: only the Kotlin-on-Apple probe's jobs (branch apple-kotlin-probe).
+# TEMPORARY, never lands: one job, the Kotlin-on-Apple probe's (branch apple-kotlin-probe). Every stage saves its log as
+# soon as it ends, so a later one can't lose it.
 name: Checks
 on:
   push:
@@ -14,114 +15,124 @@ concurrency:
 jobs:
   apple:
     runs-on: macos-26
-    timeout-minutes: 150
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+        working-directory: apps/android/core/apple/harness
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '21'
-      - name: Memory in a process of its own, on macOS
-        if: always()
-        working-directory: apps/android/core/apple/harness
-        run: |
-          mkdir -p out
-          {
-            ./run.sh framework plain "MacosArm64 IosArm64 IosSimulatorArm64"
-            ./run.sh mac plain
-          } 2>&1 | tee out/mac.log
+      - name: "Memory: Kotlin, 4 heap sizes, 50 pushes"
+        if: ${{ !cancelled() }}
+        timeout-minutes: 35
+        run: ./job.sh kotlin
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
+        if: ${{ !cancelled() }}
         with:
-          name: log-mac
-          retention-days: 3
-          path: apps/android/core/apple/harness/out/mac.log
-      - name: The same on an iPhone simulator
-        if: always()
-        working-directory: apps/android/core/apple/harness
-        run: |
-          mkdir -p out
-          {
-            D=$(xcrun simctl list devices available -j | python3 -c "import json,sys; print([d['udid'] for r,l in sorted(json.load(sys.stdin)['devices'].items()) if 'iOS' in r for d in l if 'iPhone' in d['name']][-1])")
-            xcrun simctl boot $D; xcrun simctl bootstatus $D | tail -1
-            ./run.sh sim plain
-            xcrun simctl shutdown all
-          } 2>&1 | tee out/sim.log
+          name: log-kotlin
+          retention-days: 7
+          path: |
+            apps/android/core/apple/harness/out/kotlin.log
+            apps/android/core/apple/harness/out/*.build.log
+            apps/android/core/apple/harness/out/*.gradle.log
+      - name: "Memory: the Swift packages, the same work"
+        if: ${{ !cancelled() }}
+        timeout-minutes: 20
+        run: ./job.sh swift
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
+        if: ${{ !cancelled() }}
+        with:
+          name: log-swift
+          retention-days: 7
+          path: |
+            apps/android/core/apple/harness/out/swift.log
+            apps/android/core/apple/harness/out/*.build.log
+            apps/android/core/apple/harness/out/*.gradle.log
+      - name: "Memory: the runtime set for a small process"
+        if: ${{ !cancelled() }}
+        timeout-minutes: 25
+        run: ./job.sh settings
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: log-settings
+          retention-days: 7
+          path: |
+            apps/android/core/apple/harness/out/settings.log
+            apps/android/core/apple/harness/out/*.build.log
+            apps/android/core/apple/harness/out/*.gradle.log
+      - name: An exception nobody expected
+        if: ${{ !cancelled() }}
+        timeout-minutes: 8
+        run: ./job.sh trouble
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: log-trouble
+          retention-days: 7
+          path: |
+            apps/android/core/apple/harness/out/trouble.log
+            apps/android/core/apple/harness/out/*.build.log
+            apps/android/core/apple/harness/out/*.gradle.log
+      - name: Memory on an iPhone simulator
+        if: ${{ !cancelled() }}
+        timeout-minutes: 30
+        run: ./job.sh sim
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
         with:
           name: log-sim
-          retention-days: 3
-          path: apps/android/core/apple/harness/out/sim.log
-      - name: What each adds to an iPhone binary
-        if: always()
-        working-directory: apps/android/core/apple/harness
-        run: |
-          mkdir -p out
-          {
-            ./run.sh size plain
-          } 2>&1 | tee out/size.log
+          retention-days: 7
+          path: |
+            apps/android/core/apple/harness/out/sim.log
+            apps/android/core/apple/harness/out/*.build.log
+            apps/android/core/apple/harness/out/*.gradle.log
+      - name: What the Swift packages add to an iPhone binary
+        if: ${{ !cancelled() }}
+        timeout-minutes: 15
+        run: ./job.sh size
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
+        if: ${{ !cancelled() }}
         with:
           name: log-size
-          retention-days: 3
-          path: apps/android/core/apple/harness/out/size.log
-      - name: The runtime set for a small process
-        if: always()
-        working-directory: apps/android/core/apple/harness
-        env:
-          PROBE_SWIFT: 0
-        run: |
-          mkdir -p out
-          {
-            ./run.sh framework lean "MacosArm64 IosArm64" -Pprobe.export=false -Pprobe.bin.fixedBlockPageSize=32 -Pprobe.bin.latin1Strings=true -Pprobe.bin.smallBinary=true
-            ./run.sh mac lean
-            ./run.sh size lean
-            ./run.sh framework noPages "MacosArm64" -Pprobe.export=false -Pprobe.bin.pagedAllocator=false
-            ./run.sh mac noPages
-          } 2>&1 | tee out/variants.log
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: log-variants
-          retention-days: 3
-          path: apps/android/core/apple/harness/out/variants.log
+          retention-days: 7
+          path: |
+            apps/android/core/apple/harness/out/size.log
+            apps/android/core/apple/harness/out/*.build.log
+            apps/android/core/apple/harness/out/*.gradle.log
       - name: An alert rule in the debugger
-        if: always()
-        working-directory: apps/android/core/apple/harness
-        env:
-          PROBE_SWIFT: 0
-        run: |
-          mkdir -p out
-          {
-            ./debug.sh
-          } 2>&1 | tee out/debug.log
+        if: ${{ !cancelled() }}
+        timeout-minutes: 12
+        run: sudo DevToolsSecurity -enable; ./job.sh debug
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
+        if: ${{ !cancelled() }}
         with:
           name: log-debug
-          retention-days: 3
-          path: apps/android/core/apple/harness/out/debug.log
-      - name: The three modules through Swift export (Beta, Kotlin 2.5.0)
-        if: always()
-        working-directory: apps/android/core/apple/harness
-        env:
-          PROBE_SWIFT: 0
-        run: |
-          mkdir -p out
-          {
-            ./swift-export.sh
-          } 2>&1 | tee out/export.log
+          retention-days: 7
+          path: |
+            apps/android/core/apple/harness/out/debug.log
+            apps/android/core/apple/harness/out/*.build.log
+            apps/android/core/apple/harness/out/*.gradle.log
+      - name: "Swift export (Beta, Kotlin 2.5.0)"
+        if: ${{ !cancelled() }}
+        timeout-minutes: 25
+        run: mkdir -p out && ./swift-export.sh 2>&1 | tee out/export.log
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
+        if: ${{ !cancelled() }}
         with:
           name: log-export
-          retention-days: 3
-          path: apps/android/core/apple/harness/out/export.log
+          retention-days: 7
+          path: |
+            apps/android/core/apple/harness/out/export.log
+            apps/android/core/apple/harness/out/*.build.log
+            apps/android/core/apple/harness/out/*.gradle.log
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
+        if: ${{ !cancelled() }}
         with:
           name: swift-export
-          retention-days: 3
+          retention-days: 7
           path: apps/android/core/apple/SwiftPackage/**/*.swift
