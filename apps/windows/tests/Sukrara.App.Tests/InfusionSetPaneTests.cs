@@ -235,6 +235,7 @@ public class InfusionSetPaneTests
         public void OpenPanel() { }
         public void Show(AddTreatmentForm form) => Form = form;
         public void CloseAddTreatment() => Form = null;
+        public void OpenFollow() { }
     }
 
     /// <summary>The Insulin pump page's row, and the words of the days left.</summary>

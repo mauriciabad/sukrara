@@ -1,6 +1,7 @@
 // Sukrara — https://github.com/mauriciabad/sukrara
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using Sukrara.Alerts;
 using Sukrara.Core;
@@ -139,7 +140,11 @@ static class LogicAnswer
 
     /// <summary>To <see cref="ToLogic.Invite"/>: who invites, to see or to add treatments too, until when, and the sharing
     /// format they speak.</summary>
-    public sealed record Invite(string? By, string Scope, long? Expires, int Version);
+    /// <param name="Avatar">Their picture.</param>
+    public sealed record Invite(string? By, string Scope, long? Expires, int Version, JsonElement? Avatar = null)
+    {
+        public override string ToString() => nameof(Invite);
+    }
 
     /// <summary>To <see cref="ToLogic.SignInPage"/>: the page to open, and the beginning of the address it ends at.</summary>
     public sealed record SignInPage(string Url, string Redirect);

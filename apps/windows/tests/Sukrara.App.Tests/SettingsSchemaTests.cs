@@ -23,19 +23,11 @@ public class SettingsSchemaTests
         ["settings.pane"] = "the Mac's last page: here Settings opens on its start page",
         ["setup.steps"] = "the first-run setup",
         ["taskbar.floatingAt"] = "dragging the floating glucose",
+        ["taskbar.iconTipClosed"] = "Not now on the panel's tip",
     };
 
-    /// <summary>The settings of a page that isn't written yet: they must be on it once it is.</summary>
-    static readonly Dictionary<SettingsPane, string[]> waiting = new()
-    {
-        [SettingsPane.Source] =
-        [
-            "sensor.manualStart", "source.careLinkCountry", "source.careLinkPatient", "source.dexcomShareAccount",
-            "source.dexcomWear", "source.jugglucoAddress", "source.jugglucoWear", "source.kind", "source.libreLinkUpPatient",
-            "source.libreLinkUpWear", "source.miniMedWear", "source.nightscoutTreatments", "source.nightscoutUrl",
-            "source.nightscoutWear", "source.pump", "source.pumpWhose",
-        ],
-    };
+    /// <summary>The settings of a source this version can't read yet: they must be on its page once it does.</summary>
+    static readonly string[] waiting = ["source.jugglucoAddress", "source.jugglucoWear"];
 
     sealed class StillUpdater : UpdaterEngine
     {
@@ -72,6 +64,8 @@ public class SettingsSchemaTests
         {
             Sets = new InfusionSetModel(app, new TreatmentsModel([], canWrite: false, app), store),
         };
+        // every source, set up and not
+        foreach (var signedIn in new[] { false, true }) yield return SourceWorld.WithEverySource(signedIn).Host;
     }
 
     static HashSet<string> OnPages() =>
@@ -87,12 +81,11 @@ public class SettingsSchemaTests
     [Fact]
     public Task EverySettingIsOnAPageOrSaidWhereElse() => MainThread.Run(() =>
     {
-        var later = waiting.Where(w => !w.Key.Exists).SelectMany(w => w.Value);
-        var nowhere = Windows.Except(OnPages()).Except(elsewhere.Keys).Except(later).Order().ToList();
+        var nowhere = Windows.Except(OnPages()).Except(elsewhere.Keys).Except(waiting).Order().ToList();
         Assert.True(nowhere.Count == 0, string.Join("\n", nowhere));
         // and the list doesn't outlive its reasons
         Assert.Empty(elsewhere.Keys.Where(k => !Windows.Contains(k) || OnPages().Contains(k)).Order());
-        Assert.Empty(waiting.SelectMany(w => w.Value).Except(Windows));
+        Assert.All(waiting, k => Assert.True(Windows.Contains(k) && !OnPages().Contains(k), k));
     });
 
     /// <summary>The Mac's pages are the schema's, in its order; Windows' own is Taskbar.</summary>

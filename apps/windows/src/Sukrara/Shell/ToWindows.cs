@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml;
 using Sukrara.App;
 using Sukrara.Core;
 using Windows.ApplicationModel.DataTransfer;
+using Windows.Storage;
 using Windows.System;
 
 namespace Sukrara.Desktop;
@@ -16,15 +17,21 @@ static class ToWindows
 {
     static readonly Log log = new("windows");
 
-    /// <summary>Opens a page of Windows' Settings, or of the web in the person's browser.</summary>
+    /// <summary>Opens a page of Windows' Settings, one of the web in the person's browser, or a file of Sukrara's in the app
+    /// they read such files with.</summary>
     /// <param name="over">Any element of the window it was asked for in.</param>
     /// <param name="opened">What follows once it is open; it doesn't when it isn't.</param>
     public static void Open(string link, UIElement over, Action? opened = null) => Try(
         // the address isn't logged whole: one of a source has its site's name
-        $"opening a {link.Split(':')[0]} link", async () => await Launcher.LaunchUriAsync(new Uri(link)), new Question(
-            L10n.T("Windows didn't open it"), link.StartsWith("https://", StringComparison.Ordinal)
-                ? L10n.F($"You can type the address in your browser: {link}")
-                : L10n.T("Open Windows' Settings yourself and look for it there."), [])
+        $"opening a {link.Split(':')[0]} link", async () => new Uri(link) is { IsFile: true } file
+            ? await Launcher.LaunchFileAsync(await StorageFile.GetFileFromPathAsync(file.LocalPath))
+            : await Launcher.LaunchUriAsync(new Uri(link)), new Question(
+            L10n.T("Windows didn't open it"), new Uri(link) switch
+            {
+                { IsFile: true } file => L10n.F($"You can open the file yourself: {file.LocalPath}"),
+                { Scheme: "https" } => L10n.F($"You can type the address in your browser: {link}"),
+                _ => L10n.T("Open Windows' Settings yourself and look for it there."),
+            }, [])
         { Cancel = L10n.T("OK") }, over, opened);
 
     /// <summary>Puts a text on the clipboard.</summary>

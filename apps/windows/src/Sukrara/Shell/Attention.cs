@@ -37,7 +37,7 @@ public sealed partial class Attention : UserControl
             OpenLink = link => ToWindows.Open(link, this),
             CustomMute = OpenCustom,
             Copy = text => ToWindows.Copy(text, this),
-            OpenSetup = SetupPages.Offered && now.Setup.Flow.NeedsFinishing ? now.OpenSetup : null,
+            OpenSetup = now.Model.ReadsGlucose && now.Setup.Flow.NeedsFinishing ? now.OpenSetup : null,
         };
         var list = AttentionContent.Of(now.Model, links, DateTimeOffset.Now);
         Reconcile.Fill(items, list, i => i.Id, Make, (view, item) =>

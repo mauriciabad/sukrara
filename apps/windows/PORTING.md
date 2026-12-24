@@ -80,7 +80,8 @@ $env:SUKRARA_DEV = '1'; $env:SUKRARA_FIXTURE = '1'; artifacts\bin\Sukrara\debug_
 ```
 
 `SUKRARA_OPEN` opens a place at once: `panel`, `add`, `setup`, `home`, `treatments`, `report`, `pump`, `guides`, or a settings page
-(`settings/alerts/very_low`). `SUKRARA_THEME=dark|light` shows the other theme without changing the PC's. The icon's right-click has every
+(`settings/alerts/very_low`). `SUKRARA_THEME=dark|light` shows the other theme and `SUKRARA_LANGUAGE=en|es` the other language without changing the PC's. `SUKRARA_LINK` starts following in a state (`none`, `waiting`,
+`pairing`, `declined`…, `FixtureModel.Follow.cs`, which also says which made-up links fail how). The icon's right-click has every
 scene, every reason for no value, and real alerts of made-up readings. Debug builds only.
 
 `$env:SUKRARA_LOGIC='<path>'` in place of `SUKRARA_FIXTURE` runs the app over a logic's program, with real notifications and sounds:

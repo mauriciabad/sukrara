@@ -25,6 +25,10 @@ sealed record Desk(AppModel Model)
     public required Action Quit { get; init; }
     /// <summary>Her infusion sets.</summary>
     public required InfusionSetModel Sets { get; init; }
+    public required FollowModel Follow { get; init; }
+    public required LeaveLinkModel Leave { get; init; }
+    /// <summary>The sources: what is typed, chosen and asked about them.</summary>
+    public required SourceSettings Sources { get; init; }
     /// <summary>The first-run setup.</summary>
     public required SetupModel Setup { get; init; }
     /// <summary>Opens setup where it was left.</summary>
@@ -40,6 +44,14 @@ sealed record Desk(AppModel Model)
         Login = Model.LoginItem,
         Updates = Model.Updates,
         Sets = Sets,
+        Follow = Follow,
+        Leave = Leave,
+        Sources = Sources,
+        PickPicture = () => PicturePicker.Pick(root),
+        EditProfile = () =>
+        {
+            if (Model.Me is { } me) MainActor.Start(() => IdentityDialog.Show(me, Model.LinkName, root, Model.SetProfile));
+        },
         Play = Sounds is null ? null : Sounds.Play,
         OpenGuide = () => Go(PageId.Guides, null),
         OpenLink = link => ToWindows.Open(link, root),

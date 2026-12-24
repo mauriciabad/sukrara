@@ -33,6 +33,10 @@ sealed partial class SettingsView : Page, IShown
         Search.PlaceholderText = L10n.T("Search settings");
         Key(VirtualKey.Left, VirtualKeyModifiers.Menu);
         Key(VirtualKey.GoBack, VirtualKeyModifiers.None);
+        Loaded += (_, _) =>
+        {
+            if (shown) Update();
+        };
         PointerPressed += (_, e) =>
         {
             if (e.GetCurrentPoint(this).Properties.IsXButton1Pressed) e.Handled = settings.Back();
@@ -53,6 +57,7 @@ sealed partial class SettingsView : Page, IShown
     {
         if (shown) settings.Changed -= Update;
         shown = false;
+        if (host.Sources is { } left && left.Shown == host) left.Shown = null;
     }
 
     /// <summary>A key that goes back.</summary>
@@ -78,6 +83,9 @@ sealed partial class SettingsView : Page, IShown
             sets.Asked = null;
             MainActor.Start(() => SetSheets.Show(sheet, sets, this));
         }
+        // what the sources ask is asked over it, unless the setup is there
+        if (shown && IsLoaded && host.Sources is { Shown: null } sources) sources.Shown = host;
+        if (host.Leave is { } leave) LeaveLinkDialog.ShowNext(leave, LeaveOrigin.Settings, this);
         if (!another) return;
         Path.ItemsSource = at.ToList();
         Place.Child = form;

@@ -73,6 +73,13 @@ sealed class SettingsModel
 
     /// <summary>Following someone now, its readings arriving or not.</summary>
     public Func<bool> Following { get => Source.Following; set => Source.Following = value; }
+    /// <summary>This run can read glucose: false = there is nothing to choose a source for.</summary>
+    public Func<bool> ReadsGlucose { get; set; } = () => true;
+
+    /// <summary>Why <paramref name="pane"/> can't be opened; null = it can.</summary>
+    public Greyed? Missing(SettingsPane pane) => Greyed.Unless(
+        pane.Exists && (pane != SettingsPane.Source || ReadsGlucose()), L10n.T("Not in this version yet"));
+
     /// <summary>What the panel's card shows now, for the previews' <i>Your data</i>; null = nothing to show.</summary>
     public Func<CardData?> CardData { get; set; } = () => null;
     /// <summary>The newest reading the app shows, with its trend; null = none.</summary>
@@ -578,7 +585,7 @@ sealed class SettingsModel
         : PumpUser ? new Greyed(L10n.T("Sukrara has no data from your pump"))
         : new Greyed(
             L10n.T("Needs an insulin pump"),
-            SettingsPane.Source.Exists ? new GreyedFix(L10n.T("Choose pump…"), () => Go(SettingsPane.Source)) : null);
+            Missing(SettingsPane.Source) is null ? new GreyedFix(L10n.T("Choose pump…"), () => Go("source/choosePump")) : null);
 
     /// <summary>Why active insulin can't be used: <see cref="PumpNeeds"/>, or a pump that doesn't send it.</summary>
     public Greyed? InsulinNeeds => PumpNeeds ?? Greyed.Unless(SendsIob, L10n.T("Your pump doesn't send this"));

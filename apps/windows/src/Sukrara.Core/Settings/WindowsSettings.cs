@@ -171,6 +171,8 @@ public static class WindowsSettings
     public static readonly SettingSpec<bool> AlertRingsTipClosed = new(SettingsSpec.Keys.AlertRingsTipClosed, false);
     /// <summary>The card guide's tip in the panel was closed (schema <c>general.guideTipClosed</c>).</summary>
     public static readonly SettingSpec<bool> GuideTipClosed = new(SettingsSpec.Keys.GuideTipClosed, false);
+    /// <summary>The panel's tip about the icon behind the ^ was closed for good.</summary>
+    public static readonly SettingSpec<bool> IconTipClosed = new(SettingsSpec.Keys.IconTipClosed, false);
     /// <summary>Where it comes from (<see cref="Core.SourceKind"/>); empty = not answered yet.</summary>
     public static readonly SettingSpec<string> SourceKind = new(SettingsSpec.Keys.SourceKind, "");
     /// <summary>Juggluco's address ("192.168.1.23" or with ":port"); blank = find it on this PC's networks.</summary>

@@ -103,6 +103,12 @@ sealed class SetupFlow
     /// <summary>To one step.</summary>
     public void Open(Step step) => Current = step;
 
+    /// <summary>Something else answered these (an invite opened): the walk stays where it is and doesn't ask them.</summary>
+    public void Answered(params ReadOnlySpan<Step> answered)
+    {
+        foreach (var step in answered) States = States.With(step, StepState.Done);
+    }
+
     void Record(Step step, StepState state)
     {
         // skipping never undoes a step already done (Follow done earlier, then walked past again)

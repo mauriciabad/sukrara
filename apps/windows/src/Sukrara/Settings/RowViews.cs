@@ -38,7 +38,17 @@ abstract partial class RowView : UserControl
         PreviewRow => new PreviewRowView(),
         PictureRow => new PictureRowView(),
         MarksRow => new MarksRowView(),
+        StatusRow => new StatusRowView(),
+        PickRow => new PickRowView(),
+        MapRow => new MapRowView(),
+        SecretRow s => new SecretRowView(s),
+        MomentRow => new MomentRowView(),
         OrderRow => new OrderRowView(),
+        PersonRow => new PersonRowView(),
+        LinkRow l => new LinkRowView(l),
+        WaitRow w => new WaitRowView(w),
+        ScannerRow s => new ScannerRowView(s),
+        CardsRow => new CardsRowView(),
         _ => throw new InvalidOperationException($"{row.GetType().Name} has no control"),
     };
 
@@ -104,6 +114,9 @@ sealed partial class RowWords : UserControl
     }
 
     public void Show(SettingsRow row) => Show(row.Title, row.Detail, row.Reason, row.Greyed != null, row.Picture);
+
+    /// <summary>What it is says what stopped: in red.</summary>
+    public void Broken(bool yes) => detail.Style = Kit.Look(yes ? "KitWrong" : "KitDetail");
 
     public void Show(
         string words, string? what, string? why, bool dimmed, RowPicture? shown = null, string? marked = null)
@@ -175,6 +188,7 @@ sealed partial class PageRowView : RowView
     {
         row = (PageRow)now;
         words.Show(row);
+        words.Broken(row.Broken);
         value.Say(row.Value);
         value.Dimmed(row.Greyed != null);
         string?[] said = [row.Title, row.Spoken ?? row.Value, row.Detail];
@@ -405,6 +419,7 @@ sealed partial class FieldRowView : RowView
             Judge();
             if (row!.Wrong?.Invoke(input.Text) is null) row.Set(input.Text);
         };
+        if (first.Submit != null) input.Submitted += () => row!.Submit?.Invoke();
         value.VerticalAlignment = VerticalAlignment.Center;
         wrong.HorizontalAlignment = HorizontalAlignment.Right;
         Content = card = new RowCard(Kit.Line(value, input));
@@ -418,6 +433,7 @@ sealed partial class FieldRowView : RowView
         var mine = row.From is null;
         input.Show(mine);
         input.Accepts = row.Accepts;
+        input.Locked = row.Locked;
         // what is being typed stays: the settings keep a name without its last space, and never one that is wrong yet
         if (row.Text != input.Text.Trim() && row.Wrong?.Invoke(input.Text) is null) input.Text = row.Text;
         value.Say(mine ? null : NumberSettingRow.ReadOnly(row.Text, row.From));

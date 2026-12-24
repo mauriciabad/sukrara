@@ -75,12 +75,37 @@
     <Setter Property="FontSize" Value="16" />
     <Setter Property="FontFamily" Value="{ThemeResource SymbolThemeFontFamily}" />
   </Style>
+  <!-- words that stand on a button: greyed, they are dimmed once, by themselves -->
+  <Style x:Key="KitOwnInk" TargetType="UserControl">
+    <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+  </Style>
   <!-- a small word after a title: Recommended -->
   <Style x:Key="KitMark" TargetType="Border">
     <Setter Property="Background" Value="{ThemeResource SubtleFillColorSecondaryBrush}" />
     <Setter Property="CornerRadius" Value="8" />
     <Setter Property="Padding" Value="8,1" />
     <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <!-- a check on a picture: it is done -->
+  <Style x:Key="KitDone" TargetType="Border">
+    <Setter Property="Background" Value="{ThemeResource SystemFillColorSuccessBrush}" />
+    <Setter Property="Width" Value="18" />
+    <Setter Property="Height" Value="18" />
+    <Setter Property="CornerRadius" Value="9" />
+    <Setter Property="Margin" Value="30,30,0,0" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="VerticalAlignment" Value="Top" />
+  </Style>
+  <!-- a large answer, and the one chosen so far -->
+  <Style x:Key="KitCard" TargetType="Button" BasedOn="{StaticResource KitRowButton}">
+    <Setter Property="VerticalAlignment" Value="Stretch" />
+    <Setter Property="VerticalContentAlignment" Value="Top" />
+    <Setter Property="MinHeight" Value="170" />
+  </Style>
+  <Style x:Key="KitCardChosen" TargetType="Button" BasedOn="{StaticResource KitCard}">
+    <Setter Property="BorderBrush" Value="{ThemeResource AccentFillColorDefaultBrush}" />
+    <Setter Property="BorderThickness" Value="2" />
+    <Setter Property="Padding" Value="15,11" />
   </Style>
   <!-- what a preview stands on -->
   <Style x:Key="KitGround" TargetType="Border">

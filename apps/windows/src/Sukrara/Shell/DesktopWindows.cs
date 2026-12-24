@@ -4,6 +4,7 @@
 using Sukrara.App;
 using Sukrara.Core;
 using Sukrara.Graph;
+using Sukrara.Share;
 
 namespace Sukrara.Desktop;
 
@@ -33,7 +34,10 @@ sealed class DesktopWindows : WindowOpening
             AddTreatment = Coordinator.AddTreatment,
             Settings = Coordinator.Settings,
             Sets = Coordinator.Sets,
-            Setup = new SetupModel(Coordinator.Settings, model.LoginItem),
+            Follow = Coordinator.Following,
+            Leave = Coordinator.Leave,
+            Sources = Coordinator.Sources,
+            Setup = new SetupModel(Coordinator.Settings, model.LoginItem) { Waits = () => model.Link is LinkState.Requested },
             OpenSetup = OpenSetup,
             // only the app itself makes a sound: a trial run beside it would be taken for an alert
             Sounds = model.Plan.Mode.MakesSound ? new SoundPreview(new SystemSoundOutput(model.Plan.Mode)) : null,
@@ -73,7 +77,13 @@ sealed class DesktopWindows : WindowOpening
     /// <summary>The first start of the app itself: setup opens.</summary>
     public void Welcome()
     {
-        if (SetupPages.Offered && desk.Setup.Flow.IsFirstRun && !desk.Model.Plan.IsOffline) OpenSetup();
+        if (desk.Model.ReadsGlucose && desk.Setup.Flow.IsFirstRun && !desk.Model.Plan.IsOffline) OpenSetup();
+    }
+
+    public void OpenFollow()
+    {
+        if (desk.Setup.TakeInvite(open: setup != null)) OpenSetup();
+        else Go(PageId.Settings, $"{SettingsPane.Source.RawValue}/{new SettingsPage.Follow().Id}");
     }
 
     void OpenSetup()

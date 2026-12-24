@@ -726,7 +726,8 @@ with made-up data; a release build says that this version can't read glucose yet
   **Guides** and **Settings**. Closing it leaves Sukrara running beside the clock; it says so the first time.
 - **Settings** is a start page with a row per page, the page's path on top and a search. The Mac's pages in the Mac's order, plus
   **Taskbar** (where the glucose is seen and how it looks there). It always opens on its start page, so the Mac's `settings.pane` isn't
-  used. *Source*, and what of *Insulin pump* needs one, is greyed: *Not in this version yet*.
+  used. *Source*, and what of *Insulin pump* needs one, is greyed while the app has no logic: *Not in this version yet*
+  ([The source of the glucose](#the-source-of-the-glucose-windows)).
 - **A dose is what is on screen**: a field hears every key at once, *Save* reads what the fields hold at that moment, a redraw never
   writes over typing, and what the form writes itself (a step of the arrows, a logged amount) leaves the cursor at the end. One
   press logs once, a held Enter and a quick second press too, and the key that saved presses nothing behind the window. **Every typed
@@ -737,9 +738,9 @@ with made-up data; a release build says that this version can't read glucose yet
   to on screen. *Confirm levels* waits while one is wrong and goes to it.
 - **Drawing never ends the app**: a picture that can't be drawn leaves its place empty (never the one before, an old glucose) and is
   logged; the alerts go on.
-- **Setup** (`SetupFlow`): Welcome, Alerts, *Where do you want to see your glucose?*, Notifications, Start with Windows, Done. It goes on
-  where it was left. It says that a PC that sleeps or is off alerts nobody. The phone, pump, source and follow steps come with
-  *Settings › Source*; until then it doesn't open by itself.
+- **Setup** (`SetupFlow`): Welcome, *Do you have Sukrara on your phone?*, *Do you use an insulin pump?*, Source, Follow or connect, Alerts,
+  *Where do you want to see your glucose?*, Notifications, Start with Windows, Done ([below](#following-someone-and-the-first-run-windows)).
+  It goes on where it was left. It says that a PC that sleeps or is off alerts nobody.
 - **A Sukrara that doesn't answer**: started again (Start, or *Open Sukrara* on a notice), the new one waits 5 s for the running one, then
   offers to end it and open anew; one that is quitting is waited for. Never two at once, never ended without a yes.
 - **A right click on Sukrara's taskbar button**, or on Sukrara in the Start menu: *Add treatment*, *Treatments*, *Glucose report*,
@@ -755,6 +756,76 @@ with made-up data; a release build says that this version can't read glucose yet
 *Edit*, *Delete*, then *Undo* or Ctrl+Z. *Muted* → *Unmute* in the panel, on Home, in the overview's pill or the icon's right-click.
 *Setup left halfway* → *Finish setup* in the panel. *Sukrara running with nothing on screen* → the icon behind the ^, or Start ›
 Sukrara; *Quit Sukrara* in the icon's right-click ends it.
+
+## Following someone, and the first run (Windows)
+
+The Mac's ([First-run setup](#first-run-setup-mac)), on *Settings › Source › Follow someone* and in the setup's follow step: the same page in both
+(`FollowStep`, `FollowModel`). The link itself is the logic's ([docs/67](67-windows-logic.md)): a version without one shows the page greyed, *This
+version can't read glucose yet*, and doesn't open the setup by itself.
+
+- **Ways in**: a link pasted, dropped, or opened in the browser (`sukrara:join#…`, Sukrara running or not: one that starts it waits until it
+  can be looked up); a picture with the QR code, chosen or dropped (PNG, JPEG, WebP, HEIC where Windows opens it); the phone held up to the
+  PC's camera; a phone nearby with *Pair nearby* open. A text that is no invite never leaves the PC, and the link leaves the field once used.
+- **Who invites comes first**: their name and picture, whether treatments can be added too, and, for someone who reads another source, what their yes
+  changes. The name (the PC's own until changed) and picture they will see are chosen there. Nothing reaches the wearer before *Follow*, which
+  Enter never presses; Esc is *Cancel*.
+- **A source in use goes on, with its alerts, until the wearer allows** ([docs/67](67-windows-logic.md#the-source-while-a-follow-waits); the Mac and Android stop it as
+  they ask). Only then the glucose, the alerts and *Settings from* are theirs, all at once. Declined, used, expired or cancelled: nothing has
+  changed. While it waits the page says both, whose answer and which source goes on, and *Settings › Source* has the way to it.
+- **Whose history this PC holds is asked before**, where another person's would delete it (*Is it the same person?*): closing the question asks nobody
+  anything, and *Someone else* deletes it only once they allow.
+- **Waiting**: their picture, the code their phone may ask for, *Cancel*, which takes the request back; one that couldn't be taken back says so.
+  Every end has its words above the field for a new link, and an invite of another version says who updates.
+- **A phone nearby** shows at the end of the page, so nothing moves while someone types. Then the six digits: *Same code* and *Different code* look
+  alike, and the answer is about the digits that were on screen. Without Bluetooth, or with it off or refused, its row says so.
+- **The camera** (`QRScanner`, `SystemCamera`) runs only while the scanner is on screen in a window that isn't minimized, and is shared with a call.
+  The picture is read on the PC (ZXing.Net), never kept or sent. Another QR code says so and the scan goes on. Refused by Windows, it
+  opens Windows' page and starts by itself afterwards. A trial run shows a made-up camera. An iPhone as the camera has no counterpart.
+- **Settings › Source › Sukrara on a phone** (`FollowingRows`): whom, the last reading, how the readings arrive and *Reconnect now*, their source
+  and sensor, *How you appear*, *Stop following…*, and who hasn't been told yet that this PC left.
+- **Leaving** (`LeaveLinkModel`): as on the Mac, only the questions whose answers differ, the safe ones preselected. *Stop following* alone also says that
+  this PC then alerts nobody. If it can't leave, the dialog stays and says so, and their settings go on deciding.
+- **The first run** opens by itself once, only where glucose can be read. An answer never stops a source in use: *Yes* reads it until somebody
+  is followed, and another source takes its place once it has connected. An invite that opens Sukrara for the first time shows after the
+  first page, which says what Sukrara isn't.
+- **The icon behind the ^** (`HiddenIcon`): with *Only the icon* chosen and Windows 11 keeping it behind the ^, the panel says so once, with
+  *Taskbar settings…*. Windows 10 doesn't tell, so there is no tip there. Windows' own list is only read.
+
+**States and exits**: *Looking up* → *Cancel*. *Who invites* → *Follow* / *Cancel*. *Asking*, *waiting* → *Cancel*; their answer comes by itself.
+*Declined, used, expired, removed, broken* → a new link on the same page, or *Stop following…*; beside a source in use, *OK*. *Is it the same person?* → an
+answer, or *Cancel*: the invite is still there. *Code on screen* → *Same code* / *Different code*. *Phone
+nearby* → *Ask to follow* / *Not now*. *Scanner* → *Cancel* (Esc), another step, a link, or the invite read. *Camera refused* → *Open Windows' camera settings*;
+*none* → connect one, *Try again*. *Following* → *Stop following…* → its questions / *Cancel*. *Not told yet* → goes by itself once online.
+*Setup* → *Back*; *Skip* on every step but the two about the source; closing it → *Finish setup…*. *Tip about the ^* → *Taskbar settings…* / *Not now*, for good.
+
+## The source of the glucose (Windows)
+
+The Mac's Settings › Source, whole ([Source](#source-whose-glucose-and-where-it-comes-from-both-apps)), as pages: *Choose pump…* and *Choose source…* are pages too, so the path is the
+way back, and going back changes nothing. The sources themselves, their passwords and their histories are the logic's ([docs/67, The
+sources](67-windows-logic.md#the-sources)); this app shows what it says and asks for the rest (`AppModel.Source.cs`, `SourceSettings`).
+
+- **What can be chosen is what the logic can read.** Another source stands in the lists greyed, *Not in this version yet*; what only a phone reads,
+  *Only on an Android phone*. Nothing is hidden. The settings' search leads to the lists and to the source in use, never into a sign-in.
+- **A source that has to connect takes over only once it has** (LibreLinkUp, Dexcom Share, Nightscout, MiniMed): until then the one in use goes on, and the
+  page says so. *Sukrara on a phone* opens *Follow someone*, and takes over once the wearer allows. A pump that brought the glucose goes with the
+  source it came with, at the same moment.
+- **Nothing changes person, and nothing is deleted, without the question that says so.** *Keep following?*, *Is it the same person?*, *Read Bea's
+  glucose?* and *Is this Ana's pump?* are the Mac's, word for word. They say that a history stays apart only if the logic keeps it apart; else they
+  say that it is deleted. Enter and Esc answer none of them. A question nobody answered (the window was closed) waits on the page, with *Answer…*.
+- **A password** is in its field, then in one message to the logic, and nowhere else: it goes when it is sent, when the page is left and when the window
+  closes. One click makes one try; a locked Dexcom account can't be tried before its time.
+- **MiniMed signs in on Medtronic's own page**, in a window of Sukrara's (WebView2) that shows whose page it is, reads nothing of it and keeps
+  nothing of it; its reason is in docs/67. Without WebView2 the page says so, with *Get WebView2*.
+- **How it goes** is said in the source's own words, with the one thing that helps; Narrator says it when it changes. While the logic doesn't run
+  nothing says that glucose comes.
+- **Setup** shows the same lists and the same *Connect* (`SourceChoices`, `PumpChoices`, `ConnectForm`).
+- **Not there yet**: Juggluco on this network, and a real sign-in with any service (built against a stand-in for the logic).
+
+**States and exits**: *No source* → *Choose source…*. *Picked, not connected* → sign in, or back: the one in use never stopped. *Signing in* → *Cancel*, or its
+answer. *Refused* → type again. *Locked* → the time it ends. *Several people* → pick one, *Change account*. *Another person found* → *Answer…* → yes, or
+*Cancel*: nothing changed. *Signed in, no glucose* (Dexcom) → *Try again*, *Use it anyway*, *Change account*, *Keep this account*. *Medtronic's page open* → sign in, close
+it, *Cancel*. *Signed out by the service* → *Sign in again*. *Connected* → *Change account…*, *Sign out…*, another source. *Pump not shown* → *Answer…* / *Change…*. *Pump taken
+off* → *Undo*. *Also saved* → *Sign out…*, *Forget…*, *Delete…*, each asked first. *Not done* → said at the top; nothing changed.
 
 ## Alerts on this PC (Windows)
 

@@ -266,6 +266,7 @@ sealed partial class LogicModel : AppModel
             Refresh();
         }
         else Forget();
+        FollowStanding();
         Touch();
     }
 }

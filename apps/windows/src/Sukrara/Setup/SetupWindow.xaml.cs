@@ -42,7 +42,14 @@ public sealed partial class SetupWindow : Window
         var place = WindowPlace.First(new Rect(area.X, area.Y, area.Width, area.Height), scale, Wide, High);
         AppWindow.MoveAndResize(new RectInt32(place.X, place.Y, place.Width, place.Height));
         model.Changed += Update;
-        Closed += (_, _) => model.Changed -= Update;
+        // what the sources ask is asked over it
+        if (host.Sources is { } sources) sources.Shown = host;
+        Closed += (_, _) =>
+        {
+            model.Changed -= Update;
+            model.Closed();
+            if (host.Sources is { } left && left.Shown == host) left.Shown = null;
+        };
         // back from Windows' settings: what was turned on there is seen
         Activated += (_, e) =>
         {
@@ -65,6 +72,8 @@ public sealed partial class SetupWindow : Window
         var another = step is null || now != showing;
         if (another)
         {
+            // no password stays behind a step that was left
+            if (showing.Step == SetupFlow.Step.Follow) host.Sources?.ForgetTyped();
             showing = now;
             step = new StepView();
             // no movement when Windows' animations are off: the transition itself looks
@@ -80,6 +89,7 @@ public sealed partial class SetupWindow : Window
         Show(NextPlace, page.Next is { Greyed: { } why } next
             ? next with { Greyed = why with { Press = step.FocusWrong } } : page.Next, accent: true);
         Why.Say(page.Next?.Greyed?.Reason);
+        if (host.Leave is { } leave) LeaveLinkDialog.ShowNext(leave, LeaveOrigin.Setup, Root);
         if (!another) return;
         Place.Content = step;
         Scroll.ChangeView(null, 0, null, disableAnimation: true);

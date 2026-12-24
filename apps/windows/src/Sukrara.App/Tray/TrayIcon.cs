@@ -13,7 +13,9 @@ namespace Sukrara.App;
 /// or colour changes. Its window also hears what Windows tells every app: the time, the settings, the end.</summary>
 sealed unsafe class TrayIcon() : NativeWindow("app.mauri.sukrara.tray", 0, 0)
 {
-    const uint Message = Native.WM_APP + 1, Id = 1;
+    const uint Message = Native.WM_APP + 1;
+    /// <summary>Which of the program's icons it is, to Windows.</summary>
+    internal const int Id = 1;
 
     // a real (never shown) window, not a message-only one: only top-level windows hear that Explorer started again
     readonly uint taskbarCreated = Native.RegisterWindowMessageW("TaskbarCreated");

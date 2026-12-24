@@ -91,7 +91,7 @@ sealed partial class FixtureModel : AppModel
         var asked = env("SUKRARA_PUMP") ?? "auto";
         var pump = asked == "none" ? null : SyntheticPump.Of(asked) ?? throw new ArgumentException(
             $"SUKRARA_PUMP={asked}: unknown state or kind (contracts/pump/synthetic.json)");
-        return new FixtureModel(plan, settings, pump);
+        return new FixtureModel(plan, settings, pump).LinkedAs(env("SUKRARA_LINK"));
     }
 
     // MARK: what can be tried
@@ -313,8 +313,8 @@ sealed partial class FixtureModel : AppModel
     public override LinkState Link => link;
     public override bool KeychainUnreadable => false;
     public override bool BluetoothBlocked => false;
-    public override string? LinkName => link.IsFollowing ? Name : null;
-    public override Profile? Me => link.IsFollowing ? me : null;
+    public override string? LinkName => link is LinkState.NotFollowing ? null : wearer;
+    public override Profile? Me => link is LinkState.NotFollowing ? null : me;
 
     public override Task<bool> SetProfile(Profile me)
     {
@@ -329,14 +329,6 @@ sealed partial class FixtureModel : AppModel
 
     public override WearerSettings? Wearer => FollowsSomeoneElse ? theirs : null;
     public override (bool Held, DateTimeOffset? Since) LinkHistory => (true, made.FirstOrDefault()?.T);
-
-    public override Task<bool> LeaveLink(bool keepHistory)
-    {
-        link = new LinkState.NotFollowing();
-        if (FollowsSource) Tried = new NoDataReason.NoSource();
-        SettingsChanged();
-        return Task.FromResult(true);
-    }
 
     // MARK: treatments
 

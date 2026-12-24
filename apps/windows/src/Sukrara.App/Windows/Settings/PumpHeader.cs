@@ -220,7 +220,7 @@ static class PumpHeader
             Button = says switch
             {
                 PumpSays.None => Choose(model),
-                PumpSays.NoSource => ToSource(model, L10n.T("Choose source…")),
+                PumpSays.NoSource => ToSource(model, L10n.T("Choose source…"), new SettingsPage.ChooseSource()),
                 PumpSays.Waiting or PumpSays.Old => ToSource(model, L10n.T("Check source…")),
                 _ => ToSource(model, L10n.T("Source…")),
             },
@@ -228,10 +228,15 @@ static class PumpHeader
     }
 
     /// <summary><i>Choose pump…</i>, on every page that needs one: the pumps to choose from are Settings › Source's.</summary>
-    public static Act Choose(SettingsModel model) => ToSource(model, L10n.T("Choose pump…"));
+    public static Act Choose(SettingsModel model) =>
+        ToSource(model, L10n.T("Choose pump…"), new SettingsPage.ChoosePump());
 
-    static Act ToSource(SettingsModel model, string label) =>
-        new(label, () => model.Go(SettingsPane.Source)) { Greyed = SettingsPane.Source.Missing };
+    /// <param name="list">What to choose from; null = the page itself.</param>
+    static Act ToSource(SettingsModel model, string label, SettingsPage? list = null) => new(label, () =>
+    {
+        model.Go(SettingsPane.Source);
+        if (list != null) model.Open(list);
+    }) { Greyed = model.Missing(SettingsPane.Source) };
 
     /// <summary>"Temp Target until 21:30".</summary>
     static string Doing(PumpCard.State state, SettingsHost host)

@@ -33,7 +33,7 @@ def program(machine=0x8664, version=(0, 2, 0), more=b""):
 
 def a_build(**changed):
     files = {"Sukrara.exe": program(), "Sukrara.Restart.exe": program(), "Sukrara.dll": program(more=b"FeedUpdater\0"),
-             "createdump.exe": program(), "es-ES/words.txt": b"words"}
+             "createdump.exe": program(), "es-ES/words.txt": b"words", wr.NOTICES: b"MIT"}
     files.update(changed)
     return {k: v for k, v in files.items() if v is not None}
 
@@ -84,6 +84,46 @@ class Checks(unittest.TestCase):
     def test_a_key_in_the_app_is_a_key(self):
         key = wr.public_key(wr.ROOT)
         self.assertTrue(key is None or len(key) == 32)
+
+
+class Licences(unittest.TestCase):
+    def setUp(self):
+        self.home = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.home)
+
+    def package(self, name, spec="", **files):
+        folder = os.path.join(self.home, *name.split("/"))
+        os.makedirs(folder)
+        for path, text in dict({"p.nuspec": spec}, **{k.replace("_", "."): v for k, v in files.items()}).items():
+            with open(os.path.join(folder, path), "wb") as f:
+                f.write(text.encode("cp1252"))
+        return folder
+
+    def assets(self, **runtime):
+        """A build's list: name = whether something of it ships."""
+        names = {"a/1.0", "b/2.0", "tool/3.0"}
+        ships = {"a/1.0": {"runtime": {"lib/a.dll": {}}}, "b/2.0": {"native": {"b.dll": {}}},
+                 "tool/3.0": {"runtime": {"lib/_._": {}}}}
+        return {"packageFolders": {self.home: {}}, "libraries": {n: {"path": n} for n in names},
+                "targets": {"net10.0": {}, "net10.0/win-x64": {n: dict(ships[n], type="package") for n in names}}}
+
+    def test_what_ships_brings_its_licence(self):
+        self.package("a/1.0", LICENSE="Do as you like. \u00a9 A", NOTICE_txt="And say so.")
+        self.package("b/2.0", '<license type="expression">MIT</license><copyright>\u00a9 B</copyright>')
+        found = wr.shipped_packages(self.assets(), "win-x64")
+        self.assertEqual(set(found), {"a/1.0", "b/2.0"})
+        text = wr.notices(found)
+        for part in ("a 1.0", "Do as you like. \u00a9 A", "And say so.", "b 2.0", "\u00a9 B", "Permission is hereby granted"):
+            self.assertIn(part, text)
+        self.assertNotIn("tool", text)
+
+    def test_one_without_a_word_stops_the_release(self):
+        self.package("a/1.0", '<license type="expression">Unheard-Of-1.0</license>')
+        with self.assertRaises(wr.Refused) as no:
+            wr.notices(wr.shipped_packages(self.assets(), "win-x64"))
+        self.assertIn("a/1.0, b/2.0", str(no.exception))
+        self.assertEqual(wr.file_problems(a_build(**{wr.NOTICES: None}), "x64", "0.2.0", set()),
+                         ["THIRD-PARTY-NOTICES.txt is missing: others' licences"])
 
 
 class Packages(unittest.TestCase):

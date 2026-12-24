@@ -98,6 +98,9 @@ public sealed partial class TextInput : UserControl
         }
     }
 
+    /// <summary>Words, which Windows may mark as misspelt; false = a link, an address, a code.</summary>
+    public bool Words { init => plain.IsSpellCheckEnabled = value; }
+
     /// <summary>Whether a text can be typed: one that can't (too long) is refused as it is typed, and the cursor stays.
     /// Null = any.</summary>
     public Func<string, bool>? Accepts { get; set; }

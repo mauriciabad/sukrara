@@ -49,6 +49,22 @@ abstract record RowPicture
         public override SKBitmap? Draw(PictureLight light) => null;
     }
 
+    /// <summary>Another app or service, by its own icon.</summary>
+    public sealed record Service(AppService Of, double Side = InRow) : RowPicture
+    {
+        public override Size Size => Square(Side);
+
+        public override SKBitmap Draw(PictureLight light)
+        {
+            var px = Math.Max(1, (int)Math.Ceiling(Side * light.Scale));
+            var picture = new SKBitmap(new SKImageInfo(px, px, SKColorType.Rgba8888, SKAlphaType.Premul));
+            using var canvas = new SKCanvas(picture);
+            canvas.Clear(SKColors.Transparent);
+            ServiceArt.Draw(canvas, Of, new Rect(0, 0, px, px));
+            return picture;
+        }
+    }
+
     /// <summary>One the icon font has no picture of.</summary>
     public sealed record Pane(PaneIcon Icon) : RowPicture
     {

@@ -172,6 +172,7 @@
     }
   ],
   "network_ok": [
+    {"path": "apps/windows/src/Sukrara/Settings/SignInWindow.cs", "reason": "THE window of a service's own sign-in page (MiniMed's, docs/67 'Medtronic's own page'), in Windows' WebView2: opens the one https address the logic gives when the person presses Sign in to CareLink…; any page that isn't https is stopped (data: only in debug builds, the made-up page), nothing of it is read or kept"},
     {"path": "apps/windows/src/Sukrara.Share/Http.cs", "reason": "THE Windows app's one HTTP client (URLSession's twin) for every source: https with Windows' own certificate check, no redirect followed, no cookie kept; plain http only for a request that says AllowCleartext (HttpTests), which only Juggluco on this network and Nightscout on this PC may; tests use fakes or a loopback server"},
     {
       "path": "apps/android/core/data/src/main/kotlin/app/mauri/sukrara/core/data/medtrum/EasyView.kt",

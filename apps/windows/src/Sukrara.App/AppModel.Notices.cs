@@ -119,6 +119,18 @@ abstract partial class AppModel
     /// <summary><i>Not now</i> on it: closed for good (choosing in Settings › Alerts ends it too).</summary>
     public void CloseRingsTip() => Close(WindowsSettings.AlertRingsTipClosed);
 
+    /// <summary>Whether Windows keeps Sukrara's icon behind the ^; null = this run, or this Windows, doesn't say.</summary>
+    public HiddenIcon? Icon { get; init; }
+
+    /// <summary>The icon is the only place of the glucose, and it is hidden: nobody sees a number (docs/65 "Out of the ^").
+    /// </summary>
+    public bool ShowsIconTip =>
+        Settings.Value(WindowsSettings.GlucosePlace) == GlucosePlace.IconOnly.RawValue
+        && !Settings.Value(WindowsSettings.IconTipClosed) && Icon?.Now == true;
+
+    /// <summary><i>Not now</i> on it: closed for good.</summary>
+    public void CloseIconTip() => Close(WindowsSettings.IconTipClosed);
+
     /// <summary>When Sukrara was first used on this PC (<c>GuideTip.FirstUse</c>); null = not known.</summary>
     public DateTimeOffset? FirstUse { get; init; }
 
@@ -132,7 +144,7 @@ abstract partial class AppModel
             Closed = Settings.Value(WindowsSettings.GuideTipClosed),
             SetupDone = setupDone,
             Alerting = Alerts?.Ui.Active.Count > 0,
-            OtherNotice = ShowsNotificationsWarning || ShowsRingsTip || Blocked.Count > 0 || StopNews != null
+            OtherNotice = ShowsNotificationsWarning || ShowsRingsTip || ShowsIconTip || Blocked.Count > 0 || StopNews != null
                 || Alerts?.FailedSteps.Count > 0 || Updates?.Reminder != null || AskFailed || Damaged != null
                 || SettingsFile is { } file && (file.Unsaved != null || file.Lost != null),
             CardShown = NoDataReason == null,

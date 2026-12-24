@@ -74,17 +74,33 @@ abstract partial record FromLogic
     /// <param name="Problem">While <c>broken</c>: why.</param>
     /// <param name="Site">The online source <paramref name="Path"/> is about; null = the followed phone.</param>
     /// <param name="Held">This PC holds readings or treatments received through the link; null = not known.</param>
+    /// <param name="Avatar">The wearer's picture; also of one who only invited.</param>
+    /// <param name="Status">Their source and how it is doing, as their phone last said it (contracts/sources/status.json);
+    /// null = not yet.</param>
+    /// <param name="Untold">Who hasn't been told yet that this PC stopped following them ("" = nobody knows the name), also
+    /// while another is followed; null = nobody.</param>
     public sealed record Link(
         string State, string? Code, LinkState.PairingCheck? Pairing, LinkProblem? Problem, string? Name, LogicProfile? Me,
-        bool CanWrite, LinkPath? Path, string? Site, bool? Held, long? HeldSince, bool KeysUnreadable) : FromLogic;
+        bool CanWrite, LinkPath? Path, string? Site, bool? Held, long? HeldSince, bool KeysUnreadable,
+        JsonElement? Avatar = null, WearerStatus? Status = null, string? Untold = null) : FromLogic;
+
+    /// <summary>The phones nearby that offer to be followed (<i>Pair nearby</i> is open on them), while the window looks for
+    /// them (<see cref="ToLogic.SearchNearby"/>).</summary>
+    public sealed record Offers(ValueList<LogicOffer> List) : FromLogic;
 
     /// <summary>The settings the followed phone shares, as <see cref="LogicSettings"/> writes them; null = none have
     /// arrived.</summary>
     public sealed record Wearer(ValueMap<string, JsonElement>? Settings) : FromLogic;
 
-    /// <summary>Whose glucose and where from (<paramref name="Chosen"/>; null = not answered), and every source's account.
-    ///</summary>
-    public sealed record Sources(LogicChosen? Chosen, ValueList<LogicSource> List) : FromLogic;
+    /// <summary>Whose glucose and where from (<paramref name="Chosen"/>; null = not answered), and every source it can read,
+    /// set up or not.</summary>
+    /// <param name="Pumps">The accounts of the pumps that have one of their own.</param>
+    /// <param name="Kept">The histories of people whose glucose isn't shown now, newest first.</param>
+    /// <param name="KeepsApart">Another person's history stays, apart; false, or not said = it is deleted once another one is
+    /// read.</param>
+    public sealed record Sources(
+        LogicChosen? Chosen, ValueList<LogicSource> List, ValueList<LogicSource>? Pumps = null,
+        ValueList<LogicKept>? Kept = null, bool KeepsApart = false) : FromLogic;
 
     /// <summary>What the map of the glucose's way needs beside the other states (contracts/sources/flow.json).</summary>
     /// <param name="Name">The person's name.</param>
@@ -120,14 +136,63 @@ sealed record LogicReason(string What, TreatmentKind? Kind, long? At, long? Unti
 /// <summary>Whose glucose (<paramref name="Person"/>: <c>yours</c> / <c>theirs</c>) and where from.</summary>
 sealed record LogicChosen(string Person, SourceKind Kind);
 
-/// <summary>A source as it is set up.</summary>
-/// <param name="Account">As shown to the person, never a password.</param>
+/// <summary>A source, or a pump's own account, as it is set up (<see cref="SourceAccount"/> says what each means).</summary>
+/// <param name="Account">As shown to the person, never a password; null = not set up.</param>
 /// <param name="State">How it is doing (contracts/sources/health.json); null = not set up.</param>
 /// <param name="People">Whom the account can show, to choose from.</param>
 /// <param name="Last">Its newest reading.</param>
-sealed record LogicSource(SourceKind Kind, string? Account, string? State, ValueList<LogicPerson> People, long? Last);
+sealed record LogicSource(
+    AccountKind Kind, string? Account, string? State, ValueList<LogicPerson>? People, long? Last)
+{
+    /// <summary>Whom it reads; null = nobody yet.</summary>
+    public string? Reads { get; init; }
+    /// <summary>Whom a sign-in found, until <see cref="ToLogic.Patient"/> says what to do.</summary>
+    public LogicWaits? Waits { get; init; }
+    /// <summary>Whose readings or treatments there are from it, also after a sign-out; null = nobody's.</summary>
+    public string? Held { get; init; }
+    /// <summary>What is wrong with what this PC keeps of it: <see cref="AccountTrouble"/>'s names.</summary>
+    public string? Trouble { get; init; }
+    /// <summary>When a wait ends.</summary>
+    public long? Until { get; init; }
+    /// <summary>Its next maintenance.</summary>
+    public LogicSpan? Ahead { get; init; }
+    public string? Region { get; init; }
+    /// <summary>The account isn't the wearer's own: it follows someone.</summary>
+    public bool Follows { get; init; }
+    public LogicLocked? Locked { get; init; }
+    /// <summary>A token is kept.</summary>
+    public bool Token { get; init; }
+    /// <summary>Both ways; null = it has none.</summary>
+    public bool? Treatments { get; init; }
+    public bool ReadOnly { get; init; }
+    public LogicFill? Fill { get; init; }
+}
 
-sealed record LogicPerson(string Id, string Name);
+/// <param name="Glucose">false = the account has none yet.</param>
+/// <param name="Other">There are readings or treatments of someone here, and this may be another person.</param>
+sealed record LogicWaits(string Id, string? Name, bool Glucose = true, bool Other = true);
+
+sealed record LogicSpan(long Start, long End);
+
+/// <summary>An account that may not be tried before <paramref name="Until"/>.</summary>
+sealed record LogicLocked(string Account, string? Region, long Until);
+
+/// <summary>The read-back of the history: <paramref name="State"/> = <c>running</c> (back to <paramref name="To"/>),
+/// <c>fills</c>, <c>stopped</c> or <c>retrying</c>.</summary>
+sealed record LogicFill(string State, long? To);
+
+/// <summary>A kept history.</summary>
+/// <param name="Kind">Where it came from.</param>
+/// <param name="At">When it was read last.</param>
+sealed record LogicKept(string Id, string Kind, string? Name, long At);
+
+sealed record LogicPerson(string Id, string? Name);
+
+/// <summary>A phone that offers to be followed.</summary>
+/// <param name="Id">What <see cref="ToLogic.JoinNearby"/> calls it: another offer of the same phone has another.</param>
+/// <param name="Update">Theirs is of another version: whose Sukrara must update, <c>this</c> or <c>wearer</c>; null = it can
+/// be followed.</param>
+sealed record LogicOffer(string Id, string Name, JsonElement? Avatar, string? Update);
 
 /// <summary>A name and a picture (contracts/protocol/identity/profile-v1.json).</summary>
 sealed record LogicProfile(string Name, JsonElement? Avatar)

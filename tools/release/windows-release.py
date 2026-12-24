@@ -195,6 +195,8 @@ def file_problems(files, arch, version, debug):
             out.append("%s is missing" % name)
         elif file_version(files[name]) != version:
             out.append("%s is version %s, not %s" % (name, file_version(files[name]), version))
+    if NOTICES not in files:
+        out.append("%s is missing: others' licences" % NOTICES)
     for name, data in sorted(files.items()):
         if name.lower().endswith(".pdb"):
             out.append("%s: debug symbols" % name)
@@ -245,6 +247,83 @@ def package_problems(path, built, pid, version, arch):
     out += ["%s isn't the one that was built" % n for n in sorted(set(have) & set(built)) if have[n] != built[n]]
     out += ["the updater is missing"] if "Squirrel.exe" not in have else []
     return out
+
+
+# MARK: the licences of what ships
+
+NOTICES = "THIRD-PARTY-NOTICES.txt"
+NOTICE_FILE = re.compile(r"(?i)^(licen[sc]e|notice|third-party-notices)(\.(txt|md))?$")
+
+
+def shipped_packages(assets, runtime):
+    """The packages a build took something from that ships ({name: folder}), by NuGet's own list of that build."""
+    homes = list(assets["packageFolders"])
+    target = next((t for t in assets["targets"] if t.endswith("/" + runtime)), None)
+    if target is None:
+        raise Refused("the build has no list of its packages for %s" % runtime)
+    out = {}
+    for name, what in assets["targets"][target].items():
+        files = [f for part in ("runtime", "native", "runtimeTargets") for f in what.get(part, {})]
+        if what.get("type") == "package" and any(not f.endswith("_._") for f in files):
+            path = assets["libraries"][name]["path"]
+            out[name] = next((os.path.join(h, path) for h in homes if os.path.isdir(os.path.join(h, path))), None)
+    return out
+
+
+def licence_text(*path):
+    """Others' texts are in whatever they were written in."""
+    with open(os.path.join(*path), "rb") as f:
+        data = f.read()
+    try:
+        return data.decode("utf-8-sig").strip()
+    except UnicodeDecodeError:
+        return data.decode("cp1252", "replace").strip()
+
+
+def package_notice(name, folder):
+    """What a package asks to be passed on with it: its own files, or the text of the licence it names with its copyright.
+    None = it says nothing, and nobody may ship it before someone has looked."""
+    if folder is None:
+        return None
+    own = [n for n in sorted(os.listdir(folder)) if NOTICE_FILE.match(n)]
+    if own:
+        return "\n\n".join(licence_text(folder, n) for n in own)
+    spec = next((licence_text(folder, n) for n in os.listdir(folder) if n.endswith(".nuspec")), "")
+    said = re.search(r"<license type=\"expression\">([^<]+)</license>", spec)
+    text = os.path.join(os.path.dirname(os.path.abspath(__file__)), "licences", said.group(1) + ".txt") if said else ""
+    if not os.path.exists(text):
+        return None
+    who = [m.group(1) for m in (re.search(r"<%s>([^<]+)</" % t, spec) for t in ("copyright", "authors")) if m]
+    return "\n\n".join(who[:1] + [licence_text(text)])
+
+
+def notices(packages):
+    """The file that ships with the app: every part that isn't ours, and what its makers ask. A part without a word of its
+    licence stops the release."""
+    texts = {name: package_notice(name, folder) for name, folder in packages.items()}
+    silent = sorted(n for n, t in texts.items() if not t)
+    if silent:
+        raise Refused("no licence found for: %s" % ", ".join(silent))
+    line = "=" * 100
+    out = ["Sukrara for Windows is free software under the GNU GPL 3.0 or later: https://github.com/mauriciabad/sukrara",
+           "It ships with parts made by others. This is what their makers ask to be passed on.", ""]
+    for name in sorted(texts, key=str.lower):
+        out += [line, name.replace("/", " "), line, "", texts[name], ""]
+    return "\n".join(out).replace("\r\n", "\n") + "\n"
+
+
+def write_notices(build, publish, runtime):
+    """Into the app's folder, from the lists the build itself left."""
+    with open(os.path.join(build, "obj", "Sukrara", "project.assets.json"), encoding="utf-8") as f:
+        assets = json.load(f)
+    packages = shipped_packages(assets, runtime)
+    # .NET itself ships too: the app brings its own
+    with open(os.path.join(publish, "Sukrara.runtimeconfig.json"), encoding="utf-8") as f:
+        for part in json.load(f)["runtimeOptions"]["includedFrameworks"]:
+            name = "%s.Runtime.%s/%s" % (part["name"], runtime, part["version"])
+            packages[name] = next((p for p in (os.path.join(h, *name.lower().split("/"))
+                                               for h in assets["packageFolders"]) if os.path.isdir(p)), None)
+    write(os.path.join(publish, NOTICES), notices(packages))
 
 
 # MARK: build
@@ -305,6 +384,7 @@ def build(root, out, dry_run):
         says = [] if dry_run else ["-p:SukraraBuild=release"]
         run([net, "publish", "src/Sukrara/Sukrara.csproj", "-c", "Release", "-v", "q", "-p:Platform=" + platform,
              "-p:ArtifactsPath=" + os.path.join(work, "build"), "-o", publish] + says, windows, env)
+        write_notices(os.path.join(work, "build"), publish, "win-" + arch)
         built = folder_files(publish)
         stop("the %s build" % arch, file_problems(built, arch, version, debug))
         packed = os.path.join(work, "packed")

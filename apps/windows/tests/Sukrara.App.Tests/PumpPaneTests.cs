@@ -174,7 +174,7 @@ public class PumpPaneTests
         var form = PumpPane.Form(Host());
         var top = Assert.IsType<WornRow>(form.Rows.First());
         Assert.Equal(("No insulin pump", "This page needs one", "Choose pump…"), (top.Title, top.Detail, top.Button?.Title));
-        Assert.Equal(SettingsPane.Source.Missing, top.Button!.Greyed);
+        Assert.Null(top.Button!.Greyed);
         Assert.Equal(["Infusion set", "Reservoir", "Pump battery", "Mode names"], form.Rows.Skip(1).Select(r => r.Title));
         Assert.All(form.Rows.Skip(1), r => Assert.Equal("Needs an insulin pump", r.Greyed?.Reason));
     }

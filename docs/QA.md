@@ -2636,6 +2636,41 @@ English, light and dark.
 - [ ] Setup left halfway and opened again; a wrong alert level → *Confirm levels* doesn't go on.
 - [ ] Narrator over the panel, Add treatment and a settings page; a contrast theme; 100, 150 and 200 %.
 
+**Following someone** (`SUKRARA_LINK=none` for the made-up wearers; with a real phone, all of it once more)
+
+- [ ] A link pasted, dropped, opened from the browser with Sukrara closed and open; a link that is none. Enter twice, fast → nobody is followed.
+- [ ] A photo and a screenshot of the QR code, one from a dark theme, one without a code, a HEIC from an iPhone.
+- [ ] *Choose picture…* (Windows' own dialog: no script can press it). Make the picture first: on their phone *Share › Invite*, a screenshot sent to
+      this PC. Then *Settings › Source › Follow someone › Choose picture…*: the dialog opens over Sukrara, in *Pictures*, and lists only pictures.
+      Its *Cancel* and Esc → the page as it was. The screenshot → *Looking up the invite…*, then who invites. Any other picture → *No Sukrara invite QR
+      code found in that image*. The screenshot dragged from the Explorer onto the *Invite link* card does the same.
+- [ ] **A real camera** (never tried): its light goes off with *Cancel*, another page, the window minimized or closed, and the invite read; during a
+      video call; turned off in Windows' settings and on again; unplugged while it runs; two cameras.
+- [ ] **With LibreLinkUp working, follow someone and don't answer on their phone**: the glucose and a low's alert go on. Then *Deny*, and once more
+      with the invite expired and with *Cancel*: nothing changed. Then *Allow*: the glucose, the name and the alert settings are theirs at once.
+      The same with Sukrara closed and opened while it waits.
+- [ ] The same with a history here and *Someone else*: still there while it waits and after a *Deny*, gone after *Allow*.
+- [ ] A real phone: *Allow*, *Deny*, the invite used by another device, expired, removed. *Cancel* while it waits → the phone hears of it.
+- [ ] *Pair nearby*: the same six digits on both; *Different code* → nothing on the phone. Bluetooth off and refused.
+- [ ] *Stop following* online and with the internet off (*Not told yet*, gone once back); keep and delete the history; then another source.
+- [ ] First start of an installed Sukrara by an invite link → Welcome, then who invites. The setup closed at each step and opened again.
+- [ ] *Only the icon* with the icon behind the ^ → the tip in the panel; taken out → gone within a minute; *Not now* → never again.
+
+**The source** (made up: any password signs in; `refused`, `locked`, `offline`, `noOne`, `terms`… as the password is that answer; a Dexcom name that begins
+with `empty` has no glucose). Then all of it with a real account and the real logic, which nobody has done yet:
+
+- [ ] LibreLinkUp by keyboard alone: *Choose source…*, email, Enter, password, Enter, whose glucose. The old source goes on until then.
+- [ ] A wrong password (once); the internet off; *Change account…* and back; *Sign out*; two people, and from one to the other: what the question says
+      happens to the history is what happens.
+- [ ] A password typed, then another page, or the window closed → gone. *Copy report* and the logs have no password, email, token or name.
+- [ ] Nightscout: an address with `?token=` pasted and typed; http; a site that moved; *Treatments both ways* off and on.
+- [ ] Dexcom Share: another account → *Same person* / *Someone else* / *Cancel*; a locked account (never on purpose with a real one).
+- [ ] **MiniMed on Medtronic's real page** (never tried): the captcha, the code by email, the host in the bar, closing it, a second sign-in asks for
+      the password again; `%TEMP%\Sukrara-sign-in-*` is gone afterwards. Once on a Windows 10 without WebView2.
+- [ ] Medtrum: whose pump → yes, no, and another person's glucose afterwards → hidden and asked again.
+- [ ] A pump that brought the glucose → *No pump* → another source: both change together, and going back half-way changes nothing.
+- [ ] Narrator: the map's sentence, *In use*, a greyed row's reason, a sign-in's result without moving the focus.
+
 **Real alerts** (the icon's right-click › *Real alerts*, or the installed app once it has a source)
 
 - [ ] The sound stops with each button, the ×, and *Clear all* in the notification center.

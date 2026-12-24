@@ -15,6 +15,8 @@ interface WindowOpening
     /// <summary>Shows the small window of a treatment form, or brings it to the front.</summary>
     void Show(AddTreatmentForm form);
     void CloseAddTreatment();
+    /// <summary>Shows the follow step: in the setup while that is open or never was walked, else in the settings.</summary>
+    void OpenFollow();
 }
 
 /// <summary>Connects the windows to the running app (WindowCoordinator.swift): one model per kind of page over the one
@@ -25,13 +27,16 @@ sealed class WindowCoordinator
     readonly WindowOpening windows;
 
     /// <param name="sound">Whether this PC's sound can be heard.</param>
-    public WindowCoordinator(AppModel model, WindowOpening windows, Func<PcSoundState>? sound = null)
+    /// <param name="pcName">What someone followed sees this PC as until another name is typed; null = its own.</param>
+    public WindowCoordinator(
+        AppModel model, WindowOpening windows, Func<PcSoundState>? sound = null, string? pcName = null)
     {
-        (this.model, this.windows) = (model, windows);
+        (this.model, this.windows, source) = (model, windows, model.SourceKind);
         Settings = new SettingsModel(
             model.Settings, version: AppBuild.Version, distribution: model.Plan.Distribution, build: AppBuild.Current)
         {
             Following = () => model.Link.IsFollowing,
+            ReadsGlucose = () => model.ReadsGlucose,
             CardData = () => model.NewestReading is null ? null : model.CardData,
             NewestReading = () => model.NewestReading,
             PumpArrows = () => model.PumpArrows,
@@ -74,6 +79,12 @@ sealed class WindowCoordinator
             EditChange = t => AddTreatment.OpenSetChange(t),
         };
         Sets.Changed += Settings.Refresh;
+        Following = new FollowModel(model, pcName ?? Environment.MachineName);
+        Following.Changed += Settings.Refresh;
+        Leave = new LeaveLinkModel(model, Settings);
+        Leave.Changed += Settings.Refresh;
+        Sources = new SourceSettings(model, Settings) { MayRead = kind => Leave.Pick(kind, LeaveOrigin.Settings) };
+        Leave.Take = (kind, same) => Sources.Take(kind, same);
         model.Changed += Update;
         Update();
     }
@@ -83,6 +94,12 @@ sealed class WindowCoordinator
     public TreatmentWindows AddTreatment { get; }
     /// <summary>Settings › Infusion set: her sets, and what is asked to open there.</summary>
     public InfusionSetModel Sets { get; }
+    /// <summary>Following someone.</summary>
+    public FollowModel Following { get; }
+    /// <summary>Leaving whoever is followed.</summary>
+    public LeaveLinkModel Leave { get; }
+    /// <summary>The sources: what is typed, chosen and asked about them.</summary>
+    public SourceSettings Sources { get; }
 
     /// <summary>What an answer to a notification opens or changes here.</summary>
     public void Follow(NotificationResponder answers)
@@ -100,9 +117,24 @@ sealed class WindowCoordinator
         // one person, one link: nothing of the link while another source is in use
         Settings.Wearer = model.FollowsSource ? model.Wearer : null;
         model.Sync(Treatments);
+        BeginLink();
         TakeFirstPump();
         ForgetStaleRings();
-        Settings.Refresh();
+        // it says that something changed, which is the settings' refresh too
+        Following.Update();
+    }
+
+    /// <summary>The source this PC read last, over a restart too.</summary>
+    SourceKind? source;
+
+    /// <summary>Another Sukrara became the source, where another one or none was: whose settings these are starts as theirs. At
+    /// that moment, not as it was asked: until the wearer allows this PC, what it read goes on with its own settings and
+    /// alerts.</summary>
+    void BeginLink()
+    {
+        var before = source;
+        source = model.SourceKind;
+        if (source == SourceKind.Sukrara && before != SourceKind.Sukrara) Settings.SettingsFrom = SettingsFrom.Wearer;
     }
 
     /// <summary>A pump of this PC's own source spoke (docs/54 I1, I2): while nobody has said which pump they use, it is the
@@ -124,8 +156,7 @@ sealed class WindowCoordinator
 
     /// <summary>A link opened on this PC (<see cref="AppLink"/>): the widget's quick <i>Add treatment</i>, the panel, or an
     /// invite. One that isn't Sukrara's does nothing.</summary>
-    /// <returns>Whether it opened something: an invite waits for the follow step, which this version doesn't have.
-    /// </returns>
+    /// <returns>Whether it opened something: an invite can't be used by a version that reads no glucose.</returns>
     public bool Open(string link)
     {
         switch (AppLink.Of(link))
@@ -140,9 +171,16 @@ sealed class WindowCoordinator
             case AppLink.Page { Id: var page }:
                 windows.Go(page);
                 return true;
-            case AppLink.Invite:
-                windows.Go(PageId.Settings, SettingsPane.Source.RawValue);
-                return SettingsPane.Source.Exists;
+            case AppLink.Invite { Link: var invite }:
+                if (!model.ReadsGlucose)
+                {
+                    windows.Go(PageId.Settings, SettingsPane.Source.RawValue);
+                    return false;
+                }
+                // it is looked up and shown: only the person's *Follow* follows
+                windows.OpenFollow();
+                MainActor.Start(() => Following.Open(invite));
+                return true;
             default:
                 return false;
         }

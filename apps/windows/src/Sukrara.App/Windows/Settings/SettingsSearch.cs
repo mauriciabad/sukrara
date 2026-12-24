@@ -25,10 +25,10 @@ static class SettingsSearch
         var model = host.Model;
         foreach (var pane in SettingsPane.AllCases)
         {
-            if (SettingsForms.Of(pane, host) is not { } form) continue;
+            if (model.Missing(pane) != null || SettingsForms.Of(pane, host) is not { } form) continue;
             yield return new Found(pane.Title, pane.Help, L10n.T("Settings"), () => model.Go(pane));
             foreach (var row in Rows(form)) yield return new Found(row.Title, row.Detail, pane.Title, () => model.Go(pane));
-            foreach (var page in pane.Pages)
+            foreach (var page in pane.Pages.Where(p => SourcePane.HasPage(host, p)))
             {
                 void Open()
                 {
@@ -46,7 +46,7 @@ static class SettingsSearch
     /// <summary>The rows that set or say something of their own: not the previews, nor the doors to other pages (the page
     /// itself is found).</summary>
     static IEnumerable<SettingsRow> Rows(SettingsForm form) =>
-        form.Rows.Where(r => r is not (PreviewRow or PageRow or NoticeRow or PictureRow));
+        form.Rows.Where(r => r is not (PreviewRow or PageRow or NoticeRow or PictureRow or StatusRow or MapRow));
 
     /// <summary>The rows with every word of <paramref name="text"/>, titles that begin with it first, twenty at most;
     /// capitals and accents don't matter.</summary>

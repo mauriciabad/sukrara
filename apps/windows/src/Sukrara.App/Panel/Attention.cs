@@ -156,6 +156,14 @@ static class AttentionContent
                     Button(L10n.T("Later"), updates.Later),
                 ],
             };
+        if (model.ShowsIconTip)
+            yield return Say(
+                "icon", new NoticeContent(
+                    L10n.T("Windows hides Sukrara's icon"),
+                    L10n.T("Your glucose is only on the icon, which is behind the ^. Drag it from there onto the taskbar, or turn it on in Windows' settings under “Other system tray icons”."),
+                    NoticeTone.Tip),
+                Button(L10n.T("Taskbar settings…"), () => links.OpenLink(MenubarSection.TaskbarSettings)),
+                Button(L10n.T("Not now"), model.CloseIconTip));
         if (model.ShowsGuideTip(setupDone: links.OpenSetup is null))
             yield return Say(
                 "guide", new NoticeContent(GuideText.Title, GuideText.Tip, NoticeTone.Tip),

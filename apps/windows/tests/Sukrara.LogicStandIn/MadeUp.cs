@@ -28,8 +28,26 @@ static class MadeUp
         yield return new FromLogic.Wearer(null);
         yield return new FromLogic.Sources(
             new("yours", SourceKind.LibreLinkUp),
-            [new(SourceKind.LibreLinkUp, "made-up@example.com", "live", [new("p1", "Ana")], now)]);
+            [new(SourceKind.LibreLinkUp, "made-up@example.com", "live", [new("p1", "Ana")], now) { Reads = "p1", Held = "p1" }],
+            [], [], KeepsApart: true);
         yield return new FromLogic.Flow("Ana", null, ValueMap<FlowLink, FlowNow>.Empty, null, null);
+    }
+
+    /// <summary>The link of Marta, who invited this PC, as it is said while LibreLinkUp is the source.</summary>
+    public static IEnumerable<FromLogic> Follow(string state, long now)
+    {
+        var following = state == "following";
+        if (following)
+        {
+            yield return new FromLogic.Sources(new("theirs", SourceKind.Sukrara),
+                [new(SourceKind.LibreLinkUp, "made-up@example.com", "live", [new("p1", "Ana")], now) { Reads = "p1", Held = "p1" }],
+                [], [], KeepsApart: true);
+            yield return new FromLogic.Readings(2, [new(now - 60, 180, 0.1, 0)]);
+            yield return Glucose(now - 60, 180) with { Whose = "theirs", Name = "Marta", OwnLog = false, SomeoneElse = true };
+        }
+        yield return new FromLogic.Link(
+            state, state == "requested" ? "4821" : null, null, null, state == "notFollowing" ? null : "Marta", null,
+            CanWrite: following, following ? LinkPath.Internet : null, null, Held: following, null, false);
     }
 
     public static FromLogic.Glucose Glucose(long t, int mgdl = 124) => new(

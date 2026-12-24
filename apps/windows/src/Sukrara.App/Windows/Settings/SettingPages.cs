@@ -21,6 +21,15 @@ abstract record SettingsPage
 
     // General
     public sealed record About : SettingsPage;
+    // Source
+    /// <summary>A service that brings the glucose: how it goes, its account, whose glucose.</summary>
+    public sealed record Service(SourceKind Kind) : SettingsPage;
+    /// <summary>A source picked that isn't set up yet: the one in use goes on until this connects.</summary>
+    public sealed record Connect(SourceKind Kind) : SettingsPage;
+    /// <summary>The Medtrum Nano's EasyView account, and whose pump it is.</summary>
+    public sealed record Medtrum : SettingsPage;
+    public sealed record ChoosePump : SettingsPage;
+    public sealed record ChooseSource : SettingsPage;
     // Alerts
     /// <summary>One alert: when it alerts, how it sounds, a test.</summary>
     public sealed record Alert(AlertKind Kind) : SettingsPage;
@@ -44,11 +53,19 @@ abstract record SettingsPage
     public sealed record InsulinShape : SettingsPage;
     // Insulin pump
     public sealed record ModeNames : SettingsPage;
+    // Source
+    /// <summary><i>Follow someone</i>: an invite link, its QR code or a phone nearby.</summary>
+    public sealed record Follow : SettingsPage;
 
     /// <summary>The page's name, its rows' too.</summary>
     public string Title => this switch
     {
         About => L10n.T("About Sukrara"),
+        Service s => SourceChoiceModel.Title(s.Kind),
+        Connect c => SourceChoiceModel.Title(c.Kind),
+        Medtrum => PumpSystem.Medtrum.Title,
+        ChoosePump => L10n.T("Choose pump"),
+        ChooseSource => L10n.T("Choose source"),
         Alert a => AlertsRangesPane.KindName(a.Kind),
         AtNight a => L10n.F($"{AlertsRangesPane.KindName(a.Kind)} at night"),
         AutomaticMute m => m.Rule.Name,
@@ -64,12 +81,15 @@ abstract record SettingsPage
         Ring => L10n.T("Time in range ring"),
         InsulinShape => L10n.T("Active insulin shape"),
         ModeNames => L10n.T("Mode names"),
+        Follow => L10n.T("Follow someone"),
         _ => throw new InvalidOperationException($"{this} has no name"),
     };
 
     /// <summary>What it is called in a place ("alerts/very_low"): never shown.</summary>
     public string Id => this switch
     {
+        Service s => s.Kind.RawValue,
+        Connect c => $"connect_{c.Kind.RawValue}",
         Alert a => a.Kind.RawValue,
         AtNight a => $"night_{a.Kind.RawValue}",
         AutomaticMute m => m.Rule.RawValue,
@@ -135,6 +155,13 @@ static class SettingsPanes
         public ValueList<SettingsPage> Pages => pane switch
         {
             SettingsPane.General => [new SettingsPage.About()],
+            SettingsPane.Source =>
+            [
+                .. SourceKind.OfferedCases.Select(k => new SettingsPage.Service(k)),
+                .. SourceKind.OfferedCases.Where(k => k.Connects).Select(k => new SettingsPage.Connect(k)),
+                new SettingsPage.Medtrum(), new SettingsPage.ChoosePump(), new SettingsPage.ChooseSource(),
+                new SettingsPage.Follow(),
+            ],
             SettingsPane.Alerts =>
             [
                 .. AlertKind.AllCases.Select(k => new SettingsPage.Alert(k)),
@@ -160,8 +187,6 @@ static class SettingsPanes
         /// <summary>This version has the page.</summary>
         public bool Exists => SettingsForms.Has(pane);
 
-        /// <summary>Why it can't be opened: it isn't in this version.</summary>
-        public Greyed? Missing => Greyed.Unless(pane.Exists, L10n.T("Not in this version yet"));
     }
 }
 
@@ -178,6 +203,7 @@ static class SettingsForms
     {
         SettingsPane.General => GeneralPane.Form,
         SettingsPane.Taskbar => MenubarSection.Form,
+        SettingsPane.Source => SourcePane.Form,
         SettingsPane.Alerts => AlertsRangesPane.Form,
         SettingsPane.Readings => host => ReadingsPane.Form(host.Model),
         SettingsPane.Graph => GraphPane.Form,
@@ -202,6 +228,11 @@ static class SettingsForms
     static SettingsForm Made(SettingsPage page, SettingsHost host) => page switch
     {
         SettingsPage.About => AboutView.Form(host),
+        SettingsPage.Service s => ServicePage.Form(host, s.Kind),
+        SettingsPage.Connect c => ConnectPage.Form(host, c.Kind),
+        SettingsPage.Medtrum => MedtrumPage.Form(host),
+        SettingsPage.ChoosePump => ChooserPage.Pump(host),
+        SettingsPage.ChooseSource => ChooserPage.Source(host),
         SettingsPage.Alert a => AlertDetails.Form(host, a.Kind),
         SettingsPage.AtNight a => NightDetails.Form(host.Model, a.Kind),
         SettingsPage.AutomaticMute m => QuietDetails.Form(host.Model, m.Rule),
@@ -218,6 +249,7 @@ static class SettingsForms
         SettingsPage.Ring => TirRingPage.Form(host.Model),
         SettingsPage.InsulinShape => InsulinShapePage.Form(host.Model),
         SettingsPage.ModeNames => ModeNamesPage.Form(host),
+        SettingsPage.Follow => FollowStep.Form(host),
         _ => throw new InvalidOperationException($"{page} has no form"),
     };
 
@@ -233,7 +265,7 @@ static class SettingsForms
             ? [new SettingsSection([new NoticeRow(trouble)]) { Id = "trouble" }] : Array.Empty<SettingsSection>(),
         new SettingsSection([.. SettingsPane.AllCases.Select(p => new PageRow(p.Title, () => model.Go(p))
         {
-            Detail = p.Help, Picture = p.Picture, Greyed = p.Missing,
+            Detail = p.Help, Picture = p.Picture, Greyed = model.Missing(p),
         })]) { Id = "pages" },
     ]);
 }
@@ -250,6 +282,16 @@ sealed record SettingsHost(SettingsModel Model)
     public Updates? Updates { get; init; }
     /// <summary>Her infusion sets; null = none here (a test, a render).</summary>
     public InfusionSetModel? Sets { get; init; }
+    /// <summary>Following someone; null = none here (a test, a render).</summary>
+    public FollowModel? Follow { get; init; }
+    /// <summary>Leaving whoever is followed, and what is asked before; null = none here.</summary>
+    public LeaveLinkModel? Leave { get; init; }
+    /// <summary>Lets the person choose a picture's file; null = they chose none.</summary>
+    public Func<Task<string?>> PickPicture { get; init; } = () => Task.FromResult<string?>(null);
+    /// <summary>Opens the name and picture this PC has for whom it follows.</summary>
+    public Action EditProfile { get; init; } = () => { };
+    /// <summary>The sources: what is typed, chosen and asked about them; null = none here (a test, a render).</summary>
+    public SourceSettings? Sources { get; init; }
     /// <summary>Plays an alert sound of a pack once (▶); null = this run makes no sound.</summary>
     public Action<string, AlertKind>? Play { get; init; }
 
@@ -277,6 +319,10 @@ sealed record SettingsHost(SettingsModel Model)
 /// <summary>What a page shows, top to bottom. Its name is the path's last.</summary>
 sealed record SettingsForm(ValueList<SettingsSection> Sections)
 {
+    /// <summary>Told when the page comes on screen and when it goes, for one that works only there; null = nobody asks.
+    /// </summary>
+    public Action<bool>? OnScreen { get; init; }
+
     public IEnumerable<SettingsRow> Rows => Sections.SelectMany(s => s.Rows);
 }
 
@@ -286,6 +332,8 @@ sealed record SettingsSection(ValueList<SettingsRow> Rows)
     public string? Title { get; init; }
     /// <summary>The one reason everything in it is greyed for (docs/SETTINGS.md §2).</summary>
     public Greyed? Greyed { get; init; }
+    /// <summary>What to know before its rows.</summary>
+    public string? Intro { get; init; }
     /// <summary>What it all means, under the rows.</summary>
     public string? Footer { get; init; }
     /// <summary>Buttons after the footer.</summary>
@@ -316,6 +364,19 @@ abstract record SettingsRow(string Title)
     public string? Reason => Says ? Greyed?.Reason : null;
 }
 
+/// <summary>How something goes that isn't the person's to set (a source, a sign-in): its symbol, its words and what helps.
+/// Narrator says it when it changes.</summary>
+sealed record StatusRow(string Title) : SettingsRow(Title)
+{
+    /// <summary>It is on its way: a ring that turns, in the symbol's place.</summary>
+    public bool Busy { get; init; }
+    public ValueList<Act> Buttons { get; init; } = [];
+}
+
+/// <summary>How the glucose and the pump reach Sukrara, as the small map (<c>FlowLine</c>).</summary>
+/// <param name="Dimmed">Nothing of it can be chosen.</param>
+sealed record MapRow(FlowPicture Map, bool Dimmed = false) : SettingsRow(L10n.T("Map"));
+
 /// <summary>A row that opens a page: its words, the value it has now and a chevron. Greyed it still opens, so people see
 /// what is there (docs/SETTINGS.md §2).</summary>
 sealed record PageRow(string Title, Action Open) : SettingsRow(Title)
@@ -323,6 +384,8 @@ sealed record PageRow(string Title, Action Open) : SettingsRow(Title)
     /// <summary>The value in words ("12 h", "On") and as Narrator says it ("12 hours").</summary>
     public string? Value { get; init; }
     public string? Spoken { get; init; }
+    /// <summary>Its detail says what stopped: in red.</summary>
+    public bool Broken { get; init; }
 }
 
 /// <summary>A switch with its description. With <see cref="Open"/> the row also opens the page with its options, as
@@ -372,6 +435,48 @@ sealed record FieldRow(string Title, string Text, Action<string> Set) : Settings
     public Func<string, string?>? Wrong { get; init; }
     /// <summary>Where a text this PC doesn't decide comes from: it stands in words then. Null = this PC's own.</summary>
     public string? From { get; init; }
+    /// <summary>Enter in it.</summary>
+    public Action? Submit { get; init; }
+    /// <summary>What it holds is on its way.</summary>
+    public bool Locked { get; init; }
+
+    /// <summary>Not what is typed: it may be somebody's address, with a token in it.</summary>
+    public override string ToString() => $"{nameof(FieldRow)} {Id}";
+}
+
+/// <summary>What is typed where nobody may read it: it is in no form, no setting and no log, only here until it is sent.
+/// </summary>
+sealed class SecretText
+{
+    public string Text { get; private set; } = "";
+    public bool IsEmpty => Text.Length == 0;
+
+    public void Type(string text) => Text = text;
+    public void Forget() => Text = "";
+
+    public override string ToString() => IsEmpty ? "" : "(not shown)";
+}
+
+/// <summary>A password or a key typed in the row.</summary>
+/// <param name="Edited">Something was typed.</param>
+sealed record SecretRow(string Title, SecretText Typed, Action Edited) : SettingsRow(Title)
+{
+    /// <summary>Enter in it.</summary>
+    public Action? Submit { get; init; }
+    /// <summary>Counts how often it was asked for: the cursor goes into it then.</summary>
+    public int Asked { get; init; }
+    /// <summary>What it holds is on its way.</summary>
+    public bool Locked { get; init; }
+}
+
+/// <summary>A moment: a day and a time of day.</summary>
+sealed record MomentRow(string Title, DateTimeOffset Moment, Action<DateTimeOffset> Set) : SettingsRow(Title)
+{
+    public DateTimeOffset? Earliest { get; init; }
+    public DateTimeOffset? Latest { get; init; }
+    /// <summary>What it leads to, or why it can't be, under it.</summary>
+    public string? Note { get; init; }
+    public bool Wrong { get; init; }
 }
 
 /// <summary>THE number input (<see cref="NumberEntry"/>).</summary>
@@ -505,7 +610,7 @@ static class SharedSections
         new(ValueList.Create(links)) { Title = L10n.T("See also") };
 
     public static PageRow Link(SettingsModel model, SettingsPane pane, string detail) =>
-        new(pane.Title, () => model.Go(pane)) { Detail = detail, Greyed = pane.Missing };
+        new(pane.Title, () => model.Go(pane)) { Detail = detail, Greyed = model.Missing(pane) };
 
     public static PageRow Link(SettingsModel model, SettingsPage page, string detail) =>
         new(page.Title, () => model.Open(page)) { Detail = detail };

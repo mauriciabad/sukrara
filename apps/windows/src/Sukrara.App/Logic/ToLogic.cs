@@ -98,42 +98,69 @@ abstract partial record ToLogic
     // MARK: the source
 
     /// <param name="Person"><c>yours</c> / <c>theirs</c>.</param>
-    /// <param name="Same">Still the same person: the history stays.</param>
-    public sealed record Choose(string Person, SourceKind Kind, bool Same) : Ask;
-    /// <summary>Not done, it says <c>refused</c>, <c>offline</c>, <c>unreachable</c>, <c>terms</c>, <c>rateLimited</c>,
-    /// <c>noOne</c> (nobody shares with this account), <c>stopped</c> or <c>maintenance</c>.</summary>
+    /// <param name="Same">The same person: the history goes on. False = someone else; null = nobody was asked.</param>
+    public sealed record Choose(string Person, SourceKind Kind, bool? Same) : Ask;
+    /// <summary>Not done, it says why by <see cref="SourceRefusal"/>'s names.</summary>
     /// <param name="Account">null, like the two after it: signed in on the source's own page.</param>
     /// <param name="RedirectedTo">The address that page ended at (<see cref="SignInPage"/>); null = by account.</param>
     public sealed record SignIn(
-        SourceKind Kind, string? Account, string? Password, string? Region, string? RedirectedTo = null) : Ask
+        AccountKind Kind, string? Account, string? Password, string? Region, string? RedirectedTo = null) : Ask
     {
         public override string ToString() => Hidden;
     }
     /// <summary>For a source one signs in to on its own web page: its address,
     /// <see cref="LogicAnswer.SignInPage"/>.</summary>
-    public sealed record SignInPage(SourceKind Kind) : Ask;
-    public sealed record SignOut(SourceKind Kind) : Ask;
-    /// <summary>Asks the source again now.</summary>
-    public sealed record Retry(SourceKind Kind) : Ask;
-    /// <summary>Whom of the account.</summary>
-    public sealed record Patient(SourceKind Kind, string Id) : Ask;
+    /// <param name="Region">Where the account lives, by the service's own name.</param>
+    public sealed record SignInPage(AccountKind Kind, string? Region) : Ask;
+    public sealed record SignOut(AccountKind Kind) : Ask;
+    /// <summary>Asks the source again now, and whom the account follows.</summary>
+    public sealed record Retry(AccountKind Kind) : Ask;
+    /// <summary>Whom to read: one of the account's, or the one that waits (<see cref="LogicSource.Waits"/>).</summary>
+    /// <param name="Id">null = the one that waits is forgotten.</param>
+    /// <param name="Same">The same person as before; null = nobody was asked.</param>
+    public sealed record Patient(AccountKind Kind, string? Id, bool? Same) : Ask;
     /// <summary>The Nightscout site.</summary>
-    /// <param name="Token">null = none.</param>
+    /// <param name="Token">null = the one it has stays.</param>
     /// <param name="Treatments">Both ways; false = only read.</param>
-    public sealed record Site(string Url, string? Token, bool Treatments) : Ask
+    /// <param name="Same">As in <see cref="Patient"/>: the site moved, or it is someone else's.</param>
+    public sealed record Site(string Url, string? Token, bool Treatments, bool? Same) : Ask
     {
         public override string ToString() => Hidden;
     }
 
+    /// <summary><i>Bring back your history</i>, and <i>Stop</i>.</summary>
+    public sealed record BringBack(AccountKind Kind, bool On) : Ask;
+    /// <summary>Deletes the kept history <paramref name="Id"/> (<see cref="LogicKept"/>).</summary>
+    public sealed record DeleteKept(string Id) : Ask;
+
     // MARK: following
 
-    /// <summary>What an invite is: <see cref="LogicAnswer.Invite"/>.</summary>
+    /// <summary>What an invite is: <see cref="LogicAnswer.Invite"/>. It only reads: nobody hears of it. Not found out, it says
+    /// <c>notAnInvite</c>, <c>notFound</c>, <c>expired</c>, <c>used</c>, <c>mismatch</c>, <c>offline</c>, <c>following</c>,
+    /// <c>updateThis</c>, <c>updateWearer</c> or <c>cancelled</c>.</summary>
     public sealed record Invite(string Link) : Ask
     {
         public override string ToString() => Hidden;
     }
-    /// <summary>Follows whoever sent the invite, as <paramref name="Name"/>.</summary>
-    public sealed record Join(string Name, JsonElement? Avatar) : Ask;
+    /// <summary>Asks whoever sent the last <see cref="Invite"/> answered to be followed, as <paramref name="Name"/>. Done =
+    /// asked. Else what <see cref="Invite"/> says, <c>noInvite</c>, <c>key</c> (it couldn't be stored) or <c>whose</c>. A source in
+    /// use goes on until <see cref="FromLogic.Link"/> says <c>following</c>.</summary>
+    /// <param name="Same">They are the person whose history is here: it goes on. False = someone else: it goes at the change of
+    /// the source, never before. null = nobody was asked.</param>
+    public sealed record Join(string Name, JsonElement? Avatar, bool? Same) : Ask;
+    /// <summary>Takes back what <see cref="Invite"/>, <see cref="Join"/> or <see cref="JoinNearby"/> began, also while the
+    /// wearer hasn't answered, and forgets one that ended before anybody was followed. What the PC reads goes on.</summary>
+    public sealed record CancelJoin : Ask;
+    /// <summary>Whether to look for phones nearby that offer to be followed (<see cref="FromLogic.Offers"/>): while the page
+    /// that shows them is on screen.</summary>
+    public sealed record SearchNearby(bool On) : Ask;
+    /// <summary>Asks the phone of <see cref="LogicOffer"/> <paramref name="Id"/> to be followed; the code to compare comes in
+    /// <see cref="FromLogic.Link"/>. Not done, it says what <see cref="Join"/> does.</summary>
+    /// <param name="Same">As in <see cref="Join"/>.</param>
+    public sealed record JoinNearby(string Id, string Name, JsonElement? Avatar, bool? Same) : Ask;
+    /// <summary>What the person said of the two codes. <paramref name="Code"/>: the one they saw here; another by now isn't
+    /// confirmed (<c>changed</c>). Not the <paramref name="Same"/> = the join ends, and nothing is shared.</summary>
+    public sealed record SameCode(string Code, bool Same) : Ask;
     /// <param name="Keep">What was received stays as that person's kept history.</param>
     public sealed record Leave(bool Keep) : Ask;
     /// <summary>How this PC appears to the wearer.</summary>

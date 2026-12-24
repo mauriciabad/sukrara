@@ -283,12 +283,12 @@ public class SetupFlowTests
         Assert.True(SetupFlow.Load(store).IsFirstRun);
     }
 
-    /// <summary>Without a page for the source the walk would end with no glucose: it isn't offered, and no step without a page
-    /// is asked.</summary>
+    /// <summary>Every step has its page, and its ways out: the two that say where the glucose comes from can't be skipped,
+    /// for without them nothing is read.</summary>
     [Fact]
-    public void OnlyStepsWithAPageAreAsked()
+    public void EveryStepHasItsPageAndItsWaysOut()
     {
-        Assert.Equal(SetupPages.Offered, SettingsPane.Source.Exists);
+        Assert.Equal(SetupFlow.Step.AllCases, SetupPages.Steps);
         var model = new SetupModel(Scratch.Settings(), login: null);
         var host = Scratch.Host(model.Settings);
         foreach (var step in SetupPages.Steps)
@@ -296,7 +296,7 @@ public class SetupFlowTests
             model.Flow.Open(step);
             var page = model.Page(host, close: () => { });
             Assert.False(string.IsNullOrWhiteSpace(page.Title));
-            Assert.NotNull(page.Skip);
+            Assert.Equal(step is SetupFlow.Step.Phone or SetupFlow.Step.Source, page.Skip is null);
             Assert.Equal(step == SetupFlow.Step.Welcome, page.Back is null);
         }
     }

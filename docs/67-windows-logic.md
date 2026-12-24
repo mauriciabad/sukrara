@@ -86,9 +86,10 @@ Each once before `ready`, then whenever it changes.
 | `pump` | `PumpState` as in `contracts/pump`: source, status, active insulin, doses, slots, intervals, modes, parts, alarms, boluses, `attached` | Card, Pump page |
 | `treatments` | `entries` (contracts/treatments), `deliveries` {id: state}, `canWrite`, `pulled`, `fromPump`, `tokenOnlyReads` | Treatments, card |
 | `alerts` | `active` {group: `kind`, `firedAt`, `n`}; `quiets`, one a quiet alert or side: **the `kind` it quiets** (an active alert is quiet when its own kind is named here or everything is muted, so a very low that rings beside a quiet low is never taken for quiet), `on`, `reason` (`treatment` + `what`, `at`, `until`; `muted` + `until`; `falling_back` / `rising_back` + `minutes`; null = only *Repeat less*), `relax`, `canRelax`; `muteAllUntil` (0 = off, null = until turned off), `lifted`, `nightUntil`, `mirroring`, `rules` (the settings in force, SPEC §3's JSON) | Panel, pills, menus, Settings › Alerts |
-| `link` | `state` (following, requested + `code` + `pairing`, joining, declined, revoked, broken…), `name`, `me`, `canWrite`, `path` (nearby / internet / offline, `site`), `held`, `heldSince`, `keysUnreadable` | Follow, Settings › Source, leaving |
+| `link` | `state` (following, requested + `code` + `pairing`, joining, declined, revoked, broken…), `name`, `me`, `canWrite`, `path` (nearby / internet / offline, `site`), `held`, `heldSince`, `keysUnreadable`; `avatar`: the wearer's picture; `status`: their source and how it goes, as their phone last said it (contracts/sources/status.json), null = not yet; `untold`: who hasn't been told yet that this PC stopped following them ("" = no name), null = nobody | Follow, Settings › Source, leaving |
+| `offers` | `list` of the phones nearby that offer to be followed (*Pair nearby*): `id`, `name`, `avatar`, `update` (this / wearer: whose Sukrara must update first). Always the whole list, empty unless `searchNearby` is on | Follow |
 | `wearer` | The settings the wearer's phone shares, by schema id | *Settings from*, everything mirrored |
-| `sources` | `chosen` {`person`, `kind`}: whose glucose and where from, as the logic keeps it, null = not answered. One a source: `kind`, `account` (as shown, never the password), `state`, `people` to choose from, `last` | Settings › Source |
+| `sources` | `chosen` {`person`, `kind`}: where the glucose comes from, as the logic keeps it, null = not answered. `list`: one a source **it can read**, set up or not. `pumps`: the same for the accounts pumps have of their own. `kept`, `keepsApart`: the histories. [The sources](#the-sources) | Settings › Source, setup |
 | `flow` | What the map of the glucose's way needs (`contracts/sources` flow cases) | Settings › Source, lists |
 | `plan` | `noData`: **when *No data* would ring if nothing new came** and nobody answered; null = never (off, muted for good, nothing read) | `LastWord` |
 
@@ -155,14 +156,21 @@ Every one has `q` and is answered.
 | `muteAll` / `unmuteAll` | `until`, null = until turned off |
 | `seen` | `slot`, `id`: dismissed, clicked away or opened: it stays away until its next ring |
 | `log` | `entry` (contracts/treatments): new, changed or deleted. `ok` = it **is in the log** on the disk |
-| `choose` | `person` (yours / theirs), `kind`, `same` (still the same person: the history stays) |
-| `signIn` | `kind`, `account`, `password`, `region`; answered `ok`, or `failed` + `why`: `refused`, `offline`, `unreachable`, `terms`, `rateLimited`, `noOne` (nobody shares with this account), `stopped`, `maintenance` |
-| `signInPage` | `kind` → `ok` with `url`, `redirect`: for a source that signs in on its own web page (MiniMed). The logic makes the address and keeps the secret part of it (PKCE); the window opens the page and catches the address it ends at. Then `signIn` with `kind` and `redirectedTo`, nothing else. The person closed the page: no second message |
-| `signOut`, `retry` | `kind` |
-| `patient` | `kind`, `id`: whom of the account |
-| `site` | `url`, `token`, `treatments` (both ways / read only) |
-| `invite` | `link` → `ok` with `by`, `scope`, `expires`, `version`; `failed` + `why` (`used`, `expired`, `version`…) |
-| `join` / `leave` / `profile` | `name`, `avatar` / `keep` (the history) / `name`, `avatar` |
+| `choose` | `person` ([below](#the-sources)), `kind`, `same` (the same person: the history goes on with the new source) |
+| `signIn` | `kind`, `account`, `password`, `region`; answered `ok`, or `failed` + `why`: `refused`, `locked`, `offline`, `unreachable`, `terms`, `rateLimited`, `noOne` (nobody shares with this account), `stopped`, `maintenance`. One message = one try |
+| `signInPage` | `kind`, `region` → `ok` with `url`, `redirect`: for a source that signs in on its own web page (MiniMed); `failed` + `why`, also `noRegion`. The logic makes the address and keeps the secret part of it (PKCE); the window opens the page and catches the address it ends at. Then `signIn` with `kind` and `redirectedTo`, nothing else. The person closed the page: no second message |
+| `signOut`, `retry` | `kind`. `retry` of `sukrara` is *Reconnect now*: the internet and the phone nearby, from the start |
+| `patient` | `kind`, `id`, `same`: reads one of `people`, or the one that `waits`. `id` null: the one that waits is forgotten, whoever was read stays |
+| `site` | `url` (its root), `token` (null = the one it has stays), `treatments` (both ways / read only), `same`. Answered once the site has answered: `refused`, `offline`, `unreachable` |
+| `bringBack` | `kind`, `on`: *Bring back your history*, and *Stop* |
+| `deleteKept` | `id` of one of `kept`: deletes it for good |
+| `invite` | `link` → `ok` with `by`, `avatar`, `scope`, `expires`, `version`. **It only reads**: nobody hears of it. A new one ends the one before (`cancelled`). `failed` + `why`: `notAnInvite`, `notFound`, `expired`, `used`, `mismatch` (not the link's own), `offline`, `following` (someone already), `updateThis` / `updateWearer` (another version: who updates) |
+| `join` | `name`, `avatar`, `same` ([the histories](#the-sources)): asks whoever sent the last `invite` answered `ok`. `ok` = asked, and the `link` that says `requested` came before it; nothing else changed ([below](#the-source-while-a-follow-waits)). `failed` + `why`: the same words, `noInvite` (none looked up in this run), `key` (it couldn't be stored), `whose` |
+| `searchNearby` | `on`: the page that shows `offers` is on screen, and nobody is followed. Off until it is said, and again whenever the logic starts |
+| `joinNearby` | `id` of an offer, `name`, `avatar`, `same`; answered like `join`. `link.pairing.code` comes once their phone answered |
+| `sameCode` | `code`: the one the person saw, `same`. Another code by now isn't confirmed (`failed`, `changed`). Not the same: the join ends as if it had never been, and nothing is shared |
+| `cancelJoin` | Takes back an `invite`, a `join` or a `joinNearby`, also while the wearer hasn't answered, and forgets one that ended without a yes (declined, used, expired). `ok` = nobody is followed, and nothing of it goes on. Their *Allow* that crosses it is told as a leave, and the source in use stays |
+| `leave` / `profile` | `keep` (the history) / `name`, `avatar` |
 | `pumpIs` | `asked`, `same`: the answer to *Is this Ana's pump?* |
 | `stored` | `since` → `ok` with `list`: every stored reading, for the export |
 | `set` | `settings` {schema id: value}: changed ones. No answer needed: it can't fail |
@@ -174,7 +182,84 @@ Every one has `q` and is answered.
 | `network` | `online`, `again` (another network, or back) |
 | `report` | → `ok` with `text`: the logic's part of *Copy report*, without values or names |
 
+### The source while a follow waits
+
+One person, one link (contracts/sources/link.json): a followed Sukrara is the source, and nothing else is read beside it. **But only from the
+moment somebody is followed.** Asking takes minutes or a night, and nobody may be without glucose and alerts for it:
+
+- A source in use goes on, with its alerts, until `link.state` is `following`. `sources.chosen` stays what it was while the link is `joining` or
+  `requested`, and so do `glucose`, `why`, `alerts` and `readings`.
+- Declined, used, expired, taken back with `cancelJoin`: nothing changes. `leave` empties `chosen` only when the followed Sukrara is what is chosen.
+- At `following` everything changes at once, and once: `sources` with `sukrara` chosen, `readings` with another `history`, `glucose`, then `link`.
+  What `same` said counts from then on, also after a restart in between: false deletes nothing before it.
+- The window says whom it waits for and which source goes on, and choosing among the others asks nothing about the link.
+- With nothing chosen, the link is the source as soon as `join` is answered `ok`. After `leave` nothing is chosen until the window says `choose`.
+
+This is the rule for Windows and the iPhone (2026-12-24). The Mac and Android still stop the source as they ask.
+
 A password crosses once, in `signIn` or `site`. Neither side writes that line to a log, and the logic keeps it with DPAPI.
+
+### The sources
+
+What Settings › Source and setup show of them is all in `sources`; the window keeps what is typed, what is on its way and the last answer. **A
+`sources` that a question changed comes before its answer.** A source that isn't in `list` stands in the window's lists greyed, *Not in this
+version yet*: at first `libreLinkUp` and `sukrara`, then the others one by one. One of `list`, and of `pumps` (`kind` = `medtrum`, EasyView's account):
+
+| | |
+|---|---|
+| `kind` | contracts/sources/sources.json's id. `signIn`, `signOut`, `retry`, `patient` take the pumps' too |
+| `account` | As the person sees it, never a password: the email, the username, the site's root. Null = not set up |
+| `state` | contracts/sources/health.json's, also while another source is chosen; null = not set up. `signedOut` = the service refused what is kept |
+| `trouble` | What is wrong with what this PC keeps of it: `unreadable` (it is tried again), `lost` (sign in again); null = nothing |
+| `until`, `ahead` | When a wait ends (maintenance, asked to wait); `ahead` {`start`, `end`}: LibreView's next maintenance |
+| `last` | Its newest reading (a pump's: its newest word) |
+| `people`, `reads` | Whom the account can show; whom it reads. `reads` null = nobody yet: several to choose from, nobody shares, no glucose yet. An account that is the wearer's own has no `people` and reads its own id; a site reads itself |
+| `waits` | Another person or account that a `signIn` or a `retry` found, **not read** until `patient` says so: `id`, `name`, `glucose` (false = Dexcom Share has none yet), `other` (there are readings or treatments here, and this may be another person). Null = nobody |
+| `held` | Whose readings or treatments there are from it (an id as `reads`), also after `signOut`. Null = nobody's. The window asks before anyone else is read |
+| `region` | Where the account lives, by the service's own name (Dexcom `us` / `jp` / `ous`, EasyView `eu` / `fr`, CareLink a country) |
+| `follows` | The account follows someone: CareLink's care partner |
+| `locked` | {`account`, `region`, `until`}: not to be tried before (Dexcom); each try makes it longer |
+| `token`, `treatments`, `readOnly` | A Nightscout site: it has a token; both ways; the token can only read |
+| `fill` | The history's read-back: `state` (`running` back to `to`, `fills`, `stopped`, `retrying`); null = none |
+
+**`person`.** Android keys behaviour by *Whose glucose* (`SourceSpec`); a computer doesn't ask (contracts/sources/sources.json `macKeying`). The window
+sends `theirs` for `sukrara` and `yours` for every other source, because that is what `macKeying` says in Android's words: the alert sources and the
+unexplained-high checklist show, a sensor's start set by hand counts, LibreLinkUp reads the account's own person. Two things of `yours` are **not** true
+of a computer, and its logic must not take them from Android: (1) `SourceRecord.with` keeps what was said of a pump when `yours` stays `yours`. Here two
+sources can be two people, so without `same` every answer to *Is this Ana's pump?* is void, as for `theirs`: **another person's active insulin beside this
+glucose would be dangerous**. (2) Among several people LibreLinkUp picks the account's own by itself; here `reads` stays null and the person picks
+(`connections.json` `mac`). `glucose.someoneElse` is true for `sukrara` and for a CareLink account that `follows`, false for the rest.
+
+**The histories.** On the Mac each person's history has a folder of its own and nothing is ever lost by choosing (`KeptHistory`); Android's
+`anotherPerson()` deletes the readings, the treatments and the pump's rows. The window can't know which from the outside, so `sources` says it:
+
+- `keepsApart: true`: another person's history stays, apart, and comes back when they are read again. The window asks with the Mac's words, asks
+  nothing before `choose`, and lists `kept` (`id`, `kind`, `name`, `at`: when it was read last; none that an account still signed in stands for) with
+  *Delete…*. **This is what the logic is to become**: the window's words are the Mac's.
+- `keepsApart: false`, or not said: they are deleted. The window then asks *Is it the same person?* before `choose` too, and every question says
+  what is deleted, in Android's words.
+- `same`, in `choose`, `patient`, `site`, `join` and `joinNearby`: true = the person said so, and what is here goes on. False = it is someone else, asked and answered.
+  Null = nobody was asked.
+- **The logic refuses what wasn't asked**: one with `same` null that would delete somebody's history answers `failed`, `whose`, and changes nothing.
+
+### Medtronic's own page
+
+MiniMed's sign-in ends at an address of Medtronic's own app (`com.medtronic.carepartner:/sso`, contracts/sources/carelink/auth.json). **It opens in a WebView2
+window of Sukrara's, not in the person's browser** (`SignInWindow.cs`, behind `SignInBrowsing`):
+
+- A browser hands that address to whichever program is registered for its scheme. Sukrara would have to register another maker's scheme in Windows, take
+  it back after each sign-in (a crash in between leaves it there), and still depend on the browser's own question (*Open Sukrara?*) and on
+  its remembered answer. If Medtronic ever ships a Windows app, the two would fight over it. The address also carries the code, and any
+  program could be the one registered.
+- A WebView2 tells the program that shows it every address before it opens (`NavigationStarting`, `LaunchingExternalUriScheme`), so it always comes
+  back, and nothing of Windows is changed.
+- What a browser gives and this has to: the window's bar says the page's host beside a lock. Nothing is read of the page: no script, no messages, no
+  host objects, no DevTools, no saved passwords. Only `https:` pages load; other links open in the person's browser. Its folder is a new private
+  one in the temporary files, deleted when its process ends (the next sign-in deletes what a crash left), so no cookie stays, and another
+  sign-in asks for the password again, as Medtronic made it.
+- **Without the WebView2 runtime** (it comes with Windows 11, and with Edge on nearly every Windows 10) nothing opens: the page says so, with *Get WebView2*.
+
+**Not tried with Medtronic's real page yet**: Auth0 could refuse an embedded browser. Android has the same way as its second (docs/51 D5).
 
 ## Settings
 
@@ -185,7 +270,7 @@ the logic gone the taskbar, theme and language still need it. `start` carries al
 - **The alert settings cross as one value**, `alerts`: the JSON of SPEC §3, not its rows.
 - **`source.*` are no settings here.** Whose glucose, from where, which account and patient change only by `choose`, `signIn`, `patient`
   and `site`; the logic keeps them and says them in `sources`.
-- *Settings from* is the window's: it sets it when a `join` or a `leave` was answered `ok`.
+- *Settings from* is the window's: theirs as `sources.chosen` becomes `sukrara`, never before, and this PC's own when a `leave` was answered `ok`.
 
 In the Kotlin this is one seam: `FollowerSettingsBridge.own` over a map filled by `start` and `set`, instead of a file.
 
@@ -216,8 +301,6 @@ In the Kotlin this is one seam: `FollowerSettingsBridge.own` over a map filled b
 ## Open
 
 - **How long the first 14 days take** from the database at a reading a minute: not measured.
-- **LibreView's maintenance a day ahead** (*LibreView maintenance today, 22:00–23:00*, as the Mac says it): version 1 knows only the end of one
-  that has begun.
 - `answered` comes from LibreLinkUp and a followed Sukrara first; null from the others until theirs is written, and null means *No data*
   rings, the safe side.
 - `plan` says nothing of a low that is up and would ring again. If both processes die during one, the notice left with Windows is about
@@ -236,7 +319,9 @@ In the Kotlin this is one seam: `FollowerSettingsBridge.own` over a map filled b
   `--test` the driver says which device a timeline is about.
 - **The rules for a computer that sleeps** go into Android's alert module, off for a phone that reads its own sensor. The owner has said
   yes to the ten timelines (2026-12-24, through the iOS session): they come to `contracts/` with the shared step.
-- **Added after "final"** (2026-12-24, both sides; nothing older reads otherwise, so it is still version 1): `signInPage`.
+- **Added after "final"** (2026-12-24, both sides; nothing older reads otherwise, so it is still version 1): `signInPage`, with `region`; all of
+  `sources` but `chosen`, `list`, `kind`, `account`, `state`, `people` and `last`; `same` in `patient` and `site`, and null as a value of it in `choose`; `bringBack`, `deleteKept`; `offers`, `searchNearby`,
+  `joinNearby`, `sameCode`, `cancelJoin`; `same` in `join`; `avatar`, `status` and `untold` in `link`, `avatar` in the answer to `invite`.
 
 ## In Sukrara
 

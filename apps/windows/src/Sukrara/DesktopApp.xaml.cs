@@ -1,6 +1,7 @@
 // Sukrara — https://github.com/mauriciabad/sukrara
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
+using System.Globalization;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Sukrara.App;
@@ -35,6 +36,11 @@ public sealed partial class DesktopApp : Application
     internal DesktopApp(LaunchPlan plan, SettingsStoring settings, SingleInstance only, string? link)
     {
         this.only = only;
+#if DEBUG
+        // to look at the other language without changing this PC's
+        if (Environment.GetEnvironmentVariable("SUKRARA_LANGUAGE") is { Length: > 0 } language)
+            CultureInfo.CurrentUICulture = CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.GetCultureInfo(language);
+#endif
         if (link != null) links.Receive(link);
         // first, so that whatever fails after it is recorded and mended
         services = new AppServices(
@@ -44,9 +50,12 @@ public sealed partial class DesktopApp : Application
                 var activator = new NotificationActivator(plan.Data.Paths);
                 watches.Add(activator);
                 return activator;
-            });
+            }, () => new SignInWindow());
         plan.Services.Start(services);
         app = new AppDelegate(services.Model(settings, Environment.GetEnvironmentVariable), services);
+#if DEBUG
+        if (plan.Mode is LaunchMode.Fixture) app.Model.SignInPages = new SignInWindow();
+#endif
         // WinUI ends the app at an error and keeps the reason to itself
         UnhandledException += (_, e) =>
         {
@@ -80,6 +89,7 @@ public sealed partial class DesktopApp : Application
         windows = new DesktopWindows(model, tray, beside: () => glance.Place ?? tray.Place, Quit);
         windows.Active += app.DidBecomeActive;
         if (services.Answers is { } answers) windows.Coordinator.Follow(answers);
+        windows.Coordinator.Following.MakeCamera = services.ScannerCamera;
         tray.Pressed += windows.Panel.Pressed;
         tray.Selected += () => windows.Panel.Toggle(tray.Place, icon: true);
         tray.MenuAsked += at => SystemMenu.Show(tray.Handle, at,

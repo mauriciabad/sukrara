@@ -282,5 +282,8 @@ Since then: the one window (A5) with its pages, Settings › Taskbar and the set
 with made-up readings; the words over the glucose; the list on the taskbar button (*Add treatment*, *Treatments*, *Glucose report*,
 *Settings*); `sukrara:` links.
 
-**Left out for now**: the panel's tip about the ^. **Still to try on a PC**: a side
+And the follow step with its QR scanner, the whole setup, and the panel's tip about the ^ (Windows 11 writes down under
+`HKCU\Control Panel\NotifyIconSettings` which icons are in sight; without its switch one is behind the ^).
+
+**Still to try on a PC**: a real camera, a side
 taskbar, one that hides by itself, a full-screen game, a second screen, Narrator.

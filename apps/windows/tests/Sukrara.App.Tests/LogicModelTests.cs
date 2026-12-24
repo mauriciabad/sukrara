@@ -127,6 +127,7 @@ public sealed class LogicModelTests
     [Fact]
     public Task BluetoothThatIsRefusedIsSaid() => With(LogicRig.Works + """
 
+        say {"m":"link","state":"following","code":null,"pairing":null,"problem":null,"name":"Ana","me":null,"canWrite":false,"path":"internet","site":null,"held":true,"heldSince":null,"keysUnreadable":false}
         on opened
         say {"m":"radio","on":true}
         on nearby

@@ -345,4 +345,20 @@ public class SettingsWindowTests
         Assert.Equal("https://sukrara.mauri.app/privacy", AboutView.Privacy);
         Assert.StartsWith("Version 0.14.5", AboutView.VersionLine("0.14.5"));
     }
+
+    /// <summary>The licences of others' parts: a file of a release's, opened by its address whatever the person's name has in
+    /// it; a development build has none.</summary>
+    [Fact]
+    public void TheLicencesOfAReleaseAreInAbout()
+    {
+        var app = Directory.CreateTempSubdirectory("sukrara ñ ").FullName;
+        try
+        {
+            Assert.Null(AboutView.Notices(app));
+            var file = Path.Combine(app, "THIRD-PARTY-NOTICES.txt");
+            File.WriteAllText(file, "MIT");
+            Assert.Equal(file, new Uri(AboutView.Notices(app)!).LocalPath);
+        }
+        finally { Directory.Delete(app, recursive: true); }
+    }
 }

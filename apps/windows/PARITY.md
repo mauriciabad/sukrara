@@ -5,7 +5,7 @@
 
 # What the Mac app has and Windows doesn't yet
 
-The Windows app is to do everything the Mac app does. Of the Mac's code that isn't only for the Mac, **58 %** has its
+The Windows app is to do everything the Mac app does. Of the Mac's code that isn't only for the Mac, **67 %** has its
 Windows twin (by lines). Each row is a section of [FEATURES.md](../../docs/FEATURES.md); how twins work:
 [PORTING.md](PORTING.md).
 
@@ -15,19 +15,15 @@ Windows twin (by lines). Each row is a section of [FEATURES.md](../../docs/FEATU
 | Development and release builds | 2185 lines: DevOnline, KeptSecret, ShowcaseSnapshots, WindowSnapshots, CardSnapshots, ShowcaseCards, main | AppMain: the build's commit and date in the launch log |
 | Updates |  | Updates: its engine is parked until there is a key and a release; SparkleUpdater: a key and a first release |
 | Mac menu and windows | 673 lines: ShellSnapshots | AppDelegate: opening the setup by itself, once there is a source to set up |
-| First-run setup |  | SetupFlow: the same steps; SetupWindow: the phone, pump, source and follow steps, which need Settings › Source |
-| Source: whose glucose and where it comes from | 423 lines: SourcePages, SourceSwitch, SourceSnapshots | SourcePane: choosing and signing in to a source; SourceWords: the words of the sources that can't be chosen yet |
+| Source: whose glucose and where it comes from | 167 lines: SourceSnapshots |  |
 | The map of how the glucose arrives | 47 lines: FlowSnapshots | SourceNow: its case for EasyView's pump, whose source isn't written |
-| Nightscout as a source | 2884 lines: NightscoutRows, NightscoutPump, NightscoutState, NightscoutSource | NightscoutApi: its tests; no source uses it yet |
-| LibreLinkUp as a source | 1888 lines: LibreLinkUpRows, LibreLinkUpApi, LibreLinkUpSource | LibreLinkUp: its contract cases haven't run; no source uses it yet; LibreLinkUpState: its contract cases haven't run; no source uses it yet; LibreViewStatus: its contract cases haven't run; no source uses it yet |
-| Dexcom Share as a source | 1908 lines: DexcomShareRows, DexcomShareApi, DexcomShareSource | DexcomShare: its contract cases haven't run; no source uses it yet; DexcomSharePoll: its contract cases haven't run; no source uses it yet; DexcomShareState: its contract cases haven't run; no source uses it yet |
-| MiniMed as a source | 3628 lines: CareLinkRows, CareLink, CareLinkPumpMap, CareLinkStamps, CareLinkState, CareLinkApi, CareLinkSource |  |
-| Following | 236 lines: SystemCamera |  |
-| Their phone and its source | 5021 lines: FollowController, FollowStatusViews, FollowStep, QRImport, QRScanner, QRScannerView, SyntheticCamera, FollowerAdapter, LeaveLink, LinkRules, FollowerPump, FollowerRuntime, FollowerService, FollowerSession, LeaveSender, FollowerMessages, PumpPayload, RelayPool, RelayTransport, ResumeOnce, WebSocket | FollowerState: the state itself: only what the windows read of it is there; Invite: reading, checking and opening an invite; Payloads: every payload but an alert's, and reading them; Wire: tests of all but its tags, against contracts/apps/formats.json |
-| Readings and backfill | 636 lines: HistoryRow, HistoryFill, Histories, KeptHistory |  |
-| Insulin pump | 1863 lines: PumpPaneSnapshots, EasyViewRows, PumpWhose, EasyView, EasyViewPumpMap, PumpFileStore, EasyViewApi, EasyViewPumpSource, PumpSnapshots | PumpAndSourceLists: the lists of sources, which can't be chosen yet; PumpPane: choosing and signing in to a pump's source |
-| Sensor life | 204 lines: SensorLifeRows |  |
-| Settings | 380 lines: AlsoSaved, PickRow |  |
+| Nightscout as a source | 2328 lines: NightscoutPump, NightscoutState, NightscoutSource | NightscoutApi: its tests; no source uses it yet |
+| LibreLinkUp as a source | 1135 lines: LibreLinkUpApi, LibreLinkUpSource | LibreLinkUp: its contract cases haven't run; no source uses it yet; LibreLinkUpState: its contract cases haven't run; no source uses it yet; LibreViewStatus: its contract cases haven't run; no source uses it yet |
+| Dexcom Share as a source | 1188 lines: DexcomShareApi, DexcomShareSource | DexcomShare: its contract cases haven't run; no source uses it yet; DexcomSharePoll: its contract cases haven't run; no source uses it yet; DexcomShareState: its contract cases haven't run; no source uses it yet |
+| MiniMed as a source | 2894 lines: CareLink, CareLinkPumpMap, CareLinkStamps, CareLinkState, CareLinkApi, CareLinkSource |  |
+| Their phone and its source | 3086 lines: FollowerPump, FollowerRuntime, FollowerService, FollowerSession, LeaveSender, FollowerMessages, PumpPayload, RelayPool, RelayTransport, ResumeOnce, WebSocket | LinkRules: keeping a history apart from the next source's, which is the logic's; FollowerState: the state itself: only what the windows read of it is there; Invite: opening an invite, which is the logic's; Payloads: every payload but an alert's, and reading them; Wire: tests of all but its tags, against contracts/apps/formats.json |
+| Readings and backfill | 582 lines: HistoryFill, Histories, KeptHistory |  |
+| Insulin pump | 1392 lines: PumpPaneSnapshots, EasyView, EasyViewPumpMap, PumpFileStore, EasyViewApi, EasyViewPumpSource, PumpSnapshots |  |
 | Mac widgets | 418 lines: CombinedWidget, GraphWidget, SnapshotProvider, SukraraWidgetBundle, ValueWidget, WidgetEntryView, WidgetWords | WidgetFeed: only its interface: the Widgets board needs a packaged version |
 | Sharing over Bluetooth | 414 lines: BleProtocol, NearbyLink | NearbyCentral: greeting a phone again, what a frame means and whose phone it is: the logic's (docs/67) |
 | Juggluco on this network | 2123 lines: JugglucoRows, JugglucoApi, JugglucoLanSource, JugglucoSensors, LanPeople, TwoSensors |  |
@@ -39,6 +35,7 @@ Windows twin (by lines). Each row is a section of [FEATURES.md](../../docs/FEATU
 - `SukraraApp/Launch/BrandIcon.swift`: the Dock icon of an unbundled run: a Windows .exe carries its icon
 - `SukraraApp/Menus/MainMenu.swift`: macOS' menu bar menus: Windows' text boxes have their editing keys by themselves
 - `SukraraApp/StatusItem/MenubarItemView.swift`: SwiftUI's preview of the menu bar item: Windows' settings will show MenubarPicture itself
+- `SukraraApp/Windows/FollowerAdapter.swift`: between the windows and the Mac's follower runtime: here AppModel is what the windows know, and its logic is Android's Kotlin (docs/67)
 - `SukraraAppStore/main.swift`: the App Store executable: on Windows the Store version is the same program (Distribution)
 - `SukraraCore/Entitlements.swift`: macOS entitlements from a provisioning profile: Windows has none
 - `SukraraShare/OldHistories.swift`: a one-time move out of the Mac's folders of 0.23.0 and before: no Windows PC ever had them

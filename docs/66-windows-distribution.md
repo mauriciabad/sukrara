@@ -57,6 +57,9 @@ tell what it does to an app that must not stop.
 **Before winget:** a silent run of the installer (`winget upgrade`) ends Sukrara by force and doesn't open it again. That is an
 update that leaves someone without alerts. `LastWord` tells them, which is right and not enough: no winget until it opens Sukrara.
 
+**Others' licences**: each release has `THIRD-PARTY-NOTICES.txt`, made by the release script from the packages of that very build (.NET's too), opened
+from *About Sukrara* › *Licences*. A part that says nothing of its licence stops the release. The logic's folder brings its own (Java's `legal/`).
+
 **For every way:** the parts of WinUI that ship with the app aren't free software.
 [Their terms](https://www.nuget.org/packages/Microsoft.WindowsAppSDK.WinUI/2.7.2/License) let us pass them on, and ask that
 people accept them. Whether GPL-3.0 needs an added permission for that is question 2; I'm not a lawyer.

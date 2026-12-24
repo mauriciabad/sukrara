@@ -40,7 +40,7 @@ static class LogicWhy
                 "rateLimited" => new NightscoutWait.RateLimited(),
                 "noNewReadings" when why.Since is { } since => new NightscoutWait.Silent(since),
                 "noNewReadings" => new NightscoutWait.NoGlucose(),
-                _ => new NightscoutWait.Unreachable(source!.Account!),
+                _ => new NightscoutWait.Unreachable(NightscoutSite.Parse(source!.Account!).Host),
             }),
             (SourceKind.LibreLinkUp, _) => new NoDataReason.LibreLinkUp(word switch
             {
@@ -50,7 +50,7 @@ static class LogicWhy
                 "signedOut" => new LibreLinkUpWait.SignedOut(),
                 "rateLimited" => new LibreLinkUpWait.RateLimited(),
                 "actionNeeded" => new LibreLinkUpWait.Terms(),
-                "notShared" when source!.People.Count > 0 => new LibreLinkUpWait.PickedGone(),
+                "notShared" when source!.People?.Count > 0 => new LibreLinkUpWait.PickedGone(),
                 "notShared" => new LibreLinkUpWait.NotShared(),
                 "stopped" => new LibreLinkUpWait.Stopped(),
                 "maintenance" => new LibreLinkUpWait.Maintenance(until),
@@ -77,7 +77,7 @@ static class LogicWhy
                 "offline" => new CareLinkWait.Offline(),
                 "signedOut" => new CareLinkWait.SignedOut(),
                 "rateLimited" => new CareLinkWait.RateLimited(),
-                "notShared" when source!.People.Count > 0 => new CareLinkWait.PickedGone(),
+                "notShared" when source!.People?.Count > 0 => new CareLinkWait.PickedGone(),
                 "notShared" => new CareLinkWait.NotShared(),
                 "stopped" => new CareLinkWait.Stopped(),
                 "noNewReadings" when why.Since is { } since => new CareLinkWait.Silent(since),

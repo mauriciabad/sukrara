@@ -48,6 +48,7 @@ public sealed class LogicWiringTests
         public void OpenPanel() => Did.Add("panel");
         public void Show(AddTreatmentForm form) => Did.Add("add treatment");
         public void CloseAddTreatment() { }
+        public void OpenFollow() => Did.Add("follow");
     }
 
     /// <summary>A button of a notification that nobody listens to would do nothing without a word.</summary>

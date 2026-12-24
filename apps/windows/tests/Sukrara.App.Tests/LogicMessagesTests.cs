@@ -129,7 +129,7 @@ public sealed class LogicMessagesTests
     {
         ToLogic[] secret =
         [
-            new ToLogic.SignIn(SourceKind.LibreLinkUp, "who", "S3CRET", null), new ToLogic.Site("https://x", "S3CRET", true),
+            new ToLogic.SignIn(SourceKind.LibreLinkUp, "who", "S3CRET", null), new ToLogic.Site("https://x", "S3CRET", true, null),
             new ToLogic.SignIn(SourceKind.MiniMed, null, null, null, "app:/x?code=S3CRET"), new ToLogic.Invite("https://x#S3CRET"),
         ];
         foreach (var message in secret)

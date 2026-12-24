@@ -14,6 +14,8 @@
     <ProjectReference Include="../Sukrara.Graph/Sukrara.Graph.csproj" />
     <ProjectReference Include="../Sukrara.Alerts/Sukrara.Alerts.csproj" />
     <ProjectReference Include="../Sukrara.Share/Sukrara.Share.csproj" />
+    <!-- reads the invite's QR code, in a picture or before the camera (QRImport). Apache-2.0 -->
+    <PackageReference Include="ZXing.Net" />
     <!-- the Mac's String Catalog: a text both apps have is written and translated once; Strings.json has the rest -->
     <EmbeddedResource Include="../../../macos/Sources/SukraraApp/Windows/Localizable.xcstrings"
                       LogicalName="Localizable.xcstrings" Link="Resources/Localizable.xcstrings" />

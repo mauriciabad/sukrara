@@ -11,14 +11,18 @@ namespace Sukrara.App;
 /// <param name="updater">Makes the updater; null = this version has none.</param>
 /// <param name="activation">Makes what registers Sukrara with Windows as an app that notifies; null = this run shows no
 /// notifications.</param>
+/// <param name="pages">Makes what shows a service's own sign-in page (MiniMed's); null = this run opens none.</param>
 sealed class AppServices(
-    LaunchPlan plan, Func<UpdaterEngine>? updater = null, Func<NotificationActivation>? activation = null)
+    LaunchPlan plan, Func<UpdaterEngine>? updater = null, Func<NotificationActivation>? activation = null,
+    Func<SignInBrowsing>? pages = null)
     : IServiceStarting
 {
     /// <summary>Brings Sukrara back after a crash.</summary>
     public StopKeeper? Stops { get; internal set; }
     public LoginItem? LoginItem { get; private set; }
     public Updates? Updates { get; private set; }
+    /// <summary>Shows a service's own sign-in page; null = this run opens none.</summary>
+    public SignInBrowsing? SignInPages { get; private set; }
     /// <summary>Windows' notifications, once the model rings through them; null = this run shows none.</summary>
     public NotificationPosting? Notifications { get; private set; }
     /// <summary>What an answer to one does, for the windows to add theirs.</summary>
@@ -42,10 +46,21 @@ sealed class AppServices(
                 Updates = new Updates(updater());
                 Updates.Start();
                 break;
+            case Service.CareLink when pages != null:
+                SignInPages = pages();
+                break;
             // the sources and the alerts are the logic's, which the model starts (LogicModel)
             default: break;
         }
     }
+
+    /// <summary>Makes the camera of the follow step's QR scanner; null = this run uses none.</summary>
+    public Func<QRCamera>? ScannerCamera =>
+        plan.Services.Allows(Service.Camera) ? () => new SystemCamera(plan.Services)
+#if DEBUG
+        : plan.Mode is LaunchMode.Fixture ? () => new SyntheticCamera()
+#endif
+        : null;
 
     /// <summary>The app's model over what this run started: a made-up person's in a fixture run, the logic's where one is
     /// installed, else the one that says it can't read glucose yet.</summary>
@@ -55,6 +70,8 @@ sealed class AppServices(
         if (plan.Mode is LaunchMode.Fixture) return FixtureModel.Of(plan, settings, env);
 #endif
         var firstUse = GuideTip.FirstUse(plan.Data.Paths);
+        // a dev copy's icon says nothing of the person's
+        var icon = plan.IsOffline ? null : new HiddenIcon(Environment.ProcessPath!);
         if (Logic(env) is not { } logic || activation is null)
             return new UnconnectedModel(plan, settings)
             {
@@ -62,6 +79,7 @@ sealed class AppServices(
                 LoginItem = LoginItem,
                 Updates = Updates,
                 FirstUse = firstUse,
+                Icon = icon,
             };
         Answers = new NotificationResponder();
         Notifications = new SystemNotificationCenter(activation(), plan.Data.Paths, Answers.Respond);
@@ -73,6 +91,8 @@ sealed class AppServices(
             LoginItem = LoginItem,
             Updates = Updates,
             FirstUse = firstUse,
+            Icon = icon,
+            SignInPages = SignInPages,
             Bluetooth = plan.Services.Allows(Service.Ble) ? () => new WindowsBluetooth(plan.Services) : null,
         };
         model.Hear(Answers);

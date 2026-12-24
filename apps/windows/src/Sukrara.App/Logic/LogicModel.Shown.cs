@@ -83,6 +83,7 @@ sealed partial class LogicModel
                 states = states with { Link = m };
                 TakeWearer();
                 break;
+            case FromLogic.Offers m: TakeOffers(m); break;
             case FromLogic.Wearer m:
                 states = states with { Wearer = m };
                 TakeWearer();
@@ -90,7 +91,8 @@ sealed partial class LogicModel
             case FromLogic.Sources m:
                 states = states with { Sources = m };
                 // the logic keeps it; this copy is what the settings' own rules read (`SettingsStoring.SettingsFrom`)
-                Settings.Set(m.Chosen?.Kind.RawValue ?? "", WindowsSettings.SourceKind);
+                if (SourceSpec.Of(m.Chosen?.Kind) is { } chosen) chosen.Store(Settings);
+                else SourceSpec.Clear(Settings);
                 break;
             case FromLogic.Flow m: states = states with { Flow = m }; break;
             case FromLogic.Plan m:
@@ -228,8 +230,8 @@ sealed partial class LogicModel
     public override NoDataText? Reason => Ready ? base.Reason : LogicText.Of(Standing);
 
     public override bool AlertingOnLastData => Ready && KeychainUnreadable && NewestReading != null;
-    /// <summary>The logic knows only of one that has begun (docs/67 "Open"): that is the reason for no value.</summary>
-    public override MaintenanceWindow? Maintenance => null;
+    /// <summary>One that has begun is the reason for no value.</summary>
+    public override MaintenanceWindow? Maintenance => SourceKind is { } kind ? Account(kind)?.Ahead : null;
 
     // MARK: the alerts
 
@@ -284,7 +286,8 @@ sealed partial class LogicModel
 
     public override LinkState Link => states.Link is { } link ? LogicWhy.Link(link) : new LinkState.NotFollowing();
     public override bool KeychainUnreadable => states.Link?.KeysUnreadable == true;
-    public override bool BluetoothBlocked => nearby == NearbyState.Refused;
+    /// <summary>Not while a phone is only looked for to follow it: the follow step says that itself.</summary>
+    public override bool BluetoothBlocked => nearby == NearbyState.Refused && Link.IsFollowing;
     public override string? LinkName => states.Link?.Name;
     public override Profile? Me => states.Link?.Me?.Profile;
     public override WearerSettings? Wearer => wearer;

@@ -11,7 +11,7 @@ namespace Sukrara.App;
 /// <summary>The model of a version with no logic behind its windows: it reads nothing, alerts of nothing, and says so
 /// everywhere a value would be, so nobody takes it for a PC that watches over them. (A test makes one that differs in
 /// what it is about.)</summary>
-class UnconnectedModel(LaunchPlan plan, SettingsStoring settings) : AppModel(plan, settings)
+partial class UnconnectedModel(LaunchPlan plan, SettingsStoring settings) : AppModel(plan, settings)
 {
     /// <summary>Nothing asked of it is done.</summary>
     static readonly Task<bool> no = Task.FromResult(false);

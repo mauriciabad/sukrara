@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 using Sukrara.Alerts;
 using Sukrara.Core;
+using Sukrara.Share;
 
 namespace Sukrara.App;
 
@@ -41,7 +42,11 @@ sealed class SetupModel
         (Settings, this.login) = (settings, login);
         Flow = SetupFlow.Load(settings.Store);
         Levels = new NumberDraft(Change);
-        settings.Changed += Change;
+        settings.Changed += () =>
+        {
+            SourceTaken();
+            Change();
+        };
         if (login != null) login.Changed += Change;
     }
 
@@ -56,15 +61,147 @@ sealed class SetupModel
 
     void Change() => Changed?.Invoke();
 
+    // MARK: whose glucose and where from
+
+    /// <summary><i>Do you have Sukrara on your phone?</i>, as answered here; null = not yet.</summary>
+    bool? pickedPhone;
+    SourceKind pickedKind = SourceKind.Sukrara;
+
+    /// <summary>The first question's answer as shown: chosen here, else what this PC reads (another Sukrara = yes), else yes,
+    /// the recommended one: following Sukrara brings alerts, treatments and settings too.</summary>
+    public bool Phone => pickedPhone ?? (Waits() || Settings.Source.Running is not { Stream: false });
+
+    /// <summary>Somebody was asked and hasn't answered, beside a source that goes on: a yes too, over a restart.</summary>
+    public Func<bool> Waits { get; init; } = () => false;
+
+    /// <summary>The source the walk goes on with: following, or connecting that one.</summary>
+    public SourceKind RunningKind => connecting is { } waits ? waits.Kind : Phone ? SourceKind.Sukrara
+        : Settings.Source.Running is { Stream: false } running ? running.Kind : pickedKind;
+
+    /// <summary>Where her alarms ring: the pump step's second half.</summary>
+    public bool Ringing { get; private set; }
+
+    /// <summary>An answer goes on by itself (#267). Yes: on to <i>Follow someone</i>. A source in use goes on until somebody is
+    /// followed, so the glucose never stops for an answer. No: to the pump and the sources this PC reads itself, also when an
+    /// earlier yes had answered them.</summary>
+    public void ChoosePhone(bool yes)
+    {
+        pickedPhone = yes;
+        (Ringing, connecting) = (false, null);
+        Flow.Complete(SetupFlow.Step.Phone);
+        if (yes) Flow.Complete(SetupFlow.Step.Source);
+        else
+        {
+            if (pickedKind == SourceKind.Sukrara) pickedKind = SourceKind.Nightscout;
+            Flow.Open(SetupFlow.Step.Pump);
+        }
+        Keep();
+    }
+
+    /// <summary>The source chosen here that isn't read yet: a question, or the logic, has to answer first.</summary>
+    SourceKind? awaited;
+
+    /// <summary>The source chosen that has to connect first while another one is read: that one goes on until then, so
+    /// choosing stops no glucose. Leaving its step forgets it.</summary>
+    (SourceKind Kind, SettingsHost Host)? connecting;
+
+    /// <summary>A source chosen: the walk goes on once it is the one in use, or to where it connects. While someone is
+    /// followed, <i>Keep following?</i> comes first; while this PC holds a history, whether it is the same person's.</summary>
+    public void ChooseSource(SettingsHost host, SourceKind kind)
+    {
+        // the same as the first question's yes: it is the source once somebody is followed
+        if (kind == SourceKind.Sukrara)
+        {
+            ChoosePhone(true);
+            return;
+        }
+        pickedKind = kind;
+        if (Settings.Source.Running is { Stream: false } running && running.Kind != kind && kind.Connects
+            && host.App is { Linked: LinkRules.State.None } app && !app.Connected(kind))
+        {
+            connecting = (kind, host);
+            Complete(SetupFlow.Step.Source);
+            return;
+        }
+        awaited = kind;
+        if (Settings.Source.Running?.Kind != kind && host.Leave?.Pick(kind, LeaveOrigin.Setup) != false)
+            host.Sources?.Apply(kind);
+        SourceTaken();
+    }
+
+    /// <summary>The window closed: a source that hadn't connected yet isn't waited for any more.</summary>
+    public void Closed() => (connecting, awaited) = (null, null);
+
+    void SourceTaken()
+    {
+        if (connecting is { } waits && waits.Host.App?.Connected(waits.Kind) == true)
+        {
+            connecting = null;
+            waits.Host.Sources?.Apply(waits.Kind);
+        }
+        if (awaited is not { } kind || Settings.Source.Running?.Kind != kind) return;
+        awaited = null;
+        if (Flow.Current == SetupFlow.Step.Source) Complete(SetupFlow.Step.Source);
+    }
+
+    /// <summary><i>Do you use an insulin pump?</i>: a pump asks first where her alarms ring, on the same step; <i>No</i> goes on
+    /// to the source.</summary>
+    /// <param name="pump">null = none.</param>
+    public void AnswerPump(SettingsHost host, PumpSystem? pump)
+    {
+        Settings.UsePump(pump);
+        if (pump is null) PumpDone(host);
+        else
+        {
+            Ringing = true;
+            Change();
+        }
+    }
+
+    /// <summary>On from the pump: one that brings the glucose is its source too, any other goes on to the sources.</summary>
+    public void PumpDone(SettingsHost host)
+    {
+        Ringing = false;
+        Flow.Complete(SetupFlow.Step.Pump);
+        Flow.Open(SetupFlow.Step.Source);
+        Keep();
+        if (Settings.Store.PumpSystem?.Source is { } kind) ChooseSource(host, kind);
+    }
+
+    /// <summary>The follow step is done: somebody is followed or was asked, or the source is connected.</summary>
+    public bool FollowDone(SettingsHost host) => host.App is { } app && RunningKind switch
+    {
+        SourceKind.Sukrara => app.Link is LinkState.Following or LinkState.Requested,
+        var kind => connecting is null && app.Connected(kind),
+    };
+
+    /// <summary>An invite was opened on this PC. A setup on screen, or never walked, shows it: the invite has answered whose
+    /// glucose this is. Its first page, which says what Sukrara isn't, comes before it all the same.</summary>
+    /// <param name="open">The setup is on screen.</param>
+    /// <returns>False = the settings show it.</returns>
+    public bool TakeInvite(bool open)
+    {
+        if (!open && !Flow.IsFirstRun) return false;
+        (pickedPhone, Ringing) = (true, false);
+        Flow.Answered(SetupFlow.Step.Phone, SetupFlow.Step.Source);
+        if (Flow.Current != SetupFlow.Step.Welcome) Flow.Open(SetupFlow.Step.Follow);
+        Keep();
+        return true;
+    }
+
     /// <summary>The step on screen now.</summary>
     /// <param name="close">Closes the window.</param>
     public SetupPage Page(SettingsHost host, Action close) =>
         Flow.Current is { } step ? SetupPages.Of(step, this, host, close) : SetupPages.Done(this, close);
 
+    /// <summary>To the step before; over the pump and the source when the phone is followed, which answered both.</summary>
     public void Back()
     {
         Levels = new NumberDraft(Change);
-        Flow.Back();
+        connecting = null;
+        if (Ringing && Flow.Current == SetupFlow.Step.Pump) Ringing = false;
+        else if (Phone) Flow.Back(SetupFlow.Step.Source, SetupFlow.Step.Pump);
+        else Flow.Back();
         Change();
     }
 
@@ -77,6 +214,9 @@ sealed class SetupModel
     public void Skip(SetupFlow.Step step)
     {
         Flow.Skip(step);
+        // an earlier yes on the phone had answered the source: it is asked again
+        if (step == SetupFlow.Step.Pump) Flow.Open(SetupFlow.Step.Source);
+        (Ringing, connecting) = (false, null);
         Keep();
     }
 
@@ -155,8 +295,16 @@ sealed class SetupModel
     }
 }
 
+/// <summary>Two or more answers as large cards, one click each (the Mac's <c>PhoneChoice</c>).</summary>
+/// <param name="Selected">The answer so far, by its place; -1 = none.</param>
+sealed record CardsRow(string Title, ValueList<AnswerCard> Cards, int Selected) : SettingsRow(Title);
+
+/// <param name="Glyph">In Windows' icon font.</param>
+/// <param name="Mark"><i>Recommended</i>.</param>
+sealed record AnswerCard(string Glyph, string Title, string Means, Action Choose, string? Mark = null);
+
 /// <summary>What each step shows (SetupWindow.swift's <c>SetupView</c>): THE list of the setup's pages. A step whose page isn't
-/// written isn't asked, and without the source's own setup isn't offered: it would end with no glucose.</summary>
+/// written isn't asked. The setup is offered only where it can bring glucose (<see cref="AppModel.ReadsGlucose"/>).</summary>
 static class SetupPages
 {
     delegate SetupPage Maker(SetupModel model, SettingsHost host, Action close);
@@ -164,20 +312,20 @@ static class SetupPages
     /// <summary>The steps this version has, in order.</summary>
     public static ValueList<SetupFlow.Step> Steps => [.. SetupFlow.Step.AllCases.Where(s => MakerOf(s) != null)];
 
-    /// <summary>The setup can bring glucose: it opens at the first start, and <i>Finish setup</i> says what is left.</summary>
-    public static bool Offered => MakerOf(SetupFlow.Step.Source) != null && MakerOf(SetupFlow.Step.Follow) != null;
-
     public static SetupPage Of(SetupFlow.Step step, SetupModel model, SettingsHost host, Action close) =>
         (MakerOf(step) ?? throw new InvalidOperationException($"{step} has no page"))(model, host, close);
 
     static Maker? MakerOf(SetupFlow.Step step) => step switch
     {
         SetupFlow.Step.Welcome => Welcome,
+        SetupFlow.Step.Phone => Phone,
+        SetupFlow.Step.Pump => Pump,
+        SetupFlow.Step.Source => Source,
+        SetupFlow.Step.Follow => Follow,
         SetupFlow.Step.Alerts => Alerts,
         SetupFlow.Step.GlucosePlace => Place,
         SetupFlow.Step.Notifications => Notifications,
         SetupFlow.Step.OpenAtLogin => OpenAtLogin,
-        // the phone, the pump, the source and following go with Settings › Source
         _ => null,
     };
 
@@ -200,6 +348,93 @@ static class SetupPages
         }),
         Next = new Act(L10n.T("Start"), () => model.Complete(SetupFlow.Step.Welcome)),
     };
+
+    /// <summary>One person, one link: following Sukrara, or a source this PC reads itself. The words fit someone who follows
+    /// their own phone and a parent who follows a child's. It can't be skipped: without it Sukrara reads nothing, and closing
+    /// the window leaves it to <i>Finish setup…</i>.</summary>
+    static SetupPage Phone(SetupModel model, SettingsHost host, Action close) =>
+        new(L10n.T("Do you have Sukrara on your phone?"))
+        {
+            Back = new Act(L10n.T("Back"), model.Back),
+            Form = new SettingsForm(
+            [
+                new SettingsSection(
+                [
+                    new CardsRow(L10n.T("Do you have Sukrara on your phone?"),
+                    [
+                        new AnswerCard("\uE8EA", L10n.T("Yes · Follow it"), L10n.T(
+                            "Follow the phone that reads the sensor, yours or your child's: alerts, treatments and settings come with it"),
+                            () => model.ChoosePhone(true), L10n.T("Recommended")),
+                        new AnswerCard("\uE774", L10n.T("No · Read it here"), L10n.T(
+                            "An online account or site read on this PC, treatments logged here: no Sukrara on the phone"),
+                            () => model.ChoosePhone(false)),
+                    ], model.Phone ? 0 : 1),
+                ])
+                { Id = "phone", Footer = L10n.T("You can change it any time in Settings › Source.") },
+            ]),
+        };
+
+    /// <summary>The pump decides how the glucose can arrive; after one, where her alarms ring.</summary>
+    static SetupPage Pump(SetupModel model, SettingsHost host, Action close)
+    {
+        var skip = new Act(L10n.T("Skip"), () => model.Skip(SetupFlow.Step.Pump));
+        var back = new Act(L10n.T("Back"), model.Back);
+        return model.Ringing
+            ? new SetupPage(L10n.T("Where should your alerts ring?"))
+            {
+                Text =
+                [
+                    L10n.T(
+                        "Your pump, its app and Sukrara can all ring for the same low. Choose where you want to hear it, and Sukrara adapts."),
+                ],
+                Form = new SettingsForm([AlertSourcesSection.Of(model.Settings) with { Id = "rings", Title = null }]),
+                Back = back, Skip = skip, Next = new Act(L10n.T("Continue"), () => model.PumpDone(host)),
+            }
+            : new SetupPage(L10n.T("Do you use an insulin pump?"))
+            {
+                Text = [L10n.T("Sukrara shows its active insulin and status. It never controls it.")],
+                Form = new SettingsForm(PumpChoices.Sections(
+                    host, model.Flow.States.TryGetValue(SetupFlow.Step.Pump, out var state) && state == SetupFlow.StepState.Done,
+                    pump => model.AnswerPump(host, pump), asking: true)),
+                Back = back, Skip = skip,
+            };
+    }
+
+    static SetupPage Source(SetupModel model, SettingsHost host, Action close) =>
+        new(L10n.T("Where does the glucose come from?"))
+        {
+            Back = new Act(L10n.T("Back"), model.Back),
+            Form = new SettingsForm(
+            [
+                .. host.Sources?.NotDone is { } not
+                    ? [new SettingsSection([new NoticeRow(new NoticeContent(not, Tone: NoticeTone.Error))]) { Id = "not-done" }]
+                    : Array.Empty<SettingsSection>(),
+                .. SourceChoices.Sections(host, kind => model.ChooseSource(host, kind), withoutSukrara: !model.Phone),
+            ]),
+        };
+
+    /// <summary>Following someone, or connecting the source chosen.</summary>
+    static SetupPage Follow(SetupModel model, SettingsHost host, Action close)
+    {
+        var kind = model.RunningKind;
+        return Step(
+            model, SetupFlow.Step.Follow, kind switch
+            {
+                SourceKind.Sukrara => L10n.T("Follow someone"),
+                SourceKind.Nightscout => L10n.T("Connect Nightscout"),
+                SourceKind.LibreLinkUp => L10n.T("Sign in to LibreLinkUp"),
+                SourceKind.DexcomShare => L10n.T("Sign in to Dexcom Share"),
+                SourceKind.MiniMed => L10n.T("Sign in to CareLink"),
+                _ => L10n.T("Connect Juggluco"),
+            },
+            new Act(L10n.T("Continue"), () => model.Complete(SetupFlow.Step.Follow))
+            {
+                Greyed = Greyed.Unless(model.FollowDone(host), L10n.T("Connect first")),
+            }) with
+        {
+            Form = kind == SourceKind.Sukrara ? FollowStep.Form(host) : ConnectForm.Of(kind, ConnectPlace.Setup, host),
+        };
+    }
 
     /// <summary>The five levels and no data, each with THE number input over the step's draft; the order rule and where the
     /// levels come from under them.</summary>

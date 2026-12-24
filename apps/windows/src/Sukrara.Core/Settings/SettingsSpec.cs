@@ -417,6 +417,7 @@ public static class SettingsSpec
         new("taskbar.glucose", "enum", null, false, null, "", "", "defaults:glucosePlace", null, []),
         new("taskbar.floatingSize", "enum", null, false, null, "", "", "defaults:floatingSize", null, []),
         new("taskbar.floatingAt", "string", null, false, null, "", "", "defaults:floatingAt", null, []),
+        new("taskbar.iconTipClosed", "bool", null, false, null, "", "", "defaults:iconTipClosed", null, []),
         new("lock.widget", "bool", null, false, null, "lock:lockWidget", "", "", null, []),
         new("lock.background", "enum", null, false, null, "lock:lockBackground", "", "", null, []),
         new("lock.hideNotification", "bool", null, false, null, "lock:lockHideNotification", "", "", null, []),
@@ -552,6 +553,7 @@ public static class SettingsSpec
         public const string GlucosePlace = "glucosePlace";
         public const string FloatingSize = "floatingSize";
         public const string FloatingAt = "floatingAt";
+        public const string IconTipClosed = "iconTipClosed";
         public const string PumpShape = "pumpShape";
         public const string PumpCorrections = "pumpCorrections";
         public const string PumpWindow = "pumpWindow";
