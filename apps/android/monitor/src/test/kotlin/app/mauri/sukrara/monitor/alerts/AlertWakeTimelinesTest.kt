@@ -16,23 +16,32 @@ import app.mauri.sukrara.alerts.SensorWindow
 import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.testing.FakeClock
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestCoroutineScheduler
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.time.Instant
+import kotlin.random.Random
 
 /**
  * Every shared timeline twice: on a phone that never sleeps (Android's [AlertRuntime], its alarm on time), and on one where Sukrara
  * runs only for the moment in which something comes ([AlertWakes]), dead in between, so that whatever is due there rings by the plan or
  * not at all. Both must ring the same, at the same second: none lost and none more.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class AlertWakeTimelinesTest {
-    private data class Rang(
+    data class Rang(
         val s: Long,
         val what: String,
     )
 
-    private class Awake(
+    class Awake(
         settings: AlertSettings,
         private val t0: Long,
     ) : ScenarioDevice {
@@ -83,32 +92,97 @@ class AlertWakeTimelinesTest {
             }
     }
 
-    private class Asleep(
+    /** What can come in the way of the looks of one day. */
+    class Chaos(
+        seed: Int,
+        /** Looks also for nothing, at any moment. */
+        val moments: Boolean = false,
+        /** Whatever comes, comes to both processes, or beside a look of the other for nothing. */
+        val two: Boolean = false,
+        /** One look in thirty ends between its claim and its end. */
+        val crashes: Boolean = false,
+    ) {
+        val random = Random(seed)
+    }
+
+    private class Ended : Exception()
+
+    class Asleep(
         settings: AlertSettings,
         private val t0: Long,
+        private val chaos: Chaos? = null,
     ) : ScenarioDevice {
-        private var ms = 0L
-        val phone = WakePhone(t0, { ms })
-        private val looks = AlertWakes(phone, phone)
+        private val scheduler = TestCoroutineScheduler()
+        private val scope = CoroutineScope(SupervisorJob() + StandardTestDispatcher(scheduler))
         var count = 0
+            private set
+        var crashes = 0
+            private set
+        private val phone =
+            WakePhone(
+                t0,
+                { scheduler.currentTime },
+                { step ->
+                    if (chaos?.crashes == true && step in AFTER_CLAIM && chaos.random.nextInt(4 * 30) == 0) {
+                        crashes++
+                        throw Ended()
+                    }
+                    if (chaos?.two == true) delay(chaos.random.nextLong(40))
+                },
+                { delay(it) },
+            )
+        private val looks = AlertWakes(phone, phone)
 
         init {
             val state = GlucoseState.Initial.copy(spec = SourceSpec.YourSensor, monitoringStartedAt = Instant.ofEpochSecond(t0))
             look(WakeEvent.Own(settings), WakeEvent.Hub(state))
         }
 
-        private fun look(vararg events: WakeEvent) =
-            runBlocking {
-                count++
-                looks.look(events.toList())
-                Unit
-            }
+        fun rang() = phone.heard.map { Rang(it.s, it.what) }
 
-        fun at(t: Long, elapsed: Long) {
-            ms = (elapsed - t0) * 1000
-            phone.offset = t - elapsed
-            phone.settle(before = true)
+        val byPlan get() = phone.heard.count { it.planned }
+
+        private fun look(vararg events: WakeEvent) {
+            launch(events.toList())
+            if (chaos?.two == true) launch(if (events.all { it.isAgain() } && chaos.random.nextBoolean()) events.toList() else emptyList())
+            scheduler.runCurrent()
+            // both are done within the second
+            if (chaos?.two == true) scheduler.advanceTimeBy(990 - scheduler.currentTime % 1000)
         }
+
+        /** What both processes can hear of: the same reading, never what the person does. */
+        private fun WakeEvent.isAgain() = this is WakeEvent.Given && input is AlertInput.Reading
+
+        private fun launch(events: List<WakeEvent>) {
+            scope.launch {
+                count++
+                try {
+                    looks.look(events)
+                } catch (_: Ended) {
+                    // the process is gone
+                }
+            }
+        }
+
+        private fun at(t: Long, elapsed: Long) {
+            val to = (elapsed - t0) * 1000
+            while (chaos?.moments == true && chaos.random.nextInt(3) == 0) {
+                val s = scheduler.currentTime / 1000 + 1
+                if (s >= to / 1000 - 1) break
+                pass(chaos.random.nextLong(s, to / 1000 - 1) * 1000)
+                look()
+            }
+            pass(to)
+            phone.offset = t - elapsed
+        }
+
+        private fun pass(ms: Long) {
+            if (ms > scheduler.currentTime) scheduler.advanceTimeBy(ms - scheduler.currentTime)
+            phone.settle(before = true)
+            scheduler.runCurrent()
+        }
+
+        fun ends(s: Long) = pass(s * 1000)
 
         override fun handle(input: AlertInput, t: Long, elapsed: Long): List<AlertEffect> {
             at(t, elapsed)
@@ -124,6 +198,10 @@ class AlertWakeTimelinesTest {
         }
 
         override fun swiped(kind: AlertKind) = look(WakeEvent.Seen(kind.group.wire, phone.standing.firstOrNull { it.slot == kind.group.wire }?.firing?.id))
+
+        private companion object {
+            val AFTER_CLAIM = setOf("ring", "show", "plan", "confirm")
+        }
     }
 
     @Test fun everyTimeline() {
@@ -136,14 +214,13 @@ class AlertWakeTimelinesTest {
                     lateinit var asleep: Asleep
                     AlertScenarios.run(sc) { s, t0 -> Awake(s, t0).also { awake = it } }
                     AlertScenarios.run(sc) { s, t0 -> Asleep(s, t0).also { asleep = it } }
-                    val end = (sc.end + 1) * 60L
-                    asleep.at(AlertScenarios.startOf(sc) + end, AlertScenarios.startOf(sc) + end)
+                    asleep.ends((sc.end + 1) * 60L)
                     val a = awake.rang.sortedBy { "${it.s} ${it.what}" }
-                    val b = asleep.phone.heard.map { Rang(it.s, it.what) }.sortedBy { "${it.s} ${it.what}" }
+                    val b = asleep.rang().sortedBy { "${it.s} ${it.what}" }
                     Triple("${sc.file}: ${sc.title}", a to b, asleep)
                 }.toList()
         val rings = wrong.sumOf { it.second.first.size }
-        val byPlan = wrong.sumOf { it.third.phone.heard.count { h -> h.planned } }
+        val byPlan = wrong.sumOf { it.third.byPlan }
         val lost = wrong.sumOf { (_, r) -> (r.first - r.second.toSet()).size }
         val more = wrong.sumOf { (_, r) -> (r.second - r.first.toSet()).size }
         println("WAKE timelines: ${all.size}, ${wrong.sumOf { it.third.count }} looks, $rings rings, $byPlan of them by the plan, $lost lost, $more more")

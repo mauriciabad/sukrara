@@ -53,11 +53,12 @@ class FollowerTimelinesTest {
                 .toList()
         val name = "FOLLOWER ${if (mirror) "mirror" else "own"} $life"
         val rings = all.filter { (_, t) -> t.differs(rings = true).isNotEmpty() }
-        val rest = all.filter { (_, t) -> t.differs(rings = false).isNotEmpty() }
+        // an iPhone's system only rings: what stands is right again with the next look
+        val rest = all.filter { (_, t) -> life != Life.LOOKS && t.differs(rings = false).isNotEmpty() }
         println("$name: ${all.size} timelines, ${all.sumOf { (_, t) -> t.rules.size }} things said, ${rings.size} differ in a ring, ${rest.size} in the rest")
         for ((title, t) in all) {
             t.differs(rings = true).take(4).forEach { println("$name RING $title | $it") }
-            t.differs(rings = false).take(4).forEach { println("$name REST $title | $it") }
+            if (life != Life.LOOKS) t.differs(rings = false).take(4).forEach { println("$name REST $title | $it") }
             t.phone.faults.distinct().take(3).forEach { println("$name FAULT $title | $it") }
         }
         assertEquals("$name: rings", emptyList<String>(), rings.map { it.first })
@@ -76,7 +77,30 @@ class FollowerTimelinesTest {
 
     @Test fun ownRulesWithoutTheService() = compare(mirror = false, Life.ALARM_ONLY)
 
+    @Test fun theirSettingsOnAnIPhone() = compare(mirror = true, Life.LOOKS)
+
+    @Test fun ownRulesOnAnIPhone() = compare(mirror = false, Life.LOOKS)
+
+    /**
+     * contracts/alerts/proposals/followers.txt. [AT_FAULT]: what Android does wrong today; when one of them is right, take it out.
+     */
+    @Test fun proposals() {
+        val file = AlertScenarios.dir().resolveSibling("proposals/followers.txt")
+        val wrong =
+            AlertScenarios.parse(file.name, file.readText()).flatMap { sc ->
+                Life.entries.map { it to told(sc, mirror = !sc.own, it).differs(rings = true) }.filter { it.second.isNotEmpty() }.map { (life, how) ->
+                    println("FOLLOWER proposal $life: ${sc.title} | $how")
+                    "$life: ${sc.title}"
+                }
+            }
+        assertEquals(AT_FAULT, wrong.toSet())
+    }
+
     private companion object {
+        const val OFF_AT_NIGHT = "No data off at night on this phone: the app starts again in the night"
+        const val ONLY_AT_NIGHT = "No data only at night on this phone: its alarm finds the service gone"
+        val AT_FAULT = setOf("STAYS: $OFF_AT_NIGHT", "RESTARTS: $OFF_AT_NIGHT", "ALARM_ONLY: $OFF_AT_NIGHT", "ALARM_ONLY: $ONLY_AT_NIGHT")
+
         /** What is no ring. */
         val QUIET = listOf("clear ", "show ", "resume ", "answered ", "back ", "wrist ")
     }

@@ -50,10 +50,15 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
 import java.time.Instant
@@ -82,6 +87,9 @@ internal class FollowerPhone(
 
         /** It ends after everything that happens, and until something comes only the alarm runs, in a process without the service. */
         ALARM_ONLY,
+
+        /** An iPhone: it ends after everything that happens, each thing is a look ([AlertWakes]), and in between only the system rings. */
+        LOOKS,
     }
 
     private val scheduler = TestCoroutineScheduler()
@@ -114,6 +122,20 @@ internal class FollowerPhone(
 
     /** What went wrong inside the phone (its own work never ends by it, so a test has to ask). */
     val faults = mutableListOf<String>()
+
+    /** [Life.LOOKS]: the system, and what outlives the looks. */
+    val iPhone = WakePhone(t0, { scheduler.currentTime })
+    private val looks = AlertWakes(iPhone, iPhone)
+
+    private suspend fun look(e: WakeEvent) {
+        val alert = ((e as? WakeEvent.Given)?.input as? AlertInput.Remote)?.event
+        val hush = alert?.let { iPhone.files.lastEntry()?.value?.let(AlertWakes::decode)?.hush }
+        val rang = looks.look(listOf(e)).rings
+        // who rings first without the rules must say the same as they
+        if (alert != null && hush != null && hush.rings(alert, now) != rang.any { it.id == Ring.of(alert) }) {
+            faults += "the table says ${hush.rings(alert, now)} for ${alert.k.wire}, the rules the other: $hush"
+        }
+    }
 
     private inner class Process {
         val scope = CoroutineScope(SupervisorJob() + dispatchers.dispatcher + CoroutineExceptionHandler { _, e -> faults += "$e" })
@@ -153,7 +175,26 @@ internal class FollowerPhone(
             hub.setLink(link())
             hub.expectReadings(SourceSpec.TheirSukrara)
             scheduler.runCurrent()
+            if (life == Life.LOOKS) return listen()
             runtime.observe(scope, hub.state, wearers, remote.receiveAsFlow(), locked, pump)
+            scheduler.runCurrent()
+            scope.launch { hub.attach(follow) }
+            scheduler.runCurrent()
+        }
+
+        /** What `AlertRuntime.observe` hears, each a look of its own, one after the other. */
+        private fun listen() {
+            val turn = Mutex()
+
+            fun <T> Flow<T>.each(event: (T) -> WakeEvent) {
+                scope.launch { distinctUntilChanged().collect { turn.withLock { look(event(it)) } } }
+            }
+            store.settings.each { WakeEvent.Own(it) }
+            wearers.each { WakeEvent.Wearers(it) }
+            treatments.each { WakeEvent.Log(AlertRuntime.dosesOf(it)) }
+            hub.state.map(AlertFeed::of).each { WakeEvent.Hub(it) }
+            remote.receiveAsFlow().each { WakeEvent.Given(AlertInput.Remote(it)) }
+            pump.each { WakeEvent.Pump(it) }
             scheduler.runCurrent()
             scope.launch { hub.attach(follow) }
             scheduler.runCurrent()
@@ -254,13 +295,13 @@ internal class FollowerPhone(
         if (life == Life.STAYS) return
         process.scope.cancel()
         scheduler.runCurrent()
-        if (life == Life.ALARM_ONLY) return
+        if (life == Life.ALARM_ONLY || life == Life.LOOKS) return
         process = Process().also { it.serve() }
     }
 
     private fun input(t: Long, block: () -> Unit) {
         until(t)
-        if (life == Life.ALARM_ONLY) process = Process().also { it.serve() }
+        if (life == Life.ALARM_ONLY || life == Life.LOOKS) process = Process().also { it.serve() }
         block()
         scheduler.runCurrent()
         die()
@@ -270,6 +311,7 @@ internal class FollowerPhone(
         if (input is AlertInput.Tick || input is AlertInput.Sensor || input is AlertInput.Source) return
         input(t) {
             val alerts = process.runtime
+            if (life == Life.LOOKS && input.isTheirs()) return@input process.does { look(WakeEvent.Given(input)) }
             when (input) {
                 is AlertInput.Reading -> {
                     newest = maxOf(newest ?: 0, input.reading.t)
@@ -292,6 +334,11 @@ internal class FollowerPhone(
             }
         }
     }
+
+    /** What the person does on this phone. */
+    private fun AlertInput.isTheirs() =
+        this is AlertInput.Mute || this is AlertInput.RemindLess || this is AlertInput.RemindAsUsual || this is AlertInput.Unmute ||
+            this is AlertInput.MuteAll || this is AlertInput.UnmuteAll
 
     private fun readingOf(r: AlertReading) =
         Reading(
@@ -324,6 +371,11 @@ internal class FollowerPhone(
             val kind = AlertKind.fromWire(what)
             process.does {
                 when {
+                    life == Life.LOOKS -> {
+                        val slot = kind?.group?.wire ?: what
+                        look(WakeEvent.Seen(slot, iPhone.standing.firstOrNull { it.slot == slot }?.firing?.id))
+                    }
+
                     what == DueRing.SENSOR_ENDED -> {
                         alerts.sensorEndedSeen()
                     }
@@ -347,7 +399,12 @@ internal class FollowerPhone(
 
     override fun says(what: String, t: Long) = Unit
 
-    override fun ends(t: Long) = until(t, at = true)
+    override fun ends(t: Long) {
+        until(t, at = true)
+        if (life != Life.LOOKS) return
+        iPhone.settle()
+        said += iPhone.heard.map { t0 + it.s to it.what }
+    }
 
     private fun note(what: String) {
         said += now to what

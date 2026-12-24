@@ -1,0 +1,127 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+package app.mauri.sukrara.monitor.alerts
+
+import app.mauri.sukrara.alerts.AlertScenarios
+import app.mauri.sukrara.monitor.alerts.AlertWakeTimelinesTest.Asleep
+import app.mauri.sukrara.monitor.alerts.AlertWakeTimelinesTest.Awake
+import app.mauri.sukrara.monitor.alerts.AlertWakeTimelinesTest.Chaos
+import app.mauri.sukrara.monitor.alerts.AlertWakeTimelinesTest.Rang
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import kotlin.random.Random
+
+/**
+ * Made-up days, the same for both phones: one never sleeps, the other only wakes, also for nothing at any moment, with two processes in
+ * each other's way, and with looks that end half way. What is lost and what is more is counted, a crash's second rings apart.
+ */
+class AlertWakeChaosTest {
+    /** A day of [seed]: glucose that wanders, gaps, treatments, everything the person can do, the night, and the clock put wrong. */
+    private fun day(seed: Int): AlertScenarios.Scenario {
+        val r = Random(seed)
+        val settings = mutableListOf<String>()
+        if (r.nextInt(3) == 0) settings += listOf("night=on", "night.low=${60 + r.nextInt(30)}", "night.high=${180 + r.nextInt(80)}")
+        if (r.nextInt(4) == 0) settings += "night.no_data=off"
+        if (r.nextInt(3) == 0) settings += listOf("falling_fast=on", "rising_fast=on")
+        if (r.nextInt(3) == 0) settings += "low.repeat=${listOf(0, 5, 15, 30).random(r)}"
+        if (r.nextInt(4) == 0) settings += listOf("persist.low=10", "persist.high=20", "persist.margin=5")
+        val lines = mutableListOf<AlertScenarios.Line>()
+        var m = 0
+        var glucose = 120
+        var off = false
+        while (m < 11 * 60) {
+            val gap = 3 + r.nextInt(38)
+            val to = (glucose + r.nextInt(-130, 131)).coerceIn(42, 380)
+            val kind = listOf("very_low", "low", "high", "very_high", "falling_fast", "no_data").random(r)
+            val event =
+                when (r.nextInt(20)) {
+                    in 0..9 -> "glucose $glucose moving ${(to - glucose) * 10 / gap / 10.0}".also { glucose = to }
+                    10 -> "carbs 15"
+                    11 -> "insulin 3"
+                    12 -> "mute $kind ${10 + r.nextInt(80)}"
+                    13 -> "relax $kind"
+                    14 -> "unmute $kind"
+                    15 -> "unrelax $kind"
+                    16 -> if (r.nextBoolean()) "mute all ${10 + r.nextInt(200)}" else "unmute all"
+                    17, 18 -> (if (off) "sensor on" else "sensor off").also { off = !off }
+                    else -> if (r.nextInt(3) == 0) "clock ${listOf("back", "forward").random(r)} 1h" else "set low.repeat=${listOf(5, 10).random(r)}"
+                }
+            val all = if (m == 0) listOf("readings every ${listOf(1, 1, 5).random(r)}", "glucose $glucose") else listOf(event)
+            lines += AlertScenarios.Line(m, m * 60, all, emptyList())
+            m += gap
+        }
+        return AlertScenarios.Scenario("random", "day $seed", settings, lines, m + 90, mirror = false, at = listOf(8 * 60, 21 * 60).random(r))
+    }
+
+    private class Count(
+        val rings: Int,
+        val lost: List<Rang>,
+        val more: List<Rang>,
+        val looks: Int,
+        val crashes: Int,
+    )
+
+    private fun run(
+        name: String,
+        chaos: (Int) -> Chaos,
+    ): List<Pair<Int, Count>> {
+        val all =
+            (1..DAYS)
+                .toList()
+                .parallelStream()
+                .map { seed ->
+                    val sc = day(seed)
+                    lateinit var awake: Awake
+                    lateinit var asleep: Asleep
+                    AlertScenarios.run(sc) { s, t0 -> Awake(s, t0).also { awake = it } }
+                    AlertScenarios.run(sc) { s, t0 -> Asleep(s, t0, chaos(seed)).also { asleep = it } }
+                    asleep.ends((sc.end + 1) * 60L)
+                    val a = awake.rang.toMutableList()
+                    val b = asleep.rang().toMutableList()
+                    val slack = if (asleep.crashes == 0) 0L else SLACK_S
+                    // each ring of the one with the nearest of the other that it can be
+                    for (x in awake.rang) {
+                        val same = b.filter { it.what.substringBefore(" ·") == x.what.substringBefore(" ·") && it.s in x.s..x.s + slack }
+                        val y = same.minByOrNull { it.s } ?: continue
+                        a -= x
+                        b -= y
+                    }
+                    seed to Count(awake.rang.size, a, b, asleep.count, asleep.crashes)
+                }.toList()
+        println(
+            "WAKE $name: $DAYS days, ${all.sumOf { it.second.looks }} looks, ${all.sumOf { it.second.crashes }} crashes, " +
+                "${all.sumOf { it.second.rings }} rings, ${all.sumOf { it.second.lost.size }} lost, ${all.sumOf { it.second.more.size }} more",
+        )
+        all.filter { it.second.lost.isNotEmpty() || it.second.more.isNotEmpty() }.take(12).forEach { (seed, c) ->
+            println("WAKE $name day $seed | lost ${c.lost.take(3)} more ${c.more.take(3)}")
+        }
+        return all
+    }
+
+    private fun nothingWrong(all: List<Pair<Int, Count>>) {
+        assertEquals("lost", emptyList<Int>(), all.filter { it.second.lost.isNotEmpty() }.map { it.first })
+        assertEquals("more", emptyList<Int>(), all.filter { it.second.more.isNotEmpty() }.map { it.first })
+    }
+
+    @Test fun wokenByWhatComes() = nothingWrong(run("random") { Chaos(it) })
+
+    @Test fun wokenForNothing() = nothingWrong(run("random moments") { Chaos(it, moments = true) })
+
+    @Test fun twoAtOnce() = nothingWrong(run("two writers") { Chaos(it, moments = true, two = true) })
+
+    /** Nothing is ever lost; what rings twice is a crash's, and no more than the crashes. */
+    @Test fun looksThatEnd() {
+        val all = run("crashes") { Chaos(it, moments = true, two = true, crashes = true) }
+        assertEquals("lost", emptyList<Int>(), all.filter { it.second.lost.isNotEmpty() }.map { it.first })
+        assertTrue("more than the crashes", all.all { (_, c) -> c.more.size <= c.crashes })
+    }
+
+    private companion object {
+        const val DAYS = 400
+
+        /** After a crash the next look rings, and that comes with the next reading (5 min) or by the plan's retry. */
+        const val SLACK_S = 6 * 60L
+    }
+}

@@ -136,7 +136,16 @@ class AlertWakeProposalsTest {
                     val now = phone.now().t
                     val e =
                         alert.takeIf { again || w[0] == "clear" }
-                            ?: AlertEvent(kind, "alert${++count}", AlertEvent.State.FIRE, now, pushed?.t?.epochSecond, pushed?.mgdl, null, 70.0, count, 0)
+                            ?: AlertEvent(
+                                id = "alert${++count}",
+                                k = kind,
+                                state = AlertEvent.State.FIRE,
+                                at = now,
+                                t = pushed?.t?.epochSecond,
+                                sgv = pushed?.mgdl,
+                                th = 70.0,
+                                n = count,
+                            )
                     alert = e
                     val sent = if (w[0] == "clear") e.copy(state = AlertEvent.State.CLEAR, at = now) else e
                     val rang = if (again) emptySet() else phone.swift(sent, anyway = w.getOrNull(2) == "loud")

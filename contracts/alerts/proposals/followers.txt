@@ -1,0 +1,21 @@
+# Sukrara: a follower's phone that mirrors the wearer (*Their settings*) and checks No data itself. PROPOSALS: the ordinary drivers leave
+# this follower's No data out (../SPEC.md §7), so these run only through a whole phone (FollowerTimelinesTest). The night and its hours
+# are the wearer's, No data's own night rule is this phone's: after a start it must know both before it looks at anything.
+
+scenario No data off at night on this phone: the app starts again in the night
+mirror
+at 22:30
+settings night=on night.no_data=off
+0 glucose 120
+5 sensor off
+40 follower restart
+end 60
+
+scenario No data only at night on this phone: its alarm finds the service gone
+mirror
+at 22:30
+settings night=on no_data=off night.no_data=on
+0 glucose 120
+5 sensor off
+24 => follower No glucose data
+end 60
