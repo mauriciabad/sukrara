@@ -238,9 +238,12 @@ class MainActivity :
         onceOnScreen({ graph.ready.await() }) { graph.startMonitoring(StartReason.App) }
     }
 
-    /** An answer to what is up on this phone: its sound stops, and the followers aren't told that a very low has none (#39). */
+    /**
+     * An answer to what is up on this phone: its sound stops, and the followers aren't told that a very low has none (#39). It
+     * waits for the alerts' turn also when the phone is turned meanwhile: the screen made again doesn't answer a second time.
+     */
     override fun opened() {
-        lifecycleScope.launch { graph.alerts.runtime.acknowledge() }
+        graph.scope.launch { graph.alerts.runtime.acknowledge() }
     }
 }
 
