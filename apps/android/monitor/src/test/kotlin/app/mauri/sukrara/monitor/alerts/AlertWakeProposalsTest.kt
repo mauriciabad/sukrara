@@ -81,6 +81,7 @@ class AlertWakeProposalsTest {
                     name = "Nuri",
                     monitoringStartedAt = Instant.ofEpochSecond(t0),
                     sensor = sensor,
+                    sensorOf = SourceSpec.TheirSukrara,
                 ),
             )
 

@@ -131,6 +131,9 @@ internal class FollowerPhone(
     /** What went wrong inside the phone (its own work never ends by it, so a test has to ask). */
     val faults = mutableListOf<String>()
 
+    /** When the app started (epoch s). */
+    val started = mutableListOf<Long>()
+
     var trace: MutableList<String>? = null
 
     /** [Life.LOOKS]: the system, and what outlives the looks. */
@@ -186,6 +189,7 @@ internal class FollowerPhone(
 
         /** The monitoring service: the hub, the alerts, then the source. */
         fun serve() {
+            started += now
             hub.start()
             hub.setLink(link())
             hub.expectReadings(SourceSpec.TheirSukrara)
@@ -256,7 +260,9 @@ internal class FollowerPhone(
 
     /** `FollowerEngine.sensorState`: by the wearer's dates, and their phone's *ended* once the end is over. */
     private fun sensorNow(): SensorState {
-        val s = sensorLife ?: return SensorState.None
+        val life = sensorLife ?: return SensorState.None
+        // one that fails early sends its new end
+        val s = life.copy(end = minOf(life.end, life.endedAt ?: life.end))
         if (now < s.start + WARMUP_S) return SensorState.WarmingUp(Instant.ofEpochSecond(s.start + WARMUP_S))
         val endedAt = s.endedAt?.takeIf { now >= s.end }
         val end = Instant.ofEpochSecond(s.end)

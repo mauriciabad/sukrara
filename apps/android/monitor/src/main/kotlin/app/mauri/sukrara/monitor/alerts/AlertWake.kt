@@ -249,6 +249,7 @@ data class SavedFeed(
     val who: String?,
     val startedMs: Long?,
     val sensor: Sensor,
+    val sensorSaid: Boolean,
     val latest: AlertReading?,
     val staleS: Long?,
     val delivered: Boolean,
@@ -277,6 +278,7 @@ data class SavedFeed(
             // the rules read nothing else of a sensor
             else -> Sensor(NONE)
         },
+        f.sensorSaid,
         f.latest,
         f.staleS,
         f.delivered,
@@ -299,6 +301,7 @@ data class SavedFeed(
                         else -> SensorState.None
                     }
                 },
+                sensorSaid,
                 latest,
                 staleS,
                 delivered,
@@ -596,14 +599,16 @@ private class Look(
         }
     }
 
-    /** [next], unless it is of the same source and from before the newest reading that the other process heard. */
+    /** [next], but where it is of the same source and knows less than [was]: a reading the other process heard, the sensor before a start. */
     private fun newest(
         was: AlertFeed?,
         next: AlertFeed,
     ): AlertFeed {
-        val latest = was?.latest ?: return next
-        val same = was.role == next.role && was.wearerName == next.wearerName && was.monitoringStartedAt == next.monitoringStartedAt
-        return if (same && next.latest.let { it == null || it.t < latest.t }) next.copy(latest = latest, staleS = was.staleS, delivered = was.delivered) else next
+        if (was == null || was.role != next.role || was.wearerName != next.wearerName || was.monitoringStartedAt != next.monitoringStartedAt) return next
+        // a hub that has just started, its source not yet attached, says "no sensor": No data would ring past the end of the one known
+        val known = if (next.sensorSaid) next else next.copy(sensor = was.sensor, sensorSaid = was.sensorSaid)
+        val latest = was.latest ?: return known
+        return if (known.latest.let { it == null || it.t < latest.t }) known.copy(latest = latest, staleS = was.staleS, delivered = was.delivered) else known
     }
 
     /** What the hub would say after [p]: the same steps, over what it said last. */
@@ -621,6 +626,7 @@ private class Look(
                     link = LinkState(was?.wearerName, now, active = true, source = p.source),
                     monitoringStartedAt = started,
                     latest = valid.maxByOrNull { it.t },
+                    sensorOf = spec,
                     sensor = (p.sensor ?: was?.sensor ?: SensorState.None).at(valid.maxOfOrNull { it.t }?.epochSecond ?: was?.latest?.t, wall),
                 ),
             )

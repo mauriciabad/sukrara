@@ -2173,6 +2173,8 @@ internal data class AlertFeed(
     val wearerName: String?,
     val monitoringStartedAt: Instant?,
     val sensor: SensorState,
+    /** The source in use has said [sensor]. false: it is only just starting, and nobody knows yet whether there is one. */
+    val sensorSaid: Boolean,
     val latest: AlertReading?,
     /** The age [latest] turns old at (its [GlucosePoint.staleS]). */
     val staleS: Long?,
@@ -2194,6 +2196,7 @@ internal data class AlertFeed(
                 s.name,
                 s.monitoringStartedAt,
                 s.sensor,
+                s.sensorOf != null && s.sensorOf == s.spec,
                 own?.let(AlertRuntime::readingOf),
                 own?.toPoint()?.staleS,
                 own?.let { GlucoseHubImpl.comesFrom(it, s.spec) } ?: false,
