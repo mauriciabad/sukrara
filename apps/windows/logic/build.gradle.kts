@@ -136,6 +136,9 @@ tasks.test {
     systemProperty("sukrara.contracts", file("../../../contracts").path)
     // the process under test (ProcessTimelinesTest) runs from the same classes
     systemProperty("sukrara.logic", sourceSets.main.get().runtimeClasspath.asPath)
+    // and as it ships (ProcessTest): the kit, on its own Java
+    dependsOn("kit", "runtimeImage")
+    systemProperty("sukrara.build", layout.buildDirectory.get().asFile.path)
     maxHeapSize = "1500m"
     testLogging { events("failed"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.SHORT }
     workingDir = android.resolve("monitor")
@@ -151,9 +154,25 @@ val slimNostr by tasks.registering(Jar::class) {
         exclude { f -> Regex("^[^/]+/[^/]*nostr_sdk_ffi\\.[a-z]+$").matches(f.path) && !f.path.startsWith(natives.getValue(machine) + "/") }
     }
 }
+
+/**
+ * How the logic is started, in one place: `<runtime>/bin/java @java.args`, from the folder that has this file and `lib`. A small heap that
+ * gives back what it doesn't use, and no optimizing compiler: it is idle nearly all the time.
+ */
+val javaArgs by tasks.registering {
+    val out = layout.buildDirectory.file("args/java.args")
+    outputs.file(out)
+    val args =
+        "-XX:+UseSerialGC -Xms16m -Xmx128m -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=25 -Xss512k -XX:ReservedCodeCacheSize=32m " +
+            "-XX:TieredStopAtLevel=1 -XX:+ExitOnOutOfMemoryError -Dfile.encoding=UTF-8 -cp lib/* app.mauri.sukrara.desktop.MainKt"
+    inputs.property("args", args)
+    doLast { out.get().asFile.writeText(args.replace(' ', '\n') + "\n") }
+}
+
 /** What the installer lays out, with [runtimeImage]: the jars (Nostr's without the other systems' natives). No words: facts cross. */
 val kit by tasks.registering(Sync::class) {
     into(layout.buildDirectory.dir("kit"))
+    from(javaArgs)
     from(tasks.jar) { into("lib") }
     from(configurations.runtimeClasspath) {
         into("lib")
