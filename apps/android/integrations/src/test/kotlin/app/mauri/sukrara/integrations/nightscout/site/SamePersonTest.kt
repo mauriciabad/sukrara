@@ -281,6 +281,32 @@ class SamePersonTest {
             assertEquals(listOf(0.0, 2.0, 3.0, 8.0), amounts())
         }
 
+    /** The next address's token can only read: what it lacks stays here, and goes there once it may write. */
+    @Test
+    fun aTokenThatCanOnlyReadLosesNothing() =
+        world(new = FakeSite()) {
+            dose(1.0)
+            clock.advance(Duration.ofSeconds(60))
+            old.add(2.0, now)
+            dose(8.0)
+            later()
+            measure(new)
+            new.readOnly = true
+            move()
+            repeat(2) {
+                assertEquals(listOf(1.0, 2.0, 8.0), amounts())
+                assertEquals(emptyList<Double>(), new.units())
+                assertEquals(true, state.readOnly)
+                later()
+            }
+            writesAgain(new)
+            repeat(2) {
+                assertEquals(listOf(1.0, 2.0, 8.0), amounts())
+                assertEquals(listOf(1.0, 8.0), new.units())
+                later()
+            }
+        }
+
     /**
      * A tool brought the readings to the new site, each still the same document, and not the treatments, or not yet: every dose
      * stays here and goes up. The same on the way back.
