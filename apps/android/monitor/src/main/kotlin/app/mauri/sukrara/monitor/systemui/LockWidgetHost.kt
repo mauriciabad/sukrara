@@ -32,6 +32,7 @@ import app.mauri.sukrara.core.model.LockBackground
 import app.mauri.sukrara.core.model.LockLook
 import app.mauri.sukrara.core.model.LockWidgetLink
 import app.mauri.sukrara.graph.LockWidgetArt
+import app.mauri.sukrara.graph.SystemColors
 import java.lang.ref.WeakReference
 import java.lang.reflect.Field
 import java.lang.reflect.Method
@@ -283,7 +284,7 @@ internal class LockWidgetHost(
         dark: Boolean,
     ) = GradientDrawable().apply {
         cornerRadius = radius
-        setColor(LockWidgetArt.card(dark, c.getColor(android.R.color.system_surface_container_high_dark)))
+        setColor(LockWidgetArt.card(dark, SystemColors.surfaceContainerHigh(c, dark = true)))
     }
 
     /**

@@ -610,7 +610,12 @@ class GarminLink(
         )
     }
 
-    private fun startOfDay(at: Instant): Instant = LocalDate.ofInstant(at, clock.zone).atStartOfDay(clock.zone).toInstant()
+    private fun startOfDay(at: Instant): Instant =
+        at
+            .atZone(clock.zone)
+            .toLocalDate()
+            .atStartOfDay(clock.zone)
+            .toInstant()
 
     /**
      * Sends each app its payload from [p] on every connected watch, retrying the ones that failed until a newer payload

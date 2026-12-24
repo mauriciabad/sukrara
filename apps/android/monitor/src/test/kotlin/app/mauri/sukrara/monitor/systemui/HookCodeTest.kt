@@ -34,6 +34,7 @@ class HookCodeTest {
             "$graph/BarParts.kt",
             "$graph/StatusInk.kt",
             "$graph/LockWidgetArt.kt",
+            "$graph/SystemColors.kt",
             "$graph/ClockText.kt",
             "$graph/Freshness.kt",
             "$graph/GlucoseCard.kt",

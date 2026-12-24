@@ -417,12 +417,28 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
       USE_FULL_SCREEN_INTENT deny`): the ring as a heads-up, Settings › Alerts › Very low says so with *Allow*. The sound and
       the vibration are the same in each (`logcat -b events -s notification_alert`). Turned, largest text, TalkBack (it says
       the alert, then the card), Spanish, light and dark.
+- [ ] The unlock is heard (a phone or emulator with a PIN; Android 13 and 16): lock, unlock, and `logcat -d | grep 'Exported Denial'` names
+      no `app.mauri.sukrara`. A *Low* that rang on the locked phone leaves the Garmin watch a few seconds after the unlock; locked again,
+      only its next ring brings it back. *Add treatment* from the lock screen loses its countdown when a fingerprint unlocks the phone.
+      With screen lock *None*, 7 to 9 am on the day before the sensor's end and no unlock since 5 am: a *Very low* that lights the screen sounds to
+      its end, and the sensor's reminder comes at the next unlock without an alert.
+- [ ] The oldest Android (#371; an emulator with Android 13, then a phone): install and start; setup with the MiniMed fake as the
+      source; the value in the status bar as the notification's icon (a Xiaomi may show Sukrara's logo there) and the card
+      in the shade; each home screen widget; *Very low* (`SYNTHETIC --ei cycle 135`) with the screen off opens the alarm's page and
+      sounds once (`logcat -s SukraraDebug`: `ANDROID`), and on *Silent* or with Do Not Disturb without alarms never; a restart brings the
+      glucose back. *Clear all* with a sensor countdown up: it goes, and home's *Show countdown* brings it back. Settings › Alert
+      reliability has no *Sound while the phone is unlocked*; Advanced › Root, Lock screen and Status bar say *Needs Android 14 or newer*
+      / *16*.
 - [ ] Alerts in the car (#372; Android Auto's Desktop Head Unit on an emulator, then a real car, parked): connected, `ALERTS --es
       kinds very_low`, `low`, `no_data`, one at a time: Android's own log says mute reason 256 (`logcat -b events -s
       notification_alert`) and `logcat -s SukraraDebug` says `SUKRARA` 1 to 3 s later, once; not connected: `ANDROID` at once.
       The same from the rules (`SYNTHETIC --ei cycle 135`), *Send a test alert*, during a call (`adb emu gsm call 5551234`: quiet
       and short), and with a sound chosen in Android's settings. Music in the car stops for an alarm and comes back. Do Not
-      Disturb without alarms, *Silent* on the channel, notification volume 0, silent mode at notification volume: nothing sounds. A
+      Disturb without alarms, *Silent* on the channel, notification volume 0, silent mode at notification volume: nothing sounds. Do Not
+      Disturb with alarms and reminders on: every alert rings and vibrates; with reminders off, `falling_fast` neither (`QUIET`), unless its
+      channel overrides Do Not Disturb. The same connected as not (`dumpsys vibrator_manager` for the vibration).
+      Reminders on, alarms off, by the rules with the phone locked: it vibrates three times, a minute apart, then at its repeat, and a
+      Garmin watch keeps the alert. A
       swipe, a tap, each button, a watch's *Mute* and opening the app stop the sound at once, and within the first second it never
       starts; *Close* on the alarm's page doesn't. A slow post (`ALERTS --es kinds low --el slowMs
       3400`, not connected): one whole ring, `SUKRARA`. Android Auto's process stopped (`kill -STOP`): `SUKRARA` all the same.

@@ -39,7 +39,7 @@ import java.time.Instant
  * it the followers are told that nobody answered. The real app and its graph, with the made-up sensor.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36], application = App::class)
+@Config(sdk = [33, 36], application = App::class)
 class AnswerOutlivesScreenTest {
     private val app: App = ApplicationProvider.getApplicationContext()
     private val running = CoroutineScope(SupervisorJob() + Dispatchers.Default)

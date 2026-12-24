@@ -84,6 +84,7 @@ import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.pump.QuickSide
 import app.mauri.sukrara.core.model.pump.SetWord
 import app.mauri.sukrara.designsystem.form.Moment
+import app.mauri.sukrara.designsystem.haptics.Haptics
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.sheet.SukraraSheet
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
@@ -217,7 +218,8 @@ class QuickTreatmentActivity : ComponentActivity() {
                 addAction(Intent.ACTION_SCREEN_OFF)
                 addAction(Intent.ACTION_USER_PRESENT)
             },
-            RECEIVER_NOT_EXPORTED,
+            // the unlock is System UI's to tell, which reaches only an exported receiver; no other app can send either
+            RECEIVER_EXPORTED,
         )
         // adding: the field THE kinds' order puts first (the alert this answers counts as ringing), once known (a moment)
         val answering = QuickTreatmentIntents.alertKind(intent)
@@ -950,7 +952,7 @@ class QuickTreatmentActivity : ComponentActivity() {
                 warned = true
                 // the last 5 s: the ring pulses once; one haptic tick only when something was typed (in a pocket, none)
                 warnings++
-                if (form.hasInput || setForm.touched) window.decorView.performHapticFeedback(HapticFeedbackConstants.SEGMENT_TICK)
+                if (form.hasInput || setForm.touched) Haptics.tick(window.decorView)
             }
             if (!announced && cd.announceDue(now)) announced = true
             if (cd.expired(now)) {

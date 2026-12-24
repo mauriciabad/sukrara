@@ -113,9 +113,10 @@ Alerts → done. The step is a self-ticking checklist (the pattern of the move's
 
 **Restricted settings (#216)**: Android 13+ blocks notification access for an app installed from a file (the GitHub APK
 downloaded in a browser, a file manager): the access page shows the switch greyed, *Controlled by Restricted Setting*,
-and a tap says *App was denied access* · *Close* (PermissionController's Enhanced Confirmation dialog on Android 16+,
-all Sukrara runs on; 13–14 said *Restricted setting*). Only after that refusal does App info's ⋮ offer *Allow restricted
-settings*, confirmed with the screen lock (*Verify it's you*); then the switch works. Play installs never meet it, nor
+and a tap says *App was denied access* · *Close* (PermissionController's Enhanced Confirmation dialog, from Android 15 on)
+or, on 13 and 14, *Restricted setting* · *OK* (Settings' own dialog; #371: the step quotes the phone's). Only after that refusal does App info's ⋮ offer *Allow restricted
+settings*, confirmed with the screen lock (*Verify it's you*); then the switch works. On 13 and 14 the page looks the refusal up by the uid in
+its intent's extra `uId` (Settings' `AppInfoDashboardFragment.getUid`), so `ListenerAccess.appInfo()` gives it (#371: without it, no item). Play installs never meet it, nor
 did adb debug builds, which is why the field test missed it. Measured on an Android 17 emulator (Files › the APK ›
 Install): `packageSource` 3 (`LOCAL_FILE`), the app-op `ACCESS_RESTRICTED_SETTINGS` *default* → *ignore* after the
 dialog → *allow* after App info. The app can't read that op (`setRestrictRead`, [R2]) nor Enhanced Confirmation's state

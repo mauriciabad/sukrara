@@ -147,5 +147,5 @@ object PumpList {
     private fun day(
         t: Long,
         zone: ZoneId,
-    ): LocalDate = LocalDate.ofInstant(Instant.ofEpochSecond(t), zone)
+    ): LocalDate = Instant.ofEpochSecond(t).atZone(zone).toLocalDate() // LocalDate.ofInstant is Android 14's
 }

@@ -45,6 +45,10 @@ class SoundGap(
         lastAlertAt = clock()
     }
 
+    /** Whether an alert of any kind, a test too, rang in the last [ms]: its sound may still play, and another one's would end it. */
+    @Synchronized
+    fun alertRangWithin(ms: Long): Boolean = clock() - lastAlertAt in 0 until ms
+
     /** Runs [post] now when it makes no sound, else after the gap (see the class). */
     fun submit(
         id: Int,

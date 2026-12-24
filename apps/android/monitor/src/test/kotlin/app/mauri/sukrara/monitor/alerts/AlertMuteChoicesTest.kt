@@ -35,8 +35,6 @@ class AlertMuteChoicesTest {
     private val nm = ctx.getSystemService(NotificationManager::class.java)
 
     @Before fun setUp() {
-        // a library test has no launcher icon; the notifier uses the app's
-        ctx.applicationInfo.icon = android.R.drawable.star_on
         AlertChannels.ensure(ctx)
     }
 

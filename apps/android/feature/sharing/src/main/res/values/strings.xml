@@ -879,6 +879,8 @@
     <string name="sh_setup_minimed_access_why">Sukrara reads only MiniMed Mobile\'s notification.</string>
     <string name="sh_setup_minimed_try">Try it once</string>
     <string name="sh_setup_minimed_try_text">Tap Allow, then Allow notification access. Android blocks apps installed from a file and says “App was denied access”: tap Close and come back.</string>
+    <!-- the same on Android 13 and 14, whose dialog has other words: keep Android's own (Settings' blocked_by_restricted_settings_title, okay) -->
+    <string name="sh_setup_minimed_try_text_13">Tap Allow, then Allow notification access. Android blocks apps installed from a file and says “Restricted setting”: tap OK and come back.</string>
     <string name="sh_setup_minimed_restricted">Allow restricted settings</string>
     <string name="sh_setup_minimed_restricted_text">App info › ⋮ (top right) › Allow restricted settings, then your screen lock. Back here, notification access opens again.</string>
     <string name="sh_setup_minimed_app_info">Open App info</string>

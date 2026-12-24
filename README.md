@@ -242,8 +242,8 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
 
 ### Glucose always at a glance
 
-- Your glucose in the status bar as a Live Update chip, as the notification icon (glucose and trend, glucose, trend,
-  active insulin or just Sukrara's icon) with the graph in the notification, or with root as text anywhere in the status bar (e.g. next
+- Your glucose in the status bar as a Live Update chip (Android 16+), as the notification icon (glucose and trend, glucose, trend,
+  active insulin or just Sukrara's icon; some phones may show Sukrara's logo there instead) with the graph in the notification, or with root as text anywhere in the status bar (e.g. next
   to the signal icons), its notification optional: one choice in setup and in Settings › Status bar,
   root checked and picked for you when the phone has it. Or nothing at all: monitoring and every alert keep working.
 - Home screen widget. You never need to open the app.
@@ -392,7 +392,7 @@ install; [docs/FEATURES.md › Updates](docs/FEATURES.md#updates-mac-github-vers
 preparation, TestFlight first), sandboxed and updated by the Mac App Store, so without an updater of its own. About Sukrara (app menu, right-click menu, Settings › General) says which one is installed, that Sukrara isn't a medical device,
 and links to the privacy policy ([docs/FEATURES.md › Mac App Store version](docs/FEATURES.md#mac-app-store-version-mac)).
 
-- **Android** (Android 16+, arm64): from [Google Play](https://play.google.com/store/apps/details?id=app.mauri.sukrara), or download `Sukrara-<version>.apk` on the phone and open it; allow installs from
+- **Android** (Android 13+, arm64): from [Google Play](https://play.google.com/store/apps/details?id=app.mauri.sukrara) (a new version gets there later than here: if it says that Sukrara isn't for your phone, take the file), or download `Sukrara-<version>.apk` on the phone and open it; allow installs from
   your browser when asked. Installed this way, Android blocks the notification access MiniMed Mobile and Android Auto need until you
   allow restricted settings: setup walks you through it. Updates install over the old version and keep your data. With
   [Obtainium](https://obtainium.imranr.dev/), add `https://github.com/mauriciabad/sukrara`.

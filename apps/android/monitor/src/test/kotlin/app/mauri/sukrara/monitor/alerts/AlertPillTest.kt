@@ -67,7 +67,6 @@ class AlertPillTest {
         PumpSourceInfo("synthetic", null, PumpAlgorithm.Unknown, PumpCaps(true, true, true, true, true, true), PumpRank.Online, 300, 60)
 
     @Before fun setUp() {
-        ctx.applicationInfo.icon = android.R.drawable.star_on
         Channels.createCore(ctx)
         AlertChannels.ensure(ctx)
         val alert =

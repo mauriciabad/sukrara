@@ -3,7 +3,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.feature.settings.graph
 
-import android.view.HapticFeedbackConstants
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateDpAsState
@@ -49,6 +48,8 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import androidx.core.view.HapticFeedbackConstantsCompat
+import androidx.core.view.ViewCompat
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.feature.settings.R
 import kotlinx.coroutines.Job
@@ -128,7 +129,7 @@ fun <T : Any> ReorderList(
         if (to != i) {
             order = Reorder.moved(order, i, to)
             dy -= (to - i) * rowPx
-            view.performHapticFeedback(HapticFeedbackConstants.SEGMENT_FREQUENT_TICK)
+            ViewCompat.performHapticFeedback(view, HapticFeedbackConstantsCompat.SEGMENT_FREQUENT_TICK)
         }
     }
 
@@ -165,12 +166,12 @@ fun <T : Any> ReorderList(
         held = item
         dy = 0f
         phase = Phase.Dragging
-        view.performHapticFeedback(HapticFeedbackConstants.DRAG_START)
+        ViewCompat.performHapticFeedback(view, HapticFeedbackConstantsCompat.DRAG_START)
     }
 
     fun drop(who: String) {
         if (phase != Phase.Dragging || owner != who) return
-        view.performHapticFeedback(HapticFeedbackConstants.GESTURE_END)
+        ViewCompat.performHapticFeedback(view, HapticFeedbackConstantsCompat.GESTURE_END)
         val result = order
         settle { if (result != before) save(result) }
     }
