@@ -1,0 +1,147 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+import SukraraAlerts
+import SukraraCore
+import SwiftUI
+import UIKit
+
+/// Changes the alerts' settings: shows what was picked at once, and goes back when it couldn't be kept.
+@Observable
+final class AlertsDraft {
+    private var draft: AlertSettings?
+    private let model: AppModel
+    var problem: Problem?
+
+    init(_ model: AppModel) { self.model = model }
+
+    var rules: AlertSettings {
+        get { draft ?? model.alerts.rules }
+        set {
+            draft = newValue
+            Task {
+                problem = await model.set(alerts: newValue)
+                // a newer pick waits for its own answer
+                if draft == newValue { draft = nil }
+            }
+        }
+    }
+}
+
+/// Settings › Alerts.
+struct AlertsView: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View { AlertsList(model: model) }
+}
+
+private struct AlertsList: View {
+    let model: AppModel
+    @State private var draft: AlertsDraft
+
+    init(model: AppModel) {
+        self.model = model
+        draft = AlertsDraft(model)
+    }
+
+    var body: some View {
+        List {
+            Section {
+                Toggle("Alerts", isOn: $draft.rules.on)
+            }
+            if model.isFollowing {
+                Section {
+                    Picker("Settings From", selection: $draft.rules.source) {
+                        Text(verbatim: Words.person(model.glucose.name)).tag(AlertSource.wearer)
+                        Text("This iPhone").tag(AlertSource.own)
+                    }
+                } footer: {
+                    Text("Which levels and repeats this iPhone alerts with. Sounds are always its own.")
+                }
+            }
+            AlertRows(title: "Levels", kinds: [.extremelyHigh, .veryHigh, .high, .low, .veryLow], rules: draft.rules)
+            AlertRows(title: "Trend", kinds: [.risingFast, .fallingFast], rules: draft.rules)
+            AlertRows(title: "Connection", kinds: [.noData], rules: draft.rules)
+        }
+        .navigationTitle("Alerts")
+        .navigationBarTitleDisplayMode(.inline)
+        .navigationDestination(for: AlertKind.self) { AlertView(kind: $0, draft: draft) }
+        .problemAlert($draft.problem)
+    }
+}
+
+/// The alerts of one sort, each with its level, or *Off*.
+struct AlertRows: View {
+    let title: LocalizedStringKey
+    let kinds: [AlertKind]
+    let rules: AlertSettings
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        Section(title) {
+            ForEach(kinds, id: \.self) { kind in
+                NavigationLink(value: kind) { AlertLevelLabel(kind: kind, rules: rules, unit: model.look.unit) }
+            }
+        }
+    }
+}
+
+/// "Low · Below 70", for Settings › Alerts and the first start's levels.
+struct AlertLevelLabel: View {
+    let kind: AlertKind
+    let rules: AlertSettings
+    let unit: GlucoseUnit
+
+    var body: some View {
+        LabeledContent {
+            if rules[kind].on {
+                Text(verbatim: Words.level(kind, rules[kind].threshold, unit))
+            } else {
+                Text("Off")
+            }
+        } label: {
+            Label {
+                Text(verbatim: Words.alert(kind))
+            } icon: {
+                IconTile(mark: kind.mark, colour: kind.tile)
+            }
+        }
+    }
+}
+
+extension AlertKind {
+    fileprivate var tile: Color {
+        switch self {
+        case .extremelyHigh: .tileMagenta
+        case .veryHigh, .risingFast: .tileRust
+        case .high: .tileOrange
+        case .low, .fallingFast: .tileRed
+        case .veryLow: .tileDarkRed
+        case .noData: .tileGrey
+        }
+    }
+}
+
+/// Settings › Alert Reliability: what iOS lets through.
+struct ReliabilityView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        List {
+            Section {
+                PermissionRow(permission: .notifications, state: model.phone.notifications)
+                PermissionRow(permission: .alarms, state: model.phone.alarms)
+            } footer: {
+                Text("Sukrara sees it by itself when you come back.")
+            }
+            Section {
+                Button("Open Settings") {
+                    if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
+                }
+            }
+        }
+        .navigationTitle("Alert Reliability")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}

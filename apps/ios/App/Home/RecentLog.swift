@@ -7,7 +7,7 @@ import SwiftUI
 /// *Last 24 Hours*: the newest treatments, and *Undo* for a change just made.
 struct RecentLog: View {
     let now: Date
-    @Binding var path: [HomeRoute]
+    @Binding var path: NavigationPath
     @Binding var job: TreatmentJob?
     @Environment(AppModel.self) private var model
 
@@ -30,7 +30,7 @@ struct RecentLog: View {
                         .foregroundStyle(.primary)
                         .accessibilityAddTraits(.isHeader)
                     Spacer()
-                    Button("See All") { path.append(.log) }.font(.body)
+                    Button("See All") { path.append(HomeRoute.log) }.font(.body)
                 }
                 UndoLine()
             }

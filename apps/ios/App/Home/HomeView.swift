@@ -13,7 +13,7 @@ enum HomeRoute: Hashable {
 /// Home, one page: the glucose, what needs an answer, the log; the actions under the thumb.
 struct HomeView: View {
     @Environment(AppModel.self) private var model
-    @State private var path: [HomeRoute] = []
+    @State private var path = NavigationPath()
     @State private var job: TreatmentJob?
     @Namespace private var plus
 
@@ -45,7 +45,7 @@ extension View {
 
 private struct HomeContent: View {
     let page: HomePage
-    @Binding var path: [HomeRoute]
+    @Binding var path: NavigationPath
     @Binding var job: TreatmentJob?
 
     var body: some View {
@@ -63,7 +63,7 @@ private struct HomeContent: View {
 private struct GlucosePage: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Binding var path: [HomeRoute]
+    @Binding var path: NavigationPath
     @Binding var job: TreatmentJob?
 
     var body: some View {
@@ -111,7 +111,7 @@ private struct GlucosePage: View {
 /// Following: whose glucose it is, and when it was heard, as the page's title. Your own needs none.
 private struct FollowedTitle: ViewModifier {
     @Environment(AppModel.self) private var model
-    @Binding var path: [HomeRoute]
+    @Binding var path: NavigationPath
 
     func body(content: Content) -> some View {
         if model.isFollowing {
@@ -122,7 +122,7 @@ private struct FollowedTitle: ViewModifier {
                 .toolbar {
                     ToolbarItem(placement: .topBarTrailing) {
                         Button {
-                            path.append(.following)
+                            path.append(HomeRoute.following)
                         } label: {
                             PersonPicture(name: model.glucose.name, side: 40)
                         }
@@ -142,13 +142,13 @@ private struct HomeToolbar: ToolbarContent {
     static let plusID = "plus"
 
     let model: AppModel
-    @Binding var path: [HomeRoute]
+    @Binding var path: NavigationPath
     @Binding var job: TreatmentJob?
     let plus: Namespace.ID
 
     var body: some ToolbarContent {
         ToolbarItemGroup(placement: .bottomBar) {
-            Button("Settings", systemImage: "gearshape") { path.append(.settings) }
+            Button("Settings", systemImage: "gearshape") { path.append(HomeRoute.settings) }
             BellMenu()
         }
         ToolbarSpacer(.flexible, placement: .bottomBar)

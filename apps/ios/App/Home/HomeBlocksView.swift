@@ -10,7 +10,7 @@ import UIKit
 struct HomeBlocks: View {
     let blocks: [HomeBlock]
     let now: Date
-    @Binding var path: [HomeRoute]
+    @Binding var path: NavigationPath
 
     var body: some View {
         ForEach(blocks) { block in
@@ -26,7 +26,7 @@ struct HomeBlocks: View {
 private struct BlockView: View {
     let block: HomeBlock
     let now: Date
-    @Binding var path: [HomeRoute]
+    @Binding var path: NavigationPath
 
     var body: some View {
         switch block {
@@ -302,7 +302,7 @@ private struct MutedBlock: View {
 private struct NoReadingsBlock: View {
     let state: WhyFacts.State
     let canMute: Bool
-    @Binding var path: [HomeRoute]
+    @Binding var path: NavigationPath
     @Environment(AppModel.self) private var model
     @State private var problem: Problem?
 
@@ -313,7 +313,7 @@ private struct NoReadingsBlock: View {
             ButtonPair {
                 if !model.isFollowing {
                     Button {
-                        path.append(.sensor)
+                        path.append(HomeRoute.sensor)
                     } label: {
                         WideLabel("Sensor Details")
                     }

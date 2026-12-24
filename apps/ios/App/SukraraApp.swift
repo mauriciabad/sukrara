@@ -1,61 +1,48 @@
 // Sukrara — https://github.com/mauriciabad/sukrara
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
-import ActivityKit
-import SukraraCore
-import SukraraGraph
 import SwiftUI
-import WidgetKit
 
 @main
 struct SukraraApp: App {
-    @State private var model = PhoneModel()
-    @Environment(\.scenePhase) private var phase
+    #if DEBUG
+        @State private var stage = DebugStage()
+    #else
+        @State private var model = AppModel(logic: UnconnectedLogic(), phone: UnconnectedPhone())
+    #endif
 
     var body: some Scene {
         WindowGroup {
-            HomeView(model: model)
+            #if DEBUG
+                // another scene is another model: everything on screen starts anew
+                RootView().environment(stage.model).environment(stage).id(stage.scene)
+            #else
+                RootView().environment(model)
+            #endif
         }
-        // the system starts a Live Activity only for the app in front
-        .onChange(of: phase, initial: true) { if phase == .active { model.showActivity() } }
     }
 }
 
-/// What the screen shows. A release build has no source yet, so it has no value: made-up readings exist only in debug
-/// builds.
-@Observable
-final class PhoneModel {
-    private(set) var snapshot: WidgetSnapshot?
+/// The first start until it is over, then home.
+struct RootView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.scenePhase) private var phase
 
-    init() {
-        #if DEBUG
-            let now = Date.now.timeIntervalSince1970
-            let data = CardData(readings: RealisticSynthetic.readings(until: now, days: 7), now: now)
-            snapshot = WidgetSnapshot(writtenAt: now, data: data, config: GraphConfig(), unit: .mgdl)
-            handToWidget()
-        #endif
-    }
-
-    /// The widget reads nothing but this file.
-    private func handToWidget() {
-        guard let snapshot, let url = SukraraPaths.appGroupSnapshot(), let bytes = try? snapshot.encoded() else {
-            return
+    var body: some View {
+        Group {
+            if !model.knowsPhone {
+                Color(uiColor: .systemBackground)
+            } else if model.phone.setUp {
+                HomeView()
+            } else {
+                StartView()
+            }
         }
-        try? bytes.write(to: url, options: .atomic)
-        WidgetCenter.shared.reloadAllTimelines()
-    }
-
-    /// The value on the Lock Screen and in the Dynamic Island.
-    func showActivity() {
-        guard let snapshot, let latest = snapshot.data.latest else { return }
-        let look = GlucoseCard.face(snapshot.data, unit: snapshot.unit, surface: .test)
-        let state = GlucoseActivity.ContentState(
-            value: look.text, arrow: look.arrowText, unit: snapshot.unit.symbol,
-            at: Date(timeIntervalSince1970: latest.t))
-        let content = ActivityContent(state: state, staleDate: nil)
-        Task { @concurrent in
-            for old in Activity<GlucoseActivity>.activities { await old.end(nil, dismissalPolicy: .immediate) }
-            _ = try? Activity.request(attributes: GlucoseActivity(), content: content)
+        // Settings may have changed what iOS allows while the app was away
+        .onChange(of: phase, initial: true) {
+            guard phase == .active else { return }
+            Task { await model.readPhone() }
         }
+        .modifier(OutsideTheApp())
     }
 }
