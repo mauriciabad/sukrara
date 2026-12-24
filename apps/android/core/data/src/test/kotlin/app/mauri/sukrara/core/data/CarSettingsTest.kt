@@ -59,8 +59,8 @@ class CarSettingsTest {
             reads("car.metrics", { settings.set(CarSettings.Metrics, it) }) { it.metrics?.toString() ?: CarChoices.SAME_AS_APP }
             settings.set(CarSettings.On, true)
             settings.set(CarSettings.AxisLabels, true)
-            settings.set(CarSettings.OwnCard, false)
-            assertEquals(CarChoices(true, "corner", CoverSize.WHOLE, true, 2, false), CarSettings.choices(settings).first())
+            settings.set(CarSettings.OwnCard, true)
+            assertEquals(CarChoices(true, "corner", CoverSize.WHOLE, true, 2, true), CarSettings.choices(settings).first())
             assertEquals(CoverSize.ANY, CoverSize.of("huge"))
         }
 }
