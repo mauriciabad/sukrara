@@ -31,16 +31,16 @@ struct IconTile: View {
 }
 
 /// The tiles' colours: white on each has at least 4.5:1, in light and dark.
-extension Color {
-    static let tileRed = Color(red: 0.788, green: 0.145, blue: 0.169)
-    static let tileGreen = Color(red: 0.086, green: 0.478, blue: 0.204)
-    static let tileTeal = Color(red: 0, green: 0.439, blue: 0.541)
-    static let tileNavy = Color(red: 0.043, green: 0.18, blue: 0.369)
-    static let tileBlue = Color(red: 0.102, green: 0.384, blue: 0.839)
-    static let tilePurple = Color(red: 0.427, green: 0.271, blue: 0.769)
-    static let tileOrange = Color(red: 0.651, green: 0.353, blue: 0)
-    static let tileGrey = Color(red: 0.42, green: 0.42, blue: 0.447)
-    static let tileMagenta = Color(red: 0.561, green: 0.169, blue: 0.69)
-    static let tileRust = Color(red: 0.702, green: 0.251, blue: 0.039)
-    static let tileDarkRed = Color(red: 0.549, green: 0.082, blue: 0.094)
+extension ShapeStyle where Self == Color {
+    static var tileRed: Color { Color(red: 0.788, green: 0.145, blue: 0.169) }
+    static var tileGreen: Color { Color(red: 0.086, green: 0.478, blue: 0.204) }
+    static var tileTeal: Color { Color(red: 0, green: 0.439, blue: 0.541) }
+    static var tileNavy: Color { Color(red: 0.043, green: 0.18, blue: 0.369) }
+    static var tileBlue: Color { Color(red: 0.102, green: 0.384, blue: 0.839) }
+    static var tilePurple: Color { Color(red: 0.427, green: 0.271, blue: 0.769) }
+    static var tileOrange: Color { Color(red: 0.651, green: 0.353, blue: 0) }
+    static var tileGrey: Color { Color(red: 0.42, green: 0.42, blue: 0.447) }
+    static var tileMagenta: Color { Color(red: 0.561, green: 0.169, blue: 0.69) }
+    static var tileRust: Color { Color(red: 0.702, green: 0.251, blue: 0.039) }
+    static var tileDarkRed: Color { Color(red: 0.549, green: 0.082, blue: 0.094) }
 }

@@ -1,6 +1,7 @@
 // Sukrara — https://github.com/mauriciabad/sukrara
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
+import SukraraAlerts
 import SukraraCore
 import SwiftUI
 
@@ -19,7 +20,7 @@ struct HomeView: View {
     var body: some View {
         NavigationStack(path: $path) {
             HomeContent(page: .of(isReady: model.isReady, link: model.link), path: $path, job: $job)
-                .toolbar { HomeToolbar(path: $path, job: $job, plus: plus) }
+                .toolbar { HomeToolbar(model: model, path: $path, job: $job, plus: plus) }
                 .navigationDestination(for: HomeRoute.self) { route in
                     switch route {
                     case .log: LogView()
@@ -61,12 +62,16 @@ private struct HomeContent: View {
 /// The card, the blocks and the log. A plain page with grey groups, so that the card has the whole width and no panel.
 private struct GlucosePage: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Binding var path: [HomeRoute]
     @Binding var job: TreatmentJob?
 
     var body: some View {
         TimelineView(.everyMinute) { _ in
             let now = model.now
+            let blocks = HomeBlock.of(
+                why: model.why, alerts: model.alerts, phone: model.phone, treatments: model.treatments,
+                oneTap: model.oneTap, logsInOneTap: model.logsInOneTap, now: now)
             List {
                 Section {
                     CardView(data: model.card(at: now), look: model.look, answer: answer)
@@ -77,15 +82,25 @@ private struct GlucosePage: View {
                         .listRowSeparator(.hidden)
                 }
                 .listSectionMargins(.horizontal, 0)
-                HomeBlocks(now: now, path: $path)
+                HomeBlocks(blocks: blocks, now: now, path: $path)
                 RecentLog(now: now, path: $path, job: $job)
             }
             .listStyle(.insetGrouped)
             .listSectionSpacing(16)
             .scrollContentBackground(.hidden)
             .background(.page)
+            .animation(reduceMotion ? nil : .default, value: blocks)
+            .onChange(of: ringing(blocks)) { _, kind in
+                // an open app shows no notification: the block is the alert, so VoiceOver says that it came
+                if let kind { AccessibilityNotification.Announcement(Words.alert(kind)).post() }
+            }
         }
         .modifier(FollowedTitle(path: $path))
+    }
+
+    private func ringing(_ blocks: [HomeBlock]) -> AlertKind? {
+        for case .alert(let kind, _, _, _) in blocks { return kind }
+        return nil
     }
 
     private var answer: ((Treatment.Kind) -> Void)? {
@@ -126,7 +141,7 @@ private struct FollowedTitle: ViewModifier {
 private struct HomeToolbar: ToolbarContent {
     static let plusID = "plus"
 
-    @Environment(AppModel.self) private var model
+    let model: AppModel
     @Binding var path: [HomeRoute]
     @Binding var job: TreatmentJob?
     let plus: Namespace.ID
@@ -137,13 +152,13 @@ private struct HomeToolbar: ToolbarContent {
             BellMenu()
         }
         ToolbarSpacer(.flexible, placement: .bottomBar)
-        ToolbarItem(placement: .bottomBar) {
-            if model.canLog, HomePage.of(isReady: model.isReady, link: model.link) == .glucose {
+        if model.canLog, HomePage.of(isReady: model.isReady, link: model.link) == .glucose {
+            ToolbarItem(placement: .bottomBar) {
                 Button("Add Treatment", systemImage: "plus") { job = .add(focus: nil) }
                     .buttonStyle(.glassProminent)
                     .tint(.prominent)
             }
+            .matchedTransitionSource(id: Self.plusID, in: plus)
         }
-        .matchedTransitionSource(id: Self.plusID, in: plus)
     }
 }

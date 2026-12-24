@@ -8,15 +8,11 @@ import UIKit
 
 /// The blocks between the card and the log (`HomeBlock.of` says which).
 struct HomeBlocks: View {
+    let blocks: [HomeBlock]
     let now: Date
     @Binding var path: [HomeRoute]
-    @Environment(AppModel.self) private var model
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let blocks = HomeBlock.of(
-            why: model.why, alerts: model.alerts, phone: model.phone, treatments: model.treatments,
-            oneTap: model.oneTap, logsInOneTap: model.logsInOneTap, now: now)
         ForEach(blocks) { block in
             Section {
                 BlockView(block: block, now: now, path: $path)
@@ -24,16 +20,6 @@ struct HomeBlocks: View {
                     .listRowBackground(Color.group)
             }
         }
-        .animation(reduceMotion ? nil : .default, value: blocks)
-        .onChange(of: ringing(blocks)) { _, kind in
-            // an open app shows no notification: the block is the alert, so VoiceOver says that it came
-            if let kind { AccessibilityNotification.Announcement(Words.alert(kind)).post() }
-        }
-    }
-
-    private func ringing(_ blocks: [HomeBlock]) -> AlertKind? {
-        for case .alert(let kind, _, _, _) in blocks { return kind }
-        return nil
     }
 }
 
@@ -148,7 +134,7 @@ private struct AlertBlock: View {
             }
             ButtonPair {
                 Button {
-                    act { isRelaxed ? await model.repeatAsUsual(kind.side) : await model.repeatLess(kind.side) }
+                    act { await isRelaxed ? model.repeatAsUsual(kind.side) : model.repeatLess(kind.side) }
                 } label: {
                     WideLabel(isRelaxed ? "Repeat as Usual" : "Repeat Less", symbol: "repeat")
                 }
@@ -318,7 +304,6 @@ private struct NoReadingsBlock: View {
     let canMute: Bool
     @Binding var path: [HomeRoute]
     @Environment(AppModel.self) private var model
-    @Environment(\.openURL) private var openURL
     @State private var problem: Problem?
 
     var body: some View {
@@ -326,14 +311,7 @@ private struct NoReadingsBlock: View {
             EmptyView()
         } buttons: {
             ButtonPair {
-                if state == .bluetoothOff {
-                    Button {
-                        if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
-                    } label: {
-                        WideLabel("Open Settings")
-                    }
-                    .blockButton(.accentColor)
-                } else if !model.isFollowing {
+                if !model.isFollowing {
                     Button {
                         path.append(.sensor)
                     } label: {
@@ -359,7 +337,7 @@ private struct NoReadingsBlock: View {
 
     private var line: LocalizedStringKey {
         switch state {
-        case .bluetoothOff: "Turn it on, and the sensor reconnects at once."
+        case .bluetoothOff: "Turn it on in Control Center or Settings, and the sensor reconnects at once."
         case .sensorEnded: "No readings until you start a new sensor."
         case .wearerQuiet: "Their phone may be off, offline or out of battery."
         case .offline: "Readings come back by themselves once there is a connection."
