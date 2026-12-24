@@ -22,7 +22,18 @@ jobs:
           cache: apple-kotlin-probe
       - name: The three modules on the JVM, and every module that uses them
         working-directory: apps/android
-        run: ./gradlew --continue :core:model:jvmTest :core:alerts:jvmTest :core:protocol:jvmTest :core:testing:jvmTest :monitor:testDebugUnitTest :share:testDebugUnitTest :core:data:testDebugUnitTest :app:assembleFullDebug 2>&1 | grep -v 'C/C++\|suppressAgp' | tail -150 ; exit ${PIPESTATUS[0]}
+        run: ./gradlew --continue :core:model:jvmTest :core:alerts:jvmTest :core:protocol:jvmTest :core:testing:jvmTest :monitor:testDebugUnitTest :share:testDebugUnitTest :core:data:testDebugUnitTest :feature:sharing:testDebugUnitTest 2>&1 | grep -v 'C/C++\|suppressAgp' | tail -150 ; exit ${PIPESTATUS[0]}
+  klib:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/gradle
+        with:
+          cache: apple-kotlin-probe-klib
+      - name: Does the Apple code compile (klibs, made on Linux)
+        working-directory: apps/android
+        run: ./gradlew --continue :core:protocol:compileKotlinIosArm64 :core:apple:compileKotlinIosArm64 :core:testing:compileKotlinIosArm64 :core:apple:compileKotlinWatchosArm64 2>&1 | grep -v 'C/C++\|suppressAgp' | tail -150 ; exit ${PIPESTATUS[0]}
   apple:
     runs-on: macos-26
     timeout-minutes: 90
