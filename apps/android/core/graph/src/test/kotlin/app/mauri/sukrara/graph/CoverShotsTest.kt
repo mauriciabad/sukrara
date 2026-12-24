@@ -5,6 +5,10 @@ package app.mauri.sukrara.graph
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
+import android.graphics.Matrix
+import android.graphics.Paint
 import app.mauri.sukrara.core.model.TreatmentQuiet
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziOptions
@@ -20,11 +24,13 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.util.Locale
 import java.util.TimeZone
+import kotlin.math.max
 
 /**
  * Goldens of the song's cover ([GlucoseCover]) on made-up covers with made-up values, small, as sheets: every state in each
  * look (`cover-<look>`), and in the shapes for the older card (`cover-tall`, `cover-cropped`); every look on a busy, a dark
- * and a light cover and on none (`cover-looks`, `-tall`, `-cropped`); Spanish (`cover-es`); the settings' example.
+ * and a light cover and on none (`cover-looks`, `-tall`, `-cropped`); what the older card leaves of it (`cover-card`,
+ * `-short`); Spanish (`cover-es`); the settings' example.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -97,6 +103,40 @@ class CoverShotsTest {
                 }
             sheet("looks" + if (shape == CoverShape.WHOLE) "" else "-${shape.name.lowercase()}", arts.size, covers)
         }
+    }
+
+    /**
+     * What is left of it on the older card, as measured there (bench, 24 December 2026): the cover fills the card, cut at its
+     * sides, and 27.7 % of it stays under a flat grey. The tall one over the square for an unknown place, on the card of a
+     * 1280 x 720 screen (`cover-card`) and on a short one (`cover-card-short`).
+     */
+    @Test
+    fun onTheOlderCard() {
+        val moments = CoverScenes.moments(Scenes.words()).filter { it.name in setOf("in-range", "very-low", "old", "no-readings") }
+        for ((name, w, h) in listOf(Triple("card", 205, 350), Triple("card-short", 200, 240))) {
+            val cards =
+                listOf(CoverShape.TALL, CoverShape.CROPPED).flatMap { shape ->
+                    moments.map { m -> veiled(GlucoseCover.image(CoverScenes.busy(), m.model, m.config, CoverOptions(), shape, 400), w, h) }
+                }
+            sheet(name, moments.size, cards)
+        }
+    }
+
+    private fun veiled(
+        cover: Bitmap,
+        w: Int,
+        h: Int,
+    ): Bitmap {
+        val scale = max(w.toFloat() / cover.width, h.toFloat() / cover.height)
+        val fill =
+            Matrix().apply {
+                setScale(scale, scale)
+                postTranslate((w - cover.width * scale) / 2, (h - cover.height * scale) / 2)
+            }
+        val veil = ColorMatrix().apply { setScale(0.277f, 0.277f, 0.277f, 1f) }
+        for (row in 0..2) veil.array[row * 5 + 4] = 53.2f
+        val paint = Paint(Paint.FILTER_BITMAP_FLAG).apply { colorFilter = ColorMatrixColorFilter(veil) }
+        return Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { Canvas(it).drawBitmap(cover, fill, paint) }
     }
 
     @Test

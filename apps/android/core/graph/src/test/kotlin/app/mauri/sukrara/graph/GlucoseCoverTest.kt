@@ -9,6 +9,7 @@ import android.graphics.Color
 import android.graphics.RectF
 import androidx.core.graphics.ColorUtils
 import app.mauri.sukrara.graph.stats.Bands
+import app.mauri.sukrara.graph.stats.GlucosePoint
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -21,11 +22,13 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.lang.management.ManagementFactory
 import java.util.Locale
 import java.util.TimeZone
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 /**
  * What a song's cover promises in every state, look and shape ([GlucoseCover]): nothing that matters where the car crops
@@ -140,7 +143,9 @@ class GlucoseCoverTest {
     fun thePiecesNeverMeet() =
         everything { c ->
             val pieces =
-                c.layout.elements.filter { e -> e.box != null && e.name in PIECES }.map { it.name to checkNotNull(it.box) }
+                c.layout.elements
+                    .filter { e -> e.box != null && e.name in PIECES }
+                    .map { it.name to checkNotNull(it.box) }
             pieces.flatMapIndexed { i, (a, x) ->
                 pieces.drop(i + 1).mapNotNull { (b, y) ->
                     val over = RectF(x)
@@ -186,6 +191,14 @@ class GlucoseCoverTest {
                     val inside = columns.filter { it >= box.left - 2 && it <= box.right + 2 }
                     assertTrue("$c: starts at ${inside.first()}, box $box", inside.first() <= box.left + 4)
                     assertTrue("$c: ends at ${inside.last()}, box $box", inside.last() >= box.right - 5)
+                    val written =
+                        (0 until c.picture.height).filter { y ->
+                            y >= box.top - 5 && y <= box.bottom + 5 &&
+                                (box.left.toInt() until box.right.toInt()).count { x -> close(c.at(x, y), ink, 40) } > 1
+                        }
+                    // its box is its ink's height: nothing that is laid out by it can touch a digit
+                    assertTrue("$c: rows ${written.first()} to ${written.last()}, box $box", written.first() >= box.top - 2)
+                    assertTrue("$c: rows ${written.first()} to ${written.last()}, box $box", written.last() <= box.bottom + 2)
                 }
             }
         }
@@ -256,7 +269,7 @@ class GlucoseCoverTest {
     fun anOldValueNeverLooksCurrent() {
         val pal = GraphPalette.DARK
         val ranges = listOf(pal.veryLow, pal.low, pal.tight, pal.target, pal.high, pal.veryHigh, pal.extremelyHigh)
-        val tallest = CoverLook.entries.associateWith { look -> numberHeight(moment("in-range"), look) }
+        val tallest = HashMap<Pair<CoverLook, CoverShape>, Float>()
         everything { c ->
             if (c.moment.current) return@everything emptyList()
             val value = c.layout.elements.filter { it.name.startsWith("value.") }
@@ -270,12 +283,21 @@ class GlucoseCoverTest {
                     }
                 }
             }
-            c.layout.all("value.trend").filter { it.info != "ring" }.forEach { problems += "an arrow: ${it.info}" }
-            c.layout.all("mini.dot").filter { it.info != "hollow" }.forEach { problems += "a full dot on the mini graph" }
+            c.layout
+                .all("value.trend")
+                .filter { it.info != "ring" }
+                .forEach { problems += "an arrow: ${it.info}" }
+            c.layout
+                .all("mini.dot")
+                .filter { it.info != "hollow" }
+                .forEach { problems += "a full dot on the mini graph" }
             val number = c.layout.first("value.number")
             if (c.moment.name == "old") {
                 if (number?.info?.endsWith(" struck") != true) problems += "not struck: ${number?.info}"
-                val most = tallest.getValue(c.options.look) * (if (c.shape == CoverShape.CROPPED) 0.54f else 1f)
+                val most =
+                    tallest.getOrPut(c.options.look to c.shape) {
+                        draw(moment("in-range"), CoverOptions(c.options.look), c.shape).number.height()
+                    }
                 if ((number?.box?.height() ?: 0f) >= most) problems += "as large as a current one"
             } else if (number != null) {
                 problems += "shows ${number.info}"
@@ -289,17 +311,15 @@ class GlucoseCoverTest {
         }
     }
 
-    private fun numberHeight(
-        m: CoverScenes.Moment,
-        look: CoverLook,
-    ) = draw(m, CoverOptions(look, 0), CoverShape.WHOLE).number.height()
-
     /** A cover the car kept says so itself: the reading's clock time is on it at every age, once. */
     @Test
     fun theReadingsTimeIsAlwaysThere() =
         everything { c ->
             val latest = c.moment.model.latest
-            val times = c.layout.elements.filter { it.name == "time.text" && it.box == null }.map { it.info }
+            val times =
+                c.layout.elements
+                    .filter { it.name == "time.text" && it.box == null }
+                    .map { it.info }
             // no reading yet; a sensor that warms up says when it is ready, one that ended that it did
             if (latest == null || c.moment.name == "warm-up" || c.moment.name == "sensor-ended") return@everything emptyList()
             val want = Freshness.timeText(latest.t, Scenes.NOW)
@@ -315,8 +335,24 @@ class GlucoseCoverTest {
             // the tall graph keeps its width
             val most = if (c.shape == CoverShape.TALL && c.options.look == CoverLook.GRAPH) 1 else 2
             val want = card.take(most).map { Slots.describe(it, false, null) }.toSet()
-            val got = c.layout.all("slot").map { it.info.removeSuffix(" [main]") }.toSet()
-            if (got == want) emptyList() else listOf("shows $got, the card $want")
+            val got =
+                c.layout
+                    .all("slot")
+                    .map { it.info.removeSuffix(" [main]") }
+                    .toSet()
+            // and each is drawn: something shines in its place
+            val dark =
+                c.layout.all("slot").filter { e ->
+                    val box = checkNotNull(e.box)
+                    val lit =
+                        (box.left.toInt() until box.right.toInt() step 2).sumOf { x ->
+                            (box.top.toInt() until box.bottom.toInt() step 2).count { y ->
+                                c.at(x, y).let { maxOf(Color.red(it), Color.green(it), Color.blue(it)) } > 0x48
+                            }
+                        }
+                    lit < box.width() * box.height() / 4 * 0.1f
+                }
+            listOfNotNull("shows $got, the card $want".takeIf { got != want }) + dark.map { "nothing drawn for ${it.info}" }
         }
 
     /** Whatever the music app sends: none, a single point, a long strip, a see-through one, one it already threw away. */
@@ -342,7 +378,7 @@ class GlucoseCoverTest {
                     assertEquals("$name $shape", 200, out.width)
                     assertEquals("$name $shape", shape.height(200), out.height)
                     for (x in 0 until 200 step 9) {
-                        for (y in 0 until out.height step 9) assertEquals("$name $shape $look: see-through", 255, Color.alpha(out.getPixel(x, y)))
+                        for (y in 0 until out.height step 9) assertEquals("$name $shape $look", 255, Color.alpha(out.getPixel(x, y)))
                     }
                 }
             }
@@ -387,6 +423,39 @@ class GlucoseCoverTest {
             for (f in pool.invokeAll(List(12) { Callable { one() } })) assertArrayEquals(want, f.get())
         } finally {
             pool.shutdownNow()
+        }
+    }
+
+    /**
+     * A full-size cover over a month of readings, one a minute, as each new reading and song asks for one: far under what
+     * anyone waits for, on any machine, and little left behind for the garbage collector.
+     */
+    @Test
+    fun aCoverCostsLittle() {
+        val month =
+            List(31 * 1440) { i -> GlucosePoint(Scenes.NOW - (31 * 1440 - i) * 60L, (130 + 70 * sin(i / 180.0)).toInt(), 0.4) }
+        val art = CoverScenes.busy(1000)
+        val bean = ManagementFactory.getThreadMXBean() as com.sun.management.ThreadMXBean
+        for (look in listOf(CoverLook.MINI, CoverLook.GRAPH)) {
+            for (shape in listOf(CoverShape.WHOLE, CoverShape.TALL)) {
+                val times = ArrayList<Long>()
+                var allocated = 0L
+                repeat(40) { i ->
+                    val m = CoverScenes.model(month, words)
+                    val a0 = bean.currentThreadAllocatedBytes
+                    val t0 = System.nanoTime()
+                    GlucoseCover.image(art, m, GraphConfig(), CoverOptions(look), shape).recycle()
+                    if (i >= 20) {
+                        times += System.nanoTime() - t0
+                        allocated += bean.currentThreadAllocatedBytes - a0
+                    }
+                }
+                val ms = times.sorted()[times.size / 2] / 1e6
+                val kb = allocated / times.size / 1024
+                println("cover $look $shape: median %.1f ms, $kb KB allocated".format(Locale.US, ms))
+                assertTrue("$look $shape takes $ms ms", ms < 400)
+                assertTrue("$look $shape allocates $kb KB", kb < 8 * 1024)
+            }
         }
     }
 

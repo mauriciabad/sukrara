@@ -93,7 +93,7 @@ internal class CoverFace(
             }
 
             look == CoverLook.HALF && !veiled -> {
-                darken(CoverShade(y(HALF_TOP), h + u, 10 * u))
+                darken(CoverShade(y(HALF_TOP - 1), h + u, 10 * u))
                 half()
             }
 
@@ -126,8 +126,8 @@ internal class CoverFace(
 
     /** The number with its arrow and time on top; under them the mini graph or the graph, the metrics beside it. */
     private fun rows(look: CoverLook) {
-        value(box(4f, 5f, 92f, if (current) 30f else OLD_H), arrow = 24f)
-        time?.let { write(it, 4f, 43f, 8.5f, 63f) }
+        value(box(4f, 4f, 92f, if (current) 30f else OLD_H), arrow = 24f)
+        time?.let { write(it, 4f, 44f, 8.5f, 63f) }
         if (look == CoverLook.CORNER) return
         val n = slots.size
         for (i in 0 until n) metric(i, box(71f, if (n == 1) 56f else 41f + 29 * i, 25f, 25f))
@@ -156,7 +156,7 @@ internal class CoverFace(
         time?.let { write(it, 57f, 17f, 8.5f, 38f, end = true) }
         if (current) {
             arrow(box(5f, 2.5f, 22f, 22f))
-            value(box(4f, 27.5f, 92f, 41f))
+            value(box(4f, 28f, 92f, 41f))
         } else {
             value(box(6f, 32f, 88f, 34f))
         }
@@ -167,7 +167,7 @@ internal class CoverFace(
     private fun half() {
         val room = if (slots.isEmpty()) 88f else 61.5f
         metric(0, box(70.5f, HALF_TOP + 3, 23.5f, 23.5f))
-        value(box(6f, HALF_TOP + 2, room, if (current) 20f else 28f), arrow = 17f)
+        value(box(6f, HALF_TOP + 1, room, if (current) 20f else 29f), arrow = 17f)
         time?.let { write(it, 6f, HALF_TOP + 29, 7f, room) }
         mini(box(6f, HALF_TOP + 32, 88f, 97 - (HALF_TOP + 32)))
     }
@@ -194,9 +194,9 @@ internal class CoverFace(
         val big = look == CoverLook.NUMBER && current
         val number = if (big) 34f else 30f
         value(box(4f, 4f, 92f, if (current) number else OLD_H + 2), arrow = if (big) 0f else 24f)
-        time?.let { write(it, 4f, number + 11.5f, 8f, 92f) }
+        time?.let { write(it, 4f, number + 12.5f, 8f, 92f) }
         if (look == CoverLook.CORNER) return
-        val from = number + 14.5f
+        val from = number + 15.5f
         val high = TALL_END - 1 - from
         if (big) arrow(box(4f, from, high, high))
         val start = if (big) 4 + high + 3 else 4f
@@ -219,22 +219,26 @@ internal class CoverFace(
         }
         val room = if (arrow > 0) box.width() - (arrow + ARROW_GAP) * u else box.width()
         val n = fitted(RectF(box.left, box.top, box.left + room, box.bottom))
-        val base = box.centerY() + n.cap / 2
-        cv.drawText(n.text, box.left - n.lead, base, n.paint)
-        rec.add("value.number", RectF(box.left, base - n.cap, box.left + n.width, base), n.text)
+        val bottom = box.centerY() + n.height / 2
+        cv.drawText(n.text, box.left - n.lead, bottom - n.under, n.paint)
+        rec.add("value.number", RectF(box.left, bottom - n.height, box.left + n.width, bottom), n.text)
         if (arrow <= 0) return
         val x = box.left + n.width + ARROW_GAP * u
         val half = arrow * u / 2
         arrow(RectF(x, box.centerY() - half, x + 2 * half, box.centerY() + half))
     }
 
-    /** A number as it is written: its ink's [width], its digits' height [cap] and the paint's own space before the first ([lead]). */
+    /**
+     * A number as it is written: its ink's [width] and its digits' [height], the paint's own space before the first one
+     * ([lead]) and how far they reach under the baseline ([under]).
+     */
     private class Number(
         val text: String,
         val paint: Paint,
         val width: Float,
-        val cap: Float,
+        val height: Float,
         val lead: Float,
+        val under: Float,
     )
 
     /**
@@ -245,6 +249,8 @@ internal class CoverFace(
     private fun fitted(box: RectF): Number {
         val text = look.text.orEmpty()
         val paint = ValueGlyphs.numberPaint(ink, box.height() / ValueGlyphs.CAP)
+        val digits = Rect().also { paint.getTextBounds(DIGITS, 0, DIGITS.length, it) }
+        paint.textSize *= box.height() / digits.height()
         val r = Rect()
 
         fun measured(): Float {
@@ -258,7 +264,8 @@ internal class CoverFace(
             // rounding to whole pixels: never wider than its room
             while (measured() > box.width() && paint.textSize > 1) paint.textSize *= 0.99f
         }
-        return Number(text, paint, r.width().toFloat(), paint.textSize * ValueGlyphs.CAP, r.left.toFloat())
+        paint.getTextBounds(DIGITS, 0, DIGITS.length, digits)
+        return Number(text, paint, r.width().toFloat(), digits.height().toFloat(), r.left.toFloat(), digits.bottom.toFloat())
     }
 
     /** The trend in [box], as the card draws it: the arrow in the person's style, or the "no trend" ring. */
@@ -303,7 +310,7 @@ internal class CoverFace(
         box: RectF,
     ) {
         val item = slots.getOrNull(i) ?: return
-        Slots.draw(cv, item, box.centerX(), box.centerY(), box.width() / 2, nowS, PALETTE, d, model.words, null)
+        Slots.draw(cv, item, box.centerX(), box.centerY(), box.width() / 2, nowS, PALETTE, d, model.words, null, rec)
         rec.add("slot", box, Slots.describe(item, i == Slots.mainIndex(slots), null), exact = true)
     }
 
@@ -391,11 +398,14 @@ internal class CoverFace(
         private const val TOP_ROWS = 46f
 
         /** The place of an old value with its time, and the top of the chart under it. */
-        private const val OLD_H = 36f
-        private const val CHART_TOP = 46.5f
+        private const val OLD_H = 37f
+        private const val CHART_TOP = 47f
 
         private const val ARROW_GAP = 3f
         private const val CORNER_ARROW = 17f
+
+        /** Every digit: what a number's height is measured on, so that it doesn't change with the value. */
+        private const val DIGITS = "0123456789"
 
         /** The narrowest a number's digits get, as a share of their own width. */
         private const val NARROWEST = 0.8f
@@ -418,7 +428,7 @@ internal class CoverFace(
         fun cardBoxes(w: Float): List<Pair<CardPart, RectF>> {
             val u = w / 100
             return listOf(
-                CardPart.VALUE to RectF(4 * u, 5 * u, 96 * u, (5 + OLD_H) * u),
+                CardPart.VALUE to RectF(4 * u, 4 * u, 96 * u, (4 + OLD_H) * u),
                 CardPart.GRAPH to RectF(4 * u, CHART_TOP * u, 67 * u, 95 * u),
             )
         }
