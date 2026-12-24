@@ -225,6 +225,7 @@ class SettingsTransfer(
                 "widget.overrides" to "per widget placed on this phone's home screen",
                 "apps.garmin.watch" to "per watch paired with this phone in Garmin Connect",
                 "pens.pen" to "the pens this phone has read",
+                "statusbar.chipStays" to "which apps the person uses on this phone: chosen per app, as each shows its first Live Update",
             )
 
         /** [KEPT]'s stored keys, `store:key`. */

@@ -383,7 +383,7 @@ class LiveNotification(
             }
 
             // another app's Live Update shows and the person hides the chip for it: not from an alert's ring on (its state comes a
-            // moment later), but a side muted ahead isn't one
+            // moment later). A muted note alone doesn't say whether its alert goes on: the content does
             content.beside == ChipBeside.HIDES && (alert == null || alert.mutedUntil != null) -> {
                 build(content.withoutChip(), now, frame, mode, alert, secret, hidden = false)
             }

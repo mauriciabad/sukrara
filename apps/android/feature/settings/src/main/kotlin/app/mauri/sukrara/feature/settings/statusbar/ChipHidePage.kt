@@ -27,11 +27,14 @@ import app.mauri.sukrara.core.model.ChipBeside
 import app.mauri.sukrara.core.model.LiveUpdateApp
 import app.mauri.sukrara.core.model.LiveUpdatesNow
 import app.mauri.sukrara.core.model.NotificationStyle
+import app.mauri.sukrara.core.model.pump.PumpSystem
 import app.mauri.sukrara.designsystem.icons.PackageIcon
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.motion.Motion
 import app.mauri.sukrara.designsystem.rows.FooterText
+import app.mauri.sukrara.designsystem.rows.Greyed
 import app.mauri.sukrara.designsystem.rows.GreyedBelow
+import app.mauri.sukrara.designsystem.rows.GreyedFix
 import app.mauri.sukrara.designsystem.rows.InfoRow
 import app.mauri.sukrara.designsystem.rows.MainSwitchRow
 import app.mauri.sukrara.designsystem.rows.NavigationRow
@@ -45,14 +48,18 @@ import app.mauri.sukrara.feature.settings.SettingsPage
 import app.mauri.sukrara.feature.settings.graph.PumpHere
 import app.mauri.sukrara.core.designsystem.R as DsR
 
-/** *Hide the chip* (#345, #281): whether it is [on], the apps it doesn't hide for ([stays]) and what shows [now]. */
+/**
+ * *Hide the chip* (#345, #281): whether it is [on], the apps it doesn't hide for ([stays]), what shows [now] and whether a
+ * glucose [alert] goes on, which brings the chip back.
+ */
 data class ChipHidePrefs(
     val on: Boolean = false,
     val stays: Set<String> = emptySet(),
     val now: LiveUpdatesNow = LiveUpdatesNow(),
+    val alert: Boolean = false,
 ) {
     /** The apps the chip is hidden for now. */
-    val hiddenFor: List<LiveUpdateApp> get() = now.apps.filter { on && it.pkg in now.showing && it.pkg !in stays }
+    val hiddenFor: List<LiveUpdateApp> get() = now.apps.filter { on && !alert && it.pkg in now.showing && it.pkg !in stays }
 }
 
 class ChipHideActions(
@@ -61,17 +68,35 @@ class ChipHideActions(
     val setHides: (pkg: String, hides: Boolean) -> Unit = { _, _ -> },
     /** Android's page of Sukrara's notification access. */
     val openAccess: () -> Unit = {},
+    /** Android's switch of Sukrara's Live Updates. */
+    val allowLiveUpdates: () -> Unit = {},
 )
+
+/** Why there is no chip to hide, null = there is one: another choice in Status bar, or Android has Sukrara's Live Updates off. */
+@Composable
+private fun chipNeeds(
+    chip: Boolean,
+    liveUpdates: Boolean,
+    allow: (() -> Unit)? = null,
+): Greyed? =
+    greyedUnless(chip, stringResource(R.string.st_chip_needs_chip))
+        ?: greyedUnless(
+            liveUpdates,
+            stringResource(R.string.st_chip_needs_live_updates),
+            allow?.let { GreyedFix(stringResource(R.string.st_taps_allow), it) },
+        )
 
 /** The way to *Hide the chip* from Settings › Status bar: what it is, and why the chip isn't there now. */
 @Composable
 internal fun ChipHideRow(
     prefs: ChipHidePrefs,
     chip: Boolean,
+    liveUpdates: Boolean,
     onOpen: () -> Unit,
 ) = SettingsGroup {
-    val hidden = prefs.hiddenFor.takeIf { chip }.orEmpty()
-    val blocked = chip && prefs.on && !prefs.now.allowed
+    val needs = chipNeeds(chip, liveUpdates)
+    val hidden = prefs.hiddenFor.takeIf { needs == null }.orEmpty()
+    val blocked = needs == null && prefs.on && !prefs.now.allowed
     NavigationRow(
         stringResource(R.string.st_chip_title),
         onOpen,
@@ -79,19 +104,20 @@ internal fun ChipHideRow(
             when {
                 blocked -> stringResource(R.string.st_chip_needs_access)
                 hidden.isNotEmpty() -> stringResource(R.string.st_chip_hidden_now, hidden.joinToString { it.name })
-                chip && prefs.on -> stringResource(R.string.st_chip_summary_on)
+                needs == null && prefs.on -> stringResource(R.string.st_chip_summary_on)
                 else -> stringResource(R.string.st_chip_summary)
             },
         icon = DsR.drawable.ds_ic_visibility_off,
         warning = blocked,
-        greyed = greyedUnless(chip, stringResource(R.string.st_chip_needs_chip)),
+        greyed = needs,
     )
 }
 
 /**
  * Settings › Status bar › *Hide the chip*: the status bar beside another app's Live Update as the switch leaves it (on: for
- * an app it hides for and for one it doesn't), the switch, Android's notification access (which says what other apps show; asked here only) and the apps seen so far, each
- * with its own switch. The chip is hidden for a new app too, until it is turned off here.
+ * an app it hides for and for one it doesn't), the switch, Android's notification access (which says what other apps show;
+ * asked here only) and the apps seen so far, each with its own switch. The chip is hidden for a new app too, until it is
+ * turned off here. [liveUpdates]: Android lets Sukrara post them; without, as without *Chip*, all is greyed.
  */
 @Composable
 fun ChipHideContent(
@@ -99,10 +125,11 @@ fun ChipHideContent(
     pump: PumpHere,
     actions: ChipHideActions,
     preview: OwnPreview,
+    liveUpdates: Boolean,
     onBack: () -> Unit,
 ) {
     val hide = prefs.chipHide
-    val chip = prefs.style == NotificationStyle.Chip
+    val needs = chipNeeds(prefs.style == NotificationStyle.Chip, liveUpdates, actions.allowLiveUpdates)
     val turnOn = stringResource(R.string.st_chip_turn_on)
     val access = stringResource(R.string.st_chip_needs_access)
     SettingsPage(stringResource(R.string.st_chip_title), onBack) {
@@ -110,35 +137,44 @@ fun ChipHideContent(
             val scene = if (own) prefs.yours else BarScene.example(prefs.config, pump.sendsIob)
             BesidePicture(scene, prefs, hide.on)
         }
-        val needsChip = greyedUnless(chip, stringResource(R.string.st_chip_needs_chip))
         MainSwitchRow(
             stringResource(R.string.st_chip_switch),
             hide.on,
             actions.setOn,
-            greyed = needsChip,
+            greyed = needs,
             note = stringResource(if (hide.on) R.string.st_chip_on else R.string.st_chip_off),
         )
         SettingsGroup {
             NavigationRow(
                 stringResource(R.string.st_source_saved_access),
                 actions.openAccess,
-                summary =
-                    stringResource(
-                        when {
-                            hide.now.allowed -> R.string.st_chip_access_on
-                            hide.now.restricted -> R.string.st_chip_access_restricted
-                            else -> R.string.st_chip_access_off
-                        },
-                    ),
+                summary = accessSays(hide),
                 icon = if (hide.now.allowed) DsR.drawable.ds_ic_notifications else DsR.drawable.ds_ic_notifications_off,
-                warning = hide.on && chip && !hide.now.allowed,
+                warning = hide.on && needs == null && !hide.now.allowed,
                 trailing = { OpensAndroid(greyed = false) },
             )
         }
-        GreyedBelow(needsChip ?: greyedUnless(hide.on, turnOn) ?: greyedUnless(hide.now.allowed, access)) {
+        GreyedBelow(needs ?: greyedUnless(hide.on, turnOn) ?: greyedUnless(hide.now.allowed, access)) {
             Apps(hide, actions.setHides)
         }
         FooterText(stringResource(R.string.st_chip_footer))
+    }
+}
+
+/** What the notification access is for now, and what else stops with it: a pump app is read through the same one. */
+@Composable
+private fun accessSays(hide: ChipHidePrefs): String {
+    val now = hide.now
+    val sees = stringResource(R.string.st_chip_access_on)
+    return when {
+        !now.allowed && now.restricted -> stringResource(R.string.st_chip_access_restricted)
+        !now.allowed -> stringResource(R.string.st_chip_access_off)
+        now.pump == PumpSystem.MiniMed && hide.on -> stringResource(R.string.st_chip_access_minimed_too, sees)
+        now.pump == PumpSystem.MiniMed -> stringResource(R.string.st_chip_access_minimed)
+        now.pump == PumpSystem.Omnipod5 && hide.on -> stringResource(R.string.st_chip_access_omnipod_too, sees)
+        now.pump == PumpSystem.Omnipod5 -> stringResource(R.string.st_chip_access_omnipod)
+        hide.on -> sees
+        else -> stringResource(R.string.st_source_saved_access_summary)
     }
 }
 

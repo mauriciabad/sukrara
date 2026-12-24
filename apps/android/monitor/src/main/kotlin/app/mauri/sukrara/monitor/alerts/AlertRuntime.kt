@@ -1785,6 +1785,7 @@ class AlertRuntime(
             AlertUiState(
                 sensorEndSure = saidSure,
                 firingKinds = firing.values.map { it.kind.wire }.toSet(),
+                goesOn = m != null && goesOn(m, now),
                 // what the wrist says (#248): an alert whose notification is up, its own or a stand-in that rang, and
                 // whose ring found the phone locked, with no unlock since
                 wristKinds =
@@ -1821,6 +1822,28 @@ class AlertRuntime(
             )
         runCatching { nowUp.value = upAt(now, state.quiet) }
         publish(state)
+    }
+
+    /**
+     * [AlertUiState.goesOn]. [firing] forgets an alert as soon as something quiets it, its episode doesn't. A follower mirroring the
+     * wearer has no episodes of theirs, and hears nothing more of an alert that their carbs quiet: the readings say it there.
+     */
+    private fun goesOn(
+        m: AlertMachine,
+        now: Long,
+    ): Boolean {
+        if (firing.isNotEmpty() ||
+            m.engine
+                .episodes()
+                .values
+                .any { it.on && it.quiet != null }
+        ) {
+            return true
+        }
+        if (m.role != AlertRole.FOLLOWER_MIRROR) return false
+        val s = m.settingsAt(now)
+        val r = m.engine.last
+        return s.on && (Rules.levelOf(r, s, now) ?: Rules.rateOf(r, s, now)) != null
     }
 
     /** What is up at [now], the newest ring first (two of one reading: the more severe); not what the person swiped away. */

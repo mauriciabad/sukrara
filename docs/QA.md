@@ -210,10 +210,13 @@ restarted after the install): the emulators have no LSPosed. Synthetic data or c
       row: within a second the call's chip has its time and Sukrara's is gone, the shade has the card with the graph, the
       page lists the phone app (*Showing now*) and Settings › Status bar says *Hidden now for Phone*. Open the call's own
       screen: the number is back as the notification icon. Its switch off: Sukrara's chip is the number with its arrow, readable at
-      the usual and the largest display size. A low: the chip is back from the ring until the low is over, also muted and with
-      *Separate alert notifications*. Hang up: the chip with its text. The access turned off during a call: the chip is back.
-      Restart with a call or a timer up: the chip hides again once unlocked. With *Notification icon* the page is greyed with *Needs
-      Chip*. On a phone: Google Maps' navigation in front and behind, and a watch that shows the phone's Live Updates.
+      the usual and the largest display size. A low: the chip is back from the ring until the low is over, also after its *Mute*,
+      carbs, *Mute all* or a swipe, and with *Separate alert notifications*; Settings › Status bar doesn't say *Hidden now*
+      meanwhile. Hang up: the chip with its text. The access turned off during a call: the chip is back.
+      Restart with a call or a timer up: the chip hides again once unlocked. End a call in the same second as the option is turned
+      on, a few times: the chip is back each time. With *Notification icon* the page is greyed with *Needs Chip*, with Live Updates
+      off for Sukrara in Android with that reason and *Allow*. MiniMed Mobile the source, or Omnipod 5 the pump: *Notification
+      access* says what else stops with it. Another source: MiniMed Mobile's notification writes nothing in the log. On a phone: Google Maps' navigation in front and behind, and a watch that shows the phone's Live Updates.
 - [ ] *What the text shows* (a pump that sends active insulin; text on a phone with root and the module, after a System UI
       restart): *212 ↗ 6.2u* and *6.2u 212 ↗*, tight together, no gap. Watch it over some readings (*98 → 101*, *9.9u →
       10.0u*): the clock and the icons beside it never move, after the clock and before the mobile signal. The pump's data

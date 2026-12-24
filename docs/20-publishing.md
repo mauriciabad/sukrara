@@ -1362,7 +1362,7 @@ Registra sin esfuerzo
 - Registro rápido tocando el widget, la notificación o el ajuste rápido.
 
 Tu glucosa siempre a la vista
-- Chip en la barra de estado (actualización en directo).
+- Chip en la barra de estado (Novedad en directo).
 - En cualquier sitio de la barra de estado, con configuración avanzada.
 - Widget de pantalla de inicio. Nunca tienes que abrir la app.
 - Widget de pantalla de bloqueo, con configuración avanzada. Sin desbloquear ni tocar el móvil.

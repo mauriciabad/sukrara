@@ -997,6 +997,7 @@ private fun SettingsPages(
                         deps.source,
                         deps.hiddenCountdowns,
                         deps.liveUpdates,
+                        deps.alertState.map { it.goesOn }.distinctUntilChanged(),
                     )
                 }
             val prefs by vm.prefs.collectAsStateWithLifecycle()
@@ -1038,8 +1039,9 @@ private fun SettingsPages(
                 ChipHideContent(
                     shown,
                     pump,
-                    ChipHideActions(vm::setChipHide, vm::setChipHides, vm::openNotificationAccess),
+                    ChipHideActions(vm::setChipHide, vm::setChipHides, vm::openNotificationAccess, context::openLiveUpdateSettings),
                     OwnPreview(choice = previewChoice),
+                    android.liveUpdates,
                     onBack,
                 )
                 return

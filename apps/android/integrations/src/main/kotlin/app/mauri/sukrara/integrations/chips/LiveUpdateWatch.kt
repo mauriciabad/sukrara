@@ -13,12 +13,14 @@ import app.mauri.sukrara.core.model.LiveUpdatesNow
 import app.mauri.sukrara.core.model.LiveUpdatesPort
 import app.mauri.sukrara.core.model.keep
 import app.mauri.sukrara.core.model.minimed.AccessRestriction
+import app.mauri.sukrara.core.model.pump.PumpSystem
 import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.designsystem.openPage
 import app.mauri.sukrara.integrations.minimed.ListenerAccess
 import app.mauri.sukrara.integrations.minimed.ListenerKeeper
 import app.mauri.sukrara.integrations.minimed.MiniMedFeed
+import app.mauri.sukrara.integrations.omnipod.Omnipod5Feed
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,6 +28,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.serialization.Serializable
@@ -33,7 +36,8 @@ import kotlinx.serialization.Serializable
 /**
  * The hand-off from the notification listener (`MiniMedListener`) to *Hide the chip* (#345, #281): which apps show a Live
  * Update or a call now. Only a notification's flags, style and package are looked at, never what it says, and only while
- * [wanted] (the option is on and the chip is in use; null until the app knows).
+ * [wanted] (the option is on and the chip is in use; null until the app knows). The listener writes it on the main thread
+ * only, so a list of what shows never lands after the end of one that is in it.
  */
 object LiveUpdatesFeed {
     val wanted = MutableStateFlow<Boolean?>(null)
@@ -77,7 +81,7 @@ object LiveUpdatesFeed {
             runCatching { n.extras.getInt(Notification.EXTRA_CALL_TYPE) }.getOrDefault(0) == Notification.CallStyle.CALL_TYPE_ONGOING
 }
 
-/** The apps *Hide the chip* lists, package to name, kept on this phone (never in a settings file). */
+/** The apps *Hide the chip* lists, package to name, kept on this phone (never in a settings file) while the option is on. */
 @Serializable
 data class LiveUpdateApps(
     val names: Map<String, String> = emptyMap(),
@@ -110,9 +114,19 @@ class LiveUpdateWatch(
     /** What the chip does now. */
     val beside: Flow<ChipBeside> = ChipHide.flow(settings, showing)
 
+    /** The pump app read through the same access: MiniMed Mobile (the glucose too), else Omnipod 5. */
+    private val pump: Flow<PumpSystem?> =
+        combine(MiniMedFeed.wanted, Omnipod5Feed.wanted) { miniMed, omnipod ->
+            when {
+                miniMed == true -> PumpSystem.MiniMed
+                omnipod == true -> PumpSystem.Omnipod5
+                else -> null
+            }
+        }
+
     override val now: Flow<LiveUpdatesNow> =
-        combine(granted, seen.data, showing) { (allowed, restricted), known, live ->
-            LiveUpdatesNow(allowed, restricted, known.apps, live)
+        combine(granted, seen.data, showing, pump) { (allowed, restricted), known, live, pump ->
+            LiveUpdatesNow(allowed, restricted, known.apps, live, pump)
         }
 
     /** Runs for the app's life. */
@@ -126,6 +140,7 @@ class LiveUpdateWatch(
         }
         scope.keep("live updates") { keeper.keep(LiveUpdatesFeed.wanted.map { it == true }) }
         scope.keep("live updates") { showing.collect { if (it.isNotEmpty()) remember(it) } }
+        scope.keep("live updates") { settings.flow(ChipHide.On).collect { if (!it) forget() } }
     }
 
     override fun refresh() {
@@ -148,6 +163,13 @@ class LiveUpdateWatch(
             val new = packages - known.names.keys
             if (new.isEmpty()) known else LiveUpdateApps(known.names + new.associateWith(::name))
         }
+
+    /** Turned off: only the apps the person turned off stay listed. Any other is on again, as it was, at its next Live Update. */
+    private suspend fun forget() {
+        val stays = ChipHide.stays(settings).first()
+        val known = seen.data.first().names
+        if (known.keys.any { it !in stays }) seen.update { LiveUpdateApps(it.names.filterKeys(stays::contains)) }
+    }
 
     /** The app's name: Android shows a listener the apps whose notifications it gets. */
     private fun name(pkg: String): String =

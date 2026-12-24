@@ -31,9 +31,9 @@ import java.time.Instant
  * [Omnipod5Feed], its posts handed on as they are). The class keeps MiniMed's name: renaming the component would take
  * away the access people granted. For MiniMed: only its packages
  * ([MiniMedApp.packages], Medtronic's pinned certificate); every other app's post returns on the first line and is never
- * read. With *Hide the chip* on (#345) [LiveUpdatesFeed] also looks whether it has a chip, and which app's it is, never at
- * what it says. Its ongoing status notification goes to the glucose reader (`default_filter_types` lets every type but
- * conversations through: Android files an ongoing status notification on a default-importance channel as
+ * read, nor is either pump app's while its own reader is off. With *Hide the chip* on (#345) [LiveUpdatesFeed] also looks
+ * whether a post has a chip, and which app's it is, never at what it says. MiniMed's ongoing status notification goes to the
+ * glucose reader (`default_filter_types` lets every type but conversations through: Android files an ongoing status notification on a default-importance channel as
  * *Notifications*, not *Real-time*; docs/51 E7), its alerting posts to the alert reader (#288: the pump's alerts). Callbacks run on the main thread and only hand off to MiniMed's looper,
  * where the layout is read ([MiniMedExtractor]) with MiniMed's words ([MiniMedVocabularyLoader]); [MiniMedSource] decides.
  * While neither MiniMed is the source, nor the Omnipod 5 reader nor *Hide the chip* is on, the listener unbinds itself; the app rebinds it
@@ -96,24 +96,28 @@ class MiniMedListener : NotificationListenerService() {
             // it (ListenerKeeper). Said after the request, so that a rebind asked for right now comes after it
             leave()
         }
-        // the current value: MiniMed posts it again only at its next reading
-        MiniMedFeed.joined(this) {
-            val read = runCatching { activeNotifications }.getOrNull()
-            val now = read.orEmpty()
-            LiveUpdatesFeed.showing(now.toList(), packageName)
-            now.forEach(::handle)
-            // the status post went while unbound, or with the phone's restart: what it said is over (#344: a warm-up message
-            // counts only while it is up)
-            if (read != null && now.none { it.packageName in MiniMedApp.packages && it.isOngoing && isStatus(it) }) {
-                MiniMedFeed.post { MiniMedFeed.receiver?.removed() }
-            }
-            // after the posts above (one looper, in order): an alert that went while unbound is over
-            val keys = now.filter { it.packageName in MiniMedApp.packages && !it.isOngoing }.map { it.key }.toSet()
-            MiniMedFeed.post { MiniMedFeed.receiver?.alertsShowing(keys) }
-            val pods = now.filter { Omnipod5App.reads(it.packageName, it.notification.channelId) }.map { it.key }.toSet()
-            MiniMedFeed.post { Omnipod5Feed.receiver?.showing(pods) }
-        }
+        // the current value: MiniMed posts it again only at its next reading. Any thread may ask for it, only the main one looks: a list
+        // taken elsewhere could be written after the end of a post it still has, which would show for good (#345)
+        MiniMedFeed.joined(this) { s.launch(Dispatchers.Main.immediate) { handAgain() } }
         MiniMedFeed.reread?.invoke()
+    }
+
+    /** Hands over everything that shows now (main thread). */
+    private fun handAgain() {
+        val read = runCatching { activeNotifications }.getOrNull()
+        val now = read.orEmpty()
+        LiveUpdatesFeed.showing(now.toList(), packageName)
+        now.forEach(::handle)
+        // the status post went while unbound, or with the phone's restart: what it said is over (#344: a warm-up message
+        // counts only while it is up)
+        if (read != null && now.none { it.packageName in MiniMedApp.packages && it.isOngoing && isStatus(it) }) {
+            MiniMedFeed.post { MiniMedFeed.receiver?.removed() }
+        }
+        // after the posts above (one looper, in order): an alert that went while unbound is over
+        val keys = now.filter { it.packageName in MiniMedApp.packages && !it.isOngoing }.map { it.key }.toSet()
+        MiniMedFeed.post { MiniMedFeed.receiver?.alertsShowing(keys) }
+        val pods = now.filter { Omnipod5App.reads(it.packageName, it.notification.channelId) }.map { it.key }.toSet()
+        MiniMedFeed.post { Omnipod5Feed.receiver?.showing(pods) }
     }
 
     override fun onListenerDisconnected() {
@@ -164,9 +168,16 @@ class MiniMedListener : NotificationListenerService() {
     private fun isStatus(sbn: StatusBarNotification) =
         (sbn.notification.channelId ?: "").startsWith(MiniMedVocabulary.STATUS_CHANNEL)
 
+    /**
+     * A pump app's post, read only while its reader is on: *Hide the chip* binds this listener too, on phones where neither is.
+     * One that shows already when a reader turns on is handed again then ([MiniMedFeed.reread]).
+     */
     private fun handle(sbn: StatusBarNotification) {
-        if (Omnipod5App.reads(sbn.packageName, sbn.notification.channelId)) return omnipod(sbn)
-        if (sbn.packageName !in MiniMedApp.packages) return
+        if (Omnipod5App.reads(sbn.packageName, sbn.notification.channelId)) {
+            if (Omnipod5Feed.wanted.value == true) omnipod(sbn)
+            return
+        }
+        if (sbn.packageName !in MiniMedApp.packages || MiniMedFeed.wanted.value != true) return
         val pkg = sbn.packageName
         val n = sbn.notification
         val ongoing = sbn.isOngoing

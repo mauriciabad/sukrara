@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.core.model
 
+import app.mauri.sukrara.core.model.pump.PumpSystem
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 
@@ -14,7 +15,7 @@ enum class ChipBeside {
     /** None shows, or Sukrara isn't asked to look: the chip as it is. */
     ALONE,
 
-    /** One shows that the chip hides for: it keeps its text, the glucose leaves the status bar until it ends or an alert is up. */
+    /** One shows that the chip hides for: it keeps its text, the glucose leaves the status bar until it ends or an alert goes on. */
     HIDES,
 
     /** Only ones the chip stays for: Android draws just its icon, so the icon is the glucose with its arrow. */
@@ -30,13 +31,15 @@ data class LiveUpdateApp(
 /**
  * What Settings › Status bar › *Hide the chip* shows: Android's notification access is [allowed] (or [restricted], an
  * install from a file), the [apps] seen so far and those [showing] a Live Update now (packages; none while Sukrara
- * doesn't look).
+ * doesn't look). [pump]: the pump whose app Sukrara reads through the same access (MiniMed's gives the glucose too), so
+ * taking it away stops that as well; null = none.
  */
 data class LiveUpdatesNow(
     val allowed: Boolean = false,
     val restricted: Boolean = false,
     val apps: List<LiveUpdateApp> = emptyList(),
     val showing: Set<String> = emptySet(),
+    val pump: PumpSystem? = null,
 )
 
 /** Other apps' Live Updates, as the settings page sees them (`:integrations`' `LiveUpdateWatch`). */

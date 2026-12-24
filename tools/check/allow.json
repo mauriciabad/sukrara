@@ -485,8 +485,6 @@
   "words_ok": [
     {"word": "vistazo", "in": "un vistazo", "reason": "de un vistazo, echar un vistazo: at a glance, to have a look. Garmin's glance is never 'un vistazo' in a name"},
     {"word": "origen", "in": "origen desconocido", "reason": "Android's words for an app from outside a store: not where glucose comes from"},
-    {"word": "en vivo", "in": "actualización en vivo", "reason": "Android's own name for a Live Update, as its settings show it"},
-    {"word": "en vivo", "in": "actualizaciones en vivo", "reason": "Android's own name for Live Updates, as its settings show it"},
     {"word": "teléfono", "in": "número de teléfono", "reason": "a number to call, not the device"},
     {"word": "teléfono", "in": "correo o teléfono", "reason": "the phone number an account can be named by, not the device"},
     {"word": "teléfono", "in": "Un teléfono empieza con", "reason": "a phone number, not the device"},

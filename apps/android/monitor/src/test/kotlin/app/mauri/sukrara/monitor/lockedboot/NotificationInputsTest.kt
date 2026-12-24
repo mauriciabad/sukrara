@@ -7,6 +7,7 @@ import app.mauri.sukrara.core.data.LockedStorageException
 import app.mauri.sukrara.core.data.settings.NotificationStyleSettings
 import app.mauri.sukrara.core.data.settings.Setting
 import app.mauri.sukrara.core.data.settings.SurfaceSettings
+import app.mauri.sukrara.core.model.ChipBeside
 import app.mauri.sukrara.core.model.NotificationStyle
 import app.mauri.sukrara.core.model.storage.SettingSpec
 import app.mauri.sukrara.core.model.storage.SettingsRepository
@@ -16,6 +17,7 @@ import app.mauri.sukrara.monitor.NotificationInputs
 import app.mauri.sukrara.monitor.notificationInputsOf
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -84,5 +86,30 @@ class NotificationInputsTest {
             assertTrue(seen.last().rootValue)
             assertEquals(0, seen.count { it.chip })
             job.cancel()
+        }
+
+    /** #345: the chip stays until it is known what shows, and also when that can't be read. */
+    @Test fun `what the chip does beside other apps comes with the inputs`() =
+        runTest {
+            val beside = MutableStateFlow<ChipBeside?>(null)
+            val seen = mutableListOf<ChipBeside>()
+            notificationInputsOf(
+                InMemorySettingsRepository(),
+                flowOf(emptyList()),
+                flowOf(GraphConfig()),
+                flowOf(null),
+                flowOf(emptyList()),
+                beside = beside.filterNotNull(),
+            ) {}
+                .onEach { seen += it.beside }
+                .launchIn(backgroundScope)
+            runCurrent()
+            assertEquals(listOf(ChipBeside.ALONE), seen.distinct())
+            beside.value = ChipBeside.HIDES
+            runCurrent()
+            assertEquals(ChipBeside.HIDES, seen.last())
+            beside.value = ChipBeside.ALONE
+            runCurrent()
+            assertEquals(ChipBeside.ALONE, seen.last())
         }
 }

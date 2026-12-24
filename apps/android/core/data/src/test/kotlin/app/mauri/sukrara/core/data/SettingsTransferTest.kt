@@ -256,7 +256,7 @@ class SettingsTransferTest {
             sharing number: relayInterval
             sharing text: settingsFrom
             statusbar bool: chipHide colorize lockScreen statusHookColor
-            statusbar text: barText chipStays notifIcon statusHookPosition statusShow useRoot
+            statusbar text: barText notifIcon statusHookPosition statusShow useRoot
             """
     }
 }

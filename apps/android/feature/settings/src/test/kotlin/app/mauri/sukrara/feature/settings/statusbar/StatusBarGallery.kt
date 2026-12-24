@@ -25,6 +25,7 @@ import app.mauri.sukrara.core.model.LiveUpdatesNow
 import app.mauri.sukrara.core.model.NotificationIcon
 import app.mauri.sukrara.core.model.NotificationStyle
 import app.mauri.sukrara.core.model.SystemAccessState
+import app.mauri.sukrara.core.model.pump.PumpSystem
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
 import app.mauri.sukrara.feature.settings.pump.RoundMask
@@ -86,6 +87,8 @@ class StatusBarGallery {
             "chip-hide-restricted" to { BarScenes.Hide(ChipHidePrefs(on = true, now = LiveUpdatesNow(restricted = true))) },
             "chip-hide-on" to { BarScenes.Hide(BarScenes.HIDING) },
             "chip-hide-own" to { BarScenes.Hide(BarScenes.HIDING, own = true) },
+            "chip-hide-minimed" to { BarScenes.Hide(BarScenes.HIDING.copy(now = BarScenes.HIDING.now.copy(pump = PumpSystem.MiniMed))) },
+            "chip-hide-refused" to { BarScenes.Hide(BarScenes.HIDING, liveUpdates = false) },
             "chip-hide-icon" to { BarScenes.Hide(BarScenes.HIDING, NotificationStyle.Icon) },
         )
 

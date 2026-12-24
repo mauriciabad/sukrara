@@ -141,6 +141,8 @@ class StatusBarViewModel(
     source: Flow<SourceSpec?> = flowOf(null),
     hidden: Flow<HiddenCountdowns> = flowOf(HiddenCountdowns()),
     private val liveUpdates: LiveUpdatesPort = LiveUpdatesPort.None,
+    /** A glucose alert goes on ([app.mauri.sukrara.core.model.AlertUiState.goesOn]): the chip isn't hidden meanwhile. */
+    alert: Flow<Boolean> = flowOf(false),
 ) : ViewModel() {
     /** The sensor, and the end of the warm-up the notification counts down to (the wearer's, *Warm-up countdown* on, not swiped away). */
     private val warming: Flow<Pair<SensorState, Long?>> =
@@ -183,7 +185,7 @@ class StatusBarViewModel(
                 yours = yours,
             )
         }.combine(RootSettings.on(settings, systemAccess.state)) { p, root -> p.copy(useRoot = root) }
-            .combine(combine(settings.flow(ChipHide.On), ChipHide.stays(settings), liveUpdates.now, ::ChipHidePrefs)) { p, hide ->
+            .combine(combine(settings.flow(ChipHide.On), ChipHide.stays(settings), liveUpdates.now, alert, ::ChipHidePrefs)) { p, hide ->
                 p.copy(chipHide = hide)
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -394,7 +396,7 @@ fun StatusBarContent(
         Steps(style, android, access, busy, problem, actions)
         val needsRoot = rootNeeds(prefs.useRoot, access, actions.openRoot)
         GlucoseNotificationRows(style, actions.setStyle, offOffered = true, textNeeds = needsRoot)
-        ChipHideRow(prefs.chipHide, chip, actions.openChipHide)
+        ChipHideRow(prefs.chipHide, chip, android.liveUpdates, actions.openChipHide)
         TextShows(style, shows, drawn, prefs.rootColor, insulin, roomy, actions.setShows)
         val shown = android.shown && style != NotificationStyle.Off
         val needsNotification = greyedUnless(shown, stringResource(R.string.st_bar_needs_notification))

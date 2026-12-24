@@ -395,9 +395,8 @@ data class LiveNotificationContent(
         ): LiveNotificationContent {
             val reading = state.latest!!
             val live = prefs.chip && prefs.promotionAllowed && !prefs.rootValue
-            // an alert that goes on brings the chip back, whatever notification it is on, until it is over
-            val alerting = state.alerts.firingKinds.isNotEmpty()
-            val beside = if (prefs.beside == ChipBeside.HIDES && alerting) ChipBeside.SHARES else prefs.beside
+            // an alert that goes on brings the chip back, whatever notification it is on and also quiet, until it is over
+            val beside = if (prefs.beside == ChipBeside.HIDES && state.alerts.goesOn) ChipBeside.SHARES else prefs.beside
             val insulin = prefs.pump?.insulin
             val chip = if (live) ChipFace.of(look, reading.t.epochSecond, insulin, prefs.shows, prefs.unit) else null
             val trend = if (look.trend == TrendMark.ARROW) Icon.TREND else Icon.NO_TREND

@@ -523,7 +523,13 @@ class SettingsIndexTest {
                 PlacementContent(HookPosition.DEFAULT, true, BarScene.example(GraphConfig(), true), BarText.GLUCOSE, true, {}, {})
             },
             Scene("hide the chip", SearchTarget.Page(SettingsRoute.ChipHide)) {
-                ChipHideContent(notificationPrefs(NotificationStyle.Chip), PumpHere(), ChipHideActions(), OwnPreview()) {}
+                ChipHideContent(
+                    notificationPrefs(NotificationStyle.Chip),
+                    PumpHere(),
+                    ChipHideActions(),
+                    OwnPreview(),
+                    liveUpdates = true,
+                ) {}
             },
             Scene("sensor end", SearchTarget.Page(SettingsRoute.SensorEnd)) {
                 SensorEndContent(

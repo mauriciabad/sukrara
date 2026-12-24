@@ -478,10 +478,11 @@ class MiniMedSource(
     /** Runs for the app's life: posts are decided whether or not the hub collects (it gets them when it does). */
     fun start(scope: CoroutineScope) {
         MiniMedFeed.receiver = this
-        MiniMedFeed.reread?.invoke()
         scope.keep("minimed") {
             combine(source, holds) { s, h -> s || h > 0 }.distinctUntilChanged().collect { w ->
                 MiniMedFeed.wanted.value = w
+                // the listener may be bound already (*Hide the chip*, or before this ran): it hands what shows now, read from here on
+                if (w) MiniMedFeed.reread?.invoke()
                 events.trySend(Event.Refresh)
             }
         }

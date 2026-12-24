@@ -224,6 +224,11 @@ sealed interface SourceStatus {
 data class AlertUiState(
     val firingKinds: Set<String> = emptySet(),
     /**
+     * A glucose alert goes on: what it alerts for still holds, whether it is up, was swiped away or is quiet ([firingKinds] is
+     * empty as soon as a Mute, *Mute all*, a treatment or the trend quiets it). The runtime decides it.
+     */
+    val goesOn: Boolean = false,
+    /**
      * What this phone's watches say on the wrist (contracts/alerts/SPEC.md §1 "On the wrist", #248): the [firingKinds]
      * whose own notification is up on this phone (posted, or its stand-in; not swiped or tapped away, #195) and rang
      * while the phone was locked, with no unlock since (an unlock = the person saw it). The runtime decides it.

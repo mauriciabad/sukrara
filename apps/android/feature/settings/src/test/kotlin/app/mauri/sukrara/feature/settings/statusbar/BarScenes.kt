@@ -88,11 +88,13 @@ internal object BarScenes {
         hide: ChipHidePrefs,
         style: NotificationStyle = NotificationStyle.Chip,
         own: Boolean = false,
+        liveUpdates: Boolean = true,
     ) = ChipHideContent(
         prefs(style, pump = false).copy(chipHide = hide),
         PumpHere(),
         ChipHideActions(),
         OwnPreview(choice = PreviewChoice().apply { yours = own }),
+        liveUpdates,
     ) {}
 
     /** Not a page: the bar beside another app's chip in each case, to look at. */

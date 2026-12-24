@@ -201,7 +201,7 @@ icon* (3a reordered by 3b).
 
 **Beside other chips (#345, #281, 2026-12-24).** The PoC always gave its chip up for another Live Update.
 - *Added*: the same as a choice, Settings › Status bar › *Hide the chip*, off until the person turns it on, app by app, and
-  never while an alert is on. Where the chip stays, its icon is the number, since the icon is all Android leaves of it.
+  never while a glucose alert goes on, quiet or not. Where the chip stays, its icon is the number, since the icon is all Android leaves of it.
 - *Added*: an ongoing call counts too (its chip needs no promotion).
 - *Discarded*: a listener of its own. The one MiniMed Mobile and Omnipod 5 use looks at the flags, so one access covers the three.
 - *Discarded*: the number as the notification icon beside the other chip (this report's "keeps its icon first in the status
