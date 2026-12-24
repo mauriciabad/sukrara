@@ -10,6 +10,7 @@ plugins {
     id("sukrara.shared.library")
 }
 
+val exported = providers.gradleProperty("probe.export").getOrElse("true") == "true"
 val static = providers.gradleProperty("probe.static").getOrElse("false") == "true"
 
 kotlin {
@@ -21,9 +22,11 @@ kotlin {
             binaryOption("bundleId", "app.mauri.sukrara.kt")
             // the settings that make a runtime smaller: docs/native-memory-manager, docs/native-binary-options
             providers.gradlePropertiesPrefixedBy("probe.bin.").get().forEach { (k, v) -> binaryOption(k.removePrefix("probe.bin."), v) }
-            export(project(":core:model"))
-            export(project(":core:alerts"))
-            export(project(":core:protocol"))
+            if (exported) {
+                export(project(":core:model"))
+                export(project(":core:alerts"))
+                export(project(":core:protocol"))
+            }
             xcf.add(this)
         }
     }

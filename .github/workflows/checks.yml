@@ -56,3 +56,35 @@ jobs:
         run: |
           set -o pipefail
           ./gradlew --continue :core:alerts:macosArm64Test :core:alerts:iosSimulatorArm64Test :core:protocol:iosSimulatorArm64Test --info 2>&1 | grep -E 'scenarios:|sync:|^e: |FAILED|PASSED|BUILD|went wrong|Error|error:|^> Task .*(Test|link)' | tail -80
+      - name: One framework with the three modules, for every Apple platform
+        if: always()
+        working-directory: apps/android/core/apple/harness
+        run: ./run.sh framework plain "MacosArm64 IosArm64 IosSimulatorArm64 WatchosArm64 WatchosDeviceArm64"
+      - name: Memory in a process of its own, on macOS
+        if: always()
+        working-directory: apps/android/core/apple/harness
+        run: |
+          ./run.sh mac plain
+          if ! ls out/mac-plain/release/SwiftJudge; then echo "the Swift packages need Xcode 27: Kotlin alone"; PROBE_SWIFT=0 ./run.sh mac plain; fi
+      - name: The same on an iPhone simulator
+        if: always()
+        working-directory: apps/android/core/apple/harness
+        run: |
+          D=$(xcrun simctl list devices available -j | python3 -c "import json,sys; print([d['udid'] for r,l in sorted(json.load(sys.stdin)['devices'].items()) if 'iOS' in r for d in l if 'iPhone' in d['name']][-1])")
+          xcrun simctl boot $D; xcrun simctl bootstatus $D | tail -1
+          PROBE_SWIFT=0 ./run.sh sim plain
+      - name: What it adds to an iPhone binary
+        if: always()
+        working-directory: apps/android/core/apple/harness
+        run: |
+          PROBE_SWIFT=0 ./run.sh size plain
+          ./run.sh framework small "IosArm64" -Pprobe.export=false -Pprobe.bin.smallBinary=true; PROBE_SWIFT=0 ./run.sh size small
+          ./run.sh framework static "IosArm64" -Pprobe.static=true -Pprobe.export=false; PROBE_SWIFT=0 ./run.sh size static
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: headers
+          retention-days: 3
+          path: |
+            apps/android/core/apple/harness/out/plain/SukraraKt.xcframework/ios-arm64/SukraraKt.framework/Headers
+            apps/android/core/*/build/test-results/**/*.xml
