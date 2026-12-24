@@ -477,6 +477,10 @@ data class SettingsKey(
                 SettingsRoute.AlertSources
             }
 
+            "pumpalarms" -> {
+                SettingsRoute.PumpAlarms
+            }
+
             "help" -> {
                 SettingsRoute.Help
             }
@@ -502,6 +506,7 @@ data class SettingsKey(
                 is SettingsRoute.AlertKindPage -> SettingsKey("kind", route.kind.wire)
                 SettingsRoute.NightAlerts -> SettingsKey("night")
                 SettingsRoute.AlertSources -> SettingsKey("sources")
+                SettingsRoute.PumpAlarms -> SettingsKey("pumpalarms")
                 is SettingsRoute.NightKindPage -> SettingsKey("nightkind", route.kind.wire)
                 is SettingsRoute.QuietRulePage -> SettingsKey("quiet", route.which.name)
                 SettingsRoute.AlertsFineTuning -> SettingsKey("finetuning")

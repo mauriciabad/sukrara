@@ -8,8 +8,12 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -27,6 +31,7 @@ import app.mauri.sukrara.designsystem.icons.Service
 import app.mauri.sukrara.designsystem.rows.ActionRow
 import app.mauri.sukrara.designsystem.rows.Category
 import app.mauri.sukrara.designsystem.rows.CategoryIcon
+import app.mauri.sukrara.designsystem.rows.Greyed
 import app.mauri.sukrara.designsystem.rows.GreyedFix
 import app.mauri.sukrara.designsystem.rows.NavigationRow
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
@@ -129,7 +134,7 @@ fun SettingsOverviewContent(
     clinicBanner: Boolean = false,
     closedTips: Int = 0,
     sharing: OverviewSharing = OverviewSharing(),
-    /** A follower's *Settings from* (null on the wearer's phone: no row). */
+    /** A follower's *Settings from* (null on the wearer's phone: its row is greyed). */
     settingsFrom: SettingsFromState? = null,
     /** The search's recent queries; [searchQuery]: open with the search open on it (the gallery's search states). */
     recent: RecentSearch = RecentSearch(),
@@ -162,21 +167,20 @@ fun SettingsOverviewContent(
     val shownText = stringResource(R.string.st_tips_shown)
     val undoText = stringResource(R.string.st_undo)
     val updatesOnText = stringResource(R.string.st_updates_banner_on)
+    var found by remember { mutableIntStateOf(0) }
     SettingsPage(stringResource(R.string.st_settings_title), onBack, snackbar = snackbar) {
         SettingsSearchBar(
             // the menu's path: each page above the result first, so Back walks up as from the menus
             onOpen = { path ->
                 SettingsIndex.inside(path.first())?.let(actions::openOther)
-                path.forEach(actions.open)
+                // a greyed row that doesn't open: it is found on this page, and drawn again so it flashes
+                if (path.last() == SettingsRoute.Overview) found++ else path.forEach(actions.open)
             },
             onOpenOther = actions::openOther,
-            pens = actions.pens,
             pump = actions.pumpOffered,
             wearer = sharing.wearer,
             updater = actions.updater,
-            // *Settings from* exists only while this phone follows a Sukrara: never a search result that opens nothing
             linked = settingsFrom != null,
-            theirSettings = settingsFrom?.from == app.mauri.sukrara.core.data.settings.SettingsFrom.Wearer,
             recent = recent,
             initialQuery = searchQuery,
             more = moreSearch,
@@ -275,6 +279,20 @@ fun SettingsOverviewContent(
                     leading = { AvatarImage(sharing.avatar, name.orEmpty(), size = 40.dp) },
                 )
             }
+        } else {
+            // nobody follows this phone: there is no name to edit, so its page doesn't open
+            SettingsGroup {
+                key(found) {
+                    NavigationRow(
+                        stringResource(R.string.st_profile_title),
+                        actions.openProfile,
+                        summary = stringResource(R.string.st_profile_summary),
+                        leading = { SectionIcon(Section.Profile) },
+                        greyed = Greyed(stringResource(DsR.string.ds_only_your_glucose)),
+                        opensGreyed = false,
+                    )
+                }
+            }
         }
         MuteAllStrip(alerts, clock, actions.unmuteAll) { actions.open(SettingsRoute.Alerts) }
         SettingsGroup {
@@ -305,14 +323,13 @@ fun SettingsOverviewContent(
             )
         }
         SettingsGroup {
-            if (settingsFrom != null) {
-                NavigationRow(
-                    stringResource(R.string.st_from_title),
-                    { actions.open(SettingsRoute.SettingsFrom) },
-                    summary = settingsFromLabel(settingsFrom),
-                    leading = { SectionIcon(Section.SettingsFrom) },
-                )
-            }
+            NavigationRow(
+                stringResource(R.string.st_from_title),
+                { actions.open(SettingsRoute.SettingsFrom) },
+                summary = settingsFrom?.let { settingsFromLabel(it) } ?: stringResource(R.string.st_from_what),
+                leading = { SectionIcon(Section.SettingsFrom) },
+                greyed = greyedUnless(settingsFrom != null, stringResource(R.string.st_from_needs)),
+            )
             NavigationRow(
                 stringResource(R.string.st_readings_title),
                 { actions.open(SettingsRoute.Readings) },
@@ -432,6 +449,18 @@ fun SettingsOverviewContent(
                         )
                     },
                 )
+            } else {
+                // what it saves is the identity this phone shares with: there is none, so its page doesn't open
+                key(found) {
+                    NavigationRow(
+                        stringResource(R.string.st_backup_title),
+                        actions.openBackup,
+                        summary = stringResource(R.string.st_see_backup),
+                        leading = { SectionIcon(Section.Backup) },
+                        greyed = Greyed(stringResource(DsR.string.ds_only_your_glucose)),
+                        opensGreyed = false,
+                    )
+                }
             }
             NavigationRow(
                 stringResource(R.string.st_files_title),

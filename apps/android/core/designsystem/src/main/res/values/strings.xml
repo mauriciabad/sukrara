@@ -475,8 +475,11 @@
     <string name="ds_rings_where">Where should your alerts ring?</string>
     <string name="ds_rings_intro">Your pump, its app and Sukrara can all ring for the same low. Pick where you want to hear it, and Sukrara adapts.</string>
     <string name="ds_rings_pump">Your pump</string>
+    <string name="ds_rings_pump_what">Its own alarms, on the pump</string>
     <string name="ds_rings_app">Your pump\'s app</string>
+    <string name="ds_rings_app_what">Its notifications, on this phone</string>
     <string name="ds_rings_sukrara">Sukrara</string>
+    <string name="ds_rings_sukrara_what">The alerts you set here</string>
     <string name="ds_rings_pump_off">It rings until you turn its alerts off in its own menu. Its urgent low alarm usually can\'t be turned off.</string>
     <string name="ds_rings_app_off">It rings until you turn its notifications down.</string>
     <string name="ds_rings_app_open">%1$s\'s notifications</string>

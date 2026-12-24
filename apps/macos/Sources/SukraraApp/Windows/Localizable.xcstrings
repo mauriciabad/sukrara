@@ -1443,22 +1443,6 @@
         }
       }
     },
-    "A low or a high alerts only once glucose has been out of range this long in a row. Very low and extremely high never wait. A bounce back into range smaller than the margin is the same episode: no new first alert, and its treatments still count." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A low or a high alerts only once glucose has been out of range this long in a row. Very low and extremely high never wait. A bounce back into range smaller than the margin is the same episode: no new first alert, and its treatments still count."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Una alerta de glucosa baja o alta solo suena cuando la glucosa lleva este tiempo seguido fuera de rango. Muy baja y extremadamente alta nunca esperan. Un rebote hacia el rango menor que el margen es el mismo episodio: no hay una nueva primera alerta y sus tratamientos siguen contando."
-          }
-        }
-      }
-    },
     "A phone" : {
       "localizations" : {
         "en" : {
@@ -10693,22 +10677,6 @@
         }
       }
     },
-    "For at least" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "For at least"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Durante al menos"
-          }
-        }
-      }
-    },
     "From %@ %@" : {
       "localizations" : {
         "en" : {
@@ -10725,22 +10693,6 @@
         }
       }
     },
-    "From the notification" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "From the notification"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Desde la notificación"
-          }
-        }
-      }
-    },
     "Like an alarm" : {
       "localizations" : {
         "en" : {
@@ -10753,22 +10705,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Como una alarma"
-          }
-        }
-      }
-    },
-    "Mute first offers" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mute first offers"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Silenciar ofrece primero"
           }
         }
       }
@@ -10977,38 +10913,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "sin sonido"
-          }
-        }
-      }
-    },
-    "Mute and Remind less end once the value is back inside the alert level by this margin for this long." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mute and Remind less end once the value is back inside the alert level by this margin for this long."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Silenciar y Avisar menos terminan cuando el valor vuelve dentro del nivel de alerta por este margen durante este tiempo."
-          }
-        }
-      }
-    },
-    "Like an alarm: Time Sensitive, so it shows and plays during a Focus when Sukrara is allowed to. The test alert is a real notification titled “Test”; nothing is muted or logged." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Like an alarm: Time Sensitive, so it shows and plays during a Focus when Sukrara is allowed to. The test alert is a real notification titled “Test”; nothing is muted or logged."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Como una alarma: urgente, así se muestra y suena durante una Concentración si Sukrara tiene permiso. La alerta de prueba es una notificación real titulada «Prueba»; no se silencia ni registra nada."
           }
         }
       }
@@ -27685,6 +27589,214 @@
         }
       }
     },
+    "Where Alerts Ring" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Where Alerts Ring"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dónde suenan las alertas"
+          }
+        }
+      }
+    },
+    "What every alert without a sound of its own plays" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What every alert without a sound of its own plays"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo que suena en cada alerta sin un sonido propio"
+          }
+        }
+      }
+    },
+    "A pack can have several for the same alert" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A pack can have several for the same alert"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un paquete puede tener varios para la misma alerta"
+          }
+        }
+      }
+    },
+    "Needs to follow someone with a pump" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Needs to follow someone with a pump"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Necesita seguir a alguien con bomba"
+          }
+        }
+      }
+    },
+    "Needs to follow someone" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Needs to follow someone"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Necesita seguir a alguien"
+          }
+        }
+      }
+    },
+    "Needs their settings in use" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Needs their settings in use"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Necesita usar sus ajustes"
+          }
+        }
+      }
+    },
+    "Only with your own glucose" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only with your own glucose"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo con tu propia glucosa"
+          }
+        }
+      }
+    },
+    "The set, its tube or the pod lets no insulin through" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The set, its tube or the pod lets no insulin through"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El equipo, su tubo o el pod no deja pasar la insulina"
+          }
+        }
+      }
+    },
+    "The reservoir or the pod is empty" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The reservoir or the pod is empty"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El reservorio o el pod está vacío"
+          }
+        }
+      }
+    },
+    "Little left in the reservoir or the pod" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Little left in the reservoir or the pod"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Queda poca en el reservorio o el pod"
+          }
+        }
+      }
+    },
+    "It needs a new battery or a charge soon" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It needs a new battery or a charge soon"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pronto necesita una batería nueva o una carga"
+          }
+        }
+      }
+    },
+    "The pump no longer adjusts the insulin by itself" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The pump no longer adjusts the insulin by itself"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La bomba ya no ajusta la insulina sola"
+          }
+        }
+      }
+    },
+    "The pump asks for one" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The pump asks for one"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La bomba pide una"
+          }
+        }
+      }
+    },
     "Turn off the no data alert?" : {
       "localizations" : {
         "en" : {
@@ -27713,6 +27825,230 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nada te avisará cuando dejen de llegar lecturas (problemas del sensor, Bluetooth, el móvil o internet)."
+          }
+        }
+      }
+    },
+    "The test alert is a real notification titled “Test”; nothing is muted or logged." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The test alert is a real notification titled “Test”; nothing is muted or logged."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La alerta de prueba es una notificación de verdad con el título «Prueba»; no silencia ni registra nada."
+          }
+        }
+      }
+    },
+    "Shows and plays during a Focus too, when Sukrara is allowed to" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows and plays during a Focus too, when Sukrara is allowed to"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "También se muestra y suena durante un modo de concentración, si Sukrara tiene permiso"
+          }
+        }
+      }
+    },
+    "A low must last this long in a row. Very low never waits" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A low must last this long in a row. Very low never waits"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una baja tiene que durar este tiempo seguido. La muy baja nunca espera"
+          }
+        }
+      }
+    },
+    "High and very high must last this long in a row. Extremely high never waits" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "High and very high must last this long in a row. Extremely high never waits"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alta y muy alta tienen que durar este tiempo seguido. La extremadamente alta nunca espera"
+          }
+        }
+      }
+    },
+    "A smaller return into range is still the same alert: no new first one, and its treatments still count" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A smaller return into range is still the same alert: no new first one, and its treatments still count"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una vuelta menor al rango es aún la misma alerta: no suena de nuevo como la primera y sus tratamientos siguen contando"
+          }
+        }
+      }
+    },
+    "Mute for" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mute for"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Silenciar durante"
+          }
+        }
+      }
+    },
+    "What an alert's Mute button offers first" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What an alert's Mute button offers first"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo que ofrece primero el botón Silenciar de una alerta"
+          }
+        }
+      }
+    },
+    "How often an alert repeats after you choose Remind less" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How often an alert repeats after you choose Remind less"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cada cuánto se repite una alerta tras elegir Avisar menos"
+          }
+        }
+      }
+    },
+    "How far inside the range ends Mute and Remind less" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How far inside the range ends Mute and Remind less"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuánto dentro del rango termina Silenciar y Avisar menos"
+          }
+        }
+      }
+    },
+    "Back in range for" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back in range for"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De vuelta en rango durante"
+          }
+        }
+      }
+    },
+    "And how long it has to stay there" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "And how long it has to stay there"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Y cuánto tiempo tiene que quedarse ahí"
+          }
+        }
+      }
+    },
+    "Notification Buttons" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notification Buttons"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Botones de la notificación"
+          }
+        }
+      }
+    },
+    "Alerts work from the start, without opening Sukrara yourself" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alerts work from the start, without opening Sukrara yourself"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las alertas funcionan desde el principio, sin que tengas que abrir Sukrara"
+          }
+        }
+      }
+    },
+    "Time Without Readings" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Time Without Readings"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiempo sin lecturas"
           }
         }
       }

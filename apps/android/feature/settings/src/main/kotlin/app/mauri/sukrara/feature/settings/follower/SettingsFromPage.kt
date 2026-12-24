@@ -5,11 +5,8 @@ package app.mauri.sukrara.feature.settings.follower
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,8 +21,10 @@ import androidx.lifecycle.viewModelScope
 import app.mauri.sukrara.alerts.AlertSettings
 import app.mauri.sukrara.core.data.settings.SettingsFrom
 import app.mauri.sukrara.core.model.Clock
+import app.mauri.sukrara.designsystem.dialog.ConfirmDialog
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
 import app.mauri.sukrara.designsystem.rows.FooterText
+import app.mauri.sukrara.designsystem.rows.Greyed
 import app.mauri.sukrara.designsystem.rows.InfoRow
 import app.mauri.sukrara.designsystem.rows.NavigationRow
 import app.mauri.sukrara.designsystem.rows.RadioRow
@@ -38,6 +37,7 @@ import app.mauri.sukrara.graph.ClockText
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -87,7 +87,8 @@ val SettingsFromState?.readOnly: Boolean get() = this != null && from != Setting
 class SettingsFromViewModel(
     private val port: SettingsFromPort,
 ) : ViewModel() {
-    val state = port.state.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    /** Null until it is read; then one state, null while this phone follows nobody. */
+    val read = port.state.map { listOf(it) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun choose(from: SettingsFrom) {
         viewModelScope.launch { port.choose(from) }
@@ -137,6 +138,8 @@ fun SettingsFromContent(
     actions: SettingsFromActions,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    /** This phone follows nobody: the page shows what there would be, greyed. */
+    why: Greyed? = null,
 ) {
     val haptics = rememberHaptics()
     val snackbar = remember { SnackbarHostState() }
@@ -148,12 +151,12 @@ fun SettingsFromContent(
     val resetText = stringResource(R.string.st_from_reset_done)
     val nothingText = stringResource(R.string.st_from_nothing_yet)
     SettingsPage(stringResource(R.string.st_from_title), onBack, modifier, snackbar = snackbar) {
-        SettingsGroup(Modifier.selectableGroup(), title = stringResource(R.string.st_from_header)) {
+        SettingsGroup(Modifier.selectableGroup(), title = stringResource(R.string.st_from_header), greyed = why) {
             for (from in SettingsFrom.entries) {
                 val selected = from == state.from
                 RadioRow(
                     settingsFromLabel(state.copy(from = from)),
-                    selected,
+                    selected && why == null,
                     { if (!selected) actions.choose(from) },
                     summary =
                         when (from) {
@@ -163,7 +166,7 @@ fun SettingsFromContent(
                 )
             }
         }
-        if (state.from == SettingsFrom.Wearer) {
+        if (state.from == SettingsFrom.Wearer && why == null) {
             SettingsGroup {
                 InfoRow(
                     state.wearerChangedAt?.let {
@@ -193,34 +196,26 @@ fun SettingsFromContent(
         FooterText(stringResource(R.string.st_from_footer))
     }
     confirm?.let { what ->
-        AlertDialog(
-            onDismissRequest = { confirm = null },
-            title = {
-                Text(
-                    if (what) {
-                        name?.let { stringResource(R.string.st_from_copy_named, it) } ?: stringResource(R.string.st_from_copy)
-                    } else {
-                        stringResource(R.string.st_from_reset)
-                    },
-                )
-            },
-            text = { Text(stringResource(R.string.st_from_confirm_text)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirm = null
-                    haptics.confirm()
-                    val show: (String) -> Unit = { text ->
-                        scope.launch { snackbar.showSnackbar(text, withDismissAction = true, duration = SnackbarDuration.Short) }
-                    }
-                    if (what) {
-                        actions.copyWearer { ok -> show(if (ok) copiedText else nothingText) }
-                    } else {
-                        actions.resetToDefault { show(resetText) }
-                    }
-                }) { Text(stringResource(R.string.st_from_replace)) }
-            },
-            dismissButton = { TextButton(onClick = { confirm = null }) { Text(stringResource(R.string.st_cancel)) } },
-        )
+        ConfirmDialog(
+            title =
+                if (what) {
+                    name?.let { stringResource(R.string.st_from_copy_named, it) } ?: stringResource(R.string.st_from_copy)
+                } else {
+                    stringResource(R.string.st_from_reset)
+                },
+            text = stringResource(R.string.st_from_confirm_text),
+            confirm = stringResource(R.string.st_from_replace),
+            onClose = { confirm = null },
+        ) {
+            val show: (String) -> Unit = { text ->
+                scope.launch { snackbar.showSnackbar(text, withDismissAction = true, duration = SnackbarDuration.Short) }
+            }
+            if (what) {
+                actions.copyWearer { ok -> show(if (ok) copiedText else nothingText) }
+            } else {
+                actions.resetToDefault { show(resetText) }
+            }
+        }
     }
 }
 

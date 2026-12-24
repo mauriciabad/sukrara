@@ -460,8 +460,11 @@
     <string name="ds_rings_where">¿Dónde quieres que suenen tus alertas?</string>
     <string name="ds_rings_intro">Tu bomba, su app y Sukrara pueden sonar por la misma bajada. Elige dónde quieres oírla y Sukrara se adapta.</string>
     <string name="ds_rings_pump">Tu bomba</string>
+    <string name="ds_rings_pump_what">Sus propias alarmas, en la bomba</string>
     <string name="ds_rings_app">La app de tu bomba</string>
+    <string name="ds_rings_app_what">Sus notificaciones, en este móvil</string>
     <string name="ds_rings_sukrara">Sukrara</string>
+    <string name="ds_rings_sukrara_what">Las alertas que configuras aquí</string>
     <string name="ds_rings_pump_off">Sonará hasta que apagues sus alertas en su propio menú. Su alarma de bajada urgente no suele poder apagarse.</string>
     <string name="ds_rings_app_off">Sonará hasta que bajes sus notificaciones.</string>
     <string name="ds_rings_app_open">Notificaciones de %1$s</string>

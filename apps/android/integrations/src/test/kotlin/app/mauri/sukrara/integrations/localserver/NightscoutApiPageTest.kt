@@ -3,6 +3,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.integrations.localserver
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
@@ -41,6 +44,15 @@ class NightscoutApiPageTest {
         // under the switch, and read by TalkBack with it
         assertTrue(compose.onAllNodesWithText("Needs sharing with apps on").fetchSemanticsNodes().isNotEmpty())
         assertEquals(0, compose.onAllNodesWithText("Status").fetchSemanticsNodes().size)
+    }
+
+    /** #337: the secret stays on the page, greyed; one on screen can be hidden whatever the switch says. */
+    @Test fun offKeepsTheSecretGreyedAndOneShownCanBeHidden() {
+        var ui by mutableStateOf(NsApiUi(false, NsApiState.Off))
+        compose.setContent { SukraraTheme(dark = false, dynamic = false) { NightscoutApiContent(ui, now, NsApiActions()) } }
+        compose.onNodeWithText("Show API secret").assertIsNotEnabled()
+        ui = ui.copy(secret = SecretView.Shown("synthetic-secret", null))
+        compose.onNodeWithText("Hide API secret").assertIsEnabled()
     }
 
     @Test fun onShowsStatusAndTheWifiOption() {

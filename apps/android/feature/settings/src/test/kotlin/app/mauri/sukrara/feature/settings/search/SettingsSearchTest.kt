@@ -60,10 +60,8 @@ class SettingsSearchTest {
     ) = SearchItem(title, summary, where, target, highlight = title, keywords = keywords, depth = depth)
 
     /** The whole index in this language, as the search lists it. */
-    private fun index(
-        pens: Boolean = true,
-        wearer: Boolean = true,
-    ) = SettingsIndex.entries.filter { it.shownOn(pens, wearer) }.map { it.item(context.resources) }
+    private fun index(wearer: Boolean = true) =
+        SettingsIndex.entries.filter { it.shownOn(wearer) }.map { it.item(context.resources) }
 
     @Test
     fun foldDropsAccentsAndCase() {
@@ -147,8 +145,8 @@ class SettingsSearchTest {
         )
         assertEquals("Alerts › Automatic mute", quiet.first { it.title == "Mute lows after carbs" }.where)
         assertEquals(context.getString(R.string.st_pens_title), SettingsSearch.match("novopen", index()).first().title)
-        // where pens can't be read: its greyed row alone, nothing of its page
-        val greyed = SettingsSearch.match("novopen", index(pens = false)).single()
+        // also for someone else's glucose, where its page is greyed (#337)
+        val greyed = SettingsSearch.match("novopen", index(wearer = false)).first()
         assertEquals(SearchTarget.Page(SettingsRoute.Pens), greyed.target)
         assertEquals(context.getString(R.string.st_lock_time), SettingsSearch.match("timer", index()).first().title)
     }
@@ -163,6 +161,7 @@ class SettingsSearchTest {
         )) {
             assertTrue(old, SettingsSearch.match(old, index()).any { it.target == SearchTarget.Page(page) })
         }
+        assertEquals("Different sound each time", SettingsSearch.match("vary", index()).first().title)
     }
 
     @Test
@@ -272,47 +271,42 @@ class SettingsSearchTest {
         assertEquals(listOf(SettingsRoute.Guides, SettingsRoute.Guide), SettingsIndex.path(SettingsRoute.Guide))
     }
 
-    /** #134: Profile and Backup are the wearer's rows, Settings from a follower's; pens only where pens are read. */
+    /**
+     * #337: what a phone can't use now is found too. Its page opens, greyed; *How you appear* and *Backup* have nothing to
+     * show for someone else's glucose, so the result is their greyed row, flashed on the start page.
+     */
     @Test
-    fun rowsAreFilteredByRole() {
-        fun targets(
-            pens: Boolean,
+    fun greyedRowsAreFoundToo() {
+        fun found(
+            title: Int,
             wearer: Boolean,
-        ) = SettingsIndex.entries
-            .filter { it.shownOn(pens, wearer) }
-            .map { it.target }
-            .toSet()
-        val wearer = targets(pens = false, wearer = true)
-        val follower = targets(pens = false, wearer = false)
-        val profile = SearchTarget.Other(OtherPage.Profile)
-        val backup = SearchTarget.Other(OtherPage.Backup)
-        val from = SearchTarget.Page(SettingsRoute.SettingsFrom)
-        assertTrue(profile in wearer && backup in wearer && from !in wearer)
-        assertTrue(profile !in follower && backup !in follower && from in follower)
-        // the pens' row is on every first page, greyed where they can't be read; what is on their page only where they can
-        assertTrue(SearchTarget.Page(SettingsRoute.Pens) in wearer && SearchTarget.Page(SettingsRoute.Pens) in follower)
-        assertFalse(SearchTarget.Page(SettingsRoute.PenDetection) in wearer)
-        assertTrue(SearchTarget.Page(SettingsRoute.PenDetection) in targets(pens = true, wearer = true))
+        ) = SettingsIndex.entries.single { it.title == title && it.depth == 0 && it.shownOn(wearer) }
+        val start = SearchTarget.Page(SettingsRoute.Overview)
+        for ((title, page) in mapOf(R.string.st_profile_title to OtherPage.Profile, R.string.st_backup_title to OtherPage.Backup)) {
+            assertEquals(SearchTarget.Other(page), found(title, wearer = true).target)
+            assertNull(found(title, wearer = true).highlight)
+            assertEquals(start, found(title, wearer = false).target)
+            assertEquals(title, found(title, wearer = false).highlight)
+            assertEquals(Section.of(SearchTarget.Other(page)), found(title, wearer = false).item(context.resources).section)
+        }
+        for (wearer in listOf(true, false)) {
+            assertEquals(SearchTarget.Page(SettingsRoute.SettingsFrom), found(R.string.st_from_title, wearer).target)
+            val pages = SettingsIndex.entries.filter { it.shownOn(wearer) }.map { it.target }
+            for (page in listOf(SettingsRoute.Pens, SettingsRoute.PenDetection, SettingsRoute.PumpAlarms)) {
+                assertTrue("$page", SearchTarget.Page(page) in pages)
+            }
+        }
     }
 
     /**
-     * Appendix G: someone else's glucose from a source that isn't a Sukrara link (LibreLinkUp, Nightscout) has no
-     * *Settings from* (the search opened a blank page) and no escalation rows (they act nowhere there, finding 9); a
-     * follower with its own settings takes no escalations either.
+     * The unanswered very low has one row per side, in the same place of Alerts: a phone that follows a Sukrara takes the
+     * wearer's, every other phone tells its followers. The search finds the one its page shows.
      */
     @Test
-    fun linkRowsOnlyWhileLinked() {
-        fun titles(
-            linked: Boolean,
-            theirSettings: Boolean = linked,
-        ) = SettingsIndex.entries.filter { it.shownOn(pens = false, wearer = false, linked = linked, theirSettings = theirSettings) }
-        val from = SearchTarget.Page(SettingsRoute.SettingsFrom)
-        val elsewhere = titles(linked = false)
-        assertTrue(elsewhere.none { it.target == from || it.on == from })
-        assertTrue(elsewhere.none { it.title == R.string.st_escalation_follow || it.title == R.string.st_escalation_on })
-        assertTrue(titles(linked = true).any { it.target == from })
-        assertTrue(titles(linked = true).any { it.title == R.string.st_escalation_follow })
-        assertTrue(titles(linked = true, theirSettings = false).none { it.title == R.string.st_escalation_follow })
+    fun theUnansweredVeryLowHasTheRowOfItsSide() {
+        fun titles(linked: Boolean) = SettingsIndex.entries.filter { it.shownOn(wearer = false, linked = linked) }.map { it.title }
+        assertTrue(R.string.st_escalation_follow in titles(linked = true) && R.string.st_escalation_on !in titles(linked = true))
+        assertTrue(R.string.st_escalation_on in titles(linked = false) && R.string.st_escalation_follow !in titles(linked = false))
     }
 
     /**
@@ -321,7 +315,7 @@ class SettingsSearchTest {
      */
     @Test
     fun rowsOfTheOtherBuildAreNotFound() {
-        fun titles(updater: Boolean) = SettingsIndex.entries.filter { it.shownOn(pens = true, wearer = true, updater) }.map { it.title }
+        fun titles(updater: Boolean) = SettingsIndex.entries.filter { it.shownOn(wearer = true, updater) }.map { it.title }
         val play = titles(updater = false)
         val full = titles(updater = true)
         for (t in listOf(R.string.st_update_check_again, R.string.st_update_auto_checks, R.string.st_update_auto_install)) {
@@ -427,8 +421,10 @@ class SettingsSearchTest {
         assertEquals(listOf(SettingsRoute.Alerts, SettingsRoute.NightAlerts), opened)
         compose.onNodeWithText("Starts").assertIsDisplayed()
         assertEquals("Starts", SettingsHighlight.shown)
-        // the start page's rows and the rows that open a page are pages: no row to flash
-        assertTrue(SettingsIndex.entries.filter { it.on == SearchTarget.Page(SettingsRoute.Overview) }.all { it.highlight == null })
+        // the start page's rows and the rows that open a page are pages: no row to flash. But for the two greyed ones that
+        // don't open: they are found there
+        val start = SettingsIndex.entries.filter { it.on == SearchTarget.Page(SettingsRoute.Overview) }
+        assertTrue(start.all { (it.highlight == null) == (it.target != it.on) })
         assertTrue(SettingsIndex.entries.filter { it.target != it.on }.all { it.highlight == null })
     }
 

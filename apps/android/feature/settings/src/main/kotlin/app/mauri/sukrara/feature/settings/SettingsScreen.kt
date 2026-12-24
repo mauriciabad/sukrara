@@ -14,6 +14,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -25,6 +26,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import app.mauri.sukrara.alerts.AlertKind
 import app.mauri.sukrara.alerts.AlertSettings
 import app.mauri.sukrara.core.data.readings.TrendReadings
+import app.mauri.sukrara.core.data.settings.SettingsFrom
 import app.mauri.sukrara.core.data.settings.UpdateSettings
 import app.mauri.sukrara.core.data.support.ReportFiles
 import app.mauri.sukrara.core.model.AlertRequirement
@@ -34,6 +36,7 @@ import app.mauri.sukrara.core.model.TreatmentQuiet
 import app.mauri.sukrara.core.model.UpdateState
 import app.mauri.sukrara.core.model.support.ReportKind
 import app.mauri.sukrara.designsystem.rows.SettingsChrome
+import app.mauri.sukrara.designsystem.rows.greyedUnless
 import app.mauri.sukrara.designsystem.support.reportProblem
 import app.mauri.sukrara.designsystem.support.suggestIdea
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
@@ -43,6 +46,7 @@ import app.mauri.sukrara.feature.settings.advanced.LogScreen
 import app.mauri.sukrara.feature.settings.follower.SettingsFromActions
 import app.mauri.sukrara.feature.settings.follower.SettingsFromContent
 import app.mauri.sukrara.feature.settings.follower.SettingsFromNote
+import app.mauri.sukrara.feature.settings.follower.SettingsFromState
 import app.mauri.sukrara.feature.settings.follower.SettingsFromViewModel
 import app.mauri.sukrara.feature.settings.follower.readOnly
 import app.mauri.sukrara.feature.settings.graph.GraphActions
@@ -88,6 +92,7 @@ import app.mauri.sukrara.feature.settings.root.RootViewModel
 import app.mauri.sukrara.feature.settings.root.rootNeeds
 import app.mauri.sukrara.feature.settings.search.RecentSearch
 import app.mauri.sukrara.feature.settings.search.RecentSearches
+import app.mauri.sukrara.feature.settings.sensorend.SensorCalendarState
 import app.mauri.sukrara.feature.settings.sensorend.SensorEndActions
 import app.mauri.sukrara.feature.settings.sensorend.SensorEndContent
 import app.mauri.sukrara.feature.settings.sensorend.SensorEndViewModel
@@ -131,8 +136,11 @@ sealed interface SettingsRoute {
     /** Settings › Alerts › Night alerts (#38). */
     data object NightAlerts : SettingsRoute
 
-    /** Settings › Alerts › Alert sources (contracts/alerts/SPEC.md §2): where a pump user's alarms ring. */
+    /** Settings › Alerts › Where alerts ring (contracts/alerts/SPEC.md §2), for a pump user. */
     data object AlertSources : SettingsRoute
+
+    /** Settings › Alerts › Their pump (SPEC §8): the pump alarms of the person this phone follows. */
+    data object PumpAlarms : SettingsRoute
 
     /** Settings › Alerts › Night alerts › one alert's night rule. */
     data class NightKindPage(val kind: AlertKind) : SettingsRoute
@@ -480,6 +488,7 @@ private fun SettingsPages(
                         openQuiet = { q -> navigate(SettingsRoute.QuietRulePage(q)) },
                         setSeparate = vm::setSeparate,
                         openSources = { navigate(SettingsRoute.AlertSources) },
+                        openPumpAlarms = { navigate(SettingsRoute.PumpAlarms) },
                         openChoosePump = openChoosePump,
                     ),
                     header = { SettingsFromNote(from, { navigate(SettingsRoute.SettingsFrom) }) },
@@ -562,6 +571,12 @@ private fun SettingsPages(
             val vm = alertsViewModel(deps)
             val ui by vm.ui.collectAsStateWithLifecycle()
             ui?.let { AlertSourcesContent(it, vm::edit, onBack, openChoosePump = openChoosePump) }
+        }
+
+        SettingsRoute.PumpAlarms -> {
+            val vm = alertsViewModel(deps)
+            val ui by vm.ui.collectAsStateWithLifecycle()
+            ui?.let { PumpAlarmsContent(it, vm::edit, onBack) }
         }
 
         is SettingsRoute.NightKindPage -> {
@@ -1064,7 +1079,8 @@ private fun SettingsPages(
         SettingsRoute.SensorEnd -> {
             val vm = viewModel { SensorEndViewModel(deps.settings, deps.sensor, deps.alertSettings) }
             val prefs by vm.prefs.collectAsStateWithLifecycle()
-            val calendar by deps.sensorCalendar.state.collectAsStateWithLifecycle(null)
+            // not read yet (no group) apart from someone else's sensor (greyed)
+            val calendar by remember(deps) { deps.sensorCalendar.state.map { listOf(it) } }.collectAsStateWithLifecycle(null)
             val from by deps.settingsFrom.state.collectAsStateWithLifecycle(null)
             val look by deps.sensorLook.collectAsStateWithLifecycle(SensorLook.Other)
             val example = exampleOf(deps)
@@ -1083,7 +1099,8 @@ private fun SettingsPages(
                     ),
                     onBack,
                     look = look,
-                    calendar = calendar?.let { c -> c to deps.sensorCalendar },
+                    calendar = calendar?.let { (c) -> (c ?: SensorCalendarState(on = false)) to deps.sensorCalendar },
+                    calendarGreyed = greyedUnless(calendar?.single() != null, stringResource(R.string.st_calendar_needs)),
                     countdownReadOnly = from.readOnly,
                     countdownNote = { SettingsFromNote(from, { navigate(SettingsRoute.SettingsFrom) }) },
                     config = example!!.first,
@@ -1186,8 +1203,16 @@ private fun SettingsPages(
 
         SettingsRoute.SettingsFrom -> {
             val vm = viewModel { SettingsFromViewModel(deps.settingsFrom) }
-            val state by vm.state.collectAsStateWithLifecycle()
-            state?.let { SettingsFromContent(it, clock, SettingsFromActions(vm::choose, vm::copyWearer, vm::resetToDefault), onBack) }
+            val read by vm.read.collectAsStateWithLifecycle()
+            read?.let { (state) ->
+                SettingsFromContent(
+                    state ?: SettingsFromState(SettingsFrom.Wearer, null, null),
+                    clock,
+                    SettingsFromActions(vm::choose, vm::copyWearer, vm::resetToDefault),
+                    onBack,
+                    why = greyedUnless(state != null, stringResource(R.string.st_from_needs)),
+                )
+            }
         }
 
         SettingsRoute.ThresholdReview -> {

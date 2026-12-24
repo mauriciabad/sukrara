@@ -30,6 +30,7 @@ import app.mauri.sukrara.designsystem.dialog.NumberDialog
 import app.mauri.sukrara.designsystem.dialog.NumberInput
 import app.mauri.sukrara.designsystem.looks.drawable
 import app.mauri.sukrara.designsystem.rows.FooterText
+import app.mauri.sukrara.designsystem.rows.Greyed
 import app.mauri.sukrara.designsystem.rows.InfoRow
 import app.mauri.sukrara.designsystem.rows.LookImage
 import app.mauri.sukrara.designsystem.rows.SectionButton
@@ -186,7 +187,7 @@ private fun SensorState.endS(): Long? = endsAt?.epochSecond
  * *+ Reminder* below the list up to six), first-unlock delivery, the night (evening reminder, bedtime, wake-up:
  * Android doesn't share its Bedtime schedule), the live countdowns (end countdown and its hours, warm-up), the
  * sensor's time left per place under *On the graph* (its home; Graph has the same row, where the page says it), *After
- * the end*, the sensor's end in the calendar ([calendar]: null = not offered) and *See also* Sensor and Night alerts.
+ * the end*, the sensor's end in the calendar ([calendar]: null = not read yet; [calendarGreyed]) and *See also* Sensor and Night alerts.
  * The night is THE night (docs/35 §7): the same time
  * range as Night alerts, edited from either page. [countdownReadOnly] = a follower not in Custom: the countdown's hours
  * and the night are mirrored (*Settings from*), shown in use under [countdownNote] (why, and the way to change it).
@@ -201,6 +202,7 @@ fun SensorEndContent(
     /** The drawing of the sensor it is about; the plain one when nobody says which. */
     look: SensorLook = SensorLook.Other,
     calendar: Pair<SensorCalendarState, SensorCalendarPort>? = null,
+    calendarGreyed: Greyed? = null,
     countdownReadOnly: Boolean = false,
     countdownNote: @Composable () -> Unit = {},
     /** The graph's settings and whether a pump sends active insulin: the example of the sensor's last hours. */
@@ -330,7 +332,7 @@ fun SensorEndContent(
                 icon = DsR.drawable.ds_ic_repeat,
             )
         }
-        calendar?.let { (state, port) -> SensorCalendarGroup(state, port) }
+        calendar?.let { (state, port) -> SensorCalendarGroup(state, port, calendarGreyed) }
         FooterText(stringResource(R.string.st_sensorend_footer))
         SeeAlso(
             listOf(

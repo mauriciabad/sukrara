@@ -368,7 +368,7 @@
                     AnyView(
                         SettingsView(
                             model: alerts, loginItem: nil, updates: Self.updates, openFollow: {}, openAbout: {}
-                        ).settingsWindow(alerts, width: 560, height: 2300))
+                        ).settingsWindow(alerts, width: 560, height: 2950))
                 ))
             // alert sounds off in System Settings and the panel's warning hidden: the line with Show Warning
             let quiet = SettingsModel(store: store, follow: following, version: "0.12.0")
@@ -382,7 +382,7 @@
                     AnyView(
                         SettingsView(
                             model: quiet, loginItem: nil, updates: Self.updates, openFollow: {}, openAbout: {}
-                        ).settingsWindow(quiet, width: 560, height: 2300))
+                        ).settingsWindow(quiet, width: 560, height: 2950))
                 ))
             let mirrored = SettingsModel(
                 store: store, follow: following,
@@ -425,8 +425,8 @@
             greyed.updateGraph { $0.lastOn = false }
             greyed.menubarStyle.value = .text
             for (name, pane, model, height) in [
-                ("settings-alerts-greyed", SettingsModel.Pane.alerts, greyed, 2380.0),
-                ("settings-general-greyed", .general, greyed, 780),
+                ("settings-alerts-greyed", SettingsModel.Pane.alerts, greyed, 3000.0),
+                ("settings-general-greyed", .general, greyed, 1000),
                 ("settings-readings", .readings, own, 1300),
                 ("settings-readings-wearer", .readings, fromWearer, 1200),
             ] {

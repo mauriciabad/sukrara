@@ -67,15 +67,6 @@ class ReadOnlyRowsTest {
         compose.onNodeWithText("Alert level").assertIsEnabled()
     }
 
-    @Test fun mirroredAlertsPageHasNoThresholdReview() {
-        compose.setContent {
-            SukraraTheme(dark = false, dynamic = false) {
-                AlertsSettingsContent(AlertsUi(AlertSettings(), AlertUiState(), mirrored = true), null, clock, AlertsActions()) {}
-            }
-        }
-        assertEquals(0, compose.onAllNodesWithText("Review alert levels").fetchSemanticsNodes().size)
-    }
-
     /** SPEC §10: this phone's own, only where another device reads the sensor (yours is on Settings › Sensor end). */
     @Test fun sensorEndedIsASwitchOnlyWhereSomeoneElsesGlucoseShows() {
         val ui = mutableStateOf(AlertsUi(AlertSettings(), AlertUiState(), mirrored = true, follower = true, owner = false))

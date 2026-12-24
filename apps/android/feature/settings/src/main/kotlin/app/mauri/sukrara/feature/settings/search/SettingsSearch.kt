@@ -83,6 +83,7 @@ fun SearchEntry.item(res: Resources): SearchItem =
         highlight?.let(res::getString),
         keywords?.let(res::getString),
         depth,
+        section ?: Section.of(target),
     )
 
 /**
@@ -179,7 +180,7 @@ const val SEARCH_RESULTS_TAG = "settings-search-results"
  * Settings search, as stock Settings and the PoC have it: the search pill under the start page's title (Material 3
  * Expressive's contained SearchBar) opens the full-screen search (ExpandedFullScreenContainedSearchBar) with its back
  * arrow. Empty, it lists the [recent] searches (tap = search it again; *Clear* forgets them). Typing lists every row
- * this phone and build show ([pens], [wearer], [updater]) that matches, as SPA rows: the icon of its section, the
+ * this phone and build show ([wearer], [updater]) that matches, as SPA rows: the icon of its section, the
  * title, the summary and where it is ("Alerts › Quiet times", in the accent colour). A result closes the search and
  * opens its page through the pages above it, as the menus do ([onOpen] gets that path, Back walks up it; another
  * feature's page: [onOpenOther]), scrolled to its row, which flashes ([SettingsHighlight]); a result that is a page
@@ -192,14 +193,12 @@ fun SettingsSearchBar(
     onOpen: (List<SettingsRoute>) -> Unit,
     onOpenOther: (OtherPage) -> Unit,
     modifier: Modifier = Modifier,
-    pens: Boolean = false,
     /** This build has Settings › Insulin pump: its rows are found (the way in after a no in setup). */
     pump: Boolean = false,
     wearer: Boolean = true,
     updater: Boolean = true,
-    /** This phone follows a Sukrara ([Seen.Linked]) and, with [theirSettings], takes their settings. */
+    /** This phone follows a Sukrara ([Seen.Linked]). */
     linked: Boolean = !wearer,
-    theirSettings: Boolean = linked,
     recent: RecentSearch = RecentSearch(),
     initialQuery: String? = null,
     /** Other features' rows ([app.mauri.sukrara.feature.settings.SettingsDeps.moreSearch]). */
@@ -211,10 +210,10 @@ fun SettingsSearchBar(
     val state = rememberContainedSearchBarState(if (initialQuery != null) SearchBarValue.Expanded else SearchBarValue.Collapsed)
     val text = rememberTextFieldState(initialQuery.orEmpty())
     val items =
-        remember(res, pens, wearer, updater, linked, theirSettings, more) {
+        remember(res, wearer, updater, linked, more) {
             (SettingsIndex.entries + more)
                 .filter {
-                    it.shownOn(pens, wearer, updater, linked, theirSettings) && (pump || !it.pumpOnly)
+                    it.shownOn(wearer, updater, linked) && (pump || !it.pumpOnly)
                 }.map { it.item(res) }
         }
     val expanded = state.currentValue == SearchBarValue.Expanded || state.targetValue == SearchBarValue.Expanded

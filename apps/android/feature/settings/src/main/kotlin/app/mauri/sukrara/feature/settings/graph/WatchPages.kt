@@ -181,6 +181,7 @@ fun WatchSettingsContent(
                 own.reportDays?.let { period(days(it)) } ?: same,
                 { dialog = WatchDialog.Report },
                 icon = DsR.drawable.ds_ic_calendar_month,
+                description = stringResource(R.string.st_watch_report_what),
             )
         }
         // every value back to the app's at once; for a watch Garmin Connect no longer knows, that lets it go

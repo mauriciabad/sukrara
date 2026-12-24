@@ -36,6 +36,7 @@ import app.mauri.sukrara.core.model.PenTaps
 import app.mauri.sukrara.core.model.PensPort
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.storage.SettingsRepository
+import app.mauri.sukrara.designsystem.dialog.ConfirmDialog
 import app.mauri.sukrara.designsystem.dialog.NumberDialog
 import app.mauri.sukrara.designsystem.dialog.NumberInput
 import app.mauri.sukrara.designsystem.nfc.AntennaArt
@@ -70,25 +71,46 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import app.mauri.sukrara.core.designsystem.R as DsR
 
-/** One rule of *Automatic detection*: its setting, number format and row title / summary. */
+/** One rule of *Automatic detection*: its setting, number format, row title and what it does. */
 private data class Rule(
     val setting: Setting<Double>,
     val spec: NumberSpec,
     val title: Int,
+    val what: Int,
 )
 
 private val Reading = SchemaSettings.text("pens.reading", "ask", setOf("ask", "on", "off"))
 private val Notify = SchemaSettings.bool("pens.notify", default = false)
 private val Rules =
     listOf(
-        Rule(SchemaSettings.number("pens.primeBelow"), SettingsSpec.PEN_PRIME_BELOW, R.string.st_pens_prime_below),
-        Rule(SchemaSettings.number("pens.primeBefore"), SettingsSpec.PEN_PRIME_BEFORE, R.string.st_pens_prime_before),
-        Rule(SchemaSettings.number("pens.cluster"), SettingsSpec.PEN_CLUSTER, R.string.st_pens_cluster),
-        Rule(SchemaSettings.number("pens.pending"), SettingsSpec.PEN_PENDING, R.string.st_pens_pending),
-        Rule(SchemaSettings.number("pens.offer"), SettingsSpec.PEN_OFFER, R.string.st_pens_offer),
-        Rule(SchemaSettings.number("pens.match"), SettingsSpec.PEN_MATCH, R.string.st_pens_match),
-        Rule(SchemaSettings.number("pens.matchUnits"), SettingsSpec.PEN_MATCH_UNITS, R.string.st_pens_match_units),
-        Rule(SchemaSettings.number("pens.matchShare"), SettingsSpec.PEN_MATCH_SHARE, R.string.st_pens_match_share),
+        Rule(
+            SchemaSettings.number("pens.primeBelow"),
+            SettingsSpec.PEN_PRIME_BELOW,
+            R.string.st_pens_prime_below,
+            R.string.st_pens_prime_below_what,
+        ),
+        Rule(
+            SchemaSettings.number("pens.primeBefore"),
+            SettingsSpec.PEN_PRIME_BEFORE,
+            R.string.st_pens_prime_before,
+            R.string.st_pens_prime_before_what,
+        ),
+        Rule(SchemaSettings.number("pens.cluster"), SettingsSpec.PEN_CLUSTER, R.string.st_pens_cluster, R.string.st_pens_cluster_what),
+        Rule(SchemaSettings.number("pens.pending"), SettingsSpec.PEN_PENDING, R.string.st_pens_pending, R.string.st_pens_pending_what),
+        Rule(SchemaSettings.number("pens.offer"), SettingsSpec.PEN_OFFER, R.string.st_pens_offer, R.string.st_pens_offer_what),
+        Rule(SchemaSettings.number("pens.match"), SettingsSpec.PEN_MATCH, R.string.st_pens_match, R.string.st_pens_match_what),
+        Rule(
+            SchemaSettings.number("pens.matchUnits"),
+            SettingsSpec.PEN_MATCH_UNITS,
+            R.string.st_pens_match_units,
+            R.string.st_pens_match_units_what,
+        ),
+        Rule(
+            SchemaSettings.number("pens.matchShare"),
+            SettingsSpec.PEN_MATCH_SHARE,
+            R.string.st_pens_match_share,
+            R.string.st_pens_match_share_what,
+        ),
     )
 
 /** Settings › Insulin pens as the page shows it. */
@@ -297,24 +319,22 @@ private fun ReadingGroup(
     }
 }
 
-/** One group of *Automatic detection*: its title, its rules ([Rules] indices) and the footer that says what they do. */
+/** One group of *Automatic detection*: its title and its rules ([Rules] indices). */
 private data class DetectionGroup(
     val title: Int,
     val rules: IntRange,
-    val footer: Int,
 )
 
 private val DetectionGroups =
     listOf(
-        DetectionGroup(R.string.st_pens_priming_group, 0..1, R.string.st_pens_priming_footer),
-        DetectionGroup(R.string.st_pens_injections_group, 2..4, R.string.st_pens_injections_footer),
-        DetectionGroup(R.string.st_pens_typed_group, 5..7, R.string.st_pens_typed_footer),
+        DetectionGroup(R.string.st_pens_priming_group, 0..1),
+        DetectionGroup(R.string.st_pens_injections_group, 2..4),
+        DetectionGroup(R.string.st_pens_typed_group, 5..7),
     )
 
 /**
  * Settings › Insulin pens › Automatic detection (the PoC's page): the rules in groups (*Priming*, *Injections*, *Doses
- * you type*), each the one number input showing its value, a footer per group saying what its rules do, and *Reset to
- * defaults* (dialog). No icons on the rules: eight numbers of one kind are told apart by their titles and groups.
+ * you type*), each the one number input showing its value over what the rule does, and *Reset to defaults* (dialog). No icons on the rules: eight numbers of one kind are told apart by their titles and groups.
  */
 @Composable
 fun PenDetectionContent(
@@ -332,9 +352,15 @@ fun PenDetectionContent(
         val grey = why ?: greyedUnless(ui.reading != "off", stringResource(R.string.st_pens_needs_on))
         for (g in DetectionGroups) {
             SettingsGroup(title = stringResource(g.title), greyedAbove = grey) {
-                for (i in g.rules) ValueRow(stringResource(Rules[i].title), label(Rules[i].spec, ui.rules[i]), { editing = i })
+                for (i in g.rules) {
+                    ValueRow(
+                        stringResource(Rules[i].title),
+                        label(Rules[i].spec, ui.rules[i]),
+                        { editing = i },
+                        description = stringResource(Rules[i].what),
+                    )
+                }
             }
-            FooterText(stringResource(g.footer))
         }
         SettingsGroup(greyedAbove = grey) {
             ActionRow(
@@ -357,21 +383,12 @@ fun PenDetectionContent(
         })
     }
     if (resetting) {
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { resetting = false },
-            title = { androidx.compose.material3.Text(stringResource(R.string.st_pens_reset_title)) },
-            text = { androidx.compose.material3.Text(stringResource(R.string.st_pens_reset_text)) },
-            confirmButton = {
-                androidx.compose.material3.TextButton({
-                    vm.reset()
-                    resetting = false
-                }) { androidx.compose.material3.Text(stringResource(R.string.st_pens_reset_confirm)) }
-            },
-            dismissButton = {
-                androidx.compose.material3.TextButton({ resetting = false }) {
-                    androidx.compose.material3.Text(stringResource(android.R.string.cancel))
-                }
-            },
+        ConfirmDialog(
+            stringResource(R.string.st_pens_reset_title),
+            stringResource(R.string.st_pens_reset_text),
+            stringResource(R.string.st_pens_reset_confirm),
+            { resetting = false },
+            onConfirm = vm::reset,
         )
     }
 }

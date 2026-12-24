@@ -8,7 +8,6 @@ import app.mauri.sukrara.feature.settings.SettingsRoute
 import app.mauri.sukrara.feature.settings.search.OtherPage
 import app.mauri.sukrara.feature.settings.search.SearchEntry
 import app.mauri.sukrara.feature.settings.search.SearchTarget
-import app.mauri.sukrara.feature.settings.search.Seen
 import app.mauri.sukrara.feature.settings.R as SettingsR
 import app.mauri.sukrara.integrations.R as IntegrationsR
 
@@ -25,22 +24,21 @@ object AppsSearch {
     private fun row(
         @StringRes title: Int,
         @StringRes group: Int,
-        seen: Seen = Seen.Everyone,
         @StringRes keywords: Int? = null,
-    ) = SearchEntry(title, apps, trail, group = group, keywords = keywords, seen = seen)
+    ) = SearchEntry(title, apps, trail, group = group, keywords = keywords)
 
     val entries: List<SearchEntry> =
         listOf(
-            row(IntegrationsR.string.in_lv_title, IntegrationsR.string.in_apps_clinic_group, Seen.Wearer),
+            row(IntegrationsR.string.in_lv_title, IntegrationsR.string.in_apps_clinic_group),
             row(IntegrationsR.string.in_tp_title, IntegrationsR.string.in_apps_clinic_group),
-            row(IntegrationsR.string.in_ns_title, IntegrationsR.string.in_apps_nightscout_group, Seen.Wearer),
+            row(IntegrationsR.string.in_ns_title, IntegrationsR.string.in_apps_nightscout_group),
             row(
                 IntegrationsR.string.in_garmin_title,
                 IntegrationsR.string.in_apps_watch_group,
                 keywords = IntegrationsR.string.in_garmin_keywords,
             ),
-            row(IntegrationsR.string.in_bc_title, IntegrationsR.string.in_apps_phone_group, Seen.Wearer),
-            row(IntegrationsR.string.in_hc_title, IntegrationsR.string.in_apps_phone_group, Seen.Wearer),
+            row(IntegrationsR.string.in_bc_title, IntegrationsR.string.in_apps_phone_group),
+            row(IntegrationsR.string.in_hc_title, IntegrationsR.string.in_apps_phone_group),
             row(IntegrationsR.string.in_nsapi_title, IntegrationsR.string.in_apps_phone_group),
             row(
                 IntegrationsR.string.in_apps_xdrip,
@@ -65,7 +63,6 @@ object AppsSearch {
                     SearchTarget.Other(OtherPage.Import),
                     group = IntegrationsR.string.in_apps_files_group,
                     highlight = null,
-                    seen = Seen.Wearer,
                 ),
                 SearchEntry(
                     IntegrationsR.string.in_export_title,

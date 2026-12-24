@@ -4,6 +4,8 @@
 package app.mauri.sukrara.widgets
 
 import android.graphics.Bitmap
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
@@ -37,25 +39,48 @@ class WidgetSettingsTest {
 
     private fun choice(text: String) = compose.onNode(hasText(text) and hasAnyAncestor(isDialog()))
 
-    @Test fun eachRowIsItsOwnValueOrSameAsInSettings() {
-        var saved: WidgetOverrides? = null
-        compose.setContent {
-            SukraraTheme(dark = false, dynamic = false) {
-                SettingsChrome {
-                    WidgetSettingsScreen(
-                        WidgetKind.COMBINED,
-                        WidgetOverrides(hours = 3),
-                        inSettings,
-                        preview = { Bitmap.createBitmap(4, 2, Bitmap.Config.ARGB_8888) },
-                        describe = { "" },
-                        onCancel = {},
-                        onSave = { saved = it },
-                    )
-                }
+    private fun show(
+        kind: WidgetKind,
+        initial: WidgetOverrides = WidgetOverrides(),
+        onSave: (WidgetOverrides) -> Unit = {},
+    ) = compose.setContent {
+        SukraraTheme(dark = false, dynamic = false) {
+            SettingsChrome {
+                WidgetSettingsScreen(
+                    kind,
+                    initial,
+                    inSettings,
+                    preview = { Bitmap.createBitmap(4, 2, Bitmap.Config.ARGB_8888) },
+                    describe = { "" },
+                    onCancel = {},
+                    onSave = onSave,
+                )
             }
         }
-        compose.onNodeWithText("3 h").assertExists()
-        assertEquals(4, compose.onAllNodesWithText("Same as in Settings").fetchSemanticsNodes().size)
+    }
+
+    /** #337: what a widget doesn't have stays on its page, greyed with why, so nobody looks for it elsewhere. */
+    @Test fun aWidgetWithoutAGraphSaysSo() {
+        show(WidgetKind.VALUE)
+        for (row in listOf("Time shown", "Time in range beside the graph")) {
+            compose.onNode(hasText(row) and hasText("This widget has no graph")).assertIsNotEnabled()
+        }
+        for (row in listOf("Metrics", "Number in the rings", "Sensor time left")) compose.onNodeWithText(row).assertIsEnabled()
+    }
+
+    @Test fun aWidgetWithoutMetricsSaysSo() {
+        show(WidgetKind.GRAPH)
+        for (row in listOf("Metrics", "Number in the rings")) {
+            compose.onNode(hasText(row) and hasText("This widget has no metrics")).assertIsNotEnabled()
+        }
+        compose.onNodeWithText("Time shown").assertIsEnabled()
+    }
+
+    @Test fun eachRowIsItsOwnValueOrSameAsInSettings() {
+        var saved: WidgetOverrides? = null
+        show(WidgetKind.COMBINED, WidgetOverrides(hours = 3)) { saved = it }
+        compose.onNode(hasText("3 h", substring = true)).assertExists()
+        assertEquals(4, compose.onAllNodesWithText("Same as in Settings", substring = true).fetchSemanticsNodes().size)
         // the time shown: what Settings gives the widgets first, then the presets
         compose.onNodeWithText("Time shown").performClick()
         choice("Same as in Settings (6 h)").performClick()

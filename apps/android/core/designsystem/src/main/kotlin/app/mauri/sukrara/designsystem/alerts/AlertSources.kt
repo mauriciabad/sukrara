@@ -129,14 +129,24 @@ fun AlertSourcesChoice(
                 stringResource(R.string.ds_rings_pump),
                 AlertRinger.PUMP in rings,
                 toggle(AlertRinger.PUMP),
-                summary = if (answered && AlertRinger.PUMP !in rings) stringResource(R.string.ds_rings_pump_off) else null,
+                summary =
+                    stringResource(if (answered && AlertRinger.PUMP !in rings) R.string.ds_rings_pump_off else R.string.ds_rings_pump_what),
                 icon = R.drawable.ds_ic_dia_pump,
             )
             CheckboxRow(
                 app?.label ?: stringResource(R.string.ds_rings_app),
                 AlertRinger.APP in rings,
                 toggle(AlertRinger.APP),
-                summary = if (answered && AlertRinger.APP !in rings) stringResource(R.string.ds_rings_app_off) else null,
+                summary =
+                    stringResource(
+                        if (answered &&
+                            AlertRinger.APP !in rings
+                        ) {
+                            R.string.ds_rings_app_off
+                        } else {
+                            R.string.ds_rings_app_what
+                        },
+                    ),
                 icon = R.drawable.ds_ic_smartphone,
                 // the app named in the row by its own icon
                 leading = app?.let { { PackageIcon(it.pkg) } },
@@ -152,6 +162,7 @@ fun AlertSourcesChoice(
                 stringResource(R.string.ds_rings_sukrara),
                 AlertRinger.SUKRARA in rings,
                 toggle(AlertRinger.SUKRARA),
+                summary = stringResource(R.string.ds_rings_sukrara_what),
                 icon = R.drawable.ds_ic_notifications_active,
             )
         }

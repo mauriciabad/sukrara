@@ -17,6 +17,7 @@ import app.mauri.sukrara.designsystem.icons.ServiceIcon
 import app.mauri.sukrara.designsystem.rows.NavigationRow
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import app.mauri.sukrara.designsystem.rows.SettingsIntro
+import app.mauri.sukrara.designsystem.rows.greyedUnless
 import app.mauri.sukrara.integrations.broadcasts.BcStatus
 import app.mauri.sukrara.integrations.broadcasts.broadcastStatusText
 import app.mauri.sukrara.integrations.garmin.GarminLinkState
@@ -172,15 +173,16 @@ fun AppsContent(
     modifier: Modifier = Modifier,
 ) = Column(modifier) {
     SettingsIntro(stringResource(if (ui.wearer) R.string.in_apps_intro_wearer else R.string.in_apps_intro_follower))
+    // someone else's glucose goes to none of these: the rows stay, greyed, and say what they are for
+    val theirs = greyedUnless(ui.wearer, stringResource(DsR.string.ds_only_your_glucose))
     SettingsGroup(title = stringResource(R.string.in_apps_clinic_group)) {
-        if (ui.wearer) {
-            NavigationRow(
-                stringResource(R.string.in_lv_title),
-                actions.openLibreView,
-                summary = libreViewStatusText(ui.libreView, now),
-                leading = { ServiceIcon(Service.LibreView) },
-            )
-        }
+        NavigationRow(
+            stringResource(R.string.in_lv_title),
+            actions.openLibreView,
+            summary = if (ui.wearer) libreViewStatusText(ui.libreView, now) else stringResource(R.string.in_lv_what),
+            leading = { ServiceIcon(Service.LibreView) },
+            greyed = theirs,
+        )
         NavigationRow(
             stringResource(R.string.in_tp_title),
             actions.openTidepool,
@@ -188,15 +190,14 @@ fun AppsContent(
             leading = { ServiceIcon(Service.Tidepool) },
         )
     }
-    if (ui.wearer) {
-        SettingsGroup(title = stringResource(R.string.in_apps_nightscout_group)) {
-            NavigationRow(
-                stringResource(R.string.in_ns_title),
-                actions.openNightscout,
-                summary = uploadStatusText(ui.nightscout, now),
-                leading = { ServiceIcon(Service.Nightscout) },
-            )
-        }
+    SettingsGroup(title = stringResource(R.string.in_apps_nightscout_group)) {
+        NavigationRow(
+            stringResource(R.string.in_ns_title),
+            actions.openNightscout,
+            summary = if (ui.wearer) uploadStatusText(ui.nightscout, now) else stringResource(R.string.in_ns_for),
+            leading = { ServiceIcon(Service.Nightscout) },
+            greyed = theirs,
+        )
     }
     SettingsGroup(title = stringResource(R.string.in_apps_watch_group)) {
         val garmin = GarminStatus.of(ui.aura, now)
@@ -209,20 +210,20 @@ fun AppsContent(
         )
     }
     SettingsGroup(title = stringResource(R.string.in_apps_phone_group)) {
-        if (ui.wearer) {
-            NavigationRow(
-                stringResource(R.string.in_bc_title),
-                actions.openBroadcasts,
-                summary = broadcastStatusText(ui.broadcasts, ui.broadcastApps > 0, now),
-                icon = DsR.drawable.ds_ic_send,
-            )
-            NavigationRow(
-                stringResource(R.string.in_hc_title),
-                actions.openHealthConnect,
-                summary = healthStatusText(ui.healthConnect, now),
-                leading = { ServiceIcon(Service.HealthConnect) },
-            )
-        }
+        NavigationRow(
+            stringResource(R.string.in_bc_title),
+            actions.openBroadcasts,
+            summary = if (ui.wearer) broadcastStatusText(ui.broadcasts, ui.broadcastApps > 0, now) else stringResource(R.string.in_bc_what),
+            icon = DsR.drawable.ds_ic_send,
+            greyed = theirs,
+        )
+        NavigationRow(
+            stringResource(R.string.in_hc_title),
+            actions.openHealthConnect,
+            summary = if (ui.wearer) healthStatusText(ui.healthConnect, now) else stringResource(R.string.in_hc_what),
+            leading = { ServiceIcon(Service.HealthConnect) },
+            greyed = theirs,
+        )
         NavigationRow(
             stringResource(R.string.in_nsapi_title),
             actions.openNightscoutApi,
@@ -240,8 +241,8 @@ fun AppsContent(
 }
 
 /**
- * Settings › Import and export's data files (docs/35 §7: one-off files, out of Share with apps): Import history on the
- * wearer's phone (with its state) and Export data.
+ * Settings › Import and export's data files (docs/35 §7: one-off files, out of Share with apps): Import history
+ * (with its state; greyed for someone else's glucose) and Export data.
  */
 @Composable
 fun DataFileRows(
@@ -260,14 +261,13 @@ fun DataFileRowsContent(
     openExport: () -> Unit,
 ) {
     SettingsGroup(title = stringResource(R.string.in_apps_files_group)) {
-        if (ui.wearer) {
-            NavigationRow(
-                stringResource(R.string.in_import_title),
-                openImport,
-                summary = importStatusText(ui.history),
-                icon = DsR.drawable.ds_ic_download,
-            )
-        }
+        NavigationRow(
+            stringResource(R.string.in_import_title),
+            openImport,
+            summary = if (ui.wearer) importStatusText(ui.history) else stringResource(R.string.in_import_what),
+            icon = DsR.drawable.ds_ic_download,
+            greyed = greyedUnless(ui.wearer, stringResource(R.string.in_import_theirs)),
+        )
         NavigationRow(
             stringResource(R.string.in_export_title),
             openExport,

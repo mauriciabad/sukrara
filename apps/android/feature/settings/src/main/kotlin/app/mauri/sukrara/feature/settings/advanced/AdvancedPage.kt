@@ -383,6 +383,7 @@ fun AdvancedContent(
                 )
             }
         }
+        FooterText(stringResource(if (state.follower) R.string.st_adv_relays_what_theirs else R.string.st_adv_relays_what))
         SettingsGroup(title = stringResource(R.string.st_adv_diagnostics)) {
             NavigationRow(
                 stringResource(R.string.st_rep_activity),
@@ -395,6 +396,8 @@ fun AdvancedContent(
                     stringResource(if (state.follower) R.string.st_adv_this_phone else R.string.st_adv_identity),
                     summary = state.epoch?.let { stringResource(R.string.st_adv_identity_epoch, id, it) } ?: id,
                     icon = DsR.drawable.ds_ic_key,
+                    description =
+                        stringResource(if (state.follower) R.string.st_adv_this_phone_what else R.string.st_adv_identity_what),
                 )
             }
         }

@@ -178,6 +178,7 @@
 
     <!-- Nightscout upload -->
     <string name="in_ns_title">Subir a Nightscout</string>
+    <string name="in_ns_for">A tu propio sitio de Nightscout</string>
     <string name="in_ns_intro">Envía tu glucosa, tus tratamientos y los cambios de sensor a tu propio sitio de Nightscout, para que LoopFollow, Nightguard, los informes de Nightscout y Home Assistant los vean desde cualquier lugar.</string>
     <string name="in_ns_site">Sitio</string>
     <string name="in_ns_site_none">Sin configurar</string>
@@ -228,6 +229,7 @@
     <string name="in_ns_problem_url">Esto no es una dirección web</string>
 
     <!-- LibreView upload -->
+    <string name="in_lv_what">Para tu clínica, con la cuenta de la app Libre</string>
     <string name="in_lv_intro">Envía la glucosa de tu FreeStyle Libre y tus tratamientos a tu cuenta de LibreView, como la app FreeStyle Libre 3.</string>
     <string name="in_lv_account">Cuenta</string>
     <string name="in_lv_sign_in">Iniciar sesión en LibreView</string>
@@ -285,6 +287,7 @@
     <string name="in_tp_bad_credentials">Tidepool no ha aceptado este correo y contraseña</string>
     <string name="in_tp_failed">No se ha podido iniciar sesión. %1$s</string>
     <string name="in_bc_title">Enviar la glucosa a apps</string>
+    <string name="in_bc_what">Para apps que la toman de xDrip+, LibreLink o Juggluco</string>
     <string name="in_bc_intro">Las apps de este móvil que leen la glucosa de los avisos de xDrip+, LibreLink o Juggluco (AndroidAPS, GlucoDataHandler, apps de reloj) pueden recibir cada lectura nueva del Libre 3 de este móvil. Solo la reciben las apps que actives.</string>
     <string name="in_bc_status">Estado</string>
     <string name="in_bc_off">Desactivado · ninguna app permitida</string>
@@ -304,6 +307,7 @@
     <!-- TalkBack: what a tap on an uninstalled app's row does -->
     <string name="in_bc_remove_action">quitar</string>
     <string name="in_bc_footer">Solo se envía el Libre 3 que lee este móvil, como mucho una vez por minuto, y nunca lecturas LO / HI, antiguas o de la persona que sigues. Cada app recibe un solo formato (primero xDrip+, luego LibreLink, luego Juggluco), así nunca recibe una lectura dos veces. Un lazo cerrado puede dosificar insulina con estas lecturas: permite solo las apps que usas.</string>
+    <string name="in_hc_what">Para las apps de salud y deporte que permitas</string>
     <string name="in_hc_intro">Tu glucosa en Health Connect, donde la pueden leer las apps de salud y deporte que permitas. Solo entran las lecturas del sensor de este móvil, una por minuto.</string>
     <string name="in_hc_switch">Escribir la glucosa en Health Connect</string>
     <string name="in_hc_off">Desactivado</string>
@@ -362,8 +366,11 @@
     <string name="in_bc_reallow_action">Volver a permitir</string>
     <!-- LibreView: Upload every (apps.libreviewInterval) -->
     <string name="in_lv_interval">Subir cada</string>
+    <string name="in_lv_interval_what">Cada cuánto se envía la glucosa nueva. Los tratamientos van siempre al momento</string>
     <!-- Import history (Ajustes › Compartir con apps › Importar historial, y el paso de la configuración) -->
     <string name="in_import_title">Importar historial</string>
+    <string name="in_import_what">Lecturas anteriores de otro servicio o de un archivo</string>
+    <string name="in_import_theirs">Llega de su móvil</string>
     <string name="in_import_row_summary">Todo desde Tidepool, Tandem Source, LibreView o un archivo; CareLink guarda 90 días</string>
     <string name="in_import_intro">Sukrara empieza con el historial vacío. Recupéralo de donde ya está: todo lo que tienen Tidepool, Tandem Source, LibreView o un archivo, y los últimos 90 días de CareLink. Nada se añade dos veces: importar otra vez solo añade lo que falta, y desde CareLink también corrige lo que una importación anterior puso mal.</string>
     <string name="in_import_follower">Tu historial es el de la persona a la que sigues: llega desde su móvil, así que aquí no hay nada que importar.</string>
@@ -556,6 +563,9 @@
     <string name="in_nss_history_retrying">Tu sitio no respondió: lo intenta de nuevo más tarde</string>
     <string name="in_history_stop_action">detener</string>
     <string name="in_tp_from_llu">Glucosa de LibreLinkUp</string>
+    <string name="in_tp_needs_llu">Necesita LibreLinkUp como fuente</string>
+    <string name="in_tp_needs_dexcom">Necesita Dexcom como fuente</string>
+    <string name="in_tp_needs_online">Necesita Nightscout o una bomba MiniMed como fuente</string>
     <string name="in_tp_from_llu_on">Se envía a Tidepool. Si tu cuenta de Tidepool enlaza LibreView (EE. UU.), desactívalo: contaría dos veces</string>
     <string name="in_tp_from_llu_off">Desactivado: Tidepool recibe tu glucosa de LibreView directamente</string>
     <string name="in_tp_from_dexcom">Glucosa de Dexcom</string>
@@ -705,5 +715,6 @@
     <string name="in_op5_access_off">Desactivado: Sukrara no puede leer tu bomba</string>
     <string name="in_op5_access_restricted">Android lo bloquea en apps instaladas desde un archivo: antes, en Información de la aplicación, ⋮ › Permitir ajustes restringidos</string>
     <string name="in_op5_open">App Omnipod 5</string>
+    <string name="in_op5_needs_app">Necesita Omnipod 5 en este móvil</string>
     <string name="in_op5_footer">Sukrara lee tu bomba en las notificaciones de la app Omnipod 5, sin internet. Aún sin probar con un Omnipod 5 real: fíate siempre de su app.</string>
 </resources>

@@ -66,6 +66,24 @@ import Testing
         #expect(!asked.on && !m.alerts.settings[.low].on)
     }
 
+    /// #337: what this Mac can't use now stays in the pane, greyed with what it needs, the outer reason first.
+    @Test func whatCantBeUsedSaysWhatItNeeds() {
+        let m = settings()
+        #expect(m.ownPumpNeeds?.reason == L10n.t("Needs an insulin pump"))
+        #expect(m.ownPumpNeeds?.fix?.label == L10n.t("Choose Pump…"))
+        m.followsSomeoneElse = { true }
+        #expect(m.ownPumpNeeds?.reason == L10n.t("Only with your own glucose"))
+        #expect(m.ownGlucoseNeeds?.reason == L10n.t("Only with your own glucose"))
+        // the wearer's unanswered very low: from another Sukrara, with their settings
+        #expect(m.escalationNeeds?.reason == L10n.t("Needs to follow someone"))
+        SourceSpec.sukrara.store(in: m.store)
+        #expect(m.linkSource)
+        m.settingsFrom = .custom
+        #expect(m.escalationNeeds?.reason == L10n.t("Needs their settings in use"))
+        m.settingsFrom = .wearer
+        #expect(m.escalationNeeds == nil)
+    }
+
     /// The test alert goes through the notifier as its own notification; the engine and its mutes don't see it.
     @Test func sendTestAlertPostsATestOnly() {
         let notifier = RecordingNotifier()

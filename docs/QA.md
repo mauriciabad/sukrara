@@ -889,6 +889,12 @@ throwaway data. Schema: `contracts/settings/settings.json`; `tools/check/run.sh`
       the recent searches; *night* lists *Night alerts* once (Alerts), opening it shows Alerts › Night alerts and Back
       walks up through Alerts to Settings; *battery*, *vary*, *garmin* open Alert reliability, Alerts, Share with apps
       scrolled to the row, which flashes; each result has its section's icon and where it is in the accent colour.
+- [ ] Nothing hidden (#337), as a wearer without pump, pens or followers, and as a follower: start page, Alerts, Sensor, Share with
+      apps, Garmin, Nightscout API and Tidepool switched off, and a *Glucose* widget's settings: every row is there, greyed with
+      what it needs, and a tap says it. As a follower, search *backup*: its greyed row flashes on the start page.
+- [ ] Mac: Settings › General and Alerts following nobody and without a pump: the same. *No data* off, in its row and in its *Details…*:
+      it asks, Return and Escape leave it on. Treatments window: ↓ picks a row, Return edits it, ⌫ deletes it and picks the next, ⌘Z
+      brings it back; a row from the phone ignores both.
 - [ ] Settings sections (#205, docs/35 §7), light and dark, English and Spanish, wearer and follower: the start page
       reads [Alerts · Alert reliability] [Settings from · Readings (drop) · Graph · Metrics] [Status bar · Lock screen]
       [Sensor · Insulin pens · Insulin pump · Infusion set] [Sharing · Share with apps · Backup · Import and export]

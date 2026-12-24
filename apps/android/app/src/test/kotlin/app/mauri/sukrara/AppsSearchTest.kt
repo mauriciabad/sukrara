@@ -81,7 +81,7 @@ class AppsSearchTest {
             wearer = w
             draw++
             compose.waitForIdle()
-            val entries = AppsSearch.entries.filter { it.shownOn(pens = false, wearer = w) }
+            val entries = AppsSearch.entries.filter { it.shownOn(wearer = w) }
             val rows =
                 compose
                     .onAllNodesWithTag(ROW_TAG, useUnmergedTree = true)

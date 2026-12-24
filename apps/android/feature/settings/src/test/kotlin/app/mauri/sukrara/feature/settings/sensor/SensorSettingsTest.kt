@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
@@ -24,6 +25,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
 import app.mauri.sukrara.core.model.CatalogSensor
 import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.SensorAction
@@ -111,7 +113,7 @@ class SensorSettingsTest {
         compose.onNodeWithText("FreeStyle Libre 3 / 3 Plus").assertExists()
         compose.onNodeWithText("Ends Fri, Nov 6", substring = true).assertExists()
         compose.onNodeWithText("me@example.invalid").performScrollTo().assertExists()
-        compose.onAllNodesWithTextFirst("123456789").assertExists()
+        compose.onNodeWithText("123456789", substring = true).performScrollTo().assertExists()
     }
 
     @Test
@@ -271,7 +273,8 @@ class SensorSettingsTest {
         show(site, SensorSettingsActions(chooseSensor = { choose++ }))
         compose.onNodeWithText("9 days left").assertExists()
         compose.onNodeWithText("Your sensor").assertExists()
-        compose.onNodeWithText("Pair new sensor").assertDoesNotExist()
+        // greyed, with why (#337): another device starts it and reads it
+        compose.onNode(hasText("Pair new sensor") and hasText("Its own app starts a new one")).assertIsNotEnabled()
         compose.onNodeWithText("Nightscout doesn't say which sensor it is", substring = true).assertExists()
         compose.onNodeWithText("Choose sensor").performScrollTo().performClick()
         assertEquals(1, choose)
@@ -371,7 +374,7 @@ class SensorSettingsTest {
         compose.onAllNodesWithTextFirst("Sign in to LibreView again").performClick()
         assertEquals(1, opened)
         // the receiver ID still starts sensors meanwhile
-        compose.onAllNodesWithTextFirst("123456789").assertExists()
+        compose.onNodeWithText("123456789", substring = true).performScrollTo().assertExists()
     }
 
     @Test
@@ -445,10 +448,26 @@ class SensorSettingsTest {
     }
 
     @Test
-    fun `with Juggluco as the source the This phone rows are hidden`() {
-        show(working.copy(source = SourceChoice.Juggluco, paired = true, openOnScan = OpenOnScan(on = true)))
-        compose.onNodeWithText("Forget this sensor").assertDoesNotExist()
-        compose.onNodeWithText("Open Sukrara when you scan a sensor").assertDoesNotExist()
+    fun `with Juggluco as the source the This phone rows are greyed, and say why once`() {
+        var forgot = 0
+        show(
+            working.copy(source = SourceChoice.Juggluco, paired = true, openOnScan = OpenOnScan(on = true)),
+            SensorSettingsActions(forget = { forgot++ }),
+        )
+        compose.onNode(hasText("Forget this sensor") and hasText("For a sensor this phone reads")).assertIsNotEnabled()
+        compose.onNodeWithText("Open Sukrara when you scan a sensor").assertIsNotEnabled()
+        compose.onNodeWithText("Forget this sensor").performScrollTo().performTouchInput { click() }
+        compose.onNodeWithText("Forget this sensor?").assertDoesNotExist()
+        assertEquals(0, forgot)
+    }
+
+    /** #337: what this sensor, or this phone, doesn't have stays on the page with what it needs. */
+    @Test
+    fun `a phone without NFC or a paired sensor keeps the rows greyed`() {
+        show(working.copy(paired = false, openOnScan = null))
+        compose.onNode(hasText("Forget this sensor") and hasText("Needs a paired sensor")).assertIsNotEnabled()
+        compose.onNode(hasText("Open Sukrara when you scan a sensor") and hasText("Needs NFC", substring = true)).assertIsNotEnabled()
+        compose.onNode(hasText("Move to the Libre app") and hasText("For a Libre 3 this phone reads")).assertIsNotEnabled()
     }
 
     private fun ComposeContentTestRule.onAllNodesWithTextFirst(text: String) = onAllNodes(hasText(text)).onFirst().performScrollTo()

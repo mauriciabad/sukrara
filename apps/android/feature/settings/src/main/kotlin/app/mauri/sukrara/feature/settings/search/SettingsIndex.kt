@@ -7,6 +7,7 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import app.mauri.sukrara.alerts.AlertKind
+import app.mauri.sukrara.alerts.PumpAlertKind
 import app.mauri.sukrara.core.model.AlertRequirement
 import app.mauri.sukrara.designsystem.rows.Category
 import app.mauri.sukrara.designsystem.rows.CategoryIcon
@@ -18,6 +19,8 @@ import app.mauri.sukrara.feature.settings.SettingsRoute
 import app.mauri.sukrara.feature.settings.graph.MetricSlot
 import app.mauri.sukrara.feature.settings.graph.PartWords
 import app.mauri.sukrara.feature.settings.graph.formatName
+import app.mauri.sukrara.feature.settings.pumpAlarmMeans
+import app.mauri.sukrara.feature.settings.pumpAlarmName
 import app.mauri.sukrara.feature.settings.quietFooter
 import app.mauri.sukrara.feature.settings.quietLengthTitle
 import app.mauri.sukrara.feature.settings.quietName
@@ -38,10 +41,10 @@ sealed interface SearchTarget {
 
 /**
  * Whose phone shows a row: every phone, only the wearer's (your glucose read here), every other ([Follower]), only one
- * that follows a Sukrara ([Linked]: *Settings from*), or only one that follows with *Their settings* ([TheirSettings]:
- * the escalations it takes). A search never opens a page without its row (Appendix G §1, *Settings from*).
+ * that follows a Sukrara ([Linked]) or only one that doesn't ([Unlinked]): the two have a row of their own in the same
+ * place (*Tell my followers*, *When they don't answer a very low*). A row that is only greyed is everyone's: its page says why.
  */
-enum class Seen { Everyone, Wearer, Follower, Linked, TheirSettings }
+enum class Seen { Everyone, Wearer, Follower, Linked, Unlinked }
 
 /**
  * One row the search finds: its [title] and [summary] as the page shows them (string resources, no format arguments),
@@ -49,9 +52,8 @@ enum class Seen { Everyone, Wearer, Follower, Linked, TheirSettings }
  * "Alerts › Quiet times"), and what tapping the result opens: [target], at the row [highlight] (flashed, as
  * stock Settings' search does; the row itself, the group title it names, or null when the row opens a page of its own:
  * then the result opens that page, at its top). [keywords]: other words that find it, never shown (AOSP
- * `settings:keywords`). [pensOnly] rows exist only on a phone that reads insulin pens, [seen] says on whose phone the
- * row shows, [updaterOnly] rows only in the build with the updater (the GitHub version; docs/20-publishing.md ›
- * Flavors).
+ * `settings:keywords`). [seen] says on whose phone the row shows, [updaterOnly] rows only in the build with the updater
+ * (the GitHub version; docs/20-publishing.md › Flavors). [section]: whose icon the result has, when it isn't its page's.
  */
 data class SearchEntry(
     @StringRes val title: Int,
@@ -62,11 +64,11 @@ data class SearchEntry(
     @StringRes val group: Int? = null,
     @StringRes val highlight: Int? = title,
     @StringRes val keywords: Int? = null,
-    val pensOnly: Boolean = false,
     val seen: Seen = Seen.Everyone,
     val updaterOnly: Boolean = false,
     /** Only in a build that has Settings › Insulin pump (debug builds until a pump source ships). */
     val pumpOnly: Boolean = false,
+    val section: Section? = null,
 ) {
     /** The page the row is on (the trail's last page). */
     @get:StringRes
@@ -76,25 +78,21 @@ data class SearchEntry(
     val depth: Int get() = if (on == SearchTarget.Page(SettingsRoute.Overview)) 0 else trail.size
 
     /**
-     * Whether this phone shows the row: [pens] = it reads insulin pens, [wearer] = the wearer's phone (else a
-     * follower's), [updater] = this build has the updater, [linked] = it follows a Sukrara, [theirSettings] = with
-     * *Their settings*.
+     * Whether this phone shows the row: [wearer] = the wearer's phone (else a follower's), [updater] = this build has the
+     * updater, [linked] = it follows a Sukrara.
      */
     fun shownOn(
-        pens: Boolean,
         wearer: Boolean,
         updater: Boolean = true,
         linked: Boolean = !wearer,
-        theirSettings: Boolean = linked,
     ): Boolean =
-        (pens || !pensOnly) &&
-            (updater || !updaterOnly) &&
+        (updater || !updaterOnly) &&
             when (seen) {
                 Seen.Everyone -> true
                 Seen.Wearer -> wearer
                 Seen.Follower -> !wearer
                 Seen.Linked -> linked
-                Seen.TheirSettings -> linked && theirSettings
+                Seen.Unlinked -> !linked
             }
 }
 
@@ -215,6 +213,7 @@ object SettingsIndex {
             is SettingsRoute.NightKindPage -> kindNames.getValue(route.kind)
             SettingsRoute.NightAlerts -> R.string.st_night_title
             SettingsRoute.AlertSources -> DsR.string.ds_rings_title
+            SettingsRoute.PumpAlarms -> R.string.st_pump_alarms_title
             SettingsRoute.AlertsFineTuning -> R.string.st_finetune_title
             is SettingsRoute.QuietRulePage -> quietName(route.which)
             SettingsRoute.Readings -> R.string.st_readings_title
@@ -268,6 +267,7 @@ object SettingsIndex {
             is SettingsRoute.AlertKindPage,
             SettingsRoute.NightAlerts,
             SettingsRoute.AlertSources,
+            SettingsRoute.PumpAlarms,
             SettingsRoute.ThresholdReview,
             SettingsRoute.AlertsFineTuning,
             is SettingsRoute.QuietRulePage,
@@ -392,7 +392,6 @@ object SettingsIndex {
         route: SettingsRoute,
         @StringRes group: Int?,
         vararg rows: Pair<Int, Int?>,
-        pensOnly: Boolean = false,
         seen: Seen = Seen.Everyone,
         updaterOnly: Boolean = false,
         pumpOnly: Boolean = false,
@@ -409,7 +408,6 @@ object SettingsIndex {
                     summary = s,
                     group = group,
                     keywords = keywords,
-                    pensOnly = pensOnly,
                     seen = seen,
                     updaterOnly = updaterOnly,
                     pumpOnly = pumpOnly,
@@ -441,7 +439,6 @@ object SettingsIndex {
         @StringRes group: Int?,
         @StringRes summary: Int? = null,
         @StringRes keywords: Int? = null,
-        pensOnly: Boolean = false,
         pumpOnly: Boolean = false,
         seen: Seen = Seen.Everyone,
         @StringRes row: Int? = null,
@@ -458,7 +455,6 @@ object SettingsIndex {
                 group,
                 highlight = null,
                 keywords = keywords,
-                pensOnly = pensOnly,
                 pumpOnly = pumpOnly,
                 seen = seen,
             ),
@@ -481,7 +477,6 @@ object SettingsIndex {
         title: Int,
         summary: Int?,
         target: SearchTarget,
-        pensOnly: Boolean = false,
         seen: Seen = Seen.Everyone,
         keywords: Int? = null,
         pumpOnly: Boolean = false,
@@ -493,10 +488,17 @@ object SettingsIndex {
         summary,
         highlight = null,
         keywords = keywords,
-        pensOnly = pensOnly,
         seen = seen,
         pumpOnly = pumpOnly,
     )
+
+    /** A row of the start page that is greyed for someone else's glucose and doesn't open: the result is the row, flashed there. */
+    private fun greyedHere(
+        title: Int,
+        summary: Int,
+        section: Section,
+    ) = overview(title, summary, SearchTarget.Page(SettingsRoute.Overview), seen = Seen.Follower)
+        .copy(highlight = title, section = section)
 
     /** Rows of Settings › Sensor (another feature's page) in [group]. */
     private fun MutableList<SearchEntry>.sensor(
@@ -548,7 +550,7 @@ object SettingsIndex {
             // among its keywords, so muscle memory still finds it ("Ranges" → Readings, "Rings" → Metrics)
             add(overview(R.string.st_alerts_title, R.string.st_overview_alerts_on, SearchTarget.Page(SettingsRoute.Alerts)))
             add(overview(R.string.st_reliability_title, R.string.st_reliability_ready, SearchTarget.Page(SettingsRoute.Reliability)))
-            add(overview(R.string.st_from_title, null, SearchTarget.Page(SettingsRoute.SettingsFrom), seen = Seen.Linked))
+            add(overview(R.string.st_from_title, R.string.st_from_what, SearchTarget.Page(SettingsRoute.SettingsFrom)))
             add(
                 overview(
                     R.string.st_readings_title,
@@ -613,6 +615,7 @@ object SettingsIndex {
             add(overview(R.string.st_sharing, R.string.st_sharing_summary, SearchTarget.Other(OtherPage.Sharing)))
             add(overview(R.string.st_apps, R.string.st_apps_summary, SearchTarget.Other(OtherPage.Apps)))
             add(overview(R.string.st_backup_title, null, SearchTarget.Other(OtherPage.Backup), seen = Seen.Wearer))
+            add(greyedHere(R.string.st_backup_title, R.string.st_see_backup, Section.Backup))
             add(
                 overview(
                     R.string.st_files_title,
@@ -640,6 +643,7 @@ object SettingsIndex {
             )
             add(overview(R.string.st_about_title, null, SearchTarget.Page(SettingsRoute.About)))
             add(overview(R.string.st_profile_title, R.string.st_profile_summary, SearchTarget.Other(OtherPage.Profile), seen = Seen.Wearer))
+            add(greyedHere(R.string.st_profile_title, R.string.st_profile_summary, Section.Profile))
             // Settings › Sensor's own rows (another feature's page)
             sensor(
                 null,
@@ -649,6 +653,7 @@ object SettingsIndex {
                 R.string.st_sensor_started to null,
                 R.string.st_sensor_lasts to R.string.st_sensor_lasts_title,
                 R.string.st_sensor_pair_new to R.string.st_sensor_pair_new_summary,
+                R.string.st_sensor_move to R.string.st_sensor_move_summary,
                 R.string.st_sensor_choose to R.string.st_sensor_choose_summary,
             )
             // Settings › Source's own rows (the app's page: it holds another Sukrara's follow too)
@@ -811,18 +816,18 @@ object SettingsIndex {
             link(reliability, R.string.st_alerts_title, SearchTarget.Page(SettingsRoute.Alerts), R.string.st_see_alerts)
 
             val alerts = SettingsRoute.Alerts
-            rows(alerts, null, R.string.st_alerts_main to null, R.string.st_mute_all to null)
-            // a pump user's Alert sources (SPEC §2): its row, then its check boxes on its page
+            rows(alerts, null, R.string.st_alerts_main to null, R.string.st_mute_all to R.string.st_mute_all_what)
+            // a pump user's *Where alerts ring* (SPEC §2): its row, then its check boxes on its page
             pageRow(SettingsRoute.AlertSources, null, R.string.st_rings_what, R.string.st_rings_keywords, pumpOnly = true)
             rows(
                 SettingsRoute.AlertSources,
                 null,
-                DsR.string.ds_rings_pump to null,
-                DsR.string.ds_rings_app to null,
-                DsR.string.ds_rings_sukrara to null,
+                DsR.string.ds_rings_pump to DsR.string.ds_rings_pump_what,
+                DsR.string.ds_rings_app to DsR.string.ds_rings_app_what,
+                DsR.string.ds_rings_sukrara to DsR.string.ds_rings_sukrara_what,
                 pumpOnly = true,
             )
-            // the unexplained-high checklist's switch (SPEC §9), beside Alert sources
+            // the unexplained-high checklist's switch (SPEC §9), beside it
             rows(alerts, null, R.string.st_high_check to R.string.st_high_check_summary, pumpOnly = true)
             // each alert's row opens its page
             for ((kind, group) in kindGroups) pageRow(SettingsRoute.AlertKindPage(kind), group, keywords = kindKeywords(kind))
@@ -838,28 +843,18 @@ object SettingsIndex {
                 alerts,
                 R.string.st_escalation_title,
                 R.string.st_escalation_on to R.string.st_escalation_on_summary,
-                R.string.st_escalation_min to R.string.st_escalation_footer,
-                seen = Seen.Wearer,
+                R.string.st_escalation_min to R.string.st_escalation_min_what,
+                seen = Seen.Unlinked,
             )
             rows(
                 alerts,
                 R.string.st_escalation_title,
                 R.string.st_escalation_follow to R.string.st_escalation_follow_summary,
-                seen = Seen.TheirSettings,
-            )
-            // a follower's pump alarms (SPEC §8)
-            rows(
-                alerts,
-                R.string.st_pump_alarms_title,
-                R.string.st_pump_alarm_pump_stopped to R.string.st_pump_alarm_pump_stopped_summary,
-                R.string.st_pump_alarm_pump_blocked to null,
-                R.string.st_pump_alarm_pump_empty to null,
-                R.string.st_pump_alarm_pump_insulin_low to null,
-                R.string.st_pump_alarm_pump_battery_low to null,
-                R.string.st_pump_alarm_pump_automation to null,
-                R.string.st_pump_alarm_pump_bg to R.string.st_pump_alarms_footer,
                 seen = Seen.Linked,
             )
+            // the followed person's pump alarms (SPEC §8)
+            pageRow(SettingsRoute.PumpAlarms, null, R.string.st_pump_alarms_summary)
+            for (kind in PumpAlertKind.entries) rows(SettingsRoute.PumpAlarms, null, pumpAlarmName(kind) to pumpAlarmMeans(kind))
             pageRow(SettingsRoute.ThresholdReview, null, keywords = R.string.st_review_keywords)
             // each quiet rule's row opens its page: its switch and its length are there
             for (which in QuietKind.entries) {
@@ -868,10 +863,15 @@ object SettingsIndex {
             rows(
                 alerts,
                 R.string.st_sounds_title,
-                R.string.st_sound_pack to null,
-                R.string.st_shuffle to null,
+                R.string.st_sound_pack to R.string.st_sound_pack_what,
                 R.string.st_alerts_separate to R.string.st_alerts_separate_on,
                 R.string.st_notification_settings to R.string.st_notification_settings_summary,
+            )
+            rows(
+                alerts,
+                R.string.st_sounds_title,
+                R.string.st_shuffle to R.string.st_shuffle_summary,
+                keywords = R.string.st_shuffle_keywords,
             )
             // the rarely touched rows: one named subpage at the end of Alerts (docs/35: no global advanced mode)
             add(
@@ -894,17 +894,17 @@ object SettingsIndex {
             rows(
                 fine,
                 R.string.st_wait_title,
-                R.string.st_wait_low to R.string.st_wait_footer,
-                R.string.st_wait_high to R.string.st_wait_footer,
-                R.string.st_wait_margin to R.string.st_wait_footer,
+                R.string.st_wait_low to R.string.st_wait_low_what,
+                R.string.st_wait_high to R.string.st_wait_high_what,
+                R.string.st_wait_margin to R.string.st_wait_margin_what,
             )
             rows(
                 fine,
                 R.string.st_actions_title,
-                R.string.st_action_mute to null,
-                R.string.st_action_relax to null,
-                R.string.st_action_back_mgdl to null,
-                R.string.st_action_back_min to null,
+                R.string.st_action_mute to R.string.st_action_mute_what,
+                R.string.st_action_relax to R.string.st_action_relax_what,
+                R.string.st_action_back_mgdl to R.string.st_action_back_mgdl_what,
+                R.string.st_action_back_min to R.string.st_action_back_min_what,
             )
             rows(fine, null, R.string.st_finetune_reset to null)
             // each alert's own page, so a hit opens that alert ("Remind every · Alerts › Low › Alert when")
@@ -1223,12 +1223,12 @@ object SettingsIndex {
                 null,
                 R.string.st_lock_widget to R.string.st_lock_widget_on,
                 R.string.st_lock_hide to R.string.st_lock_hide_on,
-                R.string.st_lock_background to null,
-                R.string.st_lock_appearance to null,
+                R.string.st_lock_background to R.string.st_lock_background_what,
+                R.string.st_lock_appearance to R.string.st_lock_appearance_what,
             )
 
             val pens = SettingsRoute.Pens
-            rows(pens, null, R.string.st_pens_reading to null, pensOnly = true)
+            rows(pens, null, R.string.st_pens_reading to null)
             add(
                 SearchEntry(
                     R.string.st_pens_notify,
@@ -1236,18 +1236,16 @@ object SettingsIndex {
                     trail(pens),
                     summary = R.string.st_pens_notify_summary,
                     keywords = R.string.st_pens_notify_keywords,
-                    pensOnly = true,
                 ),
             )
-            pageRow(SettingsRoute.PenDetection, null, pensOnly = true)
-            rows(pens, R.string.st_pens_yours, R.string.st_pens_yours to null, pensOnly = true)
+            pageRow(SettingsRoute.PenDetection, null)
+            rows(pens, R.string.st_pens_yours, R.string.st_pens_yours to null)
             val detection = SettingsRoute.PenDetection
             rows(
                 detection,
                 R.string.st_pens_priming_group,
                 R.string.st_pens_prime_below to null,
                 R.string.st_pens_prime_before to null,
-                pensOnly = true,
             )
             rows(
                 detection,
@@ -1255,7 +1253,6 @@ object SettingsIndex {
                 R.string.st_pens_cluster to null,
                 R.string.st_pens_pending to null,
                 R.string.st_pens_offer to null,
-                pensOnly = true,
             )
             rows(
                 detection,
@@ -1263,9 +1260,8 @@ object SettingsIndex {
                 R.string.st_pens_match to null,
                 R.string.st_pens_match_units to null,
                 R.string.st_pens_match_share to null,
-                pensOnly = true,
             )
-            rows(detection, null, R.string.st_pens_reset to null, pensOnly = true)
+            rows(detection, null, R.string.st_pens_reset to null)
 
             // Settings › Infusion set (#315) and the pages of her sets; a set's own page has only her set's words
             val set = SettingsRoute.InfusionSet
@@ -1455,7 +1451,6 @@ object SettingsIndex {
                 R.string.st_calendar_title to null,
                 R.string.st_calendar_where to null,
                 R.string.st_calendar_gcal_title to R.string.st_calendar_gcal_hint,
-                seen = Seen.Wearer,
             )
             link(sensorEnd, R.string.st_sensor, SearchTarget.Other(OtherPage.Sensor), R.string.st_sensor_summary_other)
             link(sensorEnd, R.string.st_night_title, SearchTarget.Page(SettingsRoute.NightAlerts), R.string.st_see_night)
@@ -1587,14 +1582,12 @@ object SettingsIndex {
                 R.string.st_from_header,
                 R.string.st_from_wearer to R.string.st_from_wearer_summary,
                 R.string.st_from_custom to R.string.st_from_custom_summary,
-                seen = Seen.Linked,
             )
             rows(
                 from,
                 R.string.st_from_start_from,
                 R.string.st_from_copy to R.string.st_from_copy_summary,
                 R.string.st_from_reset to R.string.st_from_reset_summary,
-                seen = Seen.Linked,
             )
         }
 }

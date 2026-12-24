@@ -457,6 +457,24 @@ extension SettingsModel {
                 fix: .init(label: L10n.t("Choose Pump…")) { [weak self] in self?.choose(.pump) })
     }
 
+    /// Why a setting about one's own glucose is greyed: this Mac shows someone else's.
+    var ownGlucoseNeeds: Greyed? { .unless(!followsSomeoneElse(), L10n.t("Only with your own glucose")) }
+
+    /// Why an alert about one's own pump is greyed (Android `pumpRowGreyed`): someone else's glucose, or no pump, with the way
+    /// to choose one. A pump whose data doesn't come is still one.
+    var ownPumpNeeds: Greyed? {
+        ownGlucoseNeeds
+            ?? .unless(
+                hasPump, L10n.t("Needs an insulin pump"),
+                fix: .init(label: L10n.t("Choose Pump…")) { [weak self] in self?.choose(.pump) })
+    }
+
+    /// Why this Mac can't alert when the wearer answers nothing: it follows no Sukrara, or not with their settings.
+    var escalationNeeds: Greyed? {
+        .unless(linkSource, L10n.t("Needs to follow someone"))
+            ?? .unless(settingsFrom == .wearer, L10n.t("Needs their settings in use"))
+    }
+
     /// Why active insulin can't be used: `pumpNeeds`, or a pump that doesn't send it.
     var insulinNeeds: Greyed? { pumpNeeds ?? .unless(sendsIob, L10n.t("Your pump doesn't send this")) }
 

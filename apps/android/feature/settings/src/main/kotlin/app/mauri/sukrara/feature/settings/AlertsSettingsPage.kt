@@ -9,9 +9,6 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -27,7 +24,6 @@ import androidx.compose.ui.unit.dp
 import app.mauri.sukrara.alerts.AlertKind
 import app.mauri.sukrara.alerts.AlertRing
 import app.mauri.sukrara.alerts.AlertSettings
-import app.mauri.sukrara.alerts.PumpAlertKind
 import app.mauri.sukrara.core.model.AlertQuietSide
 import app.mauri.sukrara.core.model.AlertUiState
 import app.mauri.sukrara.core.model.Clock
@@ -41,6 +37,7 @@ import app.mauri.sukrara.designsystem.alerts.rememberPumpApp
 import app.mauri.sukrara.designsystem.alerts.ringsSummary
 import app.mauri.sukrara.designsystem.dialog.Choice
 import app.mauri.sukrara.designsystem.dialog.ChoiceDialog
+import app.mauri.sukrara.designsystem.dialog.ConfirmDialog
 import app.mauri.sukrara.designsystem.dialog.NumberDialog
 import app.mauri.sukrara.designsystem.dialog.NumberInput
 import app.mauri.sukrara.designsystem.rows.FooterText
@@ -87,6 +84,8 @@ class AlertsActions(
     val setSeparate: (Boolean) -> Unit = {},
     /** Settings › Alerts › Where alerts ring (SPEC §2), for a pump user. */
     val openSources: () -> Unit = {},
+    /** Settings › Alerts › Their pump (SPEC §8): which of the wearer's pump alarms this phone sounds. */
+    val openPumpAlarms: () -> Unit = {},
     /** Settings › Source's *Choose pump*: the way out of the rows that need one. */
     val openChoosePump: () -> Unit = {},
 )
@@ -217,6 +216,7 @@ fun AlertsSettingsContent(
                 } ?: stringResource(R.string.st_not_muted),
                 { dialog = "muteAll" },
                 icon = DsR.drawable.ds_ic_notifications_off,
+                description = stringResource(R.string.st_mute_all_what),
             )
         }
         AlertsLately(ui.alerts.lately, clock)
@@ -305,64 +305,66 @@ fun AlertsSettingsContent(
                 icon = DsR.drawable.ds_ic_bedtime,
             )
         }
-        // #39: a very low nobody answers: the wearer tells the followers; a follower takes those escalations. Only where
-        // they act (Appendix G finding 9)
-        if (ui.escalation != Escalation.None) {
-            SettingsGroup(title = stringResource(R.string.st_escalation_title)) {
-                if (ui.escalation == Escalation.TakeTheirs) {
-                    SwitchRow(
-                        stringResource(R.string.st_escalation_follow),
-                        s.escalation.follow,
-                        { on -> actions.edit { it.copy(escalation = it.escalation.copy(follow = on)) } },
-                        summary = stringResource(R.string.st_escalation_follow_summary),
-                        icon = DsR.drawable.ds_ic_group,
-                    )
-                } else {
-                    SwitchRow(
-                        stringResource(R.string.st_escalation_on),
-                        s.escalation.on,
-                        { on -> actions.edit { it.copy(escalation = it.escalation.copy(on = on)) } },
-                        summary = stringResource(R.string.st_escalation_on_summary),
-                        icon = DsR.drawable.ds_ic_group,
-                    )
-                    ValueRow(
-                        stringResource(R.string.st_escalation_min),
-                        numberLabel(SchemaPrefs.spec("alerts.escalation.min"), s.escalation.min.toDouble()),
-                        { dialog = "escalateMin" },
-                        icon = DsR.drawable.ds_ic_timer,
-                        greyed = greyedBySwitch(s.escalation.on),
-                    )
-                }
-            }
-            FooterText(stringResource(R.string.st_escalation_footer))
-        }
-        // the wearer's pump alarms this phone sounds (SPEC §8): each phone's own, only while it follows someone
-        if (ui.follower) {
-            // far below the main switch: the group says why itself
-            SettingsGroup(title = stringResource(R.string.st_pump_alarms_title), greyed = alertsOff) {
-                for (kind in PumpAlertKind.entries) {
-                    SwitchRow(
-                        stringResource(pumpAlarmName(kind)),
-                        kind in s.pump,
-                        { on -> actions.edit(AlertEdits.pumpAlarm(kind, on)) },
-                        summary = if (kind == PumpAlertKind.STOPPED) stringResource(R.string.st_pump_alarm_pump_stopped_summary) else null,
-                    )
-                }
-            }
-            FooterText(stringResource(R.string.st_pump_alarms_footer))
-        }
-        // the review edits the thresholds: only where this phone's own are in use
-        if (!ui.mirrored) {
-            SettingsGroup {
-                NavigationRow(
-                    stringResource(R.string.st_review_title),
-                    actions.openReview,
-                    summary =
-                        confirmedAt?.let { stringResource(R.string.st_review_confirmed) }
-                            ?: stringResource(R.string.st_review_not_confirmed),
-                    icon = DsR.drawable.ds_ic_rule,
+        // #39: a very low nobody answers: the wearer tells the followers; a follower takes those escalations. Greyed where
+        // they can't act (Appendix G finding 9)
+        SettingsGroup(
+            title = stringResource(R.string.st_escalation_title),
+            greyed =
+                greyedUnless(
+                    ui.escalation != Escalation.None,
+                    // a follower has to take the wearer's settings; from another source there is nobody to tell
+                    stringResource(if (ui.follower) R.string.st_escalation_needs_theirs else DsR.string.ds_only_your_glucose),
+                ),
+        ) {
+            if (ui.follower && !ui.owner) {
+                SwitchRow(
+                    stringResource(R.string.st_escalation_follow),
+                    s.escalation.follow,
+                    { on -> actions.edit { it.copy(escalation = it.escalation.copy(follow = on)) } },
+                    summary = stringResource(R.string.st_escalation_follow_summary),
+                    icon = DsR.drawable.ds_ic_group,
+                )
+            } else {
+                SwitchRow(
+                    stringResource(R.string.st_escalation_on),
+                    s.escalation.on,
+                    { on -> actions.edit { it.copy(escalation = it.escalation.copy(on = on)) } },
+                    summary = stringResource(R.string.st_escalation_on_summary),
+                    icon = DsR.drawable.ds_ic_group,
+                )
+                ValueRow(
+                    stringResource(R.string.st_escalation_min),
+                    numberLabel(SchemaPrefs.spec("alerts.escalation.min"), s.escalation.min.toDouble()),
+                    { dialog = "escalateMin" },
+                    icon = DsR.drawable.ds_ic_timer,
+                    description = stringResource(R.string.st_escalation_min_what),
+                    greyed = greyedBySwitch(s.escalation.on),
                 )
             }
+        }
+        FooterText(stringResource(R.string.st_escalation_footer))
+        // the wearer's pump alarms this phone sounds (SPEC §8): a page of their own, greyed while it follows nobody
+        SettingsGroup {
+            NavigationRow(
+                stringResource(R.string.st_pump_alarms_title),
+                actions.openPumpAlarms,
+                summary = stringResource(R.string.st_pump_alarms_summary),
+                icon = DsR.drawable.ds_ic_dia_pump,
+                greyed = pumpAlarmsGreyed(ui),
+            )
+        }
+        // the review edits this phone's own levels: greyed while the wearer's are in use (nothing to confirm, so it doesn't open)
+        SettingsGroup {
+            NavigationRow(
+                stringResource(R.string.st_review_title),
+                actions.openReview,
+                summary =
+                    confirmedAt?.let { stringResource(R.string.st_review_confirmed) }
+                        ?: stringResource(R.string.st_review_not_confirmed),
+                icon = DsR.drawable.ds_ic_rule,
+                greyed = greyedReadOnly(ui.mirrored),
+                opensGreyed = false,
+            )
         }
         // each quiet rule: the switch turns it on or off, the row opens its page (its length, what it does)
         SettingsGroup(title = stringResource(R.string.st_quiet_title)) {
@@ -375,6 +377,7 @@ fun AlertsSettingsContent(
                 packName(s.sounds.pack),
                 { dialog = "pack" },
                 icon = DsR.drawable.ds_ic_volume_up,
+                description = stringResource(R.string.st_sound_pack_what),
             )
             SwitchRow(
                 stringResource(R.string.st_shuffle),
@@ -517,38 +520,16 @@ private fun AlertsDialogs(
     }
 }
 
-/** A confirmation for turning off something that protects the person (all alerts, the very low alarm). */
-@Composable
-fun ConfirmDialog(
-    title: String,
-    text: String,
-    confirm: String,
-    onClose: () -> Unit,
-    onConfirm: () -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = onClose,
-        title = { Text(title) },
-        text = { Text(text) },
-        confirmButton = {
-            TextButton(onClick = {
-                onConfirm()
-                onClose()
-            }) { Text(confirm) }
-        },
-        dismissButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.st_cancel)) } },
-    )
-}
-
 /** The rows of *Near an alert level* (SPEC §1 #37): the low and high waits and the margin, each one schema number. */
 enum class WaitKind(
     val specId: String,
     @StringRes val title: Int,
+    @StringRes val what: Int,
     @DrawableRes val icon: Int,
 ) {
-    Low("alerts.persistence.lowMin", R.string.st_wait_low, DsR.drawable.ds_ic_dia_low),
-    High("alerts.persistence.highMin", R.string.st_wait_high, DsR.drawable.ds_ic_dia_high),
-    Margin("alerts.persistence.marginMgdl", R.string.st_wait_margin, DsR.drawable.ds_ic_dia_range),
+    Low("alerts.persistence.lowMin", R.string.st_wait_low, R.string.st_wait_low_what, DsR.drawable.ds_ic_dia_low),
+    High("alerts.persistence.highMin", R.string.st_wait_high, R.string.st_wait_high_what, DsR.drawable.ds_ic_dia_high),
+    Margin("alerts.persistence.marginMgdl", R.string.st_wait_margin, R.string.st_wait_margin_what, DsR.drawable.ds_ic_dia_range),
     ;
 
     fun value(s: AlertSettings): Int =
@@ -591,16 +572,3 @@ internal val WATCH_APPS =
         "com.google.android.apps.wear.companion",
         "com.samsung.android.app.watchmanager",
     )
-
-/** A pump alarm kind's row title (SPEC §8: its headline). */
-@StringRes
-internal fun pumpAlarmName(kind: PumpAlertKind): Int =
-    when (kind) {
-        PumpAlertKind.STOPPED -> R.string.st_pump_alarm_pump_stopped
-        PumpAlertKind.BLOCKED -> R.string.st_pump_alarm_pump_blocked
-        PumpAlertKind.EMPTY -> R.string.st_pump_alarm_pump_empty
-        PumpAlertKind.INSULIN_LOW -> R.string.st_pump_alarm_pump_insulin_low
-        PumpAlertKind.BATTERY_LOW -> R.string.st_pump_alarm_pump_battery_low
-        PumpAlertKind.AUTOMATION -> R.string.st_pump_alarm_pump_automation
-        PumpAlertKind.BG -> R.string.st_pump_alarm_pump_bg
-    }

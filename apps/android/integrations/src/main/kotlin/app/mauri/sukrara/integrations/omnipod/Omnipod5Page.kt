@@ -37,6 +37,7 @@ import app.mauri.sukrara.designsystem.rows.InfoRow
 import app.mauri.sukrara.designsystem.rows.NavigationRow
 import app.mauri.sukrara.designsystem.rows.OpenRow
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
+import app.mauri.sukrara.designsystem.rows.greyedUnless
 import app.mauri.sukrara.designsystem.source.WhosePumpGroup
 import app.mauri.sukrara.designsystem.source.WhosePumpState
 import app.mauri.sukrara.integrations.R
@@ -203,9 +204,12 @@ fun Omnipod5Content(
             icon = if (view.access) DsR.drawable.ds_ic_notifications else DsR.drawable.ds_ic_notifications_off,
             warning = !view.access,
         )
-        if (view.installed != null) {
-            OpenRow(stringResource(R.string.in_op5_open), actions.openOmnipod, leading = { ServiceIcon(Service.Omnipod5) })
-        }
+        OpenRow(
+            stringResource(R.string.in_op5_open),
+            actions.openOmnipod,
+            leading = { ServiceIcon(Service.Omnipod5) },
+            greyed = greyedUnless(view.installed != null, stringResource(R.string.in_op5_needs_app)),
+        )
     }
     FooterText(stringResource(R.string.in_op5_footer))
 }

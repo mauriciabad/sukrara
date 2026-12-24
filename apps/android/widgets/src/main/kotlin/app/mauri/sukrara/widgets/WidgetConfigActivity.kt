@@ -47,6 +47,7 @@ import app.mauri.sukrara.designsystem.rows.SettingsChrome
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import app.mauri.sukrara.designsystem.rows.SettingsScaffoldPage
 import app.mauri.sukrara.designsystem.rows.ValueRow
+import app.mauri.sukrara.designsystem.rows.greyedUnless
 import app.mauri.sukrara.designsystem.rows.onOffText
 import app.mauri.sukrara.designsystem.support.ReportProblemGroup
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
@@ -196,19 +197,42 @@ internal fun WidgetSettingsScreen(
         }
         // each row: this widget's own value, or Same as in Settings (the preview above shows what that means)
         SettingsGroup {
-            if (hasGraph) {
-                ValueRow(stringResource(R.string.widget_config_hours), o.hours?.let { hoursLabel(it) } ?: same, { open = "hours" })
-                ValueRow(stringResource(R.string.widget_config_side), o.side?.let { onOffText(it) } ?: same, { open = "side" })
-            }
-            if (hasSlots) {
-                ValueRow(stringResource(R.string.widget_config_metrics), o.slots?.let { metricsLabel(it) } ?: same, { open = "slots" })
-                ValueRow(
-                    stringResource(R.string.widget_config_ring_number),
-                    o.ringRange?.let { rangeLabel(it) } ?: same,
-                    { open = "range" },
-                )
-            }
-            ValueRow(stringResource(R.string.widget_config_sensor), o.sensorTime?.let { onOffText(it) } ?: same, { open = "sensor" })
+            val noGraph = greyedUnless(hasGraph, stringResource(R.string.widget_config_no_graph))
+            val noMetrics = greyedUnless(hasSlots, stringResource(R.string.widget_config_no_metrics))
+            ValueRow(
+                stringResource(R.string.widget_config_hours),
+                o.hours?.let { hoursLabel(it) } ?: same,
+                { open = "hours" },
+                description = stringResource(R.string.widget_config_hours_what),
+                greyed = noGraph,
+            )
+            ValueRow(
+                stringResource(R.string.widget_config_side),
+                o.side?.let { onOffText(it) } ?: same,
+                { open = "side" },
+                description = stringResource(R.string.widget_config_side_what),
+                greyed = noGraph,
+            )
+            ValueRow(
+                stringResource(R.string.widget_config_metrics),
+                o.slots?.let { metricsLabel(it) } ?: same,
+                { open = "slots" },
+                description = stringResource(R.string.widget_config_metrics_what),
+                greyed = noMetrics,
+            )
+            ValueRow(
+                stringResource(R.string.widget_config_ring_number),
+                o.ringRange?.let { rangeLabel(it) } ?: same,
+                { open = "range" },
+                description = stringResource(R.string.widget_config_ring_what),
+                greyed = noMetrics,
+            )
+            ValueRow(
+                stringResource(R.string.widget_config_sensor),
+                o.sensorTime?.let { onOffText(it) } ?: same,
+                { open = "sensor" },
+                description = stringResource(R.string.widget_config_sensor_what),
+            )
         }
         ReportProblemGroup(ReportPlace.Widget)
         Row(

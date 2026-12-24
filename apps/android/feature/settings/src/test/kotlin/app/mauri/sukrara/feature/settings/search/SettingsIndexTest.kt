@@ -79,6 +79,7 @@ import app.mauri.sukrara.feature.settings.NightAlertsContent
 import app.mauri.sukrara.feature.settings.NightKindContent
 import app.mauri.sukrara.feature.settings.OverviewActions
 import app.mauri.sukrara.feature.settings.OverviewSharing
+import app.mauri.sukrara.feature.settings.PumpAlarmsContent
 import app.mauri.sukrara.feature.settings.QuietKind
 import app.mauri.sukrara.feature.settings.QuietRuleContent
 import app.mauri.sukrara.feature.settings.R
@@ -328,6 +329,18 @@ class SettingsIndexTest {
                     clock,
                     AlertsActions(),
                 ) {}
+            },
+            // someone else's glucose from a service (#337): what needs a Sukrara to follow, or your own, greyed
+            Scene("alerts (their service)", SearchTarget.Page(SettingsRoute.Alerts)) {
+                AlertsSettingsContent(
+                    AlertsUi(AlertSettings(), AlertUiState(), owner = false, pumpRows = true),
+                    null,
+                    clock,
+                    AlertsActions(),
+                ) {}
+            },
+            Scene("their pump", SearchTarget.Page(SettingsRoute.PumpAlarms)) {
+                PumpAlarmsContent(AlertsUi(AlertSettings(), AlertUiState(), follower = true, owner = false), {}) {}
             },
             Scene("alert sources", SearchTarget.Page(SettingsRoute.AlertSources)) {
                 AlertSourcesContent(

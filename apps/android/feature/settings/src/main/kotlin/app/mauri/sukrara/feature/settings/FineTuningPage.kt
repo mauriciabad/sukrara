@@ -46,10 +46,10 @@ fun FineTuningContent(
                     { dialog = "wait:${which.name}" },
                     icon = which.icon,
                     readOnly = ui.mirrored,
+                    description = stringResource(which.what),
                 )
             }
         }
-        FooterText(stringResource(R.string.st_wait_footer))
 
         SettingsGroup(title = stringResource(R.string.st_actions_title)) {
             for (a in ActionLength.entries) {
@@ -58,6 +58,7 @@ fun FineTuningContent(
                     numberLabel(SchemaPrefs.spec(a.specId), a.value(s).toDouble()),
                     { dialog = "action:${a.name}" },
                     icon = a.icon,
+                    description = stringResource(a.what),
                 )
             }
         }
@@ -137,12 +138,13 @@ private fun FineTuningDialogs(
 private enum class ActionLength(
     val specId: String,
     val title: Int,
+    val what: Int,
     val icon: Int,
 ) {
-    Mute("alerts.actions.muteMin", R.string.st_action_mute, DsR.drawable.ds_ic_notifications_off),
-    Relax("alerts.actions.relaxMin", R.string.st_action_relax, DsR.drawable.ds_ic_snooze),
-    BackMgdl("alerts.actions.backMgdl", R.string.st_action_back_mgdl, DsR.drawable.ds_ic_trending_down),
-    BackMin("alerts.actions.backMin", R.string.st_action_back_min, DsR.drawable.ds_ic_timer),
+    Mute("alerts.actions.muteMin", R.string.st_action_mute, R.string.st_action_mute_what, DsR.drawable.ds_ic_notifications_off),
+    Relax("alerts.actions.relaxMin", R.string.st_action_relax, R.string.st_action_relax_what, DsR.drawable.ds_ic_snooze),
+    BackMgdl("alerts.actions.backMgdl", R.string.st_action_back_mgdl, R.string.st_action_back_mgdl_what, DsR.drawable.ds_ic_trending_down),
+    BackMin("alerts.actions.backMin", R.string.st_action_back_min, R.string.st_action_back_min_what, DsR.drawable.ds_ic_timer),
     ;
 
     fun value(s: AlertSettings): Int =

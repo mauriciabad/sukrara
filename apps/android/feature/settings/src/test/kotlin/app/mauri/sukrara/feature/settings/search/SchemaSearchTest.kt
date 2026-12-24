@@ -132,7 +132,7 @@ class SchemaSearchTest {
             put("alerts.escalation.on", R.string.st_escalation_on to page(SettingsRoute.Alerts))
             put("alerts.escalation.min", R.string.st_escalation_min to page(SettingsRoute.Alerts))
             put("alerts.escalation.follow", R.string.st_escalation_follow to page(SettingsRoute.Alerts))
-            put("alerts.pump", R.string.st_pump_alarm_pump_blocked to page(SettingsRoute.Alerts))
+            put("alerts.pump", R.string.st_pump_alarm_pump_blocked to page(SettingsRoute.PumpAlarms))
             put("alerts.night.on", R.string.st_night_use to page(SettingsRoute.NightAlerts))
             put("alerts.night.from", R.string.st_night_from to page(SettingsRoute.NightAlerts))
             put("alerts.night.to", R.string.st_night_to to page(SettingsRoute.NightAlerts))

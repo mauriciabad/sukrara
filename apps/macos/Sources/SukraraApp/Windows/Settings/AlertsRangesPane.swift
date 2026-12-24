@@ -8,7 +8,9 @@ import SwiftUI
 
 /// Alerts: alerts on/off; each kind as a row with its summary and Details… (threshold, repeat, its sound with ▶, Like
 /// an alarm, Send Test Alert; the fast ones also the trend arrow, the same setting as Readings'); the way to the ranges
-/// (Readings), kept apart from these levels; Automatic Mute; the sound pack with ▶ and Different sound each time;
+/// (Readings), kept apart from these levels; Where Alerts Ring and High that won't come down (greyed without a pump); If a
+/// very low gets no answer and Their Pump (greyed while this Mac follows no Sukrara); Automatic Mute; the sound pack with ▶
+/// and Different sound each time;
 /// Notification Settings…; Fine-tuning… (the waits near an alert level, #37, and what the notification's buttons offer);
 /// and what is quiet right now with its ways out. The mirrored
 /// rules (each kind's on / threshold / repeat but no data's, Automatic Mute) are read-only outside Custom; what
@@ -68,61 +70,58 @@ struct AlertsRangesPane: View {
             }
             if let controller { ActiveNowSection(alerts: controller) }
             // a pump user's *Where should your alerts ring?* (SPEC §2 "Alert sources"): this Mac's own answer, asked only
-            // on her own glucose (following someone else it isn't applied)
-            let hers = !model.followsSomeoneElse()
-            if SettingsModel.pumpOffered && hers
-                && (model.pumpUser || model.pumpState().source != nil || !model.alerts.settings.rings.isEmpty)
-            {
+            // on her own glucose (following someone else it isn't applied); greyed without them
+            if SettingsModel.pumpOffered {
+                // an answer already given can always be changed
+                let why = model.alerts.settings.rings.isEmpty ? model.ownPumpNeeds : model.ownGlucoseNeeds
                 Section {
                     AlertSourcesChoice(rings: model.alerts.settings.rings) { r in model.alerts.update { $0.rings = r } }
+                        .greyedText(why)
                 } header: {
-                    Text(L10n.t("Where should your alerts ring?"))
+                    GroupHeader(L10n.t("Where Alerts Ring"), greyed: why)
                 }
             }
             // SPEC §9: a high that won't come down after her bolus asks her to check the set and ketones (its
             // notification's Turn Off lands here)
-            if SettingsModel.pumpOffered && hers && (model.pumpUser || model.pumpState().source != nil) {
+            if SettingsModel.pumpOffered {
                 Section {
-                    Toggle(L10n.t("High that won't come down"), isOn: alertBinding(\.highCheck))
-                } footer: {
-                    Text(
+                    SwitchRow(
+                        L10n.t("High that won't come down"),
                         L10n.t(
                             "After your bolus, asks you once to check the set and ketones when a high isn't coming down. Never a dose."
-                        )
-                    ).formFooter()
+                        ), isOn: alertBinding(\.highCheck), greyed: model.ownPumpNeeds)
                 }
             }
             nightSection
             // #39: the wearer's very low nobody answered on its phone, escalated to this Mac: only while their settings
-            // apply (the wearer's alerts are mirrored), never where it does nothing (Appendix G finding 9)
-            if model.settingsFrom == .wearer && model.linkSource {
-                Section {
-                    Toggle(L10n.t("When they don't answer a very low"), isOn: alertBinding(\.escalation.follow))
-                } header: {
-                    Text(L10n.t("If a very low gets no answer"))
-                } footer: {
-                    Text(
-                        L10n.t(
-                            "Alert me, also when muted here, if nobody answers it on their phone: “Very low · no response”."
-                        )
-                    )
-                    .formFooter()
-                }
+            // apply (the wearer's alerts are mirrored), greyed where it does nothing (Appendix G finding 9)
+            Section {
+                SwitchRow(
+                    L10n.t("When they don't answer a very low"),
+                    L10n.t(
+                        "Alert me, also when muted here, if nobody answers it on their phone: “Very low · no response”."
+                    ), isOn: alertBinding(\.escalation.follow), greyed: model.escalationNeeds)
+            } header: {
+                Text(L10n.t("If a very low gets no answer"))
             }
-            // SPEC §8: the wearer's pump alarms that ring here, this Mac's own (never mirrored), while it follows someone
-            if model.linkSource { theirPumpSection }
+            // SPEC §8: the wearer's pump alarms that ring here, this Mac's own (never mirrored), greyed while it follows nobody
+            theirPumpSection
             // each quiet rule: its switch and what it is set to; Details… opens its length and what it does
             Section(L10n.t("Automatic Mute")) {
                 ForEach(QuietRuleKind.allCases, id: \.self) { quietRow($0) }
             }
             Section(L10n.t("Sounds")) {
                 HStack {
-                    Picker(L10n.t("Sound pack"), selection: alertBinding(\.sounds.pack)) {
+                    Picker(selection: alertBinding(\.sounds.pack)) {
                         ForEach(SettingsSpec.options["soundPack"] ?? [], id: \.self) { Text(Self.packName($0)).tag($0) }
+                    } label: {
+                        RowLabel(L10n.t("Sound pack"), L10n.t("What every alert without a sound of its own plays"))
                     }
                     PreviewButton(pack: model.alerts.settings.sounds.pack, kind: .low)
                 }
-                Toggle(L10n.t("Different sound each time"), isOn: alertBinding(\.sounds.shuffle))
+                SwitchRow(
+                    L10n.t("Different sound each time"), L10n.t("A pack can have several for the same alert"),
+                    isOn: alertBinding(\.sounds.shuffle))
                 HStack {
                     Text(L10n.t("Banners, Focus and the lock screen are in System Settings."))
                         .font(.callout).foregroundStyle(.secondary)
@@ -191,20 +190,17 @@ struct AlertsRangesPane: View {
     /// *Their Pump* (SPEC §8): one switch per kind of the wearer's pump alarms, titled by its notification's headline;
     /// the first three (insulin isn't going in) are on by default.
     @ViewBuilder private var theirPumpSection: some View {
-        let off = Greyed.unless(model.alerts.settings.on, L10n.t("Needs alerts on"))
+        let off =
+            Greyed.unless(model.linkSource, L10n.t("Needs to follow someone with a pump"))
+            ?? .unless(model.alerts.settings.on, L10n.t("Needs alerts on"))
         Section {
             ForEach(PumpAlertKind.allCases, id: \.self) { kind in
-                Toggle(isOn: pumpBinding(kind)) {
-                    Text(Self.pumpKindName(kind))
-                    if kind == .stopped {
-                        Text(L10n.t("Also an empty battery, an expired pod or a set that came off"))
-                    }
-                }
-                .greyed(off)
+                SwitchRow(
+                    Self.pumpKindName(kind), Self.pumpKindMeans(kind), isOn: pumpBinding(kind), greyed: off, says: false
+                )
             }
         } header: {
-            Text(L10n.t("Their Pump"))
-            GreyedNote(why: off)
+            GroupHeader(L10n.t("Their Pump"), greyed: off)
         } footer: {
             Text(
                 L10n.t(
@@ -235,6 +231,19 @@ struct AlertsRangesPane: View {
         case .batteryLow: L10n.t("Pump battery low")
         case .automation: L10n.t("Automation off")
         case .bg: L10n.t("Fingerstick needed")
+        }
+    }
+
+    /// What happened, for each.
+    static func pumpKindMeans(_ k: PumpAlertKind) -> String {
+        switch k {
+        case .stopped: L10n.t("Also an empty battery, an expired pod or a set that came off")
+        case .blocked: L10n.t("The set, its tube or the pod lets no insulin through")
+        case .empty: L10n.t("The reservoir or the pod is empty")
+        case .insulinLow: L10n.t("Little left in the reservoir or the pod")
+        case .batteryLow: L10n.t("It needs a new battery or a charge soon")
+        case .automation: L10n.t("The pump no longer adjusts the insulin by itself")
+        case .bg: L10n.t("The pump asks for one")
         }
     }
 
@@ -401,6 +410,18 @@ struct AlertsRangesPane: View {
         Binding(
             get: { model.alerts.settings[keyPath: path] }, set: { v in model.alerts.update { $0[keyPath: path] = v } })
     }
+
+    /// What the number that starts `k` is: a glucose, how fast it changes, or how long nothing came.
+    static func levelName(_ k: AlertKind) -> String {
+        switch k.group {
+        case .level: L10n.t("Alert Level")
+        case .rate: L10n.t("Trend")
+        case .noData: L10n.t("Time Without Readings")
+        }
+    }
+
+    /// *Like an alarm* on a Mac: a Time Sensitive notification.
+    static var alarmMeans: String { L10n.t("Shows and plays during a Focus too, when Sukrara is allowed to") }
 
     static func kindName(_ k: AlertKind) -> String {
         switch k {
@@ -612,7 +633,7 @@ struct AlertDetails: View {
                         let format = SettingsSpec.numbers[number]
                     {
                         NumberSettingRow(
-                            label: L10n.t("Alert Level"), format: format,
+                            label: AlertsRangesPane.levelName(kind), format: format,
                             value: Binding(
                                 get: { shown.threshold }, set: { v in model.alerts.update { $0[kind].threshold = v } }),
                             readOnly: readOnly,
@@ -655,8 +676,8 @@ struct AlertDetails: View {
                         }
                         PreviewButton(pack: model.alerts.settings.soundPack(for: kind), kind: kind)
                     }
-                    Toggle(
-                        L10n.t("Like an alarm"),
+                    SwitchRow(
+                        L10n.t("Like an alarm"), AlertsRangesPane.alarmMeans,
                         isOn: Binding(
                             get: { model.alerts.settings[kind].alarm },
                             set: { v in model.alerts.update { $0[kind].alarm = v } }))
@@ -666,7 +687,7 @@ struct AlertDetails: View {
                 } footer: {
                     Text(
                         L10n.t(
-                            "Like an alarm: Time Sensitive, so it shows and plays during a Focus when Sukrara is allowed to. The test alert is a real notification titled “Test”; nothing is muted or logged."
+                            "The test alert is a real notification titled “Test”; nothing is muted or logged."
                         )
                     )
                     .formFooter()
@@ -748,7 +769,7 @@ private struct NightDetails: View {
                         let format = SettingsSpec.numbers[number]
                     {
                         NumberSettingRow(
-                            label: L10n.t("Alert Level"), format: format,
+                            label: AlertsRangesPane.levelName(kind), format: format,
                             value: Binding(
                                 get: { shown.threshold },
                                 set: { v in model.alerts.update { $0.night[kind].threshold = v } }),
@@ -771,13 +792,11 @@ private struct NightDetails: View {
                         readOnly: readOnly
                     )
                     .greyed(off)
-                    Toggle(
-                        L10n.t("Like an alarm"),
+                    SwitchRow(
+                        L10n.t("Like an alarm"), AlertsRangesPane.alarmMeans,
                         isOn: Binding(
                             get: { model.alerts.settings.night[kind].alarm },
-                            set: { v in model.alerts.update { $0.night[kind].alarm = v } })
-                    )
-                    .greyed(off)
+                            set: { v in model.alerts.update { $0.night[kind].alarm = v } }), greyed: off, says: false)
                 } footer: {
                     Text(off?.reason ?? L10n.t("Applies only between the night alerts' start and end."))
                         .formFooter()
@@ -787,7 +806,7 @@ private struct NightDetails: View {
             DialogButtons(L10n.t("Done"), cancel: nil, confirm: done)
                 .padding([.horizontal, .bottom], 20)
         }
-        .frame(width: 480, height: 380)
+        .frame(width: 480, height: 400)
     }
 }
 
@@ -802,27 +821,30 @@ struct FineTuning: View {
         VStack(spacing: 0) {
             Form {
                 Section {
-                    waitRow(L10n.t("Low alerts wait"), SettingsSpec.persistLow, \.lowMin)
-                    waitRow(L10n.t("High alerts wait"), SettingsSpec.persistHigh, \.highMin)
-                    waitRow(L10n.t("Ignore bounces within"), SettingsSpec.persistMargin, \.marginMgdl)
+                    waitRow(
+                        L10n.t("Low alerts wait"),
+                        L10n.t("A low must last this long in a row. Very low never waits"), SettingsSpec.persistLow,
+                        \.lowMin)
+                    waitRow(
+                        L10n.t("High alerts wait"),
+                        L10n.t("High and very high must last this long in a row. Extremely high never waits"),
+                        SettingsSpec.persistHigh, \.highMin)
+                    waitRow(
+                        L10n.t("Ignore bounces within"),
+                        L10n.t(
+                            "A smaller return into range is still the same alert: no new first one, and its treatments still count"
+                        ), SettingsSpec.persistMargin, \.marginMgdl)
                 } header: {
                     Text(L10n.t("Near an Alert Level"))
-                } footer: {
-                    Text(
-                        L10n.t(
-                            "A low or a high alerts only once glucose has been out of range this long in a row. Very low and extremely high never wait. A bounce back into range smaller than the margin is the same episode: no new first alert, and its treatments still count."
-                        )
-                    )
-                    .formFooter()
                 }
                 Section {
                     NumberSettingRow(
-                        label: L10n.t("Mute first offers"), format: SettingsSpec.actionMute,
+                        label: L10n.t("Mute for"), detail: L10n.t("What an alert's Mute button offers first"),
+                        format: SettingsSpec.actionMute,
                         value: Binding(
                             get: { Double(model.alerts.settings.notificationActions.muteMin) },
                             set: { v in model.alerts.update { $0.notificationActions.muteMin = Int(v) } }))
                     Picker(
-                        L10n.t("Remind less: every"),
                         selection: Binding(
                             get: { model.alerts.settings.notificationActions.relaxMin },
                             set: { v in model.alerts.update { $0.notificationActions.relaxMin = v } })
@@ -832,33 +854,33 @@ struct FineTuning: View {
                         ForEach(choices.contains(current) ? choices : [current] + choices, id: \.self) {
                             Text(Durations.text($0)).tag($0)
                         }
+                    } label: {
+                        RowLabel(
+                            L10n.t("Remind less: every"),
+                            L10n.t("How often an alert repeats after you choose Remind less"))
                     }
                     NumberSettingRow(
-                        label: L10n.t("Back in range by"), format: SettingsSpec.backMgdl,
+                        label: L10n.t("Back in range by"),
+                        detail: L10n.t("How far inside the range ends Mute and Remind less"),
+                        format: SettingsSpec.backMgdl,
                         value: Binding(
                             get: { Double(model.alerts.settings.notificationActions.backMgdl) },
                             set: { v in model.alerts.update { $0.notificationActions.backMgdl = Int(v) } }))
                     NumberSettingRow(
-                        label: L10n.t("For at least"), format: SettingsSpec.backMin,
+                        label: L10n.t("Back in range for"), detail: L10n.t("And how long it has to stay there"),
+                        format: SettingsSpec.backMin,
                         value: Binding(
                             get: { Double(model.alerts.settings.notificationActions.backMin) },
                             set: { v in model.alerts.update { $0.notificationActions.backMin = Int(v) } }))
                 } header: {
-                    Text(L10n.t("From the notification"))
-                } footer: {
-                    Text(
-                        L10n.t(
-                            "Mute and Remind less end once the value is back inside the alert level by this margin for this long."
-                        )
-                    )
-                    .formFooter()
+                    Text(L10n.t("Notification Buttons"))
                 }
             }
             .formStyle(.grouped)
             DialogButtons(L10n.t("Done"), cancel: nil, confirm: done)
                 .padding([.horizontal, .bottom], 20)
         }
-        .frame(width: 480, height: 600)
+        .frame(width: 480, height: 640)
     }
 
     /// "Waits near an alert level: lows Off, highs 15 min · Mute 30 min": what the sheet holds, on its row in the pane.
@@ -871,10 +893,10 @@ struct FineTuning: View {
 
     /// One row of *Near an Alert Level* (SPEC §1 #37): read-only while the wearer's rules apply.
     private func waitRow(
-        _ label: String, _ format: NumberSpec, _ path: WritableKeyPath<PersistenceSettings, Int>
+        _ label: String, _ detail: String, _ format: NumberSpec, _ path: WritableKeyPath<PersistenceSettings, Int>
     ) -> some View {
         NumberSettingRow(
-            label: label, format: format,
+            label: label, detail: detail, format: format,
             value: Binding(
                 get: { Double(model.shownAlerts.persistence[keyPath: path]) },
                 set: { v in model.alerts.update { $0.persistence[keyPath: path] = Int(v) } }),

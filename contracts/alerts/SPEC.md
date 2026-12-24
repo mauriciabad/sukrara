@@ -946,7 +946,7 @@ The wearer's own phone never rings them again (her pump and its app do).
 - **Seen**: a swipe or a click takes it away until the alarm's next ring (a new alarm, or Mute all ending). A restart
   shows what is still up again without sound, unless it was swiped away.
 - **Settings**: `pump` (§3), on each device, never mirrored (docs/50 Settings, "Following"): Android Settings ›
-  Alerts › *Their pump*, the Mac Settings › Alerts › *Their Pump*, one switch per kind, shown while following someone. A
+  Alerts › *Their pump* (a page), the Mac Settings › Alerts › *Their Pump*, one switch per kind, greyed while following nobody. A
   kind turned on while its alarm is up rings at once (a settings change counts at once, §1); turned off, it goes.
 - **Where it shows**: Android a notification of its own per kind on the channel *Pump alarms* (`alert.pump`: heads-up,
   notification volume, the sound pack's no-data sound and vibration; Do Not Disturb as the person set it), never

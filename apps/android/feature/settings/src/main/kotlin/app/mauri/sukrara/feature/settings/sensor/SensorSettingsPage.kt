@@ -17,7 +17,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -49,8 +48,10 @@ import app.mauri.sukrara.core.model.SensorAction
 import app.mauri.sukrara.core.model.SensorLook
 import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SourceKind
+import app.mauri.sukrara.designsystem.dialog.ConfirmDialog
 import app.mauri.sukrara.designsystem.dialog.NumberDialog
 import app.mauri.sukrara.designsystem.dialog.NumberInput
+import app.mauri.sukrara.designsystem.field.SukraraTextField
 import app.mauri.sukrara.designsystem.icons.Service
 import app.mauri.sukrara.designsystem.icons.ServiceIcon
 import app.mauri.sukrara.designsystem.looks.drawable
@@ -58,6 +59,7 @@ import app.mauri.sukrara.designsystem.openPage
 import app.mauri.sukrara.designsystem.rows.DangerRow
 import app.mauri.sukrara.designsystem.rows.FooterText
 import app.mauri.sukrara.designsystem.rows.Greyable
+import app.mauri.sukrara.designsystem.rows.Greyed
 import app.mauri.sukrara.designsystem.rows.InfoRow
 import app.mauri.sukrara.designsystem.rows.NavigationRow
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
@@ -70,7 +72,6 @@ import app.mauri.sukrara.designsystem.rows.greyedUnless
 import app.mauri.sukrara.designsystem.rows.showUndo
 import app.mauri.sukrara.designsystem.source.titleRes
 import app.mauri.sukrara.feature.settings.BlockedTapsKind
-import app.mauri.sukrara.feature.settings.ConfirmDialog
 import app.mauri.sukrara.feature.settings.R
 import app.mauri.sukrara.feature.settings.SchemaPrefs
 import app.mauri.sukrara.feature.settings.SeeAlso
@@ -236,9 +237,13 @@ fun SensorSettingsContent(
         // a Nightscout site, a Dexcom's app or Dexcom Share: no sensor is paired or started on this phone, no LibreView
         // account is needed
         val apart = state.spec?.kind in listOf(SourceKind.Nightscout, SourceKind.DexcomApp, SourceKind.DexcomShare)
-        if (state.source == SourceChoice.Libre3Direct && !apart && !state.pump) ThisPhoneGroup(state, actions)
+        ThisPhoneGroup(state, actions, read = state.source == SourceChoice.Libre3Direct && !apart && !state.pump)
         // nor for a pump's sensor (never sent to LibreView, docs/51 D10)
-        if (!apart && !state.pump) AccountGroup(state.account, actions)
+        AccountGroup(
+            state.account,
+            actions,
+            greyedUnless(!apart && !state.pump, stringResource(R.string.st_sensor_needs_libre)),
+        )
         if (life != null && editingStart && life.canSetStart) {
             val set = remember { life.start.takeIf { life.manual } }
             SensorStartSheet(
@@ -790,30 +795,38 @@ private fun SensorRows(
     // the sensor read here has it on top; a Nightscout site's is started in its own app (its start: the Started row),
     // a pump's on the pump
     val readHere = !state.online && state.source == SourceChoice.Libre3Direct
-    if (!readHere && state.spec?.kind != SourceKind.Nightscout && !state.pump) {
-        PairRow(state, actions)
-    }
-    // the way back (#272): any day of the sensor's life
-    if (state.libre3) {
-        NavigationRow(
-            stringResource(R.string.st_sensor_move),
-            actions.moveToLibreApp,
-            icon = DsR.drawable.ds_ic_logout,
-            summary = stringResource(R.string.st_sensor_move_summary),
+    if (!readHere) {
+        PairRow(
+            state,
+            actions,
+            greyedUnless(!state.pump, stringResource(R.string.st_sensor_pump_reads))
+                ?: greyedUnless(state.spec?.kind != SourceKind.Nightscout, stringResource(R.string.st_sensor_site_reads)),
         )
     }
+    // the way back (#272): any day of the sensor's life. It is something to do, not a page: greyed, it doesn't open
+    NavigationRow(
+        stringResource(R.string.st_sensor_move),
+        actions.moveToLibreApp,
+        icon = DsR.drawable.ds_ic_logout,
+        summary = stringResource(R.string.st_sensor_move_summary),
+        greyed = greyedUnless(state.libre3, stringResource(R.string.st_sensor_needs_libre3)),
+        opensGreyed = false,
+    )
 }
 
-/** *Pair new sensor* (LibreLinkUp: the takeover, from the Libre app to Sukrara). */
+/** *Pair new sensor*, greyed where another device starts it (LibreLinkUp: the takeover, from the Libre app to Sukrara). */
 @Composable
 private fun PairRow(
     state: SensorSettingsState,
     actions: SensorSettingsActions,
+    greyed: Greyed?,
 ) {
     NavigationRow(
         stringResource(R.string.st_sensor_pair_new),
         actions.pairNewSensor,
-        icon = DsR.drawable.ds_ic_add,
+        icon = DsR.drawable.ds_ic_nfc,
+        greyed = greyed,
+        opensGreyed = false,
         summary =
             stringResource(
                 if (state.source ==
@@ -830,17 +843,19 @@ private fun PairRow(
 /**
  * What this phone does with the sensor: open Sukrara when a sensor is scanned (NFC; blocked by Android → a warning
  * row that opens Android's screen allowing the taps, its switch still turns it off) and *Forget this sensor* (asks
- * first).
+ * first). Not [read] here (another source): greyed whole.
  */
 @Composable
 private fun ThisPhoneGroup(
     state: SensorSettingsState,
     actions: SensorSettingsActions,
+    read: Boolean,
 ) {
-    val scan = state.openOnScan
-    if (scan == null && !state.paired) return
-    SettingsGroup(title = stringResource(R.string.st_sensor_this_phone)) {
-        scan?.let {
+    SettingsGroup(
+        title = stringResource(R.string.st_sensor_this_phone),
+        greyed = greyedUnless(read, stringResource(R.string.st_sensor_needs_read)),
+    ) {
+        (state.openOnScan ?: OpenOnScan(on = false)).let {
             if (it.on && it.blocked) {
                 // a warning row: the row opens Android's screen, the switch still turns it off
                 SplitSwitchRow(
@@ -858,21 +873,21 @@ private fun ThisPhoneGroup(
                     it.on,
                     actions.setOpenOnScan,
                     summary = stringResource(R.string.st_sensor_open_on_scan_summary),
-                    icon = DsR.drawable.ds_ic_nfc,
+                    icon = DsR.drawable.ds_ic_smartphone,
+                    greyed = greyedUnless(state.openOnScan != null, stringResource(R.string.st_pens_needs_nfc)),
                 )
             }
         }
-        if (state.paired) {
-            DangerRow(
-                title = stringResource(R.string.st_sensor_forget),
-                confirmTitle = stringResource(R.string.st_sensor_forget_title),
-                confirmText = stringResource(R.string.st_sensor_forget_text),
-                confirmAction = stringResource(R.string.st_sensor_forget_confirm),
-                onConfirm = actions.forget,
-                summary = stringResource(R.string.st_sensor_forget_summary),
-                icon = DsR.drawable.ds_ic_link_off,
-            )
-        }
+        DangerRow(
+            title = stringResource(R.string.st_sensor_forget),
+            confirmTitle = stringResource(R.string.st_sensor_forget_title),
+            confirmText = stringResource(R.string.st_sensor_forget_text),
+            confirmAction = stringResource(R.string.st_sensor_forget_confirm),
+            onConfirm = actions.forget,
+            summary = stringResource(R.string.st_sensor_forget_summary),
+            icon = DsR.drawable.ds_ic_link_off,
+            greyed = greyedUnless(state.paired, stringResource(R.string.st_sensor_needs_paired)),
+        )
     }
 }
 
@@ -1058,11 +1073,10 @@ internal fun JugglucoSecretDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.st_sensor_juggluco_secret_dialog_text))
-                OutlinedTextField(
+                SukraraTextField(
                     typed,
                     { typed = it },
                     label = { Text(stringResource(R.string.st_sensor_juggluco_secret)) },
-                    singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     modifier = Modifier.fillMaxWidth(),
@@ -1098,14 +1112,16 @@ internal fun JugglucoSecretDialog(
 private fun AccountGroup(
     account: LibreViewSummary?,
     actions: SensorSettingsActions,
+    greyed: Greyed?,
 ) {
-    SettingsGroup(title = stringResource(R.string.st_sensor_libreview)) {
+    SettingsGroup(title = stringResource(R.string.st_sensor_libreview), greyed = greyed) {
         if (account == null) {
             NavigationRow(
                 stringResource(R.string.st_sensor_sign_in),
                 actions.signIn,
                 summary = stringResource(R.string.st_sensor_signed_out_text),
                 leading = { ServiceIcon(Service.LibreView) },
+                opensGreyed = false,
             )
         } else {
             // THE account screen (shared with the LibreView upload): who is signed in, *Sign out*, or the sign-in again
@@ -1114,12 +1130,14 @@ private fun AccountGroup(
                 actions.signIn,
                 summary = account.email.ifEmpty { null },
                 leading = { ServiceIcon(Service.LibreView) },
+                opensGreyed = false,
             )
             account.receiverId?.let {
                 InfoRow(
                     stringResource(R.string.st_sensor_receiver_id),
                     summary = it.toString(),
                     icon = DsR.drawable.ds_ic_receipt_long,
+                    description = stringResource(R.string.st_sensor_receiver_what),
                 )
             }
         }

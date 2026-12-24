@@ -28,6 +28,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.mauri.sukrara.core.model.Durations
+import app.mauri.sukrara.designsystem.dialog.ConfirmDialog
 import app.mauri.sukrara.designsystem.dialog.NumberDialog
 import app.mauri.sukrara.designsystem.dialog.NumberInput
 import app.mauri.sukrara.designsystem.errors.UserErrors
@@ -297,6 +298,7 @@ fun LibreViewContent(
             intervalText(state.intervalMin),
             { choosingInterval = true },
             icon = DsR.drawable.ds_ic_schedule,
+            description = stringResource(R.string.in_lv_interval_what),
         )
     }
     FooterText(stringResource(R.string.in_lv_footer))
@@ -304,11 +306,25 @@ fun LibreViewContent(
         TakeOverDialog(takeOver, actions, beside) { setTaking(false) }
     }
     if (sendingAgain) {
-        SendAgainDialog(actions.sendAgain) { sendingAgain = false }
+        // the watchdog stopped the upload (the Libre app stopped uploading right after Sukrara's sign-in): what to do there first
+        ConfirmDialog(
+            stringResource(R.string.in_lv_send_again_title),
+            stringResource(R.string.in_lv_send_again_text),
+            stringResource(R.string.in_lv_send_again),
+            { sendingAgain = false },
+            onConfirm = actions.sendAgain,
+        )
     }
     val earlierFrom = state.earlierFrom
     if (sendingEarlier && earlierFrom != null) {
-        SendEarlierDialog(earlierFrom, actions.sendEarlier) { sendingEarlier = false }
+        // why it is asked: another app may have sent it already, and LibreView would count it twice
+        ConfirmDialog(
+            stringResource(R.string.in_lv_earlier_title),
+            stringResource(R.string.in_lv_earlier_text, dateTime(earlierFrom)),
+            stringResource(R.string.in_lv_earlier_send),
+            { sendingEarlier = false },
+            onConfirm = actions.sendEarlier,
+        )
     }
     if (choosingInterval) {
         val words = CardWords.of(LocalContext.current.resources).durations
@@ -343,57 +359,6 @@ private fun dateTime(at: Instant): String =
         at.toEpochMilli(),
         DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_MONTH,
     )
-
-/**
- * *Send earlier glucose*: what goes up (the current sensor's glucose from [from]) and why it is asked (another app may
- * have sent it: LibreView would count it twice); *Send* or *Cancel*.
- */
-@Composable
-private fun SendEarlierDialog(
-    from: Instant,
-    send: () -> Unit,
-    onClose: () -> Unit,
-) {
-    val haptics = rememberHaptics()
-    AlertDialog(
-        onDismissRequest = onClose,
-        title = { Text(stringResource(R.string.in_lv_earlier_title)) },
-        text = { Text(stringResource(R.string.in_lv_earlier_text, dateTime(from)), style = MaterialTheme.typography.bodyMedium) },
-        confirmButton = {
-            TextButton(onClick = {
-                haptics.confirm()
-                send()
-                onClose()
-            }) { Text(stringResource(R.string.in_lv_earlier_send)) }
-        },
-        dismissButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.in_cancel)) } },
-    )
-}
-
-/**
- * The watchdog stopped the upload (the Libre app stopped uploading right after Sukrara's sign-in): what to do in the
- * Libre app first, then *Send again* or *Cancel*.
- */
-@Composable
-private fun SendAgainDialog(
-    send: () -> Unit,
-    onClose: () -> Unit,
-) {
-    val haptics = rememberHaptics()
-    AlertDialog(
-        onDismissRequest = onClose,
-        title = { Text(stringResource(R.string.in_lv_send_again_title)) },
-        text = { Text(stringResource(R.string.in_lv_send_again_text), style = MaterialTheme.typography.bodyMedium) },
-        confirmButton = {
-            TextButton(onClick = {
-                haptics.confirm()
-                send()
-                onClose()
-            }) { Text(stringResource(R.string.in_lv_send_again)) }
-        },
-        dismissButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.in_cancel)) } },
-    )
-}
 
 /**
  * Another device uploads for the account: what *Take over* does, *Take over* or *Cancel*. No password: the account is

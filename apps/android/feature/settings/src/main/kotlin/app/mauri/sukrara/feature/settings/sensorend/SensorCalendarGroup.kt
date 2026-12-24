@@ -41,6 +41,7 @@ import app.mauri.sukrara.designsystem.dialog.Choice
 import app.mauri.sukrara.designsystem.dialog.ChoiceDialog
 import app.mauri.sukrara.designsystem.icons.PackageIcon
 import app.mauri.sukrara.designsystem.openPage
+import app.mauri.sukrara.designsystem.rows.Greyed
 import app.mauri.sukrara.designsystem.rows.NavigationRow
 import app.mauri.sukrara.designsystem.rows.OpenRow
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
@@ -113,6 +114,7 @@ private const val GOOGLE_CALENDAR = "com.google.android.calendar"
 fun SensorCalendarGroup(
     state: SensorCalendarState,
     port: SensorCalendarPort,
+    greyed: Greyed? = null,
 ) {
     val context = LocalContext.current
     val activity = LocalActivity.current
@@ -139,7 +141,7 @@ fun SensorCalendarGroup(
             }
         }
     val where = if (state.own) stringResource(R.string.st_calendar_own) else state.name
-    SettingsGroup(title = stringResource(R.string.st_calendar_group)) {
+    SettingsGroup(title = stringResource(R.string.st_calendar_group), greyed = greyed) {
         SwitchRow(
             stringResource(R.string.st_calendar_title),
             state.on,

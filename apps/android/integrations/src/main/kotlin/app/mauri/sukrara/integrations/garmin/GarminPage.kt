@@ -34,6 +34,7 @@ import app.mauri.sukrara.designsystem.rows.NavigationRow
 import app.mauri.sukrara.designsystem.rows.RowButton
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import app.mauri.sukrara.designsystem.rows.SettingsIntro
+import app.mauri.sukrara.designsystem.rows.greyedBySwitch
 import app.mauri.sukrara.graph.WatchDisplay
 import app.mauri.sukrara.integrations.R
 import app.mauri.sukrara.integrations.localserver.ServerReader
@@ -578,144 +579,145 @@ fun GarminContent(
             },
     )
     UpdateNotice(status as? GarminStatus.Outdated, actions)
-    if (s.on) {
-        if (s.garminConnect) {
-            // always enabled: SPA draws a disabled button's label at full contrast, and a send with no watch near does no harm
-            ActionButtonsRow(
-                listOf(
-                    RowButton(stringResource(R.string.in_garmin_send_now), DsR.drawable.ds_ic_send, onClick = actions.sendNow),
-                    if (status == GarminStatus.NoBluetooth) {
-                        RowButton(
-                            stringResource(R.string.in_garmin_gcm_info),
-                            DsR.drawable.ds_ic_open_in_new,
-                            onClick = actions.openGarminConnectInfo,
-                        )
-                    } else {
-                        RowButton(
-                            stringResource(R.string.in_garmin_gcm),
-                            DsR.drawable.ds_ic_open_in_new,
-                            spoken = stringResource(R.string.in_garmin_open_gcm),
-                            onClick = actions.openGarminConnect,
-                        )
-                    },
-                ),
-            )
-            // the watch app rings each alert itself, and Garmin Connect may forward the phone's too (SPEC §13 decided
-            // 2): only who feels both acts on it (5.0 watches, and some 5.x ones, rely on Garmin Connect's)
-            if (s.watches.any { it.has(GarminApp.App) == true }) FooterText(stringResource(R.string.in_garmin_two_buzz))
-            SettingsGroup(title = stringResource(R.string.in_garmin_watches)) {
-                if (s.answering == true && s.watches.isEmpty()) {
-                    InfoRow(
-                        stringResource(R.string.in_garmin_no_watch),
-                        summary = stringResource(R.string.in_garmin_no_watch_summary),
+    if (s.garminConnect) {
+        // while on, always enabled: a send with no watch near does no harm
+        ActionButtonsRow(
+            listOf(
+                RowButton(stringResource(R.string.in_garmin_send_now), DsR.drawable.ds_ic_send, onClick = actions.sendNow),
+                if (status == GarminStatus.NoBluetooth) {
+                    RowButton(
+                        stringResource(R.string.in_garmin_gcm_info),
+                        DsR.drawable.ds_ic_open_in_new,
+                        onClick = actions.openGarminConnectInfo,
                     )
-                }
-                for (w in s.watches) {
-                    InfoRow(w.name, summary = watchText(WatchLine.of(w, s, now), now))
-                }
-            }
-            // Sukrara's own Connect IQ apps per watch (one watch: Sukrara on your watch): the watch app (it opens that
-            // watch's settings) and the data field, then the watch faces, each with its kind's Connect IQ icon. With
-            // several watches each lists the same apps: no icons. While Garmin Connect hasn't said which watches it
-            // knows, nothing is known about them. An app on no watch is a store row further down instead (a group
-            // left empty goes)
-            val store = storeApps(s, now)
-            val apps = GarminApp.entries.filterNot { it.isFace || it in store }
-            val faces = GarminApp.faces.filterNot { it in store }
-            val icons = s.watches.size <= 1
-            if (s.watches.isEmpty() && s.answering != false) {
-                if (apps.isNotEmpty()) {
-                    SettingsGroup(title = stringResource(R.string.in_garmin_sukrara_group)) {
-                        for (app in apps) {
-                            InfoRow(stringResource(app.nameRes), summary = appText(app, AppLine.of(app, s, now), now), icon = app.iconRes)
-                        }
-                    }
-                }
-                if (faces.isNotEmpty()) {
-                    SettingsGroup(title = stringResource(R.string.in_garmin_faces_group)) {
-                        for (face in faces) {
-                            InfoRow(
-                                stringResource(face.nameRes),
-                                summary = appText(face, AppLine.of(face, s, now), now),
-                                icon = face.iconRes,
-                            )
-                        }
-                    }
-                }
-            }
-            for (w in s.watches) {
-                val one = s.watches.size == 1
-                val appsTitle =
-                    if (one) {
-                        stringResource(
-                            R.string.in_garmin_sukrara_group,
-                        )
-                    } else {
-                        stringResource(R.string.in_garmin_sukrara_on, w.name)
-                    }
-                if (apps.isNotEmpty()) {
-                    SettingsGroup(title = appsTitle) {
-                        for (app in apps) {
-                            val text = appText(app, AppLine.on(app, w, s, now), now)
-                            val icon = app.iconRes.takeIf { icons }
-                            if (app == GarminApp.App) {
-                                NavigationRow(
-                                    stringResource(app.nameRes),
-                                    { actions.openWatch(w.id, w.name) },
-                                    summary = listOfNotNull(text, ownText(ui.own[w.id])).joinToString("\n"),
-                                    icon = icon,
-                                )
-                            } else {
-                                InfoRow(stringResource(app.nameRes), summary = text, icon = icon)
-                            }
-                        }
-                    }
-                }
-                val facesTitle =
-                    if (one) {
-                        stringResource(
-                            R.string.in_garmin_faces_group,
-                        )
-                    } else {
-                        stringResource(R.string.in_garmin_faces_on, w.name)
-                    }
-                if (faces.isNotEmpty()) {
-                    SettingsGroup(title = facesTitle) {
-                        for (face in faces) {
-                            InfoRow(
-                                stringResource(face.nameRes),
-                                summary = appText(face, AppLine.on(face, w, s, now), now),
-                                icon = face.iconRes.takeIf { icons },
-                            )
-                        }
-                    }
-                }
-            }
-            // a watch Garmin Connect no longer knows that kept its own settings: its row lets them go (once it answered)
-            if (s.answering == true) {
-                for ((id, d) in ui.own.filterKeys { id -> s.watches.none { it.id == id } }) {
-                    val name = ui.ownNames[id] ?: stringResource(R.string.in_garmin_watch_unnamed)
-                    SettingsGroup(title = stringResource(R.string.in_garmin_sukrara_on, name)) {
-                        NavigationRow(
-                            stringResource(GarminApp.App.nameRes),
-                            { actions.openWatch(id, name) },
-                            summary = "${stringResource(R.string.in_garmin_watch_gone)}\n${ownText(d)}",
-                        )
-                    }
-                }
-            }
-        } else {
-            ActionButtonsRow(
-                listOf(
+                } else {
                     RowButton(
                         stringResource(R.string.in_garmin_gcm),
-                        DsR.drawable.ds_ic_download,
-                        spoken = stringResource(R.string.in_garmin_get_gcm),
-                        onClick = actions.getGarminConnect,
-                    ),
-                ),
-            )
+                        DsR.drawable.ds_ic_open_in_new,
+                        spoken = stringResource(R.string.in_garmin_open_gcm),
+                        onClick = actions.openGarminConnect,
+                    )
+                },
+            ),
+            greyed = greyedBySwitch(s.on),
+        )
+    }
+    if (s.garminConnect && s.on) {
+        // the watch app rings each alert itself, and Garmin Connect may forward the phone's too (SPEC §13 decided
+        // 2): only who feels both acts on it (5.0 watches, and some 5.x ones, rely on Garmin Connect's)
+        if (s.watches.any { it.has(GarminApp.App) == true }) FooterText(stringResource(R.string.in_garmin_two_buzz))
+        SettingsGroup(title = stringResource(R.string.in_garmin_watches)) {
+            if (s.answering == true && s.watches.isEmpty()) {
+                InfoRow(
+                    stringResource(R.string.in_garmin_no_watch),
+                    summary = stringResource(R.string.in_garmin_no_watch_summary),
+                )
+            }
+            for (w in s.watches) {
+                InfoRow(w.name, summary = watchText(WatchLine.of(w, s, now), now))
+            }
         }
+        // Sukrara's own Connect IQ apps per watch (one watch: Sukrara on your watch): the watch app (it opens that
+        // watch's settings) and the data field, then the watch faces, each with its kind's Connect IQ icon. With
+        // several watches each lists the same apps: no icons. While Garmin Connect hasn't said which watches it
+        // knows, nothing is known about them. An app on no watch is a store row further down instead (a group
+        // left empty goes)
+        val store = storeApps(s, now)
+        val apps = GarminApp.entries.filterNot { it.isFace || it in store }
+        val faces = GarminApp.faces.filterNot { it in store }
+        val icons = s.watches.size <= 1
+        if (s.watches.isEmpty() && s.answering != false) {
+            if (apps.isNotEmpty()) {
+                SettingsGroup(title = stringResource(R.string.in_garmin_sukrara_group)) {
+                    for (app in apps) {
+                        InfoRow(stringResource(app.nameRes), summary = appText(app, AppLine.of(app, s, now), now), icon = app.iconRes)
+                    }
+                }
+            }
+            if (faces.isNotEmpty()) {
+                SettingsGroup(title = stringResource(R.string.in_garmin_faces_group)) {
+                    for (face in faces) {
+                        InfoRow(
+                            stringResource(face.nameRes),
+                            summary = appText(face, AppLine.of(face, s, now), now),
+                            icon = face.iconRes,
+                        )
+                    }
+                }
+            }
+        }
+        for (w in s.watches) {
+            val one = s.watches.size == 1
+            val appsTitle =
+                if (one) {
+                    stringResource(
+                        R.string.in_garmin_sukrara_group,
+                    )
+                } else {
+                    stringResource(R.string.in_garmin_sukrara_on, w.name)
+                }
+            if (apps.isNotEmpty()) {
+                SettingsGroup(title = appsTitle) {
+                    for (app in apps) {
+                        val text = appText(app, AppLine.on(app, w, s, now), now)
+                        val icon = app.iconRes.takeIf { icons }
+                        if (app == GarminApp.App) {
+                            NavigationRow(
+                                stringResource(app.nameRes),
+                                { actions.openWatch(w.id, w.name) },
+                                summary = listOfNotNull(text, ownText(ui.own[w.id])).joinToString("\n"),
+                                icon = icon,
+                            )
+                        } else {
+                            InfoRow(stringResource(app.nameRes), summary = text, icon = icon)
+                        }
+                    }
+                }
+            }
+            val facesTitle =
+                if (one) {
+                    stringResource(
+                        R.string.in_garmin_faces_group,
+                    )
+                } else {
+                    stringResource(R.string.in_garmin_faces_on, w.name)
+                }
+            if (faces.isNotEmpty()) {
+                SettingsGroup(title = facesTitle) {
+                    for (face in faces) {
+                        InfoRow(
+                            stringResource(face.nameRes),
+                            summary = appText(face, AppLine.on(face, w, s, now), now),
+                            icon = face.iconRes.takeIf { icons },
+                        )
+                    }
+                }
+            }
+        }
+        // a watch Garmin Connect no longer knows that kept its own settings: its row lets them go (once it answered)
+        if (s.answering == true) {
+            for ((id, d) in ui.own.filterKeys { id -> s.watches.none { it.id == id } }) {
+                val name = ui.ownNames[id] ?: stringResource(R.string.in_garmin_watch_unnamed)
+                SettingsGroup(title = stringResource(R.string.in_garmin_sukrara_on, name)) {
+                    NavigationRow(
+                        stringResource(GarminApp.App.nameRes),
+                        { actions.openWatch(id, name) },
+                        summary = "${stringResource(R.string.in_garmin_watch_gone)}\n${ownText(d)}",
+                    )
+                }
+            }
+        }
+    } else if (!s.garminConnect) {
+        ActionButtonsRow(
+            listOf(
+                RowButton(
+                    stringResource(R.string.in_garmin_gcm),
+                    DsR.drawable.ds_ic_download,
+                    spoken = stringResource(R.string.in_garmin_get_gcm),
+                    onClick = actions.getGarminConnect,
+                ),
+            ),
+        )
     }
     // each of Sukrara's apps on no watch, whatever the switch: a row that opens its Connect IQ store listing
     val listed = storeApps(s, now)

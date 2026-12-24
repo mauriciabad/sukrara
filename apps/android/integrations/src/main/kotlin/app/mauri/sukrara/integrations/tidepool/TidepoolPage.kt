@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -36,6 +35,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.designsystem.errors.UserErrors
+import app.mauri.sukrara.designsystem.field.SukraraTextField
 import app.mauri.sukrara.designsystem.rows.DangerRow
 import app.mauri.sukrara.designsystem.rows.FooterText
 import app.mauri.sukrara.designsystem.rows.Greyable
@@ -213,51 +213,50 @@ fun TidepoolContent(
             actions.change { it.copy(treatments = v) }
         }, summary = stringResource(R.string.in_ns_entries_summary))
         // LibreLinkUp's glucose (contracts/sources/outputs.json "on"): Tidepool may link LibreView itself (US)
-        if (state.role?.kind == SourceKind.LibreLinkUp) {
-            SwitchRow(
-                stringResource(R.string.in_tp_from_llu),
-                s.fromLibreLinkUp,
-                { v ->
-                    actions.change { it.copy(fromLibreLinkUp = v) }
-                },
-                summary = stringResource(if (s.fromLibreLinkUp) R.string.in_tp_from_llu_on else R.string.in_tp_from_llu_off),
-            )
-        }
+        SwitchRow(
+            stringResource(R.string.in_tp_from_llu),
+            s.fromLibreLinkUp,
+            { v ->
+                actions.change { it.copy(fromLibreLinkUp = v) }
+            },
+            summary = stringResource(if (s.fromLibreLinkUp) R.string.in_tp_from_llu_on else R.string.in_tp_from_llu_off),
+            greyed = greyedUnless(state.role?.kind == SourceKind.LibreLinkUp, stringResource(R.string.in_tp_needs_llu)),
+        )
         // a Dexcom's, the same: Tidepool may link Dexcom itself (US)
-        if (state.role?.kind == SourceKind.DexcomApp || state.role?.kind == SourceKind.DexcomShare) {
-            SwitchRow(
-                stringResource(R.string.in_tp_from_dexcom),
-                s.fromDexcom,
-                { v ->
-                    actions.change { it.copy(fromDexcom = v) }
-                },
-                summary = stringResource(if (s.fromDexcom) R.string.in_tp_from_dexcom_on else R.string.in_tp_from_dexcom_off),
-            )
-        }
+        val dexcom = state.role?.kind == SourceKind.DexcomApp || state.role?.kind == SourceKind.DexcomShare
+        SwitchRow(
+            stringResource(R.string.in_tp_from_dexcom),
+            s.fromDexcom,
+            { v ->
+                actions.change { it.copy(fromDexcom = v) }
+            },
+            summary = stringResource(if (s.fromDexcom) R.string.in_tp_from_dexcom_on else R.string.in_tp_from_dexcom_off),
+            greyed = greyedUnless(dexcom, stringResource(R.string.in_tp_needs_dexcom)),
+        )
         // an online source's data, or a MiniMed pump's (contracts/sources/outputs.json "off"): its site, or CareLink, may
         // already send it to Tidepool
         val pump = state.role?.kind == SourceKind.MiniMed
-        if (state.role?.kind == SourceKind.Nightscout || pump || s.fromSource) {
-            val row: @Composable () -> Unit = {
-                SwitchRow(
-                    stringResource(if (pump) R.string.in_tp_from_minimed else R.string.in_tp_from_source),
-                    s.fromSource,
-                    { v ->
-                        actions.change { it.copy(fromSource = v) }
-                    },
-                    summary =
-                        stringResource(
-                            when {
-                                pump && s.fromSource -> R.string.in_tp_from_minimed_on
-                                pump -> R.string.in_tp_from_minimed_summary
-                                s.fromSource -> R.string.in_tp_from_source_on
-                                else -> R.string.in_tp_from_source_summary
-                            },
-                        ),
-                )
-            }
-            if (s.fromSource) UsableAnyway(row) else row()
+        val online = state.role?.kind == SourceKind.Nightscout || pump || s.fromSource
+        val row: @Composable () -> Unit = {
+            SwitchRow(
+                stringResource(if (pump) R.string.in_tp_from_minimed else R.string.in_tp_from_source),
+                s.fromSource,
+                { v ->
+                    actions.change { it.copy(fromSource = v) }
+                },
+                summary =
+                    stringResource(
+                        when {
+                            pump && s.fromSource -> R.string.in_tp_from_minimed_on
+                            pump -> R.string.in_tp_from_minimed_summary
+                            s.fromSource -> R.string.in_tp_from_source_on
+                            else -> R.string.in_tp_from_source_summary
+                        },
+                    ),
+                greyed = greyedUnless(online, stringResource(R.string.in_tp_needs_online)),
+            )
         }
+        if (s.fromSource) UsableAnyway(row) else row()
     }
     if (state.signedIn) {
         SettingsGroup {
@@ -298,26 +297,24 @@ private fun SignInDialog(
         title = { Text(stringResource(R.string.in_tp_dialog_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
+                SukraraTextField(
                     email,
                     {
                         email = it
                         actions.reset()
                     },
                     label = { Text(stringResource(R.string.in_tp_email)) },
-                    singleLine = true,
                     keyboardOptions =
                         KeyboardOptions(keyboardType = KeyboardType.Email, autoCorrectEnabled = false, imeAction = ImeAction.Next),
                     modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.EmailAddress },
                 )
-                OutlinedTextField(
+                SukraraTextField(
                     password,
                     {
                         password = it
                         actions.reset()
                     },
                     label = { Text(stringResource(R.string.in_tp_password)) },
-                    singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions =
                         KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false, imeAction = ImeAction.Done),

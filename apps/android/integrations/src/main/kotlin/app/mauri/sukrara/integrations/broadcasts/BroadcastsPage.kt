@@ -28,6 +28,7 @@ import app.mauri.sukrara.designsystem.agoText
 import app.mauri.sukrara.designsystem.icons.PackageIcon
 import app.mauri.sukrara.designsystem.rows.ActionRow
 import app.mauri.sukrara.designsystem.rows.FooterText
+import app.mauri.sukrara.designsystem.rows.Greyed
 import app.mauri.sukrara.designsystem.rows.InfoRow
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import app.mauri.sukrara.designsystem.rows.SettingsIntro
@@ -193,6 +194,15 @@ fun BroadcastsContent(
             // allowed while this phone wore the sensor: still removable here
             for (a in ui.apps.orEmpty().filter { it.allowed || it.problem != null }) {
                 ActionRow(stringResource(R.string.in_bc_remove, a.label), { actions.remove(a.pkg) }, leading = { PackageIcon(a.pkg) })
+            }
+        }
+        // what there would be, greyed
+        ui.apps.orEmpty().filter { !it.allowed && it.problem == null }.takeIf { it.isNotEmpty() }?.let { apps ->
+            SettingsGroup(
+                title = stringResource(R.string.in_bc_apps_group),
+                greyed = Greyed(stringResource(DsR.string.ds_only_your_glucose)),
+            ) {
+                for (a in apps) SwitchRow(a.label, false, {}, summary = formats(a.actions), leading = { PackageIcon(a.pkg) })
             }
         }
         FooterText(stringResource(R.string.in_bc_footer))

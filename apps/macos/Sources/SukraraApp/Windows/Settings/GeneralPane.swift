@@ -24,20 +24,25 @@ struct GeneralPane: View {
 
     var body: some View {
         Form {
-            // only while the source is another Sukrara: every other source runs this Mac's own settings
-            if model.linkSource {
-                Section {
+            // every other source runs this Mac's own settings: greyed
+            Section {
+                if model.linkSource {
                     SettingsFromPicker(model: model)
-                } header: {
-                    Text(L10n.t("Settings"))
-                } footer: {
-                    Text(
-                        L10n.t(
-                            "Their settings decide the ranges, the trend arrow, the time shown, the rings, the lines, the last treatment, the sensor countdown and when to alert; This Mac's own lets you set them here. Sounds, the no-data alert, the notification's buttons and each place's own time shown and sensor time are always this Mac's."
-                        )
-                    )
-                    .formFooter()
+                } else {
+                    Picker(L10n.t("Settings from"), selection: .constant(SettingsFrom.custom)) {
+                        ForEach(SettingsFrom.allCases, id: \.self) { Text(SettingsFromPicker.name($0, model)).tag($0) }
+                    }
+                    .greyed(Greyed(reason: L10n.t("Needs to follow someone")), reason: .under)
                 }
+            } header: {
+                Text(L10n.t("Settings"))
+            } footer: {
+                Text(
+                    L10n.t(
+                        "Their settings decide the ranges, the trend arrow, the time shown, the rings, the lines, the last treatment, the sensor countdown and when to alert; This Mac's own lets you set them here. Sounds, the no-data alert, the notification's buttons and each place's own time shown and sensor time are always this Mac's."
+                    )
+                )
+                .formFooter()
             }
             MenubarSection(model: model)
             Section {
@@ -187,8 +192,8 @@ struct OpenAtLoginRows: View {
 
     var body: some View {
         if let loginItem {
-            Toggle(
-                L10n.t("Open at login"),
+            SwitchRow(
+                L10n.t("Open at login"), Self.means,
                 isOn: Binding(get: { loginItem.status.isOn }, set: { loginItem.set($0) }))
             if let note = Self.note(loginItem.status, error: loginItem.lastError) {
                 Notice(note)
@@ -197,11 +202,13 @@ struct OpenAtLoginRows: View {
                 Button(L10n.t("Open Login Items…"), action: loginItem.openSettings)
             }
         } else {
-            Toggle(L10n.t("Open at login"), isOn: .constant(false))
-                .greyed(
-                    Greyed(reason: L10n.t("Not available in this run (development or test build).")), reason: .under)
+            SwitchRow(
+                L10n.t("Open at login"), Self.means, isOn: .constant(false),
+                greyed: Greyed(reason: L10n.t("Not available in this run (development or test build).")))
         }
     }
+
+    private static var means: String { L10n.t("Alerts work from the start, without opening Sukrara yourself") }
 
     /// The line under the switch (a refused change first: it explains why the switch didn't move), nil when the
     /// switch says it all (on / off).

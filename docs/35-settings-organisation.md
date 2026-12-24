@@ -55,7 +55,7 @@ What each page or pane holds today:
 | Sensor reminders and calendar | Sensor end (Android only) | — |
 | Glucose source, Juggluco | Sensor page (`source.source`, the secret) | General › Source (Juggluco on this network) |
 | Alerts | Alerts page: switch, kinds, night, escalation, review, quiet times, wait, notification actions, sounds; plus Alert reliability | Alerts pane: the same sections, plus Focus |
-| Settings from | a start page row (follower) | General, and atop every mirrored pane |
+| Settings from | a start page row (greyed while following nobody) | General, and atop every mirrored pane |
 | Search | yes (`search/SettingsIndex.kt`) | none (the schema says "a few panes") |
 
 Mismatches between the two apps:

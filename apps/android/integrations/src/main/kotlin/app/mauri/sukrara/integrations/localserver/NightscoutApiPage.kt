@@ -16,9 +16,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -39,6 +36,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.mauri.sukrara.designsystem.agoText
 import app.mauri.sukrara.designsystem.appInfo
+import app.mauri.sukrara.designsystem.dialog.ConfirmDialog
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
 import app.mauri.sukrara.designsystem.openPage
 import app.mauri.sukrara.designsystem.rows.ActionRow
@@ -289,53 +287,55 @@ fun NightscoutApiContent(
         }
     }
     LanGroup(ui, now, actions)
-    if (ui.on || ui.secret !is SecretView.Hidden) {
-        SettingsGroup(title = stringResource(R.string.in_nsapi_secret_group)) {
-            when (val s = ui.secret) {
-                SecretView.Hidden -> {
-                    ActionRow(
-                        stringResource(R.string.in_nsapi_show_secret),
-                        actions.showSecret,
-                        summary = stringResource(R.string.in_nsapi_show_secret_summary),
-                    )
-                }
-
-                is SecretView.Shown -> {
-                    SecureWindow()
-                    CopyRow(s.secret, stringResource(R.string.in_nsapi_secret_label), stringResource(R.string.in_nsapi_copy))
-                    InfoRow(
-                        stringResource(R.string.in_nsapi_xdrip_url),
-                        summary = "http://${s.secret}@127.0.0.1:${NightscoutApi.PORT}",
-                    )
-                    InfoRow(
-                        stringResource(R.string.in_nsapi_token_url),
-                        summary = "http://127.0.0.1:${NightscoutApi.PORT}/?token=${s.secret}",
-                    )
-                    if (s.lanSecret != null && ui.lanOn) {
-                        CopyRow(s.lanSecret, stringResource(R.string.in_nsapi_lan_secret_label), stringResource(R.string.in_nsapi_lan_copy))
-                        (ui.lan as? LanState.Listening)?.let { l ->
-                            InfoRow(
-                                stringResource(R.string.in_nsapi_lan_url),
-                                summary = "http://${s.lanSecret}@${l.address}:${NightscoutApi.PORT}",
-                            )
-                        }
-                    }
-                    ActionRow(stringResource(R.string.in_nsapi_hide_secret), actions.hideSecret)
-                }
-
-                SecretView.Unreadable -> {
-                    InfoRow(stringResource(R.string.in_nsapi_secret_unreadable))
-                }
+    // far below the main switch: the group says why itself. A secret on screen can always be hidden
+    SettingsGroup(
+        title = stringResource(R.string.in_nsapi_secret_group),
+        greyed = greyedUnless(ui.on || ui.secret !is SecretView.Hidden, stringResource(R.string.in_nsapi_lan_needs_api)),
+    ) {
+        when (val s = ui.secret) {
+            SecretView.Hidden -> {
+                ActionRow(
+                    stringResource(R.string.in_nsapi_show_secret),
+                    actions.showSecret,
+                    summary = stringResource(R.string.in_nsapi_show_secret_summary),
+                )
             }
-            DangerRow(
-                stringResource(R.string.in_nsapi_new_secret),
-                stringResource(R.string.in_nsapi_new_secret_title),
-                stringResource(R.string.in_nsapi_new_secret_text),
-                stringResource(R.string.in_nsapi_new_secret_action),
-                actions.renewSecret,
-                summary = stringResource(R.string.in_nsapi_new_secret_summary),
-            )
+
+            is SecretView.Shown -> {
+                SecureWindow()
+                CopyRow(s.secret, stringResource(R.string.in_nsapi_secret_label), stringResource(R.string.in_nsapi_copy))
+                InfoRow(
+                    stringResource(R.string.in_nsapi_xdrip_url),
+                    summary = "http://${s.secret}@127.0.0.1:${NightscoutApi.PORT}",
+                )
+                InfoRow(
+                    stringResource(R.string.in_nsapi_token_url),
+                    summary = "http://127.0.0.1:${NightscoutApi.PORT}/?token=${s.secret}",
+                )
+                if (s.lanSecret != null && ui.lanOn) {
+                    CopyRow(s.lanSecret, stringResource(R.string.in_nsapi_lan_secret_label), stringResource(R.string.in_nsapi_lan_copy))
+                    (ui.lan as? LanState.Listening)?.let { l ->
+                        InfoRow(
+                            stringResource(R.string.in_nsapi_lan_url),
+                            summary = "http://${s.lanSecret}@${l.address}:${NightscoutApi.PORT}",
+                        )
+                    }
+                }
+                ActionRow(stringResource(R.string.in_nsapi_hide_secret), actions.hideSecret)
+            }
+
+            SecretView.Unreadable -> {
+                InfoRow(stringResource(R.string.in_nsapi_secret_unreadable))
+            }
         }
+        DangerRow(
+            stringResource(R.string.in_nsapi_new_secret),
+            stringResource(R.string.in_nsapi_new_secret_title),
+            stringResource(R.string.in_nsapi_new_secret_text),
+            stringResource(R.string.in_nsapi_new_secret_action),
+            actions.renewSecret,
+            summary = stringResource(R.string.in_nsapi_new_secret_summary),
+        )
     }
     FooterText(stringResource(R.string.in_nsapi_footer))
 }
@@ -477,18 +477,12 @@ private fun LanGroup(
         InfoRow(stringResource(R.string.in_nsapi_lan_warning_title), summary = stringResource(R.string.in_nsapi_lan_warning))
     }
     if (confirm) {
-        AlertDialog(
-            onDismissRequest = { confirm = false },
-            title = { Text(stringResource(R.string.in_nsapi_lan_confirm_title)) },
-            text = { Text(stringResource(R.string.in_nsapi_lan_warning)) },
-            confirmButton = {
-                TextButton({
-                    confirm = false
-                    actions.setLan(true)
-                }) { Text(stringResource(R.string.in_nsapi_lan_confirm_action)) }
-            },
-            dismissButton = { TextButton({ confirm = false }) { Text(stringResource(android.R.string.cancel)) } },
-        )
+        ConfirmDialog(
+            stringResource(R.string.in_nsapi_lan_confirm_title),
+            stringResource(R.string.in_nsapi_lan_warning),
+            stringResource(R.string.in_nsapi_lan_confirm_action),
+            { confirm = false },
+        ) { actions.setLan(true) }
     }
 }
 

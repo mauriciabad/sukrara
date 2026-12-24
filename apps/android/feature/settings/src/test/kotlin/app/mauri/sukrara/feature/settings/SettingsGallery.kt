@@ -259,7 +259,15 @@ class SettingsGallery {
             },
             "overview-muted" to { SettingsOverviewContent(true, muted, AlertReadiness.Ready, clock, OverviewActions()) {} },
             "overview-follower" to {
-                SettingsOverviewContent(true, AlertUiState(), AlertReadiness.Ready, clock, OverviewActions(), settingsFrom = fromWearer) {}
+                SettingsOverviewContent(
+                    true,
+                    AlertUiState(),
+                    AlertReadiness.Ready,
+                    clock,
+                    OverviewActions(),
+                    sharing = OverviewSharing(wearer = false),
+                    settingsFrom = fromWearer,
+                ) {}
             },
             "from-wearer" to { SettingsFromContent(fromWearer, clock, SettingsFromActions(), onBack = {}) },
             "from-wearer-waiting" to
