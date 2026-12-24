@@ -248,12 +248,12 @@ class GlucoseAlertPresenter(
 
     /**
      * Whether [part]'s ring comes while another group's ring is still sounding (its ring window) and that one goes
-     * first in the runtime's ring order ([ringOrder]: alarm-level, then the most severe, then level → rate → no data).
+     * first in the runtime's ring order ([RingRank]).
      */
     private fun outranked(part: GlucoseAlert): Boolean {
         val ringing = front?.takeIf { it != part.group }?.let(parts::get) ?: return false
         if (clock() - frontRangAt >= LiveNotification.RING_WINDOW_MS) return false
-        return RANK.compare(ringing, part) <= 0
+        return ringing.rank <= part.rank
     }
 
     /** The alert the glucose notification shows now: the ringing group's, else the newest; the others as a line. */
@@ -297,9 +297,5 @@ class GlucoseAlertPresenter(
         return now
     }
 
-    private companion object {
-        /** The ring order's ([ringOrder]): alarm-level first, then the most severe, then level → rate → no data. */
-        val RANK: Comparator<GlucoseAlert> =
-            compareBy<GlucoseAlert>({ !it.alarm }, { -it.kind.severity }, { it.group.ordinal })
-    }
+    private val GlucoseAlert.rank get() = RingRank(alarm, kind)
 }

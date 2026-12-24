@@ -185,7 +185,7 @@ class AlertsModule(
             clock = android.os.SystemClock::elapsedRealtime,
             questions = TimedCalls(QUESTION_MS),
             others = TimedCalls(QUESTION_MS),
-            later = { ring -> scope.launch { runtime.heardLate(ring) } },
+            later = { ring, how -> scope.launch { runtime.heardLate(ring, how) } },
         )
 
     val notifier =

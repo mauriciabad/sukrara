@@ -70,7 +70,7 @@ interface AlertPresenter {
     suspend fun beforeRing() = Unit
 
     /**
-     * Waits until the rings of one moment have sounded, those of [due] in their order, and sounds what Android didn't play:
+     * Waits until the rings of one moment have sounded, those of [due] in any order, and sounds what Android didn't play:
      * how each came out ([RingProof]). Only then does a ring count as rung.
      */
     suspend fun prove(due: List<DueRing>): List<Rang> =

@@ -103,6 +103,26 @@ class AlertRingOrderTest {
         assertEquals(ids(kind), ids(ringOrder(kind, lowNotif)))
     }
 
+    /** #372: retries came first, in no order, and a falling fast at notification volume sounded in place of the very low. */
+    @Test fun `what rings again takes its place among what rings now`() {
+        val s = lowNotif.withRule(AlertKind.FALLING_FAST, lowNotif.rule(AlertKind.FALLING_FAST).copy(alarm = false))
+        val falling = fire(AlertKind.FALLING_FAST, "r")
+        val veryLow = fire(AlertKind.VERY_LOW, "v")
+        val clear = AlertEffect.Clear(AlertKind.LOW, "a")
+        assertEquals(listOf("clear a", "fire v", "fire r"), ids(ringOrder(listOf(clear, veryLow), s, listOf(falling.firing))))
+        val back = AlertEffect.Back(Side.LOW)
+        assertEquals(listOf("Back", "fire v", "fire r"), ids(ringOrder(listOf(back, falling), s, listOf(veryLow.firing))))
+        val tried = listOf(falling.firing, veryLow.firing)
+        for (again in listOf(tried, tried.reversed())) {
+            assertEquals(listOf("Schedule", "fire v", "fire r"), ids(ringOrder(listOf(AlertEffect.Schedule(2_000)), s, again)))
+        }
+        // one that nobody answered on the wearer's phone rings as an alarm, however it is set
+        val quiet = settings(lowAlarm = false).let { it.withRule(AlertKind.VERY_LOW, it.rule(AlertKind.VERY_LOW).copy(alarm = false)) }
+        val escalated = veryLow.firing.copy(escalated = true)
+        assertEquals(listOf("fire r", "fire v"), ids(ringOrder(listOf(falling), quiet, listOf(veryLow.firing))))
+        assertEquals(listOf("fire v", "fire r"), ids(ringOrder(listOf(falling), quiet, listOf(escalated))))
+    }
+
     @Test fun `two ringing Fires of one group keep their order`() {
         val effects = listOf(fire(AlertKind.FALLING_FAST, "r"), fire(AlertKind.LOW, "a"), fire(AlertKind.VERY_LOW, "b"))
         // the run is [r, a] (b is a second LEVEL fire): low before falling fast there, b stays last

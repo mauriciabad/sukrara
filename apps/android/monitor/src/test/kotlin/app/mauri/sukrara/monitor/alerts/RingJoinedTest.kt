@@ -3,12 +3,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.monitor.alerts
 
+import app.mauri.sukrara.alerts.AlertEvent
 import app.mauri.sukrara.alerts.AlertGroup
+import app.mauri.sukrara.alerts.AlertInput
 import app.mauri.sukrara.alerts.AlertKind
 import app.mauri.sukrara.alerts.AlertSettings
 import app.mauri.sukrara.alerts.Firing
 import app.mauri.sukrara.alerts.Side
+import app.mauri.sukrara.core.model.GlucoseState
+import app.mauri.sukrara.core.model.Reading
+import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.testing.SentLog
+import app.mauri.sukrara.core.testing.trended
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -270,7 +276,7 @@ class RingJoinedTest {
     ) {
         private lateinit var runtime: AlertRuntime
         val proof =
-            RingProof(phone, clock = { scope.currentTime }, later = { ring -> scope.launch { runtime.heardLate(ring) } })
+            RingProof(phone, clock = { scope.currentTime }, later = { ring, how -> scope.launch { runtime.heardLate(ring, how) } })
         private val made = rig.runtime(presenter = shade(proof)).also { runtime = it }
 
         /** [s] seconds later, on the phone's clock too. */
@@ -343,6 +349,75 @@ class RingJoinedTest {
             assertTrue(rig.said.none { "rang late" in it })
         }
 
+    /** *Falling fast* on, at notification volume; what a source says that has run since the start of the test, falling 3 mg/dL a minute. */
+    private suspend fun fallingFast(): (Int) -> GlucoseState {
+        val s = AlertSettings()
+        rig.store.setSettings(s.withRule(AlertKind.FALLING_FAST, s.rule(AlertKind.FALLING_FAST).copy(on = true, alarm = false)))
+        val start = rig.clock.now()
+        return { mgdl ->
+            rig.wearerState(Reading(rig.clock.now(), mgdl, -3.0, SourceId.Libre3).trended()).copy(monitoringStartedAt = start)
+        }
+    }
+
+    @Test fun `a very low sounds itself as a milder alert that nobody heard is tried again`() =
+        runTest {
+            val falls = fallingFast()
+            val slow = slow()
+            slow.runtime().onState(falls(100))
+            assertEquals(listOf("falling_fast"), phone.played.map { it.kind.wire })
+            slow.wait(15)
+            phone.comesOut = { true }
+            rig.presenter.log.clear()
+            slow.runtime().onState(falls(50))
+            assertEquals(listOf("falling_fast", "very_low"), phone.played.map { it.kind.wire })
+            assertEquals("the first is the one that Android plays", listOf("show very_low", "show falling_fast"), rig.presenter.log)
+            for (i in 1..3) {
+                slow.wait(60)
+                slow.runtime().tick()
+            }
+            assertEquals("one sound with the very low", 2, phone.played.size)
+        }
+
+    @Test fun `the late sound of two alerts of one reading is both of theirs, and neither rings a minute later`() =
+        runTest {
+            val falls = fallingFast()
+            val slow = slow()
+            slow.runtime().onState(falls(62))
+            assertEquals(listOf("low"), phone.played.map { it.kind.wire })
+            slow.wait(2)
+            phone.says(OwnRing.HEARD)
+            advanceUntilIdle()
+            val said = setOf("low: rang late, with Sukrara's own player", "falling_fast: shown, one sound with the other alert")
+            assertEquals(said, rig.said.takeLast(2).toSet())
+            for (i in 1..3) {
+                slow.wait(60)
+                slow.runtime().tick()
+            }
+            assertEquals(1, phone.played.size)
+        }
+
+    /** #39: it shows again without sound here, and Sukrara's own sound hangs on no notification. */
+    @Test fun `the wearer's answer stops a sound on its way on the follower's phone`() =
+        runTest {
+            val slow = slow()
+            val runtime = slow.runtime()
+            runtime.onState(rig.followerState(rig.reading(45)))
+
+            suspend fun wearer(state: AlertEvent.State) {
+                val now = rig.clock.now().epochSecond
+                val event = AlertEvent(id = "a", k = AlertKind.VERY_LOW, state = state, at = now, t = now, sgv = 45, th = 55.0, esc = 5)
+                runtime.process(AlertInput.Remote(event))
+            }
+            wearer(AlertEvent.State.FIRE)
+            assertTrue(phone.sounding)
+            slow.wait(3)
+            wearer(AlertEvent.State.ANSWERED)
+            assertEquals(false, phone.sounding)
+            phone.says(OwnRing.HEARD)
+            advanceUntilIdle()
+            assertTrue(rig.said.none { "rang late" in it })
+        }
+
     /** The word of the low's late sound comes as the very low that nobody heard has taken its place. */
     @Test fun `a late sound counts for its own alert only`() =
         runTest {
@@ -351,7 +426,7 @@ class RingJoinedTest {
             slow.wait(60)
             slow.runtime().onState(rig.wearerState(rig.reading(45)))
             assertEquals(listOf("low", "very_low"), phone.played.map { it.kind.wire })
-            slow.runtime().heardLate(DueRing(AlertGroup.LEVEL.wire, AlertKind.LOW, alarm = true))
+            slow.runtime().heardLate(DueRing(AlertGroup.LEVEL.wire, AlertKind.LOW, alarm = true), "rang late")
             assertEquals("the very low is still due", rig.clock.now().epochSecond + 60, rig.alarm.at)
             slow.wait(60)
             phone.comesOut = { true }

@@ -380,10 +380,25 @@ normal notification and says a Focus can hold it back.
   - **Waiting isn't deciding:** the runtime waits 5 s for its own sound, since the next alert waits too. A sound still on its way goes on, the
     ring counts as unheard until it comes out (`RingProof.later`, `AlertRuntime.heardLate`), and a try in between waits for it instead of
     starting anew. One that didn't start within 55 s never does: the next try is due by then, and nothing rings late after a phone slept.
+  - **One sound for the alerts of one moment, that of the one that must be heard first** (`RingRank`, the one order for posting, for the
+    glucose notification's front and for the sound: like an alarm, then severity, then level → rate → no data). New alerts and those tried
+    again are posted in that order, and only the first one's sound counts for the others: a *Very low* never counts as rung because a
+    *Falling fast* sounded. A milder alert that comes while a more urgent one's sound is on its way waits for that sound; when it comes out, it was
+    heard for all that wait for it. A test alert waits for a real one, and no alert for a test. A sound that another one ends before
+    anybody heard it is still due; only the person's own answer, or the alert's end, says otherwise.
   - **Completed is said by the clock:** Android's player reports its end when the rest of the sound should be over, while up to 0.5 s of it is still
     in the mixer (AOSP
     [`NuPlayerRenderer`](https://android.googlesource.com/platform/frameworks/av/+/refs/heads/main/media/libmediaplayerservice/nuplayer/NuPlayerRenderer.cpp),
-    `postEOSDelayUs`); half of Sukrara's sounds are shorter than 1.5 s. So the player is let go 3 s after its end.
+    `postEOSDelayUs`); half of Sukrara's sounds are shorter than 1.5 s. So the player is let go 3 s after its end. One that ends before its
+    position moved at all may never have sounded, and nothing can tell any more (a stopped track has no position,
+    [`AudioTrack::getTimestamp`](https://android.googlesource.com/platform/frameworks/av/+/refs/heads/main/media/libaudioclient/AudioTrack.cpp)):
+    after those 3 s the phone's own sound is tried. On a very slow phone that can be a second sound; none would be worse.
+  - **How long it sounds** is what came out, added up (10 s; 2.5 s in a call), and by the clock twice that at most once it was heard. The
+    position alone doesn't say it: most of Android's alarm tones start over by themselves (`ANDROID_LOOP`) and never report an end.
+  - **The phone as it is when the sound starts:** whether somebody is on the phone, the volume and Do Not Disturb are asked again then, since up to a
+    minute may have passed.
+  - **One vibration per app:** Android's `cancel` ends whatever Sukrara vibrates, a newer ring's too. So a ring that goes leaves the vibration
+    to the one that comes if that one vibrates, and an answer ends it without waiting for the player.
   - **Nobody has rung** either where Android lets no alarm be heard (alarm volume 0, Do Not Disturb without alarms) while the alert itself is
     set to notification volume; or, from Android 17, without a foreground service or a screen of Sukrara in front: that sound is stopped,
     so that nothing sounds on that no answer reaches. Where no sound could start the vibration is all there is, and it goes on until it

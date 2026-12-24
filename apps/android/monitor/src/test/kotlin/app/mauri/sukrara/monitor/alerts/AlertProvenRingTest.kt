@@ -569,17 +569,17 @@ class AlertProvenRingTest {
     @Test fun `a pump alarm and Sensor ended that were heard late don't ring again, each by itself`() =
         runTest {
             val runtime = bothUnheard()
-            runtime.heardLate(DueRing(PumpAlertKind.BLOCKED.wire, AlertKind.NO_DATA, alarm = false))
+            runtime.heardLate(DueRing(PumpAlertKind.BLOCKED.wire, AlertKind.NO_DATA, alarm = false), "rang late")
             assertTrue(rig.said.last(), "rang late" in rig.said.last())
             later(1)
             runtime.tick()
             assertEquals("only the other one", 1 to 2, pumpRings() to endedRings())
-            runtime.heardLate(DueRing(DueRing.SENSOR_ENDED, AlertKind.NO_DATA, alarm = true))
+            runtime.heardLate(DueRing(DueRing.SENSOR_ENDED, AlertKind.NO_DATA, alarm = true), "rang late")
             later(1)
             runtime.tick()
             assertEquals(1 to 2, pumpRings() to endedRings())
             val said = rig.said.size
-            runtime.heardLate(DueRing(DueRing.SENSOR_ENDED, AlertKind.NO_DATA, alarm = true))
+            runtime.heardLate(DueRing(DueRing.SENSOR_ENDED, AlertKind.NO_DATA, alarm = true), "rang late")
             assertEquals("told once", said, rig.said.size)
         }
 

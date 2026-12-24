@@ -311,7 +311,7 @@ class AlertRuntime(
     /** The words last published for the sensor's end ([endSure]). */
     private var saidSure = true
 
-    /** The rings of this input, the one to be heard first: posted, not yet proven ([settle]). */
+    /** The rings of this input: posted, not yet proven ([settle]). */
     private val due = mutableListOf<Due>()
 
     /** [what] rang, for the log; to ring again when nobody hears it: [group] whose alert it is, or else [other], its key in [unheard]. */
@@ -1133,8 +1133,8 @@ class AlertRuntime(
         scheduled.forEach { e -> attempt(Step.Alarm) { setAlarm(earliest(e.at, valueStepAt(now))) } }
         // what this input rings, shows, answers or ends isn't rung as it was first: each says below how it goes on
         val goesOn = effects.mapNotNull(::groupOf).toSet()
-        retryUnposted(m, now, skip = goesOn)
-        for (e in ringOrder(shown, m.settingsAt(now))) {
+        val again = retryUnposted(m, now, skip = goesOn)
+        for (e in ringOrder(shown, m.settingsAt(now), again)) {
             when (e) {
                 is AlertEffect.Fire -> {
                     val group = e.firing.kind.group
@@ -1186,6 +1186,8 @@ class AlertRuntime(
                     val group = e.firing.kind.group
                     if (firing[group]?.id == e.firing.id) {
                         firing[group] = e.firing
+                        // a sound of Sukrara's own hangs on no notification
+                        presenter.answered(group.wire)
                         answered(group)
                         post(m, group, e.firing, silent = true, relaxedMin(m, group, now))
                     }
@@ -1291,18 +1293,30 @@ class AlertRuntime(
         unposted[group] = standIn || (silent && unposted[group] != false) // nothing rang: a loud post stays loud
     }
 
-    /** Posts the alerts Android refused earlier again, as loud as they were meant to be (unless [skip]: posted now). */
-    private suspend fun retryUnposted(m: AlertMachine, now: Long, skip: Set<AlertGroup>) {
+    /**
+     * What of the earlier alerts is still due (unless [skip]: this input says how it goes on): those that rang, but whose own notification
+     * Android refused, are posted again without sound; those that are to ring again are returned, to be posted in one order with what this
+     * input rings ([ringOrder]).
+     */
+    private suspend fun retryUnposted(
+        m: AlertMachine,
+        now: Long,
+        skip: Set<AlertGroup>,
+    ): List<Firing> {
+        val again = mutableListOf<Firing>()
         for ((group, silent) in unposted.toMap()) {
             if (group in skip) continue
             val f = firing[group]
-            if (f == null) {
-                unposted.remove(group) // gone meanwhile
-                continue
+            when {
+                // gone meanwhile
+                f == null -> unposted.remove(group)
+
+                silent -> post(m, group, f, silent = true, relaxedMin(m, group, now))
+
+                isDue(group, now) -> again += f
             }
-            if (!silent && !isDue(group, now)) continue
-            post(m, group, f, silent, relaxedMin(m, group, now))
         }
+        return again
     }
 
     /** The group whose alert [effect] rings, shows, answers or ends. */
@@ -1681,15 +1695,18 @@ class AlertRuntime(
     }
 
     /**
-     * [ring], which [settle] took for unheard, was heard after all: a slow phone's player needs longer than anybody waits for it
+     * [ring], which [settle] took for unheard, was heard after all, [how]: a slow phone's player needs longer than anybody waits for it
      * ([RingProof]). It isn't due again. One that was answered, is over or has rung again meanwhile stays as it is.
      */
-    suspend fun heardLate(ring: DueRing) {
+    suspend fun heardLate(
+        ring: DueRing,
+        how: String,
+    ) {
         mutex.withLock {
             val group = AlertGroup.entries.firstOrNull { it.wire == ring.slot }
             val due = if (group == null) unheard.remove(ring.slot) != null else rung[group]?.kind == ring.kind && answered(group)
             if (!due) return
-            logEvent("${if (group == null) ring.slot else ring.kind.wire}: rang late, with Sukrara's own player")
+            logEvent("${if (group == null) ring.slot else ring.kind.wire}: $how")
             failed.remove(key(Step.Prove, null))
             saved()
             attempt(Step.Publish) { publishUi(now()) }

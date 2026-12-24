@@ -68,7 +68,7 @@ class SlowRingTest {
 
         /** Rings [kind], and again a minute later if nobody heard it, as the runtime does; then it plays to its end. */
         suspend fun ring(kind: AlertKind): Rang {
-            val proof = RingProof(this, clock = { scope.currentTime }, later = { late += it })
+            val proof = RingProof(this, clock = { scope.currentTime }, later = { ring, _ -> late += ring })
             val due = DueRing("level", kind, alarm = true)
 
             suspend fun once(): Rang {
