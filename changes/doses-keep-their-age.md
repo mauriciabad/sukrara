@@ -1,5 +1,5 @@
 ---
-apps: [android, mac]
+apps: [mac]
 kind: fix
 ---
 - **When the clock changes, the insulin and carbs you logged still count from when you took them.** After it was set back, a

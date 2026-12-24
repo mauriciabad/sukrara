@@ -681,7 +681,7 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
         }
         // each answer goes into the history of the person it was asked for
         guard gen == generation, let history = histories[patient] else { return Cycle(outcome: nil) }
-        let g = LibreLinkUp.graph(body)
+        guard let g = LibreLinkUp.graph(body) else { return Cycle(outcome: .server) }
         let known = current.readings.last?.t
         // the whole 12 hours at the first call and after a gap, else only what's new (old graph points don't change)
         let from = known.flatMap { now.timeIntervalSince($0) > Self.gap ? nil : $0.addingTimeInterval(-Self.overlap) }
@@ -734,7 +734,7 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
             return (Cycle(outcome: Self.outcome(r.outcome), retryAfter: r.retryAfter), ready)
         }
         guard gen == generation else { return (Cycle(outcome: nil), ready) }
-        let people = LibreLinkUp.people(body)
+        guard let people = LibreLinkUp.people(body) else { return (Cycle(outcome: .server), ready) }
         peopleChecked = now
         reads.people = people
         await saveReads()
@@ -790,7 +790,7 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
         }
         // LibreLinkUp answered: no longer asked to wait
         holdUntil = nil
-        let people = LibreLinkUp.people(body)
+        guard let people = LibreLinkUp.people(body) else { return .unreachable }
         var p = LibreLinkUp.pick(people, saved: saved)
         if p.state == .gone { p = LibreLinkUp.pick(people, saved: nil) }
         peopleChecked = clock.now

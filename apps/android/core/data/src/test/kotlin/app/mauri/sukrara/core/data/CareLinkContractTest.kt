@@ -298,6 +298,8 @@ class CareLinkContractTest {
             val name = c.str("name")!!
             val e = c.getValue("expect").jsonObject
             val patients = CareLinkParse.patients(c.getValue("answer").toString())
+            assertEquals(name, e.str("why") == "unreadable", patients == null)
+            if (patients == null) continue
             val got = CareLinkParse.pick(patients, c.str("saved"))
             assertEquals(name, e.str("pick"), got.pick)
             assertEquals(name, e.str("why"), got.why?.id)

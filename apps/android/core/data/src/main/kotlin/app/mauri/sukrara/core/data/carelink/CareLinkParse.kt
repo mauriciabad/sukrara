@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.core.data.carelink
 
+import app.mauri.sukrara.core.model.AnswerNumber
 import app.mauri.sukrara.core.model.GlucoseRange
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SourceId
@@ -522,10 +523,15 @@ object CareLinkParse {
         return CareLinkMe(CareLinkCall.Ok, role, username, o.text("country"))
     }
 
-    /** The people a care partner follows (links/patients), the active ones, in their order. */
-    fun patients(body: String): List<CareLinkPatient> {
-        val list = runCatching { json.parseToJsonElement(body) as? JsonArray }.getOrNull() ?: return emptyList()
-        return list.mapNotNull { it as? JsonObject }.mapNotNull { p ->
+    /**
+     * The people a care partner follows (links/patients), the active ones, in their order; null = it can't be read (no list,
+     * or nobody in it can be), never that nobody is linked.
+     */
+    fun patients(body: String): List<CareLinkPatient>? {
+        val list = runCatching { json.parseToJsonElement(body) as? JsonArray }.getOrNull() ?: return null
+        val people = list.mapNotNull { it as? JsonObject }.filter { !it.text("username").isNullOrEmpty() }
+        if (people.isEmpty() && list.isNotEmpty()) return null
+        return people.mapNotNull { p ->
             val u = p.text("username")?.ifEmpty { null } ?: return@mapNotNull null
             if ((p.text("status") ?: "ACTIVE").uppercase() != "ACTIVE") return@mapNotNull null
             val name = listOfNotNull(p.text("firstName"), p.text("lastName")).filter { it.isNotBlank() }.joinToString(" ")
@@ -982,13 +988,13 @@ object CareLinkParse {
     private fun JsonObject.text(k: String): String? = prim(k)?.let { if (!it.isString && it.booleanOrNull != null) null else it.content }
 
     /** A number (never a string or a boolean). */
-    private fun JsonObject.double(k: String): Double? = prim(k)?.takeIf { !it.isString }?.doubleOrNull
+    private fun JsonObject.double(k: String): Double? = AnswerNumber.sane(prim(k)?.takeIf { !it.isString }?.doubleOrNull)
 
     private fun JsonObject.long(k: String): Long? = double(k)?.takeIf { it == floor(it) }?.toLong()
 
     /** A marker's amount: a number or a decimal string ("0.2", "20.0"; never a boolean, an exponent or spaces). */
     private fun JsonObject.amount(k: String): Double? =
-        prim(k)?.let { if (it.isString) it.content.takeIf(DECIMAL::matches)?.toDouble() else it.doubleOrNull }
+        AnswerNumber.sane(prim(k)?.let { if (it.isString) it.content.takeIf(DECIMAL::matches)?.toDouble() else it.doubleOrNull })
 
     private val DECIMAL = Regex("-?[0-9]+(\\.[0-9]+)?")
 }

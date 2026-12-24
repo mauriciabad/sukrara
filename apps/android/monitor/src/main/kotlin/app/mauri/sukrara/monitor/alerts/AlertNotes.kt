@@ -57,7 +57,9 @@ object AlertNotes {
         told: Boolean = true,
     ): List<AlertNote> {
         val at = Instant.ofEpochSecond(now)
-        val remote = input is AlertInput.Remote
+
+        // the wearer's event brings the wearer's alerts, and what is due in that second: no data is always this phone's own
+        fun remote(kind: AlertKind) = input is AlertInput.Remote && kind != AlertKind.NO_DATA
         val out = ArrayList<AlertNote>()
         // a ring or a silent show in the same group replaces the notification (very low → low): not an end
         val refired =
@@ -107,19 +109,21 @@ object AlertNotes {
                     val k = e.firing.kind
                     val before = rang.put(k.group, k)
                     if (e.silent) {
-                        out += AlertNote(at, AlertNoteType.Resumed, k.wire, remote = remote)
+                        out += AlertNote(at, AlertNoteType.Resumed, k.wire, remote = remote(k))
                     } else if (e.firing.escalated) {
                         // #39: the wearer's very low nobody answered there (once through this phone's quiet states)
                         out += AlertNote(at, AlertNoteType.Escalated, k.wire, e.firing.reading?.mgdl, remote = true)
                     } else if (e.firing.n <= 1 || (before != null && before != k)) {
-                        out += AlertNote(at, AlertNoteType.Fired, k.wire, e.firing.reading?.mgdl, remote = remote)
+                        out += AlertNote(at, AlertNoteType.Fired, k.wire, e.firing.reading?.mgdl, remote = remote(k))
                     }
                 }
 
                 // a repeat or a change of kind replaces the notification, and a mute hides it (its own line says
                 // so): only a Clear the rules decided alone ends the alert
                 is AlertEffect.Clear -> {
-                    if (e.kind.group !in refired && !byPerson) out += AlertNote(at, AlertNoteType.Cleared, e.kind.wire, remote = remote)
+                    if (e.kind.group !in refired && !byPerson) {
+                        out += AlertNote(at, AlertNoteType.Cleared, e.kind.wire, remote = remote(e.kind))
+                    }
                 }
 
                 is AlertEffect.Back -> {

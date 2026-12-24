@@ -1,5 +1,5 @@
 ---
-apps: [android, mac]
+apps: [mac]
 kind: fix
 ---
 - **A changed or deleted treatment that can't be saved says so.** On a full phone or Mac, Sukrara said it was changed when

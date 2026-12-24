@@ -37,6 +37,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.serialization.Serializable
 import java.io.File
 import java.time.Instant
+import java.util.TimeZone
 
 /**
  * `--test`: the timelines of contracts/alerts/scenarios over a real process. The messages are the clock and the world, given to THE
@@ -64,6 +65,9 @@ class TestWorld(
     )
 
     private var world = World()
+
+    /** Where this PC is as a timeline begins. */
+    private val home = TimeZone.getDefault()
 
     /** Between `sleeps` and `awake`: no timer runs. */
     private var asleep = false
@@ -99,6 +103,11 @@ class TestWorld(
                 }
 
                 is ClockChanged -> {
+                    if (asleep) emptyList() else tick()
+                }
+
+                is Zone -> {
+                    TimeZone.setDefault(TimeZone.getTimeZone(m.id))
                     if (asleep) emptyList() else tick()
                 }
 
@@ -210,6 +219,7 @@ class TestWorld(
     /** Nothing of the timeline before is up, saved or read. */
     private suspend fun newTimeline(device: String): List<AlertEffect> {
         spec(device)
+        TimeZone.setDefault(home)
         logic.alerts.reset()
         asleep = false
         world = World(time.t, time.elapsed, device)

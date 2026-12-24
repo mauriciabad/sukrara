@@ -20,7 +20,8 @@ public struct AlertContext: Equatable, Sendable {
     /// When the reading source started (following someone, Juggluco reached; nil = none): until it delivers a reading no
     /// data counts from it (or from a newer reading), so a source that never delivers a first reading alerts too.
     public var sourceStart: Date?
-    /// This Mac's time zone: the night alerts' window is read in it (SPEC §1 "Night alerts").
+    /// This Mac's time zone: the night alerts' window is read in it (SPEC §1 "Night alerts"). It changes with a journey
+    /// (`AlertEngine.timeZone`).
     public var timeZone: TimeZone
     /// The run is the wearer's own phone's: carbs may quiet very low there only (#2, SPEC §2). The Mac never is.
     public var wearersOwn: Bool
@@ -151,6 +152,11 @@ public struct AlertEngine: Sendable {
     }
 
     public var settings: AlertSettings { context.settings }
+    /// Where this Mac is: whoever feeds the engine says it with every input, and ticks it when it changes (#385).
+    public var timeZone: TimeZone {
+        get { context.timeZone }
+        set { context.timeZone = newValue }
+    }
     /// The rules in force at the moment being handled: the night set inside its window (SPEC §1 "Night alerts").
     var inForce = AlertSettings()
 
@@ -611,10 +617,15 @@ public struct AlertEngine: Sendable {
         return min(2, times(tk).filter { $0 >= from && $0 <= t }.count)
     }
 
+    private func fallingBackMinutes(_ k: AlertKind, at t: Date) -> Int? {
+        Self.fallingBackMinutes(k, recent, inForce, at: t)
+    }
+
     /// Minutes until back below the high threshold, if the readings' clear fall (`Trend`, never the sensor's lagging
     /// rate) gets there within the falling rule's window: `newest + slope × min < high` (SPEC §2 `muteFallingHigh`).
-    private func fallingBackMinutes(_ k: AlertKind, at t: Date) -> Int? {
-        let s = inForce
+    public static func fallingBackMinutes(
+        _ k: AlertKind, _ recent: [GlucoseSample], _ s: AlertSettings, at t: Date
+    ) -> Int? {
         guard s.muteFallingHigh.on, k == .high || k == .veryHigh, let v = TrendRate.clear(recent, at: t, up: false),
             let r = recent.last
         else { return nil }

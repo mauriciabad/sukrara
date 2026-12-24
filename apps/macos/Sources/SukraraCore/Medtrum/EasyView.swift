@@ -96,8 +96,7 @@ public enum EasyView {
 
     /// A number in a JSON object (a boolean isn't one).
     public static func num(_ o: [String: Any]?, _ k: String) -> Double? {
-        guard let n = o?[k] as? NSNumber, CFGetTypeID(n) != CFBooleanGetTypeID() else { return nil }
-        return n.doubleValue
+        AnswerNumber.of(o?[k])
     }
 
     /// The people of the status answer (monitor.json `people`): those with a numeric uid, in order.

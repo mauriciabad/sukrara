@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.alerts
 
+import app.mauri.sukrara.core.model.TrendRate
 import java.time.ZoneId
 
 /** Everything that can change what alerts (one call of [AlertMachine.handle] each). */
@@ -213,7 +214,7 @@ class AlertMachine(
         // what came due while the process was down (no data, a repeat, a mute's end) alerts now; stale readings can't
         // (an alert up shows again with its reading as old as it was, so the newer ones replace its value)
         val again = shown.map { AlertEffect.Fire(it.shiftedBack(movedBack), silent = true) }
-        return rang(again + reevaluate(now), now) + schedule(now)
+        return withAllDue(again.toMutableList(), AlertInput.Tick, now)
     }
 
     /**
@@ -255,7 +256,7 @@ class AlertMachine(
 
     /** The badge under the value at [now] (the effective rules, also a mirroring follower's: the wearer's). */
     fun status(now: Long): AlertStatus =
-        AlertStatus.of(local.last, settingsAt(now), doses, now, uiState(now)).let {
+        AlertStatus.of(local.last, settingsAt(now), doses, now, uiState(now), local.recent).let {
             // the card finds the treatment by its time in the log
             if (it is AlertStatus.Taken) it.copy(at = known.loggedAt(it.treatment, it.at)) else it
         }
@@ -331,43 +332,37 @@ class AlertMachine(
         val out = mutableListOf<AlertEffect>()
         when (input) {
             is AlertInput.Reading -> {
-                out += published(shared?.reading(input.reading, settings, doses, now, input.delivered))
+                shared?.reading(input.reading, settings, now, input.delivered)
+                local.reading(input.reading, localSettings(now), now, input.delivered)
                 out += mirrorReading(input.reading, now)
-                out += own(local.reading(input.reading, localSettings(now), doses, now, input.delivered))
             }
 
             AlertInput.Tick -> {
-                out += published(shared?.evaluate(settings, doses, now))
                 out += mirrorReading(local.last, now)
-                out += own(local.evaluate(localSettings(now), doses, now))
             }
 
             is AlertInput.Slept -> {
                 shared?.slept(input.seconds, settings, now)
                 local.slept(input.seconds, localSettings(now), now)
-                out += reevaluate(now)
             }
 
             is AlertInput.Treatments -> {
                 log(input.doses, now)
-                out += reevaluate(now)
             }
 
             is AlertInput.Settings -> {
                 settings = input.settings
                 if (!settings.on) mirror?.let { m -> m.hideAll().forEach { out += AlertEffect.Clear(it.kind, it.id) } }
-                out += reevaluate(now)
             }
 
             is AlertInput.Sensor -> {
                 local.sensor = input.sensor
                 shared?.sensor = input.sensor
-                out += reevaluate(now)
             }
 
             is AlertInput.Source -> {
-                out += published(shared?.sourceStarted(input.startedAt, settings, doses, now))
-                out += own(local.sourceStarted(input.startedAt, localSettings(now), doses, now))
+                shared?.sourceStarted(input.startedAt)
+                local.sourceStarted(input.startedAt)
             }
 
             is AlertInput.Remote -> {
@@ -375,13 +370,24 @@ class AlertMachine(
             }
 
             is AlertInput.Acknowledge -> {
-                Unit // only an answer (below): nothing to evaluate
+                Unit // only an answer ([escalate])
             }
 
             else -> {
                 out += action(input, now)
             }
         }
+        return withAllDue(out, input, now)
+    }
+
+    /**
+     * The end of everything that comes in, and of a start: [out], what [input] did itself, then all that is due by [now], then when
+     * to look next. This is the one place where the rules look, because [schedule] leaves out what is due by [now]: an input after
+     * which they didn't, the wearer's alert or a tapped one, took a *No data* due in that second away for good (#394).
+     */
+    private fun withAllDue(out: MutableList<AlertEffect>, input: AlertInput, now: Long): List<AlertEffect> {
+        out += published(shared?.evaluate(settings, doses, now))
+        out += own(local.evaluate(localSettings(now), doses, now))
         if (role == AlertRole.WEARER) escalate(out, input, now)
         // a follower's Mute all over by its time (the timer, or any input that comes first): the wearer's newest alert
         // still up shows at once — after the input, so a firing arriving at that moment shows once
@@ -389,14 +395,14 @@ class AlertMachine(
         return rang(out, now) + schedule(now)
     }
 
-    private fun reevaluate(now: Long): List<AlertEffect> =
-        published(shared?.evaluate(settings, doses, now)) + own(local.evaluate(localSettings(now), doses, now))
-
     private fun mirrorsKind(kind: AlertKind) = mirror != null && kind != AlertKind.NO_DATA
 
+    /** What [input] does to the wearer's alerts shown here. What it changes for this phone's own rules they see as they look. */
     private fun action(input: AlertInput, now: Long): List<AlertEffect> {
         val s = localSettings(now)
         val m = mirror
+
+        fun rules(change: () -> Unit): List<AlertEffect> = emptyList<AlertEffect>().also { change() }
         return when (input) {
             is AlertInput.Mute -> {
                 if (input.minutes <= 0) {
@@ -404,7 +410,7 @@ class AlertMachine(
                 } else if (m != null && mirrorsKind(input.kind)) {
                     listOfNotNull(m.mute(input.kind, now + input.minutes * 60L)?.let { AlertEffect.Clear(it.kind, it.id) })
                 } else {
-                    own(local.mute(input.kind, input.minutes, s, doses, now))
+                    rules { local.mute(input.kind, input.minutes, now) }
                 }
             }
 
@@ -412,7 +418,7 @@ class AlertMachine(
                 if (m != null && mirrorsKind(input.kind)) {
                     emptyList<AlertEffect>().also { m.relax(input.kind, settings.actions.relaxMin) }
                 } else {
-                    own(local.relax(input.kind, s, doses, now))
+                    rules { local.relax(input.kind, s) }
                 }
             }
 
@@ -420,7 +426,7 @@ class AlertMachine(
                 if (m != null && mirrorsKind(input.kind)) {
                     listOfNotNull(m.unrelax(input.kind, now)?.let { AlertEffect.Fire(it) })
                 } else {
-                    own(local.unrelax(input.kind, s, doses, now))
+                    rules { local.unrelax(input.kind) }
                 }
             }
 
@@ -428,17 +434,16 @@ class AlertMachine(
                 if (m != null && mirrorsKind(input.kind)) {
                     listOfNotNull(m.unmute(input.kind, now)?.let { AlertEffect.Fire(it) })
                 } else {
-                    own(local.unmute(input.kind, s, doses, now))
+                    rules { local.unmute(input.kind, s, doses, now) }
                 }
             }
 
             is AlertInput.MuteAll -> {
-                m?.muteAll(input.until).orEmpty().map { AlertEffect.Clear(it.kind, it.id) } +
-                    own(local.muteAll(input.until, s, doses, now))
+                m?.muteAll(input.until).orEmpty().map { AlertEffect.Clear(it.kind, it.id) } + rules { local.muteAll(input.until, now) }
             }
 
             AlertInput.UnmuteAll -> {
-                m?.unmuteAll(now).orEmpty().map { AlertEffect.Fire(it) } + own(local.unmuteAll(s, doses, now))
+                m?.unmuteAll(now).orEmpty().map { AlertEffect.Fire(it) } + rules { local.unmuteAll(now) }
             }
 
             else -> {
@@ -452,11 +457,12 @@ class AlertMachine(
         if (!settings.on || now - e.at > AlertEvent.MAX_AGE_S || e.k == AlertKind.NO_DATA) return emptyList()
         return when (e.state) {
             AlertEvent.State.FIRE -> {
-                e.toFiring(escalated = settings.escalation.follow).let { f -> if (m.fire(f)) listOf(AlertEffect.Fire(f)) else emptyList() }
+                val f = e.toFiring(escalated = settings.escalation.follow)
+                if (m.fire(f, now)) listOf(AlertEffect.Fire(f)) else emptyList()
             }
 
             AlertEvent.State.SHOW -> {
-                listOfNotNull(m.show(e.toFiring())?.let { AlertEffect.Show(it) })
+                listOfNotNull(m.show(e.toFiring(), now)?.let { AlertEffect.Show(it) })
             }
 
             AlertEvent.State.CLEAR -> {
@@ -571,12 +577,32 @@ class AlertMachine(
             }
         }
 
+    /**
+     * When the fall that the pill of a mirroring follower counts is over for want of readings. Its engine has no episode of the
+     * high to wake for (the wearer's phone wakes by [AlertEngine.nextCheckAt], at the same time).
+     */
+    private fun fallEnds(now: Long): Long? {
+        if (mirror == null) return null
+        val s = settingsAt(now)
+        val falls = Rules.levelOf(local.last, s, now)?.let { Rules.fallingBackUntil(it, local.recent, s, now) } != null
+        return if (falls) local.recent.last().t + TrendRate.CLEAR_MAX_AGE_S + 1 else null
+    }
+
+    /**
+     * When a mirroring follower's own no data changes its rule: the night starts or ends, which [localSettings] leaves out for
+     * [local] (#394). The other roles' engines wake for it themselves ([AlertEngine.nextCheckAt]).
+     */
+    private fun nightSwitch(now: Long): Long? = if (mirror != null && settings.on) settings.night.nextSwitch(now, zone()) else null
+
+    /** When to look next, after everything due by [now] was looked at ([withAllDue]): what is over then may stay so for hours. */
     private fun schedule(now: Long) =
         AlertEffect.Schedule(
             listOfNotNull(
                 local.nextCheckAt(localSettings(now), now),
                 shared?.nextCheckAt(settings, now),
                 mirror?.nextCheckAt(now),
+                nightSwitch(now),
+                fallEnds(now),
                 escalationDue()?.takeIf { it > now },
             ).minOrNull(),
         )

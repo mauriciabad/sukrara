@@ -30,6 +30,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.time.Instant
+import java.time.ZoneId
 import java.time.ZoneOffset
 
 /** What a test's fake notification shade shows: one entry per group slot. */
@@ -54,7 +55,15 @@ class FakePresenter : AlertPresenter {
     /** Every post of an alert: its kind, the value it showed, without sound or not, and when (#195). */
     val posts = mutableListOf<Post>()
 
-    data class Post(val kind: AlertKind, val mgdl: Int?, val silent: Boolean, val now: Long, val id: String = "")
+    /** [alarm]: like an alarm, as the notifier reads it from the settings it is given (`AlertNotifier`). */
+    data class Post(
+        val kind: AlertKind,
+        val mgdl: Int?,
+        val silent: Boolean,
+        val now: Long,
+        val id: String = "",
+        val alarm: Boolean = false,
+    )
 
     /** Groups the person swiped or tapped away (gone from the shade, [isShowing] false). */
     val gone = mutableSetOf<AlertGroup>()
@@ -70,7 +79,7 @@ class FakePresenter : AlertPresenter {
         slots[firing.kind.group] = firing.kind.wire
         gone.remove(firing.kind.group)
         log += (if (silent) "resume " else "show ") + firing.kind.wire
-        posts += Post(firing.kind, firing.reading?.mgdl, silent, now, firing.id)
+        posts += Post(firing.kind, firing.reading?.mgdl, silent, now, firing.id, settings.rule(firing.kind).alarm || firing.escalated)
         this.who += who
     }
 
@@ -190,6 +199,9 @@ class AlertRig(val clock: FakeClock = FakeClock(Instant.ofEpochSecond(1_760_000_
     val said = mutableListOf<String>()
     private var ids = 0
 
+    /** Where the phone is. */
+    var zone: ZoneId = ZoneOffset.UTC
+
     fun runtime(
         stored: Flow<List<Treatment>> = treatments,
         presenter: AlertPresenter = this.presenter,
@@ -209,7 +221,7 @@ class AlertRig(val clock: FakeClock = FakeClock(Instant.ofEpochSecond(1_760_000_
         newId = { "id${++ids}" },
         lockedBoot = { lockedBoot = it },
         elapsed = { elapsed },
-        zone = { ZoneOffset.UTC },
+        zone = { zone },
         locked = { locked },
         highCheckPresenter = highCheck,
         log = {

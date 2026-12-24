@@ -25,6 +25,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.time.ZoneOffset
 import java.util.concurrent.ConcurrentLinkedQueue
 
 /**
@@ -172,7 +173,8 @@ class ProcessTimelinesTest {
             elapsed: Long,
         ): List<AlertEffect> {
             if (input is AlertInput.Slept) child.ask { Sleeps(it) }
-            val did = effects(time(t, elapsed).filterNot { it is Did } + child.ask { q -> question(q, input) })
+            val did = before + effects(time(t, elapsed).filterNot { it is Did } + child.ask { q -> question(q, input) })
+            before = emptyList()
             return if (dies) did + again().filterNot { it is AlertEffect.Show } else did
         }
 
@@ -196,6 +198,13 @@ class ProcessTimelinesTest {
                 AlertInput.UnmuteAll -> UnmuteAll(q)
                 else -> error("not in the interface: $i")
             }
+
+        /** What the logic did as it heard of the zone: the driver asks with its own tick after it. */
+        private var before = emptyList<AlertEffect>()
+
+        override fun zone(zone: ZoneOffset) {
+            before = effects(child.ask { Zone(it, if (zone == ZoneOffset.UTC) "UTC" else "GMT$zone") }).filterNot { it is AlertEffect.Schedule }
+        }
 
         private fun again() = effects(child.ask { Again(it) }, anew = true)
 

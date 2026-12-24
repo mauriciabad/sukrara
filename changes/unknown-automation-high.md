@@ -1,5 +1,5 @@
 ---
-apps: [android, mac]
+apps: [mac]
 kind: fix
 ---
 - **No *Take insulin* when Sukrara can't tell whether your pump corrects by itself**: with a pump that never says it, like

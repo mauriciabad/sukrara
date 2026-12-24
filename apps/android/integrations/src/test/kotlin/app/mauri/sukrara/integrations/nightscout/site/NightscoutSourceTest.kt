@@ -114,6 +114,15 @@ class NightscoutSourceTest {
             p.substringAfter("[\$gte]=").substringBefore('&').toLong() to p.substringAfter("[\$lt]=").substringBefore('&').toLong()
         }
 
+    /**
+     * Waits until the treatments of the first read are stored and sent: the pump is asked for after them. What the source remembers
+     * of them is stored before they are.
+     */
+    private suspend fun aRoundIsOver() =
+        withTimeout(10_000) {
+            while (requests.none { it.path.orEmpty().startsWith("/api/v1/devicestatus.json") }) kotlinx.coroutines.delay(20)
+        }
+
     private val http = OkHttpClient()
     private lateinit var root: String
 
@@ -484,7 +493,7 @@ class NightscoutSourceTest {
             )
             val s = source(connect())
             val job = launch(Dispatchers.IO) { s.readings.collect { } }
-            withTimeout(10_000) { state.data.first { it.ledger.pulled.isNotEmpty() } }
+            aRoundIsOver()
             job.cancel()
             // the second of two equal doses is one Import history didn't have
             assertEquals(listOf(90L), treatments.all.filter { it.fromSite }.map { it.treatment.at.epochSecond - at.epochSecond + 20 })
@@ -731,12 +740,7 @@ class NightscoutSourceTest {
             siteTreatments =
                 """[{"_id":"c1","eventType":"Carb Correction","carbs":15,"created_at":"${now.minusSeconds(600)}"}]"""
             val before = launch(Dispatchers.IO) { source(a).readings.collect { } }
-            withTimeout(10_000) {
-                state.data.first {
-                    it.ledger.pulled
-                        .isNotEmpty()
-                }
-            }
+            aRoundIsOver()
             before.cancel()
             val pulled =
                 state.data

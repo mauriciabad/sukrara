@@ -10,7 +10,8 @@ import SukraraCore
 /// - *Mute* drops the wearer's alerts of that side while it lasts, *Mute all* every alert;
 /// - *Remind less* shows a repeat only once `relaxMin` has passed since the last one shown here (a more severe kind of
 ///   the side always shows);
-/// - both end at their time or back by the margin on the readings this device gets (`reading`);
+/// - both end at their time or back by the margin on the readings this device gets (`reading`). While this device mirrors, they
+///   are kept here alone (`takeMutes`): only what holds the wearer's alerts back knows whether it still does (#385);
 /// - *Unmute*, *Remind as usual* and *Unmute all* show the wearer's newest firing still up (dropped or skipped here).
 ///
 /// Codable so this device's Mute / Mute all survive a relaunch (the app stores it next to the engine snapshot and
@@ -26,7 +27,7 @@ public struct AlertMirror: Codable, Equatable, Sendable {
         var kind: AlertKind
     }
 
-    public private(set) var snoozes = SideSnoozes()
+    public internal(set) var snoozes = SideSnoozes()
     /// *Mute all* on this device until then (nil = off, `muteAllForever` = until turned off).
     public private(set) var muteAllUntil: Date?
     /// group → when and which kind this device last showed (Remind less spaces the wearer's repeats).
@@ -40,6 +41,10 @@ public struct AlertMirror: Codable, Equatable, Sendable {
     /// #39: groups whose escalation already showed here (it breaks through this device's quiet states once).
     private var escalated: Set<AlertGroup> = []
 
+    /// Remind less counts from one alert's arrival here to the next one's, and the first may have been longer on its way: the
+    /// repeat that is due isn't left for the one after it. The wearer's repeats are whole minutes apart (#385).
+    static let onItsWay: TimeInterval = 60
+
     public init() {}
 
     public func muteAllEnd(at t: Date) -> Date? { muteAllUntil.flatMap { $0 > t ? $0 : nil } }
@@ -47,7 +52,8 @@ public struct AlertMirror: Codable, Equatable, Sendable {
     /// #39: the wearer's very low of `group` shows here escalated (nobody answered it on the wearer's phone).
     public func isEscalated(_ group: AlertGroup) -> Bool { escalated.contains(group) }
 
-    /// The wearer fired `kind` (firing `id`) at `at`: true = show it here. `escalated` (#39: nobody answered the very low
+    /// The wearer fired `kind` (firing `id`), heard at `at` on this device's clock, the one its Mutes are kept on: true = show
+    /// it here. `escalated` (#39: nobody answered the very low
     /// on the wearer's phone and this device takes escalations): its first escalation shows whatever this device's Mute,
     /// Remind less or Mute all say; the escalated repeats after it follow them again.
     public mutating func fire(_ kind: AlertKind, id: String, at: Date, escalated esc: Bool = false) -> Bool {
@@ -70,7 +76,7 @@ public struct AlertMirror: Codable, Equatable, Sendable {
                 sn.relaxMin > 0
                     && lastShown[g].map { last in
                         last.kind.side == side && kind.severity <= last.kind.severity
-                            && at.timeIntervalSince(last.at) < TimeInterval(sn.relaxMin * 60)
+                            && at.timeIntervalSince(last.at) < TimeInterval(sn.relaxMin * 60) - Self.onItsWay
                     } ?? false
             } ?? false
         if muted || relaxed { return false }
@@ -190,9 +196,11 @@ public struct AlertMirror: Codable, Equatable, Sendable {
     }
 
     /// After a restore at `t`: drops mutes that ended or reach implausibly far (clock changes, a damaged file), like
-    /// `AlertEngine.restore` does for the engine's own.
+    /// `AlertEngine.restore` does for the engine's own. One on no data is the engine's alone: kept here too, by an older version,
+    /// it was said twice (#385).
     public mutating func sanitize(at t: Date) {
         snoozes.sanitize(at: t)
+        snoozes.drop(.noData)
         if let all = muteAllUntil {
             muteAllUntil =
                 all <= t
@@ -201,8 +209,30 @@ public struct AlertMirror: Codable, Equatable, Sendable {
         }
     }
 
-    /// Not mirroring any more (own rules, alerts off): nothing of the wearer's shows here.
+    /// This device's Mute and Remind less now on the wearer's alerts, as the UI shows them (Android's `AlertUiState.ofMirror`).
+    public func quiets(_ s: AlertSettings, at t: Date) -> [AlertUIState.Quiet] {
+        snoozes.active(at: t).sorted { $0.key < $1.key }.map { side, sn in
+            let k = side.mainKind
+            return AlertUIState.Quiet(
+                kind: k, isOn: shown[k.group]?.kind.side == side, quiet: sn.until.map { .sideMuted(until: $0) },
+                relaxMin: sn.relaxMin, canRelax: !sn.isRelaxed && s.canRelax(k))
+        }
+    }
+
+    /// The wearer's alert of `group` doesn't show here any more.
+    public mutating func hide(_ group: AlertGroup) { shown[group] = nil }
+
+    /// Alerts off: nothing of the wearer's shows here.
     public mutating func forgetShown() { shown = [:] }
+
+    /// Not mirroring any more (own rules): what the wearer has up isn't known here from now on, so nothing of it shows again when
+    /// this device's Mute all ends (#385). Its own Mutes stay.
+    public mutating func forgetWearer() {
+        shown = [:]
+        newest = [:]
+        newestCleared = []
+        escalated = []
+    }
 
     /// Shows the wearer's newest firing of `g` again if it is of `side`, still up on the wearer and not showing here.
     private mutating func showAgain(_ g: AlertGroup, side: AlertSide, at t: Date) -> String? {
@@ -213,4 +243,13 @@ public struct AlertMirror: Codable, Equatable, Sendable {
         lastShown[g] = Shown(at: t, kind: n.kind)
         return n.id
     }
+}
+
+extension AlertEngine {
+    /// This device mirrors the wearer's alerts now, which are the same person's: its Mute and Remind less go to who shows the
+    /// alerts, `mirror` (SPEC §2 "Scope and end"). No data stays this device's own.
+    public mutating func giveMutes(to mirror: inout AlertMirror) { mirror.snoozes.take(from: &snoozes) }
+
+    /// Its own rules again: they come back.
+    public mutating func takeMutes(from mirror: inout AlertMirror) { snoozes.take(from: &mirror.snoozes) }
 }

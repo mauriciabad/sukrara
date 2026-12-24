@@ -31,11 +31,11 @@ jobs:
       - run: |
           git -C windows-app log -1 --format='windows-app is %H'
           echo "SUKRARA_MESSAGES=$PWD/windows-app/contracts/windows/logic.json" >> "$GITHUB_ENV"
-      # the rules before (round-13, Android 0.27.0) and the rules now, over the same random timelines of a phone
+      # the rules before (next) and the rules now, over the same random timelines of a phone
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: contains(github.event.head_commit.message, '[same]')
         with:
-          ref: 4af549ff55e6bb8cbf676f31c9f3480b96637f8b
+          ref: 38df56e20dd3929448a5d34777f897dac778bb5e
           path: old
       - name: A phone's rules are the same as before
         if: contains(github.event.head_commit.message, '[same]')
