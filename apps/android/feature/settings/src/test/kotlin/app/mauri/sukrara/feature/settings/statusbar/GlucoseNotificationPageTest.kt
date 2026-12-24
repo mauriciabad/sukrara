@@ -298,6 +298,18 @@ class GlucoseNotificationPageTest {
             compose.onNodeWithText(text(R.string.st_statusbar_alerts_off)).assertExists()
         }
 
+    /** #370: an alert's own notification keeps its value (a watch gets it), so there Android's setting decides. */
+    @Test fun `off on the lock screen says what still shows there`() {
+        val vm = StatusBarViewModel(InMemorySettingsRepository(), FakeAccess(RootAccess.Missing))
+        show(vm)
+        row(R.string.st_statusbar_lock_screen, R.string.st_statusbar_lock_screen_on).performScrollTo().performClick()
+        compose.waitForIdle()
+        row(R.string.st_statusbar_lock_screen, R.string.st_statusbar_lock_screen_off).assertIsEnabled()
+        compose.onNodeWithText(text(R.string.st_statusbar_alerts)).performScrollTo().performClick()
+        compose.waitForIdle()
+        row(R.string.st_statusbar_lock_screen, R.string.st_statusbar_lock_screen_off_alerts).assertIsEnabled()
+    }
+
     @Test fun `never asked - choosing the status bar text asks`() =
         runTest {
             // the owner's phone on 0.12.0: never asked, the switch was disabled behind "Checking root…" for good

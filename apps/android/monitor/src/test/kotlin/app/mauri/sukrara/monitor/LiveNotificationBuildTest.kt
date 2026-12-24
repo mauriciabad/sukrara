@@ -118,6 +118,32 @@ class LiveNotificationBuildTest {
         }
     }
 
+    /** #370: Android draws the icon from the notification itself, and swaps in the public version only where it hides the rest. */
+    @Test fun `kept off the lock screen, a locked phone gets no value, not in its icon either`() {
+        val phone = LiveNotification(ctx, locked = { true })
+        val insulin = PumpGlance(PumpGlance.Fresh.LIVE, now.epochSecond, "2.4u", "", null, null, "", units = 2.4)
+        val choices =
+            NotificationIcon.entries.flatMap { icon ->
+                listOf(true, false).map { NotificationPrefs(chip = it, icon = icon, promotionAllowed = true, pump = insulin) }
+            }
+        for (s in listOf(state(), state(mgdl = 50), state(ageS = 8 * 60))) {
+            for (prefs in choices) {
+                val content = LiveNotificationContent.from(s, now, LiveNotification::face, prefs.copy(lockScreen = false))
+                val n = phone.build(content, now, CardFrame(s, emptyList(), GraphConfig(), dark = false))
+                assertEquals("$prefs", Icon.TYPE_RESOURCE, n.smallIcon.type)
+                assertEquals("$prefs", app.mauri.sukrara.core.designsystem.R.drawable.ds_ic_status_sukrara, n.smallIcon.resId)
+                assertEquals(ctx.getString(R.string.monitor_notif_public_title), title(n).toString())
+                val words = n.extras.keySet().mapNotNull { n.extras.getCharSequence(it)?.toString() }
+                assertTrue("$prefs $words", words.none { w -> w.any(Char::isDigit) })
+                assertNull(n.contentView)
+                assertTrue("first in the shade all the same", firstInShade(n))
+                // unlocked, and with the setting on, it is the value
+                assertTrue("$prefs", title(live.build(content, now)).toString() != title(n).toString())
+                assertTrue("$prefs", title(phone.build(content.copy(lockScreen = true), now)).toString() != title(n).toString())
+            }
+        }
+    }
+
     @Test fun `first in the shade in every state, with every choice of notification, drawn or not`() {
         val states =
             listOf(

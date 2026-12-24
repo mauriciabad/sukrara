@@ -2,6 +2,7 @@
 apps: [android]
 kind: fix
 ---
-- **An alarm keeps your glucose off the lock screen when you turned that off** (Settings › Status bar, *On the lock
-  screen*). Its notification showed the value there for the ten seconds it rings; now a locked phone says which alert it
-  is, without the value or whose it is, as long as Android hides sensitive notifications there (#370).
+- **A locked phone keeps your glucose to itself when you turned it off there** (Settings › Status bar, *On the lock
+  screen*). The number was still in the status bar's icon over an alarm or a call and on the always-on display, in an alarm's
+  notification for the ten seconds it rings, and everywhere if Android shows sensitive notifications. Now it says only that
+  Sukrara is monitoring, or which alert it is, and the value is back as you unlock (#370).

@@ -19,6 +19,8 @@ import app.mauri.sukrara.graph.PumpGlance
 import app.mauri.sukrara.monitor.notify.LiveNotificationContent
 import app.mauri.sukrara.monitor.notify.NotificationPrefs
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -64,5 +66,18 @@ class PostedChipTest {
             }
         }
         assertEquals(listOf("212", "212 2.4u", "212 2.4u"), texts.take(3))
+    }
+
+    /** #370: with *Glucose on the lock screen* off, also over an alarm's page, where the status bar shows. */
+    @Test fun `kept off the lock screen, there is no chip while the phone is locked`() {
+        val reading = Reading(now.minusSeconds(30), 212, 1.2, SourceId.Libre3).trended()
+        val state = GlucoseState.Initial.copy(spec = SourceSpec.YourSensor, latest = reading, recent = listOf(reading))
+        val prefs = NotificationPrefs(chip = true, promotionAllowed = true, lockScreen = false)
+        val content = LiveNotificationContent.from(state, now, LiveNotification::face, prefs)
+        val n = LiveNotification(ctx, locked = { true }).build(content, now)
+        assertFalse(n.extras.getBoolean(Notification.EXTRA_REQUEST_PROMOTED_ONGOING))
+        assertNull(n.shortCriticalText)
+        assertEquals(Icon.TYPE_RESOURCE, n.smallIcon.type)
+        assertEquals("212", LiveNotification(ctx, locked = { false }).build(content, now).shortCriticalText)
     }
 }

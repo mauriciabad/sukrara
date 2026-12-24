@@ -424,7 +424,14 @@ fun StatusBarContent(
                 actions.setLockScreen,
                 summary =
                     stringResource(
-                        if (prefs.lockScreen) R.string.st_statusbar_lock_screen_on else R.string.st_statusbar_lock_screen_off,
+                        when {
+                            prefs.lockScreen -> R.string.st_statusbar_lock_screen_on
+
+                            // a watch gets each alert with its value: only Android can keep that off the lock screen
+                            !prefs.alertsInside -> R.string.st_statusbar_lock_screen_off_alerts
+
+                            else -> R.string.st_statusbar_lock_screen_off
+                        },
                     ),
                 icon = DsR.drawable.ds_ic_screen_lock_portrait,
                 greyed = needsNotification,

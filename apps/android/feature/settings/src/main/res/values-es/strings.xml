@@ -451,7 +451,9 @@
     <string name="st_statusbar_alerts_off">Cada alerta es una notificación aparte</string>
     <string name="st_statusbar_lock_screen">En la pantalla de bloqueo</string>
     <string name="st_statusbar_lock_screen_on">El valor y su flecha, sin desbloquear</string>
-    <string name="st_statusbar_lock_screen_off">La pantalla de bloqueo solo dice que Sukrara está monitorizando</string>
+    <string name="st_statusbar_lock_screen_off">La notificación solo dice que Sukrara está monitorizando</string>
+    <!-- En la pantalla de bloqueo, desactivado, con cada alerta en una notificación aparte -->
+    <string name="st_statusbar_lock_screen_off_alerts">La notificación solo dice que Sukrara está monitorizando. Las alertas sí dan el valor, salvo si Android oculta el contenido sensible</string>
     <string name="st_statusbar_icon_value_trend_summary">El número y, debajo, la flecha</string>
     <string name="st_statusbar_icon_value_summary">Solo el número, algo más grande</string>
     <string name="st_statusbar_icon_trend_summary">Solo la flecha</string>

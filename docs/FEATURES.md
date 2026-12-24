@@ -229,7 +229,7 @@ Rules: [contracts/alerts/SPEC.md](../contracts/alerts/SPEC.md); timelines: [cont
   **Without unlocking**, whoever holds the phone sees and does what the notification already offers there (#2: carbs from
   the lock screen quiet a very low on the wearer's phone only): the page is its own window, and the app opens only after the
   unlock. With *Glucose on the lock screen* off (#94) it shows the alert's name and the buttons, no card and not whose it is,
-  until the phone is unlocked, as the alert's notification does (#370). **In a pocket** no single touch does anything: *Mute* opens its lengths (rows of 64 dp), *Treatment* its
+  until the phone is unlocked, as the notifications and the status bar's icon over it do (#370). **In a pocket** no single touch does anything: *Mute* opens its lengths (rows of 64 dp), *Treatment* its
   dialog, both close by themselves after *Time to save*, and opening them from here is no answer to a very low (#39), so the
   followers are still told; muting and saving are. *Remind less* is left to the notification and the app: one way to quiet it is enough half asleep.
   Before the first unlock after a restart the page can't open (the app's data is locked): the notification rings alone.
@@ -4637,10 +4637,16 @@ Android (`:monitor`, `LiveNotification` = registered surface `notification-text`
   - **Status bar text**: *Placement*, a page with each place drawn on the bar it changes, and *Colour by range*.
   - **Notification**: *Glucose notification* (opens Android's page of its channel; always on with the chip and the icon),
     *Coloured background* (not with the chip: Android draws it), *On the lock screen* (#94, default on: the night glance
-    and the hurry before a meal are when unlocking gets in the way. Off, for a phone lying on a desk at work: private, and
-    the lock screen says only that Sukrara is monitoring, or the name of an alert that is up without its value or whose it
-    is, also while it rings as a notification of its own (#370, `AlarmPageIntentTest`). Android hides it only where its own
-    setting hides sensitive notifications on the lock screen; an alarm's page hides it always. Android's *Don't show any notifications* still hides it; QA checks
+    and the hurry before a meal are when unlocking gets in the way. Off, for a phone lying on a desk at work: while the
+    phone is locked or its screen off, the glucose notification itself says only that Sukrara is monitoring, or the name of an
+    alert that is up without its value or whose it is, with Sukrara's icon and no chip (`LiveNotificationContent.kept`), and so
+    does an alarm's own notification while it rings (#370). Android's setting for sensitive notifications can't do that: it
+    swaps the words only where the person has it on, and the small icon, which says the number over an alarm's page and on the
+    always-on display, never. The value goes as the screen goes off and is back within two seconds of the unlock
+    (`OneNotificationTest`, `LiveNotificationBuildTest`, `PostedChipTest`). An alert in a notification of its own (*Separate
+    alert notifications*) keeps its value, because a watch gets it from there: Android hides that one where it hides sensitive
+    notifications, and the row says so. The status bar text (*Root*) and the lock-screen widget are chosen on their own and
+    show the value there. Android's *Don't show any notifications* still hides it; QA checks
     a real phone) and **Alerts in the notification** (the second place of Alerts › *Separate alert notifications*, the
     other way round). `GlucoseNotificationPageTest`, `NotificationStyleSettingsTest`, goldens `status-bar-*`.
 - **The words stand tight together and nothing beside them moves with a reading** (#315, the owner: "some gaps"):

@@ -156,7 +156,9 @@ restarted after the install): the emulators have no LSPosed. Synthetic data or c
 - [ ] Lock screen version (public/redacted) shows what the settings say.
 - [ ] *Glucose on the lock screen* (#94; real phone): on, the value and arrow show locked with the phone's *Hide silent
   notifications* on and off and with *Sensitive notifications* off, and on the always-on display; off, only *Sukrara ·
-  Monitoring* shows locked, also on the Live Update chip, and the value is back after unlocking.
+  Monitoring* shows locked, with *Sensitive notifications* on and off, with Sukrara's icon in the status bar over an alarm's page or a
+  call, on the always-on display and with *Notification icon* as well as *Chip*; the value is back within two seconds of unlocking (PIN,
+  fingerprint, screen lock *None*, and a PIN that locks 5 s after the screen goes off: on again before that, the value).
 - [ ] A sensor past its end that keeps sending (#343; emulator, `SYNTHETIC --ez on true --ei endsInMin 2`, wait 4 min): the
   value with *Sensor past its end · Replace sensor* under it, `−2m` in red on the card's hour row, *Replace sensor* beside
   the value, no *Sensor ended* anywhere; once the readings stop, *Sensor ended* with *Replace sensor* 15 min later. Mac:
@@ -406,8 +408,8 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
       the glucose; left on Settings › Sharing › *How you appear* with the name changed: the glucose, and Back is that page with
       the name as it was typed.
       *Glucose on the lock screen* off (Settings › Status
-      bar): the alert's name and the buttons, no value, and none on the alert's notification behind it (Android's own
-      *Sensitive notifications* hidden). *Treatment* saved with carbs: *Lows muted after carbs*, never *The
+      bar): the alert's name and the buttons, no value, none in the status bar over it, and none on the notifications behind it
+      (*Close* within 10 s and after), with Android's own *Sensitive notifications* on and off. *Treatment* saved with carbs: *Lows muted after carbs*, never *The
       alert has ended* over a low value. *Mute* left alone: its lengths go after *Time to save*. With the screen lock *None*,
       and with a PIN that locks 5 s after the screen goes off: the page opens and stays. *Full-screen alerts* off (`appops set app.mauri.sukrara
       USE_FULL_SCREEN_INTENT deny`): the ring as a heads-up, Settings › Alerts › Very low says so with *Allow*. The sound and

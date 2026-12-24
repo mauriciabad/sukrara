@@ -280,10 +280,11 @@ class MonitoringService : Service() {
     }
 
     /**
-     * Unlock and screen on can't be declared in the manifest: registered while the service runs. An unlock may bring
+     * Unlock, screen on and off can't be declared in the manifest: registered while the service runs. An unlock may bring
      * a sensor-end reminder forward; screen on asks the sources already due and redraws the glucose notification's card (not drawn while it's off); both,
      * and blur turning on or off, post it again on the ground System UI gives notifications there ([ShadeColor]: the
-     * lock screen's and the unlocked shade's differ).
+     * lock screen's and the unlocked shade's differ). With *Glucose on the lock screen* off the screen off takes its value
+     * away, and both bring it back ([LiveNotification.unlocked]).
      */
     private fun watchScreen(m: MonitorModule) {
         val receiver =
@@ -293,25 +294,43 @@ class MonitoringService : Service() {
                     intent: Intent,
                 ) {
                     when (intent.action) {
+                        Intent.ACTION_SCREEN_OFF -> {
+                            m.notification.screenOff()
+                        }
+
                         Intent.ACTION_USER_PRESENT -> {
                             m.repost()
+                            settled(m)
                             scope.launch { awaitAlertsModule()?.sensorEnd?.unlocked() }
                         }
 
                         Intent.ACTION_SCREEN_ON -> {
                             m.repost()
+                            settled(m)
                             // what a sleeping phone left for later comes now: the glucose the person is about to look at
                             scope.launch { m.wakes.rang() }
                         }
                     }
                 }
             }
-        val filter = IntentFilter(Intent.ACTION_USER_PRESENT).apply { addAction(Intent.ACTION_SCREEN_ON) }
+        val filter =
+            IntentFilter(Intent.ACTION_USER_PRESENT).apply {
+                addAction(Intent.ACTION_SCREEN_ON)
+                addAction(Intent.ACTION_SCREEN_OFF)
+            }
         registerReceiver(receiver, filter, RECEIVER_NOT_EXPORTED)
         screenReceiver = receiver
         val blur = java.util.function.Consumer<Boolean> { m.repost() }
         runCatching { getSystemService(WindowManager::class.java)?.addCrossWindowBlurEnabledListener(mainExecutor, blur) }
             .onSuccess { blurListener = blur }
+    }
+
+    /** The unlock's broadcast can come while Android still says that the phone is locked: looked at once more. */
+    private fun settled(m: MonitorModule) {
+        scope.launch {
+            delay(UNLOCK_SETTLE_MS)
+            m.notification.unlocked()
+        }
     }
 
     private fun watchBluetooth(m: MonitorModule) {
@@ -336,6 +355,9 @@ class MonitoringService : Service() {
 
         /** After a foreground start, the glucose notification is posted once more. */
         private const val START_SETTLE_MS = 2_000L
+
+        /** An unlock is over by then. */
+        private const val UNLOCK_SETTLE_MS = 1_500L
 
         /** Whether the service runs in this process (false after the process died). */
         @Volatile

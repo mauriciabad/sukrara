@@ -85,7 +85,8 @@ class OneNotificationTest {
 
     // the monitoring service runs (it owns the glucose notification)
     private var hub: GlucoseState = state()
-    private val live = LiveNotification(ctx, { hub }, serviceRunning = { true })
+    private var locked = false
+    private val live = LiveNotification(ctx, { hub }, serviceRunning = { true }, locked = { locked })
 
     @After fun close() = live.close()
 
@@ -99,8 +100,9 @@ class OneNotificationTest {
         watch: Boolean = false,
         fullScreen: Boolean = true,
         page: Boolean = false,
+        onLockScreen: Boolean = true,
     ) = GlucoseAlertPresenter(
-        AlertNotifier(ctx, canLog = { true }),
+        AlertNotifier(ctx, canLog = { true }, onLockScreen = { onLockScreen }, locked = { locked }),
         live,
         watch = { watch },
         clock = { elapsed },
@@ -137,6 +139,58 @@ class OneNotificationTest {
         val until = System.currentTimeMillis() + 30_000
         while (glucose() == null && System.currentTimeMillis() < until) Thread.sleep(10)
         assertNotNull("the first post", glucose())
+    }
+
+    /** Waits for the glucose notification to be titled [title]: its posts are a second apart, drawn off this thread. */
+    private fun titled(title: String) {
+        val until = System.currentTimeMillis() + 30_000
+        while (glucose()?.let(::title) != title && System.currentTimeMillis() < until) Thread.sleep(10)
+        assertEquals(title, title(posted()))
+    }
+
+    private fun texts(n: Notification) =
+        listOf(Notification.EXTRA_TEXT, Notification.EXTRA_BIG_TEXT, Notification.EXTRA_SUB_TEXT).mapNotNull(n.extras::getCharSequence)
+
+    /** #370: also where Android shows sensitive notifications on the lock screen, and once an alarm's page is closed there. */
+    @Test fun `kept off the lock screen, the value goes with the screen and comes back with the unlock`() {
+        serviceShows(NotificationPrefs(chip = false, lockScreen = false))
+        val value = title(posted())
+        assertTrue(value, "62" in value)
+        locked = true
+        live.screenOff()
+        titled("Sukrara")
+        // a low that rings on the glucose notification: its name, its sound and its buttons, no value and not whose it is
+        val quiet = presenter(fullScreen = false, onLockScreen = false)
+        quiet.show(fire(AlertKind.LOW), settings, silent = false, who = "Ana", relaxedMin = 0)
+        val n = posted()
+        assertEquals(label(R.string.alert_headline_low), title(n))
+        assertEquals(emptyList<CharSequence>(), texts(n))
+        assertEquals(AlertChannels.id(ctx, AlertKind.LOW, false), n.channelId)
+        assertTrue(ringing(n) && titles(n).isNotEmpty())
+        // an alarm is a notification of its own for its ring
+        val alarm = presenter(onLockScreen = false)
+        alarm.show(fire(AlertKind.LOW, id = "alarm"), alarmSettings, silent = false, who = "Ana", relaxedMin = 0)
+        val own = separate()!!
+        assertEquals(label(R.string.alert_headline_low), title(own))
+        assertEquals(emptyList<CharSequence>(), texts(own))
+        assertTrue(titles(own).isNotEmpty())
+        // the unlock's broadcast can come while Android still says that the phone is locked
+        live.unlocked()
+        locked = false
+        live.unlocked()
+        val until = System.currentTimeMillis() + 30_000
+        while ("62" !in title(posted()) && System.currentTimeMillis() < until) Thread.sleep(10)
+        assertTrue(title(posted()), "62" in title(posted()))
+    }
+
+    @Test fun `shown on the lock screen, the screen going off changes nothing`() {
+        serviceShows()
+        val before = title(posted())
+        locked = true
+        live.screenOff()
+        assertEquals(before, title(posted()))
+        presenter().show(fire(AlertKind.LOW), alarmSettings, silent = false, who = "Ana", relaxedMin = 0)
+        assertEquals("the alarm's own, for its ring", 2, texts(separate()!!).count { "62" in it || "Ana" in it })
     }
 
     /** #344: an alert during a warm-up takes the notification whole, the warm-up is its second line. */

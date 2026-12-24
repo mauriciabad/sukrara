@@ -90,6 +90,8 @@ class AlertNotifier(
     private val staleS: () -> Long? = { null },
     /** *Glucose on the lock screen* (`statusbar.lockScreen`, #94): off, a locked phone gets the alert's name without a value. */
     private val onLockScreen: () -> Boolean = { true },
+    /** Whether the phone is locked or its screen off now. */
+    private val locked: () -> Boolean = { PhoneLock.now(ctx) },
 ) : AlertPresenter {
     private val nm get() = ctx.getSystemService(NotificationManager::class.java)
 
@@ -107,9 +109,13 @@ class AlertNotifier(
         who: String?,
         relaxedMin: Int,
         now: Long,
-    ) = show(firing, settings, silent, who, relaxedMin, now, onPage = false)
+    ) = show(firing, settings, silent, who, relaxedMin, now, onPage = false, own = true)
 
-    /** [show]; [onPage]: an alarm's ring that the page in front turns to ([quietForTheEye]). */
+    /**
+     * [show]; [onPage]: an alarm's ring that the page in front turns to ([quietForTheEye]). Not its [own]: it stands for the
+     * glucose notification's for its ring window ([GlucoseAlertPresenter]), so with *Glucose on the lock screen* off it says
+     * no value either while the phone is locked, whatever Android shows there; the glucose notification has it after the unlock.
+     */
     fun show(
         firing: Firing,
         settings: AlertSettings,
@@ -118,6 +124,7 @@ class AlertNotifier(
         relaxedMin: Int,
         now: Long,
         onPage: Boolean,
+        own: Boolean = false,
     ) {
         val kind = firing.kind
         val words = words()
@@ -126,15 +133,16 @@ class AlertNotifier(
         val text = if (body.strikeTo > 0) struck(body) else body.text
         // the header's age ("now", "3m", kept current by the system) is the reading's: the value's age, not the ring's
         val reading = firing.reading?.takeIf { kind != AlertKind.NO_DATA }
+        val hidden = !own && !shownLocked() && runCatching(locked).getOrDefault(true)
         val b =
             base(kind, part.alarm, silent, firing.id)
                 .setContentTitle(part.title)
-                .setContentText(text)
+                .setContentText(text.takeUnless { hidden })
                 .setWhen((reading?.t ?: firing.at) * 1000)
                 .setShowWhen(true)
                 .setAutoCancel(true)
                 .lockScreen(part.channel, part.title)
-        part.sub?.let(b::setSubText)
+        part.sub?.takeUnless { hidden }?.let(b::setSubText)
         part.buttons.forEach { b.addAction(actions.action(kind, it, words, promoted = false)) }
         if (onPage && !silent) {
             b.quietForTheEye(now)
@@ -583,6 +591,8 @@ class AlertNotifier(
             // alerts (GROUP_ALERT_CHILDREN); a ringing alert keeps GROUP_ALERT_ALL and rings as a child
             .apply { if (silent) setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY) }
 
+    private fun shownLocked(): Boolean = runCatching(onLockScreen).getOrDefault(false)
+
     /**
      * What a locked phone shows of it, as the glucose notification ([app.mauri.sukrara.monitor.LiveNotification]) and an
      * alarm's page do: all of it, or with *Glucose on the lock screen* off only [title], neither the value nor whose it is
@@ -592,7 +602,7 @@ class AlertNotifier(
         channel: String,
         title: String,
     ): Notification.Builder {
-        if (runCatching(onLockScreen).getOrDefault(false)) return setVisibility(Notification.VISIBILITY_PUBLIC)
+        if (shownLocked()) return setVisibility(Notification.VISIBILITY_PUBLIC)
         return setVisibility(Notification.VISIBILITY_PRIVATE).setPublicVersion(
             Notification
                 .Builder(ctx, channel)

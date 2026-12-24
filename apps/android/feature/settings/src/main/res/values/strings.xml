@@ -464,7 +464,9 @@
     <string name="st_statusbar_alerts_off">Each alert is a notification of its own</string>
     <string name="st_statusbar_lock_screen">On the lock screen</string>
     <string name="st_statusbar_lock_screen_on">The value and its arrow, without unlocking</string>
-    <string name="st_statusbar_lock_screen_off">The lock screen says only that Sukrara is monitoring</string>
+    <string name="st_statusbar_lock_screen_off">The notification says only that Sukrara is monitoring</string>
+    <!-- On the lock screen, off, while each alert is a notification of its own -->
+    <string name="st_statusbar_lock_screen_off_alerts">The notification says only that Sukrara is monitoring. Alerts still give the value, unless Android hides sensitive content</string>
     <string name="st_statusbar_icon_value_trend_summary">The number, with a small arrow under it</string>
     <string name="st_statusbar_icon_value_summary">Only the number, a bit larger</string>
     <string name="st_statusbar_icon_trend_summary">Only the arrow</string>
