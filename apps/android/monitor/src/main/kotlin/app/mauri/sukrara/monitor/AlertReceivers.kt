@@ -87,7 +87,7 @@ class AlertActionReceiver : BroadcastReceiver() {
                     // alert's group is tidied up
                     val firing = intent.getStringExtra(FIRING)
                     runtime.swiped(kind, firing)
-                    runtime.acknowledge(kind)
+                    runtime.acknowledge(kind, swipe = true)
                     runtime.dismissed(kind, firing)
                     if (!intent.getBooleanExtra(GLUCOSE, false)) NotificationGroups.tidy(context, NotificationGroups.Group.ALERTS)
                     // seen: the glucose notification drops it too (a full-screen ring's own notification swiped)

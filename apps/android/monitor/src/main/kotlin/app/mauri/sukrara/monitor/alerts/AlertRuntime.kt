@@ -470,9 +470,7 @@ class AlertRuntime(
     }
 
     /** [silence] in this runtime's turn: a ring of [kind]'s side that nobody heard is no longer due. */
-    private fun sideAnswered(kind: AlertKind) {
-        if (firing[kind.group]?.kind?.side == kind.side) answered(kind.group)
-    }
+    private fun sideAnswered(kind: AlertKind): Boolean = firing[kind.group]?.kind?.side == kind.side && answered(kind.group)
 
     override suspend fun mute(kind: String, minutes: Int) {
         silence(kind)
@@ -481,6 +479,7 @@ class AlertRuntime(
     }
 
     override suspend fun unmute(kind: String) {
+        silence(kind)
         logEvent("$kind: unmuted")
         action(kind) { AlertInput.Unmute(it) }
     }
@@ -492,6 +491,7 @@ class AlertRuntime(
     }
 
     override suspend fun remindAsUsual(kind: String) {
+        silence(kind)
         logEvent("$kind: remind as usual")
         action(kind) { AlertInput.RemindAsUsual(it) }
     }
@@ -524,14 +524,23 @@ class AlertRuntime(
      * followers' escalation doesn't come, or is withdrawn). [kind] null = whatever alert is up (the app opened). In a
      * process Android had stopped (the swipe's broadcast or the app's start brought it back) the saved alerts are read
      * first: an answer is never lost to a runtime that hasn't started yet. A store that fails is logged (the app's
-     * start must never crash on it).
+     * start must never crash on it). Sukrara's own sound stops at once, as Android's does with the notification that was tapped: any
+     * alert's as the app opens, else [kind]'s side. [swipe]: [swiped] has seen to that, by the ring the swiped notification was for.
      */
-    suspend fun acknowledge(kind: String? = null) =
+    suspend fun acknowledge(
+        kind: String? = null,
+        swipe: Boolean = false,
+    ) {
+        if (kind == null) {
+            presenter.answered(null)
+        } else if (!swipe) {
+            silence(kind)
+        }
         safely {
             val named = kind?.let(AlertKind::fromWire)
             // seen, so a ring that nobody heard is no longer due, whoever's glucose it is; the app shows them all
             decided(answer = true) {
-                var due = (named?.let { listOf(it.group) } ?: firing.keys.toList()).count(::answered) > 0
+                var due = named?.let(::sideAnswered) ?: (firing.keys.toList().count(::answered) > 0)
                 if (named == null && unheard.isNotEmpty()) {
                     unheard.clear()
                     due = true
@@ -541,12 +550,14 @@ class AlertRuntime(
             val k = named ?: firing[AlertGroup.LEVEL]?.kind ?: return@safely
             if (machine?.role == AlertRole.WEARER) process(AlertInput.Acknowledge(k))
         }
+    }
 
     /**
      * Shows [kind]'s notification again without sound: a *Mute…* reply that wasn't a length changes nothing, and the
      * re-post takes the reply's spinner away.
      */
     suspend fun reshow(kind: String) {
+        silence(kind)
         decided(answer = true) {
             val group = AlertKind.fromWire(kind)?.group ?: return@decided
             val m = machine ?: return@decided

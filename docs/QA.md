@@ -418,7 +418,8 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
       The same from the rules (`SYNTHETIC --ei cycle 135`), *Send a test alert*, during a call (`adb emu gsm call 5551234`: quiet
       and short), and with a sound chosen in Android's settings. Music in the car stops for an alarm and comes back. Do Not
       Disturb without alarms, *Silent* on the channel, notification volume 0, silent mode at notification volume: nothing sounds. A
-      swipe or *Mute* stops the sound, and within the first second it never starts. A slow post (`ALERTS --es kinds low --el slowMs
+      swipe, a tap, each button, a watch's *Mute* and opening the app stop the sound at once, and within the first second it never
+      starts; *Close* on the alarm's page doesn't. A slow post (`ALERTS --es kinds low --el slowMs
       3400`, not connected): one whole ring, `SUKRARA`. Android Auto's process stopped (`kill -STOP`): `SUKRARA` all the same.
       *Recent activity* says who sounded it.
 - [ ] Quiet while heading back into range (#193): emulator `SYNTHETIC --ei cycle 135` (the trough now): *Very low

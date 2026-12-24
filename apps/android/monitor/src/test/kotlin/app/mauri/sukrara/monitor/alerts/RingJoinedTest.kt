@@ -150,6 +150,56 @@ class RingJoinedTest {
             assertEquals("Android rang", 1, phone.played.size)
         }
 
+    /** A tap takes Android's notification away and its sound with it; Sukrara's own sound hangs on no notification. */
+    @Test fun `whatever answers an alert stops Sukrara's own sound at once`() =
+        runTest {
+            fun answer(
+                name: String,
+                how: suspend (AlertRuntime, String) -> Unit,
+            ) = name to how
+            val answers =
+                listOf(
+                    answer("the app opened, or a tap that opens it") { r, _ -> r.acknowledge() },
+                    answer("Treatment, or the lengths of Mute") { r, _ -> r.acknowledge("low") },
+                    answer("a length of Mute, here or on the watch") { r, _ -> r.mute("low", 30) },
+                    answer("a length that is none") { r, _ -> r.reshow("low") },
+                    answer("Mute all") { r, _ -> r.muteAll(30) },
+                    answer("Remind less") { r, _ -> r.remindLess("low") },
+                    answer("Remind as usual") { r, _ -> r.remindAsUsual("low") },
+                    answer("Unmute") { r, _ -> r.unmute("low") },
+                    answer("a swipe") { r, id -> r.swipe("low", id) },
+                )
+            val others =
+                listOf(
+                    answer("a swipe of an older one") { r, _ -> r.swipe("low", "older") },
+                    answer("the highs' Mute") { r, _ -> r.mute("high", 30) },
+                    answer("the highs' lengths") { r, _ -> r.acknowledge("high") },
+                )
+            for ((name, answer) in answers + others) {
+                val rig = AlertRig()
+                val runtime = rig.runtime(presenter = Shade(rig.presenter, proof()))
+                phone.played.clear()
+                runtime.onState(rig.wearerState(rig.reading(60)))
+                assertEquals(name, 1, phone.played.size)
+                assertTrue(name, phone.sounding)
+                val rung = rig.presenter.posts.last()
+                answer(runtime, rung.id)
+                assertEquals(name, others.any { it.first == name }, phone.sounding)
+                assertEquals(name, 1, phone.played.size)
+                phone.stop()
+            }
+        }
+
+    /** What the swipe's broadcast does (`AlertActionReceiver`). */
+    private suspend fun AlertRuntime.swipe(
+        kind: String,
+        id: String,
+    ) {
+        swiped(kind, id)
+        acknowledge(kind, swipe = true)
+        dismissed(kind, id)
+    }
+
     /** The next alert waits for its turn while Android still hangs, and Android returns in that second. */
     @Test fun `an alert that is posted just as Android returns has a sound of its own`() =
         runTest {
@@ -183,9 +233,7 @@ class RingJoinedTest {
                     { r, _ -> r.muteAll(30) },
                     { r, _ -> r.remindLess("low") },
                     { r, id ->
-                        r.swiped("low", id)
-                        r.acknowledge("low")
-                        r.dismissed("low", id)
+                        r.swipe("low", id)
                     },
                 )
             answers.forEachIndexed { i, answer ->

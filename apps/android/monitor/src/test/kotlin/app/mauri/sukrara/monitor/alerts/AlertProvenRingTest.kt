@@ -280,6 +280,7 @@ class AlertProvenRingTest {
             rig.after(20)
             runtime.mute("high", 30)
             runtime.remindLess("high")
+            runtime.acknowledge("high")
             assertEquals(1, rig.loud("low"))
             rig.after(40)
             runtime.tick()

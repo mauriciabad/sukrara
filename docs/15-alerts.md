@@ -383,8 +383,9 @@ normal notification and says a Focus can hold it back.
     5 min at least), so a phone that comes back hours later waits until it hears that the alarm is still open. *Sensor ended* has no
     data that ages: 15 min from its ring, as a glucose alert after its reading. Longer would ring for a sensor that may be replaced; after that
     the notice stays up without sound.
-  - **An answer comes first:** *Mute*, *Mute all* or a swipe in those seconds is told to `RingProof` before the runtime takes it in
-    (which waits for its turn), so nothing sounds after it, neither Android's sound nor Sukrara's. Each notification has its own
+  - **An answer comes first:** a tap, a swipe, a button, *Mute all* or opening the app is told to `RingProof` before the runtime takes it in
+    (which waits for its turn), so nothing sounds after it, neither Android's sound nor Sukrara's, and Sukrara's stops if it plays:
+    it hangs on no notification that a tap takes away. Highs and lows share a slot, and an answer about one leaves the other's sound. Each notification has its own
     ring: as *Sensor ended* or one pump alarm goes, another that rings in the same moment isn't answered.
   - **Android that hangs:** a post, the alarm and Sukrara's player have a time limit (`TimedCalls`: 3, 1 and 2 s). When a post's
     is over Sukrara rings at once; a post that lands late is made silent.
