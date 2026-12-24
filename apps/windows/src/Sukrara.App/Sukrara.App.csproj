@@ -1,0 +1,24 @@
+<!-- Sukrara — https://github.com/mauriciabad/sukrara -->
+<!-- Copyright (C) 2026 Maurici Abad -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The app without its windows (the Mac's SukraraApp): launch gate, model, tray, alerts' delivery. No WinUI, so the
+       tests run it as it is. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Sukrara.Core/Sukrara.Core.csproj" />
+    <ProjectReference Include="../Sukrara.Graph/Sukrara.Graph.csproj" />
+    <ProjectReference Include="../Sukrara.Alerts/Sukrara.Alerts.csproj" />
+    <!-- the Mac's String Catalog: a text both apps have is written and translated once; Strings.json has the rest -->
+    <EmbeddedResource Include="../../../macos/Sources/SukraraApp/Windows/Localizable.xcstrings"
+                      LogicalName="Localizable.xcstrings" Link="Resources/Localizable.xcstrings" />
+    <EmbeddedResource Include="Resources/Strings.json" LogicalName="Strings.json" />
+    <InternalsVisibleTo Include="Sukrara.App.Tests" />
+    <InternalsVisibleTo Include="Sukrara" />
+    <InternalsVisibleTo Include="Sukrara.Snap" />
+  </ItemGroup>
+</Project>

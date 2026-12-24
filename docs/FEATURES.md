@@ -627,6 +627,37 @@ TalkBack reads each row's title and summary.
 
 **States and exits**: *No value, with its reason* (panel) → the reason's button (*Follow Someone…*, *Following Settings…*, *Juggluco Settings…*), or it leaves by itself with the first reading; a reason without a button (waiting for a reading) says what Sukrara is waiting for. *Alert banners or sounds are off* (panel) → *Open Notification Settings*, or *Hide Warning* (back with Settings › Alerts › *Show Warning*, or by itself when something else goes down; Quiet alerts on purpose); *Notifications are off* → *Open Notification Settings* only. *A feature macOS blocks* (panel row under the notifications warning; Blocked features) → *Open Bluetooth Settings* / *Not Now*, or *Open Login Items* / *Turn Off*; it goes by itself once allowed. *Add Treatment… dimmed* (this Mac can't log) → the reason is on the row and its tooltip and in Settings › Source; it becomes available as soon as the wearer approves / allows treatments (nothing to undo here). *Glucose Report* → change the period (1 to 90 days; while it is counted the last numbers stay, faded), *Export CSV…* (Cancel in the save panel writes nothing), close (⌘W); *Too little data* → a shorter period or more readings (it leaves by itself). *Mute all from the panel* → *Unmute*, *Change Time*, or *Custom…* → Mute / Cancel (Escape). *A side quiet* → *Unmute* / *Alert Me Anyway*, *Remind as Usual*, *Change Time*, also from the card's pill and Settings › Alerts › Active now. *Send Test Alert* → the notification closes like any other; nothing to undo (it changed nothing). *Panel open* (Sukrara in front) → Escape, a second click or the right-click menu close it and return to the app you were in; a click outside closes it and leaves you where you clicked; a row's window keeps Sukrara in front until you close or leave that window. *Quiet alerts* → the rows under the card (Alerts › States and exits). *A pen treatment's doses shown* (Treatments window) → the disclosure triangle again (or ← / VoiceOver *collapse*) hides them; closing the window resets it. *Already logged by the pen?* (Add Treatment) → *Cancel* returns to the form with the insulin still typed (clear it or close the window), *Log Anyway* saves it. *Edit Treatment* (the row's pencil on hover, *Edit…* in its context menu, VoiceOver: the row's *Edit…* action) → *Save* (the bar's *Undo* / ⌘Z takes it back for 10 s), *Cancel* / Escape (nothing changed); a change nothing took → *Not sent* + *Retry*. *An edit or delete just made* (the pencil / trash on hover, the context menu, VoiceOver's actions, a swipe) → *Undo* / ⌘Z, or the bar goes after 10 s. *Not sent* (Treatments window) → *Retry*; *On the phone* → goes by itself after 3 s (nothing to do). About › *Sukrara for Android*, *Website*, *Privacy Policy*, *Source Code* → the page in the browser; the About window stays as it was (⌘W or its close button closes it).
 
+## Glucose on the taskbar, or floating (Windows)
+
+Sukrara for Windows is being built (docs/65): a debug build shows this with made-up readings; a release build says *This
+version can't read glucose yet*, in the icon's tooltip and the panel, and never looks as if it were watching.
+
+- **Three places to see the glucose** (`taskbar.glucose`, `GlucosePlace`): **On the taskbar** (from the start), **Floating**
+  over the other windows, or **Only the icon**. Windows puts every new icon behind the ^ and lets no app take it out, so
+  without the first two there would be no glucose on screen. The two are the Mac's menu bar item (`MenubarTitle`,
+  `MenubarPicture`: the same value, colours, pill, arrow, sparkline and bell).
+- **On the taskbar** it is a small window of ours over it, left of the notification area (and of the widgets' button when that
+  stands there), as tall as the bar, lit under the mouse as the bar's own buttons. It never covers an app's button: with
+  little room first the sparkline goes, then the arrow, never the number; with none it floats above the clock. It follows a
+  taskbar at the top or a side (the arrow under the number) and one that hides by itself.
+- **Floating** it is a small card in three sizes (`taskbar.floatingSize`), always whole on a screen; on a screen that is gone
+  it comes back above the clock. Dragging it off the taskbar makes it float; letting go of it over the taskbar puts it back.
+- **Full screen** (a film, a game, a presentation) hides both; a maximized window doesn't.
+- **The icon** (`TrayPicture`, drawn at 16, 20, 24 or 32 pixels): the number in the taskbar's own ink, in its range's colour out
+  of range, one to three small triangles above it (rising) or below (falling), a filled square only when very low, very high
+  or extremely high; struck when old, the sensor's sign crossed out without readings, a flag once the sensor has ended, a
+  small × while muted. Its tooltip is the overview's whole sentence.
+- **The panel** opens at what was clicked, whole on that screen, with THE overview. What it will have (Add treatment, Mute
+  all, Treatments, Report, Pump) is there greyed, with *Not in this version yet* under it.
+- A click never takes the keyboard from the app in front; Narrator reads the glucose's sentence. One Sukrara runs at a time: starting
+  it again opens the panel.
+
+**States and exits**: *On the taskbar* → drag it off or right-click › *Float*, or *Only the icon*. *Floating* → drag it onto the
+taskbar or right-click › *Put back on the taskbar*; *Size* there. *Only the icon* → the icon's right-click › *Where you see your
+glucose*. *Hidden* (*Hide for 1 h*, *Hide until tomorrow*: 6:00 the next morning) → by itself, or the icon's right-click ›
+*Show glucose again*. *Hidden in full screen or with the taskbar* → by itself. *Panel open* → Esc, a second click, a click
+elsewhere. *Quit Sukrara* → the icon's right-click; starting Sukrara again brings it all back.
+
 ## When Sukrara for Mac stops
 
 #321. Before, nothing started Sukrara again after a crash on the Mac: the number left the menu bar and its alerts

@@ -770,6 +770,19 @@ for the XAML designer or the debugger.
 | Visual Studio 2026 Community + WinUI workload | `winget configure -f https://aka.ms/winui-config` | Microsoft: 20–50 GB typical ([requirements](https://learn.microsoft.com/en-us/visualstudio/releases/2026/vs-system-requirements)); WinUI alone roughly 10–20 GB |
 | Claude Code (native Arm64) | `winget install Anthropic.ClaudeCode` | ~0.2 GB |
 
+**The Windows app** (`apps/windows`, [ARCHITECTURE](ARCHITECTURE.md#windows-appswindows)) needs only Git, the .NET 10 SDK
+and Python 3 (for `tools/check/run.sh`); no Visual Studio. On a PC without admin rights: Microsoft's
+[install script](https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-install-script) puts the SDK in a folder
+(`dotnet-install.ps1 -Channel 10.0 -InstallDir $HOME\.dotnet`), and winget installs Python for one person
+(`winget install --id Python.Python.3.14 -e --scope user`; it has no `python3` command, which the scripts call: copy
+`python.exe` to `python3.exe` beside it). The clone is LF on Windows too (`.gitattributes`).
+
+```sh
+cd apps/windows
+dotnet build && dotnet test
+SUKRARA_DEV=1 SUKRARA_FIXTURE=1 artifacts/bin/Sukrara/debug/Sukrara.exe   # the tray app with made-up readings, offline
+```
+
 **Driving the VM from Claude Code** (what the docs/46 study used):
 
 | Need | How | Worked |

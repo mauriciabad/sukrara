@@ -620,6 +620,15 @@ The Mac's bar with the glucose in it, and the window that opens from it. A page 
 *Settings › Alerts*.
 _Avoid_: tray, popover, pane · barra de menú, panel Alertas
 
+**Taskbar** · Barra de tareas, **Icon** · Icono:
+Windows' bar, and Sukrara's small picture beside the clock. **Glucose on the taskbar** · Glucosa en la barra de tareas is
+the glucose, its arrow and its small line written on the bar itself.
+_Avoid_: tray, notification area, system tray · bandeja, área de notificación
+
+**Floating glucose** · Glucosa flotante:
+The same glucose over the other windows, wherever the person leaves it.
+_Avoid_: capsule, widget, overlay · cápsula, superposición
+
 **Pill** · Píldora:
 The coloured shape behind the glucose in the menu bar.
 

@@ -1,0 +1,6 @@
+# Sukrara — https://github.com/mauriciabad/sukrara
+# Copyright (C) 2026 Maurici Abad
+# SPDX-License-Identifier: GPL-3.0-or-later
+# LF in every checkout, also on Windows (Git for Windows would write CRLF): the fixtures and the generated files are
+# compared byte by byte, and the scripts run under sh.
+* text=auto eol=lf

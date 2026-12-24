@@ -1,0 +1,41 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+namespace Sukrara.Alerts.Tests;
+
+/// <summary>The shared alert timelines (<c>contracts/alerts/scenarios</c>, SPEC §7): the regression guard every
+/// platform runs. Expectations never change without the owner's OK (CLAUDE.md).</summary>
+public sealed class ScenarioTests
+{
+    [Fact]
+    public void ScenarioFilesAreFound() =>
+        Assert.True(Scenario.All().Count() >= 50, $"no scenarios under {Scenario.Directory}");
+
+    /// <summary>The driver isn't vacuous: a wrong or missing expectation is reported.</summary>
+    [Fact]
+    public void DriverReportsDifferences()
+    {
+        var wrong = Scenario.Parse("t.txt", "scenario wrong\n 0 glucose 69 => High glucose\n 5");
+        Assert.Equal(
+            [
+                "minute 0: expected [High glucose], got [Low glucose]",
+                "minute 5: expected [nothing], got [Low glucose]",
+            ],
+            ScenarioDriver.Run(wrong[0]));
+        var missing = Scenario.Parse("t.txt", "scenario missing\n 0 glucose 69\n 5");
+        Assert.Equal(
+            [
+                "minute 0: expected [nothing], got [Low glucose]", "minute 5: expected [nothing], got [Low glucose]",
+            ],
+            ScenarioDriver.Run(missing[0]));
+    }
+
+    public static TheoryData<Scenario> Scenarios => [.. Scenario.All()];
+
+    [Theory, MemberData(nameof(Scenarios), DisableDiscoveryEnumeration = true)]
+    public void Timeline(Scenario sc)
+    {
+        var diffs = ScenarioDriver.Run(sc);
+        Assert.True(diffs.Count == 0, $"{sc}\n{string.Join("\n", diffs)}");
+    }
+}
