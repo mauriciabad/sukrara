@@ -74,6 +74,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
@@ -340,22 +342,41 @@ class AlertsModule(
             clock,
         ) { sensorEndSettings.first() }
 
+    /** One [lookAtSensor] at a time. */
+    private val looking = Mutex()
+
+    /** The source whose sensor the notices are of, as of the last look. */
+    private var noticesOf: SourceSpec? = null
+
     init {
         // a countdown never outlives the sensor it counts for (#344): *Forget this sensor*, another source, monitoring turned
         // off. Here and not in [attach]: the service may not run, or stops because of it before it hears of it
         scope.keep("sensor gone") {
-            var source: SourceSpec? = null
             hub.state
-                .map { it.spec to (it.notMonitoring != null) }
+                .map { Triple(it.spec, it.notMonitoring != null, it.source == SourceStatus.NotStarted) }
                 .distinctUntilChanged()
-                .collect { (spec, idle) ->
-                    val changed = source != null && spec != source
-                    // a process that just started knows no source yet: that says nothing about the sensor
-                    if (spec != null) source = spec
-                    if (changed || (spec != null && idle)) step("sensor gone") { sensorEnd.gone() }
-                }
+                .collect { lookAtSensor() }
         }
     }
+
+    /**
+     * Takes the sensor's notices down if it isn't read any more, else plans them with [settings] (null: the service doesn't
+     * ask). One look at a time, at the hub as it is now, not as it was at the change that called for it: a late look never
+     * takes a new sensor's countdown down, nor brings a forgotten one's back (#300).
+     */
+    private suspend fun lookAtSensor(settings: SensorEndSettings? = null) =
+        looking.withLock {
+            val now = hub.state.value
+            val spec = now.spec
+            val changed = noticesOf != null && spec != noticesOf
+            // a process that just started knows no source yet: that says nothing about the sensor
+            if (spec != null) noticesOf = spec
+            // a source that runs may be not monitoring *yet* (its start is saved a moment later): only a stopped one is over
+            val reads = spec != null && now.source != SourceStatus.NotStarted
+            if (changed || (spec != null && !reads && now.notMonitoring != null)) step("sensor gone") { sensorEnd.gone() }
+            // sensor reminders are your glucose's, read here (docs/44 keying)
+            if (reads && settings != null) sensorEnd.update(spec.owner, now.sensor, now.latest?.t?.epochSecond, settings)
+        }
 
     private val setCareSettings: Flow<SetCareSettings> =
         combine(
@@ -465,12 +486,11 @@ class AlertsModule(
                 hub.state
                     // a fresh process starts at "nothing known" (no source, no sensor): that is no reason to forget the plan
                     .filter { it.spec != null && it.source != SourceStatus.NotStarted }
-                    // sensor reminders are your glucose's, read here (docs/44 keying)
+                    // not the source itself: as it changes, the hub still has the last one's sensor for a moment
                     .map { Triple(it.spec?.owner == true, it.sensor, it.latest?.t?.epochSecond) }
                     .distinctUntilChanged(),
                 sensorEndSettings,
-            ) { (wearer, sensor, latest), s -> SensorEndInputs(wearer, sensor, latest, s) }
-                .collect { sensorEnd.update(it.wearer, it.sensor, it.latestS, it.settings) }
+            ) { _, s -> s }.collect(::lookAtSensor)
         }
         setCare?.let { care ->
             scope.keep("alerts") {
@@ -501,8 +521,6 @@ private object NoGlucose : GlucoseAlertSink {
 
     override fun showing() = false
 }
-
-private data class SensorEndInputs(val wearer: Boolean, val sensor: SensorState, val latestS: Long?, val settings: SensorEndSettings)
 
 /**
  * The alerts' log: each line (what failed and its exception class, never a value) to logcat under [AlertsModule.TAG]
