@@ -53,6 +53,8 @@ data class WidgetFrame(
     val older: List<GlucosePoint> = emptyList(),
     /** The pump hub's state (docs/54 G7): a pump card's shape, slots, band and badges; none = no pump. */
     val pump: PumpState = PumpState.None,
+    /** The phone is connected to Android Auto: a widget may be on the car's screen ([WidgetScreen]). */
+    val car: Boolean = false,
 ) {
     /** The slots' numbers over the stored days and the live window: counted once per frame, for every widget and size. */
     val slots: MetricsCache by lazy {
@@ -80,7 +82,8 @@ data class WidgetInputs(
  * FreshnessTicker alarm sends [freshnessTicks]), the sensor and its own steps (the warm-up's minutes, the end),
  * *Mute all*, the treatments, the settings, the theme, or how a time is written (12/24-hour, time zone, language: the
  * monitor sends a tick on each of those changes). While the screen is off nothing is drawn (no launcher shows it);
- * when it comes back on, one redraw catches up if anything changed. No polling: it reacts only to its inputs.
+ * when it comes back on, one redraw catches up if anything changed. In a [car] every change is drawn also then: the widget
+ * may be on the car's screen while the phone sleeps in a pocket (#366). No polling: it reacts only to its inputs.
  *
  * A widget is a picture the launcher keeps after the app's process dies, and the monitor's alarm is armed only while
  * its service posts. So every picture asks [nextRedraw] for its own next step (a time shown at 90 s, struck through at
@@ -104,6 +107,8 @@ class WidgetUpdater(
     private val lockLook: Flow<LockLook> = flowOf(LockLook()),
     private val older: Flow<List<GlucosePoint>> = flowOf(emptyList()),
     private val pump: Flow<PumpState> = flowOf(PumpState.None),
+    /** Whether the phone is connected to Android Auto; a change of it comes with a [freshnessTicks]. */
+    private val car: () -> Boolean = { false },
 ) {
     private val latestInputs = MutableStateFlow<WidgetInputs?>(null)
     private val drawnFrame = MutableStateFlow<WidgetFrame?>(null)
@@ -145,7 +150,9 @@ class WidgetUpdater(
         val now = clock.now()
         val night = dark()
         val key = DrawKey.of(inputs, now, night)
-        if (key == drawnKey || !screenOn) return@withLock
+        val inCar = car()
+        val same = key == drawnKey && drawnFrame.value?.car == inCar
+        if (same || !(screenOn || inCar)) return@withLock
         drawnKey = key
         drawnFrame.value =
             WidgetFrame(
@@ -159,6 +166,7 @@ class WidgetUpdater(
                 inputs.lock,
                 inputs.older,
                 inputs.pump,
+                inCar,
             )
         try {
             redraw()
@@ -179,7 +187,7 @@ class WidgetUpdater(
     suspend fun current(): WidgetFrame {
         drawnFrame.value?.let { return it }
         val i = latestInputs.filterNotNull().first()
-        return WidgetFrame(i.glucose, i.treatments, i.config, i.placements, clock.now(), dark(), i.stored, i.lock, i.older, i.pump)
+        return WidgetFrame(i.glucose, i.treatments, i.config, i.placements, clock.now(), dark(), i.stored, i.lock, i.older, i.pump, car())
     }
 
     /**

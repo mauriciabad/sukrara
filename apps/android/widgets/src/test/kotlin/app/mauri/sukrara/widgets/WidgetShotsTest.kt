@@ -106,8 +106,9 @@ class WidgetShotsTest {
         frame: WidgetFrame,
         name: String,
         overrides: WidgetOverrides = WidgetOverrides(),
+        screen: WidgetScreen = WidgetScreen.PHONE,
     ) {
-        val card = renderWidget(context, kind, wDp, hDp, frame, overrides)
+        val card = renderWidget(context, kind, wDp, hDp, frame, overrides, screen)
         val bmp = Bitmap.createBitmap(card.width, card.height, Bitmap.Config.ARGB_8888)
         Canvas(bmp).apply {
             // what the widget sits on: its dynamic background ([widgetPalette])
@@ -178,6 +179,24 @@ class WidgetShotsTest {
         val w: Float,
         val h: Float,
     )
+
+    /**
+     * On a car's screen (#366), at the density it is drawn for there: the square card beside the map (330 to 390 dp), by day and by
+     * night, old readings too, and the larger panel.
+     */
+    @Test
+    fun car() {
+        val screen = WidgetScreen(WidgetScreen.CAR_DENSITY, car = true)
+        for (dark in listOf(false, true)) {
+            val look = if (dark) "dark" else "light"
+            for (kind in WidgetKind.entries) {
+                shoot(kind, "car-330", 330f, 330f, frame(Duration.ofMinutes(1), dark), "fresh-$look", screen = screen)
+            }
+        }
+        shoot(WidgetKind.COMBINED, "car-390", 390f, 390f, frame(Duration.ofMinutes(6), true), "stale-dark", screen = screen)
+        shoot(WidgetKind.VALUE, "car-390", 390f, 390f, frame(Duration.ofMinutes(25), true), "hidden-dark", screen = screen)
+        shoot(WidgetKind.COMBINED, "car-panel", 760f, 560f, frame(Duration.ofMinutes(1), true), "fresh-dark", screen = screen)
+    }
 
     /** The value widget resized to one cell: the renderer keeps the value and its arrow (rings drop for room). */
     @Test

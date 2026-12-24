@@ -85,10 +85,14 @@ class WidgetProbe(
         tried.remove(appWidgetId)
     }
 
-    /** The home-screen widgets placed now whose current orientation has no measurement yet. */
+    /**
+     * The home-screen widgets placed now whose current orientation has no measurement yet. Never one on a car's screen (#366): it
+     * would go blank there in front of a driver, and out of the car nobody answers, which holds up the others' redraw.
+     */
     fun unmeasured(placements: WidgetPlacements): List<Int> {
         val mgr = AppWidgetManager.getInstance(context)
         return placed(mgr).filter { id ->
+            if (!WidgetScreen.seen(context, mgr.getAppWidgetOptions(id))) return@filter false
             val r = reported(mgr, id) ?: return@filter false
             placements.measured[id].orEmpty().none { it.matches(r.width, r.height) }
         }

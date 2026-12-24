@@ -215,3 +215,56 @@ rest of the card already matched.
 - **Kept although the PoC differs**: the trend arrow snaps to the 45° bands (#4, one picture per word, as the text
   arrows and the alerts); the graph-only widget's age pill over the chart (a safety decision, 2026-10-27); the range
   word under an out-of-range value (#26, WCAG 1.4.1).
+
+## In a car (#366, 2026-12-24)
+
+Google will show the phone's widgets on the car's screen: a roughly square card beside the map (330 to 390 dp, estimated) and a larger
+panel. **Not out yet** on 24 December 2026, and nobody has seen Sukrara's there: what follows comes from Google's guidance, Android 17's
+source and tests. The research behind it is on branch `android-auto`.
+
+**What Google asks** ([Adapt widgets for cars](https://developer.android.com/design/ui/cars/guides/flows/widgets.md.txt), read 24 December; the same under [mobile](https://developer.android.com/design/ui/mobile/guides/widgets/adapt)): Glance,
+several sizes, light **and** dark, dynamic colour, the whole cell filled, no scrolling, readable at a glance. No category, manifest entry
+or minimum size. Sukrara's three widgets already did all of it but light and dark, which followed the phone.
+
+**What was wrong, and what was added**
+
+| Fault | Now |
+|---|---|
+| Phone's screen off: a reading was drawn only at the last picture's next step, 30 s late with a reading a minute, 1 to 2 min late with one every 5 min | Each change at once while the phone is connected to Android Auto, which [tells any app](https://developer.android.com/training/cars/apps/library/connection-api) |
+| The alarm that strikes an old value through doesn't wake the phone: in the car it would look current for longer | It wakes the phone while connected |
+| Light or dark as the phone's: a white card in a dark car | Both pictures sent, the car's screen picks (`setIcon` with two icons, [RemoteViews](https://developer.android.com/reference/android/widget/RemoteViews), Android 12+) |
+| Drawn at the phone's 2.6 to 3 px per dp: shrunk to a car's 1, small print and thin lines turn ragged (simulated; the glucose stays clean). Never too large: it is always fitted | 2 px per dp in a car, a monitor's own on a monitor |
+| A tap opens something on the phone; Android Auto answers *Try on your phone instead* ([seen in a test build](https://www.androidauthority.com/android-auto-home-screen-widgets-3611109/)) | A tap does nothing |
+| `WidgetProbe` blanks a widget for a second to measure it, and waits 3 s for one that doesn't answer | Not for a widget on a display that Sukrara can't see |
+
+**The display id alone doesn't do it.** Android 17's `OPTION_APPWIDGET_DISPLAY_ID` is
+[meant for this](https://developer.android.com/about/versions/17/release-notes), but:
+
+- Android Auto's displays are private ([a log of 2019](https://gist.github.com/grimpy/5a3aa03296098db21b03133531ee77e0), [the same flags](https://github.com/zappybiby/agent-headunit/blob/main/backend/projection/displays.py) in 18.1), and
+  `DisplayManager.getDisplay` gives [nothing](https://android.googlesource.com/platform/frameworks/base/+/refs/tags/android-17.0.0_r1/core/java/android/view/Display.java)
+  for another app's private display: neither its density nor whether it is on.
+- [Android](https://android.googlesource.com/platform/frameworks/base/+/refs/tags/android-17.0.0_r1/core/java/android/appwidget/AppWidgetHostView.java) writes the
+  id only when the widget's size changes, so it can name a display that is gone. That is why another display **and** a connected Android
+  Auto together mean a car.
+- A host may leave it out. So the redraws depend on the connection alone, whichever screen the widgets are on: worst case, a phone's
+  widget is redrawn once a reading for nobody while the phone is in a car (0.4 s of processor time each, measured above on an
+  emulator). Not connected: nothing.
+
+**Left out**
+
+- A widget of its own for cars: *Glucose and graph* fills the square with a large value, arrow, rings and graph (`WidgetShotsTest.car`).
+- A larger number on *Glucose only* in a square: the ring stands beside it, so it is as large as on *Glucose and graph*, with room above
+  and below. That is the renderer's (`:core:graph`), and would change the phone's 2×2 too.
+- A setting: the car decides day or night, and the placement's settings and Settings › Graph the rest.
+- Counting a widget in the car as none on the home screen (home's *Add a Sukrara widget* goes away with it): a suggestion less, no harm.
+- `WidgetsModule.draw`'s way without WorkManager (a full phone, #315) passes no options, so there a car's widget has the phone's look.
+
+**Only a device can say** (a phone with Android 17 and Android Auto's widgets, its head unit program on a computer is enough; parked):
+
+1. Add *Glucose and graph* in Android Auto › *Car widgets*, connect, and turn the car's night mode on and off with the phone in light
+   mode. The card turns dark and light, and a tap does nothing: the host names its display, and all of the above works. It stays as the
+   phone's, and a tap brings Android Auto's message: it doesn't, and only the redraws do.
+2. Turn the phone's screen off for 5 minutes: the car's value changes with each reading, as the phone's notification does.
+3. By cable, turn Bluetooth off for 6 minutes (no readings): with the phone's screen off the car's value is struck through 5 minutes
+   after its reading.
+4. Unplug, plug in again, and swipe between the small card and the large panel: no blank card, no empty strip at its edge.

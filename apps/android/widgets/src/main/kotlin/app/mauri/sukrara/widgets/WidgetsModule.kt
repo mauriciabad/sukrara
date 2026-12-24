@@ -37,6 +37,8 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import java.io.File
 
@@ -72,7 +74,10 @@ class WidgetsModule(
     /** The lock-screen widget's ids, as last read (the redraw alarm runs while one is hosted too). */
     @Volatile private var lockIds: Set<Int> = emptySet()
 
-    private val redrawAlarm = WidgetRedrawAlarm(context) { lockIds.isNotEmpty() }
+    /** In a car (#366) somebody looks at the widgets although the phone's own screen is off. */
+    private val car = CarConnection(context)
+
+    private val redrawAlarm = WidgetRedrawAlarm(context, lockHosted = { lockIds.isNotEmpty() }, inCar = { car.connected.value })
 
     val updater =
         WidgetUpdater(
@@ -83,7 +88,7 @@ class WidgetsModule(
             config = graphConfig,
             placements = settings.placements,
             stored = storedHistory,
-            freshnessTicks = freshnessTicks,
+            freshnessTicks = merge(freshnessTicks, car.connected.map { }),
             screenOn = screenOn(context),
             dark = { isDark(context) },
             redraw = ::redrawPlaced,
@@ -91,6 +96,7 @@ class WidgetsModule(
             lockLook = lockLook,
             older = olderHistory,
             pump = pump,
+            car = { car.connected.value },
         )
 
     /**
@@ -111,6 +117,7 @@ class WidgetsModule(
     fun start() {
         scope.launch { healGlance() }
         presence.refresh()
+        scope.keep("widgets") { car.watch() }
         updater.start()
         scope.keep("widgets") { settings.placements.collect { lockIds = it.lock } }
         // the picker's generated previews (Android 15+), drawn by the renderer from a sample day

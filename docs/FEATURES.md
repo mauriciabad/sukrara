@@ -3778,7 +3778,7 @@ TalkBack reads the renderer's value sentence plus, with a chart, its summary.
   and dark redraws them and the notification's card at once: `App.onConfigurationChanged` → `onThemeChanged`; a
   widget whose app process is gone keeps its palette until its next redraw, at the latest its next freshness step) or
   the follower's name, or the sensor's own steps without a new reading (#226: each minute of a warm-up's figure,
-  *Almost ready*, the badge's days / hours / minutes, the end: `sensorNextChangeAt`, every source alike). Nothing is drawn while the screen is off; one redraw catches up when it comes on. Pictures are sized to the
+  *Almost ready*, the badge's days / hours / minutes, the end: `sensorNextChangeAt`, every source alike). Nothing is drawn while the screen is off (except in a car, below); one redraw catches up when it comes on. Pictures are sized to the
   cell and capped at 1400 px on the long side (RemoteViews memory).
 - **Never fresh-looking with the app gone** (#98): the launcher keeps a widget's picture after the app's process dies,
   and the monitor's ticker is armed only while its service posts, so a value could look current for up to the 15-min
@@ -3788,6 +3788,16 @@ TalkBack reads the renderer's value sentence plus, with a chart, its summary.
   private receiver (`WidgetRedrawReceiver`) starts the process if needed and redraws from the reading's age at that
   moment, also with the screen off (the process may be gone again by the time it comes on). A sleeping phone delivers
   it as it wakes. `WidgetUpdaterTest`, `WidgetManifestTest`.
+- **In a car** (#366, docs/12 "In a car"; `WidgetScreen.kt`, `CarWidgetTest`, `WidgetShotsTest.car`): Google has announced that Android
+  Auto will show the phone's widgets on the car's screen, on Android 17 and later; it isn't out, and nobody has seen ours there. A widget
+  whose host says it is on another display than the phone's (`OPTION_APPWIDGET_DISPLAY_ID`), while the phone is connected to Android Auto
+  (`CarConnection`), is a car's: **the car picks the day's or the night's picture** by its own setting (both are sent), drawn at 2 px per
+  dp (Android Auto lets no app see its displays, so their density can't be asked); **a tap does nothing** (what it opens is on the
+  phone, and Android Auto would tell the driver to try there); it is never blanked to measure it. **It follows every reading with the
+  phone's screen off**: while the phone is connected each change is drawn at once, and the redraw alarm wakes the phone, so an old value is
+  struck through on time also there. Not connected, or before Android 17: nothing of this, and no cost. On a monitor the widget is
+  drawn at the monitor's density, else as on the phone. Its settings are the placement's, as anywhere: without them it follows
+  Settings › Graph and Metrics as every widget does. A widget only in the car also hides home's *Add a Sukrara widget*.
 - **In the picker** (#315): *Glucose and graph*, the main one, comes first. Android 17's picker lists an app's widgets in
   the manifest's order (`WidgetManifestTest`), as Android registered them: a phone that updates Sukrara sees the
   new order after its next restart. Android 16's picker
@@ -3811,7 +3821,9 @@ TalkBack reads the renderer's value sentence plus, with a chart, its summary.
 it was, *Reset* puts every row back to *Default*) or *Remove* (its settings are forgotten). *Just placed* (from the
 launcher's picker or home's *Add widget*) → *Widget settings* opens; back keeps the app's settings. *Stale* (5 min+, struck through; the graph widget dimmed with
 the reading's time), *no readings* (20 min+), *sensor ended* (the graph widget's pill: the flag and *Sensor ended*)
-and *warming up* (the graph widget's pill: the disc and *Warming up · 40m*) show on the widget itself; the tap opens the app where the reason and its fix are. *Follower* → the same exits.
+and *warming up* (the graph widget's pill: the disc and *Warming up · 40m*) show on the widget itself; the tap opens the app where the reason and its fix are. *Follower* → the same exits. *In a car* → added, moved and removed in Android
+Auto's own *Car widgets* on the phone, never from Sukrara; the same states show on it, without the tap: the reason and its fix are in
+the app, on the phone, once parked; unplugging the phone ends it, and the phone's own widgets never changed.
 
 ## Keep-Sukrara-up-to-date banner
 

@@ -53,6 +53,7 @@ class WidgetUpdaterTest {
     private val ticks = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private val screen = MutableStateFlow(true)
     private var dark = false
+    private var car = false
     private var redraws = 0
     private var nextRedraw: Instant? = null
 
@@ -84,6 +85,7 @@ class WidgetUpdaterTest {
             { redraws++ },
             { nextRedraw = it },
             pump = pump,
+            car = { car },
         ).also {
             it.start()
             runCurrent()
@@ -280,6 +282,42 @@ class WidgetUpdaterTest {
             screen.value = true
             runCurrent()
             assertEquals("screen on without a change draws nothing", 2, redraws)
+        }
+
+    /** #366: a car's screen stays on while the phone's is off, so its widget follows every reading there, and only there. */
+    @Test
+    fun `in a car each reading is drawn with the phone's screen off`() =
+        runTest {
+            val u = updater()
+
+            fun reads(mgdl: Int) {
+                clock.advance(Duration.ofMinutes(1))
+                glucose.value = state(reading(clock.now(), mgdl))
+                runCurrent()
+            }
+            screen.value = false
+            reads(120)
+            assertEquals("the phone sleeps, nobody looks", 1, redraws)
+            car = true
+            ticks.emit(Unit)
+            runCurrent()
+            assertEquals("connecting draws what it missed", 2, redraws)
+            assertEquals(true, u.frame.value?.car)
+            reads(121)
+            reads(122)
+            assertEquals(4, redraws)
+            car = false
+            ticks.emit(Unit)
+            reads(123)
+            assertEquals("out of the car nothing is drawn again", 4, redraws)
+            screen.value = true
+            runCurrent()
+            assertEquals(5, redraws)
+            assertEquals(false, u.frame.value?.car)
+            car = true
+            ticks.emit(Unit)
+            runCurrent()
+            assertEquals("the car's look, although no reading came", 6, redraws)
         }
 
     @Test
