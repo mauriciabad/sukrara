@@ -526,6 +526,16 @@ class AndroidRingPhoneTest {
         assertTrue(players.last().isReallyPlaying)
         after(700)
         assertFalse(players.last().isReallyPlaying)
+        // *Close* 3 s into it (the car test, 24 December: it went on for 7 s)
+        audio.mode = AudioManager.MODE_NORMAL
+        play(length = 2_070, startsOver = true)
+        after(3_100)
+        assertEquals(listOf(OwnRing.HEARD), said)
+        phone.stop("its page was closed")
+        assertFalse(players.last().isReallyPlaying)
+        assertTrue(let(players.single()))
+        after(20_000)
+        assertEquals("nothing comes after it", 1, players.size)
     }
 
     @Test fun `once heard it has twice its time at most, however slowly it goes on`() {

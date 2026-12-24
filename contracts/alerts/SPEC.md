@@ -299,7 +299,8 @@ extremely high) alerts at once. The card shows "LO" / "HI" (scenarios `levels.tx
     alarm's own page over the lock screen, never the app (#368, docs/FEATURES.md "An alarm over the lock screen"): it shows
     and answers what is up; opening or closing it is no answer (§4), muting or logging on it is. Its *Close* stops the sound
     and the vibration of the alerts it can show, and nothing else (the owner, 24 December 2026, #377): each alert stays on its
-    notification and rings again at its repeat, and one that nobody had heard yet rings a minute later. While it
+    notification and rings again at its repeat, and one that nobody had heard yet, of which less than
+    1.5 s of sound came out, rings a minute later. While it
     is in front an alarm-level ring, its own notification on the kind's channel as ever, doesn't come down over it. **The swipe**
     answers the alert (§4) and hides it until its next ring: the glucose notification comes back at once on the silent
     channel without it (a re-post on the alert's channel would ring again). Two groups at once: the ring that is due is
