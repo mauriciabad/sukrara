@@ -15,6 +15,7 @@ import app.mauri.sukrara.alerts.AlertReading
 import app.mauri.sukrara.alerts.AlertSettings
 import app.mauri.sukrara.alerts.Firing
 import app.mauri.sukrara.alerts.Side
+import app.mauri.sukrara.core.designsystem.R as DsR
 import app.mauri.sukrara.core.model.LinkUpdate
 import app.mauri.sukrara.core.model.NavTargets
 import app.mauri.sukrara.monitor.AlertActionReceiver
@@ -51,8 +52,6 @@ class AlertNotificationShapeTest {
     private val now = 1_000L
 
     @Before fun setUp() {
-        // a library test has no launcher icon; the notifier uses the app's
-        ctx.applicationInfo.icon = android.R.drawable.star_on
         AlertChannels.ensure(ctx)
     }
 
@@ -90,6 +89,7 @@ class AlertNotificationShapeTest {
         assertEquals("a ringing alert rings as a child", Notification.GROUP_ALERT_ALL, child.groupAlertBehavior)
         assertEquals(Notification.VISIBILITY_PUBLIC, child.visibility)
         assertNotNull("a tap opens the app", child.contentIntent)
+        assertEquals("Sukrara's drop, not the launcher icon: that is a disc in the status bar", DROP, child.smallIcon.resId)
 
         val s = summary()
         assertNotNull("the group's summary is posted with its first child", s)
@@ -97,6 +97,7 @@ class AlertNotificationShapeTest {
         assertTrue(s.flags and Notification.FLAG_GROUP_SUMMARY != 0)
         assertEquals(Notification.GROUP_ALERT_CHILDREN, s.groupAlertBehavior)
         assertTrue(s.flags and Notification.FLAG_ONLY_ALERT_ONCE != 0)
+        assertEquals(DROP, s.smallIcon.resId)
     }
 
     @Test fun `the summary stays while one alert is left and goes with the last one`() {
@@ -311,5 +312,9 @@ class AlertNotificationShapeTest {
         assertTrue(test.actions.isNullOrEmpty())
         assertEquals(AlertNotifier.TEST_TIMEOUT_MS, test.timeoutAfter)
         assertFalse("a test never replaces a real alert", nm.activeNotifications.any { it.id == AlertNotifier.idOf(AlertGroup.LEVEL) })
+    }
+
+    private companion object {
+        val DROP = DsR.drawable.ds_ic_status_sukrara
     }
 }

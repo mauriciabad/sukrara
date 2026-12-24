@@ -18,7 +18,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -39,10 +38,6 @@ class AlarmChannelMoveTest {
     private val veryLow = Channels.alarm("very_low")
     private val ringtone = "content://media/internal/audio/media/42".toUri()
     private val pattern = longArrayOf(0, 300, 200, 300)
-
-    @Before fun setUp() {
-        ctx.applicationInfo.icon = android.R.drawable.star_on
-    }
 
     /** Very low's alarm channel as the person left it: their ringtone, their vibration, no pop-up, no override. */
     private fun edited(id: String = veryLow) =

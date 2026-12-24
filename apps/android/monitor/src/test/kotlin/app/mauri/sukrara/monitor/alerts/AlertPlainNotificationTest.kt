@@ -70,8 +70,6 @@ class AlertPlainNotificationTest {
     private val rig = AlertRig()
 
     @Before fun setUp() {
-        // a library test has no launcher icon; the notifier uses the app's
-        app.applicationInfo.icon = android.R.drawable.star_on
         AlertChannels.ensure(app)
     }
 

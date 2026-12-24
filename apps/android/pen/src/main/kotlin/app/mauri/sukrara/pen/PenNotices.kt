@@ -9,6 +9,7 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import app.mauri.sukrara.core.designsystem.R as DsR
 import app.mauri.sukrara.core.model.KindOrder
 import app.mauri.sukrara.core.model.NavTargets
 import app.mauri.sukrara.pen.engine.Ledger
@@ -42,7 +43,7 @@ class PenNotices(
     private fun base(channel: String) =
         Notification
             .Builder(ctx, channel)
-            .setSmallIcon(ctx.applicationInfo.icon)
+            .setSmallIcon(DsR.drawable.ds_ic_status_sukrara)
             .setOnlyAlertOnce(true)
             .setGroup(ports.group)
             .setContentIntent(openApp())
@@ -103,7 +104,7 @@ class PenNotices(
                 .setPublicVersion(
                     Notification
                         .Builder(ctx, ports.readsChannel)
-                        .setSmallIcon(ctx.applicationInfo.icon)
+                        .setSmallIcon(DsR.drawable.ds_ic_status_sukrara)
                         .setContentTitle(ctx.getString(R.string.pen_notif_public))
                         .setGroup(ports.group)
                         .build(),

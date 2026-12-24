@@ -20,6 +20,7 @@ import app.mauri.sukrara.alerts.Firing
 import app.mauri.sukrara.alerts.MuteLine
 import app.mauri.sukrara.alerts.PumpAlertKind
 import app.mauri.sukrara.alerts.Side
+import app.mauri.sukrara.core.designsystem.R as DsR
 import app.mauri.sukrara.core.model.AlarmUp
 import app.mauri.sukrara.core.model.Durations
 import app.mauri.sukrara.core.model.GlucoseRange
@@ -372,7 +373,7 @@ class AlertNotifier(
         val n =
             Notification
                 .Builder(ctx, Channels.STATUS)
-                .setSmallIcon(ctx.applicationInfo.icon)
+                .setSmallIcon(DsR.drawable.ds_ic_status_sukrara)
                 .setContentTitle(ctx.getString(R.string.alert_problem_title))
                 .setContentText(ctx.getString(R.string.alert_problem_text))
                 .setCategory(AlertCategory.of(alarm = false, AlertCategory.Dnd.of(nm)))
@@ -454,7 +455,7 @@ class AlertNotifier(
         val b =
             Notification
                 .Builder(ctx, Channels.ALERT_PUMP)
-                .setSmallIcon(ctx.applicationInfo.icon)
+                .setSmallIcon(DsR.drawable.ds_ic_status_sukrara)
                 .setCategory(AlertCategory.of(alarm = false, AlertCategory.Dnd.of(nm)))
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
                 .setContentIntent(openApp())
@@ -506,7 +507,7 @@ class AlertNotifier(
         val b =
             Notification
                 .Builder(ctx, channel)
-                .setSmallIcon(ctx.applicationInfo.icon)
+                .setSmallIcon(DsR.drawable.ds_ic_status_sukrara)
                 .setCategory(if (alarm == null) Notification.CATEGORY_REMINDER else AlertCategory.of(loud, AlertCategory.Dnd.of(nm)))
                 .lockScreen(channel, title)
                 .setContentIntent(openApp())
@@ -581,7 +582,7 @@ class AlertNotifier(
     ): Notification.Builder =
         Notification
             .Builder(ctx, AlertChannels.id(ctx, kind, alarm))
-            .setSmallIcon(ctx.applicationInfo.icon)
+            .setSmallIcon(DsR.drawable.ds_ic_status_sukrara)
             // read right before every post: exempt from Android's notification cooldown without changing DND
             .setCategory(AlertCategory.of(alarm, AlertCategory.Dnd.of(nm)))
             .setVisibility(Notification.VISIBILITY_PUBLIC)
@@ -607,7 +608,7 @@ class AlertNotifier(
         return setVisibility(Notification.VISIBILITY_PRIVATE).setPublicVersion(
             Notification
                 .Builder(ctx, channel)
-                .setSmallIcon(ctx.applicationInfo.icon)
+                .setSmallIcon(DsR.drawable.ds_ic_status_sukrara)
                 .setContentTitle(title)
                 .build(),
         )

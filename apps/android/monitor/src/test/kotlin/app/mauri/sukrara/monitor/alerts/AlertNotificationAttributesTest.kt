@@ -42,8 +42,6 @@ class AlertNotificationAttributesTest {
             .let { it.withRule(AlertKind.FALLING_FAST, it.rule(AlertKind.FALLING_FAST).copy(on = true, alarm = false)) }
 
     @Before fun setUp() {
-        // a library test has no launcher icon; the notifier uses the app's
-        ctx.applicationInfo.icon = android.R.drawable.star_on
         shadowOf(nm).setNotificationPolicyAccessGranted(true)
         nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL)
         AlertChannels.ensure(ctx)

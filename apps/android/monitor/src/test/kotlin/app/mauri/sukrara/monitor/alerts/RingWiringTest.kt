@@ -56,7 +56,6 @@ class RingWiringTest {
     private fun Notification.isGroupSummary() = flags and Notification.FLAG_GROUP_SUMMARY != 0
 
     @Before fun setUp() {
-        ctx.applicationInfo.icon = android.R.drawable.star_on
         shadowOf(nm).setNotificationPolicyAccessGranted(true)
         nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL)
         AlertChannels.ensure(ctx)

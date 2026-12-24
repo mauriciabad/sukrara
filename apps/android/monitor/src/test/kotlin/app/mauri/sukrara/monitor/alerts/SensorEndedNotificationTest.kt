@@ -14,7 +14,6 @@ import app.mauri.sukrara.monitor.notify.fullScreenAllowed
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
-import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -27,11 +26,6 @@ class SensorEndedNotificationTest {
     private val app: Context = ApplicationProvider.getApplicationContext()
     private val nm = app.getSystemService(NotificationManager::class.java)
     private val notifier = AlertNotifier(app)
-
-    @Before fun setUp() {
-        // a library test has no launcher icon; the notifier uses the app's
-        app.applicationInfo.icon = android.R.drawable.star_on
-    }
 
     private fun posted(): Notification? = nm.activeNotifications.firstOrNull { it.id == NotificationIds.SENSOR_ENDED_THERE }?.notification
 

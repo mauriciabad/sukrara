@@ -49,7 +49,6 @@ class AlarmPageIntentTest {
     private val settings = AlertSettings().let { it.withRule(AlertKind.LOW, it.rule(AlertKind.LOW).copy(on = true, alarm = true)) }
 
     @Before fun setUp() {
-        ctx.applicationInfo.icon = android.R.drawable.star_on
         AlertChannels.ensure(ctx)
     }
 

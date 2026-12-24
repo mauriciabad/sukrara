@@ -55,7 +55,6 @@ class OlderAndroidTest {
     private val now = Instant.parse("2026-01-15T12:00:00Z")
 
     @Before fun setUp() {
-        ctx.applicationInfo.icon = android.R.drawable.star_on
         AlertChannels.ensure(ctx)
     }
 

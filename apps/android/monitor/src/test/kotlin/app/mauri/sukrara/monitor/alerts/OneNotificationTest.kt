@@ -68,8 +68,6 @@ class OneNotificationTest {
     private val alarmSettings = settings.withRule(AlertKind.LOW, settings.rule(AlertKind.LOW).copy(alarm = true))
 
     @Before fun setUp() {
-        // a library test has no launcher icon; the notifier uses the app's
-        ctx.applicationInfo.icon = android.R.drawable.star_on
         Channels.createCore(ctx)
         AlertChannels.ensure(ctx)
     }

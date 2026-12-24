@@ -6,6 +6,7 @@ package app.mauri.sukrara.feature.treatments
 import android.app.Notification
 import android.app.PendingIntent
 import android.content.Context
+import app.mauri.sukrara.core.designsystem.R as DsR
 import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.designsystem.form.Moment
@@ -163,12 +164,12 @@ class AndroidDraftNotice(
         val public =
             Notification
                 .Builder(ctx, ports.channel)
-                .setSmallIcon(ctx.applicationInfo.icon)
+                .setSmallIcon(DsR.drawable.ds_ic_status_sukrara)
                 .setContentTitle(title)
                 .build()
         return Notification
             .Builder(ctx, ports.channel)
-            .setSmallIcon(ctx.applicationInfo.icon)
+            .setSmallIcon(DsR.drawable.ds_ic_status_sukrara)
             .setContentTitle(title)
             .setContentText(text)
             .setStyle(Notification.BigTextStyle().bigText(text))

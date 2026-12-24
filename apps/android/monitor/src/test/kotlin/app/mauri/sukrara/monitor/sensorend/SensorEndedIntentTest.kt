@@ -33,7 +33,6 @@ class SensorEndedIntentTest {
     private val main = ComponentName(ctx.packageName, "app.mauri.sukrara.MainActivity")
 
     @Before fun setUp() {
-        ctx.applicationInfo.icon = android.R.drawable.star_on
         // the app's launcher activity (a library test has none)
         val pm = shadowOf(ctx.packageManager)
         pm.addActivityIfNotPresent(main)

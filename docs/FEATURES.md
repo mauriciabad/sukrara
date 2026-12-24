@@ -4521,6 +4521,8 @@ Android (`:monitor`, `LiveNotification` = registered surface `notification-text`
   out of range; value struck through from 5 min, the "no trend" ring instead of an arrow); text
   *Reading at 14:05* once the reading is late; *No readings since 14:05* from 20 min (no value, the no-readings icon).
   Small icon = the renderer's trend arrow (`ValueGlyphs.trendIcon`), the ring, no-readings, sensor-ended or Sukrara's drop.
+  An alert, a pen read and a kept treatment have the drop (`ds_ic_status_sukrara`), never the launcher icon, which is a plain disc there
+  (the notices about following and sharing, `:share`, still have it).
 - **Live Update chip** (Settings › Status bar: *Chip*, the default without the root value;
   Android 16 QPR2+ / 17, `canPostPromotedNotifications`): promoted ongoing, BigText style, never
   colorized, no custom view; chip = the arrow icon (the renderer's) + `setShortCriticalText("138")`: no text arrow beside the icon, so the chip
