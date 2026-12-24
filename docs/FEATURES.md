@@ -115,7 +115,9 @@ Rules: [contracts/alerts/SPEC.md](../contracts/alerts/SPEC.md); timelines: [cont
   was set back. The checklist for an unexplained high goes by the glucose of now there too (#382). *States and exits*: those of a
   Mute, below; alerts turned off take the followed person's alert away as well. *Sukrara opens again* with an alert up, this Mac's own or
   the followed person's: it is there without sound, with the last glucose known, and turns late and old when none comes (the followed
-  person's kept its old glucose and looked current); one of theirs whose glucose is over 15 minutes old goes.
+  person's kept its old glucose and looked current); one of theirs whose glucose is over 15 minutes old goes. *Mute* on theirs in
+  Notification Center with Sukrara closed: it opens, and the alert goes at once, before the phone followed has answered. The *Lows
+  muted* note says the hour of where the Mac is, and one left there without its Mute goes when Sukrara opens.
 - **Insulin and carbs keep their age whatever the clock does** (#359, both apps, also a device used alone or with its own rules; SPEC
   §1 "Insulin and carbs when the clock changes"): set back or ahead by hand, a wrong network time, one put right. Set back, those
   logged before were dated after the clock: a high rang as if no insulin was taken, and an hour later a low was quiet for carbs

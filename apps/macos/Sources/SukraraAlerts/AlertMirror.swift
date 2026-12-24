@@ -196,9 +196,11 @@ public struct AlertMirror: Codable, Equatable, Sendable {
     }
 
     /// After a restore at `t`: drops mutes that ended or reach implausibly far (clock changes, a damaged file), like
-    /// `AlertEngine.restore` does for the engine's own.
+    /// `AlertEngine.restore` does for the engine's own. One on no data is the engine's alone: kept here too, by an older version,
+    /// it was said twice (#385).
     public mutating func sanitize(at t: Date) {
         snoozes.sanitize(at: t)
+        snoozes.drop(.noData)
         if let all = muteAllUntil {
             muteAllUntil =
                 all <= t
@@ -220,8 +222,17 @@ public struct AlertMirror: Codable, Equatable, Sendable {
     /// The wearer's alert of `group` doesn't show here any more.
     public mutating func hide(_ group: AlertGroup) { shown[group] = nil }
 
-    /// Not mirroring any more (own rules, alerts off): nothing of the wearer's shows here.
+    /// Alerts off: nothing of the wearer's shows here.
     public mutating func forgetShown() { shown = [:] }
+
+    /// Not mirroring any more (own rules): what the wearer has up isn't known here from now on, so nothing of it shows again when
+    /// this device's Mute all ends (#385). Its own Mutes stay.
+    public mutating func forgetWearer() {
+        shown = [:]
+        newest = [:]
+        newestCleared = []
+        escalated = []
+    }
 
     /// Shows the wearer's newest firing of `g` again if it is of `side`, still up on the wearer and not showing here.
     private mutating func showAgain(_ g: AlertGroup, side: AlertSide, at t: Date) -> String? {

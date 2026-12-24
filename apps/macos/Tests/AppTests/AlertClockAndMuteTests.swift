@@ -111,6 +111,51 @@ import UserNotifications
         #expect(notifier.posts.isEmpty && notifier.calls.contains(.clear(.level)))
     }
 
+    /// The wearer's low was up when *Settings from* went back to this Mac's own: neither the end of a *Mute all* nor a relaunch
+    /// brings it back, and this Mac's own low stays on screen.
+    @Test func aRelaunchLeavesThisMacsOwnAlertUp() throws {
+        let c = controller()
+        c.wearerAlert(try alert("a", 62))
+        c.setMirroring(false)
+        c.perform(.muteAll(until: clock.now.addingTimeInterval(600)))
+        clock.advance(by: 601)
+        c.tick()
+        #expect(store.state?.mirror.isShowing(.level) == false)
+        c.perform(.muteAll(until: clock.now.addingTimeInterval(600)))
+        c.perform(.unmuteAll)
+        #expect(store.state?.mirror.isShowing(.level) == false)
+        c.reading(reading(60))
+        #expect(rings == 2)
+        c.stop()
+        // as an older version could keep it: said to be up, and nobody knows what it was
+        _ = store.state?.mirror.show(.low, id: "b", at: clock.now)
+        #expect(store.state?.mirror.isShowing(.level) == true)
+        clock.advance(by: 30)
+        notifier.calls = []
+        let again = controller(mirroring: false)
+        #expect(notifier.posts.count == 1 && !notifier.calls.contains(.clear(.level)))
+        clock.advance(by: 30)
+        again.reading(reading(59))
+        #expect(notifier.values.last == 59 && rings == 0)
+    }
+
+    /// A *Mute all* that ends when Sukrara has just opened and the follow isn't back yet: the wearer's low rings once it is.
+    @Test func aMuteAllThatEndsBeforeTheFollowIsBackLetsTheWearersAlertRing() throws {
+        let c = controller()
+        c.wearerAlert(try alert("a", 62))
+        c.perform(.muteAll(until: clock.now.addingTimeInterval(600)))
+        c.stop()
+        clock.advance(by: 590)
+        let again = AlertController(
+            settings: AlertSettings(), clock: clock, store: store, notifier: notifier, wake: wake)
+        notifier.calls = []
+        clock.advance(by: 20)
+        again.tick()
+        #expect(rings == 0)
+        again.setMirroring(true)
+        #expect(rings == 1)
+    }
+
     /// Alerts turned off here: the wearer's alert goes too. Left up it was given every new value, and no end.
     @Test func turningAlertsOffTakesTheWearersAlertAway() throws {
         let c = controller()
@@ -156,9 +201,9 @@ import UserNotifications
     /// The muted note goes with the Mute (macOS leaves it there), and says the new end when the clock was set back.
     @Test func theMutedNoteGoesWithTheMute() throws {
         for mirroring in [true, false] {
-            notifier.calls = []
             store.state = nil
             let c = controller(mirroring: mirroring)
+            notifier.calls = []
             c.perform(.mute(.low, minutes: 30))
             #expect(notifier.calls.last == .muted(.low))
             clock.advance(by: 60)
@@ -170,6 +215,53 @@ import UserNotifications
             c.tick()
             #expect(notifier.calls.last == .unmuted(.low))
         }
+    }
+
+    /// It says an hour, which is another one after a journey.
+    @Test func theMutedNoteSaysTheHourOfWhereThisMacIs() {
+        let place = Place()
+        let c = AlertController(
+            settings: AlertSettings(), clock: clock, store: store, notifier: notifier, wake: wake,
+            zone: { place.zone })
+        c.perform(.mute(.low, minutes: 60))
+        notifier.calls = []
+        // another zone with the same hour
+        place.zone = TimeZone(secondsFromGMT: 0)!
+        c.tick()
+        #expect(notifier.calls.isEmpty)
+        place.zone = TimeZone(secondsFromGMT: 7200)!
+        c.tick()
+        c.tick()
+        #expect(notifier.calls == [.muted(.low)])
+    }
+
+    /// One that an earlier run left in Notification Center goes when Sukrara opens, unless its Mute still holds.
+    @Test func aMutedNoteWithoutItsMuteGoesAtTheLaunch() {
+        let c = controller()
+        c.perform(.mute(.low, minutes: 30))
+        c.stop()
+        notifier.calls = []
+        _ = controller()
+        #expect(notifier.calls.contains(.unmuted(.high)) && !notifier.calls.contains(.unmuted(.low)))
+    }
+
+    /// *Mute* on the wearer's low in Notification Center opens Sukrara: the low, shown again before the follow is back, goes, and is
+    /// still the wearer's newest after.
+    @Test func aMuteThatOpensSukraraTakesTheWearersAlertAway() throws {
+        let c = controller()
+        c.reading(reading(62))
+        c.wearerAlert(try alert("a", 62))
+        c.stop()
+        clock.advance(by: 30)
+        let again = AlertController(
+            settings: AlertSettings(), clock: clock, store: store, notifier: notifier, wake: wake)
+        notifier.calls = []
+        again.perform(.mute(.low, minutes: 30))
+        #expect(notifier.calls.contains(.clear(.level)))
+        again.setMirroring(true)
+        #expect(said(again) == clock.now.addingTimeInterval(1800) && notifier.posts.isEmpty)
+        again.perform(.unmute(.low))
+        #expect(rings == 1)
     }
 
     /// Set back an hour while Sukrara was closed: a Mute of the wearer's alerts has at most its length left, and the panel

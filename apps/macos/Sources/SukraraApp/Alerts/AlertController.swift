@@ -90,8 +90,9 @@ final class AlertController {
     /// since. By their times alone, one from before a clock was changed would pass for newer (#385).
     @ObservationIgnored private var came = 0
     @ObservationIgnored private var decided: [AlertGroup: (id: String, came: Int)] = [:]
-    /// The muted notes on screen, each with the end it says: it goes with the Mute, and follows it when the clock moves it.
-    @ObservationIgnored private var notes: [AlertSide: Date] = [:]
+    /// The muted notes on screen, each with the end it says and how far from UTC its hour is: it goes with the Mute, and follows
+    /// it when the clock moves the end or a journey the hour.
+    @ObservationIgnored private var notes: [AlertSide: (until: Date, offset: Int)] = [:]
     /// The age `latest` turns old at (`GraphReading.stale`, nil = 5 min): the shown value ages as the card's (#216).
     @ObservationIgnored private var stale: TimeInterval?
     @ObservationIgnored private var shownLook: [AlertGroup: AlertLiveValue.Look] = [:]
@@ -161,7 +162,12 @@ final class AlertController {
         for f in mirrored.values { note(decided: f) }
         for case .resume(let f) in effects { note(decided: f) }
         for side in AlertSide.allCases {
-            notes[side] = saved?.engine.snoozes[side]?.until ?? saved?.mirror.snoozes[side]?.until
+            if let until = saved?.engine.snoozes[side]?.until ?? saved?.mirror.snoozes[side]?.until {
+                notes[side] = noted(until)
+            } else {
+                // one an earlier run left there: no Mute is known that would take it away
+                notifier.removeMuted(side)
+            }
         }
         fence = saved?.fence
         dismissed = saved?.dismissed ?? []
@@ -329,6 +335,7 @@ final class AlertController {
         } else {
             engine.takeMutes(from: &mirror)
             hideMirrored()
+            mirror.forgetWearer()
             mirrored = [:]
         }
         handle(.scope(on ? .noDataOnly : .all))
@@ -336,11 +343,15 @@ final class AlertController {
 
     /// The wearer's alerts that were up when Sukrara ended are shown again without sound, as this Mac's own: their glucose follows
     /// the readings, and turns late and old when none come (#385). One whose glucose is too old to alert goes: what came of it
-    /// nobody knows here, and the wearer's phone rings again while it lasts.
+    /// nobody knows here, and the wearer's phone rings again while it lasts. One said to be up without its firing isn't: what is
+    /// on screen in its group is this Mac's own.
     private func resumeMirrored() {
         for g in AlertGroup.allCases where mirror.isShowing(g) {
-            let r = mirrored[g].flatMap { asNow($0).reading }
-            if let f = mirrored[g], let r, clock.now.timeIntervalSince(r.at) <= AlertEngine.freshness {
+            guard let f = mirrored[g] else {
+                mirror.hide(g)
+                continue
+            }
+            if let r = asNow(f).reading, clock.now.timeIntervalSince(r.at) <= AlertEngine.freshness {
                 present(f, sound: false, category: category(f.kind), escalated: mirror.isEscalated(g))
             } else {
                 remove(g)
@@ -559,11 +570,17 @@ final class AlertController {
         switch action {
         case .mute(let side, let minutes):
             let until = now.addingTimeInterval(TimeInterval(minutes * 60))
-            notes[side] = until
+            notes[side] = noted(until)
+            let group = side.mainKind.group
             if mirrors(side) {
-                if mirror.mute(side, until: until) { remove(side.mainKind.group) }
+                if mirror.mute(side, until: until) { remove(group) }
                 handle(.tick)
             } else {
+                // the answer opened Sukrara, and the follow isn't back yet: the wearer's alert shown again goes all the same
+                if mirror.isShowing(group), mirrored[group]?.kind.side == side {
+                    remove(group)
+                    mirror.hide(group)
+                }
                 handle(.mute(side, minutes: minutes))
             }
             postNote(side, until: until)
@@ -642,7 +659,7 @@ final class AlertController {
 
     /// The muted note of `side`: it says until when.
     private func postNote(_ side: AlertSide, until: Date) {
-        notes[side] = until
+        notes[side] = noted(until)
         notifier.postMuted(side, until: until, category: mutedCategory(side))
     }
 
@@ -651,15 +668,20 @@ final class AlertController {
         notifier.removeMuted(side)
     }
 
+    /// What a muted note says now of a Mute until `until` (`notes`).
+    private func noted(_ until: Date) -> (until: Date, offset: Int) { (until, zone().secondsFromGMT(for: until)) }
+
     /// A muted note goes when its Mute is over, by its time too (macOS keeps it until it is taken away), and says the new
-    /// end when the clock was set back.
+    /// end when the clock was set back, and the new hour after a journey.
     private func refreshNotes() {
         for (side, said) in notes {
             guard let until = muteEnd(side) else {
                 takeNote(side)
                 continue
             }
-            if abs(until.timeIntervalSince(said)) >= 1 { postNote(side, until: until) }
+            if abs(until.timeIntervalSince(said.until)) >= 1 || noted(until).offset != said.offset {
+                postNote(side, until: until)
+            }
         }
     }
 
@@ -794,8 +816,9 @@ final class AlertController {
     }
 
     /// This Mac's Mute all on the wearer's alerts ran out (the timer, or any input that comes first): the wearer's
-    /// newest alerts still up show at once.
+    /// newest alerts still up show at once. Until the follow is back after a launch they wait for it.
     private func expireMirror() {
+        guard mirroring else { return }
         let shown = mirror.expire(at: clock.now)
         for id in shown { showAgain(id) }
         if !shown.isEmpty { save() }

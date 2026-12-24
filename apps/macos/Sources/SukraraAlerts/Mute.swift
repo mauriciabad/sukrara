@@ -135,6 +135,9 @@ public struct SideSnoozes: Codable, Equatable, Sendable {
         }
     }
 
+    /// Nothing of `side` is kept here.
+    mutating func drop(_ side: AlertSide) { bySide[side] = nil }
+
     /// Every side of `other` but no data moves here; one already here stays as it is.
     mutating func take(from other: inout SideSnoozes) {
         for (side, sn) in other.bySide where side != .noData {
