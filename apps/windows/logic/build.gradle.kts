@@ -196,10 +196,10 @@ val javaOptions =
         "-Djna.library.path=native -Djna.boot.library.path=native -Djna.nounpack=true -Djna.nosys=true " +
         "-Dandroidx.sqlite.driver.bundled.path=native"
 
-/** A Java of its own with only what the logic uses, its options inside: the folder `logic`, before the jars. */
+/** A Java of its own with only what the logic uses, its options inside. */
 val runtimeImage = tasks.register<Exec>("runtimeImage") {
     val home = javaToolchains.launcherFor(java.toolchain).map { it.metadata.installationPath.asFile }
-    val out = layout.buildDirectory.dir("logic").get().asFile
+    val out = layout.buildDirectory.dir("jre").get().asFile
     doFirst { out.deleteRecursively() }
     commandLine(
         home.get().resolve("bin/jlink").path, "--output", out.path, "--strip-debug", "--no-header-files", "--no-man-pages", "--compress", "zip-6",
@@ -218,9 +218,10 @@ tasks.jar {
 }
 
 /** THE folder that stands beside Sukrara.exe, started in it with `bin/java -jar lib/logic.jar`. No words: facts cross. */
-val kit = tasks.register<Copy>("kit") {
+val kit = tasks.register<Sync>("kit") {
     dependsOn(runtimeImage)
     into(layout.buildDirectory.dir("logic"))
+    from(layout.buildDirectory.dir("jre"))
     from(tasks.jar) { into("lib") }
     from(configurations.runtimeClasspath) {
         into("lib")
