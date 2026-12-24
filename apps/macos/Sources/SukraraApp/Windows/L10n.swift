@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Foundation
+import SukraraCore
 
 /// The windows' visible text, from the String Catalog (`Localizable.xcstrings`, en + es) in this module's bundle.
 nonisolated enum L10n {
@@ -16,6 +17,14 @@ nonisolated enum L10n {
     /// `locale` with this Mac's own region when it is in the same language: dates in the order she is used to.
     static var regionLocale: Locale {
         Locale.current.language.languageCode == locale.language.languageCode ? .current : locale
+    }
+
+    /// The locale the windows write numbers in: `AppLanguage`'s, as the card's.
+    static var numbers: Locale { AppLanguage.current.locale }
+
+    /// `text` (a number with a point) with the decimal separator numbers are written with here ("2.5" / "2,5").
+    static func decimal(_ text: String) -> String {
+        text.replacingOccurrences(of: ".", with: numbers.decimalSeparator ?? ".")
     }
 
     #if DEBUG

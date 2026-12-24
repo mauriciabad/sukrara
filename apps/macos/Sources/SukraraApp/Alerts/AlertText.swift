@@ -17,6 +17,8 @@ struct AlertText: Equatable {
     var unit: GlucoseUnit = .mgdl
     /// The age the newest reading turns old at (`GraphReading.stale`, nil = 5 min): the value's look is the card's.
     var stale: TimeInterval?
+    /// The locale the numbers are written in (`preferred`: this Mac's, as everywhere else), nil = the language's.
+    var numbers: Locale?
 
     /// The first preferred language Sukrara speaks, else English.
     static func preferred(_ languages: [String] = Locale.preferredLanguages) -> AlertText {
@@ -24,7 +26,8 @@ struct AlertText: Equatable {
             .compactMap { Locale(identifier: $0).language.languageCode?.identifier }
             .compactMap(Language.init(rawValue:))
             .first
-        return AlertText(language: spoken ?? .en)
+        let language = spoken ?? .en
+        return AlertText(language: language, numbers: language.locale)
     }
 
     /// Why no data comes, when the source knows it and it isn't an error (contracts/alerts/copy.json `why`): LibreView's
@@ -118,7 +121,7 @@ struct AlertText: Equatable {
         return GlucoseCard.face(data, unit: .mgdl, surface: .alertNotification)
     }
 
-    private var locale: Locale { Locale(identifier: language.rawValue) }
+    private var locale: Locale { numbers ?? Locale(identifier: language.rawValue) }
 
     /// `69 mg/dL` / `3,8 mmol/L` (the user's unit, the language's decimal separator), or the sensor's LO / HI with what
     /// it means, the bound in the unit.

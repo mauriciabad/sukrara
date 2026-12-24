@@ -13,3 +13,6 @@ enum TestApp {
         return NSApplication.shared
     }()
 }
+
+/// `number` ("2.4") with the decimal separator this Mac writes: its region's, so the tests hold on a Mac in Spain too.
+func here(_ number: String) -> String { L10n.decimal(number) }

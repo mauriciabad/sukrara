@@ -20,7 +20,7 @@ import Testing
         s.sounds.kinds[AlertKind.high.rawValue] = "none"
         #expect(AlertsRangesPane.summary(.high, s, unit: .mgdl) == "Off · From 180 mg/dL · once · silent")
         #expect(AlertsRangesPane.summary(.noData, s, unit: .mgdl).hasPrefix("After 20 min without data"))
-        #expect(AlertsRangesPane.summary(.low, s, unit: .mmol).hasPrefix("Below 3.9 mmol/L"))
+        #expect(AlertsRangesPane.summary(.low, s, unit: .mmol).hasPrefix(here("Below 3.9 mmol/L")))
     }
 
     /// A quiet rule's row says its length once (never under the switch as another row): "For 1 h", or Off.

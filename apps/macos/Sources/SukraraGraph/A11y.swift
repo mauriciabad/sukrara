@@ -9,8 +9,8 @@ import SukraraCore
 /// drawn words of both languages, contracts/graph/spoken the sentences both say). Kept in code, not a String Catalog:
 /// the widget extension links this module and a SwiftPM resource bundle isn't packaged into the appex.
 public struct CardWords: Sendable {
-    /// The language: a sentence's capital letter, the decimal separator.
-    let locale: Locale
+    /// The language: a sentence's capital letter, the decimal separator (`current`: with this Mac's region).
+    private(set) var locale: Locale
     /// What the card draws.
     let drawn: Drawn
 
@@ -295,10 +295,15 @@ public struct CardWords: Sendable {
 
     /// The user's language among the two the app speaks (`AppLanguage`: the system's preferred order; English
     /// otherwise).
-    public static var current: CardWords { AppLanguage.current == .es ? .es : .en }
+    public static var current: CardWords {
+        let language = AppLanguage.current
+        var words = language == .es ? es : en
+        words.locale = language.locale
+        return words
+    }
 
     /// The language's code ("en", "es").
-    public var language: String { locale.identifier }
+    public var language: String { locale.language.languageCode?.identifier ?? "en" }
 
     // MARK: drawn words
 

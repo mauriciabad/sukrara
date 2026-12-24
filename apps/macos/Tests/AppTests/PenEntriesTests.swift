@@ -38,14 +38,14 @@ import Testing
 
     @Test func penRowsSayWhereTheyCameFromAndThePriming() {
         let p = pen(at: t0)
-        #expect(TreatmentsView.penLine(p) == "From the pen · 1.5u primed")
+        #expect(TreatmentsView.penLine(p) == "From the pen · \(here("1.5"))u primed")
         var noPrime = p
         noPrime.pr = nil
         #expect(TreatmentsView.penLine(noPrime) == "From the pen")
         #expect(TreatmentsView.penLine(typed(.rapid, at: t0)) == nil)
         #expect(TreatmentsView.doseText(.init(t: t0, a: 1, p: true)) == "1u primed")
-        #expect(TreatmentsView.doseText(.init(t: t0, a: 8.5)) == "8.5u")
+        #expect(TreatmentsView.doseText(.init(t: t0, a: 8.5)) == "\(here("8.5"))u")
         #expect(TreatmentsView.loggedBy(p) == "Read from the pen on their phone")
-        #expect(AddTreatmentView.penLine(p).hasPrefix("8.5u rapid at "))
+        #expect(AddTreatmentView.penLine(p).hasPrefix("\(here("8.5"))u rapid at "))
     }
 }

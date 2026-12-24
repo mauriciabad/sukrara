@@ -35,10 +35,11 @@ struct AmountField: View {
         NumberField(
             label: TreatmentKindLook.name(kind), text: $text, unit: TreatmentKindLook.unit(kind),
             step: { sign in
-                text = NumberField<Treatment.Kind?>.stepped(
-                    text, by: sign * step,
-                    in: (grams ? 1 : 0.5)...(grams ? TreatmentForm.maxGrams : TreatmentForm.maxUnits),
-                    decimals: grams ? 0 : 1)
+                text = L10n.decimal(
+                    NumberField<Treatment.Kind?>.stepped(
+                        text, by: sign * step,
+                        in: (grams ? 1 : 0.5)...(grams ? TreatmentForm.maxGrams : TreatmentForm.maxUnits),
+                        decimals: grams ? 0 : 1))
             },
             keep: TreatmentForm.filterAmount, invalid: invalid, width: nil, submit: submit, focus: focus,
             focusValue: kind)
@@ -649,8 +650,8 @@ public struct TreatmentsView: View {
             ? L10n.t("\(at), \(amount(d.a)) units, primed") : L10n.t("\(at), \(amount(d.a)) units")
     }
 
-    /// "4.5" (Spanish "4,5"), "12": `AmountText` in the windows' language.
-    static func amount(_ a: Double) -> String { AmountText.of(a, locale: AppLanguage.current.locale) }
+    /// "4.5" (Spanish "4,5"), "12": `AmountText` as every number here.
+    static func amount(_ a: Double) -> String { AmountText.of(a, locale: L10n.numbers) }
 
     /// "Logged on Ana's phone", "Logged on this Mac", "Logged by someone who follows you", "Read from the pen on Ana's phone";
     /// `mine` = this Mac wrote it, `wearer` = the followed person's name (nil: "the wearer's phone").
