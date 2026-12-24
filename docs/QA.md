@@ -19,8 +19,9 @@ screenshot goldens: fingerprints in each module's `goldens/`, re-recorded by `gh
   highest, `cycle 0` 130 and rising; a sensor that ends in N min; a new one warming up for W min, its first reading L min later; a reading every 5 min
   like MiniMed's, 40 h of backfill instead of three days: a new source's first days; 90 days of the curve stored
   straight into the history before the backfill, in seconds: the 90-day report; `level`: a flat value instead of the
-  curve, a high that stays for Q34's unexplained-high checklist), `ALERTS [--es kinds low,falling_fast] [--el gapMs 0] [--ez reminder
-  true]` (made-up alerts through the real notifier, outside the alert rules), `PEN_READ …`, `PEN_TAGS --ez blocked
+  curve, a high that stays for Q34's unexplained-high checklist), `ALERTS [--es kinds low,falling_fast] [--el gapMs 0] [--el slowMs
+  3400] [--ez reminder true]` (made-up alerts through the real notifier, outside the alert rules; `slowMs`: Android takes that
+  long to show each), `PEN_READ …`, `PEN_TAGS --ez blocked
   true|false` and `PEN_JUGGLUCO --ez installed true|false` (docs/FEATURES.md "Sensor reminders and countdowns",
   "Insulin pens"), `FAULT --es at start|later|native|none [--ei times 1]` (Q36), `RELAYS --es urls ws://10.0.2.2:7447|public|off` (where the debug build's relays go; nothing chosen
   = no relay: Q22), `UPDATES --es server http://10.0.2.2:8765/|off [--es cert <sha256>]` (the updater reads a local
@@ -155,7 +156,10 @@ restarted after the install): the emulators have no LSPosed. Synthetic data or c
 - [ ] Lock screen version (public/redacted) shows what the settings say.
 - [ ] *Glucose on the lock screen* (#94; real phone): on, the value and arrow show locked with the phone's *Hide silent
   notifications* on and off and with *Sensitive notifications* off, and on the always-on display; off, only *Sukrara ·
-  Monitoring* shows locked, also on the Live Update chip, and the value is back after unlocking.
+  Monitoring* shows locked, with *Sensitive notifications* on and off, with Sukrara's icon in the status bar over an alarm's page or a
+  call, on the always-on display and with *Notification icon* as well as *Chip*; the value is back within two seconds of unlocking (PIN,
+  fingerprint, screen lock *None*, and a PIN that locks 5 s after the screen goes off: on again before that, the value). Off, with no
+  readings for 20 min, a sensor that ended or none set up, a locked phone says that, never *Monitoring*.
 - [ ] A sensor past its end that keeps sending (#343; emulator, `SYNTHETIC --ez on true --ei endsInMin 2`, wait 4 min): the
   value with *Sensor past its end · Replace sensor* under it, `−2m` in red on the card's hour row, *Replace sensor* beside
   the value, no *Sensor ended* anywhere; once the readings stop, *Sensor ended* with *Replace sensor* 15 min later. Mac:
@@ -188,7 +192,7 @@ restarted after the install): the emulators have no LSPosed. Synthetic data or c
       (the card), only *Treatment* and *Unmute*; the value's label is the trend in words, never *Now*; no "glucose" in
       any title (*Very low*, *Low · eat carbs*); swipe it
       during a ring: it comes straight back on `glucose.live` without the alert and doesn't ring again; an alarm-level kind
-      (very low) locked, screen off, on Android 16 and 17: full screen on the first ring (its own notification on
+      (very low) locked, screen off, on Android 16 and 17: its page over the lock screen (Q8) on the first ring (its own notification on
       `alert_alarm.very_low`, ids 1000+, gone 10 s later with the glucose notification carrying the alert); a very low and
       falling fast on one reading: *Very low glucose* in front on its channel, *Also: Falling fast*; the glucose channel
       turned off in Android's settings during an alert: the alert shows as a notification of its own. Graph: the value smaller than the
@@ -393,6 +397,43 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
 ## Q8 Alerts on a device
 
 - [ ] New/changed rule: a scenario in `contracts/alerts/scenarios` covers it (the checks enforce this).
+- [ ] An alarm over the lock screen (#368), Android 16 and 17, with a PIN (`adb shell locksettings set-pin 1234`), screen
+      off, `SYNTHETIC --ei cycle 135` (*Very low*; `ALERTS` posts a notification without an alert behind it, so the page
+      closes after 5 s): the phone wakes on the alarm's page, still locked. *Treatment*: the dialog without unlocking;
+      *Cancel* is back on the page. *Mute* → a length: *Lows muted*, *Until …*, then the lock screen. *Close* and
+      back: the lock screen with the alert. *Open Sukrara*: the PIN, then the app; back from the PIN: the page. Screen off
+      and on: the page. The curve back in range (`--ei cycle 0`): *The alert has ended*, then the lock screen. During a call
+      (`adb emu gsm call 5551234`) and a clock alarm on the lock screen: the notification on top, the call can be answered.
+      With the page up for a low, a very low (`--ei level 62`, then `45`; *Low* set to *Like an alarm*): the page turns to it
+      and nothing comes down over it, with the same sound and vibration as without the page. *Open Sukrara* with the app left in Settings:
+      the glucose; left on Settings › Sharing › *How you appear* with the name changed: the glucose, and Back is that page with
+      the name as it was typed.
+      *Glucose on the lock screen* off (Settings › Status
+      bar): the alert's name and the buttons, no value, none in the status bar over it, and none on the notifications behind it
+      (*Close* within 10 s and after), with Android's own *Sensitive notifications* on and off. *Treatment* saved with carbs: *Lows muted after carbs*, never *The
+      alert has ended* over a low value. *Mute* left alone: its lengths go after *Time to save*. With the screen lock *None*,
+      and with a PIN that locks 5 s after the screen goes off: the page opens and stays. *Full-screen alerts* off (`appops set app.mauri.sukrara
+      USE_FULL_SCREEN_INTENT deny`): the ring as a heads-up, Settings › Alerts › Very low says so with *Allow*. The sound and
+      the vibration are the same in each (`logcat -b events -s notification_alert`). Turned, largest text, TalkBack (it says
+      the alert, then the card), Spanish, light and dark.
+- [ ] Alerts in the car (#372; Android Auto's Desktop Head Unit on an emulator, then a real car, parked): connected, `ALERTS --es
+      kinds very_low`, `low`, `no_data`, one at a time: Android's own log says mute reason 256 (`logcat -b events -s
+      notification_alert`) and `logcat -s SukraraDebug` says `SUKRARA` 1 to 3 s later, once; not connected: `ANDROID` at once.
+      The same from the rules (`SYNTHETIC --ei cycle 135`), *Send a test alert*, during a call (`adb emu gsm call 5551234`: quiet
+      and short), and with a sound chosen in Android's settings. Music in the car stops for an alarm and comes back. Do Not
+      Disturb without alarms, *Silent* on the channel, notification volume 0, silent mode at notification volume: nothing sounds. A
+      swipe, a tap, each button, a watch's *Mute* and opening the app stop the sound at once, and within the first second it never
+      starts; *Close* on the alarm's page doesn't. A slow post (`ALERTS --es kinds low --el slowMs
+      3400`, not connected): one whole ring, `SUKRARA`. Android Auto's process stopped (`kill -STOP`): `SUKRARA` all the same.
+      The emulator under heavy load: each alert sounds once, to its end, however late (`logcat -s Sukrara.alerts`: *own ring … heard*).
+      An alert said to be not out yet, and *heard* a little later, is right; two *own ring* numbers *heard* for one alert aren't.
+      *Low* and *Falling fast* of one reading: one sound, *Low*'s, and nothing a minute later; a *Very low* right after has its own.
+      *Recent activity* says who sounded it.
+- [ ] An alarm never answers itself (#372; screen lock *None*, Sukrara left in front, the screen off): *Very low* rings to its end ten
+      times of ten, and *Recent activity* never says *answered before it sounded*. The same with the lock's delay at 30 min, with the
+      screensaver on while charging, and with the phone turned or a charger plugged in while it rings. With a follower: *Very low · no
+      response* comes there after 5 min. The icon, a tap on the alert, and the recent apps plus one touch each stop the sound; with
+      TalkBack a double tap in the app does.
 - [ ] Quiet while heading back into range (#193): emulator `SYNTHETIC --ei cycle 135` (the trough now): *Very low
       glucose* rings; about 10 min later, rising, its repeat doesn't come and Active now / the home sheet say *Low
       alerts muted while rising back into range* with **Alert me anyway** (es *… mientras sube hacia el rango*);
@@ -424,7 +465,9 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
       time an hour back. At once no value, or an older one struck; the next reading shows on home, a widget and the glucose
       notification, and one low then (`SYNTHETIC --ei cycle 135`) rings once. The graph ends at now and has one line in the hour
       that comes again. A follower with its own clock right gets no reading twice. Automatic time on again: the next reading shows at
-      once, and 40 min later the readings that were ahead are back on the graph. Another time zone instead: nothing changes
+      once, and 40 min later the readings that were ahead are back on the graph. Insulin logged before the change keeps a high
+      quiet for the rest of its hour, and the pill counts down to that; carbs logged before it quiet no low an hour later. The clock an
+      hour ahead for some minutes right after a bolus, then right: the pill never says *Take insulin*. Another time zone instead: nothing changes
       but the times shown.
 - [ ] The same with a sensor read directly (#357; a real sensor on a spare phone, never the only phone someone is alerted
       by): the clock an hour back, then an hour forward, with Sukrara running, and once with it closed. A Libre 3: leave the
@@ -445,7 +488,8 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
       → *Test the sound*: the test alert rings once (`logcat -b events -s notification_alert`: one beep) and *I heard
       it* / *It only vibrated* appear; with Do Not Disturb on or the ringer on vibrate the button is off and says why.
       `adb shell settings put system notification_cooldown_vibrate_unlocked 1` (emulator only), test again: it only
-      vibrates (beep=0), Sukrara plays nothing during the test; *It only vibrated* → *Open Android's setting* shows; a
+      vibrates (beep=0), Sukrara plays nothing during the test. Not answered, or *I heard it*: a real alert buzzes, and 3 s later rings
+      aloud once and buzzes again (`SUKRARA`). *It only vibrated* → *Open Android's setting* shows; a
       real alert (`ALERTS --es kinds low`) then rings exactly once (Sukrara's player, beep=0 from Android). Back to 0,
       test, *I heard it*: a real alert rings exactly once (Android's). On the phone (owner): with the switch on and off,
       an alert sounds exactly once while unlocked.
@@ -838,6 +882,9 @@ afterwards). Never a hosted site, never the user's phone.
 Emulator (`medium_phone` wearer, `small_phone` follower; debug = synthetic glucose) and a Mac test build with
 throwaway data. Schema: `contracts/settings/settings.json`; `tools/check/run.sh` covers the rest.
 
+- [ ] Settings › Import and export › *Import settings*, a file with other alert levels: *Review alert levels* says that changes
+      are saved when you confirm; after *Confirm levels*, and after *Cancel*, *N settings imported*, once. *Reset all settings*: *Settings
+      reset* the same way.
 - [ ] Settings search (Android, #181), light and dark, English and Spanish: the pill opens the full-screen search with
       the recent searches; *night* lists *Night alerts* once (Alerts), opening it shows Alerts › Night alerts and Back
       walks up through Alerts to Settings; *battery*, *vary*, *garmin* open Alert reliability, Alerts, Share with apps
@@ -1661,6 +1708,13 @@ docs/44 Person × Source; FEATURES.md *Source*. Emulator / a dev Mac with synthe
       *Delete…*, pick them again → their glucose comes at once, with nothing from before.
 - [ ] Mac, Nightscout with *Treatments both ways* and a test site with insulin and carbs of today (#323): type another
       address → *Someone Else*; type the first one again → *Same Person*. The site's treatments page has each entry once.
+- [ ] Mac, a Nightscout test site reachable at two addresses (#356), *Treatments both ways* on: log three doses on the Mac, a
+      minute between them, and wait for the next reading. Close Sukrara; on the site, Reports › Treatments, correct the first
+      and delete the second. Open Sukrara with the network off, type the second address → *Same Person*, network on: the site
+      and the Mac show the corrected dose and the third, and the deleted one nowhere.
+- [ ] Mac, two Nightscout test sites (#356), *Treatments both ways* on: log two doses with the first, type the second one's
+      address → *Same Person*, delete both doses on the second site and wait for the Mac to lose them. Type the first address
+      again → *Same Person*: both doses are on the first site, once, and on the Mac.
 - [ ] Mac, *Deny* on macOS's question about the Keychain (a build signed another way asks): one question, then *Sukrara
       isn't allowed to read your LibreLinkUp account*; sleep and wake the Mac, turn Wi-Fi off and on: no question comes
       back; *Try Again* asks, *Always Allow*: glucose comes.

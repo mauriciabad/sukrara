@@ -5,10 +5,13 @@ package app.mauri.sukrara.monitor
 
 import android.app.AlarmManager
 import android.app.Application
+import android.app.KeyguardManager
 import android.content.Intent
 import android.os.SystemClock
+import android.os.UserManager
 import androidx.test.core.app.ApplicationProvider
 import app.mauri.sukrara.monitor.alerts.AlertsModule
+import app.mauri.sukrara.monitor.lockedboot.LockedBootReceiver
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
@@ -29,8 +32,9 @@ class AlertCheckAgainTest {
     /** Alerts don't run here, once [decided]; until then the app still reads its storage. */
     class Host :
         Application(),
-        AlertsHost {
-        val decided = CompletableDeferred<Unit>()
+        AlertsHost,
+        MonitorHost {
+        var decided = CompletableDeferred<Unit>()
 
         override suspend fun awaitAlerts(): AlertsModule? {
             decided.await()
@@ -38,6 +42,12 @@ class AlertCheckAgainTest {
         }
 
         override val alertsNow: AlertsModule? = null
+
+        override val monitor: MonitorModule get() = error("nothing monitors here")
+
+        override suspend fun awaitReady() = Unit
+
+        override suspend fun awaitMonitor() = Unit
     }
 
     private val host: Host = ApplicationProvider.getApplicationContext()
@@ -52,6 +62,28 @@ class AlertCheckAgainTest {
             assertEquals(60.0, (alarms.scheduledAlarms.single().triggerAtMs - SystemClock.elapsedRealtime()) / 1000.0, 5.0)
             host.decided.complete(Unit)
             until(0)
+        }
+
+    /** A restart wipes the alarms, and a clock that jumps puts them at the wrong time: the same there. */
+    @Test fun `so it is after a restart, before and after the unlock, and after a change of the clock`() =
+        runBlocking {
+            shadowOf(host.getSystemService(KeyguardManager::class.java)).setIsDeviceSecure(true)
+            val user = shadowOf(host.getSystemService(UserManager::class.java))
+            val boots =
+                listOf(
+                    LockedBootReceiver() to Intent.ACTION_LOCKED_BOOT_COMPLETED,
+                    BootReceiver() to Intent.ACTION_BOOT_COMPLETED,
+                    BootReceiver() to Intent.ACTION_TIME_CHANGED,
+                    BootReceiver() to Intent.ACTION_TIMEZONE_CHANGED,
+                )
+            for ((receiver, action) in boots) {
+                user.setUserUnlocked(action != Intent.ACTION_LOCKED_BOOT_COMPLETED)
+                host.decided = CompletableDeferred()
+                receiver.onReceive(host, Intent(action))
+                until(1)
+                host.decided.complete(Unit)
+                until(0)
+            }
         }
 
     @Test fun `a check that is cut off keeps its alarm`() =

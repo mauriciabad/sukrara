@@ -146,6 +146,8 @@
     <string name="sh_identity_title">Your followers</string>
     <!-- Setup identity step: explanation -->
     <string name="sh_identity_body">Restore your followers with your recovery code, or start fresh with new invites.</string>
+    <!-- Settings › Sharing, Backup and How you appear on a phone that doesn't share (never did, or a new one) -->
+    <string name="sh_identity_none">Invite someone and they can see your glucose on their phone or Mac. If you shared before, your recovery code brings your followers back.</string>
     <!-- Setup identity step: already sharing; %1$d = followers -->
     <string name="sh_identity_sharing">Sharing is set up. Followers: %1$d.</string>
     <!-- Setup identity: stored identity unreadable -->

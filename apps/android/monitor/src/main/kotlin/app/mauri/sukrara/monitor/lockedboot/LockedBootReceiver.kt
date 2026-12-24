@@ -23,6 +23,7 @@ import app.mauri.sukrara.monitor.R
 import app.mauri.sukrara.monitor.afterAlertCheck
 import app.mauri.sukrara.monitor.alerts.AlertCategory
 import app.mauri.sukrara.monitor.alerts.AlertChannels
+import app.mauri.sukrara.monitor.checkAlerts
 import app.mauri.sukrara.monitor.notify.AppActivities
 import app.mauri.sukrara.monitor.notify.Channels
 import app.mauri.sukrara.monitor.notify.NotificationIds
@@ -103,11 +104,12 @@ class LockedBootReceiver : BroadcastReceiver() {
             if (ctx.userUnlocked || !secure(ctx)) return
             val result =
                 try {
-                    val alerts = ctx.awaitAlerts()
-                    if (alerts == null) {
-                        StartResult.NotNeeded
-                    } else {
-                        afterAlertCheck({ alerts.check() }) {
+                    // the restart wiped every alarm: the next check's is set before anything is read, so an app that Android ends
+                    // here starts again (#361)
+                    afterAlertCheck({ ctx.checkAlerts() }) {
+                        if (ctx.awaitAlerts() == null) {
+                            StartResult.NotNeeded
+                        } else {
                             ctx.monitor.healthCheck.schedule()
                             ctx.monitor.starter.start(StartReason.LockedBoot)
                         }

@@ -148,6 +148,18 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+        <!-- An alarm over the lock screen (NavTargets.ACTION_ALARM, #368): the full-screen intent of an alert that rings like an
+             alarm. A page of its own, never the app: only what its notification already shows and does there. Opened only by
+             Sukrara's own notifications (not exported), which name it (NavTargets.ALARM_ACTIVITY): no intent filter, so
+             nothing on the intent can fail to match one. -->
+        <activity
+            android:name=".AlarmActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:showWhenLocked="true"
+            android:taskAffinity=""
+            android:turnScreenOn="true" />
         <!-- Help and feedback (#312) in a process of its own: the report, the idea, and Sukrara can't open. It opens whatever
              fails in the app, because App starts nothing of Sukrara there (HelpProcess). Not exported: the two aliases
              below are all another app may ask of it. -->

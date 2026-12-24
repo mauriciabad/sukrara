@@ -140,6 +140,8 @@ data class AlertState(
     val lastNow: Long = 0,
     /** The wearer's wait for an answer to a very low (#39): kept, so a restart neither escalates twice nor forgets it. */
     val escalation: EscalationMemory = EscalationMemory(),
+    /** The doses of the last two days and what is known of their ages (#359). */
+    val doses: KnownDoses = KnownDoses(),
 ) {
     companion object {
         const val VERSION = 1

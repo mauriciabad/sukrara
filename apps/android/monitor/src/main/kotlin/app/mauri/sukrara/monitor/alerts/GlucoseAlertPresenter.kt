@@ -58,7 +58,8 @@ interface GlucoseAlertSink {
  * own turn.
  *
  * With *Separate alert notifications* ([watch]) every alert is a notification of its own instead ([separate]: Wear OS bridges
- * those, never an ongoing notification) and the glucose notification carries no alert. The plain alert and the
+ * those, never an ongoing notification) and the glucose notification carries no alert; their rings stay as they are also
+ * with an alarm's page in front, since what a watch makes of an old time isn't known. The plain alert and the
  * *Monitoring problems* notice stay the separate stand-ins when the alert can't be shown.
  */
 class GlucoseAlertPresenter(
@@ -69,6 +70,8 @@ class GlucoseAlertPresenter(
     private val clock: () -> Long = SystemClock::elapsedRealtime,
     /** Whether Android lets an alarm-level ring open full screen now. */
     private val canFullScreen: () -> Boolean = separate::canFullScreen,
+    /** Whether an alarm's page is in front now ([AlarmPageFront]): it turns to an alarm that rings, which then doesn't come down over it. */
+    private val onPage: () -> Boolean = AlarmPageFront::inFront,
     /** Runs a block after a delay (ms): the end of a full-screen ring's own notification. */
     private val later: (Long, () -> Unit) -> Unit = { ms, run -> Handler(Looper.getMainLooper()).postDelayed(run, ms) },
 ) : AlertPresenter {
@@ -96,6 +99,8 @@ class GlucoseAlertPresenter(
 
     override fun clearPump(kind: PumpAlertKind) = separate.clearPump(kind)
 
+    override fun pumpSeen(kind: PumpAlertKind) = separate.pumpSeen(kind)
+
     override fun showSensorEnded(who: String?, sure: Boolean, alarm: Boolean?, silent: Boolean) =
         separate.showSensorEnded(who, sure, alarm, silent)
 
@@ -114,6 +119,9 @@ class GlucoseAlertPresenter(
     ) {
         if (onWatch()) return separate.show(firing, settings, silent, who, relaxedMin, now)
         val part = separate.glucoseAlert(firing, settings, who, relaxedMin, now)
+        // only what the page is sure to turn to: an alarm. One that doesn't ring like an alarm may be no more than a line on
+        // it, or find it closing, so it comes down as ever
+        val page = !silent && part.alarm && runCatching(onPage).getOrDefault(false)
         // a stand-in of this group (the plain alert, the problem notice, a full-screen ring's own) goes once the alert
         // itself shows
         separate.clearSlot(part.group)
@@ -125,14 +133,15 @@ class GlucoseAlertPresenter(
             // anyway (one sound per app per second), and taking the front would put "Falling fast" over a very low
             // and move the notification off the alarm's channel (its volume, its Do Not Disturb pass): a line instead
             glucose.alert(current(), GlucoseAlertSink.Post.UPDATE)
-        } else if (!silent && part.alarm && runCatching(canFullScreen).getOrDefault(false)) {
+        } else if (!silent && (page || (part.alarm && runCatching(canFullScreen).getOrDefault(false)))) {
             // an alarm-level ring that opens full screen: Android starts a full-screen intent only for a notification
             // it adds (Android 16 never for an update of the glucose notification, which is always there), so this
             // ring is the alert of its own as before #36, the same channel, sound and buttons, for the ring window; the
-            // glucose notification shows the alert silently and carries it on once that one goes
+            // glucose notification shows the alert silently and carries it on once that one goes. With an alarm's page in
+            // front it goes the same way, without coming down over the page (AlertNotifier.quietForTheEye)
             front = part.group
             frontRangAt = clock()
-            separate.show(firing, settings, silent = false, who = who, relaxedMin = relaxedMin, now = now)
+            separate.show(firing, settings, silent = false, who = who, relaxedMin = relaxedMin, now = now, onPage = page)
             fullScreen[part.group] = firing.id
             later(LiveNotification.RING_WINDOW_MS) { fullScreenEnded(part.group, firing.id) }
             glucose.alert(current(), GlucoseAlertSink.Post.UPDATE)
@@ -140,8 +149,9 @@ class GlucoseAlertPresenter(
             // the ring: in front, posted at once (a failure throws, so the runtime shows the plain stand-in)
             front = part.group
             frontRangAt = clock()
+            separate.expect(part.group.wire, part.channel, part.kind, part.alarm)
             glucose.alert(current(), GlucoseAlertSink.Post.RING)
-            separate.rang(part.group, part.channel, part.alarm)
+            separate.rang()
         } else {
             glucose.alert(current(), GlucoseAlertSink.Post.UPDATE)
         }
@@ -155,7 +165,23 @@ class GlucoseAlertPresenter(
     override fun showPlain(firing: Firing, settings: AlertSettings, silent: Boolean, who: String?) =
         separate.showPlain(firing, settings, silent, who)
 
-    override fun showProblem(group: AlertGroup, silent: Boolean) = separate.showProblem(group, silent)
+    override fun showProblem(group: AlertGroup, kind: AlertKind, silent: Boolean) = separate.showProblem(group, kind, silent)
+
+    override suspend fun prove(due: List<DueRing>): List<Rang> = separate.prove(due)
+
+    override fun answered(slot: String?) = separate.answered(slot)
+
+    override fun landed() = separate.landed()
+
+    /** Its sound stops with a post on the silent channel; the alert itself stays. */
+    @Synchronized
+    override fun late(group: AlertGroup) {
+        separate.late(group)
+        fullScreen.remove(group)
+        if (group in parts) glucose.alert(current(), GlucoseAlertSink.Post.QUIET)
+    }
+
+    override suspend fun awake() = separate.awake()
 
     override suspend fun beforeRing() = separate.beforeRing()
 
@@ -222,12 +248,12 @@ class GlucoseAlertPresenter(
 
     /**
      * Whether [part]'s ring comes while another group's ring is still sounding (its ring window) and that one goes
-     * first in the runtime's ring order ([ringOrder]: alarm-level, then the most severe, then level → rate → no data).
+     * first in the runtime's ring order ([RingRank]).
      */
     private fun outranked(part: GlucoseAlert): Boolean {
         val ringing = front?.takeIf { it != part.group }?.let(parts::get) ?: return false
         if (clock() - frontRangAt >= LiveNotification.RING_WINDOW_MS) return false
-        return RANK.compare(ringing, part) <= 0
+        return ringing.rank <= part.rank
     }
 
     /** The alert the glucose notification shows now: the ringing group's, else the newest; the others as a line. */
@@ -271,9 +297,5 @@ class GlucoseAlertPresenter(
         return now
     }
 
-    private companion object {
-        /** The ring order's ([ringOrder]): alarm-level first, then the most severe, then level → rate → no data. */
-        val RANK: Comparator<GlucoseAlert> =
-            compareBy<GlucoseAlert>({ !it.alarm }, { -it.kind.severity }, { it.group.ordinal })
-    }
+    private val GlucoseAlert.rank get() = RingRank(alarm, kind)
 }

@@ -41,5 +41,21 @@ class Superseded(unittest.TestCase):
                          ["garmin-devices-3", "android-build-lint-a"])
 
 
+class Crowding(unittest.TestCase):
+    def test_the_longest_unread_of_other_branches_makes_room_never_mains(self):
+        def sized(key, gb, read, ref="refs/heads/next"):
+            return dict(cache(key, "08:00", ref, "2026-12-16T%s:00Z" % read), size_in_bytes=int(gb * 10**9))
+
+        def gone(*cs):
+            return [c["key"] for c in caches.crowding(list(cs), NOW)]
+
+        main = sized("android-downloads-main", 1.6, "03:00", "refs/heads/main")
+        full = [main, sized("b", 1.6, "05:00"), sized("a", 1.6, "04:00"), sized("c", 1.6, "06:00"), sized("d", 1.6, "11:55")]
+        self.assertEqual(gone(*full), ["a"])
+        self.assertEqual(gone(sized("e", 1.6, "11:55"), *full), ["a", "b"])
+        self.assertEqual(gone(*full[:4]), [])
+        self.assertEqual(gone(main, sized("f", 9, "11:55")), [])
+
+
 if __name__ == "__main__":
     unittest.main()

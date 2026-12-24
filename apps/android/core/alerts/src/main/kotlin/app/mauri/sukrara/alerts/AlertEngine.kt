@@ -245,6 +245,14 @@ class AlertEngine(
         sourceStart = sourceStart.shiftedBack(delta)
     }
 
+    /** The clock was put forward by [delta] s, and the doses with it: what is compared with their times goes too. */
+    fun dosesForward(delta: Long) {
+        episodes.values.forEach {
+            it.start += delta
+            it.lifted = it.lifted.shiftedBack(-delta)
+        }
+    }
+
     /**
      * Re-check everything against the newest reading at [now]: no data, repeats, windows ending, the margin. [settings]'s
      * night set applies inside its window.

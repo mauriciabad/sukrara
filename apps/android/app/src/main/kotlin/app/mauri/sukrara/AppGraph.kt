@@ -75,6 +75,7 @@ import app.mauri.sukrara.feature.home.MiniMedHome
 import app.mauri.sukrara.feature.home.PenRead
 import app.mauri.sukrara.feature.home.PhoneAppProblem
 import app.mauri.sukrara.feature.home.SensorApp
+import app.mauri.sukrara.feature.home.alarm.AlarmGlucose
 import app.mauri.sukrara.feature.home.banners.BannerKind
 import app.mauri.sukrara.feature.home.banners.BlockedTaps
 import app.mauri.sukrara.feature.home.banners.HistoryPlace
@@ -533,7 +534,7 @@ class AppGraph(
                     .map { (it as? FollowState.Following)?.source }
                     .distinctUntilChanged()
             },
-            changed = ::forgetRings,
+            changed = { chosen -> forgetRings { chosen } },
         )
     }
 
@@ -606,12 +607,17 @@ class AppGraph(
 
     /**
      * Where the alarms ring was answered about another pump than [pump] ("" = none): the answer goes, every alert rings as set
-     * and home asks again, also when its tip was closed for the pump before.
+     * and home asks again, also when its tip was closed for the pump before. [pump] is read after the answer, and only the
+     * answer it was read for goes: one given about a pump chosen meanwhile stays.
      */
-    private suspend fun forgetRings(pump: String) {
-        val stale = { s: AlertSettings -> s.rings.isNotEmpty() && (pump.isEmpty() || s.ringsPump != pump) }
-        if (!stale(alerts.store.settings.first())) return
-        alerts.store.updateSettings { if (stale(it)) it.copy(rings = emptySet()) else it }
+    private suspend fun forgetRings(pump: suspend () -> String) {
+        val said = alerts.store.settings.first()
+        if (said.rings.isEmpty()) return
+        val now = pump()
+        if (now.isNotEmpty() && said.ringsPump == now) return
+        alerts.store.updateSettings {
+            if (it.rings == said.rings && it.ringsPump == said.ringsPump) it.copy(rings = emptySet()) else it
+        }
         askRingsAgain()
     }
 
@@ -630,7 +636,8 @@ class AppGraph(
         ) { p, _ -> p }
             .collect {
                 alarmPump.value = PumpSystem.of(it)
-                forgetRings(it)
+                // not [it]: right after a choice the settings can come here first, with the pump before
+                forgetRings { pump.alarms.first() }
             }
 
     /**
@@ -643,7 +650,7 @@ class AppGraph(
     ) {
         source.update { it.answerPump(pump, same) }
         // an account's pump shows from this yes on: where the alarms ring was said of none, or of the person's before
-        if (same && PumpPerson.of(pump) == PumpOf.Account) forgetRings("")
+        if (same && PumpPerson.of(pump) == PumpOf.Account) forgetRings { "" }
         if (!same) monitor.pumpHubImpl.restart(pump)
     }
 
@@ -2726,6 +2733,27 @@ class AppGraph(
     /** Whether the source talks to the sensor over Bluetooth: the sensor Sukrara reads (not Juggluco, not a stream). */
     private fun needsBluetooth(): Flow<Boolean> = spec.map { it?.readsSensor == true }
 
+    /** What an alarm's page draws its card with (#368), as every card; its age moves on without a reading too. */
+    fun alarmGlucose(): Flow<AlarmGlucose> =
+        combine(
+            monitor.hub.state,
+            recentTreatments,
+            graphConfig,
+            // a setting that can't be read shows nothing over the lock screen
+            data.settings.flow(SurfaceSettings.LockScreen).keptReading("alarm on the lock screen") { false },
+            everyTick(),
+        ) { glucose, treatments, config, onLockScreen, _ ->
+            AlarmGlucose(glucose, treatments, config, clock.now(), onLockScreen)
+        }
+
+    private fun everyTick(): Flow<Unit> =
+        flow {
+            while (true) {
+                emit(Unit)
+                delay(CARD_TICK_MS)
+            }
+        }
+
     /**
      * THE treatments of the last [TREATMENTS_WINDOW] (and any later), the window moving forward every hour: one query
      * for the glucose notification, the alert runtime and the widgets. None before the unlock (they are
@@ -2797,6 +2825,9 @@ class AppGraph(
         /** An alert event for the followers that couldn't go is no news after this. */
         val ALERT_NEWS: Duration = Duration.ofMinutes(5)
         val TREATMENTS_WINDOW: Duration = Duration.ofHours(25)
+
+        /** An alarm's page moves its card's age on this often: well under the minute the card counts in. */
+        const val CARD_TICK_MS = 10_000L
 
         /** A config nobody draws with stops being read after this (a screen rotation keeps it). */
         const val SHARE_STOP_MS = 5_000L

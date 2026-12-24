@@ -99,6 +99,12 @@ class AlertMachine(
 ) {
     var settings: AlertSettings = settings
         private set
+
+    /** The log as it came, and what the rules know of its doses' ages. */
+    private var logged = doses
+    private var known = KnownDoses()
+
+    /** The doses at the times the rules count them: as old as they are, whatever the clock did since ([KnownDoses]). */
     var doses: Doses = doses
         private set
     private val local = AlertEngine(zone, wearersOwn = role == AlertRole.WEARER, newId = newId)
@@ -183,8 +189,11 @@ class AlertMachine(
         state?.shared?.let { shared?.restore(it, settings, now) }
         state?.mirror?.let { if (role == AlertRole.FOLLOWER_MIRROR) mirror = WearerMirror(it) }
         if (role == AlertRole.WEARER) escalation = state?.escalation ?: EscalationMemory()
-        lastNow = state?.lastNow ?: 0
+        // the clock and the ages of what is logged are this device's, whatever it watches now
+        lastNow = saved?.lastNow ?: 0
+        known = saved?.doses ?: KnownDoses()
         observe(now, elapsed) // a clock set back while the process was down
+        log(logged, now)
         local.seed(seed?.notAfter(now))
         shared?.seed(seed?.notAfter(now))
         // what came due while the process was down (no data, a repeat, a mute's end) alerts now; stale readings can't
@@ -231,7 +240,11 @@ class AlertMachine(
     }
 
     /** The badge under the value at [now] (the effective rules, also a mirroring follower's: the wearer's). */
-    fun status(now: Long): AlertStatus = AlertStatus.of(local.last, settingsAt(now), doses, now, uiState(now))
+    fun status(now: Long): AlertStatus =
+        AlertStatus.of(local.last, settingsAt(now), doses, now, uiState(now)).let {
+            // the card finds the treatment by its time in the log
+            if (it is AlertStatus.Taken) it.copy(at = known.loggedAt(it.treatment, it.at)) else it
+        }
 
     fun snapshot(): AlertState =
         AlertState(
@@ -241,24 +254,44 @@ class AlertMachine(
             mirror = mirror?.snapshot(),
             lastNow = lastNow,
             escalation = escalation,
+            doses = known,
         )
+
+    /** The treatment log is [d] at [now]. */
+    private fun log(d: Doses, now: Long) {
+        logged = d
+        known = known.with(d, now)
+        doses = known.counted(d, now)
+    }
 
     /**
      * Notes [now] at [elapsed] (the monotonic clock in s, `SystemClock.elapsedRealtime`; null = unknown). A clock set
      * back (beyond NTP noise) moves every kept time back with it ([AlertEngine.shiftBack]): by exactly the jump when
      * the monotonic clock says how much time passed since the last input, else (the first input after a restart) as if
      * none had, so what was due comes at most that long later. Every input does it by itself ([handle]).
+     *
+     * The doses keep their age ([KnownDoses]), back and forward: a clock put forward moves them too, and what is compared with
+     * their times goes with them, so a quiet the person lifted stays lifted, and carbs from before a very low are no answer to it.
      */
     fun observe(now: Long, elapsed: Long?) {
         val passed = lastElapsed?.let { prev -> elapsed?.minus(prev)?.takeIf { it >= 0 } }
         val delta = lastNow + (passed ?: 0) - now
         if (delta > Rules.CLOCK_BACK_TOLERANCE_S) {
+            known = known.setBack(logged, delta, measured = passed != null, now)
             local.shiftBack(delta)
             shared?.shiftBack(delta)
             mirror?.shiftBack(delta)
             escalation = escalation.copy(since = escalation.since.shiftedBack(delta))
             movedBack += delta
+        } else if (passed == null) {
+            known = known.away(-delta)
+        } else if (-delta > Rules.CLOCK_BACK_TOLERANCE_S) {
+            known = known.putForward(-delta)
+            local.dosesForward(-delta)
+            shared?.dosesForward(-delta)
+            escalation = escalation.copy(since = escalation.since.shiftedBack(delta))
         }
+        doses = known.counted(logged, now)
         if (passed != null || delta > Rules.CLOCK_BACK_TOLERANCE_S || now > lastNow) lastNow = now
         if (elapsed != null) lastElapsed = elapsed
     }
@@ -281,7 +314,7 @@ class AlertMachine(
             }
 
             is AlertInput.Treatments -> {
-                doses = input.doses
+                log(input.doses, now)
                 out += reevaluate(now)
             }
 
@@ -469,7 +502,7 @@ class AlertMachine(
             is AlertInput.RemindAsUsual -> input.kind.side == Side.LOW
             is AlertInput.Unmute -> input.kind.side == Side.LOW
             is AlertInput.MuteAll, AlertInput.UnmuteAll -> true
-            is AlertInput.Treatments -> input.doses.carbs.any { it >= since }
+            is AlertInput.Treatments -> doses.carbs.any { it >= since }
             else -> false
         }
 

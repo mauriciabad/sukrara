@@ -5,6 +5,7 @@ package app.mauri.sukrara.monitor.service
 
 import app.mauri.sukrara.alerts.AlertGroup
 import app.mauri.sukrara.alerts.AlertKind
+import app.mauri.sukrara.alerts.Doses
 import app.mauri.sukrara.core.data.readings.ClockedReadings
 import app.mauri.sukrara.core.data.readings.EarlierClock
 import app.mauri.sukrara.core.data.readings.EarlierReadings
@@ -24,6 +25,7 @@ import app.mauri.sukrara.core.testing.InMemoryReadingsRepository
 import app.mauri.sukrara.core.testing.InMemoryStateStore
 import app.mauri.sukrara.core.testing.TestDispatchers
 import app.mauri.sukrara.monitor.alerts.AlertRig
+import app.mauri.sukrara.monitor.alerts.treatmentsOf
 import app.mauri.sukrara.monitor.hub.GlucoseHubImpl
 import app.mauri.sukrara.monitor.hub.MonitorRecord
 import kotlinx.coroutines.CoroutineScope
@@ -75,12 +77,17 @@ class ClockSetBackTest {
         val runtime = rig.runtime()
         val hub: GlucoseHubImpl
 
+        private var log = Doses()
+
         /** Minutes that really went by. */
         var minute = 0
             private set
 
         /** The minutes a low rang at, with sound. */
         val lows = mutableListOf<Int>()
+
+        /** The minutes a high rang at, with sound. */
+        val highs = mutableListOf<Int>()
 
         /** The minutes *No data* rang at. */
         val noData = mutableListOf<Int>()
@@ -113,6 +120,7 @@ class ClockSetBackTest {
             for (p in rig.presenter.posts.drop(from)) {
                 if (p.silent) continue
                 if (p.kind == AlertKind.LOW || p.kind == AlertKind.VERY_LOW) lows += minute
+                if (p.kind == AlertKind.HIGH) highs += minute
                 if (p.kind == AlertKind.NO_DATA) noData += minute
             }
         }
@@ -129,6 +137,16 @@ class ClockSetBackTest {
                 }
                 runtime.tick()
             }
+
+        /** Carbs and rapid insulin are logged now. */
+        suspend fun logs(
+            carbs: Boolean = false,
+            insulin: Boolean = false,
+        ) = noting {
+            val now = listOf(clock.now().epochSecond)
+            log = Doses(if (carbs) log.carbs + now else log.carbs, if (insulin) log.rapid + now else log.rapid)
+            rig.treatments.value = treatmentsOf(log)
+        }
 
         /** [r] comes now, whenever it was taken. */
         suspend fun brings(r: Reading) = noting { source.readings.emit(listOf(r)) }
@@ -234,6 +252,74 @@ class ClockSetBackTest {
             phone.minutes(10, 58)
             assertEquals("every 5 minutes, on real time", listOf(31, 36, 41), phone.lows)
             assertEquals(58, phone.alertSays)
+        }
+
+    /** #359: the insulin of minute 5 quiets the highs for its hour, on real time. */
+    @Test
+    fun `insulin from before the change quiets the highs for the rest of its hour`() =
+        runTest {
+            for (told in listOf(true, false)) {
+                val phone = Phone(this)
+                phone.minutes(5, 110)
+                phone.logs(insulin = true)
+                phone.minutes(10, 200)
+                phone.setClock(hour.negated(), told)
+                phone.minutes(49, 200)
+                assertEquals("told=$told", emptyList<Int>(), phone.highs)
+                phone.minute(200)
+                assertEquals("told=$told", listOf(65), phone.highs)
+            }
+        }
+
+    /** #359: the carbs of minute 5 quiet no low an hour later, when their time comes again. */
+    @Test
+    fun `carbs from before the change quiet no low when their time comes again`() =
+        runTest {
+            for (told in listOf(true, false)) {
+                val phone = Phone(this)
+                phone.minutes(5, 80)
+                phone.logs(carbs = true)
+                phone.minutes(5, 80)
+                phone.setClock(hour.negated(), told)
+                phone.minutes(56, 80)
+                phone.minute(65)
+                assertEquals("told=$told", listOf(67), phone.lows)
+            }
+        }
+
+    /** #359: the network's time an hour ahead for 5 minutes: nothing says that the insulin of minute 5 is an hour old. */
+    @Test
+    fun `insulin just taken goes on counting while the clock is ahead and once it is right`() =
+        runTest {
+            for (told in listOf(true, false)) {
+                val phone = Phone(this)
+                phone.minutes(5, 110)
+                phone.logs(insulin = true)
+                phone.minutes(5, 200)
+                phone.setClock(hour, told)
+                phone.minutes(5, 200)
+                phone.setClock(hour.negated(), told)
+                phone.minutes(49, 200)
+                assertEquals("told=$told", emptyList<Int>(), phone.highs)
+                phone.minute(200)
+                assertEquals("told=$told", listOf(65), phone.highs)
+            }
+        }
+
+    /** #359: the alerts start afresh with another source; the log is the same, and the carbs of minute 5 are an hour old. */
+    @Test
+    fun `another source after the change, the carbs from before pass for no new ones`() =
+        runTest {
+            val phone = Phone(this)
+            phone.minutes(5, 80)
+            phone.logs(carbs = true)
+            phone.minutes(50, 80)
+            phone.setClock(hour.negated())
+            phone.minutes(8, 80)
+            phone.runtime.reset()
+            phone.minutes(3, 80)
+            phone.minute(65)
+            assertEquals(listOf(67), phone.lows)
         }
 
     @Test

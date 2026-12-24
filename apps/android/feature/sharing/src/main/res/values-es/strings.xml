@@ -92,6 +92,7 @@
     <string name="sh_setup_alerts_confirm">Confirmar niveles</string>
     <string name="sh_identity_title">Tus seguidores</string>
     <string name="sh_identity_body">Recupera a tus seguidores con tu código de recuperación o empieza de cero con invitaciones nuevas.</string>
+    <string name="sh_identity_none">Invita a alguien y podrá ver tu glucosa en su móvil o Mac. Si ya compartías, con tu código de recuperación vuelven tus seguidores.</string>
     <string name="sh_identity_sharing">Compartir está configurado. Seguidores: %1$d.</string>
     <string name="sh_identity_unreadable">No se puede leer tu identidad para compartir en este móvil. Restáurala con tu código de recuperación; no se ha sustituido nada.</string>
     <string name="sh_restore_title">Restaurar con tu código de recuperación</string>

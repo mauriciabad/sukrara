@@ -42,7 +42,7 @@
     <string name="st_review_title">Revisar niveles de alerta</string>
     <string name="st_review_confirmed">Confirmados</string>
     <string name="st_review_not_confirmed">Aún sin confirmar</string>
-    <string name="st_review_intro">No se guarda nada hasta que confirmes.</string>
+    <string name="st_review_intro">Los cambios se guardan cuando confirmas.</string>
     <string name="st_review_off">Desactivada</string>
     <!-- Revisar umbrales de alerta: la fila sin datos, tras cuánto sin lecturas avisa ("Tras 20 min") -->
     <string name="st_review_after">Tras %1$s</string>
@@ -163,6 +163,9 @@
     <string name="st_sound_title">Sonido</string>
     <string name="st_alarm">Como una alarma</string>
     <string name="st_alarm_summary">Suena con el volumen de alarma y se abre sobre la pantalla de bloqueo</string>
+    <!-- the same while Android's full-screen permission is off, and the notice above it with *Allow* -->
+    <string name="st_alarm_summary_blocked">Suena con el volumen de alarma</string>
+    <string name="st_alarm_blocked">Android no deja que las alertas se abran sobre la pantalla de bloqueo</string>
     <string name="st_sound">Sonido</string>
     <string name="st_sound_same">Como el paquete (%1$s)</string>
     <string name="st_sound_chosen_in_android">Android reproduce el sonido elegido en sus ajustes</string>
@@ -448,7 +451,9 @@
     <string name="st_statusbar_alerts_off">Cada alerta es una notificación aparte</string>
     <string name="st_statusbar_lock_screen">En la pantalla de bloqueo</string>
     <string name="st_statusbar_lock_screen_on">El valor y su flecha, sin desbloquear</string>
-    <string name="st_statusbar_lock_screen_off">La pantalla de bloqueo solo dice que Sukrara está monitorizando</string>
+    <string name="st_statusbar_lock_screen_off">La notificación solo dice que Sukrara está monitorizando</string>
+    <!-- En la pantalla de bloqueo, desactivado, con cada alerta en una notificación aparte -->
+    <string name="st_statusbar_lock_screen_off_alerts">La notificación solo dice que Sukrara está monitorizando. Las alertas sí dan el valor, salvo si Android oculta el contenido sensible</string>
     <string name="st_statusbar_icon_value_trend_summary">El número y, debajo, la flecha</string>
     <string name="st_statusbar_icon_value_summary">Solo el número, algo más grande</string>
     <string name="st_statusbar_icon_trend_summary">Solo la flecha</string>

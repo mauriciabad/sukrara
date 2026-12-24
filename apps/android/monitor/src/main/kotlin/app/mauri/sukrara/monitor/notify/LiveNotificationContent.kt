@@ -56,7 +56,7 @@ data class NotificationPrefs(
     val unit: GlucoseUnit = GlucoseUnit.MGDL,
     /** How the small icon and the chip draw the trend arrow (`graph.arrowStyle`). */
     val arrows: ArrowStyle = ArrowStyle.TURNING,
-    /** The value shows on the lock screen (`statusbar.lockScreen`, #94); off = private, a public "Monitoring" there. */
+    /** The value shows on the lock screen (`statusbar.lockScreen`, #94); off = in its place only "Monitoring" ([LiveNotificationContent.kept]). */
     val lockScreen: Boolean = true,
     /**
      * The lock-screen widget is on and *Hide the notification* too (`lock.widget`, `lock.hideNotification`): the posts
@@ -121,7 +121,7 @@ data class LiveNotificationContent(
      * role; null with none of it.
      */
     val sharing: SharingLine? = null,
-    /** [NotificationPrefs.lockScreen]: public on the lock screen, else private with a public "Monitoring". */
+    /** [NotificationPrefs.lockScreen]: public on the lock screen, else a locked phone gets [kept] in place of a value or an alert. */
     val lockScreen: Boolean = true,
     /**
      * The value's range in words for the Live Update's title on Android 17 (*In range*, *Low*, *High*…: the big value
@@ -148,6 +148,24 @@ data class LiveNotificationContent(
     /** The warm-up's bar and timer ([Layout.WARMUP]); null = none. */
     val warmup: Warmup? = null,
 ) {
+    /**
+     * What a locked phone gets in place of a value or an alert while the person keeps the glucose off the lock screen: that
+     * Sukrara is monitoring, nothing it measured, not in its icon either. Its tap and buttons stay.
+     */
+    fun kept(): LiveNotificationContent =
+        LiveNotificationContent(
+            UiText(R.string.monitor_notif_public_title),
+            UiText(R.string.monitor_notif_public_text),
+            strike = false,
+            chip = null,
+            icon = Icon.APP,
+            readingAt = null,
+            tap = tap,
+            actions = actions,
+            lockScreen = lockScreen,
+            hideUnderWidget = hideUnderWidget,
+        )
+
     /**
      * The bar at [perMille]; [until] = the warm-up's end, null = over; [timed] = with the timer counting down to it. Not in
      * its last minute, so it never runs below zero (the chip then says it in words).

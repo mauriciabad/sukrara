@@ -13,6 +13,7 @@
     "SukraraAlerts/Episodes.swift": "Sukrara.Alerts/Episodes.cs",
     "SukraraAlerts/Escalation.swift": "Sukrara.Alerts/Escalation.cs",
     "SukraraAlerts/HighCheck.swift": "Sukrara.Alerts/HighCheck.cs",
+    "SukraraAlerts/KnownDoses.swift": {"none": "the logic, written after its porting stopped: Android's Kotlin has it (docs/67)"},
     "SukraraAlerts/Mute.swift": "Sukrara.Alerts/Mute.cs",
     "SukraraAlerts/MuteCopy.swift": "Sukrara.Alerts/MuteCopy.cs",
     "SukraraAlerts/NotificationIDs.swift": "Sukrara.Alerts/NotificationIDs.cs",

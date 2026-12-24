@@ -4,6 +4,7 @@
 package app.mauri.sukrara.monitor.alerts
 
 import android.content.Context
+import android.os.PowerManager
 import android.util.Log
 import app.mauri.sukrara.alerts.AlertEvent
 import app.mauri.sukrara.alerts.AlertKind
@@ -15,12 +16,14 @@ import app.mauri.sukrara.core.data.settings.NotificationStyleSettings
 import app.mauri.sukrara.core.data.settings.SchemaSettings
 import app.mauri.sukrara.core.data.settings.SetReminderSettings
 import app.mauri.sukrara.core.data.settings.SurfaceSettings
+import app.mauri.sukrara.core.model.AlarmsNow
 import app.mauri.sukrara.core.model.AlertControls
 import app.mauri.sukrara.core.model.AlertHold
 import app.mauri.sukrara.core.model.AlertReadinessSource
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.DispatcherProvider
 import app.mauri.sukrara.core.model.GlucoseHub
+import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.GlucoseUnit
 import app.mauri.sukrara.core.model.NotificationStyle
 import app.mauri.sukrara.core.model.QuietWarning
@@ -64,7 +67,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.emptyFlow
-import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flowOf
@@ -101,7 +103,7 @@ class AlertsModule(
     private val pumpAlarms: Flow<PumpAlarmsNow?> = emptyFlow(),
     /** The diagnostic log (`DiagLog`, a report's *Recent activity*): what failed and its exception class, never values. */
     diagLog: (String) -> Unit = {},
-    /** The diagnostic log too: what rang (with how loud the phone was, [PhoneSound]) and what the person answered. */
+    /** The diagnostic log too: what rang, by whom and how loud the phone was ([Rang]), and what the person answered. */
     private val logEvent: (String) -> Unit = {},
     /** Whether this phone can add entries now (the quick treatment dialog opens): an alert offers *Treatment*. */
     canLogTreatments: () -> Boolean = { false },
@@ -161,14 +163,35 @@ class AlertsModule(
             .keptReading("alert unit") { GlucoseUnit.MGDL }
             .stateIn(scope, SharingStarted.Eagerly, GlucoseUnit.MGDL)
 
+    /** *Glucose on the lock screen* (#94); null until the store answered: no value there meanwhile. */
+    private val lockScreenNow =
+        alertSettings
+            .flow(SurfaceSettings.LockScreen)
+            .keptReading("alerts on the lock screen") { false }
+            .stateIn(scope, SharingStarted.Eagerly, null)
+
+    /** Whether each ring sounded; `AlertSoundProvider` tells it when Android plays one. */
+    val rings: RingProof =
+        RingProof(
+            AndroidRingPhone(
+                ctx,
+                onlyVibratesUnlocked = {
+                    // a ringing alert in a process that just started may come before the store answered: read it then
+                    val answer = unlockedNow.value ?: runBlocking { unlockedAnswer.first() }
+                    NotificationCooldown.appPlays(NotificationCooldown.vibrateOnlyWhenUnlocked(ctx), answer)
+                },
+                noSound = { kind -> sounds.value?.soundOf(kind) == AlertSoundPicker.NONE },
+            ),
+            clock = android.os.SystemClock::elapsedRealtime,
+            questions = TimedCalls(QUESTION_MS),
+            others = TimedCalls(QUESTION_MS),
+            later = { ring, how -> scope.launch { runtime.heardLate(ring, how) } },
+        )
+
     val notifier =
         AlertNotifier(
             ctx,
-            UnlockedAlertSound(ctx) {
-                // a ringing alert in a process that just started may come before the store answered: read it then
-                val answer = unlockedNow.value ?: runBlocking { unlockedAnswer.first() }
-                NotificationCooldown.appPlays(NotificationCooldown.vibrateOnlyWhenUnlocked(ctx), answer)
-            },
+            rings,
             unit = { unitNow.value },
             canLog = canLogTreatments,
             // LibreView's maintenance, from the source: no data says why (docs/45; the timing is the engine's, unchanged)
@@ -188,10 +211,14 @@ class AlertsModule(
                     ?.toPoint()
                     ?.staleS
             },
+            onLockScreen = { lockScreenNow.value == true },
         )
 
     /** Settings' sound preview and *Send a test alert*. */
-    val tryOut = AlertTryOut(ctx, notifier)
+    val tryOut =
+        AlertTryOut(ctx, notifier) { test ->
+            scope.launch { notifier.prove(listOf(test)).forEach { logEvent("test alert, ${test.kind.wire}: ${it.words}") } }
+        }
 
     /** *Separate alert notifications* now (off until the store answered: the glucose notification carries the alert). */
     private val separateNow =
@@ -210,6 +237,8 @@ class AlertsModule(
             glucose ?: NoGlucose,
             // the glucose notification's channel turned off: it can't carry them either
             watch = { glucose == null || separateNow.value || !glucose.canCarry() },
+            // the screen going off just now: the ring lights it again with its full-screen intent
+            onPage = { AlarmPageFront.inFront() && ctx.getSystemService(PowerManager::class.java).isInteractive },
         )
 
     /** The set's reminders, the reservoir prompt and the unexplained-high checklist: one channel, `pump.care`. */
@@ -226,13 +255,18 @@ class AlertsModule(
             hub::setAlerts,
             clock,
             log = log,
-            logEvent = { line -> logEvent(if (line.endsWith("rang")) "$line (${PhoneSound.now(ctx)})" else line) },
+            logEvent = logEvent,
+            calls = TimedCalls(POST_MS),
+            alarmCalls = TimedCalls(ALARM_MS),
             lockedBoot = LockedBootStore.of(ctx)::write,
             elapsed = { android.os.SystemClock.elapsedRealtime() / 1000 },
             locked = { runCatching { PhoneLock.now(ctx) }.getOrDefault(true) },
             highCheckPresenter = pumpCare,
             ringsHold = ringsHold,
         )
+
+    /** What is up on this phone now in its notifications' words, for an alarm's page over the lock screen (#368). */
+    val alarmsUp: Flow<AlarmsNow> = runtime.up.map { it.told(notifier, clock.now().epochSecond) }.distinctUntilChanged()
 
     /** The checklist's *Turn off* (SPEC §9): its switch off; Settings › Alerts and the Pump page turn it on again. */
     suspend fun highCheckOff() = store.updateSettings { it.copy(highCheck = false) }
@@ -274,7 +308,7 @@ class AlertsModule(
             unlockedAnswer,
             { alertSettings.set(UNLOCKED_SOUND, it.wire) },
             // the unlocked test: Android's behaviour alone, without Sukrara's own unlocked sound (#183)
-            { kind, settings -> notifier.showTest(kind, settings, ownUnlockedSound = false) },
+            { kind, settings -> notifier.showTest(kind, settings, ownSound = false) },
             // the quiet-alerts warning hidden on purpose (schema `alerts.quietHidden`)
             alertSettings
                 .flow(QUIET_HIDDEN)
@@ -307,19 +341,20 @@ class AlertsModule(
         ) { sensorEndSettings.first() }
 
     init {
-        // a countdown never outlives the sensor it counts for (#344): *Forget this sensor*, another source, monitoring turned
-        // off. Here and not in [attach]: the service may not run, or stops because of it before it hears of it
-        scope.keep("sensor gone") {
-            var source: SourceSpec? = null
-            hub.state
-                .map { it.spec to (it.notMonitoring != null) }
-                .distinctUntilChanged()
-                .collect { (spec, idle) ->
-                    val changed = source != null && spec != source
-                    // a process that just started knows no source yet: that says nothing about the sensor
-                    if (spec != null) source = spec
-                    if (changed || (spec != null && idle)) step("sensor gone") { sensorEnd.gone() }
-                }
+        // the sensor's notices follow the hub in this one place, one change after the other, each as it was heard: a second place
+        // took a new sensor's countdown for the last one's, or lost it (#300). A countdown never outlives its sensor (#344): *Forget
+        // this sensor*, another source, monitoring turned off. Not in [attach]: the service may not run, or ends because of it
+        // before it hears of it
+        var noticesOf: SourceSpec? = null
+        scope.keep("sensor notices") {
+            combine(hub.state.map { SensorHeard(it) }.distinctUntilChanged(), sensorEndSettings, ::Pair).collect { (now, settings) ->
+                val changed = noticesOf != null && now.spec != noticesOf
+                if (changed || now.over) step("sensor gone") { sensorEnd.gone() }
+                // a process that just started knows no source yet: that says nothing about the sensor
+                if (now.spec != null) noticesOf = now.spec
+                // sensor reminders are your glucose's, read here (docs/44 keying)
+                if (now.sensor != null) sensorEnd.update(now.spec?.owner == true, now.sensor, now.latestS, settings)
+            }
         }
     }
 
@@ -398,6 +433,17 @@ class AlertsModule(
         /** How long a check waits for the set as it is now (before the first unlock it can't be read) before the saved one. */
         private const val SET_READ_MS = 3_000L
 
+        /**
+         * How long Android may take to show an alert and to set the alarm (ms). A post draws the graph and takes some 0.1 s, a second on
+         * a busy phone. With the questions and the wait for Sukrara's own sound ([RingProof.COMES_OUT_MS]) all of them end within a
+         * check's broadcast (9 s). The sound itself may take longer and goes on by itself.
+         */
+        private const val POST_MS = 3_000L
+        private const val ALARM_MS = 1_000L
+
+        /** How long why Android was silent may take to answer (ms): Android waits up to 20 s for an Android Auto that is stuck. */
+        private const val QUESTION_MS = 500L
+
         /** After a check that was cut off, the next one (s). */
         private const val AGAIN_S = 60L
     }
@@ -413,19 +459,6 @@ class AlertsModule(
                 hub.state.value.alerts.firingKinds
                     .forEach { kind -> runCatching { runtime.reshow(kind) } }
             }
-        }
-        scope.keep("alerts") {
-            // the sensor, its first reading and the settings re-plan; the newest reading only matters as "since the start"
-            combine(
-                hub.state
-                    // a fresh process starts at "nothing known" (no source, no sensor): that is no reason to forget the plan
-                    .filter { it.spec != null && it.source != SourceStatus.NotStarted }
-                    // sensor reminders are your glucose's, read here (docs/44 keying)
-                    .map { Triple(it.spec?.owner == true, it.sensor, it.latest?.t?.epochSecond) }
-                    .distinctUntilChanged(),
-                sensorEndSettings,
-            ) { (wearer, sensor, latest), s -> SensorEndInputs(wearer, sensor, latest, s) }
-                .collect { sensorEnd.update(it.wearer, it.sensor, it.latestS, it.settings) }
         }
         setCare?.let { care ->
             scope.keep("alerts") {
@@ -457,7 +490,23 @@ private object NoGlucose : GlucoseAlertSink {
     override fun showing() = false
 }
 
-private data class SensorEndInputs(val wearer: Boolean, val sensor: SensorState, val latestS: Long?, val settings: SensorEndSettings)
+/** What the sensor's notices go by. The source's stop is part of it: it stops at every restart, and its sensor is planned for again. */
+private data class SensorHeard(
+    val spec: SourceSpec?,
+    /** Not read any more. A source that runs may be not monitoring *yet*: its start is saved a moment later. */
+    val over: Boolean,
+    /** The sensor to plan for; null = the source doesn't run, or it is still the last source's. */
+    val sensor: SensorState?,
+    /** The newest reading only matters as "since the start". */
+    val latestS: Long?,
+) {
+    constructor(s: GlucoseState) : this(
+        s.spec,
+        over = s.spec != null && s.source == SourceStatus.NotStarted && s.notMonitoring != null,
+        sensor = s.sensor.takeIf { s.spec != null && s.source != SourceStatus.NotStarted && s.sensorOf == s.spec },
+        latestS = s.latest?.t?.epochSecond,
+    )
+}
 
 /**
  * The alerts' log: each line (what failed and its exception class, never a value) to logcat under [AlertsModule.TAG]

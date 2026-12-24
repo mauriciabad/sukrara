@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.feature.sharing.share
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
@@ -102,12 +103,14 @@ private fun NotSharing(
     StateScreen(
         kind = if (state is OwnerShareState.IdentityUnreadable) StateKind.Error else StateKind.Empty,
         title = stringResource(R.string.sh_identity_title),
-        reason =
-            stringResource(
-                if (state is OwnerShareState.IdentityUnreadable) R.string.sh_identity_unreadable else R.string.sh_identity_body,
-            ),
+        reason = stringResource(notSharingReason(state)),
         action = stringResource(R.string.sh_sharing_set_up),
         onAction = onSetUpSharing,
         modifier = modifier.fillMaxSize(),
     )
 }
+
+/** Why a phone without a sharing identity in use shares nothing. Never "restore" alone: most of them have never shared. */
+@StringRes
+internal fun notSharingReason(state: OwnerShareState): Int =
+    if (state is OwnerShareState.IdentityUnreadable) R.string.sh_identity_unreadable else R.string.sh_identity_none

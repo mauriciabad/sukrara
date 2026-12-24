@@ -43,8 +43,11 @@ public sealed record Scenario(
 
     public static string Directory => Contracts.Url("alerts/scenarios");
 
-    /// <summary>Every scenario of every file, in file order.</summary>
-    public static IEnumerable<Scenario> All() =>
+    /// <summary>Every scenario the C# engine runs, in file order: those of the day its porting stopped.</summary>
+    public static IEnumerable<Scenario> All() => InTheContracts().Where(s => !KotlinsAlone.Timelines.Contains(s.Title));
+
+    /// <summary>Every scenario of every file.</summary>
+    public static IEnumerable<Scenario> InTheContracts() =>
         System.IO.Directory.GetFiles(Directory, "*.txt").OrderBy(f => f, StringComparer.Ordinal)
             .SelectMany(f => Parse(Path.GetFileName(f), System.IO.File.ReadAllText(f)));
 

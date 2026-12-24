@@ -339,6 +339,10 @@ case_ "an nsec in app code fails" fail secrets apps/android/x/src/main/kotlin/K.
 val k = \"nsec1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq\""
 
 schema="$(GIT_INDEX_FILE="$real_index" git -C "$root" ls-files 'apps/android/core/data/schemas/*.json' | tail -1)"
+case_ "a Compose test on the old rule fails" fail compose-rule apps/android/x/src/test/kotlin/app/mauri/sukrara/RuleTest.kt "$HDR
+import androidx.compose.ui.test.junit4.createComposeRule"
+case_ "a Compose test on the v2 rule passes" pass compose-rule apps/android/x/src/test/kotlin/app/mauri/sukrara/RuleTest.kt "$HDR
+import androidx.compose.ui.test.junit4.v2.createComposeRule"
 case_ "a changed committed Room schema fails" fail room-schema "$schema" '{"formatVersion": 1}'
 case_ "a new Room schema version passes" pass "" \
   apps/android/core/data/schemas/app.mauri.sukrara.core.data.db.SukraraDatabase/99.json '{"formatVersion": 1}'

@@ -148,7 +148,8 @@ class AndroidSetCarePresenter(
                 SetNotice.CLOCK -> NotificationIds.PUMP_CLOCK
                 SetNotice.NO_DAYS -> NotificationIds.SET_NO_DAYS
             }
-        if (runCatching { nm.activeNotifications.none { it.id == id } }.getOrDefault(false)) return
+        // nothing posted by this process: a notification from before a restart may still show
+        if (!NotificationGroups.holds(id) && runCatching { nm.activeNotifications.none { it.id == id } }.getOrDefault(false)) return
         NotificationGroups.cancel(ctx, id, NotificationGroups.Group.INFO)
     }
 

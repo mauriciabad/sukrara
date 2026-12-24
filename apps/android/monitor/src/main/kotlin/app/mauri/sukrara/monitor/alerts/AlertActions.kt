@@ -29,8 +29,10 @@ import app.mauri.sukrara.core.designsystem.R as DsR
  * Treatment opens a dialog without one, so an ellipsis no longer means anything), each with an icon (Android shows
  * action icons only where its templates draw them: Wear OS and the Android Auto / older templates; the phone's
  * standard, Live Update and custom templates on 16 and 17 show the words only, so the words must stand alone).
- * They work from the lock screen without opening the app ([AlertActionReceiver]), except Treatment (Android asks for
- * the unlock before the dialog) and, in a Live Update, Mute (it opens the lengths sheet over the lock screen).
+ * They work from the lock screen without opening the app ([AlertActionReceiver]), but Android asks for the unlock before
+ * Treatment's dialog and before a length of Mute counts (System UI's `SmartReplyStateInflater`: a chip waits for it like a
+ * typed reply), so one touch on a locked phone mutes nothing. In a Live Update Mute opens the lengths sheet over the lock
+ * screen instead; an alarm's page has its own.
  */
 internal class AlertActions(
     private val ctx: Context,
@@ -211,6 +213,9 @@ internal class AlertActions(
 
         /** *Sensor ended*'s swipe on a phone that follows (SPEC §10). */
         const val SENSOR_ENDED_SEEN_REQUEST = 3400
+
+        /** An alarm's page over the lock screen (#368), one per kind and one for *Sensor ended*. */
+        const val ALARM_REQUEST = 3500
 
         /** *Update*'s request code (one: it does the same for every kind). */
         private const val UPDATE_REQUEST = 3200

@@ -279,7 +279,7 @@ func runScenario(_ sc: Scenario) throws -> [String] {
         return true
     }
     for kv in sc.settings where try !setTrend(kv) { try applySetting(&s, kv) }
-    // the scenario's time (the monotonic clock); the wearer's own clock is `clock`, moved by `clock back`
+    // the scenario's time (the monotonic clock); the wearer's own clock is `clock`, moved by `clock back|forward`
     var clock = Date(timeIntervalSince1970: TimeInterval(t0))
     var real = clock
     var offset: TimeInterval = 0
@@ -431,7 +431,7 @@ func runScenario(_ sc: Scenario) throws -> [String] {
             return
         }
         var answer = false
-        if case .treatments(let list) = input { answer = watch.answeredBy(list) }
+        if case .treatments = input { answer = watch.answeredBy(wearer.doses) }
         share(shared.handle(input, at: clock, monotonic: mono), answer: answer)
     }
     // the follower is another device: its clock is the scenario's
@@ -625,12 +625,13 @@ func runScenario(_ sc: Scenario) throws -> [String] {
                 }
                 imports.append((t - old * 60, mgdl))
             case "clock":
-                guard w.count > 2, w[1] == "back", let m = try minutes(w, 2) else {
+                guard w.count > 2, ["back", "forward"].contains(w[1]), let m = try minutes(w, 2) else {
                     throw ScenarioError.bad("unknown event: \(ev)")
                 }
-                offset -= TimeInterval(m * 60)
+                let back = TimeInterval(w[1] == "back" ? m * 60 : -m * 60)
+                offset -= back
                 clock = real.addingTimeInterval(offset)
-                watch.shiftBack(TimeInterval(m * 60))
+                watch.shiftBack(back)
                 both(.tick)  // the system's clock-change notice (the app ticks the alerts)
             case "carbs", "insulin":
                 treatments.append((w[0] == "carbs" ? .carbs : .rapidInsulin, clock, false))

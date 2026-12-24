@@ -109,6 +109,8 @@ public struct AlertEngine: Sendable {
     public internal(set) var muteAllUntil: Date?
     /// The device's clock as last seen: a clock set back moves every time kept here back with it.
     var clock = ClockWatch()
+    /// What is known of the age of each dose of `context.treatments`, whatever the clock did since it was logged.
+    var known = KnownDoses()
     /// How far the clock had been set back while Sukrara was closed (s, 0 = not), as `restore` found it: what the app keeps
     /// beside this engine moves by as much.
     public internal(set) var movedBack: TimeInterval = 0
@@ -181,13 +183,28 @@ public struct AlertEngine: Sendable {
 
     /// Notes `now` (`ClockWatch`): a clock set back (beyond NTP noise) moves every time this engine keeps back with it,
     /// so a repeat, a window, a Mute or Mute all stays as far away as it was and the last reading keeps its age (a
-    /// forward jump needs nothing: what came due alerts at once). Returns how far it was set back (0 = not), so the
-    /// caller moves its own kept times too (the follower's mirror).
+    /// forward jump needs nothing: what came due alerts at once). The doses keep their age (`KnownDoses`), back and
+    /// forward: a clock put forward moves them too, and what is compared with their times goes with them.
+    /// Returns how far it was set back (0 = not), so the caller moves its own kept times too (the follower's mirror).
     @discardableResult
     public mutating func observeClock(_ now: Date, monotonic: TimeInterval?) -> TimeInterval {
+        let last = clock.lastNow
         let back = clock.observe(now, monotonic: monotonic)
-        if back > 0 { shiftBack(back) }
-        return back
+        if back > 0 {
+            known.setBack(context.treatments, by: back, measured: clock.measured, at: now)
+            shiftBack(back)
+        } else if !clock.measured {
+            if let last { known.away(now.timeIntervalSince(last)) }
+        } else if back < 0 {
+            known.putForward(-back)
+            for g in Array(episodes.keys) { episodes[g]?.dosesForward(-back) }
+        }
+        return max(back, 0)
+    }
+
+    /// The treatments at the times the rules count them, without those whose age isn't known.
+    public var doses: [AlertTreatment] {
+        context.treatments.compactMap { d in known.at(d).map { AlertTreatment(kind: d.kind, at: $0) } }
     }
 
     private mutating func shiftBack(_ d: TimeInterval) {
@@ -302,7 +319,9 @@ public struct AlertEngine: Sendable {
             r.at = min(r.at, t)
             if kept.map({ r.at > $0.at }) ?? true { kept = r }
             sourceDelivered = true
-        case .treatments(let list): context.treatments = list
+        case .treatments(let list):
+            context.treatments = list
+            known.log(list, at: t)
         case .sensor(let s): context.sensor = s
         case .source(let since, let last, let closed):
             if let last { kept = last }
@@ -475,8 +494,9 @@ public struct AlertEngine: Sendable {
 
         if let by = s.quietedBy(want), let tc = cover(e, want, at: t) {
             hide(&e, at: t, out: &out)
-            let until = tc.addingTimeInterval(s.quietDuration(by))
-            e.quiet = .treatment(by, at: tc, until: until)
+            let until = tc.at.addingTimeInterval(s.quietDuration(by))
+            // named by its time in the log, as the card has it
+            e.quiet = .treatment(by, at: tc.logged, until: until)
             e.next = until
             return
         }
@@ -545,15 +565,21 @@ public struct AlertEngine: Sendable {
     /// The reading an alert of `k` names: no data's is the last one known, also from before the opening.
     private func reading(for k: AlertKind) -> GlucoseSample? { k == .noData ? lastKnown : context.latest }
 
-    private func times(_ k: TreatmentKind) -> [Date] { context.treatments.filter { $0.kind == k }.map(\.at) }
+    private func times(_ k: TreatmentKind) -> [Date] {
+        context.treatments.compactMap { $0.kind == k ? known.at($0) : nil }
+    }
 
     /// The newest treatment that quiets `k` in `e` at `t` (logged after an *Alert me anyway*), or nil.
-    func cover(_ e: Episode, _ k: AlertKind, at t: Date) -> Date? {
+    /// `logged` = its time in the log, `at` = the one the rules count it at.
+    func cover(_ e: Episode, _ k: AlertKind, at t: Date) -> (logged: Date, at: Date)? {
         let s = inForce
         guard let tk = s.quietedBy(k) else { return nil }
-        return times(tk).filter { x in
-            x <= t && t.timeIntervalSince(x) < s.quietDuration(tk) && (e.liftedAt.map { x > $0 } ?? true)
-        }.max()
+        return context.treatments.compactMap { d -> (logged: Date, at: Date)? in
+            guard d.kind == tk, let x = known.at(d), x <= t, t.timeIntervalSince(x) < s.quietDuration(tk),
+                e.liftedAt.map({ x > $0 }) ?? true
+            else { return nil }
+            return (d.at, x)
+        }.max { $0.at < $1.at }
     }
 
     /// When `e` alerts next for `k` (nil = never).

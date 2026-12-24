@@ -388,7 +388,7 @@ object AlertScenarios {
         var s = sc.settings.filterNot(::annotates).fold(AlertSettings()) { acc, kv -> set(acc, kv) }
         val got = HashMap<Int, MutableList<String>>()
         val t0 = sc.at?.let { DAY0 + it * 60L } ?: T0
-        // the scenario's time (the monotonic clock); the wearer's own clock is `wall()`, moved by `clock back`
+        // the scenario's time (the monotonic clock); the wearer's own clock is `wall()`, moved by `clock back|forward`
         var t = t0
         var offset = 0L
 
@@ -796,8 +796,9 @@ object AlertScenarios {
                     }
 
                     "clock" -> {
-                        require(w.getOrNull(1) == "back") { "unknown event: $ev" }
-                        offset -= minutes(w.drop(2).joinToString(" ")) * 60L
+                        require(w.getOrNull(1) in setOf("back", "forward")) { "unknown event: $ev" }
+                        val by = minutes(w.drop(2).joinToString(" ")) * 60L
+                        offset += if (w[1] == "back") -by else by
                         wearerDid(wearer(AlertInput.Tick)) // the system's clock-change notice (TIME_SET)
                     }
 

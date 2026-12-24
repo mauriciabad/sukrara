@@ -182,7 +182,7 @@ class GlucoseHubImpl(
             mutableState.update {
                 val sensor = if (readsSensor(it) && !bluetoothOn.value) SensorState.BluetoothOff else sourceSensor.value
                 val now = clock.now().epochSecond
-                it.copy(sensor = sensor.at(it.latest?.t?.epochSecond, now, sourceStart.value?.epochSecond))
+                it.copy(sensor = sensor.at(it.latest?.t?.epochSecond, now, sourceStart.value?.epochSecond), sensorOf = it.spec)
             }
             // a source attached while Bluetooth is off hears it now, not only at the next change
             if (!bluetoothOn.value) source.onBluetoothOff()

@@ -18,7 +18,7 @@ Windows twin (by lines). Each row is a section of [FEATURES.md](../../docs/FEATU
 | First-run setup |  | SetupFlow: the same steps; SetupWindow: the phone, pump, source and follow steps, which need Settings › Source |
 | Source: whose glucose and where it comes from | 423 lines: SourcePages, SourceSwitch, SourceSnapshots | SourcePane: choosing and signing in to a source; SourceWords: the words of the sources that can't be chosen yet |
 | The map of how the glucose arrives | 47 lines: FlowSnapshots | SourceNow: its case for EasyView's pump, whose source isn't written |
-| Nightscout as a source | 2710 lines: NightscoutRows, NightscoutPump, NightscoutState, NightscoutSource | NightscoutApi: its tests; no source uses it yet |
+| Nightscout as a source | 2884 lines: NightscoutRows, NightscoutPump, NightscoutState, NightscoutSource | NightscoutApi: its tests; no source uses it yet |
 | LibreLinkUp as a source | 1888 lines: LibreLinkUpRows, LibreLinkUpApi, LibreLinkUpSource | LibreLinkUp: its contract cases haven't run; no source uses it yet; LibreLinkUpState: its contract cases haven't run; no source uses it yet; LibreViewStatus: its contract cases haven't run; no source uses it yet |
 | Dexcom Share as a source | 1908 lines: DexcomShareRows, DexcomShareApi, DexcomShareSource | DexcomShare: its contract cases haven't run; no source uses it yet; DexcomSharePoll: its contract cases haven't run; no source uses it yet; DexcomShareState: its contract cases haven't run; no source uses it yet |
 | MiniMed as a source | 3628 lines: CareLinkRows, CareLink, CareLinkPumpMap, CareLinkStamps, CareLinkState, CareLinkApi, CareLinkSource |  |
@@ -34,6 +34,7 @@ Windows twin (by lines). Each row is a section of [FEATURES.md](../../docs/FEATU
 
 ## Only on the Mac
 
+- `SukraraAlerts/KnownDoses.swift`: the logic, written after its porting stopped: Android's Kotlin has it (docs/67)
 - `SukraraApp/Launch/AlertBeep.swift`: keeps the Mac's test runs silent; on Windows SystemSoundOutput itself plays nothing in a test or fixture run
 - `SukraraApp/Launch/BrandIcon.swift`: the Dock icon of an unbundled run: a Windows .exe carries its icon
 - `SukraraApp/Menus/MainMenu.swift`: macOS' menu bar menus: Windows' text boxes have their editing keys by themselves

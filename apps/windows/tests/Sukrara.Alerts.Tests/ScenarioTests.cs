@@ -34,6 +34,18 @@ public sealed class ScenarioTests
 
     public static TheoryData<Scenario> Scenarios => [.. Scenario.All()];
 
+    /// <summary>A new timeline is run here or named in <see cref="KotlinsAlone"/>, never neither; and the list names none that
+    /// is gone.</summary>
+    [Fact]
+    public void EveryLaterTimelineIsNamedAsKotlinsAlone()
+    {
+        var names = Scenario.InTheContracts().Select(s => s.Title).ToHashSet();
+        Assert.Empty(KotlinsAlone.Timelines.Except(names));
+        Assert.True(
+            Scenario.All().Count() == KotlinsAlone.Before,
+            $"{Scenario.All().Count()} timelines, not {KotlinsAlone.Before}: name the new ones in KotlinsAlone (docs/67)");
+    }
+
     [Theory, MemberData(nameof(Scenarios), DisableDiscoveryEnumeration = true)]
     public void Timeline(Scenario sc)
     {

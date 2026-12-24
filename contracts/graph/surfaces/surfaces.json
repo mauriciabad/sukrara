@@ -308,6 +308,32 @@
         ]
       },
       {
+        "id": "alarm",
+        "kind": "card",
+        "entry": "AlarmCard",
+        "parts": [
+          "all"
+        ],
+        "size": "an alarm's page over the lock screen (#368): the page's width with 16 dp margins and 16 dp of card padding, 260 dp tall (a short screen: 208, beside the buttons); no metrics beside the value",
+        "sizes": [
+          [
+            347,
+            260
+          ],
+          [
+            296,
+            260
+          ],
+          [
+            400,
+            208
+          ]
+        ],
+        "files": [
+          "apps/android/feature/home/src/main/kotlin/app/mauri/sukrara/feature/home/alarm/AlarmCard.kt"
+        ]
+      },
+      {
         "id": "guide",
         "kind": "card",
         "entry": "GuidePicture",
