@@ -45,7 +45,10 @@ jobs:
         run: ./gradlew --no-daemon --continue lint > lint.log 2>&1 || { grep -E '^e:|went wrong|FAILED|Execution failed|error:|Error:|warning:|Warning:' lint.log | head -150; exit 1; }
       - name: What passed
         if: ${{ !cancelled() }}
-        run: python3 .github/probe/summary.py apps/windows/logic/build/test-results 3000; python3 .github/probe/summary.py apps/android 3000 | tail -60
+        run: |
+          python3 .github/probe/summary.py apps/windows/logic/build/test-results 3000
+          python3 .github/probe/output.py apps/windows/logic/build/test-results | grep -E '^[A-Z0-9 ]+[A-Za-z ,]*: ' || true
+          python3 .github/probe/summary.py apps/android 3000 | tail -60
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
@@ -78,7 +81,10 @@ jobs:
         run: ./gradlew --no-daemon --continue test > test.log 2>&1 || { PYTHONUTF8=1 python ../../../.github/probe/summary.py build/test-results 6000 | grep -A1 -E '^(FAILED|TOTAL)'; grep -E 'went wrong' -A5 test.log | head -40; exit 1; }
       - name: What passed
         if: ${{ !cancelled() }}
-        run: PYTHONUTF8=1 python .github/probe/summary.py apps/windows/logic/build/test-results 3000
+        run: |
+          export PYTHONUTF8=1
+          python .github/probe/summary.py apps/windows/logic/build/test-results 3000
+          python .github/probe/output.py apps/windows/logic/build/test-results | grep -E '^[A-Z0-9 ]+[A-Za-z ,]*: ' || true
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
