@@ -18,6 +18,7 @@ import app.mauri.sukrara.graph.nextCardChangeAt
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -102,14 +103,12 @@ class CarControllerTest {
 
         /** The car opens every picture; [blind] = none from now on. */
         var blind = false
-        private val seen = mutableSetOf<Uri>()
-
-        override fun opened(address: Uri) = address in seen
+        override val opened = MutableSharedFlow<Uri>(extraBufferCapacity = 99)
 
         override fun put(picture: Bitmap): Uri =
             Uri.parse("content://test/${pictures.size}").also {
                 pictures[it] = picture
-                if (!blind) seen += it
+                if (!blind) opened.tryEmit(it)
             }
 
         override fun clear() = pictures.clear()
@@ -526,7 +525,15 @@ class CarControllerTest {
             run.watch.listener!!.song(two)
             advanceTimeBy(10_001)
             val lines = ShadowLog.getLogsForTag(CAR_TAG).map { it.msg }
-            assertEquals(listOf("cover not opened after 10 s, reading 10 s old", "cover not opened after 10 s, reading 20 s old"), lines)
+            assertEquals(
+                listOf(
+                    "cover 0 posted, reading 0 s old",
+                    "cover 0 not opened after 10 s",
+                    "cover 1 posted, reading 10 s old",
+                    "cover 1 not opened after 10 s",
+                ),
+                lines,
+            )
             assertEquals("the person's log hears of it once", listOf("the car hasn't opened the cover's address"), run.log)
         }
 
@@ -551,6 +558,51 @@ class CarControllerTest {
             }
         }
 
+    @Test fun `songs skipped and readings that come don't hide a car that opens nothing any more`() =
+        car { run ->
+            run.watch.now = a
+            val s = scene.copy(facts = apart.copy(unopenedCloses = true))
+            run.controller.scene(s)
+            runCurrent()
+            run.shelf.blind = true
+            run.controller.scene(s.copy(glucose = glucose(68, start)))
+            for (i in 0 until 5) {
+                advanceTimeBy(5_000)
+                run.watch.listener!!.song(if (i % 2 == 0) two else one)
+            }
+            advanceTimeBy(4_000)
+            assertFalse("close" in run.card.new())
+            advanceTimeBy(2_000)
+            assertEquals("30 s after the first it didn't open", listOf("close"), run.card.new())
+        }
+
+    @Test fun `a picture that the car opens clears those before it, not those after`() =
+        car { run ->
+            run.watch.now = a
+            val s = scene.copy(facts = apart.copy(unopenedCloses = true))
+            run.controller.scene(s)
+            runCurrent()
+            run.shelf.blind = true
+            run.controller.scene(s.copy(glucose = glucose(68, start)))
+            advanceTimeBy(10_000)
+            run.controller.scene(s.copy(glucose = glucose(67, start)))
+            advanceTimeBy(10_000)
+            run.controller.scene(s.copy(glucose = glucose(66, start)))
+            runCurrent()
+            // the second of the three, late
+            run.shelf.opened.tryEmit(
+                run.shelf.pictures.keys
+                    .toList()
+                    .takeLast(2)
+                    .first(),
+            )
+            run.card.new()
+            advanceTimeBy(29_000)
+            assertEquals(emptyList<String>(), run.card.new())
+            advanceTimeBy(2_000)
+            assertEquals("30 s after the third", listOf("close"), run.card.new())
+        }
+
     @Test fun `a car that opens no picture at all keeps the card, which shows the song's own cover`() =
         car { run ->
             run.shelf.blind = true
@@ -568,6 +620,7 @@ class CarControllerTest {
             run.controller.scene(scene)
             runCurrent()
             assertEquals("nobody knows whom they would be taken from", emptyList<String>(), run.card.new())
+            assertEquals("and the page can say so", OnCard(ownWaits = true), run.controller.onCard.value)
             val keys = PendingIntent.getBroadcast(RuntimeEnvironment.getApplication(), 0, Intent("a"), PendingIntent.FLAG_IMMUTABLE)
             run.watch.way = KeyWay(keys)
             run.controller.look()

@@ -13,6 +13,7 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.view.KeyEvent
+import kotlinx.coroutines.flow.emptyFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -253,7 +254,7 @@ class AndroidCardSessionTest {
     private object NoShelf : CoverShelf {
         override fun put(picture: Bitmap): Uri = error("full")
 
-        override fun opened(address: Uri) = false
+        override val opened = emptyFlow<Uri>()
 
         override fun clear() = Unit
     }

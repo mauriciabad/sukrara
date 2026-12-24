@@ -406,6 +406,7 @@
     "intent:com.librelink.app.ThirdPartyIntegration.GLUCOSE_READING": "glucose broadcasts: the apps that receive this format, listed for the person to allow (:integrations Broadcaster)",
     "intent:com.librelink.app.ThirdPartyIntegration.SENSOR_ACTIVATE": "glucose broadcasts: the apps that receive this format, listed for the person to allow (:integrations Broadcaster)",
     "intent:glucodata.Minute": "glucose broadcasts: the apps that receive this format, listed for the person to allow (:integrations Broadcaster)",
+    "intent:android.intent.action.MEDIA_BUTTON": "the music apps' own receivers for media keys, which Sukrara's session in the car names so that the headphones' play button still finds them after an alert (#366; :car SessionWatch)",
     "intent:android.media.browse.MediaBrowserService": "the music apps, only to say by its name whose card in the car has the glucose (#366; :car CarModule)",
     "intent:android.support.customtabs.action.CustomTabsService": "CareLink's sign-in in the browser's Auth Tab: the browser that can open one (docs/51 D5; :integrations CareLinkSignInActivity)",
     "package:com.freestylelibre3.app": "an official Libre app next to Sukrara can stop the sensor (two apps on one sensor): the new-sensor flow warns first, the source probes the link, the way back finds the Libre app (:feature:sensor OfficialApps, :sensor ReaderApps)",

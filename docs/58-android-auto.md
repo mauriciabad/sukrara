@@ -83,9 +83,12 @@ never more.**
   `MediaSessionService.rememberMediaButtonReceiverLocked`, Android 13, 16, 17]. Sukrara's own alarm sounds in Sukrara's name, so while our session
   is there and the music stands still, Android would forget the music app, and the headphones' *play* would wake nothing after the drive.
   So our session names the music app's own receiver (`setMediaButtonReceiver`), and *Sukrara's card* stands only where that
-  receiver is known, or Android remembers no app at all: not without the access. What stays [P, not tried]: Android 14 and later don't keep
+  receiver is known, or Android remembers no app at all: not without the access. What stays [P, not tried]: Android 14 to 16 don't keep
   another app's receiver over a restart of the phone. An alarm with the music paused or absent, then a restart before anything
-  has played: *play* does nothing until a music app is opened once. *Sukrara's card* is therefore off until check 12 has passed.
+  has played: *play* does nothing until a music app is opened once. Android 17 leaves alarm sounds out of the choice (the flag
+  `filter_session_audio_playback_by_usage` is on in its release), so there it shouldn't happen at all. *Sukrara's card* is off until check 12 has
+  passed, on Android 16, where the fault exists. Where the way back isn't known the card doesn't stand, and `CarState.ownCardWaits`
+  lets the page say so.
 
 ### Two screens, two pictures
 
@@ -396,8 +399,10 @@ app.mauri.sukrara/.debug.DebugReceiver -a app.mauri.sukrara.debug.`…): `SYNTHE
 bitmap. `CAR --es letter A` (B, C, `off`) puts a letter on both. For 5, `adb shell am crash app.mauri.sukrara`, and `cmd notification
 disallow_listener`. For 7, `SYNTHETIC --ez frozen true`. For 8, `CAR --es shape cropped|tall|whole|any`. For 9 and 11, `SYNTHETIC --ez on true
 --ei cycle 135` (its lowest point). What Sukrara says: `adb shell dumpsys media_session` (session `SukraraCar`) and `adb logcat -s
-SukraraDebug Sukrara.car`: `CAR` alone logs what counts and what the car shows; `Sukrara.car` has every cover the car didn't open within
-10 s, with its reading's age, and every other app that asked for one. `CAR --ez unopened true` tries the rule that closes the card then.
+SukraraDebug Sukrara.car`: `CAR` alone logs what counts and what the car shows; `Sukrara.car` follows every cover by the end of its random
+name: *posted* (with the reading's age), *opened after … s*, *not opened after 10 s* (*replaced* when a newer one is up), *after 30 s*, and every
+other app that asked for one. `CAR --ez unopened true` tries the rule that closes the card at those 30 s, counted from the first cover not
+opened since the last one that was.
 
 **In a real car, parked, before the number may stand behind the wheel by default** (until then it is each person's choice
 after the check):

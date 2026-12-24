@@ -207,8 +207,8 @@ data class CoverRequest(
 interface CoverShelf {
     fun put(picture: Bitmap): Uri
 
-    /** Android Auto has opened this address since [put]: the only sign of what the car took. */
-    fun opened(address: Uri): Boolean
+    /** Each address as Android Auto opens it, the first time: the only sign of what the car took. */
+    val opened: Flow<Uri>
 
     fun clear()
 }

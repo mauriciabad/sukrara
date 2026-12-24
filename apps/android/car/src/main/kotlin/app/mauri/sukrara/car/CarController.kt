@@ -58,6 +58,8 @@ data class OnCard(
     /** The package of the music app whose card has the glucose. */
     val music: String? = null,
     val own: Boolean = false,
+    /** *Sukrara's card* is wanted, and can't stand: nobody knows whom the media keys would be taken from ([MusicWatch.wakes]). */
+    val ownWaits: Boolean = false,
 )
 
 /**
@@ -117,8 +119,11 @@ internal class CarController(
     /** A picture was asked for and isn't up yet. */
     private var deadline: Job? = null
 
-    /** The picture that is up isn't opened by the car yet, and one was in this drive. */
-    private var unopened: Job? = null
+    /**
+     * The pictures posted since the last one the car opened, oldest first, each with its time running: news doesn't put off the
+     * moment when a car that opens none is noticed. [everOpened] = it has opened one in this drive.
+     */
+    private val unopened = LinkedHashMap<Uri, Job>()
     private var saidUnopened = false
     private var everOpened = false
 
@@ -128,6 +133,10 @@ internal class CarController(
     private val card = MutableStateFlow(OnCard())
 
     val onCard: StateFlow<OnCard> = card.asStateFlow()
+
+    init {
+        scope.launch { shelf.opened.collect(::opened) }
+    }
 
     fun scene(now: CarScene) {
         scene = now
@@ -204,7 +213,11 @@ internal class CarController(
                 checking = s.letter != null,
             )
         when (val c = CarCard.of(inputs)) {
-            CarCard.None -> close()
+            CarCard.None -> {
+                close()
+                card.value = OnCard(ownWaits = watching && music == null && s.choices.ownCard && way == null)
+            }
+
             CarCard.Own -> show(s, null)
             is CarCard.OnMusic -> show(s, c.music)
         }
@@ -332,7 +345,9 @@ internal class CarController(
     }
 
     private fun shut() {
-        listOf(songDue, stepDue, deadline, unopened).forEach { it?.cancel() }
+        listOf(songDue, stepDue, deadline).forEach { it?.cancel() }
+        unopened.values.forEach(Job::cancel)
+        unopened.clear()
         songDue = null
         deadline = null
         val was = up
@@ -371,29 +386,37 @@ internal class CarController(
         )
     }
 
-    /** What the car took of the picture that is up now: everything else here only knows what was posted. */
+    /** Waits for the car to open [address]: everything else here only knows what was posted. */
     private fun watchOpened(address: Uri) {
-        unopened?.cancel()
-        unopened =
+        Log.d(CAR_TAG, "cover ${address.short} posted, reading ${readingAge()} s old")
+        unopened[address] =
             scope.launch {
                 delay(OPENED_WITHIN_MS)
-                if (opened(address)) return@launch
-                val read =
-                    scene
-                        ?.glucose
-                        ?.latest
-                        ?.t
-                        ?.epochSecond
-                Log.d(CAR_TAG, "cover not opened after 10 s, reading ${read?.let { nowS() - it }} s old")
-                if (!saidUnopened) log("the car hasn't opened the cover's address")
-                saidUnopened = true
+                val newest = address == unopened.keys.last()
+                Log.d(CAR_TAG, "cover ${address.short} not opened after 10 s${if (newest) "" else ", replaced"}")
+                if (newest && !saidUnopened) {
+                    saidUnopened = true
+                    log("the car hasn't opened the cover's address")
+                }
                 delay(PictureAge.GRACE_S * 1000 - OPENED_WITHIN_MS)
+                Log.d(CAR_TAG, "cover ${address.short} not opened after 30 s, nor any later one")
                 // a car that opens none shows the other picture, which is the song's own
-                if (!opened(address) && everOpened && scene?.facts?.unopenedCloses == true) guarded(::tooLate)
+                if (everOpened && scene?.facts?.unopenedCloses == true) guarded(::tooLate)
             }
     }
 
-    private fun opened(address: Uri) = shelf.opened(address).also { if (it) everOpened = true }
+    /** The car has [address]'s picture: what was posted before it doesn't matter any more. */
+    private fun opened(address: Uri) {
+        if (address !in unopened) return
+        everOpened = true
+        val before = unopened.keys.takeWhile { it != address } + address
+        before.forEach { unopened.remove(it)?.cancel() }
+    }
+
+    private fun readingAge(): Long? {
+        val latest = scene?.glucose?.latest ?: return null
+        return nowS() - latest.t.epochSecond
+    }
 
     /** Whatever fails here closes the card and ends there: the alerts ring in this process. */
     @Suppress("TooGenericExceptionCaught")

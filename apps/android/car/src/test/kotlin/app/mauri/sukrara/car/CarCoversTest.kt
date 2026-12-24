@@ -8,9 +8,9 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.ParcelFileDescriptor
+import kotlinx.coroutines.flow.SharedFlow
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
@@ -40,6 +40,8 @@ class CarCoversTest {
             .create(ProviderInfo().also { it.authority = authority })
             .get()
 
+    private fun opened(): List<Uri> = (shelf.opened as SharedFlow<Uri>).replayCache
+
     private fun picture() = Bitmap.createBitmap(6, 6, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFF336699.toInt()) }
 
     @Before fun setUp() {
@@ -68,9 +70,9 @@ class CarCoversTest {
         val (old, before, newest) = List(3) { shelf.put(picture()) }
         assertNull(shelf.open(old))
         assertTrue(shelf.open(before) != null && shelf.open(newest) != null)
-        assertTrue(shelf.opened(newest) && !shelf.opened(old))
+        shelf.open(newest)
+        assertEquals("each once, in order", listOf(before, newest), opened())
         shelf.clear()
-        assertFalse(shelf.opened(newest))
         assertThrows(FileNotFoundException::class.java) { provider.openFile(newest, "r") }
         assertNull(provider.getType(newest))
     }
@@ -80,7 +82,9 @@ class CarCoversTest {
         assertEquals("image/png", provider.getType(address))
         val read = ParcelFileDescriptor.AutoCloseInputStream(provider.openFile(address, "r")).use { BitmapFactory.decodeStream(it) }
         assertEquals(6, read.width)
-        assertTrue(shelf.opened(address))
+        assertEquals(listOf(address), opened())
+        val lines = ShadowLog.getLogsForTag(CAR_TAG).map { it.msg }
+        assertEquals(listOf("cover ${address.short} opened after 0 s"), lines)
     }
 
     @Test fun `nobody else does, nobody writes, and nothing is listed`() {
@@ -90,7 +94,7 @@ class CarCoversTest {
             shadowOf(provider).setCallingPackage(caller)
             assertThrows(SecurityException::class.java) { provider.openFile(address, "r") }
         }
-        assertFalse(shelf.opened(address))
+        assertEquals(emptyList<Uri>(), opened())
         val refused = ShadowLog.getLogsForTag(CAR_TAG).map { it.msg }
         assertEquals(listOf("com.other", "null", "app.mauri.sukrara").map { "cover refused to $it" }, refused)
         assertNull(provider.query(Uri.parse("content://$authority"), null, null, null, null))

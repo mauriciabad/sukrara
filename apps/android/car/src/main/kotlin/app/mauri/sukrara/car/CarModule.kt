@@ -135,7 +135,15 @@ class CarModule(
             readPhone()
             combine(connected, record.data, onCard, ::Triple).collect { (car, r, on) ->
                 val app = on.music?.let(::nameOf)
-                shown.update { it.copy(connected = car, everConnected = car || r.seen, onMusicOf = app, ownCard = on.own) }
+                shown.update {
+                    it.copy(
+                        connected = car,
+                        everConnected = car || r.seen,
+                        onMusicOf = app,
+                        ownCard = on.own,
+                        ownCardWaits = on.ownWaits,
+                    )
+                }
             }
         }
         scope.keep("car card") {

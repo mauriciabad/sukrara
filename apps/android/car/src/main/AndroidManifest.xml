@@ -16,6 +16,11 @@
         <intent>
             <action android:name="android.media.browse.MediaBrowserService" />
         </intent>
+        <!-- and those that take media keys: our session names the app's own receiver, so that the headphones' play button still finds
+             it after an alert in the car (SessionWatch.keysOf) -->
+        <intent>
+            <action android:name="android.intent.action.MEDIA_BUTTON" />
+        </intent>
     </queries>
 
     <application>

@@ -9,13 +9,21 @@ import android.database.Cursor
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.ParcelFileDescriptor
+import android.os.SystemClock
 import android.util.Log
 import app.mauri.sukrara.core.model.Survived
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import java.io.FileNotFoundException
 import java.util.UUID
 
 /** The bench's lines in logcat (debug level): what the car asked for and didn't, never a song or a value. */
 internal const val CAR_TAG = "Sukrara.car"
+
+/** An address's random name, short enough to find one cover's lines. */
+internal val Uri.short: String get() = lastPathSegment.orEmpty().takeLast(4)
 
 /** [CoverShelf] in memory only: nothing of a cover is ever written to the phone's storage. Any thread. */
 internal class MemoryShelf(
@@ -23,16 +31,20 @@ internal class MemoryShelf(
 ) : CoverShelf {
     private class Shelved(
         val picture: Bitmap,
+        val atMs: Long,
         var opened: Boolean = false,
     )
 
     private val pictures = LinkedHashMap<Uri, Shelved>()
+    private val opens = MutableSharedFlow<Uri>(replay = KEPT, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    override val opened: Flow<Uri> = opens.asSharedFlow()
 
     /** An address of its own for every picture: the car keeps what it loaded from an old one, and nobody can guess one. */
     override fun put(picture: Bitmap): Uri {
         val address = Uri.parse("content://$authority/${UUID.randomUUID()}")
         synchronized(pictures) {
-            pictures[address] = Shelved(picture)
+            pictures[address] = Shelved(picture, SystemClock.elapsedRealtime())
             while (pictures.size > KEPT) pictures.remove(pictures.keys.first())
         }
         return address
@@ -41,9 +53,16 @@ internal class MemoryShelf(
     fun has(address: Uri): Boolean = synchronized(pictures) { address in pictures }
 
     /** The picture Android Auto opens now; null = it is gone. */
-    fun open(address: Uri): Bitmap? = synchronized(pictures) { pictures[address]?.also { it.opened = true }?.picture }
-
-    override fun opened(address: Uri): Boolean = synchronized(pictures) { pictures[address]?.opened == true }
+    fun open(address: Uri): Bitmap? {
+        val shelved = synchronized(pictures) { pictures[address] } ?: return null
+        val first = synchronized(shelved) { !shelved.opened.also { shelved.opened = true } }
+        if (first) {
+            val after = (SystemClock.elapsedRealtime() - shelved.atMs) / 1000
+            Log.d(CAR_TAG, "cover ${address.short} opened after $after s")
+            opens.tryEmit(address)
+        }
+        return shelved.picture
+    }
 
     override fun clear() = synchronized(pictures) { pictures.clear() }
 

@@ -263,6 +263,22 @@ class CarModuleTest {
             assertFalse("it stays", "released" in told.told)
         }
 
+    @Test fun `switched on after an Android Auto that ended without a word, no card stays`() =
+        runTest {
+            allowed = true
+            plays("com.music")
+            val port = module().port
+            screen(AndroidCarLink.PROJECTION)
+            // it is gone, and says nothing
+            screen = 0
+            choices.value = CarChoices(on = true)
+            settle()
+            assertFalse(port.state.value.connected)
+            assertNull(port.state.value.onMusicOf)
+            passes(CardSession.GOODBYE_MS + 100)
+            assertFalse("no session is left", "active" in told.told && "released" !in told.told)
+        }
+
     @Test fun `in a car that wasn't checked nothing is listened to and no session is made`() =
         runTest {
             allowed = true
