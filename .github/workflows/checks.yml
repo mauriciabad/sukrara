@@ -49,9 +49,9 @@ jobs:
     outputs:
       rules: ${{ steps.plan.outputs.rules }}
       android: ${{ steps.plan.outputs.android }}
-      mac: ${{ steps.plan.outputs.mac }}
+      mac: 'false'
       website: ${{ steps.plan.outputs.website }}
-      garmin: ${{ steps.plan.outputs.garmin }}
+      garmin: 'false'
       garmin-upload: ${{ steps.plan.outputs.garmin-upload }}
       range: ${{ steps.plan.outputs.range }}
     steps:
