@@ -580,6 +580,9 @@ sealed interface HomeAction {
     /** Settings › Graph and metrics (the guide tip's *See examples*, #303). */
     data object OpenGuide : HomeAction
 
+    /** The car tip's *Set up*: Settings › Android Auto (#366). */
+    data object OpenAndroidAuto : HomeAction
+
     /** *Report a problem* (#312): a failed alert step, and Sukrara's last crash. */
     data object ReportProblem : HomeAction
 

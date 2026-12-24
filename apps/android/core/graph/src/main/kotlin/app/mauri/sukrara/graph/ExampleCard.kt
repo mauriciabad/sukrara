@@ -230,6 +230,14 @@ object ExampleCard {
         quiet: TreatmentQuiet,
     ): Bitmap = GlucoseCover.image(art, model(Card(pump), words, quiet), config, options, shape, width, surface)
 
+    /** What the car gives its play button beside [cover] ([GlucoseCover.accent]). */
+    fun coverAccent(
+        pump: Boolean,
+        config: GraphConfig,
+        words: CardWords,
+        quiet: TreatmentQuiet,
+    ): Int? = GlucoseCover.accent(model(Card(pump), words, quiet), config)
+
     /** The widget's size on a phone 411 dp wide (contracts/graph/surfaces `lock-widget`). */
     const val LOCK_W = 380f
     const val LOCK_H = 200f

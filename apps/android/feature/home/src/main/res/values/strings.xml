@@ -422,6 +422,10 @@
     <string name="banner_crash_text">It has worked again since %1$s. A report helps to fix it.</string>
     <!-- the tip of Graph and metrics (#303) -->
     <string name="banner_guide_action">See examples</string>
+    <!-- the tip after a car was connected once (#366) -->
+    <string name="banner_car_title">Glucose in your car</string>
+    <string name="banner_car_text">On your music\'s cover, with Android Auto</string>
+    <string name="banner_car_action">Set up</string>
     <!-- The Pump page while the pump's clock is off this phone's (the new-time-zone prompt): %1$s = "6h", "5h 30m" -->
     <string name="pump_page_clock_behind">Your pump\'s clock is %1$s behind this phone\'s: set its time to the phone\'s</string>
     <string name="pump_page_clock_ahead">Your pump\'s clock is %1$s ahead of this phone\'s: set its time to the phone\'s</string>

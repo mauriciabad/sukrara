@@ -97,7 +97,8 @@
         "lockWidget",
         "LOCK_W",
         "LOCK_H",
-        "cover"
+        "cover",
+        "coverAccent"
       ],
       "GlucoseCover": [
         "image",

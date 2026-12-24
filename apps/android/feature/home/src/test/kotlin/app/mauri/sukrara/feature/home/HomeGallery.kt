@@ -203,6 +203,7 @@ class HomeGallery {
             "choose-pump-banner" to
                 ui(Samples.wearer(), banner = BannerKind.ChoosePump).copy(choosePump = PumpTip(PumpSystem.Omnipod5)),
             "guide-banner" to ui(Samples.wearer(), banner = BannerKind.LearnTheCard),
+            "car-banner" to ui(Samples.wearer(), banner = BannerKind.AndroidAuto),
             "updates-banner" to ui(Samples.wearer(), banner = BannerKind.TurnOnUpdates),
             // a watch app of another payload version: the update notice (the Garmin page's own); "Sukrara" is the watch app
             "garmin-update-banner" to

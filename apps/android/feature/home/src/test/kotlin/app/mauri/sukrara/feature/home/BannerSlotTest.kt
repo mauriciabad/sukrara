@@ -6,6 +6,7 @@ package app.mauri.sukrara.feature.home
 import app.mauri.sukrara.core.model.AlertReadiness
 import app.mauri.sukrara.core.model.AlertRequirement
 import app.mauri.sukrara.core.model.BlockedFeature
+import app.mauri.sukrara.core.model.CarState
 import app.mauri.sukrara.core.model.ModuleState
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SourceId
@@ -21,10 +22,13 @@ import app.mauri.sukrara.feature.home.banners.HomeEnvironment
 import app.mauri.sukrara.feature.home.banners.MainMetric
 import app.mauri.sukrara.feature.home.banners.PumpTip
 import app.mauri.sukrara.feature.home.banners.SETUP_LATER
+import app.mauri.sukrara.feature.home.banners.carTipDue
 import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.graph.RingSpec
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Duration
 
@@ -174,6 +178,27 @@ class BannerSlotTest {
         assertEquals(1, closed.closed)
         assertEquals(BannerKind.ReadMiniMedMobile, pick(env = env, memory = closed.restoreAll()))
         assertNull(pick(env = HomeEnvironment(miniMedMobileUnread = false)))
+    }
+
+    @Test fun `the glucose in the car is offered after a drive, last of all, until closed or used`() {
+        val home = CarState(everConnected = true)
+        assertTrue(carTipDue(home, on = false))
+        assertFalse("never in a car", carTipDue(home.copy(connected = true), on = false))
+        assertFalse("never before a car", carTipDue(CarState(), on = false))
+        assertFalse(carTipDue(home, on = true))
+        assertFalse(carTipDue(home.copy(installed = false), on = false))
+        val env = HomeEnvironment(carTip = true)
+        assertEquals(BannerKind.AndroidAuto, pick(env = env))
+        assertEquals("the lowest tip", BannerKind.ReadMiniMedMobile, pick(env = env.copy(miniMedMobileUnread = true)))
+        assertNull(HomeBanners.pick(null, env, false, 0, BannerMemory(), NOW, alerting = true))
+        val closed = BannerMemory().dismiss(BannerKind.AndroidAuto, NOW)
+        assertNull(pick(env = env, memory = closed))
+        assertEquals(1, closed.closed)
+        assertEquals(BannerKind.AndroidAuto, pick(env = env, memory = closed.restoreAll()))
+        // who had it on and turned it off isn't asked, and nothing counts as a tip they closed
+        val used = BannerMemory().dismissKeys(listOf(HomeEnvironment.CAR_USED), NOW)
+        assertNull(pick(env = env, memory = used))
+        assertEquals(0, used.closed)
     }
 
     @Test fun `an update that lost the pump asks for it until it is answered, below the safety notices`() {

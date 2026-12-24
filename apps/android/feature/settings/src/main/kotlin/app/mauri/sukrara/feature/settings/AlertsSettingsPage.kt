@@ -517,13 +517,14 @@ private fun AlertsDialogs(
     }
 }
 
-/** A confirmation for turning off something that protects the person (all alerts, the very low alarm). */
+/** One question before something is done: turning off what protects the person (all alerts), or leaving for Android's page. */
 @Composable
 fun ConfirmDialog(
     title: String,
     text: String,
     confirm: String,
     onClose: () -> Unit,
+    dismiss: String = stringResource(R.string.st_cancel),
     onConfirm: () -> Unit,
 ) {
     AlertDialog(
@@ -536,7 +537,7 @@ fun ConfirmDialog(
                 onClose()
             }) { Text(confirm) }
         },
-        dismissButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.st_cancel)) } },
+        dismissButton = { TextButton(onClick = onClose) { Text(dismiss) } },
     )
 }
 

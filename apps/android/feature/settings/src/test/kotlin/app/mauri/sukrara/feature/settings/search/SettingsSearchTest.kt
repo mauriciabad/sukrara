@@ -153,6 +153,23 @@ class SettingsSearchTest {
         assertEquals(context.getString(R.string.st_lock_time), SettingsSearch.match("timer", index()).first().title)
     }
 
+    @Test
+    fun theCarIsFoundByWhatPeopleCallIt() {
+        val page = SearchTarget.Page(SettingsRoute.AndroidAuto)
+        for (q in listOf("car", "driving", "music", "spotify", "album", "android auto")) {
+            assertTrue(q, SettingsSearch.match(q, index()).any { it.target == page && it.highlight == null })
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "es")
+    fun theCarIsFoundInSpanish() {
+        val page = SearchTarget.Page(SettingsRoute.AndroidAuto)
+        for (q in listOf("coche", "conducir", "musica", "portada", "cancion")) {
+            assertTrue(q, SettingsSearch.match(q, index()).any { it.target == page && it.highlight == null })
+        }
+    }
+
     /** The alerts pages took the glossary's words (#315): what they were called still finds them. */
     @Test
     fun oldAlertWordsStillFind() {
