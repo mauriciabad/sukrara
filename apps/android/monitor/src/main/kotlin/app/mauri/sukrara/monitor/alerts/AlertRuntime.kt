@@ -132,6 +132,8 @@ class AlertRuntime(
     private val alarmCalls: AndroidCalls = AndroidCalls.Direct,
     /** Only on a computer. */
     private val asked: SourceAsked? = null,
+    /** What the runtime before this one had in memory: for an app that ends after every look ([AlertWake]). */
+    private val before: InMemory? = null,
 ) : AlertControls {
     private val mutex = Mutex()
     private var started = false
@@ -631,7 +633,7 @@ class AlertRuntime(
 
     internal suspend fun onState(state: GlucoseState) = onFeed(AlertFeed.of(state))
 
-    private suspend fun onFeed(state: AlertFeed) {
+    internal suspend fun onFeed(state: AlertFeed) {
         if (state.role != null) decided { feed(state) }
     }
 
@@ -652,7 +654,7 @@ class AlertRuntime(
         val waited = waitsSince
         // what the rules have been given: they judge the sensor's life by it until this state's reading has its turn
         val given = newestRead ?: fedReading?.first
-        val newest = state.latest?.let { it.t.epochSecond to it.mgdl }
+        val newest = state.latest?.let { it.t to it.mgdl }
         // one dated after now counts as taken now, once: the hub hands it on with every change (SPEC §1 "The clock")
         if (newest == null || newestRead == null || newest != fedReading) newestRead = newest?.first?.let { minOf(it, now) }
         sensorEnd =
@@ -673,9 +675,9 @@ class AlertRuntime(
         val window = windowAfter(state.sensor, sensor.takeIf { id == sensorId }, now)?.let { withWhatIsKnown(it, given) }
         sensorId = id
         // what an alert up shows is the newest reading, also for what this input posts before the reading's turn
-        state.latest?.let(::readingOf)?.let { n -> if (latest.let { it == null || n.t >= it.t }) latest = n }
-        state.latest?.let { staleS = it.toPoint().staleS }
-        val reading = state.latest?.let { AlertInput.Reading(readingOf(it), delivered = state.delivered && newest != before) }
+        state.latest?.let { n -> if (latest.let { it == null || n.t >= it.t }) latest = n }
+        state.staleS?.let { staleS = it }
+        val reading = state.latest?.let { AlertInput.Reading(it, delivered = state.delivered && newest != before) }
         holding = reading != null && newest != fedReading
         // before no data turns on: it counts from the source's start, never from an older source's last reading
         if (started != sourceStart) {
@@ -971,6 +973,30 @@ class AlertRuntime(
         }
     }
 
+    /**
+     * What this runtime was told and keeps only in memory. An app that runs on hears it again right after a start; one that ends after
+     * every look gives it to the next runtime, whose rules would else start without it.
+     */
+    internal class InMemory(
+        val wearer: AlertSettings? = null,
+        val pump: PumpAlarmsNow? = null,
+        val pumpSet: PumpSetNow? = null,
+        val pumpSetHeard: Boolean = false,
+        val heardSince: Long? = null,
+        /** When what nobody heard last rang, by its key in [AlertRecord.unheardSince] (epoch s): its next try is a minute after it. */
+        val tried: Map<String, Long> = emptyMap(),
+    )
+
+    internal fun inMemory() =
+        InMemory(
+            wearer,
+            pumpFeed,
+            pumpSet,
+            pumpSetHeard,
+            heardSince,
+            unheard.mapValues { it.value.last } + unposted.filterValues { silent -> !silent }.keys.associate { it.wire to (rangAt[it] ?: 0) },
+        )
+
     /** Runs [input] and returns the effects applied (the scenario tests read them). */
     internal suspend fun process(input: AlertInput): List<AlertEffect> =
         decided(answer = isAnswer(input)) {
@@ -1041,7 +1067,16 @@ class AlertRuntime(
         dismissed += record.dismissed
         for ((key, first) in record.unheardSince) {
             val group = AlertGroup.entries.find { it.wire == key }
-            if (group != null) unposted[group] = false else unheard[key] = Unheard(first, last = 0)
+            val tried = before?.tried?.get(key) ?: 0
+            if (group == null) unheard[key] = Unheard(first, tried) else unposted[group] = false
+            if (group != null && tried > 0) rangAt[group] = tried
+        }
+        before?.let {
+            wearer = it.wearer
+            pumpFeed = it.pump
+            pumpSet = it.pumpSet
+            pumpSetHeard = it.pumpSetHeard
+            heardSince = it.heardSince
         }
         vibrated.clear()
         vibrated += record.vibrated
@@ -1052,6 +1087,7 @@ class AlertRuntime(
         answeredAt = sensor?.saidAt
         // a follower's pump alarms still up show again without sound (a swiped one stays away)
         pumpAlerts = PumpAlerts(record.pump)
+        pumpAlerts.feed(pumpFeed)
         applyPump(pumpAlerts.resume())
         highCheck = HighCheck(record.highCheck)
         applyHigh(highCheck.resume())
@@ -2137,7 +2173,9 @@ internal data class AlertFeed(
     val wearerName: String?,
     val monitoringStartedAt: Instant?,
     val sensor: SensorState,
-    val latest: Reading?,
+    val latest: AlertReading?,
+    /** The age [latest] turns old at (its [GlucosePoint.staleS]). */
+    val staleS: Long?,
     /** The source in use brought [latest]: the one before it left a reading that is no news of this one. */
     val delivered: Boolean,
     /**
@@ -2156,7 +2194,8 @@ internal data class AlertFeed(
                 s.name,
                 s.monitoringStartedAt,
                 s.sensor,
-                own,
+                own?.let(AlertRuntime::readingOf),
+                own?.toPoint()?.staleS,
                 own?.let { GlucoseHubImpl.comesFrom(it, s.spec) } ?: false,
                 if (s.spec?.stream == true) s.link?.source?.st in NO_SENSOR else answers(s.source),
                 s.spec?.kind != SourceKind.Nightscout,
