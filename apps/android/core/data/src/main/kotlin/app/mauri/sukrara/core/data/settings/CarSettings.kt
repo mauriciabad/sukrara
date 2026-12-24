@@ -24,7 +24,7 @@ object CarSettings {
     /** Same as the app, or the cover's own number: it has room for two at most. */
     val Metrics = SchemaSettings.text("car.metrics", CarChoices.SAME_AS_APP, setOf(CarChoices.SAME_AS_APP, "0", "1", "2"))
 
-    val OwnCard = SchemaSettings.bool("car.ownCard", default = true)
+    val OwnCard = SchemaSettings.bool("car.ownCard", default = false)
 
     fun choices(settings: SettingsRepository): Flow<CarChoices> =
         combine(
