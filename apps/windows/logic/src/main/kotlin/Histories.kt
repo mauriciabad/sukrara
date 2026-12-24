@@ -53,6 +53,9 @@ data class HistoryIndex(
     val current: History get() = all.first { it.id == now }
     val others: List<History> get() = all.filter { it.id != now }
 
+    /** With the fence of the history here at [s]; null = as it is. */
+    fun fenced(s: Long?) = if (s == null) this else with(current.copy(fenceS = s))
+
     /** The index with [h] in it, or as it is now. */
     fun with(h: History) = copy(all = all.filter { it.id != h.id } + h)
 

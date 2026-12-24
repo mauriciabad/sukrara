@@ -7,7 +7,7 @@ import app.mauri.sukrara.core.data.DataModule
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
-import app.mauri.sukrara.core.model.TreatmentRecord
+import app.mauri.sukrara.core.model.storage.TreatmentRecord
 import app.mauri.sukrara.core.model.keep
 import app.mauri.sukrara.core.model.storage.ReadingsRepository
 import app.mauri.sukrara.core.model.storage.TreatmentsRepository

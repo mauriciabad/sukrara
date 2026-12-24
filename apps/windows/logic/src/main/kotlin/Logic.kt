@@ -224,7 +224,8 @@ class Logic(
             scope,
             become = { same ->
                 asked {
-                    people.update { it.copy(said = SaidOf(SourceKind.Sukrara.id, same)) }
+                    val fence = if (same == true) lastRead() else null
+                    people.update { it.fenced(fence).copy(said = SaidOf(SourceKind.Sukrara.id, same)) }
                     source.update { r -> r.with(SourceSpec.TheirSukrara, samePerson = same == true).let { if (same == true) it else it.anotherShown() } }
                 }
                 tell()
@@ -535,6 +536,9 @@ class Logic(
         }
     }
 
+    /** The last reading here: the next source of the same person never replaces what is up to it (`HistoryFence`). */
+    private suspend fun lastRead(): Long? = readings.latest().first()?.t?.epochSecond
+
     /** The history of [whom] is the one here; nothing reads meanwhile. */
     private suspend fun settle(
         spec: SourceSpec?,
@@ -668,11 +672,8 @@ class Logic(
         same: Boolean?,
     ) = asked {
         val before = source.data.first()
-        val fence = if (same == true && before.spec?.kind != next.kind) readings.latest().first()?.t?.epochSecond else null
-        people.update { i ->
-            val h = i.current
-            i.changed().copy(said = SaidOf(next.kind.id, same)).with(if (fence != null) h.copy(fenceS = fence) else h)
-        }
+        val fence = if (same == true && before.spec?.kind != next.kind) lastRead() else null
+        people.update { it.changed().fenced(fence).copy(said = SaidOf(next.kind.id, same)) }
         // said of another's pump, it would put their insulin beside this glucose
         source.update { r -> r.with(next, samePerson = same == true).let { if (same == true || before.spec == next) it else it.anotherShown() } }
     }
