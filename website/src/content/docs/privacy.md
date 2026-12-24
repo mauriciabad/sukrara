@@ -45,6 +45,13 @@ Sukrara is made by Maurici Abad (Spain) as free software
   serial numbers) isn't read. Downloading your last 90 days from CareLink asks CareLink's report service with the
   CareLink sign-in you already have (your patient id, the days asked, the time on your phone) and reads the export it
   makes the same way; only where the import got to (the days done, the counts) is kept until it finishes.
+- **Glucose from Health Connect** (Import history › Health Connect), only after you allow it there: Sukrara looks at which
+  apps saved glucose, how many readings and since when, and keeps the readings of the apps you pick, with their time. After
+  that it looks again when you open Sukrara, for readings you're missing. It reads nothing else there. The readings stay on
+  your phone like the rest of your history and go only to the people you share with. Turn an app off on that page, or take
+  the permission away in Health Connect, and it stops; what came in stays until you delete it, on that page too and all at once, with
+  *Delete what came from Health Connect*. The Google Play build reads only what Sukrara
+  itself saved there.
 - **A diagnostic log** of what Sukrara did (a reading came, an alert rang), never what a reading said. It never leaves the
   phone unless you send it in a report.
 - **A report you are writing** and the pictures you added to it, already covered, until you send it and tap *Done* or
@@ -73,7 +80,7 @@ it.
 | **Medtrum EasyView** (your insulin pump, phone or Mac) | The e-mail and password of the EasyView follower account you sign in with, kept encrypted on the device (the Mac's Keychain) and never in a backup or export. On the phone Sukrara reads the names of the people the account follows, to ask you whose pump it is; when it's the person whose glucose you see, it reads that pump every 2 minutes, and until then it asks for nothing more. On the Mac it only signs in for now. It uploads nothing. | Medtrum (easyview.medtrum.eu, or easyview.medtrum.fr in France) |
 | **Tandem Source** (Import history) | You sign in on Tandem's own page: Sukrara never sees your password and keeps no sign-in. It downloads your pump's log once and uploads nothing. | Tandem (tandemdiabetes.com) |
 | **Nightscout as the source** (setup or Settings › Source, phone or Mac) | Your access token (exchanged for a short-lived sign-in) or your API secret (sent only as its SHA-1 hash), kept encrypted on the device; Sukrara reads glucose and treatments from the site and, with *Treatments both ways*, writes the insulin, carbs and notes you log here with a random device name. Only to an `https://` address. Nothing that came from the site is uploaded back to it. | Your own (or the person's) Nightscout site |
-| **Health Connect** (Share with apps › Health Connect) | Your glucose readings (write only; Sukrara reads nothing from Health Connect). They stay in Health Connect if you turn this off; delete them there. | Health Connect, on your phone |
+| **Health Connect** (Share with apps › Health Connect) | Your glucose readings. They stay in Health Connect if you turn this off; delete them there. | Health Connect, on your phone |
 | **Sukrara on your Garmin watch** (Share with apps › Garmin, on whenever Garmin Connect is installed) | To each Sukrara app on your watch (watch faces, the watch app, the data field), only what it shows: each reading and the recent hours (up to 24), the state of your alerts and the one ringing now, your treatments (up to 24 hours) and usual amounts, time in range and the glucose report's numbers, the sensor's dates and the display settings; to the watch app also a key that signs what it sends back. Each app also fetches the same from this phone (127.0.0.1:17582), which opens only while a watch is known to have a Sukrara app: then any app on this phone can read it too, and other watch faces on your watch can read the watch faces' part the same way (read only). Back from the watch app, through Garmin Connect on this phone to Sukrara on it (127.0.0.1): the treatments you log and the mutes you set there, each signed, so no other app can add them. The data field saves your glucose in the activity (on by default, a setting of the field turns it off); your watch syncs it to your Garmin account with the rest of the activity. The switch *Send to Sukrara on your watch* turns all of it off. | Your Garmin watch, through Garmin Connect on this phone; an activity's glucose, with the activity, to your Garmin account |
 | **Apps on this phone** (Share with apps: broadcasts, xDrip+ server, Nightscout API) | Each new reading (and the sensor's number) to the apps you pick, one by one. The xDrip+ server lets any app on this phone read the last 24 hours of glucose while it is on; the Nightscout API (readings and treatments) needs its secret, and *Also on this Wi-Fi* serves it unencrypted to devices on your home network. With Juggluco as the source, Sukrara reads it on the phone itself. | Apps on this phone; devices on your Wi-Fi if you allow it |
 | **Sensor end in your calendar** (Settings › Sensor end) | An event when the sensor ends, with its number. In Sukrara's own calendar on the phone by default; if you pick one of your accounts' calendars, that account syncs it. | Your calendar |
@@ -152,7 +159,8 @@ off).
 ## How long things last, and how to delete them
 
 - **On your phone or Mac:** readings with no time limit, treatments until you delete them. Delete a treatment and it is
-  also deleted for your followers and in LibreView, Tidepool and Nightscout. Uninstall to delete everything, keys
+  also deleted for your followers and in LibreView, Tidepool and Nightscout. Delete what came from Health Connect and your
+  followers' devices keep the readings they had already received. Uninstall to delete everything, keys
   included. A follower's *Stop following* deletes what they received from you on that device.
 - **On the relays:** every message carries an expiry, after which relays delete it: live readings and alerts after 1
   hour, readings history after 7 days, treatments, settings and the follower list after 30 days, the encrypted backup
