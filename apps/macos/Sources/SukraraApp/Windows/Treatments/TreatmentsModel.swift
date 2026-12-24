@@ -80,16 +80,13 @@ public final class TreatmentsModel {
     /// How close in time a typed insulin entry and a pen entry of the same kind are taken for the same injection.
     public static let penWindow: Int64 = 45 * 60
 
-    /// The newest pen entry of an insulin kind in `entries` within `penWindow` of it (Add Treatment asks first).
-    public func penDuplicate(of entries: [Treatment]) -> Treatment? {
-        let insulin = entries.filter { $0.k == .rapid || $0.k == .long }
-        return
-            rows
-            .map(\.treatment)
-            .filter { pen in
-                pen.fromPen && !pen.del && insulin.contains { $0.k == pen.k && abs($0.t - pen.t) <= Self.penWindow }
-            }
-            .max { $0.t < $1.t }
+    /// For each insulin in `entries`, the newest pen entry of its kind within `penWindow` of it (Add Treatment asks about
+    /// all of them first).
+    public func penDuplicates(of entries: [Treatment]) -> [Treatment] {
+        let pens = rows.map(\.treatment).filter { $0.fromPen && !$0.del }
+        return entries.filter { $0.k == .rapid || $0.k == .long }.compactMap { typed in
+            pens.filter { $0.k == typed.k && abs($0.t - typed.t) <= Self.penWindow }.max { $0.t < $1.t }
+        }
     }
 
     /// This Mac wrote the entry: it has a delivery state (the runtime keeps one for every entry this Mac sent; they

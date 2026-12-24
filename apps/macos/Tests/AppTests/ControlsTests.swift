@@ -89,22 +89,22 @@ import Testing
         #expect(did == ["closed"])
     }
 
-    /// A dose the pen or the pump already brought is never logged again by Return: the pen's *Cancel* keeps the insulin
-    /// in the form and saves the rest.
+    /// A dose the pen or the pump already brought is never logged again by Return or Escape, and cancelling does nothing
+    /// else (#389: it saved the other insulin typed).
     @MainActor @Test(arguments: keys)
     func returnNeverLogsADoseTwice(_ key: String, _ code: UInt16) throws {
         var did: [String] = []
         let pen = Treatment(id: "p1", k: .rapid, a: 8.5, t: 1_792_000_000, u: 1, o: .phone, pen: "NP1")
-        try Self.press(
-            (key, code),
-            on: AddTreatmentView.penQuestion(pen, log: { did.append("log") }, cancelled: { did.append("kept") })
-        ) { did.append("closed") }
-        #expect(did == ["kept", "closed"])
-        did = []
-        try Self.press(
-            (key, code), on: AddTreatmentView.pumpQuestion(t: 1_792_000_000, units: 3) { did.append("log") }
-        ) { did.append("closed") }
-        #expect(did == ["closed"])
+        let pump: (t: Int64, units: Double) = (1_792_000_000, 3)
+        for question in [
+            AddTreatmentView.twiceQuestion(pens: [pen], pump: nil) { did.append("log") },
+            AddTreatmentView.twiceQuestion(pens: [], pump: pump) { did.append("log") },
+            AddTreatmentView.twiceQuestion(pens: [pen], pump: pump) { did.append("log") },
+        ] {
+            did = []
+            try Self.press((key, code), on: question) { did.append("closed") }
+            #expect(did == ["closed"])
+        }
     }
 
     /// In a system dialog a *Cancel* made the default ignores Escape: that question is a `Question`.

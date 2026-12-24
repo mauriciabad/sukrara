@@ -74,15 +74,16 @@ public struct AddTreatmentView: View {
     @State private var saved = false
     /// A set change is being stored (its buttons wait).
     @State private var storing = false
-    /// The pen entry that may already be this insulin (*Already logged by the pen?*), with the entries Save made.
-    @State private var penAsk: (pen: Treatment, entries: [Treatment])?
+    /// What a pen logged or the pump gave that may already be insulin typed here, with the entries Save made: nothing is
+    /// saved before *Log Anyway*.
+    @State private var asked: (pens: [Treatment], pump: (t: Int64, units: Double)?, entries: [Treatment])?
     @FocusState private var focus: Treatment.Kind?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let initialFocus: Treatment.Kind
     /// The quiet line for entries logged at `at` (epoch s): rapid insulin, carbs; nil = nothing to say.
     let quiet: (_ rapid: Bool, _ carbs: Bool, _ at: Int64) -> String?
-    /// A pen entry of an insulin kind in `entries` close enough in time to be the same injection (nil = none).
-    let penDuplicate: (_ entries: [Treatment]) -> Treatment?
+    /// The pen entries close enough in time to be the same injection as an insulin in `entries`, one for each at most.
+    let penDuplicates: (_ entries: [Treatment]) -> [Treatment]
     /// Saves `entries`; `close` = the form is done (false: something stays in it).
     let save: (_ entries: [Treatment], _ close: Bool) -> Void
     let cancel: () -> Void
@@ -93,14 +94,12 @@ public struct AddTreatmentView: View {
     var quick: QuickActions?
     /// The pump bolus near a rapid dose in `entries` (`PumpList.near`): Save asks before logging it twice; nil = none.
     var pumpDuplicate: (_ entries: [Treatment]) -> (t: Int64, units: Double)? = { _ in nil }
-    /// The pump bolus that may already be this insulin (*Already given by your pump?*), with the entries Save made.
-    @State private var pumpAsk: (t: Int64, units: Double, entries: [Treatment])?
 
     public init(
         focus: Treatment.Kind, fields: TreatmentForm.Fields = .init(), when: TreatmentForm.When = .init(),
         timeOpen: Bool = false, focusRequests: AddTreatmentFocus? = nil,
         quiet: @escaping (Bool, Bool, Int64) -> String? = { _, _, _ in nil },
-        penDuplicate: @escaping ([Treatment]) -> Treatment? = { _ in nil },
+        penDuplicates: @escaping ([Treatment]) -> [Treatment] = { _ in [] },
         quick: QuickActions? = nil,
         pumpDuplicate: @escaping ([Treatment]) -> (t: Int64, units: Double)? = { _ in nil },
         save: @escaping ([Treatment], Bool) -> Void, cancel: @escaping () -> Void
@@ -113,7 +112,7 @@ public struct AddTreatmentView: View {
         initialFocus = focus
         self.focusRequests = focusRequests
         self.quiet = quiet
-        self.penDuplicate = penDuplicate
+        self.penDuplicates = penDuplicates
         self.save = save
         self.cancel = cancel
     }
@@ -188,34 +187,27 @@ public struct AddTreatmentView: View {
                 quick?.choosing = false
             }
             .onChange(of: focusRequests?.count) {
-                if let field = focusRequests?.field, penAsk == nil { focus = field }
+                if let field = focusRequests?.field, asked == nil { focus = field }
             }
             .question(
-                penAsk.map { ask in
-                    Self.penQuestion(ask.pen, log: { finish(ask.entries) }, cancelled: { keepInsulin(ask) })
-                }, isPresented: Binding(get: { penAsk != nil }, set: { if !$0 { penAsk = nil } })
-            )
-            .question(
-                pumpAsk.map { ask in
-                    Self.pumpQuestion(t: ask.t, units: ask.units) {
-                        pumpAsk = nil
-                        finish(ask.entries)
-                    }
-                }, isPresented: Binding(get: { pumpAsk != nil }, set: { if !$0 { pumpAsk = nil } }))
+                asked.map { ask in
+                    Self.twiceQuestion(pens: ask.pens, pump: ask.pump) { finish(ask.entries) }
+                }, isPresented: Binding(get: { asked != nil }, set: { if !$0 { asked = nil } }))
     }
 
-    /// The same insulin logged twice counts twice as active, and can keep a high quiet: no answer on Return.
-    static func penQuestion(_ pen: Treatment, log: @escaping () -> Void, cancelled: @escaping () -> Void) -> Question {
-        Question(
-            title: L10n.t("Already logged by the pen?"), text: penLine(pen),
-            answers: [.init(title: L10n.t("Log Anyway"), act: log)], cancelled: cancelled)
-    }
-
-    static func pumpQuestion(t: Int64, units: Double, log: @escaping () -> Void) -> Question {
-        let at = Clock.time(Date(timeIntervalSince1970: TimeInterval(t)))
+    /// The same insulin logged twice counts twice as active, and can keep a high quiet: no answer on Return. One question
+    /// names every dose that may be in the log already, as *Log Anyway* logs all that is typed; without it nothing is
+    /// saved and the form stays as it was (#389).
+    static func twiceQuestion(
+        pens: [Treatment], pump: (t: Int64, units: Double)?, log: @escaping () -> Void
+    ) -> Question {
+        let given = pump.map { p -> String in
+            let at = Clock.time(Date(timeIntervalSince1970: TimeInterval(p.t)))
+            return L10n.t("Your pump gave \(TreatmentsView.amount(p.units))u at \(at). Log this dose too?")
+        }
         return Question(
-            title: L10n.t("Already given by your pump?"),
-            text: L10n.t("Your pump gave \(TreatmentsView.amount(units))u at \(at). Log this dose too?"),
+            title: pens.isEmpty ? L10n.t("Already given by your pump?") : L10n.t("Already logged by the pen?"),
+            text: (pens.map(penLine) + [given].compactMap { $0 }).joined(separator: "\n"),
             answers: [.init(title: L10n.t("Log Anyway"), act: log)])
     }
 
@@ -327,19 +319,8 @@ public struct AddTreatmentView: View {
         return t.k == .long ? L10n.t("\(a)u long-acting at \(at)") : L10n.t("\(a)u rapid at \(at)")
     }
 
-    /// Cancel on the pen question: everything else of this save is saved; the insulin of the pen's kind stays typed.
-    private func keepInsulin(_ ask: (pen: Treatment, entries: [Treatment])) {
-        penAsk = nil
-        let rest = ask.entries.filter { $0.k != ask.pen.k }
-        if !rest.isEmpty { save(rest, false) }
-        let kept = fields
-        fields = TreatmentForm.Fields()
-        if ask.pen.k == .rapid { fields.rapid = kept.rapid } else { fields.long = kept.long }
-        focus = ask.pen.k
-    }
-
     private func finish(_ entries: [Treatment]) {
-        penAsk = nil
+        asked = nil
         NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
         // the set side still holds something she typed or picked: it shows instead of closing
         if let quick, quick.touched {
@@ -412,14 +393,12 @@ public struct AddTreatmentView: View {
         }
         guard let t = when.resolve(now: Int64(d.timeIntervalSince1970)) else { return }
         let entries = fields.treatments(at: t, u: TreatmentsModel.millis(d))
-        guard !entries.isEmpty, penAsk == nil, pumpAsk == nil else { return }
-        if let pen = penDuplicate(entries) {
-            penAsk = (pen, entries)
-            return
-        }
-        // near a pump bolus: the same insulin never twice without asking
-        if let near = pumpDuplicate(entries) {
-            pumpAsk = (near.t, near.units, entries)
+        guard !entries.isEmpty, asked == nil else { return }
+        // near a pen's entry or a pump bolus: the same insulin never twice without asking
+        let pens = penDuplicates(entries)
+        let pump = pumpDuplicate(entries)
+        guard pens.isEmpty, pump == nil else {
+            asked = (pens, pump, entries)
             return
         }
         finish(entries)

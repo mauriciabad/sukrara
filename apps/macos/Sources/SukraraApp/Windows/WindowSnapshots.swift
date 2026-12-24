@@ -758,17 +758,25 @@
             leave.leave.name = { "Marta" }
             leave.leave.pick(.libreLinkUp, from: .settings)
             let pen = Treatment(id: "p1", k: .rapid, a: 8.5, t: 1_792_000_000, u: 1, o: .phone, pen: "NP1")
+            let long = Treatment(id: "p2", k: .long, a: 14, t: 1_792_000_060, u: 1, o: .phone, pen: "NP2")
             return [
                 ("settings-question-site", view(site)), ("settings-question-leave", view(leave)),
                 ("settings-question-juggluco", view(juggluco)),
                 (
                     "question-pen",
-                    AnyView(QuestionSheet(question: AddTreatmentView.penQuestion(pen, log: {}, cancelled: {})) {})
+                    AnyView(QuestionSheet(question: AddTreatmentView.twiceQuestion(pens: [pen], pump: nil) {}) {})
+                ),
+                (
+                    "question-pens",
+                    AnyView(
+                        QuestionSheet(question: AddTreatmentView.twiceQuestion(pens: [pen, long], pump: nil) {}) {})
                 ),
                 (
                     "question-pump",
                     AnyView(
-                        QuestionSheet(question: AddTreatmentView.pumpQuestion(t: 1_792_000_000, units: 3, log: {})) {})
+                        QuestionSheet(
+                            question: AddTreatmentView.twiceQuestion(pens: [], pump: (t: 1_792_000_000, units: 3)) {}
+                        ) {})
                 ),
             ]
         }

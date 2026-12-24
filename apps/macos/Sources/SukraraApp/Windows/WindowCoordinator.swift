@@ -462,7 +462,7 @@ final class WindowCoordinator {
                         rapid: rapid, carbs: carbs, at: at, now: Int64(Date().timeIntervalSince1970),
                         settings: model?.alerts?.settings, mirroring: model?.alerts?.mirroring ?? false)
                 },
-                penDuplicate: { [weak self] entries in self?.treatments.penDuplicate(of: entries) },
+                penDuplicates: { [weak self] entries in self?.treatments.penDuplicates(of: entries) ?? [] },
                 quick: model.logsSetChanges ? quick : nil,
                 pumpDuplicate: { [weak model] entries in
                     guard let model, model.pump.source != nil,

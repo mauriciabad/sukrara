@@ -254,6 +254,41 @@ import Testing
         #expect(try await h.becomes { got.saved.count == 1 })
     }
 
+    /// Two pens logged both doses, and they are typed again (#389). Left without an answer, *Already logged by the pen?* saves
+    /// nothing, neither the other insulin nor the carbs, and the form is as it was: Save asks again.
+    @Test(arguments: [("\r", 36), ("\u{1b}", 53)] as [(String, UInt16)])
+    func leavingThePenQuestionSavesNothing(_ key: String, _ code: UInt16) async throws {
+        let got = Got()
+        let t = Int64(Date().timeIntervalSince1970)
+        let pens = [
+            Treatment(id: "p1", k: .rapid, a: 4, t: t - 600, u: 1, o: .phone, pen: "NP1"),
+            Treatment(id: "p2", k: .long, a: 14, t: t - 300, u: 1, o: .phone, pen: "NP2"),
+        ]
+        let model = TreatmentsModel(
+            rows: pens.map { .init(treatment: $0, delivery: nil) }, canWrite: true, actions: nil)
+        let h = try await Host(
+            AddTreatmentView(
+                focus: .rapid, fields: .init(rapid: "4", long: "14", carbs: "45"),
+                penDuplicates: { model.penDuplicates(of: $0) },
+                save: { entries, _ in got.saved.append(entries) }, cancel: { got.cancelled += 1 }))
+        defer { h.close() }
+        let typed = h.all(NSTextField.self).map(\.stringValue)
+        #expect(typed.starts(with: ["4", "14", "45"]))
+        for _ in 0..<2 {
+            try await h.clickSave()
+            #expect(try await h.becomes { h.window.attachedSheet != nil })
+            let sheet = try #require(h.window.attachedSheet)
+            let press = try #require(
+                NSEvent.keyEvent(
+                    with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: sheet.windowNumber,
+                    context: nil, characters: key, charactersIgnoringModifiers: key, isARepeat: false, keyCode: code))
+            #expect(try await h.becomes { sheet.contentView?.performKeyEquivalent(with: press) == true })
+            #expect(try await h.becomes { h.window.attachedSheet == nil })
+            #expect(got.saved.isEmpty && got.cancelled == 0)
+            #expect(h.all(NSTextField.self).map(\.stringValue) == typed)
+        }
+    }
+
     /// Each side has its own time, and the other one starts folded.
     @Test func theSetHasItsOwnTime() async throws {
         let got = Got()
