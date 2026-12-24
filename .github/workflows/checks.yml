@@ -110,7 +110,8 @@ jobs:
         if: ${{ !cancelled() && steps.compiles.outcome == 'success' }}
         id: folder
         run: |
-          mkdir -p out && cd apps/windows/logic/build
+          set -x
+          mkdir -p out && cd apps/windows/logic/build && ls logic
           du -sm logic logic/bin logic/lib logic/native
           7z a -tzip -mx=5 ../../../../out/logic-windows-x64.zip logic > /dev/null
           cd ../../../../out && sha256sum logic-windows-x64.zip | tee logic-windows-x64.zip.sha256 && ls -l
@@ -128,15 +129,22 @@ jobs:
       - name: "Joint run: the C# driver over the Kotlin process"
         if: ${{ !cancelled() && steps.compiles.outcome == 'success' && !contains(github.event.head_commit.message, '[nojoint]') }}
         working-directory: windows-app/apps/windows
+        timeout-minutes: 50
         env:
           DOTNET_NOLOGO: "1"
           DOTNET_CLI_TELEMETRY_OPTOUT: "1"
           PYTHONUTF8: "1"
         run: |
-          export SUKRARA_LOGIC="$(cygpath -w "$GITHUB_WORKSPACE/apps/windows/logic/build/logic")"
-          python "$GITHUB_WORKSPACE/.github/probe/joint.py" tests/Sukrara.App.Tests/PipedAlerts.cs
-          dotnet test --project tests/Sukrara.App.Tests --filter-class '*LogicTimeline*' > "$GITHUB_WORKSPACE/joint.log" 2>&1 && ok=0 || ok=$?
-          tail -c 60000 "$GITHUB_WORKSPACE/joint.log"
+          # the folder that has `logic` in it, as beside an installed Sukrara.exe
+          export SUKRARA_TEST_LOGIC="$(cygpath -w "$GITHUB_WORKSPACE/apps/windows/logic/build")"
+          # its own time limit, so that what came until then is seen; the three killed first: they say soon whether it runs at all
+          run() { timeout -k 10 "$1" dotnet test --project tests/Sukrara.App.Tests --no-progress --output Detailed --filter-class "$2" > "$GITHUB_WORKSPACE/$3" 2>&1; }
+          run 600 '*LogicTimelineKilledTests' joint-killed.log && ok=0 || ok=$?
+          echo "killed: exit $ok"; tail -c 12000 "$GITHUB_WORKSPACE/joint-killed.log"
+          run 2100 '*LogicTimeline*Tests*' joint.log || ok=$?
+          echo "all: exit $ok"
+          grep -cE '^ *(passed|✓)' "$GITHUB_WORKSPACE/joint.log" || true
+          grep -vE '^ *(passed|✓)' "$GITHUB_WORKSPACE/joint.log" | tail -c 60000
           exit $ok
       - name: The process, and the logic's own tests
         if: ${{ !cancelled() && steps.compiles.outcome == 'success' && !contains(github.event.head_commit.message, '[nologic]') }}
@@ -154,6 +162,6 @@ jobs:
           name: windows
           if-no-files-found: ignore
           path: |
-            joint.log
+            joint*.log
             apps/windows/logic/*.log
             apps/windows/logic/build/test-results
