@@ -44,7 +44,10 @@ import UserNotifications
         return until
     }
 
-    var rings: Int { notifier.posts.filter { if case .post(_, _, true, _) = $0 { true } else { false } }.count }
+    /// How often an alert about the glucose rang (this Mac's own *No data* comes too when a test gives no readings for long).
+    var rings: Int {
+        notifier.posts.filter { if case .post(let kind, _, true, _) = $0 { kind != .noData } else { false } }.count
+    }
 
     // MARK: the glucose an alert names
 
@@ -142,7 +145,9 @@ import UserNotifications
         c.perform(.mute(.low, minutes: 5))
         clock.advance(by: 301)
         c.wearerAlert(try alert("d", 61, behind: 300))
-        #expect(rings == 3 && said(c) == nil)
+        #expect(rings == 3)
+        c.tick()
+        #expect(said(c) == nil)
     }
 
     /// The muted note goes with the Mute (macOS leaves it there), and says the new end when the clock was set back.

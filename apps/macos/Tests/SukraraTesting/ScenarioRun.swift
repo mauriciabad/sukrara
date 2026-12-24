@@ -438,6 +438,8 @@ import SukraraCore
             let mgdl = moving.map { (glucose + $0 * Double(t - movingFrom) / 60 + 0.5).rounded(.down) } ?? glucose
             let stamp = clock.addingTimeInterval(TimeInterval(-age * 60))
             delivered.append(Reading(t: stamp, mgdl: Int(mgdl), sensorRate: rate))
+            // a trend looks back some minutes: over a whole day of readings, once more for each, a timeline would take seconds
+            if delivered.count > 120 { delivered.removeFirst() }
             // a choice of the person's own is *Same as…* off with it; `trend=pump` and nothing chosen: the pump's arrow
             let same: TrendSame = trend == nil ? .auto : trend == .pump ? .on : .off
             let own = trend.flatMap { $0 == .pump ? nil : $0 } ?? .ownStandard

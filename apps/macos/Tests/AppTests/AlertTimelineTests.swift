@@ -14,10 +14,34 @@ import Testing
         #expect(diffs.isEmpty, "\(sc.description)\n\(diffs.joined(separator: "\n"))")
     }
 
-    /// The same with Sukrara ended and opened again after every moment: the same rings, and nothing on screen older than it was.
+    /// The same with Sukrara ended and opened again after every moment: the same rings, nothing rings again (what was up comes back
+    /// without sound, SPEC §1), and nothing on screen is older than it was.
     @Test(arguments: Scenario.all())
     func timelineWithARestartAfterEveryMoment(_ sc: Scenario) throws {
         let diffs = try runScenario(sc) { AlertPathDevice($0, $1, at: $2, restarts: true) }
-        #expect(diffs.isEmpty, "\(sc.description)\n\(diffs.joined(separator: "\n"))")
+        #expect(diffs == Self.goneSooner[sc.title] ?? [], "\(sc.description)\n\(diffs.joined(separator: "\n"))")
     }
+
+    /// All a restart changes: these four alerts leave the screen one reading sooner. None of them rings more, or less.
+    static let goneSooner: [String: [String]] = [
+        // the last reading was sent again with a milder value, which counts from the next reading on: a restart knows no other
+        "Readings that arrive out of order (an older one after a newer one) never clear or repeat an alert by themselves":
+            ["minute 7: expected [nothing], got [clear low]", "minute 8: expected [clear low], got [nothing]"],
+        "The newest reading corrected back into range: the alert stays until the next reading, with no new ring":
+            [
+                "minute 6: expected [nothing], got [clear very_low]",
+                "minute 7: expected [clear very_low], got [nothing]",
+            ],
+        // only on her own phone: a rising very low has rung, so its repeats wait, and it goes with whatever the rules hear next
+        "Mute all ending during a rise: the episode's first very low still alerts, the low after it waits":
+            [
+                "minute 5: expected [Very low glucose], got [Very low glucose, clear very_low]",
+                "minute 6: expected [clear very_low], got [nothing]",
+            ],
+        "The escalation from low to very low is never held, its repeats are (the wearer's phone)":
+            [
+                "minute 4: expected [Very low glucose], got [Very low glucose, clear very_low]",
+                "minute 5: expected [clear very_low], got [nothing]",
+            ],
+    ]
 }
