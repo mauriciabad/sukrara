@@ -213,12 +213,19 @@ class Bitmap(val width: Int, val height: Int) {
     fun getPixels(out: IntArray, off: Int, stride: Int, x: Int, y: Int, w: Int, h: Int) {
         for (j in 0 until h) for (i in 0 until w) out[off + j * stride + i] = sk.getColor(x + i, y + j)
     }
+    fun recycle() = sk.close()
+    fun sameAs(o: Bitmap) = width == o.width && height == o.height && sk.readPixels().contentEquals(o.sk.readPixels())
     fun png(): ByteArray = org.jetbrains.skia.Image.makeFromBitmap(sk).encodeToData()!!.bytes
-    companion object { fun createBitmap(w: Int, h: Int, c: Config) = Bitmap(w, h) }
+    companion object {
+        fun createBitmap(w: Int, h: Int, c: Config) = Bitmap(w, h)
+
+        fun createBitmap(b: Bitmap, x: Int, y: Int, w: Int, h: Int) = Bitmap(w, h).also { Canvas(it).drawBitmap(b, -x.toFloat(), -y.toFloat(), null) }
+    }
 }
 
 class Canvas(val sk: org.jetbrains.skia.Canvas) {
     constructor(b: Bitmap) : this(org.jetbrains.skia.Canvas(b.sk))
+    constructor() : this(Bitmap(1, 1))
     fun save() = sk.save()
     fun restore() { sk.restore() }
     fun restoreToCount(n: Int) { sk.restoreToCount(n) }

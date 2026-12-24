@@ -82,6 +82,8 @@ val names by tasks.registering {
 // tests of what stays on Android: uploads, watches, imports, notifications, System UI
 val notHere =
     listOf(
+        // pictures (Roborazzi) and the notification card
+        "**/graph/*ShotsTest.kt", "**/graph/CardScreenshotTest.kt", "**/graph/PillValueSizeTest.kt",
         "**/AlarmPolicyTest.kt", "**/AlertSoundPickerTest.kt", "**/BroadcastPlanTest.kt", "**/CareLinkChannelTest.kt",
         "**/CareLinkCsvTest.kt", "**/CareLinkImportTest.kt", "**/CareLinkOnlineTest.kt", "**/CareLinkRoutesTest.kt",
         "**/ChannelsTest.kt", "**/ClinicSendsTest.kt", "**/ClinicSetTest.kt", "**/EasyViewPumpTest.kt",
@@ -134,7 +136,50 @@ tasks.test {
     workingDir = android.resolve("app")
 }
 
+// The probe's made-up wearer (never shipped)
+val demo by sourceSets.creating {
+    kotlin.srcDir(android.resolve("core/testing/src/main/kotlin"))
+    kotlin.include("**/Wearer.kt", "**/Fakes.kt", "**/Trended.kt")
+}
+configurations["demoImplementation"].extendsFrom(configurations.implementation.get())
+kotlin.target.compilations.named("demo") { associateWith(kotlin.target.compilations.getByName("main")) }
+
 application { mainClass = "app.mauri.sukrara.desktop.MainKt" }
+
+val slimNostr by tasks.registering(Jar::class) {
+    archiveFileName = "nostr-sdk-slim.jar"
+    val natives = mapOf("windows-x64" to "win32-x86-64", "windows-arm64" to "win32-aarch64", "linux-x64" to "linux-x86-64", "macos-arm64" to "darwin-aarch64")
+    from(provider { configurations.runtimeClasspath.get().filter { it.name.startsWith("nostr-sdk-jvm-") }.map { zipTree(it) } }) {
+        exclude { f -> Regex("^[^/]+/[^/]*nostr_sdk_ffi\\.[a-z]+$").matches(f.path) && !f.path.startsWith(natives.getValue(machine) + "/") }
+    }
+}
+/** What the installer lays out: the jars (Nostr's without the other systems' natives), Android's words and fonts, a Java runtime. */
+val kit by tasks.registering(Sync::class) {
+    into(layout.buildDirectory.dir("kit"))
+    from(tasks.jar) { into("lib") }
+    from(configurations.runtimeClasspath) {
+        into("lib")
+        exclude("nostr-sdk-jvm-*.jar")
+    }
+    from(slimNostr) { into("lib") }
+    from(demo.output, configurations["demoRuntimeClasspath"].filter { "coroutines-test" in it.name }) { into("demo") }
+    for (m in listOf("core/graph", "core/designsystem", "monitor")) {
+        from(android.resolve("$m/src/main/res")) {
+            include("values/strings.xml", "values-es/strings.xml")
+            into("res/$m")
+        }
+    }
+    from(android.resolve("core/graph/src/main/assets")) { into("res/assets") }
+}
+val runtimeImage by tasks.registering(Exec::class) {
+    val home = javaToolchains.launcherFor(java.toolchain).map { it.metadata.installationPath.asFile }
+    val out = layout.buildDirectory.dir("jre").get().asFile
+    doFirst { out.deleteRecursively() }
+    commandLine(
+        home.get().resolve("bin/jlink").path, "--output", out.path, "--strip-debug", "--no-header-files", "--no-man-pages", "--compress", "zip-6",
+        "--add-modules", "java.base,java.desktop,java.logging,java.xml,java.naming,jdk.crypto.ec,jdk.unsupported",
+    )
+}
 
 dependencies {
     implementation(libs.kotlinx.coroutines.core)
@@ -147,6 +192,7 @@ dependencies {
     implementation(libs.okhttp)
     implementation(libs.nostr.sdk.jvm)
     implementation(libs.jna)
+    "demoImplementation"(libs.kotlinx.coroutines.test)
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.okhttp.mockwebserver)

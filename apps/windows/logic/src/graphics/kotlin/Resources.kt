@@ -69,5 +69,7 @@ class Resources(private val res: List<File>, private val assetsDir: File, lang: 
     fun getQuantityString(id: Int, n: Int, vararg a: Any?): String =
         many.getValue(name(id)).let { String.format(locale, (if (n == 1) it["one"] else null) ?: it.getValue("other"), *a) }
 
+    fun getQuantityText(id: Int, n: Int): CharSequence = getQuantityString(id, n)
+
     fun getQuantityString(id: Int, n: Int): String = many.getValue(name(id)).let { (if (n == 1) it["one"] else null) ?: it.getValue("other") }
 }

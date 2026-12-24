@@ -8,25 +8,87 @@ on:
     branches: [windows-kotlin-probe]
 permissions:
   contents: read
-concurrency:
-  group: windows-kotlin-probe
-  cancel-in-progress: true
 jobs:
   logic-linux:
+    concurrency:
+      group: probe-logic-linux
+      cancel-in-progress: true
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: ./.github/actions/gradle
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
-          cache: windows-logic
-      - name: Compile and run Android's tests over the desktop build
+          distribution: temurin
+          java-version: '21'
+      - name: The kit (jars, words, a Java runtime by jlink)
+        shell: bash
         working-directory: apps/windows/logic
         run: |
-          ./gradlew --no-daemon --continue test 2>&1 | grep -vE '^w:' | tail -150
+          set -o pipefail
+          ./gradlew --no-daemon kit runtimeImage 2>&1 | grep -vE '^w:' | tail -60
+      - name: Start, follow, ring, draw, kill, hang, damage
+        shell: bash
+        run: |
+          python -m pip install -q psutil || python3 -m pip install -q --break-system-packages psutil
+          PYTHONUTF8=1 python .github/probe/parent.py .
+      - name: Contracts and Android's own tests
+        if: always()
+        shell: bash
+        working-directory: apps/windows/logic
+        run: |
+          ./gradlew --no-daemon --continue test 2>&1 | grep -vE '^w:' | tail -30
       - name: What passed
         if: always()
-        run: python3 .github/probe/summary.py apps/windows/logic/build/test-results
+        shell: bash
+        run: PYTHONUTF8=1 python .github/probe/summary.py apps/windows/logic/build/test-results
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: probe-logic-linux
+          path: |
+            apps/windows/logic/build/card.bgra
+            apps/windows/logic/build/test-results
+  logic-windows:
+    concurrency:
+      group: probe-logic-windows
+      cancel-in-progress: true
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: The kit (jars, words, a Java runtime by jlink)
+        shell: bash
+        working-directory: apps/windows/logic
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon kit runtimeImage 2>&1 | grep -vE '^w:' | tail -60
+      - name: Start, follow, ring, draw, kill, hang, damage
+        shell: bash
+        run: |
+          python -m pip install -q psutil || python3 -m pip install -q --break-system-packages psutil
+          PYTHONUTF8=1 python .github/probe/parent.py .
+      - name: Contracts and Android's own tests
+        if: always()
+        shell: bash
+        working-directory: apps/windows/logic
+        run: |
+          ./gradlew --no-daemon --continue test 2>&1 | grep -vE '^w:' | tail -30
+      - name: What passed
+        if: always()
+        shell: bash
+        run: PYTHONUTF8=1 python .github/probe/summary.py apps/windows/logic/build/test-results
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: probe-logic-windows
+          path: |
+            apps/windows/logic/build/card.bgra
+            apps/windows/logic/build/test-results
   android:
     if: contains(github.event.head_commit.message, '[android]')
     runs-on: ubuntu-latest
