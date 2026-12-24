@@ -5864,7 +5864,8 @@ The wearer's phone shares readings, alerts and the stream's roster with approved
   build's local test relay comes from the `RELAYS` debug command, never from a list. Readings (live or in an hour
   chunk) more than 5 min in the future are refused.
 - **Screens** (`feature/sharing` `share/`, `followers/`, `conflict/`; Settings › Sharing = `SharingScreen`
-  under the settings page's title and Back (system / predictive back too): no identity → *Set up sharing* (setup's
+  under the settings page's title and Back (system / predictive back too): no identity → what sharing gives and that a recovery code brings followers back
+  (`NotSharingTest`; *How you appear* and *Backup* say the same), with *Set up sharing* (setup's
   followers step alone; done or Back → Settings › Sharing, Back also leaves *Restore your followers* on home's
   Finish setup card), sharing → Followers, conflict → the conflict screen): *Share with someone* (a settings page
   like the others: SPA's scaffold with its title and round back button, its background and text in the light or dark

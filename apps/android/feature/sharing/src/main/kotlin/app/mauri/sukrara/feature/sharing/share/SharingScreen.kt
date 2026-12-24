@@ -65,10 +65,7 @@ fun SharingScreen(
                 StateScreen(
                     kind = if (s is OwnerShareState.IdentityUnreadable) StateKind.Error else StateKind.Empty,
                     title = stringResource(R.string.sh_identity_title),
-                    reason =
-                        stringResource(
-                            if (s is OwnerShareState.IdentityUnreadable) R.string.sh_identity_unreadable else R.string.sh_identity_body,
-                        ),
+                    reason = stringResource(notSharingReason(s)),
                     action = stringResource(R.string.sh_sharing_set_up),
                     onAction = onSetUpSharing,
                 )
