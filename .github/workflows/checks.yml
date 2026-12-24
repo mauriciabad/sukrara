@@ -71,7 +71,7 @@ jobs:
 
   rules:
     needs: changes
-    if: needs.changes.outputs.rules == 'true'
+    if: true # always on this branch only (#345)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -114,7 +114,7 @@ jobs:
   # with hashes, in its .lock).
   garmin-upload:
     needs: changes
-    if: needs.changes.outputs.garmin-upload == 'true'
+    if: false # off on this branch only (#345)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -132,7 +132,7 @@ jobs:
   # and ends with its save/.
   android:
     needs: changes
-    if: needs.changes.outputs.android == 'true'
+    if: true # always on this branch only (#345)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -170,7 +170,7 @@ jobs:
 
   android-lint:
     needs: changes
-    if: needs.changes.outputs.android == 'true'
+    if: true # always on this branch only (#345)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -185,7 +185,7 @@ jobs:
 
   android-release:
     needs: changes
-    if: needs.changes.outputs.android == 'true'
+    if: true # always on this branch only (#345)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -209,7 +209,7 @@ jobs:
   # update-check code).
   android-play:
     needs: changes
-    if: needs.changes.outputs.android == 'true'
+    if: true # always on this branch only (#345)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -239,7 +239,7 @@ jobs:
 
   mac:
     needs: changes
-    if: needs.changes.outputs.mac == 'true'
+    if: false # off on this branch only (#345)
     # apps/macos builds against the macOS 27 SDK: the runner with Xcode 27.1, selected explicitly.
     runs-on: xcode-27
     env:
@@ -277,7 +277,6 @@ jobs:
   # universal links and the update feed checked (website/scripts/check.mjs), and the site's unit tests (npm test).
   website:
     needs: changes
-    if: needs.changes.outputs.website == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -304,7 +303,7 @@ jobs:
   # Builds are signed with a key made for the run; the store key never comes here (release.py, on the release Mac).
   garmin:
     needs: changes
-    if: needs.changes.outputs.garmin == 'true'
+    if: false # off on this branch only (#345)
     runs-on: ubuntu-latest
     # The SDK's Linux simulator links WebKitGTK 4.0, which Ubuntu ships up to 22.04: that image, on the current runner.
     # From Amazon's mirror of Docker's official images (the same digest): Docker Hub refuses GitHub's runners at times
@@ -453,11 +452,11 @@ jobs:
           import json, os, sys
           needs = json.loads(os.environ["RESULTS"])
           out = needs.get("changes", {}).get("outputs", {})
-          android = out.get("android") == "true"
-          wanted = {"changes": True, "rules": out.get("rules") == "true", "android": android,
+          android = True
+          wanted = {"changes": True, "rules": True, "android": android,
                     "android-lint": android, "android-release": android, "android-play": android,
-                    "mac": out.get("mac") == "true", "website": out.get("website") == "true",
-                    "garmin": out.get("garmin") == "true", "garmin-upload": out.get("garmin-upload") == "true"}
+                    "mac": False, "website": False,
+                    "garmin": False, "garmin-upload": False}
           bad = []
           for job, should in wanted.items():
               r = needs.get(job, {}).get("result")
