@@ -51,6 +51,34 @@ interface ScenarioDevice {
     fun swiped(kind: AlertKind) {}
 }
 
+/**
+ * What the driver's own follower gets and says, for another follower beside it: a whole phone (`:monitor`). Times are the scenario's
+ * (epoch s), which are the follower's clock too.
+ */
+interface FollowerWitness {
+    /** Before the driver's follower handles it ([AlertInput.Tick]: its own timer, which is no news of the world). */
+    fun gets(input: AlertInput, t: Long)
+
+    /** The wearer's pump event arrived. */
+    fun pump(feed: PumpAlarmsNow, t: Long)
+
+    /** What its source says of the sensor from now on; null = nothing. */
+    fun sensor(end: SensorEndNow?, t: Long)
+
+    fun restarts(t: Long)
+
+    /** The person swipes a notification away: an alert's kind, a pump alarm's or `sensor_ended`. */
+    fun swipes(what: String, t: Long)
+
+    fun lock(locked: Boolean, t: Long)
+
+    /** The driver's follower did it: an expectation's text without `follower `. */
+    fun says(what: String, t: Long)
+
+    /** The timeline is over: [t] is its last second. */
+    fun ends(t: Long)
+}
+
 /** The machine alone; a restart goes through the saved state's JSON like the runtime's store. */
 class MachineDevice(
     settings: AlertSettings,
@@ -390,10 +418,12 @@ object AlertScenarios {
 
     /**
      * Runs [sc] (driver: SPEC §7) on the wearer [device] made from the scenario's settings and start time; one line per
-     * minute that differs, empty when it all matches.
+     * minute that differs, empty when it all matches. With a witness ([witnessed]: made as [device] is) the follower also checks its own no data when it mirrors the
+     * wearer, as an app does (SPEC §7 leaves it out of the timelines).
      */
     fun run(
         sc: Scenario,
+        witnessed: ((AlertSettings, Long) -> FollowerWitness)? = null,
         device: (AlertSettings, Long) -> ScenarioDevice = { s, t -> MachineDevice(s, t, sc.asks) },
     ): List<String> {
         // the trend setting and the source aren't alert settings: they decide how the readings are annotated (SPEC §7)
@@ -418,8 +448,11 @@ object AlertScenarios {
 
         fun wall() = t + offset
 
+        val witness = witnessed?.invoke(s, t0)
+
         fun note(what: String) {
             got.getOrPut(((t - t0) / 60).toInt()) { mutableListOf() } += what
+            if (what.startsWith("follower ")) witness?.says(what.removePrefix("follower "), t)
         }
 
         // the firings shown without sound (per device): without `shows` neither they nor their clears are compared
@@ -520,7 +553,7 @@ object AlertScenarios {
         // the wearer's pump event reaching the follower now: the alarms the pump had at its `t`
         fun pumpSend() {
             val at = t - pumpLate * 60
-            pumpAlerts.feed(
+            val feed =
                 if (pumpGone) {
                     PumpAlarmsNow.NoPump
                 } else {
@@ -529,8 +562,9 @@ object AlertScenarios {
                         PumpFresh.staleAfterS(PUMP_EVERY_S, 0),
                         pumpAlarms.filter { it.t <= at && (it.cleared ?: Long.MAX_VALUE) > at }.map { it.copy(cleared = null) },
                     )
-                },
-            )
+                }
+            witness?.pump(feed, t)
+            pumpAlerts.feed(feed)
             pumpEvaluate()
             nextPumpEvent = if (pumpFlow && !pumpGone) t + PUMP_EVERY_S else null
         }
@@ -549,8 +583,10 @@ object AlertScenarios {
             }
         }
 
-        // a mirroring follower's own no_data isn't run (SPEC §7)
-        fun followerSettings() = if (sc.own) s else s.withRule(AlertKind.NO_DATA, s.rule(AlertKind.NO_DATA).copy(on = false))
+        // a follower that checks something itself needs what the wearer's phone shares; a mirroring one's own no_data isn't run (SPEC §7)
+        val told = sc.own || witness != null
+
+        fun followerSettings() = if (told) s else s.withRule(AlertKind.NO_DATA, s.rule(AlertKind.NO_DATA).copy(on = false))
         val follower =
             AlertMachine(
                 if (sc.own) AlertRole.FOLLOWER_OWN else AlertRole.FOLLOWER_MIRROR,
@@ -608,8 +644,12 @@ object AlertScenarios {
 
         // the follower is another device: its clock is the scenario's
         fun follow(input: AlertInput) {
-            if (sc.mirror) followerSaw(follower.handle(input, t, t))
+            if (!sc.mirror) return
+            witness?.gets(input, t)
+            followerSaw(follower.handle(input, t, t))
         }
+        // an app's no data counts from the follow's start, before any reading
+        if (witness != null) follow(AlertInput.Source(t0))
 
         // SPEC §1 "A disproved end": the follower's own rules hear of it from its *Sensor ended*, as the apps' do
         var disproved = false
@@ -627,7 +667,7 @@ object AlertScenarios {
                 ),
             )
             val now = sensorEnded.disproves(sensorNow, newestRead)
-            if (sc.own && now != disproved) follow(AlertInput.Sensor(sensor?.copy(disproved = now)))
+            if (told && now != disproved) follow(AlertInput.Sensor(sensor?.copy(disproved = now)))
             disproved = now
         }
 
@@ -689,7 +729,7 @@ object AlertScenarios {
         /** What the wearer's phone shares as it is (the sensor, the treatments): a follower's own rules get it too. */
         fun shared(input: AlertInput) {
             wearerDid(wearer(input))
-            if (sc.own) follow(input)
+            if (told) follow(input)
         }
 
         // SPEC §1 "Imported readings": what Import history brought back that the wearer's phone hasn't sent yet, and the time of
@@ -812,6 +852,7 @@ object AlertScenarios {
                             "ended" -> {
                                 sensorOn = false
                                 sensorNow = SensorEndNow(t, start = t - 15 * 86_400L)
+                                witness?.sensor(sensorNow, t)
                                 val start = wall() - 15 * 86_400L
                                 sensorIs(SensorWindow(start, wall(), start + 3600, saidAt = if (sc.asks) 0 else null), known = true)
                             }
@@ -819,18 +860,21 @@ object AlertScenarios {
                             "started" -> {
                                 sensorOn = false
                                 sensorNow = SensorEndNow(t + 15 * 86_400L, start = t)
+                                witness?.sensor(sensorNow, t)
                                 sensorIs(SensorWindow.started(wall(), 15 * 1440).copy(saidAt = if (sc.asks) 0 else null))
                             }
 
                             // SPEC §10: the wearer's phone (or the source) says now that the sensor has ended
                             "said" -> {
                                 sensorNow = sensorNow?.copy(endedAt = t)
+                                witness?.sensor(sensorNow, t)
                                 if (sc.asks) sensor?.let { sensorIs(it.copy(saidAt = wall())) }
                             }
 
                             "warming" -> {
                                 sensorOn = false
                                 sensorNow = null
+                                witness?.sensor(null, t)
                                 sensor = SensorWindow.said(wall())
                                 shared(AlertInput.Sensor(sensor))
                             }
@@ -999,16 +1043,19 @@ object AlertScenarios {
                                 pumpAlerts.resume().forEach { note("follower resume ${it.kind.wire}") }
                                 sensorEnded = SensorEndedNotice(sensorEnded.state)
                                 sensorNow = sensorNow?.copy(sourceStart = t)
+                                witness?.restarts(t)
                                 if (sc.ended) endedSaw(sensorEnded.resume())
                                 return@forEach
                             }
 
                             w[1] == "swipe" && w[2] == "sensor_ended" -> {
+                                witness?.swipes(w[2], t)
                                 sensorEnded.seen()
                                 return@forEach
                             }
 
                             w[1] == "swipe" && PumpAlertKind.fromWire(w[2]) != null -> {
+                                witness?.swipes(w[2], t)
                                 pumpAlerts.seen(PumpAlertKind.fromWire(w[2])!!)
                                 return@forEach
                             }
@@ -1028,11 +1075,13 @@ object AlertScenarios {
                         when (w[1]) {
                             "lock", "unlock" -> {
                                 wristOf.getValue("follower ").lock(w[1] == "lock")
+                                witness?.lock(w[1] == "lock", t)
                                 return@forEach
                             }
 
                             "swipe" -> {
                                 wristOf.getValue("follower ").swipe(kind(w[2]))
+                                witness?.swipes(w[2], t)
                                 return@forEach
                             }
                         }
@@ -1160,6 +1209,8 @@ object AlertScenarios {
                 ).filter { it > t }.minOrNull()
                     ?: break
         }
+
+        witness?.ends(stop - 1)
 
         // the wearer's and the follower's actions are compared apart (their order within a minute is free)
         fun split(l: List<String>) = l.partition { !it.startsWith("follower ") }.let { (w, f) -> w + f }

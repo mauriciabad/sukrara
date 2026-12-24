@@ -1,0 +1,83 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+package app.mauri.sukrara.monitor.alerts
+
+import app.mauri.sukrara.alerts.AlertScenarios
+import app.mauri.sukrara.alerts.FollowerWitness
+import app.mauri.sukrara.monitor.alerts.FollowerPhone.Life
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+/**
+ * Every shared timeline from the side of who follows: the driver's own follower (the bare rules, which the timelines hold to their
+ * expectations) beside a whole [FollowerPhone], the hub and [AlertRuntime] as the app runs them. With *Their settings* and with this
+ * phone's own rules, each also with the process ending after everything that happens, and with only the alarm between two of them.
+ */
+class FollowerTimelinesTest {
+    private class Told(
+        val phone: FollowerPhone,
+        val t0: Long,
+    ) : FollowerWitness by phone {
+        val rules = mutableListOf<Pair<Long, String>>()
+
+        override fun says(what: String, t: Long) {
+            rules += t to what
+        }
+
+        /** The moments (in minutes) where the two do something else, of the rings or of the rest. */
+        fun differs(rings: Boolean): List<String> {
+            fun byTime(l: List<Pair<Long, String>>) =
+                l.filter { (_, what) -> QUIET.none(what::startsWith) == rings }.groupBy({ it.first }, { it.second }).mapValues { it.value.sorted() }
+            val a = byTime(rules)
+            val b = byTime(phone.said)
+            return (a.keys + b.keys).sorted().filter { a[it] != b[it] }.map { t ->
+                "%.1f: the rules %s, the phone %s".format((t - t0) / 60.0, a[t].orEmpty(), b[t].orEmpty())
+            }
+        }
+    }
+
+    private fun told(sc: AlertScenarios.Scenario, mirror: Boolean, life: Life): Told {
+        lateinit var told: Told
+        val all = sc.copy(mirror = true, own = !mirror, ended = true, shows = true, wrist = false)
+        AlertScenarios.run(all, { s, t0 -> Told(FollowerPhone(mirror, s, t0, life), t0).also { told = it } })
+        return told
+    }
+
+    private fun compare(mirror: Boolean, life: Life) {
+        val all =
+            AlertScenarios
+                .load()
+                .parallelStream()
+                .map { "${it.file}: ${it.title}" to told(it, mirror, life) }
+                .toList()
+        val name = "FOLLOWER ${if (mirror) "mirror" else "own"} $life"
+        val rings = all.filter { (_, t) -> t.differs(rings = true).isNotEmpty() }
+        val rest = all.filter { (_, t) -> t.differs(rings = false).isNotEmpty() }
+        println("$name: ${all.size} timelines, ${all.sumOf { (_, t) -> t.rules.size }} things said, ${rings.size} differ in a ring, ${rest.size} in the rest")
+        for ((title, t) in all) {
+            t.differs(rings = true).take(4).forEach { println("$name RING $title | $it") }
+            t.differs(rings = false).take(4).forEach { println("$name REST $title | $it") }
+            t.phone.faults.distinct().take(3).forEach { println("$name FAULT $title | $it") }
+        }
+        assertEquals("$name: rings", emptyList<String>(), rings.map { it.first })
+        assertEquals("$name: faults", emptyList<String>(), all.filter { (_, t) -> t.phone.faults.isNotEmpty() }.map { it.first })
+    }
+
+    @Test fun theirSettings() = compare(mirror = true, Life.STAYS)
+
+    @Test fun ownRules() = compare(mirror = false, Life.STAYS)
+
+    @Test fun theirSettingsRestarted() = compare(mirror = true, Life.RESTARTS)
+
+    @Test fun ownRulesRestarted() = compare(mirror = false, Life.RESTARTS)
+
+    @Test fun theirSettingsWithoutTheService() = compare(mirror = true, Life.ALARM_ONLY)
+
+    @Test fun ownRulesWithoutTheService() = compare(mirror = false, Life.ALARM_ONLY)
+
+    private companion object {
+        /** What is no ring. */
+        val QUIET = listOf("clear ", "show ", "resume ", "answered ", "back ", "wrist ")
+    }
+}

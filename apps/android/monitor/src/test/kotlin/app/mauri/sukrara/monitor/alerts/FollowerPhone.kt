@@ -1,0 +1,419 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+package app.mauri.sukrara.monitor.alerts
+
+import app.mauri.sukrara.alerts.AlertEvent
+import app.mauri.sukrara.alerts.AlertGroup
+import app.mauri.sukrara.alerts.AlertInput
+import app.mauri.sukrara.alerts.AlertKind
+import app.mauri.sukrara.alerts.AlertReading
+import app.mauri.sukrara.alerts.AlertSettings
+import app.mauri.sukrara.alerts.AlertSource
+import app.mauri.sukrara.alerts.Firing
+import app.mauri.sukrara.alerts.FollowerWitness
+import app.mauri.sukrara.alerts.Headlines
+import app.mauri.sukrara.alerts.NightProfile
+import app.mauri.sukrara.alerts.PumpAlertKind
+import app.mauri.sukrara.alerts.Rules
+import app.mauri.sukrara.alerts.SensorEndNow
+import app.mauri.sukrara.alerts.Side
+import app.mauri.sukrara.core.model.AlertNoteType
+import app.mauri.sukrara.core.model.AlertUiState
+import app.mauri.sukrara.core.model.Clock
+import app.mauri.sukrara.core.model.LinkState
+import app.mauri.sukrara.core.model.Reading
+import app.mauri.sukrara.core.model.ReadingSource
+import app.mauri.sukrara.core.model.ReadingTrend
+import app.mauri.sukrara.core.model.SensorPhase
+import app.mauri.sukrara.core.model.SensorState
+import app.mauri.sukrara.core.model.SensorTiming
+import app.mauri.sukrara.core.model.SourceId
+import app.mauri.sukrara.core.model.SourceKind
+import app.mauri.sukrara.core.model.SourceSpec
+import app.mauri.sukrara.core.model.SourceStatus
+import app.mauri.sukrara.core.model.Treatment
+import app.mauri.sukrara.core.model.TrendFrom
+import app.mauri.sukrara.core.model.TrendRate
+import app.mauri.sukrara.core.model.WearerSource
+import app.mauri.sukrara.core.model.pump.PumpAlarm
+import app.mauri.sukrara.core.model.pump.PumpAlarmsNow
+import app.mauri.sukrara.core.testing.InMemoryReadingsRepository
+import app.mauri.sukrara.core.testing.InMemorySettingsRepository
+import app.mauri.sukrara.core.testing.InMemoryStateStore
+import app.mauri.sukrara.core.testing.TestDispatchers
+import app.mauri.sukrara.monitor.hub.GlucoseHubImpl
+import app.mauri.sukrara.monitor.hub.MonitorRecord
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestCoroutineScheduler
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZoneOffset
+
+/**
+ * A follower's phone, wired as the app wires it (`AppGraph`, `AlertsModule.attach`): THE hub over its stores with the follow as its one
+ * source, THE alert runtime that observes the hub, and one exact alarm. The world comes from a timeline ([FollowerWitness]); the
+ * follower engine's part, what a wearer's phone told, is played here ([sensorNow], [link]). Its time is the scheduler's.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+internal class FollowerPhone(
+    /** *Their settings* (it mirrors the wearer's alerts), or this phone's own rules. */
+    private val mirror: Boolean,
+    settings: AlertSettings,
+    private val t0: Long,
+    private val life: Life,
+) : FollowerWitness {
+    enum class Life {
+        /** The process never ends. */
+        STAYS,
+
+        /** It ends and starts again, service and all, after everything that happens. */
+        RESTARTS,
+
+        /** It ends after everything that happens, and until something comes only the alarm runs, in a process without the service. */
+        ALARM_ONLY,
+    }
+
+    private val scheduler = TestCoroutineScheduler()
+    private val dispatchers = TestDispatchers(StandardTestDispatcher(scheduler))
+    private val clock =
+        object : Clock {
+            override fun now(): Instant = Instant.ofEpochMilli(t0 * 1000 + scheduler.currentTime)
+
+            override val zone: ZoneId = ZoneOffset.UTC
+        }
+    private val now get() = clock.now().epochSecond
+
+    // what outlives the process
+    private val settingsRepo = InMemorySettingsRepository()
+    private val store = AlertStateStore(settingsRepo, InMemoryStateStore(AlertRecord()))
+    private val readings = InMemoryReadingsRepository()
+    private val monitorRecord = InMemoryStateStore(MonitorRecord())
+    private val spec = MutableStateFlow<SourceSpec?>(SourceSpec.TheirSukrara)
+    private val treatments = MutableStateFlow<List<Treatment>>(emptyList())
+    private val wearers = MutableStateFlow<AlertSettings?>(null)
+    private val pump = MutableStateFlow<PumpAlarmsNow?>(null)
+    private val locked = MutableStateFlow(true)
+    private var sensorLife: SensorEndNow? = null
+    private var newest: Long? = null
+    private val shade = Shade()
+    private var alarmAt: Long? = null
+
+    /** What the phone did, as the timelines say it (without `follower `), and when (epoch s). */
+    val said = mutableListOf<Pair<Long, String>>()
+
+    /** What went wrong inside the phone (its own work never ends by it, so a test has to ask). */
+    val faults = mutableListOf<String>()
+
+    private inner class Process {
+        val scope = CoroutineScope(SupervisorJob() + dispatchers.dispatcher + CoroutineExceptionHandler { _, e -> faults += "$e" })
+        val remote = Channel<AlertEvent>(Channel.UNLIMITED)
+        val hub = GlucoseHubImpl(scope, dispatchers, clock, readings, monitorRecord, spec)
+        val runtime =
+            AlertRuntime(
+                store,
+                treatments,
+                shade,
+                { alarmAt = it },
+                { error("a follower never publishes") },
+                {
+                    hub.setAlerts(it)
+                    told(it)
+                },
+                clock,
+                log = { faults += it },
+                elapsed = { scheduler.currentTime / 1000 },
+                zone = { ZoneOffset.UTC },
+                locked = { locked.value },
+            )
+        val follow =
+            object : ReadingSource {
+                override val readings = MutableSharedFlow<List<Reading>>(extraBufferCapacity = 64)
+                override val sensor = MutableStateFlow(sensorNow())
+                override val status = MutableStateFlow<SourceStatus>(SourceStatus.Connecting)
+
+                override fun onBluetoothOn() = Unit
+
+                override fun onBluetoothOff() = Unit
+            }
+
+        /** The monitoring service: the hub, the alerts, then the source. */
+        fun serve() {
+            hub.start()
+            hub.setLink(link())
+            hub.expectReadings(SourceSpec.TheirSukrara)
+            scheduler.runCurrent()
+            runtime.observe(scope, hub.state, wearers, remote.receiveAsFlow(), locked, pump)
+            scheduler.runCurrent()
+            scope.launch { hub.attach(follow) }
+            scheduler.runCurrent()
+        }
+
+        fun does(block: suspend () -> Unit) {
+            scope.launch { block() }
+            scheduler.runCurrent()
+        }
+    }
+
+    private var process: Process
+
+    init {
+        put(settings)
+        process = Process().also { it.serve() }
+    }
+
+    /** [s], the rules a timeline runs with: what is mirrored comes from the wearer, the rest is this phone's own ([AlertMirror]). */
+    private fun put(s: AlertSettings) {
+        val noData = AlertKind.NO_DATA
+        val own =
+            if (mirror) {
+                AlertSettings(source = AlertSource.WEARER).copy(
+                    on = s.on,
+                    sounds = s.sounds,
+                    actions = s.actions,
+                    escalation = s.escalation,
+                    pump = s.pump,
+                    sensorEnded = s.sensorEnded,
+                    // its page can't change whether there is a night, nor its hours: they stay as they were made
+                    night = NightProfile().withRule(noData, s.night.rule(noData)),
+                ).withRule(noData, s.rule(noData))
+            } else {
+                s.copy(source = AlertSource.OWN)
+            }
+        val scope = CoroutineScope(dispatchers.dispatcher)
+        scope.launch { store.setSettings(own) }
+        wearers.value = s.takeIf { mirror }
+        scheduler.runCurrent()
+    }
+
+    // region what the follower engine makes of the wearer's events
+
+    /** `FollowerEngine.sensorState`: by the wearer's dates, and their phone's *ended* once the end is over. */
+    private fun sensorNow(): SensorState {
+        val s = sensorLife ?: return SensorState.None
+        if (now < s.start + WARMUP_S) return SensorState.WarmingUp(Instant.ofEpochSecond(s.start + WARMUP_S))
+        val endedAt = s.endedAt?.takeIf { now >= s.end }
+        val end = Instant.ofEpochSecond(s.end)
+        return when (SensorTiming.phase(s.start, s.start, s.end, newest, now, endedAt)) {
+            SensorPhase.WARMING, SensorPhase.ACTIVE -> SensorState.Active(end)
+            SensorPhase.PAST_END -> SensorState.PastEnd(end)
+            SensorPhase.ENDED -> if (endedAt != null) SensorState.Ended else SensorState.PastEnd(end)
+        }
+    }
+
+    private fun link(): LinkState {
+        val ended = sensorLife?.endedAt
+        val status = WearerSource(SourceKind.Sensor.id, if (ended != null) "ended" else "live", every = 60, at = Instant.ofEpochSecond(ended ?: now))
+        return LinkState("Nuri", newest?.let(Instant::ofEpochSecond), active = true, source = status)
+    }
+
+    private fun heard() {
+        process.follow.sensor.value = sensorNow()
+        process.hub.setLink(link())
+        scheduler.runCurrent()
+    }
+
+    // endregion
+
+    /** The time goes on until [t]: the alarm rings on its time, and what the hub looks at by itself runs. [at]: also what is due at [t]. */
+    fun until(t: Long, at: Boolean = false) {
+        var again = 0
+        while (true) {
+            val due = alarmAt?.takeIf { if (at) it <= t else it < t }
+            val next = maxOf(now, due ?: t)
+            if (next > now) {
+                again = 0
+                scheduler.advanceTimeBy((next - now) * 1000)
+                scheduler.runCurrent()
+            }
+            val rings = alarmAt?.takeIf { it <= now && (at || it < t) }
+            if (rings == null) {
+                if (due == null) return
+                continue
+            }
+            check(again++ < 5) { "the alarm asks for a time that is over, again and again" }
+            alarmAt = null
+            if (life == Life.ALARM_ONLY) process = Process()
+            process.does { process.runtime.tick() }
+            die()
+        }
+    }
+
+    /** The process's end after what just happened. */
+    private fun die() {
+        if (life == Life.STAYS) return
+        process.scope.cancel()
+        scheduler.runCurrent()
+        if (life == Life.ALARM_ONLY) return
+        process = Process().also { it.serve() }
+    }
+
+    private fun input(t: Long, block: () -> Unit) {
+        until(t)
+        if (life == Life.ALARM_ONLY) process = Process().also { it.serve() }
+        block()
+        scheduler.runCurrent()
+        die()
+    }
+
+    override fun gets(input: AlertInput, t: Long) {
+        if (input is AlertInput.Tick || input is AlertInput.Sensor || input is AlertInput.Source) return
+        input(t) {
+            val alerts = process.runtime
+            when (input) {
+                is AlertInput.Reading -> {
+                    newest = maxOf(newest ?: 0, input.reading.t)
+                    process.follow.status.value = SourceStatus.Live(Instant.ofEpochSecond(newest!!))
+                    process.follow.readings.tryEmit(listOf(readingOf(input.reading)))
+                    scheduler.runCurrent()
+                    heard()
+                }
+
+                is AlertInput.Remote -> process.remote.trySend(checkNotNull(AlertEvent.decode(AlertEvent.encode(input.event))))
+                is AlertInput.Treatments -> treatments.value = treatmentsOf(input.doses)
+                is AlertInput.Settings -> put(input.settings)
+                is AlertInput.Mute -> process.does { alerts.mute(input.kind.wire, input.minutes) }
+                is AlertInput.RemindLess -> process.does { alerts.remindLess(input.kind.wire) }
+                is AlertInput.RemindAsUsual -> process.does { alerts.remindAsUsual(input.kind.wire) }
+                is AlertInput.Unmute -> process.does { alerts.unmute(input.kind.wire) }
+                is AlertInput.MuteAll -> process.does { alerts.muteAll(((input.until - now) / 60).toInt().takeIf { input.until != Rules.NEVER }) }
+                AlertInput.UnmuteAll -> process.does { alerts.unmuteAll() }
+                else -> error("no input of a follower: $input")
+            }
+        }
+    }
+
+    private fun readingOf(r: AlertReading) =
+        Reading(
+            Instant.ofEpochSecond(r.t),
+            r.mgdl,
+            r.rate,
+            SourceId.Relay,
+            r.rate?.let { ReadingTrend(it, TrendRate.plainBand(it), TrendFrom.entries.first(), r.held) },
+        )
+
+    override fun pump(feed: PumpAlarmsNow, t: Long) = input(t) { pump.value = feed }
+
+    override fun sensor(end: SensorEndNow?, t: Long) =
+        input(t) {
+            sensorLife = end
+            heard()
+        }
+
+    override fun restarts(t: Long) {
+        until(t)
+        process.scope.cancel()
+        scheduler.runCurrent()
+        process = Process().also { it.serve() }
+    }
+
+    override fun swipes(what: String, t: Long) =
+        input(t) {
+            val alerts = process.runtime
+            val pumps = PumpAlertKind.fromWire(what)
+            val kind = AlertKind.fromWire(what)
+            process.does {
+                when {
+                    what == DueRing.SENSOR_ENDED -> {
+                        alerts.sensorEndedSeen()
+                    }
+
+                    pumps != null -> {
+                        alerts.pumpSeen(what)
+                    }
+
+                    else -> {
+                        val id = shade.up.getValue(kind!!.group).id
+                        shade.gone += kind.group
+                        alerts.swiped(what, id)
+                        alerts.acknowledge(what, swipe = true)
+                        alerts.dismissed(what, id)
+                    }
+                }
+            }
+        }
+
+    override fun lock(locked: Boolean, t: Long) = input(t) { this.locked.value = locked }
+
+    override fun says(what: String, t: Long) = Unit
+
+    override fun ends(t: Long) = until(t, at = true)
+
+    private fun note(what: String) {
+        said += now to what
+    }
+
+    private val backs = HashSet<Pair<Instant, String?>>()
+
+    /** *Back by the margin* shows no notification: its line under *Lately* is all that a person sees of it. */
+    private fun told(ui: AlertUiState) =
+        ui.lately
+            .filter { it.type == AlertNoteType.Back && backs.add(it.at to it.kind) }
+            .forEach { note("back ${AlertKind.fromWire(it.kind!!)!!.side.wire}") }
+
+    /** The notifications, which outlive the process, told in the timelines' words: a new value in one that is up is no news. */
+    private inner class Shade : AlertPresenter {
+        val up = HashMap<AlertGroup, Firing>()
+        val gone = HashSet<AlertGroup>()
+        private val pumps = HashMap<PumpAlertKind, PumpAlarm>()
+        private var ended: Boolean? = null
+
+        override fun show(firing: Firing, settings: AlertSettings, silent: Boolean, who: String?, relaxedMin: Int, now: Long) {
+            val group = firing.kind.group
+            val was = up.put(group, firing)
+            val headline = Headlines.english(firing.kind, firing.treated, firing.escalated)
+            when {
+                !silent -> note(headline)
+                was?.id != firing.id -> note("show $headline")
+                was.escalated && !firing.escalated -> note("answered ${firing.kind.wire}")
+            }
+            gone -= group
+        }
+
+        override fun isShowing(group: AlertGroup) = group in up && group !in gone
+
+        override fun showPlain(firing: Firing, settings: AlertSettings, silent: Boolean, who: String?) = error("never plain")
+
+        override fun showProblem(group: AlertGroup, kind: AlertKind, silent: Boolean) = error("never a problem")
+
+        override fun showMuted(group: AlertGroup, side: Side, kind: AlertKind, until: Long, settings: AlertSettings, now: Long) = Unit
+
+        override fun clear(group: AlertGroup) {
+            gone -= group
+            up.remove(group)?.let { note("clear ${it.kind.wire}") }
+        }
+
+        override fun showPump(kind: PumpAlertKind, cause: PumpAlarm, who: String?, silent: Boolean) {
+            val was = pumps.put(kind, cause)
+            if (!silent) note(Headlines.pump(kind)) else if (was?.kind != cause.kind) note("show ${Headlines.pump(kind)}")
+        }
+
+        override fun clearPump(kind: PumpAlertKind) {
+            if (pumps.remove(kind) != null) note("clear ${kind.wire}")
+        }
+
+        override fun showSensorEnded(who: String?, sure: Boolean, alarm: Boolean?, silent: Boolean) {
+            if (!silent) note("Sensor ended") else if (ended != sure) note("resume sensor_ended")
+            ended = sure
+        }
+
+        override fun clearSensorEnded() {
+            if (ended != null) note("clear sensor_ended")
+            ended = null
+        }
+    }
+
+    private companion object {
+        const val WARMUP_S = 3600L
+    }
+}

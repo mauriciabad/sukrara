@@ -100,7 +100,7 @@ class AlertRuntimeTest(private val name: String, private val sc: AlertScenarios.
     }
 
     @Test fun timeline() {
-        val errors = AlertScenarios.run(sc, ::RuntimeDevice)
+        val errors = AlertScenarios.run(sc, device = ::RuntimeDevice)
         if (errors.isNotEmpty()) fail("$name\n" + errors.joinToString("\n"))
     }
 
