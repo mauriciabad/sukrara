@@ -330,8 +330,9 @@ hub, treatments, graph config ─► CoverPainter ─► CoverShelf ────
 - **Two pictures:** the address gets `CoverShape.CROPPED` for *Fits any car* and `WHOLE` for *Whole cover*; the bitmap the
   song's cover, or `WHOLE` after a passed check. `TALL`, by address, replaces `CROPPED` once the bench has shown that the
   card takes it. One constant each (`PictureWay`, the shape), no setting.
-- **White number in `CROPPED` and `TALL`:** under the veil a range's colour has a contrast of 1.3 to 2 [E], so the colour
-  goes to the play button (`accent`).
+- **Lighter colours in `CROPPED` and `TALL`:** under the veil the app's own very low has a contrast of 1.4 [E], so the reds, the
+  orange and the magenta are lighter there, on black: every range has 2.1 to 2.3 (white 2.9), very low no less than in range. The play
+  button keeps the app's colour (`accent`).
 - **An address nobody opens** within 10 s is written to the log (never the song, never a value). The bitmap doesn't take the
   glucose instead: that could be the screen behind the wheel.
 - **Battery:** only while a car is connected, when the phone draws the car's whole screen anyway; a picture per reading.

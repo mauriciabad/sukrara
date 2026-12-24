@@ -30,7 +30,7 @@ import kotlin.math.max
  * Goldens of the song's cover ([GlucoseCover]) on made-up covers with made-up values, small, as sheets: every state in each
  * look (`cover-<look>`), and in the shapes for the older card (`cover-tall`, `cover-cropped`); every look on a busy, a dark
  * and a light cover and on none (`cover-looks`, `-tall`, `-cropped`); what the older card leaves of it (`cover-card`,
- * `-short`); Spanish (`cover-es`); the settings' example.
+ * `-short`, `-ranges`); Spanish (`cover-es`); the settings' example.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -120,6 +120,15 @@ class CoverShotsTest {
                 }
             sheet(name, moments.size, cards)
         }
+        // every range's colour under the veil, and the grey of an old value
+        val ranges = CoverScenes.ranges(Scenes.words()) + moments.first { it.name == "old" }
+        sheet(
+            "card-ranges",
+            4,
+            ranges.map { m ->
+                veiled(GlucoseCover.image(CoverScenes.busy(), m.model, m.config, CoverOptions(), CoverShape.TALL, 400), 205, 350)
+            },
+        )
     }
 
     private fun veiled(

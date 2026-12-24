@@ -4969,8 +4969,9 @@ wearer and follower, with or without a pump; no root. Off by default: a passenge
     *Whole cover* and are greyed with *Fits any car*; one chosen before stays ticked, the car shows *Mini graph*, and a line under the size
     says so, with *Use Whole cover*.
   - *Size on the cover*: *Fits any car* (the default: in the middle, where Android Auto's older card neither cuts it nor writes over it;
-    the number white and the range's colour on the play button, because that card greys the cover) or *Whole cover* (larger, for a car that
-    shows the cover square and whole). Sukrara can't find out which one a car needs.
+    that card greys the cover, so the colours of very low, low, very high and extremely high are lighter there, as easy to read as in range)
+    or *Whole cover* (larger, for a car that shows the cover square and whole). The number, the arrow and the play button have the range's
+    colour in both. Sukrara can't find out which one a car needs.
   - *Axis labels*, off: the range and how long ago. Only with *Whole cover*: this switch for *Mini graph*; *Graph* always has them there.
   - *Metrics shown*: *Same as the app*, *None*, *Only 1*, *Up to 2*. *Lower half* has room for one, *Corner* for none.
   - *Sukrara's card*, off: the same picture on a card of its own when no music app is open.
