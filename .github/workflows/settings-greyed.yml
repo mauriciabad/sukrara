@@ -1,0 +1,85 @@
+# Sukrara — https://github.com/mauriciabad/sukrara
+# Copyright (C) 2026 Maurici Abad
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Only for the branch `settings-greyed` (#337), while the Mac is needed for other work. Never lands: this commit is dropped
+# before the branch does.
+name: Settings greyed
+on:
+  push:
+    branches: [settings-greyed]
+permissions:
+  contents: read
+concurrency:
+  group: settings-greyed-mac
+  cancel-in-progress: true
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/gradle
+        with:
+          cache: test
+      - name: What Checks runs, on today's next
+        working-directory: apps/android
+        run: ./gradlew --no-daemon --continue check -x lint
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: android
+          path: |
+            apps/android/**/build/test-results/**/*.xml
+            apps/android/**/build/goldens-report
+          retention-days: 7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: android-pages
+          path: |
+            apps/android/feature/settings/build/outputs/roborazzi/settings-overview-follower-*.png
+            apps/android/integrations/build/outputs/roborazzi/integrations-*apps-busy-follower-*.png
+          retention-days: 7
+  mac:
+    runs-on: xcode-27
+    timeout-minutes: 45
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
+      NSUnbufferedIO: "YES"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - name: Format
+        working-directory: apps/macos
+        run: swift format lint --strict --recursive Sources Tests
+      - name: Build
+        working-directory: apps/macos
+        run: swift build --build-tests
+      - name: Tests
+        working-directory: apps/macos
+        timeout-minutes: 25
+        run: swift test 2>&1 | tee "$RUNNER_TEMP/swift-test.log"; exit ${PIPESTATUS[0]}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: mac-tests
+          path: ${{ runner.temp }}/swift-test.log
+          retention-days: 7
+      # only these scenes: all of them in one process fill the runner's memory
+      - name: Pictures
+        if: always()
+        timeout-minutes: 12
+        working-directory: apps/macos
+        run: |
+          SUKRARA_SNAP_ONLY=settings-alerts-greyed,settings-general-greyed,alerts-fine-tuning,treatments swift run sukrara-snap windows "$RUNNER_TEMP/pictures/after"
+          SUKRARA_SNAP_ONLY=settings-alerts-greyed,settings-general-greyed,alerts-fine-tuning swift run sukrara-snap windows-es "$RUNNER_TEMP/pictures/after-es"
+          git checkout -q 94f025112c6e865829a7112266c5bf6c7f3f2a3d -- Sources
+          SUKRARA_SNAP_ONLY=settings-alerts-greyed,settings-general-greyed,alerts-fine-tuning swift run sukrara-snap windows "$RUNNER_TEMP/pictures/before"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: mac-pictures
+          path: ${{ runner.temp }}/pictures
+          retention-days: 7
