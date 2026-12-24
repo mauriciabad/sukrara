@@ -87,7 +87,7 @@ class AndroidRingPhone(
     ): RingFacts {
         val phone = PhoneSound.now(ctx)
         val channel = read { nm.getNotificationChannel(channelId) } ?: return RingFacts(kind, alarm, phone = phone)
-        val mode = read { audio.ringerMode } ?: AudioManager.RINGER_MODE_NORMAL
+        val mode = PhoneSound.ringer(ctx)
         val usage = channel.audioAttributes?.usage
         val stream = if (usage == AudioAttributes.USAGE_ALARM) AudioManager.STREAM_ALARM else AudioManager.STREAM_NOTIFICATION
         val through =
@@ -188,6 +188,17 @@ class AndroidRingPhone(
     private fun alarmsComeOut(): Boolean =
         read { audio.getStreamVolume(AudioManager.STREAM_ALARM) } != 0 &&
             dndLetsThrough(read { AlertCategory.Dnd.of(nm) }, alarm = true, channelBypassesDnd = false)
+
+    /**
+     * What Sukrara's own vibration says it is: an alarm's, as its sound. While Do Not Disturb lets no alarms through Android drops an app's
+     * vibration of that kind, also for an alert that it lets through itself (a reminder, or a channel that overrides): then a call's, which
+     * Do Not Disturb never drops and which may come from the background too (`ZenModeHelper.applyRestrictions`, `VibrationSettings`).
+     */
+    private fun vibrationUsage(): Int {
+        val dnd = read { AlertCategory.Dnd.of(nm) }
+        val noAlarms = dnd?.filter == NotificationManager.INTERRUPTION_FILTER_PRIORITY && !dnd.allowsAlarms
+        return if (noAlarms) VibrationAttributes.USAGE_COMMUNICATION_REQUEST else VibrationAttributes.USAGE_ALARM
+    }
 
     private fun focus(alarm: Boolean): AudioFocusRequest? =
         runCatching {
@@ -460,17 +471,19 @@ class AndroidRingPhone(
         }
 
         /** Whether it vibrates now; not once it was stopped. */
-        private fun vibrates(): Boolean =
+        private fun vibrates(): Boolean {
+            val usage = vibrationUsage()
             synchronized(vibration) {
                 if (over.get()) return false
-                runCatching {
+                return runCatching {
                     vibrator.vibrate(
                         facts.vibration ?: AlertHaptics.effect(ctx, facts.kind),
-                        VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM),
+                        VibrationAttributes.createForUsage(usage),
                     )
                     vibrated = true
                 }.isSuccess
             }
+        }
 
         private fun quieten() {
             focus = focus(facts.alarm)
@@ -559,7 +572,8 @@ class AndroidRingPhone(
         /**
          * Whether Do Not Disturb lets this alert's sound through, as Android decides it for the notification
          * ([AlertCategory]): off lets everything; *Alarms only* an alarm; Priority an alarm where it lets alarms through, a
-         * reminder where it lets those through, and any on a channel that overrides it. Unknown: only an alarm.
+         * reminder where it lets those through, and any on a channel that overrides it, unless the mode takes no
+         * overrides. Unknown: only an alarm.
          */
         fun dndLetsThrough(
             dnd: AlertCategory.Dnd?,
@@ -572,7 +586,7 @@ class AndroidRingPhone(
             return when (dnd.filter) {
                 NotificationManager.INTERRUPTION_FILTER_ALL -> true
                 NotificationManager.INTERRUPTION_FILTER_ALARMS -> alarm
-                NotificationManager.INTERRUPTION_FILTER_PRIORITY -> channelBypassesDnd || category
+                NotificationManager.INTERRUPTION_FILTER_PRIORITY -> (channelBypassesDnd && dnd.allowsOverrides) || category
                 else -> false
             }
         }

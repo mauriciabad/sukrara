@@ -402,6 +402,17 @@ normal notification and says a Focus can hold it back.
     minute may have passed.
   - **One vibration per app:** Android's `cancel` ends whatever Sukrara vibrates, a newer ring's too. So a ring that goes leaves the vibration
     to the one that comes if that one vibrates, and an answer ends it without waiting for the player.
+  - **Do Not Disturb, as Android decides it for the notification** (the bench, 24 December 2026, and the source of Android 13 to 17).
+    While a mode is on `AudioManager.getRingerMode()` says *silent* to every app, whatever the phone is set to
+    ([`ZenModeHelper.RingerModeDelegate`](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/android16-release/services/core/java/com/android/server/notification/ZenModeHelper.java)),
+    and Sukrara took that for the person's own switch: every alert at notification volume was silent in the car, and those like an alarm
+    didn't vibrate. Android's notifications go by the switch itself, which it keeps in `Settings.Global.MODE_RINGER`, so Sukrara reads that
+    while a mode is on (`PhoneSound.ringer`). *Alarms only* turns it to silent, so an alarm rings without vibrating there, as Android's do.
+    A mode that takes no overrides (Android 15) says so only in the text of its policy (`AlertCategory.Dnd`).
+  - **A mode that lets reminders through, or an override, but no alarms:** Android drops an app's own `USAGE_ALARM` sound and vibration then
+    (`applyRestrictions`), and its notification sounds always. The vibration goes as a call's (`USAGE_COMMUNICATION_REQUEST`), which gets
+    through; the sound can't come out. The other kinds that could (a call's tones, accessibility's) have a volume of their own, may play in the
+    car, and Android 17 blocks them from the background.
   - **Nobody has rung** either where Android lets no alarm be heard (alarm volume 0, Do Not Disturb without alarms) while the alert itself is
     set to notification volume; or, from Android 17, without a foreground service or a screen of Sukrara in front: that sound is stopped,
     so that nothing sounds on that no answer reaches. Where no sound could start the vibration is all there is, and it goes on until it
