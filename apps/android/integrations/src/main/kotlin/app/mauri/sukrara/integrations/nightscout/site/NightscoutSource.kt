@@ -897,9 +897,16 @@ class NightscoutSource(
         return HistoryImport.pairs(others, entries).keys.mapTo(HashSet()) { it.treatment.id }
     }
 
-    /** The log of the last month as the site's treatments are compared with it: imported history and a left link's never go up. */
+    /**
+     * The log as the site's treatments are compared with it: the last month's, and the last entries whatever the clock says or said
+     * when they were stored. What is remembered of an entry goes when it is no longer among these. Imported history and a left
+     * link's never go up.
+     */
     private suspend fun entries(now: Instant): Map<String, TreatmentRecord> =
-        treatments.changedSince(now.minus(LEDGER_KEEP)).filterNot { it.fromLink || it.imported }.associateBy { it.treatment.id }
+        treatments
+            .recent(now.minus(LEDGER_KEEP), newest = NEWEST_ENTRIES)
+            .filterNot { it.fromLink || it.imported }
+            .associateBy { it.treatment.id }
 
     /** What a round leaves to do on the site. */
     private class Sending(
@@ -955,7 +962,8 @@ class NightscoutSource(
         val records = entries(now)
         val log = records.mapValuesTo(LinkedHashMap()) { it.value.treatment }
         val at = clock.now()
-        var state = before.knowing(log.values)
+        val sites = records.values.filter { it.fromSite }.mapTo(HashSet()) { it.treatment.id }
+        var state = before.knowing(log.values, sites)
         if (state.moved || state.unsettled.isNotEmpty()) {
             val (arrived, back) = state.arrive(site, log.values, day)
             state = arrived

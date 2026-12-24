@@ -201,6 +201,9 @@ extension NightscoutSourceTests.Site {
         treatments.filter { $0["identifier"] as? String == id }.compactMap { ($0["insulin"] as? NSNumber)?.doubleValue }
     }
 
+    /// The insulin of every document, the smallest first.
+    func units() -> [Double] { treatments.compactMap { ($0["insulin"] as? NSNumber)?.doubleValue }.sorted() }
+
     /// Another app's insulin on the site, given and sent at `t`; its document's id.
     @discardableResult func add(_ units: Double, at t: Int64) -> String {
         let id = objectId(at: TimeInterval(t))

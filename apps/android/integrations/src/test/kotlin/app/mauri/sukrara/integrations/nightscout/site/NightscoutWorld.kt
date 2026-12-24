@@ -267,7 +267,9 @@ internal class NightscoutWorld(
             clock.advance(by - field)
             field = by
         }
-    private val real: Instant get() = now - ahead
+
+    /** The true time. */
+    val real: Instant get() = now - ahead
 
     /** The addresses that don't answer now. */
     val silent = HashSet<String>()
@@ -503,6 +505,12 @@ internal class NightscoutWorld(
         config.set(NsSourceSettings(url = to))
         account.settled()
         scope.runCurrent()
+    }
+
+    /** A minute later, as many entries for in three hours as are always remembered: the ones before are no longer among the last. */
+    fun manyMore() {
+        clock.advance(Duration.ofSeconds(60))
+        log.addImported(List(NEWEST_ENTRIES) { TreatmentRecord(treatment(0.01, at = now + Duration.ofHours(3))) })
     }
 
     // MARK: what they see

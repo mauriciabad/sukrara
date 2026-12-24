@@ -198,6 +198,18 @@ class InMemoryTreatmentsRepository : TreatmentsRepository {
             .filter { it.treatment.modifiedAt > since }
             .sortedBy { it.treatment.modifiedAt }
 
+    override suspend fun recent(
+        since: Instant,
+        newest: Int,
+    ): List<TreatmentRecord> {
+        val logged = records.value.values.filterNot { it.imported || it.fromLink }
+        val changed = logged.sortedByDescending { it.treatment.modifiedAt }.take(newest)
+        val dated = logged.sortedByDescending { it.treatment.at }.take(newest)
+        return records.value.values
+            .filter { it.treatment.modifiedAt > since || it.treatment.at > since || it in changed || it in dated }
+            .sortedBy { it.treatment.modifiedAt }
+    }
+
     override suspend fun replace(record: TreatmentRecord) = records.update { it + (record.treatment.id to record) }
 
     override suspend fun span(

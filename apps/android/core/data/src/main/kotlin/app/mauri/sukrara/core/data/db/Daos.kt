@@ -11,6 +11,7 @@ import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Upsert
 import app.mauri.sukrara.core.model.storage.ImportCount
+import app.mauri.sukrara.core.model.storage.TreatmentRecord
 import app.mauri.sukrara.core.model.supersedes
 import kotlinx.coroutines.flow.Flow
 
@@ -149,6 +150,9 @@ interface RejectDao {
     suspend fun deleteBefore(cutoff: Long): Int
 }
 
+/** Neither imported history nor the log of a link this phone left ([TreatmentRecord.imported], [TreatmentRecord.fromLink]). */
+private const val NOT_BROUGHT = "imported_from IS NULL AND (via IS NULL OR via != '${TreatmentRecord.FROM_LINK}')"
+
 @Dao
 interface TreatmentDao {
     @Query("SELECT * FROM treatments WHERE deleted = 0 AND at >= :from AND at < :to ORDER BY at")
@@ -165,6 +169,17 @@ interface TreatmentDao {
 
     @Query("SELECT * FROM treatments WHERE modified_at > :since ORDER BY modified_at")
     suspend fun changedSince(since: Long): List<TreatmentEntity>
+
+    /** Those changed or dated after [since], and the [newest] last changed and last dated ones, neither imported nor a left link's. */
+    @Query(
+        "SELECT * FROM treatments WHERE modified_at > :since OR at > :since " +
+            "OR id IN (SELECT id FROM treatments WHERE $NOT_BROUGHT ORDER BY modified_at DESC LIMIT :newest) " +
+            "OR id IN (SELECT id FROM treatments WHERE $NOT_BROUGHT ORDER BY at DESC LIMIT :newest) ORDER BY modified_at",
+    )
+    suspend fun recent(
+        since: Long,
+        newest: Int,
+    ): List<TreatmentEntity>
 
     @Upsert
     suspend fun upsert(treatment: TreatmentEntity)
