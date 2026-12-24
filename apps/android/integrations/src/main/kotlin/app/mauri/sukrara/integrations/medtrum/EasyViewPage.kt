@@ -14,7 +14,6 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -47,6 +46,7 @@ import app.mauri.sukrara.core.model.OnlineHealth
 import app.mauri.sukrara.designsystem.agoText
 import app.mauri.sukrara.designsystem.dialog.Choice
 import app.mauri.sukrara.designsystem.dialog.ChoiceDialog
+import app.mauri.sukrara.designsystem.field.SukraraTextField
 import app.mauri.sukrara.designsystem.icons.Service
 import app.mauri.sukrara.designsystem.icons.ServiceIcon
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
@@ -339,26 +339,24 @@ private fun SignInDialog(
         title = { Text(stringResource(R.string.in_mt_dialog_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
+                SukraraTextField(
                     email,
                     {
                         email = it
                         actions.reset()
                     },
                     label = { Text(stringResource(R.string.in_mt_email)) },
-                    singleLine = true,
                     keyboardOptions =
                         KeyboardOptions(keyboardType = KeyboardType.Email, autoCorrectEnabled = false, imeAction = ImeAction.Next),
                     modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.EmailAddress },
                 )
-                OutlinedTextField(
+                SukraraTextField(
                     password,
                     {
                         password = it
                         actions.reset()
                     },
                     label = { Text(stringResource(R.string.in_mt_password)) },
-                    singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions =
                         KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false, imeAction = ImeAction.Done),

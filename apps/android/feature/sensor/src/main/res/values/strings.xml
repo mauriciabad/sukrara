@@ -105,7 +105,6 @@
     <string name="libreview_uses">Sukrara uses this account to start and take over sensors and, when it is on, to send your data to LibreView (Settings › Share with apps › LibreView).</string>
     <string name="libreview_sign_out">Sign out</string>
     <string name="libreview_sign_out_title">Sign out of LibreView?</string>
-    <string name="libreview_cancel">Cancel</string>
     <string name="libreview_sign_out_note">Sukrara forgets your LibreView email and password. Sending to LibreView stops, and starting or taking over the next sensor asks you to sign in again. The sensor that is running keeps working.</string>
     <string name="libreview_back">Back</string>
     <string name="libreview_error_wrong_password">Wrong email or password.</string>

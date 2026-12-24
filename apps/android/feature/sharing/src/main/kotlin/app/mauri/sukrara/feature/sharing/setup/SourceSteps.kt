@@ -39,6 +39,7 @@ import app.mauri.sukrara.core.model.flow.FlowWhose
 import app.mauri.sukrara.core.model.pump.PumpPicture
 import app.mauri.sukrara.core.model.pump.PumpSystem
 import app.mauri.sukrara.designsystem.banner.NoticeCard
+import app.mauri.sukrara.designsystem.dialog.ConfirmDialog
 import app.mauri.sukrara.designsystem.icons.Service
 import app.mauri.sukrara.designsystem.icons.ServiceIcon
 import app.mauri.sukrara.designsystem.looks.drawable
@@ -554,9 +555,8 @@ internal fun SourceQuestions(
                     ),
                 ),
             confirm = stringResource(R.string.sh_setup_source_change_confirm),
-            onConfirm = { actions.chooseSource(change.spec) },
-            onDismiss = actions.cancelSource,
-        )
+            onClose = actions.cancelSource,
+        ) { actions.chooseSource(change.spec) }
     }
 }
 

@@ -18,13 +18,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -67,12 +65,14 @@ import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import app.mauri.sukrara.core.designsystem.R
+import app.mauri.sukrara.designsystem.dialog.ConfirmDialog
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.motion.Motion
 import com.android.settingslib.spa.framework.compose.HighlightBox
 import com.android.settingslib.spa.framework.compose.HighlightSurface
 import com.android.settingslib.spa.framework.theme.SettingsDimension
+import com.android.settingslib.spa.framework.theme.SettingsOpacity
 import com.android.settingslib.spa.framework.theme.SettingsOpacity.alphaForEnabled
 import com.android.settingslib.spa.framework.theme.SettingsShape
 import com.android.settingslib.spa.framework.theme.SettingsSpace
@@ -553,7 +553,7 @@ private fun valueOver(
     }
 }
 
-/** Not tappable: a fact (version, an address). */
+/** Not tappable: a fact (version, an address). [description]: what it is, under it, as in [ValueRow]. */
 @Composable
 fun InfoRow(
     title: String,
@@ -561,8 +561,10 @@ fun InfoRow(
     summary: String? = null,
     @DrawableRes icon: Int? = null,
     leading: (@Composable () -> Unit)? = null,
+    description: String? = null,
 ) {
-    RowBox(title, modifier) { Preference(model(title, summary, iconOf(icon, leading), true, null)) }
+    val shown = if (description == null) summary else valueOver(summary.orEmpty(), description)
+    RowBox(title, modifier) { Preference(model(title, shown, iconOf(icon, leading), true, null)) }
 }
 
 /**
@@ -614,24 +616,9 @@ fun DangerRow(
     greyed: Greyed? = null,
 ) {
     var asking by rememberSaveable { mutableStateOf(false) }
-    val haptics = rememberHaptics()
     val grey = rowGrey(greyed)
     RowBox(title, modifier, grey) { Preference(model(title, summary, iconOf(icon, null), grey.usable, onClick = { asking = true })) }
-    if (asking) {
-        AlertDialog(
-            onDismissRequest = { asking = false },
-            title = { Text(confirmTitle) },
-            text = { Text(confirmText) },
-            confirmButton = {
-                TextButton(onClick = {
-                    asking = false
-                    haptics.confirm()
-                    onConfirm()
-                }) { Text(confirmAction, color = MaterialTheme.colorScheme.error) }
-            },
-            dismissButton = { TextButton(onClick = { asking = false }) { Text(stringResource(R.string.ds_cancel)) } },
-        )
-    }
+    if (asking) ConfirmDialog(confirmTitle, confirmText, confirmAction, { asking = false }, danger = true, onConfirm = onConfirm)
 }
 
 /**
@@ -903,21 +890,25 @@ data class RowButton(
  * The actions on the thing a page is about, at its top (stock Settings' ActionButtonsPreference: App info's *Open /
  * Uninstall / Force stop*, a Bluetooth device's *Disconnect / Forget*), drawn by SPA's ActionButtons: a tonal icon
  * button with its label under it, side by side (stacked when a label would take four lines). Up to three or four; a tap
- * confirms with a haptic, and the page shows the result. TalkBack reads each as a button named by its label.
+ * confirms with a haptic, and the page shows the result. TalkBack reads each as a button named by its label. [greyed]: all
+ * of them, and why.
  */
 @Composable
 fun ActionButtonsRow(
     buttons: List<RowButton>,
     modifier: Modifier = Modifier,
+    greyed: Greyed? = null,
 ) {
     val haptics = rememberHaptics()
     val vectors = buttons.map { ImageVector.vectorResource(it.icon) }
-    // SPA draws the labels in the content colour: the page's text colour, whatever surface is around
-    Box(modifier.fillMaxWidth()) {
-        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+    Greyable(greyed, modifier.fillMaxWidth()) { usable ->
+        // SPA draws the labels in the content colour: the page's text colour, whatever surface is around; a greyed button's
+        // it leaves as it was
+        val ink = MaterialTheme.colorScheme.onSurface
+        CompositionLocalProvider(LocalContentColor provides if (usable) ink else ink.copy(alpha = SettingsOpacity.Disabled)) {
             ActionButtons(
                 buttons.mapIndexed { i, b ->
-                    ActionButton(b.text, vectors[i], spoken = b.spoken) {
+                    ActionButton(b.text, vectors[i], enabled = usable, spoken = b.spoken) {
                         haptics.confirm()
                         b.onClick()
                     }

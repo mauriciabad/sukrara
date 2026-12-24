@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -35,6 +34,7 @@ import app.mauri.sukrara.core.model.OnlineHealth
 import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.designsystem.banner.NoticeCard
 import app.mauri.sukrara.designsystem.banner.NoticeTone
+import app.mauri.sukrara.designsystem.field.SukraraTextField
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
 import app.mauri.sukrara.designsystem.icons.Service
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
@@ -247,22 +247,20 @@ private fun SiteForm(
             else -> null
         }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedTextField(
+        SukraraTextField(
             address,
             onAddress,
             label = { Text(stringResource(R.string.sh_setup_site_address)) },
             placeholder = { Text(stringResource(R.string.sh_setup_site_placeholder)) },
-            singleLine = true,
             isError = addressProblem != null,
             supportingText = (addressProblem ?: check)?.let { { Text(stringResource(it)) } },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
             modifier = Modifier.fillMaxWidth(),
         )
-        OutlinedTextField(
+        SukraraTextField(
             credential,
             onCredential,
             label = { Text(stringResource(R.string.sh_setup_site_credential)) },
-            singleLine = true,
             isError = credentialProblem != null,
             visualTransformation = PasswordVisualTransformation(),
             supportingText = {

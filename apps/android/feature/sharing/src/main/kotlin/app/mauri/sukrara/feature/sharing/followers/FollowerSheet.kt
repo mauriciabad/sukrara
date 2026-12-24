@@ -12,11 +12,9 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,6 +30,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.mauri.sukrara.designsystem.avatar.AvatarImage
+import app.mauri.sukrara.designsystem.dialog.ConfirmDialog
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
 import app.mauri.sukrara.designsystem.sharing.LinePart
 import app.mauri.sukrara.designsystem.sharing.MarkedLine
@@ -68,19 +67,16 @@ fun FollowerSheet(
     val haptics = rememberHaptics()
     val name = Profile.shownName(follower.name).ifBlank { stringResource(R.string.sh_approve_unnamed) }
     if (confirming) {
-        AlertDialog(
-            onDismissRequest = { confirming = false },
-            title = { Text(stringResource(R.string.sh_followers_remove_title, name)) },
-            text = { Text(stringResource(R.string.sh_followers_remove_text)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    haptics.confirm()
-                    onRemove()
-                    onClose()
-                }) { Text(stringResource(R.string.sh_followers_remove), color = MaterialTheme.colorScheme.error) }
-            },
-            dismissButton = { TextButton(onClick = { confirming = false }) { Text(stringResource(R.string.sh_setup_cancel)) } },
-        )
+        ConfirmDialog(
+            stringResource(R.string.sh_followers_remove_title, name),
+            stringResource(R.string.sh_followers_remove_text),
+            stringResource(R.string.sh_followers_remove),
+            { confirming = false },
+            danger = true,
+        ) {
+            onRemove()
+            onClose()
+        }
         return
     }
     SukraraSheet(onClose, modifier) {

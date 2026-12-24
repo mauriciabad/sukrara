@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -53,6 +52,7 @@ import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.designsystem.banner.NoticeCard
 import app.mauri.sukrara.designsystem.banner.NoticeTone
+import app.mauri.sukrara.designsystem.field.SukraraTextField
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
 import app.mauri.sukrara.designsystem.icons.Service
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
@@ -291,12 +291,11 @@ private fun DexcomFields(
 ) {
     val focus = LocalFocusManager.current
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedTextField(
+        SukraraTextField(
             name,
             onName,
             label = { Text(stringResource(R.string.sh_setup_dexcom_name)) },
             supportingText = { Text(stringResource(R.string.sh_setup_dexcom_name_help)) },
-            singleLine = true,
             keyboardOptions =
                 KeyboardOptions(
                     capitalization = KeyboardCapitalization.None,
@@ -309,11 +308,10 @@ private fun DexcomFields(
                     contentType = ContentType.Username + ContentType.EmailAddress + ContentType.PhoneNumber
                 },
         )
-        OutlinedTextField(
+        SukraraTextField(
             password,
             onPassword,
             label = { Text(stringResource(R.string.sh_setup_llu_password)) },
-            singleLine = true,
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
             keyboardActions =
@@ -323,10 +321,9 @@ private fun DexcomFields(
                 },
             modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.Password },
         )
-        // a field has 8 dp over it for its label: the notice stands as far from the password as the fields do
         DexcomProblem(
             dx.result,
-            Modifier.padding(top = 8.dp),
+            Modifier,
             lockWarning = dx.connection.refusals >= 2,
             lockedUntil = lockedUntil,
         )

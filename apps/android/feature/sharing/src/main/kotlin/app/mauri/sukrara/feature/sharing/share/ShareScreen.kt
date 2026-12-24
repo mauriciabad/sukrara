@@ -26,7 +26,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -57,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import app.mauri.sukrara.designsystem.avatar.AvatarImage
 import app.mauri.sukrara.designsystem.banner.NoticeCard
 import app.mauri.sukrara.designsystem.banner.NoticeTone
+import app.mauri.sukrara.designsystem.field.SukraraTextField
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.motion.Motion
@@ -117,12 +117,11 @@ fun ShareScreen(
     ) {
         when (invite) {
             InviteUi.None, InviteUi.Creating, InviteUi.Failed -> {
-                OutlinedTextField(
+                SukraraTextField(
                     value = label,
                     onValueChange = { label = it.take(LABEL_MAX) },
                     label = { Text(stringResource(R.string.sh_share_label)) },
                     supportingText = { Text(stringResource(R.string.sh_share_label_support)) },
-                    singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 WriterSwitch(

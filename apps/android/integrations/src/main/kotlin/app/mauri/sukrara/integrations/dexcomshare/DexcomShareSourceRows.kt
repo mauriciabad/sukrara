@@ -5,13 +5,8 @@ package app.mauri.sukrara.integrations.dexcomshare
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Column
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -28,6 +23,7 @@ import app.mauri.sukrara.designsystem.icons.ServiceIcon
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.motion.Motion
 import app.mauri.sukrara.designsystem.openWeb
+import app.mauri.sukrara.designsystem.rows.DangerRow
 import app.mauri.sukrara.designsystem.rows.InfoRow
 import app.mauri.sukrara.designsystem.rows.NavigationRow
 import app.mauri.sukrara.designsystem.rows.OpenRow
@@ -66,7 +62,6 @@ fun DexcomShareSourceRows(
 ) = Column(modifier) {
     val reduced = LocalReducedMotion.current
     val context = LocalContext.current
-    var signingOut by rememberSaveable { mutableStateOf(false) }
     SettingsGroup(title = stringResource(R.string.in_dxs_title)) {
         NavigationRow(
             stringResource(R.string.in_llu_account),
@@ -151,27 +146,16 @@ fun DexcomShareSourceRows(
     }
     if (view.name.isNotEmpty()) {
         SettingsGroup {
-            NavigationRow(
+            DangerRow(
                 stringResource(R.string.in_dxs_sign_out),
-                { signingOut = true },
+                stringResource(R.string.in_dxs_sign_out_title),
+                stringResource(R.string.in_llu_sign_out_text),
+                stringResource(R.string.in_dxs_sign_out),
+                actions.signOut,
                 summary = stringResource(R.string.in_llu_sign_out_summary),
                 icon = DsR.drawable.ds_ic_logout,
             )
         }
-    }
-    if (signingOut) {
-        AlertDialog(
-            onDismissRequest = { signingOut = false },
-            title = { Text(stringResource(R.string.in_dxs_sign_out_title)) },
-            text = { Text(stringResource(R.string.in_llu_sign_out_text)) },
-            confirmButton = {
-                TextButton({
-                    signingOut = false
-                    actions.signOut()
-                }) { Text(stringResource(R.string.in_dxs_sign_out)) }
-            },
-            dismissButton = { TextButton({ signingOut = false }) { Text(stringResource(DsR.string.ds_cancel)) } },
-        )
     }
 }
 

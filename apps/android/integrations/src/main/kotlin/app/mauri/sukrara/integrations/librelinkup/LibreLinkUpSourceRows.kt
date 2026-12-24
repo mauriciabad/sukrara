@@ -5,9 +5,6 @@ package app.mauri.sukrara.integrations.librelinkup
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Column
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,6 +26,7 @@ import app.mauri.sukrara.designsystem.icons.Service
 import app.mauri.sukrara.designsystem.icons.ServiceIcon
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.motion.Motion
+import app.mauri.sukrara.designsystem.rows.DangerRow
 import app.mauri.sukrara.designsystem.rows.InfoRow
 import app.mauri.sukrara.designsystem.rows.NavigationRow
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
@@ -76,7 +74,6 @@ fun LibreLinkUpSourceRows(
 ) = Column(modifier) {
     val reduced = LocalReducedMotion.current
     var choosing by rememberSaveable { mutableStateOf(false) }
-    var signingOut by rememberSaveable { mutableStateOf(false) }
     // another person than the one whose readings this phone holds: asked first (their readings would mix)
     var confirming by rememberSaveable { mutableStateOf<String?>(null) }
     val pick: (String) -> Unit = { id -> if (view.held.isNotEmpty() && id != view.held) confirming = id else actions.choose(id) }
@@ -218,9 +215,12 @@ fun LibreLinkUpSourceRows(
     }
     if (view.email.isNotEmpty()) {
         SettingsGroup {
-            NavigationRow(
+            DangerRow(
                 stringResource(R.string.in_llu_sign_out),
-                { signingOut = true },
+                stringResource(R.string.in_llu_sign_out_title),
+                stringResource(R.string.in_llu_sign_out_text),
+                stringResource(R.string.in_llu_sign_out),
+                actions.signOut,
                 summary = stringResource(R.string.in_llu_sign_out_summary),
                 icon = DsR.drawable.ds_ic_logout,
             )
@@ -247,20 +247,6 @@ fun LibreLinkUpSourceRows(
             onCancel = {
                 if (confirming != null) confirming = null else actions.keepPerson()
             },
-        )
-    }
-    if (signingOut) {
-        AlertDialog(
-            onDismissRequest = { signingOut = false },
-            title = { Text(stringResource(R.string.in_llu_sign_out_title)) },
-            text = { Text(stringResource(R.string.in_llu_sign_out_text)) },
-            confirmButton = {
-                TextButton({
-                    signingOut = false
-                    actions.signOut()
-                }) { Text(stringResource(R.string.in_llu_sign_out)) }
-            },
-            dismissButton = { TextButton({ signingOut = false }) { Text(stringResource(DsR.string.ds_cancel)) } },
         )
     }
 }

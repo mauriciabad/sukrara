@@ -16,7 +16,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -43,6 +42,7 @@ import app.mauri.sukrara.designsystem.dialog.ChoiceDialog
 import app.mauri.sukrara.designsystem.dialog.DialogButtons
 import app.mauri.sukrara.designsystem.dialog.DialogRadio
 import app.mauri.sukrara.designsystem.errors.UserErrors
+import app.mauri.sukrara.designsystem.field.SukraraTextField
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
 import app.mauri.sukrara.designsystem.rows.DangerRow
 import app.mauri.sukrara.designsystem.rows.FooterText
@@ -301,14 +301,13 @@ private fun SiteDialog(
     SettingsDialog(title = stringResource(R.string.in_ns_dialog_title), onDismissRequest = onClose) {
         Column(Modifier.verticalScroll(rememberScrollState())) {
             Column(Modifier.padding(SettingsDimension.dialogItemPadding)) {
-                OutlinedTextField(
+                SukraraTextField(
                     url,
                     {
                         url = it
                         actions.resetTest()
                     },
                     label = { Text(stringResource(R.string.in_ns_dialog_url)) },
-                    singleLine = true,
                     isError = problem != null,
                     supportingText = problem?.let { { Text(it) } },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
@@ -335,14 +334,13 @@ private fun SiteDialog(
                 }
             }
             Column(Modifier.padding(SettingsDimension.dialogItemPadding), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
+                SukraraTextField(
                     credential,
                     {
                         credential = it
                         actions.resetTest()
                     },
                     label = { Text(stringResource(R.string.in_ns_dialog_credential)) },
-                    singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     supportingText = if (canKeep) ({ Text(stringResource(R.string.in_ns_dialog_keep)) }) else null,

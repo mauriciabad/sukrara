@@ -23,7 +23,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -79,6 +78,8 @@ import app.mauri.sukrara.core.model.PensPort
 import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.designsystem.dialog.Choice
 import app.mauri.sukrara.designsystem.dialog.ChoiceDialog
+import app.mauri.sukrara.designsystem.dialog.ConfirmDialog
+import app.mauri.sukrara.designsystem.field.SukraraTextField
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
 import app.mauri.sukrara.designsystem.looks.drawable
 import app.mauri.sukrara.designsystem.pen.PenDoseRow
@@ -513,7 +514,14 @@ fun PenPage(
         AlertDialog(
             onDismissRequest = { renaming = false },
             title = { Text(stringResource(R.string.st_pen_rename)) },
-            text = { OutlinedTextField(name, { name = it.take(40) }, singleLine = true, modifier = Modifier.fillMaxWidth()) },
+            text = {
+                SukraraTextField(
+                    name,
+                    { name = it.take(40) },
+                    label = { Text(stringResource(R.string.st_pen_name)) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
             confirmButton = {
                 Greyable(greyedUnless(name.isNotBlank(), stringResource(R.string.st_needs_name))) { usable ->
                     Button(enabled = usable, onClick = {
@@ -538,19 +546,14 @@ fun PenPage(
         )
     }
     if (forgetting) {
-        AlertDialog(
-            onDismissRequest = { forgetting = false },
-            title = { Text(stringResource(R.string.st_pen_forget_title)) },
-            text = { Text(stringResource(R.string.st_pen_forget_text)) },
-            confirmButton = {
-                Button(onClick = {
-                    forgetting = false
-                    // the page closes when the pen is gone (one Back, not two)
-                    vm.forget()
-                }) { Text(stringResource(R.string.st_pen_forget_confirm)) }
-            },
-            dismissButton = { TextButton({ forgetting = false }) { Text(stringResource(android.R.string.cancel)) } },
-        )
+        // the page closes when the pen is gone (one Back, not two)
+        ConfirmDialog(
+            stringResource(R.string.st_pen_forget_title),
+            stringResource(R.string.st_pen_forget_text),
+            stringResource(R.string.st_pen_forget_confirm),
+            { forgetting = false },
+            danger = true,
+        ) { vm.forget() }
     }
 }
 
@@ -799,18 +802,13 @@ private fun ReviewPage(
         }
     }
     if (undoing && r != null) {
-        AlertDialog(
-            onDismissRequest = { undoing = false },
-            title = { Text(stringResource(R.string.st_pen_undo_read_title)) },
-            text = { Text(pluralStringResource(R.plurals.st_pen_undo_read_text, r.entries, r.entries)) },
-            confirmButton = {
-                Button(onClick = {
-                    undoing = false
-                    haptics.confirm()
-                    onUndo()
-                }) { Text(stringResource(R.string.st_pen_undo_read_confirm)) }
-            },
-            dismissButton = { TextButton({ undoing = false }) { Text(stringResource(android.R.string.cancel)) } },
+        ConfirmDialog(
+            stringResource(R.string.st_pen_undo_read_title),
+            pluralStringResource(R.plurals.st_pen_undo_read_text, r.entries, r.entries),
+            stringResource(R.string.st_pen_undo_read_confirm),
+            { undoing = false },
+            danger = true,
+            onConfirm = onUndo,
         )
     }
 }

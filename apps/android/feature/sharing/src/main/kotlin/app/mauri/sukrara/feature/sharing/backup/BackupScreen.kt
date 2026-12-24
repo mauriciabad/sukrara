@@ -23,7 +23,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -55,6 +54,7 @@ import androidx.compose.ui.window.SecureFlagPolicy
 import app.mauri.sukrara.designsystem.banner.NoticeAction
 import app.mauri.sukrara.designsystem.banner.NoticeCard
 import app.mauri.sukrara.designsystem.banner.NoticeTone
+import app.mauri.sukrara.designsystem.field.SukraraTextField
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
 import app.mauri.sukrara.designsystem.motion.Reveal
 import app.mauri.sukrara.designsystem.motion.Swap
@@ -301,21 +301,18 @@ fun RecoveryDialog(
                 Text(stringResource(R.string.sh_recovery_text))
                 val shown = code
                 if (shown == null) {
-                    Greyable(greyedWhile(working)) { usable ->
-                        OutlinedTextField(
-                            value = password,
-                            onValueChange = { password = it },
-                            label = { Text(stringResource(R.string.sh_recovery_password)) },
-                            supportingText = { Text(stringResource(R.string.sh_recovery_password_rule, MIN_PASSWORD)) },
-                            singleLine = true,
-                            enabled = usable,
-                            visualTransformation = PasswordVisualTransformation(),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
-                            // not offered to the password manager: kept as Sukrara's password, it would come back in the
-                            // restore's code field instead of the identity (*Save to password manager* keeps that one)
-                            modifier = Modifier.fillMaxWidth().semantics { contentDataType = ContentDataType.None },
-                        )
-                    }
+                    SukraraTextField(
+                        value = password,
+                        onValueChange = { password = it },
+                        label = { Text(stringResource(R.string.sh_recovery_password)) },
+                        greyed = greyedWhile(working),
+                        supportingText = { Text(stringResource(R.string.sh_recovery_password_rule, MIN_PASSWORD)) },
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
+                        // not offered to the password manager: kept as Sukrara's password, it would come back in the
+                        // restore's code field instead of the identity (*Save to password manager* keeps that one)
+                        modifier = Modifier.fillMaxWidth().semantics { contentDataType = ContentDataType.None },
+                    )
                     if (working) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             CircularProgressIndicator(Modifier.size(20.dp))

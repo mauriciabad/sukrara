@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -38,6 +37,7 @@ import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.designsystem.banner.NoticeCard
 import app.mauri.sukrara.designsystem.banner.NoticeTone
+import app.mauri.sukrara.designsystem.field.SukraraTextField
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
 import app.mauri.sukrara.designsystem.icons.Service
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
@@ -353,20 +353,18 @@ private fun LluForm(
     result: LluConnectOutcome?,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedTextField(
+        SukraraTextField(
             email,
             onEmail,
             label = { Text(stringResource(R.string.sh_setup_llu_email)) },
-            singleLine = true,
             isError = result == LluConnectOutcome.BadCredentials,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
             modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.EmailAddress },
         )
-        OutlinedTextField(
+        SukraraTextField(
             password,
             onPassword,
             label = { Text(stringResource(R.string.sh_setup_llu_password)) },
-            singleLine = true,
             isError = result == LluConnectOutcome.BadCredentials,
             visualTransformation = PasswordVisualTransformation(),
             supportingText =

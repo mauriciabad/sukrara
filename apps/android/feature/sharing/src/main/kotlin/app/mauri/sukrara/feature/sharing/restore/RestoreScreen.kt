@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.designsystem.banner.NoticeCard
 import app.mauri.sukrara.designsystem.banner.NoticeTone
+import app.mauri.sukrara.designsystem.dialog.ConfirmDialog
 import app.mauri.sukrara.designsystem.field.SukraraTextField
 import app.mauri.sukrara.designsystem.findActivity
 import app.mauri.sukrara.designsystem.motion.Reveal
@@ -57,7 +58,6 @@ import app.mauri.sukrara.feature.sharing.conflict.ConflictContent
 import app.mauri.sukrara.feature.sharing.profile.ProfileEditor
 import app.mauri.sukrara.feature.sharing.profile.ProfileSaver
 import app.mauri.sukrara.feature.sharing.profile.randomAvatar
-import app.mauri.sukrara.feature.sharing.setup.ConfirmDialog
 import app.mauri.sukrara.feature.sharing.setup.NumberedItem
 import app.mauri.sukrara.feature.sharing.setup.RestoreBlock
 import app.mauri.sukrara.feature.sharing.setup.RestoreGate
@@ -328,9 +328,8 @@ private fun ColumnScope.StartFresh(
             title = stringResource(R.string.sh_fresh_confirm_title),
             text = stringResource(R.string.sh_fresh_confirm_text),
             confirm = stringResource(R.string.sh_fresh_confirm),
-            onConfirm = { actions.startFresh(profile) },
-            onDismiss = { confirming = false },
-        )
+            onClose = { confirming = false },
+        ) { actions.startFresh(profile) }
     }
 }
 

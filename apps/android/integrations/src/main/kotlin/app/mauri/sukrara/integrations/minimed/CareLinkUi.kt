@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -55,6 +54,7 @@ import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.motion.Motion
 import app.mauri.sukrara.designsystem.rows.ActionRow
 import app.mauri.sukrara.designsystem.rows.ChoiceRow
+import app.mauri.sukrara.designsystem.rows.DangerRow
 import app.mauri.sukrara.designsystem.rows.FooterText
 import app.mauri.sukrara.designsystem.rows.Greyable
 import app.mauri.sukrara.designsystem.rows.InfoRow
@@ -611,7 +611,6 @@ fun CareLinkPage(
 ) = Column(modifier) {
     val reduced = LocalReducedMotion.current
     val mode = modeOf(view, signIn)
-    var signingOut by rememberSaveable { mutableStateOf(false) }
     var choosing by rememberSaveable { mutableStateOf(false) }
     var confirming by rememberSaveable { mutableStateOf<String?>(null) }
     if (mode != CareLinkMode.Connected) {
@@ -743,9 +742,12 @@ fun CareLinkPage(
     }
     if (view.username.isNotEmpty()) {
         SettingsGroup {
-            NavigationRow(
+            DangerRow(
                 stringResource(R.string.in_carelink_sign_out),
-                { signingOut = true },
+                stringResource(R.string.in_carelink_sign_out_title),
+                stringResource(R.string.in_carelink_sign_out_text),
+                stringResource(R.string.in_carelink_sign_out_action),
+                signIn::signOut,
                 summary = stringResource(R.string.in_carelink_sign_out_summary),
                 icon = DsR.drawable.ds_ic_logout,
             )
@@ -774,20 +776,6 @@ fun CareLinkPage(
                 signIn.read(u)
             },
             onCancel = { confirming = null },
-        )
-    }
-    if (signingOut) {
-        AlertDialog(
-            onDismissRequest = { signingOut = false },
-            title = { Text(stringResource(R.string.in_carelink_sign_out_title)) },
-            text = { Text(stringResource(R.string.in_carelink_sign_out_text)) },
-            confirmButton = {
-                TextButton({
-                    signingOut = false
-                    signIn.signOut()
-                }) { Text(stringResource(R.string.in_carelink_sign_out_action)) }
-            },
-            dismissButton = { TextButton({ signingOut = false }) { Text(stringResource(DsR.string.ds_cancel)) } },
         )
     }
 }

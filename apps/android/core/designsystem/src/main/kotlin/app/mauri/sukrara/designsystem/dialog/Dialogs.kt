@@ -379,3 +379,34 @@ fun TimeDialog(
         dismissButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.ds_cancel)) } },
     )
 }
+
+/**
+ * THE confirmation of the app: what happens ([text]) before it does, [confirm] (a verb) and *Cancel*, which changes nothing, as
+ * Back and a tap outside. It closes first, then does it, with the haptic of a done thing. [danger]: it can't be taken back
+ * (forget, sign out), so its action is in the error colour. A question with more than words in it (a field, a list) is a
+ * dialog of its own.
+ */
+@Composable
+fun ConfirmDialog(
+    title: String,
+    text: String,
+    confirm: String,
+    onClose: () -> Unit,
+    danger: Boolean = false,
+    onConfirm: () -> Unit,
+) {
+    val haptics = rememberHaptics()
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(title) },
+        text = { Text(text) },
+        confirmButton = {
+            TextButton(onClick = {
+                haptics.confirm()
+                onClose()
+                onConfirm()
+            }) { Text(confirm, color = if (danger) MaterialTheme.colorScheme.error else Color.Unspecified) }
+        },
+        dismissButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.ds_cancel)) } },
+    )
+}

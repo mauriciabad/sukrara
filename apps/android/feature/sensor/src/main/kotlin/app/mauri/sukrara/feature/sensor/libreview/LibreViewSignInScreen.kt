@@ -12,7 +12,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -40,6 +39,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.mauri.sukrara.designsystem.dialog.ConfirmDialog
 import app.mauri.sukrara.designsystem.field.SukraraTextField
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
 import app.mauri.sukrara.designsystem.motion.Swap
@@ -126,17 +126,13 @@ private fun SignedIn(
     }
     if (asking) {
         // signing out stops more than this screen shows: the upload, the next sensor's start
-        AlertDialog(
-            onDismissRequest = { asking = false },
-            title = { Text(stringResource(R.string.libreview_sign_out_title)) },
-            text = { Text(stringResource(R.string.libreview_sign_out_note)) },
-            confirmButton = {
-                TextButton({
-                    asking = false
-                    onSignOut()
-                }) { Text(stringResource(R.string.libreview_sign_out)) }
-            },
-            dismissButton = { TextButton({ asking = false }) { Text(stringResource(R.string.libreview_cancel)) } },
+        ConfirmDialog(
+            stringResource(R.string.libreview_sign_out_title),
+            stringResource(R.string.libreview_sign_out_note),
+            stringResource(R.string.libreview_sign_out),
+            { asking = false },
+            danger = true,
+            onConfirm = onSignOut,
         )
     }
 }
