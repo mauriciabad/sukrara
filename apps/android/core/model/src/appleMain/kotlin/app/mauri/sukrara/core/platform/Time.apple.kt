@@ -79,7 +79,7 @@ actual fun durationBetween(from: Instant, to: Instant): Duration {
     return Duration(to.getEpochSecond() - from.getEpochSecond() - if (n < 0) 1 else 0, if (n < 0) n + NANOS else n)
 }
 
-actual abstract class ZoneId {
+actual sealed class ZoneId {
     internal abstract val tz: TimeZone
 }
 

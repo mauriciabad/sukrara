@@ -54,7 +54,7 @@ expect fun durationOfSeconds(s: Long): Duration
 
 expect fun durationBetween(from: Instant, to: Instant): Duration
 
-expect abstract class ZoneId
+expect sealed class ZoneId
 
 expect fun systemZone(): ZoneId
 

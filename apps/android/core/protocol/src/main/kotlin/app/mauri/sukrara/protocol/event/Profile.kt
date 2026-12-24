@@ -116,7 +116,7 @@ data class Profile(val name: String, val avatar: Avatar?) {
          */
         fun shownName(name: String): String =
             name
-                .filterNot { Character.isISOControl(it) || Character.getType(it) == Character.FORMAT.toInt() }
+                .filterNot { it.isISOControl() || it.category == CharCategory.FORMAT }
                 .trim()
 
         fun of(e: JsonElement?): Profile? {
