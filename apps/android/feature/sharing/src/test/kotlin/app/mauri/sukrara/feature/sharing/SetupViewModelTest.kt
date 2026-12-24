@@ -27,8 +27,8 @@ import app.mauri.sukrara.core.model.pump.PumpSystem
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemorySettingsRepository
 import app.mauri.sukrara.core.testing.InMemoryStateStore
-import app.mauri.sukrara.feature.sharing.setup.AskedAbout
 import app.mauri.sukrara.feature.sharing.setup.AlertSettingsAccess
+import app.mauri.sukrara.feature.sharing.setup.AskedAbout
 import app.mauri.sukrara.feature.sharing.setup.DexcomConnectOutcome
 import app.mauri.sukrara.feature.sharing.setup.DexcomConnection
 import app.mauri.sukrara.feature.sharing.setup.DexcomCountry
@@ -480,7 +480,12 @@ class SetupViewModelTest {
 
             vm.reviewSource(SourceSpec.YourSensor)
             assertEquals(
-                SourceChange(SourceSpec.YourSensor, loss, replaces = SourceSpec.TheirSukrara, about = AskedAbout("person-1", "theirs/sukrara")),
+                SourceChange(
+                    SourceSpec.YourSensor,
+                    loss,
+                    replaces = SourceSpec.TheirSukrara,
+                    about = AskedAbout("person-1", "theirs/sukrara"),
+                ),
                 vm.ui.first { it?.sourceChange != null }!!.sourceChange,
             )
             vm.cancelSource()
