@@ -429,6 +429,83 @@ if mine; then
   else bad "a word the glossary rules out isn't noted without tools/check/words-strict" "$noted"; fi
 fi
 
+# parity-features: a small registry of its own for what changes together (docs/64), and the real one for the whole tree
+feats=contracts/features/features.json
+registry() {  # registry <the Mac's word on log.pens> <the iPhone's on alerts.mute>
+  printf '%s' '{"platforms": [{"id": "android", "name": "Android", "family": "app", "stage": "out", "apps": ["android"]},
+{"id": "mac", "name": "Mac", "family": "app", "stage": "out", "apps": ["mac"]},
+{"id": "iphone", "name": "iPhone", "family": "app", "stage": "building", "like": "android", "apps": []},
+{"id": "garmin", "name": "Garmin", "family": "wrist", "stage": "out", "apps": ["garmin-app"]}], "not_features": [], "features": [
+{"id": "log.pens", "name": "Pens", "who": "wearer", "android": "yes", "mac": "'"$1"'", "wrist": "no"},
+{"id": "alerts.mute", "name": "Mute", "who": "both", "android": "yes", "mac": "yes", "iphone": "'"$2"'", "wrist": "wrist.mute"},
+{"id": "glance.live", "name": "In view", "who": "both", "android": "yes", "mac": "as: the menu bar", "wrist": "no"},
+{"id": "wrist.mute", "name": "Mute", "who": "both", "garmin": "yes"}]}'
+}
+change() { printf -- '---\napps: [%s]\nkind: %s\n%s---\n- **X**: y.' "$1" "$2" "${3:+$3
+}"; }  # change <apps> <kind> <more front matter>
+said="$(commit "$(commit "$base" "a registry" "$feats" "$(registry 'no: a Mac has no NFC' 'todo')")" "the switch" tools/check/features-strict on)"
+# feature <name> <expect> <path> <content> [message]
+feature() {
+  mine || return 0
+  judge "$1" "$2" parity-features "$(found --only coupling --range "$said..$(commit "$said" "${5:-change}" "$3" "$4")")"
+}
+if mine; then
+  silent="$(commit "$said" "an app changes" apps/android/app/src/main/kotlin/X.kt "val x = 1")"
+  judge "with the switch on, an app that changes without a change file fails" fail changes "$(found --only coupling --range "$said..$silent")"
+fi
+if mine; then
+  why="$(commit "$said" "an app changes
+
+Changes-skip: a refactor" apps/android/app/src/main/kotlin/X.kt "val x = 1")"
+  judge "... with the reason why nobody notices passes" pass changes "$(found --only coupling --range "$said..$why")"
+fi
+feature "a change file without its features fails" fail changes/x.md "$(change android fix)"
+feature "a feature the registry doesn't have fails" fail changes/x.md "$(change android fix 'features: [log.nothing]')"
+feature "a change that is about no feature passes" pass changes/x.md "$(change android fix 'features: []')"
+feature "a fix to what the Mac has too, without a word about the Mac, fails" fail changes/x.md "$(change android fix 'features: [alerts.mute]')"
+feature "... with the reason passes" pass changes/x.md "$(change android fix 'features: [alerts.mute]
+not-mac: its mute never had this, checked in Mute.swift
+not-garmin: the phone ends the mute')"
+feature "... on every app that has it passes" pass changes/x.md "$(change 'android, mac, garmin-app' fix 'features: [alerts.mute]')"
+feature "... whose rule a watch keeps too, without the watch, fails" fail changes/x.md "$(change 'android, mac' fix 'features: [alerts.mute]')"
+feature "a fix on the Mac to a form of its own passes" pass changes/x.md "$(change mac fix 'features: [glance.live]')"
+feature "a change to what the Mac lacks on purpose passes" pass changes/x.md "$(change android feature 'features: [log.pens]')"
+feature "a fix to what has another form on the Mac passes" pass changes/x.md "$(change android fix 'features: [glance.live]')"
+feature "... something new in it asks" fail changes/x.md "$(change android feature 'features: [glance.live]')"
+feature "a change file naming an app that hasn't got the feature fails" fail changes/x.md "$(change mac feature 'features: [log.pens]')"
+feature "a platform that gains a feature without its files fails" fail "$feats" "$(registry 'yes' 'todo')"
+feature "... correcting the registry passes" pass "$feats" "$(registry 'yes' 'todo')" "Registry
+
+Registry-fix: seen in the code"
+feature "a platform that goes from yes to part passes" pass "$feats" "$(registry 'no: a Mac has no NFC, it shows them' 'todo')"
+if mine; then  # later: an honest 'part' with its issue, in the same change, is an answer
+  later="$(commit "$(commit "$said" "one" "$feats" "$(registry 'no: a Mac has no NFC' 'todo' | sed 's/"mac": "yes"/"mac": "part: the new length #12"/')")" "two" changes/x.md "$(change 'android, garmin-app' fix 'features: [alerts.mute]')")"
+  judge "... put off with its issue passes" pass parity-features "$(found --only coupling --range "$said..$later")"
+fi
+real() { python3 -I - "$root/$feats" "$1" "$2" <<'PY'
+import sys
+text = open(sys.argv[1], encoding="utf-8").read()
+assert sys.argv[2] in text, sys.argv[2]
+print(text.replace(sys.argv[2], sys.argv[3], 1), end="")
+PY
+}
+# the whole-tree half only notes while tools/check/features-strict is absent
+if [ -n "$(GIT_INDEX_FILE="$real_index" git -C "$root" ls-files tools/check/features-strict)" ]; then
+  case_ "an app people use that a feature says nothing about fails" fail parity-features "$feats" "$(real '"android": "yes", "mac": "yes", ' '"android": "yes", ')"
+  case_ "something missing in an app people use, without its issue, fails" fail parity-features "$feats" "$(real '"todo #335"' '"todo"')"
+  case_ "a setting no feature has fails" fail parity-features "$feats" "$(real '"pens.*"' '"pens.reading"')"
+  case_ "a section no feature has fails" fail parity-features docs/FEATURES.md "$(cat "$root/docs/FEATURES.md")
+
+## Telepathy (Android)
+
+**States and exits**: none."
+  case_ "a tile no feature has fails" fail parity-features website/src/content/docs/features.mdx "$(cat "$root/website/src/content/docs/features.mdx")
+<FeatureTile icon=\"x\" title=\"Telepathy\">Knows.</FeatureTile>"
+  case_ "a claim on nothing fails" fail parity-features "$feats" "$(real '"pens.*"' '"pens.*", "pencils.*"')"
+  case_ "'not there' about a platform whose setting is there fails" fail parity-features "$feats" "$(real '"settings": ["pens.*"]' '"settings": ["pens.*", "alerts.night.*"]' | sed 's/, "settings": \["alerts.night.\*"\]//')"
+  case_ "a platform being built that says nothing passes" pass parity-features "$feats" "$(real '"iphone": "todo: as Apple Health", ' '')"
+fi
+
 # rewritten: a commit of the old history (listed through SUKRARA_REWRITTEN_OLD) must never be an ancestor again
 # rewritten <name> <expect> <old-history commit> <check.py args…>
 rewritten() {
