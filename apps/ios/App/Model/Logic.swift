@@ -1,0 +1,67 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+import Foundation
+import SukraraAlerts
+import SukraraCore
+import SukraraGraph
+
+/// One state of the logic, whole: it replaces what the screens had of it.
+nonisolated enum Fact: Sendable {
+    case glucose(GlucoseFacts)
+    case why(WhyFacts)
+    case readings([GraphReading])
+    case sensor(SensorInfo?)
+    case treatments([Treatment])
+    case alerts(AlertFacts)
+    case link(LinkFacts)
+    case source(SourceFacts)
+    case look(LookFacts)
+    /// Every state was told once. Before it the app says *Starting…*, never *No readings*.
+    case ready
+}
+
+/// Why something asked for wasn't done: the words of docs/67's `failed`.
+nonisolated enum Refusal: Error, Equatable, Sendable {
+    case notStored, notAllowed, offline, refused, used, expired, version, notAnInvite, cancelled
+    /// This build can't do it yet.
+    case noLogic
+}
+
+typealias Answer = Result<Void, Refusal>
+
+/// THE seam: what the screens ask of Sukrara's logic. Android's Kotlin fills it later (docs/59 "Whose logic"); today
+/// `UnconnectedLogic` does, and `ScriptedLogic` in debug builds. A screen never sees which one it is.
+/// Every question gets one answer. A state that changes with it is told first.
+protocol Logic: AnyObject {
+    /// Starts it. `tell` gets every state once, `ready`, and then each one that changes.
+    func start(telling tell: @escaping (Fact) -> Void)
+
+    /// Stores `entries` together, all or none: new, changed or deleted ones (`Treatment.u`, `del`). Success = on the disk.
+    func log(_ entries: [Treatment]) async -> Answer
+
+    func mute(_ side: AlertSide, minutes: Int) async -> Answer
+    func unmute(_ side: AlertSide) async -> Answer
+    func repeatLess(_ side: AlertSide) async -> Answer
+    func repeatAsUsual(_ side: AlertSide) async -> Answer
+    func muteAll(_ mute: MuteAll) async -> Answer
+    func unmuteAll() async -> Answer
+    func set(alerts: AlertSettings) async -> Answer
+
+    func choose(_ person: Whose, _ kind: SourceKind) async -> Answer
+    func lookUp(invite: String) async -> Result<InviteFacts, Refusal>
+    func join(_ invite: InviteFacts, as name: String) async -> Answer
+    func stopFollowing() async -> Answer
+
+    /// Opens iOS's scan sheet and pairs the sensor held to it.
+    func scanSensor() async -> Result<ScanOutcome, Refusal>
+    func signInToLibreView(email: String, password: String) async -> Answer
+}
+
+/// What only iOS knows or asks.
+protocol Phone: AnyObject {
+    func facts() async -> PhoneFacts
+    /// iOS's own questions, in the order the page lists them; answers when the last one is closed.
+    func askToAlert(bluetooth: Bool) async
+    func finishSetUp()
+}
