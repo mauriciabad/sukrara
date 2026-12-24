@@ -25,7 +25,7 @@ import org.robolectric.annotation.Config
  * lends that mark to an intent of a notification or a widget: a tap on an alert must still answer it (#366, #372).
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36], application = Application::class)
+@Config(sdk = [33, 36], application = Application::class)
 class CarCardTapTest {
     private val app: Application = ApplicationProvider.getApplicationContext()
 

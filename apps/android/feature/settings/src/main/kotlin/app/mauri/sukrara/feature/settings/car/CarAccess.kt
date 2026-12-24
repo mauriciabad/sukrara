@@ -5,7 +5,9 @@ package app.mauri.sukrara.feature.settings.car
 
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.service.notification.NotificationListenerService
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -20,6 +22,7 @@ import app.mauri.sukrara.core.model.CarState
 import app.mauri.sukrara.core.model.minimed.AccessRestriction
 import app.mauri.sukrara.core.model.minimed.RestrictedPhase
 import app.mauri.sukrara.designsystem.openPage
+import app.mauri.sukrara.feature.settings.R
 import kotlinx.coroutines.delay
 
 /** What the page's *Notification access* row says, and so what a tap on it opens. */
@@ -50,6 +53,25 @@ enum class CarAccess {
                 else -> Off
             }
     }
+}
+
+/**
+ * Android's refusal of an app from a file, by the button of this phone's dialog: *Close* from Android 15 on, *OK* before (docs/51). The
+ * version is 0 in a test without Android.
+ */
+internal object RefusalTexts {
+    private val ok: Boolean
+        get() = Build.VERSION.SDK_INT in 1 until Build.VERSION_CODES.VANILLA_ICE_CREAM
+
+    /** The access row's. */
+    @get:StringRes
+    val row: Int
+        get() = if (ok) R.string.st_car_access_refused_13 else R.string.st_car_access_refused
+
+    /** The question's before Android's page. */
+    @get:StringRes
+    val question: Int
+        get() = if (ok) R.string.st_car_ask_refused_13 else R.string.st_car_ask_refused
 }
 
 /** [step] now, and [go]: what brings the access closer. */

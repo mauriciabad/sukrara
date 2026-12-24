@@ -42,7 +42,7 @@ import java.util.concurrent.Executor
 /** The other apps' media sessions as they are heard, and where the car's buttons go (#366). */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [36], shadows = [SessionWatchTest.Phone::class, SessionWatchTest.Player::class, SessionWatchTest.Controls::class])
+@Config(sdk = [33, 36], shadows = [SessionWatchTest.Phone::class, SessionWatchTest.Player::class, SessionWatchTest.Controls::class])
 class SessionWatchTest {
     /** Android's side: who has the media keys, and whether Sukrara may know. */
     @Implements(MediaSessionManager::class)

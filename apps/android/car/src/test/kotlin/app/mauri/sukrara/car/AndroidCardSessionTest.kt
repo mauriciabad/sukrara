@@ -36,7 +36,7 @@ import java.time.Duration
 /** Our own media session as Android gets it (#366). */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [36], shadows = [AndroidCardSessionTest.Told::class])
+@Config(sdk = [33, 36], shadows = [AndroidCardSessionTest.Told::class])
 class AndroidCardSessionTest {
     @Implements(MediaSession::class)
     class Told : ShadowMediaSession() {

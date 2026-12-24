@@ -30,7 +30,7 @@ import java.io.FileNotFoundException
 /** The covers by address: to Android Auto alone, the newest two, and nothing once they are cleared (#366). */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [36])
+@Config(sdk = [33, 36])
 class CarCoversTest {
     private val authority = "app.mauri.sukrara.carcover"
     private val shelf = MemoryShelf(authority)

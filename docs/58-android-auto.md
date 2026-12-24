@@ -304,7 +304,7 @@ Android Auto*, and still opens.
   its number in the middle, safe in every car but no larger.
 - **From a file**, Android refuses the access once and only then App info offers *Allow restricted settings*
   ([docs/51](51-minimed-source.md), measured), so App info can't come first. The dialog and the row say that it will be
-  refused; back from there the row leads to App info, and back from App info the access page opens by itself.
+  refused, and name the button of this phone's dialog (*Close*; *OK* on Android 13 and 14, `RefusalTexts`); back from there the row leads to App info, and back from App info the access page opens by itself.
 - **A look that needs the whole cover** (*Lower half*, *Corner*): on any car's cover the drawing would have to move it to the
   top, against its name. So with *Fits any car* it can't be chosen. Chosen before, it stays ticked and stored, the car shows
   *Mini graph* (`CarChoices.cover`), and a notice under the size says so: "Lower half needs Whole cover. Until then your car
@@ -392,8 +392,8 @@ there: nothing breaks.
 ## How it is built
 
 `:car` (`apps/android/car`, package `app.mauri.sukrara.car`), a library that depends on `:core:model` and `:core:graph` only:
-no Compose, no `:monitor`, no `:integrations`. It takes the shared minimum Android; `getMediaKeyEventSession` is the newest
-thing it needs (33). `settings.gradle.kts` says that modules aren't added: this one is, and docs/ARCHITECTURE.md says why (it
+no Compose, no `:monitor`, no `:integrations`. Its newest calls are Android 13's, which is the app's minimum (`getMediaKeyEventSession`,
+`getMediaKeyEventSessionPackageName`), so nothing in it asks for the phone's version. `settings.gradle.kts` says that modules aren't added: this one is, and docs/ARCHITECTURE.md says why (it
 must be able to go without touching anything).
 
 ```

@@ -188,7 +188,7 @@ class CarWidgetTest {
     }
 
     @Test
-    @Config(sdk = [36])
+    @Config(sdk = [33, 36])
     fun `before Android 17 a car shows no widgets`() =
         assertEquals(WidgetScreen.PHONE, WidgetScreen.of(context, Bundle().apply { putInt("appWidgetDisplayId", PRIVATE) }, inCar = true))
 

@@ -375,7 +375,8 @@ a second form: lint fails on it (`NewApi`). What lint doesn't see:
 Android 16's minor versions: ask `PhoneVersion`. `Build.VERSION.SDK_INT_FULL` is itself a field of Android 16; D8 makes it safe in the
 built app, not in a unit test on 13.
 
-Tests of alerts, notifications, monitoring and MiniMed run on both ends: `@Config(sdk = [33, 36])`. A new one of those does too.
+Tests of alerts, notifications, monitoring, MiniMed and the car's media session run on both ends: `@Config(sdk = [33, 36])`. A new one of
+those does too.
 
 **A receiver registered in code** (`registerReceiver`): with `RECEIVER_NOT_EXPORTED` it hears only the system's own process (uid 1000) and
 Sukrara. What another part of Android sends never comes, on 13 as on 16: the unlock (`ACTION_USER_PRESENT`, System UI), a notification

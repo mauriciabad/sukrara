@@ -4793,13 +4793,14 @@ there is greyed with the Android it needs (`NeedsAndroid`), never hidden:
 | 15: *Vibrate only when unlocked* | *Sound while the phone is unlocked* isn't on the checklist: there is nothing to test |
 | 16: the Live Update chip | *Chip* is greyed, *Needs Android 16 or newer*; the value is the notification's icon and the notification the card with its graph. A choice brought in a settings file shows as that too, and stays stored |
 | 16: the countdowns' progress card | the plain progress bar |
+| 17: the phone's widgets on the car's screen | none there. The glucose on the music's cover ([Android Auto](#android-auto)) needs nothing newer than 13 |
 | colours by role, haptics, the NFC spot, edge to edge | the nearest older form |
 
 The notification's icon is the only place in the status bar that every Android from 13 on gives an app, and a phone's maker may put the
 app's logo there instead of the icon an app draws (reported of Xiaomi's MIUI; not seen with Sukrara yet). So nothing promises the number
 in the status bar before 16: the card in the shade and the home screen widgets always have it.
 
-Tests: `OlderAndroidTest`, `SwipeTextsTest`; the alert, notification, monitoring, MiniMed, widget and quick dialog tests run on 13 and 16.
+Tests: `OlderAndroidTest`, `SwipeTextsTest`; the alert, notification, monitoring, MiniMed, widget, quick dialog and Android Auto tests run on 13 and 16.
 
 **States and exits**: *greyed for the Android version* → its reason, written or on a tap; it ends with the phone's update.
 *A sensor countdown cleared by accident* → *Show countdown* on home.
@@ -5030,8 +5031,9 @@ wearer and follower, with or without a pump; no root. Off by default: a passenge
   neither. Turning the switch on asks, with the reason, what Android's own warning will say and what Android calls it: *Continue* turns it on
   and opens Android's page, *Not now* leaves it off. For the music, Sukrara reads no notification; with MiniMed Mobile or Omnipod 5 as a
   source the same access reads theirs. On without the access, the switch says *On. Shows once you allow Notification access* and
-  the row says *Off* in the error colour. In an install from a file Android refuses it the first time: the question and the row say so, and
-  the row then leads to App info, where *Allow restricted settings* is.
+  the row says *Off* in the error colour. In an install from a file Android refuses it the first time: the question and the row say so, with
+  the button of this phone's refusal (*Close*; *OK* on Android 13 and 14, `RefusalTexts`), and the row then leads to App info, where *Allow
+  restricted settings* is.
 - **Sukrara's card** never says that it plays, so it can't take the wheel's keys from the music and doesn't come to the front by itself: it
   is one swipe away. It takes the music's place 3 s after the music app ends. **What it costs**, as its row says: after an alert,
   headphones may not start music until its app is opened, because Android gives that button to the app that sounded last and has

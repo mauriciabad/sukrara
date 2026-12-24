@@ -3,6 +3,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.feature.settings.car
 
+import android.content.Context
+import android.os.Build
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.CompositionLocalProvider
@@ -18,10 +20,12 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.test.core.app.ApplicationProvider
 import app.mauri.sukrara.core.model.CarState
 import app.mauri.sukrara.core.model.minimed.AccessRestriction
 import app.mauri.sukrara.core.model.minimed.RestrictedPhase
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -48,6 +52,14 @@ class CarAccessTest {
         assertEquals(CarAccess.Off, step(AccessRestriction.Unsure))
         assertEquals(CarAccess.Blocked, step(AccessRestriction.Unsure, RestrictedPhase.Refused))
         for (r in AccessRestriction.entries) assertEquals(CarAccess.Allowed, step(r, RestrictedPhase.Refused, access = true))
+    }
+
+    @Test
+    @Config(sdk = [33, 36], qualifiers = "en")
+    fun `the refusal names the button of this Android's dialog`() {
+        val context: Context = ApplicationProvider.getApplicationContext()
+        val button = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) "ap OK " else "ap Close "
+        for (text in listOf(RefusalTexts.row, RefusalTexts.question)) assertTrue(button in context.getString(text))
     }
 
     private class Owner : LifecycleOwner {

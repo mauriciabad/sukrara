@@ -352,7 +352,7 @@ private fun AccessRow(
         stringResource(
             when (access) {
                 CarAccess.Blocked -> R.string.st_car_access_blocked
-                CarAccess.RefusedOnce -> R.string.st_car_access_refused
+                CarAccess.RefusedOnce -> RefusalTexts.row
                 else -> R.string.st_car_access_off
             },
         )
@@ -576,7 +576,7 @@ private fun AskAccess(
         listOfNotNull(
             stringResource(R.string.st_car_ask),
             name?.let { stringResource(R.string.st_car_ask_name, it) },
-            stringResource(R.string.st_car_ask_refused).takeIf { restriction == AccessRestriction.Restricted },
+            stringResource(RefusalTexts.question).takeIf { restriction == AccessRestriction.Restricted },
         )
     ConfirmDialog(
         stringResource(R.string.st_car_access),

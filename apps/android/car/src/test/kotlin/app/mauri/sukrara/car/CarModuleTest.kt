@@ -59,7 +59,7 @@ import java.time.Duration
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(
-    sdk = [36],
+    sdk = [33, 36],
     shadows = [
         SessionWatchTest.Phone::class, SessionWatchTest.Player::class, SessionWatchTest.Controls::class,
         AndroidCardSessionTest.Told::class,
